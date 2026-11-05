@@ -47,11 +47,16 @@ Every deliverable follows a strict **SOLID OOP Microservices** design and an exp
 
 ## 🗺️ 20-Milestone Overview
 
+Detailed specifications:
+- UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
+- Audio DSP Algorithms, Equations, and Leveling Math: [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md)
+- Microservice Contracts & Concurrency Architecture: [`ARCHITECTURE.md`](./ARCHITECTURE.md)
+
 | # | Milestone | Focus | Status |
 | :- | :--- | :--- | :--- |
 | **01** | Project Scaffolding, Dev Toolchain & Base Interfaces | Directories, `pytest`/`ruff`/`mypy`, base contracts | 🟡 Next Up |
-| **02** | Non-Functional Workstation GUI Shell & Dark DAW Theme | Main window, docking panels, dark theme shell | ⚪ Pending |
-| **03** | Visual Node Graph Canvas with Input & Output Nodes | `dpg.add_node_editor` with `Input -> Output` wire | ⚪ Pending |
+| **02** | Non-Functional Workstation GUI Shell & Dark DAW Theme | Main window, docking panels, responsive layout ($720\text{p}\text{–}1080\text{p}$) | ⚪ Pending |
+| **03** | Visual Node Graph Canvas, Geometric Sockets & Cable Routing | `dpg.add_node_editor`, Square/Circle pins, adaptive docking, Bezier routing | ⚪ Pending |
 | **04** | Non-Functional Settings Screen & Node Inspector Shell | Settings modal UI + empty Inspector dock | ⚪ Pending |
 | **05** | Bundled Virtual Audio Cable & Hardware Enumeration | WASAPI scan, VB-Cable detector & silent installer | ⚪ Pending |
 | **06** | Lock-Free Audio Engine & Live Input-to-Output Passthrough | SPSC ring buffers, live mic $\rightarrow$ virtual cable audio | ⚪ Pending |
@@ -59,13 +64,13 @@ Every deliverable follows a strict **SOLID OOP Microservices** design and an exp
 | **08** | Topological DAG & Interactive Click-to-Audition Routing | Graph sorting + Solo / Multi-node / Input / Output monitor | ⚪ Pending |
 | **09** | High-Pass Filter Node + Settings Tab + Node Editor | 2nd/4th order Butterworth HPF vertical slice | ⚪ Pending |
 | **10** | Limiter Node + Settings Tab + Node Editor | Lookahead brickwall peak limiter vertical slice | ⚪ Pending |
-| **11** | Compressor Node + Settings Tab + Node Editor | Basic & Advanced soft-knee compressor vertical slice | ⚪ Pending |
+| **11** | Compressor Node & Uniform Vocal Leveler | "Boost Whispers & Limit Yells" upward/downward leveling | ⚪ Pending |
 | **12** | Noise Gate Node + Settings Tab + Node Editor | Basic & Advanced hysteresis/hold gate vertical slice | ⚪ Pending |
 | **13** | Noise Profiler & RNNoise AI Denoiser Node + Editor | Speech/silence detector, noise sample, RNNoise | ⚪ Pending |
-| **14** | DeepFilterNet Studio AI Upgrade & Profile Switcher | Full-band 48kHz DeepFilterNet & CPU impact selector | ⚪ Pending |
-| **15** | Graphic EQ Node (6/10/18-Band) + Settings Editor | Biquad peaking filter bank & response curve | ⚪ Pending |
-| **16** | Real-Time Vocal Spectrum (RTA) Overlay in EQ View | Live 2048-FFT voice spectrum behind EQ sliders | ⚪ Pending |
-| **17** | Dynamic Node Spawning & Multi-Instance Node Editor | Spawn/delete multiple nodes with separate editors | ⚪ Pending |
+| **14** | DeepFilterNet Studio AI & Hardware Tier Simulator | `Budget`, `Mid-Tier`, `High-Tier` policy switcher | ⚪ Pending |
+| **15** | Graphic EQ Node (7/10/15 & Custom Bands) + Curve Models | Drag nodes, axis locks, Bezier/B-Spline/Polyline | ⚪ Pending |
+| **16** | Real-Time Vocal Spectrum (RTA) Overlay in EQ View | Live 2048-FFT voice spectrum with post-EQ filter reactivity | ⚪ Pending |
+| **17** | Dynamic Node Spawning & Acoustic Noise Cancellation (ANC) | ANC Mic Input + ANC Filter 2-in/1-out subtraction engine | ⚪ Pending |
 | **18** | Custom Programmable Node API for User Python Scripts | User script sandbox, custom UI controls & DSP API | ⚪ Pending |
 | **19** | MCP Server Connector for AI Agent Control | Live Model Context Protocol server for external control | ⚪ Pending |
 | **20** | Presets, Standalone Installer & Rust Migration Blueprint | Save/load JSON graphs, PyInstaller `.exe`, Rust handoff | ⚪ Pending |
@@ -178,7 +183,8 @@ Every deliverable follows a strict **SOLID OOP Microservices** design and an exp
 ## MILESTONE 04: Non-Functional Settings Screen & Node Inspector Shell
 
 ### Task 4-001: Non-Functional Audio Settings Modal (`src/ui/components/settings.py`)
-- [ ] Build Audio Settings window/tab with dropdowns for Input Device, Virtual Output Device, Monitor Headphones, Sample Rate Preset ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$), Bit Depth (`32-bit float`, `24-bit`, `16-bit`), and Buffer Size ($64\text{–}1024$ samples)
+- [ ] Build Audio Settings window/tab with dropdowns for Input Device, Virtual Output Device, Monitor Headphones, Sample Rate Preset ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$), Bit Depth (`32-bit float`, `24-bit`, `16-bit`), Buffer Size ($64\text{–}1024$ samples), and the primary **Workstation Mode Switcher** (Basic vs. Advanced)
+  - **Mode Propagation Rule**: Switching mode in global Settings applies to all nodes across the entire chain; switching mode inside an individual node popup applies exclusively to that specific node.
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement

@@ -44,19 +44,29 @@ ResonantAudio was born out of frustration with the current state of consumer and
   - User-configurable buffer sizes (64 to 1024 samples) with live latency indicators.
   - Strict mono signal path for maximum efficiency.
 - **Dynamic Reorderable DSP Chain**:
+  - **Basic vs. Advanced Mode Control**: Global Settings sets the default mode across all pipeline nodes; switching a specific node to Advanced inside its popup overrides the mode for that node only.
   - **Noise Gate**: Dual-mode (Basic: threshold/attack/release; Advanced: hysteresis & hold).
-  - **AI Noise Removal**: Selectable models (DeepFilterNet, RNNoise, or Off) with clear CPU impact and gaming suitability ratings.
+  - **AI Noise Removal**: Selectable models (DeepFilterNet, RNNoise, or Off) with clear CPU impact and gaming suitability ratings adapted to the detected hardware tier.
   - **Peak Limiter**: Fast-attack brickwall peak protection to prevent clipping.
-  - **Compressor**: Dual-mode (Basic: threshold, ratio, attack, release, makeup gain; Advanced: soft-knee & lookahead).
+  - **Compressor & Limiter Uniform Vocal Leveler**: Dual-mode vocal leveling designed to "Boost Whispers" (upward expansion) and "Limit Yells" (downward clamping) to a uniform target loudness.
   - **High-Pass Filter**: Configurable cut-off frequency (Butterworth 2nd/4th order) to eliminate desk rumble and plosives.
-  - **6 / 10 / 18-Band Graphic EQ**: Biquad peaking filters with real-time FFT spectrum overlay behind the faders.
+  - **Customizable Graphic EQ (7 / 10 / 15 / Custom Bands)**: Biquad peaking filter bank with customizable center frequencies, horizontal & vertical axis locks, selectable curve interpolation (Cubic Bezier, B-Spline, Polyline, Catmull-Rom), and real-time FFT spectrum overlay behind the faders.
+  - **Active Noise Cancellation (ANC) Dual-Mic Subtraction**: Secondary ambient room microphone input feeding a 2-in / 1-out adaptive acoustic subtraction filter.
   - **Multi-Instance Node Spawning**: Add any number of existing node types into the graph, each with its own isolated state and Node Settings Editor.
   - **Custom Programmable Node API**: Write custom Python DSP scripts with access to built-in filter/envelope/FFT primitives and auto-generated UI sliders.
   - **MCP Server Connector**: Built-in Model Context Protocol server enabling AI agents to inspect live audio telemetry, rewire nodes, tune EQ/dynamics, and inject custom DSP scripts in real time.
-- **Real-Time Visuals (Dear PyGui)**:
-  - Real-time RTA spectrum analyzer integrated into the Graphic EQ canvas.
+- **Visual Node Graph Canvas (Dear PyGui & Mockup)**:
+  - Free 2D drag-and-drop persistent node placement and interactive patch cable rewiring.
+  - **Geometric Pin Sockets**: Square Inputs ($\square$) and Circular Outputs ($\bigcirc$) providing instant visual signal flow readability.
+  - **Adaptive Multi-Edge Docking**: Sockets dynamically dock to top, bottom, left, or right edges based on relative node displacement to eliminate awkward diagonal wires.
+  - **Co-Edge Pin Separation**: Automatically spaces multiple pins sharing the same edge to prevent stacking or overlap.
+  - **Smooth $C^\infty$ Bezier Cable Routing**: Tangent-aligned physical cable curves with clamped tension (zero pretzel knots) and inter-row channel routing.
+  - Bottom-left circular `+` button opening a glassmorphic drop-up catalog with auto-arrange tools.
+  - Hardware Tier Environment Simulator (`⚡ Budget PC`, `⚖️ Mid-Tier PC`, `🚀 High-Tier Rig`) in the preview ribbon with adaptive denoise recommendations.
+- **Real-Time Visuals & Meters**:
+  - Filter-interactive RTA spectrum analyzer integrated into the Graphic EQ canvas responding directly to EQ boosts/cuts.
   - Responsive Input & Output VU / Peak meters.
-  - Compressor gain-reduction meter.
+  - Compressor gain-reduction & makeup meters.
   - Per-node processing latency telemetry (in microseconds/milliseconds).
 - **Virtual Audio Device**:
   - Bundled automated setup for Windows virtual audio routing (e.g. VB-Audio Cable silent provisioning).
@@ -66,18 +76,18 @@ ResonantAudio was born out of frustration with the current state of consumer and
 ## 🏗️ Architecture At A Glance
 
 ```
- [Hardware Mic]
-        │
-        ▼ (WASAPI / PortAudio)
- [Audio I/O Callback]
-        │ (Lock-Free SPSC Ring Buffer)
-        ▼
+ [Hardware Mic]                 [ANC Reference Mic]
+        │                                │
+        ▼ (WASAPI / PortAudio)           ▼ (WASAPI / PortAudio)
+ [Audio I/O Callback]            [ANC Aux I/O Callback]
+        │ (Lock-Free SPSC)               │ (Lock-Free SPSC)
+        ▼                                ▼
  [DSP Pipeline Worker] ─── (Telemetry & FFT) ───► [Dear PyGui GUI Thread]
         │                                                │
    [Reorderable Nodes]                               [RTA Curve & Sliders]
    ┌─────────────────────────────────────────────────────┐
-   │ Input Resample ──► Gate ──► AI Denoise ──► Limiter   │
-   │ ──► Compressor ──► High-Pass ──► Graphic EQ (Biquad)│
+   │ Input Resample ──► ANC Filter ──► Gate ──► Denoise │
+   │ ──► High-Pass ──► Compressor ──► EQ ──► Limiter     │
    └─────────────────────────────────────────────────────┘
         │ (Lock-Free SPSC Ring Buffer)
         ▼
@@ -91,8 +101,9 @@ ResonantAudio was born out of frustration with the current state of consumer and
 
 ## 📚 Project Documentation
 
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md): Concurrency model, ring buffers, node graph, and rendering architecture.
-- [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md): Mathematical formulations, algorithms, and parameters for all audio nodes.
+- [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md): Comprehensive UI/UX guide, node graph canvas, geometric sockets, adaptive edge docking, cable routing, EQ visualizer, and hardware tier simulator.
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md): Concurrency model, ring buffers, DAG microservices, audition matrix, and ANC topology.
+- [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md): Mathematical formulations, algorithms, and parameters for all audio nodes (including uniform vocal leveling and ANC subtraction).
 - [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md): Phased roadmap from milestone 1 (audio loopback) to full packaging.
 - [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md): Architecture mappings, crate choices (`cpal`, `rtrb`, `ort`, `egui`), and zero-allocation patterns.
 - [`AGENTS.md`](./AGENTS.md): Operational instructions and guidelines for AI coding agents.

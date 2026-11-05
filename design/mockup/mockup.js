@@ -1,0 +1,4561 @@
+// ResonantAudio Clean Mockup Controller
+// Centered popups with backdrop blur, state snapshotting, OK/Cancel rollback,
+// Basic & Advanced modes, User clarifications, and Overarching + Per-Node Presets.
+
+let currentNodeType = null;
+let currentConfigMode = 'basic'; // 'basic' | 'adv'
+let activeSnapshot = null;       // Snapshot of state when popup opens
+let tempState = null;            // Live working copy while popup is open
+
+// Single source of truth for node parameter states
+const nodeStates = {
+  input: { dev: 'Shure MV7', trim: 0.0, bypassed: false, dcBlock: true, phaseInvert: false },
+  anc_input: {
+    mode: 'basic',
+    dev: 'Realtek Audio (Rear Ambient Mic)',
+    trim: 0.0,
+    delayComp: 2.5,
+    phaseInvert: false,
+    bypassed: false
+  },
+  anc_filter: {
+    mode: 'basic',
+    strength: 85,
+    depthDb: -18.0,
+    phaseAlign: 0.0,
+    leakProtect: 45,
+    filterBand: 'Full Band (40 Hz - 8 kHz)',
+    filterOrder: '128 Taps (NLMS)',
+    muStep: 0.015,
+    bypassed: false
+  },
+  gate: {
+    mode: 'basic',
+    thresh: -42.0, closeThresh: -48.0,
+    attack: 2.0, hold: 60, release: 120, floor: -80,
+    detectMode: 'RMS',
+    bypassed: false
+  },
+  denoise: {
+    mode: 'basic',
+    model: 'RNNoise',
+    limit: 28,
+    quality: 'float32',
+    hopSize: '10 ms (480 spl)',
+    sampleLength: '5 seconds',
+    vadThresh: 0.50,
+    bypassed: false
+  },
+  hpf: {
+    mode: 'basic',
+    cutoff: 85, slope: '18 dB/oct', qFactor: 0.707,
+    bypassed: false
+  },
+  comp: {
+    mode: 'basic',
+    thresh: -20.0, ratio: 3.5, knee: 6.0,
+    attack: 12.0, release: 100, lookahead: 1.5, makeup: 4.0,
+    whisperBoost: 6.0, yellTame: 50, targetVol: 0.0,
+    bypassed: false
+  },
+  eq: {
+    mode: 'basic',
+    bandCount: 10,
+    frequencies: [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
+    gains: [-14.0, -8.0, -5.0, -6.0, -2.0, 1.0, 4.0, 6.0, 2.5, 0.0],
+    curveType: 'bezier',
+    lockHorizontal: true,
+    lockVertical: false,
+    outGain: 0.0,
+    bypassed: false
+  },
+  limiter: {
+    mode: 'basic',
+    ceiling: -1.0, release: 40, lookahead: 1.5, reactionMode: 'fast', truePeak: true,
+    bypassed: false
+  },
+  output: { dest: 'VB-Cable In', gain: 0.0, bypassed: false }
+};
+
+// Global Application Settings (Mode is Primary + Overarching Presets)
+let globalState = {
+  appMode: 'basic', // 'basic' | 'adv'
+  activeOverarching: 'close_balanced',
+  hardwareTier: 'high', // 'budget' | 'mid' | 'high'
+  mic: 'Shure MV7 (USB Audio Device)',
+  phones: 'Headphones (Sony INZONE H9)',
+  buffer: '128'
+};
+let globalSnapshot = null;
+let tempGlobalMode = 'basic';
+let tempGlobalOverarching = 'close_balanced';
+
+/* =========================================================================
+ * Presets Library (Per-Node and Overarching Pipeline)
+ * ========================================================================= */
+const nodePresets = {
+  anc_input: {
+    rear_desk: { label: 'Rear Desk Mic (Facing Fans & Keyboard)', values: { dev: 'Realtek Audio (Rear Ambient Mic)', trim: 0.0, delayComp: 2.5, phaseInvert: false } },
+    headset_back: { label: 'Headset Rear Capsule (Ambient Ear-Cup)', values: { dev: 'Headset Ambient Capsule', trim: -2.0, delayComp: 0.8, phaseInvert: false } },
+    webcam_room: { label: 'Webcam Mic (Room Ambient Sensor)', values: { dev: 'HD Webcam Mic (Room Sensor)', trim: 3.0, delayComp: 4.2, phaseInvert: false } }
+  },
+  anc_filter: {
+    fans_ac: { label: '🌀 PC Fans & Air Conditioner Hum', values: { strength: 90, depthDb: -22.0, phaseAlign: 0.2, leakProtect: 40, filterBand: 'Low-Mid (Fans/AC: 40 Hz - 2 kHz)' } },
+    keyboard_clatter: { label: '⌨️ Mechanical Keyboard & Mouse Clatter', values: { strength: 75, depthDb: -16.0, phaseAlign: -0.5, leakProtect: 55, filterBand: 'Mid-High (Keyboard/Clicks: 500 Hz - 6 kHz)' } },
+    street_traffic: { label: '🚗 Window Traffic & Street Rumble', values: { strength: 85, depthDb: -20.0, phaseAlign: 1.0, leakProtect: 35, filterBand: 'Low Rumble (Traffic & Sub-bass: 30 Hz - 800 Hz)' } },
+    balanced_office: { label: '🏢 Balanced Room Subtraction', values: { strength: 80, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 50, filterBand: 'Full Band (40 Hz - 8 kHz)' } }
+  },
+  gate: {
+    close_quiet: { label: 'Mic Closer to Face · Quiet Room', values: { thresh: -42, closeThresh: -48, attack: 2.0, hold: 60, release: 120, floor: -75 } },
+    close_noisy: { label: 'Mic Closer to Face · Mechanical Keyboard & Fans', values: { thresh: -36, closeThresh: -44, attack: 1.5, hold: 40, release: 90, floor: -85 } },
+    close_construction: { label: 'Mic Closer to Face · Construction Behind Window', values: { thresh: -32, closeThresh: -40, attack: 1.5, hold: 30, release: 75, floor: -90 } },
+    far_quiet: { label: 'Mic Further from Face (30–50 cm) · Quiet Room', values: { thresh: -48, closeThresh: -54, attack: 2.0, hold: 80, release: 140, floor: -65 } },
+    far_noisy: { label: 'Mic Further from Face (30–50 cm) · Noisy Room', values: { thresh: -40, closeThresh: -48, attack: 1.8, hold: 60, release: 100, floor: -80 } }
+  },
+  denoise: {
+    quiet: { label: 'Quiet Room · Subtle Ambient Floor', values: { model: 'RNNoise', limit: 18 } },
+    fans_keyboard: { label: 'Mechanical Keyboard & PC Fan Hum', values: { model: 'RNNoise', limit: 30 } },
+    construction: { label: 'Construction Behind Closed Window', values: { model: 'DeepFilterNet', limit: 42 } },
+    traffic: { label: 'City Traffic Outside Window', values: { model: 'DeepFilterNet', limit: 48 } },
+    bypass: { label: 'Zero Noise Removal (Studio Treated / Raw)', values: { model: 'Off', limit: 0 } }
+  },
+  hpf: {
+    close: { label: 'Mic Closer to Face · Proximity De-Boom (85 Hz, 18 dB/oct)', values: { cutoff: 85, slope: '18 dB/oct' } },
+    far: { label: 'Mic Further from Face · Natural Body (65 Hz, 12 dB/oct)', values: { cutoff: 65, slope: '12 dB/oct' } },
+    heavy_desk: { label: 'Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)', values: { cutoff: 110, slope: '24 dB/oct' } }
+  },
+  comp: {
+    uniform: {
+      label: '🎙️ Uniform Vocal · Boost Whispers & Cap Yells',
+      values: { thresh: -28.0, ratio: 5.0, knee: 8.0, attack: 8.0, release: 90, makeup: 7.0, whisperBoost: 8.5, yellTame: 70, targetVol: 0.0 }
+    },
+    whispers: {
+      label: '🌙 Boost Whispers · Late Night & Quiet Speech',
+      values: { thresh: -32.0, ratio: 3.5, knee: 10.0, attack: 12.0, release: 110, makeup: 8.5, whisperBoost: 11.0, yellTame: 35, targetVol: 0.0 }
+    },
+    yells: {
+      label: '🛡️ Limit Yells · Rage Screams & Laugh Tamer',
+      values: { thresh: -16.0, ratio: 8.0, knee: 4.0, attack: 4.0, release: 65, makeup: 2.5, whisperBoost: 2.0, yellTame: 90, targetVol: 0.0 }
+    },
+    balanced: {
+      label: '⚖️ Balanced Streamer · Natural Speaking Dynamics',
+      values: { thresh: -20.0, ratio: 3.5, knee: 6.0, attack: 14.0, release: 100, makeup: 4.0, whisperBoost: 5.0, yellTame: 50, targetVol: 0.0 }
+    },
+    broadcast: {
+      label: '📻 Pro Broadcast Radio · Tight FM Presence',
+      values: { thresh: -22.0, ratio: 4.2, knee: 8.0, attack: 12.0, release: 105, makeup: 5.5, whisperBoost: 6.5, yellTame: 60, targetVol: 0.0 }
+    },
+    gentle: {
+      label: '🍃 Gentle Natural Voice · Minimal Leveling',
+      values: { thresh: -14.0, ratio: 2.2, knee: 6.0, attack: 22.0, release: 130, makeup: 1.5, whisperBoost: 2.0, yellTame: 20, targetVol: 0.0 }
+    }
+  },
+  eq: {
+    close: {
+      label: 'Mic Closer to Face · De-Mud & Crisp Presence',
+      values: { gains: [-14.0, -8.0, -5.0, -6.0, -2.0, 1.0, 4.0, 6.0, 2.5, 0.0] }
+    },
+    far: {
+      label: 'Mic Further Away (30–50 cm) · Body Restoration',
+      values: { gains: [-6.0, 0.0, 5.5, 4.0, -5.0, -2.0, 3.0, 6.0, 2.0, -3.0] }
+    },
+    broadcast: {
+      label: 'Pro Broadcast Radio · Chest Warmth & Sheen',
+      values: { gains: [-12.0, -6.0, 4.5, -4.5, -2.5, 0.0, 3.5, 6.0, 3.0, -1.0] }
+    },
+    clarity: {
+      label: 'Podcast Vocal Clarity · De-Ess & Anti-Boxiness',
+      values: { gains: [-12.0, -6.0, -3.0, -5.0, -2.5, 1.5, 4.5, 6.0, -3.5, 2.0] }
+    },
+    bright: {
+      label: 'Bright Speech · Intelligibility & Consonants',
+      values: { gains: [-12.0, -6.0, -2.0, -4.0, -1.5, 2.0, 5.0, 6.5, 4.0, 1.0] }
+    },
+    warm: {
+      label: 'Warm & Rich Vocal · Intimate Podcast Host',
+      values: { gains: [-10.0, -3.0, 5.0, -2.0, -3.0, 0.0, 2.5, 4.0, 1.5, -2.0] }
+    },
+    flat: {
+      label: 'Reset Flat (0.0 dB all bands)',
+      values: { gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+    }
+  },
+  limiter: {
+    gamer_scream: {
+      label: '🎮 Gamer Scream Shield (-1.0 dBFS · Fast Lookahead)',
+      values: { ceiling: -1.0, release: 35, lookahead: 1.5, reactionMode: 'fast', truePeak: true }
+    },
+    headphone_safe: {
+      label: '🎧 Headphone / IEM Ear Guard (-2.5 dBFS · Ultra-Safe)',
+      values: { ceiling: -2.5, release: 45, lookahead: 2.0, reactionMode: 'fast', truePeak: true }
+    },
+    broadcast_master: {
+      label: '📻 Uniform Broadcast Master (-0.5 dBFS · Transparent)',
+      values: { ceiling: -0.5, release: 75, lookahead: 1.5, reactionMode: 'smooth', truePeak: true }
+    },
+    loud_max: {
+      label: '⚡ Maximum Digital Loudness (0.0 dBFS · True Peak)',
+      values: { ceiling: 0.0, release: 40, lookahead: 1.0, reactionMode: 'fast', truePeak: true }
+    }
+  },
+  input: {
+    close: { label: 'Mic Closer (0.0 dB Normal Trim)', values: { trim: 0.0 } },
+    far: { label: 'Mic Further (+5.0 dB Digital Boost)', values: { trim: 5.0 } }
+  },
+  output: {
+    standard: { label: 'Standard Master (0.0 dB)', values: { gain: 0.0 } },
+    boost: { label: 'Stream Master Boost (+2.0 dB)', values: { gain: 2.0 } }
+  }
+};
+
+const overarchingPresets = {
+  close_balanced: {
+    label: 'Mic Close · Balanced',
+    summary: 'Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF & -6 dB @ 250 Hz mud scoop), sets Gate threshold to -40 dB, applies RNNoise (28 dB limit), gentle 3.2:1 compression, and +6.0 dB intelligibility boost at 4 kHz.',
+    apply: () => {
+      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct';
+      nodeStates.gate.thresh = -40; nodeStates.gate.closeThresh = -46; nodeStates.gate.floor = -75;
+      nodeStates.denoise.model = 'RNNoise'; nodeStates.denoise.limit = 28;
+      nodeStates.comp.thresh = -18; nodeStates.comp.ratio = 3.2; nodeStates.comp.makeup = 3.5;
+      nodeStates.comp.whisperBoost = 5.0; nodeStates.comp.yellTame = 50; nodeStates.comp.targetVol = 0.0;
+      nodeStates.eq.bandCount = 10;
+      nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+      nodeStates.eq.gains = [-14.0, -8.0, -5.0, -6.0, -2.0, 1.0, 4.0, 6.0, 2.5, 0.0];
+      nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.release = 35; nodeStates.limiter.reactionMode = 'fast';
+      nodeStates.input.trim = 0.0;
+    }
+  },
+  close_noisy: {
+    label: 'Mic Close · Noisy Room / Keyboard',
+    summary: 'For close mic speech near mechanical keyboards, mouse clicks, or heavy fan noise. Fast-chatter Gate (-36 dB), RNNoise at 35 dB suppression limit, punchy 3.5:1 compression, and de-mudded EQ with keyboard click roll-off.',
+    apply: () => {
+      nodeStates.hpf.cutoff = 90; nodeStates.hpf.slope = '18 dB/oct';
+      nodeStates.gate.thresh = -36; nodeStates.gate.closeThresh = -44; nodeStates.gate.floor = -85;
+      nodeStates.denoise.model = 'RNNoise'; nodeStates.denoise.limit = 35;
+      nodeStates.comp.thresh = -20; nodeStates.comp.ratio = 3.5; nodeStates.comp.makeup = 4.0;
+      nodeStates.comp.whisperBoost = 5.5; nodeStates.comp.yellTame = 60; nodeStates.comp.targetVol = 0.0;
+      nodeStates.eq.bandCount = 10;
+      nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+      nodeStates.eq.gains = [-14.0, -8.0, -5.5, -6.0, -3.0, 1.0, 4.5, 6.0, 1.5, -2.0];
+      nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.release = 35; nodeStates.limiter.reactionMode = 'fast';
+      nodeStates.input.trim = 0.0;
+    }
+  },
+  close_construction: {
+    label: 'Mic Close · Construction Outside',
+    summary: 'Heavy environmental disturbance. DeepFilterNet AI Studio denoiser (44 dB limit) removes drills and street rumbles, 100 Hz HPF brickwall roll-off, tight gate floor (-90 dB), and aggressive -15 dB sub-rumble EQ filtration.',
+    apply: () => {
+      nodeStates.hpf.cutoff = 100; nodeStates.hpf.slope = '24 dB/oct';
+      nodeStates.gate.thresh = -34; nodeStates.gate.closeThresh = -42; nodeStates.gate.floor = -90;
+      nodeStates.denoise.model = 'DeepFilterNet'; nodeStates.denoise.limit = 44;
+      nodeStates.comp.thresh = -19; nodeStates.comp.ratio = 3.8; nodeStates.comp.makeup = 4.0;
+      nodeStates.comp.whisperBoost = 6.0; nodeStates.comp.yellTame = 65; nodeStates.comp.targetVol = 0.0;
+      nodeStates.eq.bandCount = 10;
+      nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+      nodeStates.eq.gains = [-15.0, -10.0, -6.0, -5.5, -2.5, 0.5, 4.0, 6.0, 2.0, -3.0];
+      nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.release = 35; nodeStates.limiter.reactionMode = 'fast';
+      nodeStates.input.trim = 0.0;
+    }
+  },
+  far_quiet: {
+    label: 'Mic Further (30–50cm) · Quiet Room',
+    summary: 'For desk stand mics placed 30–50 cm away in a quiet room. Adds +5.0 dB digital preamp lift, sensitive -48 dB Gate, gentle 65 Hz HPF to preserve chest tone, makeup leveling (+6.5 dB), and restorative EQ (+5.5 dB chest warmth, -5.0 dB room boxiness scoop, +6.0 dB clarity).',
+    apply: () => {
+      nodeStates.input.trim = 5.0;
+      nodeStates.hpf.cutoff = 65; nodeStates.hpf.slope = '12 dB/oct';
+      nodeStates.gate.thresh = -48; nodeStates.gate.closeThresh = -54; nodeStates.gate.floor = -65;
+      nodeStates.denoise.model = 'RNNoise'; nodeStates.denoise.limit = 22;
+      nodeStates.comp.thresh = -26; nodeStates.comp.ratio = 4.5; nodeStates.comp.makeup = 6.5;
+      nodeStates.comp.whisperBoost = 8.0; nodeStates.comp.yellTame = 55; nodeStates.comp.targetVol = 0.0;
+      nodeStates.eq.bandCount = 10;
+      nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+      nodeStates.eq.gains = [-6.0, 0.0, 5.5, 4.0, -5.0, -2.0, 3.0, 6.0, 2.0, -3.0];
+      nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.release = 50; nodeStates.limiter.reactionMode = 'smooth';
+    }
+  },
+  far_noisy: {
+    label: 'Mic Further (30–50cm) · Noisy / Traffic',
+    summary: 'For desk mics further away in rooms with street traffic or air conditioning. Balances high digital lift (+4.5 dB) with DeepFilterNet noise removal (40 dB), tighter gate hysteresis, distance warmth compensation, and aggressive room echo cuts.',
+    apply: () => {
+      nodeStates.input.trim = 4.5;
+      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct';
+      nodeStates.gate.thresh = -42; nodeStates.gate.closeThresh = -50; nodeStates.gate.floor = -80;
+      nodeStates.denoise.model = 'DeepFilterNet'; nodeStates.denoise.limit = 40;
+      nodeStates.comp.thresh = -24; nodeStates.comp.ratio = 4.0; nodeStates.comp.makeup = 5.5;
+      nodeStates.comp.whisperBoost = 7.5; nodeStates.comp.yellTame = 60; nodeStates.comp.targetVol = 0.0;
+      nodeStates.eq.bandCount = 10;
+      nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+      nodeStates.eq.gains = [-8.0, -2.0, 5.0, 3.5, -5.5, -2.5, 3.5, 6.0, 1.5, -4.0];
+      nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.release = 50; nodeStates.limiter.reactionMode = 'smooth';
+    }
+  },
+  broadcast_pro: {
+    label: 'Pro Broadcast Studio',
+    summary: 'Pristine broadcast radio tone. Gentle 75 Hz Butterworth HPF, transparent RNNoise floor, 4:1 soft-knee broadcast compression, screaming protection (-1.0 dBFS), and classic broadcast EQ (+4.5 dB chest warmth, -4.5 dB proximity scoop, +6.0 dB presence, +3.0 dB air sheen).',
+    apply: () => {
+      nodeStates.hpf.cutoff = 75; nodeStates.hpf.slope = '12 dB/oct';
+      nodeStates.gate.thresh = -44; nodeStates.gate.closeThresh = -50; nodeStates.gate.floor = -70;
+      nodeStates.denoise.model = 'RNNoise'; nodeStates.denoise.limit = 24;
+      nodeStates.comp.thresh = -22; nodeStates.comp.ratio = 4.0; nodeStates.comp.makeup = 5.0; nodeStates.comp.knee = 8.0;
+      nodeStates.comp.whisperBoost = 6.5; nodeStates.comp.yellTame = 55; nodeStates.comp.targetVol = 0.0;
+      nodeStates.eq.bandCount = 10;
+      nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+      nodeStates.eq.gains = [-12.0, -6.0, 4.5, -4.5, -2.5, 0.0, 3.5, 6.0, 3.0, -1.0];
+      nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.release = 75; nodeStates.limiter.reactionMode = 'smooth';
+      nodeStates.input.trim = 0.0;
+    }
+  }
+};
+
+// User Clarifications & Explanations Dictionary
+const paramClarifications = {
+  anc_input_dev: {
+    title: 'ANC Reference Microphone',
+    desc: 'Selects the auxiliary hardware microphone directed away from the speaker to sample ambient room noise.',
+    higher: 'Pointing away from mouth prevents your voice from being cancelled by the subtraction engine.',
+    lower: 'Must be on low-jitter audio drivers to prevent timing drift.',
+    suggestions: 'Rear-facing mic capsule, webcam mic pointing into room, or desk room sensor.'
+  },
+  anc_input_trim: {
+    title: 'Ambient Gain Trim',
+    desc: 'Calibrates the input amplitude of the room noise reference to match room acoustic levels on the main mic.',
+    higher: 'Amplifies weak room sensor microphones.',
+    lower: 'Prevents clipping on loud background clatter.',
+    suggestions: 'Calibrate so ambient noise matches main microphone room level.'
+  },
+  anc_input_delay: {
+    title: 'Physical Distance Delay Compensation',
+    desc: 'Compensates for the sound wave arrival time difference between the mouth mic and ambient noise mic.',
+    higher: 'Sound travels at ~343 m/s (~1 ms per 34 cm). Match the physical distance between your two microphones.',
+    lower: 'Accurate time alignment is mandatory for constructive destructive interference.',
+    suggestions: 'Headset rear capsule: 0.5–1.0 ms | Desk mic to room mic: 2.0–5.0 ms'
+  },
+  anc_filter_strength: {
+    title: 'ANC Cancellation Depth',
+    desc: 'Controls how aggressively the ambient microphone signal is subtracted from the primary vocal stream.',
+    higher: 'Higher depths eliminate louder background hums, but require accurate phase alignment to prevent hollow acoustic artifacts.',
+    lower: 'Subtle depths preserve 100% natural vocal body while gently attenuating steady room drones.',
+    suggestions: 'General streaming: 75–85% (-16 to -20 dB) | Heavy AC/Fans: 90–95%'
+  },
+  anc_filter_phase: {
+    title: 'Fine Phase Alignment',
+    desc: 'Fine-tunes phase offset to achieve exact 180° inverted destructive wave cancellation at the subtraction junction.',
+    higher: 'Adjust until ambient noise nulls out completely on the audition monitor.',
+    lower: 'Misalignment causes comb filtering or incomplete cancellation.',
+    suggestions: 'Listen via Audition monitor while adjusting to find the acoustic null point.'
+  },
+  anc_filter_leak: {
+    title: 'Voice Bleed Protection',
+    desc: 'Prevents the ANC filter from subtracting speech if your voice faintly bleeds into the ambient reference mic.',
+    higher: 'Protects voice warmth and fullness; pauses subtraction when voice energy is detected in the reference.',
+    lower: 'Maximum noise cancellation, but may slightly thin voice if room mic is close to mouth.',
+    suggestions: 'Recommended: 45–60% for desk mics, 35–45% for rear headset capsules.'
+  },
+  gate_thresh: {
+    title: 'Open Threshold',
+    desc: 'The volume level required to open the gate and let your voice through.',
+    higher: 'Gate stays closed more aggressively; only loud speech opens it. May cut off quiet words.',
+    lower: 'Gate opens easily for quiet whispers, but may leak background keyboard clicks or fan hum.',
+    suggestions: 'Default: -42 dB | Quiet room: -48 dB | Loud keyboard: -36 dB'
+  },
+  gate_close_thresh: {
+    title: 'Close Threshold (Hysteresis)',
+    desc: 'The level below which the gate closes. Setting this lower than the Open Threshold prevents rapid stuttering on trailing words.',
+    higher: 'Closes earlier, closer to opening level. Can cause chatter or fluttering on trailing syllables.',
+    lower: 'Allows natural speech decay before shutting, ensuring smooth sentences.',
+    suggestions: 'Keep 4 to 8 dB below Open Threshold (Default: -48 dB)'
+  },
+  gate_attack: {
+    title: 'Attack Time',
+    desc: 'How quickly the gate transitions from muted to fully open once voice is detected.',
+    higher: 'Gate opens slowly; initial consonants like "P", "T", or "K" may sound clipped or muffled.',
+    lower: 'Instantaneous opening. Voice starts cleanly without swallowing your first syllable.',
+    suggestions: 'Standard vocal: 1.0 – 2.5 ms (Default: 2.0 ms)'
+  },
+  gate_hold: {
+    title: 'Hold Time',
+    desc: 'How long the gate waits before beginning to close after speech drops below the threshold.',
+    higher: 'Keeps gate open during brief natural pauses between words, eliminating choppy speech.',
+    lower: 'Gate begins closing immediately when you pause, risking premature sentence cutoffs.',
+    suggestions: 'Conversational speech: 40 – 80 ms (Default: 60 ms)'
+  },
+  gate_release: {
+    title: 'Release Time',
+    desc: 'How long the gate takes to smoothly fade to silence after the hold period expires.',
+    higher: 'Smooth, natural decay. Prevents abrupt sentence cutoffs.',
+    lower: 'Snaps shut quickly. Eliminates background room noise, but can sound unnatural.',
+    suggestions: 'Conversational speech: 100 – 150 ms (Default: 120 ms)'
+  },
+  gate_floor: {
+    title: 'Floor Attenuation',
+    desc: 'How much the audio is muted when the gate is closed.',
+    higher: 'Leaves subtle natural room tone (e.g. -40 dB) instead of total dead air.',
+    lower: 'Total silence (-80 dB to -96 dB); completely silences room hum between words.',
+    suggestions: 'Full silence: -80 dB | Broadcast natural room presence: -60 dB'
+  },
+
+  comp_thresh: {
+    title: 'Compression Threshold',
+    desc: 'The level above which volume taming begins. Peaks louder than this threshold get squashed.',
+    higher: 'Only extreme shouts and sudden loud laughter get compressed; normal dialogue remains untouched.',
+    lower: 'Compresses continuously on almost every word; creates a tight, highly squashed broadcast vocal consistency.',
+    suggestions: 'Standard vocal: -18 dB to -22 dB (Default: -20 dB)'
+  },
+  comp_ratio: {
+    title: 'Compression Ratio',
+    desc: 'How aggressively loud peaks are turned down once they cross the threshold.',
+    higher: 'Heavy leveling (e.g. 6:1 to 10:1); locks volume strictly in place like an FM radio host.',
+    lower: 'Gentle, transparent leveling (e.g. 2:1 to 3:1); preserves natural voice dynamic expression.',
+    suggestions: 'Streaming/Gaming vocal: 3:1 to 4:1 (Default: 3.5:1)'
+  },
+  comp_knee: {
+    title: 'Soft Knee Width',
+    desc: 'Curves the transition into compression around the threshold, making onset smoother and less noticeable.',
+    higher: 'Gradual, silky transition; virtually inaudible compression even at higher ratios.',
+    lower: 'Hard knee (0 dB); sudden abrupt clamp at exact threshold, punchy but more noticeable.',
+    suggestions: 'Smooth vocals: 4 – 8 dB (Default: 6 dB)'
+  },
+  comp_attack: {
+    title: 'Compressor Attack',
+    desc: 'How quickly the compressor clamps down on sudden loud vocal peaks.',
+    higher: 'Lets initial vocal transient punch slip through before clamping down, giving speech presence.',
+    lower: 'Clamps down instantly on every syllable peak; smoother, but can sound slightly flat if set too fast.',
+    suggestions: 'Spoken dialogue: 10 – 25 ms (Default: 15 ms)'
+  },
+  comp_release: {
+    title: 'Compressor Release',
+    desc: 'How fast volume returns to normal after a loud peak subsides.',
+    higher: 'Smooth, sustained volume control; prevents audible "pumping" volume surges.',
+    lower: 'Quick volume recovery; can make quiet details pop, but rapid volume breathing artifacts can occur.',
+    suggestions: 'Vocal natural release: 80 – 140 ms (Default: 100 ms)'
+  },
+  comp_makeup: {
+    title: 'Makeup Gain',
+    desc: 'Output volume boost to compensate for gain lost during peak compression.',
+    higher: 'Brings overall vocal loudness up significantly in Discord/OBS/stream without clipping.',
+    lower: 'Maintains original vocal loudness levels.',
+    suggestions: 'Typical compensation: +3.0 to +5.0 dB (Default: +4.0 dB)'
+  },
+  comp_whisper_boost: {
+    title: 'Boost Whispers (Quiet Speech Lift)',
+    desc: 'Amplifies soft whispers and quiet dialogue up into the clear target volume window.',
+    higher: 'Lifts faint whispers, breathy syllables, and distant speech up to clear speaking volume.',
+    lower: 'Leaves soft speech at its natural low volume.',
+    suggestions: 'Conversational streaming: +5.0 to +7.0 dB | Late night whispers: +9.0 to +11.0 dB'
+  },
+  comp_yell_tame: {
+    title: 'Limit Yells & Screams (Ear Saver)',
+    desc: 'Clamps down heavily on sudden screams, loud laughter, and shout spikes so they never blast listeners.',
+    higher: 'Aggressive clamp (6:1 to 10:1 ratio); yelling stays at conversational volume.',
+    lower: 'Natural dynamics (2:1 to 3:1 ratio); preserves louder expressive bursts.',
+    suggestions: 'Gamer screaming / rage laughs: 70% to 90% | Natural dialogue: 40% to 50%'
+  },
+  comp_target_vol: {
+    title: 'Target Output Volume (Uniform Level)',
+    desc: 'Sets the final listening volume of your leveled voice. All whispers and screams are normalized around this loudness.',
+    higher: 'Louder overall stream volume (+3.0 to +6.0 dB) for noisy platforms or quiet microphones.',
+    lower: 'Comfortable softer listening volume (-3.0 to -6.0 dB) for intimate late-night chat.',
+    suggestions: 'Discord / Twitch standard: 0.0 dB | YouTube / Broadcast loud: +3.0 dB'
+  },
+
+  hpf_cutoff: {
+    title: 'Cutoff Frequency',
+    desc: 'Eliminates sub-audible low rumble, mechanical desk bumps, and plosive wind ("P", "B" pops) below this frequency.',
+    higher: 'Thins out the low-end; helps boomy microphones, but values above 120 Hz will make male voices sound tinny.',
+    lower: 'Preserves full chest resonance and warm bass, but allows desk vibrations and AC hum through.',
+    suggestions: 'Male voices: 70 – 85 Hz | Female voices: 80 – 100 Hz | Desk boom: 90 Hz'
+  },
+  hpf_slope: {
+    title: 'Filter Slope Order',
+    desc: 'How steep the low-cut frequency roll-off curve is.',
+    higher: '24 dB/oct (4th order); brickwall steep attenuation for heavy desk vibrations or cheap boom arms.',
+    lower: '12 dB/oct (2nd order); smooth, musical, natural low-end taper.',
+    suggestions: 'Standard broadcast voice: 12 dB/oct (Default)'
+  },
+  hpf_q: {
+    title: 'Resonance / Q-Factor',
+    desc: 'Damping behavior at the cutoff point. Butterworth response is Q=0.707 (maximally flat passband).',
+    higher: 'Adds a resonant bass bump right above the cutoff frequency, giving an artificial bass punch.',
+    lower: 'Gentler, more gradual roll-off without any resonance peak.',
+    suggestions: 'Butterworth neutral: 0.707 (Default)'
+  },
+
+  denoise_model: {
+    title: 'AI Suppression Engine',
+    desc: 'Selects the deep neural network architecture responsible for filtering speech from background noise.',
+    higher: 'DeepFilterNet: Studio full-band 48 kHz model; removes complex, irregular sounds, but uses moderate CPU.',
+    lower: 'RNNoise: Lightweight hybrid GRU network; negligible CPU impact (<1%), rock-solid for competitive gaming.',
+    suggestions: 'Competitive gaming: RNNoise | Studio / Podcasting: DeepFilterNet'
+  },
+  denoise_limit: {
+    title: 'Suppression Limit',
+    desc: 'The maximum amount of noise attenuation the AI is allowed to apply in decibels.',
+    higher: 'Aggressive background elimination; cuts out loud vacuum cleaners or lawnmowers, but can introduce subtle robotic timbre.',
+    lower: 'Gentle, transparent noise reduction; preserves 100% natural vocal timbre without artifacts.',
+    suggestions: 'Normal room: 20 – 30 dB | Noisy environment: 35 – 45 dB (Default: 30 dB)'
+  },
+  denoise_quality: {
+    title: 'Inference Precision',
+    desc: 'Mathematical precision of neural model weights (Float32 vs Int8 quantized).',
+    higher: 'Float32: Maximum acoustic fidelity and timbre preservation, standard CPU usage.',
+    lower: 'Int8 Quantized: Cuts CPU usage by ~40% via SIMD vectorization, with negligible loss in speech quality.',
+    suggestions: 'Float32 on modern CPUs; Int8 for ultra-low latency or laptops'
+  },
+  denoise_hop: {
+    title: 'Inference Frame Hop Size',
+    desc: 'The audio chunk size processed per neural inference step.',
+    higher: '20 ms (960 samples): Lower CPU overhead, but adds 20ms of audio latency.',
+    lower: '10 ms (480 samples): Ultra-low processing latency (~10ms), standard for real-time gaming.',
+    suggestions: 'Real-time gaming & streaming: 10 ms (Default)'
+  },
+  denoise_sample_len: {
+    title: 'Noise Calibration Buffer',
+    desc: 'Duration of ambient room room silence gathered when pressing "Sample Room Noise".',
+    higher: 'Longer sample (10s) builds a highly detailed steady-state noise profile of air conditioners and fans.',
+    lower: 'Short sample (2s) quick calibration.',
+    suggestions: 'Standard room profile: 5 seconds'
+  },
+  denoise_vad: {
+    title: 'VAD Speech Probability',
+    desc: 'Voice Activity Detection confidence threshold required before unmuting voice bands.',
+    higher: 'Requires high speech confidence; keeps background noise completely locked out.',
+    lower: 'Sensitive to very quiet speech, but soft coughs or throat clears might be classified as speech.',
+    suggestions: 'Balanced: 0.50 (Default)'
+  },
+
+  lim_ceiling: {
+    title: 'Brickwall Ceiling',
+    desc: 'The absolute maximum digital volume peak that will ever be output to the virtual device.',
+    higher: '0.0 dBFS; maximum digital loudness, but risks inter-sample distortion in lossy encoders like Discord Opus.',
+    lower: 'Leaves safety headroom (-1.0 dBFS) so unexpected screams or laugh bursts never clip downstream.',
+    suggestions: 'Broadcast safety standard: -0.5 dBFS to -1.0 dBFS'
+  },
+  lim_release: {
+    title: 'Limiter Release Time',
+    desc: 'How quickly the limiter releases attenuation after an extreme peak occurs.',
+    higher: 'Smooth recovery, prevents distortion on prolonged loud yells.',
+    lower: 'Returns to normal conversation volume rapidly after a sudden clap or bump.',
+    suggestions: 'Safe voice limit: 40 – 70 ms (Default: 50 ms)'
+  },
+  lim_reaction: {
+    title: 'Scream Clamp Reaction Speed',
+    desc: 'How quickly the brickwall limiter releases attenuation after clamping an extreme screaming spike.',
+    higher: 'Smooth voice decay (75 ms); broadcast standard, avoids abrupt volume dips.',
+    lower: 'Fast instantaneous recovery (35 ms); ideal for high-intensity gaming with rapid shout bursts.',
+    suggestions: 'Gaming / Screaming: Fast | Podcast / Dialogue: Smooth'
+  },
+  lim_lookahead: {
+    title: 'Lookahead Buffer',
+    desc: 'Pre-analyzes audio a few milliseconds ahead so the limiter can start clamping before a sharp peak strikes.',
+    higher: 'Guarantees zero transient clip distortion, but introduces an extra 2–3 ms of headphone monitoring latency.',
+    lower: 'Minimum possible latency (1.0 ms), but ultra-fast transients might graze the ceiling.',
+    suggestions: 'Balanced: 1.5 ms (Default)'
+  },
+
+  eq_faders: {
+    title: 'Graphic EQ Peaking Bands',
+    desc: 'Adjusts tonal balance across the frequency spectrum. Boosts enhance presence or warmth; cuts remove muddiness or harshness.',
+    higher: 'Boost (+dB); adds energy at that frequency (e.g. +3 dB at 4 kHz adds crisp vocal presence).',
+    lower: 'Cut (-dB); attenuates boxiness (e.g. -2 dB at 250–500 Hz cleans up muddy room reflections).',
+    suggestions: 'Rule of thumb: Cut narrow boxy mud first, boost broad presence gently (+1 to +3 dB).'
+  },
+
+  io_gain: {
+    title: 'Signal Trim / Master Gain',
+    desc: 'Digital volume adjustment applied at the start or end of the processing chain.',
+    higher: 'Lifts a naturally quiet microphone before processing.',
+    lower: 'Reduces digital level if the hardware microphone preamp is coming in too hot.',
+    suggestions: 'Aim for raw microphone dialogue to sit around -18 to -12 dBFS (Default: 0.0 dB)'
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  initWindowResizer();
+  initNodePositions();
+  initNodeDragging();
+  initPinWiring();
+  drawWires();
+  window.addEventListener('resize', drawWires);
+  document.getElementById('canvas-bg').addEventListener('scroll', drawWires);
+
+  updateTopBarModeDisplay();
+  updateTopBarPresetDisplay();
+  setHardwareTier(globalState.hardwareTier || 'high');
+  renderDropupMenu();
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      cancelClickConnect();
+      closeAddNodeDropup();
+      if (activeHelpPopover) closeHelp();
+      else {
+        cancelNodePopup();
+        cancelGlobalPopup();
+      }
+    }
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (activeHelpPopover && !activeHelpPopover.contains(e.target) && !e.target.classList.contains('help-btn')) {
+      closeHelp();
+    }
+    const dropupWrapper = document.getElementById('add-node-wrapper');
+    if (dropupWrapper && !dropupWrapper.contains(e.target)) {
+      closeAddNodeDropup();
+    }
+    if (activeConnectingPin && !e.target.closest('.pin')) {
+      cancelClickConnect();
+    }
+  });
+});
+
+/* =========================================================================
+ * 0. Desktop Window Resizing Controller (Edges & Corners)
+ * Starting: 1200x800 | Min: 720x480 | Max: 1600x900
+ * ========================================================================= */
+const WIN_BOUNDS = {
+  MIN_W: 720,
+  MAX_W: 1600,
+  MIN_H: 480,
+  MAX_H: 900,
+  DEFAULT_W: 1200,
+  DEFAULT_H: 800
+};
+
+let currentWinWidth = WIN_BOUNDS.DEFAULT_W;
+let currentWinHeight = WIN_BOUNDS.DEFAULT_H;
+
+function initWindowResizer() {
+  const appWindow = document.getElementById('app-window');
+  if (!appWindow) return;
+
+  const handles = document.querySelectorAll('.resize-handle');
+  handles.forEach((handle) => {
+    handle.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const dir = handle.dataset.dir;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startW = appWindow.offsetWidth;
+      const startH = appWindow.offsetHeight;
+
+      appWindow.classList.add('is-resizing');
+      document.body.style.userSelect = 'none';
+
+      const cursorMap = {
+        t: 'ns-resize',
+        b: 'ns-resize',
+        l: 'ew-resize',
+        r: 'ew-resize',
+        tl: 'nwse-resize',
+        br: 'nwse-resize',
+        tr: 'nesw-resize',
+        bl: 'nesw-resize'
+      };
+      document.body.style.cursor = cursorMap[dir] || 'default';
+
+      function onMouseMove(moveEvent) {
+        const deltaX = moveEvent.clientX - startX;
+        const deltaY = moveEvent.clientY - startY;
+
+        let newW = startW;
+        let newH = startH;
+
+        if (dir.includes('r')) newW = startW + deltaX;
+        if (dir.includes('l')) newW = startW - deltaX;
+        if (dir.includes('b')) newH = startH + deltaY;
+        if (dir.includes('t')) newH = startH - deltaY;
+
+        newW = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(newW)));
+        newH = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(newH)));
+
+        currentWinWidth = newW;
+        currentWinHeight = newH;
+
+        appWindow.style.width = `${newW}px`;
+        appWindow.style.height = `${newH}px`;
+
+        updateDimensionDisplays(newW, newH);
+        appWindow.classList.toggle('is-compact', newW < 960 || newH < 580);
+        drawWires();
+      }
+
+      function onMouseUp() {
+        appWindow.classList.remove('is-resizing');
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+        drawWires();
+      }
+
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', onMouseUp);
+    });
+  });
+
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => {
+      drawWires();
+    });
+    ro.observe(appWindow);
+    const canvas = document.getElementById('canvas-bg');
+    if (canvas) ro.observe(canvas);
+  }
+
+  updateDimensionDisplays(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H);
+}
+
+function setWindowSize(w, h) {
+  const appWindow = document.getElementById('app-window');
+  if (!appWindow) return;
+
+  const clampedW = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(w)));
+  const clampedH = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(h)));
+
+  currentWinWidth = clampedW;
+  currentWinHeight = clampedH;
+
+  appWindow.style.width = `${clampedW}px`;
+  appWindow.style.height = `${clampedH}px`;
+
+  updateDimensionDisplays(clampedW, clampedH);
+  appWindow.classList.toggle('is-compact', clampedW < 960 || clampedH < 580);
+
+  setTimeout(drawWires, 30);
+}
+
+function toggleMaxWindow() {
+  if (currentWinWidth === WIN_BOUNDS.MAX_W && currentWinHeight === WIN_BOUNDS.MAX_H) {
+    setWindowSize(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H);
+  } else {
+    setWindowSize(WIN_BOUNDS.MAX_W, WIN_BOUNDS.MAX_H);
+  }
+}
+
+function updateDimensionDisplays(w, h) {
+  const ribbonBadge = document.getElementById('ribbon-dim-badge');
+  const winPill = document.getElementById('win-dim-pill');
+
+  let suffix = '';
+  if (w === WIN_BOUNDS.MIN_W && h === WIN_BOUNDS.MIN_H) suffix = ' (Min)';
+  else if (w === WIN_BOUNDS.MAX_W && h === WIN_BOUNDS.MAX_H) suffix = ' (Max)';
+
+  if (ribbonBadge) {
+    ribbonBadge.textContent = `${w} × ${h} px${suffix}`;
+  }
+  if (winPill) {
+    winPill.textContent = `${w} × ${h}`;
+  }
+
+  const b720 = document.getElementById('btn-size-720');
+  const b1200 = document.getElementById('btn-size-1200');
+  const b1600 = document.getElementById('btn-size-1600');
+
+  if (b720) b720.classList.toggle('active', w === 720 && h === 480);
+  if (b1200) b1200.classList.toggle('active', w === 1200 && h === 800);
+  if (b1600) b1600.classList.toggle('active', w === 1600 && h === 900);
+}
+
+/* =========================================================================
+ * 1. Node Graph Topology, Free 2D Drag-and-Drop & Custom Rewiring
+ * ========================================================================= */
+const defaultNodePositions = {
+  'node-input':      { x: 50,  y: 70 },
+  'node-anc-input':  { x: 50,  y: 240 },
+  'node-anc-filter': { x: 280, y: 155 },
+  'node-gate':       { x: 280, y: 70 },
+  'node-denoise':    { x: 510, y: 70 },
+  'node-hpf':        { x: 740, y: 70 },
+  'node-comp':       { x: 50,  y: 380 },
+  'node-eq':         { x: 280, y: 380 },
+  'node-limiter':    { x: 510, y: 380 },
+  'node-output':     { x: 740, y: 380 }
+};
+
+let nodePositions = {};
+
+function initNodePositions() {
+  for (const [id, pos] of Object.entries(defaultNodePositions)) {
+    if (!nodePositions[id]) {
+      nodePositions[id] = { ...pos };
+    }
+    const el = document.getElementById(id);
+    if (el) {
+      el.style.left = nodePositions[id].x + 'px';
+      el.style.top = nodePositions[id].y + 'px';
+    }
+  }
+}
+
+let justDraggedNode = false;
+
+function initNodeDragging() {
+  const container = document.getElementById('nodes-container');
+  if (!container) return;
+
+  container.addEventListener('pointerdown', (e) => {
+    // Ignore clicks on pins, buttons, sliders, inputs
+    if (e.target.closest('.pin') || e.target.closest('button') || e.target.closest('input')) return;
+
+    const node = e.target.closest('.audio-node');
+    if (!node) return;
+
+    const nodeId = node.id;
+    if (!nodePositions[nodeId]) {
+      nodePositions[nodeId] = {
+        x: node.offsetLeft || 50,
+        y: node.offsetTop || 50
+      };
+    }
+
+    const startMouseX = e.clientX;
+    const startMouseY = e.clientY;
+    const initialX = nodePositions[nodeId].x;
+    const initialY = nodePositions[nodeId].y;
+    let hasMoved = false;
+
+    const onPointerMove = (ev) => {
+      const dx = ev.clientX - startMouseX;
+      const dy = ev.clientY - startMouseY;
+      if (!hasMoved && Math.hypot(dx, dy) > 4) {
+        hasMoved = true;
+        node.classList.add('is-dragging');
+      }
+
+      if (hasMoved) {
+        const newX = Math.max(10, initialX + dx);
+        const newY = Math.max(10, initialY + dy);
+        nodePositions[nodeId].x = newX;
+        nodePositions[nodeId].y = newY;
+        node.style.left = newX + 'px';
+        node.style.top = newY + 'px';
+        drawWires();
+      }
+    };
+
+    const onPointerUp = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+
+      if (hasMoved) {
+        node.classList.remove('is-dragging');
+        justDraggedNode = true;
+        setTimeout(() => { justDraggedNode = false; }, 80);
+        drawWires();
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+  });
+}
+
+const activeNodes = new Set([
+  'input',
+  'gate',
+  'denoise',
+  'hpf',
+  'comp',
+  'eq',
+  'limiter',
+  'output'
+]);
+
+function isNodeActive(type) {
+  return activeNodes.has(type);
+}
+
+function updateContainerLayout() {
+  const container = document.getElementById('nodes-container');
+  if (!container) return;
+  const hasAnc = isNodeActive('anc_input') || isNodeActive('anc_filter');
+  container.classList.toggle('has-anc', hasAnc);
+}
+
+let graphEdges = [
+  { id: 'e1', fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' },
+  { id: 'e2', fromNode: 'node-gate', fromPin: 'pin-out', toNode: 'node-denoise', toPin: 'pin-in' },
+  { id: 'e3', fromNode: 'node-denoise', fromPin: 'pin-out', toNode: 'node-hpf', toPin: 'pin-in' },
+  { id: 'e4', fromNode: 'node-hpf', fromPin: 'pin-out', toNode: 'node-comp', toPin: 'pin-in' },
+  { id: 'e5', fromNode: 'node-comp', fromPin: 'pin-out', toNode: 'node-eq', toPin: 'pin-in' },
+  { id: 'e6', fromNode: 'node-eq', fromPin: 'pin-out', toNode: 'node-limiter', toPin: 'pin-in' },
+  { id: 'e7', fromNode: 'node-limiter', fromPin: 'pin-out', toNode: 'node-output', toPin: 'pin-in' }
+];
+
+function connectNodes(fromNode, fromPin, toNode, toPin) {
+  if (fromNode === toNode) return false;
+  // An input pin can only receive one connection
+  graphEdges = graphEdges.filter(e => !(e.toNode === toNode && e.toPin === toPin));
+  // Disallow duplicate exact edge
+  graphEdges = graphEdges.filter(e => !(e.fromNode === fromNode && e.fromPin === fromPin && e.toNode === toNode && e.toPin === toPin));
+
+  const isAnc = (toPin === 'pin-in-anc' || fromNode === 'node-anc-input');
+  const edgeId = `edge_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
+
+  graphEdges.push({
+    id: edgeId,
+    fromNode,
+    fromPin,
+    toNode,
+    toPin,
+    isAnc
+  });
+
+  drawWires();
+  return true;
+}
+
+function removeEdge(edgeId) {
+  graphEdges = graphEdges.filter(e => e.id !== edgeId);
+  drawWires();
+}
+
+function autoArrangeNodes() {
+  for (const [id, pos] of Object.entries(defaultNodePositions)) {
+    nodePositions[id] = { ...pos };
+    const el = document.getElementById(id);
+    if (el) {
+      el.style.left = pos.x + 'px';
+      el.style.top = pos.y + 'px';
+    }
+  }
+  drawWires();
+}
+
+function resetDefaultWiring() {
+  graphEdges = [
+    { id: 'e1', fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' },
+    { id: 'e2', fromNode: 'node-gate', fromPin: 'pin-out', toNode: 'node-denoise', toPin: 'pin-in' },
+    { id: 'e3', fromNode: 'node-denoise', fromPin: 'pin-out', toNode: 'node-hpf', toPin: 'pin-in' },
+    { id: 'e4', fromNode: 'node-hpf', fromPin: 'pin-out', toNode: 'node-comp', toPin: 'pin-in' },
+    { id: 'e5', fromNode: 'node-comp', fromPin: 'pin-out', toNode: 'node-eq', toPin: 'pin-in' },
+    { id: 'e6', fromNode: 'node-eq', fromPin: 'pin-out', toNode: 'node-limiter', toPin: 'pin-in' },
+    { id: 'e7', fromNode: 'node-limiter', fromPin: 'pin-out', toNode: 'node-output', toPin: 'pin-in' }
+  ];
+  if (isNodeActive('anc_filter')) {
+    graphEdges = graphEdges.filter(e => !(e.fromNode === 'node-input' && e.toNode === 'node-gate'));
+    graphEdges.push({ id: 'e-anc-main', fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-anc-filter', toPin: 'pin-in-main' });
+    if (isNodeActive('anc_input')) {
+      graphEdges.push({ id: 'e-anc-ref', fromNode: 'node-anc-input', fromPin: 'pin-out', toNode: 'node-anc-filter', toPin: 'pin-in-anc', isAnc: true });
+    }
+    graphEdges.push({ id: 'e-anc-out', fromNode: 'node-anc-filter', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' });
+  }
+  drawWires();
+}
+
+function addNode(type) {
+  if (type === 'anc_filter' && !isNodeActive('anc_input')) {
+    alert('ANC Filter requires an ANC Mic Input node first to provide the room noise reference stream.');
+    return;
+  }
+  activeNodes.add(type);
+  const domId = type === 'anc_input' ? 'node-anc-input' : (type === 'anc_filter' ? 'node-anc-filter' : `node-${type}`);
+  const el = document.getElementById(domId);
+  if (el) el.classList.remove('is-hidden');
+
+  // If adding anc_filter, auto-connect default wires if not present
+  if (type === 'anc_filter') {
+    if (!graphEdges.some(e => e.toNode === 'node-anc-filter' && e.toPin === 'pin-in-main')) {
+      graphEdges = graphEdges.filter(e => !(e.fromNode === 'node-input' && e.toNode === 'node-gate'));
+      graphEdges.push({ id: `e_${Date.now()}_1`, fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-anc-filter', toPin: 'pin-in-main' });
+    }
+    if (isNodeActive('anc_input') && !graphEdges.some(e => e.toNode === 'node-anc-filter' && e.toPin === 'pin-in-anc')) {
+      graphEdges.push({ id: `e_${Date.now()}_2`, fromNode: 'node-anc-input', fromPin: 'pin-out', toNode: 'node-anc-filter', toPin: 'pin-in-anc', isAnc: true });
+    }
+    if (!graphEdges.some(e => e.fromNode === 'node-anc-filter')) {
+      graphEdges.push({ id: `e_${Date.now()}_3`, fromNode: 'node-anc-filter', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' });
+    }
+  }
+
+  updateContainerLayout();
+  renderDropupMenu();
+  setTimeout(drawWires, 20);
+}
+
+function removeNode(type) {
+  if (type === 'input' || type === 'output') return;
+  activeNodes.delete(type);
+  const domId = type === 'anc_input' ? 'node-anc-input' : (type === 'anc_filter' ? 'node-anc-filter' : `node-${type}`);
+  const el = document.getElementById(domId);
+  if (el) el.classList.add('is-hidden');
+
+  // Remove edges connected to this node
+  graphEdges = graphEdges.filter(e => e.fromNode !== domId && e.toNode !== domId);
+
+  // If anc_input is removed, anc_filter must also be removed
+  if (type === 'anc_input' && isNodeActive('anc_filter')) {
+    activeNodes.delete('anc_filter');
+    const filterEl = document.getElementById('node-anc-filter');
+    if (filterEl) filterEl.classList.add('is-hidden');
+    graphEdges = graphEdges.filter(e => e.fromNode !== 'node-anc-filter' && e.toNode !== 'node-anc-filter');
+    // Bridge input directly to gate
+    if (isNodeActive('input') && isNodeActive('gate') && !graphEdges.some(e => e.fromNode === 'node-input')) {
+      graphEdges.push({ id: `e_${Date.now()}_br`, fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' });
+    }
+  }
+
+  updateContainerLayout();
+  renderDropupMenu();
+  setTimeout(drawWires, 20);
+}
+
+function toggleNode(type) {
+  if (isNodeActive(type)) {
+    removeNode(type);
+  } else {
+    addNode(type);
+  }
+}
+
+function toggleAddNodeDropup(event) {
+  if (event) event.stopPropagation();
+  const dropup = document.getElementById('node-dropup-menu');
+  const btn = document.getElementById('btn-add-node');
+  if (!dropup) return;
+
+  const isOpen = dropup.classList.contains('open');
+  if (isOpen) {
+    dropup.classList.remove('open');
+    if (btn) btn.classList.remove('open');
+  } else {
+    renderDropupMenu();
+    dropup.classList.add('open');
+    if (btn) btn.classList.add('open');
+  }
+}
+
+function closeAddNodeDropup() {
+  const dropup = document.getElementById('node-dropup-menu');
+  const btn = document.getElementById('btn-add-node');
+  if (dropup) dropup.classList.remove('open');
+  if (btn) btn.classList.remove('open');
+}
+
+function isInputPin(pin) {
+  return pin.classList.contains('pin-in') || pin.classList.contains('pin-in-main') || pin.classList.contains('pin-in-anc');
+}
+
+function getPinClass(pin) {
+  if (pin.classList.contains('pin-in-main')) return 'pin-in-main';
+  if (pin.classList.contains('pin-in-anc')) return 'pin-in-anc';
+  return 'pin-in';
+}
+
+function clearPinTargetHighlights() {
+  document.querySelectorAll('.pin-target-hover').forEach(p => p.classList.remove('pin-target-hover'));
+}
+
+let activeWireDrag = null;
+let activeConnectingPin = null;
+let tempWireCoord = null;
+
+function enterClickConnect(fromNode, fromPin, pinEl, startX, startY, isAnc) {
+  cancelClickConnect();
+  activeConnectingPin = { fromNode, fromPin, pinEl, startX, startY, isAnc };
+  pinEl.classList.add('pin-active');
+  window.addEventListener('pointermove', onClickConnectMove);
+}
+
+function onClickConnectMove(e) {
+  if (!activeConnectingPin) return;
+  const svg = document.getElementById('wires-svg');
+  if (!svg) return;
+  const svgRect = svg.getBoundingClientRect();
+  const curX = e.clientX - svgRect.left;
+  const curY = e.clientY - svgRect.top;
+
+  const pEl = activeConnectingPin.pinEl;
+  const fromSide = pEl.classList.contains('pin-dock-bottom') ? DockSide.BOTTOM :
+                   (pEl.classList.contains('pin-dock-top') ? DockSide.TOP :
+                   (pEl.classList.contains('pin-dock-left') ? DockSide.LEFT : DockSide.RIGHT));
+  const pRect = pEl.getBoundingClientRect();
+
+  tempWireCoord = {
+    x1: pRect.left + pRect.width / 2 - svgRect.left,
+    y1: pRect.top + pRect.height / 2 - svgRect.top,
+    x2: curX,
+    y2: curY,
+    fromSide,
+    isAnc: activeConnectingPin.isAnc
+  };
+  drawWires();
+
+  clearPinTargetHighlights();
+  const hoveredEl = document.elementFromPoint(e.clientX, e.clientY);
+  if (hoveredEl) {
+    const targetPin = hoveredEl.closest('.pin');
+    if (targetPin && isInputPin(targetPin)) {
+      const targetNode = targetPin.closest('.audio-node');
+      if (targetNode && targetNode.id !== activeConnectingPin.fromNode) {
+        targetPin.classList.add('pin-target-hover');
+      }
+    }
+  }
+}
+
+function cancelClickConnect() {
+  if (activeConnectingPin && activeConnectingPin.pinEl) {
+    activeConnectingPin.pinEl.classList.remove('pin-active');
+  }
+  clearPinTargetHighlights();
+  activeConnectingPin = null;
+  tempWireCoord = null;
+  window.removeEventListener('pointermove', onClickConnectMove);
+  drawWires();
+}
+
+function initPinWiring() {
+  const container = document.getElementById('nodes-container');
+  if (!container) return;
+
+  container.addEventListener('pointerdown', (e) => {
+    const pin = e.target.closest('.pin');
+    if (!pin) return;
+    e.stopPropagation();
+
+    const nodeEl = pin.closest('.audio-node');
+    if (!nodeEl) return;
+    const nodeId = nodeEl.id;
+
+    if (pin.classList.contains('pin-out')) {
+      const isAnc = (nodeId === 'node-anc-input');
+      const svg = document.getElementById('wires-svg');
+      if (!svg) return;
+      const svgRect = svg.getBoundingClientRect();
+      const pRect = pin.getBoundingClientRect();
+
+      const startX = pRect.left + pRect.width / 2 - svgRect.left;
+      const startY = pRect.top + pRect.height / 2 - svgRect.top;
+
+      activeWireDrag = {
+        fromNode: nodeId,
+        fromPin: 'pin-out',
+        pinEl: pin,
+        startX,
+        startY,
+        isAnc,
+        startMouseX: e.clientX,
+        startMouseY: e.clientY,
+        hasMoved: false
+      };
+
+      pin.classList.add('pin-active');
+
+      const onPointerMove = (ev) => {
+        if (!activeWireDrag) return;
+        const dx = ev.clientX - activeWireDrag.startMouseX;
+        const dy = ev.clientY - activeWireDrag.startMouseY;
+        if (!activeWireDrag.hasMoved && Math.hypot(dx, dy) > 4) {
+          activeWireDrag.hasMoved = true;
+        }
+
+        const curX = ev.clientX - svgRect.left;
+        const curY = ev.clientY - svgRect.top;
+
+        const pEl = activeWireDrag.pinEl;
+        const fromSide = pEl.classList.contains('pin-dock-bottom') ? DockSide.BOTTOM :
+                         (pEl.classList.contains('pin-dock-top') ? DockSide.TOP :
+                         (pEl.classList.contains('pin-dock-left') ? DockSide.LEFT : DockSide.RIGHT));
+        const pRect = pEl.getBoundingClientRect();
+
+        tempWireCoord = {
+          x1: pRect.left + pRect.width / 2 - svgRect.left,
+          y1: pRect.top + pRect.height / 2 - svgRect.top,
+          x2: curX,
+          y2: curY,
+          fromSide,
+          isAnc: activeWireDrag.isAnc
+        };
+        drawWires();
+
+        clearPinTargetHighlights();
+        const hoveredEl = document.elementFromPoint(ev.clientX, ev.clientY);
+        if (hoveredEl) {
+          const targetPin = hoveredEl.closest('.pin');
+          if (targetPin && isInputPin(targetPin)) {
+            const targetNode = targetPin.closest('.audio-node');
+            if (targetNode && targetNode.id !== activeWireDrag.fromNode) {
+              targetPin.classList.add('pin-target-hover');
+            }
+          }
+        }
+      };
+
+      const onPointerUp = (ev) => {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        clearPinTargetHighlights();
+
+        if (!activeWireDrag) return;
+
+        if (activeWireDrag.hasMoved) {
+          const droppedEl = document.elementFromPoint(ev.clientX, ev.clientY);
+          if (droppedEl) {
+            const targetPin = droppedEl.closest('.pin');
+            if (targetPin && isInputPin(targetPin)) {
+              const targetNode = targetPin.closest('.audio-node');
+              if (targetNode && targetNode.id !== activeWireDrag.fromNode) {
+                const toPinClass = getPinClass(targetPin);
+                connectNodes(activeWireDrag.fromNode, activeWireDrag.fromPin, targetNode.id, toPinClass);
+              }
+            }
+          }
+          activeWireDrag.pinEl.classList.remove('pin-active');
+          activeWireDrag = null;
+          tempWireCoord = null;
+          drawWires();
+        } else {
+          if (activeConnectingPin && activeConnectingPin.pinEl === pin) {
+            cancelClickConnect();
+          } else {
+            enterClickConnect(nodeId, 'pin-out', pin, startX, startY, isAnc);
+          }
+          activeWireDrag = null;
+        }
+      };
+
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    } else if (isInputPin(pin)) {
+      if (activeConnectingPin) {
+        const toPinClass = getPinClass(pin);
+        if (nodeId !== activeConnectingPin.fromNode) {
+          connectNodes(activeConnectingPin.fromNode, activeConnectingPin.fromPin, nodeId, toPinClass);
+        }
+        cancelClickConnect();
+      } else {
+        const toPinClass = getPinClass(pin);
+        const existing = graphEdges.find(e => e.toNode === nodeId && e.toPin === toPinClass);
+        if (existing) {
+          removeEdge(existing.id);
+        }
+      }
+    }
+  });
+}
+
+function renderDropupMenu() {
+  const dropup = document.getElementById('node-dropup-menu');
+  if (!dropup) return;
+
+  const hasAncIn = isNodeActive('anc_input');
+  const hasAncFilter = isNodeActive('anc_filter');
+
+  dropup.innerHTML = `
+    <div class="dropup-header">
+      <div class="dropup-title">Audio Processing Nodes</div>
+      <div class="dropup-sub">Click to add or toggle pipeline filters</div>
+    </div>
+
+    <!-- Acoustic Noise Cancellation Section -->
+    <div class="dropup-section-label">Acoustic Noise Cancellation (Dual-Mic)</div>
+
+    <div class="dropup-item ${hasAncIn ? 'in-canvas' : ''}" onclick="toggleNode('anc_input')">
+      <div class="dropup-item-left">
+        <span class="dropup-icon" style="color:#f59e0b;">📡</span>
+        <div class="dropup-item-info">
+          <div class="dropup-item-name">
+            <span>ANC Mic Input</span>
+            <span class="dropup-tag tag-anc">AUX SOURCE</span>
+          </div>
+          <div class="dropup-item-desc">Secondary room mic facing away from you to capture ambient noise reference.</div>
+        </div>
+      </div>
+      <button class="dropup-action-btn ${hasAncIn ? 'btn-remove' : 'btn-add'}">
+        ${hasAncIn ? '✓ Active' : '+ Add'}
+      </button>
+    </div>
+
+    <div class="dropup-item ${!hasAncIn ? 'disabled' : ''} ${hasAncFilter ? 'in-canvas' : ''}"
+      onclick="${hasAncIn ? "toggleNode('anc_filter')" : "alert('ANC Filter requires an ANC Mic Input node first to provide the room noise reference stream.')"}">
+      <div class="dropup-item-left">
+        <span class="dropup-icon" style="color:#38bdf8;">🛡️</span>
+        <div class="dropup-item-info">
+          <div class="dropup-item-name">
+            <span>ANC Filter</span>
+            <span class="dropup-tag tag-two-in">2-IN · 1-OUT</span>
+          </div>
+          <div class="dropup-item-desc">
+            ${hasAncIn
+              ? 'Subtracts ambient room noise from main vocal stream using adaptive phase alignment.'
+              : '🔒 <em>Locked: Requires ANC Mic Input first as reference stream.</em>'}
+          </div>
+        </div>
+      </div>
+      <button class="dropup-action-btn ${!hasAncIn ? 'btn-locked' : hasAncFilter ? 'btn-remove' : 'btn-add'}" ${!hasAncIn ? 'disabled' : ''}>
+        ${!hasAncIn ? '🔒 Locked' : hasAncFilter ? '✓ Active' : '+ Add'}
+      </button>
+    </div>
+
+    <!-- Standard Vocal Chain Section -->
+    <div class="dropup-section-label">Vocal Processing Chain</div>
+
+    <div class="dropup-item ${isNodeActive('gate') ? 'in-canvas' : ''}" onclick="toggleNode('gate')">
+      <div class="dropup-item-left">
+        <span class="dropup-icon" style="color:#a78bfa;">⚡</span>
+        <div class="dropup-item-info">
+          <div class="dropup-item-name">Noise Gate</div>
+          <div class="dropup-item-desc">Mutes low room floor and breathing between spoken phrases.</div>
+        </div>
+      </div>
+      <button class="dropup-action-btn ${isNodeActive('gate') ? 'btn-remove' : 'btn-add'}">
+        ${isNodeActive('gate') ? '✓ Active' : '+ Add'}
+      </button>
+    </div>
+
+    <div class="dropup-item ${isNodeActive('denoise') ? 'in-canvas' : ''}" onclick="toggleNode('denoise')">
+      <div class="dropup-item-left">
+        <span class="dropup-icon" style="color:#4ade80;">🧠</span>
+        <div class="dropup-item-info">
+          <div class="dropup-item-name">AI Denoise</div>
+          <div class="dropup-item-desc">DeepFilterNet / RNNoise deep learning noise suppression.</div>
+        </div>
+      </div>
+      <button class="dropup-action-btn ${isNodeActive('denoise') ? 'btn-remove' : 'btn-add'}">
+        ${isNodeActive('denoise') ? '✓ Active' : '+ Add'}
+      </button>
+    </div>
+
+    <div class="dropup-item ${isNodeActive('hpf') ? 'in-canvas' : ''}" onclick="toggleNode('hpf')">
+      <div class="dropup-item-left">
+        <span class="dropup-icon" style="color:#38bdf8;">〰️</span>
+        <div class="dropup-item-info">
+          <div class="dropup-item-name">High-Pass Filter</div>
+          <div class="dropup-item-desc">Removes desk bumps, AC sub-bass rumble, and mic boom.</div>
+        </div>
+      </div>
+      <button class="dropup-action-btn ${isNodeActive('hpf') ? 'btn-remove' : 'btn-add'}">
+        ${isNodeActive('hpf') ? '✓ Active' : '+ Add'}
+      </button>
+    </div>
+
+    <div class="dropup-item ${isNodeActive('comp') ? 'in-canvas' : ''}" onclick="toggleNode('comp')">
+      <div class="dropup-item-left">
+        <span class="dropup-icon" style="color:#fb923c;">🎙️</span>
+        <div class="dropup-item-info">
+          <div class="dropup-item-name">Vocal Compressor</div>
+          <div class="dropup-item-desc">Normalizes vocal volume: boosts whispers and caps screams.</div>
+        </div>
+      </div>
+      <button class="dropup-action-btn ${isNodeActive('comp') ? 'btn-remove' : 'btn-add'}">
+        ${isNodeActive('comp') ? '✓ Active' : '+ Add'}
+      </button>
+    </div>
+
+    <div class="dropup-item ${isNodeActive('eq') ? 'in-canvas' : ''}" onclick="toggleNode('eq')">
+      <div class="dropup-item-left">
+        <span class="dropup-icon" style="color:#818cf8;">📊</span>
+        <div class="dropup-item-info">
+          <div class="dropup-item-name">Graphic EQ & RTA</div>
+          <div class="dropup-item-desc">Custom band parametric equalizer with live spectrum analyzer.</div>
+        </div>
+      </div>
+      <button class="dropup-action-btn ${isNodeActive('eq') ? 'btn-remove' : 'btn-add'}">
+        ${isNodeActive('eq') ? '✓ Active' : '+ Add'}
+      </button>
+    </div>
+
+    <div class="dropup-item ${isNodeActive('limiter') ? 'in-canvas' : ''}" onclick="toggleNode('limiter')">
+      <div class="dropup-item-left">
+        <span class="dropup-icon" style="color:#f87171;">🛡️</span>
+        <div class="dropup-item-info">
+          <div class="dropup-item-name">Peak Limiter</div>
+          <div class="dropup-item-desc">Zero-overshoot brickwall ceiling to prevent clipping and screaming distortion.</div>
+        </div>
+      </div>
+      <button class="dropup-action-btn ${isNodeActive('limiter') ? 'btn-remove' : 'btn-add'}">
+        ${isNodeActive('limiter') ? '✓ Active' : '+ Add'}
+      </button>
+    </div>
+
+    <!-- Canvas Tools Section -->
+    <div class="dropup-section-label" style="margin-top:10px;">Canvas & Graph Tools</div>
+    <div style="display:flex; gap:8px; margin-top:4px;">
+      <button class="dropup-tool-btn" onclick="autoArrangeNodes()">📐 Auto-Arrange</button>
+      <button class="dropup-tool-btn" onclick="resetDefaultWiring()">🔄 Reset Wires</button>
+    </div>
+  `;
+}
+
+/* =========================================================================
+ * Adaptive Multi-Edge Pin Docking & Cable Routing System
+ * ========================================================================= */
+const DockSide = Object.freeze({
+  LEFT:   'left',
+  RIGHT:  'right',
+  TOP:    'top',
+  BOTTOM: 'bottom'
+});
+
+const PinShape = Object.freeze({
+  SQUARE: 'square', // Input pins
+  CIRCLE: 'circle'  // Output pins
+});
+
+const PIN_SIZE_CIRCLE = 12;
+const PIN_SIZE_SQUARE = 10;
+const VERTICAL_DISPLACEMENT_THRESHOLD = 90;
+const VERTICAL_RATIO_WEIGHT = 0.38;
+const MIN_CABLE_TENSION = 15;
+const MAX_CABLE_TENSION = 120;
+const TENSION_DISTANCE_FACTOR = 0.40;
+
+/**
+ * Determines dynamic docking sides for a connected edge between two nodes.
+ * - Largely vertically displaced nodes (|dy| >= 90 and |dy| >= |dx| * 0.38)
+ *   dock to the closer vertical edge (BOTTOM -> TOP or TOP -> BOTTOM).
+ * - Forward horizontal nodes dock RIGHT -> LEFT.
+ * - Reverse horizontal nodes swap sides cleanly: LEFT -> RIGHT.
+ */
+function resolveEdgeDockSides(fromNodeEl, toNodeEl) {
+  if (!fromNodeEl || !toNodeEl) return { fromSide: DockSide.RIGHT, toSide: DockSide.LEFT };
+
+  const r1 = fromNodeEl.getBoundingClientRect();
+  const r2 = toNodeEl.getBoundingClientRect();
+
+  const cx1 = r1.left + r1.width / 2;
+  const cy1 = r1.top + r1.height / 2;
+  const cx2 = r2.left + r2.width / 2;
+  const cy2 = r2.top + r2.height / 2;
+
+  const dx = cx2 - cx1;
+  const dy = cy2 - cy1;
+
+  const isVertical = (Math.abs(dy) >= VERTICAL_DISPLACEMENT_THRESHOLD) && (Math.abs(dy) >= Math.abs(dx) * VERTICAL_RATIO_WEIGHT);
+
+  if (isVertical) {
+    if (dy > 0) {
+      return { fromSide: DockSide.BOTTOM, toSide: DockSide.TOP };
+    } else {
+      return { fromSide: DockSide.TOP, toSide: DockSide.BOTTOM };
+    }
+  } else {
+    if (dx >= 0) {
+      return { fromSide: DockSide.RIGHT, toSide: DockSide.LEFT };
+    } else {
+      // Swapped reverse horizontal
+      return { fromSide: DockSide.LEFT, toSide: DockSide.RIGHT };
+    }
+  }
+}
+
+/**
+ * Updates DOM docking classes (pin-dock-left/right/top/bottom) and shape classes
+ * (pin-shape-square for inputs, pin-shape-circle for outputs) for all node pins.
+ * When multiple pins dock to the same card edge, distributes them cleanly into
+ * separated slots (e.g. 28% and 72%) to prevent overlap and stacking.
+ */
+function updateAdaptivePinDocks() {
+  const container = document.getElementById('nodes-container');
+  if (!container) return;
+
+  const allPins = container.querySelectorAll('.pin');
+  allPins.forEach(pin => {
+    if (isInputPin(pin)) {
+      pin.classList.add('pin-shape-square');
+      pin.classList.remove('pin-shape-circle');
+    } else {
+      pin.classList.add('pin-shape-circle');
+      pin.classList.remove('pin-shape-square');
+    }
+  });
+
+  const pinDockMap = new Map();
+
+  for (const edge of graphEdges) {
+    const fromNode = document.getElementById(edge.fromNode);
+    const toNode = document.getElementById(edge.toNode);
+    if (!fromNode || !toNode) continue;
+    if (fromNode.classList.contains('is-hidden') || toNode.classList.contains('is-hidden')) continue;
+
+    const fromPin = fromNode.querySelector(`.${edge.fromPin}`);
+    const toPin = toNode.querySelector(`.${edge.toPin}`);
+    if (!fromPin || !toPin) continue;
+
+    const { fromSide, toSide } = resolveEdgeDockSides(fromNode, toNode);
+    pinDockMap.set(fromPin, fromSide);
+    pinDockMap.set(toPin, toSide);
+  }
+
+  // Iterate over each audio node and cleanly distribute co-edge pins
+  const allNodes = container.querySelectorAll('.audio-node');
+  allNodes.forEach(nodeEl => {
+    const nodePins = Array.from(nodeEl.querySelectorAll('.pin'));
+    if (nodePins.length === 0) return;
+
+    const sideGroups = {
+      [DockSide.LEFT]: [],
+      [DockSide.RIGHT]: [],
+      [DockSide.TOP]: [],
+      [DockSide.BOTTOM]: []
+    };
+
+    nodePins.forEach(pin => {
+      const dockSide = pinDockMap.get(pin) || (isInputPin(pin) ? DockSide.LEFT : DockSide.RIGHT);
+      sideGroups[dockSide].push(pin);
+    });
+
+    for (const [side, pins] of Object.entries(sideGroups)) {
+      if (pins.length === 0) continue;
+
+      // Deterministic priority order: main in (0), anc in (1), general in (0), output (2)
+      pins.sort((a, b) => {
+        const pA = a.classList.contains('pin-in-main') ? 0 : (a.classList.contains('pin-in-anc') ? 1 : (isInputPin(a) ? 0 : 2));
+        const pB = b.classList.contains('pin-in-main') ? 0 : (b.classList.contains('pin-in-anc') ? 1 : (isInputPin(b) ? 0 : 2));
+        return pA - pB;
+      });
+
+      let slots = [50];
+      if (pins.length === 2) {
+        slots = [28, 72];
+      } else if (pins.length === 3) {
+        slots = [22, 50, 78];
+      } else if (pins.length > 3) {
+        slots = pins.map((_, i) => Math.round(((i + 1) / (pins.length + 1)) * 100));
+      }
+
+      pins.forEach((pin, idx) => {
+        pin.classList.remove('pin-dock-left', 'pin-dock-right', 'pin-dock-top', 'pin-dock-bottom');
+        pin.classList.add(`pin-dock-${side}`);
+
+        const pct = slots[idx];
+        pin.style.left = '';
+        pin.style.right = '';
+        pin.style.top = '';
+        pin.style.bottom = '';
+        pin.style.transform = '';
+
+        if (side === DockSide.LEFT) {
+          pin.style.left = '-6px';
+          pin.style.top = `${pct}%`;
+          pin.style.transform = 'translateY(-50%)';
+        } else if (side === DockSide.RIGHT) {
+          pin.style.right = '-6px';
+          pin.style.top = `${pct}%`;
+          pin.style.transform = 'translateY(-50%)';
+        } else if (side === DockSide.TOP) {
+          pin.style.top = '-6px';
+          pin.style.left = `${pct}%`;
+          pin.style.transform = 'translateX(-50%)';
+        } else if (side === DockSide.BOTTOM) {
+          pin.style.bottom = '-6px';
+          pin.style.left = `${pct}%`;
+          pin.style.transform = 'translateX(-50%)';
+        }
+      });
+    }
+  });
+}
+
+/**
+ * Computes a smooth, natural cubic Bezier path between two pin sockets given their docking sides.
+ */
+function computeAdaptiveWireBezier(x1, y1, side1, x2, y2, side2) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  let tension = Math.min(Math.max(dist * TENSION_DISTANCE_FACTOR, MIN_CABLE_TENSION), MAX_CABLE_TENSION);
+
+  // For horizontal adjacent connections, scale tension to gap so control points never overshoot
+  if (side1 === DockSide.RIGHT && side2 === DockSide.LEFT && x2 >= x1) {
+    tension = Math.min(tension, (x2 - x1) * 0.45);
+  } else if (side1 === DockSide.LEFT && side2 === DockSide.RIGHT && x1 >= x2) {
+    tension = Math.min(tension, (x1 - x2) * 0.45);
+  } else if (side1 === DockSide.BOTTOM && side2 === DockSide.TOP && y2 >= y1) {
+    tension = Math.min(tension, (y2 - y1) * 0.45);
+  } else if (side1 === DockSide.TOP && side2 === DockSide.BOTTOM && y1 >= y2) {
+    tension = Math.min(tension, (y1 - y2) * 0.45);
+  }
+
+  let cp1x = x1, cp1y = y1;
+  let cp2x = x2, cp2y = y2;
+
+  // Tangents according to exit side
+  if (side1 === DockSide.RIGHT) cp1x += tension;
+  else if (side1 === DockSide.LEFT) cp1x -= tension;
+  else if (side1 === DockSide.BOTTOM) cp1y += tension;
+  else if (side1 === DockSide.TOP) cp1y -= tension;
+
+  // Tangents according to entry side
+  if (side2 === DockSide.LEFT) cp2x -= tension;
+  else if (side2 === DockSide.RIGHT) cp2x += tension;
+  else if (side2 === DockSide.TOP) cp2y -= tension;
+  else if (side2 === DockSide.BOTTOM) cp2y += tension;
+
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+
+function drawWires() {
+  const svg = document.getElementById('wires-svg');
+  if (!svg) return;
+  svg.innerHTML = '';
+  const svgRect = svg.getBoundingClientRect();
+
+  // 1. Update dynamic pin dock locations (Square inputs, Circle outputs, edge-adaptive sides)
+  updateAdaptivePinDocks();
+
+  // 2. Draw confirmed edges
+  for (const edge of graphEdges) {
+    const fromNode = document.getElementById(edge.fromNode);
+    const toNode = document.getElementById(edge.toNode);
+    if (!fromNode || !toNode) continue;
+    if (fromNode.classList.contains('is-hidden') || toNode.classList.contains('is-hidden')) continue;
+
+    const fromPin = fromNode.querySelector(`.${edge.fromPin}`);
+    const toPin = toNode.querySelector(`.${edge.toPin}`);
+    if (!fromPin || !toPin) continue;
+
+    const fromRect = fromPin.getBoundingClientRect();
+    const toRect = toPin.getBoundingClientRect();
+
+    const x1 = fromRect.left + fromRect.width / 2 - svgRect.left;
+    const y1 = fromRect.top + fromRect.height / 2 - svgRect.top;
+    const x2 = toRect.left + toRect.width / 2 - svgRect.left;
+    const y2 = toRect.top + toRect.height / 2 - svgRect.top;
+
+    const { fromSide, toSide } = resolveEdgeDockSides(fromNode, toNode);
+    const pathData = computeAdaptiveWireBezier(x1, y1, fromSide, x2, y2, toSide);
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'wire-group');
+    g.setAttribute('title', 'Click wire to disconnect');
+
+    const hitbox = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    hitbox.setAttribute('d', pathData);
+    hitbox.setAttribute('class', 'wire-hitbox');
+    hitbox.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeEdge(edge.id);
+    });
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathData);
+    path.setAttribute('class', edge.isAnc ? 'wire-path wire-anc' : 'wire-path');
+    path.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeEdge(edge.id);
+    });
+
+    g.appendChild(hitbox);
+    g.appendChild(path);
+    svg.appendChild(g);
+  }
+
+  // 3. Draw active temporary connecting wire
+  if (tempWireCoord) {
+    const { x1, y1, x2, y2, fromSide, isAnc } = tempWireCoord;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    let targetSide = DockSide.LEFT;
+    if (Math.abs(dy) >= VERTICAL_DISPLACEMENT_THRESHOLD && Math.abs(dy) >= Math.abs(dx) * VERTICAL_RATIO_WEIGHT) {
+      targetSide = dy > 0 ? DockSide.TOP : DockSide.BOTTOM;
+    } else {
+      targetSide = dx >= 0 ? DockSide.LEFT : DockSide.RIGHT;
+    }
+    const pathData = computeAdaptiveWireBezier(x1, y1, fromSide || DockSide.RIGHT, x2, y2, targetSide);
+    const tempPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    tempPath.setAttribute('d', pathData);
+    tempPath.setAttribute('class', isAnc ? 'wire-temp wire-temp-anc' : 'wire-temp');
+    svg.appendChild(tempPath);
+  }
+}
+
+/* =========================================================================
+ * 2. User Clarification Popovers (?)
+ * ========================================================================= */
+let activeHelpPopover = null;
+
+function showHelp(event, key) {
+  event.stopPropagation();
+  closeHelp();
+
+  const data = paramClarifications[key];
+  if (!data) return;
+
+  const btn = event.currentTarget;
+  const rect = btn.getBoundingClientRect();
+
+  const popover = document.createElement('div');
+  popover.className = 'help-popover';
+  popover.innerHTML = `
+    <div class="help-popover-header">
+      <div class="help-popover-title">💡 ${data.title}</div>
+      <button class="help-popover-close" onclick="closeHelp()">✕</button>
+    </div>
+    <div class="help-popover-desc">${data.desc}</div>
+    <div class="help-impact-box">
+      <div class="impact-row">
+        <span class="impact-tag tag-high">▲ Higher:</span>
+        <span>${data.higher}</span>
+      </div>
+      <div class="impact-row">
+        <span class="impact-tag tag-low">▼ Lower:</span>
+        <span>${data.lower}</span>
+      </div>
+    </div>
+    <div class="help-suggestions">
+      <b>Suggestions:</b> <span class="suggest-val">${data.suggestions}</span>
+    </div>
+  `;
+
+  document.body.appendChild(popover);
+  activeHelpPopover = popover;
+
+  const pWidth = 290;
+  let top = rect.bottom + 8;
+  let left = rect.left - 20;
+
+  if (left + pWidth > window.innerWidth - 16) {
+    left = window.innerWidth - pWidth - 16;
+  }
+  if (top + 220 > window.innerHeight) {
+    top = Math.max(10, rect.top - 220);
+  }
+
+  popover.style.top = `${top}px`;
+  popover.style.left = `${Math.max(12, left)}px`;
+}
+
+function closeHelp() {
+  if (activeHelpPopover) {
+    activeHelpPopover.remove();
+    activeHelpPopover = null;
+  }
+}
+
+function renderHelpBtn(key) {
+  return `<span class="help-btn" onclick="showHelp(event, '${key}')" title="Click for explanation & value suggestions">?</span>`;
+}
+
+/* =========================================================================
+ * 3. Mode Toggle: Basic vs Advanced inside Node Popup
+ * ========================================================================= */
+function setNodeConfigMode(mode) {
+  closeHelp();
+  currentConfigMode = mode;
+  if (tempState) tempState.mode = mode;
+
+  const btnBasic = document.getElementById('btn-mode-basic');
+  const btnAdv = document.getElementById('btn-mode-adv');
+  if (mode === 'adv') {
+    btnAdv.classList.add('active');
+    btnBasic.classList.remove('active');
+  } else {
+    btnBasic.classList.add('active');
+    btnAdv.classList.remove('active');
+  }
+
+  if (currentNodeType && tempState) {
+    document.getElementById('popup-node-body').innerHTML = buildControlsHtml(currentNodeType, tempState, mode);
+    if (currentNodeType === 'eq') {
+      setTimeout(() => {
+        initEqCanvasInteraction();
+        drawEqCurve(tempState.gains);
+      }, 10);
+    }
+    if (currentNodeType === 'hpf') setTimeout(() => drawHpfCurve(tempState.cutoff), 10);
+    if (currentNodeType === 'comp') {
+      if (mode === 'basic') setTimeout(() => startCompAnimation(), 10);
+      else stopCompAnimation();
+    }
+    if (currentNodeType === 'limiter') {
+      if (mode === 'basic') setTimeout(() => startLimiterAnimation(), 10);
+      else stopLimiterAnimation();
+    }
+  }
+}
+
+/* =========================================================================
+ * 4. Node Presets Application
+ * ========================================================================= */
+function applyNodePreset(presetKey) {
+  if (!currentNodeType || !nodePresets[currentNodeType]) return;
+  const p = nodePresets[currentNodeType][presetKey];
+  if (!p) return;
+
+  tempState._activePreset = presetKey;
+
+  if (currentNodeType === 'eq' && p.values.gains) {
+    const curCount = tempState.bandCount || 10;
+    if (curCount === 10) {
+      tempState.gains = JSON.parse(JSON.stringify(p.values.gains));
+      tempState.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    } else {
+      const refFreqs = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+      const curFreqs = tempState.frequencies || generateLogFrequencies(curCount);
+      const newGains = [];
+      for (let i = 0; i < curCount; i++) {
+        const f = curFreqs[i];
+        let g = 0;
+        if (f <= refFreqs[0]) g = p.values.gains[0];
+        else if (f >= refFreqs[refFreqs.length - 1]) g = p.values.gains[refFreqs.length - 1];
+        else {
+          for (let j = 0; j < refFreqs.length - 1; j++) {
+            if (f >= refFreqs[j] && f <= refFreqs[j + 1]) {
+              const t = (Math.log10(f) - Math.log10(refFreqs[j])) / (Math.log10(refFreqs[j + 1]) - Math.log10(refFreqs[j]));
+              g = p.values.gains[j] + t * (p.values.gains[j + 1] - p.values.gains[j]);
+              break;
+            }
+          }
+        }
+        newGains.push(Math.round(g * 10) / 10);
+      }
+      tempState.gains = newGains;
+    }
+  } else {
+    // Merge preset values into active temporary working state
+    Object.assign(tempState, JSON.parse(JSON.stringify(p.values)));
+  }
+
+  // Re-render controls live
+  document.getElementById('popup-node-body').innerHTML = buildControlsHtml(currentNodeType, tempState, currentConfigMode);
+  if (currentNodeType === 'eq') setTimeout(() => drawEqCurve(tempState.gains), 10);
+  if (currentNodeType === 'hpf') setTimeout(() => drawHpfCurve(tempState.cutoff), 10);
+  if (currentNodeType === 'comp' && currentConfigMode === 'basic') setTimeout(() => startCompAnimation(), 10);
+  if (currentNodeType === 'limiter' && currentConfigMode === 'basic') setTimeout(() => startLimiterAnimation(), 10);
+}
+
+function renderNodePresetBar(type) {
+  const dict = nodePresets[type];
+  if (!dict) return '';
+
+  const activePreset = tempState && tempState._activePreset;
+  const options = Object.keys(dict).map(k => `
+    <option value="${k}" ${activePreset === k ? 'selected' : ''}>${dict[k].label}</option>
+  `).join('');
+
+  return `
+    <div class="node-preset-bar">
+      <span class="preset-bar-label">📋 Preset:</span>
+      <select class="preset-select" onchange="applyNodePreset(this.value)">
+        <option value="" disabled ${!activePreset ? 'selected' : ''}>Select preset (e.g. Mic Distance / Room Acoustics)...</option>
+        ${options}
+      </select>
+    </div>`;
+}
+
+/* =========================================================================
+ * 5. Centered Node Settings Popup (Snapshot, Apply, Cancel)
+ * ========================================================================= */
+function openNodePopup(type) {
+  if (justDraggedNode) return;
+  if (activeConnectingPin) return;
+  closeHelp();
+  currentNodeType = type;
+  activeSnapshot = JSON.parse(JSON.stringify(nodeStates[type]));
+  tempState = JSON.parse(JSON.stringify(nodeStates[type]));
+  
+  // Specific node remembers its own mode; falls back to global setting
+  currentConfigMode = nodeStates[type].mode || globalState.appMode;
+  tempState.mode = currentConfigMode;
+
+  document.querySelectorAll('.audio-node').forEach(n => n.classList.remove('selected'));
+  const domId = type === 'anc_input' ? 'node-anc-input' : (type === 'anc_filter' ? 'node-anc-filter' : `node-${type}`);
+  const nodeEl = document.getElementById(domId);
+  if (nodeEl) nodeEl.classList.add('selected');
+
+  const nodeName = nodeEl ? nodeEl.getAttribute('data-name') : type;
+  const auditionPill = document.getElementById('audition-status');
+  if (type === 'output') auditionPill.innerHTML = 'Monitoring: <span>Master Output</span>';
+  else if (type === 'input') auditionPill.innerHTML = 'Monitoring: <span>Raw Mic (Unprocessed)</span>';
+  else auditionPill.innerHTML = `Monitoring: <span>Solo (${nodeName})</span>`;
+
+  document.getElementById('popup-node-title').textContent = `${nodeName} Settings`;
+  updateBypassBtn(tempState.bypassed);
+
+  setNodeConfigMode(currentConfigMode);
+
+  const win = document.getElementById('node-modal-window');
+  if (type === 'eq') {
+    win.classList.add('modal-window-wide');
+    setTimeout(() => {
+      startEqRtaAnimation();
+      initEqCanvasInteraction();
+    }, 30);
+  } else {
+    win.classList.remove('modal-window-wide');
+    stopEqRtaAnimation();
+    if (type === 'comp' && currentConfigMode === 'basic') setTimeout(() => startCompAnimation(), 30);
+    if (type === 'limiter' && currentConfigMode === 'basic') setTimeout(() => startLimiterAnimation(), 30);
+  }
+
+  document.getElementById('node-modal').classList.add('open');
+}
+
+function updateBypassBtn(isBypassed) {
+  const btn = document.getElementById('popup-bypass-btn');
+  if (isBypassed) {
+    btn.textContent = 'Bypassed (Off)';
+    btn.classList.add('bypassed');
+  } else {
+    btn.textContent = 'Active (In)';
+    btn.classList.remove('bypassed');
+  }
+}
+
+function togglePopupBypass() {
+  if (!tempState) return;
+  tempState.bypassed = !tempState.bypassed;
+  updateBypassBtn(tempState.bypassed);
+}
+
+function applyNodePopup() {
+  closeHelp();
+  if (!currentNodeType || !tempState) return;
+
+  nodeStates[currentNodeType] = JSON.parse(JSON.stringify(tempState));
+
+  const nodeEl = document.getElementById(`node-${currentNodeType}`);
+  if (nodeEl) {
+    if (tempState.bypassed) nodeEl.classList.add('bypassed');
+    else nodeEl.classList.remove('bypassed');
+    updateNodeCardStats(currentNodeType, tempState);
+  }
+
+  closeNodeModal();
+}
+
+function cancelNodePopup() {
+  closeHelp();
+  tempState = null;
+  activeSnapshot = null;
+  closeNodeModal();
+}
+
+function closeNodeModal() {
+  stopEqRtaAnimation();
+  stopCompAnimation();
+  stopLimiterAnimation();
+  document.getElementById('node-modal').classList.remove('open');
+  document.querySelectorAll('.audio-node').forEach(n => n.classList.remove('selected'));
+  document.getElementById('audition-status').innerHTML = 'Monitoring: <span>Master Output</span>';
+  currentNodeType = null;
+}
+
+/* =========================================================================
+ * 6. Update Node Face Stats on Canvas when OK is Clicked
+ * ========================================================================= */
+function updateNodeCardStats(type, s) {
+  if (!s && typeof nodeStates !== 'undefined') s = nodeStates[type];
+  if (!s) return;
+  if (type === 'input') {
+    document.getElementById('stat-input-trim').textContent = `${s.trim > 0 ? '+' : ''}${s.trim.toFixed(1)} dB`;
+  } else if (type === 'anc_input') {
+    const devEl = document.getElementById('stat-ancin-dev');
+    const delayEl = document.getElementById('stat-ancin-delay');
+    const trimEl = document.getElementById('stat-ancin-trim');
+    if (devEl) devEl.textContent = s.dev.split(' ')[0] + ' ' + (s.dev.split(' ')[1] || '');
+    if (delayEl) delayEl.textContent = `${s.delayComp.toFixed(1)} ms (~${Math.round(s.delayComp * 34.3)}cm)`;
+    if (trimEl) trimEl.textContent = `${s.trim > 0 ? '+' : ''}${s.trim.toFixed(1)} dB`;
+  } else if (type === 'anc_filter') {
+    const depthEl = document.getElementById('stat-anc-depth');
+    const matchEl = document.getElementById('stat-anc-match');
+    if (depthEl) depthEl.textContent = `${s.depthDb.toFixed(1)} dB`;
+    if (matchEl) matchEl.textContent = `${Math.round(s.strength * 0.95 + 4)}% Aligned`;
+  } else if (type === 'gate') {
+    document.getElementById('stat-gate-thresh').textContent = `${s.thresh.toFixed(1)} dB`;
+    document.getElementById('stat-gate-rel').textContent = `${s.release} ms`;
+  } else if (type === 'denoise') {
+    const modelEl = document.getElementById('stat-denoise-model');
+    const limitEl = document.getElementById('stat-denoise-limit');
+    const badgeEl = document.getElementById('stat-denoise-badge');
+    const cpuEl = document.getElementById('stat-denoise-cpu');
+    const hw = globalState.hardwareTier || 'high';
+
+    if (modelEl) modelEl.textContent = s.model;
+    if (limitEl) limitEl.textContent = `${s.limit} dB`;
+
+    if (badgeEl) {
+      badgeEl.textContent = s.model;
+      badgeEl.className = 'node-badge';
+      if (s.model === 'Off') {
+        badgeEl.classList.add('badge-bypassed');
+      } else if (s.model === 'DeepFilterNet' && hw === 'budget') {
+        badgeEl.classList.add('badge-warning');
+      } else {
+        badgeEl.classList.add('badge-active');
+      }
+    }
+
+    if (cpuEl) {
+      if (s.model === 'Off') {
+        cpuEl.textContent = '0% CPU';
+        cpuEl.style.color = 'var(--text-dim)';
+      } else if (s.model === 'RNNoise') {
+        if (hw === 'budget') {
+          cpuEl.textContent = '<1% CPU (Light)';
+          cpuEl.style.color = '#4ade80';
+        } else {
+          cpuEl.textContent = '<0.5% CPU';
+          cpuEl.style.color = '#4ade80';
+        }
+      } else if (s.model === 'DeepFilterNet') {
+        if (hw === 'budget') {
+          cpuEl.textContent = '⚠️ ~14% CPU (Heavy)';
+          cpuEl.style.color = '#facc15';
+        } else if (hw === 'mid') {
+          cpuEl.textContent = '~4% CPU (Balanced)';
+          cpuEl.style.color = '#38bdf8';
+        } else {
+          cpuEl.textContent = '~2% CPU (Optimal)';
+          cpuEl.style.color = '#4ade80';
+        }
+      }
+    }
+  } else if (type === 'hpf') {
+    document.getElementById('stat-hpf-cutoff').textContent = `${s.cutoff} Hz`;
+    document.getElementById('stat-hpf-slope').textContent = s.slope;
+    document.getElementById('stat-hpf-badge').textContent = `${s.cutoff} Hz`;
+  } else if (type === 'comp') {
+    document.getElementById('stat-comp-thresh').textContent = `${s.thresh.toFixed(1)} dB`;
+    document.getElementById('stat-comp-makeup').textContent = `+${s.makeup.toFixed(1)} dB`;
+    document.getElementById('stat-comp-badge').textContent = `${s.ratio.toFixed(1)}:1`;
+  } else if (type === 'limiter') {
+    document.getElementById('stat-lim-ceil').textContent = `${s.ceiling.toFixed(1)} dBFS`;
+    document.getElementById('stat-lim-rel').textContent = `${s.release} ms`;
+  } else if (type === 'output') {
+    document.getElementById('stat-out-gain').textContent = `${s.gain > 0 ? '+' : ''}${s.gain.toFixed(1)} dB`;
+  } else if (type === 'eq') {
+    const count = s.bandCount || (s.gains ? s.gains.length : 10);
+    const badge = document.getElementById('stat-eq-badge');
+    const bandsVal = document.getElementById('stat-eq-bands');
+    if (badge) badge.textContent = `${count}-BAND`;
+    if (bandsVal) bandsVal.textContent = `${count} Bands`;
+  }
+}
+
+/* =========================================================================
+ * 6B. Hardware Tier Environment Simulation (Outside Canvas Testing Harness)
+ * ========================================================================= */
+function setHardwareTier(tier) {
+  if (!['budget', 'mid', 'high'].includes(tier)) return;
+  globalState.hardwareTier = tier;
+
+  // 1. Update Ribbon Buttons (.active)
+  const btnBudget = document.getElementById('btn-hw-budget');
+  const btnMid = document.getElementById('btn-hw-mid');
+  const btnHigh = document.getElementById('btn-hw-high');
+  if (btnBudget) btnBudget.classList.toggle('active', tier === 'budget');
+  if (btnMid) btnMid.classList.toggle('active', tier === 'mid');
+  if (btnHigh) btnHigh.classList.toggle('active', tier === 'high');
+
+  // 2. Update Top Bar Pill
+  const pillDot = document.getElementById('top-bar-hw-dot');
+  const pillLabel = document.getElementById('top-bar-hw-label');
+  if (pillDot) {
+    pillDot.className = `hw-dot dot-${tier}`;
+  }
+  if (pillLabel) {
+    if (tier === 'high') pillLabel.textContent = 'PC: High-Tier Rig';
+    else if (tier === 'mid') pillLabel.textContent = 'PC: Mid-Tier PC';
+    else if (tier === 'budget') pillLabel.textContent = 'PC: Budget PC';
+  }
+
+  // 3. Update Audio Node Face Card stats
+  updateNodeCardStats('denoise', nodeStates.denoise);
+
+  // 4. If AI Denoise Popup is currently open, re-render controls live
+  if (currentNodeType === 'denoise') {
+    const popupBody = document.getElementById('popup-node-body');
+    if (popupBody) {
+      popupBody.innerHTML = buildControlsHtml('denoise', tempState, currentConfigMode);
+    }
+  }
+}
+
+function cycleHardwareTier() {
+  const current = globalState.hardwareTier || 'high';
+  const order = ['high', 'budget', 'mid'];
+  const nextIdx = (order.indexOf(current) + 1) % order.length;
+  setHardwareTier(order[nextIdx]);
+}
+
+function handleDenoiseModelChange(newModel) {
+  if (!tempState) return;
+  tempState.model = newModel;
+  delete tempState._activePreset; // User manually customized selection
+
+  // Re-render Denoise controls so engine guidance hint & dropdown reflect instantly
+  const popupBody = document.getElementById('popup-node-body');
+  if (popupBody) {
+    popupBody.innerHTML = buildControlsHtml('denoise', tempState, currentConfigMode);
+  }
+}
+
+function handleEqFaderInput(index, valStr) {
+  if (!tempState || !tempState.gains) return;
+  const numVal = parseFloat(valStr);
+  tempState.gains[index] = numVal;
+
+  const slider = document.getElementById(`eq-slider-${index}`);
+  const badge = document.getElementById(`eq-badge-${index}`);
+  const valDisp = document.getElementById(`eq-val-${index}`);
+  const lbl = document.getElementById(`eq-lbl-${index}`);
+
+  const isLow = numVal <= -15;
+  const isHigh = numVal >= 15;
+  const isExtreme = isLow || isHigh;
+
+  if (slider) {
+    slider.classList.toggle('is-extreme-low', isLow);
+    slider.classList.toggle('is-extreme-high', isHigh);
+  }
+
+  if (badge) {
+    if (isLow) {
+      badge.textContent = 'LP';
+      badge.className = 'fader-filter-badge badge-lp';
+    } else if (isHigh) {
+      badge.textContent = 'HP';
+      badge.className = 'fader-filter-badge badge-hp';
+    } else {
+      badge.textContent = '';
+      badge.className = 'fader-filter-badge';
+    }
+  }
+
+  if (valDisp) {
+    if (document.activeElement !== valDisp) {
+      valDisp.value = `${numVal > 0 ? '+' : ''}${numVal.toFixed(1)}`;
+    }
+    valDisp.classList.toggle('val-extreme', isExtreme);
+  }
+
+  if (lbl) {
+    lbl.classList.toggle('lbl-extreme', isExtreme);
+  }
+
+  drawEqCurve(tempState.gains);
+}
+
+function onEqValFocus(input) {
+  setTimeout(() => input.select(), 10);
+}
+
+function onEqValKeydown(e, index, input) {
+  if (e.key === 'Enter') {
+    input.blur();
+  } else if (e.key === 'Escape') {
+    const g = tempState.gains[index];
+    input.value = `${g > 0 ? '+' : ''}${g.toFixed(1)}`;
+    input.blur();
+  }
+}
+
+function onEqValBlur(index, input) {
+  if (!tempState || !tempState.gains) return;
+  let raw = input.value.trim().replace(/dB/i, '').replace(/,/g, '.');
+  let numVal = parseFloat(raw);
+
+  if (isNaN(numVal)) {
+    numVal = tempState.gains[index] || 0;
+  }
+
+  // Clamp between -15.0 and +15.0, round to 1 decimal place
+  numVal = Math.max(-15, Math.min(15, Math.round(numVal * 10) / 10));
+
+  tempState.gains[index] = numVal;
+
+  const slider = document.getElementById(`eq-slider-${index}`);
+  if (slider) {
+    slider.value = numVal;
+  }
+
+  handleEqFaderInput(index, numVal);
+  input.value = `${numVal > 0 ? '+' : ''}${numVal.toFixed(1)}`;
+}
+
+// Generate N standard logarithmic frequencies from ~31 Hz to 16 kHz
+function generateLogFrequencies(count) {
+  const minF = 31.25;
+  const maxF = 16000;
+  const freqs = [];
+
+  for (let i = 0; i < count; i++) {
+    const ratio = count <= 1 ? 0 : i / (count - 1);
+    const rawF = minF * Math.pow(maxF / minF, ratio);
+
+    let rounded;
+    if (rawF < 100) rounded = Math.round(rawF);
+    else if (rawF < 1000) rounded = Math.round(rawF / 5) * 5;
+    else if (rawF < 10000) rounded = Math.round(rawF / 50) * 50;
+    else rounded = Math.round(rawF / 100) * 100;
+
+    freqs.push(rounded);
+  }
+  return freqs;
+}
+
+// Format Hz nicely (e.g. 31 -> "31", 1000 -> "1k", 1500 -> "1.5k")
+function formatHz(hz) {
+  if (hz >= 1000) {
+    const k = hz / 1000;
+    return (k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)) + 'k';
+  }
+  return Math.round(hz).toString();
+}
+
+// Parse string Hz input (e.g. "1.2k", "1200", "80Hz", "16kHz")
+function parseHz(str) {
+  if (typeof str === 'number') return Math.max(20, Math.min(20000, Math.round(str)));
+  str = String(str).trim().toLowerCase();
+  let mult = 1;
+  if (str.includes('k')) mult = 1000;
+  const cleaned = str.replace(/[^\d.]/g, '');
+  let val = parseFloat(cleaned) * mult;
+  if (isNaN(val) || val <= 0) val = 1000;
+  return Math.max(20, Math.min(20000, Math.round(val)));
+}
+
+function changeEqBandCount(newCount) {
+  if (!tempState) return;
+  newCount = Math.max(3, Math.min(32, parseInt(newCount) || 10));
+
+  const oldCount = tempState.gains ? tempState.gains.length : 10;
+  const oldGains = tempState.gains || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const oldFreqs = tempState.frequencies || generateLogFrequencies(oldCount);
+
+  const newFreqs = generateLogFrequencies(newCount);
+  const newGains = [];
+
+  for (let i = 0; i < newCount; i++) {
+    const f = newFreqs[i];
+    let interpGain = 0;
+
+    if (f <= oldFreqs[0]) {
+      interpGain = oldGains[0];
+    } else if (f >= oldFreqs[oldFreqs.length - 1]) {
+      interpGain = oldGains[oldFreqs.length - 1];
+    } else {
+      for (let j = 0; j < oldFreqs.length - 1; j++) {
+        if (f >= oldFreqs[j] && f <= oldFreqs[j + 1]) {
+          const t = (Math.log10(f) - Math.log10(oldFreqs[j])) / (Math.log10(oldFreqs[j + 1]) - Math.log10(oldFreqs[j]));
+          interpGain = oldGains[j] + t * (oldGains[j + 1] - oldGains[j]);
+          break;
+        }
+      }
+    }
+    newGains.push(Math.round(interpGain * 10) / 10);
+  }
+
+  tempState.bandCount = newCount;
+  tempState.frequencies = newFreqs;
+  tempState.gains = newGains;
+
+  document.getElementById('popup-node-body').innerHTML = buildControlsHtml('eq', tempState, currentConfigMode);
+  initEqCanvasInteraction();
+  drawEqCurve(tempState.gains);
+}
+
+function resetEqFrequenciesToLog() {
+  if (!tempState) return;
+  const count = tempState.bandCount || (tempState.gains ? tempState.gains.length : 10);
+  tempState.frequencies = generateLogFrequencies(count);
+  document.getElementById('popup-node-body').innerHTML = buildControlsHtml('eq', tempState, currentConfigMode);
+  initEqCanvasInteraction();
+  drawEqCurve(tempState.gains);
+}
+
+function setEqCurveType(type) {
+  if (!tempState) return;
+  tempState.curveType = type;
+  drawEqCurve(tempState.gains);
+}
+
+function toggleEqHorizontalLock() {
+  if (!tempState) return;
+  tempState.lockHorizontal = (tempState.lockHorizontal === false) ? true : false;
+  const isLocked = tempState.lockHorizontal;
+  const btn = document.getElementById('btn-eq-lock-freq');
+  if (btn) {
+    btn.className = `eq-toggle-btn ${isLocked ? 'locked' : 'unlocked'}`;
+    btn.innerHTML = isLocked ? '🔒 Lock Freq (↔)' : '🔓 Free Freq (↔)';
+    btn.title = isLocked
+      ? 'Horizontal frequency dragging is LOCKED (Hz positions protected). Click to unlock horizontal movement.'
+      : 'Horizontal frequency dragging is UNLOCKED (free dragging between neighbors). Click to lock.';
+  } else {
+    document.getElementById('popup-node-body').innerHTML = buildControlsHtml('eq', tempState, currentConfigMode);
+    initEqCanvasInteraction();
+  }
+  drawEqCurve(tempState.gains);
+}
+
+function toggleEqVerticalLock() {
+  if (!tempState) return;
+  tempState.lockVertical = !tempState.lockVertical;
+  const isLocked = tempState.lockVertical;
+  const btn = document.getElementById('btn-eq-lock-gain');
+  if (btn) {
+    btn.className = `eq-toggle-btn ${isLocked ? 'locked' : ''}`;
+    btn.innerHTML = isLocked ? '🔒 Lock Gain (↕)' : '↕ Gain Free';
+    btn.title = isLocked
+      ? 'Vertical gain dragging is LOCKED. Click to unlock gain adjustment.'
+      : 'Vertical gain dragging is ENABLED. Click to lock gain.';
+  } else {
+    document.getElementById('popup-node-body').innerHTML = buildControlsHtml('eq', tempState, currentConfigMode);
+    initEqCanvasInteraction();
+  }
+  drawEqCurve(tempState.gains);
+}
+
+function onEqFreqFocus(input) {
+  setTimeout(() => input.select(), 10);
+}
+
+function onEqFreqKeydown(e, index, input) {
+  if (e.key === 'Enter') {
+    input.blur();
+  } else if (e.key === 'Escape') {
+    const f = tempState.frequencies[index];
+    input.value = formatHz(f);
+    input.blur();
+  }
+}
+
+function onEqFreqBlur(index, input) {
+  if (!tempState || !tempState.frequencies) return;
+  const parsed = parseHz(input.value);
+  const N = tempState.frequencies.length;
+  let fMin = index > 0 ? Math.round(tempState.frequencies[index - 1] * 1.05 + 1) : 20;
+  let fMax = index < N - 1 ? Math.round(tempState.frequencies[index + 1] * 0.95 - 1) : 20000;
+  if (fMin >= fMax) {
+    fMin = index > 0 ? tempState.frequencies[index - 1] + 1 : 20;
+    fMax = index < N - 1 ? tempState.frequencies[index + 1] - 1 : 20000;
+    if (fMin >= fMax) fMin = fMax;
+  }
+  const clamped = Math.max(fMin, Math.min(fMax, parsed));
+  tempState.frequencies[index] = clamped;
+  input.value = formatHz(clamped);
+  drawEqCurve(tempState.gains);
+}
+
+/* =========================================================================
+ * Compressor & Limiter Helpers & Animation Routines
+ * ========================================================================= */
+let compAnimId = null;
+let limiterAnimId = null;
+let compAnimTime = 0;
+let limAnimTime = 0;
+
+function clearPresetDropdownSelection() {
+  if (tempState) tempState._activePreset = null;
+  const sel = document.querySelector('.preset-select');
+  if (sel) sel.value = '';
+}
+
+function deriveCompSimpleFromDsp(s) {
+  if (s.whisperBoost === undefined) {
+    const rawWb = (-15 - (s.thresh !== undefined ? s.thresh : -20)) * (12 / 17);
+    s.whisperBoost = Math.max(0, Math.min(12, Math.round(rawWb * 2) / 2));
+  }
+  if (s.yellTame === undefined) {
+    const rawYt = (((s.ratio !== undefined ? s.ratio : 3.5) - 2.0) / 6.0) * 100;
+    s.yellTame = Math.max(10, Math.min(100, Math.round(rawYt / 5) * 5));
+  }
+  if (s.targetVol === undefined) {
+    s.targetVol = 0.0;
+  }
+}
+
+function applyCompSimpleMacros(s) {
+  const wb = (s.whisperBoost !== undefined) ? s.whisperBoost : 6.0;
+  const yt = (s.yellTame !== undefined) ? s.yellTame : 50;
+  const tv = (s.targetVol !== undefined) ? s.targetVol : 0.0;
+
+  // Threshold: deeper threshold catches whispers
+  s.thresh = Math.round((-15 - (wb / 12) * 17) * 10) / 10;
+  
+  // Ratio: higher ratio squashes yells
+  s.ratio = Math.round((2.0 + (yt / 100) * 6.0) * 10) / 10;
+  
+  // Attack: faster clamp on yells
+  s.attack = Math.round((25 - (yt / 100) * 20) * 10) / 10;
+  
+  // Makeup: lifts whispers up to uniform target volume
+  const baseMakeup = (wb * 0.55) + ((yt / 100) * 2.5);
+  s.makeup = Math.max(0, Math.min(24, Math.round((baseMakeup + tv) * 10) / 10));
+}
+
+function handleCompWhisperBoost(val) {
+  if (!tempState) return;
+  tempState.whisperBoost = parseFloat(val);
+  applyCompSimpleMacros(tempState);
+
+  const lbl = document.getElementById('val-comp-wb');
+  if (lbl) {
+    const tag = tempState.whisperBoost >= 8 ? 'Heavy' : tempState.whisperBoost >= 4 ? 'Moderate' : 'Gentle';
+    lbl.textContent = `+${tempState.whisperBoost.toFixed(1)} dB (${tag})`;
+  }
+  const telemWhisper = document.getElementById('telem-whisper-val');
+  if (telemWhisper) telemWhisper.textContent = `+${tempState.whisperBoost.toFixed(1)} dB`;
+
+  clearPresetDropdownSelection();
+}
+
+function handleCompYellTame(val) {
+  if (!tempState) return;
+  tempState.yellTame = parseFloat(val);
+  applyCompSimpleMacros(tempState);
+
+  const lbl = document.getElementById('val-comp-yt');
+  if (lbl) {
+    const tag = tempState.yellTame >= 75 ? 'Iron Clamp' : tempState.yellTame >= 45 ? 'Heavy' : 'Balanced';
+    lbl.textContent = `${tempState.ratio.toFixed(1)}:1 (${tag})`;
+  }
+  const telemScream = document.getElementById('telem-scream-val');
+  if (telemScream) telemScream.textContent = `-${(tempState.yellTame * 0.12).toFixed(1)} dB`;
+
+  clearPresetDropdownSelection();
+}
+
+function handleCompTargetVol(val) {
+  if (!tempState) return;
+  tempState.targetVol = parseFloat(val);
+  applyCompSimpleMacros(tempState);
+
+  const lbl = document.getElementById('val-comp-tv');
+  if (lbl) lbl.textContent = `${tempState.targetVol > 0 ? '+' : ''}${tempState.targetVol.toFixed(1)} dB`;
+
+  const telemTarget = document.getElementById('telem-target-val');
+  if (telemTarget) telemTarget.textContent = `${tempState.targetVol > 0 ? '+' : ''}${tempState.targetVol.toFixed(1)} dB`;
+
+  document.querySelectorAll('.target-vol-pill').forEach(btn => {
+    btn.classList.toggle('active', parseFloat(btn.dataset.val) === tempState.targetVol);
+  });
+
+  clearPresetDropdownSelection();
+}
+
+function setCompTargetVolPreset(val) {
+  const slider = document.getElementById('slider-comp-tv');
+  if (slider) slider.value = val;
+  handleCompTargetVol(val);
+}
+
+function handleLimiterCeiling(val) {
+  if (!tempState) return;
+  tempState.ceiling = parseFloat(val);
+
+  const lbl = document.getElementById('val-lim-ceil');
+  if (lbl) lbl.textContent = `${tempState.ceiling.toFixed(1)} dBFS`;
+
+  const telemCeil = document.getElementById('telem-lim-ceil');
+  if (telemCeil) telemCeil.textContent = `${tempState.ceiling.toFixed(1)} dBFS`;
+
+  const marker = document.getElementById('scream-ceiling-marker');
+  if (marker) {
+    const ceilPct = Math.max(10, Math.min(99, ((tempState.ceiling + 6) / 6) * 100));
+    marker.style.left = `${ceilPct}%`;
+    const tag = marker.querySelector('.scream-ceiling-tag');
+    if (tag) tag.textContent = `${tempState.ceiling.toFixed(1)} dBFS`;
+  }
+
+  document.querySelectorAll('.lim-chip-btn').forEach(btn => {
+    btn.classList.toggle('active', parseFloat(btn.dataset.val) === tempState.ceiling);
+  });
+
+  clearPresetDropdownSelection();
+}
+
+function setLimiterCeilingPreset(val) {
+  const slider = document.getElementById('slider-lim-ceil');
+  if (slider) slider.value = val;
+  handleLimiterCeiling(val);
+}
+
+function setLimiterReaction(mode) {
+  if (!tempState) return;
+  tempState.reactionMode = mode;
+  if (mode === 'fast') {
+    tempState.release = 35;
+    tempState.lookahead = 1.5;
+  } else {
+    tempState.release = 75;
+    tempState.lookahead = 2.0;
+  }
+
+  const lbl = document.getElementById('val-lim-reaction');
+  if (lbl) lbl.textContent = mode === 'fast' ? 'Instant (35 ms)' : 'Smooth (75 ms)';
+
+  document.querySelectorAll('.lim-reaction-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+
+  clearPresetDropdownSelection();
+}
+
+function startCompAnimation() {
+  stopCompAnimation();
+  function animate() {
+    compAnimTime += 0.05;
+    const bar = document.getElementById('norm-live-bar');
+    if (bar && tempState) {
+      // Simulate speech dynamics cycle: whisper -> speak -> yell -> breathe
+      const cycle = Math.sin(compAnimTime * 1.8);
+      const subCycle = Math.sin(compAnimTime * 0.7);
+      let rawVoiceLevel = 0.5 + 0.35 * cycle + 0.15 * subCycle;
+      rawVoiceLevel = Math.max(0.08, Math.min(0.96, rawVoiceLevel));
+
+      const wb = tempState.whisperBoost !== undefined ? tempState.whisperBoost : 6.0;
+      const yt = tempState.yellTame !== undefined ? tempState.yellTame : 50;
+
+      let outputLevel = rawVoiceLevel;
+      if (rawVoiceLevel < 0.35) {
+        // Boost whisper toward target window
+        const lift = (wb / 12) * (0.42 - rawVoiceLevel);
+        outputLevel += lift;
+      } else if (rawVoiceLevel > 0.68) {
+        // Squash yell toward target window
+        const clamp = (yt / 100) * (rawVoiceLevel - 0.65);
+        outputLevel -= clamp;
+      }
+      bar.style.width = `${Math.round(outputLevel * 100)}%`;
+    }
+    compAnimId = requestAnimationFrame(animate);
+  }
+  compAnimId = requestAnimationFrame(animate);
+}
+
+function stopCompAnimation() {
+  if (compAnimId) {
+    cancelAnimationFrame(compAnimId);
+    compAnimId = null;
+  }
+}
+
+function startLimiterAnimation() {
+  stopLimiterAnimation();
+  function animate() {
+    limAnimTime += 0.055;
+    const bar = document.getElementById('scream-live-bar');
+    const badge = document.getElementById('scream-blocked-badge');
+    if (bar && tempState) {
+      const ceil = tempState.ceiling !== undefined ? tempState.ceiling : -1.0;
+      const ceilPct = Math.max(10, Math.min(99, ((ceil + 6) / 6) * 100));
+
+      const spike = Math.pow(Math.max(0, Math.sin(limAnimTime * 2.2)), 4);
+      const base = 0.45 + 0.25 * Math.sin(limAnimTime * 1.1);
+      const speechPeak = Math.min(1.0, base + spike * 0.45);
+      const peakPct = speechPeak * 100;
+
+      bar.style.width = `${Math.min(ceilPct, peakPct)}%`;
+
+      if (badge) {
+        const isCapping = peakPct >= ceilPct;
+        badge.classList.toggle('active', isCapping);
+        const icon = document.getElementById('scream-blocked-icon');
+        const txt = document.getElementById('scream-blocked-text');
+        if (isCapping) {
+          const cutDb = ((peakPct - ceilPct) / 100 * 8.5).toFixed(1);
+          if (icon) icon.textContent = '🛡️';
+          if (txt) txt.textContent = `Scream Blocked (-${cutDb} dB)`;
+        } else {
+          if (icon) icon.textContent = '●';
+          if (txt) txt.textContent = 'Ceiling Protected';
+        }
+      }
+    }
+    limiterAnimId = requestAnimationFrame(animate);
+  }
+  limiterAnimId = requestAnimationFrame(animate);
+}
+
+function stopLimiterAnimation() {
+  if (limiterAnimId) {
+    cancelAnimationFrame(limiterAnimId);
+    limiterAnimId = null;
+  }
+}
+
+/* =========================================================================
+ * 7. Popup Control HTML Templates (Basic vs Advanced + Preset Bar)
+ * ========================================================================= */
+function buildControlsHtml(type, s, mode) {
+  const isAdv = mode === 'adv';
+  const presetBar = renderNodePresetBar(type);
+
+  switch (type) {
+    case 'anc_input':
+      if (!isAdv) {
+        const distM = (s.delayComp * 0.343).toFixed(2);
+        const distCm = Math.round(s.delayComp * 34.3);
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Ambient Noise Reference Microphone</span>${renderHelpBtn('anc_input_dev')}</span>
+              </div>
+              <select class="form-select" onchange="tempState.dev=this.value; document.getElementById('stat-ancin-dev').textContent=this.value.split(' ')[0]+' '+(this.value.split(' ')[1]||'')">
+                <option value="Realtek Audio (Rear Ambient Mic)" ${s.dev.includes('Realtek') ? 'selected' : ''}>Realtek Audio (Rear Desk Mic facing room)</option>
+                <option value="HD Webcam Mic (Room Sensor)" ${s.dev.includes('Webcam') ? 'selected' : ''}>HD Webcam Mic (Directed away from user)</option>
+                <option value="Headset Ambient Capsule" ${s.dev.includes('Headset') ? 'selected' : ''}>Headset Exterior Ambient Capsule (Ear-Cup)</option>
+                <option value="Secondary USB Mic" ${s.dev.includes('Secondary') ? 'selected' : ''}>Secondary USB Condenser Mic (Room Reference)</option>
+              </select>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Ambient Gain Trim</span>${renderHelpBtn('anc_input_trim')}</span>
+                <span class="param-val" id="val-ancin-trim">${s.trim > 0 ? '+' : ''}${s.trim.toFixed(1)} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="-24" max="18" step="0.5" value="${s.trim}"
+                oninput="tempState.trim=parseFloat(this.value); document.getElementById('val-ancin-trim').innerText=(this.value>0?'+':'')+parseFloat(this.value).toFixed(1)+' dB'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Physical Delay Compensation</span>${renderHelpBtn('anc_input_delay')}</span>
+                <span class="param-val" id="val-ancin-delay">${s.delayComp.toFixed(1)} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="15" step="0.1" value="${s.delayComp}"
+                oninput="tempState.delayComp=parseFloat(this.value); document.getElementById('val-ancin-delay').innerText=parseFloat(this.value).toFixed(1)+' ms'; document.getElementById('val-ancin-dist').innerText=(parseFloat(this.value)*0.343).toFixed(2)+'m (~'+Math.round(parseFloat(this.value)*34.3)+'cm)'">
+              <div style="font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+                Est. Mic Spacing: <strong id="val-ancin-dist" style="color:#f59e0b;">${distM}m (~${distCm}cm)</strong>
+              </div>
+            </div>
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Polarity Inversion</span></span>
+                <span class="param-val">${s.phaseInvert ? '180° Inverted' : '0° Normal'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${!s.phaseInvert ? 'active' : ''}" onclick="tempState.phaseInvert=false; setNodeConfigMode('basic')">0° In-Phase (Standard)</button>
+                <button class="seg-opt-btn ${s.phaseInvert ? 'active' : ''}" onclick="tempState.phaseInvert=true; setNodeConfigMode('basic')">180° Inverted (Hardware Reversal)</button>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Hardware Sensor Device</span></span>
+              </div>
+              <select class="form-select" onchange="tempState.dev=this.value">
+                <option value="Realtek Audio (Rear Ambient Mic)" ${s.dev.includes('Realtek') ? 'selected' : ''}>Realtek Audio (Rear Desk Mic)</option>
+                <option value="HD Webcam Mic (Room Sensor)" ${s.dev.includes('Webcam') ? 'selected' : ''}>HD Webcam Mic (Room Sensor)</option>
+                <option value="Headset Ambient Capsule" ${s.dev.includes('Headset') ? 'selected' : ''}>Headset Exterior Ambient Capsule</option>
+              </select>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Ring Buffer Length</span></span>
+              </div>
+              <select class="form-select" onchange="tempState.bufferLen=this.value">
+                <option value="128">128 Samples (2.67 ms) — Ultra-Low Jitter</option>
+                <option value="256" selected>256 Samples (5.33 ms) — Balanced</option>
+                <option value="512">512 Samples (10.67 ms) — Safe</option>
+              </select>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Ambient Pre-Filter Rumble Cut</span></span>
+              </div>
+              <select class="form-select" onchange="tempState.preFilter=this.value">
+                <option value="none">Flat / No Cut</option>
+                <option value="40hz" selected>40 Hz Low-Cut (Sub-sonic Rumble)</option>
+                <option value="80hz">80 Hz Low-Cut (Eliminate Handling Thumps)</option>
+              </select>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Exact Fine Delay (Samples)</span></span>
+                <span class="param-val" id="val-ancin-spl">${Math.round(s.delayComp * 48)} spl</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="720" step="1" value="${Math.round(s.delayComp * 48)}"
+                oninput="tempState.delayComp=parseInt(this.value)/48; document.getElementById('val-ancin-spl').innerText=this.value+' spl'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>DC Offset Removal</span></span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn active" onclick="setNodeConfigMode('adv')">Enabled (Highpass 5Hz)</button>
+                <button class="seg-opt-btn" onclick="setNodeConfigMode('adv')">Disabled</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+    case 'anc_filter':
+      if (!isAdv) {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="anc-diagram-card">
+              <div class="anc-diagram-flow">
+                <div class="anc-flow-in main-in">
+                  <span class="anc-flow-badge">INPUT 1</span>
+                  <span class="anc-flow-title">🎤 Main Mic</span>
+                  <span class="anc-flow-desc">Voice + Room Noise</span>
+                </div>
+                <div class="anc-flow-math">−</div>
+                <div class="anc-flow-in anc-in">
+                  <span class="anc-flow-badge badge-anc">INPUT 2</span>
+                  <span class="anc-flow-title">📡 ANC Aux Mic</span>
+                  <span class="anc-flow-desc">Ambient Noise Reference</span>
+                </div>
+                <div class="anc-flow-math">=</div>
+                <div class="anc-flow-out">
+                  <span class="anc-flow-badge badge-out">OUTPUT</span>
+                  <span class="anc-flow-title">✨ Subtracted Vocal</span>
+                  <span class="anc-flow-desc">Acoustically Cleaned Voice</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Active Cancellation Depth (Strength)</span>${renderHelpBtn('anc_filter_strength')}</span>
+                <span class="param-val" id="val-anc-depth">${s.strength}% (${s.depthDb.toFixed(1)} dB)</span>
+              </div>
+              <input type="range" class="param-slider" min="20" max="100" step="1" value="${s.strength}"
+                oninput="tempState.strength=parseInt(this.value); tempState.depthDb=-(this.value*0.25).toFixed(1); document.getElementById('val-anc-depth').innerText=this.value+'% ('+tempState.depthDb+' dB)'">
+              <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+                <span>Subtle (-6 dB)</span>
+                <span>Balanced (-18 dB)</span>
+                <span>Maximum (-25 dB)</span>
+              </div>
+            </div>
+
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Fine Phase Alignment</span>${renderHelpBtn('anc_filter_phase')}</span>
+                <span class="param-val" id="val-anc-phase">${s.phaseAlign > 0 ? '+' : ''}${s.phaseAlign.toFixed(1)} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="-3" max="3" step="0.1" value="${s.phaseAlign}"
+                oninput="tempState.phaseAlign=parseFloat(this.value); document.getElementById('val-anc-phase').innerText=(this.value>0?'+':'')+parseFloat(this.value).toFixed(1)+' ms'">
+            </div>
+
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Voice Bleed Protection</span>${renderHelpBtn('anc_filter_leak')}</span>
+                <span class="param-val" id="val-anc-leak">${s.leakProtect}%</span>
+              </div>
+              <input type="range" class="param-slider" min="10" max="90" step="5" value="${s.leakProtect}"
+                oninput="tempState.leakProtect=parseInt(this.value); document.getElementById('val-anc-leak').innerText=this.value+'%'">
+            </div>
+
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Cancellation Frequency Range</span></span>
+              </div>
+              <select class="form-select" onchange="tempState.filterBand=this.value">
+                <option value="Full Band (40 Hz - 8 kHz)" ${s.filterBand.includes('Full') ? 'selected' : ''}>Full Band (40 Hz – 8 kHz) — Complete Spectrum</option>
+                <option value="Low-Mid (Fans/AC: 40 Hz - 2 kHz)" ${s.filterBand.includes('Low-Mid') ? 'selected' : ''}>Low-Mid (40 Hz – 2 kHz) — Continuous Fan & AC Drones</option>
+                <option value="Mid-High (Keyboard/Clicks: 500 Hz - 6 kHz)" ${s.filterBand.includes('Mid-High') ? 'selected' : ''}>Mid-High (500 Hz – 6 kHz) — Mechanical Keyboard Clatter</option>
+              </select>
+            </div>
+          </div>`;
+      } else {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="anc-diagram-card">
+              <div class="anc-diagram-flow">
+                <div class="anc-flow-in main-in">
+                  <span class="anc-flow-badge">CH 1</span>
+                  <span class="anc-flow-title">Primary Vocal</span>
+                  <span class="anc-flow-desc">x(t) Signal</span>
+                </div>
+                <div class="anc-flow-math">−</div>
+                <div class="anc-flow-in anc-in">
+                  <span class="anc-flow-badge badge-anc">CH 2</span>
+                  <span class="anc-flow-title">Noise Reference</span>
+                  <span class="anc-flow-desc">d(t) Signal</span>
+                </div>
+                <div class="anc-flow-math">=</div>
+                <div class="anc-flow-out">
+                  <span class="anc-flow-badge badge-out">RES</span>
+                  <span class="anc-flow-title">Cleaned Error e(t)</span>
+                  <span class="anc-flow-desc">y(t) = x(t) - W^T d(t)</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Adaptive Algorithm Architecture</span></span>
+              </div>
+              <select class="form-select" onchange="tempState.algorithm=this.value">
+                <option value="NLMS" selected>Normalized LMS (NLMS) — Low CPU</option>
+                <option value="APF">Affine Projection Filter (APF) — Faster Convergence</option>
+                <option value="RLS">Recursive Least Squares (RLS) — Studio Precision</option>
+              </select>
+            </div>
+
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Adaptive Filter Order / Taps</span></span>
+              </div>
+              <select class="form-select" onchange="tempState.filterOrder=this.value">
+                <option value="64 Taps">64 Taps (Low Latency / 1.3 ms)</option>
+                <option value="128 Taps (NLMS)" ${s.filterOrder.includes('128') ? 'selected' : ''}>128 Taps (Standard Balance / 2.6 ms)</option>
+                <option value="256 Taps">256 Taps (Deep Room Modeling / 5.3 ms)</option>
+              </select>
+            </div>
+
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Learning Step Size (&mu;)</span></span>
+                <span class="param-val" id="val-anc-mu">${s.muStep.toFixed(3)}</span>
+              </div>
+              <input type="range" class="param-slider" min="0.005" max="0.05" step="0.002" value="${s.muStep}"
+                oninput="tempState.muStep=parseFloat(this.value); document.getElementById('val-anc-mu').innerText=parseFloat(this.value).toFixed(3)">
+            </div>
+
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Spectral Oversubtraction (&alpha;)</span></span>
+                <span class="param-val" id="val-anc-alpha">1.40</span>
+              </div>
+              <input type="range" class="param-slider" min="1.0" max="2.5" step="0.05" value="1.40"
+                oninput="document.getElementById('val-anc-alpha').innerText=parseFloat(this.value).toFixed(2)">
+            </div>
+          </div>`;
+      }
+
+    case 'gate':
+      if (!isAdv) {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Noise Sensitivity (Threshold)</span>${renderHelpBtn('gate_thresh')}</span>
+                <span class="param-val" id="val-thresh">${s.thresh.toFixed(1)} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="-54" max="-30" step="1" value="${s.thresh}"
+                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'">
+              <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+                <span>Quiet Room (-54 dB)</span>
+                <span>Normal (-42 dB)</span>
+                <span>Noisy Room (-30 dB)</span>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Muting Style</span>${renderHelpBtn('gate_floor')}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${s.floor === -80 ? 'active' : ''}"
+                  onclick="tempState.floor=-80; setNodeConfigMode('basic');">Total Silence (-80dB)</button>
+                <button class="seg-opt-btn ${s.floor === -55 ? 'active' : ''}"
+                  onclick="tempState.floor=-55; setNodeConfigMode('basic');">Natural Room Tone (-55dB)</button>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Open Threshold</span>${renderHelpBtn('gate_thresh')}</span>
+                <span class="param-val" id="val-thresh">${s.thresh.toFixed(1)} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="-80" max="0" step="0.5" value="${s.thresh}"
+                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Close Hysteresis</span>${renderHelpBtn('gate_close_thresh')}</span>
+                <span class="param-val" id="val-close-thresh">${s.closeThresh.toFixed(1)} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="-80" max="0" step="0.5" value="${s.closeThresh}"
+                oninput="tempState.closeThresh=parseFloat(this.value); document.getElementById('val-close-thresh').innerText=this.value+' dB'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Attack Time</span>${renderHelpBtn('gate_attack')}</span>
+                <span class="param-val" id="val-attack">${s.attack.toFixed(1)} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="0.5" max="50" step="0.5" value="${s.attack}"
+                oninput="tempState.attack=parseFloat(this.value); document.getElementById('val-attack').innerText=this.value+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Hold Duration</span>${renderHelpBtn('gate_hold')}</span>
+                <span class="param-val" id="val-hold">${s.hold} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="500" step="5" value="${s.hold}"
+                oninput="tempState.hold=parseInt(this.value); document.getElementById('val-hold').innerText=this.value+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Release Time</span>${renderHelpBtn('gate_release')}</span>
+                <span class="param-val" id="val-release">${s.release} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="10" max="1000" step="5" value="${s.release}"
+                oninput="tempState.release=parseInt(this.value); document.getElementById('val-release').innerText=this.value+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Floor Attenuation</span>${renderHelpBtn('gate_floor')}</span>
+                <span class="param-val" id="val-floor">${s.floor} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="-96" max="0" step="1" value="${s.floor}"
+                oninput="tempState.floor=parseInt(this.value); document.getElementById('val-floor').innerText=this.value+' dB'">
+            </div>
+          </div>`;
+      }
+
+    case 'comp':
+      deriveCompSimpleFromDsp(s);
+      const wb = s.whisperBoost !== undefined ? s.whisperBoost : 6.0;
+      const yt = s.yellTame !== undefined ? s.yellTame : 50;
+      const tv = s.targetVol !== undefined ? s.targetVol : 0.0;
+      if (!isAdv) {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <!-- Dynamic Vocal Normalizer Visualizer Card -->
+            <div class="vocal-normalizer-card">
+              <div class="normalizer-header">
+                <span class="normalizer-title">
+                  <span>🎙️ Dynamic Vocal Normalizer</span>
+                  ${renderHelpBtn('comp_whisper_boost')}
+                </span>
+                <span class="normalizer-status-pill" id="norm-status-pill">● Uniform Output</span>
+              </div>
+              <div class="normalizer-visual-wrap">
+                <div class="normalizer-meter-lane">
+                  <div class="normalizer-zone zone-whisper">Whispers</div>
+                  <div class="normalizer-zone zone-target">Target Window</div>
+                  <div class="normalizer-zone zone-scream">Yells / Screams</div>
+                  <div class="normalizer-live-bar" id="norm-live-bar"></div>
+                  <div class="normalizer-target-marker"></div>
+                </div>
+              </div>
+              <div class="normalizer-telemetry-row">
+                <div class="telem-pill pill-whisper">
+                  <span>Whisper Lift:</span>
+                  <strong id="telem-whisper-val">+${wb.toFixed(1)} dB</strong>
+                </div>
+                <div class="telem-pill pill-scream">
+                  <span>Scream Tamed:</span>
+                  <strong id="telem-scream-val">-${(yt * 0.12).toFixed(1)} dB</strong>
+                </div>
+                <div class="telem-pill pill-target">
+                  <span>Target Vocal Level:</span>
+                  <strong id="telem-target-val">${tv > 0 ? '+' : ''}${tv.toFixed(1)} dB</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Whisper Boost Card -->
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap">
+                  <span>🌙 Boost Whispers (Quiet Speech)</span>
+                  ${renderHelpBtn('comp_whisper_boost')}
+                </span>
+                <span class="param-val" id="val-comp-wb">+${wb.toFixed(1)} dB (${wb >= 8 ? 'Heavy' : wb >= 4 ? 'Moderate' : 'Gentle'})</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="12" step="0.5" value="${wb}"
+                oninput="handleCompWhisperBoost(this.value)">
+              <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+                <span>Natural (0 dB)</span>
+                <span>Gentle (+4 dB)</span>
+                <span>Max Whisper (+12 dB)</span>
+              </div>
+            </div>
+
+            <!-- Scream & Yell Tamer Card -->
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap">
+                  <span>🛡️ Limit Yells & Screams (Ear Saver)</span>
+                  ${renderHelpBtn('comp_yell_tame')}
+                </span>
+                <span class="param-val" id="val-comp-yt">${s.ratio.toFixed(1)}:1 (${yt >= 75 ? 'Iron Clamp' : yt >= 45 ? 'Heavy' : 'Balanced'})</span>
+              </div>
+              <input type="range" class="param-slider" min="10" max="100" step="5" value="${yt}"
+                oninput="handleCompYellTame(this.value)">
+              <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+                <span>Gentle (2:1)</span>
+                <span>Balanced (4:1)</span>
+                <span>Iron Clamp (8:1)</span>
+              </div>
+            </div>
+
+            <!-- Target Output Volume (Uniform Level) Card -->
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap">
+                  <span>🔊 Target Output Volume (What You Hear)</span>
+                  ${renderHelpBtn('comp_target_vol')}
+                </span>
+                <span class="param-val" id="val-comp-tv">${tv > 0 ? '+' : ''}${tv.toFixed(1)} dB</span>
+              </div>
+              <input type="range" id="slider-comp-tv" class="param-slider" min="-12" max="6" step="0.5" value="${tv}"
+                oninput="handleCompTargetVol(this.value)">
+              <div class="target-vol-pills">
+                <button type="button" class="target-vol-pill ${tv === -6 ? 'active' : ''}" data-val="-6" onclick="setCompTargetVolPreset(-6)">Soft (-6 dB)</button>
+                <button type="button" class="target-vol-pill ${tv === 0 ? 'active' : ''}" data-val="0" onclick="setCompTargetVolPreset(0)">Discord / Stream (0 dB)</button>
+                <button type="button" class="target-vol-pill ${tv === 3 ? 'active' : ''}" data-val="3" onclick="setCompTargetVolPreset(3)">YouTube Loud (+3 dB)</button>
+                <button type="button" class="target-vol-pill ${tv === 6 ? 'active' : ''}" data-val="6" onclick="setCompTargetVolPreset(6)">Max Broadcast (+6 dB)</button>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Threshold</span>${renderHelpBtn('comp_thresh')}</span>
+                <span class="param-val" id="val-comp-thresh">${s.thresh.toFixed(1)} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="-60" max="0" step="0.5" value="${s.thresh}"
+                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-comp-thresh').innerText=this.value+' dB'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Ratio</span>${renderHelpBtn('comp_ratio')}</span>
+                <span class="param-val" id="val-comp-ratio">${s.ratio.toFixed(1)} : 1</span>
+              </div>
+              <input type="range" class="param-slider" min="1" max="20" step="0.5" value="${s.ratio}"
+                oninput="tempState.ratio=parseFloat(this.value); document.getElementById('val-comp-ratio').innerText=this.value+' : 1'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Soft Knee Width</span>${renderHelpBtn('comp_knee')}</span>
+                <span class="param-val" id="val-comp-knee">${s.knee.toFixed(1)} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="20" step="0.5" value="${s.knee}"
+                oninput="tempState.knee=parseFloat(this.value); document.getElementById('val-comp-knee').innerText=this.value+' dB'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Attack Time</span>${renderHelpBtn('comp_attack')}</span>
+                <span class="param-val" id="val-comp-att">${s.attack.toFixed(1)} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="1" max="100" step="0.5" value="${s.attack}"
+                oninput="tempState.attack=parseFloat(this.value); document.getElementById('val-comp-att').innerText=this.value+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Release Time</span>${renderHelpBtn('comp_release')}</span>
+                <span class="param-val" id="val-comp-rel">${s.release} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="20" max="1000" step="10" value="${s.release}"
+                oninput="tempState.release=parseInt(this.value); document.getElementById('val-comp-rel').innerText=this.value+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Makeup Gain</span>${renderHelpBtn('comp_makeup')}</span>
+                <span class="param-val" id="val-comp-mk">+${s.makeup.toFixed(1)} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="24" step="0.5" value="${s.makeup}"
+                oninput="tempState.makeup=parseFloat(this.value); document.getElementById('val-comp-mk').innerText='+'+this.value+' dB'">
+            </div>
+          </div>`;
+      }
+
+    case 'denoise': {
+      const hwTier = globalState.hardwareTier || 'high';
+
+      // Build hardware advisory banner
+      let hwBannerIcon = '🚀';
+      let hwTagClass = 'tag-high';
+      let hwTagLabel = 'Studio Performance · 8+ Cores';
+      let hwTitle = '🚀 High-Tier Rig Detected (CPU Headroom Available)';
+      let hwDesc = 'Your system has abundant multi-core CPU headroom to run studio-grade neural filtering alongside 3D games with zero dropped frames. <strong>DeepFilterNet 48kHz</strong> is prioritized for maximum vocal clarity and natural acoustic timbre.';
+
+      if (hwTier === 'mid') {
+        hwBannerIcon = '⚖️';
+        hwTagClass = 'tag-mid';
+        hwTagLabel = 'Mainstream Specs · 6 Cores';
+        hwTitle = '⚖️ Mid-Tier PC Detected (Balanced System)';
+        hwDesc = 'Your system can comfortably run <strong>DeepFilterNet</strong> for streaming or calls (~4% CPU), or switch to <strong>RNNoise (&lt;1% CPU)</strong> during competitive high-FPS esports to preserve maximum gaming frame rates.';
+      } else if (hwTier === 'budget') {
+        hwBannerIcon = '⚡';
+        hwTagClass = 'tag-budget';
+        hwTagLabel = 'Efficiency Priority · Dual/Quad Core';
+        hwTitle = '⚡ Budget PC / Laptop Detected (Conserve CPU)';
+        hwDesc = 'Heavy neural networks cause high CPU spikes, audio buffer underruns (crackling), and game micro-stutters on budget processors. <strong>RNNoise (&lt;1% CPU)</strong> is strongly recommended for smooth gameplay and zero audio latency.';
+      }
+
+      const hwBannerHtml = `
+        <div class="denoise-hw-banner banner-${hwTier}">
+          <div class="hw-banner-icon">${hwBannerIcon}</div>
+          <div class="hw-banner-body">
+            <div class="hw-banner-title">
+              <span>${hwTitle}</span>
+              <span class="hw-tag ${hwTagClass}">${hwTagLabel}</span>
+            </div>
+            <div class="hw-banner-desc">${hwDesc}</div>
+          </div>
+        </div>
+      `;
+
+      // Build adaptive model dropdown options based on hardware tier
+      let modelOptionsHtml = '';
+      if (hwTier === 'high') {
+        modelOptionsHtml = `
+          <option value="DeepFilterNet" ${s.model === 'DeepFilterNet' ? 'selected' : ''}>DeepFilterNet — Full 48kHz Studio Quality ★ RECOMMENDED FOR YOUR SYSTEM</option>
+          <option value="RNNoise" ${s.model === 'RNNoise' ? 'selected' : ''}>RNNoise — Gaming Low-CPU (&lt;1% CPU fallback)</option>
+          <option value="Off" ${s.model === 'Off' ? 'selected' : ''}>Off / Passthrough (Untouched Raw Audio)</option>
+        `;
+      } else if (hwTier === 'mid') {
+        modelOptionsHtml = `
+          <option value="DeepFilterNet" ${s.model === 'DeepFilterNet' ? 'selected' : ''}>DeepFilterNet — Full 48kHz Studio Quality (Best for Streaming & Meetings)</option>
+          <option value="RNNoise" ${s.model === 'RNNoise' ? 'selected' : ''}>RNNoise — Ultra-Low CPU (&lt;1% CPU, Best for High-FPS Esports)</option>
+          <option value="Off" ${s.model === 'Off' ? 'selected' : ''}>Off / Passthrough</option>
+        `;
+      } else { // budget
+        modelOptionsHtml = `
+          <option value="RNNoise" ${s.model === 'RNNoise' ? 'selected' : ''}>RNNoise — Gaming Low-CPU (&lt;1% CPU) ★ RECOMMENDED FOR YOUR SYSTEM</option>
+          <option value="DeepFilterNet" ${s.model === 'DeepFilterNet' ? 'selected' : ''}>DeepFilterNet — Studio Quality ⚠️ High CPU Warning (May cause frame drops in games)</option>
+          <option value="Off" ${s.model === 'Off' ? 'selected' : ''}>Off / Passthrough</option>
+        `;
+      }
+
+      // Build dynamic engine guidance hint box
+      let engineHintHtml = '';
+      if (s.model === 'DeepFilterNet') {
+        if (hwTier === 'high') {
+          engineHintHtml = `✨ <strong>Studio Broadcast Active:</strong> Full-spectrum 48kHz neural suppression removes fans, AC hum, and mechanical keyboard clicks without muffling speech timbre. CPU load is negligible on your high-tier rig (~2%).`;
+        } else if (hwTier === 'mid') {
+          engineHintHtml = `🎙️ <strong>Studio Quality Active:</strong> Full 48kHz suppression running at ~4% background CPU. If you play highly CPU-bound competitive games (Valorant, CS2), toggle to RNNoise to maximize FPS.`;
+        } else {
+          engineHintHtml = `⚠️ <strong>High CPU Warning:</strong> DeepFilterNet uses heavy convolutional neural layers (~12–15% CPU load on budget processors). This may cause audio crackles, robotic buffer dropouts, or game FPS drops on lower-spec hardware. Recommended for podcasts or quiet recording tasks only.`;
+        }
+      } else if (s.model === 'RNNoise') {
+        if (hwTier === 'high') {
+          engineHintHtml = `⚡ <strong>Lightweight Fallback:</strong> Fast recurrent neural network using negligible CPU (&lt;0.5%). Note: audio is band-limited to 16kHz internally. DeepFilterNet is recommended for your rig for higher 48kHz clarity.`;
+        } else if (hwTier === 'mid') {
+          engineHintHtml = `🎮 <strong>Esports Performance Active:</strong> Consumes &lt;1% CPU, guaranteeing zero impact on game framerates while eliminating mechanical keyboard clatter and fan noise.`;
+        } else {
+          engineHintHtml = `🛡️ <strong>Optimal Efficiency Active:</strong> Consumes &lt;1% CPU with sub-millisecond inference time. Prevents audio buffer underruns, keeps CPU temperatures cool, and preserves 100% of CPU for game performance.`;
+        }
+      } else {
+        engineHintHtml = `🔇 <strong>Bypassed:</strong> No AI noise filtering applied. Clean acoustic environment assumed.`;
+      }
+
+      if (!isAdv) {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="denoise-hw-advisory-card">
+              ${hwBannerHtml}
+            </div>
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Background Noise Removal Engine</span>${renderHelpBtn('denoise_model')}</span>
+              </div>
+              <select class="form-select" id="denoise-engine-select" onchange="handleDenoiseModelChange(this.value)">
+                ${modelOptionsHtml}
+              </select>
+              <div class="denoise-engine-hint" id="denoise-engine-hint">
+                ${engineHintHtml}
+              </div>
+            </div>
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Noise Suppression Strength</span>${renderHelpBtn('denoise_limit')}</span>
+                <span class="param-val" id="val-denoise-lim">${s.limit} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="12" max="45" step="1" value="${s.limit}"
+                oninput="tempState.limit=parseInt(this.value); document.getElementById('val-denoise-lim').innerText=this.value+' dB'">
+              <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+                <span>Subtle (12 dB)</span>
+                <span>Balanced (28 dB)</span>
+                <span>Maximum (45 dB)</span>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        // Advanced Mode
+        let precisionOptionsHtml = '';
+        if (hwTier === 'high') {
+          precisionOptionsHtml = `
+            <option value="float32" ${s.quality === 'float32' ? 'selected' : ''}>Float32 (Studio Uncompressed) ★ Recommended</option>
+            <option value="int8" ${s.quality === 'int8' ? 'selected' : ''}>Int8 Quantized (40% Lower CPU)</option>
+          `;
+        } else if (hwTier === 'budget') {
+          precisionOptionsHtml = `
+            <option value="int8" ${s.quality === 'int8' ? 'selected' : ''}>Int8 Quantized (40% Lower CPU) ★ Recommended for Budget</option>
+            <option value="float32" ${s.quality === 'float32' ? 'selected' : ''}>Float32 (Studio Uncompressed — Higher CPU)</option>
+          `;
+        } else {
+          precisionOptionsHtml = `
+            <option value="float32" ${s.quality === 'float32' ? 'selected' : ''}>Float32 (Studio Uncompressed)</option>
+            <option value="int8" ${s.quality === 'int8' ? 'selected' : ''}>Int8 Quantized (Lower CPU)</option>
+          `;
+        }
+
+        let hopOptionsHtml = '';
+        if (hwTier === 'budget') {
+          hopOptionsHtml = `
+            <option value="20 ms (960 spl)" ${s.hopSize && s.hopSize.includes('20') ? 'selected' : ''}>20 ms (960 samples) — Power Saver ★ Recommended for Budget</option>
+            <option value="10 ms (480 spl)" ${s.hopSize && s.hopSize.includes('10') ? 'selected' : ''}>10 ms (480 samples) — Ultra Low Latency (Higher Interrupts)</option>
+          `;
+        } else {
+          hopOptionsHtml = `
+            <option value="10 ms (480 spl)" ${s.hopSize && s.hopSize.includes('10') ? 'selected' : ''}>10 ms (480 samples) — Ultra Low Latency ★ Recommended</option>
+            <option value="20 ms (960 spl)" ${s.hopSize && s.hopSize.includes('20') ? 'selected' : ''}>20 ms (960 samples) — Power Saver</option>
+          `;
+        }
+
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="denoise-hw-advisory-card">
+              ${hwBannerHtml}
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>AI Model Architecture</span>${renderHelpBtn('denoise_model')}</span>
+              </div>
+              <select class="form-select" id="denoise-engine-select" onchange="handleDenoiseModelChange(this.value)">
+                ${modelOptionsHtml}
+              </select>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Sampling Quality / Precision</span>${renderHelpBtn('denoise_quality')}</span>
+              </div>
+              <select class="form-select" onchange="tempState.quality=this.value">
+                ${precisionOptionsHtml}
+              </select>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Inference Chunk / Hop Size</span>${renderHelpBtn('denoise_hop')}</span>
+              </div>
+              <select class="form-select" onchange="tempState.hopSize=this.value">
+                ${hopOptionsHtml}
+              </select>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Noise Profiler Sample Length</span>${renderHelpBtn('denoise_sample_len')}</span>
+              </div>
+              <select class="form-select" onchange="tempState.sampleLength=this.value">
+                <option value="2 seconds" ${s.sampleLength && s.sampleLength.includes('2') ? 'selected' : ''}>2 Seconds (Quick Room Sample)</option>
+                <option value="5 seconds" ${s.sampleLength && s.sampleLength.includes('5') ? 'selected' : ''}>5 Seconds (Recommended Standard)</option>
+                <option value="10 seconds" ${s.sampleLength && s.sampleLength.includes('10') ? 'selected' : ''}>10 Seconds (Deep Room Calibration)</option>
+              </select>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>VAD Speech Threshold</span>${renderHelpBtn('denoise_vad')}</span>
+                <span class="param-val" id="val-vad">${s.vadThresh.toFixed(2)}</span>
+              </div>
+              <input type="range" class="param-slider" min="0.1" max="0.9" step="0.05" value="${s.vadThresh}"
+                oninput="tempState.vadThresh=parseFloat(this.value); document.getElementById('val-vad').innerText=this.value">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Max Suppression Limit</span>${renderHelpBtn('denoise_limit')}</span>
+                <span class="param-val" id="val-denoise-lim">${s.limit} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="6" max="60" step="1" value="${s.limit}"
+                oninput="tempState.limit=parseInt(this.value); document.getElementById('val-denoise-lim').innerText=this.value+' dB'">
+            </div>
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="denoise-engine-hint" id="denoise-engine-hint">
+                ${engineHintHtml}
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    case 'hpf':
+      if (!isAdv) {
+        return `
+          ${presetBar}
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Desk Rumble & Plosive Filter</span>${renderHelpBtn('hpf_cutoff')}</span>
+                <span class="param-val" id="val-hpf-basic">${s.cutoff} Hz</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${s.cutoff === 65 ? 'active' : ''}"
+                  onclick="tempState.cutoff=65; setNodeConfigMode('basic');">Gentle (65 Hz)</button>
+                <button class="seg-opt-btn ${s.cutoff === 85 ? 'active' : ''}"
+                  onclick="tempState.cutoff=85; setNodeConfigMode('basic');">Standard (85 Hz)</button>
+                <button class="seg-opt-btn ${s.cutoff === 110 ? 'active' : ''}"
+                  onclick="tempState.cutoff=110; setNodeConfigMode('basic');">Heavy Bump Cut (110 Hz)</button>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        return `
+          ${presetBar}
+          <div style="display: flex; gap: 18px;">
+            <div style="flex: 1; height: 140px; background: #090b10; border-radius: 6px; border: 1px solid var(--border);">
+              <canvas id="hpf-canvas" style="width: 100%; height: 100%; display: block;"></canvas>
+            </div>
+            <div style="width: 260px; display: flex; flex-direction: column; gap: 12px;">
+              <div class="param-card">
+                <div class="param-label-row">
+                  <span class="param-name-wrap"><span>Cutoff Frequency</span>${renderHelpBtn('hpf_cutoff')}</span>
+                  <span class="param-val" id="val-hpf-cut">${s.cutoff} Hz</span>
+                </div>
+                <input type="range" class="param-slider" min="20" max="300" step="5" value="${s.cutoff}"
+                  oninput="tempState.cutoff=parseInt(this.value); document.getElementById('val-hpf-cut').innerText=this.value+' Hz'; drawHpfCurve(tempState.cutoff);">
+              </div>
+              <div class="param-card">
+                <div class="param-label-row">
+                  <span class="param-name-wrap"><span>Filter Slope</span>${renderHelpBtn('hpf_slope')}</span>
+                </div>
+                <select class="form-select" onchange="tempState.slope=this.value">
+                  <option value="6 dB/oct" ${s.slope === '6 dB/oct' ? 'selected' : ''}>6 dB/oct (1st Order Gentle)</option>
+                  <option value="12 dB/oct" ${s.slope === '12 dB/oct' ? 'selected' : ''}>12 dB/oct (2nd Order Standard)</option>
+                  <option value="18 dB/oct" ${s.slope === '18 dB/oct' ? 'selected' : ''}>18 dB/oct (3rd Order)</option>
+                  <option value="24 dB/oct" ${s.slope === '24 dB/oct' ? 'selected' : ''}>24 dB/oct (4th Order Brickwall)</option>
+                </select>
+              </div>
+              <div class="param-card">
+                <div class="param-label-row">
+                  <span class="param-name-wrap"><span>Q Resonance Factor</span>${renderHelpBtn('hpf_q')}</span>
+                  <span class="param-val" id="val-hpf-q">${s.qFactor.toFixed(3)}</span>
+                </div>
+                <input type="range" class="param-slider" min="0.5" max="2.0" step="0.05" value="${s.qFactor}"
+                  oninput="tempState.qFactor=parseFloat(this.value); document.getElementById('val-hpf-q').innerText=this.value">
+              </div>
+            </div>
+          </div>`;
+      }
+
+    case 'eq':
+      const isAdvMode = mode === 'adv';
+      const count = s.bandCount || (s.gains ? s.gains.length : 10);
+      const freqs = (s.frequencies && s.frequencies.length === count) ? s.frequencies : generateLogFrequencies(count);
+      const curveType = s.curveType || 'bezier';
+      const isHorizLocked = (s.lockHorizontal !== false);
+      const isVertLocked = !!s.lockVertical;
+      return `
+        ${presetBar}
+        <div class="eq-box-wrap">
+          <div class="eq-top-controls-bar">
+            <div class="eq-title-info">
+              <span class="eq-main-title">
+                <span>Graphic EQ & RTA Spectrum</span>
+                ${renderHelpBtn('eq_faders')}
+              </span>
+              <div class="eq-band-count-group">
+                <label class="eq-band-label">Bands:</label>
+                <input type="text" inputmode="numeric" pattern="[0-9]*" class="eq-band-input" value="${count}"
+                  title="Type number of EQ bands (3 to 32)"
+                  onfocus="this.select()"
+                  onchange="changeEqBandCount(this.value)"
+                  onkeydown="if(event.key==='Enter')this.blur()">
+                <div class="eq-quick-chips">
+                  ${[7, 10, 15].map(n => `
+                    <button class="eq-chip-btn ${count === n ? 'active' : ''}" onclick="changeEqBandCount(${n})">${n}</button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="eq-top-actions">
+              ${isAdvMode ? `
+                <div class="eq-curve-select-wrap">
+                  <label class="eq-curve-label" title="Interpolation curve algorithm between EQ band points">Curve:</label>
+                  <select class="eq-curve-select" onchange="setEqCurveType(this.value)">
+                    <option value="bezier" ${curveType === 'bezier' ? 'selected' : ''}>Cubic Bezier (Catmull-Rom)</option>
+                    <option value="bspline" ${curveType === 'bspline' ? 'selected' : ''}>Uniform B-Spline</option>
+                    <option value="pchip" ${curveType === 'pchip' ? 'selected' : ''}>Monotone Spline (PCHIP)</option>
+                    <option value="polyline" ${curveType === 'polyline' ? 'selected' : ''}>Polyline (Linear)</option>
+                  </select>
+                </div>
+                <div class="eq-lock-group">
+                  <button id="btn-eq-lock-freq" class="eq-toggle-btn ${isHorizLocked ? 'locked' : 'unlocked'}"
+                    onclick="toggleEqHorizontalLock()"
+                    title="${isHorizLocked ? 'Horizontal frequency dragging is LOCKED (Hz positions protected). Click to unlock horizontal movement.' : 'Horizontal frequency dragging is UNLOCKED (free dragging between neighbors). Click to lock.'}">
+                    ${isHorizLocked ? '🔒 Lock Freq (↔)' : '🔓 Free Freq (↔)'}
+                  </button>
+                  <button id="btn-eq-lock-gain" class="eq-toggle-btn ${isVertLocked ? 'locked' : ''}"
+                    onclick="toggleEqVerticalLock()"
+                    title="${isVertLocked ? 'Vertical gain dragging is LOCKED. Click to unlock gain adjustment.' : 'Vertical gain dragging is ENABLED. Click to lock gain.'}">
+                    ${isVertLocked ? '🔒 Lock Gain (↕)' : '↕ Gain Free'}
+                  </button>
+                </div>
+                <button class="btn-adv-reset-log" onclick="resetEqFrequenciesToLog()" title="Reset all band frequencies to standard logarithmic octave distribution">
+                  ↺ Reset Spacing
+                </button>
+              ` : `
+                <div class="eq-lock-group">
+                  <span class="eq-toggle-status-badge" title="Basic Mode: Frequencies are fixed at standard logarithmic intervals. Switch to Advanced Mode to drag or customize frequencies.">
+                    🔒 Freq Fixed (Log)
+                  </span>
+                  <button id="btn-eq-lock-gain" class="eq-toggle-btn ${isVertLocked ? 'locked' : ''}"
+                    onclick="toggleEqVerticalLock()"
+                    title="${isVertLocked ? 'Vertical gain dragging is LOCKED. Click to unlock gain adjustment.' : 'Vertical gain dragging is ENABLED. Click to lock gain.'}">
+                    ${isVertLocked ? '🔒 Lock Gain (↕)' : '↕ Gain Free'}
+                  </button>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; font-size:10px;">
+                  <span style="color:#7892b4; font-weight:600;">Post-EQ Live Spectrum</span>
+                </div>
+              `}
+            </div>
+          </div>
+
+          <div class="eq-canvas-box">
+            <canvas id="eq-canvas" style="width: 100%; height: 100%; display: block;"></canvas>
+          </div>
+
+          <div class="eq-faders-row">
+            ${freqs.map((f, i) => {
+              const g = s.gains[i] !== undefined ? s.gains[i] : 0;
+              const isLow = g <= -15;
+              const isHigh = g >= 15;
+              const isExtreme = isLow || isHigh;
+              const badgeClass = isLow ? 'badge-lp' : (isHigh ? 'badge-hp' : '');
+              const badgeText = isLow ? 'LP' : (isHigh ? 'HP' : '');
+              const sliderClass = `fader-slider-v ${isLow ? 'is-extreme-low' : (isHigh ? 'is-extreme-high' : '')}`;
+              const valClass = `fader-val-input ${isExtreme ? 'val-extreme' : ''}`;
+              const lblClass = `fader-lbl ${isExtreme ? 'lbl-extreme' : ''}`;
+
+              const freqElement = isAdvMode ? `
+                <input type="text" class="fader-freq-input ${isExtreme ? 'lbl-extreme' : ''}" value="${formatHz(f)}"
+                  title="Advanced Mode: Click to type exact frequency in Hz or kHz (e.g. 80Hz, 1.2k)"
+                  onfocus="onEqFreqFocus(this)"
+                  onblur="onEqFreqBlur(${i}, this)"
+                  onkeydown="onEqFreqKeydown(event, ${i}, this)">
+              ` : `
+                <span class="${lblClass}" title="${f} Hz">${formatHz(f)}</span>
+              `;
+
+              return `
+                <div class="fader-col">
+                  <span class="fader-filter-badge ${badgeClass}" id="eq-badge-${i}">${badgeText}</span>
+                  <input type="range" id="eq-slider-${i}" class="${sliderClass}" min="-15" max="15" step="0.1" value="${g}"
+                    oninput="handleEqFaderInput(${i}, this.value)">
+                  <input type="text" id="eq-val-${i}" class="${valClass}" value="${g > 0 ? '+' : ''}${g.toFixed(1)}"
+                    title="Click to type exact dB value (-15 to +15)"
+                    onfocus="onEqValFocus(this)"
+                    onblur="onEqValBlur(${i}, this)"
+                    onkeydown="onEqValKeydown(event, ${i}, this)">
+                  ${freqElement}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>`;
+
+    case 'limiter':
+      const ceil = s.ceiling !== undefined ? s.ceiling : -1.0;
+      const rMode = s.reactionMode || (s.release <= 40 ? 'fast' : 'smooth');
+      if (!isAdv) {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <!-- Scream Guard Brickwall Visualizer Card -->
+            <div class="scream-guard-card">
+              <div class="normalizer-header">
+                <span class="normalizer-title">
+                  <span>🛡️ Brickwall Peak & Scream Guard</span>
+                  ${renderHelpBtn('lim_ceiling')}
+                </span>
+                <span class="scream-blocked-badge" id="scream-blocked-badge">
+                  <span id="scream-blocked-icon">●</span> <span id="scream-blocked-text">Ceiling Protected</span>
+                </span>
+              </div>
+              <div class="scream-meter-lane">
+                <div class="scream-live-bar" id="scream-live-bar"></div>
+                <div class="scream-ceiling-marker" id="scream-ceiling-marker" style="left: ${Math.max(10, Math.min(99, ((ceil + 6) / 6) * 100))}%;">
+                  <div class="scream-ceiling-tag">${ceil.toFixed(1)} dBFS</div>
+                </div>
+              </div>
+              <div class="normalizer-telemetry-row">
+                <div class="telem-pill pill-target">
+                  <span>Scream Ceiling:</span>
+                  <strong id="telem-lim-ceil">${ceil.toFixed(1)} dBFS</strong>
+                </div>
+                <div class="telem-pill pill-whisper">
+                  <span>Lookahead:</span>
+                  <strong>${s.lookahead ? s.lookahead.toFixed(1) : '1.5'} ms (Zero Clip)</strong>
+                </div>
+                <div class="telem-pill pill-scream">
+                  <span>Ear Protection:</span>
+                  <strong>100% Guaranteed</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Maximum Scream Ceiling -->
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap">
+                  <span>🛑 Maximum Scream Ceiling</span>
+                  ${renderHelpBtn('lim_ceiling')}
+                </span>
+                <span class="param-val" id="val-lim-ceil">${ceil.toFixed(1)} dBFS</span>
+              </div>
+              <input type="range" id="slider-lim-ceil" class="param-slider" min="-6" max="0" step="0.1" value="${ceil}"
+                oninput="handleLimiterCeiling(this.value)">
+              <div class="target-vol-pills">
+                <button type="button" class="target-vol-pill lim-chip-btn ${ceil === -2.5 ? 'active' : ''}" data-val="-2.5" onclick="setLimiterCeilingPreset(-2.5)">Headphones (-2.5)</button>
+                <button type="button" class="target-vol-pill lim-chip-btn ${ceil === -1.0 ? 'active' : ''}" data-val="-1.0" onclick="setLimiterCeilingPreset(-1.0)">Discord (-1.0)</button>
+                <button type="button" class="target-vol-pill lim-chip-btn ${ceil === -0.5 ? 'active' : ''}" data-val="-0.5" onclick="setLimiterCeilingPreset(-0.5)">Broadcast (-0.5)</button>
+                <button type="button" class="target-vol-pill lim-chip-btn ${ceil === 0.0 ? 'active' : ''}" data-val="0.0" onclick="setLimiterCeilingPreset(0.0)">Max (0.0)</button>
+              </div>
+            </div>
+
+            <!-- Scream Reaction Speed -->
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap">
+                  <span>⚡ Yell Clamp Reaction & Recovery</span>
+                  ${renderHelpBtn('lim_reaction')}
+                </span>
+                <span class="param-val" id="val-lim-reaction">${rMode === 'fast' ? 'Instant (35 ms)' : 'Smooth (75 ms)'}</span>
+              </div>
+              <div class="lim-reaction-group">
+                <button type="button" class="lim-reaction-btn ${rMode === 'fast' ? 'active' : ''}" data-mode="fast" onclick="setLimiterReaction('fast')">
+                  ⚡ Fast (Gaming / Screams)
+                </button>
+                <button type="button" class="lim-reaction-btn ${rMode === 'smooth' ? 'active' : ''}" data-mode="smooth" onclick="setLimiterReaction('smooth')">
+                  🎙️ Smooth (Radio / Podcast)
+                </button>
+              </div>
+              <div style="font-size:9.5px; color:var(--text-dim); margin-top:6px; line-height:1.4;">
+                ${rMode === 'fast' ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.'}
+              </div>
+            </div>
+          </div>`;
+      } else {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Ceiling</span>${renderHelpBtn('lim_ceiling')}</span>
+                <span class="param-val" id="val-lim-ceil">${s.ceiling.toFixed(1)} dBFS</span>
+              </div>
+              <input type="range" class="param-slider" min="-12" max="0" step="0.1" value="${s.ceiling}"
+                oninput="tempState.ceiling=parseFloat(this.value); document.getElementById('val-lim-ceil').innerText=this.value+' dBFS'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Release Time</span>${renderHelpBtn('lim_release')}</span>
+                <span class="param-val" id="val-lim-rel">${s.release} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="10" max="500" step="5" value="${s.release}"
+                oninput="tempState.release=parseInt(this.value); document.getElementById('val-lim-rel').innerText=this.value+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Lookahead Buffer</span>${renderHelpBtn('lim_lookahead')}</span>
+                <span class="param-val" id="val-lim-la">${s.lookahead.toFixed(1)} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="0.5" max="3" step="0.1" value="${s.lookahead}"
+                oninput="tempState.lookahead=parseFloat(this.value); document.getElementById('val-lim-la').innerText=this.value+' ms'">
+            </div>
+          </div>`;
+      }
+
+    default: // input / output
+      const isOut = type === 'output';
+      return `
+        ${presetBar}
+        <div class="param-grid">
+          <div class="param-card" style="grid-column: span 2;">
+            <div class="param-label-row">
+              <span class="param-name-wrap"><span>${isOut ? 'Output Master Gain' : 'Microphone Input Gain'}</span>${renderHelpBtn('io_gain')}</span>
+              <span class="param-val" id="val-io-gain">${isOut ? s.gain : s.trim} dB</span>
+            </div>
+            <input type="range" class="param-slider" min="-24" max="24" step="0.5" value="${isOut ? s.gain : s.trim}"
+              oninput="${isOut ? 'tempState.gain' : 'tempState.trim'}=parseFloat(this.value); document.getElementById('val-io-gain').innerText=this.value+' dB'">
+          </div>
+        </div>`;
+  }
+}
+
+/* =========================================================================
+ * 8. Visual Response Curves (EQ RTA Spectrum & HPF Frequency Response)
+ * ========================================================================= */
+const RTA_BARS_PER_BAND = 8;
+const RTA_BAND_COUNT = 10;
+const TOTAL_RTA_BARS = RTA_BARS_PER_BAND * RTA_BAND_COUNT; // Exactly 80 bars
+
+let rtaAnimId = null;
+let rtaEnergy = new Float32Array(TOTAL_RTA_BARS);
+let rtaPeaks = new Float32Array(TOTAL_RTA_BARS);
+let rtaTime = 0;
+
+function startEqRtaAnimation() {
+  stopEqRtaAnimation();
+
+  function animate() {
+    rtaTime += 0.045;
+
+    // Simulate natural human vocal dialogue cadence (phrasing and micro-pauses)
+    const speechCadence = 0.5 + 0.5 * Math.sin(rtaTime * 1.7) * Math.sin(rtaTime * 0.65);
+
+    for (let k = 0; k < TOTAL_RTA_BARS; k++) {
+      const normFreq = k / TOTAL_RTA_BARS; // 0 (31 Hz) to 1 (16 kHz)
+
+      // Human voice acoustic formant distributions:
+      const bodyProfile = Math.exp(-Math.pow((normFreq - 0.22) * 5.5, 2)) * 0.86; // 100-250 Hz
+      const formantProfile = Math.exp(-Math.pow((normFreq - 0.52) * 4.2, 2)) * 0.78; // 800-2500 Hz
+      const airProfile = Math.exp(-Math.pow((normFreq - 0.80) * 5.0, 2)) * 0.42; // 6k-10k Hz
+      const roomNoise = 0.07 + 0.04 * Math.sin(k * 4.1 + rtaTime * 3.5);
+      const harmonics = 0.14 * Math.sin(k * 0.9 + rtaTime * 6.5) * Math.cos(k * 1.4 - rtaTime * 4.5);
+
+      let target = (bodyProfile + formantProfile + airProfile) * speechCadence + roomNoise + harmonics;
+      target = Math.max(0.04, Math.min(0.94, target));
+
+      // Fast responsive attack & smooth decay
+      if (target > rtaEnergy[k]) {
+        rtaEnergy[k] += (target - rtaEnergy[k]) * 0.35;
+      } else {
+        rtaEnergy[k] += (target - rtaEnergy[k]) * 0.07;
+      }
+
+      // Ballistic peak hold & slow release
+      if (rtaEnergy[k] > rtaPeaks[k]) {
+        rtaPeaks[k] = rtaEnergy[k];
+      } else {
+        rtaPeaks[k] = Math.max(0, rtaPeaks[k] - 0.006);
+      }
+    }
+
+    if (currentNodeType === 'eq' && tempState && tempState.gains) {
+      drawEqCurve(tempState.gains);
+    }
+
+    rtaAnimId = requestAnimationFrame(animate);
+  }
+
+  rtaAnimId = requestAnimationFrame(animate);
+}
+
+function stopEqRtaAnimation() {
+  if (rtaAnimId) {
+    cancelAnimationFrame(rtaAnimId);
+    rtaAnimId = null;
+  }
+}
+
+let eqDraggedBandIndex = -1;
+let eqHoveredBandIndex = -1;
+let lastEqPoints = [];
+let lastEqGeometry = null;
+
+function traceEqCurve(ctx, pts, curveType, w, zeroY) {
+  if (!pts || pts.length === 0) return;
+  if (pts.length === 1) {
+    ctx.moveTo(0, pts[0].y);
+    ctx.lineTo(w, pts[0].y);
+    return;
+  }
+
+  const n = pts.length;
+
+  if (curveType === 'polyline') {
+    // 1. Direct Linear Polyline
+    ctx.moveTo(0, pts[0].y);
+    ctx.lineTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < n; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.lineTo(w, pts[n - 1].y);
+    return;
+  }
+
+  if (curveType === 'bspline') {
+    // 2. Uniform Cubic B-Spline (Smooth C2 continuous approximation)
+    ctx.moveTo(0, pts[0].y);
+    ctx.lineTo(pts[0].x, pts[0].y);
+
+    const ext = [
+      { x: pts[0].x - (pts[1].x - pts[0].x), y: pts[0].y },
+      ...pts,
+      { x: pts[n - 1].x + (pts[n - 1].x - pts[n - 2].x), y: pts[n - 1].y }
+    ];
+
+    const steps = 14;
+    for (let i = 0; i < ext.length - 3; i++) {
+      const p0 = ext[i];
+      const p1 = ext[i + 1];
+      const p2 = ext[i + 2];
+      const p3 = ext[i + 3];
+
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const t2 = t * t;
+        const t3 = t2 * t;
+
+        const b0 = (1 - 3*t + 3*t2 - t3) / 6;
+        const b1 = (4 - 6*t2 + 3*t3) / 6;
+        const b2 = (1 + 3*t + 3*t2 - 3*t3) / 6;
+        const b3 = t3 / 6;
+
+        const x = b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x;
+        const y = b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y;
+        ctx.lineTo(x, y);
+      }
+    }
+
+    ctx.lineTo(w, pts[n - 1].y);
+    return;
+  }
+
+  if (curveType === 'pchip') {
+    // 3. Monotone Cubic Hermite Spline (PCHIP - Guaranteed Zero Overshoot)
+    ctx.moveTo(0, pts[0].y);
+    ctx.lineTo(pts[0].x, pts[0].y);
+
+    const h = [];
+    const delta = [];
+    for (let i = 0; i < n - 1; i++) {
+      h[i] = pts[i + 1].x - pts[i].x;
+      delta[i] = h[i] !== 0 ? (pts[i + 1].y - pts[i].y) / h[i] : 0;
+    }
+
+    const d = new Array(n).fill(0);
+    for (let i = 1; i < n - 1; i++) {
+      if (delta[i - 1] * delta[i] <= 0) {
+        d[i] = 0;
+      } else {
+        const w1 = 2 * h[i] + h[i - 1];
+        const w2 = h[i] + 2 * h[i - 1];
+        d[i] = (w1 + w2) / (w1 / delta[i - 1] + w2 / delta[i]);
+      }
+    }
+
+    if (n >= 3) {
+      d[0] = ((2 * h[0] + h[1]) * delta[0] - h[0] * delta[1]) / (h[0] + h[1]);
+      if (d[0] * delta[0] <= 0) d[0] = 0;
+      else if (delta[0] * delta[1] <= 0 && Math.abs(d[0]) > Math.abs(3 * delta[0])) d[0] = 3 * delta[0];
+
+      const last = n - 1;
+      d[last] = ((2 * h[last - 1] + h[last - 2]) * delta[last - 1] - h[last - 1] * delta[last - 2]) / (h[last - 1] + h[last - 2]);
+      if (d[last] * delta[last - 1] <= 0) d[last] = 0;
+      else if (delta[last - 1] * delta[last - 2] <= 0 && Math.abs(d[last]) > Math.abs(3 * delta[last - 1])) d[last] = 3 * delta[last - 1];
+    } else {
+      d[0] = delta[0];
+      d[1] = delta[0];
+    }
+
+    for (let i = 0; i < n - 1; i++) {
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const dx = h[i] / 3;
+      const cp1x = p1.x + dx;
+      const cp1y = p1.y + d[i] * dx;
+      const cp2x = p2.x - dx;
+      const cp2y = p2.y - d[i + 1] * dx;
+      ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+    }
+
+    ctx.lineTo(w, pts[n - 1].y);
+    return;
+  }
+
+  // 4. Default: Catmull-Rom to Cubic Bezier Curve ('bezier')
+  ctx.moveTo(0, pts[0].y);
+  ctx.lineTo(pts[0].x, pts[0].y);
+
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = i > 0 ? pts[i - 1] : { x: pts[0].x - (pts[1].x - pts[0].x), y: pts[0].y };
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = i < n - 2 ? pts[i + 2] : { x: pts[i + 1].x + (pts[i + 1].x - pts[i].x), y: pts[i + 1].y };
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+    ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+  }
+
+  ctx.lineTo(w, pts[n - 1].y);
+}
+
+function getEqGainAtFreq(targetF, freqs, gains, curveType = 'bezier') {
+  if (!freqs || !gains || freqs.length === 0 || gains.length === 0) return 0;
+  const n = Math.min(freqs.length, gains.length);
+  if (n === 1) return gains[0];
+
+  // Pair and sort by frequency to guarantee monotonic search
+  const pairs = [];
+  for (let i = 0; i < n; i++) {
+    pairs.push({ f: freqs[i], g: gains[i] !== undefined ? gains[i] : 0 });
+  }
+  pairs.sort((a, b) => a.f - b.f);
+
+  if (targetF <= pairs[0].f) {
+    if (pairs[0].g <= -14.8) return -24;
+    return pairs[0].g;
+  }
+  if (targetF >= pairs[n - 1].f) {
+    return pairs[n - 1].g;
+  }
+
+  let j = 0;
+  for (let i = 0; i < n - 1; i++) {
+    if (targetF >= pairs[i].f && targetF <= pairs[i + 1].f) {
+      j = i;
+      break;
+    }
+  }
+
+  const logF0 = Math.log10(pairs[j].f);
+  const logF1 = Math.log10(pairs[j + 1].f);
+  const t = logF1 > logF0 ? (Math.log10(targetF) - logF0) / (logF1 - logF0) : 0;
+
+  if (curveType === 'polyline') {
+    return pairs[j].g + t * (pairs[j + 1].g - pairs[j].g);
+  }
+
+  if (curveType === 'pchip') {
+    const g0 = j > 0 ? pairs[j - 1].g : pairs[0].g;
+    const g1 = pairs[j].g;
+    const g2 = pairs[j + 1].g;
+    const g3 = j < n - 2 ? pairs[j + 2].g : pairs[n - 1].g;
+
+    const d1 = (g2 - g0) / 2;
+    const d2 = (g3 - g1) / 2;
+    const s = g2 - g1;
+    const m1 = s * d1 <= 0 ? 0 : d1;
+    const m2 = s * d2 <= 0 ? 0 : d2;
+
+    const t2 = t * t;
+    const t3 = t2 * t;
+    const h00 = 2*t3 - 3*t2 + 1;
+    const h10 = t3 - 2*t2 + t;
+    const h01 = -2*t3 + 3*t2;
+    const h11 = t3 - t2;
+    return h00 * g1 + h10 * m1 + h01 * g2 + h11 * m2;
+  }
+
+  // Catmull-Rom cubic interpolation for 'bezier' and 'bspline'
+  const p0 = j > 0 ? pairs[j - 1].g : pairs[0].g - (pairs[1].g - pairs[0].g);
+  const p1 = pairs[j].g;
+  const p2 = pairs[j + 1].g;
+  const p3 = j < n - 2 ? pairs[j + 2].g : pairs[n - 1].g + (pairs[n - 1].g - pairs[n - 2].g);
+
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (
+    (2 * p1) +
+    (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
+}
+
+function drawEqCurve(gains = [-4, -2.5, -1, 0, -1.5, 0, 1.5, 3, 2, 1]) {
+  const canvas = document.getElementById('eq-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.parentElement.clientWidth;
+  const h = canvas.parentElement.clientHeight;
+  canvas.width = w;
+  canvas.height = h;
+
+  // Dark background
+  ctx.fillStyle = '#07090f';
+  ctx.fillRect(0, 0, w, h);
+
+  const zeroY = h * 0.5;
+
+  // 1. Reference Grid Lines & Decibel Labels
+  ctx.strokeStyle = '#181f2c';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 4]);
+
+  [-10, -5, 5, 10].forEach((db) => {
+    const y = zeroY - (db / 15) * (h * 0.38);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+
+    ctx.fillStyle = '#3a4459';
+    ctx.font = '8.5px Cascadia Code, Consolas, monospace';
+    ctx.fillText(`${db > 0 ? '+' : ''}${db}dB`, 6, y - 2);
+  });
+
+  // Solid zero dB center reference line
+  ctx.strokeStyle = '#263145';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(0, zeroY);
+  ctx.lineTo(w, zeroY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#54627d';
+  ctx.font = 'bold 8.5px Cascadia Code, Consolas, monospace';
+  ctx.fillText('0 dB', 6, zeroY - 3);
+
+  // Layout parameters across spectrum
+  const gap = 2;
+  const barW = Math.max(2.5, Math.floor((w - 24 - (TOTAL_RTA_BARS - 1) * gap) / TOTAL_RTA_BARS));
+  const totalBarsWidth = TOTAL_RTA_BARS * barW + (TOTAL_RTA_BARS - 1) * gap;
+  const startX = (w - totalBarsWidth) / 2;
+
+  const minLog = Math.log10(20);
+  const maxLog = Math.log10(20000);
+
+  // Faint vertical octave reference lines
+  ctx.strokeStyle = '#141a27';
+  ctx.setLineDash([2, 3]);
+  [63, 125, 250, 500, 1000, 2000, 4000, 8000].forEach((refF) => {
+    const norm = (Math.log10(refF) - minLog) / (maxLog - minLog);
+    const sepX = startX + norm * totalBarsWidth;
+    ctx.beginPath();
+    ctx.moveTo(sepX, 0);
+    ctx.lineTo(sepX, h);
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  // 2. Dynamic Band Parameters & Control Points mapped to Logarithmic Frequency scale
+  const bandCount = (tempState && tempState.gains) ? tempState.gains.length : gains.length;
+  const freqs = (tempState && tempState.frequencies && tempState.frequencies.length === bandCount)
+    ? tempState.frequencies
+    : generateLogFrequencies(bandCount);
+  const activeGains = (tempState && tempState.gains) ? tempState.gains : gains;
+  const curveType = (tempState && tempState.curveType) || 'bezier';
+
+  const rawPts = [];
+  for (let i = 0; i < bandCount; i++) {
+    const f = freqs[i] || 1000;
+    const norm = (Math.log10(Math.max(20, Math.min(20000, f))) - minLog) / (maxLog - minLog);
+    const x = startX + norm * totalBarsWidth;
+    const y = zeroY - ((activeGains[i] !== undefined ? activeGains[i] : 0) / 15) * (h * 0.38);
+    rawPts.push({ x, y, gain: activeGains[i] !== undefined ? activeGains[i] : 0, freq: f, originalIndex: i });
+  }
+
+  // Save for pointer hit-testing and dragging geometry
+  lastEqPoints = rawPts;
+  lastEqGeometry = { startX, totalBarsWidth, minLog, maxLog, zeroY, w, h };
+
+  // Sort by x for curve rendering
+  const pts = rawPts.slice().sort((a, b) => a.x - b.x);
+
+  // 3. Render Post-EQ Filtered Logarithmic Spectrum Bars (Subtle & Responsive)
+  for (let k = 0; k < TOTAL_RTA_BARS; k++) {
+    const bx = startX + k * (barW + gap);
+    const normK = (k + 0.5) / TOTAL_RTA_BARS;
+    const logFk = minLog + normK * (maxLog - minLog);
+    const barFreq = Math.pow(10, logFk);
+
+    // Evaluate live EQ gain in dB at this exact spectrum bar frequency
+    const eqGainDb = getEqGainAtFreq(barFreq, freqs, activeGains, curveType);
+
+    // Dynamic acoustic filter scaling:
+    // 0 dB: 1.0 (unaltered voice energy)
+    // +6 dB: ~1.54 (noticeable boost)
+    // +15 dB: ~2.90 (prominent vocal boost)
+    // -6 dB: ~0.65
+    // -15 dB: ~0.15 (heavy attenuation / low-pass cut)
+    let eqMultiplier = Math.pow(10, eqGainDb / 32);
+    if (eqGainDb <= -14.8) {
+      eqMultiplier = 0.05; // Full cut / LP drops to flat floor
+    }
+
+    const rawEnergy = rtaEnergy[k] || 0.05;
+    const filteredEnergy = Math.max(0.012, Math.min(0.96, rawEnergy * eqMultiplier));
+    const barH = Math.max(2, filteredEnergy * (h * 0.70));
+    const by = h - 6 - barH;
+
+    // Elegant, non-intrusive slate-navy gradient
+    const barGrad = ctx.createLinearGradient(0, by + barH, 0, by);
+    barGrad.addColorStop(0, 'rgba(38, 52, 74, 0.14)');
+    barGrad.addColorStop(0.5, 'rgba(54, 78, 110, 0.30)');
+    barGrad.addColorStop(1, 'rgba(74, 110, 150, 0.48)');
+
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(bx, by, barW, barH);
+
+    // Subtle hairline peak marker
+    const rawPeak = rtaPeaks[k] || 0.05;
+    const filteredPeak = Math.max(0.018, Math.min(0.98, rawPeak * eqMultiplier));
+    const py = h - 6 - Math.max(2, filteredPeak * (h * 0.70));
+    ctx.fillStyle = 'rgba(105, 145, 190, 0.45)';
+    ctx.fillRect(bx, py, barW, 1);
+  }
+
+  // 4. Trace Curve (Fill & Stroke)
+  if (pts.length >= 2) {
+    // Fill under curve
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, zeroY);
+    traceEqCurve(ctx, pts, curveType, w, zeroY);
+    ctx.lineTo(w, zeroY);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(94, 114, 228, 0.12)';
+    ctx.fill();
+    ctx.restore();
+
+    // Stroke the curve line
+    ctx.save();
+    ctx.strokeStyle = '#5e72e4';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(94, 114, 228, 0.6)';
+    ctx.shadowBlur = 8;
+
+    ctx.beginPath();
+    traceEqCurve(ctx, pts, curveType, w, zeroY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 5. Draw Control Point Nodes with Extreme Red Indicators & Interactive Feedback
+  const isAdvMode = (currentConfigMode === 'adv');
+  const canMoveH = isAdvMode && (tempState && tempState.lockHorizontal === false);
+  const canMoveV = !(tempState && tempState.lockVertical);
+
+  rawPts.forEach((pt) => {
+    const isLow = pt.gain <= -15;
+    const isHigh = pt.gain >= 15;
+    const isHovered = eqHoveredBandIndex === pt.originalIndex;
+    const isDragged = eqDraggedBandIndex === pt.originalIndex;
+
+    // Draw constraint guide rails if this node is being dragged
+    if (isDragged && tempState && tempState.frequencies) {
+      if (canMoveH) {
+        // Horizontal movement allowed: draw horizontal boundary rail with bracket stops
+        const idx = pt.originalIndex;
+        const N = tempState.frequencies.length;
+        let fMin = 20;
+        if (idx > 0) {
+          fMin = Math.round(tempState.frequencies[idx - 1] * 1.05 + 1);
+        }
+        let fMax = 20000;
+        if (idx < N - 1) {
+          fMax = Math.round(tempState.frequencies[idx + 1] * 0.95 - 1);
+        }
+        if (fMin >= fMax) fMin = fMax;
+
+        const normMin = (Math.log10(Math.max(20, fMin)) - minLog) / (maxLog - minLog);
+        const normMax = (Math.log10(Math.min(20000, fMax)) - minLog) / (maxLog - minLog);
+        const xMin = startX + normMin * totalBarsWidth;
+        const xMax = startX + normMax * totalBarsWidth;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(45, 206, 137, 0.45)';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(xMin, pt.y);
+        ctx.lineTo(xMax, pt.y);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#2dce89';
+        ctx.beginPath();
+        ctx.moveTo(xMin, pt.y - 4); ctx.lineTo(xMin, pt.y + 4);
+        ctx.moveTo(xMax, pt.y - 4); ctx.lineTo(xMax, pt.y + 4);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        // Horizontal is LOCKED: draw vertical guide dashed line showing fixed frequency axis
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 99, 64, 0.4)';
+        ctx.setLineDash([2, 3]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pt.x, 0);
+        ctx.lineTo(pt.x, h);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    if (isLow) {
+      // Low-Pass Extreme: Red Glowing Node + "LP" Label
+      ctx.save();
+      ctx.fillStyle = '#f5365c';
+      ctx.shadowColor = '#f5365c';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // "LP" Tag
+      ctx.font = 'bold 9px Cascadia Code, Consolas, monospace';
+      ctx.fillStyle = '#f5365c';
+      ctx.fillText('LP', pt.x - 5.5, pt.y - 10);
+      ctx.restore();
+    } else if (isHigh) {
+      // High-Pass Extreme: Red Glowing Node + "HP" Label
+      ctx.save();
+      ctx.fillStyle = '#f5365c';
+      ctx.shadowColor = '#f5365c';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // "HP" Tag
+      ctx.font = 'bold 9px Cascadia Code, Consolas, monospace';
+      ctx.fillStyle = '#f5365c';
+      ctx.fillText('HP', pt.x - 5.5, pt.y + 16);
+      ctx.restore();
+    } else {
+      // Normal EQ Control Point
+      ctx.save();
+      ctx.fillStyle = '#7789f2';
+      ctx.shadowColor = 'rgba(94, 114, 228, 0.4)';
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (bandCount <= 16 && !isDragged) {
+        ctx.fillStyle = '#4c5972';
+        ctx.font = '8px Cascadia Code, Consolas, monospace';
+        const lbl = formatHz(pt.freq);
+        ctx.fillText(lbl, pt.x - (lbl.length * 2.5), pt.y > zeroY ? pt.y + 12 : pt.y - 6);
+      }
+      ctx.restore();
+    }
+
+    // Hover Halo Ring
+    if (isHovered && !isDragged) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(94, 114, 228, 0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = '#5e72e4';
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Drag Glow Ring & Floating HUD Tooltip
+    if (isDragged) {
+      ctx.save();
+      ctx.strokeStyle = canMoveH ? '#2dce89' : '#fb6340';
+      ctx.lineWidth = 2.2;
+      ctx.shadowColor = canMoveH ? '#2dce89' : '#fb6340';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const hLockPrefix = !canMoveH ? '🔒 ' : '';
+      const vLockPrefix = !canMoveV ? '🔒 ' : '';
+      const hudText = `${hLockPrefix}${formatHz(pt.freq)}  |  ${vLockPrefix}${pt.gain > 0 ? '+' : ''}${pt.gain.toFixed(1)} dB`;
+
+      ctx.font = 'bold 9.5px Cascadia Code, Consolas, monospace';
+      const textWidth = ctx.measureText(hudText).width;
+      const pillW = textWidth + 14;
+      const pillH = 19;
+      let pillX = pt.x - pillW / 2;
+      let pillY = pt.y - 25;
+      if (pillX < 6) pillX = 6;
+      if (pillX + pillW > w - 6) pillX = w - 6 - pillW;
+      if (pillY < 6) pillY = pt.y + 14;
+
+      ctx.fillStyle = 'rgba(10, 14, 25, 0.94)';
+      ctx.strokeStyle = canMoveH ? '#2dce89' : '#fb6340';
+      ctx.lineWidth = 1.2;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+      } else {
+        ctx.rect(pillX, pillY, pillW, pillH);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowBlur = 0;
+      ctx.fillText(hudText, pillX + 7, pillY + 13);
+      ctx.restore();
+    }
+  });
+}
+
+function processEqDrag(mx, my, e = null) {
+  if (eqDraggedBandIndex === -1 || !tempState || !tempState.gains || !tempState.frequencies) return;
+  const geom = lastEqGeometry;
+  if (!geom) return;
+
+  const idx = eqDraggedBandIndex;
+  const N = tempState.frequencies.length;
+  const isAdv = (currentConfigMode === 'adv');
+  const shiftHeld = !!(e && e.shiftKey);
+
+  // Horizontal movement is allowed ONLY in Advanced Mode when lock is OFF and Shift is not held
+  const canMoveH = isAdv && (tempState.lockHorizontal === false) && !shiftHeld;
+  // Vertical movement is allowed unless locked
+  const canMoveV = !tempState.lockVertical;
+
+  // 1. Vertical -> Gain (-15 dB to +15 dB)
+  if (canMoveV) {
+    const rawGain = ((geom.zeroY - my) / (geom.h * 0.38)) * 15;
+    const gain = Math.max(-15, Math.min(15, Math.round(rawGain * 10) / 10));
+    tempState.gains[idx] = gain;
+
+    const slider = document.getElementById(`eq-slider-${idx}`);
+    if (slider) {
+      slider.value = gain;
+      slider.classList.remove('is-extreme-low', 'is-extreme-high');
+      if (gain <= -15) slider.classList.add('is-extreme-low');
+      else if (gain >= 15) slider.classList.add('is-extreme-high');
+    }
+
+    const badge = document.getElementById(`eq-badge-${idx}`);
+    if (badge) {
+      badge.className = `fader-filter-badge ${gain <= -15 ? 'badge-lp' : (gain >= 15 ? 'badge-hp' : '')}`;
+      badge.textContent = gain <= -15 ? 'LP' : (gain >= 15 ? 'HP' : '');
+    }
+
+    const valInput = document.getElementById(`eq-val-${idx}`);
+    if (valInput) {
+      valInput.value = `${gain > 0 ? '+' : ''}${gain.toFixed(1)}`;
+      if (gain <= -15 || gain >= 15) valInput.classList.add('val-extreme');
+      else valInput.classList.remove('val-extreme');
+    }
+  }
+
+  // 2. Horizontal -> Frequency constrained strictly between left and right neighbors
+  if (canMoveH) {
+    let fMin = 20;
+    if (idx > 0) {
+      fMin = Math.round(tempState.frequencies[idx - 1] * 1.05 + 1); // Stay to the right of left neighbor
+    }
+
+    let fMax = 20000;
+    if (idx < N - 1) {
+      fMax = Math.round(tempState.frequencies[idx + 1] * 0.95 - 1); // Stay to the left of right neighbor
+    }
+
+    if (fMin >= fMax) {
+      fMin = idx > 0 ? tempState.frequencies[idx - 1] + 1 : 20;
+      fMax = idx < N - 1 ? tempState.frequencies[idx + 1] - 1 : 20000;
+      if (fMin >= fMax) fMin = fMax;
+    }
+
+    const normX = Math.max(0, Math.min(1, (mx - geom.startX) / geom.totalBarsWidth));
+    const logF = geom.minLog + normX * (geom.maxLog - geom.minLog);
+    const rawF = Math.pow(10, logF);
+
+    // Round frequency gracefully
+    let roundedF;
+    if (rawF < 100) roundedF = Math.round(rawF);
+    else if (rawF < 1000) roundedF = Math.round(rawF / 5) * 5;
+    else if (rawF < 5000) roundedF = Math.round(rawF / 20) * 20;
+    else roundedF = Math.round(rawF / 50) * 50;
+
+    const freq = Math.max(fMin, Math.min(fMax, roundedF));
+    tempState.frequencies[idx] = freq;
+
+    const faderCols = document.querySelectorAll('.eq-faders-row .fader-col');
+    if (faderCols && faderCols[idx]) {
+      const fInput = faderCols[idx].querySelector('.fader-freq-input');
+      if (fInput) fInput.value = formatHz(freq);
+      const fSpan = faderCols[idx].querySelector('.fader-lbl');
+      if (fSpan) {
+        fSpan.textContent = formatHz(freq);
+        fSpan.title = `${Math.round(freq)} Hz`;
+      }
+    }
+  }
+
+  drawEqCurve(tempState.gains);
+}
+
+function onEqCanvasPointerDown(e) {
+  const canvas = document.getElementById('eq-canvas');
+  if (!canvas || !lastEqPoints || lastEqPoints.length === 0) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  let closestPt = null;
+  let minDist = 18;
+
+  for (const pt of lastEqPoints) {
+    const d = Math.hypot(mx - pt.x, my - pt.y);
+    if (d < minDist) {
+      minDist = d;
+      closestPt = pt;
+    }
+  }
+
+  if (closestPt) {
+    eqDraggedBandIndex = closestPt.originalIndex;
+    eqHoveredBandIndex = closestPt.originalIndex;
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+    const isAdv = (currentConfigMode === 'adv');
+    const canMoveH = isAdv && (tempState && tempState.lockHorizontal === false) && !e.shiftKey;
+    const canMoveV = !(tempState && tempState.lockVertical);
+
+    if (canMoveV && canMoveH) canvas.style.cursor = 'grabbing';
+    else if (canMoveV && !canMoveH) canvas.style.cursor = 'ns-resize';
+    else if (!canMoveV && canMoveH) canvas.style.cursor = 'ew-resize';
+    else canvas.style.cursor = 'not-allowed';
+
+    processEqDrag(mx, my, e);
+    e.preventDefault();
+  }
+}
+
+function onEqCanvasPointerMove(e) {
+  const canvas = document.getElementById('eq-canvas');
+  if (!canvas) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  const isAdv = (currentConfigMode === 'adv');
+  const canMoveH = isAdv && (tempState && tempState.lockHorizontal === false) && !e.shiftKey;
+  const canMoveV = !(tempState && tempState.lockVertical);
+
+  if (eqDraggedBandIndex !== -1) {
+    if (canMoveV && canMoveH) canvas.style.cursor = 'grabbing';
+    else if (canMoveV && !canMoveH) canvas.style.cursor = 'ns-resize';
+    else if (!canMoveV && canMoveH) canvas.style.cursor = 'ew-resize';
+    else canvas.style.cursor = 'not-allowed';
+
+    processEqDrag(mx, my, e);
+    e.preventDefault();
+    return;
+  }
+
+  let hovered = -1;
+  if (lastEqPoints && lastEqPoints.length > 0) {
+    let minDist = 18;
+    for (const pt of lastEqPoints) {
+      const d = Math.hypot(mx - pt.x, my - pt.y);
+      if (d < minDist) {
+        minDist = d;
+        hovered = pt.originalIndex;
+      }
+    }
+  }
+
+  if (hovered !== eqHoveredBandIndex) {
+    eqHoveredBandIndex = hovered;
+    if (hovered !== -1) {
+      if (canMoveV && canMoveH) canvas.style.cursor = 'grab';
+      else if (canMoveV && !canMoveH) canvas.style.cursor = 'ns-resize';
+      else if (!canMoveV && canMoveH) canvas.style.cursor = 'ew-resize';
+      else canvas.style.cursor = 'not-allowed';
+    } else {
+      canvas.style.cursor = 'crosshair';
+    }
+    if (tempState && tempState.gains) {
+      drawEqCurve(tempState.gains);
+    }
+  }
+}
+
+function onEqCanvasPointerUp(e) {
+  const canvas = document.getElementById('eq-canvas');
+  if (canvas && canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
+  eqDraggedBandIndex = -1;
+  if (canvas) {
+    const isAdv = (currentConfigMode === 'adv');
+    const canMoveH = isAdv && (tempState && tempState.lockHorizontal === false);
+    const canMoveV = !(tempState && tempState.lockVertical);
+
+    if (eqHoveredBandIndex !== -1) {
+      if (canMoveV && canMoveH) canvas.style.cursor = 'grab';
+      else if (canMoveV && !canMoveH) canvas.style.cursor = 'ns-resize';
+      else if (!canMoveV && canMoveH) canvas.style.cursor = 'ew-resize';
+      else canvas.style.cursor = 'not-allowed';
+    } else {
+      canvas.style.cursor = 'crosshair';
+    }
+  }
+  if (tempState && tempState.gains) {
+    drawEqCurve(tempState.gains);
+  }
+}
+
+function initEqCanvasInteraction() {
+  const canvas = document.getElementById('eq-canvas');
+  if (!canvas) return;
+
+  canvas.removeEventListener('pointerdown', onEqCanvasPointerDown);
+  canvas.removeEventListener('pointermove', onEqCanvasPointerMove);
+  canvas.removeEventListener('pointerup', onEqCanvasPointerUp);
+  canvas.removeEventListener('pointercancel', onEqCanvasPointerUp);
+
+  canvas.addEventListener('pointerdown', onEqCanvasPointerDown);
+  canvas.addEventListener('pointermove', onEqCanvasPointerMove);
+  canvas.addEventListener('pointerup', onEqCanvasPointerUp);
+  canvas.addEventListener('pointercancel', onEqCanvasPointerUp);
+  canvas.addEventListener('mouseleave', () => {
+    if (eqDraggedBandIndex === -1 && eqHoveredBandIndex !== -1) {
+      eqHoveredBandIndex = -1;
+      if (tempState && tempState.gains) drawEqCurve(tempState.gains);
+    }
+  });
+}
+
+function drawHpfCurve(cutoff = 85) {
+  const canvas = document.getElementById('hpf-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.parentElement.clientWidth;
+  const h = canvas.parentElement.clientHeight;
+  canvas.width = w;
+  canvas.height = h;
+
+  ctx.fillStyle = '#090b10';
+  ctx.fillRect(0, 0, w, h);
+
+  const cx = (cutoff / 300) * (w * 0.7) + 20;
+  ctx.strokeStyle = '#2dce89';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, h - 8);
+  ctx.quadraticCurveTo(cx - 20, h - 10, cx, 30);
+  ctx.lineTo(w, 30);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(45, 206, 137, 0.4)';
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(cx, 0);
+  ctx.lineTo(cx, h);
+  ctx.stroke();
+}
+
+/* =========================================================================
+ * 9. Global Settings Popup (Workstation Mode, Presets & Devices) with OK / Cancel
+ * ========================================================================= */
+function openGlobalPopup() {
+  closeHelp();
+  globalSnapshot = JSON.parse(JSON.stringify(globalState));
+  tempGlobalMode = globalState.appMode;
+  tempGlobalOverarching = globalState.activeOverarching;
+
+  updateGlobalModeCards(tempGlobalMode);
+
+  // Sync overarching preset dropdown & description summary
+  const presetSelect = document.getElementById('global-overarching-select');
+  if (presetSelect) presetSelect.value = tempGlobalOverarching;
+  onSelectGlobalOverarching(tempGlobalOverarching);
+
+  document.getElementById('cfg-mic').value = globalState.mic;
+  document.getElementById('cfg-phones').value = globalState.phones;
+  document.getElementById('cfg-buffer').value = globalState.buffer;
+
+  document.getElementById('global-modal').classList.add('open');
+}
+
+function selectGlobalMode(mode) {
+  tempGlobalMode = mode;
+  updateGlobalModeCards(mode);
+}
+
+function updateGlobalModeCards(mode) {
+  const cardBasic = document.getElementById('card-mode-basic');
+  const cardAdv = document.getElementById('card-mode-adv');
+  if (mode === 'adv') {
+    cardAdv.classList.add('active');
+    cardBasic.classList.remove('active');
+  } else {
+    cardBasic.classList.add('active');
+    cardAdv.classList.remove('active');
+  }
+}
+
+function onSelectGlobalOverarching(presetKey) {
+  tempGlobalOverarching = presetKey;
+  const p = overarchingPresets[presetKey];
+  const summaryEl = document.getElementById('overarching-summary');
+  if (p && summaryEl) {
+    summaryEl.textContent = p.summary;
+  }
+}
+
+function updateTopBarModeDisplay() {
+  const label = document.getElementById('top-bar-mode-label');
+  const dot = document.getElementById('top-bar-mode-dot');
+  if (globalState.appMode === 'adv') {
+    label.textContent = 'Advanced';
+    dot.className = 'mode-dot dot-adv';
+  } else {
+    label.textContent = 'Basic';
+    dot.className = 'mode-dot dot-basic';
+  }
+}
+
+function updateTopBarPresetDisplay() {
+  const lbl = document.getElementById('top-bar-preset-label');
+  const p = overarchingPresets[globalState.activeOverarching];
+  if (lbl && p) {
+    lbl.textContent = p.label;
+  }
+}
+
+function applyGlobalPopup() {
+  // Commit chosen mode as the primary workstation mode and propagate to all nodes
+  globalState.appMode = tempGlobalMode;
+  currentConfigMode = tempGlobalMode;
+  for (const key of Object.keys(nodeStates)) {
+    nodeStates[key].mode = tempGlobalMode;
+  }
+
+  // If overarching preset was selected, apply its pipeline-wide tuning
+  if (tempGlobalOverarching && overarchingPresets[tempGlobalOverarching]) {
+    globalState.activeOverarching = tempGlobalOverarching;
+    overarchingPresets[tempGlobalOverarching].apply();
+
+    // Update all live node stats on graph
+    for (const key of Object.keys(nodeStates)) {
+      updateNodeCardStats(key, nodeStates[key]);
+    }
+  }
+
+  // Commit device selections
+  globalState.mic = document.getElementById('cfg-mic').value;
+  globalState.phones = document.getElementById('cfg-phones').value;
+  globalState.buffer = document.getElementById('cfg-buffer').value;
+
+  document.getElementById('stat-input-dev').textContent = globalState.mic.split(' ')[0] + ' ' + (globalState.mic.split(' ')[1] || '');
+  updateTopBarModeDisplay();
+  updateTopBarPresetDisplay();
+  setHardwareTier(globalState.hardwareTier || 'high');
+
+  document.getElementById('global-modal').classList.remove('open');
+}
+
+function cancelGlobalPopup() {
+  tempGlobalMode = globalSnapshot ? globalSnapshot.appMode : 'basic';
+  tempGlobalOverarching = globalSnapshot ? globalSnapshot.activeOverarching : 'close_balanced';
+  document.getElementById('global-modal').classList.remove('open');
+}
