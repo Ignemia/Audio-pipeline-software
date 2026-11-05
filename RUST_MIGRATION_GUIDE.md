@@ -11,10 +11,11 @@ This guide documents the technical roadmap, library ecosystem, and architectural
 | **Audio I/O** | `sounddevice` (PortAudio) | [`cpal`](https://crates.io/crates/cpal) | Standard cross-platform Rust audio library (WASAPI, CoreAudio, ALSA, JACK). |
 | **Ring Buffers** | NumPy SPSC / atomic indices | [`rtrb`](https://crates.io/crates/rtrb) | Real-time safe, wait-free, lock-free single-producer single-consumer ring buffer. |
 | **GUI Framework** | `Dear PyGui` | [`egui`](https://crates.io/crates/egui) / [`eframe`](https://crates.io/crates/eframe) | Immediate-mode GUI matching Dear PyGui's architecture; zero-cost plots, extremely low memory footprint. |
-| **Node Graph Canvas** | `dpg.add_node_editor()` | [`egui_node_graph`](https://crates.io/crates/egui_node_graph) or [`imnodes-rs`](https://crates.io/crates/imnodes) | Native immediate-mode node graph editor with pin connections and bezier wires. |
+| **Node Graph Canvas** | `dpg.add_node_editor()` | [`egui_node_graph`](https://crates.io/crates/egui_node_graph) or [`imnodes-rs`](https://crates.io/crates/imnodes) | Native immediate-mode node graph editor with geometric square/circle pins and bezier wires. |
 | **Graph Topology & DAG** | Python `networkx` / custom DAG | [`petgraph`](https://crates.io/crates/petgraph) | High-performance graph data structure with fast topological sort and cycle detection. |
 | **Biquad Filters (EQ)** | Custom NumPy Biquads | [`biquad`](https://crates.io/crates/biquad) or custom SIMD | Direct biquad implementation with zero allocation; vectorized via `wide` or `std::simd`. |
 | **FFT for RTA** | `numpy.fft.rfft` | [`realfft`](https://crates.io/crates/realfft) / [`rustfft`](https://crates.io/crates/rustfft) | High-performance real-to-complex FFT with AVX2/NEON acceleration. |
+| **ANC Subtraction** | NumPy NLMS adaptive filter | Custom SIMD NLMS filter | Pure Rust vector arithmetic with double-talk detection. |
 | **DeepFilterNet** | `df.enhance` (Python package) | [`deep_filter`](https://crates.io/crates/deep_filter) | Official native Rust implementation provided by the DeepFilterNet authors! |
 | **RNNoise Inference** | ONNX Runtime / `nnnoiseless` | [`nnnoiseless`](https://crates.io/crates/nnnoiseless) | Pure Rust port of RNNoise with zero external dependencies. |
 | **SIMD Vectorization**| Vectorized NumPy | [`wide`](https://crates.io/crates/wide) or `core::simd` | Explicit 4x/8x float32 parallel sample processing. |
@@ -103,4 +104,13 @@ A major long-term objective is delivering a unified experience across Windows, m
 | **Minimum Stable Buffer Size** | 256 samples ($5.3\text{ ms}$) | 64 samples ($1.3\text{ ms}$) | **4x lower latency** |
 | **Memory Footprint** | $120\text{–}250\text{ MB}$ | $15\text{–}35\text{ MB}$ | **~80% reduction** |
 | **Startup Time** | $2.0\text{–}4.0\text{ s}$ | $<0.15\text{ s}$ | **Near instantaneous** |
+
+---
+
+## 6. Cross-Reference Documentation
+
+- For complete UI/UX specifications, node graph interactions, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
+- For mathematical formulations and DSP algorithms: see [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md).
+- For overall microservices design and concurrency: see [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+- For Python POC development milestones: see [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md).
 

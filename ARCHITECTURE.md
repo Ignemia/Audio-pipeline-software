@@ -102,25 +102,52 @@ To avoid audio dropouts (glitches, pops, xruns), data moving between threads use
 
 ## 4. Visual Node Graph Canvas & DAG Architecture
 
-The pipeline interface is built around a visual **Node Graph Editor** (utilizing Dear PyGui's native `dpg.add_node_editor()`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees.
+The pipeline interface is built around a visual **Node Graph Editor** (utilizing Dear PyGui's native `dpg.add_node_editor()`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees. Complete UI/UX interactions, socket shapes, docking algorithms, and cable routing physics are specified in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 
 ```
- [Mic Input] ──► [Noise Gate] ──► [AI Denoise] ──► [Limiter] ──► [Compressor] ──► [High Pass] ──► [Graphic EQ] ──► [Output]
-      │               │                │               │              │               │               │              │
-      ▼               ▼                ▼               ▼              ▼               ▼               ▼              ▼
-   (Audition       (Audition        (Audition       (Audition      (Audition       (Audition       (Audition      (Master Out)
-   Raw Mic)         Gate Solo)       AI Solo)        Limiter)       Comp Solo)      HighPass)       EQ+RTA)
+ [Mic Input] ──────► [ANC Filter] ──► [Noise Gate] ──► [AI Denoise] ──► [High Pass] ──► [Compressor] ──► [Graphic EQ] ──► [Limiter] ──► [Output]
+      │                   ▲                │                │               │              │               │              │            │
+      │   [ANC Mic In] ───┘                │                │               │              │               │              │            │
+      ▼                                    ▼                ▼               ▼              ▼               ▼              ▼            ▼
+   (Audition                            (Audition        (Audition       (Audition      (Audition       (Audition      (Audition    (Master Out)
+   Raw Mic)                              Gate Solo)       AI Solo)        HighPass)      Comp Solo)      EQ+RTA)        Limiter)
 ```
 
-### Graph Components
-1. **Nodes & Attributes**:
-   - Each node contains an input pin (`dpg.add_node_attribute(attribute_type=mvNode_Attr_Input)`) and an output pin (`attribute_type=mvNode_Attr_Output`).
-   - Dynamic parameters (e.g. threshold sliders, bypass switches) can be tuned directly on the node or inside a docked **Inspector Panel**.
-2. **Topological Execution Graph**:
+### Graph Components & Socket Architecture
+1. **Geometric Pin Sockets & Signal Flow**:
+   - **Input Sockets = Square ($\square$)**: `border-radius: 2px`. Represents a signal sink.
+   - **Output Sockets = Circle ($\bigcirc$)**: `border-radius: 50%`. Represents a signal transmitter.
+   - Distinct geometry enables immediate identification of signal direction anywhere on the canvas.
+2. **Adaptive Multi-Edge Pin Docking**:
+   - Pins dynamically dock to `LEFT`, `RIGHT`, `TOP`, or `BOTTOM` edges based on relative node displacement ($|\Delta y| \ge 90\text{px}$ & $|\Delta y| \ge |\Delta x| \times 0.38$ docks to closer vertical edge).
+   - Horizontal forward connections dock `RIGHT` $\to$ `LEFT`; reverse connections swap sides cleanly (`LEFT` $\to$ `RIGHT`).
+3. **Co-Edge Pin Separation & Anti-Collision**:
+   - When multiple pins share the same card edge (e.g. Graphic EQ input + output on right, or ANC Filter dual inputs), they are allocated distinct slots:
+     - 2 pins: Slot 1 at $28\%$, Slot 2 at $72\%$ ($37.4\text{px}$ vertical gap or $92.4\text{px}$ horizontal gap).
+     - 3 pins: Slots at $22\%$, $50\%$, $78\%$.
+   - Prevents sockets and cables from ever stacking directly on top of each other.
+4. **Multi-Input / Multi-Output Nodes (ANC Architecture)**:
+   - ResonantAudio supports multi-input nodes: the **`ANC Filter`** is a 2-Input, 1-Output DSP node taking Input 1 (`pin-in-main`) from the primary microphone and Input 2 (`pin-in-anc`) from the secondary room noise reference mic.
+   - Dynamic dependency guard: `ANC Filter` requires an active `ANC Mic Input` node in the DAG topology.
+5. **Topological Execution Graph**:
    - The audio graph is represented as a Directed Acyclic Graph (DAG).
    - Any link connection, disconnection, or rearrangement automatically re-computes the execution order via topological sort:
      $$\text{DAG} \rightarrow \text{Topological Order} \rightarrow [N_1, N_2, \dots, N_k]$$
-   - Default graph initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{High Pass} \rightarrow \text{Graphic EQ} \rightarrow \text{Output}$.
+   - Default graph initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{AI Denoise} \rightarrow \text{High Pass} \rightarrow \text{Compressor} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Output}$.
+
+### 4.1 Basic vs. Advanced Mode Inheritance & Override Rules
+
+The application provides two operational tiers: **Basic Mode** (safe, constrained macro-controls where users cannot mess up their audio) and **Advanced Mode** (full, deep control over low-level filter slopes, hysteresis, lookahead buffers, quantization precision, and frame hop sizes):
+
+- **Global Scope (Application Settings Dialog)**: When the user toggles the mode in the primary Settings modal, it acts as a global master switch and applies to **all nodes across the entire pipeline**.
+- **Local Scope (Individual Node Settings Dialog)**: If a user toggles the mode toggle inside an individual node's settings popup, that change applies **strictly and exclusively to that specific node instance**. Other nodes retain their existing individual or global mode configuration.
+
+### 4.2 Hardware Tier Profiling Service (`IHardwareProfilingService`)
+
+To ensure real-time audio safety and eliminate gaming framerate degradation, the application includes a dedicated hardware profiling microservice:
+- **Tiers**: `⚡ Budget PC` (low-TDP / integrated GPU), `⚖️ Mid-Tier PC` (mid-range multi-core), `🚀 High-Tier Rig` (high-core count, discrete RTX GPU).
+- **Adaptive Denoise Policy**: Automatically suggests lightweight RNNoise ($<0.5\%$ CPU load) on Budget setups and offers full-band studio DeepFilterNet on High-Tier rigs.
+- Can be manually overridden via the top preview ribbon simulator.
 
 ---
 
@@ -240,6 +267,13 @@ resonant-audio/
 ├── POC_DEVELOPMENT_PLAN.md
 ├── RUST_MIGRATION_GUIDE.md
 ├── AGENTS.md
+├── README.md
+├── GUI_SPECIFICATION.md
+├── ARCHITECTURE.md
+├── DSP_SPECIFICATION.md
+├── POC_DEVELOPMENT_PLAN.md
+├── RUST_MIGRATION_GUIDE.md
+├── AGENTS.md
 ├── CONTRIBUTING.md
 ├── requirements.txt
 ├── main.py                     # Entry point
@@ -257,6 +291,8 @@ resonant-audio/
     │   ├── pipeline.py         # Sequential & audition sub-graph evaluator
     │   ├── base.py             # AudioNode abstract base class
     │   ├── resampler.py        # Input format & sample rate adapter
+    │   ├── anc_input.py        # Secondary ambient reference mic input
+    │   ├── anc_filter.py       # 2-in / 1-out adaptive acoustic subtraction filter
     │   ├── gate.py             # Basic & Advanced Noise Gate
     │   ├── denoise_fifo.py     # Fixed-frame FIFO hop adapter
     │   ├── noise_profiler.py   # Speech/silence VAD & room noise sampler
@@ -264,10 +300,12 @@ resonant-audio/
     │   ├── denoise_deepfilter.py # Full-band DeepFilterNet engine
     │   ├── denoise.py          # Unified AI Denoiser node
     │   ├── limiter.py          # Peak Limiter
-    │   ├── compressor.py       # Basic & Advanced Compressor
+    │   ├── compressor.py       # Basic & Advanced Compressor & Vocal Leveler
     │   ├── highpass.py         # 2nd/4th Order Butterworth High-Pass
-    │   ├── eq.py               # 6/10/18 Band Graphic EQ (Biquad filters)
+    │   ├── eq.py               # 7/10/15/Custom Band Graphic EQ (Biquad filters)
     │   └── custom_node.py      # Programmable user script node wrapper
+    ├── hardware/
+    │   └── profiler.py         # Hardware tier detection & AI engine policy service
     ├── scripting/
     │   └── api.py              # User script sandbox & DSP helper API
     ├── mcp/
@@ -289,4 +327,14 @@ resonant-audio/
             ├── meters.py       # VU and Gain Reduction widgets
             └── settings.py     # Audio device, buffer size, & latency dialog
 ```
+
+---
+
+## 10. Cross-Reference Documentation
+
+- For interactive UI components, geometric pin sockets, adaptive docking, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
+- For mathematical formulations, transfer functions, and algorithms: see [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md).
+- For development milestones and implementation checklists: see [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md).
+- For the production Rust rewrite blueprint: see [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md).
+- For agent pair-programming rules: see [`AGENTS.md`](./AGENTS.md).
 

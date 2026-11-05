@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ResonantAudio — Clean Node Pipeline</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Desktop Simulation Workspace -->
+  <div class="desktop-workbench">
+
+    <!-- Top Simulation Ribbon (Quick Presets & Live Dimension Readout) -->
+    <header class="desktop-ribbon">
+      <div class="ribbon-left">
+        <span class="ribbon-icon">🖥️</span>
+        <span class="ribbon-title">Desktop Window Simulator</span>
+      </div>
+
+      <div class="ribbon-center">
+        <span class="ribbon-label">Window Size:</span>
+        <button class="ribbon-size-btn" id="btn-size-720" onclick="setWindowSize(720, 480)">720 × 480 (Min)</button>
+        <button class="ribbon-size-btn active" id="btn-size-1200" onclick="setWindowSize(1200, 800)">1200 × 800 (Default)</button>
+        <button class="ribbon-size-btn" id="btn-size-1600" onclick="setWindowSize(1600, 900)">1600 × 900 (Max)</button>
+      </div>
+
+      <div class="ribbon-hw-group">
+        <span class="ribbon-label" title="Simulate client computer hardware to test how AI Denoise and latency hints adapt">Simulated PC Setup:</span>
+        <button class="ribbon-hw-btn" id="btn-hw-budget" onclick="setHardwareTier('budget')" title="Simulate Budget / Low-Spec PC (Intel i3 / Low-power laptop / iGPU - RNNoise Recommended, DeepFilterNet CPU warning)">⚡ Budget PC</button>
+        <button class="ribbon-hw-btn" id="btn-hw-mid" onclick="setHardwareTier('mid')" title="Simulate Mid-Tier PC (Ryzen 5 / Core i5 - Balanced quality & performance)">⚖️ Mid-Tier PC</button>
+        <button class="ribbon-hw-btn active" id="btn-hw-high" onclick="setHardwareTier('high')" title="Simulate High-Tier Rig (Ryzen 7/9 / Core i7/i9 - DeepFilterNet 48kHz studio audio recommended)">🚀 High-Tier Rig</button>
+      </div>
+
+      <div class="ribbon-right">
+        <span class="ribbon-dim-badge" id="ribbon-dim-badge">1200 × 800 px</span>
+        <span class="ribbon-hint">↔ ↕ Drag edges or corners to resize</span>
+      </div>
+    </header>
+
+    <!-- Desktop Viewport (Centers the App Window) -->
+    <div class="desktop-viewport" id="desktop-viewport">
+
+      <!-- Resizable Desktop Application Window -->
+      <div class="app-window" id="app-window" style="width: 1200px; height: 800px;">
+
+        <!-- Window Chrome / Titlebar -->
+        <div class="window-titlebar" id="window-titlebar">
+          <div class="win-title-left">
+            <span class="win-app-dot"></span>
+            <span class="win-app-title">ResonantAudio — Vocal Processing Engine</span>
+            <span class="win-dim-pill" id="win-dim-pill">1200 × 800</span>
+          </div>
+          <div class="win-controls">
+            <button class="win-btn win-btn-min" title="Minimize to Min (720x480)" onclick="setWindowSize(720, 480)">🗕</button>
+            <button class="win-btn win-btn-max" title="Toggle Max (1600x900) / Default (1200x800)" onclick="toggleMaxWindow()">🗖</button>
+            <button class="win-btn win-btn-close" title="Reset to Default (1200x800)" onclick="setWindowSize(1200, 800)">✕</button>
+          </div>
+        </div>
+
+        <!-- Inner Application Frame -->
+        <div class="app-inner-frame" id="app-inner-frame">
+
+          <!-- Minimal Top Header -->
+          <div class="mini-top-bar">
+    <div class="brand-label">
+      <span style="display:inline-block; width:10px; height:10px; background:linear-gradient(135deg, #5e72e4, #11cdef); border-radius:3px;"></span>
+      <span>ResonantAudio</span>
+    </div>
+    <div class="top-status-group">
+      <div class="hw-spec-pill" id="top-bar-hw-pill" onclick="cycleHardwareTier()" title="Detected Computer Hardware Setup. Click to cycle between Budget, Mid-Tier, and High-Tier test rigs.">
+        <span class="hw-dot dot-high" id="top-bar-hw-dot"></span>
+        <span id="top-bar-hw-label">PC: High-Tier Rig</span>
+      </div>
+      <div class="audition-pill" id="audition-status">
+        Monitoring: <span>Master Output</span>
+      </div>
+      <button class="preset-pill-btn" onclick="openGlobalPopup()" title="Click to view or switch Overarching Pipeline Preset in Settings">
+        <span>🎚️ Preset: <b id="top-bar-preset-label">Mic Close · Balanced</b></span>
+      </button>
+      <button class="mode-badge-pill" id="top-bar-mode-btn" onclick="openGlobalPopup()" title="Click to change Workstation Mode in Settings">
+        <span class="mode-dot dot-basic" id="top-bar-mode-dot"></span>
+        <span>Mode: <b id="top-bar-mode-label">Basic</b></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Canvas: Centered Connected Nodes -->
+  <main class="canvas-bg" id="canvas-bg">
+    <!-- SVG Cable Lines Overlay -->
+    <svg id="wires-svg"></svg>
+
+    <!-- Node Pipeline Grid / Flow -->
+    <div class="nodes-flow-container" id="nodes-container">
+      
+      <!-- 1. Mic Input -->
+      <div class="audio-node" id="node-input" data-name="Mic Input" onclick="openNodePopup('input')">
+        <div class="pin pin-out"></div>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-io"></span>
+            <span>Mic Input</span>
+          </div>
+          <span class="node-badge">SOURCE</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Device:</span><span class="node-param-val" id="stat-input-dev">Shure MV7</span></div>
+          <div class="node-param-row"><span>Gain Trim:</span><span class="node-param-val" id="stat-input-trim">0.0 dB</span></div>
+        </div>
+      </div>
+
+      <!-- 1B. ANC Reference Mic Input (Auxiliary Input) -->
+      <div class="audio-node is-hidden" id="node-anc-input" data-name="ANC Mic Input" onclick="openNodePopup('anc_input')">
+        <div class="pin pin-out" title="Ambient Reference Audio Stream"></div>
+        <button class="node-remove-btn" title="Remove ANC Mic Input" onclick="event.stopPropagation(); removeNode('anc_input')">×</button>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-anc-in"></span>
+            <span>ANC Mic Input</span>
+          </div>
+          <span class="node-badge badge-anc">AUX REF</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Device:</span><span class="node-param-val" id="stat-ancin-dev">Rear Desk Mic</span></div>
+          <div class="node-param-row"><span>Distance Delay:</span><span class="node-param-val" id="stat-ancin-delay">2.5 ms (~86cm)</span></div>
+          <div class="node-param-row"><span>Trim:</span><span class="node-param-val" id="stat-ancin-trim">0.0 dB</span></div>
+        </div>
+      </div>
+
+      <!-- 1C. Active Noise Cancellation (ANC Filter - 2 In / 1 Out) -->
+      <div class="audio-node node-two-in is-hidden" id="node-anc-filter" data-name="ANC Filter" onclick="openNodePopup('anc_filter')">
+        <div class="pin pin-in pin-in-main" title="Input 1: Main Vocal Stream"></div>
+        <div class="pin pin-in pin-in-anc" title="Input 2: ANC Ambient Mic Reference"></div>
+        <div class="pin pin-out" title="Output: Subtracted Clean Vocal Stream"></div>
+        <button class="node-remove-btn" title="Remove ANC Filter" onclick="event.stopPropagation(); removeNode('anc_filter')">×</button>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-anc"></span>
+            <span>ANC Filter</span>
+          </div>
+          <span class="node-badge badge-anc-filter">2-IN · 1-OUT</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Inputs:</span><span class="node-param-val" style="color:#f59e0b;">Main + Ref</span></div>
+          <div class="node-param-row"><span>Cancellation:</span><span class="node-param-val" id="stat-anc-depth">-18.0 dB</span></div>
+          <div class="node-param-row"><span>Phase Match:</span><span class="node-param-val" id="stat-anc-match">94% Aligned</span></div>
+        </div>
+      </div>
+
+      <!-- 2. Noise Gate -->
+      <div class="audio-node" id="node-gate" data-name="Noise Gate" onclick="openNodePopup('gate')">
+        <div class="pin pin-in"></div>
+        <div class="pin pin-out"></div>
+        <button class="node-remove-btn" title="Remove from pipeline" onclick="event.stopPropagation(); removeNode('gate')">×</button>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-dynamics"></span>
+            <span>Noise Gate</span>
+          </div>
+          <span class="node-badge badge-active">ACTIVE</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Threshold:</span><span class="node-param-val" id="stat-gate-thresh">-42.0 dB</span></div>
+          <div class="node-param-row"><span>Release:</span><span class="node-param-val" id="stat-gate-rel">120 ms</span></div>
+        </div>
+      </div>
+
+      <!-- 3. AI Denoise -->
+      <div class="audio-node" id="node-denoise" data-name="AI Denoise" onclick="openNodePopup('denoise')">
+        <div class="pin pin-in"></div>
+        <div class="pin pin-out"></div>
+        <button class="node-remove-btn" title="Remove from pipeline" onclick="event.stopPropagation(); removeNode('denoise')">×</button>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-ai"></span>
+            <span>AI Denoise</span>
+          </div>
+          <span class="node-badge badge-accent" id="stat-denoise-badge">RNNoise</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Engine:</span><span class="node-param-val" id="stat-denoise-model">DeepFilterNet</span></div>
+          <div class="node-param-row"><span>Load:</span><span class="node-param-val" id="stat-denoise-cpu">~2% CPU</span></div>
+          <div class="node-param-row"><span>Limit:</span><span class="node-param-val" id="stat-denoise-limit">28 dB</span></div>
+        </div>
+      </div>
+
+      <!-- 4. High-Pass Filter -->
+      <div class="audio-node" id="node-hpf" data-name="High-Pass Filter" onclick="openNodePopup('hpf')">
+        <div class="pin pin-in"></div>
+        <div class="pin pin-out"></div>
+        <button class="node-remove-btn" title="Remove from pipeline" onclick="event.stopPropagation(); removeNode('hpf')">×</button>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-filter"></span>
+            <span>High-Pass</span>
+          </div>
+          <span class="node-badge badge-active" id="stat-hpf-badge">80 Hz</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Cutoff:</span><span class="node-param-val" id="stat-hpf-cutoff">80 Hz</span></div>
+          <div class="node-param-row"><span>Slope:</span><span class="node-param-val" id="stat-hpf-slope">12 dB/oct</span></div>
+        </div>
+      </div>
+
+      <!-- 5. Compressor -->
+      <div class="audio-node" id="node-comp" data-name="Compressor" onclick="openNodePopup('comp')">
+        <div class="pin pin-in"></div>
+        <div class="pin pin-out"></div>
+        <button class="node-remove-btn" title="Remove from pipeline" onclick="event.stopPropagation(); removeNode('comp')">×</button>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-dynamics"></span>
+            <span>Compressor</span>
+          </div>
+          <span class="node-badge badge-active" id="stat-comp-badge">3.5:1</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Threshold:</span><span class="node-param-val" id="stat-comp-thresh">-20.0 dB</span></div>
+          <div class="node-param-row"><span>Makeup:</span><span class="node-param-val" id="stat-comp-makeup">+4.0 dB</span></div>
+        </div>
+      </div>
+
+      <!-- 6. Graphic EQ -->
+      <div class="audio-node" id="node-eq" data-name="Graphic EQ" onclick="openNodePopup('eq')">
+        <div class="pin pin-in"></div>
+        <div class="pin pin-out"></div>
+        <button class="node-remove-btn" title="Remove from pipeline" onclick="event.stopPropagation(); removeNode('eq')">×</button>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-filter"></span>
+            <span>Graphic EQ</span>
+          </div>
+          <span class="node-badge badge-accent" id="stat-eq-badge">10-BAND</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Bands:</span><span class="node-param-val" id="stat-eq-bands">10 Bands</span></div>
+          <div class="node-param-row"><span>Curve:</span><span class="node-param-val">Vocal Boost</span></div>
+        </div>
+      </div>
+
+      <!-- 7. Peak Limiter -->
+      <div class="audio-node" id="node-limiter" data-name="Peak Limiter" onclick="openNodePopup('limiter')">
+        <div class="pin pin-in"></div>
+        <div class="pin pin-out"></div>
+        <button class="node-remove-btn" title="Remove from pipeline" onclick="event.stopPropagation(); removeNode('limiter')">×</button>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-dynamics"></span>
+            <span>Limiter</span>
+          </div>
+          <span class="node-badge" style="color:var(--danger);" id="stat-lim-badge">-0.5 dB</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Ceiling:</span><span class="node-param-val" id="stat-lim-ceil">-0.5 dBFS</span></div>
+          <div class="node-param-row"><span>Release:</span><span class="node-param-val" id="stat-lim-rel">50 ms</span></div>
+        </div>
+      </div>
+
+      <!-- 8. Virtual Output -->
+      <div class="audio-node" id="node-output" data-name="Virtual Output" onclick="openNodePopup('output')">
+        <div class="pin pin-in"></div>
+        <div class="node-header">
+          <div class="node-title-group">
+            <span class="node-icon-dot dot-io"></span>
+            <span>Virtual Cable</span>
+          </div>
+          <span class="node-badge badge-active">DISCORD</span>
+        </div>
+        <div class="node-body">
+          <div class="node-param-row"><span>Destination:</span><span class="node-param-val">VB-Cable In</span></div>
+          <div class="node-param-row"><span>Master Out:</span><span class="node-param-val" id="stat-out-gain">0.0 dB</span></div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Bottom Left Floating Add Filter Button & Drop-up Menu -->
+  <div class="add-node-wrapper" id="add-node-wrapper">
+    <button class="btn-add-node" id="btn-add-node" title="Add Audio Filter / Processing Node" onclick="toggleAddNodeDropup(event)">
+      <span class="plus-icon">+</span>
+    </button>
+    <div class="node-dropup-menu" id="node-dropup-menu">
+      <!-- Content populated dynamically via renderDropupMenu() -->
+    </div>
+  </div>
+
+  <!-- Bottom Right Floating Cogwheel -->
+  <button class="btn-cogwheel" title="Settings (Workstation Mode, Presets & Audio Devices)" onclick="openGlobalPopup()">
+    ⚙️
+  </button>
+
+  <!-- CENTERED NODE SETTINGS POPUP (With Blur Backdrop, Presets, Basic/Advanced toggle & OK / Cancel) -->
+  <div class="modal-overlay" id="node-modal">
+    <div class="modal-window" id="node-modal-window">
+      <div class="modal-header">
+        <div class="modal-title-left">
+          <span class="modal-title" id="popup-node-title">Node Settings</span>
+          <div class="mode-switch-wrap" id="popup-mode-toggle">
+            <button class="mode-switch-btn active" id="btn-mode-basic" onclick="setNodeConfigMode('basic')">Basic</button>
+            <button class="mode-switch-btn" id="btn-mode-adv" onclick="setNodeConfigMode('adv')">Advanced</button>
+          </div>
+          <button class="btn-bypass-badge" id="popup-bypass-btn" onclick="togglePopupBypass()">Active (In)</button>
+        </div>
+        <button class="btn-secondary" style="padding: 2px 8px; font-size: 13px;" onclick="cancelNodePopup()" title="Cancel changes">✕</button>
+      </div>
+
+      <div class="modal-body" id="popup-node-body">
+        <!-- Injected dynamic presets & parameter controls -->
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="cancelNodePopup()">Cancel</button>
+        <button class="btn-primary" onclick="applyNodePopup()">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTERED GLOBAL SETTINGS POPUP (Workstation Mode, Overarching Presets, Audio Devices & Cable) -->
+  <div class="modal-overlay" id="global-modal">
+    <div class="modal-window">
+      <div class="modal-header">
+        <div class="modal-title">⚙️ Application Settings</div>
+        <button class="btn-secondary" style="padding: 2px 8px; font-size: 13px;" onclick="cancelGlobalPopup()">✕</button>
+      </div>
+      <div class="modal-body">
+        
+        <!-- WORKSTATION EXPERIENCE MODE -->
+        <div class="settings-section-title">Workstation Mode</div>
+        <div class="workstation-mode-grid">
+          <div class="workstation-mode-card active" id="card-mode-basic" onclick="selectGlobalMode('basic')">
+            <div class="mode-card-header">
+              <span class="mode-card-title">🛡️ Basic</span>
+              <span class="mode-card-radio"><span class="mode-card-radio-inner"></span></span>
+            </div>
+          </div>
+
+          <div class="workstation-mode-card" id="card-mode-adv" onclick="selectGlobalMode('adv')">
+            <div class="mode-card-header">
+              <span class="mode-card-title">⚙️ Advanced</span>
+              <span class="mode-card-radio"><span class="mode-card-radio-inner"></span></span>
+            </div>
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
+
+        <!-- OVERARCHING APPLICATION PRESET (SETS ALL NODES TOGETHER) -->
+        <div class="settings-section-title">Overarching Application Preset (Configures Entire Pipeline)</div>
+        <div class="overarching-preset-card">
+          <select class="overarching-select" id="global-overarching-select" onchange="onSelectGlobalOverarching(this.value)">
+            <option value="close_balanced" selected>🎙️ Mic Closer to Face · Balanced Room</option>
+            <option value="close_noisy">🔊 Mic Closer to Face · Noisy Room / Mechanical Keyboard</option>
+            <option value="close_construction">🪟 Mic Closer to Face · Construction Behind Closed Window</option>
+            <option value="far_quiet">📏 Mic Further from Face (30–50 cm) · Quiet Room</option>
+            <option value="far_noisy">🚗 Mic Further from Face (30–50 cm) · Noisy / Street Traffic</option>
+            <option value="broadcast_pro">📻 Pro Broadcast Studio · Warm & Crisp Dynamic Control</option>
+          </select>
+          <div class="preset-details-summary" id="overarching-summary">
+            Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF & -6 dB @ 250 Hz mud scoop), sets Gate threshold to -40 dB, applies RNNoise (28 dB limit), gentle 3.2:1 compression, and +6.0 dB intelligibility boost at 4 kHz.
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
+
+        <!-- Audio Device Selection -->
+        <div class="settings-section-title">Hardware Audio Endpoints</div>
+        <div class="form-group">
+          <label class="form-label">Microphone Hardware Input</label>
+          <select class="form-select" id="cfg-mic">
+            <option value="Shure MV7 (USB Audio Device)" selected>Shure MV7 (USB Audio Device)</option>
+            <option value="Focusrite Scarlett 2i2">Focusrite Scarlett 2i2 (WASAPI Exclusive)</option>
+            <option value="Sony INZONE H9">Sony INZONE H9 Headset Microphone</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Monitor Headphones Output</label>
+          <select class="form-select" id="cfg-phones">
+            <option value="Headphones (Sony INZONE H9)" selected>Headphones (Sony INZONE H9)</option>
+            <option value="Focusrite Scarlett 2i2">Focusrite Scarlett 2i2 (Headphone Out)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Buffer Size (Latency)</label>
+          <select class="form-select" id="cfg-buffer">
+            <option value="64">64 samples (1.33 ms — Ultra Low)</option>
+            <option value="128" selected>128 samples (2.67 ms — Recommended)</option>
+            <option value="256">256 samples (5.33 ms — High Stability)</option>
+          </select>
+        </div>
+        <div style="background: rgba(45, 206, 137, 0.12); border: 1px solid rgba(45, 206, 137, 0.3); border-radius: 6px; padding: 10px; font-size: 11px;">
+          <b style="color: var(--success);">✓ VB-AUDIO VIRTUAL CABLE READY</b><br>
+          <span style="color: var(--text-muted);">Configure Discord/OBS microphone to: <b>CABLE Output</b></span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="cancelGlobalPopup()">Cancel</button>
+        <button class="btn-primary" onclick="applyGlobalPopup()">OK</button>
+      </div>
+    </div>
+  </div>
+
+        </div> <!-- /app-inner-frame -->
+
+        <!-- 8-Directional Native Window Resize Handles -->
+        <div class="resize-handle rh-t" data-dir="t" title="Drag to Resize (Top)"></div>
+        <div class="resize-handle rh-b" data-dir="b" title="Drag to Resize (Bottom)"></div>
+        <div class="resize-handle rh-l" data-dir="l" title="Drag to Resize (Left)"></div>
+        <div class="resize-handle rh-r" data-dir="r" title="Drag to Resize (Right)"></div>
+        <div class="resize-handle rh-tl" data-dir="tl" title="Drag to Resize (Top-Left)"></div>
+        <div class="resize-handle rh-tr" data-dir="tr" title="Drag to Resize (Top-Right)"></div>
+        <div class="resize-handle rh-bl" data-dir="bl" title="Drag to Resize (Bottom-Left)"></div>
+        <div class="resize-handle rh-br" data-dir="br" title="Drag to Resize (Bottom-Right)">
+          <svg viewBox="0 0 10 10" width="8" height="8" class="resize-grip-icon">
+            <circle cx="8" cy="8" r="1.2" fill="rgba(255,255,255,0.45)"/>
+            <circle cx="4" cy="8" r="1.2" fill="rgba(255,255,255,0.45)"/>
+            <circle cx="8" cy="4" r="1.2" fill="rgba(255,255,255,0.45)"/>
+          </svg>
+        </div>
+
+      </div> <!-- /app-window -->
+
+    </div> <!-- /desktop-viewport -->
+
+  </div> <!-- /desktop-workbench -->
+
+  <script src="mockup.js"></script>
+</body>
+</html>
