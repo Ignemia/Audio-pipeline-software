@@ -134,7 +134,15 @@ pip install -r requirements.txt
 
 ### Running the Application
 ```bash
+# Run with desktop GUI window (default)
 python main.py
+
+# Run in background daemon / headless mode with HTTP Control API server
+python main.py --http 8765 --no-gui
+
+# Short-form CLI flags
+python main.py -w 8765 -hl
+python main.py -h 8765 -hh 127.0.0.1 --headless
 ```
 
 ---

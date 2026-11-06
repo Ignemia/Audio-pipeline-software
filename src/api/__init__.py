@@ -1,6 +1,14 @@
 """ResonantAudio HTTP API and control plane package."""
 
 from src import AppMetadata, PackageInfoBase, PackageStatus
+from src.api.server import (
+    HttpControlServerService,
+    HttpServerConstants,
+    HttpServerStatus,
+    MimeTypeCatalog,
+    ResonantHttpRequestHandler,
+    StaticAssetService,
+)
 
 
 class ApiPackageInfo(PackageInfoBase):
@@ -21,4 +29,12 @@ class ApiPackageInfo(PackageInfoBase):
         return PackageStatus.READY
 
 
-__all__ = ["ApiPackageInfo"]
+__all__ = [
+    "ApiPackageInfo",
+    "HttpServerStatus",
+    "HttpServerConstants",
+    "MimeTypeCatalog",
+    "StaticAssetService",
+    "ResonantHttpRequestHandler",
+    "HttpControlServerService",
+]
