@@ -16,10 +16,11 @@ Hierarchy:
 - **Active Phase**: `Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge`
 - **Active Milestone**: `Milestone 02: Embedded HTTP API Server & Static Mockup Host`
 - **Active Task**: `Task 2-002: REST JSON Control Endpoints (src/api/routes.py, src/api/controllers.py)`
-- **Next Subtask**: `Implement structured JSON API controllers for GET /api/health, GET /api/state... -> Plan`
-- **Last Completed Subtask**: `Task 2-001: OOP HTTP Server & Static Asset Service (src/api/server.py, main.py) -> Testing (All 29 tests passing)`
+- **Next Subtask**: `Implement structured JSON API controllers -> Plan review / Implement`
+- **Last Completed Subtask**: `Task 2-002 Plan Specification Presented (Session Stored for Resumption)`
+- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (All 29 automated tests pass, manual browser verification plan ready)
 
-> **Session Resume Rule**: Immediately upon completing any subtask, mark its `[x]` checkbox and update the **Current Session Pointer** above so work can pause at any moment (e.g. token limit or end of day) and resume effortlessly.
+> **Session Resume Rule**: When resuming next session, check **Task 2-002** below. The full specification (`ApiRoute`, `ApiRouter`, `HealthController`, `StateController`, `NodeController`, `GraphController`, `PresetController`) is documented and ready for `Plan review` sign-off and `Implement`.
 
 ---
 
@@ -130,8 +131,8 @@ Detailed specifications:
 
 ### Task 2-002: REST JSON Control Endpoints (`src/api/routes.py`, `src/api/controllers.py`)
 - [ ] Implement structured JSON API controllers for `GET /api/health`, `GET /api/state`, `PUT /api/global`, `PUT /api/nodes/<node_id>`, `POST /api/graph/edges`, `POST /api/audition`, and `POST /api/presets/apply`
-  - [ ] Plan
-  - [ ] Plan review
+  - [x] Plan (Specification presented and documented below)
+  - [ ] Plan review (Awaiting user sign-off upon session resumption)
   - [ ] Implement
   - [ ] Implementation code review
   - [ ] Write unit tests (Valid payloads, malformed JSON rejection, unknown node ID 404 handling, CORS headers)
@@ -139,6 +140,19 @@ Detailed specifications:
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
+
+> **Session Handover Plan Details (Task 2-002)**:
+> - `src/api/routes.py`:
+>   - `HttpMethod(Enum)`: `GET`, `POST`, `PUT`, `DELETE`, `OPTIONS`.
+>   - `ApiRoute`: Immutable route mapping HTTP method, regex pattern, param names (`<node_id>`), handler name.
+>   - `ApiRouter`: Route registry & dispatcher mapping incoming paths to controllers, returning `(status_code, json_dict)`.
+> - `src/api/controllers.py`:
+>   - `HealthController`: `get_health() -> ServiceResult[dict]`.
+>   - `StateController`: `get_state() -> ServiceResult[dict]`, `update_global(payload) -> ServiceResult[dict]`.
+>   - `NodeController`: `get_node(node_id) -> ServiceResult[dict]`, `update_node(node_id, payload) -> ServiceResult[dict]`.
+>   - `GraphController`: `update_edges(payload) -> ServiceResult[dict]`, `set_audition(payload) -> ServiceResult[dict]`.
+>   - `PresetController`: `apply_preset(payload) -> ServiceResult[dict]`.
+> - Integration with `ResonantHttpRequestHandler`: Any path matching `/api/*` is dispatched through `ApiRouter` with CORS and JSON serialization.
 
 ---
 
