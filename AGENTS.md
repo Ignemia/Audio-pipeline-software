@@ -13,7 +13,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
    - **Interface Segregation Principle (ISP)**: Prefer small, focused abstract base classes/protocols over monolithic interfaces.
    - **Dependency Inversion Principle (DIP)**: High-level orchestrators and microservices depend strictly on abstractions (interfaces), never on concrete low-level implementations.
 2. **Microservice Component Architecture**:
-   - Every subsystem (Device Discovery, Virtual Cable Provisioning, Ring Buffer Transport, Graph Topology, Audition Routing, Telemetry Collection, RTA Spectrum Analysis, UI Rendering, Scripting Sandbox, MCP Server) is architected as an isolated, decoupled service class with explicit input/output contracts.
+   - Every subsystem (HTTP Control API Server, State Store, Device Discovery, Virtual Cable Provisioning, Ring Buffer Transport, Graph Topology, Audition Routing, Telemetry Collection, RTA Spectrum Analysis, Scripting Sandbox, MCP Server) is architected as an isolated, decoupled service class with explicit input/output contracts.
 3. **Everything Is a Class**:
    - **Zero procedural module-level functions**: Every piece of logic, math formula, validator, factory, constant container, and string catalog must live inside a class or `Enum`.
    - **Zero raw magic numbers or inline string literals**: Every constant, threshold, buffer size, UI label, error message, and configuration key must be declared in dedicated `Enum` or Constant classes.
@@ -66,7 +66,7 @@ During the **`Plan`** phase of every deliverable subtask in `POC_DEVELOPMENT_PLA
 - **Runtime**: Python 3.10+ (64-bit)
 - **Audio I/O**: `sounddevice` (PortAudio wrapper) / WASAPI backend
 - **DSP & Array Processing**: `numpy`, `scipy`
-- **User Interface**: `dearpygui`
+- **User Interface & Control Plane**: Embedded Python HTTP API Server (`src/api/`) serving and synchronizing with the interactive Web Mockup GUI (`design/mockup/index.html`, `mockup.js`, `style.css`)
 - **AI Denoising**: `deepfilternet` / `onnxruntime` / `scikit-learn`
 - **Testing**: `pytest`, `numpy.testing`
 
@@ -81,7 +81,7 @@ When developing or modifying features:
    - Output buffer shape, dtype, and return status codes.
    - Mathematical stability (no `NaN` or `Inf` generated on edge-case inputs like absolute silence or maximum clipping).
    - Telemetry output accuracy.
-4. **UI Isolation**: Ensure UI service methods in Dear PyGui do not trigger blocking calls on the audio worker service.
+4. **UI & HTTP API Isolation**: Ensure HTTP API handlers and telemetry streaming services do not trigger blocking locks on the real-time audio worker thread.
 5. **Documentation**: Update `DSP_SPECIFICATION.md` and `ARCHITECTURE.md` whenever interfaces, formulas, or constants change.
 6. **Session Resumability (`POC_DEVELOPMENT_PLAN.md`)**:
    - Work strictly step-by-step through the subtasks (`Plan` $\rightarrow$ `Plan review` $\rightarrow$ `Implement` $\rightarrow$ `Implementation code review` $\rightarrow$ `Write unit tests` $\rightarrow$ `Testing`) in `POC_DEVELOPMENT_PLAN.md`.
@@ -94,5 +94,5 @@ When developing or modifying features:
 - **Writing Code Before Plan Approval**: Never jump to `Implement` without showing the user every class interface, enum, string, constant, and formula first.
 - **Procedural Functions or `-> None` Methods**: Never write standalone `def foo():` functions outside a class, and never write methods without a return value.
 - **Inline Magic Numbers or Strings**: Never scatter raw numbers (`48000`, `-42.0`, `0.7071`) or strings (`"Noise Gate"`) inside method bodies—always reference the designated Constant or `Enum` class.
-- **Direct UI Updates from Audio Thread**: Dear PyGui functions are NOT thread-safe for cross-thread calls. Push data through the Telemetry Service queue and render strictly within the GUI Service loop.
+- **Blocking HTTP/Network Calls on the Audio Thread**: Never perform HTTP serialization or network I/O on the audio callback or DSP worker threads. Push data through the lock-free Telemetry Queue and serve strictly from the HTTP API service thread.
 - **Dynamic Array Allocations in Audio Loops**: Do not call `np.zeros()` or `np.append()` inside `process()` per buffer. Pre-allocate state arrays during initialization or `reset()`.

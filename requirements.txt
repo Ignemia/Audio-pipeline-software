@@ -3,8 +3,8 @@ sounddevice>=0.4.6
 numpy>=1.24.0
 scipy>=1.10.0
 
-# User Interface
-dearpygui>=1.10.0
+# HTTP Control Server & Web Mockup GUI Host (Standard Library http.server + optional desktop webview)
+# Built-in Python http.server / threading used for zero-overhead REST & SSE API
 
 # AI Noise Removal (ONNX Runtime / DeepFilterNet)
 onnxruntime>=1.15.0
