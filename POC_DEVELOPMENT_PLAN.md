@@ -14,10 +14,10 @@ Hierarchy:
 ## 📍 Current Session Pointer
 
 - **Active Phase**: `Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge`
-- **Active Milestone**: `Milestone 01: Project Scaffolding, Dev Toolchain & Base Contracts`
-- **Active Task**: `Task 1-002: Base AudioNode & ServiceResult Contracts (src/dsp/base.py)`
-- **Next Subtask**: `Define ServiceResult status container and AudioNode abstract base class -> Plan`
-- **Last Completed Subtask**: `Task 1-001: Create pyproject.toml configuring pytest, ruff, black, and mypy -> Testing`
+- **Active Milestone**: `Milestone 02: Embedded HTTP API Server & Static Mockup Host`
+- **Active Task**: `Task 2-001: OOP HTTP Server & Static Asset Service (src/api/server.py, main.py)`
+- **Next Subtask**: `Implement HttpControlServerService and request router serving mockup at http://127.0.0.1:<port> -> Plan`
+- **Last Completed Subtask**: `Task 1-002: Base AudioNode & ServiceResult Contracts (src/dsp/base.py) -> Testing (All 18 unit tests passing)`
 
 > **Session Resume Rule**: Immediately upon completing any subtask, mark its `[x]` checkbox and update the **Current Session Pointer** above so work can pause at any moment (e.g. token limit or end of day) and resume effortlessly.
 
@@ -55,8 +55,8 @@ Detailed specifications:
 
 | Phase | # | Milestone | Focus | Status |
 | :--- | :- | :--- | :--- | :--- |
-| **Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge** | **01** | Project Scaffolding, Dev Toolchain & Base Contracts | Directories (`src/api`, `src/dsp`, etc.), `pytest`/`ruff`/`mypy`, `AudioNode` & `ServiceResult` | 🟡 Next Up |
-| **Phase 1** | **02** | Embedded HTTP API Server & Static Mockup Host | OOP HTTP server hosting `design/mockup/` + REST state & control endpoints | ⚪ Pending |
+| **Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge** | **01** | Project Scaffolding, Dev Toolchain & Base Contracts | Directories (`src/api`, `src/dsp`, etc.), `pytest`/`ruff`/`mypy`, `AudioNode` & `ServiceResult` | 🟢 Completed |
+| **Phase 1** | **02** | Embedded HTTP API Server & Static Mockup Host | OOP HTTP server hosting `design/mockup/` + REST state & control endpoints | 🟡 Next Up |
 | **Phase 1** | **03** | State Store & Mockup-to-Server Synchronization | Thread-safe state store mirroring `globalState` & `nodeStates` + `mockup.js` `fetch()` bridge | ⚪ Pending |
 | **Phase 1** | **04** | Real-Time Telemetry & Spectrum Streaming Endpoint | SSE / fast-poll `/api/telemetry/stream` feeding live Python metrics to browser canvas | ⚪ Pending |
 | **Phase 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine** | **05** | Hardware Device Enumeration & Virtual Cable Service | WASAPI scan, `GET /api/devices`, VB-Cable detector & silent installer trigger | ⚪ Pending |
@@ -102,15 +102,15 @@ Detailed specifications:
     - [x] Manual testing
 
 ### Task 1-002: Base `AudioNode` & `ServiceResult` Contracts (`src/dsp/base.py`)
-- [ ] Define `ServiceResult` status container and `AudioNode` abstract base class (`node_id`, `name`, `enabled`, `config_mode`, `process()`, `set_parameter()`, `get_parameters()`, `get_telemetry()`, `reset()`)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Verify subclass enforcement, parameter storage, mode switching, and bypass behavior)
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+- [x] Define `ServiceResult` status container and `AudioNode` abstract base class (`node_id`, `name`, `enabled`, `config_mode`, `process()`, `set_parameter()`, `get_parameters()`, `get_telemetry()`, `reset()`)
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Verify subclass enforcement, parameter storage, mode switching, and bypass behavior)
+  - [x] Testing
+    - [x] Smoke tests
+    - [x] Black box testing
 
 ---
 

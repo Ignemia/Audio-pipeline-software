@@ -1,6 +1,15 @@
 """ResonantAudio DSP nodes, filters, and DAG execution pipeline package."""
 
 from src import AppMetadata, PackageInfoBase, PackageStatus
+from src.dsp.base import (
+    AudioNode,
+    DspBaseConstants,
+    NodeConfigMode,
+    NodeTelemetry,
+    ServiceResult,
+    StatusCode,
+    TelemetryKeys,
+)
 
 
 class DspPackageInfo(PackageInfoBase):
@@ -21,4 +30,13 @@ class DspPackageInfo(PackageInfoBase):
         return PackageStatus.READY
 
 
-__all__ = ["DspPackageInfo"]
+__all__ = [
+    "DspPackageInfo",
+    "AudioNode",
+    "ServiceResult",
+    "StatusCode",
+    "NodeConfigMode",
+    "NodeTelemetry",
+    "DspBaseConstants",
+    "TelemetryKeys",
+]
