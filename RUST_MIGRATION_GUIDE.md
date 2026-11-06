@@ -10,8 +10,8 @@ This guide documents the technical roadmap, library ecosystem, and architectural
 | :--- | :--- | :--- | :--- |
 | **Audio I/O** | `sounddevice` (PortAudio) | [`cpal`](https://crates.io/crates/cpal) | Standard cross-platform Rust audio library (WASAPI, CoreAudio, ALSA, JACK). |
 | **Ring Buffers** | NumPy SPSC / atomic indices | [`rtrb`](https://crates.io/crates/rtrb) | Real-time safe, wait-free, lock-free single-producer single-consumer ring buffer. |
-| **GUI Framework** | `Dear PyGui` | [`egui`](https://crates.io/crates/egui) / [`eframe`](https://crates.io/crates/eframe) | Immediate-mode GUI matching Dear PyGui's architecture; zero-cost plots, extremely low memory footprint. |
-| **Node Graph Canvas** | `dpg.add_node_editor()` | [`egui_node_graph`](https://crates.io/crates/egui_node_graph) or [`imnodes-rs`](https://crates.io/crates/imnodes) | Native immediate-mode node graph editor with geometric square/circle pins and bezier wires. |
+| **GUI Framework** | Web Mockup GUI + Python HTTP API | [`egui`](https://crates.io/crates/egui) / [`eframe`](https://crates.io/crates/eframe) (or Tauri) | Immediate-mode native GUI (or lightweight WebView) with zero-cost plots and low memory footprint. |
+| **Node Graph Canvas** | `design/mockup/mockup.js` 2D SVG/DOM | [`egui_node_graph`](https://crates.io/crates/egui_node_graph) or [`imnodes-rs`](https://crates.io/crates/imnodes) | Native immediate-mode node graph editor with geometric square/circle pins and bezier wires. |
 | **Graph Topology & DAG** | Python `networkx` / custom DAG | [`petgraph`](https://crates.io/crates/petgraph) | High-performance graph data structure with fast topological sort and cycle detection. |
 | **Biquad Filters (EQ)** | Custom NumPy Biquads | [`biquad`](https://crates.io/crates/biquad) or custom SIMD | Direct biquad implementation with zero allocation; vectorized via `wide` or `std::simd`. |
 | **FFT for RTA** | `numpy.fft.rfft` | [`realfft`](https://crates.io/crates/realfft) / [`rustfft`](https://crates.io/crates/rustfft) | High-performance real-to-complex FFT with AVX2/NEON acceleration. |

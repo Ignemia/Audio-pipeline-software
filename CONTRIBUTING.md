@@ -91,7 +91,7 @@ mypy src/
 ## 🔀 Git Workflow & Pull Requests
 
 1. **Branch Naming**:
-   - `feature/<feature-name>` (e.g. `feature/dearpygui-rta-plot`)
+   - `feature/<feature-name>` (e.g. `feature/http-telemetry-sse`)
    - `fix/<bug-description>` (e.g. `fix/gate-hysteresis-chatter`)
    - `dsp/<node-name>` (e.g. `dsp/compressor-soft-knee`)
 2. **Commit Messages**:

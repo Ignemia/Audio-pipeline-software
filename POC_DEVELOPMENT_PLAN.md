@@ -1,22 +1,23 @@
 # ResonantAudio Proof of Concept (POC) — 20-Milestone Granular Development Plan
 
 This document is the single source of truth for tracking implementation progress across sessions.
-Work is structured into **20 incremental vertical-slice Milestones**, starting from project setup and a non-functional GUI shell, then progressively wiring live audio I/O and adding each DSP node, visualizer, custom scripting API, and MCP connector one milestone at a time.
+Work is structured into **5 Phases (20 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python that serves and reads input directly from the existing interactive HTML/JS mockup (`design/mockup/index.html`, `mockup.js`, `style.css`), turning the mockup into an impromptu live GUI backed by a functional real-time Python audio and DSP implementation.
 
 Hierarchy:
-1. **Milestones (`Milestone 01` – `Milestone 20`)**: Incremental, testable product stages.
+1. **Phases (`Phase 1` – `Phase 5`) & Milestones (`Milestone 01` – `Milestone 20`)**: Incremental, testable product stages.
 2. **Tasks / User Stories (`Task M-00X`)**: Completable functional units within a milestone.
-3. **Deliverables (`- ...`)**: Concrete engineering items.
+3. **Deliverables (`- [ ] ...`)**: Concrete engineering items.
 4. **Execution Subtasks (`-- [ ] ...`)**: `Plan`, `Plan review`, `Implement`, `Implementation code review`, `Write unit tests`, and multi-layered `Testing` (`Integration`, `Smoke`, `Black box`, `Manual`).
 
 ---
 
 ## 📍 Current Session Pointer
 
-- **Active Milestone**: `Milestone 01: Project Scaffolding, Dev Toolchain & Base Interfaces`
-- **Active Task**: `Task 1-001: Repository Directory Structure & Package Initialization`
-- **Next Subtask**: `Create folder hierarchy and package __init__.py files -> Plan`
-- **Last Completed Subtask**: *20-Milestone Granular Development Plan Complete*
+- **Active Phase**: `Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge`
+- **Active Milestone**: `Milestone 01: Project Scaffolding, Dev Toolchain & Base Contracts`
+- **Active Task**: `Task 1-002: Base AudioNode & ServiceResult Contracts (src/dsp/base.py)`
+- **Next Subtask**: `Define ServiceResult status container and AudioNode abstract base class -> Plan`
+- **Last Completed Subtask**: `Task 1-001: Create pyproject.toml configuring pytest, ruff, black, and mypy -> Testing`
 
 > **Session Resume Rule**: Immediately upon completing any subtask, mark its `[x]` checkbox and update the **Current Session Pointer** above so work can pause at any moment (e.g. token limit or end of day) and resume effortlessly.
 
@@ -27,14 +28,14 @@ Hierarchy:
 Every deliverable follows a strict **SOLID OOP Microservices** design and an explicit user approval gate:
 
 1. **Strict SOLID OOP & Microservices Rules**:
-   - **Everything is a Class**: No standalone procedural functions. All logic, services, validators, constants, strings, and formulas reside inside classes or `Enum` types.
-   - **Every Method Has an Output**: No `-> None` methods (except `__init__`). Every method must return an explicit typed value (at minimum `-> bool` indicating success/failure, or a typed result object).
-   - **Zero Unencapsulated Literals**: Every enumeration, string literal, magic number, and mathematical formula must be explicitly named and encapsulated inside a class or `Enum`.
+   - **Everything is a Class**: No standalone procedural functions. All logic, services, HTTP handlers, validators, constants, strings, and formulas reside inside classes or `Enum` types.
+   - **Every Method Has an Output**: No `-> None` methods (except `__init__`). Every method must return an explicit typed value (at minimum `-> bool` indicating success/failure, or a typed `ServiceResult` object).
+   - **Zero Unencapsulated Literals**: Every enumeration, string literal, magic number, HTTP status code, route path, and mathematical formula must be explicitly named and encapsulated inside a class or `Enum`.
 2. **What Happens in Each Subtask**:
    - **`Plan`**: The Agent presents the complete design blueprint to the user:
      - Every **Class** to be created/updated, its single responsibility, attributes, and full method interfaces (inputs + explicit return types).
      - Every **Enumeration (`Enum`)** and all member names/values.
-     - Every **String** constant, label, key, or message.
+     - Every **String** constant, label, JSON key, route path, or message.
      - Every **Magic Number / Constant** (name, value, unit, rationale).
      - Every **Formula / Algorithm** to be executed.
    - **`Plan review` (MANDATORY USER GATE)**: The Agent pauses and waits for the user. The user may approve, modify interfaces, split classes, separate functions, change constants/strings, or ask questions. **No implementation code is written until `Plan review` is signed off by the user.**
@@ -45,223 +46,189 @@ Every deliverable follows a strict **SOLID OOP Microservices** design and an exp
 
 ---
 
-## 🗺️ 20-Milestone Overview
+## 🗺️ 5-Phase / 20-Milestone Overview
 
 Detailed specifications:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
 - Audio DSP Algorithms, Equations, and Leveling Math: [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md)
-- Microservice Contracts & Concurrency Architecture: [`ARCHITECTURE.md`](./ARCHITECTURE.md)
+- Microservice Contracts, HTTP API & Concurrency Architecture: [`ARCHITECTURE.md`](./ARCHITECTURE.md)
 
-| # | Milestone | Focus | Status |
-| :- | :--- | :--- | :--- |
-| **01** | Project Scaffolding, Dev Toolchain & Base Interfaces | Directories, `pytest`/`ruff`/`mypy`, base contracts | 🟡 Next Up |
-| **02** | Non-Functional Workstation GUI Shell & Dark DAW Theme | Main window, docking panels, responsive layout ($720\text{p}\text{–}1080\text{p}$) | ⚪ Pending |
-| **03** | Visual Node Graph Canvas, Geometric Sockets & Cable Routing | `dpg.add_node_editor`, Square/Circle pins, adaptive docking, Bezier routing | ⚪ Pending |
-| **04** | Non-Functional Settings Screen & Node Inspector Shell | Settings modal UI + empty Inspector dock | ⚪ Pending |
-| **05** | Bundled Virtual Audio Cable & Hardware Enumeration | WASAPI scan, VB-Cable detector & silent installer | ⚪ Pending |
-| **06** | Lock-Free Audio Engine & Live Input-to-Output Passthrough | SPSC ring buffers, live mic $\rightarrow$ virtual cable audio | ⚪ Pending |
-| **07** | Live Input/Output VU Meters & Per-Step Latency Telemetry | Peak/RMS meters, nanosecond telemetry bar | ⚪ Pending |
-| **08** | Topological DAG & Interactive Click-to-Audition Routing | Graph sorting + Solo / Multi-node / Input / Output monitor | ⚪ Pending |
-| **09** | High-Pass Filter Node + Settings Tab + Node Editor | 2nd/4th order Butterworth HPF vertical slice | ⚪ Pending |
-| **10** | Limiter Node + Settings Tab + Node Editor | Lookahead brickwall peak limiter vertical slice | ⚪ Pending |
-| **11** | Compressor Node & Uniform Vocal Leveler | "Boost Whispers & Limit Yells" upward/downward leveling | ⚪ Pending |
-| **12** | Noise Gate Node + Settings Tab + Node Editor | Basic & Advanced hysteresis/hold gate vertical slice | ⚪ Pending |
-| **13** | Noise Profiler & RNNoise AI Denoiser Node + Editor | Speech/silence detector, noise sample, RNNoise | ⚪ Pending |
-| **14** | DeepFilterNet Studio AI & Hardware Tier Simulator | `Budget`, `Mid-Tier`, `High-Tier` policy switcher | ⚪ Pending |
-| **15** | Graphic EQ Node (7/10/15 & Custom Bands) + Curve Models | Drag nodes, axis locks, Bezier/B-Spline/Polyline | ⚪ Pending |
-| **16** | Real-Time Vocal Spectrum (RTA) Overlay in EQ View | Live 2048-FFT voice spectrum with post-EQ filter reactivity | ⚪ Pending |
-| **17** | Dynamic Node Spawning & Acoustic Noise Cancellation (ANC) | ANC Mic Input + ANC Filter 2-in/1-out subtraction engine | ⚪ Pending |
-| **18** | Custom Programmable Node API for User Python Scripts | User script sandbox, custom UI controls & DSP API | ⚪ Pending |
-| **19** | MCP Server Connector for AI Agent Control | Live Model Context Protocol server for external control | ⚪ Pending |
-| **20** | Presets, Standalone Installer & Rust Migration Blueprint | Save/load JSON graphs, PyInstaller `.exe`, Rust handoff | ⚪ Pending |
+| Phase | # | Milestone | Focus | Status |
+| :--- | :- | :--- | :--- | :--- |
+| **Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge** | **01** | Project Scaffolding, Dev Toolchain & Base Contracts | Directories (`src/api`, `src/dsp`, etc.), `pytest`/`ruff`/`mypy`, `AudioNode` & `ServiceResult` | 🟡 Next Up |
+| **Phase 1** | **02** | Embedded HTTP API Server & Static Mockup Host | OOP HTTP server hosting `design/mockup/` + REST state & control endpoints | ⚪ Pending |
+| **Phase 1** | **03** | State Store & Mockup-to-Server Synchronization | Thread-safe state store mirroring `globalState` & `nodeStates` + `mockup.js` `fetch()` bridge | ⚪ Pending |
+| **Phase 1** | **04** | Real-Time Telemetry & Spectrum Streaming Endpoint | SSE / fast-poll `/api/telemetry/stream` feeding live Python metrics to browser canvas | ⚪ Pending |
+| **Phase 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine** | **05** | Hardware Device Enumeration & Virtual Cable Service | WASAPI scan, `GET /api/devices`, VB-Cable detector & silent installer trigger | ⚪ Pending |
+| **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & Live Passthrough | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Virtual Cable & Headphones | ⚪ Pending |
+| **Phase 2** | **07** | Live Telemetry Collector & Browser Meter Integration | Nanosecond per-node timing, Peak/RMS dBFS meters, latency readout in mockup UI | ⚪ Pending |
+| **Phase 2** | **08** | Topological DAG Controller & Click-to-Audition Routing | Kahn's topological sort + Solo / Multi-node / Input / Output monitor with $5\text{ ms}$ crossfade | ⚪ Pending |
+| **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input & Virtual Output Nodes | Digital Gain Trim, $5\text{ Hz}$ DC Blocker, Phase Invert ($180^\circ$), Master Output Gain | ⚪ Pending |
+| **Phase 3** | **10** | High-Pass Filter Node | $12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | ⚪ Pending |
+| **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter | ⚪ Pending |
+| **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead brickwall limiter | ⚪ Pending |
+| **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **13** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
+| **Phase 4** | **14** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
+| **Phase 4** | **15** | Noise Profiler, RNNoise & DeepFilterNet AI Denoiser | $480$-sample FIFO, room noise profiler, RNNoise, DeepFilterNet & Hardware Tier policies | ⚪ Pending |
+| **Phase 4** | **16** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
+| **Phase 5: Extensibility, MCP Agent Control & Packaging** | **17** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
+| **Phase 5** | **18** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
+| **Phase 5** | **19** | Embedded MCP Server Connector for AI Agent Control | Live Model Context Protocol server exposing graph, node params, and vocal telemetry | ⚪ Pending |
+| **Phase 5** | **20** | Preset Persistence, Standalone Packaging & Rust Blueprint | JSON preset save/load, standalone launcher + app-mode window, finalized Rust guide | ⚪ Pending |
 
 ---
 
-## MILESTONE 01: Project Scaffolding, Dev Toolchain & Base Interfaces
+# PHASE 1: Foundation, HTTP Control Server & Live Mockup Bridge
+
+## MILESTONE 01: Project Scaffolding, Dev Toolchain & Base Contracts
 
 ### Task 1-001: Repository Directory Structure & Package Initialization
-- [ ] Create folder hierarchy (`src/audio`, `src/dsp`, `src/visualizer`, `src/ui/components`, `src/scripting`, `src/mcp`, `src/config`, `installer`, `tests`) and `__init__.py` files
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Testing
-    - [ ] Smoke tests (Verify all packages import without error)
-- [ ] Create `pyproject.toml` configuring `pytest`, `ruff`, `black`, and `mypy`
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Initial test runner sanity check)
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
+- [x] Create folder hierarchy (`src/api`, `src/audio`, `src/dsp`, `src/visualizer`, `src/hardware`, `src/scripting`, `src/mcp`, `src/config`, `installer`, `tests`) and `__init__.py` files
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Package discovery & import verification tests)
+  - [x] Testing
+    - [x] Smoke tests (Verify all packages import without error)
+- [x] Create `pyproject.toml` configuring `pytest`, `ruff`, `black`, and `mypy`
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Initial test runner & type-check sanity test)
+  - [x] Testing
+    - [x] Smoke tests
+    - [x] Manual testing
 
-### Task 1-002: Base `AudioNode` Contract & Data Structures (`src/dsp/base.py`)
-- [ ] Define `AudioNode` abstract base class (`node_id`, `name`, `enabled`, `advanced_mode`, `process()`, `set_parameter()`, `get_parameters()`, `get_telemetry()`, `reset()`)
+### Task 1-002: Base `AudioNode` & `ServiceResult` Contracts (`src/dsp/base.py`)
+- [ ] Define `ServiceResult` status container and `AudioNode` abstract base class (`node_id`, `name`, `enabled`, `config_mode`, `process()`, `set_parameter()`, `get_parameters()`, `get_telemetry()`, `reset()`)
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Verify subclass enforcement, parameter storage, and bypass behavior)
+  - [ ] Write unit tests (Verify subclass enforcement, parameter storage, mode switching, and bypass behavior)
   - [ ] Testing
     - [ ] Smoke tests
     - [ ] Black box testing
 
 ---
 
-## MILESTONE 02: Non-Functional Workstation GUI Shell & Dark DAW Theme
+## MILESTONE 02: Embedded HTTP API Server & Static Mockup Host
 
-### Task 2-001: Main Dear PyGui Application Lifecycle (`src/ui/app.py`, `main.py`)
-- [ ] Create desktop viewport window (`1440x900`), main menu/top bar, and 60 FPS render loop
+### Task 2-001: OOP HTTP Server & Static Asset Service (`src/api/server.py`, `main.py`)
+- [ ] Implement `HttpControlServerService` and request router serving `design/mockup/index.html`, `mockup.js`, and `style.css` at `http://127.0.0.1:<port>` with clean lifecycle start/stop methods
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Headless context creation / teardown check)
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing (Launch window, resize, close cleanly)
-- [ ] Create workstation layout panels (Top Toolbar, Center Graph Area, Bottom/Left Node Settings Editor Panel, Right Master Meter Panel)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
-
-### Task 2-002: Custom Dark Audio Workstation Theme (`src/ui/theme.py`)
-- [ ] Define color palette, rounded frame styling, node header color tokens, and typography
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing (Visual inspection of dark theme contrast and legibility)
-
----
-
-## MILESTONE 03: Visual Node Graph Canvas with Input & Output Nodes
-
-### Task 3-001: Node Graph Editor Canvas (`src/ui/components/node_canvas.py`)
-- [ ] Embed `dpg.add_node_editor()` inside the center workstation area with grid background and minimap
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
-- [ ] Render default `Microphone Input` node (output pin) and `Virtual Output` node (input pin) directly connected by a link wire
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Verify default node IDs and link registration)
+  - [ ] Write unit tests (Server startup, static file delivery, MIME types, clean shutdown)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
-    - [ ] Manual testing (Drag nodes around canvas, disconnect and reconnect the wire)
+    - [ ] Manual testing (Launch `python main.py`, open browser to `http://127.0.0.1:8765`, verify mockup renders identically)
 
-### Task 3-002: Visual Selection & Audition State Indicator on Graph
-- [ ] Track single-click and Shift-click node selection states in the UI and display a top-bar status pill (`Monitoring: Raw Input`, `Monitoring: Master Output`, `Monitoring: Selected Node(s)`)
+### Task 2-002: REST JSON Control Endpoints (`src/api/routes.py`, `src/api/controllers.py`)
+- [ ] Implement structured JSON API controllers for `GET /api/health`, `GET /api/state`, `PUT /api/global`, `PUT /api/nodes/<node_id>`, `POST /api/graph/edges`, `POST /api/audition`, and `POST /api/presets/apply`
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Selection state transitions)
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
-
----
-
-## MILESTONE 04: Non-Functional Settings Screen & Node Inspector Shell
-
-### Task 4-001: Non-Functional Audio Settings Modal (`src/ui/components/settings.py`)
-- [ ] Build Audio Settings window/tab with dropdowns for Input Device, Virtual Output Device, Monitor Headphones, Sample Rate Preset ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$), Bit Depth (`32-bit float`, `24-bit`, `16-bit`), Buffer Size ($64\text{–}1024$ samples), and the primary **Workstation Mode Switcher** (Basic vs. Advanced)
-  - **Mode Propagation Rule**: Switching mode in global Settings applies to all nodes across the entire chain; switching mode inside an individual node popup applies exclusively to that specific node.
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Verify UI state dictionary updates when controls change)
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing (Open settings dialog, toggle dropdowns, close dialog)
-- [ ] Add Virtual Audio Driver status section and "Install Bundled Virtual Cable" button placeholder
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
-
-### Task 4-002: Node Settings Editor Dock Shell (`src/ui/components/inspector.py`)
-- [ ] Build dynamic Node Settings Editor container that switches its displayed title and tab content based on which node is clicked in the Node Graph
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
+  - [ ] Write unit tests (Valid payloads, malformed JSON rejection, unknown node ID 404 handling, CORS headers)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
-    - [ ] Manual testing (Click Input node vs Output node and observe Inspector panel switch)
-
----
-
-## MILESTONE 05: Bundled Virtual Audio Cable & Hardware Enumeration
-
-### Task 5-001: Hardware Audio Device Discovery (`src/audio/devices.py`)
-- [ ] Enumerate PortAudio / WASAPI input and output devices and filter mono-compatible endpoints
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Mock device list filtering and default device selection)
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing (Verify real microphones and speakers populate the Settings dropdowns)
-- [ ] Probe device supported sample rates and bit depths to populate valid hardware presets
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
     - [ ] Black box testing
-    - [ ] Manual testing
 
-### Task 5-002: Bundled Virtual Cable Auto-Detection & One-Click Silent Installer (`installer/setup_virtual_cable.py`)
-- [ ] Detect `CABLE Input (VB-Audio Virtual Cable)` and auto-assign it as default Virtual Output
+---
+
+## MILESTONE 03: State Store & Mockup-to-Server Synchronization
+
+### Task 3-001: Centralized Thread-Safe Pipeline State Store (`src/config/state_store.py`)
+- [ ] Implement `PipelineStateStoreService` mirroring the exact schema of `globalState`, `nodeStates`, `activeNodes`, `customEdges`, `nodePositions`, and `auditionState` from `design/mockup/mockup.js`, plus overarching and per-node preset catalogs
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
-- [ ] Wire "Install Virtual Audio Driver" button in Settings to launch the bundled installer (`VBCABLE_Setup_x64.exe -i -h`) with UAC elevation and refresh the device list on completion
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Mocked subprocess invocation and exit code handling)
+  - [ ] Write unit tests (Concurrent read/write safety, snapshot/rollback semantics, Global vs. Local Basic/Advanced mode propagation rules)
   - [ ] Testing
     - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+
+### Task 3-002: Interactive Mockup JS API Client Bridge (`design/mockup/mockup.js`)
+- [ ] Wire `mockup.js` actions (`applyNodePopup()`, `applyGlobalPopup()`, `setHardwareTier()`, `removeNode()`, `addNodeFromMenu()`, wire connect/disconnect, node drag positions, and audition selection clicks) to synchronize bidirectionally with the Python HTTP API server via an OOP `ResonantApiClient` class in JS
+  - [ ] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (API round-trip state persistence across page reloads)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Manual testing (Modify node settings in browser, click OK, refresh browser page, verify all parameters and node positions persist from Python server)
+
+---
+
+## MILESTONE 04: Real-Time Telemetry & Spectrum Streaming Endpoint
+
+### Task 4-001: Telemetry Stream Publisher & SSE / Fast-Poll Endpoint (`src/api/telemetry_stream.py`)
+- [ ] Implement `TelemetryStreamService` exposing `GET /api/telemetry/stream` (Server-Sent Events) and `GET /api/telemetry/snapshot` delivering real-time Input/Output Peak & RMS dBFS, per-node execution latency (ns), Gate status, Compressor gain reduction, and 2048-FFT RTA bins
+  - [ ] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (Packet serialization, drop-oldest non-blocking queue behavior, client disconnect cleanup)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+
+### Task 4-002: Browser Mockup Live Telemetry Consumer (`design/mockup/mockup.js`)
+- [ ] Connect `mockup.js` visualizer loops (EQ RTA spectrum bars, Compressor bouncing ball & gain reduction meter, Gate envelope bar, and node badges) to consume live telemetry packets from the Python server instead of synthetic `Math.random()` values when connected
+  - [ ] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (Telemetry payload parsing and fallback behavior)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Manual testing (Verify live server-driven telemetry updates smoothly in the browser mockup at 30–60 FPS)
+
+---
+
+# PHASE 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine
+
+## MILESTONE 05: Hardware Device Enumeration & Bundled Virtual Cable Service
+
+### Task 5-001: Hardware Audio Device Discovery & `/api/devices` Endpoint (`src/audio/devices.py`)
+- [ ] Enumerate PortAudio / WASAPI input and output devices, probe supported sample rates ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$) and bit depths, and expose `GET /api/devices` to dynamically populate the mockup's **Hardware Audio Endpoints** dropdowns (`#cfg-mic`, `#cfg-phones`, and ANC Mic Input selector)
+  - [ ] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (Mock device list filtering, default device selection, `/api/devices` JSON schema)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Manual testing (Open Global Settings in mockup and verify real system microphones and headphones appear in the dropdowns)
+
+### Task 5-002: Bundled Virtual Cable Auto-Detection & Silent Installer (`installer/setup_virtual_cable.py`)
+- [ ] Detect `CABLE Input (VB-Audio Virtual Cable)`, report driver status in the mockup's Global Settings badge, and wire `POST /api/devices/install-virtual-cable` to launch `VBCABLE_Setup_x64.exe -i -h` with UAC elevation and refresh devices on completion
+  - [ ] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (Mocked subprocess invocation, driver detection, and exit code handling)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
     - [ ] Manual testing
 
 ---
 
-## MILESTONE 06: Lock-Free Audio Engine & Live Input-to-Output Passthrough
+## MILESTONE 06: Lock-Free SPSC Ring Buffers, Resampler & Live Audio Passthrough
 
 ### Task 6-001: Lock-Free SPSC Ring Buffer (`src/audio/ring_buffer.py`)
 - [ ] Implement pre-allocated `float32` circular ring buffer with non-blocking `write()` and `read()` and overrun/underrun counters
@@ -287,70 +254,42 @@ Detailed specifications:
     - [ ] Smoke tests
     - [ ] Black box testing
 
-### Task 6-003: Real-Time Audio Engine & Live Settings Binding (`src/audio/engine.py`)
-- [ ] Implement `AudioEngine` streaming Mic Input $\rightarrow$ Input Ring Buffer $\rightarrow$ DSP Worker $\rightarrow$ Virtual Output & Monitor Headphones
+### Task 6-003: Real-Time Audio Engine & Live HTTP Settings Binding (`src/audio/engine.py`)
+- [ ] Implement `AudioEngine` streaming Mic Input $\rightarrow$ Input Ring Buffer $\rightarrow$ DSP Worker $\rightarrow$ Virtual Output & Monitor Headphones, and bind `PUT /api/global` (Mic device, Headphones device, Buffer Size `64`/`128`/`256`) to cleanly reconfigure the live audio stream
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Mock stream start/stop/restart lifecycle)
+  - [ ] Write unit tests (Mock stream start/stop/restart lifecycle on HTTP config change)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing (Speak into mic and hear live passthrough when `Input` and `Output` nodes are linked; silence when wire is disconnected)
-- [ ] Wire Audio Settings dropdowns (device selection, sample rate, buffer size) to live-restart the `AudioEngine` cleanly
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing
+    - [ ] Manual testing (Speak into mic and hear live passthrough; switch buffer size in browser Settings modal and verify uninterrupted audio recovery)
 
 ---
 
-## MILESTONE 07: Live Input/Output VU Meters & Per-Step Latency Telemetry
+## MILESTONE 07: Live Telemetry Collector & Browser Meter Integration
 
 ### Task 7-001: Per-Node Nanosecond Telemetry Collector (`src/visualizer/telemetry.py`)
-- [ ] Measure per-node execution time (`time.perf_counter_ns()`), total pipeline time, and buffer deadline headroom, publishing via a non-blocking SPSC telemetry queue
+- [ ] Measure per-node execution time (`time.perf_counter_ns()`), total pipeline time, buffer deadline headroom, and Input/Output Peak & RMS dBFS levels, publishing via a non-blocking SPSC telemetry queue to `TelemetryStreamService`
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Timing accuracy, drop-oldest queue behavior when UI is busy)
+  - [ ] Write unit tests (Timing accuracy, dBFS ballistic decay math, drop-oldest queue behavior)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-
-### Task 7-002: Live VU / Peak Meters & Latency Bar UI (`src/ui/components/meters.py`)
-- [ ] Render smooth 60 FPS Input and Output Peak/RMS dBFS meters with peak-hold and $0\text{ dBFS}$ clip indicators in the Right Dock and on Input/Output nodes
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (dBFS math and ballistic decay calculation)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Manual testing (Speak into mic and watch meters respond instantaneously)
-- [ ] Render live per-step latency telemetry readout in the Top Toolbar (`Input -> ... -> Output | Total: X.XX ms / Budget: Y.YY ms`)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing
+    - [ ] Manual testing (Speak into mic and watch live dBFS levels and per-node CPU/latency telemetry update in the browser mockup)
 
 ---
 
-## MILESTONE 08: Topological DAG & Interactive Click-to-Audition Routing
+## MILESTONE 08: Topological DAG Controller & Click-to-Audition Routing
 
 ### Task 8-001: Directed Acyclic Graph (DAG) Controller (`src/dsp/graph.py`)
-- [ ] Implement `AudioGraph` managing nodes and directed edges, cycle detection, and Kahn's algorithm topological sort
+- [ ] Implement `AudioGraph` managing nodes and directed edges synced from the mockup canvas (`customEdges`), cycle detection, and Kahn's algorithm topological sort
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
@@ -360,9 +299,10 @@ Detailed specifications:
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
+    - [ ] Manual testing (Disconnect and rewire nodes on the browser canvas and verify the Python execution order updates immediately)
 
 ### Task 8-002: Interactive Audition & Solo Routing Engine (`src/dsp/pipeline.py`)
-- [ ] Route local monitor audio dynamically based on graph selection while keeping Virtual Cable output on Master:
+- [ ] Route local monitor headphone audio dynamically based on mockup node selection while keeping Virtual Cable output on Master, with a $5\text{ ms}$ cosine crossfade on transitions:
   - Click `Input` node $\rightarrow$ Raw Mic Monitor
   - Click `Output` node $\rightarrow$ Complete Graph Output
   - Click single effect node $\rightarrow$ Raw Input + ONLY that selected node applied
@@ -371,446 +311,237 @@ Detailed specifications:
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Verify all 4 selection states execute the exact expected node list)
+  - [ ] Write unit tests (Verify all 4 selection states execute the exact expected node list and apply click-free $5\text{ ms}$ crossfades)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing
-- [ ] Apply short cosine crossfade ($5\text{ ms}$) when switching audition targets so live switching never clicks or pops
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Verify sample continuity across selection transition buffer)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Black box testing
+    - [ ] Manual testing (Click and Shift-click nodes in the browser mockup while speaking and verify instant, click-free solo auditioning)
 
 ---
 
-## MILESTONE 09: High-Pass Filter Node (DSP + Settings Tab + Node Editor)
+# PHASE 3: Core Real-Time Vocal DSP Nodes
 
-### Task 9-001: High-Pass Filter DSP Engine (`src/dsp/highpass.py`)
-- [ ] Implement 2nd-order ($12\text{ dB/oct}$) and 4th-order ($24\text{ dB/oct}$) Butterworth High-Pass Biquad filter with pre-allocated state arrays
+## MILESTONE 09: Mic Input & Virtual Output Nodes
+
+### Task 9-001: Mic Input Conditioning & Master Output DSP Nodes (`src/dsp/io_nodes.py`)
+- [ ] Implement `MicInputNode` (`trim` dB gain $-24\text{ to }+24\text{ dB}$, 1st-order $5\text{ Hz}$ `dcBlock` filter, $180^\circ$ `phaseInvert`) and `VirtualOutputNode` (`gain` dB master trim, hard safety clip guard) wired to `PUT /api/nodes/input` and `PUT /api/nodes/output`
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests ($-3\text{ dB}$ accuracy at cutoff $f_c$, sub-bass attenuation, impulse stability, zero `NaN`/`Inf`)
+  - [ ] Write unit tests (Gain trim accuracy, DC offset removal on biased signal, $180^\circ$ polarity inversion, bypass identity)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-
-### Task 9-002: High-Pass Graph Node & Node Settings Editor UI
-- [ ] Add `High-Pass Filter` node to the default graph canvas with inline cutoff readout and bypass toggle
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
-- [ ] Build High-Pass Settings Editor tab in the Inspector (`Cutoff Hz` slider $20\text{–}300\text{ Hz}$, `Slope` selector $12/24\text{ dB/oct}$, frequency roll-off preview curve)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing (Click High-Pass node to solo-audition and sweep cutoff while speaking)
+    - [ ] Manual testing (Open Mic Input and Virtual Output popups in the browser, adjust Gain Trim and Phase Invert, and verify live audio response)
 
 ---
 
-## MILESTONE 10: Limiter Node (DSP + Settings Tab + Node Editor)
+## MILESTONE 10: High-Pass Filter Node
 
-### Task 10-001: Brickwall Peak Limiter DSP Engine (`src/dsp/limiter.py`)
-- [ ] Implement lookahead circular buffer ($1\text{–}3\text{ ms}$) and brickwall peak ceiling envelope follower ($-0.5\text{ dBFS}$ default)
+### Task 10-001: High-Pass Filter DSP Engine & Mockup Popup Binding (`src/dsp/highpass.py`)
+- [ ] Implement Butterworth/Biquad High-Pass Filter (`cutoff` $20\text{–}300\text{ Hz}$, `slope` $12 / 18 / 24\text{ dB/oct}$, `qFactor` $0.5\text{–}2.0$) with pre-allocated state arrays, wired to `PUT /api/nodes/hpf` and HPF presets (`close`, `far`, `heavy_desk`)
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Verify $+12\text{ dBFS}$ transient bursts never exceed ceiling; verify release recovery)
+  - [ ] Write unit tests ($-3\text{ dB}$ accuracy at cutoff $f_c$, sub-bass attenuation per slope order, impulse stability, zero `NaN`/`Inf`)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-
-### Task 10-002: Limiter Graph Node & Node Settings Editor UI
-- [ ] Add `Limiter` node to the graph canvas with inline gain-attenuation bar and bypass toggle
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
-- [ ] Build Limiter Settings Editor tab in the Inspector (Basic Mode: `Ceiling dBFS`, `Release ms`; Advanced Mode: `Lookahead ms` and live attenuation meter)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing (Clap or shout into mic while solo-auditioning Limiter and verify clipping protection)
+    - [ ] Manual testing (Open High-Pass popup in browser, sweep Cutoff Hz and Slope while solo-auditioning)
 
 ---
 
-## MILESTONE 11: Compressor Node (DSP + Settings Tab + Node Editor)
+## MILESTONE 11: Noise Gate Node
 
-### Task 11-001: Dynamic Range Compressor DSP Engine (`src/dsp/compressor.py`)
-- [ ] Implement Basic Mode Compressor (`Threshold`, `Ratio`, `Attack`, `Release`, `Makeup Gain`, `Gain Reduction dB` telemetry)
+### Task 11-001: Basic & Advanced Hysteresis Noise Gate DSP Engine (`src/dsp/gate.py`)
+- [ ] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `release`, `floor`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, and `detectMode` RMS/Peak), wired to `PUT /api/nodes/gate` and streaming live gate state & input envelope to the browser popup bar
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Static transfer curve verification, envelope ballistics, stability check)
+  - [ ] Write unit tests (Silence muting, speech opening, anti-chatter hysteresis verification, exact hold sample duration, attack/release ballistics)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-- [ ] Implement Advanced Mode Compressor (`Soft Knee Width dB` continuous quadratic curve + `Lookahead ms`)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Verify smooth derivative across soft-knee region $T \pm W/2$)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Black box testing
-
-### Task 11-002: Compressor Graph Node & Node Settings Editor UI
-- [ ] Add `Compressor` node to the graph canvas with compact Gain Reduction meter and bypass toggle
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
-- [ ] Build Compressor Settings Editor tab in the Inspector (Sliders for Threshold, Ratio, Attack, Release, Makeup Gain; Basic/Advanced toggle for Soft Knee & Lookahead; live 2D compression curve plot with bouncing input/output dot)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing
+    - [ ] Manual testing (Open Noise Gate popup in browser, observe live input envelope vs. threshold markers, and test gate opening/closing while speaking)
 
 ---
 
-## MILESTONE 12: Noise Gate Node (DSP + Settings Tab + Node Editor)
+## MILESTONE 12: Dynamic Range Compressor & Peak Limiter Nodes
 
-### Task 12-001: Noise Gate DSP Engine (`src/dsp/gate.py`)
-- [ ] Implement Basic Mode Noise Gate (`Threshold`, `Attack`, `Release`, `Floor Attenuation`)
+### Task 12-001: Dynamic Range Compressor & Uniform Vocal Leveler (`src/dsp/compressor.py`)
+- [ ] Implement `CompressorNode` supporting Basic Mode Uniform Vocal Leveler (`whisperBoost` upward makeup, `yellTame` downward ratio/threshold macro, `targetVol` LUFS/dB target) and Advanced Mode (`thresh`, `ratio`, `knee` quadratic soft-knee, `attack`, `release`, `lookahead`, `makeup`), wired to `PUT /api/nodes/comp` and streaming live input/output/gain-reduction telemetry to the browser's 2D compression curve plot
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Silence muting, speech opening, attack/release timing)
+  - [ ] Write unit tests (Static transfer curve verification, smooth derivative across soft-knee region $T \pm W/2$, upward whisper boost, lookahead delay buffer, stability check)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-- [ ] Implement Advanced Mode State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE`) with Hysteresis (`Close Threshold`) and `Hold Time ms`
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Anti-chatter hysteresis verification, exact hold sample duration)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Black box testing
+    - [ ] Manual testing (Open Compressor popup in browser, test "Boost Whispers & Cap Yells" preset, and watch the live bouncing ball track vocal dynamics on the transfer curve)
 
-### Task 12-002: Noise Gate Graph Node & Node Settings Editor UI
-- [ ] Add `Noise Gate` node to the graph canvas with Open/Hold/Closed LED indicator and bypass toggle
+### Task 12-002: Lookahead Brickwall Peak Limiter (`src/dsp/limiter.py`)
+- [ ] Implement `PeakLimiterNode` with pre-allocated lookahead circular buffer (`lookahead` $0.5\text{–}5.0\text{ ms}$), brickwall `ceiling` ($-6.0\text{ to }0.0\text{ dBFS}$), `release` ($10\text{–}250\text{ ms}$), `reactionMode` (`fast` / `smooth`), and `truePeak` guard, wired to `PUT /api/nodes/limiter`
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests
+  - [ ] Write unit tests (Verify $+12\text{ dBFS}$ transient bursts never exceed ceiling; verify fast vs. smooth release recovery)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
-    - [ ] Manual testing
-- [ ] Build Noise Gate Settings Editor tab in the Inspector (Basic & Advanced controls + live input envelope vs. open/close threshold visualizer bar)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing
+    - [ ] Black box testing
+    - [ ] Manual testing (Clap or shout into mic while solo-auditioning Limiter and verify brickwall ceiling protection)
 
 ---
 
-## MILESTONE 13: Noise Profiler & RNNoise AI Denoiser Node + Editor
+# PHASE 4: Graphic EQ + Live RTA Spectrum & AI / Acoustic Noise Reduction
 
-### Task 13-001: Fixed-Frame FIFO Chunking Adapter (`src/dsp/denoise_fifo.py`)
-- [ ] Implement pre-allocated circular FIFO translating arbitrary engine buffer sizes ($64\text{–}1024$) into fixed $480$-sample ($10\text{ ms}$) frames
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Exact sample reconstruction across all buffer size presets)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+## MILESTONE 13: Multi-Band Graphic EQ Node
 
-### Task 13-002: Gathering of Noise Samples & Speech/Silence Detection (`src/dsp/noise_profiler.py`)
-- [ ] Detect user speech and silence segments (Energy + spectral flatness VAD)
+### Task 13-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp/eq.py`)
+- [ ] Implement cascaded Direct Form II Transposed Biquad Peaking EQ bank supporting 7-band, 10-band, 15-band, and Custom band counts ($3\text{–}32$ bands), custom band center `frequencies`, `gains` ($-18\text{ dB}$ to $+18\text{ dB}$), `outGain`, curve interpolation evaluators (`bezier`, `bspline`, `polyline`, `catmull`), and analytical frequency response $|H_{\text{total}}(f)|$, wired to `PUT /api/nodes/eq`
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Speech vs. steady fan noise vs. keyboard clicks)
+  - [ ] Write unit tests (Flat $0\text{ dB}$ identity test, band boost/cut accuracy, custom frequency spacing stability, analytical curve vs. empirical FFT impulse response match)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing
-- [ ] Record ambient silence to create a room noise profile and auto-calibrate suppression/gate thresholds
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Noise floor RMS and spectral profile calculation)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-    - [ ] Manual testing
-
-### Task 13-003: RNNoise Engine, Graph Node & Settings Editor (`src/dsp/denoise_rnnoise.py`, `src/dsp/denoise.py`)
-- [ ] Integrate low-CPU RNNoise inference engine with recurrent state persistence and VAD telemetry
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (SNR improvement on noisy speech test vector, <5ms frame execution)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-- [ ] Add `AI Denoise` node to the graph canvas and build its Node Settings Editor tab (Model picker, Gaming Suitability / CPU Impact explanation card, "Record Room Noise Sample" calibration wizard)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing
+    - [ ] Manual testing (Drag EQ band nodes vertically and horizontally in the browser popup, switch 7/10/15/Custom bands, and verify live tonal shaping)
 
 ---
 
-## MILESTONE 14: DeepFilterNet Studio AI Upgrade & Profile Switcher
+## MILESTONE 14: Real-Time Vocal Spectrum (RTA) Engine
 
-### Task 14-001: DeepFilterNet Full-Band Engine (`src/dsp/denoise_deepfilter.py`)
-- [ ] Integrate $48\text{ kHz}$ full-band DeepFilterNet streaming inference engine with configurable attenuation limit (dB)
+### Task 14-001: 2048-FFT Real-Time Spectrum Analyzer & EQ Canvas Overlay (`src/visualizer/rta.py`)
+- [ ] Implement 2048-sample sliding window Hann-windowed `rfft` engine computing Pre-EQ and Post-EQ vocal spectra in dBFS with exponential decay ballistics ($60\text{ dB/s}$), streaming logarithmic frequency bins via `TelemetryStreamService` directly into the browser mockup's interactive EQ RTA canvas
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Full-band voice preservation + noise suppression verification)
+  - [ ] Write unit tests ($1\text{ kHz}$ sine peak bin accuracy, decay rate verification, Post-EQ boost/cut reflection in RTA bins)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing
-
-### Task 14-002: Hot-Swappable AI Profile Selector in Settings Editor
-- [ ] Wire live profile switching (`Off`, `RNNoise — Gaming Low CPU`, `DeepFilterNet — Studio High Quality`) in the AI Denoise Settings Editor with real-time CPU % and latency overhead comparison
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Hot-swap under load without audio thread crash or `NaN` output)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing
+    - [ ] Manual testing (Speak into mic with Graphic EQ popup open and verify real-time vocal harmonics animate smoothly behind the EQ curve)
 
 ---
 
-## MILESTONE 15: Graphic EQ Node (6/10/18-Band) + Settings Editor
+## MILESTONE 15: Noise Profiler, RNNoise & DeepFilterNet AI Denoiser
 
-### Task 15-001: Multi-Band Biquad Peaking EQ DSP Engine (`src/dsp/eq.py`)
-- [ ] Implement cascaded Direct Form II Transposed Biquad Peaking EQ bank supporting 6-band, 10-band, and 18-band presets ($-15\text{ dB}$ to $+15\text{ dB}$)
+### Task 15-001: Fixed-Frame FIFO Chunking Adapter & Room Noise Profiler (`src/dsp/denoise_fifo.py`, `src/dsp/noise_profiler.py`)
+- [ ] Implement pre-allocated circular FIFO translating arbitrary engine buffer sizes ($64\text{–}1024$) into fixed $480$-sample ($10\text{ ms}$) frames, plus speech/silence VAD and ambient room noise sampler triggered by `POST /api/denoise/sample-noise` from the mockup's "Record Room Noise Sample" wizard
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Flat $0\text{ dB}$ identity test, band boost/cut accuracy, coefficient stability)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-- [ ] Compute composite analytical frequency response curve $|H_{\text{total}}(f)|$ across $20\text{ Hz} - 20\text{ kHz}$
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Analytical curve vs. empirical FFT impulse response match)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-
-### Task 15-002: Graphic EQ Graph Node & Interactive Fader Bank UI (`src/ui/components/eq_view.py`)
-- [ ] Add `Graphic EQ` node to the graph canvas with mini EQ curve preview and bypass toggle
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
-- [ ] Build Graphic EQ Settings Editor with 6 / 10 / 18 band mode switcher, vertical band gain sliders, Reset Flat button, and live composite EQ curve plot
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing
-
----
-
-## MILESTONE 16: Real-Time Vocal Spectrum (RTA) Overlay in EQ View
-
-### Task 16-001: Real-Time FFT Spectrum Analyzer Engine (`src/visualizer/rta.py`)
-- [ ] Implement 2048-sample sliding window Hann-windowed `rfft` engine computing Pre-EQ and Post-EQ voice spectra in dBFS with exponential decay ballistics ($60\text{ dB/s}$)
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests ($1\text{ kHz}$ sine peak bin accuracy, decay rate verification)
+  - [ ] Write unit tests (Exact sample reconstruction across all buffer size presets, speech vs. fan noise VAD, noise floor RMS and spectral profile calculation)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
 
-### Task 16-002: Integrated RTA Voice Spectrum + Graphic EQ Overlay UI (`src/ui/components/eq_view.py`)
-- [ ] Overlay the live Pre-EQ and Post-EQ vocal frequency spectrum directly behind the Graphic EQ response curve and band controls so the user sees their voice frequencies update dynamically as they adjust EQ bands
+### Task 15-002: RNNoise, DeepFilterNet & Hardware Tier Policy Service (`src/dsp/denoise_rnnoise.py`, `src/dsp/denoise_deepfilter.py`, `src/dsp/denoise.py`, `src/hardware/profiler.py`)
+- [ ] Integrate hot-swappable `RNNoise` (low-CPU gaming) and `DeepFilterNet` ($48\text{ kHz}$ full-band studio) engines with configurable attenuation `limit` ($\text{dB}$), `vadThresh`, and `HardwareProfilerService` (`budget`, `mid`, `high` tier recommendations synced with the mockup's top ribbon simulator)
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Manual testing (Speak into mic, boost/cut vocal frequencies, verify real-time visual feedback)
-
----
-
-## MILESTONE 17: Dynamic Node Spawning & Multi-Instance Node Editor
-
-### Task 17-001: Multi-Instance Node Factory & Graph Context Menu
-- [ ] Support spawning multiple independent instances of any node type (e.g. `Graphic EQ #1`, `Graphic EQ #2`, `Compressor #1`, `Compressor #2`), duplicating nodes, and deleting nodes via right-click canvas menu or toolbar palette
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Unique `node_id` generation, isolated state buffers per instance, clean removal from DAG)
+  - [ ] Write unit tests (SNR improvement on noisy speech test vector, hot-swap between `Off`/`RNNoise`/`DeepFilterNet` without audio glitches or `NaN` output, hardware tier policy mapping)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing
-
-### Task 17-002: Multi-Instance Node Settings Editor Routing
-- [ ] Ensure each spawned node instance maintains its own isolated settings state and dedicated Node Settings Editor view/tab when selected or pinned
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Verify modifying `EQ #2` parameters never mutates `EQ #1`)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing
+    - [ ] Manual testing (Switch between RNNoise and DeepFilterNet in the browser popup and test hardware tier buttons in the top ribbon)
 
 ---
 
-## MILESTONE 18: Custom Programmable Node API for User Python Scripts
+## MILESTONE 16: Dual-Mic Acoustic Noise Cancellation (ANC Input & ANC Filter)
 
-### Task 18-001: Programmable User Script API & Sandbox (`src/scripting/api.py`, `src/dsp/custom_node.py`)
-- [ ] Define `UserScriptContext` API giving custom user Python scripts safe access to:
-  - Audio buffer processing (`process(samples: np.ndarray, sample_rate: int) -> np.ndarray`)
-  - Built-in DSP helper primitives (Biquad filters, envelope followers, delay lines, FFT, level detectors)
-  - Declarative UI parameter registration (`add_slider`, `add_toggle`, `add_dropdown`)
+### Task 16-001: Auxiliary Reference Mic Capture & NLMS Adaptive Subtraction (`src/dsp/anc_input.py`, `src/dsp/anc_filter.py`)
+- [ ] Implement `AncMicInputNode` (secondary ambient microphone stream, `trim` dB, fractional/sample `delayComp` $0.0\text{–}20.0\text{ ms}$ distance compensation, `phaseInvert`) and 2-Input/1-Output `AncFilterNode` (NLMS adaptive phase cancellation, `strength`, `depthDb`, `phaseAlign`, `leakProtect` double-talk voice bleed guard, `filterBand`, `filterOrder`, `muStep`) wired to `PUT /api/nodes/anc_input` and `PUT /api/nodes/anc_filter`
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Execute sample user scripts: custom overdrive/saturator, pitch/formant shifter, de-esser; verify exception catching and automatic bypass on script error)
+  - [ ] Write unit tests (Correlated noise cancellation depth in dB, double-talk voice preservation when speech is present, delay line accuracy, dependency guard when `anc_input` is removed)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-
-### Task 18-002: Custom Script Node Editor & Hot-Reload UI (`src/ui/components/script_editor.py`)
-- [ ] Build `Custom Script Node` Settings Editor featuring file picker, inline code viewer/editor, "Hot Reload Script" button, error console output, and auto-generated UI sliders for script-declared parameters
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Manual testing (Write a custom Python DSP script, hot-reload it live while speaking, and adjust its auto-generated sliders)
+    - [ ] Manual testing (Add `ANC Mic Input` and `ANC Filter` via the `+` menu in the browser mockup, configure delay/strength, and verify live cancellation telemetry)
 
 ---
 
-## MILESTONE 19: MCP Server Connector for AI Agent Control
+# PHASE 5: Extensibility, MCP Agent Control & Packaging
 
-### Task 19-001: Embedded Model Context Protocol (MCP) Server (`src/mcp/server.py`)
-- [ ] Implement a background MCP server exposing ResonantAudio's live state and controls as MCP Tools & Resources:
-  - `get_graph_topology()` / `add_node()` / `remove_node()` / `connect_nodes()`
-  - `get_node_parameters(node_id)` / `set_node_parameter(node_id, param, value)`
-  - `get_live_telemetry()` (Returns current vocal RTA spectrum peaks, RMS/Peak levels, gain reduction, noise floor, and per-node latency)
-  - `create_custom_script_node(name, python_code)` (Allows an AI agent to write and inject a custom DSP node on the fly)
+## MILESTONE 17: Multi-Instance Custom Node Spawning & Pipeline Reordering
+
+### Task 17-001: Dynamic Node Factory & Custom Node Wizard Backend (`src/dsp/node_factory.py`)
+- [ ] Implement `NodeFactoryService` supporting `POST /api/nodes/spawn` and `DELETE /api/nodes/<node_id>` to back the mockup's `+` Add Node drop-up menu and **"✨ Create Custom Node..."** wizard (cloning base DSP archetypes or multi-instance nodes with isolated filter states, custom names, badges, and default parameters)
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Verify thread-safe command dispatch from MCP handler to `AudioGraph` and UI state)
+  - [ ] Write unit tests (Unique `node_id` generation, isolated state buffers per spawned instance, clean removal and automatic wire healing in `AudioGraph`)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
+    - [ ] Manual testing (Create a custom node via the browser wizard, wire it into the chain, and verify independent parameter control and DSP processing)
 
-### Task 19-002: MCP Connector Settings & Activity Log UI (`src/ui/components/mcp_view.py`)
-- [ ] Add MCP Server toggle, port/transport configuration (`stdio` / `SSE`), connection status indicator, and live agent action log in the UI
+---
+
+## MILESTONE 18: Programmable Python Script Node Sandbox
+
+### Task 18-001: User Script Context API & Fault-Isolated Custom DSP Node (`src/scripting/api.py`, `src/dsp/custom_node.py`)
+- [ ] Define `UserScriptContext` giving custom user Python scripts safe access to audio buffer processing (`process(samples, sample_rate)`), built-in DSP primitives (Biquad filters, envelope followers, delay lines, FFT), and declarative UI parameter registration (`add_slider`, `add_toggle`, `add_dropdown`) rendered dynamically in the browser node popup via `POST /api/scripts/reload`
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests
+  - [ ] Write unit tests (Execute sample user scripts: saturator, de-esser, formant filter; verify exception catching, `NaN`/`Inf` scrubbing, and automatic passthrough fallback on error)
   - [ ] Testing
     - [ ] Integration testing
-    - [ ] Manual testing (Connect an MCP client/agent and ask it to tune the EQ based on live voice telemetry)
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Load/edit a custom Python script in the browser modal, hot-reload it live while speaking, and adjust its auto-generated sliders)
 
 ---
 
-## MILESTONE 20: Presets, Standalone Installer & Rust Migration Blueprint
+## MILESTONE 19: Embedded MCP Server Connector for AI Agent Control
 
-### Task 20-001: Graph Topology & Preset Save/Load (`src/config/presets.py`)
-- [ ] Serialize and deserialize full node graphs (all node instances, links, canvas positions, parameters, and custom script paths) to JSON preset files
+### Task 19-001: Model Context Protocol (MCP) Server Service (`src/mcp/server.py`)
+- [ ] Implement an embedded MCP server exposing ResonantAudio's live state and controls as MCP Tools & Resources (`get_graph_topology`, `spawn_node`, `remove_node`, `connect_nodes`, `get_node_parameters`, `set_node_parameter`, `get_live_telemetry`, `create_custom_script_node`), synchronized with both the `AudioGraph` and the browser mockup GUI
+  - [ ] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (Thread-safe command dispatch from MCP handler to `PipelineStateStoreService` and `AudioGraph`, live UI state reflection)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Invoke MCP tools from an agent client and watch the browser mockup nodes, wires, and sliders update live)
+
+---
+
+## MILESTONE 20: Preset Persistence, Standalone App Packaging & Rust Blueprint
+
+### Task 20-001: Graph Topology & JSON Preset Persistence (`src/config/presets.py`)
+- [ ] Serialize and deserialize full workstation states (all node instances, custom nodes, links, 2D canvas positions, parameters, and script paths) to JSON preset files via `GET /api/presets` and `POST /api/presets/save`
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
@@ -822,20 +553,25 @@ Detailed specifications:
     - [ ] Black box testing
     - [ ] Manual testing
 
-### Task 20-002: Standalone Windows Bundle & Zero-Friction Installer (`installer/build_package.py`)
-- [ ] Package application, ONNX models, default presets, and bundled Virtual Cable installer into a standalone Windows build via PyInstaller
+### Task 20-002: Standalone Windows Bundle & App-Mode Launcher (`installer/build_package.py`)
+- [ ] Package the Python HTTP server, DSP engine, ONNX models, `design/mockup/` GUI assets, and bundled Virtual Cable installer via PyInstaller, launching the mockup automatically in a borderless desktop app-mode window (`pywebview` / Edge `--app=http://127.0.0.1:<port>`)
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
+  - [ ] Write unit tests (Port allocation, asset path resolution under frozen `_MEIPASS` bundle, clean server shutdown on window close)
   - [ ] Testing
     - [ ] Smoke tests
     - [ ] Black box testing
     - [ ] Manual testing (End-to-end test with Discord and OBS Studio)
 
 ### Task 20-003: Finalize `RUST_MIGRATION_GUIDE.md` Blueprint
-- [ ] Document empirical POC latency findings, multi-instance graph lessons, scripting ABI design (e.g. Lua/WASM/Rhai in Rust), and MCP server architecture for the production Rust port
+- [ ] Document empirical POC latency findings, HTTP/IPC state synchronization lessons, multi-instance graph patterns, scripting ABI design, and MCP server architecture for the production Rust port
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
+  - [ ] Write unit tests (Documentation cross-link and schema consistency check)
+  - [ ] Testing
+    - [ ] Smoke tests
+    - [ ] Manual testing

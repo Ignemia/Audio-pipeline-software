@@ -66,16 +66,16 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
                     │ write(processed)                │ write(telemetry)
                     ▼                                 ▼
    ┌─────────────────────────────────┐   ┌───────────────────────────────┐
-   │ Output Lock-Free Ring Buffer    │   │ GUI Telemetry Queue (SPSC)    │
+   │ Output Lock-Free Ring Buffer    │   │ Telemetry Stream Queue (SPSC) │
    └────────────────┬────────────────┘   └───────────────┬───────────────┘
-                    │ read()                             │ read()
+                    │ read()                             │ read() / SSE
                     ▼                                    ▼
 ┌──────────────────────────────────┐     ┌───────────────────────────────┐
-│     Audio Output Callback        │     │     Dear PyGui Thread         │
-│  (Sends audio to Virtual Cable)  │     │  - RTA Spectrum Rendering     │
-└──────────────────────────────────┘     │  - VU / Gain Reduction Meters │
-                                         │  - Dynamic Node Reordering    │
-                                         │  - Parameter Controls         │
+│     Audio Output Callback        │     │  HTTP Control & API Server    │
+│  (Sends audio to Virtual Cable)  │     │  (Serves design/mockup/ GUI)  │
+└──────────────────────────────────┘     │  - REST State & Node Control  │
+                                         │  - Live RTA & Meter Streaming │
+                                         │  - Dynamic DAG & Audition API │
                                          └───────────────────────────────┘
 ```
 
@@ -86,7 +86,7 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
 | **Audio In Callback** | Pulls frames directly from hardware mic buffer. Writes to input ring buffer. | **CRITICAL** (Hard real-time) | Every buffer (~2.6ms @ 128 samples, 48kHz) |
 | **DSP Worker** | Pops frames from ring buffer, runs sequential DSP node chain, pushes to output ring buffer, pushes telemetry. | **CRITICAL** (Soft real-time) | Matches buffer cadence |
 | **Audio Out Callback**| Pops processed frames from output ring buffer, delivers to virtual audio cable sink. | **CRITICAL** (Hard real-time) | Matches buffer cadence |
-| **GUI Main Thread** | Runs Dear PyGui event loop, drains telemetry queue, updates RTA plots, meters, and controls. | Non-critical | 60 FPS (~16.6ms) |
+| **HTTP API & GUI Server Thread** | Serves `design/mockup/` as an impromptu live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and streams SSE telemetry (`/api/telemetry/stream`). | Non-critical | On-demand REST + 30–60 FPS telemetry stream |
 
 ---
 
@@ -100,9 +100,9 @@ To avoid audio dropouts (glitches, pops, xruns), data moving between threads use
 
 ---
 
-## 4. Visual Node Graph Canvas & DAG Architecture
+## 4. Visual Node Graph Canvas, HTTP Control API & DAG Architecture
 
-The pipeline interface is built around a visual **Node Graph Editor** (utilizing Dear PyGui's native `dpg.add_node_editor()`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees. Complete UI/UX interactions, socket shapes, docking algorithms, and cable routing physics are specified in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
+The pipeline interface uses the interactive HTML/JS/CSS **Node Graph Canvas** in [`design/mockup/`](./design/mockup/index.html) connected directly to the Python **HTTP Control API Server** (`src/api/`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees. Complete UI/UX interactions, socket shapes, docking algorithms, and cable routing physics are specified in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 
 ```
  [Mic Input] ──────► [ANC Filter] ──► [Noise Gate] ──► [AI Denoise] ──► [High Pass] ──► [Compressor] ──► [Graphic EQ] ──► [Limiter] ──► [Output]
@@ -206,7 +206,7 @@ A core requirement is displaying the user's voice spectrum **directly over the G
          ▼
 [Frequency Bin Grouping / Smoothing (Exponential Moving Average)]
          │
-         ▼ (Rendered via Dear PyGui Canvas / Plot Series)
+         ▼ (Streamed via /api/telemetry/stream to Browser Canvas)
 [EQ Overlay Plot: Frequencies vs dB with interactive EQ Faders]
 ```
 
@@ -262,12 +262,6 @@ ResonantAudio includes a built-in **MCP Server** allowing external AI assistants
 ```
 resonant-audio/
 ├── README.md
-├── ARCHITECTURE.md
-├── DSP_SPECIFICATION.md
-├── POC_DEVELOPMENT_PLAN.md
-├── RUST_MIGRATION_GUIDE.md
-├── AGENTS.md
-├── README.md
 ├── GUI_SPECIFICATION.md
 ├── ARCHITECTURE.md
 ├── DSP_SPECIFICATION.md
@@ -276,12 +270,22 @@ resonant-audio/
 ├── AGENTS.md
 ├── CONTRIBUTING.md
 ├── requirements.txt
-├── main.py                     # Entry point
+├── main.py                     # Entry point (starts HTTP API server & audio engine)
+├── design/
+│   └── mockup/                 # Interactive Web GUI served by Python HTTP API
+│       ├── index.html
+│       ├── mockup.js
+│       └── style.css
 ├── installer/                  # Bundled virtual audio cable & packaging
 │   ├── setup_virtual_cable.py
 │   └── build_package.py
 └── src/
     ├── __init__.py
+    ├── api/
+    │   ├── server.py           # OOP HTTP server hosting mockup & REST API
+    │   ├── routes.py           # Route definitions & request dispatching
+    │   ├── controllers.py      # State, node, graph, device & preset handlers
+    │   └── telemetry_stream.py # Real-time SSE / snapshot telemetry streaming
     ├── audio/
     │   ├── engine.py           # sounddevice/WASAPI stream management
     │   ├── ring_buffer.py      # SPSC ring buffer implementation
@@ -289,8 +293,10 @@ resonant-audio/
     ├── dsp/
     │   ├── graph.py            # DAG audio graph & topological sort controller
     │   ├── pipeline.py         # Sequential & audition sub-graph evaluator
-    │   ├── base.py             # AudioNode abstract base class
+    │   ├── base.py             # AudioNode & ServiceResult base contracts
+    │   ├── node_factory.py     # Multi-instance & custom node spawner
     │   ├── resampler.py        # Input format & sample rate adapter
+    │   ├── io_nodes.py         # Mic Input (trim/DC block/phase) & Virtual Output
     │   ├── anc_input.py        # Secondary ambient reference mic input
     │   ├── anc_filter.py       # 2-in / 1-out adaptive acoustic subtraction filter
     │   ├── gate.py             # Basic & Advanced Noise Gate
@@ -301,7 +307,7 @@ resonant-audio/
     │   ├── denoise.py          # Unified AI Denoiser node
     │   ├── limiter.py          # Peak Limiter
     │   ├── compressor.py       # Basic & Advanced Compressor & Vocal Leveler
-    │   ├── highpass.py         # 2nd/4th Order Butterworth High-Pass
+    │   ├── highpass.py         # Butterworth High-Pass Biquad filter
     │   ├── eq.py               # 7/10/15/Custom Band Graphic EQ (Biquad filters)
     │   └── custom_node.py      # Programmable user script node wrapper
     ├── hardware/
@@ -311,26 +317,16 @@ resonant-audio/
     ├── mcp/
     │   └── server.py           # Embedded Model Context Protocol (MCP) server
     ├── config/
+    │   ├── state_store.py      # Centralized thread-safe pipeline state store
     │   └── presets.py          # JSON graph & preset serialization
-    ├── visualizer/
-    │   ├── rta.py              # FFT analysis & frequency smoothing
-    │   └── telemetry.py        # Per-node micro-benchmarks
-    └── ui/
-        ├── app.py              # Dear PyGui main window & loop
-        ├── theme.py            # Dark modern UI styling
-        └── components/
-            ├── node_canvas.py  # Visual node graph editor (dpg.add_node_editor)
-            ├── inspector.py    # Multi-instance node settings editor
-            ├── eq_view.py      # Integrated EQ faders + RTA plot
-            ├── script_editor.py# Custom programmable node editor & console
-            ├── mcp_view.py     # MCP connector status & activity log
-            ├── meters.py       # VU and Gain Reduction widgets
-            └── settings.py     # Audio device, buffer size, & latency dialog
+    └── visualizer/
+        ├── rta.py              # FFT analysis & frequency smoothing
+        └── telemetry.py        # Per-node micro-benchmarks & dBFS meters
 ```
 
 ---
 
-## 10. Cross-Reference Documentation
+## 11. Cross-Reference Documentation
 
 - For interactive UI components, geometric pin sockets, adaptive docking, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 - For mathematical formulations, transfer functions, and algorithms: see [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md).

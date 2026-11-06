@@ -55,7 +55,8 @@ ResonantAudio was born out of frustration with the current state of consumer and
   - **Multi-Instance Node Spawning**: Add any number of existing node types into the graph, each with its own isolated state and Node Settings Editor.
   - **Custom Programmable Node API**: Write custom Python DSP scripts with access to built-in filter/envelope/FFT primitives and auto-generated UI sliders.
   - **MCP Server Connector**: Built-in Model Context Protocol server enabling AI agents to inspect live audio telemetry, rewire nodes, tune EQ/dynamics, and inject custom DSP scripts in real time.
-- **Visual Node Graph Canvas (Dear PyGui & Mockup)**:
+- **Visual Node Graph Canvas (Web Mockup GUI + Python HTTP Control API)**:
+  - Interactive browser GUI (`design/mockup/`) served and controlled live via the Python HTTP API server (`src/api/`).
   - Free 2D drag-and-drop persistent node placement and interactive patch cable rewiring.
   - **Geometric Pin Sockets**: Square Inputs ($\square$) and Circular Outputs ($\bigcirc$) providing instant visual signal flow readability.
   - **Adaptive Multi-Edge Docking**: Sockets dynamically dock to top, bottom, left, or right edges based on relative node displacement to eliminate awkward diagonal wires.
@@ -82,9 +83,9 @@ ResonantAudio was born out of frustration with the current state of consumer and
  [Audio I/O Callback]            [ANC Aux I/O Callback]
         │ (Lock-Free SPSC)               │ (Lock-Free SPSC)
         ▼                                ▼
- [DSP Pipeline Worker] ─── (Telemetry & FFT) ───► [Dear PyGui GUI Thread]
-        │                                                │
-   [Reorderable Nodes]                               [RTA Curve & Sliders]
+ [DSP Pipeline Worker] ─── (Telemetry & FFT) ───► [HTTP API Server & Web Mockup GUI]
+        │                                                       │
+   [Reorderable Nodes]                                     [RTA Curve & Sliders]
    ┌─────────────────────────────────────────────────────┐
    │ Input Resample ──► ANC Filter ──► Gate ──► Denoise │
    │ ──► High-Pass ──► Compressor ──► EQ ──► Limiter     │
@@ -142,7 +143,7 @@ python main.py
 
 | Phase | Technology | Target | Status |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | Python + Dear PyGui + NumPy | Windows POC | 🟡 In Progress |
+| **Phase 1** | Python HTTP API + Web Mockup GUI + NumPy | Windows POC | 🟡 In Progress |
 | **Phase 2** | Python + ONNX/DeepFilterNet | DSP Tuning & UX validation | ⚪ Planned |
 | **Phase 3** | Rust (`cpal` + `rtrb` + `egui`) | Native Windows MVP | ⚪ Planned |
 | **Phase 4** | Rust Cross-Platform | Windows, macOS (CoreAudio), Linux (PipeWire) | ⚪ Planned |

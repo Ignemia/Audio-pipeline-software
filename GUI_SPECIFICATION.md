@@ -1,6 +1,6 @@
 # ResonantAudio GUI Specification & Interaction Guide
 
-This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **ResonantAudio**, establishing the reference specification for the Python Proof of Concept (Dear PyGui) and the production Rust implementation (`egui` / `egui_node_graph`).
+This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **ResonantAudio**, establishing the reference specification for the **HTTP API-backed Web Mockup GUI** (`design/mockup/`) in the Python Proof of Concept and the production Rust implementation (`egui` / `egui_node_graph`).
 
 ---
 
@@ -211,14 +211,14 @@ A circular floating `+` button in the bottom-left canvas corner opens a glassmor
 
 ---
 
-## 9. Mapping to Dear PyGui & Production Rust (`egui`)
+## 9. Mapping from Web Mockup GUI + Python HTTP API to Production Rust (`egui`)
 
-| Mockup Element | Dear PyGui Implementation | Rust Production (`egui` / `egui_node_graph`) |
+| Mockup Element | Python POC (Web Mockup + HTTP API) | Rust Production (`egui` / `egui_node_graph`) |
 | :--- | :--- | :--- |
-| **Canvas** | `dpg.add_node_editor()` | `egui_node_graph::NodeGraphViewer` |
-| **Node Cards** | `dpg.add_node()` with custom theme | `egui_node_graph::NodeSpec` & custom frame painter |
-| **Pin Sockets** | `dpg.add_node_attribute(attribute_type=...)` | `egui_node_graph::InputParam` / `OutputParam` with custom shape renderers (`Rect` vs `Circle`) |
-| **Wires & Cables** | `dpg.draw_bezier_curve()` on canvas overlay | `egui::Painter::cubic_bezier()` with dynamic tangents |
-| **EQ & RTA Plot** | `dpg.add_plot()` with `dpg.add_bar_series()` and `dpg.add_line_series()` | `egui_plot::Plot` with real-time vertex buffers |
-| **Sliders & Knobs** | `dpg.add_slider_float()`, `dpg.add_knob_float()` | `egui::Slider` with custom DAW styling |
-| **Glassmorphism** | Semi-transparent textures & custom theme color palette | `egui::Color32::from_rgba_premultiplied()` with background blur passes |
+| **Canvas** | `design/mockup/index.html` + `mockup.js` 2D DOM/SVG node canvas | `egui_node_graph::NodeGraphViewer` |
+| **Node Cards** | `.audio-node` cards synced via `PUT /api/nodes/<id>` | `egui_node_graph::NodeSpec` & custom frame painter |
+| **Pin Sockets** | `.pin-in` (Square) / `.pin-out` (Circle) synced via `POST /api/graph/edges` | `egui_node_graph::InputParam` / `OutputParam` with custom shape renderers (`Rect` vs `Circle`) |
+| **Wires & Cables** | `#wires-svg` cubic Bezier `<path>` with dynamic tangents | `egui::Painter::cubic_bezier()` with dynamic tangents |
+| **EQ & RTA Plot** | HTML5 `<canvas>` (`#eq-interactive-canvas`) fed by `GET /api/telemetry/stream` | `egui_plot::Plot` with real-time vertex buffers |
+| **Sliders & Knobs** | HTML range inputs & interactive canvas drag handles | `egui::Slider` with custom DAW styling |
+| **Glassmorphism** | CSS `backdrop-filter: blur(12px)` & dark DAW palette | `egui::Color32::from_rgba_premultiplied()` with background blur passes |
