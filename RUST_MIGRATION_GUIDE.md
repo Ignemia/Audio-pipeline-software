@@ -28,6 +28,8 @@ Because the Python POC enforces **Strict SOLID OOP with Microservices**, where e
 - **Single-Responsibility Service Classes** $\rightarrow$ **Rust `struct` + `impl`** with owned state and injected trait bounds.
 - **No `-> None` Return Rule (`-> bool` / `ServiceResult`)** $\rightarrow$ **Rust `Result<T, AudioError>`** or `bool` (eliminating hidden side-effects and exceptions).
 - **Python `Enum` & Constant Classes** $\rightarrow$ **Rust `enum` (`#[repr(u8)]`) and module `pub const` blocks**.
+- **CLI Flags & Headless Server (`-w` / `-h` / `--http <port>`, `-hh` / `--http-host <host>`, `-hl` / `--headless` / `--no-gui`)** $\rightarrow$ **Rust `clap` / `structopt`**:
+  Users on Windows/Linux who do not want a graphical background process can run `resonant-audio -w 8765 -hl` (or `--http 8765 --no-gui`) to launch pure lock-free DSP and an embedded HTTP server without initializing the `egui`/GPU context.
 
 ---
 

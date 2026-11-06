@@ -15,9 +15,9 @@ Hierarchy:
 
 - **Active Phase**: `Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge`
 - **Active Milestone**: `Milestone 02: Embedded HTTP API Server & Static Mockup Host`
-- **Active Task**: `Task 2-001: OOP HTTP Server & Static Asset Service (src/api/server.py, main.py)`
-- **Next Subtask**: `Implement HttpControlServerService and request router serving mockup at http://127.0.0.1:<port> -> Plan`
-- **Last Completed Subtask**: `Task 1-002: Base AudioNode & ServiceResult Contracts (src/dsp/base.py) -> Testing (All 18 unit tests passing)`
+- **Active Task**: `Task 2-002: REST JSON Control Endpoints (src/api/routes.py, src/api/controllers.py)`
+- **Next Subtask**: `Implement structured JSON API controllers for GET /api/health, GET /api/state... -> Plan`
+- **Last Completed Subtask**: `Task 2-001: OOP HTTP Server & Static Asset Service (src/api/server.py, main.py) -> Testing (All 29 tests passing)`
 
 > **Session Resume Rule**: Immediately upon completing any subtask, mark its `[x]` checkbox and update the **Current Session Pointer** above so work can pause at any moment (e.g. token limit or end of day) and resume effortlessly.
 
@@ -117,16 +117,16 @@ Detailed specifications:
 ## MILESTONE 02: Embedded HTTP API Server & Static Mockup Host
 
 ### Task 2-001: OOP HTTP Server & Static Asset Service (`src/api/server.py`, `main.py`)
-- [ ] Implement `HttpControlServerService` and request router serving `design/mockup/index.html`, `mockup.js`, and `style.css` at `http://127.0.0.1:<port>` with clean lifecycle start/stop methods
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Server startup, static file delivery, MIME types, clean shutdown)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Manual testing (Launch `python main.py`, open browser to `http://127.0.0.1:8765`, verify mockup renders identically)
+- [x] Implement `HttpControlServerService` (with `NOT_INITIATED` default status) and request router serving `design/mockup/index.html`, `mockup.js`, and `style.css` at `http://127.0.0.1:<port>` with clean lifecycle start/stop methods, plus CLI flags (`-w`/`-h`/`--http`, `-hh`/`--http-host`, `-hl`/`--headless`/`--no-gui`) in `main.py`
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Server startup, static file delivery, MIME types, CLI arguments, clean shutdown)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Manual testing (Launch `python main.py -w 8765 -hl`, open browser to `http://127.0.0.1:8765`, verify mockup renders identically)
 
 ### Task 2-002: REST JSON Control Endpoints (`src/api/routes.py`, `src/api/controllers.py`)
 - [ ] Implement structured JSON API controllers for `GET /api/health`, `GET /api/state`, `PUT /api/global`, `PUT /api/nodes/<node_id>`, `POST /api/graph/edges`, `POST /api/audition`, and `POST /api/presets/apply`
