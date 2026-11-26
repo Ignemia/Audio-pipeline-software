@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — Phase 1 Blueprint (Implemented + Task 2-002 Plan Review)</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="deck-body" data-deck-id="phase1_blueprint" data-deck-title="Phase 1 Blueprint (M01 + M02)">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="deck-topbar">
+    <div class="topbar-left">
+      <a class="hub-link" href="./index.html">← All Plans</a>
+      <span class="deck-brand-title">Phase 1: Foundation &amp; HTTP Control Server</span>
+      <span class="deck-badge">M01 ✅ • T2-001 ✅ • T2-002 🟡</span>
+    </div>
+    <div class="topbar-center">
+      <button type="button" class="slide-id-pill" id="topbar-slide-id" title="Click to copy Slide ID">P1-01</button>
+      <span class="slide-counter" id="slide-counter">Slide 01 / 14</span>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="deck-btn active" id="btn-toggle-toc" title="Toggle slide outline">☰ Outline</button>
+      <button type="button" class="deck-btn" id="btn-overview" title="Slide grid overview (G)">⊞ Grid</button>
+      <button type="button" class="deck-btn" id="btn-toggle-notes" title="Slide review notes (N)">
+        ✎ Review Notes <span class="note-badge-count empty" id="notes-count-badge">0</span>
+      </button>
+      <button type="button" class="deck-btn" id="btn-prev">◀ Prev</button>
+      <button type="button" class="deck-btn primary" id="btn-next">Next ▶</button>
+    </div>
+    <div class="topbar-progress" id="topbar-progress"></div>
+  </header>
+
+  <div class="deck-workspace">
+    <!-- LEFT TOC SIDEBAR -->
+    <aside class="deck-sidebar" id="deck-sidebar">
+      <div class="sidebar-header">
+        <span>Phase 1 Slides</span>
+        <span>← / →</span>
+      </div>
+      <div class="sidebar-list" id="sidebar-list"></div>
+    </aside>
+
+    <!-- MAIN SLIDE STAGE -->
+    <main class="deck-stage" id="deck-stage">
+
+      <!-- ==================== SLIDE P1-01 ==================== -->
+      <section class="slide" data-slide-id="P1-01" data-section="Phase 1 Overview" data-status="done" data-title="Implementation Ledger & Artifact Map">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Phase 1 Overview</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-01</span>
+              <span class="status-pill done">M01 + T2-001 Implemented</span>
+              <span class="status-pill review">T2-002 Plan Review</span>
+            </div>
+            <h1 class="slide-title">Phase 1 Blueprint: Implemented Code &amp; Active Review Gate</h1>
+            <p class="slide-subtitle">
+              Full UML class diagrams, enums, constants, state machines, sequence diagrams, and line-numbered pseudocode covering all completed Phase 1 deliverables plus the pending Task 2-002 specification.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <a class="deck-btn" href="./overarching_plan.html">Overarching Plan</a>
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-card">
+            <div class="kpi-label">Implemented Classes</div>
+            <div class="kpi-value" style="color:var(--emerald);">29 Classes</div>
+            <div class="kpi-sub">12 Pkg + 7 DSP Base + 10 HTTP/CLI</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Enumerations</div>
+            <div class="kpi-value" style="color:var(--purple);">4 Enums</div>
+            <div class="kpi-sub">+ 1 planned (HttpMethod)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Automated Tests</div>
+            <div class="kpi-value" style="color:var(--cyan);">29 / 29</div>
+            <div class="kpi-sub">4 test suites • &lt; 1s execution</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Active Gate</div>
+            <div class="kpi-value" style="color:var(--amber);">P1-12..14</div>
+            <div class="kpi-sub">Task 2-002 REST JSON API</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Milestone / Task</th><th>Source Modules</th><th>Covered Slides</th><th>State</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>M01 / Task 1-001</strong> — Scaffolding &amp; Dev Toolchain</td>
+                <td><code>src/__init__.py</code>, 10 package descriptors, <code>pyproject.toml</code></td>
+                <td><code>P1-02</code>, <code>P1-03</code></td>
+                <td><span class="status-pill done">Completed</span></td>
+              </tr>
+              <tr>
+                <td><strong>M01 / Task 1-002</strong> — Base AudioNode &amp; ServiceResult</td>
+                <td><code>src/dsp/base.py</code></td>
+                <td><code>P1-04</code>, <code>P1-05</code>, <code>P1-06</code></td>
+                <td><span class="status-pill done">Completed</span></td>
+              </tr>
+              <tr>
+                <td><strong>M02 / Task 2-001</strong> — Embedded HTTP Server &amp; CLI</td>
+                <td><code>src/api/server.py</code>, <code>main.py</code></td>
+                <td><code>P1-07</code>, <code>P1-08</code>, <code>P1-09</code>, <code>P1-10</code></td>
+                <td><span class="status-pill done">Completed</span></td>
+              </tr>
+              <tr>
+                <td><strong>Phase 1 QA</strong> — Automated &amp; Manual Verification</td>
+                <td><code>tests/*</code> (29 tests), <code>MANUAL_TESTING_PLAN.md</code></td>
+                <td><code>P1-11</code></td>
+                <td><span class="status-pill done">Verified</span></td>
+              </tr>
+              <tr>
+                <td><strong>M02 / Task 2-002</strong> — REST JSON Control Endpoints</td>
+                <td><code>src/api/routes.py</code>, <code>src/api/controllers.py</code> (to implement)</td>
+                <td><code>P1-12</code>, <code>P1-13</code>, <code>P1-14</code></td>
+                <td><span class="status-pill review">Awaiting Plan Review</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-02 ==================== -->
+      <section class="slide" data-slide-id="P1-02" data-section="M01 • Task 1-001" data-status="done" data-title="Package Hierarchy & Toolchain UML">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 01 • Task 1-001</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-02</span>
+              <span class="status-pill done">Implemented</span>
+            </div>
+            <h1 class="slide-title">Package Descriptor Hierarchy &amp; Dev Toolchain UML</h1>
+            <p class="slide-subtitle">
+              Every subsystem package exposes a strongly typed descriptor implementing <code>PackageInfoBase</code> (<code>src/__init__.py</code>) validated alongside strict <code>pyproject.toml</code> linting and type-checking.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="uml-frame">
+          <div class="uml-toolbar">
+            <span class="uml-toolbar-title">UML Class Diagram — src/__init__.py &amp; 10 Subsystem Descriptors</span>
+            <button type="button" class="deck-btn" data-expand-diagram>🔍 Expand Diagram</button>
+          </div>
+          <div class="uml-canvas">
+            <svg class="uml-svg" viewBox="0 0 1120 355" width="1120" height="355" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="uml-inherit" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="10" markerHeight="10" orient="auto">
+                  <path d="M 1 1 L 13 7 L 1 13 Z" fill="#0a0e17" stroke="#38bdf8" stroke-width="1.6" />
+                </marker>
+                <marker id="uml-dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#a78bfa" stroke-width="1.6" />
+                </marker>
+              </defs>
+
+              <!-- PackageStatus Enum -->
+              <rect x="24" y="20" width="240" height="118" rx="6" fill="#161428" stroke="#a78bfa" stroke-width="1.8" />
+              <rect x="24" y="20" width="240" height="38" rx="6" fill="#231c3d" />
+              <text x="144" y="35" text-anchor="middle" fill="#c4b5fd" font-size="10.5" class="mono">&lt;&lt;Enum&gt;&gt;</text>
+              <text x="144" y="51" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">PackageStatus</text>
+              <line x1="24" y1="58" x2="264" y2="58" stroke="#a78bfa" stroke-width="1" />
+              <text x="36" y="78" fill="#e2e8f0" font-size="11.5" class="mono">READY = "READY"</text>
+              <text x="36" y="98" fill="#e2e8f0" font-size="11.5" class="mono">INITIALIZING = "INITIALIZING"</text>
+              <text x="36" y="118" fill="#e2e8f0" font-size="11.5" class="mono">DEPRECATED = "DEPRECATED"</text>
+
+              <!-- PackageInfoBase ABC -->
+              <rect x="365" y="16" width="350" height="126" rx="6" fill="#101c2b" stroke="#38bdf8" stroke-width="2" />
+              <rect x="365" y="16" width="350" height="38" rx="6" fill="#12273d" />
+              <text x="540" y="31" text-anchor="middle" fill="#38bdf8" font-size="10.5" class="mono">&lt;&lt;Abstract / ABC&gt;&gt;</text>
+              <text x="540" y="47" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="800">PackageInfoBase</text>
+              <line x1="365" y1="54" x2="715" y2="54" stroke="#38bdf8" stroke-width="1" />
+              <text x="377" y="76" fill="#93c5fd" font-size="11.5" class="mono">+ get_package_name() -&gt; str  {abstract}</text>
+              <text x="377" y="98" fill="#93c5fd" font-size="11.5" class="mono">+ get_version() -&gt; str       {abstract}</text>
+              <text x="377" y="120" fill="#93c5fd" font-size="11.5" class="mono">+ get_status() -&gt; PackageStatus {abs}</text>
+
+              <!-- Dependency arrow PackageInfoBase -> PackageStatus -->
+              <line x1="365" y1="79" x2="268" y2="79" stroke="#a78bfa" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#uml-dep)" />
+              <text x="316" y="71" text-anchor="middle" fill="#c4b5fd" font-size="10.5">uses</text>
+
+              <!-- AppMetadata -->
+              <rect x="24" y="182" width="465" height="158" rx="6" fill="#141b2c" stroke="#5e72e4" stroke-width="2" />
+              <rect x="24" y="182" width="465" height="30" rx="6" fill="#1d2742" />
+              <text x="256" y="202" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">AppMetadata (src/__init__.py)</text>
+              <line x1="24" y1="212" x2="489" y2="212" stroke="#5e72e4" stroke-width="1" />
+              <text x="36" y="230" fill="#fbbf24" font-size="11" class="mono">+ NAME="ResonantAudio" | VERSION="0.1.0" | MAJOR=0, MINOR=1, PATCH=0</text>
+              <text x="36" y="246" fill="#fbbf24" font-size="11" class="mono">+ MIN_PYTHON_MAJOR=3 | MIN_PYTHON_MINOR=10 | DESCRIPTION: str</text>
+              <line x1="24" y1="256" x2="489" y2="256" stroke="#2b3754" stroke-width="1" />
+              <text x="36" y="274" fill="#cbd5e1" font-size="11.2" class="mono">+ get_package_name() -&gt; str | get_name() -&gt; str | get_version() -&gt; str</text>
+              <text x="36" y="292" fill="#cbd5e1" font-size="11.2" class="mono">+ get_semantic_version() -&gt; tuple[int, int, int]</text>
+              <text x="36" y="310" fill="#cbd5e1" font-size="11.2" class="mono">+ is_python_compatible(sys_major: int, sys_minor: int) -&gt; bool</text>
+              <text x="36" y="328" fill="#cbd5e1" font-size="11.2" class="mono">+ get_description() -&gt; str | get_status() -&gt; PackageStatus</text>
+
+              <!-- 10 Subsystem Descriptors Group -->
+              <rect x="528" y="182" width="568" height="158" rx="6" fill="#121c22" stroke="#2dce89" stroke-width="1.8" />
+              <rect x="528" y="182" width="568" height="30" rx="6" fill="#143026" />
+              <text x="812" y="202" text-anchor="middle" fill="#2dce89" font-size="13" font-weight="800">10 Concrete Subsystem Package Descriptors</text>
+              <line x1="528" y1="212" x2="1096" y2="212" stroke="#2dce89" stroke-width="1" />
+              <text x="544" y="233" fill="#e2e8f0" font-size="11.5" class="mono">• ApiPackageInfo ("src.api")          • AudioPackageInfo ("src.audio")</text>
+              <text x="544" y="253" fill="#e2e8f0" font-size="11.5" class="mono">• DspPackageInfo ("src.dsp")          • VisualizerPackageInfo ("src.visualizer")</text>
+              <text x="544" y="273" fill="#e2e8f0" font-size="11.5" class="mono">• HardwarePackageInfo ("src.hardware") • ScriptingPackageInfo ("src.scripting")</text>
+              <text x="544" y="293" fill="#e2e8f0" font-size="11.5" class="mono">• McpPackageInfo ("src.mcp")          • ConfigPackageInfo ("src.config")</text>
+              <text x="544" y="313" fill="#e2e8f0" font-size="11.5" class="mono">• InstallerPackageInfo ("installer")  • TestsPackageInfo ("tests")</text>
+              <text x="544" y="331" fill="#94a3b8" font-size="10.5">Each defines PACKAGE_NAME: str and delegates version to AppMetadata.VERSION</text>
+
+              <!-- Inheritance Lines -->
+              <path d="M 256 182 L 256 162 L 540 162 L 540 145" fill="none" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#uml-inherit)" />
+              <path d="M 812 182 L 812 162 L 540 162" fill="none" stroke="#38bdf8" stroke-width="1.8" />
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-03 ==================== -->
+      <section class="slide" data-slide-id="P1-03" data-section="M01 • Task 1-001" data-status="done" data-title="Toolchain Config, Constants & Compatibility Logic">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 01 • Task 1-001</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-03</span>
+              <span class="status-pill done">Implemented</span>
+            </div>
+            <h1 class="slide-title">Toolchain Configuration &amp; Python Compatibility Logic</h1>
+            <p class="slide-subtitle">
+              Centralized metadata constants in <code>AppMetadata</code> stay synchronized with <code>pyproject.toml</code> via automated TOML verification in <code>tests/test_toolchain.py</code>.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="grid-60-40">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Tool / Table</th><th>Setting</th><th>Configured Value</th><th>Rationale</th></tr></thead>
+              <tbody>
+                <tr><td><code>[project]</code></td><td><code>requires-python</code></td><td><code>"&gt;=3.10"</code></td><td>Union type syntax <code>T | None</code> &amp; PEP 604</td></tr>
+                <tr><td><code>[tool.pytest]</code></td><td><code>addopts</code></td><td><code>"-v --strict-markers"</code></td><td>Verbose discovery in <code>tests/</code></td></tr>
+                <tr><td><code>[tool.ruff]</code></td><td><code>line-length</code> / rules</td><td><code>100</code> / <code>E,W,F,I,N,UP,B,A,C4,SIM,ARG</code></td><td>Fast style, naming &amp; bugbear lint</td></tr>
+                <tr><td><code>[tool.black]</code></td><td><code>line-length</code></td><td><code>100</code> (py310–py312)</td><td>Deterministic code formatting</td></tr>
+                <tr><td><code>[tool.mypy]</code></td><td><code>strict</code></td><td><code>true</code> (<code>disallow_untyped_defs</code>)</td><td>Enforces Rust-like static typing</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header">
+              <span class="pseudo-title">AppMetadata.is_python_compatible()</span>
+              <button type="button" class="deck-btn" data-copy-pseudo>Copy</button>
+            </div>
+            <pre class="pseudo-code">CLASS AppMetadata IMPLEMENTS PackageInfoBase:
+    CONST MIN_PYTHON_MAJOR: int = 3
+    CONST MIN_PYTHON_MINOR: int = 10
+
+    METHOD is_python_compatible(sys_major: int, sys_minor: int) -> bool:
+        // Strictly reject Python < 3.10
+        IF sys_major > self.MIN_PYTHON_MAJOR:
+            RETURN TRUE
+        IF sys_major == self.MIN_PYTHON_MAJOR AND sys_minor >= self.MIN_PYTHON_MINOR:
+            RETURN TRUE
+        RETURN FALSE
+
+    METHOD get_semantic_version() -> tuple[int, int, int]:
+        RETURN (self.MAJOR, self.MINOR, self.PATCH)</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-04 ==================== -->
+      <section class="slide" data-slide-id="P1-04" data-section="M01 • Task 1-002" data-status="done" data-title="Base DSP Contracts (src/dsp/base.py) UML">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 01 • Task 1-002</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-04</span>
+              <span class="status-pill done">Implemented</span>
+            </div>
+            <h1 class="slide-title">Base DSP Contracts — UML Class Diagram (<code>src/dsp/base.py</code>)</h1>
+            <p class="slide-subtitle">
+              Defines the universal <code>ServiceResult&lt;T&gt;</code> outcome container, <code>NodeTelemetry</code> benchmark carrier, and abstract <code>AudioNode(ABC)</code> template interface inherited by every future DSP node.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="uml-frame">
+          <div class="uml-toolbar">
+            <span class="uml-toolbar-title">UML Class Diagram — src/dsp/base.py (All 7 Types &amp; Relationships)</span>
+            <button type="button" class="deck-btn" data-expand-diagram>🔍 Expand Diagram</button>
+          </div>
+          <div class="uml-canvas">
+            <svg class="uml-svg" viewBox="0 0 1140 480" width="1140" height="480" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="comp-dia" viewBox="0 0 16 12" refX="1" refY="6" markerWidth="12" markerHeight="9" orient="auto">
+                  <path d="M 1 6 L 8 1 L 15 6 L 8 11 Z" fill="#38bdf8" />
+                </marker>
+                <marker id="use-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#94a3b8" stroke-width="1.6" />
+                </marker>
+              </defs>
+
+              <!-- StatusCode Enum -->
+              <rect x="20" y="18" width="246" height="148" rx="6" fill="#161428" stroke="#a78bfa" stroke-width="1.8" />
+              <rect x="20" y="18" width="246" height="36" rx="6" fill="#231c3d" />
+              <text x="143" y="33" text-anchor="middle" fill="#c4b5fd" font-size="10.5" class="mono">&lt;&lt;Enum&gt;&gt;</text>
+              <text x="143" y="48" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">StatusCode</text>
+              <line x1="20" y1="54" x2="266" y2="54" stroke="#a78bfa" />
+              <text x="32" y="74" fill="#e2e8f0" font-size="11.2" class="mono">OK = "OK"</text>
+              <text x="32" y="92" fill="#e2e8f0" font-size="11.2" class="mono">ERROR = "ERROR"</text>
+              <text x="32" y="110" fill="#e2e8f0" font-size="11.2" class="mono">WARNING = "WARNING"</text>
+              <text x="32" y="128" fill="#e2e8f0" font-size="11.2" class="mono">INVALID_PARAMETER</text>
+              <text x="32" y="146" fill="#e2e8f0" font-size="11.2" class="mono">BYPASSED = "BYPASSED"</text>
+
+              <!-- ServiceResult<T> -->
+              <rect x="20" y="200" width="320" height="258" rx="6" fill="#131c2e" stroke="#2dce89" stroke-width="2" />
+              <rect x="20" y="200" width="320" height="38" rx="6" fill="#133026" />
+              <text x="180" y="215" text-anchor="middle" fill="#2dce89" font-size="10.5" class="mono">&lt;&lt;Generic[T]&gt;&gt;</text>
+              <text x="180" y="231" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="800">ServiceResult&lt;T&gt;</text>
+              <line x1="20" y1="238" x2="340" y2="238" stroke="#2dce89" />
+              <text x="32" y="258" fill="#fbbf24" font-size="11" class="mono">- _success: bool</text>
+              <text x="32" y="274" fill="#fbbf24" font-size="11" class="mono">- _code: StatusCode</text>
+              <text x="32" y="290" fill="#fbbf24" font-size="11" class="mono">- _message: str</text>
+              <text x="32" y="306" fill="#fbbf24" font-size="11" class="mono">- _data: T | None</text>
+              <line x1="20" y1="316" x2="340" y2="316" stroke="#263845" />
+              <text x="32" y="335" fill="#a7f3d0" font-size="11" class="mono">+ ok(data: T, msg="") -&gt; ServiceResult[T]</text>
+              <text x="32" y="352" fill="#fda4af" font-size="11" class="mono">+ err(msg, code=ERROR, data=None)</text>
+              <text x="32" y="369" fill="#cbd5e1" font-size="11" class="mono">+ is_ok() -&gt; bool  |  is_err() -&gt; bool</text>
+              <text x="32" y="386" fill="#cbd5e1" font-size="11" class="mono">+ get_data() -&gt; T | None</text>
+              <text x="32" y="403" fill="#cbd5e1" font-size="11" class="mono">+ get_message() -&gt; str</text>
+              <text x="32" y="420" fill="#cbd5e1" font-size="11" class="mono">+ get_code() -&gt; StatusCode</text>
+              <text x="32" y="437" fill="#cbd5e1" font-size="11" class="mono">+ to_dict() -&gt; dict[str, object]</text>
+
+              <!-- AudioNode (ABC) -->
+              <rect x="385" y="18" width="388" height="440" rx="6" fill="#111a2c" stroke="#5e72e4" stroke-width="2.4" />
+              <rect x="385" y="18" width="388" height="40" rx="6" fill="#1d2748" />
+              <text x="579" y="33" text-anchor="middle" fill="#7c8ff8" font-size="10.5" class="mono">&lt;&lt;Abstract Base / ABC&gt;&gt;</text>
+              <text x="579" y="50" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">AudioNode</text>
+              <line x1="385" y1="58" x2="773" y2="58" stroke="#5e72e4" />
+              <text x="398" y="78" fill="#fbbf24" font-size="11" class="mono">- _node_id: str</text>
+              <text x="398" y="94" fill="#fbbf24" font-size="11" class="mono">- _name: str</text>
+              <text x="398" y="110" fill="#fbbf24" font-size="11" class="mono">- _enabled: bool = True</text>
+              <text x="398" y="126" fill="#fbbf24" font-size="11" class="mono">- _config_mode: NodeConfigMode = BASIC</text>
+              <text x="398" y="142" fill="#fbbf24" font-size="11" class="mono">- _sample_rate: int = 48000</text>
+              <text x="398" y="158" fill="#fbbf24" font-size="11" class="mono">- _parameters: dict[str, object]</text>
+              <text x="398" y="174" fill="#38bdf8" font-size="11" class="mono">- _telemetry: NodeTelemetry</text>
+              <line x1="385" y1="184" x2="773" y2="184" stroke="#2c3959" />
+              <text x="398" y="203" fill="#cbd5e1" font-size="11" class="mono">+ get_node_id() -&gt; str | get_name() -&gt; str</text>
+              <text x="398" y="220" fill="#cbd5e1" font-size="11" class="mono">+ is_enabled() -&gt; bool | set_enabled(bool) -&gt; bool</text>
+              <text x="398" y="237" fill="#cbd5e1" font-size="11" class="mono">+ get_config_mode() -&gt; NodeConfigMode</text>
+              <text x="398" y="254" fill="#cbd5e1" font-size="11" class="mono">+ set_config_mode(mode: NodeConfigMode) -&gt; bool</text>
+              <text x="398" y="271" fill="#cbd5e1" font-size="11" class="mono">+ get_sample_rate() -&gt; int</text>
+              <text x="398" y="288" fill="#a7f3d0" font-size="11" class="mono">+ set_sample_rate(int) -&gt; ServiceResult[bool]</text>
+              <text x="398" y="305" fill="#a7f3d0" font-size="11" class="mono">+ get_parameter(name: str) -&gt; ServiceResult[object]</text>
+              <text x="398" y="322" fill="#a7f3d0" font-size="11" class="mono">+ set_parameter(name, val) -&gt; ServiceResult[bool]</text>
+              <text x="398" y="339" fill="#cbd5e1" font-size="11" class="mono">+ get_all_parameters() -&gt; dict[str, object]</text>
+              <text x="398" y="356" fill="#cbd5e1" font-size="11" class="mono">+ get_telemetry() -&gt; NodeTelemetry</text>
+              <text x="398" y="373" fill="#cbd5e1" font-size="11" class="mono">+ reset() -&gt; bool</text>
+              <text x="398" y="395" fill="#38bdf8" font-size="11.3" font-weight="700" class="mono">+ process(audio_buffer: ndarray) -&gt; ndarray</text>
+              <text x="398" y="415" fill="#f59e0b" font-size="11.3" font-weight="700" class="mono"># _process_core(audio_buffer) -&gt; ndarray {abs}</text>
+              <text x="398" y="442" fill="#7f8ea6" font-size="10.5">Template Method: Bypass check + perf_counter_ns() harness</text>
+
+              <!-- NodeTelemetry -->
+              <rect x="818" y="18" width="302" height="278" rx="6" fill="#101c2a" stroke="#38bdf8" stroke-width="2" />
+              <rect x="818" y="18" width="302" height="34" rx="6" fill="#132a3e" />
+              <text x="969" y="40" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="800">NodeTelemetry</text>
+              <line x1="818" y1="52" x2="1120" y2="52" stroke="#38bdf8" />
+              <text x="830" y="72" fill="#fbbf24" font-size="11" class="mono">- _node_id: str</text>
+              <text x="830" y="88" fill="#fbbf24" font-size="11" class="mono">- _execution_time_ns: int = 0</text>
+              <text x="830" y="104" fill="#fbbf24" font-size="11" class="mono">- _peak_dbfs: float = -120.0</text>
+              <text x="830" y="120" fill="#fbbf24" font-size="11" class="mono">- _rms_dbfs: float = -120.0</text>
+              <text x="830" y="136" fill="#fbbf24" font-size="11" class="mono">- _is_bypassed: bool = False</text>
+              <text x="830" y="152" fill="#fbbf24" font-size="11" class="mono">- _custom_metrics: dict</text>
+              <line x1="818" y1="162" x2="1120" y2="162" stroke="#243a4f" />
+              <text x="830" y="180" fill="#cbd5e1" font-size="10.8" class="mono">+ update_timing(ns: int) -&gt; bool</text>
+              <text x="830" y="196" fill="#cbd5e1" font-size="10.8" class="mono">+ update_levels(peak, rms) -&gt; bool</text>
+              <text x="830" y="212" fill="#cbd5e1" font-size="10.8" class="mono">+ set_bypassed(bool) -&gt; bool</text>
+              <text x="830" y="228" fill="#cbd5e1" font-size="10.8" class="mono">+ set_custom_metric(k, v) -&gt; bool</text>
+              <text x="830" y="244" fill="#cbd5e1" font-size="10.8" class="mono">+ get_execution_time_{ns,us,ms}()</text>
+              <text x="830" y="260" fill="#cbd5e1" font-size="10.8" class="mono">+ get_{peak,rms}_dbfs() -&gt; float</text>
+              <text x="830" y="276" fill="#cbd5e1" font-size="10.8" class="mono">+ to_dict() -&gt; dict[str, object]</text>
+
+              <!-- NodeConfigMode + Constants -->
+              <rect x="818" y="318" width="302" height="140" rx="6" fill="#171528" stroke="#a78bfa" stroke-width="1.6" />
+              <text x="969" y="340" text-anchor="middle" fill="#c4b5fd" font-size="12" font-weight="700">Supporting Enums &amp; Catalogs</text>
+              <line x1="818" y1="350" x2="1120" y2="350" stroke="#362c54" />
+              <text x="830" y="370" fill="#e2e8f0" font-size="11" class="mono">NodeConfigMode: BASIC="basic", ADVANCED="adv"</text>
+              <text x="830" y="392" fill="#fbbf24" font-size="11" class="mono">DspBaseConstants: 48000 Hz, 128 smp, -120 dB</text>
+              <text x="830" y="414" fill="#93c5fd" font-size="11" class="mono">TelemetryKeys: 8 canonical JSON dict keys</text>
+              <text x="830" y="438" fill="#7f8ea6" font-size="10.5">Zero inline magic numbers or raw key strings</text>
+
+              <!-- Relations -->
+              <line x1="143" y1="200" x2="143" y2="170" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#use-arr)" />
+              <line x1="385" y1="305" x2="344" y2="305" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#use-arr)" />
+              <line x1="773" y1="168" x2="818" y2="168" stroke="#38bdf8" stroke-width="2" marker-start="url(#comp-dia)" />
+              <text x="795" y="159" text-anchor="middle" fill="#38bdf8" font-size="10.5">1</text>
+              <line x1="773" y1="370" x2="814" y2="370" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#use-arr)" />
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-05 ==================== -->
+      <section class="slide" data-slide-id="P1-05" data-section="M01 • Task 1-002" data-status="done" data-title="DSP Base Enums, Constants & String Catalogs">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 01 • Task 1-002</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-05</span>
+              <span class="status-pill done">Implemented</span>
+            </div>
+            <h1 class="slide-title">DSP Base Enums, Magic Numbers &amp; Telemetry Keys</h1>
+            <p class="slide-subtitle">
+              Exact catalog of every encapsulated enumeration, numerical constant (with physical unit &amp; rationale), and JSON serialization key in <code>src/dsp/base.py</code>.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card accent-amber">
+            <div class="card-title"><span>DspBaseConstants</span><span class="card-tag">Magic Numbers</span></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Constant</th><th>Value</th><th>Unit</th><th>Engineering Rationale</th></tr></thead>
+                <tbody>
+                  <tr><td><code>DEFAULT_SAMPLE_RATE</code></td><td><code>48000</code></td><td>Hz</td><td>Standard broadcast / WASAPI / RNNoise rate</td></tr>
+                  <tr><td><code>MIN_SAMPLE_RATE</code></td><td><code>8000</code></td><td>Hz</td><td>Narrowband telephony lower guard</td></tr>
+                  <tr><td><code>MAX_SAMPLE_RATE</code></td><td><code>192000</code></td><td>Hz</td><td>Studio hi-res interface upper guard</td></tr>
+                  <tr><td><code>DEFAULT_BUFFER_SIZE</code></td><td><code>128</code></td><td>samples</td><td>~2.67 ms callback cadence at 48 kHz</td></tr>
+                  <tr><td><code>NS_PER_US</code></td><td><code>1000.0</code></td><td>ns/µs</td><td>Nanosecond to microsecond divisor</td></tr>
+                  <tr><td><code>NS_PER_MS</code></td><td><code>1_000_000.0</code></td><td>ns/ms</td><td>Nanosecond to millisecond divisor</td></tr>
+                  <tr><td><code>SILENCE_DBFS</code></td><td><code>-120.0</code></td><td>dBFS</td><td>Digital silence meter floor (20-bit floor)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card accent-purple">
+              <div class="card-title"><span>Enumerations</span><span class="card-tag">StatusCode • NodeConfigMode</span></div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Enum</th><th>Members &amp; Assigned Values</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>StatusCode</code></td><td><code>OK="OK"</code>, <code>ERROR="ERROR"</code>, <code>WARNING="WARNING"</code>, <code>INVALID_PARAMETER="INVALID_PARAMETER"</code>, <code>BYPASSED="BYPASSED"</code></td></tr>
+                    <tr><td><code>NodeConfigMode</code></td><td><code>BASIC="basic"</code>, <code>ADVANCED="adv"</code> (matches <code>mockup.js</code> keys)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card accent-cyan">
+              <div class="card-title"><span>TelemetryKeys Catalog</span><span class="card-tag">JSON Serialization</span></div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Attribute</th><th>Serialized Key</th><th>Type</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>NODE_ID</code> / <code>IS_BYPASSED</code></td><td><code>"node_id"</code> / <code>"is_bypassed"</code></td><td><code>str</code> / <code>bool</code></td></tr>
+                    <tr><td><code>EXECUTION_TIME_{NS,US,MS}</code></td><td><code>"execution_time_{ns,us,ms}"</code></td><td><code>int</code> / <code>float</code></td></tr>
+                    <tr><td><code>PEAK_DBFS</code> / <code>RMS_DBFS</code></td><td><code>"peak_dbfs"</code> / <code>"rms_dbfs"</code></td><td><code>float</code></td></tr>
+                    <tr><td><code>CUSTOM_METRICS</code></td><td><code>"custom_metrics"</code></td><td><code>dict</code></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-06 ==================== -->
+      <section class="slide" data-slide-id="P1-06" data-section="M01 • Task 1-002" data-status="done" data-title="AudioNode Template Execution Flow & Pseudocode">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 01 • Task 1-002</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-06</span>
+              <span class="status-pill done">Implemented</span>
+            </div>
+            <h1 class="slide-title"><code>AudioNode.process()</code> Template Method, Timing &amp; Pseudocode</h1>
+            <p class="slide-subtitle">
+              Enforces zero-allocation bypass, monotonic nanosecond timing around every concrete DSP kernel, and validated sample-rate transitions with automatic state resets.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="grid-60-40">
+          <div class="pseudo-block">
+            <div class="pseudo-header">
+              <span class="pseudo-title">src/dsp/base.py — Template Method &amp; Sample Rate Guard</span>
+              <button type="button" class="deck-btn" data-copy-pseudo>Copy</button>
+            </div>
+            <pre class="pseudo-code">METHOD AudioNode.process(audio_buffer: ndarray) -> ndarray:
+    // Fast zero-allocation bypass path
+    IF NOT self._enabled:
+        CALL self._telemetry.set_bypassed(TRUE)
+        CALL self._telemetry.update_timing(0)
+        RETURN audio_buffer
+
+    // Monotonic nanosecond timing around concrete DSP kernel
+    t_start: int = perf_counter_ns()
+    processed: ndarray = CALL self._process_core(audio_buffer)
+    t_elapsed: int = perf_counter_ns() - t_start
+
+    CALL self._telemetry.set_bypassed(FALSE)
+    CALL self._telemetry.update_timing(t_elapsed)
+    RETURN processed
+
+METHOD AudioNode.set_sample_rate(sample_rate: int) -> ServiceResult[bool]:
+    IF sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
+       OR sample_rate > DspBaseConstants.MAX_SAMPLE_RATE:
+        RETURN ServiceResult.err("Outside [8000, 192000]", INVALID_PARAMETER, FALSE)
+
+    self._sample_rate = sample_rate
+    CALL self.reset()   // Clear filter delay lines & timing
+    RETURN ServiceResult.ok(TRUE, "Sample rate updated")</pre>
+          </div>
+
+          <div class="stack">
+            <div class="uml-frame">
+              <div class="uml-toolbar">
+                <span class="uml-toolbar-title">Execution Flowchart</span>
+                <button type="button" class="deck-btn" data-expand-diagram>🔍 Expand</button>
+              </div>
+              <div class="uml-canvas">
+                <svg class="uml-svg" viewBox="0 0 400 245" width="400" height="245" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <marker id="f-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+                    </marker>
+                  </defs>
+                  <rect x="115" y="10" width="170" height="34" rx="17" fill="#172033" stroke="#5e72e4" stroke-width="1.8" />
+                  <text x="200" y="31" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">process(audio_buffer)</text>
+
+                  <polygon points="200,60 278,94 200,128 122,94" fill="#1b182e" stroke="#f59e0b" stroke-width="1.8" />
+                  <text x="200" y="98" text-anchor="middle" fill="#fbbf24" font-size="11.5" font-weight="700">_enabled?</text>
+
+                  <!-- No branch -->
+                  <rect x="10" y="146" width="166" height="48" rx="6" fill="#161b26" stroke="#64748b" />
+                  <text x="93" y="166" text-anchor="middle" fill="#cbd5e1" font-size="10.5">bypassed=True, t=0</text>
+                  <text x="93" y="182" text-anchor="middle" fill="#94a3b8" font-size="10.5">return input ptr (0 alloc)</text>
+
+                  <!-- Yes branch -->
+                  <rect x="210" y="146" width="180" height="84" rx="6" fill="#10251e" stroke="#2dce89" stroke-width="1.8" />
+                  <text x="300" y="166" text-anchor="middle" fill="#2dce89" font-size="10.8" font-weight="700">t0 = perf_counter_ns()</text>
+                  <text x="300" y="184" text-anchor="middle" fill="#fff" font-size="11" class="mono">y = _process_core(x)</text>
+                  <text x="300" y="202" text-anchor="middle" fill="#cbd5e1" font-size="10.5">dt = perf_counter_ns()-t0</text>
+                  <text x="300" y="218" text-anchor="middle" fill="#a7f3d0" font-size="10.5">update_timing(dt) → return y</text>
+
+                  <line x1="200" y1="44" x2="200" y2="57" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#f-arr)" />
+                  <path d="M 122 94 L 93 94 L 93 142" fill="none" stroke="#38bdf8" stroke-width="1.6" marker-end="url(#f-arr)" />
+                  <text x="86" y="87" fill="#94a3b8" font-size="10.5">False</text>
+                  <path d="M 278 94 L 300 94 L 300 142" fill="none" stroke="#38bdf8" stroke-width="1.6" marker-end="url(#f-arr)" />
+                  <text x="312" y="87" fill="#2dce89" font-size="10.5">True</text>
+                </svg>
+              </div>
+            </div>
+
+            <div class="formula-box">
+              <div class="formula-label">NodeTelemetry Unit Conversion Formulas</div>
+              Δt_ns = max(0, t_end - t_start)<br/>
+              Δt_µs = Δt_ns / 1000.0<br/>
+              Δt_ms = Δt_ns / 1_000_000.0
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-07 ==================== -->
+      <section class="slide" data-slide-id="P1-07" data-section="M02 • Task 2-001" data-status="done" data-title="Embedded HTTP Server & CLI UML">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 02 • Task 2-001</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-07</span>
+              <span class="status-pill done">Implemented</span>
+            </div>
+            <h1 class="slide-title">Embedded HTTP Server &amp; CLI Orchestrator UML</h1>
+            <p class="slide-subtitle">
+              Full class architecture of <code>src/api/server.py</code> (6 classes) and <code>main.py</code> (4 classes) serving <code>design/mockup/</code> with zero top-level procedural functions.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="uml-frame">
+          <div class="uml-toolbar">
+            <span class="uml-toolbar-title">UML Class Diagram — src/api/server.py &amp; main.py</span>
+            <button type="button" class="deck-btn" data-expand-diagram>🔍 Expand Diagram</button>
+          </div>
+          <div class="uml-canvas">
+            <svg class="uml-svg" viewBox="0 0 1140 485" width="1140" height="485" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="h-comp" viewBox="0 0 16 12" refX="1" refY="6" markerWidth="12" markerHeight="9" orient="auto">
+                  <path d="M 1 6 L 8 1 L 15 6 L 8 11 Z" fill="#38bdf8" />
+                </marker>
+                <marker id="h-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#94a3b8" stroke-width="1.6" />
+                </marker>
+              </defs>
+
+              <!-- MainEntryPoint -->
+              <rect x="20" y="18" width="275" height="84" rx="6" fill="#171e30" stroke="#5e72e4" stroke-width="2" />
+              <rect x="20" y="18" width="275" height="30" rx="6" fill="#202b4a" />
+              <text x="157" y="38" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">MainEntryPoint (main.py)</text>
+              <text x="32" y="68" fill="#cbd5e1" font-size="11.2" class="mono">+ execute(raw_argv: list[str]) -&gt; int</text>
+              <text x="32" y="88" fill="#7f8ea6" font-size="10.5">Composition root — returns exit code</text>
+
+              <!-- CliArgumentParserService -->
+              <rect x="330" y="18" width="350" height="84" rx="6" fill="#151b2b" stroke="#38bdf8" stroke-width="1.8" />
+              <rect x="330" y="18" width="350" height="30" rx="6" fill="#14293d" />
+              <text x="505" y="38" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">CliArgumentParserService</text>
+              <text x="342" y="68" fill="#a7f3d0" font-size="11" class="mono">+ parse_arguments(args) -&gt; ServiceResult[Options]</text>
+              <text x="342" y="88" fill="#7f8ea6" font-size="10.5">Maps -w/-h/--http, -hh/--http-host, -hl/--no-gui</text>
+
+              <!-- AppLaunchOptions -->
+              <rect x="716" y="18" width="404" height="106" rx="6" fill="#141a26" stroke="#a78bfa" stroke-width="1.8" />
+              <rect x="716" y="18" width="404" height="30" rx="6" fill="#231c3d" />
+              <text x="918" y="38" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">AppLaunchOptions (Immutable DTO)</text>
+              <text x="728" y="66" fill="#fbbf24" font-size="11" class="mono">- _enable_http: bool | _http_port: int | _http_host: str</text>
+              <text x="728" y="83" fill="#fbbf24" font-size="11" class="mono">- _no_gui: bool</text>
+              <text x="728" y="106" fill="#cbd5e1" font-size="11" class="mono">+ is_http_enabled() | get_http_port() | get_http_host() | is_headless()</text>
+
+              <!-- ApplicationLauncher -->
+              <rect x="20" y="150" width="335" height="170" rx="6" fill="#131c2c" stroke="#2dce89" stroke-width="2" />
+              <rect x="20" y="150" width="335" height="32" rx="6" fill="#133026" />
+              <text x="187" y="171" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">ApplicationLauncher (main.py)</text>
+              <text x="32" y="200" fill="#fbbf24" font-size="11" class="mono">- _options: AppLaunchOptions</text>
+              <text x="32" y="216" fill="#38bdf8" font-size="11" class="mono">- _http_server: HttpControlServerService | None</text>
+              <text x="32" y="232" fill="#fbbf24" font-size="11" class="mono">- _running: bool</text>
+              <line x1="20" y1="242" x2="355" y2="242" stroke="#233d33" />
+              <text x="32" y="260" fill="#a7f3d0" font-size="11" class="mono">+ start() -&gt; ServiceResult[bool]</text>
+              <text x="32" y="277" fill="#a7f3d0" font-size="11" class="mono">+ stop() -&gt; ServiceResult[bool]</text>
+              <text x="32" y="294" fill="#cbd5e1" font-size="11" class="mono">+ run_blocking() -&gt; int  (SIGINT / SIGTERM)</text>
+              <text x="32" y="311" fill="#cbd5e1" font-size="11" class="mono">+ get_http_server() | is_running() -&gt; bool</text>
+
+              <!-- HttpControlServerService -->
+              <rect x="394" y="150" width="356" height="222" rx="6" fill="#111a2c" stroke="#5e72e4" stroke-width="2.3" />
+              <rect x="394" y="150" width="356" height="32" rx="6" fill="#1d2748" />
+              <text x="572" y="171" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="800">HttpControlServerService</text>
+              <text x="406" y="200" fill="#fbbf24" font-size="11" class="mono">- _host: str | _port: int | _mockup_dir: Path</text>
+              <text x="406" y="216" fill="#a78bfa" font-size="11" class="mono">- _status: HttpServerStatus = NOT_INITIATED</text>
+              <text x="406" y="232" fill="#38bdf8" font-size="11" class="mono">- _static_service: StaticAssetService</text>
+              <text x="406" y="248" fill="#fbbf24" font-size="11" class="mono">- _server: ThreadingHTTPServer | None</text>
+              <text x="406" y="264" fill="#fbbf24" font-size="11" class="mono">- _thread: threading.Thread | None</text>
+              <line x1="394" y1="274" x2="750" y2="274" stroke="#2c3959" />
+              <text x="406" y="293" fill="#a7f3d0" font-size="11" class="mono">+ start() -&gt; ServiceResult[bool]</text>
+              <text x="406" y="310" fill="#a7f3d0" font-size="11" class="mono">+ stop() -&gt; ServiceResult[bool]</text>
+              <text x="406" y="327" fill="#cbd5e1" font-size="11" class="mono">+ get_status() -&gt; HttpServerStatus | is_running()</text>
+              <text x="406" y="344" fill="#cbd5e1" font-size="11" class="mono">+ get_host() | get_port() | get_server_url() -&gt; str</text>
+              <text x="406" y="361" fill="#cbd5e1" font-size="11" class="mono">+ get_static_service() -&gt; StaticAssetService</text>
+
+              <!-- ResonantHttpRequestHandler -->
+              <rect x="786" y="150" width="334" height="174" rx="6" fill="#141a2a" stroke="#f59e0b" stroke-width="2" />
+              <rect x="786" y="150" width="334" height="36" rx="6" fill="#292011" />
+              <text x="953" y="164" text-anchor="middle" fill="#fbbf24" font-size="10" class="mono">&lt;&lt;extends BaseHTTPRequestHandler&gt;&gt;</text>
+              <text x="953" y="179" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800">ResonantHttpRequestHandler</text>
+              <text x="798" y="206" fill="#38bdf8" font-size="11" class="mono">+ static_service: ClassVar[StaticAssetService]</text>
+              <line x1="786" y1="216" x2="1120" y2="216" stroke="#3c301c" />
+              <text x="798" y="234" fill="#cbd5e1" font-size="11" class="mono">+ do_GET() -&gt; bool | do_HEAD() -&gt; bool</text>
+              <text x="798" y="251" fill="#cbd5e1" font-size="11" class="mono">+ do_OPTIONS() -&gt; bool  (CORS preflight)</text>
+              <text x="798" y="268" fill="#cbd5e1" font-size="11" class="mono">+ send_bytes_response(code, mime, data) -&gt; bool</text>
+              <text x="798" y="285" fill="#cbd5e1" font-size="11" class="mono">+ send_json_response(code, payload) -&gt; bool</text>
+              <text x="798" y="302" fill="#94a3b8" font-size="11" class="mono">+ log_message(fmt, *args) -&gt; bool</text>
+
+              <!-- StaticAssetService -->
+              <rect x="394" y="394" width="356" height="78" rx="6" fill="#101d2b" stroke="#38bdf8" stroke-width="1.8" />
+              <text x="572" y="415" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">StaticAssetService (Path Confinement)</text>
+              <text x="406" y="436" fill="#cbd5e1" font-size="10.8" class="mono">+ resolve_asset_path(url) -&gt; Path|None | asset_exists()</text>
+              <text x="406" y="454" fill="#cbd5e1" font-size="10.8" class="mono">+ read_asset_bytes(Path) -&gt; bytes|None | get_mime_type()</text>
+
+              <!-- MimeTypeCatalog & Constants -->
+              <rect x="786" y="356" width="334" height="116" rx="6" fill="#171528" stroke="#a78bfa" stroke-width="1.8" />
+              <text x="953" y="378" text-anchor="middle" fill="#c4b5fd" font-size="12.5" font-weight="800">MimeTypeCatalog &amp; HttpServerConstants</text>
+              <line x1="786" y1="388" x2="1120" y2="388" stroke="#362c54" />
+              <text x="798" y="408" fill="#e2e8f0" font-size="11" class="mono">+ get_mime_for_extension(ext: str) -&gt; str</text>
+              <text x="798" y="427" fill="#fbbf24" font-size="11" class="mono">DEFAULT_HOST="127.0.0.1" | DEFAULT_PORT=8765</text>
+              <text x="798" y="446" fill="#fbbf24" font-size="11" class="mono">HttpServerStatus (6 lifecycle states)</text>
+
+              <!-- Connections -->
+              <line x1="295" y1="60" x2="326" y2="60" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#h-arr)" />
+              <line x1="680" y1="60" x2="712" y2="60" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#h-arr)" />
+              <line x1="157" y1="102" x2="157" y2="146" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#h-arr)" />
+              <line x1="355" y1="235" x2="394" y2="235" stroke="#38bdf8" stroke-width="2" marker-start="url(#h-comp)" />
+              <line x1="750" y1="235" x2="782" y2="235" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#h-arr)" />
+              <line x1="572" y1="372" x2="572" y2="394" stroke="#38bdf8" stroke-width="2" marker-start="url(#h-comp)" />
+              <line x1="750" y1="432" x2="782" y2="432" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#h-arr)" />
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-08 ==================== -->
+      <section class="slide" data-slide-id="P1-08" data-section="M02 • Task 2-001" data-status="done" data-title="Server Lifecycle State Machine, Constants & MIME">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 02 • Task 2-001</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-08</span>
+              <span class="status-pill done">Implemented</span>
+            </div>
+            <h1 class="slide-title">HTTP Server Lifecycle State Machine, Constants &amp; MIME Catalog</h1>
+            <p class="slide-subtitle">
+              <code>HttpControlServerService</code> initializes explicitly to <code>NOT_INITIATED</code> (never silently running or stopped) and governs deterministic socket/thread transitions.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="uml-frame">
+          <div class="uml-toolbar">
+            <span class="uml-toolbar-title">UML State Machine — HttpServerStatus Transitions</span>
+            <button type="button" class="deck-btn" data-expand-diagram>🔍 Expand Diagram</button>
+          </div>
+          <div class="uml-canvas">
+            <svg class="uml-svg" viewBox="0 0 1100 185" width="1100" height="185" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="st-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2dce89" />
+                </marker>
+                <marker id="st-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#f5365c" />
+                </marker>
+              </defs>
+              <circle cx="30" cy="64" r="9" fill="#38bdf8" />
+              <line x1="39" y1="64" x2="72" y2="64" stroke="#2dce89" stroke-width="2" marker-end="url(#st-ok)" />
+
+              <rect x="76" y="40" width="150" height="48" rx="10" fill="#171b28" stroke="#94a3b8" stroke-width="2" />
+              <text x="151" y="68" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700" class="mono">NOT_INITIATED</text>
+
+              <rect x="284" y="40" width="132" height="48" rx="10" fill="#192136" stroke="#38bdf8" stroke-width="2" />
+              <text x="350" y="68" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700" class="mono">STARTING</text>
+
+              <rect x="478" y="36" width="142" height="56" rx="10" fill="#102920" stroke="#2dce89" stroke-width="2.5" />
+              <text x="549" y="68" text-anchor="middle" fill="#2dce89" font-size="13" font-weight="800" class="mono">RUNNING</text>
+
+              <rect x="684" y="40" width="132" height="48" rx="10" fill="#292111" stroke="#f59e0b" stroke-width="2" />
+              <text x="750" y="68" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="700" class="mono">STOPPING</text>
+
+              <rect x="878" y="40" width="142" height="48" rx="10" fill="#161b26" stroke="#7c8ff8" stroke-width="2" />
+              <text x="949" y="68" text-anchor="middle" fill="#c7d2fe" font-size="12" font-weight="700" class="mono">STOPPED</text>
+
+              <rect x="478" y="128" width="142" height="44" rx="10" fill="#2a1118" stroke="#f5365c" stroke-width="2" />
+              <text x="549" y="155" text-anchor="middle" fill="#fb7185" font-size="12" font-weight="800" class="mono">ERROR</text>
+
+              <line x1="226" y1="64" x2="280" y2="64" stroke="#2dce89" stroke-width="2" marker-end="url(#st-ok)" />
+              <text x="253" y="54" text-anchor="middle" fill="#94a3b8" font-size="10.5">start()</text>
+
+              <line x1="416" y1="64" x2="474" y2="64" stroke="#2dce89" stroke-width="2" marker-end="url(#st-ok)" />
+              <text x="445" y="54" text-anchor="middle" fill="#94a3b8" font-size="10.5">bind OK</text>
+
+              <line x1="620" y1="64" x2="680" y2="64" stroke="#2dce89" stroke-width="2" marker-end="url(#st-ok)" />
+              <text x="650" y="54" text-anchor="middle" fill="#94a3b8" font-size="10.5">stop()</text>
+
+              <line x1="816" y1="64" x2="874" y2="64" stroke="#2dce89" stroke-width="2" marker-end="url(#st-ok)" />
+              <text x="845" y="54" text-anchor="middle" fill="#94a3b8" font-size="10.5">join OK</text>
+
+              <!-- Error transitions -->
+              <path d="M 350 88 L 350 150 L 474 150" fill="none" stroke="#f5365c" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#st-err)" />
+              <text x="405" y="142" text-anchor="middle" fill="#fb7185" font-size="10.5">OSError (port busy)</text>
+              <path d="M 750 88 L 750 150 L 624 150" fill="none" stroke="#f5365c" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#st-err)" />
+              <text x="692" y="142" text-anchor="middle" fill="#fb7185" font-size="10.5">shutdown exception</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:16px;">
+          <div class="card accent-amber">
+            <div class="card-title"><span>HttpServerConstants &amp; CLI Flags</span><span class="card-tag">Exact Values</span></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Identifier</th><th>Value / Aliases</th><th>Rationale</th></tr></thead>
+                <tbody>
+                  <tr><td><code>DEFAULT_HOST</code></td><td><code>"127.0.0.1"</code></td><td>Loopback-only safe default</td></tr>
+                  <tr><td><code>DEFAULT_PORT</code></td><td><code>8765</code></td><td>Unprivileged high port</td></tr>
+                  <tr><td><code>SHUTDOWN_TIMEOUT_SECONDS</code></td><td><code>2.0 s</code></td><td>Bounded daemon thread join</td></tr>
+                  <tr><td><code>MOCKUP_REL_DIR</code></td><td><code>"design/mockup"</code></td><td>Web workstation asset root</td></tr>
+                  <tr><td>HTTP Statuses</td><td><code>200</code>, <code>404</code>, <code>405</code>, <code>500</code></td><td>Zero raw status integers</td></tr>
+                  <tr><td>CLI Port / Host / Headless</td><td><code>-w/-h/--http</code>, <code>-hh/--http-host</code>, <code>-hl/--headless/--no-gui</code></td><td>Rust <code>clap</code> CLI parity</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card accent-purple">
+            <div class="card-title"><span>MimeTypeCatalog (11 Extensions + Fallback)</span><span class="card-tag">Content-Type</span></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Extension</th><th>Authoritative MIME String</th></tr></thead>
+                <tbody>
+                  <tr><td><code>.html</code>, <code>.htm</code></td><td><code>text/html; charset=utf-8</code></td></tr>
+                  <tr><td><code>.css</code> / <code>.js</code></td><td><code>text/css; charset=utf-8</code> / <code>application/javascript; charset=utf-8</code></td></tr>
+                  <tr><td><code>.json</code> / <code>.wasm</code></td><td><code>application/json; charset=utf-8</code> / <code>application/wasm</code></td></tr>
+                  <tr><td><code>.svg</code> / <code>.png</code> / <code>.jpg</code> / <code>.ico</code></td><td><code>image/svg+xml</code>, <code>image/png</code>, <code>image/jpeg</code>, <code>image/x-icon</code></td></tr>
+                  <tr><td><code>DEFAULT_MIME</code></td><td><code>application/octet-stream</code> (unknown suffix fallback)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-09 ==================== -->
+      <section class="slide" data-slide-id="P1-09" data-section="M02 • Task 2-001" data-status="done" data-title="Static Serving Sequence & Path-Traversal Defense">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 02 • Task 2-001</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-09</span>
+              <span class="status-pill done">Implemented</span>
+            </div>
+            <h1 class="slide-title">HTTP Request Sequence &amp; Path-Traversal Defense Pseudocode</h1>
+            <p class="slide-subtitle">
+              All incoming static requests pass through canonical resolution and <code>Path.is_relative_to(root_dir)</code> confinement before any disk bytes are read.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="uml-frame" style="margin-bottom:16px;">
+          <div class="uml-toolbar">
+            <span class="uml-toolbar-title">UML Sequence Diagram — GET /mockup.js Static Delivery</span>
+            <button type="button" class="deck-btn" data-expand-diagram>🔍 Expand Diagram</button>
+          </div>
+          <div class="uml-canvas">
+            <svg class="uml-svg" viewBox="0 0 1080 215" width="1080" height="215" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="sq-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+                </marker>
+                <marker id="sq-ret" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#2dce89" stroke-width="1.6" />
+                </marker>
+              </defs>
+              <!-- Lifelines -->
+              <g text-anchor="middle" font-size="12" font-weight="700">
+                <rect x="24" y="10" width="140" height="34" rx="6" fill="#172033" stroke="#5e72e4" /><text x="94" y="31" fill="#fff">Browser GUI</text>
+                <rect x="270" y="10" width="210" height="34" rx="6" fill="#261f12" stroke="#f59e0b" /><text x="375" y="31" fill="#fbbf24">ResonantHttpRequestHandler</text>
+                <rect x="590" y="10" width="175" height="34" rx="6" fill="#112130" stroke="#38bdf8" /><text x="677" y="31" fill="#38bdf8">StaticAssetService</text>
+                <rect x="880" y="10" width="170" height="34" rx="6" fill="#1b152b" stroke="#a78bfa" /><text x="965" y="31" fill="#c4b5fd">MimeTypeCatalog</text>
+              </g>
+              <g stroke="#2a354d" stroke-width="1.4" stroke-dasharray="5 4">
+                <line x1="94" y1="44" x2="94" y2="204" />
+                <line x1="375" y1="44" x2="375" y2="204" />
+                <line x1="677" y1="44" x2="677" y2="204" />
+                <line x1="965" y1="44" x2="965" y2="204" />
+              </g>
+
+              <!-- Messages -->
+              <line x1="94" y1="70" x2="371" y2="70" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#sq-arr)" />
+              <text x="232" y="63" text-anchor="middle" fill="#e2e8f0" font-size="11" class="mono">1. GET /mockup.js</text>
+
+              <line x1="375" y1="98" x2="673" y2="98" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#sq-arr)" />
+              <text x="524" y="91" text-anchor="middle" fill="#e2e8f0" font-size="11" class="mono">2. resolve_asset_path("/mockup.js")</text>
+
+              <line x1="677" y1="122" x2="379" y2="122" stroke="#2dce89" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#sq-ret)" />
+              <text x="524" y="116" text-anchor="middle" fill="#a7f3d0" font-size="10.8" class="mono">Path (if confined inside root_dir) | None → 404</text>
+
+              <line x1="375" y1="150" x2="961" y2="150" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#sq-arr)" />
+              <text x="668" y="143" text-anchor="middle" fill="#e2e8f0" font-size="11" class="mono">3. read_asset_bytes() + get_mime_for_extension(".js")</text>
+
+              <line x1="375" y1="184" x2="98" y2="184" stroke="#2dce89" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#sq-ret)" />
+              <text x="236" y="177" text-anchor="middle" fill="#a7f3d0" font-size="11" class="mono">4. 200 OK + CORS(*) + no-cache + bytes</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="pseudo-block">
+            <div class="pseudo-header">
+              <span class="pseudo-title">StaticAssetService.resolve_asset_path() — Security Guard</span>
+              <button type="button" class="deck-btn" data-copy-pseudo>Copy</button>
+            </div>
+            <pre class="pseudo-code">METHOD StaticAssetService.resolve_asset_path(url_path: str) -> Path | None:
+    // Strip query string and anchor fragments
+    clean = url_path.split("?")[0].split("#")[0].strip()
+    IF clean IN ("", "/"):
+        clean = HttpServerConstants.DEFAULT_INDEX_FILE
+
+    rel_path = clean.lstrip("/\\")
+    candidate = (self._root_dir / rel_path).resolve()
+
+    // Confinement invariant: blocks "../../pyproject.toml" &amp; symlinks
+    TRY:
+        IF candidate.is_relative_to(self._root_dir) AND candidate.is_file():
+            RETURN candidate
+    CATCH (ValueError, OSError):
+        RETURN NONE
+    RETURN NONE</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header">
+              <span class="pseudo-title">HttpControlServerService.start() / stop()</span>
+              <button type="button" class="deck-btn" data-copy-pseudo>Copy</button>
+            </div>
+            <pre class="pseudo-code">METHOD HttpControlServerService.start() -> ServiceResult[bool]:
+    IF self._status == HttpServerStatus.RUNNING:
+        RETURN ServiceResult.ok(TRUE, "Already running")
+    self._status = HttpServerStatus.STARTING
+    TRY:
+        ResonantHttpRequestHandler.static_service = self._static_service
+        self._server = NEW ThreadingHTTPServer((self._host, self._port), Handler)
+        self._thread = NEW Thread(target=self._server.serve_forever, daemon=TRUE)
+        CALL self._thread.start()
+        self._status = HttpServerStatus.RUNNING
+        RETURN ServiceResult.ok(TRUE, "Started at " + self.get_server_url())
+    CATCH OSError AS err:
+        self._status = HttpServerStatus.ERROR
+        RETURN ServiceResult.err(str(err), StatusCode.ERROR, FALSE)</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-10 ==================== -->
+      <section class="slide" data-slide-id="P1-10" data-section="M02 • Task 2-001" data-status="done" data-title="CLI Boot Sequence & Signal Teardown Pseudocode">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 02 • Task 2-001</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-10</span>
+              <span class="status-pill done">Implemented</span>
+            </div>
+            <h1 class="slide-title">CLI Boot Sequence &amp; Signal Lifecycle (<code>main.py</code>)</h1>
+            <p class="slide-subtitle">
+              <code>CliArgumentParserService</code> converts <code>argparse</code> <code>SystemExit</code> exceptions into typed <code>ServiceResult</code> objects so unit tests can invoke CLI parsing cleanly without killing the runner.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="pseudo-block">
+            <div class="pseudo-header">
+              <span class="pseudo-title">MainEntryPoint.execute() &amp; CliArgumentParserService</span>
+              <button type="button" class="deck-btn" data-copy-pseudo>Copy</button>
+            </div>
+            <pre class="pseudo-code">METHOD CliArgumentParserService.parse_arguments(args: list[str])
+       -> ServiceResult[AppLaunchOptions]:
+    parser = NEW ArgumentParser(add_help=FALSE)
+    // Register --help, -w/-h/--http, -hh/--http-host, -hl/--headless/--no-gui
+    TRY:
+        parsed = parser.parse_args(args)
+        opts = NEW AppLaunchOptions(TRUE, parsed.http, parsed.http_host, parsed.no_gui)
+        RETURN ServiceResult.ok(opts, "Arguments parsed")
+    CATCH SystemExit AS ex:
+        IF ex.code == 0:  // --help cleanly printed
+            RETURN ServiceResult(TRUE, StatusCode.OK, "Help displayed", NONE)
+        RETURN ServiceResult.err("Parse error", StatusCode.INVALID_PARAMETER)
+
+METHOD MainEntryPoint.execute(raw_argv: list[str]) -> int:
+    res = CALL CliArgumentParserService.parse_arguments(raw_argv[1:])
+    IF res.is_err(): RETURN 2
+    IF res.get_data() == NONE: RETURN 0
+    launcher = NEW ApplicationLauncher(res.get_data())
+    RETURN launcher.run_blocking()</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header">
+              <span class="pseudo-title">ApplicationLauncher.run_blocking() — Graceful Teardown</span>
+              <button type="button" class="deck-btn" data-copy-pseudo>Copy</button>
+            </div>
+            <pre class="pseudo-code">METHOD ApplicationLauncher.run_blocking() -> int:
+    start_res = CALL self.start()
+    IF start_res.is_err():
+        RETURN 1
+
+    // Bind OS termination signals to graceful server stop
+    REGISTER signal(SIGINT,  () => self.stop())
+    REGISTER signal(SIGTERM, () => self.stop())
+
+    TRY:
+        WHILE self._running:
+            SLEEP(0.1)   // Main thread idle wait; HTTP runs on daemon thread
+    CATCH KeyboardInterrupt:
+        CALL self.stop()
+
+    RETURN 0
+
+// stop() invokes server.shutdown() -> server.server_close() -> thread.join(2.0s)</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-11 ==================== -->
+      <section class="slide" data-slide-id="P1-11" data-section="Phase 1 Verification" data-status="done" data-title="Automated (29) & Manual (6) Verification Matrix">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Phase 1 Verification</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-11</span>
+              <span class="status-pill done">29 / 29 Passing</span>
+            </div>
+            <h1 class="slide-title">Implemented Verification Coverage (M01 + Task 2-001)</h1>
+            <p class="slide-subtitle">
+              All implemented classes are verified across 4 automated <code>pytest</code> suites plus 6 structured manual test cases in <code>MANUAL_TESTING_PLAN.md</code>.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn" data-flag-slide>✎ Flag Slide Issue</button>
+          </div>
+        </div>
+
+        <div class="grid-60-40">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Test Suite</th><th>Tests</th><th>Verified Behaviors &amp; Edge Cases</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><code>tests/test_packages.py</code></td>
+                  <td><strong>4</strong></td>
+                  <td><code>AppMetadata</code> identity, SemVer tuple <code>(0,1,0)</code>, Python version boundary checks (2.7/3.9 fail; 3.10–4.0 pass), all 10 <code>PackageInfoBase</code> descriptors.</td>
+                </tr>
+                <tr>
+                  <td><code>tests/test_toolchain.py</code></td>
+                  <td><strong>3</strong></td>
+                  <td><code>pyproject.toml</code> presence, required tables (<code>pytest</code>, <code>ruff</code>, <code>black</code>, <code>mypy strict</code>), line-length <code>100</code>, Python requirement sync.</td>
+                </tr>
+                <tr>
+                  <td><code>tests/test_dsp/test_base.py</code></td>
+                  <td><strong>11</strong></td>
+                  <td><code>ServiceResult.ok/err</code>, <code>NodeTelemetry</code> ns→µs→ms conversion &amp; custom metrics, ABC instantiation TypeError, mode toggle, sample-rate bounds (<code>4000</code>/<code>384000</code> err), timed <code>process()</code>, zero-timing bypass.</td>
+                </tr>
+                <tr>
+                  <td><code>tests/test_api/test_server.py</code></td>
+                  <td><strong>11</strong></td>
+                  <td><code>NOT_INITIATED</code> default, 7 MIME assertions, root <code>/ → index.html</code>, 5 path-traversal attack vectors blocked, all CLI flags (<code>-w</code>, <code>-h</code>, <code>-hh</code>, <code>-hl</code>, <code>--no-gui</code>, <code>--help</code>), live TCP bind + HTTP GET + 404 + clean shutdown.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card accent-emerald">
+            <div class="card-title"><span>Manual Verification Matrix</span><span class="card-tag">MANUAL_TESTING_PLAN.md</span></div>
+            <ul class="spec-list">
+              <li><strong>TC-1:</strong> Full <code>pytest</code> suite sanity check (29 passed).</li>
+              <li><strong>TC-2:</strong> <code>python main.py --help</code> CLI flag audit.</li>
+              <li><strong>TC-3:</strong> Live browser workstation at <code>http://127.0.0.1:8765</code>, modal verification &amp; <code>Ctrl+C</code> clean stop.</li>
+              <li><strong>TC-4:</strong> Custom port/host binding (<code>-w 9090 -hh 127.0.0.1</code>) &amp; MIME headers.</li>
+              <li><strong>TC-5:</strong> Live HTTP path-traversal probe (<code>/../../pyproject.toml → 404</code>).</li>
+              <li><strong>TC-6:</strong> Isolated DSP base contract &amp; telemetry check.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-12 (ACTIVE PLAN REVIEW) ==================== -->
+      <section class="slide" data-slide-id="P1-12" data-section="M02 • Task 2-002 (Review)" data-status="review" data-title="[PLAN REVIEW] Task 2-002 REST Controllers UML">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 02 • Task 2-002</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-12</span>
+              <span class="status-pill review">Awaiting Plan Review</span>
+            </div>
+            <h1 class="slide-title">[PLAN REVIEW] REST JSON Control Endpoints — UML Class Diagram</h1>
+            <p class="slide-subtitle">
+              Proposed SOLID OOP architecture for <code>src/api/routes.py</code> and <code>src/api/controllers.py</code>. Use <strong>Review Notes (N)</strong> to request class splits, renames, or interface tweaks before implementation.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn primary" data-flag-slide>✎ Review / Flag This Slide</button>
+          </div>
+        </div>
+
+        <div class="callout review" style="margin-bottom:14px;">
+          <strong>Active Approval Gate (Task 2-002):</strong> No Python code has been written for <code>routes.py</code> or <code>controllers.py</code> yet. Inspect Slides <strong>P1-12</strong>, <strong>P1-13</strong>, and <strong>P1-14</strong>, then approve or send slide-level feedback.
+        </div>
+
+        <div class="uml-frame">
+          <div class="uml-toolbar">
+            <span class="uml-toolbar-title">UML Class Diagram — src/api/routes.py &amp; src/api/controllers.py</span>
+            <button type="button" class="deck-btn" data-expand-diagram>🔍 Expand Diagram</button>
+          </div>
+          <div class="uml-canvas">
+            <svg class="uml-svg" viewBox="0 0 1140 480" width="1140" height="480" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="r-comp" viewBox="0 0 16 12" refX="1" refY="6" markerWidth="12" markerHeight="9" orient="auto">
+                  <path d="M 1 6 L 8 1 L 15 6 L 8 11 Z" fill="#f59e0b" />
+                </marker>
+                <marker id="r-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#38bdf8" stroke-width="1.6" />
+                </marker>
+                <marker id="r-inh" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="10" markerHeight="10" orient="auto">
+                  <path d="M 1 1 L 13 7 L 1 13 Z" fill="#0a0e17" stroke="#2dce89" stroke-width="1.6" />
+                </marker>
+              </defs>
+
+              <!-- HttpMethod Enum -->
+              <rect x="20" y="18" width="215" height="132" rx="6" fill="#181429" stroke="#a78bfa" stroke-width="1.8" />
+              <rect x="20" y="18" width="215" height="34" rx="6" fill="#231c3d" />
+              <text x="127" y="32" text-anchor="middle" fill="#c4b5fd" font-size="10" class="mono">&lt;&lt;Enum&gt;&gt;</text>
+              <text x="127" y="46" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800">HttpMethod</text>
+              <text x="32" y="70" fill="#e2e8f0" font-size="11" class="mono">GET = "GET"</text>
+              <text x="32" y="87" fill="#e2e8f0" font-size="11" class="mono">POST = "POST"</text>
+              <text x="32" y="104" fill="#e2e8f0" font-size="11" class="mono">PUT = "PUT"</text>
+              <text x="32" y="121" fill="#e2e8f0" font-size="11" class="mono">DELETE = "DELETE"</text>
+              <text x="32" y="138" fill="#e2e8f0" font-size="11" class="mono">OPTIONS = "OPTIONS"</text>
+
+              <!-- ApiRoute -->
+              <rect x="275" y="18" width="330" height="132" rx="6" fill="#131c2e" stroke="#38bdf8" stroke-width="1.8" />
+              <rect x="275" y="18" width="330" height="30" rx="6" fill="#132a3e" />
+              <text x="440" y="38" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">ApiRoute (src/api/routes.py)</text>
+              <text x="287" y="66" fill="#fbbf24" font-size="11" class="mono">- _method: HttpMethod | _template: str</text>
+              <text x="287" y="83" fill="#fbbf24" font-size="11" class="mono">- _regex: Pattern[str] | _handler: Callable</text>
+              <line x1="275" y1="93" x2="605" y2="93" stroke="#233a4f" />
+              <text x="287" y="112" fill="#cbd5e1" font-size="11" class="mono">+ match(method, path) -&gt; dict[str,str] | None</text>
+              <text x="287" y="130" fill="#cbd5e1" font-size="11" class="mono">+ invoke(params, payload) -&gt; ServiceResult[dict]</text>
+
+              <!-- ApiRouter -->
+              <rect x="655" y="18" width="465" height="152" rx="6" fill="#141b2e" stroke="#f59e0b" stroke-width="2.2" />
+              <rect x="655" y="18" width="465" height="32" rx="6" fill="#2b2111" />
+              <text x="887" y="39" text-anchor="middle" fill="#fbbf24" font-size="13.5" font-weight="800">ApiRouter (Registry &amp; Dispatcher)</text>
+              <text x="668" y="68" fill="#fbbf24" font-size="11" class="mono">- _routes: list[ApiRoute]</text>
+              <text x="668" y="84" fill="#fbbf24" font-size="11" class="mono">- _status_mapper: HttpStatusMapper</text>
+              <line x1="655" y1="94" x2="1120" y2="94" stroke="#3f311b" />
+              <text x="668" y="113" fill="#a7f3d0" font-size="11" class="mono">+ register_route(route: ApiRoute) -&gt; bool</text>
+              <text x="668" y="130" fill="#cbd5e1" font-size="11" class="mono">+ has_path(path: str) -&gt; bool  (distinguish 404 vs 405)</text>
+              <text x="668" y="147" fill="#38bdf8" font-size="11.2" font-weight="700" class="mono">+ dispatch(method, path, body_bytes) -&gt; tuple[int, dict]</text>
+
+              <!-- BaseApiController ABC -->
+              <rect x="395" y="196" width="350" height="72" rx="6" fill="#10211d" stroke="#2dce89" stroke-width="1.8" />
+              <text x="570" y="216" text-anchor="middle" fill="#2dce89" font-size="10.5" class="mono">&lt;&lt;Abstract / BaseApiController&gt;&gt;</text>
+              <text x="570" y="235" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">BaseApiController (src/api/controllers.py)</text>
+              <text x="410" y="255" fill="#a7f3d0" font-size="10.8" class="mono">+ register_routes(router: ApiRouter) -&gt; bool {abs}</text>
+
+              <!-- 5 Concrete Controllers -->
+              <rect x="20" y="316" width="204" height="142" rx="6" fill="#151c2d" stroke="#5e72e4" stroke-width="1.8" />
+              <text x="122" y="338" text-anchor="middle" fill="#fff" font-size="12.2" font-weight="800">HealthController</text>
+              <line x1="20" y1="348" x2="224" y2="348" stroke="#2d3b59" />
+              <text x="30" y="369" fill="#cbd5e1" font-size="10.5" class="mono">GET /api/health</text>
+              <text x="30" y="392" fill="#93c5fd" font-size="10.5" class="mono">+ get_health()</text>
+              <text x="30" y="408" fill="#a7f3d0" font-size="10.2" class="mono">  -&gt; ServiceResult[dict]</text>
+              <text x="30" y="438" fill="#7f8ea6" font-size="10">Uptime, version, status</text>
+
+              <rect x="242" y="316" width="212" height="142" rx="6" fill="#151c2d" stroke="#5e72e4" stroke-width="1.8" />
+              <text x="348" y="338" text-anchor="middle" fill="#fff" font-size="12.2" font-weight="800">StateController</text>
+              <line x1="242" y1="348" x2="454" y2="348" stroke="#2d3b59" />
+              <text x="252" y="369" fill="#cbd5e1" font-size="10.5" class="mono">GET /api/state</text>
+              <text x="252" y="385" fill="#cbd5e1" font-size="10.5" class="mono">PUT /api/global</text>
+              <text x="252" y="408" fill="#93c5fd" font-size="10.5" class="mono">+ get_state()</text>
+              <text x="252" y="425" fill="#93c5fd" font-size="10.5" class="mono">+ update_global(payload)</text>
+              <text x="252" y="444" fill="#7f8ea6" font-size="10">Global tier/mode/devices</text>
+
+              <rect x="472" y="316" width="212" height="142" rx="6" fill="#151c2d" stroke="#5e72e4" stroke-width="1.8" />
+              <text x="578" y="338" text-anchor="middle" fill="#fff" font-size="12.2" font-weight="800">NodeController</text>
+              <line x1="472" y1="348" x2="684" y2="348" stroke="#2d3b59" />
+              <text x="482" y="369" fill="#cbd5e1" font-size="10.5" class="mono">GET /api/nodes/&lt;id&gt;</text>
+              <text x="482" y="385" fill="#cbd5e1" font-size="10.5" class="mono">PUT /api/nodes/&lt;id&gt;</text>
+              <text x="482" y="408" fill="#93c5fd" font-size="10.5" class="mono">+ get_node(node_id)</text>
+              <text x="482" y="425" fill="#93c5fd" font-size="10.5" class="mono">+ update_node(id, body)</text>
+              <text x="482" y="444" fill="#7f8ea6" font-size="10">404 on unknown node_id</text>
+
+              <rect x="702" y="316" width="208" height="142" rx="6" fill="#151c2d" stroke="#5e72e4" stroke-width="1.8" />
+              <text x="806" y="338" text-anchor="middle" fill="#fff" font-size="12.2" font-weight="800">GraphController</text>
+              <line x1="702" y1="348" x2="910" y2="348" stroke="#2d3b59" />
+              <text x="712" y="369" fill="#cbd5e1" font-size="10.5" class="mono">POST /api/graph/edges</text>
+              <text x="712" y="385" fill="#cbd5e1" font-size="10.5" class="mono">POST /api/audition</text>
+              <text x="712" y="408" fill="#93c5fd" font-size="10.5" class="mono">+ update_edges(payload)</text>
+              <text x="712" y="425" fill="#93c5fd" font-size="10.5" class="mono">+ set_audition(payload)</text>
+              <text x="712" y="444" fill="#7f8ea6" font-size="10">DAG topology &amp; solo</text>
+
+              <rect x="928" y="316" width="192" height="142" rx="6" fill="#151c2d" stroke="#5e72e4" stroke-width="1.8" />
+              <text x="1024" y="338" text-anchor="middle" fill="#fff" font-size="12.2" font-weight="800">PresetController</text>
+              <line x1="928" y1="348" x2="1120" y2="348" stroke="#2d3b59" />
+              <text x="938" y="369" fill="#cbd5e1" font-size="10.5" class="mono">POST /api/presets/apply</text>
+              <text x="938" y="400" fill="#93c5fd" font-size="10.5" class="mono">+ apply_preset(body)</text>
+              <text x="938" y="418" fill="#a7f3d0" font-size="10.2" class="mono">  -&gt; ServiceResult[dict]</text>
+              <text x="938" y="444" fill="#7f8ea6" font-size="10">Global/node preset apply</text>
+
+              <!-- Lines -->
+              <line x1="275" y1="84" x2="239" y2="84" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#r-arr)" />
+              <line x1="655" y1="84" x2="605" y2="84" stroke="#f59e0b" stroke-width="2" marker-start="url(#r-comp)" />
+              <!-- Inheritance bus for 5 controllers -->
+              <path d="M 122 316 L 122 292 L 1024 292 L 1024 316" fill="none" stroke="#2dce89" stroke-width="1.7" />
+              <line x1="348" y1="316" x2="348" y2="292" stroke="#2dce89" stroke-width="1.7" />
+              <line x1="578" y1="316" x2="578" y2="292" stroke="#2dce89" stroke-width="1.7" />
+              <line x1="806" y1="316" x2="806" y2="292" stroke="#2dce89" stroke-width="1.7" />
+              <line x1="570" y1="292" x2="570" y2="271" stroke="#2dce89" stroke-width="1.8" marker-end="url(#r-inh)" />
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-13 (ACTIVE PLAN REVIEW) ==================== -->
+      <section class="slide" data-slide-id="P1-13" data-section="M02 • Task 2-002 (Review)" data-status="review" data-title="[PLAN REVIEW] Task 2-002 Routes, Constants & JSON Contracts">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 02 • Task 2-002</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-13</span>
+              <span class="status-pill review">Awaiting Plan Review</span>
+            </div>
+            <h1 class="slide-title">[PLAN REVIEW] Endpoint Table, Constants &amp; JSON Contracts</h1>
+            <p class="slide-subtitle">
+              Every route path, HTTP status code, JSON envelope key, and CORS header is encapsulated inside <code>ApiRouteConstants</code> and <code>ApiJsonKeys</code> — zero inline strings or magic codes.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn primary" data-flag-slide>✎ Review / Flag This Slide</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:16px;">
+          <table class="data-table">
+            <thead>
+              <tr><th>Method</th><th>Route Constant &amp; Pattern</th><th>Controller Method</th><th>Success</th><th>Error Codes</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>GET</code></td><td><code>ROUTE_HEALTH = "/api/health"</code></td><td><code>HealthController.get_health()</code></td><td><code>200</code></td><td><code>405</code></td></tr>
+              <tr><td><code>GET</code></td><td><code>ROUTE_STATE = "/api/state"</code></td><td><code>StateController.get_state()</code></td><td><code>200</code></td><td><code>405</code></td></tr>
+              <tr><td><code>PUT</code></td><td><code>ROUTE_GLOBAL = "/api/global"</code></td><td><code>StateController.update_global(body)</code></td><td><code>200</code></td><td><code>400</code>, <code>405</code></td></tr>
+              <tr><td><code>GET</code></td><td><code>ROUTE_NODE = "/api/nodes/&lt;node_id&gt;"</code></td><td><code>NodeController.get_node(node_id)</code></td><td><code>200</code></td><td><code>404</code>, <code>405</code></td></tr>
+              <tr><td><code>PUT</code></td><td><code>ROUTE_NODE = "/api/nodes/&lt;node_id&gt;"</code></td><td><code>NodeController.update_node(id, body)</code></td><td><code>200</code></td><td><code>400</code>, <code>404</code></td></tr>
+              <tr><td><code>POST</code></td><td><code>ROUTE_GRAPH_EDGES = "/api/graph/edges"</code></td><td><code>GraphController.update_edges(body)</code></td><td><code>200</code></td><td><code>400</code></td></tr>
+              <tr><td><code>POST</code></td><td><code>ROUTE_AUDITION = "/api/audition"</code></td><td><code>GraphController.set_audition(body)</code></td><td><code>200</code></td><td><code>400</code>, <code>404</code></td></tr>
+              <tr><td><code>POST</code></td><td><code>ROUTE_PRESETS_APPLY = "/api/presets/apply"</code></td><td><code>PresetController.apply_preset(body)</code></td><td><code>200</code></td><td><code>400</code>, <code>404</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-2">
+          <div class="card accent-amber">
+            <div class="card-title"><span>Proposed Constants &amp; Status Mapping</span><span class="card-tag">ApiRouteConstants</span></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Constant</th><th>Value</th><th>Purpose</th></tr></thead>
+                <tbody>
+                  <tr><td><code>API_PREFIX</code></td><td><code>"/api/"</code></td><td>Routes <code>/api/*</code> to <code>ApiRouter</code>; all else to <code>StaticAssetService</code></td></tr>
+                  <tr><td><code>MAX_BODY_BYTES</code></td><td><code>1_048_576</code> (1 MiB)</td><td>Guards against unbounded JSON payload DoS</td></tr>
+                  <tr><td><code>HTTP_BAD_REQUEST</code></td><td><code>400</code></td><td>Malformed JSON, non-object body, or <code>INVALID_PARAMETER</code></td></tr>
+                  <tr><td><code>HTTP_NOT_FOUND</code></td><td><code>404</code></td><td>Unknown <code>/api/*</code> path or unknown <code>node_id</code></td></tr>
+                  <tr><td><code>HTTP_METHOD_NOT_ALLOWED</code></td><td><code>405</code></td><td>Known route path invoked with unsupported HTTP verb</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card accent-cyan">
+            <div class="card-title"><span>Uniform JSON Response Envelope</span><span class="card-tag">ServiceResult.to_dict()</span></div>
+            <div class="pseudo-block">
+              <div class="pseudo-header">
+                <span class="pseudo-title">Standard REST Envelope (ApiJsonKeys)</span>
+                <button type="button" class="deck-btn" data-copy-pseudo>Copy</button>
+              </div>
+              <pre class="pseudo-code">{
+  "success": TRUE,           // ApiJsonKeys.SUCCESS
+  "code":    "OK",           // StatusCode.value
+  "message": "Node updated", // Human-readable diagnostic
+  "data": {                  // Typed response payload or null
+    "node_id": "gate",
+    "params": { "thresh": -42.0, "release": 120 }
+  }
+}</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE P1-14 (ACTIVE PLAN REVIEW) ==================== -->
+      <section class="slide" data-slide-id="P1-14" data-section="M02 • Task 2-002 (Review)" data-status="review" data-title="[PLAN REVIEW] Task 2-002 Dispatch Flow & Pseudocode">
+        <div class="slide-header">
+          <div>
+            <div class="slide-meta-row">
+              <span class="section-tag">Milestone 02 • Task 2-002</span>
+              <span class="slide-id-pill" data-copy-slide-ref>P1-14</span>
+              <span class="status-pill review">Awaiting Plan Review</span>
+            </div>
+            <h1 class="slide-title">[PLAN REVIEW] <code>ApiRouter.dispatch()</code> Algorithm &amp; Integration</h1>
+            <p class="slide-subtitle">
+              Shows how <code>ResonantHttpRequestHandler</code> delegates <code>/api/*</code> requests (<code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>DELETE</code>) to <code>ApiRouter</code> with safe JSON parsing and strict status mapping.
+            </p>
+          </div>
+          <div class="slide-header-actions">
+            <button type="button" class="deck-btn primary" data-flag-slide>✎ Review / Flag This Slide</button>
+          </div>
+        </div>
+
+        <div class="grid-60-40">
+          <div class="pseudo-block">
+            <div class="pseudo-header">
+              <span class="pseudo-title">src/api/routes.py — ApiRouter.dispatch() Pseudocode</span>
+              <button type="button" class="deck-btn" data-copy-pseudo>Copy</button>
+            </div>
+            <pre class="pseudo-code">METHOD ApiRouter.dispatch(method: HttpMethod, raw_path: str,
+                          body_bytes: bytes) -> tuple[int, dict[str, object]]:
+    clean_path = raw_path.split("?")[0].rstrip("/") OR "/"
+
+    // 1. Decode JSON body safely for write methods
+    payload: dict[str, object] = {}
+    IF method IN (HttpMethod.POST, HttpMethod.PUT) AND len(body_bytes) > 0:
+        IF len(body_bytes) > ApiRouteConstants.MAX_BODY_BYTES:
+            RETURN (400, ServiceResult.err("Payload exceeds 1 MiB", INVALID_PARAMETER).to_dict())
+        TRY:
+            decoded = json.loads(body_bytes.decode("utf-8"))
+            IF NOT isinstance(decoded, dict):
+                RETURN (400, ServiceResult.err("JSON root must be object", INVALID_PARAMETER).to_dict())
+            payload = decoded
+        CATCH (UnicodeDecodeError, JSONDecodeError):
+            RETURN (400, ServiceResult.err("Malformed JSON payload", INVALID_PARAMETER).to_dict())
+
+    // 2. Match route regex and extract path params (e.g. &lt;node_id&gt;)
+    FOR route IN self._routes:
+        params = route.match(method, clean_path)
+        IF params != NONE:
+            result: ServiceResult[dict] = route.invoke(params, payload)
+            status_code = self._status_mapper.map_status(result)
+            RETURN (status_code, result.to_dict())
+
+    // 3. Differentiate 405 Method Not Allowed vs 404 Not Found
+    IF self.has_path(clean_path):
+        RETURN (405, ServiceResult.err("Method not allowed", ERROR).to_dict())
+    RETURN (404, ServiceResult.err("Endpoint not found", ERROR).to_dict())</pre>
+          </div>
+
+          <div class="stack">
+            <div class="card accent-amber">
+              <div class="card-title"><span>Handler Integration Plan</span><span class="card-tag">src/api/server.py</span></div>
+              <ul class="spec-list">
+                <li>Add <code>api_router: ClassVar[ApiRouter | None]</code> to <code>ResonantHttpRequestHandler</code>.</li>
+                <li>Add <code>do_POST()</code>, <code>do_PUT()</code>, <code>do_DELETE()</code> calling a shared <code>_handle_api_request(method) -&gt; bool</code> helper reading bounded <code>Content-Length</code> bytes.</li>
+                <li>In <code>do_GET()</code>: if <code>self.path.startswith("/api/")</code> dispatch via <code>api_router</code>; otherwise fall through to <code>StaticAssetService</code>.</li>
+              </ul>
+            </div>
+
+            <div class="card accent-emerald">
+              <div class="card-title"><span>Planned Task 2-002 Tests</span><span class="card-tag">tests/test_api/test_routes.py</span></div>
+              <ul class="spec-list">
+                <li>Valid JSON responses on all 8 endpoints + CORS headers.</li>
+                <li>Malformed JSON / non-object JSON → <code>400</code>.</li>
+                <li>Unknown <code>node_id</code> or unknown <code>/api/nope</code> → <code>404</code>.</li>
+                <li>Wrong HTTP verb (e.g. <code>DELETE /api/health</code>) → <code>405</code>.</li>
+              </ul>
+            </div>
+
+            <div class="callout info">
+              <strong>Ready to Sign Off?</strong> Flag any requested tweaks on <code>P1-12</code>, <code>P1-13</code>, or <code>P1-14</code> via <strong>Review Notes (N)</strong>, or reply in chat to approve Task 2-002 for implementation!
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- RIGHT REVIEW NOTES DRAWER -->
+    <aside class="notes-drawer collapsed" id="notes-drawer">
+      <div class="notes-header">
+        <h3>✎ Slide Review Notes</h3>
+        <button type="button" class="deck-btn" id="notes-close-btn">✕</button>
+      </div>
+      <div class="notes-composer">
+        <div class="notes-slide-target" id="notes-slide-target">Target: [P1-01]</div>
+        <select class="notes-select" id="notes-category">
+          <option value="Change Request">Change Request</option>
+          <option value="Split Class">Split Class</option>
+          <option value="Rename / Constant">Rename / Constant</option>
+          <option value="Algorithm / Pseudocode">Algorithm / Pseudocode</option>
+          <option value="Question">Question</option>
+          <option value="Approved">Approved</option>
+        </select>
+        <textarea class="notes-textarea" id="notes-textarea" placeholder="Write feedback for this slide... (Ctrl+Enter to add)"></textarea>
+        <button type="button" class="deck-btn primary" id="notes-add-btn">+ Add Note to Slide</button>
+      </div>
+      <div class="notes-tabs">
+        <button type="button" class="notes-tab active" id="notes-tab-current">This Slide (0)</button>
+        <button type="button" class="notes-tab" id="notes-tab-all">All Slides (0)</button>
+      </div>
+      <div class="notes-list" id="notes-list"></div>
+      <div class="notes-footer">
+        <button type="button" class="deck-btn primary" id="notes-copy-btn">Copy Markdown</button>
+        <button type="button" class="deck-btn" id="notes-clear-btn">Clear</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- SLIDE OVERVIEW GRID MODAL -->
+  <div class="modal-backdrop" id="overview-modal">
+    <div class="modal-bar">
+      <h2>Slide Overview — Phase 1 Blueprint (Implemented + Task 2-002 Review)</h2>
+      <button type="button" class="deck-btn primary" id="overview-close-btn">✕ Close (Esc)</button>
+    </div>
+    <div class="overview-grid" id="overview-grid"></div>
+  </div>
+
+  <script src="./shared/deck.js"></script>
+</body>
+</html>

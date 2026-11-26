@@ -28,8 +28,8 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
    - **L (Liskov Substitution)**: Any `IAudioNode` or service implementation is 100% substitutable for its abstract base class.
    - **I (Interface Segregation)**: Lean, role-specific abstract base classes (`IAudioNode`, `ITelemetryProvider`, `IUiComponent`).
    - **D (Dependency Inversion)**: Microservices depend strictly on abstract interfaces injected via constructors.
-4. **User Inspection Gate (`Plan` $\rightarrow$ `Plan review`)**:
-   - Before any class is implemented, its complete interface (class hierarchy, method signatures, return types, enums, string constants, magic numbers, and mathematical formulas) is presented for user review, splitting, or modification.
+4. **Slide-Based User Inspection Gate (`Plan` $\rightarrow$ `Plan review`)**:
+   - Before any phase/milestone/class is implemented, its complete design blueprint—SVG UML class diagrams, method signatures with explicit return types, enums, string catalogs, magic numbers, algorithm flow/sequence diagrams, formulas, and line-numbered pseudocode—is generated as an interactive slide-based HTML presentation in `docs/plans/` so the user can review and address issues on a slide basis.
 
 ---
 
@@ -276,6 +276,12 @@ resonant-audio/
 │       ├── index.html
 │       ├── mockup.js
 │       └── style.css
+├── docs/
+│   └── plans/                  # Interactive HTML slide-deck plan presentations (UML & pseudocode)
+│       ├── index.html          # Presentation hub linking roadmap and phase plan decks
+│       ├── overarching_plan.html
+│       ├── phase1_implemented.html
+│       └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
 ├── installer/                  # Bundled virtual audio cable & packaging
 │   ├── setup_virtual_cable.py
 │   └── build_package.py

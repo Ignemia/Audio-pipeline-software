@@ -25,22 +25,29 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 
 ## 🔍 Mandatory Planning & User Approval Gate (`Plan` $\rightarrow$ `Plan review`)
 
-During the **`Plan`** phase of every deliverable subtask in `POC_DEVELOPMENT_PLAN.md`, **BEFORE writing any implementation code**, you MUST present the complete technical specification to the user for inspection:
+During the **`Plan`** phase of every phase, milestone, or deliverable subtask in `POC_DEVELOPMENT_PLAN.md`, **BEFORE writing any implementation code**, you MUST produce an **interactive, slide-based HTML specification webpage** in `docs/plans/` (registered in [`docs/plans/index.html`](./docs/plans/index.html)) using the shared presentation framework (`docs/plans/shared/deck.css`, `docs/plans/shared/deck.js`).
 
-1. **Full Class Interfaces**:
-   - Every class to be created or modified, its single responsibility, base classes, attributes, and every method signature with full parameter types and explicit return types.
-2. **Every Enumeration (`Enum`)**:
-   - Exact enum class names, member names, and their assigned values.
-3. **Every String & Identifier**:
-   - Exact UI labels, log/error strings, dictionary keys, and node identifiers encapsulated in their respective classes/enums.
-4. **Every Magic Number & Constant**:
-   - Exact numerical values, units (Hz, dB, ms, samples, pixels, colors), and why each value was chosen.
-5. **Every Formula & Algorithm**:
-   - Exact mathematical equations and step-by-step logic used inside methods.
+Every phase/milestone HTML plan presentation MUST be organized into discrete, stably-numbered slides (e.g., `P1-01`, `P1-02`, ...) so the user can review stepwise and raise feedback on a **slide-by-slide basis** instead of parsing long Markdown walls of text. Each plan presentation MUST include:
+
+1. **UML Class Diagrams (Vector SVG)**:
+   - Every class to be created or modified, its single responsibility (SRP), inheritance/interface implementations, composition/associations, typed attributes, and complete method signatures with explicit input parameter types and non-`None` return types.
+2. **Data Structures, Enumerations, Constants & String Catalogs**:
+   - Exact `Enum` class names, member names, and assigned values.
+   - Every string literal, UI label, JSON key, route path, and error/log message encapsulated in its class/enum.
+   - Every magic number and constant with its exact numerical value, unit (Hz, dB, ms, samples, pixels, colors, HTTP codes), and engineering rationale.
+3. **Algorithm Flowcharts, State Machines & Sequence Diagrams (Vector SVG)**:
+   - Visual control-flow, threading/message-passing sequences, and finite state machine transitions for non-trivial orchestration and DSP logic.
+4. **Step-by-Step Pseudocode & Exact Mathematical Formulas**:
+   - Line-numbered, syntax-highlighted pseudocode for every core algorithm, lifecycle method, security check, and DSP processing routine, paired with exact mathematical equations.
+5. **Verification & Slide-Review Readiness**:
+   - Planned unit, integration, smoke, black-box, and manual test coverage matrix.
+   - Stable Slide IDs (`P<phase>-<nn>`) integrated with the built-in **Slide Review Notes** panel so the user can flag and export slide-level issues directly.
+
+Additionally, the overarching 5-Phase / 20-Milestone development plan MUST be kept synchronized with the interactive roadmap presentation at [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html).
 
 **STOP at `Plan review`**:
-- Wait for the user to review the proposed design.
-- The user has full authority to change interfaces, split classes, separate methods, rename identifiers, adjust constants/formulas, or ask for clarification.
+- Provide a direct link to the generated HTML plan presentation (and relevant Slide IDs) and wait for the user to step through and review the slides.
+- The user has full authority to address issues per Slide ID—changing interfaces, splitting classes, separating methods, renaming identifiers, adjusting constants/formulas/pseudocode, or requesting clarification.
 - **Never proceed to `Implement` until the user explicitly approves the plan.**
 
 ---
@@ -75,14 +82,14 @@ During the **`Plan`** phase of every deliverable subtask in `POC_DEVELOPMENT_PLA
 ## 📋 Task & Commit Checklist
 
 When developing or modifying features:
-1. **Plan & User Sign-Off**: Present all classes, interfaces, enums, strings, magic numbers, and formulas during `Plan` and obtain user sign-off during `Plan review`.
+1. **Interactive HTML Plan & Slide-Based User Sign-Off**: Generate/update the slide-based HTML implementation plan in `docs/plans/` (with SVG UML class diagrams, data structures, enums/constants, algorithm flow/sequence diagrams, formulas, and pseudocode) during `Plan`, update `docs/plans/index.html`, and obtain user sign-off during `Plan review`.
 2. **Strict OOP & Return Types**: Verify everything is encapsulated in classes/enums and every method returns an explicit non-`None` output (`bool`, typed value, or result object).
 3. **DSP Unit Tests**: Every newly created or modified class/service must have corresponding unit tests in `tests/` verifying:
    - Output buffer shape, dtype, and return status codes.
    - Mathematical stability (no `NaN` or `Inf` generated on edge-case inputs like absolute silence or maximum clipping).
    - Telemetry output accuracy.
 4. **UI & HTTP API Isolation**: Ensure HTTP API handlers and telemetry streaming services do not trigger blocking locks on the real-time audio worker thread.
-5. **Documentation**: Update `DSP_SPECIFICATION.md` and `ARCHITECTURE.md` whenever interfaces, formulas, or constants change.
+5. **Documentation & Plan Decks**: Update `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, and the corresponding `docs/plans/` HTML presentation whenever interfaces, formulas, constants, or phasing splits change.
 6. **Session Resumability (`POC_DEVELOPMENT_PLAN.md`)**:
    - Work strictly step-by-step through the subtasks (`Plan` $\rightarrow$ `Plan review` $\rightarrow$ `Implement` $\rightarrow$ `Implementation code review` $\rightarrow$ `Write unit tests` $\rightarrow$ `Testing`) in `POC_DEVELOPMENT_PLAN.md`.
    - Immediately mark completed subtasks with `[x]` and update the **Current Session Pointer** at the top of `POC_DEVELOPMENT_PLAN.md` so work can pause and resume at any time without losing state.
