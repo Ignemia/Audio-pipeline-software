@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — Architecture &amp; Phase Implementation Plans</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="hub-body">
+  <main class="hub-container">
+    <section class="hub-hero">
+      <div class="slide-meta-row">
+        <span class="deck-badge">ResonantAudio v0.1.0</span>
+        <span class="status-pill overview">Slide-Based Plan Instrumentation</span>
+        <span class="status-pill review">Active Gate: Phase 1 / Task 2-002 Plan Review</span>
+      </div>
+      <h1>Architecture &amp; Phase Implementation Presentations</h1>
+      <p>
+        Interactive, offline-ready HTML presentations replacing line-by-line Markdown planning reviews.
+        Inspect UML class hierarchies, enums, magic constants, algorithm sequences, and line-numbered pseudocode
+        stepwise — then reference exact <strong>Slide IDs</strong> (or export structured Markdown via the built-in
+        <strong>Slide Review Notes</strong> panel) to request changes on a slide basis.
+      </p>
+
+      <div class="kpi-strip" style="margin-top:20px;margin-bottom:0;">
+        <div class="kpi-card">
+          <div class="kpi-label">Phasing Scope</div>
+          <div class="kpi-value">5 Phases</div>
+          <div class="kpi-sub">20 vertical-slice milestones</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Implemented Milestones</div>
+          <div class="kpi-value" style="color:var(--emerald);">1.5 / 20</div>
+          <div class="kpi-sub">M01 Done • M02 Task 2-001 Done</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Automated Tests</div>
+          <div class="kpi-value" style="color:var(--cyan);">29 / 29</div>
+          <div class="kpi-sub">pytest • ruff • black • mypy strict</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Active Approval Gate</div>
+          <div class="kpi-value" style="color:var(--amber);">Task 2-002</div>
+          <div class="kpi-sub">REST JSON Endpoints (Slides P1-12..14)</div>
+        </div>
+      </div>
+    </section>
+
+    <section style="margin-bottom:26px;">
+      <h2 style="font-size:16px;color:#fff;margin:0 0 12px;display:flex;align-items:center;gap:8px;">
+        Available Interactive Presentations
+      </h2>
+      <div class="grid-2">
+        <a class="deck-card-link" href="./overarching_plan.html" style="border-top:3px solid var(--accent);">
+          <div>
+            <div class="slide-meta-row" style="margin-bottom:10px;">
+              <span class="card-tag">13 Slides • OV-01 → OV-13</span>
+              <span class="status-pill overview">Master Roadmap</span>
+            </div>
+            <h3 style="margin:0 0 8px;font-size:19px;color:#fff;">
+              Overarching 5-Phase / 20-Milestone Implementation Plan
+            </h3>
+            <p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px;">
+              Stepwise executive and architectural walkthrough of ResonantAudio: SOLID OOP Microservices rules,
+              lock-free real-time threading model, Visual Node Graph &amp; Audition Matrix, deep dives into all 5 phases
+              (20 milestones), subsystem dependency graph, and 1:1 Rust production crate parity.
+            </p>
+            <ul class="spec-list" style="font-size:12.5px;">
+              <li><strong>Visuals:</strong> Threading architecture SVG, 5-Phase dependency roadmap SVG, Audition matrix, DSP formulas &amp; subsystem map.</li>
+              <li><strong>Purpose:</strong> Review &amp; refine phase boundaries, milestone sequencing, and architectural invariants per slide.</li>
+            </ul>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--border);">
+            <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">docs/plans/overarching_plan.html</span>
+            <span class="deck-btn primary">Open Presentation →</span>
+          </div>
+        </a>
+
+        <a class="deck-card-link" href="./phase1_implemented.html" style="border-top:3px solid var(--emerald);">
+          <div>
+            <div class="slide-meta-row" style="margin-bottom:10px;">
+              <span class="card-tag">14 Slides • P1-01 → P1-14</span>
+              <span class="status-pill done">M01 + T2-001 Implemented</span>
+              <span class="status-pill review">T2-002 In Review</span>
+            </div>
+            <h3 style="margin:0 0 8px;font-size:19px;color:#fff;">
+              Phase 1 Blueprint: Implemented Architecture &amp; Task 2-002 Review
+            </h3>
+            <p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px;">
+              Complete engineering specification of everything already built in Phase 1 (Package descriptors,
+              <code>pyproject.toml</code> toolchain, <code>AudioNode</code> &amp; <code>ServiceResult&lt;T&gt;</code> contracts,
+              <code>HttpControlServerService</code>, <code>StaticAssetService</code>, CLI launcher) plus the active
+              <strong>Task 2-002 REST JSON Endpoints</strong> specification ready for slide-by-slide Plan Review.
+            </p>
+            <ul class="spec-list" style="font-size:12.5px;">
+              <li><strong>Visuals:</strong> 4 full SVG UML Class Diagrams, Server State Machine SVG, HTTP &amp; API Dispatch Sequence Diagrams.</li>
+              <li><strong>Details:</strong> Every Enum, Constant, MIME mapping, Path-Traversal defense &amp; line-numbered Pseudocode.</li>
+            </ul>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--border);">
+            <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">docs/plans/phase1_implemented.html</span>
+            <span class="deck-btn primary">Open Phase 1 Deck →</span>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <section style="margin-bottom:26px;">
+      <h2 style="font-size:16px;color:#fff;margin:0 0 12px;">Phase Implementation Progress &amp; Upcoming Plan Decks</h2>
+      <div class="grid-4">
+        <div class="deck-card-link upcoming" style="border-top:3px solid var(--cyan);">
+          <div>
+            <div class="slide-meta-row">
+              <span class="card-tag">M05 – M08</span>
+              <span class="status-pill planned">Upcoming</span>
+            </div>
+            <h4 style="margin:0 0 6px;color:#fff;">Phase 2: Hardware I/O, Ring Buffers &amp; DAG</h4>
+            <p style="margin:0;font-size:12.5px;color:var(--text-muted);">
+              WASAPI enumeration, VB-Cable silent installer, lock-free SPSC ring buffers, resampler, nanosecond telemetry, Kahn's DAG &amp; 5ms crossfade auditioning.
+            </p>
+          </div>
+          <div>
+            <div class="progress-track"><div class="progress-fill" style="width:0%;"></div></div>
+            <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Generated at Phase 2 Plan Gate</div>
+          </div>
+        </div>
+
+        <div class="deck-card-link upcoming" style="border-top:3px solid var(--purple);">
+          <div>
+            <div class="slide-meta-row">
+              <span class="card-tag">M09 – M12</span>
+              <span class="status-pill planned">Upcoming</span>
+            </div>
+            <h4 style="margin:0 0 6px;color:#fff;">Phase 3: Core Real-Time Vocal DSP Nodes</h4>
+            <p style="margin:0;font-size:12.5px;color:var(--text-muted);">
+              Mic Input &amp; Virtual Output conditioning, 12/18/24 dB/oct Butterworth HPF, 5-state Hysteresis Noise Gate, Soft-Knee Leveler Compressor &amp; Brickwall Limiter.
+            </p>
+          </div>
+          <div>
+            <div class="progress-track"><div class="progress-fill" style="width:0%;"></div></div>
+            <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Generated at Phase 3 Plan Gate</div>
+          </div>
+        </div>
+
+        <div class="deck-card-link upcoming" style="border-top:3px solid var(--amber);">
+          <div>
+            <div class="slide-meta-row">
+              <span class="card-tag">M13 – M16</span>
+              <span class="status-pill planned">Upcoming</span>
+            </div>
+            <h4 style="margin:0 0 6px;color:#fff;">Phase 4: Graphic EQ + RTA &amp; AI / ANC</h4>
+            <p style="margin:0;font-size:12.5px;color:var(--text-muted);">
+              Multi-band Peaking Biquad EQ + 4 curve splines, 2048-FFT Hann RTA overlay, 480-sample FIFO RNNoise/DeepFilterNet &amp; Dual-Mic NLMS ANC.
+            </p>
+          </div>
+          <div>
+            <div class="progress-track"><div class="progress-fill" style="width:0%;"></div></div>
+            <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Generated at Phase 4 Plan Gate</div>
+          </div>
+        </div>
+
+        <div class="deck-card-link upcoming" style="border-top:3px solid var(--crimson);">
+          <div>
+            <div class="slide-meta-row">
+              <span class="card-tag">M17 – M20</span>
+              <span class="status-pill planned">Upcoming</span>
+            </div>
+            <h4 style="margin:0 0 6px;color:#fff;">Phase 5: Extensibility, MCP &amp; Packaging</h4>
+            <p style="margin:0;font-size:12.5px;color:var(--text-muted);">
+              Dynamic <code>NodeFactoryService</code>, fault-isolated Python <code>UserScriptContext</code>, embedded MCP Server, JSON presets, PyInstaller bundle &amp; Rust blueprint.
+            </p>
+          </div>
+          <div>
+            <div class="progress-track"><div class="progress-fill" style="width:0%;"></div></div>
+            <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Generated at Phase 5 Plan Gate</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card accent-cyan">
+      <div class="card-title">
+        <span>How the Slide-Based Plan Review Workflow Works</span>
+        <span class="card-tag">AGENTS.md Gate</span>
+      </div>
+      <div class="grid-3">
+        <div>
+          <strong style="color:#fff;">1. Stepwise Navigation</strong>
+          <p style="margin:5px 0 0;color:var(--text-secondary);font-size:13px;">
+            Use <code>←</code> / <code>→</code> (or topbar Prev/Next) to walk through each slide. Press <code>G</code> for the fullscreen Slide Overview Grid, or click any UML diagram's <strong>Expand</strong> button to zoom and inspect details.
+          </p>
+        </div>
+        <div>
+          <strong style="color:#fff;">2. Flag Issues Per Slide ID</strong>
+          <p style="margin:5px 0 0;color:var(--text-secondary);font-size:13px;">
+            Press <code>N</code> (or click <strong>Review Notes</strong>) to attach comments directly to the active Slide ID (e.g., <code>P1-12</code> or <code>OV-07</code>) tagged as <em>Change Request</em>, <em>Split Class</em>, <em>Rename</em>, or <em>Question</em>.
+          </p>
+        </div>
+        <div>
+          <strong style="color:#fff;">3. Copy Feedback &amp; Iterate</strong>
+          <p style="margin:5px 0 0;color:var(--text-secondary);font-size:13px;">
+            Click <strong>Copy Markdown</strong> in the Review Notes drawer (or click any Slide ID pill to copy <code>[P1-12 | ...]</code>) and paste into chat. The agent updates the exact slides before any implementation code is written.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

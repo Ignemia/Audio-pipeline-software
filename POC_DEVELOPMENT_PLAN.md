@@ -24,32 +24,37 @@ Hierarchy:
 
 ---
 
-## 🔒 Mandatory Subtask Execution & SOLID OOP Inspection Protocol
+## 🔒 Mandatory Subtask Execution & HTML Slide-Deck Inspection Protocol
 
-Every deliverable follows a strict **SOLID OOP Microservices** design and an explicit user approval gate:
+Every deliverable follows a strict **SOLID OOP Microservices** design and an explicit **slide-based HTML presentation approval gate** hosted in [`docs/plans/`](./docs/plans/index.html):
 
 1. **Strict SOLID OOP & Microservices Rules**:
    - **Everything is a Class**: No standalone procedural functions. All logic, services, HTTP handlers, validators, constants, strings, and formulas reside inside classes or `Enum` types.
    - **Every Method Has an Output**: No `-> None` methods (except `__init__`). Every method must return an explicit typed value (at minimum `-> bool` indicating success/failure, or a typed `ServiceResult` object).
    - **Zero Unencapsulated Literals**: Every enumeration, string literal, magic number, HTTP status code, route path, and mathematical formula must be explicitly named and encapsulated inside a class or `Enum`.
 2. **What Happens in Each Subtask**:
-   - **`Plan`**: The Agent presents the complete design blueprint to the user:
-     - Every **Class** to be created/updated, its single responsibility, attributes, and full method interfaces (inputs + explicit return types).
-     - Every **Enumeration (`Enum`)** and all member names/values.
-     - Every **String** constant, label, JSON key, route path, or message.
-     - Every **Magic Number / Constant** (name, value, unit, rationale).
-     - Every **Formula / Algorithm** to be executed.
-   - **`Plan review` (MANDATORY USER GATE)**: The Agent pauses and waits for the user. The user may approve, modify interfaces, split classes, separate functions, change constants/strings, or ask questions. **No implementation code is written until `Plan review` is signed off by the user.**
+   - **`Plan` (HTML Slide-Deck Presentation)**: The Agent builds or updates an interactive, offline-ready HTML presentation in `docs/plans/` (using `docs/plans/shared/deck.css` and `deck.js`) with stable Slide IDs (`P<phase>-<nn>`) presenting:
+     - **UML Class Diagrams (SVG)**: Every class to be created/updated, SRP role, base classes/interfaces, attributes, and full method signatures (inputs + explicit return types).
+     - **Data Structures, Enums, Constants & String Catalogs**: Every `Enum` member, string constant, label, JSON key, route path, and magic number (value, unit, rationale).
+     - **Algorithm Flowcharts, Sequence & State Diagrams (SVG)**: Threading interactions, request/DSP pipelines, and state transitions.
+     - **Pseudocode & Mathematical Formulas**: Line-numbered, syntax-highlighted pseudocode for core algorithms alongside exact equations.
+     - **Verification Plan**: Unit, integration, smoke, black-box, and manual test targets.
+   - **`Plan review` (MANDATORY SLIDE-BY-SLIDE USER GATE)**: The Agent links the presentation and pauses. The user steps through the slides, logs any slide-specific feedback (using Slide IDs or the built-in Slide Review Notes exporter), and may approve, modify interfaces, split classes, separate methods, change constants/strings/pseudocode, or ask questions. **No implementation code is written until `Plan review` is signed off by the user.**
    - **`Implement`**: The Agent writes the approved classes following strict SOLID OOP.
-   - **`Implementation code review`**: Review the implemented code against the approved plan, SOLID rules, and return-value rules.
+   - **`Implementation code review`**: Review the implemented code against the approved HTML plan slides, SOLID rules, and return-value rules.
    - **`Write unit tests`**: Write unit tests covering all methods, return values, and edge cases.
-   - **`Testing`**: Execute `Integration testing`, `Smoke tests`, `Black box testing`, and `Manual testing`.
+   - **`Testing`**: Execute `Integration testing`, `Smoke tests`, `Black box testing`, and `Manual testing`, and update the phase presentation status badges.
 
 ---
 
 ## 🗺️ 5-Phase / 20-Milestone Overview
 
-Detailed specifications:
+Interactive HTML Presentations (Stepwise Slide Decks):
+- **Presentation Hub**: [`docs/plans/index.html`](./docs/plans/index.html)
+- **Overarching 5-Phase / 20-Milestone Roadmap Deck**: [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html)
+- **Phase 1 Implemented Architecture & Active Plan Review (Task 2-002)**: [`docs/plans/phase1_implemented.html`](./docs/plans/phase1_implemented.html)
+
+Detailed Markdown Specifications:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
 - Audio DSP Algorithms, Equations, and Leveling Math: [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md)
 - Microservice Contracts, HTTP API & Concurrency Architecture: [`ARCHITECTURE.md`](./ARCHITECTURE.md)
