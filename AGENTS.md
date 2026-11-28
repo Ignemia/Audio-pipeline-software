@@ -27,28 +27,39 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 
 During the **`Plan`** phase of every phase, milestone, or deliverable subtask in `POC_DEVELOPMENT_PLAN.md`, **BEFORE writing any implementation code**, you MUST produce an **interactive, slide-based HTML specification webpage** in `docs/plans/` (registered in [`docs/plans/index.html`](./docs/plans/index.html)) using the shared presentation framework (`docs/plans/shared/deck.css`, `docs/plans/shared/deck.js`).
 
-Every phase/milestone HTML plan presentation MUST be organized into discrete, stably-numbered slides (e.g., `P1-01`, `P1-02`, ...) so the user can review stepwise and raise feedback on a **slide-by-slide basis** instead of parsing long Markdown walls of text. Each plan presentation MUST include:
+Every phase/milestone HTML plan presentation MUST follow the **2-Axis Floating Island & Interactive UML** layout so the user can review effortlessly without information overload:
 
-1. **UML Class Diagrams (Vector SVG)**:
-   - Every class to be created or modified, its single responsibility (SRP), inheritance/interface implementations, composition/associations, typed attributes, and complete method signatures with explicit input parameter types and non-`None` return types.
-2. **Data Structures, Enumerations, Constants & String Catalogs**:
-   - Exact `Enum` class names, member names, and assigned values.
-   - Every string literal, UI label, JSON key, route path, and error/log message encapsulated in its class/enum.
-   - Every magic number and constant with its exact numerical value, unit (Hz, dB, ms, samples, pixels, colors, HTTP codes), and engineering rationale.
-3. **Algorithm Flowcharts, State Machines & Sequence Diagrams (Vector SVG)**:
-   - Visual control-flow, threading/message-passing sequences, and finite state machine transitions for non-trivial orchestration and DSP logic.
-4. **Step-by-Step Pseudocode & Exact Mathematical Formulas**:
-   - Line-numbered, syntax-highlighted pseudocode for every core algorithm, lifecycle method, security check, and DSP processing routine, paired with exact mathematical equations.
-5. **Verification & Slide-Review Readiness**:
-   - Planned unit, integration, smoke, black-box, and manual test coverage matrix.
-   - Stable Slide IDs (`P<phase>-<nn>`) integrated with the built-in **Slide Review Notes** panel so the user can flag and export slide-level issues directly.
+- **Left Floating Island (Vertically Centered)**: Collapsed icon rail (with status dots & hover tooltips) that expands horizontally to show task/story/chunk titles.
+- **Top Floating Island (Horizontally Centered, Icon-Only)**: Strictly icon-only view switcher (no text inside the pill; hover tooltips only) separating each chunk into spacious, scannable lenses:
+  1. **Overview** — Crisp, airy scope summary and KPIs.
+  2. **Interactive UML Class Graph** — Dedicated draggable, zoomable, pannable UML canvas (`<script type="application/json" class="uml-spec">`) with Compact/Detailed toggle, relationship filters, live adaptive connectors, and click-to-inspect class drawer showing SRP, typed attributes, explicit non-`None` return signatures, and Rust 1:1 parity.
+  3. **Algorithms & Pseudocode** — Clean step flows, exact mathematical equations, and line-numbered syntax-highlighted pseudocode.
+  4. **Data, Enums & Constants** — Encapsulated `Enum` members, string catalogs, JSON schemas, and magic numbers with units & rationale.
+  5. **Decisions & Technologies** — Architectural trade-offs, SOLID/DIP rationales, and technology/Rust mappings.
+  6. **Verification & Tests** — Planned unit, integration, smoke, black-box, and manual test coverage.
+- **Airy Legible Format & View-Based Review**: Keep each view spacious, well-padded, and rapidly scannable with stable View IDs (`P2-M06-RB-UML`, etc.) integrated into the **Review Notes (`N`)** drawer so the user can flag and export view-level issues cleanly.
 
 Additionally, the overarching 5-Phase / 20-Milestone development plan MUST be kept synchronized with the interactive roadmap presentation at [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html).
 
 **STOP at `Plan review`**:
-- Provide a direct link to the generated HTML plan presentation (and relevant Slide IDs) and wait for the user to step through and review the slides.
-- The user has full authority to address issues per Slide ID—changing interfaces, splitting classes, separating methods, renaming identifiers, adjusting constants/formulas/pseudocode, or requesting clarification.
+- Provide a direct link to the generated HTML plan presentation (and relevant View IDs) and wait for the user to step through and review the views.
+- The user has full authority to address issues per View ID—changing interfaces, splitting classes, separating methods, renaming identifiers, adjusting constants/formulas/pseudocode, or requesting clarification.
 - **Never proceed to `Implement` until the user explicitly approves the plan.**
+
+### 🔄 Mandatory Post-Implementation Plan Sync (`Implement` $\rightarrow$ `Testing` $\rightarrow$ `Sync`)
+
+Plan files in `docs/plans/` are **living as-built architecture documents**, never throwaway drafts. Whenever any task, milestone, or code modification is implemented, you MUST synchronize all affected plan files **before** marking the task `[x]` complete in `POC_DEVELOPMENT_PLAN.md`:
+
+1. **Phase Plan Deck (`docs/plans/phase<N>_*.html`)**:
+   - Flip the completed chunk's `data-status` from `review` / `planned` to `done` (updates the Left Floating Island status dot) and update visible `.status-pill` badges to `Implemented`.
+   - Reconcile every `<script type="application/json" class="uml-spec">` node (`attributes`, `methods`, explicit return types, `module`, `edges`) against the **exact implemented Python classes** (reflecting any splits, renames, or additions made during implementation).
+   - Update `Data, Enums & Constants`, `Algorithms & Pseudocode`, and `Verification & Tests` views with exact final constants, real file paths, and actual passing test counts.
+2. **Overarching Roadmap (`docs/plans/overarching_plan.html`)**:
+   - Update the milestone row status pill, phase chunk `data-status`, and top-level progress KPIs (completed milestones & total automated tests).
+3. **Plan Hub (`docs/plans/index.html`)**:
+   - Update hero KPI counters (`Implemented`, `In Plan Review`, passing test counts) and the phase card's status badges and counts.
+4. **Hard Completion Gate**:
+   - Never check off a deliverable or `Testing` subtask in `POC_DEVELOPMENT_PLAN.md` until `docs/plans/phase<N>_*.html`, `docs/plans/overarching_plan.html`, and `docs/plans/index.html` accurately reflect the implemented code and test results.
 
 ---
 
@@ -82,23 +93,24 @@ Additionally, the overarching 5-Phase / 20-Milestone development plan MUST be ke
 ## 📋 Task & Commit Checklist
 
 When developing or modifying features:
-1. **Interactive HTML Plan & Slide-Based User Sign-Off**: Generate/update the slide-based HTML implementation plan in `docs/plans/` (with SVG UML class diagrams, data structures, enums/constants, algorithm flow/sequence diagrams, formulas, and pseudocode) during `Plan`, update `docs/plans/index.html`, and obtain user sign-off during `Plan review`.
+1. **Interactive HTML Plan & User Sign-Off**: Generate/update the 2-axis floating-island HTML plan in `docs/plans/` (with Interactive UML JSON specs, data/enums/constants, algorithms/formulas/pseudocode, decisions, and verification targets) during `Plan`, register it in `docs/plans/index.html`, and obtain user sign-off during `Plan review`.
 2. **Strict OOP & Return Types**: Verify everything is encapsulated in classes/enums and every method returns an explicit non-`None` output (`bool`, typed value, or result object).
 3. **DSP Unit Tests**: Every newly created or modified class/service must have corresponding unit tests in `tests/` verifying:
    - Output buffer shape, dtype, and return status codes.
    - Mathematical stability (no `NaN` or `Inf` generated on edge-case inputs like absolute silence or maximum clipping).
    - Telemetry output accuracy.
 4. **UI & HTTP API Isolation**: Ensure HTTP API handlers and telemetry streaming services do not trigger blocking locks on the real-time audio worker thread.
-5. **Documentation & Plan Decks**: Update `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, and the corresponding `docs/plans/` HTML presentation whenever interfaces, formulas, constants, or phasing splits change.
+5. **Mandatory Post-Implementation Plan Sync**: Immediately after implementation and tests pass, update `docs/plans/phase<N>_*.html` (`data-status="done"`, as-built UML JSON, final constants/pseudocode, actual test counts), `docs/plans/overarching_plan.html`, `docs/plans/index.html`, `DSP_SPECIFICATION.md`, and `ARCHITECTURE.md` so no plan file ever drifts behind the codebase.
 6. **Session Resumability (`POC_DEVELOPMENT_PLAN.md`)**:
-   - Work strictly step-by-step through the subtasks (`Plan` $\rightarrow$ `Plan review` $\rightarrow$ `Implement` $\rightarrow$ `Implementation code review` $\rightarrow$ `Write unit tests` $\rightarrow$ `Testing`) in `POC_DEVELOPMENT_PLAN.md`.
-   - Immediately mark completed subtasks with `[x]` and update the **Current Session Pointer** at the top of `POC_DEVELOPMENT_PLAN.md` so work can pause and resume at any time without losing state.
+   - Work strictly step-by-step through the subtasks (`Plan` $\rightarrow$ `Plan review` $\rightarrow$ `Implement` $\rightarrow$ `Implementation code review` $\rightarrow$ `Write unit tests` $\rightarrow$ `Testing` $\rightarrow$ `Sync plan files`) in `POC_DEVELOPMENT_PLAN.md`.
+   - Immediately mark completed subtasks with `[x]` (only after plan files are synced!) and update the **Current Session Pointer** at the top of `POC_DEVELOPMENT_PLAN.md` so work can pause and resume at any time without losing state.
 
 ---
 
 ## 🚫 Common Pitfalls to Avoid
 
 - **Writing Code Before Plan Approval**: Never jump to `Implement` without showing the user every class interface, enum, string, constant, and formula first.
+- **Leaving Plan HTML Files Stale After Implementation**: Never mark a task complete without flipping its chunk/milestone status to `done` and reconciling its Interactive UML JSON, constants, pseudocode, and test counts in `docs/plans/phase<N>_*.html`, `overarching_plan.html`, and `index.html`.
 - **Procedural Functions or `-> None` Methods**: Never write standalone `def foo():` functions outside a class, and never write methods without a return value.
 - **Inline Magic Numbers or Strings**: Never scatter raw numbers (`48000`, `-42.0`, `0.7071`) or strings (`"Noise Gate"`) inside method bodies—always reference the designated Constant or `Enum` class.
 - **Blocking HTTP/Network Calls on the Audio Thread**: Never perform HTTP serialization or network I/O on the audio callback or DSP worker threads. Push data through the lock-free Telemetry Queue and serve strictly from the HTTP API service thread.

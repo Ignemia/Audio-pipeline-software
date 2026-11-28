@@ -28,8 +28,9 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
    - **L (Liskov Substitution)**: Any `IAudioNode` or service implementation is 100% substitutable for its abstract base class.
    - **I (Interface Segregation)**: Lean, role-specific abstract base classes (`IAudioNode`, `ITelemetryProvider`, `IUiComponent`).
    - **D (Dependency Inversion)**: Microservices depend strictly on abstract interfaces injected via constructors.
-4. **Slide-Based User Inspection Gate (`Plan` $\rightarrow$ `Plan review`)**:
-   - Before any phase/milestone/class is implemented, its complete design blueprint—SVG UML class diagrams, method signatures with explicit return types, enums, string catalogs, magic numbers, algorithm flow/sequence diagrams, formulas, and line-numbered pseudocode—is generated as an interactive slide-based HTML presentation in `docs/plans/` so the user can review and address issues on a slide basis.
+4. **Interactive Plan Gate & Live As-Built Sync (`Plan` $\rightarrow$ `Plan review` $\rightarrow$ `Implement` $\rightarrow$ `Sync`)**:
+   - Before any phase/milestone/class is implemented, its complete design blueprint—interactive UML class graphs, method signatures with explicit return types, enums, string catalogs, magic numbers, algorithms, formulas, and line-numbered pseudocode—is generated in `docs/plans/`.
+   - Immediately upon implementation and test verification, the phase plan HTML, `docs/plans/overarching_plan.html`, and `docs/plans/index.html` are updated (`data-status="done"`, reconciled UML JSON, final constants, and passing test counts) so the plans stay strictly synchronized as live as-built architecture documentation.
 
 ---
 
@@ -274,13 +275,16 @@ resonant-audio/
 ├── design/
 │   └── mockup/                 # Interactive Web GUI served by Python HTTP API
 │       ├── index.html
-│       ├── mockup.js
+│       ├── mockup.js           # Includes BrowserAudioMonitorPlayer (Web Audio API)
+│       ├── review.html         # Side-by-side Raw vs. Selected Filter A/B review page
+│       ├── review.js           # Synchronized dual-waveform & seamless A/B playback
 │       └── style.css
 ├── docs/
 │   └── plans/                  # Interactive HTML slide-deck plan presentations (UML & pseudocode)
 │       ├── index.html          # Presentation hub linking roadmap and phase plan decks
 │       ├── overarching_plan.html
 │       ├── phase1_implemented.html
+│       ├── phase2_plan.html
 │       └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
 ├── installer/                  # Bundled virtual audio cable & packaging
 │   ├── setup_virtual_cable.py
@@ -290,11 +294,13 @@ resonant-audio/
     ├── api/
     │   ├── server.py           # OOP HTTP server hosting mockup & REST API
     │   ├── routes.py           # Route definitions & request dispatching
-    │   ├── controllers.py      # State, node, graph, device & preset handlers
+    │   ├── controllers.py      # State, node, graph, device, recording & preset handlers
+    │   ├── audio_stream.py     # Chunked f32le PCM monitor stream for browser Web Audio
     │   └── telemetry_stream.py # Real-time SSE / snapshot telemetry streaming
     ├── audio/
-    │   ├── engine.py           # sounddevice/WASAPI stream management
+    │   ├── engine.py           # sounddevice/WASAPI stream management & browser monitor feed
     │   ├── ring_buffer.py      # SPSC ring buffer implementation
+    │   ├── recorder.py         # Dual-track (Raw + Selected Monitor) lock-free WAV recorder
     │   └── devices.py          # Device enumeration and virtual cable detection
     ├── dsp/
     │   ├── graph.py            # DAG audio graph & topological sort controller
