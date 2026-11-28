@@ -132,6 +132,17 @@ class AudioEngineConfig:
             monitor_enabled=enabled,
         )
 
+    def equals_engine_settings(self, other: "AudioEngineConfig") -> bool:
+        """Return True if all real-time stream configuration fields match other."""
+        return (
+            self._input_device_index == other._input_device_index
+            and self._sample_rate == other._sample_rate
+            and self._input_sample_rate == other._input_sample_rate
+            and self._buffer_size == other._buffer_size
+            and self._monitor_target == other._monitor_target
+            and self._monitor_enabled == other._monitor_enabled
+        )
+
     def validate(self) -> ServiceResult[bool]:
         """Validate sample rates and buffer preset constraints."""
         if (
