@@ -433,6 +433,7 @@
                     <option value="far_quiet">📏 Mic Further from Face (30–50 cm) · Quiet Room</option>
                     <option value="far_noisy">🚗 Mic Further from Face (30–50 cm) · Noisy / Street Traffic</option>
                     <option value="broadcast_pro">📻 Pro Broadcast Studio · Warm & Crisp Dynamic Control</option>
+                    <option value="custom">✨ Custom (Per-Node Tweaked)</option>
                   </select>
                   <div class="preset-details-summary" id="overarching-summary">
                     Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF & -6 dB @ 250 Hz
@@ -476,6 +477,17 @@
                   <span style="color: var(--text-muted);">Toggle <b>🎧 Monitor</b> in the top bar to hear live 48 kHz
                     audio directly through this browser tab, or use <b>⏺ Rec A/B</b> to capture synchronized Raw Mic vs.
                     Filter WAV tracks (Virtual Cable routing moves to Phase 5).</span>
+                </div>
+                <div
+                  style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:8px; padding:8px 10px; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:6px; font-size:11px;">
+                  <div style="min-width:0;">
+                    <div style="color:var(--text-muted); font-weight:600;">💾 Local Settings Storage</div>
+                    <div id="settings-storage-path"
+                      style="color:var(--text-dim); font-family:monospace; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px;"
+                      title="Local settings file path">Not connected (Mockup Mode)</div>
+                  </div>
+                  <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:11px; flex-shrink:0;"
+                    onclick="resetAllUserSettings()">↺ Reset Defaults</button>
                 </div>
               </div>
               <div class="modal-footer">
