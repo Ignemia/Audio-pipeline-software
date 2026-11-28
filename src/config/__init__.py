@@ -1,6 +1,32 @@
-"""ResonantAudio centralized pipeline state store and presets package."""
+"""ResonantAudio centralized pipeline state store and local settings persistence package."""
 
 from src import AppMetadata, PackageInfoBase, PackageStatus
+from src.config.schema import (
+    DefaultSettingsFactory,
+    GlobalSettingsModel,
+    HardwareTier,
+    NodePosition2D,
+    NodeSettingsModel,
+    OverarchingPresetId,
+    SettingsJsonKeys,
+    SettingsSchemaConstants,
+    SettingsSchemaMigrator,
+    UiWindowSettings,
+    UserSettingsDocument,
+)
+from src.config.state_store import (
+    PipelineStateStoreService,
+    SettingsRuntimeHydrator,
+    SettingsSyncStatus,
+)
+from src.config.storage import (
+    InMemorySettingsRepository,
+    ISettingsRepository,
+    LocalJsonSettingsRepository,
+    SettingsLoadOutcome,
+    SettingsPathResolver,
+    StorageOrigin,
+)
 
 
 class ConfigPackageInfo(PackageInfoBase):
@@ -21,4 +47,26 @@ class ConfigPackageInfo(PackageInfoBase):
         return PackageStatus.READY
 
 
-__all__ = ["ConfigPackageInfo"]
+__all__ = [
+    "ConfigPackageInfo",
+    "HardwareTier",
+    "OverarchingPresetId",
+    "SettingsSchemaConstants",
+    "SettingsJsonKeys",
+    "NodePosition2D",
+    "UiWindowSettings",
+    "GlobalSettingsModel",
+    "NodeSettingsModel",
+    "UserSettingsDocument",
+    "DefaultSettingsFactory",
+    "SettingsSchemaMigrator",
+    "StorageOrigin",
+    "SettingsLoadOutcome",
+    "SettingsPathResolver",
+    "ISettingsRepository",
+    "LocalJsonSettingsRepository",
+    "InMemorySettingsRepository",
+    "SettingsSyncStatus",
+    "PipelineStateStoreService",
+    "SettingsRuntimeHydrator",
+]
