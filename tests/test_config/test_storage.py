@@ -1,0 +1,180 @@
+"""Unit and stress tests for LocalJsonSettingsRepository, path resolver, and crash recovery."""
+
+import concurrent.futures
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from src.config.schema import (
+    DefaultSettingsFactory,
+    SettingsJsonKeys,
+    SettingsSchemaConstants,
+    UserSettingsDocument,
+)
+from src.config.storage import (
+    InMemorySettingsRepository,
+    LocalJsonSettingsRepository,
+    SettingsPathResolver,
+    StorageOrigin,
+)
+
+
+class TestLocalSettingsStorage:
+    """Validates OS path resolution, atomic writes, backup rotation, and corruption recovery."""
+
+    def test_standalone_src_config_import_has_no_circular_import(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, "-c", "import src.config; print('STANDALONE_IMPORT_OK')"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert "STANDALONE_IMPORT_OK" in proc.stdout
+
+    def test_first_boot_defaults_atomic_backup_rotation_and_delete(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+        assert repo.exists() is False
+
+        first_load = repo.load()
+        assert first_load.is_ok()
+        outcome = first_load.get_data()
+        assert outcome is not None
+        assert outcome.get_origin() == StorageOrigin.FACTORY_DEFAULTS
+
+        # First save writes settings.json without .bak
+        doc1 = DefaultSettingsFactory.create_default_document()
+        assert repo.save(doc1).is_ok()
+        assert repo.get_settings_path().is_file()
+        assert repo.get_backup_path().is_file() is False
+
+        # Second save rotates valid doc1 into .bak and writes updated primary
+        raw2 = doc1.to_dict()
+        raw2[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE] = 64  # type: ignore[index]
+        parsed2 = UserSettingsDocument.from_dict(raw2).get_data()
+        assert parsed2 is not None
+        assert repo.save(parsed2).is_ok()
+        assert repo.get_backup_path().is_file()
+
+        loaded2 = repo.load().get_data()
+        assert loaded2 is not None
+        assert loaded2.get_origin() == StorageOrigin.DISK_PRIMARY
+        assert loaded2.get_document().get_global_settings().get_buffer_size().value == 64
+
+        # Delete removes primary & backup files cleanly
+        assert repo.delete().is_ok()
+        assert repo.get_settings_path().exists() is False
+        assert repo.get_backup_path().exists() is False
+
+    def test_corrupt_and_nan_primary_quarantine_and_backup_recovery(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+        doc1 = DefaultSettingsFactory.create_default_document()
+        raw1 = doc1.to_dict()
+        raw1[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE] = 256  # type: ignore[index]
+        parsed1 = UserSettingsDocument.from_dict(raw1).get_data()
+        assert parsed1 is not None
+        assert repo.save(parsed1).is_ok()
+        assert repo.save(parsed1).is_ok()
+
+        # Primary containing NaN must be rejected, quarantined, and recovered from .bak
+        nan_json = (
+            '{"schema_version": 1, "layout": {"node_positions": {"node-gate": {"x": NaN, "y": 5}}}}'
+        )
+        repo.get_settings_path().write_text(nan_json, encoding="utf-8")
+
+        recovered = repo.load().get_data()
+        assert recovered is not None
+        assert recovered.get_origin() == StorageOrigin.DISK_BACKUP
+        assert recovered.get_document().get_global_settings().get_buffer_size().value == 256
+        assert any("corrupted" in w.lower() for w in recovered.get_warnings())
+
+        quarantined_files = list(tmp_path.glob("settings.json.corrupt.*"))
+        assert len(quarantined_files) == 1
+
+        # Missing primary with valid .bak recovers cleanly WITHOUT claiming primary corrupted
+        assert repo.get_settings_path().exists() is False
+        missing_rec = repo.load().get_data()
+        assert missing_rec is not None
+        assert missing_rec.get_origin() == StorageOrigin.DISK_BACKUP
+        assert any("missing" in w.lower() for w in missing_rec.get_warnings())
+
+        # Corrupt backup as well -> safe fallback to factory defaults
+        repo.get_backup_path().write_text("[]", encoding="utf-8")
+        fallback = repo.load().get_data()
+        assert fallback is not None
+        assert fallback.get_origin() == StorageOrigin.FACTORY_DEFAULTS
+        assert fallback.get_document().get_global_settings().get_buffer_size().value == 128
+
+    def test_oversized_file_guard_and_path_resolver_priority(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        override_dir = tmp_path / "cli_override"
+        env_dir = tmp_path / "env_dir"
+        monkeypatch.setenv(SettingsSchemaConstants.ENV_CONFIG_DIR, str(env_dir))
+
+        assert SettingsPathResolver.resolve_config_dir(override_dir) == override_dir.resolve()
+        assert SettingsPathResolver.resolve_config_dir(None) == env_dir.resolve()
+
+        monkeypatch.delenv(SettingsSchemaConstants.ENV_CONFIG_DIR, raising=False)
+        default_os_dir = SettingsPathResolver.resolve_config_dir(None)
+        assert default_os_dir.name == SettingsSchemaConstants.APP_DIR_NAME
+
+        # Oversized file guard
+        repo = LocalJsonSettingsRepository(config_dir=override_dir)
+        override_dir.mkdir(parents=True, exist_ok=True)
+        oversized_bytes = b" " * (SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES + 128)
+        repo.get_settings_path().write_bytes(oversized_bytes)
+        out = repo.load().get_data()
+        assert out is not None
+        assert out.get_origin() == StorageOrigin.FACTORY_DEFAULTS
+        assert any("2 MiB" in w for w in out.get_warnings())
+
+    def test_in_memory_repository_and_concurrent_writes(self, tmp_path: Path) -> None:
+        mem = InMemorySettingsRepository()
+        assert mem.exists() is False
+        first = mem.load().get_data()
+        assert first is not None
+        assert first.get_origin() == StorageOrigin.FACTORY_DEFAULTS
+
+        doc = DefaultSettingsFactory.create_default_document()
+        assert mem.save(doc).is_ok()
+        assert mem.exists() is True
+        second = mem.load().get_data()
+        assert second is not None
+        assert second.get_origin() == StorageOrigin.MEMORY
+        assert mem.delete().is_ok()
+        assert mem.exists() is False
+
+        # Concurrent disk saves must leave valid parseable JSON on disk
+        repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+
+        def _worker(idx: int) -> bool:
+            raw = doc.to_dict()
+            raw_ui = raw[SettingsJsonKeys.UI]
+            assert isinstance(raw_ui, dict)
+            raw_ui[SettingsJsonKeys.WINDOW_WIDTH] = 800 + (idx % 50)
+            d = UserSettingsDocument.from_dict(raw).get_data()
+            assert d is not None
+            return repo.save(d).is_ok()
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(_worker, range(24)))
+        assert all(results)
+        parsed = json.loads(repo.get_settings_path().read_text(encoding="utf-8"))
+        assert (
+            parsed[SettingsJsonKeys.SCHEMA_VERSION]
+            == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        )
+        assert os.path.isfile(repo.get_settings_path())
