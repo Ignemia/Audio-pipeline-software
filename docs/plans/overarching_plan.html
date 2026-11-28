@@ -78,13 +78,14 @@
             </div>
             <div class="kpi-tile">
               <div class="kpi-label">Completed</div>
-              <div class="kpi-val" style="color:var(--emerald);">M01, M02, P2</div>
-              <div class="kpi-sub">62 / 62 automated tests</div>
+              <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2</div>
+              <div class="kpi-sub">77 / 77 automated tests</div>
             </div>
           </div>
           <div class="step-flow">
             <span class="step-node ok">P1: HTTP &amp; REST API</span><span class="step-arrow">→</span>
             <span class="step-node ok">P2: Audio I/O, Monitor &amp; A/B</span><span class="step-arrow">→</span>
+            <span class="step-node ok">M03: Local Settings</span><span class="step-arrow">→</span>
             <span class="step-node accent">P3: Vocal DSP Core</span><span class="step-arrow">→</span>
             <span class="step-node">P4: EQ/RTA &amp; AI/ANC</span><span class="step-arrow">→</span>
             <span class="step-node">P5: Scripts, MCP &amp; VB-Cable</span>
@@ -237,8 +238,9 @@
                 </tr>
                 <tr>
                   <td><strong>M03</strong></td>
-                  <td>Thread-safe <code>PipelineStateStoreService</code> + mockup JS <code>ResonantApiClient</code></td>
-                  <td><span class="status-pill planned">Pending</span></td>
+                  <td>Local User Settings Storage (<code>settings.json</code>) + <code>PipelineStateStoreService</code>
+                    + Browser Hydration <em>(Moved to Now)</em></td>
+                  <td><span class="status-pill done">Done · 15 Tests</span></td>
                 </tr>
                 <tr>
                   <td><strong>M04</strong></td>
@@ -249,7 +251,10 @@
               </tbody>
             </table>
           </div>
-          <div><a class="glass-pill active" href="./phase1_implemented.html">Open Detailed Phase 1 Blueprint →</a></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a class="glass-pill active" href="./phase1_implemented.html">Open Detailed Phase 1 Blueprint →</a>
+            <a class="glass-pill active" href="./settings_storage_plan.html">Open Local Settings Storage Plan →</a>
+          </div>
         </div>
       </article>
     </section>
@@ -435,7 +440,7 @@
           </div>
           <div class="airy-card accent-emerald">
             <h3>M19–M20 · MCP, VB-Cable, Bundle &amp; Rust</h3>
-            <p style="margin:0;">Live MCP server tools, JSON presets, bundled VB-Cable auto-installer, PyInstaller
+            <p style="margin:0;">Live MCP server tools, shareable JSON preset import/export libraries, bundled VB-Cable auto-installer, PyInstaller
               app-mode bundle, and finalized Rust blueprint.</p>
           </div>
         </div>

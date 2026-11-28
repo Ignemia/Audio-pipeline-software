@@ -285,6 +285,7 @@ resonant-audio/
 │       ├── overarching_plan.html
 │       ├── phase1_implemented.html
 │       ├── phase2_plan.html
+│       ├── settings_storage_plan.html
 │       └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
 ├── installer/                  # Bundled virtual audio cable & packaging
 │   ├── setup_virtual_cable.py
@@ -329,8 +330,10 @@ resonant-audio/
     ├── mcp/
     │   └── server.py           # Embedded Model Context Protocol (MCP) server
     ├── config/
-    │   ├── state_store.py      # Centralized thread-safe pipeline state store
-    │   └── presets.py          # JSON graph & preset serialization
+    │   ├── schema.py           # Versioned settings schema, defaults & migration
+    │   ├── storage.py          # OS-local atomic JSON repository & .bak crash recovery
+    │   ├── state_store.py      # Centralized thread-safe pipeline state store & hydrator
+    │   └── presets.py          # Shareable named JSON preset libraries (Phase 5)
     └── visualizer/
         ├── rta.py              # FFT analysis & frequency smoothing
         └── telemetry.py        # Per-node micro-benchmarks & dBFS meters

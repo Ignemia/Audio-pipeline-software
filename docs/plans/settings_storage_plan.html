@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — Milestone 03: Local User Settings Storage &amp; Sync</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="settings_storage_plan" data-deck-title="M03: Local User Settings Storage">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>M03 Settings</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">SET-S01-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="Settings Storage Tasks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">Settings Storage</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: M03 / TASK 3-001 — SCHEMA, DEFAULTS & MIGRATION         -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s01-schema" data-code="M03 · 3-001" data-label="Schema &amp; Defaults" data-icon="package" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="SET-S01-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 03 · Task 3-001</span>
+            <span class="status-pill done">Implemented</span>
+          </div>
+          <h1 class="view-title">Versioned Settings Schema, Defaults &amp; Migration</h1>
+          <p class="view-lead">
+            Defines the canonical, immutable-first data contracts in <code>src/config/schema.py</code> capturing every global setting, per-node parameter/mode/bypass, DAG wiring, 2D canvas positions, audition target, and UI window geometry.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">schema.py</div><div class="kpi-sub">src/config/schema.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Schema Version</div><div class="kpi-val" style="color:var(--cyan);">v1</div><div class="kpi-sub">Forward-safe migrator</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Default Nodes</div><div class="kpi-val" style="color:var(--emerald);">10 Nodes</div><div class="kpi-sub">8 active + 2 optional ANC</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Single Source of Truth</h3>
+              <ul class="airy-list">
+                <li><strong>Exact Mockup Parity:</strong> <code>DefaultSettingsFactory</code> mirrors every default slider, EQ band, gate threshold, compressor curve, and <code>1200×800</code> layout from <code>mockup.js</code>.</li>
+                <li><strong>Defensive Parsing:</strong> Out-of-range coordinates or window dimensions are clamped safely instead of crashing startup.</li>
+                <li><strong>Explicit Non-<code>None</code> Returns:</strong> Every parser/factory returns <code>ServiceResult[T]</code> or typed DTOs.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>What Gets Persisted</h3>
+              <ul class="airy-list">
+                <li><strong>Global:</strong> <code>app_mode</code>, <code>active_overarching</code>, <code>hardware_tier</code>, mic name + host API + index, buffer size (<code>64/128/256</code>).</li>
+                <li><strong>Nodes:</strong> Per-node <code>enabled</code>, <code>mode</code>, <code>active_preset</code>, and typed <code>params</code> dict.</li>
+                <li><strong>Graph &amp; UI:</strong> <code>active_nodes</code>, <code>edges</code>, <code>node_positions</code>, <code>audition</code>, and <code>window_width/height</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="SET-S01-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/config/schema.py</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Settings Schema &amp; Migration Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "schema_const",
+                "name": "SettingsSchemaConstants",
+                "stereotype": "enum",
+                "module": "src/config/schema.py",
+                "srp": "Encapsulates schema version, file naming, debounce timing, window bounds, and status messages.",
+                "rustEquivalent": "mod settings_constants",
+                "x": 20, "y": 30,
+                "attributes": [
+                  "CURRENT_SCHEMA_VERSION = 1",
+                  "APP_DIR_NAME = 'ResonantAudio'",
+                  "SETTINGS_FILENAME = 'settings.json'",
+                  "MAX_SETTINGS_FILE_BYTES = 2_097_152",
+                  "AUTOSAVE_DEBOUNCE_SEC = 0.25",
+                  "WINDOW: 720..1600 x 480..900"
+                ]
+              },
+              {
+                "id": "json_keys",
+                "name": "SettingsJsonKeys",
+                "stereotype": "enum",
+                "module": "src/config/schema.py",
+                "srp": "Canonical JSON key catalog preventing inline string literals across serialization.",
+                "rustEquivalent": "serde field rename constants",
+                "x": 20, "y": 270,
+                "attributes": [
+                  "SCHEMA_VERSION, APP_VERSION, SAVED_AT_ISO",
+                  "GLOBAL, NODES, GRAPH, LAYOUT, UI",
+                  "APP_MODE, ACTIVE_OVERARCHING, HARDWARE_TIER",
+                  "INPUT_DEVICE_NAME, INPUT_DEVICE_HOST_API",
+                  "ACTIVE_NODES, EDGES, NODE_POSITIONS, AUDITION"
+                ]
+              },
+              {
+                "id": "tier_enums",
+                "name": "HardwareTier & OverarchingPresetId",
+                "stereotype": "enum",
+                "module": "src/config/schema.py",
+                "srp": "Validated enumerations for PC hardware tier and pipeline-wide preset selection.",
+                "rustEquivalent": "enum HardwareTier / OverarchingPresetId",
+                "x": 20, "y": 490,
+                "attributes": [
+                  "HardwareTier: BUDGET, MID, HIGH",
+                  "OverarchingPresetId: CLOSE_BALANCED..CUSTOM"
+                ],
+                "methods": [
+                  "+ from_str(raw: str) -> HardwareTier",
+                  "+ from_str(raw: str) -> OverarchingPresetId"
+                ]
+              },
+              {
+                "id": "global_dto",
+                "name": "GlobalSettingsModel",
+                "stereotype": "dto",
+                "module": "src/config/schema.py",
+                "srp": "Validated global workstation settings (mode, preset, hardware tier, mic endpoint, buffer).",
+                "rustEquivalent": "struct GlobalSettings",
+                "x": 380, "y": 30,
+                "attributes": [
+                  "- _app_mode: NodeConfigMode",
+                  "- _active_overarching: OverarchingPresetId",
+                  "- _hardware_tier: HardwareTier",
+                  "- _input_device_name: str",
+                  "- _input_device_host_api: str",
+                  "- _input_device_index: int | None",
+                  "- _monitor_device_name: str",
+                  "- _buffer_size: BufferSizePreset",
+                  "- _sample_rate: int"
+                ],
+                "methods": [
+                  "+ with_updates(patch: dict[str, object]) -> ServiceResult[GlobalSettingsModel]",
+                  "+ to_dict() -> dict[str, object]",
+                  "+ from_dict(data: dict[str, object]) -> ServiceResult[GlobalSettingsModel]"
+                ]
+              },
+              {
+                "id": "node_dto",
+                "name": "NodeSettingsModel",
+                "stereotype": "dto",
+                "module": "src/config/schema.py",
+                "srp": "Per-node configuration snapshot (enabled/bypassed, local mode, active preset, parameters).",
+                "rustEquivalent": "struct NodeSettings",
+                "x": 380, "y": 320,
+                "attributes": [
+                  "- _node_id: str",
+                  "- _enabled: bool",
+                  "- _mode: NodeConfigMode",
+                  "- _active_preset: str | None",
+                  "- _params: dict[str, object]"
+                ],
+                "methods": [
+                  "+ is_enabled() -> bool",
+                  "+ is_bypassed() -> bool",
+                  "+ get_mode() -> NodeConfigMode",
+                  "+ get_params() -> dict[str, object]",
+                  "+ to_dict() -> dict[str, object]",
+                  "+ from_dict(node_id: str, data: dict) -> ServiceResult[NodeSettingsModel]"
+                ]
+              },
+              {
+                "id": "ui_pos_dto",
+                "name": "NodePosition2D & UiWindowSettings",
+                "stereotype": "dto",
+                "module": "src/config/schema.py",
+                "srp": "Clamped 2D canvas coordinates (0..10000) and desktop window bounds (720..1600 x 480..900).",
+                "rustEquivalent": "struct NodePosition2D / UiWindowSettings",
+                "x": 380, "y": 540,
+                "attributes": [
+                  "- _x: float | _y: float",
+                  "- _window_width: int | _window_height: int"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]",
+                  "+ from_dict(data: dict[str, object]) -> ServiceResult[Self]"
+                ]
+              },
+              {
+                "id": "doc_root",
+                "name": "UserSettingsDocument",
+                "stereotype": "dto",
+                "module": "src/config/schema.py",
+                "srp": "Aggregate root holding complete serializable workstation state.",
+                "rustEquivalent": "struct UserSettingsDocument",
+                "x": 760, "y": 140,
+                "attributes": [
+                  "- _schema_version: int",
+                  "- _app_version: str",
+                  "- _saved_at_iso: str",
+                  "- _global_settings: GlobalSettingsModel",
+                  "- _nodes: dict[str, NodeSettingsModel]",
+                  "- _active_nodes: list[str]",
+                  "- _edges: list[GraphEdge]",
+                  "- _node_positions: dict[str, NodePosition2D]",
+                  "- _audition: AuditionSelection",
+                  "- _ui: UiWindowSettings"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]",
+                  "+ from_dict(raw: dict[str, object]) -> ServiceResult[UserSettingsDocument]",
+                  "+ clone() -> UserSettingsDocument"
+                ]
+              },
+              {
+                "id": "defaults_factory",
+                "name": "DefaultSettingsFactory",
+                "stereotype": "service",
+                "module": "src/config/schema.py",
+                "srp": "Builds factory-default UserSettingsDocument matching mockup.js initial state.",
+                "rustEquivalent": "impl Default for UserSettingsDocument",
+                "x": 760, "y": 430,
+                "methods": [
+                  "+ create_default_document() -> UserSettingsDocument",
+                  "+ create_default_nodes() -> dict[str, NodeSettingsModel]",
+                  "+ create_default_positions() -> dict[str, NodePosition2D]",
+                  "+ create_default_edges() -> list[GraphEdge]"
+                ]
+              },
+              {
+                "id": "migrator",
+                "name": "SettingsSchemaMigrator &amp; NumericClampHelper",
+                "stereotype": "service",
+                "module": "src/config/schema.py",
+                "srp": "Upgrades older settings payloads sequentially and clamps numeric bounds while rejecting Python bools.",
+                "rustEquivalent": "struct SettingsMigrator",
+                "x": 760, "y": 600,
+                "methods": [
+                  "+ needs_migration(raw: dict[str, object]) -> bool",
+                  "+ migrate(raw: dict[str, object]) -> ServiceResult[dict[str, object]]",
+                  "+ parse_int(val: object) -> int | None / clamp_int(...)"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "doc_root", "to": "global_dto", "type": "composes", "label": "global" },
+              { "from": "doc_root", "to": "node_dto", "type": "composes", "label": "nodes[10]" },
+              { "from": "doc_root", "to": "ui_pos_dto", "type": "composes", "label": "positions + ui" },
+              { "from": "global_dto", "to": "tier_enums", "type": "uses", "label": "tier + preset" },
+              { "from": "doc_root", "to": "json_keys", "type": "uses", "label": "keys" },
+              { "from": "defaults_factory", "to": "doc_root", "type": "uses", "label": "creates" },
+              { "from": "defaults_factory", "to": "schema_const", "type": "uses", "label": "bounds" },
+              { "from": "migrator", "to": "schema_const", "type": "uses", "label": "version" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="SET-S01-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Pseudocode</span>
+            <span class="status-pill done">Implemented</span>
+          </div>
+          <h1 class="view-title">Schema Migration &amp; Defensive Deserialization</h1>
+          <p class="view-lead">Every field falls back cleanly to its factory default if missing or malformed, while rejecting future incompatible schema versions.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SettingsSchemaMigrator.migrate(raw)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD migrate(raw: dict[str, object]) -> ServiceResult[dict[str, object]]:
+    version = raw.get(SettingsJsonKeys.SCHEMA_VERSION, 0)
+    IF NOT isinstance(version, int) OR version < 0:
+        RETURN ServiceResult.err("Invalid schema_version", INVALID_PARAMETER)
+    IF version > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
+        RETURN ServiceResult.err("Unsupported future schema version", INVALID_PARAMETER)
+
+    upgraded = deep_copy(raw)
+    IF version == 0:
+        // Normalize legacy flat keys into v1 structured sections
+        upgraded[SettingsJsonKeys.SCHEMA_VERSION] = 1
+        upgraded.setdefault(SettingsJsonKeys.GLOBAL, {})
+        upgraded.setdefault(SettingsJsonKeys.NODES, {})
+        upgraded.setdefault(SettingsJsonKeys.GRAPH, {})
+        upgraded.setdefault(SettingsJsonKeys.LAYOUT, {})
+        upgraded.setdefault(SettingsJsonKeys.UI, {})
+
+    RETURN ServiceResult.ok(upgraded, "Schema migrated")</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">UserSettingsDocument.from_dict(raw)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD from_dict(raw: dict[str, object]) -> ServiceResult[UserSettingsDocument]:
+    defaults = DefaultSettingsFactory.create_default_document()
+    global_res = GlobalSettingsModel.from_dict(raw.get("global", {}))
+    global_cfg = global_res.get_data() IF global_res.is_ok() ELSE defaults.get_global_settings()
+
+    // Merge known default nodes with persisted overrides (preserves new nodes on upgrade)
+    merged_nodes = defaults.get_nodes()
+    FOR node_id, node_payload IN raw.get("nodes", {}).items():
+        node_res = NodeSettingsModel.from_dict(node_id, node_payload)
+        IF node_res.is_ok():
+            merged_nodes[node_id] = node_res.get_data()
+
+    // Clamp 2D positions [0..10000] and UI window [720..1600 x 480..900]
+    positions = parse_and_clamp_positions(raw.get("layout", {}), defaults.get_node_positions())
+    ui_cfg = UiWindowSettings.from_dict(raw.get("ui", {})).get_data() OR defaults.get_ui()
+    RETURN ServiceResult.ok(UserSettingsDocument(...))</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="SET-S01-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">JSON Schema &amp; Constants</span></div>
+          <h1 class="view-title"><code>settings.json</code> v1 Structure &amp; Bounds</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Canonical settings.json (v1)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">{
+  "schema_version": 1,
+  "app_version": "0.1.0",
+  "saved_at_iso": "2026-11-28T14:50:00+00:00",
+  "global": {
+    "app_mode": "basic",
+    "active_overarching": "close_balanced",
+    "hardware_tier": "high",
+    "input_device_name": "Microphone (Shure MV7)",
+    "input_device_host_api": "Windows WASAPI",
+    "input_device_index": 1,
+    "monitor_device_name": "Browser Page Output (OS Default)",
+    "buffer_size": 128,
+    "sample_rate": 48000
+  },
+  "nodes": {
+    "gate": { "enabled": true, "bypassed": false, "mode": "basic", "active_preset": null, "params": { "thresh": -42.0, "release": 120 } }
+  },
+  "graph": {
+    "active_nodes": ["input", "gate", "denoise", "hpf", "comp", "eq", "limiter", "output"],
+    "edges": [{ "source_id": "input", "target_id": "gate", "target_port": "main" }],
+    "audition": { "mode": "output", "selected_node_ids": ["output"], "label": "Master Output" }
+  },
+  "layout": { "node_positions": { "node-input": { "x": 50.0, "y": 70.0 } } },
+  "ui": { "window_width": 1200, "window_height": 800 }
+}</pre>
+          </div>
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Constant</th><th>Value</th><th>Unit / Scope</th><th>Rationale</th></tr></thead>
+              <tbody>
+                <tr><td><code>CURRENT_SCHEMA_VERSION</code></td><td><code>1</code></td><td>integer</td><td>Enables clean forward schema migration.</td></tr>
+                <tr><td><code>MAX_SETTINGS_FILE_BYTES</code></td><td><code>2,097,152</code></td><td>bytes (2 MiB)</td><td>Prevents memory exhaustion on corrupted/malicious files.</td></tr>
+                <tr><td><code>AUTOSAVE_DEBOUNCE_SEC</code></td><td><code>0.25</code></td><td>seconds (250 ms)</td><td>Coalesces rapid canvas drag / window resize writes.</td></tr>
+                <tr><td><code>WINDOW_WIDTH / HEIGHT</code></td><td><code>720..1600 / 480..900</code></td><td>pixels</td><td>Matches <code>WIN_BOUNDS</code> in <code>mockup.js</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="SET-S01-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions &amp; Rust Parity</span></div><h1 class="view-title">Why Versioned DTOs + Factory Parity</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-indigo">
+            <h3>Merge-With-Defaults Upgrade</h3>
+            <p style="margin:0;">When Phase 3 &amp; 4 add new DSP parameters, loading an older user <code>settings.json</code> merges saved keys over <code>DefaultSettingsFactory</code> so new parameters automatically receive safe defaults instead of missing-key errors.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>1:1 Rust Parity</h3>
+            <p style="margin:0;"><code>UserSettingsDocument</code> maps directly to <code>#[derive(Serialize, Deserialize)] #[serde(default)]</code> structs with <code>serde_json</code>, and <code>ServiceResult&lt;T&gt;</code> maps to <code>Result&lt;T, SettingsError&gt;</code>.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="SET-S01-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_config/test_schema.py</span><span class="status-pill done">4 / 4 Passed</span></div><h1 class="view-title">Schema &amp; Migration Tests</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Roundtrip Fidelity:</strong> <code>to_dict()</code> → <code>from_dict()</code> preserves all 10 nodes, edges, positions, audition, and UI bounds.</li>
+            <li><strong>Bounds &amp; Clamping:</strong> Window dimensions clamp to <code>720..1600 × 480..900</code>; negative/extreme node coords clamp to <code>0..10000</code>.</li>
+            <li><strong>Migration &amp; Guards:</strong> Legacy v0 dict upgrades to v1; future v99 returns <code>ServiceResult.err()</code>.</li>
+            <li><strong>Mockup Parity:</strong> Default factory matches <code>mockup.js</code> initial 8 active nodes and 7 linear edges.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: M03 / TASK 3-002 — LOCAL ATOMIC JSON STORAGE            -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s02-storage" data-code="M03 · 3-002" data-label="Local Atomic Storage" data-icon="shield" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="SET-S02-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 03 · Task 3-002</span>
+            <span class="status-pill done">Implemented</span>
+          </div>
+          <h1 class="view-title">Local Atomic JSON Storage &amp; Crash Recovery</h1>
+          <p class="view-lead">
+            Provides crash-safe local persistence in <code>src/config/storage.py</code> using OS-standard user app data directories, atomic <code>.tmp</code> + <code>fsync</code> + <code>os.replace</code> writes, and automatic <code>.bak</code> recovery.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">storage.py</div><div class="kpi-sub">src/config/storage.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Windows Path</div><div class="kpi-val" style="font-size:15px;color:var(--cyan);">%LOCALAPPDATA%</div><div class="kpi-sub">\ResonantAudio\settings.json</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Write Safety</div><div class="kpi-val" style="color:var(--emerald);">Atomic + .bak</div><div class="kpi-sub">Zero partial-write corruption</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-emerald">
+              <h3>Atomic Write Guarantee</h3>
+              <ul class="airy-list">
+                <li>Write serialized JSON to <code>settings.json.tmp</code>.</li>
+                <li>Flush Python buffers + <code>os.fsync()</code> to OS storage.</li>
+                <li>Rotate valid existing <code>settings.json</code> to <code>settings.json.bak</code>.</li>
+                <li>Atomically swap <code>os.replace(tmp, settings.json)</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Self-Healing Startup Load</h3>
+              <ul class="airy-list">
+                <li><strong>Corrupt Primary:</strong> Quarantined to <code>settings.json.corrupt.&lt;utc&gt;</code>; automatically recovers from <code>.bak</code>.</li>
+                <li><strong>Missing / First Boot:</strong> Returns <code>StorageOrigin.FACTORY_DEFAULTS</code> cleanly with zero errors.</li>
+                <li><strong>DIP Boundary:</strong> <code>ISettingsRepository</code> allows <code>InMemorySettingsRepository</code> in tests &amp; <code>--no-persist</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="SET-S02-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/config/storage.py</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Settings Repository Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "storage_origin",
+                "name": "StorageOrigin &amp; StorageConstants",
+                "stereotype": "enum",
+                "module": "src/config/storage.py",
+                "srp": "Origin enum, StorageJsonKeys, OS env vars, retry policy, and diagnostic strings.",
+                "rustEquivalent": "enum StorageOrigin + mod storage_constants",
+                "x": 30, "y": 40,
+                "attributes": [
+                  "DISK_PRIMARY | DISK_BACKUP | FACTORY_DEFAULTS | MEMORY",
+                  "ATOMIC_REPLACE_RETRIES = 3 | RETRY_SEC = 0.02"
+                ]
+              },
+              {
+                "id": "load_outcome",
+                "name": "SettingsLoadOutcome",
+                "stereotype": "dto",
+                "module": "src/config/storage.py",
+                "srp": "Immutable result payload reporting loaded document, origin, path, migration flag, and warnings.",
+                "rustEquivalent": "struct SettingsLoadOutcome",
+                "x": 30, "y": 270,
+                "attributes": [
+                  "- _document: UserSettingsDocument",
+                  "- _origin: StorageOrigin",
+                  "- _source_path: Path | None",
+                  "- _migrated: bool",
+                  "- _warnings: tuple[str, ...]"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "path_resolver",
+                "name": "SettingsPathResolver",
+                "stereotype": "service",
+                "module": "src/config/storage.py",
+                "srp": "Resolves local settings directory (--config-dir > env var > OS LocalAppData/XDG) and ensures directory creation.",
+                "rustEquivalent": "directories::ProjectDirs wrapper",
+                "x": 30, "y": 500,
+                "methods": [
+                  "+ resolve_config_dir(override_dir: Path | None) -> Path",
+                  "+ resolve_settings_file(override_dir: Path | None) -> Path",
+                  "+ ensure_directory_exists(config_dir: Path) -> ServiceResult[Path]"
+                ]
+              },
+              {
+                "id": "i_repo",
+                "name": "ISettingsRepository",
+                "stereotype": "abstract",
+                "module": "src/config/storage.py",
+                "srp": "Abstract persistence contract decoupling state store from disk, memory, or future cloud storage.",
+                "rustEquivalent": "trait SettingsRepository: Send + Sync",
+                "x": 420, "y": 40,
+                "methods": [
+                  "+ load() -> ServiceResult[SettingsLoadOutcome] {abstract}",
+                  "+ save(document: UserSettingsDocument) -> ServiceResult[Path | None] {abstract}",
+                  "+ exists() -> bool {abstract}",
+                  "+ delete() -> ServiceResult[bool] {abstract}",
+                  "+ get_location_descriptor() -> str {abstract}"
+                ]
+              },
+              {
+                "id": "local_repo",
+                "name": "LocalJsonSettingsRepository",
+                "stereotype": "service",
+                "module": "src/config/storage.py",
+                "srp": "Thread-safe atomic JSON file repository with .tmp + fsync + .bak rotation and corrupt quarantine.",
+                "rustEquivalent": "struct LocalJsonSettingsRepository",
+                "x": 390, "y": 290,
+                "attributes": [
+                  "- _settings_path: Path",
+                  "- _backup_path: Path",
+                  "- _temp_path: Path",
+                  "- _backup_temp_path: Path",
+                  "- _migrator: SettingsSchemaMigrator",
+                  "- _defaults: DefaultSettingsFactory",
+                  "- _io_lock: threading.RLock"
+                ],
+                "methods": [
+                  "+ get_settings_path() -> Path / get_backup_path() -> Path",
+                  "+ load() -> ServiceResult[SettingsLoadOutcome]",
+                  "+ save(document: UserSettingsDocument) -> ServiceResult[Path | None]",
+                  "+ exists() -> bool",
+                  "+ delete() -> ServiceResult[bool]",
+                  "+ get_location_descriptor() -> str"
+                ]
+              },
+              {
+                "id": "mem_repo",
+                "name": "InMemorySettingsRepository",
+                "stereotype": "service",
+                "module": "src/config/storage.py",
+                "srp": "Ephemeral in-memory repository for unit tests and --no-persist CLI runs.",
+                "rustEquivalent": "struct InMemorySettingsRepository",
+                "x": 790, "y": 290,
+                "attributes": [
+                  "- _document: UserSettingsDocument | None",
+                  "- _defaults: DefaultSettingsFactory",
+                  "- _lock: threading.RLock"
+                ],
+                "methods": [
+                  "+ load() -> ServiceResult[SettingsLoadOutcome]",
+                  "+ save(document: UserSettingsDocument) -> ServiceResult[Path | None]",
+                  "+ exists() -> bool",
+                  "+ delete() -> ServiceResult[bool]",
+                  "+ get_location_descriptor() -> str"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "local_repo", "to": "i_repo", "type": "implements", "label": "implements" },
+              { "from": "mem_repo", "to": "i_repo", "type": "implements", "label": "implements" },
+              { "from": "i_repo", "to": "load_outcome", "type": "uses", "label": "returns" },
+              { "from": "load_outcome", "to": "storage_origin", "type": "uses", "label": "origin" },
+              { "from": "local_repo", "to": "path_resolver", "type": "uses", "label": "resolves path" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="SET-S02-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Atomic I/O &amp; Recovery</span></div>
+          <h1 class="view-title">Crash-Safe Save &amp; Quarantine Recovery Flow</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node accent">1. Rotate valid primary → .bak (via .bak.tmp)</span><span class="step-arrow">→</span>
+            <span class="step-node">2. Write .tmp + fsync()</span><span class="step-arrow">→</span>
+            <span class="step-node ok">3. os.replace(.tmp, primary)</span>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">LocalJsonSettingsRepository.load()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD load() -> ServiceResult[SettingsLoadOutcome]:
+    LOCK self._io_lock:
+        IF NOT self._settings_path.exists():
+            IF self._backup_path.exists():
+                RETURN try_load_backup_or_defaults()
+            RETURN ServiceResult.ok(SettingsLoadOutcome(defaults, FACTORY_DEFAULTS))
+
+        primary_res = try_parse_and_migrate(self._settings_path)
+        IF primary_res.is_ok():
+            RETURN ServiceResult.ok(SettingsLoadOutcome(primary_res.data, DISK_PRIMARY))
+
+        // Primary is corrupt or unreadable -> quarantine with timestamp & recover from .bak
+        quarantine_file(self._settings_path, ".corrupt." + utc_timestamp())
+        IF self._backup_path.exists():
+            bak_res = try_parse_and_migrate(self._backup_path)
+            IF bak_res.is_ok():
+                RETURN ServiceResult.ok(SettingsLoadOutcome(bak_res.data, DISK_BACKUP, warnings=[...]))
+
+        RETURN ServiceResult.ok(SettingsLoadOutcome(defaults, FACTORY_DEFAULTS, warnings=[...]))</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="SET-S02-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Path Resolution &amp; Artifacts</span></div><h1 class="view-title">Storage Locations &amp; Disk Files</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Priority</th><th>Source</th><th>Resolved Path</th></tr></thead>
+              <tbody>
+                <tr><td><strong>1</strong></td><td>CLI <code>--config-dir &lt;path&gt;</code></td><td><code>&lt;path&gt;/settings.json</code></td></tr>
+                <tr><td><strong>2</strong></td><td>Env <code>RESONANT_AUDIO_CONFIG_DIR</code></td><td><code>$RESONANT_AUDIO_CONFIG_DIR/settings.json</code></td></tr>
+                <tr><td><strong>3 (Win)</strong></td><td><code>%LOCALAPPDATA%</code></td><td><code>%LOCALAPPDATA%\ResonantAudio\settings.json</code></td></tr>
+                <tr><td><strong>3 (macOS/Linux)</strong></td><td>App Support / XDG Config</td><td><code>~/.config/ResonantAudio/settings.json</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>Disk Artifacts:</strong> <code>settings.json</code> (active), <code>settings.json.tmp</code> (atomic primary staging), <code>settings.json.bak</code> (last known good), <code>settings.json.bak.tmp</code> (atomic backup staging), <code>settings.json.corrupt.&lt;ts&gt;</code> (quarantined corrupt file).
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="SET-S02-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Key Design Decision</span></div><h1 class="view-title">OS Local AppData vs. Repo-Local Config</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>Recommended: OS Local AppData + <code>--config-dir</code></h3>
+            <p style="margin:0;">Storing user settings in <code>%LOCALAPPDATA%\ResonantAudio\settings.json</code> keeps personal mic choices and window layouts out of git working trees and works identically when packaged with PyInstaller (M20). Portable/test setups can pass <code>--config-dir</code> or <code>RESONANT_AUDIO_CONFIG_DIR</code>.</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3>Rust Parity</h3>
+            <p style="margin:0;">Maps 1:1 to <code>directories::ProjectDirs::from("", "", "ResonantAudio")</code> and <code>tempfile::NamedTempFile::persist()</code>.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="SET-S02-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_config/test_storage.py</span><span class="status-pill done">5 / 5 Passed</span></div><h1 class="view-title">Atomic Storage &amp; Recovery Tests</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li>First boot with no file returns <code>FACTORY_DEFAULTS</code> cleanly.</li>
+            <li>Second save rotates previous valid file into <code>.bak</code> and updates primary atomically.</li>
+            <li>Corrupt primary JSON is quarantined to <code>.corrupt.*</code> and recovers from <code>.bak</code>; double corruption falls back to defaults.</li>
+            <li>Files &gt; 2 MiB are rejected; path resolver honors override &gt; env &gt; OS precedence; multithreaded concurrent writes remain valid JSON.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: M03 / TASK 3-003 — STATE STORE & RUNTIME HYDRATOR       -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s03-store" data-code="M03 · 3-003" data-label="State Store &amp; Hydrator" data-icon="ring" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="SET-S03-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 03 · Task 3-003</span>
+            <span class="status-pill done">Implemented</span>
+          </div>
+          <h1 class="view-title">Thread-Safe State Store &amp; Startup Runtime Hydrator</h1>
+          <p class="view-lead">
+            <code>PipelineStateStoreService</code> coordinates thread-safe state mutations, Global vs. Local mode inheritance, and 250 ms debounced disk writes, while <code>SettingsRuntimeHydrator</code> restores live Phase 2 audio services on boot.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">state_store.py</div><div class="kpi-sub">src/config/state_store.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Audio RT Safety</div><div class="kpi-val" style="color:var(--emerald);">Zero Locks</div><div class="kpi-sub">DSP thread never touches store</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Mic Matching</div><div class="kpi-val" style="color:var(--cyan);">4-Tier</div><div class="kpi-sub">Name+API → Name → Idx → Default</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-indigo">
+              <h3>Global vs. Local Mode Rules</h3>
+              <ul class="airy-list">
+                <li><strong>Global Mode Change:</strong> Updating <code>app_mode</code> in Global Settings propagates <code>basic</code>/<code>adv</code> across <strong>all</strong> nodes.</li>
+                <li><strong>Local Node Mode Change:</strong> Toggling mode inside one node popup updates <strong>only</strong> that node without touching siblings.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>Smart Startup Hydration</h3>
+              <ul class="airy-list">
+                <li><strong>Name-First Mic Match:</strong> Matches USB mics by Name + Host API even if PortAudio indices shift after reboot.</li>
+                <li><strong>Safe Monitor Boot:</strong> Always boots with <code>monitor_enabled = False</code> to prevent unexpected speaker feedback on launch.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="SET-S03-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/config/state_store.py</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">State Store &amp; Runtime Hydrator Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "sync_status",
+                "name": "SettingsSyncStatus &amp; StateStoreConstants",
+                "stereotype": "dto",
+                "module": "src/config/state_store.py",
+                "srp": "Immutable snapshot of storage path, origin, dirty flag, revision counter, warnings, and StateStoreJsonKeys.",
+                "rustEquivalent": "struct SettingsSyncStatus",
+                "x": 30, "y": 40,
+                "attributes": [
+                  "- _storage_location: str",
+                  "- _origin: StorageOrigin",
+                  "- _dirty: bool",
+                  "- _last_saved_iso: str",
+                  "- _revision: int",
+                  "- _save_count: int",
+                  "- _warnings: tuple[str, ...]"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "state_store",
+                "name": "PipelineStateStoreService",
+                "stereotype": "service",
+                "module": "src/config/state_store.py",
+                "srp": "Thread-safe central state store managing mutations, mode inheritance, generation-guarded debounced saves, and shutdown flush.",
+                "rustEquivalent": "struct PipelineStateStoreService",
+                "x": 370, "y": 40,
+                "attributes": [
+                  "- _repository: ISettingsRepository",
+                  "- _defaults: DefaultSettingsFactory",
+                  "- _document: UserSettingsDocument",
+                  "- _lock: threading.RLock",
+                  "- _debounce_timer: threading.Timer | None",
+                  "- _timer_generation: int",
+                  "- _is_shutdown: bool",
+                  "- _dirty: bool",
+                  "- _revision: int"
+                ],
+                "methods": [
+                  "+ initialize() -> ServiceResult[SettingsLoadOutcome]",
+                  "+ add_warning(message: str) -> bool",
+                  "+ get_document_snapshot() -> UserSettingsDocument",
+                  "+ get_state_dict() -> dict[str, object]",
+                  "+ get_sync_status() -> SettingsSyncStatus",
+                  "+ update_global_settings(patch: dict, propagate_mode: bool) -> ServiceResult[GlobalSettingsModel]",
+                  "+ update_node_settings(node_id: str, enabled, mode, params, preset, clear) -> ServiceResult[NodeSettingsModel]",
+                  "+ update_graph_topology(edges: list[GraphEdge], active_nodes: list[str] | None) -> ServiceResult[bool]",
+                  "+ update_active_nodes(active_nodes: list[str]) -> ServiceResult[list[str]]",
+                  "+ update_node_positions(positions: dict) -> ServiceResult[dict]",
+                  "+ update_audition_selection(selection: AuditionSelection) -> ServiceResult[bool]",
+                  "+ update_ui_window(width: int, height: int) -> ServiceResult[UiWindowSettings]",
+                  "+ replace_document(raw_data: dict) -> ServiceResult[UserSettingsDocument]",
+                  "+ reset_to_defaults(persist: bool) -> ServiceResult[UserSettingsDocument]",
+                  "+ flush_now() -> ServiceResult[bool]",
+                  "+ shutdown() -> ServiceResult[bool]"
+                ]
+              },
+              {
+                "id": "hydrator",
+                "name": "SettingsRuntimeHydrator",
+                "stereotype": "service",
+                "module": "src/config/state_store.py",
+                "srp": "Applies a UserSettingsDocument onto live DeviceDiscovery, AudioGraph, AudioPipeline, and AudioEngine services.",
+                "rustEquivalent": "struct SettingsRuntimeHydrator",
+                "x": 810, "y": 140,
+                "attributes": [
+                  "- _discovery: DeviceDiscoveryService",
+                  "- _graph: AudioGraphService",
+                  "- _pipeline: AudioPipelineService",
+                  "- _engine: AudioEngineService"
+                ],
+                "methods": [
+                  "+ hydrate_runtime(document: UserSettingsDocument) -> ServiceResult[dict[str, object]]",
+                  "- _resolve_saved_input_device(global_cfg: GlobalSettingsModel) -> tuple[int | None, int, str | None]"
+                ]
+              },
+              {
+                "id": "repo_dep",
+                "name": "ISettingsRepository",
+                "stereotype": "abstract",
+                "module": "src/config/storage.py",
+                "srp": "Injected persistence dependency.",
+                "x": 30, "y": 360
+              },
+              {
+                "id": "phase2_svcs",
+                "name": "Phase 2 Audio Services",
+                "stereotype": "service",
+                "module": "src/audio/* &amp; src/dsp/*",
+                "srp": "DeviceDiscoveryService, AudioGraphService, AudioPipelineService, AudioEngineService.",
+                "x": 810, "y": 420
+              }
+            ],
+            "edges": [
+              { "from": "state_store", "to": "repo_dep", "type": "composes", "label": "persists via" },
+              { "from": "state_store", "to": "sync_status", "type": "uses", "label": "reports" },
+              { "from": "hydrator", "to": "phase2_svcs", "type": "uses", "label": "hydrates" },
+              { "from": "hydrator", "to": "state_store", "type": "uses", "label": "reads doc" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="SET-S03-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Hydration &amp; Debounce</span></div><h1 class="view-title">4-Tier Mic Matching &amp; Debounced Persistence</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SettingsRuntimeHydrator.hydrate_runtime(doc)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD hydrate_runtime(doc: UserSettingsDocument) -> ServiceResult[dict[str, object]]:
+    // 1. Restore DAG edges (fallback to default linear chain if saved edges rejected)
+    IF self._graph.replace_edges(doc.get_edges()).is_err():
+        CALL self._graph.replace_edges(DefaultSettingsFactory.create_default_edges())
+
+    // 2. Restore each registered AudioNode's enabled, mode, and parameters
+    FOR node_id, node_cfg IN doc.get_nodes().items():
+        node = self._graph.get_node(node_id).get_data()
+        IF node != NONE:
+            CALL node.set_enabled(node_cfg.is_enabled())
+            CALL node.set_config_mode(node_cfg.get_mode())
+            FOR k, v IN node_cfg.get_params().items():
+                CALL node.set_parameter(k, v)
+
+    // 3. Restore audition selection & resolve microphone (Name+API -> Name -> Index -> Default)
+    CALL self._pipeline.set_audition_selection(doc.get_audition())
+    (dev_idx, in_rate, warning) = self._resolve_saved_input_device(doc.get_global_settings())
+
+    // 4. Stage AudioEngineConfig (monitor_enabled=FALSE on boot unless preserve_monitor=TRUE)
+    IF NOT engine_cfg.equals_engine_settings(cur_engine_cfg):
+        CALL self._engine.reconfigure(engine_cfg)
+    RETURN ServiceResult.ok({"resolved_input_device_index": dev_idx, "input_sample_rate": in_rate, "warnings": warnings}, "Runtime hydrated")</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="SET-S03-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Persistence Cadence</span></div><h1 class="view-title">Immediate Flush vs. 250 ms Debounced Save</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Mutation Type</th><th>Persistence Strategy</th><th>Mode Inheritance</th></tr></thead>
+            <tbody>
+              <tr><td><code>PUT /api/global</code> / <code>PUT /api/settings</code> / <code>/reset</code></td><td><strong>Immediate</strong> <code>flush_now()</code></td><td>Propagates <code>app_mode</code> to all nodes (if <code>propagate_mode=True</code>).</td></tr>
+              <tr><td><code>PUT /api/nodes/&lt;id&gt;</code> / <code>POST /api/graph/edges</code></td><td><strong>Immediate</strong> <code>flush_now()</code></td><td>Local node mode only; siblings untouched.</td></tr>
+              <tr><td><code>POST /api/audition</code></td><td><strong>Immediate</strong> <code>flush_now()</code></td><td>N/A</td></tr>
+              <tr><td><code>PUT /api/layout</code> (node drag / window resize)</td><td><strong>250 ms Debounced</strong> timer</td><td>N/A (coalesces drag/resize bursts; flushed on <code>shutdown()</code>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="SET-S03-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Rationale</span></div><h1 class="view-title">Audio Thread Isolation &amp; Hardware Resilience</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Zero Audio-Thread Contention</h3>
+            <p style="margin:0;"><code>PipelineStateStoreService</code> runs strictly on HTTP/lifecycle threads. The real-time audio callback and DSP worker never touch locks or disk I/O.</p>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Unplugged Mic Fallback</h3>
+            <p style="margin:0;">If a saved USB mic is unplugged, the 4-tier resolver falls back to the OS default mic with a non-fatal warning rather than failing startup.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="SET-S03-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_config/test_state_store.py</span><span class="status-pill done">4 / 4 Passed</span></div><h1 class="view-title">State Store &amp; Hydrator Tests</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li>Global mode change propagates to all 10 nodes; local node mode change updates only that node.</li>
+            <li>20 rapid <code>update_node_positions()</code> calls coalesce into 1 disk write after 250 ms; <code>shutdown()</code> flushes pending dirty state synchronously.</li>
+            <li><code>SettingsRuntimeHydrator</code> matches moved USB mic by Name + Host API and falls back to OS default with warning when unplugged.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: M03 / TASK 3-004 — REST API, CLI & BROWSER SYNC         -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s04-api-ui" data-code="M03 · 3-004" data-label="REST API &amp; Browser Sync" data-icon="api" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="SET-S04-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 03 · Task 3-004</span>
+            <span class="status-pill done">Implemented</span>
+          </div>
+          <h1 class="view-title">REST Settings Endpoints, CLI Flags &amp; Browser Hydration</h1>
+          <p class="view-lead">
+            Wires <code>SettingsController</code>, optional backwards-compatible <code>state_store</code> injection into existing Phase 2 controllers, <code>--config-dir</code> / <code>--no-persist</code> CLI flags in <code>main.py</code>, and hydration-first startup in <code>design/mockup/mockup.js</code>.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">New Routes</div><div class="kpi-val" style="color:var(--cyan);">5 Endpoints</div><div class="kpi-sub">/api/settings* + /api/layout</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Existing Tests</div><div class="kpi-val" style="color:var(--emerald);">62 / 62 Safe</div><div class="kpi-sub">Optional state_store = None</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Bug Fixed</div><div class="kpi-val" style="color:var(--amber);">Init Race</div><div class="kpi-sub">Stops mockup.js overwriting graph</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Hydration-First Browser Boot</h3>
+              <ul class="airy-list">
+                <li><strong>Before:</strong> <code>mockup.js</code> loaded only <code>buffer_size</code> then blindly pushed hardcoded JS <code>graphEdges</code> to Python.</li>
+                <li><strong>After:</strong> <code>init()</code> fetches <code>/api/devices</code> then <code>/api/state</code>, hydrating <code>globalState</code>, <code>nodeStates</code>, <code>activeNodes</code>, <code>graphEdges</code>, <code>nodePositions</code>, <code>audition</code>, and window dimensions.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Full UI Persistence</h3>
+              <ul class="airy-list">
+                <li><strong>Every Action Syncs:</strong> Global OK, Node OK, Hardware Tier pill, Node Drag, Auto-Arrange, Add/Remove Node, Wire Connect/Disconnect, Window Resize.</li>
+                <li><strong>Settings Modal Readout:</strong> Displays local <code>settings.json</code> path and a <strong>Reset to Defaults</strong> button.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="SET-S04-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · API, CLI &amp; Browser Bridge</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Control Plane &amp; Browser Sync Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "settings_ctrl",
+                "name": "SettingsController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "Exposes GET/PUT /api/settings, POST /api/settings/save|reset, and PUT /api/layout.",
+                "rustEquivalent": "struct SettingsHttpController",
+                "x": 30, "y": 40,
+                "attributes": [
+                  "- _state_store: PipelineStateStoreService",
+                  "- _hydrator: SettingsRuntimeHydrator",
+                  "- _graph: AudioGraphService | None"
+                ],
+                "methods": [
+                  "+ register_routes(router: ApiRouter) -> bool",
+                  "+ get_settings(params, payload) -> ServiceResult[dict]",
+                  "+ replace_settings(params, payload) -> ServiceResult[dict]",
+                  "+ save_settings(params, payload) -> ServiceResult[dict]",
+                  "+ reset_settings(params, payload) -> ServiceResult[dict]",
+                  "+ update_layout(params, payload) -> ServiceResult[dict]"
+                ]
+              },
+              {
+                "id": "existing_ctrls",
+                "name": "EngineControlController, GraphController &amp; IRecordingFileResolver",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py &amp; routes.py",
+                "srp": "Phase 2 controllers with optional state_store hooks plus DIP protocol breaking server->controller import cycle.",
+                "rustEquivalent": "EngineController / GraphController",
+                "x": 30, "y": 330,
+                "attributes": [
+                  "- _state_store: PipelineStateStoreService | None"
+                ],
+                "methods": [
+                  "+ get_state() -> ServiceResult[dict] (includes settings)",
+                  "+ update_global() -> persists (skips engine reconfigure on metadata-only updates)",
+                  "+ update_node() / update_edges() / set_audition() -> persists"
+                ]
+              },
+              {
+                "id": "app_launcher",
+                "name": "CliArgumentParserService &amp; ApplicationLauncher",
+                "stereotype": "service",
+                "module": "main.py",
+                "srp": "Parses --config-dir / --no-persist, initializes store, hydrates runtime on start(), stops HTTP then flushes on stop().",
+                "rustEquivalent": "struct AppLauncher",
+                "x": 450, "y": 140,
+                "attributes": [
+                  "- _settings_repo: ISettingsRepository",
+                  "- _state_store: PipelineStateStoreService",
+                  "- _hydrator: SettingsRuntimeHydrator"
+                ],
+                "methods": [
+                  "+ parse_arguments(args: list[str]) -> ServiceResult[AppLaunchOptions]",
+                  "+ get_state_store() -> PipelineStateStoreService",
+                  "+ start() -> ServiceResult[bool]",
+                  "+ stop() -> ServiceResult[bool]"
+                ]
+              },
+              {
+                "id": "js_bridge",
+                "name": "Phase2WorkstationBridge",
+                "stereotype": "controller",
+                "module": "design/mockup/mockup.js",
+                "srp": "Hydrates browser workstation from /api/state on boot and persists UI/node/layout changes safely.",
+                "rustEquivalent": "egui / WebView state client",
+                "x": 830, "y": 140,
+                "attributes": [
+                  "+ isHydrating: bool"
+                ],
+                "methods": [
+                  "+ init() -> Promise<bool>",
+                  "+ _applyHydratedSettings(settings, status) -> bool",
+                  "+ loadInitialState() -> Promise<bool>",
+                  "+ syncGlobalSettings(payload) -> Promise<bool>",
+                  "+ syncFullSettingsSnapshot() -> Promise<bool>",
+                  "+ syncNodeParams(nodeId, stateObj) -> Promise<bool>",
+                  "+ syncLayout(payload) -> Promise<bool>",
+                  "+ resetAllSettings() -> Promise<bool>"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "app_launcher", "to": "settings_ctrl", "type": "composes", "label": "wires" },
+              { "from": "app_launcher", "to": "existing_ctrls", "type": "composes", "label": "injects store" },
+              { "from": "js_bridge", "to": "settings_ctrl", "type": "uses", "label": "REST JSON" },
+              { "from": "js_bridge", "to": "existing_ctrls", "type": "uses", "label": "REST JSON" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="SET-S04-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Boot &amp; Sync Sequence</span></div><h1 class="view-title">Hydration-First Boot &amp; Clean Shutdown</h1></header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node accent">1. scan_devices()</span><span class="step-arrow">→</span>
+            <span class="step-node">2. state_store.initialize()</span><span class="step-arrow">→</span>
+            <span class="step-node">3. hydrator.hydrate_runtime()</span><span class="step-arrow">→</span>
+            <span class="step-node ok">4. Browser /api/state Sync</span>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Phase2WorkstationBridge.init() (JS)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD async init() -> bool:
+    health = await fetch('/api/health')
+    IF NOT health.ok: RETURN FALSE
+    this.online = TRUE
+    await this.loadDevices()
+    await this.loadInitialState()   // Hydrates globalState, nodeStates, activeNodes,
+                                    // graphEdges, nodePositions, audition, &amp; window size
+    await this.refreshRecordingCount()
+    this._startTelemetryPolling()
+    RETURN TRUE                     // Never overwrites server graph with hardcoded defaults!</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="SET-S04-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">REST &amp; CLI Surface</span></div><h1 class="view-title">Settings Endpoints &amp; CLI Flags</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Verb</th><th>Route</th><th>Behavior</th><th>Status Codes</th></tr></thead>
+              <tbody>
+                <tr><td><code>GET</code></td><td><code>/api/settings</code></td><td>Return full <code>UserSettingsDocument</code> + <code>settings_status</code>.</td><td><code>200</code></td></tr>
+                <tr><td><code>PUT</code></td><td><code>/api/settings</code></td><td>Validate, replace document, re-hydrate runtime, persist immediately.</td><td><code>200, 400</code></td></tr>
+                <tr><td><code>POST</code></td><td><code>/api/settings/save</code></td><td>Flush any pending debounced writes to disk immediately.</td><td><code>200, 500</code></td></tr>
+                <tr><td><code>POST</code></td><td><code>/api/settings/reset</code></td><td>Restore factory defaults, re-hydrate runtime, persist immediately.</td><td><code>200, 500</code></td></tr>
+                <tr><td><code>PUT</code></td><td><code>/api/layout</code></td><td>Update <code>node_positions</code>, <code>active_nodes</code>, and/or <code>ui</code> window size (250 ms debounce).</td><td><code>200, 400</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>CLI Flags:</strong> <code>--config-dir &lt;path&gt;</code> overrides the OS settings folder; <code>--no-persist</code> runs with <code>InMemorySettingsRepository</code> without touching disk.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="SET-S04-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Compatibility &amp; Scope</span></div><h1 class="view-title">Zero-Breakage Injection &amp; M20 Boundary</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Backwards-Compatible Controllers</h3>
+            <p style="margin:0;"><code>EngineControlController</code> and <code>GraphController</code> accept <code>state_store: PipelineStateStoreService | None = None</code>, keeping all 62 existing Phase 2 tests green without modification.</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3>Separation from Phase 5 M20</h3>
+            <p style="margin:0;">M03 handles automatic local workstation state persistence (<code>settings.json</code>). Phase 5 M20 (<code>presets.py</code>) remains dedicated to named shareable preset library export/import.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="SET-S04-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_api/test_settings_api.py</span><span class="status-pill done">2 / 2 Passed (77 / 77 Suite)</span></div><h1 class="view-title">End-to-End Restart Persistence &amp; Manual Checks</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>HTTP Restart Roundtrip:</strong> Mutate global buffer/mode, node params, graph edges, and layout via HTTP → stop server &amp; destroy harness → boot fresh harness on same <code>tmp_path</code> → assert <code>GET /api/state</code> &amp; <code>GET /api/settings</code> match identically.</li>
+            <li><strong>Reset &amp; Error Guards:</strong> <code>POST /api/settings/reset</code> restores defaults; malformed JSON or invalid fields return <code>400</code>.</li>
+            <li><strong>Manual Browser Check:</strong> Change mic, mode, node sliders, drag nodes, refresh browser and restart <code>main.py</code>, verify full restoration.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[SET-S01-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>
