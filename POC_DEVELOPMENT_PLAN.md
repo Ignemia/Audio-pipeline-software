@@ -13,14 +13,14 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-- **Active Phase**: `Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge`
-- **Active Milestone**: `Milestone 02: Embedded HTTP API Server & Static Mockup Host`
-- **Active Task**: `Task 2-002: REST JSON Control Endpoints (src/api/routes.py, src/api/controllers.py)`
-- **Next Subtask**: `Implement structured JSON API controllers -> Plan review / Implement`
-- **Last Completed Subtask**: `Task 2-002 Plan Specification Presented (Session Stored for Resumption)`
-- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (All 29 automated tests pass, manual browser verification plan ready)
+- **Active Phase**: `Phase 2: Hardware Audio I/O, Ring Buffers, In-Browser Monitor & A/B Filter Review (Implemented)`
+- **Active Milestone**: `Milestones 05–08 Complete (Automated Verification Passed; Ready for Interactive Web GUI Testing)`
+- **Active Task**: `Manual Browser Verification of Live Monitoring & Side-by-Side A/B Filter Review (/review.html), then Phase 3 (Milestone 09)`
+- **Next Subtask**: `Phase 3 -> Milestone 09 (Mic Input & Virtual Output DSP Nodes) Plan`
+- **Last Completed Subtask**: `Phase 2 Implementation, 62/62 Automated Tests Passing, and Mandatory HTML Plan Sync Completed`
+- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (All 62 automated tests pass; live Web GUI & `/review.html` manual checklist ready)
 
-> **Session Resume Rule**: When resuming next session, check **Task 2-002** below. The full specification (`ApiRoute`, `ApiRouter`, `HealthController`, `StateController`, `NodeController`, `GraphController`, `PresetController`) is documented and ready for `Plan review` sign-off and `Implement`.
+> **Session Resume Rule**: Phase 2 (`M05–M08`) plus the REST API Router/Controllers (`Task 2-002`) are fully implemented, audited for strict SOLID OOP compliance (0 violations), verified across 62 automated tests, and synced in [`docs/plans/phase2_plan.html`](./docs/plans/phase2_plan.html). Launch `.\.venv\Scripts\python.exe main.py -w 8765 -hl` to test live monitoring and Dual-Track A/B filter recording in the browser, or proceed directly to planning **Phase 3 (Milestone 09)**.
 
 ---
 
@@ -56,7 +56,7 @@ Interactive HTML Presentations (Stepwise Slide Decks):
 - **Presentation Hub**: [`docs/plans/index.html`](./docs/plans/index.html)
 - **Overarching 5-Phase / 20-Milestone Roadmap Deck**: [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html)
 - **Phase 1 Implemented Architecture & Active Plan Review (Task 2-002)**: [`docs/plans/phase1_implemented.html`](./docs/plans/phase1_implemented.html)
-- **Phase 2 Implementation Plan (Milestones 05–08 — Plan Review)**: [`docs/plans/phase2_plan.html`](./docs/plans/phase2_plan.html)
+- **Phase 2 Implemented Architecture (Milestones 05–08 — As-Built)**: [`docs/plans/phase2_plan.html`](./docs/plans/phase2_plan.html)
 
 Detailed Markdown Specifications:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
@@ -66,13 +66,13 @@ Detailed Markdown Specifications:
 | Phase | # | Milestone | Focus | Status |
 | :--- | :- | :--- | :--- | :--- |
 | **Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge** | **01** | Project Scaffolding, Dev Toolchain & Base Contracts | Directories (`src/api`, `src/dsp`, etc.), `pytest`/`ruff`/`mypy`, `AudioNode` & `ServiceResult` | 🟢 Completed |
-| **Phase 1** | **02** | Embedded HTTP API Server & Static Mockup Host | OOP HTTP server hosting `design/mockup/` + REST state & control endpoints | 🟡 Next Up |
-| **Phase 1** | **03** | State Store & Mockup-to-Server Synchronization | Thread-safe state store mirroring `globalState` & `nodeStates` + `mockup.js` `fetch()` bridge | ⚪ Pending |
-| **Phase 1** | **04** | Real-Time Telemetry & Spectrum Streaming Endpoint | SSE / fast-poll `/api/telemetry/stream` feeding live Python metrics to browser canvas | ⚪ Pending |
-| **Phase 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine** | **05** | Hardware Audio Device Enumeration Service | WASAPI scan, rate probing, `GET /api/devices` powering browser mic selectors | ⚪ Pending |
-| **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Browser Page Web Audio Monitor | ⚪ Pending |
-| **Phase 2** | **07** | Live Telemetry Collector & Browser Meter Integration | Nanosecond per-node timing, Peak/RMS dBFS meters, latency readout in mockup UI | ⚪ Pending |
-| **Phase 2** | **08** | Topological DAG, Solo Audition & Dual-Track A/B Recorder | Kahn's topological sort, 4-mode $5\text{ ms}$ crossfade auditioning, Dual-Track Raw vs. Filter recorder & side-by-side `review.html` | ⚪ Pending |
+| **Phase 1** | **02** | Embedded HTTP API Server & Static Mockup Host | OOP HTTP server hosting `design/mockup/` + REST state & control endpoints | 🟢 Completed |
+| **Phase 1** | **03** | State Store & Mockup-to-Server Synchronization | Thread-safe state store mirroring `globalState` & `nodeStates` + `mockup.js` `fetch()` bridge | 🟡 Partial (Live Phase 2 bridge wired) |
+| **Phase 1** | **04** | Real-Time Telemetry & Spectrum Streaming Endpoint | SSE / fast-poll `/api/telemetry/stream` feeding live Python metrics to browser canvas | 🟡 Partial (`/api/telemetry/snapshot` live) |
+| **Phase 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine** | **05** | Hardware Audio Device Enumeration Service | WASAPI scan, rate probing, `GET /api/devices` powering browser mic selectors | 🟢 Completed |
+| **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Browser Page Web Audio Monitor | 🟢 Completed |
+| **Phase 2** | **07** | Live Telemetry Collector & Browser Meter Integration | Nanosecond per-node timing, Peak/RMS dBFS meters, latency readout in mockup UI | 🟢 Completed |
+| **Phase 2** | **08** | Topological DAG, Solo Audition & Dual-Track A/B Recorder | Kahn's topological sort, 4-mode $5\text{ ms}$ crossfade auditioning, Dual-Track Raw vs. Filter recorder & side-by-side `review.html` | 🟢 Completed |
 | **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input & Virtual Output Nodes | Digital Gain Trim, $5\text{ Hz}$ DC Blocker, Phase Invert ($180^\circ$), Master Output Gain | ⚪ Pending |
 | **Phase 3** | **10** | High-Pass Filter Node | $12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | ⚪ Pending |
 | **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter | ⚪ Pending |
@@ -139,16 +139,16 @@ Detailed Markdown Specifications:
     - [x] Manual testing (Launch `python main.py -w 8765 -hl`, open browser to `http://127.0.0.1:8765`, verify mockup renders identically)
 
 ### Task 2-002: REST JSON Control Endpoints (`src/api/routes.py`, `src/api/controllers.py`)
-- [ ] Implement structured JSON API controllers for `GET /api/health`, `GET /api/state`, `PUT /api/global`, `PUT /api/nodes/<node_id>`, `POST /api/graph/edges`, `POST /api/audition`, and `POST /api/presets/apply`
+- [x] Implement structured JSON API controllers for `GET /api/health`, `GET /api/state`, `PUT /api/global`, `POST /api/monitor`, `GET /api/devices`, `PUT /api/nodes/<node_id>`, `POST /api/graph/edges`, `POST /api/audition`, `GET /api/telemetry/snapshot`, and `/api/recordings/*`
   - [x] Plan (Specification presented and documented below)
-  - [ ] Plan review (Awaiting user sign-off upon session resumption)
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Valid payloads, malformed JSON rejection, unknown node ID 404 handling, CORS headers)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Valid payloads, malformed JSON rejection, unknown node ID 404 handling, CORS headers)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
 
 > **Session Handover Plan Details (Task 2-002)**:
 > - `src/api/routes.py`:
@@ -226,15 +226,15 @@ Detailed Markdown Specifications:
 ## MILESTONE 05: Hardware Audio Device Enumeration Service
 
 ### Task 5-001: Hardware Audio Device Discovery & `/api/devices` Endpoint (`src/audio/devices.py`)
-- [ ] Enumerate PortAudio / WASAPI input and output devices, probe supported sample rates ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$) and bit depths, and expose `GET /api/devices` to dynamically populate the browser's microphone endpoint dropdowns (`#cfg-mic` and ANC Mic Input selector). *(Bundled VB-Cable auto-detection & installer deferred to Phase 5 — Milestone 20.)*
+- [x] Enumerate PortAudio / WASAPI input and output devices, probe supported sample rates ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$) and bit depths, and expose `GET /api/devices` to dynamically populate the browser's microphone endpoint dropdowns (`#cfg-mic` and ANC Mic Input selector). *(Bundled VB-Cable auto-detection & installer deferred to Phase 5 — Milestone 20.)*
   - [x] Plan ([`docs/plans/phase2_plan.html#m05-devices/overview`](./docs/plans/phase2_plan.html))
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Mock device list filtering, default device selection, `/api/devices` JSON schema)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Mock device list filtering, default device selection, `/api/devices` JSON schema)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
     - [ ] Manual testing (Open Global Settings in mockup and verify real system microphones appear in the dropdowns)
 
 ---
@@ -242,40 +242,40 @@ Detailed Markdown Specifications:
 ## MILESTONE 06: Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor Playback
 
 ### Task 6-001: Lock-Free SPSC Ring Buffer (`src/audio/ring_buffer.py`)
-- [ ] Implement pre-allocated `float32` circular ring buffer with non-blocking `write()` and `read()` and overrun/underrun counters
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Wrap-around, full buffer overrun, empty buffer zero-fill underrun, multithreaded stress test)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+- [x] Implement pre-allocated `float32` circular ring buffer with non-blocking `write()` and `read_into()` and overrun/underrun counters
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Wrap-around, full buffer overrun, empty buffer zero-fill underrun, multithreaded stress test)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
 
 ### Task 6-002: Streaming Resampler & Format Adapter (`src/dsp/resampler.py`)
-- [ ] Convert hardware `int16`/`int24` buffers to `float32` and resample $16\text{ kHz} / 44.1\text{ kHz} \leftrightarrow 48\text{ kHz}$ with stateful filter continuity across chunk boundaries
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Sine wave continuity across chunks, zero `NaN`/`Inf` check)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+- [x] Convert hardware `int16`/`int24` buffers to `float32` and resample $16\text{ kHz} / 44.1\text{ kHz} \leftrightarrow 48\text{ kHz}$ with stateful filter continuity across chunk boundaries
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Sine wave continuity across chunks, zero `NaN`/`Inf` check)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
 
 ### Task 6-003: Real-Time Audio Engine & In-Browser Web Audio Monitor Stream (`src/audio/engine.py`, `src/api/audio_stream.py`, `design/mockup/mockup.js`)
-- [ ] Implement `AudioEngineService` streaming Mic Input $\rightarrow$ Input Ring Buffer $\rightarrow$ DSP Worker $\rightarrow$ **`BrowserAudioStreamService` (`GET /api/audio/monitor/stream`, f32le PCM)** played inside the browser page via Web Audio API (`BrowserAudioMonitorPlayer` $\rightarrow$ active OS output device when Monitoring is enabled; auto-suppressed when recording; Virtual Cable output optional), and bind `PUT /api/global` (Mic device, Monitoring toggle, Buffer Size `64`/`128`/`256`) to cleanly reconfigure the live audio stream
+- [x] Implement `AudioEngineService` streaming Mic Input $\rightarrow$ Input Ring Buffer $\rightarrow$ DSP Worker $\rightarrow$ **`BrowserAudioStreamService` (`GET /api/audio/monitor/stream`, f32le PCM)** played inside the browser page via Web Audio API (`BrowserAudioMonitorPlayer` $\rightarrow$ active OS output device when Monitoring is enabled; auto-suppressed when recording), and bind `PUT /api/global` (Mic device, Monitoring toggle, Buffer Size `64`/`128`/`256`) to cleanly reconfigure the live audio stream
   - [x] Plan ([`docs/plans/phase2_plan.html#m06-engine/overview`](./docs/plans/phase2_plan.html))
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Mock stream start/stop/restart lifecycle, rollback on error, `f32le` PCM chunk framing & recording-mute interlock)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Mock stream start/stop/restart lifecycle, rollback on error, `f32le` PCM chunk framing & recording-mute interlock)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
     - [ ] Manual testing (Select mic, click Enable Monitoring in browser, verify live audio plays through your OS output device; switch `64`/`128`/`256` cleanly)
 
 ---
@@ -283,63 +283,63 @@ Detailed Markdown Specifications:
 ## MILESTONE 07: Live Telemetry Collector & Browser Meter Integration
 
 ### Task 7-001: Per-Node Nanosecond Telemetry Collector (`src/visualizer/telemetry.py`)
-- [ ] Measure per-node execution time (`time.perf_counter_ns()`), total pipeline time, buffer deadline headroom, and Input/Output Peak & RMS dBFS levels, publishing via a non-blocking SPSC telemetry queue to `TelemetryStreamService`
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Timing accuracy, dBFS ballistic decay math, drop-oldest queue behavior)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-    - [ ] Manual testing (Speak into mic and watch live dBFS levels and per-node CPU/latency telemetry update in the browser mockup)
+- [x] Measure per-node execution time (`time.perf_counter_ns()`), total pipeline time, buffer deadline headroom, and Input/Output Peak & RMS dBFS levels, publishing via a non-blocking SPSC telemetry queue to `GET /api/telemetry/snapshot`
+  - [x] Plan
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Timing accuracy, dBFS ballistic decay math, drop-oldest queue behavior)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [ ] Manual testing (Speak into mic and watch live dBFS levels and DSP latency telemetry update in the browser mockup)
 
 ---
 
 ## MILESTONE 08: Topological DAG Controller, Click-to-Audition & Dual-Track A/B Filter Review Recorder
 
 ### Task 8-001: Directed Acyclic Graph (DAG) Controller (`src/dsp/graph.py`)
-- [ ] Implement `AudioGraph` managing nodes and directed edges synced from the mockup canvas (`customEdges`), cycle detection, and Kahn's algorithm topological sort
+- [x] Implement `AudioGraphService` managing nodes and directed edges synced from the mockup canvas (`graphEdges`), cycle detection, and Kahn's algorithm topological sort
   - [x] Plan ([`docs/plans/phase2_plan.html#m08-dag/overview`](./docs/plans/phase2_plan.html))
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Linear chain sort, rewired node order, cycle rejection, disconnected branch handling)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Linear chain sort, rewired node order, cycle rejection, disconnected branch handling)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
     - [ ] Manual testing (Disconnect and rewire nodes on the browser canvas and verify the Python execution order updates immediately)
 
 ### Task 8-002: Interactive Audition & Solo Routing Engine (`src/dsp/pipeline.py`)
-- [ ] Route monitor audio dynamically based on mockup node selection (played via browser Web Audio monitor stream, with Virtual Cable output remaining on Master), applying a $5\text{ ms}$ cosine crossfade on transitions:
+- [x] Route monitor audio dynamically based on mockup node selection (played via browser Web Audio monitor stream, with Master buffer remaining intact), applying a $5\text{ ms}$ cosine crossfade on transitions:
   - Click `Input` node $\rightarrow$ Raw Mic Monitor
   - Click `Output` node $\rightarrow$ Complete Graph Output
   - Click single effect node $\rightarrow$ Raw Input + ONLY that selected node applied
   - Shift-click multiple nodes $\rightarrow$ Raw Input + selected nodes applied in topological graph order
   - [x] Plan ([`docs/plans/phase2_plan.html#m08-dag/overview`](./docs/plans/phase2_plan.html))
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Verify all 4 selection states execute the exact expected node list and apply click-free $5\text{ ms}$ crossfades)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Verify all 4 selection states execute the exact expected node list and apply click-free $5\text{ ms}$ crossfades)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
     - [ ] Manual testing (Click and Shift-click nodes in the browser mockup while speaking and verify instant, click-free solo auditioning)
 
 ### Task 8-003: Dual-Track A/B Recorder & Side-by-Side Filter Review Page (`src/audio/recorder.py`, `design/mockup/review.html`, `design/mockup/review.js`)
-- [ ] Implement `DualTrackRecorderService` (with lock-free dual SPSC rings and non-RT WAV writer) that automatically suppresses live browser monitoring when recording and captures sample-aligned **Raw Microphone Input** (`<id>_raw.wav`) + **Selected Monitor / Filter Output** (`<id>_processed.wav`) + parameter/audition manifest (`<id>_meta.json`), exposed via REST (`POST /api/recordings/start|stop`, `GET /api/recordings`, `GET /api/recordings/<id>/audio/<track>`, `DELETE /api/recordings/<id>`) and presented side by side on `design/mockup/review.html` with synchronized waveforms, instant A/B gain-ramped playback toggle, and Peak/RMS deltas
+- [x] Implement `DualTrackRecorderService` (with lock-free dual SPSC rings and non-RT WAV writer) that automatically suppresses live browser monitoring when recording and captures sample-aligned **Raw Microphone Input** (`<id>_raw.wav`) + **Selected Monitor / Filter Output** (`<id>_processed.wav`) + parameter/audition manifest (`<id>_meta.json`), exposed via REST (`POST /api/recordings/start|stop`, `GET /api/recordings`, `GET /api/recordings/<id>/audio/<track>`, `DELETE /api/recordings/<id>`) and presented side by side on `design/mockup/review.html` with synchronized waveforms, instant A/B gain-ramped playback toggle, and Peak/RMS deltas
   - [x] Plan ([`docs/plans/phase2_plan.html#m08-recorder/overview`](./docs/plans/phase2_plan.html))
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Exact sample-count alignment, dB delta accuracy, monitor-mute interlock during recording, path traversal rejection on recording IDs)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Exact sample-count alignment, dB delta accuracy, monitor-mute interlock during recording, path traversal rejection on recording IDs)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
     - [ ] Manual testing (Select an individual filter, click Record to capture Raw + Filtered without live monitor playback, open `review.html`, inspect side-by-side waveforms & A/B toggle)
 
 ---

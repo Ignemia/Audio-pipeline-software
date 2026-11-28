@@ -1,10 +1,16 @@
-"""Embedded HTTP API server and static mockup GUI host for ResonantAudio."""
+"""Embedded HTTP API server, static mockup GUI host, and live browser PCM audio stream server."""
 
 from enum import Enum
 import http.server
+import json
 from pathlib import Path
 import threading
+import time
 from typing import ClassVar
+
+from src.api.audio_stream import AudioStreamConstants, BrowserAudioStreamService
+from src.api.controllers import RecordingController
+from src.api.routes import ApiRouteConstants, ApiRouter, HttpMethod
 from src.dsp.base import ServiceResult, StatusCode
 
 
@@ -29,9 +35,11 @@ class HttpServerConstants:
     MOCKUP_REL_DIR: str = "design/mockup"
     DEFAULT_INDEX_FILE: str = "index.html"
     HTTP_OK: int = 200
+    HTTP_BAD_REQUEST: int = 400
     HTTP_NOT_FOUND: int = 404
     HTTP_METHOD_NOT_ALLOWED: int = 405
     HTTP_INTERNAL_ERROR: int = 500
+    HEADER_CONTENT_LENGTH: str = "Content-Length"
 
 
 class MimeTypeCatalog:
@@ -49,6 +57,7 @@ class MimeTypeCatalog:
         ".jpeg": "image/jpeg",
         ".ico": "image/x-icon",
         ".wasm": "application/wasm",
+        ".wav": "audio/wav",
     }
     DEFAULT_MIME: str = "application/octet-stream"
 
@@ -77,7 +86,6 @@ class StaticAssetService:
         rel_path = clean_path.lstrip("/\\")
         candidate = (self._root_dir / rel_path).resolve()
 
-        # Security check: Ensure candidate path resides within root_dir and is a file
         try:
             if candidate.is_relative_to(self._root_dir) and candidate.is_file():
                 return candidate
@@ -103,13 +111,133 @@ class StaticAssetService:
 
 
 class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
-    """HTTP request handler routing requests to static files and REST endpoints."""
+    """HTTP request handler routing requests to static files, REST endpoints, and live PCM stream."""
 
-    # Bound by HttpControlServerService before server activation
+    protocol_version = "HTTP/1.1"
+
     static_service: ClassVar[StaticAssetService | None] = None
+    api_router: ClassVar[ApiRouter | None] = None
+    browser_audio_stream: ClassVar[BrowserAudioStreamService | None] = None
+    recording_controller: ClassVar[RecordingController | None] = None
+    shutdown_flag: ClassVar[threading.Event | None] = None
+
+    def _read_request_body(self) -> bytes:
+        """Read bounded request body bytes based on Content-Length header."""
+        raw_len = self.headers.get(HttpServerConstants.HEADER_CONTENT_LENGTH, "0")
+        try:
+            content_length = max(0, int(raw_len))
+        except ValueError:
+            content_length = 0
+        if content_length == 0:
+            return b""
+        capped = min(content_length, ApiRouteConstants.MAX_BODY_BYTES + 1)
+        return self.rfile.read(capped)
+
+    def _handle_api_dispatch(self, method: HttpMethod) -> bool:
+        """Dispatch /api/* request through ApiRouter and emit JSON response."""
+        if self.api_router is None:
+            return self.send_json_response(
+                HttpServerConstants.HTTP_NOT_FOUND,
+                ServiceResult.err("API router not initialized", StatusCode.ERROR).to_dict(),
+            )
+        body = self._read_request_body()
+        status_code, payload = self.api_router.dispatch(method, self.path, body)
+        return self.send_json_response(status_code=status_code, payload=payload)
+
+    def _stream_browser_monitor_pcm(self) -> bool:
+        """Stream live f32le PCM chunks over HTTP chunked transfer to browser Web Audio API."""
+        stream_svc = self.browser_audio_stream
+        if stream_svc is None:
+            return self.send_json_response(
+                HttpServerConstants.HTTP_NOT_FOUND,
+                ServiceResult.err("Browser monitor audio stream unavailable").to_dict(),
+            )
+
+        self.send_response(HttpServerConstants.HTTP_OK)
+        self.send_header("Content-Type", AudioStreamConstants.CONTENT_TYPE_PCM)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Connection", "close")
+        for header_k, header_v in stream_svc.get_stream_headers().items():
+            self.send_header(header_k, header_v)
+        self.end_headers()
+        self.close_connection = True
+
+        stream_svc.register_client()
+        try:
+            while self.shutdown_flag is None or not self.shutdown_flag.is_set():
+                if not stream_svc.has_chunk_ready():
+                    time.sleep(AudioStreamConstants.IDLE_POLL_SECONDS)
+                    continue
+                pcm_bytes = stream_svc.read_pcm_chunk()
+                chunk_hdr = f"{len(pcm_bytes):X}\r\n".encode("ascii")
+                self.wfile.write(chunk_hdr + pcm_bytes + b"\r\n")
+                self.wfile.flush()
+                if stream_svc.is_muted_for_recording():
+                    time.sleep(
+                        float(stream_svc.get_chunk_frames()) / float(stream_svc.get_sample_rate())
+                    )
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            return True
+        finally:
+            stream_svc.unregister_client()
+        return True
+
+    def _serve_recording_wav(self, clean_path: str) -> bool:
+        """Serve GET /api/recordings/<rec_id>/audio/<track> as audio/wav with traversal guards."""
+        if self.recording_controller is None:
+            return self.send_json_response(
+                HttpServerConstants.HTTP_NOT_FOUND,
+                ServiceResult.err("Recording service unavailable").to_dict(),
+            )
+        prefix = ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX
+        segment = ApiRouteConstants.ROUTE_RECORDING_AUDIO_SEGMENT
+        remainder = clean_path[len(prefix) :]
+        parts = remainder.split(segment)
+        if len(parts) != 2:
+            return self.send_json_response(
+                HttpServerConstants.HTTP_NOT_FOUND,
+                ServiceResult.err("Invalid recording audio path").to_dict(),
+            )
+
+        rec_id, track_name = parts[0], parts[1]
+        res = self.recording_controller.resolve_audio_file(rec_id=rec_id, track_name=track_name)
+        wav_path = res.get_data()
+        if res.is_err() or wav_path is None:
+            return self.send_json_response(
+                HttpServerConstants.HTTP_NOT_FOUND,
+                res.to_dict(),
+            )
+        try:
+            wav_bytes = wav_path.read_bytes()
+        except OSError:
+            return self.send_json_response(
+                HttpServerConstants.HTTP_INTERNAL_ERROR,
+                ServiceResult.err("Failed to read WAV recording").to_dict(),
+            )
+        return self.send_bytes_response(
+            status_code=HttpServerConstants.HTTP_OK,
+            content_type=MimeTypeCatalog.MIME_MAP[".wav"],
+            data=wav_bytes,
+        )
 
     def do_GET(self) -> bool:
-        """Handle HTTP GET requests."""
+        """Handle HTTP GET requests across PCM audio stream, WAV recordings, REST API, and static GUI."""
+        clean_path = self.path.split("?")[0].split("#")[0].rstrip("/") or "/"
+
+        if clean_path == AudioStreamConstants.ROUTE_MONITOR_STREAM:
+            return self._stream_browser_monitor_pcm()
+
+        if (
+            clean_path.startswith(ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX)
+            and ApiRouteConstants.ROUTE_RECORDING_AUDIO_SEGMENT in clean_path
+        ):
+            return self._serve_recording_wav(clean_path)
+
+        if clean_path.startswith(ApiRouteConstants.API_PREFIX):
+            return self._handle_api_dispatch(HttpMethod.GET)
+
         if self.static_service is None:
             self.send_error(HttpServerConstants.HTTP_INTERNAL_ERROR, "Static service uninitialized")
             return False
@@ -130,6 +258,18 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             content_type=mime_type,
             data=content_bytes,
         )
+
+    def do_POST(self) -> bool:
+        """Handle HTTP POST REST requests."""
+        return self._handle_api_dispatch(HttpMethod.POST)
+
+    def do_PUT(self) -> bool:
+        """Handle HTTP PUT REST requests."""
+        return self._handle_api_dispatch(HttpMethod.PUT)
+
+    def do_DELETE(self) -> bool:
+        """Handle HTTP DELETE REST requests."""
+        return self._handle_api_dispatch(HttpMethod.DELETE)
 
     def do_HEAD(self) -> bool:
         """Handle HTTP HEAD requests."""
@@ -153,6 +293,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def do_OPTIONS(self) -> bool:
         """Handle CORS pre-flight requests."""
         self.send_response(HttpServerConstants.HTTP_OK)
+        self.send_header("Content-Length", "0")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
@@ -160,7 +301,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         return True
 
     def send_bytes_response(self, status_code: int, content_type: str, data: bytes) -> bool:
-        """Send a binary HTTP response with standard headers."""
+        """Send a binary HTTP response with standard CORS and no-cache headers."""
         self.send_response(status_code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
@@ -172,8 +313,6 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def send_json_response(self, status_code: int, payload: dict[str, object]) -> bool:
         """Send a JSON HTTP response."""
-        import json
-
         json_bytes = json.dumps(payload, indent=2).encode("utf-8")
         return self.send_bytes_response(
             status_code=status_code,
@@ -183,7 +322,6 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, format: str, *args: object) -> bool:
         """Custom logger suppressing verbose stdout socket logging."""
-        # Suppress standard BaseHTTPRequestHandler console noise
         return True
 
 
@@ -195,19 +333,25 @@ class HttpControlServerService:
         host: str = HttpServerConstants.DEFAULT_HOST,
         port: int = HttpServerConstants.DEFAULT_PORT,
         mockup_dir: Path | None = None,
+        api_router: ApiRouter | None = None,
+        browser_audio_stream: BrowserAudioStreamService | None = None,
+        recording_controller: RecordingController | None = None,
     ) -> None:
         self._host: str = host
         self._port: int = port
         self._status: HttpServerStatus = HttpServerStatus.NOT_INITIATED
 
         if mockup_dir is None:
-            # Resolve default repository root / design / mockup
             repo_root = Path(__file__).resolve().parent.parent.parent
             self._mockup_dir: Path = repo_root / HttpServerConstants.MOCKUP_REL_DIR
         else:
             self._mockup_dir = mockup_dir.resolve()
 
         self._static_service: StaticAssetService = StaticAssetService(root_dir=self._mockup_dir)
+        self._api_router: ApiRouter | None = api_router
+        self._browser_audio_stream: BrowserAudioStreamService | None = browser_audio_stream
+        self._recording_controller: RecordingController | None = recording_controller
+        self._shutdown_flag: threading.Event = threading.Event()
         self._server: http.server.ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -235,24 +379,41 @@ class HttpControlServerService:
         """Return static asset service."""
         return self._static_service
 
+    def _create_bound_handler_class(self) -> type[ResonantHttpRequestHandler]:
+        """Create an isolated handler subclass bound to this server instance's dependencies."""
+        static_svc = self._static_service
+        router = self._api_router
+        audio_stream = self._browser_audio_stream
+        rec_ctrl = self._recording_controller
+        shut_flag = self._shutdown_flag
+
+        class BoundResonantHandler(ResonantHttpRequestHandler):
+            """Instance-scoped HTTP request handler."""
+
+            static_service: ClassVar[StaticAssetService | None] = static_svc
+            api_router: ClassVar[ApiRouter | None] = router
+            browser_audio_stream: ClassVar[BrowserAudioStreamService | None] = audio_stream
+            recording_controller: ClassVar[RecordingController | None] = rec_ctrl
+            shutdown_flag: ClassVar[threading.Event | None] = shut_flag
+
+        return BoundResonantHandler
+
     def start(self) -> ServiceResult[bool]:
         """Bind port, configure handler, and launch server on a background daemon thread."""
         if self._status == HttpServerStatus.RUNNING:
             return ServiceResult.ok(True, "Server is already running")
 
         self._status = HttpServerStatus.STARTING
+        self._shutdown_flag.clear()
 
         try:
-            # Wire static service dependency into handler class
-            ResonantHttpRequestHandler.static_service = self._static_service
-
-            # Create ThreadingHTTPServer socket
+            handler_cls = self._create_bound_handler_class()
             self._server = http.server.ThreadingHTTPServer(
                 (self._host, self._port),
-                ResonantHttpRequestHandler,
+                handler_cls,
             )
+            self._server.daemon_threads = True
 
-            # Spawn daemon worker thread
             self._thread = threading.Thread(
                 target=self._server.serve_forever,
                 name=HttpServerConstants.SERVER_THREAD_NAME,
@@ -266,21 +427,22 @@ class HttpControlServerService:
                 f"HTTP Server successfully started at {self.get_server_url()} serving {self._mockup_dir}",
             )
 
-        except OSError as e:
+        except OSError as exc:
             self._status = HttpServerStatus.ERROR
             return ServiceResult.err(
-                f"Failed to start HTTP server on {self._host}:{self._port}: {e}",
+                f"Failed to start HTTP server on {self._host}:{self._port}: {exc}",
                 code=StatusCode.ERROR,
                 data=False,
             )
 
     def stop(self) -> ServiceResult[bool]:
-        """Gracefully shut down server, close sockets, and join worker thread."""
+        """Gracefully shut down server, abort active audio streams, close sockets, and join thread."""
         if self._server is None or self._status != HttpServerStatus.RUNNING:
             self._status = HttpServerStatus.STOPPED
             return ServiceResult.ok(True, "Server is not running")
 
         self._status = HttpServerStatus.STOPPING
+        self._shutdown_flag.set()
 
         try:
             self._server.shutdown()
@@ -294,10 +456,10 @@ class HttpControlServerService:
             self._status = HttpServerStatus.STOPPED
             return ServiceResult.ok(True, "HTTP Server successfully stopped")
 
-        except Exception as e:
+        except Exception as exc:
             self._status = HttpServerStatus.ERROR
             return ServiceResult.err(
-                f"Error during HTTP server shutdown: {e}",
+                f"Error during HTTP server shutdown: {exc}",
                 code=StatusCode.ERROR,
                 data=False,
             )

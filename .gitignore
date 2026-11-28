@@ -47,3 +47,7 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 .DS_Store
+
+# Audio test recordings
+recordings/
+debug.log

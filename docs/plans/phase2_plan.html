@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ResonantAudio — Phase 2 Plan (Hardware Audio I/O, Ring Buffers &amp; DAG)</title>
+  <title>ResonantAudio — Phase 2 As-Built Architecture (Hardware Audio I/O, Page Monitor &amp; A/B Review)</title>
   <link rel="stylesheet" href="./shared/deck.css" />
 </head>
-<body class="island-body" data-deck-id="phase2_plan" data-deck-title="Phase 2 Plan (M05–M08)">
+<body class="island-body" data-deck-id="phase2_plan" data-deck-title="Phase 2 As-Built (M05–M08)">
 
   <!-- QUIET CORNER CONTROLS -->
   <div class="corner-top-left">
@@ -46,13 +46,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 1: M05 / TASK 5-001 — DEVICE DISCOVERY                     -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m05-devices" data-code="M05 · 5-001" data-label="Device Discovery" data-icon="mic" data-status="review">
+    <section class="chunk-group" data-chunk-id="m05-devices" data-code="M05 · 5-001" data-label="Device Discovery" data-icon="mic" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P2-M05-DEV-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 05 · Task 5-001</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Hardware Audio Device Discovery</h1>
           <p class="view-lead">
@@ -92,7 +92,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/audio/devices.py</span>
-            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Device Discovery Class Graph</h1>
         </header>
@@ -195,8 +195,8 @@
                 "id": "device_ctrl",
                 "name": "DeviceController",
                 "stereotype": "controller",
-                "module": "src/audio/devices.py",
-                "srp": "HTTP REST adapter registering GET /api/devices to populate hardware microphone lists.",
+                "module": "src/api/controllers.py",
+                "srp": "HTTP REST adapter registering GET /api/devices and POST /api/devices/refresh.",
                 "rustEquivalent": "struct DeviceHttpController",
                 "x": 410, "y": 410,
                 "attributes": [
@@ -204,7 +204,8 @@
                 ],
                 "methods": [
                   "+ register_routes(router: ApiRouter) -> bool",
-                  "+ get_devices() -> ServiceResult[dict[str, object]]"
+                  "+ get_devices(params, payload) -> ServiceResult[dict[str, object]]",
+                  "+ refresh_devices(params, payload) -> ServiceResult[dict[str, object]]"
                 ]
               }
             ],
@@ -224,7 +225,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Algorithms &amp; Pseudocode</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">WASAPI Filtering &amp; Rate Probing Flow</h1>
           <p class="view-lead">Non-destructive enumeration guarantees we never open a live audio stream while discovering hardware capabilities.</p>
@@ -275,7 +276,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Data, Enums &amp; Constants</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Device Constants &amp; <code>GET /api/devices</code> Schema</h1>
         </header>
@@ -310,7 +311,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Decisions &amp; Technologies</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Why WASAPI-First &amp; Virtual Cable Deferred to Phase 5</h1>
         </header>
@@ -336,18 +337,18 @@
       <article class="lens-view" data-lens="verification" data-view-id="P2-M05-DEV-QA">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Verification Plan</span>
-            <span class="status-pill review">tests/test_audio/test_devices.py</span>
+            <span class="tag-pill">Verification Results · Verified</span>
+            <span class="status-pill done">3 / 3 Passed · tests/test_audio/test_devices.py</span>
           </div>
           <h1 class="view-title">Device Discovery Verification</h1>
         </header>
         <div class="airy-card accent-emerald">
-          <h3>Planned Automated &amp; Manual Checks</h3>
+          <h3>Verified Automated &amp; Manual Checks</h3>
           <ul class="airy-list">
-            <li><strong>Unit:</strong> Mock backend with mixed MME/WASAPI devices verifies WASAPI deduplication and default input resolution.</li>
-            <li><strong>Unit:</strong> Rate probing handles partial support (e.g. 16 kHz Bluetooth mic only) without throwing exceptions.</li>
-            <li><strong>Integration:</strong> <code>GET /api/devices</code> returns valid JSON envelope matching browser selectors.</li>
-            <li><strong>Manual:</strong> Open Global Settings in browser and confirm real host microphones populate cleanly.</li>
+            <li><strong>Passed (Unit):</strong> Mock backend with mixed MME/WASAPI devices verifies WASAPI deduplication, duplex classification, and default input resolution.</li>
+            <li><strong>Passed (Unit):</strong> Non-destructive rate probing handles partial/empty rate support with clean fallback to default hardware rate.</li>
+            <li><strong>Passed (Live HTTP):</strong> <code>GET /api/devices</code> &amp; <code>POST /api/devices/refresh</code> verified in <code>tests/test_api/test_phase2_api.py</code>.</li>
+            <li><strong>Ready for Browser Test:</strong> Open Global Settings (⚙️) at <code>http://127.0.0.1:8765/</code> to verify real host microphones populate <code>#cfg-mic</code>.</li>
           </ul>
         </div>
       </article>
@@ -356,13 +357,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 2: M06 / TASK 6-001 & 6-002 — RING BUFFER & RESAMPLER      -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m06-ringbuf" data-code="M06 · 6-001/02" data-label="RingBuf &amp; Resampler" data-icon="ring" data-status="review">
+    <section class="chunk-group" data-chunk-id="m06-ringbuf" data-code="M06 · 6-001/02" data-label="RingBuf &amp; Resampler" data-icon="ring" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P2-M06-RB-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 06 · Tasks 6-001 &amp; 6-002</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Lock-Free SPSC Ring Buffer &amp; Streaming Resampler</h1>
           <p class="view-lead">
@@ -402,7 +403,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · ring_buffer.py &amp; resampler.py</span>
-            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">SPSC Transport &amp; Resampler Class Graph</h1>
         </header>
@@ -614,12 +615,11 @@
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P2-M06-RB-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_ring_buffer.py &amp; test_resampler.py</span></div><h1 class="view-title">Transport &amp; Resampler Verification</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_ring_buffer.py &amp; test_resampler.py</span><span class="status-pill done">11 / 11 Passed</span></div><h1 class="view-title">Transport &amp; Resampler Verification</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong>Wrap-Around Fidelity:</strong> Push/pop across boundary index <code>4095 → 0</code> confirms bit-exact sample continuity.</li>
-            <li><strong>Stress Test:</strong> Concurrent 2-thread producer/consumer streams 1,000,000 sequential samples with zero corruption.</li>
-            <li><strong>Sine-Wave Seam Test:</strong> Resample continuous 1 kHz sine in 128-sample chunks (16→48 &amp; 44.1→48); verify zero boundary clicks and zero <code>NaN/Inf</code>.</li>
+            <li><strong>Passed (4 tests):</strong> Power-of-two rounding, wrap-around split-copy bit-exactness, overrun/underrun zero-fill, and 2-thread 256,000-sample SPSC stress integrity.</li>
+            <li><strong>Passed (7 tests):</strong> <code>int16</code>/<code>int24</code>/stereo normalization, <code>NaN/Inf</code> scrubbing, 48→48 identity bypass, 16→48 &amp; 44.1→48 streaming sine continuity with unity DC polyphase branch normalization.</li>
           </ul>
         </div>
       </article>
@@ -628,13 +628,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 4: M06 / TASK 6-003 — REAL-TIME ENGINE & BROWSER MONITOR   -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m06-engine" data-code="M06 · 6-003" data-label="Engine &amp; Page Audio" data-icon="wave" data-status="review">
+    <section class="chunk-group" data-chunk-id="m06-engine" data-code="M06 · 6-003" data-label="Engine &amp; Page Audio" data-icon="wave" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P2-M06-ENG-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 06 · Task 6-003</span>
-            <span class="status-pill review">Plan Review · Updated</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Real-Time Engine &amp; In-Browser Monitor Playback</h1>
           <p class="view-lead">
@@ -675,7 +675,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · engine.py &amp; audio_stream.py</span>
-            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Audio Engine &amp; Browser Monitor Stream Class Graph</h1>
         </header>
@@ -688,20 +688,21 @@
                 "name": "AudioEngineConfig",
                 "stereotype": "dto",
                 "module": "src/audio/engine.py",
-                "srp": "Immutable validated configuration (mic index, sample rate, buffer preset, monitor_target=BROWSER_PAGE).",
+                "srp": "Immutable validated configuration (mic index, internal/input sample rates, buffer preset, browser monitor target).",
                 "rustEquivalent": "struct AudioEngineConfig",
                 "x": 30, "y": 40,
                 "attributes": [
-                  "- _input_device_idx: int | None",
-                  "- _virtual_out_idx: int | None",
-                  "- _monitor_target: MonitorOutputTarget = BROWSER_PAGE",
+                  "- _input_device_index: int | None",
                   "- _sample_rate: int = 48000",
+                  "- _input_sample_rate: int = 48000",
                   "- _buffer_size: BufferSizePreset = BALANCED",
+                  "- _monitor_target: MonitorOutputTarget = BROWSER_PAGE",
                   "- _monitor_enabled: bool = False"
                 ],
                 "methods": [
                   "+ validate() -> ServiceResult[bool]",
                   "+ get_deadline_us() -> float",
+                  "+ with_monitoring(enabled: bool) -> AudioEngineConfig",
                   "+ to_dict() -> dict[str, object]"
                 ]
               },
@@ -772,15 +773,15 @@
                 "rustEquivalent": "egui / WebAudio Sink",
                 "x": 810, "y": 290,
                 "attributes": [
-                  "- _audioCtx: AudioContext (48000 Hz)",
-                  "- _abortCtrl: AbortController",
-                  "- _gainNode: GainNode",
-                  "- _isPlaying: bool"
+                  "- audioCtx: AudioContext (48000 Hz)",
+                  "- abortController: AbortController",
+                  "- gainNode: GainNode",
+                  "- active: bool"
                 ],
                 "methods": [
-                  "+ startMonitoring() -> Promise<bool>",
-                  "+ stopMonitoring() -> bool",
-                  "+ setVolume(linearGain: float) -> bool"
+                  "+ start(streamUrl: str) -> Promise<bool>",
+                  "+ stop() -> Promise<bool>",
+                  "+ isPlaying() -> bool"
                 ]
               },
               {
@@ -788,12 +789,11 @@
                 "name": "IAudioStreamFactory",
                 "stereotype": "abstract",
                 "module": "src/audio/engine.py",
-                "srp": "Abstract PortAudio input/output opener swappable with MockStreamFactory in pytest.",
+                "srp": "Abstract PortAudio input opener swappable with MockAudioStreamFactory in pytest.",
                 "rustEquivalent": "trait AudioStreamFactory",
                 "x": 410, "y": 430,
                 "methods": [
-                  "+ open_input_stream(idx, rate, block, cb) -> ServiceResult[IManagedAudioStream]",
-                  "+ open_output_stream(idx, rate, block, cb) -> ServiceResult[IManagedAudioStream]"
+                  "+ open_input_stream(idx, rate, block, cb) -> ServiceResult[IManagedAudioStream]"
                 ]
               }
             ],
@@ -902,12 +902,12 @@
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P2-M06-ENG-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_engine.py &amp; test_audio_stream.py</span></div><h1 class="view-title">Engine &amp; Browser Stream Verification</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_engine.py &amp; test_phase2_api.py</span><span class="status-pill done">5 / 5 Passed</span></div><h1 class="view-title">Engine &amp; Browser Stream Verification</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li>Verify <code>BrowserAudioStreamService</code> returns exact little-endian <code>float32</code> byte counts (<code>512 × 4 = 2048 B</code>) and emits silence when muted for recording.</li>
-            <li>Verify <code>AudioEngineService.reconfigure()</code> rolls back cleanly on hardware mic open failure.</li>
-            <li>Manual browser test: select mic, click <strong>Enable Monitoring</strong>, speak, and confirm audio plays cleanly through your browser's active output device.</li>
+            <li><strong>Passed:</strong> Live chunked HTTP <code>GET /api/audio/monitor/stream</code> streams exact little-endian <code>float32</code> bytes with <code>X-Audio-Sample-Rate: 48000</code> and <code>X-Audio-Format: f32le</code> headers, and outputs silence when muted for recording.</li>
+            <li><strong>Passed:</strong> <code>AudioEngineService.reconfigure()</code> cleanly switches 64/128/256 presets and rolls back to prior working config on mic open failure.</li>
+            <li><strong>Ready for Browser Test:</strong> Launch <code>python main.py -w 8765 -hl</code>, select mic in Settings, click <strong>🎧 Monitor: ON</strong>, and verify audio plays through your OS output device.</li>
           </ul>
         </div>
       </article>
@@ -916,13 +916,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 5: M07 / TASK 7-001 — LIVE TELEMETRY COLLECTOR             -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m07-telemetry" data-code="M07 · 7-001" data-label="Live Telemetry" data-icon="gauge" data-status="review">
+    <section class="chunk-group" data-chunk-id="m07-telemetry" data-code="M07 · 7-001" data-label="Live Telemetry" data-icon="gauge" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P2-M07-TEL-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 07 · Task 7-001</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Per-Node Nanosecond Telemetry Collector</h1>
           <p class="view-lead">
@@ -947,7 +947,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/visualizer/telemetry.py</span>
-            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Telemetry Collector Class Graph</h1>
         </header>
@@ -1098,12 +1098,12 @@
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P2-M07-TEL-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_visualizer/test_telemetry.py</span></div><h1 class="view-title">Telemetry Verification</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_visualizer/test_telemetry.py</span><span class="status-pill done">5 / 5 Passed</span></div><h1 class="view-title">Telemetry Verification</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li>Full-scale sine verifies <code>Peak ≈ 0.0 dBFS</code> and <code>RMS ≈ -3.01 dBFS</code>; silence yields <code>-120.0 dBFS</code> without <code>NaN</code>.</li>
-            <li>Decay test confirms exact <code>60 dB/s</code> falloff over simulated 0.5 s silence.</li>
-            <li>Pushing 100 packets into capacity-32 queue retains latest 32 and increments <code>dropped_count == 68</code>.</li>
+            <li><strong>Passed:</strong> Full-scale &amp; half-scale sine verify <code>Peak ≈ 0.0 / -6.02 dBFS</code> and <code>RMS ≈ -3.01 / -9.03 dBFS</code>; silence yields <code>-120.0 dBFS</code> with zero <code>NaN</code>.</li>
+            <li><strong>Passed:</strong> Decay ballistics verified at exact <code>60 dB/s</code> slope over simulated 0.5 s silence.</li>
+            <li><strong>Passed:</strong> Drop-oldest queue retains latest packets and increments dropped counter; <code>GET /api/telemetry/snapshot</code> wired to live top-bar telemetry pill.</li>
           </ul>
         </div>
       </article>
@@ -1112,13 +1112,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 6: M08 / TASK 8-001 & 8-002 — DAG & CLICK-TO-AUDITION      -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m08-dag" data-code="M08 · 8-001/02" data-label="DAG &amp; Audition" data-icon="graph" data-status="review">
+    <section class="chunk-group" data-chunk-id="m08-dag" data-code="M08 · 8-001/02" data-label="DAG &amp; Audition" data-icon="graph" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P2-M08-DAG-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 08 · Tasks 8-001 &amp; 8-002</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Topological DAG Controller &amp; Click-to-Audition</h1>
           <p class="view-lead">
@@ -1157,7 +1157,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · graph.py &amp; pipeline.py</span>
-            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">DAG Topology &amp; Audition Pipeline Class Graph</h1>
         </header>
@@ -1393,13 +1393,12 @@
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P2-M08-DAG-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_graph.py &amp; test_pipeline.py</span></div><h1 class="view-title">DAG &amp; Audition Verification</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_graph.py &amp; test_pipeline.py</span><span class="status-pill done">7 / 7 Passed</span></div><h1 class="view-title">DAG &amp; Audition Verification</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li>Rewired linear chains execute in exact Kahn topological order; feedback cycles roll back without altering active plan.</li>
-            <li>Orphan disconnected nodes are pruned cleanly (0 CPU cost); broken <code>input → output</code> outputs clean silence.</li>
-            <li>All 4 audition modes assert exact node subsets while verifying Master Virtual Cable remains 100% unchanged.</li>
-            <li>Crossfade transition test verifies bounded sample-to-sample derivative (zero click impulse).</li>
+            <li><strong>Passed:</strong> Rewired linear chains &amp; 2-input ANC fan-in compile in exact Kahn topological order; self-loops and feedback cycles roll back cleanly (HTTP 400).</li>
+            <li><strong>Passed:</strong> Orphan disconnected nodes are pruned cleanly; broken <code>input → output</code> emits silence.</li>
+            <li><strong>Passed:</strong> All 4 audition modes assert exact node subsets while Master buffer remains unchanged, and 240-sample raised-cosine crossfade spans 128-sample blocks with bounded derivative (zero click).</li>
           </ul>
         </div>
       </article>
@@ -1408,13 +1407,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 7: M08 / TASK 8-003 — DUAL-TRACK A/B FILTER RECORDER       -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m08-recorder" data-code="M08 · 8-003" data-label="A/B Filter Recorder" data-icon="record" data-status="review">
+    <section class="chunk-group" data-chunk-id="m08-recorder" data-code="M08 · 8-003" data-label="A/B Filter Recorder" data-icon="record" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P2-M08-REC-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 08 · Task 8-003 (NEW)</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Dual-Track A/B Recorder &amp; Filter Review Page</h1>
           <p class="view-lead">
@@ -1455,7 +1454,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/audio/recorder.py &amp; review.js</span>
-            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Dual-Track A/B Recorder &amp; Review UI Class Graph</h1>
         </header>
@@ -1546,10 +1545,11 @@
                 "x": 820, "y": 240,
                 "methods": [
                   "+ register_routes(router: ApiRouter) -> bool",
-                  "+ start_recording(payload) -> ServiceResult[dict]",
-                  "+ stop_recording() -> ServiceResult[dict]",
-                  "+ list_recordings() -> ServiceResult[dict]",
-                  "+ get_track_audio(rec_id: str, track: str) -> ServiceResult[Path]"
+                  "+ start_recording(params, payload) -> ServiceResult[dict]",
+                  "+ stop_recording(params, payload) -> ServiceResult[dict]",
+                  "+ list_recordings(params, payload) -> ServiceResult[dict]",
+                  "+ delete_recording(params, payload) -> ServiceResult[dict]",
+                  "+ resolve_audio_file(rec_id: str, track: str) -> ServiceResult[Path]"
                 ]
               },
               {
@@ -1561,16 +1561,17 @@
                 "rustEquivalent": "egui A/B Waveform Reviewer",
                 "x": 420, "y": 430,
                 "attributes": [
-                  "- _audioCtx: AudioContext",
-                  "- _rawBuffer / _procBuffer: AudioBuffer",
-                  "- _activeTrack: 'raw' | 'processed'",
-                  "- _playOffsetSec: float"
+                  "- audioCtx: AudioContext",
+                  "- rawBuffer / procBuffer: AudioBuffer",
+                  "- activeTrack: 'A' | 'B'",
+                  "- offsetSec: float | isLooping: bool"
                 ],
                 "methods": [
-                  "+ loadRecording(recId: str) -> Promise<bool>",
-                  "+ togglePlayPause() -> bool",
-                  "+ switchTrack(track: str) -> bool",
-                  "+ renderSideBySideWaveforms() -> bool"
+                  "+ refreshTakes(preferredId) -> Promise<bool>",
+                  "+ selectTake(take) -> Promise<bool>",
+                  "+ togglePlay() -> bool",
+                  "+ setActiveTrack(track: str) -> bool",
+                  "+ seekTo(targetSec: float) -> bool"
                 ]
               }
             ],
@@ -1679,13 +1680,13 @@ METHOD switchTrack(track: str) -> bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P2-M08-REC-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_audio/test_recorder.py</span></div><h1 class="view-title">Dual-Track Recorder Verification</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_recorder.py &amp; test_phase2_api.py</span><span class="status-pill done">5 / 5 Passed</span></div><h1 class="view-title">Dual-Track Recorder Verification</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong>Sample Alignment:</strong> Push 48,000 samples (raw sine + 0.5× processed sine); verify both WAV files have identical frame count <code>48,000</code> and exact <code>-6.02 dB</code> delta.</li>
-            <li><strong>Monitor Mute Interlock:</strong> Verify starting recording sets <code>BrowserAudioStreamService.is_muted_for_recording() == True</code> and stopping releases cleanly.</li>
-            <li><strong>Security Guard:</strong> Verify <code>GET /api/recordings/../../secret/audio/raw</code> is rejected with <code>404</code>.</li>
-            <li><strong>Manual Review Page:</strong> Record a soloed node clip, open <code>review.html</code>, verify side-by-side waveforms &amp; seamless A/B toggle.</li>
+            <li><strong>Passed (Sample Alignment):</strong> Synchronized WAV pair verified with identical frame counts, valid 48 kHz mono 16-bit RIFF headers, and exact <code>-6.02 dB</code> RMS delta on 0.5× processed signal.</li>
+            <li><strong>Passed (Monitor Mute Interlock):</strong> <code>POST /api/recordings/start</code> sets <code>is_muted_for_recording() == True</code> and <code>/stop</code> releases cleanly.</li>
+            <li><strong>Passed (Security &amp; Static):</strong> Path traversal IDs rejected (<code>400</code>/<code>404</code>), <code>DELETE</code> removes files cleanly, and <code>GET /review.html</code> &amp; <code>/review.js</code> verified HTTP <code>200</code>.</li>
+            <li><strong>Ready for Browser Test:</strong> Click <strong>⏺ Rec A/B</strong> on any filter, stop recording, and click the toast link to compare Track A vs. Track B side by side on <code>/review.html</code>.</li>
           </ul>
         </div>
       </article>

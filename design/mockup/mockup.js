@@ -763,16 +763,16 @@ function updateDimensionDisplays(w, h) {
  * 1. Node Graph Topology, Free 2D Drag-and-Drop & Custom Rewiring
  * ========================================================================= */
 const defaultNodePositions = {
-  'node-input':      { x: 50,  y: 70 },
-  'node-anc-input':  { x: 50,  y: 240 },
+  'node-input': { x: 50, y: 70 },
+  'node-anc-input': { x: 50, y: 240 },
   'node-anc-filter': { x: 280, y: 155 },
-  'node-gate':       { x: 280, y: 70 },
-  'node-denoise':    { x: 510, y: 70 },
-  'node-hpf':        { x: 740, y: 70 },
-  'node-comp':       { x: 50,  y: 380 },
-  'node-eq':         { x: 280, y: 380 },
-  'node-limiter':    { x: 510, y: 380 },
-  'node-output':     { x: 740, y: 380 }
+  'node-gate': { x: 280, y: 70 },
+  'node-denoise': { x: 510, y: 70 },
+  'node-hpf': { x: 740, y: 70 },
+  'node-comp': { x: 50, y: 380 },
+  'node-eq': { x: 280, y: 380 },
+  'node-limiter': { x: 510, y: 380 },
+  'node-output': { x: 740, y: 380 }
 };
 
 let nodePositions = {};
@@ -887,6 +887,7 @@ let graphEdges = [
 
 function connectNodes(fromNode, fromPin, toNode, toPin) {
   if (fromNode === toNode) return false;
+  const previousEdges = graphEdges.map(e => ({ ...e }));
   // An input pin can only receive one connection
   graphEdges = graphEdges.filter(e => !(e.toNode === toNode && e.toPin === toPin));
   // Disallow duplicate exact edge
@@ -905,12 +906,15 @@ function connectNodes(fromNode, fromPin, toNode, toPin) {
   });
 
   drawWires();
+  if (window.phase2Bridge) window.phase2Bridge.syncGraphEdges(graphEdges, previousEdges);
   return true;
 }
 
 function removeEdge(edgeId) {
+  const previousEdges = graphEdges.map(e => ({ ...e }));
   graphEdges = graphEdges.filter(e => e.id !== edgeId);
   drawWires();
+  if (window.phase2Bridge) window.phase2Bridge.syncGraphEdges(graphEdges, previousEdges);
 }
 
 function autoArrangeNodes() {
@@ -944,6 +948,7 @@ function resetDefaultWiring() {
     graphEdges.push({ id: 'e-anc-out', fromNode: 'node-anc-filter', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' });
   }
   drawWires();
+  if (window.phase2Bridge) window.phase2Bridge.syncGraphEdges(graphEdges, null);
 }
 
 function addNode(type) {
@@ -973,6 +978,7 @@ function addNode(type) {
   updateContainerLayout();
   renderDropupMenu();
   setTimeout(drawWires, 20);
+  if (window.phase2Bridge) window.phase2Bridge.syncGraphEdges(graphEdges, null);
 }
 
 function removeNode(type) {
@@ -1000,6 +1006,7 @@ function removeNode(type) {
   updateContainerLayout();
   renderDropupMenu();
   setTimeout(drawWires, 20);
+  if (window.phase2Bridge) window.phase2Bridge.syncGraphEdges(graphEdges, null);
 }
 
 function toggleNode(type) {
@@ -1069,8 +1076,8 @@ function onClickConnectMove(e) {
 
   const pEl = activeConnectingPin.pinEl;
   const fromSide = pEl.classList.contains('pin-dock-bottom') ? DockSide.BOTTOM :
-                   (pEl.classList.contains('pin-dock-top') ? DockSide.TOP :
-                   (pEl.classList.contains('pin-dock-left') ? DockSide.LEFT : DockSide.RIGHT));
+    (pEl.classList.contains('pin-dock-top') ? DockSide.TOP :
+      (pEl.classList.contains('pin-dock-left') ? DockSide.LEFT : DockSide.RIGHT));
   const pRect = pEl.getBoundingClientRect();
 
   tempWireCoord = {
@@ -1157,8 +1164,8 @@ function initPinWiring() {
 
         const pEl = activeWireDrag.pinEl;
         const fromSide = pEl.classList.contains('pin-dock-bottom') ? DockSide.BOTTOM :
-                         (pEl.classList.contains('pin-dock-top') ? DockSide.TOP :
-                         (pEl.classList.contains('pin-dock-left') ? DockSide.LEFT : DockSide.RIGHT));
+          (pEl.classList.contains('pin-dock-top') ? DockSide.TOP :
+            (pEl.classList.contains('pin-dock-left') ? DockSide.LEFT : DockSide.RIGHT));
         const pRect = pEl.getBoundingClientRect();
 
         tempWireCoord = {
@@ -1280,8 +1287,8 @@ function renderDropupMenu() {
           </div>
           <div class="dropup-item-desc">
             ${hasAncIn
-              ? 'Subtracts ambient room noise from main vocal stream using adaptive phase alignment.'
-              : '🔒 <em>Locked: Requires ANC Mic Input first as reference stream.</em>'}
+      ? 'Subtracts ambient room noise from main vocal stream using adaptive phase alignment.'
+      : '🔒 <em>Locked: Requires ANC Mic Input first as reference stream.</em>'}
           </div>
         </div>
       </div>
@@ -1384,9 +1391,9 @@ function renderDropupMenu() {
  * Adaptive Multi-Edge Pin Docking & Cable Routing System
  * ========================================================================= */
 const DockSide = Object.freeze({
-  LEFT:   'left',
-  RIGHT:  'right',
-  TOP:    'top',
+  LEFT: 'left',
+  RIGHT: 'right',
+  TOP: 'top',
   BOTTOM: 'bottom'
 });
 
@@ -1841,11 +1848,19 @@ function renderNodePresetBar(type) {
 function openNodePopup(type) {
   if (justDraggedNode) return;
   if (activeConnectingPin) return;
+
+  // Shift-Click on processing nodes toggles multi-node audition without opening modal
+  if (window.event && window.event.shiftKey && window.phase2Bridge && type !== 'input' && type !== 'output') {
+    window.phase2Bridge.toggleMultiAudition(type);
+    return;
+  }
+
+  if (window.phase2Bridge) window.phase2Bridge.clearMultiAuditionVisuals();
   closeHelp();
   currentNodeType = type;
   activeSnapshot = JSON.parse(JSON.stringify(nodeStates[type]));
   tempState = JSON.parse(JSON.stringify(nodeStates[type]));
-  
+
   // Specific node remembers its own mode; falls back to global setting
   currentConfigMode = nodeStates[type].mode || globalState.appMode;
   tempState.mode = currentConfigMode;
@@ -1860,6 +1875,7 @@ function openNodePopup(type) {
   if (type === 'output') auditionPill.innerHTML = 'Monitoring: <span>Master Output</span>';
   else if (type === 'input') auditionPill.innerHTML = 'Monitoring: <span>Raw Mic (Unprocessed)</span>';
   else auditionPill.innerHTML = `Monitoring: <span>Solo (${nodeName})</span>`;
+  if (window.phase2Bridge) window.phase2Bridge.syncAudition([type]);
 
   document.getElementById('popup-node-title').textContent = `${nodeName} Settings`;
   updateBypassBtn(tempState.bypassed);
@@ -1906,13 +1922,15 @@ function applyNodePopup() {
 
   nodeStates[currentNodeType] = JSON.parse(JSON.stringify(tempState));
 
-  const nodeEl = document.getElementById(`node-${currentNodeType}`);
+  const domId = currentNodeType === 'anc_input' ? 'node-anc-input' : (currentNodeType === 'anc_filter' ? 'node-anc-filter' : `node-${currentNodeType}`);
+  const nodeEl = document.getElementById(domId);
   if (nodeEl) {
     if (tempState.bypassed) nodeEl.classList.add('bypassed');
     else nodeEl.classList.remove('bypassed');
     updateNodeCardStats(currentNodeType, tempState);
   }
 
+  if (window.phase2Bridge) window.phase2Bridge.syncNodeParams(currentNodeType, tempState);
   closeNodeModal();
 }
 
@@ -1929,7 +1947,10 @@ function closeNodeModal() {
   stopLimiterAnimation();
   document.getElementById('node-modal').classList.remove('open');
   document.querySelectorAll('.audio-node').forEach(n => n.classList.remove('selected'));
-  document.getElementById('audition-status').innerHTML = 'Monitoring: <span>Master Output</span>';
+  if (!window.phase2Bridge || !window.phase2Bridge.hasMultiAudition()) {
+    document.getElementById('audition-status').innerHTML = 'Monitoring: <span>Master Output</span>';
+    if (window.phase2Bridge) window.phase2Bridge.syncAudition(['output']);
+  }
   currentNodeType = null;
 }
 
@@ -2365,13 +2386,13 @@ function applyCompSimpleMacros(s) {
 
   // Threshold: deeper threshold catches whispers
   s.thresh = Math.round((-15 - (wb / 12) * 17) * 10) / 10;
-  
+
   // Ratio: higher ratio squashes yells
   s.ratio = Math.round((2.0 + (yt / 100) * 6.0) * 10) / 10;
-  
+
   // Attack: faster clamp on yells
   s.attack = Math.round((25 - (yt / 100) * 20) * 10) / 10;
-  
+
   // Makeup: lifts whispers up to uniform target volume
   const baseMakeup = (wb * 0.55) + ((yt / 100) * 2.5);
   s.makeup = Math.max(0, Math.min(24, Math.round((baseMakeup + tv) * 10) / 10));
@@ -3405,17 +3426,17 @@ function buildControlsHtml(type, s, mode) {
 
           <div class="eq-faders-row">
             ${freqs.map((f, i) => {
-              const g = s.gains[i] !== undefined ? s.gains[i] : 0;
-              const isLow = g <= -15;
-              const isHigh = g >= 15;
-              const isExtreme = isLow || isHigh;
-              const badgeClass = isLow ? 'badge-lp' : (isHigh ? 'badge-hp' : '');
-              const badgeText = isLow ? 'LP' : (isHigh ? 'HP' : '');
-              const sliderClass = `fader-slider-v ${isLow ? 'is-extreme-low' : (isHigh ? 'is-extreme-high' : '')}`;
-              const valClass = `fader-val-input ${isExtreme ? 'val-extreme' : ''}`;
-              const lblClass = `fader-lbl ${isExtreme ? 'lbl-extreme' : ''}`;
+        const g = s.gains[i] !== undefined ? s.gains[i] : 0;
+        const isLow = g <= -15;
+        const isHigh = g >= 15;
+        const isExtreme = isLow || isHigh;
+        const badgeClass = isLow ? 'badge-lp' : (isHigh ? 'badge-hp' : '');
+        const badgeText = isLow ? 'LP' : (isHigh ? 'HP' : '');
+        const sliderClass = `fader-slider-v ${isLow ? 'is-extreme-low' : (isHigh ? 'is-extreme-high' : '')}`;
+        const valClass = `fader-val-input ${isExtreme ? 'val-extreme' : ''}`;
+        const lblClass = `fader-lbl ${isExtreme ? 'lbl-extreme' : ''}`;
 
-              const freqElement = isAdvMode ? `
+        const freqElement = isAdvMode ? `
                 <input type="text" class="fader-freq-input ${isExtreme ? 'lbl-extreme' : ''}" value="${formatHz(f)}"
                   title="Advanced Mode: Click to type exact frequency in Hz or kHz (e.g. 80Hz, 1.2k)"
                   onfocus="onEqFreqFocus(this)"
@@ -3425,7 +3446,7 @@ function buildControlsHtml(type, s, mode) {
                 <span class="${lblClass}" title="${f} Hz">${formatHz(f)}</span>
               `;
 
-              return `
+        return `
                 <div class="fader-col">
                   <span class="fader-filter-badge ${badgeClass}" id="eq-badge-${i}">${badgeText}</span>
                   <input type="range" id="eq-slider-${i}" class="${sliderClass}" min="-15" max="15" step="0.1" value="${g}"
@@ -3438,7 +3459,7 @@ function buildControlsHtml(type, s, mode) {
                   ${freqElement}
                 </div>
               `;
-            }).join('')}
+      }).join('')}
           </div>
         </div>`;
 
@@ -3686,9 +3707,9 @@ function traceEqCurve(ctx, pts, curveType, w, zeroY) {
         const t2 = t * t;
         const t3 = t2 * t;
 
-        const b0 = (1 - 3*t + 3*t2 - t3) / 6;
-        const b1 = (4 - 6*t2 + 3*t3) / 6;
-        const b2 = (1 + 3*t + 3*t2 - 3*t3) / 6;
+        const b0 = (1 - 3 * t + 3 * t2 - t3) / 6;
+        const b1 = (4 - 6 * t2 + 3 * t3) / 6;
+        const b2 = (1 + 3 * t + 3 * t2 - 3 * t3) / 6;
         const b3 = t3 / 6;
 
         const x = b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x;
@@ -3824,9 +3845,9 @@ function getEqGainAtFreq(targetF, freqs, gains, curveType = 'bezier') {
 
     const t2 = t * t;
     const t3 = t2 * t;
-    const h00 = 2*t3 - 3*t2 + 1;
-    const h10 = t3 - 2*t2 + t;
-    const h01 = -2*t3 + 3*t2;
+    const h00 = 2 * t3 - 3 * t2 + 1;
+    const h10 = t3 - 2 * t2 + t;
+    const h01 = -2 * t3 + 3 * t2;
     const h11 = t3 - t2;
     return h00 * g1 + h10 * m1 + h01 * g2 + h11 * m2;
   }
@@ -4309,7 +4330,7 @@ function onEqCanvasPointerDown(e) {
   if (closestPt) {
     eqDraggedBandIndex = closestPt.originalIndex;
     eqHoveredBandIndex = closestPt.originalIndex;
-    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
 
     const isAdv = (currentConfigMode === 'adv');
     const canMoveH = isAdv && (tempState && tempState.lockHorizontal === false) && !e.shiftKey;
@@ -4381,7 +4402,7 @@ function onEqCanvasPointerMove(e) {
 function onEqCanvasPointerUp(e) {
   const canvas = document.getElementById('eq-canvas');
   if (canvas && canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
-    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) { }
   }
   eqDraggedBandIndex = -1;
   if (canvas) {
@@ -4542,7 +4563,10 @@ function applyGlobalPopup() {
   }
 
   // Commit device selections
-  globalState.mic = document.getElementById('cfg-mic').value;
+  const micEl = document.getElementById('cfg-mic');
+  const selectedOpt = micEl.options[micEl.selectedIndex];
+  const deviceIdxAttr = selectedOpt ? selectedOpt.getAttribute('data-device-index') : null;
+  globalState.mic = micEl.value;
   globalState.phones = document.getElementById('cfg-phones').value;
   globalState.buffer = document.getElementById('cfg-buffer').value;
 
@@ -4550,6 +4574,14 @@ function applyGlobalPopup() {
   updateTopBarModeDisplay();
   updateTopBarPresetDisplay();
   setHardwareTier(globalState.hardwareTier || 'high');
+
+  if (window.phase2Bridge) {
+    window.phase2Bridge.syncGlobalSettings({
+      mic: globalState.mic,
+      input_device_index: deviceIdxAttr !== null ? parseInt(deviceIdxAttr, 10) : null,
+      buffer: parseInt(globalState.buffer, 10)
+    });
+  }
 
   document.getElementById('global-modal').classList.remove('open');
 }
@@ -4559,3 +4591,589 @@ function cancelGlobalPopup() {
   tempGlobalOverarching = globalSnapshot ? globalSnapshot.activeOverarching : 'close_balanced';
   document.getElementById('global-modal').classList.remove('open');
 }
+
+/* =========================================================================
+ * 10. Phase 2 Live Backend Bridge & In-Browser Web Audio Monitor Player
+ * ========================================================================= */
+class BrowserAudioMonitorPlayer {
+  static SAMPLE_RATE = 48000;
+  static BYTES_PER_SAMPLE = 4;
+  static JITTER_CUSHION_SEC = 0.028;
+  static MAX_LAG_SEC = 0.14;
+
+  constructor() {
+    this.audioCtx = null;
+    this.gainNode = null;
+    this.abortController = null;
+    this.nextPlayTime = 0;
+    this.active = false;
+  }
+
+  isPlaying() {
+    return this.active;
+  }
+
+  async start(streamUrl = '/api/audio/monitor/stream') {
+    await this.stop();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this.audioCtx = new AudioCtx({ sampleRate: BrowserAudioMonitorPlayer.SAMPLE_RATE });
+    if (this.audioCtx.state === 'suspended') {
+      await this.audioCtx.resume();
+    }
+    this.gainNode = this.audioCtx.createGain();
+    this.gainNode.gain.value = 1.0;
+    this.gainNode.connect(this.audioCtx.destination);
+    this.nextPlayTime = this.audioCtx.currentTime + BrowserAudioMonitorPlayer.JITTER_CUSHION_SEC;
+
+    this.abortController = new AbortController();
+    this.active = true;
+    this._consumeStream(streamUrl, this.abortController.signal);
+    return true;
+  }
+
+  async _consumeStream(streamUrl, signal) {
+    let leftover = new Uint8Array(0);
+    try {
+      const response = await fetch(streamUrl, { signal, cache: 'no-store' });
+      if (!response.ok || !response.body) {
+        this.active = false;
+        return false;
+      }
+      const reader = response.body.getReader();
+      while (this.active) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+
+        let combined;
+        if (leftover.byteLength > 0) {
+          combined = new Uint8Array(leftover.byteLength + value.byteLength);
+          combined.set(leftover, 0);
+          combined.set(value, leftover.byteLength);
+        } else {
+          combined = value;
+        }
+
+        const usableBytes = combined.byteLength - (combined.byteLength % BrowserAudioMonitorPlayer.BYTES_PER_SAMPLE);
+        const remainderBytes = combined.byteLength - usableBytes;
+        leftover = remainderBytes > 0 ? combined.slice(usableBytes) : new Uint8Array(0);
+
+        if (usableBytes > 0) {
+          const sliceBuf = combined.slice(0, usableBytes).buffer;
+          const floatSamples = new Float32Array(sliceBuf);
+          this._scheduleChunk(floatSamples);
+        }
+      }
+    } catch (_err) {
+      // Expected AbortError when monitoring stops or recording begins
+    }
+    return true;
+  }
+
+  _scheduleChunk(floatSamples) {
+    if (!this.active || !this.audioCtx || !this.gainNode || floatSamples.length === 0) return false;
+    const buf = this.audioCtx.createBuffer(1, floatSamples.length, BrowserAudioMonitorPlayer.SAMPLE_RATE);
+    buf.getChannelData(0).set(floatSamples);
+
+    const src = this.audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(this.gainNode);
+
+    const now = this.audioCtx.currentTime;
+    if (this.nextPlayTime < now || this.nextPlayTime - now > BrowserAudioMonitorPlayer.MAX_LAG_SEC) {
+      this.nextPlayTime = now + BrowserAudioMonitorPlayer.JITTER_CUSHION_SEC;
+    }
+    src.start(this.nextPlayTime);
+    this.nextPlayTime += buf.duration;
+    return true;
+  }
+
+  async stop() {
+    this.active = false;
+    if (this.abortController) {
+      try { this.abortController.abort(); } catch (_err) { /* ignore */ }
+      this.abortController = null;
+    }
+    if (this.audioCtx) {
+      try { await this.audioCtx.close(); } catch (_err) { /* ignore */ }
+      this.audioCtx = null;
+      this.gainNode = null;
+    }
+    this.nextPlayTime = 0;
+    return true;
+  }
+}
+
+class Phase2WorkstationBridge {
+  static TELEMETRY_POLL_MS = 160;
+
+  constructor() {
+    this.online = false;
+    this.monitorEnabled = false;
+    this.wasMonitorBeforeRec = false;
+    this.isRecording = false;
+    this.recStartEpochMs = 0;
+    this.recTimerId = null;
+    this.telemetryTimerId = null;
+    this.toastTimerId = null;
+    this.multiAuditionIds = new Set();
+    this.player = new BrowserAudioMonitorPlayer();
+  }
+
+  async init() {
+    if (window.location.protocol === 'file:') {
+      this._setOfflineBadge('Mockup Mode');
+      return false;
+    }
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      if (!res.ok) throw new Error('Health check failed');
+      const health = await res.json();
+      if (!health || !health.success) throw new Error('Backend unhealthy');
+
+      this.online = true;
+      await Promise.all([
+        this.loadDevices(),
+        this.loadInitialState(),
+        this.refreshRecordingCount()
+      ]);
+      await this.syncGraphEdges(graphEdges, null);
+      this._startTelemetryPolling();
+      return true;
+    } catch (_err) {
+      this.online = false;
+      this._setOfflineBadge('Offline');
+      return false;
+    }
+  }
+
+  _setOfflineBadge(label) {
+    const dot = document.getElementById('live-backend-dot');
+    const txt = document.getElementById('live-telemetry-text');
+    if (dot) dot.className = 'live-dot dot-offline';
+    if (txt) txt.textContent = label;
+    return true;
+  }
+
+  showToast(htmlMessage, variant = '', durationMs = 3600) {
+    const el = document.getElementById('live-toast');
+    if (!el) return false;
+    el.innerHTML = htmlMessage;
+    el.className = 'live-toast visible' + (variant ? ` toast-${variant}` : '');
+    if (this.toastTimerId) clearTimeout(this.toastTimerId);
+    this.toastTimerId = setTimeout(() => {
+      el.classList.remove('visible');
+    }, durationMs);
+    return true;
+  }
+
+  async loadDevices() {
+    try {
+      const res = await fetch('/api/devices', { cache: 'no-store' });
+      const json = await res.json();
+      if (!json || !json.success || !json.data) return false;
+      const inputs = json.data.inputs || [];
+      const micSelect = document.getElementById('cfg-mic');
+      if (!micSelect || inputs.length === 0) return false;
+
+      micSelect.innerHTML = '';
+      for (const dev of inputs) {
+        const opt = document.createElement('option');
+        opt.value = dev.name;
+        opt.setAttribute('data-device-index', String(dev.index));
+        const devRates = Array.isArray(dev.rates) ? dev.rates : (Array.isArray(dev.supported_rates) ? dev.supported_rates : []);
+        const rates = devRates.length > 0
+          ? `${(devRates[0] / 1000).toFixed(devRates[0] % 1000 === 0 ? 0 : 1)} kHz`
+          : '48 kHz';
+        opt.textContent = `[${dev.host_api}] ${dev.name} (${rates})${dev.is_default ? ' ★' : ''}`;
+        if (dev.is_default) opt.selected = true;
+        micSelect.appendChild(opt);
+      }
+
+      const activeOpt = micSelect.options[micSelect.selectedIndex];
+      if (activeOpt) {
+        globalState.mic = activeOpt.value;
+        const devLabel = document.getElementById('stat-input-dev');
+        if (devLabel) {
+          const parts = activeOpt.value.split(' ');
+          devLabel.textContent = parts.slice(0, 2).join(' ');
+        }
+      }
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async loadInitialState() {
+    try {
+      const res = await fetch('/api/state', { cache: 'no-store' });
+      const json = await res.json();
+      if (!json || !json.success || !json.data) return false;
+      const cfg = json.data.engine_config || {};
+      if (cfg.buffer_size) {
+        globalState.buffer = String(cfg.buffer_size);
+        const bufEl = document.getElementById('cfg-buffer');
+        if (bufEl) bufEl.value = globalState.buffer;
+      }
+      this.isRecording = Boolean(json.data.is_recording);
+      this._updateTransportButtons();
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async refreshRecordingCount() {
+    try {
+      const res = await fetch('/api/recordings', { cache: 'no-store' });
+      const json = await res.json();
+      const count = json && json.data ? Number(json.data.count || 0) : 0;
+      const badge = document.getElementById('live-rec-count');
+      if (badge) badge.textContent = String(count);
+      return count;
+    } catch (_err) {
+      return 0;
+    }
+  }
+
+  async toggleMonitor() {
+    if (!this.online) {
+      this.showToast('Start the Python backend (<code>python main.py -w 8765 -hl</code>) for live browser monitoring.', 'error');
+      return false;
+    }
+    if (this.isRecording) {
+      this.showToast('Live monitoring is muted while Dual-Track A/B Recording is active. Stop recording first.', 'error');
+      return false;
+    }
+
+    const nextEnabled = !this.monitorEnabled;
+    try {
+      const res = await fetch('/api/monitor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: nextEnabled })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        this.showToast(`Monitor error: ${json.message || 'Unable to start audio device'}`, 'error');
+        return false;
+      }
+
+      this.monitorEnabled = nextEnabled;
+      if (nextEnabled) {
+        const streamUrl = (json.data && json.data.stream_url) || '/api/audio/monitor/stream';
+        await this.player.start(streamUrl);
+        this.showToast('🎧 Live browser monitoring active (48 kHz mono → active browser output)', 'success');
+      } else {
+        await this.player.stop();
+        this.showToast('Monitoring paused');
+      }
+      this._updateTransportButtons();
+      return true;
+    } catch (err) {
+      this.showToast(`Monitor connection failed: ${err.message}`, 'error');
+      return false;
+    }
+  }
+
+  async toggleRecord() {
+    if (!this.online) {
+      this.showToast('Start the Python backend to capture synchronized Raw + Filter WAV takes.', 'error');
+      return false;
+    }
+
+    if (!this.isRecording) {
+      this.wasMonitorBeforeRec = this.monitorEnabled;
+      if (this.player.isPlaying()) {
+        await this.player.stop();
+      }
+      try {
+        const res = await fetch('/api/recordings/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          this.showToast(`Recording error: ${json.message || 'Unable to start recording'}`, 'error');
+          return false;
+        }
+        this.isRecording = true;
+        this.recStartEpochMs = Date.now();
+        this._startRecTimer();
+        this._updateTransportButtons();
+        const label = (json.data && json.data.audition && json.data.audition.label) || 'Selected Monitor';
+        this.showToast(`⏺ Recording Raw Mic + ${label} (live monitoring muted)`, 'success');
+        return true;
+      } catch (err) {
+        this.showToast(`Recording failed: ${err.message}`, 'error');
+        return false;
+      }
+    }
+
+    // Stop active recording
+    try {
+      const res = await fetch('/api/recordings/stop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const json = await res.json();
+      this.isRecording = false;
+      this._stopRecTimer();
+      await this.refreshRecordingCount();
+
+      if (this.wasMonitorBeforeRec && this.monitorEnabled) {
+        await this.player.start('/api/audio/monitor/stream');
+      }
+      this._updateTransportButtons();
+
+      if (res.ok && json.success && json.data) {
+        const d = json.data;
+        const reviewHref = `/review.html?id=${encodeURIComponent(d.recording_id)}`;
+        this.showToast(
+          `✓ Saved ${d.audition_label} (${Number(d.duration_sec).toFixed(1)}s) — <a href="${reviewHref}" target="_blank">Open Side-by-Side A/B Review ↗</a>`,
+          'success',
+          6500
+        );
+        return true;
+      }
+      this.showToast(`Recording finalize warning: ${json.message || 'Unknown error'}`, 'error');
+      return false;
+    } catch (err) {
+      this.isRecording = false;
+      this._stopRecTimer();
+      this._updateTransportButtons();
+      this.showToast(`Stop recording failed: ${err.message}`, 'error');
+      return false;
+    }
+  }
+
+  _startRecTimer() {
+    this._stopRecTimer();
+    this.recTimerId = setInterval(() => {
+      const sec = Math.floor((Date.now() - this.recStartEpochMs) / 1000);
+      const mins = Math.floor(sec / 60);
+      const rem = sec % 60;
+      const lbl = document.getElementById('live-record-label');
+      if (lbl) lbl.textContent = `Stop ${mins}:${rem < 10 ? '0' : ''}${rem}`;
+    }, 250);
+    return true;
+  }
+
+  _stopRecTimer() {
+    if (this.recTimerId) {
+      clearInterval(this.recTimerId);
+      this.recTimerId = null;
+    }
+    return true;
+  }
+
+  _updateTransportButtons() {
+    const monBtn = document.getElementById('btn-live-monitor');
+    const monLbl = document.getElementById('live-monitor-label');
+    const recBtn = document.getElementById('btn-live-record');
+    const recLbl = document.getElementById('live-record-label');
+
+    if (monBtn && monLbl) {
+      if (this.isRecording) {
+        monBtn.className = 'live-pill-btn is-muted-note';
+        monLbl.textContent = 'MUTED (REC)';
+      } else if (this.monitorEnabled) {
+        monBtn.className = 'live-pill-btn is-active';
+        monLbl.textContent = 'ON';
+      } else {
+        monBtn.className = 'live-pill-btn';
+        monLbl.textContent = 'OFF';
+      }
+    }
+
+    if (recBtn && recLbl) {
+      recBtn.classList.toggle('is-recording', this.isRecording);
+      if (!this.isRecording) {
+        recLbl.textContent = 'Rec A/B';
+      }
+    }
+    return true;
+  }
+
+  async syncGlobalSettings(payload) {
+    if (!this.online) return false;
+    try {
+      const body = { buffer: payload.buffer, mic: payload.mic };
+      if (typeof payload.input_device_index === 'number' && !Number.isNaN(payload.input_device_index)) {
+        body.input_device_index = payload.input_device_index;
+      }
+      const res = await fetch('/api/global', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        this.showToast(`Audio config error: ${json.message}`, 'error');
+        return false;
+      }
+      this.showToast(`Audio engine configured (${payload.buffer} samples)`, 'success', 2400);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async syncGraphEdges(edges, previousEdges) {
+    if (!this.online) return false;
+    try {
+      const res = await fetch('/api/graph/edges', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ edges })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        if (Array.isArray(previousEdges)) {
+          graphEdges = previousEdges;
+          drawWires();
+        }
+        this.showToast(`Graph rejected: ${json.message || 'Cycle detected'}`, 'error');
+        return false;
+      }
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  hasMultiAudition() {
+    return this.multiAuditionIds.size > 0;
+  }
+
+  clearMultiAuditionVisuals() {
+    this.multiAuditionIds.clear();
+    document.querySelectorAll('.audio-node.multi-selected').forEach((n) => n.classList.remove('multi-selected'));
+    return true;
+  }
+
+  toggleMultiAudition(nodeType) {
+    if (this.multiAuditionIds.has(nodeType)) {
+      this.multiAuditionIds.delete(nodeType);
+    } else {
+      this.multiAuditionIds.add(nodeType);
+    }
+
+    document.querySelectorAll('.audio-node').forEach((n) => n.classList.remove('multi-selected'));
+    const names = [];
+    for (const nid of this.multiAuditionIds) {
+      const domId = nid === 'anc_input' ? 'node-anc-input' : (nid === 'anc_filter' ? 'node-anc-filter' : `node-${nid}`);
+      const el = document.getElementById(domId);
+      if (el) {
+        el.classList.add('multi-selected');
+        names.push(el.getAttribute('data-name') || nid);
+      }
+    }
+
+    const auditionPill = document.getElementById('audition-status');
+    if (this.multiAuditionIds.size === 0) {
+      if (auditionPill) auditionPill.innerHTML = 'Monitoring: <span>Master Output</span>';
+      this.syncAudition(['output']);
+    } else {
+      if (auditionPill) auditionPill.innerHTML = `Monitoring: <span>Multi (${names.join(' + ')})</span>`;
+      this.syncAudition(Array.from(this.multiAuditionIds));
+    }
+    return true;
+  }
+
+  resetAuditionToMaster() {
+    this.clearMultiAuditionVisuals();
+    const auditionPill = document.getElementById('audition-status');
+    if (auditionPill) auditionPill.innerHTML = 'Monitoring: <span>Master Output</span>';
+    this.syncAudition(['output']);
+    return true;
+  }
+
+  async syncAudition(nodeIds) {
+    if (!this.online) return false;
+    try {
+      const res = await fetch('/api/audition', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ selected_node_ids: nodeIds })
+      });
+      return res.ok;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async syncNodeParams(nodeId, stateObj) {
+    if (!this.online) return false;
+    try {
+      const res = await fetch(`/api/nodes/${encodeURIComponent(nodeId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bypassed: Boolean(stateObj.bypassed),
+          mode: stateObj.mode || 'basic',
+          params: stateObj
+        })
+      });
+      return res.ok;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  _startTelemetryPolling() {
+    if (this.telemetryTimerId) clearInterval(this.telemetryTimerId);
+    this.telemetryTimerId = setInterval(() => this._pollTelemetry(), Phase2WorkstationBridge.TELEMETRY_POLL_MS);
+    this._pollTelemetry();
+    return true;
+  }
+
+  async _pollTelemetry() {
+    try {
+      const res = await fetch('/api/telemetry/snapshot', { cache: 'no-store' });
+      if (!res.ok) return false;
+      const json = await res.json();
+      if (!json || !json.success || !json.data) return false;
+
+      const d = json.data;
+      const dot = document.getElementById('live-backend-dot');
+      const txt = document.getElementById('live-telemetry-text');
+      const peakDb = typeof d.output_peak_dbfs === 'number' ? d.output_peak_dbfs.toFixed(1) : '-120.0';
+      const dspUs = typeof d.total_dsp_us === 'number' ? d.total_dsp_us : 0;
+      const dspText = dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
+
+      if (dot) {
+        if (this.isRecording) dot.className = 'live-dot dot-recording';
+        else if (this.monitorEnabled) dot.className = 'live-dot dot-running';
+        else dot.className = 'live-dot dot-online';
+      }
+      if (txt) {
+        txt.textContent = `${peakDb} dB · ${dspText}`;
+      }
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+}
+
+window.phase2Bridge = new Phase2WorkstationBridge();
+
+function toggleLiveMonitor() {
+  return window.phase2Bridge.toggleMonitor();
+}
+
+function toggleLiveRecord() {
+  return window.phase2Bridge.toggleRecord();
+}
+
+function resetAuditionToMaster() {
+  return window.phase2Bridge.resetAuditionToMaster();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  window.phase2Bridge.init();
+});
