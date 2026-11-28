@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — Phase 2 Plan (Hardware Audio I/O, Ring Buffers &amp; DAG)</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="phase2_plan" data-deck-title="Phase 2 Plan (M05–M08)">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>Phase 2</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">P2-M05-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="Phase 2 Tasks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">Phase 2 Tasks</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: M05 / TASK 5-001 — DEVICE DISCOVERY                     -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m05-devices" data-code="M05 · 5-001" data-label="Device Discovery" data-icon="mic" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P2-M05-DEV-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 05 · Task 5-001</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Hardware Audio Device Discovery</h1>
+          <p class="view-lead">
+            Scans Windows WASAPI &amp; PortAudio input/output endpoints, probes supported sample rates, and populates the browser microphone selector via <code>GET /api/devices</code>. <em>(Bundled VB-Cable installation is deferred to Phase 5.)</em>
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">devices.py</div><div class="kpi-sub">src/audio/devices.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">REST Endpoint</div><div class="kpi-val" style="font-size:18px;color:var(--cyan);">/api/devices</div><div class="kpi-sub">Populates #cfg-mic &amp; anc_input</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Probed Rates</div><div class="kpi-val" style="color:var(--emerald);">48 / 44.1 / 16</div><div class="kpi-sub">kHz sample rate validation</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>What It Delivers</h3>
+              <ul class="airy-list">
+                <li><strong>WASAPI Priority:</strong> Deduplicates noisy MME/DirectSound duplicates when Windows WASAPI is available.</li>
+                <li><strong>Input-First Focus:</strong> Feeds real hardware microphones to <code>#cfg-mic</code> and <code>anc_input</code> while browser Web Audio handles monitoring output.</li>
+                <li><strong>Non-Destructive Probing:</strong> Validates 48 / 44.1 / 16 kHz support without opening live audio streams.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>SOLID Boundary</h3>
+              <ul class="airy-list">
+                <li><strong>Dependency Inversion:</strong> Hardware calls sit behind <code>IAudioBackendProvider</code>.</li>
+                <li><strong>Zero Hardware Needed in CI:</strong> Unit tests inject a deterministic mock backend.</li>
+                <li><strong>Strict Outputs:</strong> Every discovery call returns typed <code>ServiceResult</code> or immutable DTOs.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P2-M05-DEV-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/audio/devices.py</span>
+            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+          </div>
+          <h1 class="view-title">Device Discovery Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "backend_abc",
+                "name": "IAudioBackendProvider",
+                "stereotype": "abstract",
+                "module": "src/audio/devices.py",
+                "srp": "Abstract hardware audio host-API query boundary enabling deterministic mock testing.",
+                "rustEquivalent": "trait AudioBackendProvider: Send + Sync",
+                "x": 40, "y": 40,
+                "methods": [
+                  "+ query_host_apis() -> list[dict[str, object]]",
+                  "+ query_devices() -> list[dict[str, object]]",
+                  "+ get_default_indices() -> tuple[int, int]",
+                  "+ check_settings(idx: int, ch: int, rate: int, is_in: bool) -> bool",
+                  "+ refresh_backend() -> bool"
+                ]
+              },
+              {
+                "id": "sd_backend",
+                "name": "SoundDeviceBackendProvider",
+                "stereotype": "service",
+                "module": "src/audio/devices.py",
+                "srp": "Concrete PortAudio / WASAPI adapter wrapping sounddevice queries and re-initialization.",
+                "rustEquivalent": "struct CpalBackendProvider",
+                "x": 40, "y": 290,
+                "methods": [
+                  "+ query_host_apis() -> list[dict[str, object]]",
+                  "+ query_devices() -> list[dict[str, object]]",
+                  "+ get_default_indices() -> tuple[int, int]",
+                  "+ check_settings(idx, ch, rate, is_in) -> bool",
+                  "+ refresh_backend() -> bool"
+                ]
+              },
+              {
+                "id": "discovery_svc",
+                "name": "DeviceDiscoveryService",
+                "stereotype": "service",
+                "module": "src/audio/devices.py",
+                "srp": "Filters WASAPI endpoints, probes supported sample rates, and caches available hardware mics/outputs.",
+                "rustEquivalent": "struct DeviceDiscoveryService<B: AudioBackendProvider>",
+                "x": 410, "y": 140,
+                "attributes": [
+                  "- _backend: IAudioBackendProvider",
+                  "- _cached_devices: list[AudioDeviceInfo]",
+                  "- _preferred_api: HostApiType"
+                ],
+                "methods": [
+                  "+ scan_devices(force_refresh: bool) -> ServiceResult[list[AudioDeviceInfo]]",
+                  "+ get_input_devices() -> list[AudioDeviceInfo]",
+                  "+ get_output_devices() -> list[AudioDeviceInfo]",
+                  "+ find_device_by_name(name: str, direction: AudioDeviceDirection) -> ServiceResult[AudioDeviceInfo]",
+                  "+ get_default_input() -> ServiceResult[AudioDeviceInfo]",
+                  "+ build_api_payload() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "device_info",
+                "name": "AudioDeviceInfo",
+                "stereotype": "dto",
+                "module": "src/audio/devices.py",
+                "srp": "Immutable hardware endpoint descriptor with rate support checks and JSON serialization.",
+                "rustEquivalent": "struct AudioDeviceInfo",
+                "x": 790, "y": 40,
+                "attributes": [
+                  "- _index: int",
+                  "- _name: str",
+                  "- _host_api: HostApiType",
+                  "- _direction: AudioDeviceDirection",
+                  "- _max_in_ch: int | _max_out_ch: int",
+                  "- _supported_rates: tuple[int, ...]",
+                  "- _is_default: bool"
+                ],
+                "methods": [
+                  "+ supports_rate(hz: int) -> bool",
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "device_enums",
+                "name": "DeviceEnums & Constants",
+                "stereotype": "enum",
+                "module": "src/audio/devices.py",
+                "srp": "Encapsulates AudioDeviceDirection, HostApiType, DeviceConstants, and DeviceJsonKeys.",
+                "rustEquivalent": "enum HostApiType + mod device_constants",
+                "x": 790, "y": 290,
+                "attributes": [
+                  "AudioDeviceDirection: INPUT, OUTPUT, DUPLEX",
+                  "HostApiType: WASAPI, WDM_KS, DIRECTSOUND, MME, OTHER",
+                  "PROBE_RATES_HZ = (48000, 44100, 16000)",
+                  "PREFERRED_HOST_API = 'Windows WASAPI'"
+                ]
+              },
+              {
+                "id": "device_ctrl",
+                "name": "DeviceController",
+                "stereotype": "controller",
+                "module": "src/audio/devices.py",
+                "srp": "HTTP REST adapter registering GET /api/devices to populate hardware microphone lists.",
+                "rustEquivalent": "struct DeviceHttpController",
+                "x": 410, "y": 410,
+                "attributes": [
+                  "- _discovery: DeviceDiscoveryService"
+                ],
+                "methods": [
+                  "+ register_routes(router: ApiRouter) -> bool",
+                  "+ get_devices() -> ServiceResult[dict[str, object]]"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "sd_backend", "to": "backend_abc", "type": "implements", "label": "implements" },
+              { "from": "discovery_svc", "to": "backend_abc", "type": "composes", "label": "injects" },
+              { "from": "discovery_svc", "to": "device_info", "type": "uses", "label": "produces" },
+              { "from": "discovery_svc", "to": "device_enums", "type": "uses", "label": "reads" },
+              { "from": "device_ctrl", "to": "discovery_svc", "type": "composes", "label": "queries" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P2-M05-DEV-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Pseudocode</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">WASAPI Filtering &amp; Rate Probing Flow</h1>
+          <p class="view-lead">Non-destructive enumeration guarantees we never open a live audio stream while discovering hardware capabilities.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node accent">1. Query Host APIs</span><span class="step-arrow">→</span>
+            <span class="step-node">2. Pick WASAPI Index</span><span class="step-arrow">→</span>
+            <span class="step-node">3. Probe 48 / 44.1 / 16 kHz</span><span class="step-arrow">→</span>
+            <span class="step-node ok">4. Cache &amp; Serve /api/devices</span>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header">
+              <span class="pseudo-title">DeviceDiscoveryService.scan_devices(force_refresh: bool)</span>
+              <button type="button" class="mini-btn" data-copy-pseudo>Copy</button>
+            </div>
+            <pre class="pseudo-code">METHOD scan_devices(force_refresh: bool) -> ServiceResult[list[AudioDeviceInfo]]:
+    IF force_refresh:
+        CALL self._backend.refresh_backend()
+
+    host_apis = CALL self._backend.query_host_apis()
+    raw_devs  = CALL self._backend.query_devices()
+    (def_in, def_out) = CALL self._backend.get_default_indices()
+
+    wasapi_idx = self._find_preferred_api_index(host_apis)
+    discovered = []
+
+    FOR idx, raw IN enumerate(raw_devs):
+        IF wasapi_idx != NONE AND raw["hostapi"] != wasapi_idx:
+            CONTINUE
+        in_ch, out_ch = raw["max_input_channels"], raw["max_output_channels"]
+        IF in_ch == 0 AND out_ch == 0:
+            CONTINUE
+
+        direction = self._classify_direction(in_ch, out_ch)
+        rates = self._probe_supported_rates(idx, direction)
+        discovered.append(NEW AudioDeviceInfo(idx, raw["name"], direction, rates, idx == def_in))
+
+    self._cached_devices = discovered
+    RETURN ServiceResult.ok(discovered, "Device scan complete")</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P2-M05-DEV-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Data, Enums &amp; Constants</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Device Constants &amp; <code>GET /api/devices</code> Schema</h1>
+        </header>
+
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Constant</th><th>Value</th><th>Rationale</th></tr></thead>
+              <tbody>
+                <tr><td><code>PROBE_RATES_HZ</code></td><td><code>(48000, 44100, 16000)</code></td><td>Covers broadcast, consumer DACs, and Bluetooth HFP headsets.</td></tr>
+                <tr><td><code>PREFERRED_HOST_API</code></td><td><code>"Windows WASAPI"</code></td><td>Lowest-latency native Windows audio stack.</td></tr>
+                <tr><td><code>ROUTE_DEVICES</code></td><td><code>"/api/devices"</code></td><td>Populates microphone selectors in the browser workstation.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header">
+              <span class="pseudo-title">GET /api/devices — Response Envelope</span>
+              <button type="button" class="mini-btn" data-copy-pseudo>Copy</button>
+            </div>
+            <pre class="pseudo-code">{
+  "host_api": "Windows WASAPI",
+  "inputs":  [ { "index": 1, "name": "Shure MV7", "rates": [48000], "is_default": TRUE } ],
+  "outputs": [ { "index": 3, "name": "Headphones (Default OS Output)", "rates": [48000] } ]
+}</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P2-M05-DEV-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Decisions &amp; Technologies</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Why WASAPI-First &amp; Virtual Cable Deferred to Phase 5</h1>
+        </header>
+
+        <div class="airy-grid-2">
+          <div class="airy-card accent-indigo">
+            <h3>Key Architectural Decisions</h3>
+            <ul class="airy-list">
+              <li><strong>Single Host API Filter:</strong> Preferring WASAPI removes MME/DirectSound duplicates and yields clean mic lists with minimal latency.</li>
+              <li><strong>Virtual Cable Deferred to Phase 5:</strong> Keeping Phases 2–4 free of driver elevation lets us iterate rapidly on real-time DSP, browser monitoring, and A/B filter review first, then bundle VB-Cable at packaging time.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Technologies &amp; Rust Parity</h3>
+            <ul class="airy-list">
+              <li><strong>Python POC:</strong> <code>sounddevice</code> (PortAudio C bindings).</li>
+              <li><strong>Rust Production:</strong> <code>cpal::host_from_id(HostId::Wasapi)</code> via identical <code>AudioBackendProvider</code> trait.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P2-M05-DEV-QA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Verification Plan</span>
+            <span class="status-pill review">tests/test_audio/test_devices.py</span>
+          </div>
+          <h1 class="view-title">Device Discovery Verification</h1>
+        </header>
+        <div class="airy-card accent-emerald">
+          <h3>Planned Automated &amp; Manual Checks</h3>
+          <ul class="airy-list">
+            <li><strong>Unit:</strong> Mock backend with mixed MME/WASAPI devices verifies WASAPI deduplication and default input resolution.</li>
+            <li><strong>Unit:</strong> Rate probing handles partial support (e.g. 16 kHz Bluetooth mic only) without throwing exceptions.</li>
+            <li><strong>Integration:</strong> <code>GET /api/devices</code> returns valid JSON envelope matching browser selectors.</li>
+            <li><strong>Manual:</strong> Open Global Settings in browser and confirm real host microphones populate cleanly.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: M06 / TASK 6-001 & 6-002 — RING BUFFER & RESAMPLER      -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m06-ringbuf" data-code="M06 · 6-001/02" data-label="RingBuf &amp; Resampler" data-icon="ring" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P2-M06-RB-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 06 · Tasks 6-001 &amp; 6-002</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Lock-Free SPSC Ring Buffer &amp; Streaming Resampler</h1>
+          <p class="view-lead">
+            The zero-allocation data transport bridging hard real-time audio callbacks to the DSP thread, paired with stateful <code>16 / 44.1 ↔ 48 kHz</code> polyphase resampling.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Default Capacity</div><div class="kpi-val" style="color:var(--cyan);">4096 smp</div><div class="kpi-sub">Power-of-2 (~85.3 ms @ 48 kHz)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Heap Alloc in Loop</div><div class="kpi-val" style="color:var(--emerald);">0 bytes</div><div class="kpi-sub">Pre-allocated float32 arrays</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Underrun Guard</div><div class="kpi-val" style="color:var(--amber);">Zero-Fill</div><div class="kpi-sub">Never replays stale pops</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>SPSC Ring Buffer (<code>ring_buffer.py</code>)</h3>
+              <ul class="airy-list">
+                <li>Monotonic <code>_write_pos</code> (producer-only) &amp; <code>_read_pos</code> (consumer-only) distinguish full vs empty cleanly.</li>
+                <li>Wrap-around splits into at most two contiguous vectorized NumPy copies.</li>
+                <li>Tracks cumulative overrun and underrun counters for live diagnostics.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Format Adapter &amp; Resampler (<code>resampler.py</code>)</h3>
+              <ul class="airy-list">
+                <li>Normalizes <code>int16</code> / <code>int24</code> / stereo inputs to mono <code>float32</code> with <code>NaN/Inf</code> scrubbing.</li>
+                <li>Polyphase FIR persists <code>K-1</code> overlap history across chunk boundaries.</li>
+                <li>48 kHz → 48 kHz identity mode returns input directly with zero copy.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P2-M06-RB-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · ring_buffer.py &amp; resampler.py</span>
+            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+          </div>
+          <h1 class="view-title">SPSC Transport &amp; Resampler Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "spsc",
+                "name": "SpscRingBuffer",
+                "stereotype": "service",
+                "module": "src/audio/ring_buffer.py",
+                "srp": "Pre-allocated power-of-two circular float32 buffer for lock-free single-producer single-consumer audio transport.",
+                "rustEquivalent": "rtrb::RingBuffer<f32>",
+                "x": 40, "y": 60,
+                "attributes": [
+                  "- _capacity: int (power of 2)",
+                  "- _mask: int (_capacity - 1)",
+                  "- _buffer: np.ndarray[float32]",
+                  "- _write_pos: int | _read_pos: int",
+                  "- _overrun_count: int | _underrun_count: int"
+                ],
+                "methods": [
+                  "+ write(samples: ndarray) -> int",
+                  "+ read_into(out: ndarray) -> int",
+                  "+ available_read() -> int",
+                  "+ available_write() -> int",
+                  "+ get_metrics() -> RingBufferMetrics",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "rb_metrics",
+                "name": "RingBufferMetrics",
+                "stereotype": "dto",
+                "module": "src/audio/ring_buffer.py",
+                "srp": "Immutable snapshot of buffer fill ratio, capacity, overrun count, and underrun count.",
+                "rustEquivalent": "struct RingBufferMetrics",
+                "x": 40, "y": 340,
+                "attributes": [
+                  "- capacity: int",
+                  "- unread_samples: int",
+                  "- fill_ratio: float",
+                  "- overrun_count: int",
+                  "- underrun_count: int"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "fmt_adapter",
+                "name": "AudioFormatAdapter",
+                "stereotype": "service",
+                "module": "src/dsp/resampler.py",
+                "srp": "Converts hardware int16/int24/stereo frames into sanitized mono float32 [-1.0, +1.0].",
+                "rustEquivalent": "struct SampleFormatConverter",
+                "x": 440, "y": 60,
+                "methods": [
+                  "+ to_float32_mono(raw: ndarray, fmt: InputSampleType) -> ndarray",
+                  "+ int24_bytes_to_float32(raw_bytes: bytes) -> ndarray",
+                  "+ sanitize_non_finite(buf: ndarray) -> ndarray",
+                  "+ downmix_to_mono(buf: ndarray) -> ndarray"
+                ]
+              },
+              {
+                "id": "resampler",
+                "name": "StreamingResampler",
+                "stereotype": "service",
+                "module": "src/dsp/resampler.py",
+                "srp": "Stateful rational polyphase FIR resampler converting 16 kHz / 44.1 kHz seamlessly to 48 kHz.",
+                "rustEquivalent": "rubato::FftFixedIn / PolyphaseResampler",
+                "x": 810, "y": 140,
+                "attributes": [
+                  "- _src_rate: int | _dst_rate: int",
+                  "- _up_factor: int (L) | _down_factor: int (M)",
+                  "- _is_identity: bool",
+                  "- _poly_taps: ndarray[float32]",
+                  "- _history: ndarray[float32]",
+                  "- _phase: int"
+                ],
+                "methods": [
+                  "+ process(chunk: ndarray) -> ndarray",
+                  "+ configure(src_hz: int, dst_hz: int) -> ServiceResult[bool]",
+                  "+ get_ratio() -> tuple[int, int]",
+                  "+ get_group_delay_samples() -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "sample_enum",
+                "name": "InputSampleType & Constants",
+                "stereotype": "enum",
+                "module": "src/dsp/resampler.py",
+                "srp": "Defines FLOAT32, INT16, INT24 plus normalization divisors (32768.0, 8388608.0) and Kaiser beta.",
+                "rustEquivalent": "enum SampleFormat",
+                "x": 440, "y": 340,
+                "attributes": [
+                  "InputSampleType: FLOAT32, INT16, INT24",
+                  "INT16_SCALE = 32768.0",
+                  "INT24_SCALE = 8388608.0",
+                  "KAISER_BETA = 5.0 | FIR_HALF_LEN = 16"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "spsc", "to": "rb_metrics", "type": "uses", "label": "emits" },
+              { "from": "spsc", "to": "fmt_adapter", "type": "flows", "label": "raw block" },
+              { "from": "fmt_adapter", "to": "resampler", "type": "flows", "label": "mono f32" },
+              { "from": "fmt_adapter", "to": "sample_enum", "type": "uses", "label": "scales" },
+              { "from": "resampler", "to": "sample_enum", "type": "uses", "label": "FIR cfg" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P2-M06-RB-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Algorithms &amp; Math</span></div>
+          <h1 class="view-title">Wrap-Around SPSC &amp; Continuous Polyphase FIR</h1>
+        </header>
+
+        <div class="airy-stack">
+          <div class="formula-card">
+            <div class="formula-title">Bitmask Indexing &amp; Rational Resampling Ratios</div>
+            capacity = 1 &lt;&lt; ceil(log2(requested)),   mask = capacity - 1,   idx = cursor &amp; mask<br/>
+            16,000 → 48,000 Hz : (L = 3, M = 1)  •  44,100 → 48,000 Hz : (L = 160, M = 147)<br/>
+            int16 → f32 : x / 32768.0   •   int24 → f32 : x / 8388608.0
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="pseudo-block">
+              <div class="pseudo-header"><span class="pseudo-title">SpscRingBuffer.write(samples)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+              <pre class="pseudo-code">METHOD write(samples: ndarray) -> int:
+    free = self._capacity - (self._write_pos - self._read_pos)
+    to_write = min(len(samples), free)
+    IF to_write < len(samples):
+        self._overrun_count += 1
+    IF to_write == 0: RETURN 0
+
+    w = self._write_pos &amp; self._mask
+    c1 = min(to_write, self._capacity - w)
+    c2 = to_write - c1
+    self._buffer[w : w + c1] = samples[:c1]
+    IF c2 > 0:
+        self._buffer[:c2] = samples[c1 : to_write]
+
+    self._write_pos += to_write
+    RETURN to_write</pre>
+            </div>
+
+            <div class="pseudo-block">
+              <div class="pseudo-header"><span class="pseudo-title">SpscRingBuffer.read_into(out)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+              <pre class="pseudo-code">METHOD read_into(out: ndarray) -> int:
+    avail = self._write_pos - self._read_pos
+    to_read = min(len(out), avail)
+    IF to_read > 0:
+        r = self._read_pos &amp; self._mask
+        c1 = min(to_read, self._capacity - r)
+        c2 = to_read - c1
+        out[:c1] = self._buffer[r : r + c1]
+        IF c2 > 0:
+            out[c1 : to_read] = self._buffer[:c2]
+        self._read_pos += to_read
+
+    IF to_read < len(out):
+        out[to_read:] = 0.0   // Silence tail
+        self._underrun_count += 1
+    RETURN to_read</pre>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P2-M06-RB-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Constants &amp; Bounds</span></div><h1 class="view-title">Ring Buffer &amp; Resampler Constants</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant</th><th>Value</th><th>Unit</th><th>Rationale</th></tr></thead>
+            <tbody>
+              <tr><td><code>DEFAULT_CAPACITY</code></td><td><code>4096</code></td><td>samples</td><td>85.3 ms absorption headroom @ 48 kHz.</td></tr>
+              <tr><td><code>MIN_CAPACITY / MAX_CAPACITY</code></td><td><code>256 / 65536</code></td><td>samples</td><td>Strict power-of-two bitmask safety bounds.</td></tr>
+              <tr><td><code>INT16_SCALE / INT24_SCALE</code></td><td><code>32768.0 / 8388608.0</code></td><td>LSB</td><td>Exact signed PCM full-scale divisors.</td></tr>
+              <tr><td><code>KAISER_BETA / FIR_HALF_LEN</code></td><td><code>5.0 / 16</code></td><td>taps</td><td>&gt;55 dB stopband attenuation with &lt;0.4 ms group delay.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P2-M06-RB-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions &amp; Tech</span></div><h1 class="view-title">Why Monotonic Cursors &amp; Polyphase FIR</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-indigo">
+            <h3>Design Choices</h3>
+            <ul class="airy-list">
+              <li><strong><code>read_into(out)</code> over <code>read(n)</code>:</strong> Writing into a pre-allocated output array eliminates GC pauses in the DSP worker loop.</li>
+              <li><strong>Stateful History Tail:</strong> Calling stateless <code>scipy.signal.resample</code> per 128-sample block creates clicks at every boundary; stateful polyphase FIR guarantees phase continuity.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Rust 1:1 Mapping</h3>
+            <ul class="airy-list">
+              <li><code>SpscRingBuffer</code> → <code>rtrb::RingBuffer&lt;f32&gt;</code> (wait-free acquire/release atomics).</li>
+              <li><code>StreamingResampler</code> → <code>rubato</code> or custom SIMD polyphase FIR kernel.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P2-M06-RB-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_ring_buffer.py &amp; test_resampler.py</span></div><h1 class="view-title">Transport &amp; Resampler Verification</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Wrap-Around Fidelity:</strong> Push/pop across boundary index <code>4095 → 0</code> confirms bit-exact sample continuity.</li>
+            <li><strong>Stress Test:</strong> Concurrent 2-thread producer/consumer streams 1,000,000 sequential samples with zero corruption.</li>
+            <li><strong>Sine-Wave Seam Test:</strong> Resample continuous 1 kHz sine in 128-sample chunks (16→48 &amp; 44.1→48); verify zero boundary clicks and zero <code>NaN/Inf</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: M06 / TASK 6-003 — REAL-TIME ENGINE & BROWSER MONITOR   -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m06-engine" data-code="M06 · 6-003" data-label="Engine &amp; Page Audio" data-icon="wave" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P2-M06-ENG-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 06 · Task 6-003</span>
+            <span class="status-pill review">Plan Review · Updated</span>
+          </div>
+          <h1 class="view-title">Real-Time Engine &amp; In-Browser Monitor Playback</h1>
+          <p class="view-lead">
+            Captures the selected hardware microphone into Python DSP and streams the selected monitor signal straight into the browser page via Web Audio API — playing automatically through your active OS output device whenever Monitoring is enabled.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">Mic Input</span><span class="step-arrow">→</span>
+            <span class="step-node accent">SPSC + DSP Worker</span><span class="step-arrow">→</span>
+            <span class="step-node ok">GET /api/audio/monitor/stream</span><span class="step-arrow">→</span>
+            <span class="step-node warn">Browser Web Audio Out</span>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Browser-Native Monitoring (POC Default)</h3>
+              <ul class="airy-list">
+                <li><strong>Play Inside Page:</strong> Toggling <em>Enable Monitoring</em> opens <code>AudioContext</code> (48 kHz) playing straight to your browser's active output device — zero WASAPI output contention!</li>
+                <li><strong>Auto-Suppress When Recording:</strong> Starting an A/B recording automatically mutes live page playback and diverts both Raw + Monitor tracks to the recorder.</li>
+                <li><strong>No Driver Overhead in Prototype:</strong> Virtual Cable output &amp; installer are deferred cleanly to Phase 5 packaging so Phases 2–4 stay zero-driver and browser-contained.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Engine Lifecycle &amp; Buffer Presets</h3>
+              <ul class="airy-list">
+                <li><strong>64 / 128 / 256 samples:</strong> <code>1.33 / 2.67 / 5.33 ms</code> hot-reconfigured from <code>PUT /api/global</code>.</li>
+                <li><strong>Auto-Rollback:</strong> Restores prior working config if opening a new mic fails.</li>
+                <li><strong>States:</strong> <code>NOT_INITIATED → STARTING → RUNNING ⇄ RECONFIGURING → STOPPED</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P2-M06-ENG-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · engine.py &amp; audio_stream.py</span>
+            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+          </div>
+          <h1 class="view-title">Audio Engine &amp; Browser Monitor Stream Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "eng_cfg",
+                "name": "AudioEngineConfig",
+                "stereotype": "dto",
+                "module": "src/audio/engine.py",
+                "srp": "Immutable validated configuration (mic index, sample rate, buffer preset, monitor_target=BROWSER_PAGE).",
+                "rustEquivalent": "struct AudioEngineConfig",
+                "x": 30, "y": 40,
+                "attributes": [
+                  "- _input_device_idx: int | None",
+                  "- _virtual_out_idx: int | None",
+                  "- _monitor_target: MonitorOutputTarget = BROWSER_PAGE",
+                  "- _sample_rate: int = 48000",
+                  "- _buffer_size: BufferSizePreset = BALANCED",
+                  "- _monitor_enabled: bool = False"
+                ],
+                "methods": [
+                  "+ validate() -> ServiceResult[bool]",
+                  "+ get_deadline_us() -> float",
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "eng_enums",
+                "name": "Engine Enums & MonitorTarget",
+                "stereotype": "enum",
+                "module": "src/audio/engine.py",
+                "srp": "Lifecycle statuses, BufferSizePreset (64/128/256), and MonitorOutputTarget (BROWSER_PAGE vs HARDWARE).",
+                "rustEquivalent": "enum AudioEngineStatus + MonitorTarget",
+                "x": 30, "y": 320,
+                "attributes": [
+                  "AudioEngineStatus: NOT_INITIATED, STARTING, RUNNING, RECONFIGURING, STOPPING, STOPPED, ERROR",
+                  "MonitorOutputTarget: BROWSER_PAGE, HARDWARE_DEVICE, DISABLED",
+                  "BufferSizePreset: ULTRA_LOW=64, BALANCED=128, STABLE=256"
+                ]
+              },
+              {
+                "id": "eng_svc",
+                "name": "AudioEngineService",
+                "stereotype": "service",
+                "module": "src/audio/engine.py",
+                "srp": "Owns mic stream, SPSC ring buffers, DSP worker, browser monitor feed, and dual-track recorder hook.",
+                "rustEquivalent": "struct AudioEngine",
+                "x": 410, "y": 140,
+                "attributes": [
+                  "- _status: AudioEngineStatus",
+                  "- _config: AudioEngineConfig",
+                  "- _stream_factory: IAudioStreamFactory",
+                  "- _browser_stream: BrowserAudioStreamService",
+                  "- _recorder: DualTrackRecorderService | None",
+                  "- _in_ring / _out_ring: SpscRingBuffer"
+                ],
+                "methods": [
+                  "+ start() -> ServiceResult[bool]",
+                  "+ stop() -> ServiceResult[bool]",
+                  "+ reconfigure(cfg: AudioEngineConfig) -> ServiceResult[bool]",
+                  "+ set_monitoring_enabled(enabled: bool) -> ServiceResult[bool]",
+                  "- _dsp_worker_loop() -> int"
+                ]
+              },
+              {
+                "id": "browser_stream",
+                "name": "BrowserAudioStreamService",
+                "stereotype": "service",
+                "module": "src/api/audio_stream.py",
+                "srp": "Streams monitor_buffer as f32le PCM chunks over HTTP (GET /api/audio/monitor/stream) via lock-free SPSC ring.",
+                "rustEquivalent": "axum Streaming PCM Body",
+                "x": 810, "y": 40,
+                "attributes": [
+                  "- _pcm_ring: SpscRingBuffer (8192 smp)",
+                  "- _is_muted_for_recording: bool",
+                  "- _active_clients: int"
+                ],
+                "methods": [
+                  "+ push_monitor_block(samples: ndarray) -> int",
+                  "+ set_recording_mute(muted: bool) -> bool",
+                  "+ read_pcm_chunk(frame_count: int) -> bytes",
+                  "+ get_stream_headers() -> dict[str, str]"
+                ]
+              },
+              {
+                "id": "browser_player",
+                "name": "BrowserAudioMonitorPlayer",
+                "stereotype": "controller",
+                "module": "design/mockup/mockup.js",
+                "srp": "Browser OOP Web Audio API player reading ReadableStream f32le PCM into AudioContext -> OS default output.",
+                "rustEquivalent": "egui / WebAudio Sink",
+                "x": 810, "y": 290,
+                "attributes": [
+                  "- _audioCtx: AudioContext (48000 Hz)",
+                  "- _abortCtrl: AbortController",
+                  "- _gainNode: GainNode",
+                  "- _isPlaying: bool"
+                ],
+                "methods": [
+                  "+ startMonitoring() -> Promise<bool>",
+                  "+ stopMonitoring() -> bool",
+                  "+ setVolume(linearGain: float) -> bool"
+                ]
+              },
+              {
+                "id": "factory_abc",
+                "name": "IAudioStreamFactory",
+                "stereotype": "abstract",
+                "module": "src/audio/engine.py",
+                "srp": "Abstract PortAudio input/output opener swappable with MockStreamFactory in pytest.",
+                "rustEquivalent": "trait AudioStreamFactory",
+                "x": 410, "y": 430,
+                "methods": [
+                  "+ open_input_stream(idx, rate, block, cb) -> ServiceResult[IManagedAudioStream]",
+                  "+ open_output_stream(idx, rate, block, cb) -> ServiceResult[IManagedAudioStream]"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "eng_svc", "to": "eng_cfg", "type": "composes", "label": "configured by" },
+              { "from": "eng_svc", "to": "eng_enums", "type": "uses", "label": "tracks state" },
+              { "from": "eng_svc", "to": "factory_abc", "type": "composes", "label": "opens mic" },
+              { "from": "eng_svc", "to": "browser_stream", "type": "flows", "label": "monitor f32" },
+              { "from": "browser_stream", "to": "browser_player", "type": "flows", "label": "HTTP f32le PCM" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P2-M06-ENG-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Worker Routing &amp; Web Audio Playout</span></div><h1 class="view-title">Monitor vs. Record Routing &amp; Browser Stream Player</h1></header>
+        <div class="airy-grid-2">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">AudioEngineService._dsp_worker_loop()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD _dsp_worker_loop() -> int:
+    bs = self._config.get_buffer_size()
+    WHILE NOT self._stop_event.is_set():
+        IF self._in_ring.available_read() < bs:
+            SLEEP(0.0005)
+            CONTINUE
+
+        CALL self._in_ring.read_into(self._scratch_in)
+        raw_norm = self._resampler.process(self._scratch_in)
+
+        t0 = perf_counter_ns()
+        out = self._pipeline.process_block(raw_norm)
+        dt_ns = perf_counter_ns() - t0
+
+        // Optional Virtual Cable master output
+        IF self._out_ring != NONE:
+            CALL self._out_ring.write(out.master_buffer)
+
+        // Exclusive branch: Record (Raw + Monitor) OR Live Page Monitor
+        IF self._recorder != NONE AND self._recorder.is_recording():
+            CALL self._recorder.push_aligned_pair(raw_norm, out.monitor_buffer)
+        ELIF self._config.is_monitor_enabled():
+            CALL self._browser_stream.push_monitor_block(out.monitor_buffer)
+
+        CALL self._telemetry.collect_cycle(raw_norm, out, dt_ns)
+    RETURN blocks</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">BrowserAudioMonitorPlayer.startMonitoring() (JS)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD startMonitoring() -> Promise[bool]:
+    // Created inside user click gesture -> allowed by browser autoplay
+    self._audioCtx = NEW AudioContext({ sampleRate: 48000 })
+    resp = AWAIT fetch("/api/audio/monitor/stream", { signal: abortCtrl })
+    reader = resp.body.getReader()
+    nextPlayTime = self._audioCtx.currentTime + 0.025  // 25 ms jitter cushion
+
+    WHILE self._isPlaying:
+        { value, done } = AWAIT reader.read()
+        IF done: BREAK
+        samples = NEW Float32Array(value.buffer)
+        audioBuf = self._audioCtx.createBuffer(1, samples.length, 48000)
+        audioBuf.copyToChannel(samples, 0)
+
+        src = self._audioCtx.createBufferSource()
+        src.buffer = audioBuf
+        src.connect(self._gainNode).connect(self._audioCtx.destination)
+        // Catch up if drifted behind real time
+        IF nextPlayTime < self._audioCtx.currentTime:
+            nextPlayTime = self._audioCtx.currentTime + 0.015
+        src.start(nextPlayTime)
+        nextPlayTime += audioBuf.duration
+    RETURN TRUE</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P2-M06-ENG-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Stream Headers &amp; Constants</span></div><h1 class="view-title">Browser Monitor Stream Contract</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant / Header</th><th>Value</th><th>Rationale</th></tr></thead>
+            <tbody>
+              <tr><td><code>ROUTE_MONITOR_STREAM</code></td><td><code>GET /api/audio/monitor/stream</code></td><td>Continuous <code>f32le</code> mono PCM HTTP stream.</td></tr>
+              <tr><td><code>MONITOR_RING_CAPACITY</code></td><td><code>8192 samples</code> (~170 ms)</td><td>Absorbs browser tab scheduling jitter without dropouts.</td></tr>
+              <tr><td><code>STREAM_CHUNK_FRAMES</code></td><td><code>512 samples</code> (2048 B / 10.6 ms)</td><td>Balances low latency with low HTTP chunk overhead.</td></tr>
+              <tr><td><code>BROWSER_JITTER_CUSHION_MS</code></td><td><code>25.0 ms</code></td><td>Smooth Web Audio scheduling into any OS output device.</td></tr>
+              <tr><td><code>X-Audio-Format</code></td><td><code>f32le / 48000 / 1ch</code></td><td>Explicit self-describing PCM headers for the JS player.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P2-M06-ENG-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions</span></div><h1 class="view-title">Why Stream Monitor Audio Directly Into the Browser Page</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Frictionless Testing UX</h3>
+            <p style="margin:0;">Select your microphone, toggle <strong>Monitor</strong> in the page, and audio plays automatically through whatever speakers/headphones Windows &amp; your browser are already using — zero dual-output WASAPI setup or device locking.</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3>Zero Extra Python Dependencies</h3>
+            <p style="margin:0;">Streaming raw <code>float32</code> bytes over stdlib HTTP chunked encoding to <code>fetch().body.getReader()</code> + Web Audio API works natively in Chrome/Edge/Firefox with zero WebSocket packages required.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P2-M06-ENG-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_engine.py &amp; test_audio_stream.py</span></div><h1 class="view-title">Engine &amp; Browser Stream Verification</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li>Verify <code>BrowserAudioStreamService</code> returns exact little-endian <code>float32</code> byte counts (<code>512 × 4 = 2048 B</code>) and emits silence when muted for recording.</li>
+            <li>Verify <code>AudioEngineService.reconfigure()</code> rolls back cleanly on hardware mic open failure.</li>
+            <li>Manual browser test: select mic, click <strong>Enable Monitoring</strong>, speak, and confirm audio plays cleanly through your browser's active output device.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 5: M07 / TASK 7-001 — LIVE TELEMETRY COLLECTOR             -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m07-telemetry" data-code="M07 · 7-001" data-label="Live Telemetry" data-icon="gauge" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P2-M07-TEL-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 07 · Task 7-001</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Per-Node Nanosecond Telemetry Collector</h1>
+          <p class="view-lead">
+            Measures per-node DSP timing, deadline headroom, and smoothed Peak/RMS dBFS meters, feeding the browser's live meters via a non-blocking drop-oldest SPSC queue.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Emit Cadence</div><div class="kpi-val" style="color:var(--cyan);">~60 FPS</div><div class="kpi-sub">Throttled every 16.6 ms</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Meter Ballistics</div><div class="kpi-val" style="color:var(--emerald);">60 dB/s</div><div class="kpi-sub">Instant rise, smooth decay</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Queue Policy</div><div class="kpi-val" style="color:var(--amber);">Drop-Oldest</div><div class="kpi-sub">Max 32 packets • Never blocks</div></div>
+          </div>
+
+          <div class="callout info">
+            <strong>Audio-First Isolation:</strong> Even if the browser tab freezes or disconnects from SSE, <code>TelemetrySpscQueue</code> silently drops the oldest stale packet so the DSP thread experiences zero backpressure.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P2-M07-TEL-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/visualizer/telemetry.py</span>
+            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+          </div>
+          <h1 class="view-title">Telemetry Collector Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "meter_calc",
+                "name": "MeterBallisticsCalculator",
+                "stereotype": "service",
+                "module": "src/visualizer/telemetry.py",
+                "srp": "Computes Peak & RMS dBFS levels with instant attack and smooth linear-dB decay ballistics.",
+                "rustEquivalent": "struct MeterBallistics",
+                "x": 40, "y": 140,
+                "attributes": [
+                  "- _decay_db_per_sec: float = 60.0",
+                  "- _smoothed_peak_db: float = -120.0",
+                  "- _smoothed_rms_db: float = -120.0"
+                ],
+                "methods": [
+                  "+ compute_instant_dbfs(buf: ndarray) -> tuple[float, float]",
+                  "+ update(buf: ndarray, dt_sec: float) -> tuple[float, float]",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "tel_svc",
+                "name": "TelemetryCollectorService",
+                "stereotype": "service",
+                "module": "src/visualizer/telemetry.py",
+                "srp": "Aggregates input/output meters, per-node timings, and deadline headroom at ~60 FPS.",
+                "rustEquivalent": "struct TelemetryCollector",
+                "x": 420, "y": 120,
+                "attributes": [
+                  "- _in_meter / _out_meter: MeterBallisticsCalculator",
+                  "- _queue: TelemetrySpscQueue",
+                  "- _last_emit_ns: int | _emit_interval_ns: int"
+                ],
+                "methods": [
+                  "+ collect_cycle(in_buf, out_buf, total_ns, nodes, rings, audition) -> bool",
+                  "+ pop_latest() -> ServiceResult[PipelineTelemetryPacket]",
+                  "+ get_snapshot_dict() -> dict[str, object]",
+                  "+ update_stream_timing(rate: int, buf: int) -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "tel_q",
+                "name": "TelemetrySpscQueue",
+                "stereotype": "service",
+                "module": "src/visualizer/telemetry.py",
+                "srp": "Bounded non-blocking drop-oldest deque (maxlen=32) bridging DSP worker to HTTP SSE.",
+                "rustEquivalent": "crossbeam::ArrayQueue / rtrb",
+                "x": 810, "y": 50,
+                "attributes": [
+                  "- _deque: deque[PipelineTelemetryPacket]",
+                  "- _dropped_count: int"
+                ],
+                "methods": [
+                  "+ push_drop_oldest(pkt: PipelineTelemetryPacket) -> bool",
+                  "+ pop_oldest() -> PipelineTelemetryPacket | None",
+                  "+ peek_latest() -> PipelineTelemetryPacket | None",
+                  "+ get_dropped_count() -> int"
+                ]
+              },
+              {
+                "id": "tel_pkt",
+                "name": "PipelineTelemetryPacket",
+                "stereotype": "dto",
+                "module": "src/visualizer/telemetry.py",
+                "srp": "Immutable cycle telemetry snapshot serialized directly into /api/telemetry/stream SSE events.",
+                "rustEquivalent": "struct TelemetryPacket",
+                "x": 810, "y": 300,
+                "attributes": [
+                  "- timestamp_ns: int | total_dsp_us: float",
+                  "- deadline_us: float | headroom_pct: float",
+                  "- input_{peak,rms}_dbfs / output_{peak,rms}_dbfs",
+                  "- node_metrics: dict[str, dict]",
+                  "- overrun_count / underrun_count: int"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "tel_svc", "to": "meter_calc", "type": "composes", "label": "in + out" },
+              { "from": "tel_svc", "to": "tel_q", "type": "composes", "label": "pushes to" },
+              { "from": "tel_q", "to": "tel_pkt", "type": "uses", "label": "buffers" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P2-M07-TEL-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Equations &amp; Throttling</span></div><h1 class="view-title">dBFS Ballistics &amp; Headroom Math</h1></header>
+        <div class="airy-stack">
+          <div class="formula-card">
+            <div class="formula-title">Peak / RMS dBFS, Decay Ballistics &amp; Deadline Headroom</div>
+            Peak_dBFS   = max(-120.0, 20 · log10(max|x[n]| + 1e-7))<br/>
+            RMS_dBFS    = max(-120.0, 20 · log10(sqrt(mean(x²)) + 1e-7))<br/>
+            S[t]        = max(L[t], S[t-1] - 60.0 · Δt_sec)<br/>
+            Headroom_%  = clamp(100 · (1 - total_dsp_µs / ((N / fs) · 10⁶)), 0, 100)
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">TelemetryCollectorService.collect_cycle()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD collect_cycle(in_buf, out_buf, total_ns, nodes, rings, audition) -> bool:
+    // Always update ballistics every audio block for peak accuracy
+    dt_sec = self._buffer_size / self._sample_rate
+    (in_pk, in_rms)   = self._in_meter.update(in_buf, dt_sec)
+    (out_pk, out_rms) = self._out_meter.update(out_buf, dt_sec)
+
+    // Throttle JSON packet serialization to ~60 FPS
+    now_ns = perf_counter_ns()
+    IF (now_ns - self._last_emit_ns) < self._emit_interval_ns:
+        RETURN FALSE
+
+    self._last_emit_ns = now_ns
+    packet = NEW PipelineTelemetryPacket(now_ns, in_pk, in_rms, out_pk, out_rms, nodes, rings)
+    RETURN self._queue.push_drop_oldest(packet)</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P2-M07-TEL-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Constants &amp; Keys</span></div><h1 class="view-title">TelemetryConstants</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant</th><th>Value</th><th>Rationale</th></tr></thead>
+            <tbody>
+              <tr><td><code>EPSILON</code></td><td><code>1e-7</code></td><td>Guards <code>log10(0)</code> against <code>-Inf</code> on absolute silence.</td></tr>
+              <tr><td><code>FLOOR_DBFS</code></td><td><code>-120.0 dBFS</code></td><td>Consistent visual zero floor across all UI meters.</td></tr>
+              <tr><td><code>DECAY_RATE_DB_PER_SEC</code></td><td><code>60.0 dB/s</code></td><td>Smooth broadcast meter falloff matching RTA specification.</td></tr>
+              <tr><td><code>QUEUE_MAX_PACKETS</code></td><td><code>32</code></td><td>Bounds RAM strictly (~0.5 s buffer at 60 FPS).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P2-M07-TEL-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions</span></div><h1 class="view-title">Meter Sampling vs. Packet Emission Split</h1></header>
+        <div class="airy-card accent-cyan">
+          <p style="margin:0;">Audio runs at ~375 blocks/sec (128 smp @ 48 kHz), while monitors refresh at 60 Hz. By updating <code>MeterBallisticsCalculator</code> on every block and emitting packets at 60 Hz, we capture every 2 ms transient peak while slashing HTTP/JSON serialization overhead by &gt;6×.</p>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P2-M07-TEL-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_visualizer/test_telemetry.py</span></div><h1 class="view-title">Telemetry Verification</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li>Full-scale sine verifies <code>Peak ≈ 0.0 dBFS</code> and <code>RMS ≈ -3.01 dBFS</code>; silence yields <code>-120.0 dBFS</code> without <code>NaN</code>.</li>
+            <li>Decay test confirms exact <code>60 dB/s</code> falloff over simulated 0.5 s silence.</li>
+            <li>Pushing 100 packets into capacity-32 queue retains latest 32 and increments <code>dropped_count == 68</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 6: M08 / TASK 8-001 & 8-002 — DAG & CLICK-TO-AUDITION      -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m08-dag" data-code="M08 · 8-001/02" data-label="DAG &amp; Audition" data-icon="graph" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P2-M08-DAG-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 08 · Tasks 8-001 &amp; 8-002</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Topological DAG Controller &amp; Click-to-Audition</h1>
+          <p class="view-lead">
+            Compiles canvas wiring via Kahn's topological sort with transactional cycle rejection, and powers instant 4-mode Solo Auditioning on headphones with a click-free <code>5 ms</code> cosine crossfade.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-indigo">
+              <h3>DAG Engine (<code>src/dsp/graph.py</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>Cycle Guard:</strong> Rejects self-loops and feedback loops before touching the active plan.</li>
+                <li><strong>Atomic Snapshot Swap:</strong> Publishes frozen <code>CompiledExecutionPlan</code> so DSP never acquires a lock.</li>
+                <li><strong>2-Input Ready:</strong> Typed <code>InputPortRole</code> (<code>MAIN</code> &amp; <code>ANC_REF</code>) supports dual-mic ANC natively.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>4-Mode Audition Matrix (<code>pipeline.py</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>Click Input:</strong> Raw unprocessed mic monitor.</li>
+                <li><strong>Click Output:</strong> Full Master graph output.</li>
+                <li><strong>Click Single Node:</strong> Raw Input → Solo Node only.</li>
+                <li><strong>Shift-Click Multi:</strong> Raw Input → Selected subset in DAG order.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="callout success">
+            <strong>Uninterrupted Broadcast:</strong> Virtual Cable Output (Discord/OBS) <em>always</em> receives the complete Master Output regardless of which node(s) you solo on your local headphones.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P2-M08-DAG-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · graph.py &amp; pipeline.py</span>
+            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+          </div>
+          <h1 class="view-title">DAG Topology &amp; Audition Pipeline Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "edge_dto",
+                "name": "GraphEdge",
+                "stereotype": "dto",
+                "module": "src/dsp/graph.py",
+                "srp": "Immutable directed connection carrying source_id, target_id, and InputPortRole (MAIN / ANC_REF).",
+                "rustEquivalent": "struct GraphEdge",
+                "x": 30, "y": 50,
+                "attributes": [
+                  "- _source_id: str",
+                  "- _target_id: str",
+                  "- _target_port: InputPortRole"
+                ],
+                "methods": [
+                  "+ get_source_id() / get_target_id() -> str",
+                  "+ get_target_port() -> InputPortRole",
+                  "+ to_dict() -> dict[str, str]"
+                ]
+              },
+              {
+                "id": "graph_svc",
+                "name": "AudioGraphService",
+                "stereotype": "service",
+                "module": "src/dsp/graph.py",
+                "srp": "Manages node registry, rejects cycles via Kahn's sort, prunes orphan branches, and publishes frozen plans.",
+                "rustEquivalent": "petgraph::DiGraph + CompiledPlan",
+                "x": 30, "y": 290,
+                "attributes": [
+                  "- _nodes: dict[str, AudioNode]",
+                  "- _edges: list[GraphEdge]",
+                  "- _compiled_plan: CompiledExecutionPlan",
+                  "- _lock: threading.RLock"
+                ],
+                "methods": [
+                  "+ register_node(node: AudioNode) -> ServiceResult[bool]",
+                  "+ replace_edges(edges: list[GraphEdge]) -> ServiceResult[CompiledExecutionPlan]",
+                  "+ compile_plan() -> ServiceResult[CompiledExecutionPlan]",
+                  "+ get_active_plan() -> CompiledExecutionPlan",
+                  "+ has_cycle(candidate_edges) -> bool"
+                ]
+              },
+              {
+                "id": "compiled_plan",
+                "name": "CompiledExecutionPlan",
+                "stereotype": "dto",
+                "module": "src/dsp/graph.py",
+                "srp": "Immutable lock-free execution snapshot containing topological node order and fan-in edge map.",
+                "rustEquivalent": "Arc<CompiledExecutionPlan>",
+                "x": 420, "y": 60,
+                "attributes": [
+                  "- version: int",
+                  "- ordered_nodes: tuple[AudioNode, ...]",
+                  "- inputs_by_node: dict[str, tuple[GraphEdge, ...]]",
+                  "- reachable_ids: frozenset[str]"
+                ],
+                "methods": [
+                  "+ get_ordered_nodes() -> tuple[AudioNode, ...]",
+                  "+ get_subchain(selected_ids: tuple[str, ...]) -> tuple[AudioNode, ...]",
+                  "+ is_reachable(node_id: str) -> bool"
+                ]
+              },
+              {
+                "id": "pipeline_svc",
+                "name": "AudioPipelineService",
+                "stereotype": "service",
+                "module": "src/dsp/pipeline.py",
+                "srp": "Evaluates Master Virtual Cable chain + dynamic Audition monitor path with 5 ms crossfade transitions.",
+                "rustEquivalent": "struct AudioPipeline",
+                "x": 420, "y": 310,
+                "attributes": [
+                  "- _graph: AudioGraphService",
+                  "- _crossfader: CrossfadeMixer",
+                  "- _active_selection / _prev_selection: AuditionSelection",
+                  "- _scratch_mon: ndarray[float32]"
+                ],
+                "methods": [
+                  "+ process_block(raw_in: ndarray) -> PipelineBlockOutput",
+                  "+ set_audition_selection(sel: AuditionSelection) -> ServiceResult[bool]",
+                  "+ update_sample_rate(hz: int) -> ServiceResult[bool]",
+                  "+ reset_all_nodes() -> bool"
+                ]
+              },
+              {
+                "id": "xfade",
+                "name": "CrossfadeMixer",
+                "stereotype": "service",
+                "module": "src/dsp/pipeline.py",
+                "srp": "Pre-allocated 5 ms (240-sample @ 48 kHz) raised-cosine blender spanning arbitrary block boundaries.",
+                "rustEquivalent": "struct CosineCrossfader",
+                "x": 820, "y": 140,
+                "attributes": [
+                  "- _fade_len: int = 240",
+                  "- _weights: ndarray[float32]",
+                  "- _cursor: int | _active: bool"
+                ],
+                "methods": [
+                  "+ trigger_transition() -> bool",
+                  "+ blend(prev_buf, next_buf, out) -> bool",
+                  "+ is_transitioning() -> bool",
+                  "+ configure(sample_rate: int) -> bool"
+                ]
+              },
+              {
+                "id": "aud_sel",
+                "name": "AuditionSelection & Mode",
+                "stereotype": "enum",
+                "module": "src/dsp/pipeline.py",
+                "srp": "Encapsulates AuditionMode (MASTER_OUTPUT, RAW_INPUT, SOLO_NODE, MULTI_SUBCHAIN) and selected IDs.",
+                "rustEquivalent": "enum AuditionSelection",
+                "x": 820, "y": 370,
+                "attributes": [
+                  "MASTER_OUTPUT | RAW_INPUT | SOLO_NODE | MULTI_SUBCHAIN",
+                  "- _selected_ids: tuple[str, ...]"
+                ],
+                "methods": [
+                  "+ from_node_ids(ids: list[str]) -> AuditionSelection",
+                  "+ get_display_label() -> str"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "graph_svc", "to": "edge_dto", "type": "composes", "label": "stores" },
+              { "from": "graph_svc", "to": "compiled_plan", "type": "uses", "label": "publishes" },
+              { "from": "pipeline_svc", "to": "graph_svc", "type": "composes", "label": "reads plan" },
+              { "from": "pipeline_svc", "to": "compiled_plan", "type": "uses", "label": "evaluates" },
+              { "from": "pipeline_svc", "to": "xfade", "type": "composes", "label": "blends via" },
+              { "from": "pipeline_svc", "to": "aud_sel", "type": "uses", "label": "routes by" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P2-M08-DAG-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Kahn's Sort &amp; 5 ms Cosine Crossfade</span></div><h1 class="view-title">DAG Compilation &amp; Click-Free Crossfade</h1></header>
+        <div class="airy-stack">
+          <div class="formula-card">
+            <div class="formula-title">5.0 ms Raised-Cosine Crossfade Window (C¹ Smooth)</div>
+            N_xfade = max(16, round(0.005 · fs))  // 240 samples @ 48 kHz<br/>
+            w[k] = 0.5 · (1 - cos(π · k / (N_xfade - 1))),   k ∈ [0, N_xfade - 1]<br/>
+            monitor[i] = (1 - w[c + i]) · prev_mon[i] + w[c + i] · next_mon[i]
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="pseudo-block">
+              <div class="pseudo-header"><span class="pseudo-title">AudioGraphService.replace_edges()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+              <pre class="pseudo-code">METHOD replace_edges(edges: list[GraphEdge]) -> ServiceResult:
+    LOCK self._lock:
+        // Validate nodes &amp; block self-loops
+        FOR e IN edges:
+            IF e.source_id == e.target_id:
+                RETURN ServiceResult.err("Self-loop", INVALID_PARAMETER)
+
+        // Kahn's topological sort O(V + E)
+        in_deg = {nid: 0 FOR nid IN self._nodes}
+        FOR e IN edges: in_deg[e.target_id] += 1
+        q = sorted([n FOR n, d IN in_deg IF d == 0])
+        order = []
+        WHILE q NOT empty:
+            u = q.pop(0)
+            order.append(u)
+            FOR v IN sorted(adj[u]):
+                in_deg[v] -= 1
+                IF in_deg[v] == 0: q.append(v)
+
+        IF len(order) != len(self._nodes):
+            RETURN ServiceResult.err("Cycle rejected", INVALID_PARAMETER)
+
+        active = prune_unreachable(order, "input", "output")
+        self._compiled_plan = NEW CompiledExecutionPlan(active, edges)
+        RETURN ServiceResult.ok(self._compiled_plan)</pre>
+            </div>
+
+            <div class="pseudo-block">
+              <div class="pseudo-header"><span class="pseudo-title">AudioPipelineService.process_block()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+              <pre class="pseudo-code">METHOD process_block(raw_in: ndarray) -> PipelineBlockOutput:
+    plan = self._graph.get_active_plan()
+    sel  = self._active_selection
+
+    // Master always runs full DAG for Virtual Cable
+    master = self._evaluate_chain(raw_in, plan.get_ordered_nodes())
+    next_mon = self._render_selection(raw_in, master, plan, sel)
+
+    IF self._crossfader.is_transitioning():
+        prev_mon = self._render_selection(
+            raw_in, master, plan, self._prev_selection
+        )
+        CALL self._crossfader.blend(prev_mon, next_mon, self._scratch_mon)
+        monitor = self._scratch_mon
+    ELSE:
+        monitor = next_mon
+
+    RETURN NEW PipelineBlockOutput(master, monitor, sel.get_display_label())</pre>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P2-M08-DAG-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Enums &amp; Constants</span></div><h1 class="view-title">Graph &amp; Audition Catalogs</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Identifier</th><th>Values</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>InputPortRole</code></td><td><code>MAIN="main"</code>, <code>ANC_REF="anc"</code></td><td>Distinguishes vocal vs ambient mic pins on 2-in ANC Filter.</td></tr>
+              <tr><td><code>AuditionMode</code></td><td><code>output</code>, <code>input</code>, <code>solo</code>, <code>multi</code></td><td>Exact 4-state audition matrix synced with canvas clicks.</td></tr>
+              <tr><td><code>CROSSFADE_MS</code></td><td><code>5.0 ms</code> (240 smp @ 48 kHz)</td><td>Eliminates clicks when toggling solo nodes mid-speech.</td></tr>
+              <tr><td><code>MAX_NODES / MAX_EDGES</code></td><td><code>64 / 128</code></td><td>Prevents pathological user graphs from exhausting RT budgets.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P2-M08-DAG-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions &amp; Tech</span></div><h1 class="view-title">Lock-Free Plan Swap &amp; Multi-Block Crossfade</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-indigo">
+            <h3>Frozen Plan Snapshots</h3>
+            <p style="margin:0;">HTTP graph mutations acquire <code>_lock</code> and build a new immutable <code>CompiledExecutionPlan</code>, then swap one reference. The DSP thread reads it lock-free without ever seeing half-edited edges.</p>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Spanning 128-Sample Blocks</h3>
+            <p style="margin:0;">A 5 ms crossfade (240 samples) spans ~2 blocks at 128 samples or ~4 blocks at 64 samples. Maintaining <code>_cursor</code> inside <code>CrossfadeMixer</code> handles every buffer preset seamlessly.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P2-M08-DAG-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">test_graph.py &amp; test_pipeline.py</span></div><h1 class="view-title">DAG &amp; Audition Verification</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li>Rewired linear chains execute in exact Kahn topological order; feedback cycles roll back without altering active plan.</li>
+            <li>Orphan disconnected nodes are pruned cleanly (0 CPU cost); broken <code>input → output</code> outputs clean silence.</li>
+            <li>All 4 audition modes assert exact node subsets while verifying Master Virtual Cable remains 100% unchanged.</li>
+            <li>Crossfade transition test verifies bounded sample-to-sample derivative (zero click impulse).</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 7: M08 / TASK 8-003 — DUAL-TRACK A/B FILTER RECORDER       -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m08-recorder" data-code="M08 · 8-003" data-label="A/B Filter Recorder" data-icon="record" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P2-M08-REC-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 08 · Task 8-003 (NEW)</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Dual-Track A/B Recorder &amp; Filter Review Page</h1>
+          <p class="view-lead">
+            Records both the raw microphone input and the currently selected monitor/filter output sample-aligned (muting live monitoring while recording), then displays them side by side on a dedicated browser review page (<code>review.html</code>) for rapid individual filter evaluation.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node warn">Click Record (Mutes Live Monitor)</span><span class="step-arrow">→</span>
+            <span class="step-node accent">Dual SPSC Capture (Raw + Selected)</span><span class="step-arrow">→</span>
+            <span class="step-node">Async WAV Writer + Metadata</span><span class="step-arrow">→</span>
+            <span class="step-node ok">Side-by-Side review.html</span>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-crimson">
+              <h3>Capture Contract (<code>src/audio/recorder.py</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>Replaces Monitoring While Recording:</strong> Live page audio auto-mutes so there is zero feedback or speech delay while speaking.</li>
+                <li><strong>Sample-Aligned Pair:</strong> Saves <code>&lt;id&gt;_raw.wav</code> (Raw Mic) and <code>&lt;id&gt;_processed.wav</code> (Selected Monitor / Solo Filter) with identical frame counts.</li>
+                <li><strong>Filter Snapshot:</strong> Saves <code>&lt;id&gt;_meta.json</code> recording active audition mode, filter IDs, parameter values, and Peak/RMS deltas.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Side-by-Side Review Page (<code>review.html</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>Side-by-Side Waveforms:</strong> Left panel = <em>Raw Microphone Input</em>; Right panel = <em>Selected Filter Monitor</em> with locked playhead &amp; zoom.</li>
+                <li><strong>Instant Seamless A/B Toggle:</strong> Switch between Raw and Filtered mid-playback at the exact millisecond using dual Web Audio nodes.</li>
+                <li><strong>Take Library:</strong> Compare takes across individual filters (e.g., Solo HPF vs. Solo Gate vs. Full Chain) alongside captured knob settings.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P2-M08-REC-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/audio/recorder.py &amp; review.js</span>
+            <span class="status-pill review">Drag · Zoom · Click Any Class</span>
+          </div>
+          <h1 class="view-title">Dual-Track A/B Recorder &amp; Review UI Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "rec_enums",
+                "name": "RecorderStatus & Constants",
+                "stereotype": "enum",
+                "module": "src/audio/recorder.py",
+                "srp": "Lifecycle states (IDLE, RECORDING, FINALIZING, ERROR), track names, and disk/ring bounds.",
+                "rustEquivalent": "enum RecorderStatus + consts",
+                "x": 30, "y": 40,
+                "attributes": [
+                  "RecorderStatus: IDLE, RECORDING, FINALIZING, ERROR",
+                  "TrackKind: RAW_INPUT='raw', PROCESSED_MONITOR='processed'",
+                  "MAX_DURATION_SEC = 300.0 | REC_RING_CAP = 32768",
+                  "RECORDINGS_REL_DIR = 'recordings'"
+                ]
+              },
+              {
+                "id": "rec_manifest",
+                "name": "RecordingManifest",
+                "stereotype": "dto",
+                "module": "src/audio/recorder.py",
+                "srp": "Immutable metadata record storing recording ID, duration, auditioned filters, parameter snapshot, and Peak/RMS stats.",
+                "rustEquivalent": "struct RecordingManifest",
+                "x": 30, "y": 310,
+                "attributes": [
+                  "- recording_id: str | created_iso: str",
+                  "- sample_rate: int | frame_count: int | duration_sec: float",
+                  "- audition_label: str | selected_node_ids: tuple[str, ...]",
+                  "- node_params_snapshot: dict[str, dict]",
+                  "- raw_peak_dbfs / raw_rms_dbfs / proc_peak_dbfs / proc_rms_dbfs: float"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]",
+                  "+ from_dict(data: dict) -> RecordingManifest"
+                ]
+              },
+              {
+                "id": "rec_svc",
+                "name": "DualTrackRecorderService",
+                "stereotype": "service",
+                "module": "src/audio/recorder.py",
+                "srp": "Lock-free dual SPSC capture (raw + selected monitor) drained by a background WAV writer thread.",
+                "rustEquivalent": "struct DualTrackRecorder",
+                "x": 420, "y": 130,
+                "attributes": [
+                  "- _status: RecorderStatus = IDLE",
+                  "- _raw_ring / _proc_ring: SpscRingBuffer (32768 smp)",
+                  "- _storage_dir: Path",
+                  "- _writer_thread: Thread | _stop_event: Event",
+                  "- _wav_writer: WavTrackWriter"
+                ],
+                "methods": [
+                  "+ start_recording(audition: AuditionSelection, params: dict) -> ServiceResult[str]",
+                  "+ push_aligned_pair(raw: ndarray, proc: ndarray) -> int",
+                  "+ stop_recording() -> ServiceResult[RecordingManifest]",
+                  "+ list_recordings() -> list[RecordingManifest]",
+                  "+ get_audio_file_path(rec_id: str, track: TrackKind) -> ServiceResult[Path]",
+                  "+ delete_recording(rec_id: str) -> ServiceResult[bool]"
+                ]
+              },
+              {
+                "id": "wav_writer",
+                "name": "WavTrackWriter",
+                "stereotype": "service",
+                "module": "src/audio/recorder.py",
+                "srp": "Writes synchronized 48 kHz mono PCM WAV headers and chunks strictly on the non-RT background thread.",
+                "rustEquivalent": "hound::WavWriter",
+                "x": 820, "y": 40,
+                "methods": [
+                  "+ open_pair(raw_path: Path, proc_path: Path, sample_rate: int) -> ServiceResult[bool]",
+                  "+ write_frames(raw_chunk: ndarray, proc_chunk: ndarray) -> int",
+                  "+ close_pair() -> ServiceResult[int]"
+                ]
+              },
+              {
+                "id": "rec_ctrl",
+                "name": "RecordingController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "Exposes POST /api/recordings/start|stop, GET /api/recordings, audio WAV serving, and DELETE.",
+                "rustEquivalent": "struct RecordingHttpController",
+                "x": 820, "y": 240,
+                "methods": [
+                  "+ register_routes(router: ApiRouter) -> bool",
+                  "+ start_recording(payload) -> ServiceResult[dict]",
+                  "+ stop_recording() -> ServiceResult[dict]",
+                  "+ list_recordings() -> ServiceResult[dict]",
+                  "+ get_track_audio(rec_id: str, track: str) -> ServiceResult[Path]"
+                ]
+              },
+              {
+                "id": "review_ui",
+                "name": "SideBySideReviewController",
+                "stereotype": "controller",
+                "module": "design/mockup/review.js",
+                "srp": "Browser page (review.html) rendering side-by-side Raw vs. Filter waveforms with locked A/B Web Audio playback.",
+                "rustEquivalent": "egui A/B Waveform Reviewer",
+                "x": 420, "y": 430,
+                "attributes": [
+                  "- _audioCtx: AudioContext",
+                  "- _rawBuffer / _procBuffer: AudioBuffer",
+                  "- _activeTrack: 'raw' | 'processed'",
+                  "- _playOffsetSec: float"
+                ],
+                "methods": [
+                  "+ loadRecording(recId: str) -> Promise<bool>",
+                  "+ togglePlayPause() -> bool",
+                  "+ switchTrack(track: str) -> bool",
+                  "+ renderSideBySideWaveforms() -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "rec_svc", "to": "rec_enums", "type": "uses", "label": "status & bounds" },
+              { "from": "rec_svc", "to": "rec_manifest", "type": "uses", "label": "persists" },
+              { "from": "rec_svc", "to": "wav_writer", "type": "composes", "label": "writes WAV" },
+              { "from": "rec_ctrl", "to": "rec_svc", "type": "composes", "label": "controls" },
+              { "from": "review_ui", "to": "rec_ctrl", "type": "flows", "label": "REST + WAV fetch" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P2-M08-REC-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Lock-Free Dual Capture &amp; Synced A/B Playback</span></div><h1 class="view-title">Zero-Block Recording &amp; Synchronized A/B Switching</h1></header>
+        <div class="airy-grid-2">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">DualTrackRecorderService (RT Push + Disk Writer)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">// Called on DSP Worker thread: strictly lock-free &amp; 0 disk I/O
+METHOD push_aligned_pair(raw: ndarray, proc: ndarray) -> int:
+    IF self._status != RecorderStatus.RECORDING: RETURN 0
+    n = min(len(raw), len(proc),
+            self._raw_ring.available_write(),
+            self._proc_ring.available_write())
+    IF n == 0: RETURN 0
+    CALL self._raw_ring.write(raw[:n])
+    CALL self._proc_ring.write(proc[:n])
+    RETURN n
+
+// Runs on dedicated background Disk Writer thread
+METHOD _writer_loop() -> int:
+    WHILE NOT self._stop_event.is_set() OR self._raw_ring.available_read() > 0:
+        avail = min(self._raw_ring.available_read(),
+                    self._proc_ring.available_read(), 2048)
+        IF avail == 0:
+            SLEEP(0.01)
+            CONTINUE
+        CALL self._raw_ring.read_into(self._disk_raw[:avail])
+        CALL self._proc_ring.read_into(self._disk_proc[:avail])
+        CALL self._wav_writer.write_frames(self._disk_raw[:avail],
+                                           self._disk_proc[:avail])
+        CALL self._accumulate_stats(self._disk_raw[:avail],
+                                    self._disk_proc[:avail])
+    RETURN self._total_frames</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SideBySideReviewController.switchTrack() (JS)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">// Both AudioBufferSourceNodes play locked to the exact same start time;
+// instant A/B toggle swaps GainNodes over 5 ms with zero seek drift!
+METHOD playSyncedPair(offsetSec: float) -> bool:
+    t0 = self._audioCtx.currentTime + 0.01
+    self._rawSrc.start(t0, offsetSec)
+    self._procSrc.start(t0, offsetSec)
+    CALL self.switchTrack(self._activeTrack)
+    RETURN TRUE
+
+METHOD switchTrack(track: str) -> bool:
+    self._activeTrack = track
+    now = self._audioCtx.currentTime
+    rawGain  = (track == "raw")       ? 1.0 : 0.0
+    procGain = (track == "processed") ? 1.0 : 0.0
+    // Smooth 5 ms gain ramp prevents switching clicks
+    self._rawGainNode.gain.setTargetAtTime(rawGain, now, 0.005)
+    self._procGainNode.gain.setTargetAtTime(procGain, now, 0.005)
+    RETURN TRUE</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P2-M08-REC-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">REST Endpoints &amp; Manifest Schema</span></div><h1 class="view-title">Recording API &amp; Storage Layout</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Endpoint</th><th>Behavior</th></tr></thead>
+              <tbody>
+                <tr><td><code>POST /api/recordings/start</code></td><td>Auto-mutes live browser monitor, snapshots active auditioned filter + params, begins dual-track capture.</td></tr>
+                <tr><td><code>POST /api/recordings/stop</code></td><td>Flushes dual SPSC rings, finalizes WAV headers &amp; manifest JSON, returns completed <code>RecordingManifest</code>.</td></tr>
+                <tr><td><code>GET /api/recordings</code></td><td>Lists all takes newest-first for the <code>review.html</code> history sidebar.</td></tr>
+                <tr><td><code>GET /api/recordings/&lt;id&gt;/audio/&lt;track&gt;</code></td><td>Streams <code>raw</code> or <code>processed</code> WAV (<code>audio/wav</code>) with path-confinement validation.</td></tr>
+                <tr><td><code>DELETE /api/recordings/&lt;id&gt;</code></td><td>Removes WAV pair and metadata JSON cleanly from <code>recordings/</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>Disk Layout:</strong> Stored under <code>recordings/&lt;rec_id&gt;_raw.wav</code>, <code>&lt;rec_id&gt;_processed.wav</code>, and <code>&lt;rec_id&gt;_meta.json</code> (git-ignored so test voice clips never pollute git history).
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P2-M08-REC-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions</span></div><h1 class="view-title">Why Dedicated Side-by-Side <code>review.html</code> + Locked Dual Playback</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-crimson">
+            <h3>Zero Latency Distraction</h3>
+            <p style="margin:0;">Hearing your own voice delayed by ~25 ms through a browser makes speaking unnatural. Suppressing live monitoring during recording lets you speak naturally, then immediately A/B compare the raw vs. filtered waveforms.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Exact Filter Verification</h3>
+            <p style="margin:0;">Recording both tracks from the exact same DSP block guarantees 0-sample drift between Raw and Processed WAVs, making HPF rumble removal, Noise Gate tail chops, and Compressor leveling visibly &amp; audibly obvious.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P2-M08-REC-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_audio/test_recorder.py</span></div><h1 class="view-title">Dual-Track Recorder Verification</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Sample Alignment:</strong> Push 48,000 samples (raw sine + 0.5× processed sine); verify both WAV files have identical frame count <code>48,000</code> and exact <code>-6.02 dB</code> delta.</li>
+            <li><strong>Monitor Mute Interlock:</strong> Verify starting recording sets <code>BrowserAudioStreamService.is_muted_for_recording() == True</code> and stopping releases cleanly.</li>
+            <li><strong>Security Guard:</strong> Verify <code>GET /api/recordings/../../secret/audio/raw</code> is rejected with <code>404</code>.</li>
+            <li><strong>Manual Review Page:</strong> Record a soloed node clip, open <code>review.html</code>, verify side-by-side waveforms &amp; seamless A/B toggle.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[P2-M05-DEV-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>
