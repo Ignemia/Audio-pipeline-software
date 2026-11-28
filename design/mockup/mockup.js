@@ -89,6 +89,7 @@ let globalState = {
 let globalSnapshot = null;
 let tempGlobalMode = 'basic';
 let tempGlobalOverarching = 'close_balanced';
+let overarchingPresetChanged = false;
 
 /* =========================================================================
  * Presets Library (Per-Node and Overarching Pipeline)
@@ -304,6 +305,11 @@ const overarchingPresets = {
       nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.release = 75; nodeStates.limiter.reactionMode = 'smooth';
       nodeStates.input.trim = 0.0;
     }
+  },
+  custom: {
+    label: 'Custom',
+    summary: 'Custom per-node tuning is active. Select any overarching preset above to replace node parameters across the chain.',
+    apply: null
   }
 };
 
@@ -689,6 +695,11 @@ function initWindowResizer() {
         window.removeEventListener('mousemove', onMouseMove);
         window.removeEventListener('mouseup', onMouseUp);
         drawWires();
+        if (window.phase2Bridge && !window.phase2Bridge.isHydrating) {
+          window.phase2Bridge.syncLayout({
+            ui: { width: currentWinWidth, height: currentWinHeight }
+          });
+        }
       }
 
       window.addEventListener('mousemove', onMouseMove);
@@ -708,7 +719,7 @@ function initWindowResizer() {
   updateDimensionDisplays(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H);
 }
 
-function setWindowSize(w, h) {
+function setWindowSize(w, h, skipSync = false) {
   const appWindow = document.getElementById('app-window');
   if (!appWindow) return;
 
@@ -725,6 +736,11 @@ function setWindowSize(w, h) {
   appWindow.classList.toggle('is-compact', clampedW < 960 || clampedH < 580);
 
   setTimeout(drawWires, 30);
+  if (!skipSync && window.phase2Bridge && !window.phase2Bridge.isHydrating) {
+    window.phase2Bridge.syncLayout({
+      ui: { width: clampedW, height: clampedH }
+    });
+  }
 }
 
 function toggleMaxWindow() {
@@ -845,6 +861,9 @@ function initNodeDragging() {
         justDraggedNode = true;
         setTimeout(() => { justDraggedNode = false; }, 80);
         drawWires();
+        if (window.phase2Bridge && !window.phase2Bridge.isHydrating) {
+          window.phase2Bridge.syncLayout({ node_positions: nodePositions });
+        }
       }
     };
 
@@ -927,6 +946,9 @@ function autoArrangeNodes() {
     }
   }
   drawWires();
+  if (window.phase2Bridge && !window.phase2Bridge.isHydrating) {
+    window.phase2Bridge.syncLayout({ node_positions: nodePositions });
+  }
 }
 
 function resetDefaultWiring() {
@@ -1930,7 +1952,13 @@ function applyNodePopup() {
     updateNodeCardStats(currentNodeType, tempState);
   }
 
-  if (window.phase2Bridge) window.phase2Bridge.syncNodeParams(currentNodeType, tempState);
+  globalState.activeOverarching = 'custom';
+  updateTopBarPresetDisplay();
+
+  if (window.phase2Bridge) {
+    window.phase2Bridge.syncNodeParams(currentNodeType, tempState);
+    window.phase2Bridge.syncGlobalSettings({ active_overarching: 'custom', silent: true });
+  }
   closeNodeModal();
 }
 
@@ -2049,7 +2077,7 @@ function updateNodeCardStats(type, s) {
 /* =========================================================================
  * 6B. Hardware Tier Environment Simulation (Outside Canvas Testing Harness)
  * ========================================================================= */
-function setHardwareTier(tier) {
+function setHardwareTier(tier, skipSync = false) {
   if (!['budget', 'mid', 'high'].includes(tier)) return;
   globalState.hardwareTier = tier;
 
@@ -2082,6 +2110,10 @@ function setHardwareTier(tier) {
     if (popupBody) {
       popupBody.innerHTML = buildControlsHtml('denoise', tempState, currentConfigMode);
     }
+  }
+
+  if (!skipSync && window.phase2Bridge && !window.phase2Bridge.isHydrating) {
+    window.phase2Bridge.syncGlobalSettings({ hardware_tier: tier, silent: true });
   }
 }
 
@@ -4482,13 +4514,14 @@ function openGlobalPopup() {
   globalSnapshot = JSON.parse(JSON.stringify(globalState));
   tempGlobalMode = globalState.appMode;
   tempGlobalOverarching = globalState.activeOverarching;
+  overarchingPresetChanged = false;
 
   updateGlobalModeCards(tempGlobalMode);
 
   // Sync overarching preset dropdown & description summary
   const presetSelect = document.getElementById('global-overarching-select');
   if (presetSelect) presetSelect.value = tempGlobalOverarching;
-  onSelectGlobalOverarching(tempGlobalOverarching);
+  onSelectGlobalOverarching(tempGlobalOverarching, false);
 
   document.getElementById('cfg-mic').value = globalState.mic;
   document.getElementById('cfg-phones').value = globalState.phones;
@@ -4514,8 +4547,11 @@ function updateGlobalModeCards(mode) {
   }
 }
 
-function onSelectGlobalOverarching(presetKey) {
+function onSelectGlobalOverarching(presetKey, userInitiated = true) {
   tempGlobalOverarching = presetKey;
+  if (userInitiated) {
+    overarchingPresetChanged = true;
+  }
   const p = overarchingPresets[presetKey];
   const summaryEl = document.getElementById('overarching-summary');
   if (p && summaryEl) {
@@ -4551,13 +4587,19 @@ function applyGlobalPopup() {
     nodeStates[key].mode = tempGlobalMode;
   }
 
-  // If overarching preset was selected, apply its pipeline-wide tuning
-  if (tempGlobalOverarching && overarchingPresets[tempGlobalOverarching]) {
+  // Only apply overarching preset if the user explicitly switched it to a real preset
+  const shouldApplyPreset = Boolean(
+    overarchingPresetChanged &&
+    tempGlobalOverarching &&
+    tempGlobalOverarching !== 'custom' &&
+    overarchingPresets[tempGlobalOverarching] &&
+    typeof overarchingPresets[tempGlobalOverarching].apply === 'function'
+  );
+  if (shouldApplyPreset) {
     globalState.activeOverarching = tempGlobalOverarching;
     overarchingPresets[tempGlobalOverarching].apply();
-
-    // Update all live node stats on graph
     for (const key of Object.keys(nodeStates)) {
+      delete nodeStates[key]._activePreset;
       updateNodeCardStats(key, nodeStates[key]);
     }
   }
@@ -4573,14 +4615,22 @@ function applyGlobalPopup() {
   document.getElementById('stat-input-dev').textContent = globalState.mic.split(' ')[0] + ' ' + (globalState.mic.split(' ')[1] || '');
   updateTopBarModeDisplay();
   updateTopBarPresetDisplay();
-  setHardwareTier(globalState.hardwareTier || 'high');
+  setHardwareTier(globalState.hardwareTier || 'high', true);
 
   if (window.phase2Bridge) {
-    window.phase2Bridge.syncGlobalSettings({
-      mic: globalState.mic,
-      input_device_index: deviceIdxAttr !== null ? parseInt(deviceIdxAttr, 10) : null,
-      buffer: parseInt(globalState.buffer, 10)
-    });
+    if (shouldApplyPreset) {
+      window.phase2Bridge.syncFullSettingsSnapshot();
+    } else {
+      window.phase2Bridge.syncGlobalSettings({
+        app_mode: globalState.appMode,
+        active_overarching: globalState.activeOverarching,
+        hardware_tier: globalState.hardwareTier,
+        mic: globalState.mic,
+        phones: globalState.phones,
+        input_device_index: deviceIdxAttr !== null ? parseInt(deviceIdxAttr, 10) : null,
+        buffer: parseInt(globalState.buffer, 10)
+      });
+    }
   }
 
   document.getElementById('global-modal').classList.remove('open');
@@ -4706,9 +4756,22 @@ class BrowserAudioMonitorPlayer {
 
 class Phase2WorkstationBridge {
   static TELEMETRY_POLL_MS = 160;
+  static ALL_CANVAS_NODES = [
+    'input',
+    'anc_input',
+    'anc_filter',
+    'gate',
+    'denoise',
+    'hpf',
+    'comp',
+    'eq',
+    'limiter',
+    'output'
+  ];
 
   constructor() {
     this.online = false;
+    this.isHydrating = false;
     this.monitorEnabled = false;
     this.wasMonitorBeforeRec = false;
     this.isRecording = false;
@@ -4725,6 +4788,7 @@ class Phase2WorkstationBridge {
       this._setOfflineBadge('Mockup Mode');
       return false;
     }
+    this.isHydrating = true;
     try {
       const res = await fetch('/api/health', { cache: 'no-store' });
       if (!res.ok) throw new Error('Health check failed');
@@ -4732,18 +4796,210 @@ class Phase2WorkstationBridge {
       if (!health || !health.success) throw new Error('Backend unhealthy');
 
       this.online = true;
-      await Promise.all([
-        this.loadDevices(),
-        this.loadInitialState(),
-        this.refreshRecordingCount()
-      ]);
-      await this.syncGraphEdges(graphEdges, null);
+      await this.loadDevices();
+      await this.loadInitialState();
+      await this.refreshRecordingCount();
       this._startTelemetryPolling();
       return true;
     } catch (_err) {
       this.online = false;
       this._setOfflineBadge('Offline');
       return false;
+    } finally {
+      this.isHydrating = false;
+    }
+  }
+
+  _toDomNodeId(canonicalId) {
+    if (!canonicalId) return '';
+    if (canonicalId.startsWith('node-')) return canonicalId;
+    return `node-${canonicalId.replace(/_/g, '-')}`;
+  }
+
+  _fromDomNodeId(domId) {
+    if (!domId) return '';
+    const stripped = domId.startsWith('node-') ? domId.slice(5) : domId;
+    return stripped.replace(/-/g, '_');
+  }
+
+  _setAuditionPillText(label) {
+    const auditionPill = document.getElementById('audition-status');
+    if (!auditionPill) return false;
+    auditionPill.textContent = 'Monitoring: ';
+    const span = document.createElement('span');
+    span.textContent = String(label || 'Master Output');
+    auditionPill.appendChild(span);
+    return true;
+  }
+
+  _applyHydratedSettings(settings, status) {
+    if (!settings || typeof settings !== 'object') return false;
+    this.isHydrating = true;
+    try {
+      const g = settings.global || {};
+      if (g.app_mode === 'adv' || g.app_mode === 'basic') {
+        globalState.appMode = g.app_mode;
+        currentConfigMode = g.app_mode;
+      }
+      if (typeof g.active_overarching === 'string' && g.active_overarching) {
+        globalState.activeOverarching = g.active_overarching;
+      }
+      if (typeof g.hardware_tier === 'string' && ['budget', 'mid', 'high'].includes(g.hardware_tier)) {
+        globalState.hardwareTier = g.hardware_tier;
+      }
+      if (g.buffer_size) {
+        globalState.buffer = String(g.buffer_size);
+        const bufEl = document.getElementById('cfg-buffer');
+        if (bufEl) bufEl.value = globalState.buffer;
+      }
+      if (typeof g.monitor_device_name === 'string' && g.monitor_device_name) {
+        globalState.phones = g.monitor_device_name;
+      }
+
+      const micEl = document.getElementById('cfg-mic');
+      if (micEl && micEl.options.length > 0) {
+        let matchedIdx = -1;
+        let defaultOptIdx = -1;
+        const targetName = typeof g.input_device_name === 'string' ? g.input_device_name.trim().toLowerCase() : '';
+        const targetIdx = typeof g.input_device_index === 'number' ? String(g.input_device_index) : null;
+        for (let i = 0; i < micEl.options.length; i++) {
+          const opt = micEl.options[i];
+          if (opt.getAttribute('data-is-default') === 'true' && defaultOptIdx < 0) {
+            defaultOptIdx = i;
+          }
+          if (targetName && opt.value.toLowerCase() === targetName) {
+            matchedIdx = i;
+            break;
+          }
+          if (!targetName && matchedIdx < 0 && targetIdx !== null && opt.getAttribute('data-device-index') === targetIdx) {
+            matchedIdx = i;
+          }
+        }
+        if (matchedIdx >= 0) {
+          micEl.selectedIndex = matchedIdx;
+        } else if (defaultOptIdx >= 0) {
+          micEl.selectedIndex = defaultOptIdx;
+        } else {
+          micEl.selectedIndex = 0;
+        }
+        const activeOpt = micEl.options[micEl.selectedIndex];
+        if (activeOpt) {
+          globalState.mic = activeOpt.value;
+          const devLabel = document.getElementById('stat-input-dev');
+          if (devLabel) {
+            const parts = activeOpt.value.split(' ');
+            devLabel.textContent = parts.slice(0, 2).join(' ');
+          }
+        }
+      }
+
+      const savedNodes = settings.nodes || {};
+      for (const [nid, saved] of Object.entries(savedNodes)) {
+        if (!saved || typeof saved !== 'object') continue;
+        if (!nodeStates[nid]) nodeStates[nid] = {};
+        if (saved.params && typeof saved.params === 'object') {
+          Object.assign(nodeStates[nid], JSON.parse(JSON.stringify(saved.params)));
+        }
+        nodeStates[nid].mode = saved.mode === 'adv' ? 'adv' : 'basic';
+        nodeStates[nid].bypassed = Boolean(saved.bypassed);
+        if (saved.active_preset) {
+          nodeStates[nid]._activePreset = saved.active_preset;
+        } else {
+          delete nodeStates[nid]._activePreset;
+        }
+        const el = document.getElementById(this._toDomNodeId(nid));
+        if (el) {
+          el.classList.toggle('bypassed', nodeStates[nid].bypassed);
+        }
+        updateNodeCardStats(nid, nodeStates[nid]);
+      }
+
+      const graphSec = settings.graph || {};
+      if (Array.isArray(graphSec.active_nodes) && graphSec.active_nodes.length > 0) {
+        activeNodes.clear();
+        for (const nid of graphSec.active_nodes) {
+          activeNodes.add(nid);
+        }
+        for (const known of Phase2WorkstationBridge.ALL_CANVAS_NODES) {
+          const el = document.getElementById(this._toDomNodeId(known));
+          if (el) {
+            el.classList.toggle('is-hidden', !activeNodes.has(known));
+          }
+        }
+        updateContainerLayout();
+        renderDropupMenu();
+      }
+
+      if (Array.isArray(graphSec.edges)) {
+        graphEdges = graphSec.edges.map((edge, idx) => {
+          const fromNode = this._toDomNodeId(edge.source_id);
+          const toNode = this._toDomNodeId(edge.target_id);
+          const isAnc = edge.target_port === 'anc' || edge.source_id === 'anc_input';
+          let toPin = 'pin-in';
+          if (toNode === 'node-anc-filter') {
+            toPin = edge.target_port === 'anc' ? 'pin-in-anc' : 'pin-in-main';
+          }
+          return {
+            id: `hydrated_e_${idx + 1}`,
+            fromNode,
+            fromPin: 'pin-out',
+            toNode,
+            toPin,
+            isAnc
+          };
+        });
+      }
+
+      const layoutSec = settings.layout || {};
+      if (layoutSec.node_positions && typeof layoutSec.node_positions === 'object') {
+        for (const [domId, pos] of Object.entries(layoutSec.node_positions)) {
+          if (!pos || typeof pos.x !== 'number' || typeof pos.y !== 'number') continue;
+          nodePositions[domId] = { x: pos.x, y: pos.y };
+          const el = document.getElementById(domId);
+          if (el) {
+            el.style.left = `${pos.x}px`;
+            el.style.top = `${pos.y}px`;
+          }
+        }
+      }
+
+      const uiSec = settings.ui || {};
+      if (typeof uiSec.window_width === 'number' && typeof uiSec.window_height === 'number') {
+        setWindowSize(uiSec.window_width, uiSec.window_height, true);
+      }
+
+      const aud = graphSec.audition;
+      if (aud && Array.isArray(aud.selected_node_ids)) {
+        this.clearMultiAuditionVisuals();
+        document.querySelectorAll('.audio-node.selected').forEach((n) => n.classList.remove('selected'));
+        if (aud.mode === 'multi') {
+          for (const nid of aud.selected_node_ids) {
+            this.multiAuditionIds.add(nid);
+            const el = document.getElementById(this._toDomNodeId(nid));
+            if (el) el.classList.add('multi-selected');
+          }
+        } else if (aud.mode === 'solo' && aud.selected_node_ids.length === 1) {
+          const soloEl = document.getElementById(this._toDomNodeId(aud.selected_node_ids[0]));
+          if (soloEl) soloEl.classList.add('selected');
+        }
+        if (typeof aud.label === 'string') {
+          this._setAuditionPillText(aud.label);
+        }
+      }
+
+      updateTopBarModeDisplay();
+      updateTopBarPresetDisplay();
+      setHardwareTier(globalState.hardwareTier || 'high', true);
+      drawWires();
+
+      const storageEl = document.getElementById('settings-storage-path');
+      if (storageEl && status && typeof status.storage_location === 'string') {
+        storageEl.textContent = status.storage_location;
+        storageEl.title = status.storage_location;
+      }
+      return true;
+    } finally {
+      this.isHydrating = false;
     }
   }
 
@@ -4755,10 +5011,19 @@ class Phase2WorkstationBridge {
     return true;
   }
 
-  showToast(htmlMessage, variant = '', durationMs = 3600) {
+  showToast(message, variant = '', durationMs = 3600, linkSpec = null) {
     const el = document.getElementById('live-toast');
     if (!el) return false;
-    el.innerHTML = htmlMessage;
+    el.textContent = String(message);
+    if (linkSpec && typeof linkSpec.href === 'string' && typeof linkSpec.text === 'string') {
+      el.appendChild(document.createTextNode(' — '));
+      const link = document.createElement('a');
+      link.href = linkSpec.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = linkSpec.text;
+      el.appendChild(link);
+    }
     el.className = 'live-toast visible' + (variant ? ` toast-${variant}` : '');
     if (this.toastTimerId) clearTimeout(this.toastTimerId);
     this.toastTimerId = setTimeout(() => {
@@ -4781,6 +5046,7 @@ class Phase2WorkstationBridge {
         const opt = document.createElement('option');
         opt.value = dev.name;
         opt.setAttribute('data-device-index', String(dev.index));
+        opt.setAttribute('data-is-default', dev.is_default ? 'true' : 'false');
         const devRates = Array.isArray(dev.rates) ? dev.rates : (Array.isArray(dev.supported_rates) ? dev.supported_rates : []);
         const rates = devRates.length > 0
           ? `${(devRates[0] / 1000).toFixed(devRates[0] % 1000 === 0 ? 0 : 1)} kHz`
@@ -4816,6 +5082,13 @@ class Phase2WorkstationBridge {
         const bufEl = document.getElementById('cfg-buffer');
         if (bufEl) bufEl.value = globalState.buffer;
       }
+      this.monitorEnabled = Boolean(cfg.monitor_enabled);
+      if (!this.monitorEnabled && this.player.isPlaying()) {
+        await this.player.stop();
+      }
+      if (json.data.settings) {
+        this._applyHydratedSettings(json.data.settings, json.data.settings_status || null);
+      }
       this.isRecording = Boolean(json.data.is_recording);
       this._updateTransportButtons();
       return true;
@@ -4839,7 +5112,7 @@ class Phase2WorkstationBridge {
 
   async toggleMonitor() {
     if (!this.online) {
-      this.showToast('Start the Python backend (<code>python main.py -w 8765 -hl</code>) for live browser monitoring.', 'error');
+      this.showToast('Start the Python backend (python main.py -w 8765 -hl) for live browser monitoring.', 'error');
       return false;
     }
     if (this.isRecording) {
@@ -4933,9 +5206,10 @@ class Phase2WorkstationBridge {
         const d = json.data;
         const reviewHref = `/review.html?id=${encodeURIComponent(d.recording_id)}`;
         this.showToast(
-          `✓ Saved ${d.audition_label} (${Number(d.duration_sec).toFixed(1)}s) — <a href="${reviewHref}" target="_blank">Open Side-by-Side A/B Review ↗</a>`,
+          `✓ Saved ${d.audition_label} (${Number(d.duration_sec).toFixed(1)}s)`,
           'success',
-          6500
+          6500,
+          { href: reviewHref, text: 'Open Side-by-Side A/B Review ↗' }
         );
         return true;
       }
@@ -5001,7 +5275,15 @@ class Phase2WorkstationBridge {
   async syncGlobalSettings(payload) {
     if (!this.online) return false;
     try {
-      const body = { buffer: payload.buffer, mic: payload.mic };
+      const body = {};
+      if (payload.buffer !== undefined) body.buffer = payload.buffer;
+      if (typeof payload.mic === 'string') body.mic = payload.mic;
+      if (typeof payload.phones === 'string') body.phones = payload.phones;
+      if (typeof payload.app_mode === 'string') body.app_mode = payload.app_mode;
+      if (typeof payload.active_overarching === 'string') {
+        body.active_overarching = payload.active_overarching;
+      }
+      if (typeof payload.hardware_tier === 'string') body.hardware_tier = payload.hardware_tier;
       if (typeof payload.input_device_index === 'number' && !Number.isNaN(payload.input_device_index)) {
         body.input_device_index = payload.input_device_index;
       }
@@ -5015,9 +5297,127 @@ class Phase2WorkstationBridge {
         this.showToast(`Audio config error: ${json.message}`, 'error');
         return false;
       }
-      this.showToast(`Audio engine configured (${payload.buffer} samples)`, 'success', 2400);
+      if (!payload.silent) {
+        const msg = payload.buffer
+          ? `Settings saved (${payload.buffer} samples)`
+          : 'Global settings saved';
+        this.showToast(msg, 'success', 2400);
+      }
       return true;
     } catch (_err) {
+      return false;
+    }
+  }
+
+  async syncLayout(payload) {
+    if (!this.online || this.isHydrating) return false;
+    try {
+      const res = await fetch('/api/layout', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      return res.ok;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async syncFullSettingsSnapshot() {
+    if (!this.online) return false;
+    try {
+      const micEl = document.getElementById('cfg-mic');
+      const selectedOpt = micEl && micEl.options[micEl.selectedIndex];
+      const deviceIdxAttr = selectedOpt ? selectedOpt.getAttribute('data-device-index') : null;
+      const nodesPayload = {};
+      for (const [nid, st] of Object.entries(nodeStates)) {
+        const cleanParams = {};
+        for (const [k, v] of Object.entries(st)) {
+          if (!['mode', 'bypassed', '_activePreset'].includes(k)) {
+            cleanParams[k] = v;
+          }
+        }
+        nodesPayload[nid] = {
+          enabled: !st.bypassed,
+          bypassed: Boolean(st.bypassed),
+          mode: st.mode || globalState.appMode,
+          active_preset: st._activePreset || null,
+          params: cleanParams
+        };
+      }
+      const edgesPayload = graphEdges.map((e) => ({
+        source_id: this._fromDomNodeId(e.fromNode),
+        target_id: this._fromDomNodeId(e.toNode),
+        target_port: e.toPin === 'pin-in-anc' ? 'anc' : 'main'
+      }));
+      const docPayload = {
+        schema_version: 1,
+        global: {
+          app_mode: globalState.appMode,
+          active_overarching: globalState.activeOverarching,
+          hardware_tier: globalState.hardwareTier,
+          input_device_name: globalState.mic,
+          input_device_index: deviceIdxAttr !== null ? parseInt(deviceIdxAttr, 10) : null,
+          monitor_device_name: globalState.phones,
+          buffer_size: parseInt(globalState.buffer, 10)
+        },
+        nodes: nodesPayload,
+        graph: {
+          active_nodes: Array.from(activeNodes),
+          edges: edgesPayload
+        },
+        layout: {
+          node_positions: nodePositions
+        },
+        ui: {
+          window_width: currentWinWidth,
+          window_height: currentWinHeight
+        }
+      };
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings: docPayload })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        this.showToast(`Settings sync error: ${json.message || 'Invalid settings'}`, 'error');
+        return false;
+      }
+      this.showToast(`Preset & settings saved (${globalState.buffer} samples)`, 'success', 2600);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async resetAllSettings() {
+    if (!this.online) {
+      this.showToast('Start the Python backend to reset persisted settings.', 'error');
+      return false;
+    }
+    try {
+      const res = await fetch('/api/settings/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data) {
+        this.showToast(`Reset error: ${json.message || 'Unable to reset'}`, 'error');
+        return false;
+      }
+      if (this.player.isPlaying()) {
+        await this.player.stop();
+      }
+      this.monitorEnabled = false;
+      this._updateTransportButtons();
+      this._applyHydratedSettings(json.data.settings, json.data.settings_status || null);
+      openGlobalPopup();
+      this.showToast('↺ Settings reset to factory defaults', 'success', 2800);
+      return true;
+    } catch (err) {
+      this.showToast(`Reset failed: ${err.message}`, 'error');
       return false;
     }
   }
@@ -5028,7 +5428,10 @@ class Phase2WorkstationBridge {
       const res = await fetch('/api/graph/edges', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ edges })
+        body: JSON.stringify({
+          edges,
+          active_nodes: Array.from(activeNodes)
+        })
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -5073,12 +5476,11 @@ class Phase2WorkstationBridge {
       }
     }
 
-    const auditionPill = document.getElementById('audition-status');
     if (this.multiAuditionIds.size === 0) {
-      if (auditionPill) auditionPill.innerHTML = 'Monitoring: <span>Master Output</span>';
+      this._setAuditionPillText('Master Output');
       this.syncAudition(['output']);
     } else {
-      if (auditionPill) auditionPill.innerHTML = `Monitoring: <span>Multi (${names.join(' + ')})</span>`;
+      this._setAuditionPillText(`Multi (${names.join(' + ')})`);
       this.syncAudition(Array.from(this.multiAuditionIds));
     }
     return true;
@@ -5086,8 +5488,7 @@ class Phase2WorkstationBridge {
 
   resetAuditionToMaster() {
     this.clearMultiAuditionVisuals();
-    const auditionPill = document.getElementById('audition-status');
-    if (auditionPill) auditionPill.innerHTML = 'Monitoring: <span>Master Output</span>';
+    this._setAuditionPillText('Master Output');
     this.syncAudition(['output']);
     return true;
   }
@@ -5115,6 +5516,7 @@ class Phase2WorkstationBridge {
         body: JSON.stringify({
           bypassed: Boolean(stateObj.bypassed),
           mode: stateObj.mode || 'basic',
+          active_preset: stateObj._activePreset || null,
           params: stateObj
         })
       });
@@ -5172,6 +5574,10 @@ function toggleLiveRecord() {
 
 function resetAuditionToMaster() {
   return window.phase2Bridge.resetAuditionToMaster();
+}
+
+function resetAllUserSettings() {
+  return window.phase2Bridge.resetAllSettings();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
