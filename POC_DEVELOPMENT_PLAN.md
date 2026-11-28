@@ -33,17 +33,20 @@ Every deliverable follows a strict **SOLID OOP Microservices** design and an exp
    - **Every Method Has an Output**: No `-> None` methods (except `__init__`). Every method must return an explicit typed value (at minimum `-> bool` indicating success/failure, or a typed `ServiceResult` object).
    - **Zero Unencapsulated Literals**: Every enumeration, string literal, magic number, HTTP status code, route path, and mathematical formula must be explicitly named and encapsulated inside a class or `Enum`.
 2. **What Happens in Each Subtask**:
-   - **`Plan` (HTML Slide-Deck Presentation)**: The Agent builds or updates an interactive, offline-ready HTML presentation in `docs/plans/` (using `docs/plans/shared/deck.css` and `deck.js`) with stable Slide IDs (`P<phase>-<nn>`) presenting:
-     - **UML Class Diagrams (SVG)**: Every class to be created/updated, SRP role, base classes/interfaces, attributes, and full method signatures (inputs + explicit return types).
-     - **Data Structures, Enums, Constants & String Catalogs**: Every `Enum` member, string constant, label, JSON key, route path, and magic number (value, unit, rationale).
-     - **Algorithm Flowcharts, Sequence & State Diagrams (SVG)**: Threading interactions, request/DSP pipelines, and state transitions.
-     - **Pseudocode & Mathematical Formulas**: Line-numbered, syntax-highlighted pseudocode for core algorithms alongside exact equations.
+   - **`Plan` (2-Axis Floating-Island HTML Plan)**: The Agent builds or updates an interactive, offline-ready HTML plan in `docs/plans/` (using `docs/plans/shared/deck.css` and `deck.js`) with a vertically centered collapsible **Left Task Island**, an icon-only **Top Lens Island**, spacious readable pages, and stable View IDs covering:
+     - **Interactive UML Class Graphs**: Draggable/zoomable/clickable class graphs (`uml-spec` JSON) with SRP, attributes, full typed method signatures (explicit non-`None` return types), live relationship filtering, and Rust 1:1 parity.
+     - **Algorithms & Pseudocode**: Step flows, mathematical formulas, and syntax-highlighted line-numbered pseudocode.
+     - **Data, Enums & Constants**: Every `Enum` member, JSON schema, route path, and magic number (value, unit, rationale).
+     - **Decisions & Technologies**: Architectural rationale, DIP boundaries, and Python → Rust stack choices.
      - **Verification Plan**: Unit, integration, smoke, black-box, and manual test targets.
    - **`Plan review` (MANDATORY SLIDE-BY-SLIDE USER GATE)**: The Agent links the presentation and pauses. The user steps through the slides, logs any slide-specific feedback (using Slide IDs or the built-in Slide Review Notes exporter), and may approve, modify interfaces, split classes, separate methods, change constants/strings/pseudocode, or ask questions. **No implementation code is written until `Plan review` is signed off by the user.**
    - **`Implement`**: The Agent writes the approved classes following strict SOLID OOP.
-   - **`Implementation code review`**: Review the implemented code against the approved HTML plan slides, SOLID rules, and return-value rules.
+   - **`Implementation code review`**: Review the implemented code against the approved HTML plan views, SOLID rules, and return-value rules, and note any class/method/constant adjustments made during coding.
    - **`Write unit tests`**: Write unit tests covering all methods, return values, and edge cases.
-   - **`Testing`**: Execute `Integration testing`, `Smoke tests`, `Black box testing`, and `Manual testing`, and update the phase presentation status badges.
+   - **`Testing` & Mandatory Plan File Sync**: Execute `Integration testing`, `Smoke tests`, `Black box testing`, and `Manual testing`, then **immediately synchronize all affected plan files** before marking the task `[x]` complete:
+     1. Update `docs/plans/phase<N>_*.html`: set `data-status="done"`, update `.status-pill` badges to `Implemented`, reconcile the Interactive UML JSON (`uml-spec`), constants, pseudocode, and actual passing test counts with the as-built code.
+     2. Update `docs/plans/overarching_plan.html` milestone status pills and progress KPIs.
+     3. Update `docs/plans/index.html` hero KPIs and phase card badges.
 
 ---
 
@@ -53,6 +56,7 @@ Interactive HTML Presentations (Stepwise Slide Decks):
 - **Presentation Hub**: [`docs/plans/index.html`](./docs/plans/index.html)
 - **Overarching 5-Phase / 20-Milestone Roadmap Deck**: [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html)
 - **Phase 1 Implemented Architecture & Active Plan Review (Task 2-002)**: [`docs/plans/phase1_implemented.html`](./docs/plans/phase1_implemented.html)
+- **Phase 2 Implementation Plan (Milestones 05–08 — Plan Review)**: [`docs/plans/phase2_plan.html`](./docs/plans/phase2_plan.html)
 
 Detailed Markdown Specifications:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
@@ -65,10 +69,10 @@ Detailed Markdown Specifications:
 | **Phase 1** | **02** | Embedded HTTP API Server & Static Mockup Host | OOP HTTP server hosting `design/mockup/` + REST state & control endpoints | 🟡 Next Up |
 | **Phase 1** | **03** | State Store & Mockup-to-Server Synchronization | Thread-safe state store mirroring `globalState` & `nodeStates` + `mockup.js` `fetch()` bridge | ⚪ Pending |
 | **Phase 1** | **04** | Real-Time Telemetry & Spectrum Streaming Endpoint | SSE / fast-poll `/api/telemetry/stream` feeding live Python metrics to browser canvas | ⚪ Pending |
-| **Phase 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine** | **05** | Hardware Device Enumeration & Virtual Cable Service | WASAPI scan, `GET /api/devices`, VB-Cable detector & silent installer trigger | ⚪ Pending |
-| **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & Live Passthrough | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Virtual Cable & Headphones | ⚪ Pending |
+| **Phase 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine** | **05** | Hardware Audio Device Enumeration Service | WASAPI scan, rate probing, `GET /api/devices` powering browser mic selectors | ⚪ Pending |
+| **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Browser Page Web Audio Monitor | ⚪ Pending |
 | **Phase 2** | **07** | Live Telemetry Collector & Browser Meter Integration | Nanosecond per-node timing, Peak/RMS dBFS meters, latency readout in mockup UI | ⚪ Pending |
-| **Phase 2** | **08** | Topological DAG Controller & Click-to-Audition Routing | Kahn's topological sort + Solo / Multi-node / Input / Output monitor with $5\text{ ms}$ crossfade | ⚪ Pending |
+| **Phase 2** | **08** | Topological DAG, Solo Audition & Dual-Track A/B Recorder | Kahn's topological sort, 4-mode $5\text{ ms}$ crossfade auditioning, Dual-Track Raw vs. Filter recorder & side-by-side `review.html` | ⚪ Pending |
 | **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input & Virtual Output Nodes | Digital Gain Trim, $5\text{ Hz}$ DC Blocker, Phase Invert ($180^\circ$), Master Output Gain | ⚪ Pending |
 | **Phase 3** | **10** | High-Pass Filter Node | $12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | ⚪ Pending |
 | **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter | ⚪ Pending |
@@ -80,7 +84,7 @@ Detailed Markdown Specifications:
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **17** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
 | **Phase 5** | **18** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
 | **Phase 5** | **19** | Embedded MCP Server Connector for AI Agent Control | Live Model Context Protocol server exposing graph, node params, and vocal telemetry | ⚪ Pending |
-| **Phase 5** | **20** | Preset Persistence, Standalone Packaging & Rust Blueprint | JSON preset save/load, standalone launcher + app-mode window, finalized Rust guide | ⚪ Pending |
+| **Phase 5** | **20** | Presets, Virtual Cable Provisioning, Packaging & Rust Blueprint | JSON preset save/load, VB-Cable silent installer, standalone launcher + app-mode window, finalized Rust guide | ⚪ Pending |
 
 ---
 
@@ -219,11 +223,11 @@ Detailed Markdown Specifications:
 
 # PHASE 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine
 
-## MILESTONE 05: Hardware Device Enumeration & Bundled Virtual Cable Service
+## MILESTONE 05: Hardware Audio Device Enumeration Service
 
 ### Task 5-001: Hardware Audio Device Discovery & `/api/devices` Endpoint (`src/audio/devices.py`)
-- [ ] Enumerate PortAudio / WASAPI input and output devices, probe supported sample rates ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$) and bit depths, and expose `GET /api/devices` to dynamically populate the mockup's **Hardware Audio Endpoints** dropdowns (`#cfg-mic`, `#cfg-phones`, and ANC Mic Input selector)
-  - [ ] Plan
+- [ ] Enumerate PortAudio / WASAPI input and output devices, probe supported sample rates ($48\text{ kHz}$, $44.1\text{ kHz}$, $16\text{ kHz}$) and bit depths, and expose `GET /api/devices` to dynamically populate the browser's microphone endpoint dropdowns (`#cfg-mic` and ANC Mic Input selector). *(Bundled VB-Cable auto-detection & installer deferred to Phase 5 — Milestone 20.)*
+  - [x] Plan ([`docs/plans/phase2_plan.html#m05-devices/overview`](./docs/plans/phase2_plan.html))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
@@ -231,23 +235,11 @@ Detailed Markdown Specifications:
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
-    - [ ] Manual testing (Open Global Settings in mockup and verify real system microphones and headphones appear in the dropdowns)
-
-### Task 5-002: Bundled Virtual Cable Auto-Detection & Silent Installer (`installer/setup_virtual_cable.py`)
-- [ ] Detect `CABLE Input (VB-Audio Virtual Cable)`, report driver status in the mockup's Global Settings badge, and wire `POST /api/devices/install-virtual-cable` to launch `VBCABLE_Setup_x64.exe -i -h` with UAC elevation and refresh devices on completion
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Mocked subprocess invocation, driver detection, and exit code handling)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
+    - [ ] Manual testing (Open Global Settings in mockup and verify real system microphones appear in the dropdowns)
 
 ---
 
-## MILESTONE 06: Lock-Free SPSC Ring Buffers, Resampler & Live Audio Passthrough
+## MILESTONE 06: Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor Playback
 
 ### Task 6-001: Lock-Free SPSC Ring Buffer (`src/audio/ring_buffer.py`)
 - [ ] Implement pre-allocated `float32` circular ring buffer with non-blocking `write()` and `read()` and overrun/underrun counters
@@ -273,18 +265,18 @@ Detailed Markdown Specifications:
     - [ ] Smoke tests
     - [ ] Black box testing
 
-### Task 6-003: Real-Time Audio Engine & Live HTTP Settings Binding (`src/audio/engine.py`)
-- [ ] Implement `AudioEngine` streaming Mic Input $\rightarrow$ Input Ring Buffer $\rightarrow$ DSP Worker $\rightarrow$ Virtual Output & Monitor Headphones, and bind `PUT /api/global` (Mic device, Headphones device, Buffer Size `64`/`128`/`256`) to cleanly reconfigure the live audio stream
-  - [ ] Plan
+### Task 6-003: Real-Time Audio Engine & In-Browser Web Audio Monitor Stream (`src/audio/engine.py`, `src/api/audio_stream.py`, `design/mockup/mockup.js`)
+- [ ] Implement `AudioEngineService` streaming Mic Input $\rightarrow$ Input Ring Buffer $\rightarrow$ DSP Worker $\rightarrow$ **`BrowserAudioStreamService` (`GET /api/audio/monitor/stream`, f32le PCM)** played inside the browser page via Web Audio API (`BrowserAudioMonitorPlayer` $\rightarrow$ active OS output device when Monitoring is enabled; auto-suppressed when recording; Virtual Cable output optional), and bind `PUT /api/global` (Mic device, Monitoring toggle, Buffer Size `64`/`128`/`256`) to cleanly reconfigure the live audio stream
+  - [x] Plan ([`docs/plans/phase2_plan.html#m06-engine/overview`](./docs/plans/phase2_plan.html))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Mock stream start/stop/restart lifecycle on HTTP config change)
+  - [ ] Write unit tests (Mock stream start/stop/restart lifecycle, rollback on error, `f32le` PCM chunk framing & recording-mute interlock)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing (Speak into mic and hear live passthrough; switch buffer size in browser Settings modal and verify uninterrupted audio recovery)
+    - [ ] Manual testing (Select mic, click Enable Monitoring in browser, verify live audio plays through your OS output device; switch `64`/`128`/`256` cleanly)
 
 ---
 
@@ -305,11 +297,11 @@ Detailed Markdown Specifications:
 
 ---
 
-## MILESTONE 08: Topological DAG Controller & Click-to-Audition Routing
+## MILESTONE 08: Topological DAG Controller, Click-to-Audition & Dual-Track A/B Filter Review Recorder
 
 ### Task 8-001: Directed Acyclic Graph (DAG) Controller (`src/dsp/graph.py`)
 - [ ] Implement `AudioGraph` managing nodes and directed edges synced from the mockup canvas (`customEdges`), cycle detection, and Kahn's algorithm topological sort
-  - [ ] Plan
+  - [x] Plan ([`docs/plans/phase2_plan.html#m08-dag/overview`](./docs/plans/phase2_plan.html))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
@@ -321,12 +313,12 @@ Detailed Markdown Specifications:
     - [ ] Manual testing (Disconnect and rewire nodes on the browser canvas and verify the Python execution order updates immediately)
 
 ### Task 8-002: Interactive Audition & Solo Routing Engine (`src/dsp/pipeline.py`)
-- [ ] Route local monitor headphone audio dynamically based on mockup node selection while keeping Virtual Cable output on Master, with a $5\text{ ms}$ cosine crossfade on transitions:
+- [ ] Route monitor audio dynamically based on mockup node selection (played via browser Web Audio monitor stream, with Virtual Cable output remaining on Master), applying a $5\text{ ms}$ cosine crossfade on transitions:
   - Click `Input` node $\rightarrow$ Raw Mic Monitor
   - Click `Output` node $\rightarrow$ Complete Graph Output
   - Click single effect node $\rightarrow$ Raw Input + ONLY that selected node applied
   - Shift-click multiple nodes $\rightarrow$ Raw Input + selected nodes applied in topological graph order
-  - [ ] Plan
+  - [x] Plan ([`docs/plans/phase2_plan.html#m08-dag/overview`](./docs/plans/phase2_plan.html))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
@@ -336,6 +328,19 @@ Detailed Markdown Specifications:
     - [ ] Smoke tests
     - [ ] Black box testing
     - [ ] Manual testing (Click and Shift-click nodes in the browser mockup while speaking and verify instant, click-free solo auditioning)
+
+### Task 8-003: Dual-Track A/B Recorder & Side-by-Side Filter Review Page (`src/audio/recorder.py`, `design/mockup/review.html`, `design/mockup/review.js`)
+- [ ] Implement `DualTrackRecorderService` (with lock-free dual SPSC rings and non-RT WAV writer) that automatically suppresses live browser monitoring when recording and captures sample-aligned **Raw Microphone Input** (`<id>_raw.wav`) + **Selected Monitor / Filter Output** (`<id>_processed.wav`) + parameter/audition manifest (`<id>_meta.json`), exposed via REST (`POST /api/recordings/start|stop`, `GET /api/recordings`, `GET /api/recordings/<id>/audio/<track>`, `DELETE /api/recordings/<id>`) and presented side by side on `design/mockup/review.html` with synchronized waveforms, instant A/B gain-ramped playback toggle, and Peak/RMS deltas
+  - [x] Plan ([`docs/plans/phase2_plan.html#m08-recorder/overview`](./docs/plans/phase2_plan.html))
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (Exact sample-count alignment, dB delta accuracy, monitor-mute interlock during recording, path traversal rejection on recording IDs)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Select an individual filter, click Record to capture Raw + Filtered without live monitor playback, open `review.html`, inspect side-by-side waveforms & A/B toggle)
 
 ---
 
@@ -557,7 +562,7 @@ Detailed Markdown Specifications:
 
 ---
 
-## MILESTONE 20: Preset Persistence, Standalone App Packaging & Rust Blueprint
+## MILESTONE 20: Preset Persistence, Virtual Cable Provisioning, Standalone App Packaging & Rust Blueprint
 
 ### Task 20-001: Graph Topology & JSON Preset Persistence (`src/config/presets.py`)
 - [ ] Serialize and deserialize full workstation states (all node instances, custom nodes, links, 2D canvas positions, parameters, and script paths) to JSON preset files via `GET /api/presets` and `POST /api/presets/save`
@@ -572,7 +577,19 @@ Detailed Markdown Specifications:
     - [ ] Black box testing
     - [ ] Manual testing
 
-### Task 20-002: Standalone Windows Bundle & App-Mode Launcher (`installer/build_package.py`)
+### Task 20-002: Bundled Virtual Cable Auto-Detection & Silent Installer (`installer/setup_virtual_cable.py`)
+- [ ] Detect `CABLE Input (VB-Audio Virtual Cable)`, report driver status in the Global Settings badge, wire `POST /api/devices/install-virtual-cable` to launch `VBCABLE_Setup_x64.exe -i -h` with UAC elevation and refresh devices on completion, and route master output to the hardware Virtual Cable sink for Discord/OBS
+  - [ ] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (Mocked UAC elevator invocation, driver detection, exit code `0` vs `3010` handling)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Manual testing
+
+### Task 20-003: Standalone Windows Bundle & App-Mode Launcher (`installer/build_package.py`)
 - [ ] Package the Python HTTP server, DSP engine, ONNX models, `design/mockup/` GUI assets, and bundled Virtual Cable installer via PyInstaller, launching the mockup automatically in a borderless desktop app-mode window (`pywebview` / Edge `--app=http://127.0.0.1:<port>`)
   - [ ] Plan
   - [ ] Plan review
@@ -584,7 +601,7 @@ Detailed Markdown Specifications:
     - [ ] Black box testing
     - [ ] Manual testing (End-to-end test with Discord and OBS Studio)
 
-### Task 20-003: Finalize `RUST_MIGRATION_GUIDE.md` Blueprint
+### Task 20-004: Finalize `RUST_MIGRATION_GUIDE.md` Blueprint
 - [ ] Document empirical POC latency findings, HTTP/IPC state synchronization lessons, multi-instance graph patterns, scripting ABI design, and MCP server architecture for the production Rust port
   - [ ] Plan
   - [ ] Plan review
