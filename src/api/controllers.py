@@ -1,4 +1,4 @@
-"""SOLID REST API controllers connecting the browser workstation to Phase 2 audio services."""
+"""SOLID REST API controllers connecting the browser workstation to Phase 2/M03 audio services."""
 
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -15,10 +15,78 @@ from src.audio.engine import (
     MonitorOutputTarget,
 )
 from src.audio.recorder import DualTrackRecorderService, TrackKind
-from src.dsp.base import NodeConfigMode, ServiceResult, StatusCode
+from src.config.schema import (
+    GlobalSettingsModel,
+    NumericClampHelper,
+    SettingsJsonKeys,
+    SettingsSchemaConstants,
+)
+from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
+from src.dsp.base import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
 from src.dsp.graph import AudioGraphService, GraphEdge, GraphJsonKeys
 from src.dsp.pipeline import AuditionSelection, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
+
+
+class ApiResponseKeys:
+    """Canonical REST payload keys across all controllers."""
+
+    NAME: str = "name"
+    VERSION: str = "version"
+    UPTIME_SEC: str = "uptime_sec"
+    ENGINE_STATUS: str = "engine_status"
+    ENGINE_CONFIG: str = "engine_config"
+    MONITOR_STREAM_URL: str = "monitor_stream_url"
+    MONITOR_MUTED_FOR_RECORDING: str = "monitor_muted_for_recording"
+    RECORDER_STATUS: str = "recorder_status"
+    IS_RECORDING: str = "is_recording"
+    AUDITION: str = "audition"
+    GRAPH: str = "graph"
+    SETTINGS: str = "settings"
+    SETTINGS_STATUS: str = "settings_status"
+    GLOBAL_SETTINGS: str = "global_settings"
+    HYDRATION: str = "hydration"
+    MONITOR_ENABLED: str = "monitor_enabled"
+    STREAM_URL: str = "stream_url"
+    SELECTED_NODE_IDS: str = "selected_node_ids"
+    NODE_ID: str = "node_id"
+    TELEMETRY: str = "telemetry"
+    RECORDING_ID: str = "recording_id"
+    USER_NOTE: str = "user_note"
+    RECORDINGS: str = "recordings"
+    COUNT: str = "count"
+    DELETED_ID: str = "deleted_id"
+    NOTE: str = "note"
+
+
+class ControllerConstants:
+    """Encapsulated controller error messages and status labels."""
+
+    MSG_HEALTHY: str = "Healthy"
+    MSG_DEVICES_LISTED: str = "Devices listed"
+    MSG_DEVICES_REFRESHED: str = "Devices refreshed"
+    MSG_STATE_RETRIEVED: str = "State retrieved"
+    MSG_GLOBAL_UPDATED: str = "Global settings updated"
+    MSG_MONITOR_UPDATED: str = "Browser monitoring updated"
+    MSG_MONITOR_FLAG_REQ: str = "Boolean field 'enabled' is required"
+    MSG_GRAPH_RETRIEVED: str = "Graph retrieved"
+    MSG_EDGES_LIST_REQ: str = "Field 'edges' must be a list of edge objects"
+    MSG_EDGE_OBJ_REQ: str = "Each edge entry must be a JSON object"
+    MSG_AUDITION_STATE: str = "Audition state"
+    MSG_AUDITION_ARG_REQ: str = "Provide 'selected_node_ids' (list) or 'node_id' (str)"
+    MSG_AUDITION_UPDATED: str = "Audition selection updated"
+    MSG_NODE_RETRIEVED: str = "Node retrieved"
+    MSG_TELEMETRY_SNAPSHOT: str = "Telemetry snapshot"
+    MSG_RECORDINGS_LISTED: str = "Recordings listed"
+    MSG_SETTINGS_RETRIEVED: str = "Settings retrieved"
+    MSG_LAYOUT_UPDATED: str = "Layout updated"
+    MSG_LAYOUT_EMPTY: str = "Provide at least one of 'node_positions', 'active_nodes', or 'ui'"
+    MSG_INVALID_POSITIONS: str = "Field 'node_positions' must be an object"
+    MSG_INVALID_ACTIVE_NODES: str = "Field 'active_nodes' must be a list of node IDs"
+    MSG_INVALID_UI_OBJ: str = "Field 'ui' must be an object"
+    MSG_INVALID_UI_NUMS: str = "UI window width/height must be finite integers"
+    MSG_GRAPH_CYCLE_IN_SETTINGS: str = "Settings graph contains a feedback cycle"
+    MSG_SELF_LOOP_IN_SETTINGS: str = "Settings graph cannot contain self-loop edges"
 
 
 class BaseApiController(ABC):
@@ -51,12 +119,12 @@ class HealthController(BaseApiController):
         """Return server version, uptime in seconds, and engine status."""
         return ServiceResult.ok(
             {
-                "name": AppMetadata.NAME,
-                "version": AppMetadata.VERSION,
-                "uptime_sec": round(time.monotonic() - self._boot_monotonic, 2),
-                "engine_status": self._engine.get_status().value,
+                ApiResponseKeys.NAME: AppMetadata.NAME,
+                ApiResponseKeys.VERSION: AppMetadata.VERSION,
+                ApiResponseKeys.UPTIME_SEC: round(time.monotonic() - self._boot_monotonic, 2),
+                ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
             },
-            "Healthy",
+            ControllerConstants.MSG_HEALTHY,
         )
 
 
@@ -72,7 +140,11 @@ class DeviceController(BaseApiController):
             ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_DEVICES, self.get_devices)
         )
         router.register_route(
-            ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_DEVICES_REFRESH, self.refresh_devices)
+            ApiRoute(
+                HttpMethod.POST,
+                ApiRouteConstants.ROUTE_DEVICES_REFRESH,
+                self.refresh_devices,
+            )
         )
         return True
 
@@ -84,7 +156,10 @@ class DeviceController(BaseApiController):
         """Scan devices if cache is empty and return API payload."""
         if not self._discovery.get_cached_devices():
             self._discovery.scan_devices(force_refresh=False)
-        return ServiceResult.ok(self._discovery.build_api_payload(), "Devices listed")
+        return ServiceResult.ok(
+            self._discovery.build_api_payload(),
+            ControllerConstants.MSG_DEVICES_LISTED,
+        )
 
     def refresh_devices(
         self,
@@ -93,7 +168,10 @@ class DeviceController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Force PortAudio refresh and return updated endpoint list."""
         self._discovery.scan_devices(force_refresh=True)
-        return ServiceResult.ok(self._discovery.build_api_payload(), "Devices refreshed")
+        return ServiceResult.ok(
+            self._discovery.build_api_payload(),
+            ControllerConstants.MSG_DEVICES_REFRESHED,
+        )
 
 
 class EngineControlController(BaseApiController):
@@ -106,16 +184,20 @@ class EngineControlController(BaseApiController):
         pipeline: AudioPipelineService,
         recorder: DualTrackRecorderService,
         browser_stream: BrowserAudioStreamService,
+        state_store: PipelineStateStoreService | None = None,
     ) -> None:
         self._engine: AudioEngineService = engine
         self._discovery: DeviceDiscoveryService = discovery
         self._pipeline: AudioPipelineService = pipeline
         self._recorder: DualTrackRecorderService = recorder
         self._browser_stream: BrowserAudioStreamService = browser_stream
+        self._state_store: PipelineStateStoreService | None = state_store
 
     def register_routes(self, router: ApiRouter) -> bool:
         """Register state, global settings, and monitoring toggle endpoints."""
-        router.register_route(ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_STATE, self.get_state))
+        router.register_route(
+            ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_STATE, self.get_state)
+        )
         router.register_route(
             ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_GLOBAL, self.update_global)
         )
@@ -129,80 +211,121 @@ class EngineControlController(BaseApiController):
         _params: dict[str, str],
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Return unified engine, graph, audition, monitor stream, and recorder state."""
-        return ServiceResult.ok(
-            {
-                "engine_status": self._engine.get_status().value,
-                "engine_config": self._engine.get_config().to_dict(),
-                "monitor_stream_url": AudioStreamConstants.ROUTE_MONITOR_STREAM,
-                "monitor_muted_for_recording": self._browser_stream.is_muted_for_recording(),
-                "recorder_status": self._recorder.get_status().value,
-                "is_recording": self._recorder.is_recording(),
-                "audition": self._pipeline.get_audition_selection().to_dict(),
-                "graph": self._pipeline.get_graph().to_topology_dict(),
-            },
-            "State retrieved",
-        )
+        """Return unified engine, graph, audition, monitor stream, recorder, and settings state."""
+        result: dict[str, object] = {
+            ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
+            ApiResponseKeys.ENGINE_CONFIG: self._engine.get_config().to_dict(),
+            ApiResponseKeys.MONITOR_STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
+            ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: (
+                self._browser_stream.is_muted_for_recording()
+            ),
+            ApiResponseKeys.RECORDER_STATUS: self._recorder.get_status().value,
+            ApiResponseKeys.IS_RECORDING: self._recorder.is_recording(),
+            ApiResponseKeys.AUDITION: self._pipeline.get_audition_selection().to_dict(),
+            ApiResponseKeys.GRAPH: self._pipeline.get_graph().to_topology_dict(),
+        }
+        if self._state_store is not None:
+            result[ApiResponseKeys.SETTINGS] = self._state_store.get_state_dict()
+            result[ApiResponseKeys.SETTINGS_STATUS] = (
+                self._state_store.get_sync_status().to_dict()
+            )
+        return ServiceResult.ok(result, ControllerConstants.MSG_STATE_RETRIEVED)
 
-    def _resolve_input_device(self, payload: dict[str, object]) -> tuple[int | None, int]:
-        """Resolve input device index and preferred capture sample rate from global payload."""
+    def _resolve_input_device(
+        self,
+        payload: dict[str, object],
+    ) -> tuple[int | None, int, str | None, str | None]:
+        """Resolve input device index, rate, name, and host API from global payload."""
+        if not self._discovery.get_cached_devices():
+            self._discovery.scan_devices(force_refresh=False)
+
         current_cfg = self._engine.get_config()
         dev_idx = current_cfg.get_input_device_index()
         in_rate = current_cfg.get_input_sample_rate()
+        std_rate = current_cfg.get_sample_rate() or DspBaseConstants.DEFAULT_SAMPLE_RATE
+        dev_name: str | None = None
+        host_api: str | None = None
 
-        raw_idx = payload.get("input_device_index")
-        raw_mic_name = payload.get("mic")
+        raw_idx = payload.get(SettingsJsonKeys.INPUT_DEVICE_INDEX)
+        raw_mic_name = payload.get(SettingsJsonKeys.MIC_ALIAS) or payload.get(
+            SettingsJsonKeys.INPUT_DEVICE_NAME
+        )
 
-        if isinstance(raw_idx, int):
+        if isinstance(raw_idx, int) and not isinstance(raw_idx, bool):
             dev_idx = raw_idx
             found = self._discovery.find_device_by_index(raw_idx).get_data()
-            if found is not None and found.get_supported_rates():
-                in_rate = (
-                    48000 if found.supports_rate(48000) else found.get_supported_rates()[0]
-                )
+            if found is not None:
+                dev_name = found.get_name()
+                host_api = found.get_host_api().value
+                if found.get_supported_rates():
+                    in_rate = (
+                        std_rate
+                        if found.supports_rate(std_rate)
+                        else found.get_supported_rates()[0]
+                    )
         elif isinstance(raw_mic_name, str) and raw_mic_name.strip():
             found = self._discovery.find_device_by_name(
                 raw_mic_name, AudioDeviceDirection.INPUT
             ).get_data()
             if found is not None:
                 dev_idx = found.get_index()
+                dev_name = found.get_name()
+                host_api = found.get_host_api().value
                 if found.get_supported_rates():
                     in_rate = (
-                        48000 if found.supports_rate(48000) else found.get_supported_rates()[0]
+                        std_rate
+                        if found.supports_rate(std_rate)
+                        else found.get_supported_rates()[0]
                     )
+            else:
+                dev_name = raw_mic_name.strip()
 
-        return (dev_idx, in_rate)
+        return (dev_idx, in_rate, dev_name, host_api)
 
     def update_global(
         self,
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Reconfigure microphone device, buffer size (64/128/256), and monitor state."""
+        """Update global settings and reconfigure audio engine only if stream settings changed."""
         cur = self._engine.get_config()
         buffer_preset = cur.get_buffer_size_preset()
 
-        raw_buf = payload.get("buffer") or payload.get("buffer_size")
-        if raw_buf is not None:
-            try:
-                parsed_buf = int(str(raw_buf))
-            except ValueError:
-                return ServiceResult.err(
-                    f"Invalid buffer size '{raw_buf}'",
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            preset = BufferSizePreset.from_int(parsed_buf)
+        has_buf = (
+            SettingsJsonKeys.BUFFER_ALIAS in payload
+            or SettingsJsonKeys.BUFFER_SIZE in payload
+        )
+        if has_buf:
+            raw_buf = (
+                payload[SettingsJsonKeys.BUFFER_ALIAS]
+                if SettingsJsonKeys.BUFFER_ALIAS in payload
+                else payload[SettingsJsonKeys.BUFFER_SIZE]
+            )
+            parsed_buf = NumericClampHelper.parse_int(raw_buf)
+            preset = BufferSizePreset.from_int(parsed_buf) if parsed_buf is not None else None
             if preset is None:
                 return ServiceResult.err(
-                    f"Unsupported buffer size {parsed_buf}; expected 64, 128, or 256",
+                    SettingsSchemaConstants.MSG_INVALID_BUFFER,
                     code=StatusCode.INVALID_PARAMETER,
                 )
             buffer_preset = preset
 
-        dev_idx, in_rate = self._resolve_input_device(payload)
+        target_mode: NodeConfigMode | None = None
+        if SettingsJsonKeys.APP_MODE in payload:
+            target_mode = GlobalSettingsModel.try_parse_mode(
+                payload[SettingsJsonKeys.APP_MODE]
+            )
+            if target_mode is None:
+                return ServiceResult.err(
+                    SettingsSchemaConstants.MSG_INVALID_APP_MODE,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+
+        dev_idx, in_rate, dev_name, host_api = self._resolve_input_device(payload)
         mon_enabled = (
-            bool(payload["monitor_enabled"])
-            if "monitor_enabled" in payload
+            bool(payload[ApiResponseKeys.MONITOR_ENABLED])
+            if ApiResponseKeys.MONITOR_ENABLED in payload
+            and isinstance(payload[ApiResponseKeys.MONITOR_ENABLED], bool)
             else cur.is_monitor_enabled()
         )
 
@@ -214,17 +337,47 @@ class EngineControlController(BaseApiController):
             monitor_target=MonitorOutputTarget.BROWSER_PAGE,
             monitor_enabled=mon_enabled,
         )
-        reconf_res = self._engine.reconfigure(new_cfg)
-        if reconf_res.is_err():
-            return ServiceResult.err(reconf_res.get_message(), code=reconf_res.get_code())
 
-        return ServiceResult.ok(
-            {
-                "engine_status": self._engine.get_status().value,
-                "engine_config": self._engine.get_config().to_dict(),
-            },
-            reconf_res.get_message(),
-        )
+        reconf_msg = ControllerConstants.MSG_GLOBAL_UPDATED
+        if not new_cfg.equals_engine_settings(cur):
+            reconf_res = self._engine.reconfigure(new_cfg)
+            if reconf_res.is_err():
+                return ServiceResult.err(reconf_res.get_message(), code=reconf_res.get_code())
+            reconf_msg = reconf_res.get_message()
+
+        if self._state_store is not None:
+            store_patch: dict[str, object] = dict(payload)
+            store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
+            store_patch[SettingsJsonKeys.INPUT_DEVICE_INDEX] = dev_idx
+            if dev_name is not None:
+                store_patch[SettingsJsonKeys.INPUT_DEVICE_NAME] = dev_name
+            if host_api is not None:
+                store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = host_api
+
+            store_res = self._state_store.update_global_settings(
+                store_patch,
+                propagate_mode=True,
+            )
+            if store_res.is_err():
+                return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
+
+        if target_mode is not None:
+            for node in self._pipeline.get_graph().get_all_nodes():
+                node.set_config_mode(target_mode)
+
+        response_data: dict[str, object] = {
+            ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
+            ApiResponseKeys.ENGINE_CONFIG: self._engine.get_config().to_dict(),
+        }
+        if self._state_store is not None:
+            response_data[ApiResponseKeys.GLOBAL_SETTINGS] = (
+                self._state_store.get_document_snapshot().get_global_settings().to_dict()
+            )
+            response_data[ApiResponseKeys.SETTINGS_STATUS] = (
+                self._state_store.get_sync_status().to_dict()
+            )
+
+        return ServiceResult.ok(response_data, reconf_msg)
 
     def set_monitor(
         self,
@@ -232,12 +385,14 @@ class EngineControlController(BaseApiController):
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Enable or disable live in-browser monitoring; boots audio engine if needed."""
-        if "enabled" not in payload or not isinstance(payload["enabled"], bool):
+        if SettingsJsonKeys.ENABLED not in payload or not isinstance(
+            payload[SettingsJsonKeys.ENABLED], bool
+        ):
             return ServiceResult.err(
-                "Boolean field 'enabled' is required",
+                ControllerConstants.MSG_MONITOR_FLAG_REQ,
                 code=StatusCode.INVALID_PARAMETER,
             )
-        enabled = bool(payload["enabled"])
+        enabled = bool(payload[SettingsJsonKeys.ENABLED])
         self._engine.set_monitoring_enabled(enabled)
 
         if enabled and not self._engine.is_running():
@@ -248,11 +403,11 @@ class EngineControlController(BaseApiController):
 
         return ServiceResult.ok(
             {
-                "monitor_enabled": self._engine.get_config().is_monitor_enabled(),
-                "engine_status": self._engine.get_status().value,
-                "stream_url": AudioStreamConstants.ROUTE_MONITOR_STREAM,
+                ApiResponseKeys.MONITOR_ENABLED: self._engine.get_config().is_monitor_enabled(),
+                ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
+                ApiResponseKeys.STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
             },
-            "Browser monitoring updated",
+            ControllerConstants.MSG_MONITOR_UPDATED,
         )
 
 
@@ -263,13 +418,17 @@ class GraphController(BaseApiController):
         self,
         graph: AudioGraphService,
         pipeline: AudioPipelineService,
+        state_store: PipelineStateStoreService | None = None,
     ) -> None:
         self._graph: AudioGraphService = graph
         self._pipeline: AudioPipelineService = pipeline
+        self._state_store: PipelineStateStoreService | None = state_store
 
     def register_routes(self, router: ApiRouter) -> bool:
         """Register graph topology, audition, and node parameter endpoints."""
-        router.register_route(ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_GRAPH, self.get_graph))
+        router.register_route(
+            ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_GRAPH, self.get_graph)
+        )
         router.register_route(
             ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_GRAPH_EDGES, self.update_edges)
         )
@@ -279,7 +438,9 @@ class GraphController(BaseApiController):
         router.register_route(
             ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_AUDITION, self.set_audition)
         )
-        router.register_route(ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_NODE, self.get_node))
+        router.register_route(
+            ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_NODE, self.get_node)
+        )
         router.register_route(
             ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_NODE, self.update_node)
         )
@@ -291,7 +452,10 @@ class GraphController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Return full DAG topology and compiled execution order."""
-        return ServiceResult.ok(self._graph.to_topology_dict(), "Graph retrieved")
+        return ServiceResult.ok(
+            self._graph.to_topology_dict(),
+            ControllerConstants.MSG_GRAPH_RETRIEVED,
+        )
 
     def update_edges(
         self,
@@ -302,7 +466,7 @@ class GraphController(BaseApiController):
         raw_edges = payload.get(GraphJsonKeys.EDGES)
         if not isinstance(raw_edges, list):
             return ServiceResult.err(
-                "Field 'edges' must be a list of edge objects",
+                ControllerConstants.MSG_EDGES_LIST_REQ,
                 code=StatusCode.INVALID_PARAMETER,
             )
 
@@ -310,19 +474,37 @@ class GraphController(BaseApiController):
         for item in raw_edges:
             if not isinstance(item, dict):
                 return ServiceResult.err(
-                    "Each edge entry must be a JSON object",
+                    ControllerConstants.MSG_EDGE_OBJ_REQ,
                     code=StatusCode.INVALID_PARAMETER,
                 )
             edge_res = GraphEdge.from_dict(item)
             edge = edge_res.get_data()
             if edge_res.is_err() or edge is None:
-                return ServiceResult.err(edge_res.get_message(), code=StatusCode.INVALID_PARAMETER)
+                return ServiceResult.err(
+                    edge_res.get_message(),
+                    code=StatusCode.INVALID_PARAMETER,
+                )
             parsed.append(edge)
 
         replace_res = self._graph.replace_edges(parsed)
         plan = replace_res.get_data()
         if replace_res.is_err() or plan is None:
             return ServiceResult.err(replace_res.get_message(), code=replace_res.get_code())
+
+        if self._state_store is not None:
+            raw_active = payload.get(SettingsJsonKeys.ACTIVE_NODES)
+            active_list: list[str] | None = (
+                [str(nid) for nid in raw_active]
+                if isinstance(raw_active, list)
+                else None
+            )
+            store_res = self._state_store.update_graph_topology(
+                parsed,
+                active_nodes=active_list,
+            )
+            if store_res.is_err():
+                return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
+
         return ServiceResult.ok(plan.to_dict(), replace_res.get_message())
 
     def get_audition(
@@ -331,7 +513,10 @@ class GraphController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Return active audition mode and selected node IDs."""
-        return ServiceResult.ok(self._pipeline.get_audition_selection().to_dict(), "Audition state")
+        return ServiceResult.ok(
+            self._pipeline.get_audition_selection().to_dict(),
+            ControllerConstants.MSG_AUDITION_STATE,
+        )
 
     def set_audition(
         self,
@@ -339,12 +524,12 @@ class GraphController(BaseApiController):
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Switch audition selection and trigger 5 ms raised-cosine crossfade."""
-        raw_ids = payload.get("selected_node_ids")
-        if raw_ids is None and isinstance(payload.get("node_id"), str):
-            raw_ids = [payload["node_id"]]
+        raw_ids = payload.get(ApiResponseKeys.SELECTED_NODE_IDS)
+        if raw_ids is None and isinstance(payload.get(ApiResponseKeys.NODE_ID), str):
+            raw_ids = [payload[ApiResponseKeys.NODE_ID]]
         if not isinstance(raw_ids, list):
             return ServiceResult.err(
-                "Provide 'selected_node_ids' (list) or 'node_id' (str)",
+                ControllerConstants.MSG_AUDITION_ARG_REQ,
                 code=StatusCode.INVALID_PARAMETER,
             )
 
@@ -358,7 +543,11 @@ class GraphController(BaseApiController):
 
         selection = AuditionSelection.from_node_ids(normalized)
         self._pipeline.set_audition_selection(selection)
-        return ServiceResult.ok(selection.to_dict(), "Audition selection updated")
+        if self._state_store is not None:
+            store_res = self._state_store.update_audition_selection(selection)
+            if store_res.is_err():
+                return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
+        return ServiceResult.ok(selection.to_dict(), ControllerConstants.MSG_AUDITION_UPDATED)
 
     def get_node(
         self,
@@ -366,21 +555,24 @@ class GraphController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Return single AudioNode parameters, enabled state, and telemetry."""
-        node_id = GraphEdge.normalize_node_id(params.get("node_id", ""))
+        node_id = GraphEdge.normalize_node_id(params.get(ApiResponseKeys.NODE_ID, ""))
         res = self._graph.get_node(node_id)
         node = res.get_data()
         if res.is_err() or node is None:
-            return ServiceResult.err(f"Node '{node_id}' not found", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"Node '{node_id}' not found",
+                code=StatusCode.INVALID_PARAMETER,
+            )
         return ServiceResult.ok(
             {
-                "node_id": node.get_node_id(),
-                "name": node.get_name(),
-                "enabled": node.is_enabled(),
-                "mode": node.get_config_mode().value,
-                "params": node.get_all_parameters(),
-                "telemetry": node.get_telemetry().to_dict(),
+                ApiResponseKeys.NODE_ID: node.get_node_id(),
+                ApiResponseKeys.NAME: node.get_name(),
+                SettingsJsonKeys.ENABLED: node.is_enabled(),
+                SettingsJsonKeys.MODE: node.get_config_mode().value,
+                SettingsJsonKeys.PARAMS: node.get_all_parameters(),
+                ApiResponseKeys.TELEMETRY: node.get_telemetry().to_dict(),
             },
-            "Node retrieved",
+            ControllerConstants.MSG_NODE_RETRIEVED,
         )
 
     def update_node(
@@ -389,30 +581,86 @@ class GraphController(BaseApiController):
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Update AudioNode bypass/enabled state, config mode, and parameter values."""
-        node_id = GraphEdge.normalize_node_id(params.get("node_id", ""))
+        node_id = GraphEdge.normalize_node_id(params.get(ApiResponseKeys.NODE_ID, ""))
         res = self._graph.get_node(node_id)
         node = res.get_data()
         if res.is_err() or node is None:
-            return ServiceResult.err(f"Node '{node_id}' not found", code=StatusCode.INVALID_PARAMETER)
-
-        if "bypassed" in payload and isinstance(payload["bypassed"], bool):
-            node.set_enabled(not payload["bypassed"])
-        if "enabled" in payload and isinstance(payload["enabled"], bool):
-            node.set_enabled(payload["enabled"])
-        if "mode" in payload and isinstance(payload["mode"], str):
-            raw_mode = payload["mode"].lower()
-            node.set_config_mode(
-                NodeConfigMode.ADVANCED if raw_mode == NodeConfigMode.ADVANCED.value else NodeConfigMode.BASIC
+            return ServiceResult.err(
+                f"Node '{node_id}' not found",
+                code=StatusCode.INVALID_PARAMETER,
             )
 
-        raw_params = payload.get("params")
+        if SettingsJsonKeys.BYPASSED in payload and isinstance(
+            payload[SettingsJsonKeys.BYPASSED], bool
+        ):
+            node.set_enabled(not payload[SettingsJsonKeys.BYPASSED])
+        if SettingsJsonKeys.ENABLED in payload and isinstance(
+            payload[SettingsJsonKeys.ENABLED], bool
+        ):
+            node.set_enabled(payload[SettingsJsonKeys.ENABLED])
+
+        parsed_mode: NodeConfigMode | None = None
+        if SettingsJsonKeys.MODE in payload and isinstance(payload[SettingsJsonKeys.MODE], str):
+            parsed_mode = GlobalSettingsModel.try_parse_mode(payload[SettingsJsonKeys.MODE])
+            if parsed_mode is None:
+                return ServiceResult.err(
+                    SettingsSchemaConstants.MSG_INVALID_APP_MODE,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            node.set_config_mode(parsed_mode)
+
+        excluded_keys = {
+            SettingsJsonKeys.BYPASSED,
+            SettingsJsonKeys.ENABLED,
+            SettingsJsonKeys.MODE,
+            SettingsJsonKeys.ACTIVE_PRESET,
+            SettingsJsonKeys.ACTIVE_PRESET_LEGACY,
+        }
+        raw_params = payload.get(SettingsJsonKeys.PARAMS)
+        param_updates: dict[str, object] = {}
         if isinstance(raw_params, dict):
             for key, val in raw_params.items():
-                node.set_parameter(str(key), val)
+                key_str = str(key)
+                if key_str in excluded_keys:
+                    continue
+                node.set_parameter(key_str, val)
+                param_updates[key_str] = val
         else:
             for key, val in payload.items():
-                if key not in ("bypassed", "enabled", "mode"):
-                    node.set_parameter(str(key), val)
+                key_str = str(key)
+                if key_str not in excluded_keys:
+                    node.set_parameter(key_str, val)
+                    param_updates[key_str] = val
+
+        if self._state_store is not None:
+            preset_val: str | None = None
+            clear_preset = False
+            if SettingsJsonKeys.ACTIVE_PRESET in payload:
+                raw_p = payload[SettingsJsonKeys.ACTIVE_PRESET]
+                if isinstance(raw_p, str) and raw_p.strip():
+                    preset_val = raw_p.strip()
+                else:
+                    clear_preset = True
+            elif (
+                isinstance(raw_params, dict)
+                and SettingsJsonKeys.ACTIVE_PRESET_LEGACY in raw_params
+            ):
+                raw_lp = raw_params[SettingsJsonKeys.ACTIVE_PRESET_LEGACY]
+                if isinstance(raw_lp, str) and raw_lp.strip():
+                    preset_val = raw_lp.strip()
+                else:
+                    clear_preset = True
+
+            store_res = self._state_store.update_node_settings(
+                node_id=node_id,
+                enabled=node.is_enabled(),
+                mode=parsed_mode,
+                params=param_updates,
+                active_preset=preset_val,
+                clear_active_preset=clear_preset,
+            )
+            if store_res.is_err():
+                return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
 
         return self.get_node(params, {})
 
@@ -426,7 +674,11 @@ class TelemetryController(BaseApiController):
     def register_routes(self, router: ApiRouter) -> bool:
         """Register telemetry snapshot route."""
         return router.register_route(
-            ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_TELEMETRY_SNAPSHOT, self.get_snapshot)
+            ApiRoute(
+                HttpMethod.GET,
+                ApiRouteConstants.ROUTE_TELEMETRY_SNAPSHOT,
+                self.get_snapshot,
+            )
         )
 
     def get_snapshot(
@@ -435,7 +687,10 @@ class TelemetryController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Return latest pipeline Peak/RMS dBFS, per-node ns metrics, and headroom."""
-        return ServiceResult.ok(self._telemetry.get_snapshot_dict(), "Telemetry snapshot")
+        return ServiceResult.ok(
+            self._telemetry.get_snapshot_dict(),
+            ControllerConstants.MSG_TELEMETRY_SNAPSHOT,
+        )
 
 
 class RecordingController(BaseApiController):
@@ -459,13 +714,25 @@ class RecordingController(BaseApiController):
             ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_RECORDINGS, self.list_recordings)
         )
         router.register_route(
-            ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_RECORDINGS_START, self.start_recording)
+            ApiRoute(
+                HttpMethod.POST,
+                ApiRouteConstants.ROUTE_RECORDINGS_START,
+                self.start_recording,
+            )
         )
         router.register_route(
-            ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_RECORDINGS_STOP, self.stop_recording)
+            ApiRoute(
+                HttpMethod.POST,
+                ApiRouteConstants.ROUTE_RECORDINGS_STOP,
+                self.stop_recording,
+            )
         )
         router.register_route(
-            ApiRoute(HttpMethod.DELETE, ApiRouteConstants.ROUTE_RECORDING_ITEM, self.delete_recording)
+            ApiRoute(
+                HttpMethod.DELETE,
+                ApiRouteConstants.ROUTE_RECORDING_ITEM,
+                self.delete_recording,
+            )
         )
         return True
 
@@ -474,24 +741,22 @@ class RecordingController(BaseApiController):
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Suppress live page monitoring, ensure mic engine runs, and start Raw+Selected capture."""
+        """Suppress live page monitoring, ensure mic engine runs, and capture Raw+Selected."""
         if not self._engine.is_running():
             start_eng = self._engine.start()
             if start_eng.is_err():
                 return ServiceResult.err(start_eng.get_message(), code=start_eng.get_code())
 
-        # Capture current parameter snapshot for filter review context
         params_snapshot: dict[str, object] = {}
         for node in self._pipeline.get_graph().get_all_nodes():
             params_snapshot[node.get_node_id()] = {
-                "enabled": node.is_enabled(),
-                "mode": node.get_config_mode().value,
-                "params": node.get_all_parameters(),
+                SettingsJsonKeys.ENABLED: node.is_enabled(),
+                SettingsJsonKeys.MODE: node.get_config_mode().value,
+                SettingsJsonKeys.PARAMS: node.get_all_parameters(),
             }
-        if isinstance(payload.get("note"), str):
-            params_snapshot["user_note"] = payload["note"]
+        if isinstance(payload.get(ApiResponseKeys.NOTE), str):
+            params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
 
-        # Automatically suppress live browser monitor while recording
         self._browser_stream.set_recording_mute(True)
         audition = self._pipeline.get_audition_selection()
         res = self._recorder.start_recording(
@@ -505,9 +770,9 @@ class RecordingController(BaseApiController):
 
         return ServiceResult.ok(
             {
-                "recording_id": rec_id,
-                "audition": audition.to_dict(),
-                "monitor_muted_for_recording": True,
+                ApiResponseKeys.RECORDING_ID: rec_id,
+                ApiResponseKeys.AUDITION: audition.to_dict(),
+                ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: True,
             },
             res.get_message(),
         )
@@ -532,7 +797,13 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return newest-first list of saved dual-track recording manifests."""
         manifests = [m.to_dict() for m in self._recorder.list_recordings()]
-        return ServiceResult.ok({"recordings": manifests, "count": len(manifests)}, "Recordings listed")
+        return ServiceResult.ok(
+            {
+                ApiResponseKeys.RECORDINGS: manifests,
+                ApiResponseKeys.COUNT: len(manifests),
+            },
+            ControllerConstants.MSG_RECORDINGS_LISTED,
+        )
 
     def delete_recording(
         self,
@@ -544,7 +815,7 @@ class RecordingController(BaseApiController):
         res = self._recorder.delete_recording(rec_id)
         if res.is_err():
             return ServiceResult.err(res.get_message(), code=res.get_code())
-        return ServiceResult.ok({"deleted_id": rec_id}, res.get_message())
+        return ServiceResult.ok({ApiResponseKeys.DELETED_ID: rec_id}, res.get_message())
 
     def resolve_audio_file(self, rec_id: str, track_name: str) -> ServiceResult[Path]:
         """Resolve validated WAV file path for GET /api/recordings/<rec_id>/audio/<track>."""
@@ -560,7 +831,280 @@ class RecordingController(BaseApiController):
         return self._recorder.get_audio_file_path(recording_id=rec_id, track=track)
 
 
+class SettingsController(BaseApiController):
+    """Exposes /api/settings* and /api/layout for full local settings persistence and reset."""
+
+    def __init__(
+        self,
+        state_store: PipelineStateStoreService,
+        hydrator: SettingsRuntimeHydrator,
+        graph: AudioGraphService | None = None,
+    ) -> None:
+        self._state_store: PipelineStateStoreService = state_store
+        self._hydrator: SettingsRuntimeHydrator = hydrator
+        self._graph: AudioGraphService | None = graph
+
+    def register_routes(self, router: ApiRouter) -> bool:
+        """Register settings and layout endpoints onto ApiRouter."""
+        router.register_route(
+            ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_SETTINGS, self.get_settings)
+        )
+        router.register_route(
+            ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_SETTINGS, self.replace_settings)
+        )
+        router.register_route(
+            ApiRoute(
+                HttpMethod.POST,
+                ApiRouteConstants.ROUTE_SETTINGS_SAVE,
+                self.save_settings,
+            )
+        )
+        router.register_route(
+            ApiRoute(
+                HttpMethod.POST,
+                ApiRouteConstants.ROUTE_SETTINGS_RESET,
+                self.reset_settings,
+            )
+        )
+        router.register_route(
+            ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_LAYOUT, self.update_layout)
+        )
+        return True
+
+    def get_settings(
+        self,
+        _params: dict[str, str],
+        _payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Return full serialized UserSettingsDocument and persistence status."""
+        return ServiceResult.ok(
+            {
+                ApiResponseKeys.SETTINGS: self._state_store.get_state_dict(),
+                ApiResponseKeys.SETTINGS_STATUS: (
+                    self._state_store.get_sync_status().to_dict()
+                ),
+            },
+            ControllerConstants.MSG_SETTINGS_RETRIEVED,
+        )
+
+    def _validate_document_against_graph(
+        self,
+        raw_doc: dict[str, object],
+    ) -> ServiceResult[bool]:
+        """Validate graph edges (unknown nodes, self-loops, cycles) and audition targets."""
+        if self._graph is None:
+            return ServiceResult.ok(True)
+
+        from src.config.schema import UserSettingsDocument
+
+        doc_res = UserSettingsDocument.from_dict(raw_doc, strict=True)
+        doc = doc_res.get_data()
+        if doc_res.is_err() or doc is None:
+            return ServiceResult.err(doc_res.get_message(), code=StatusCode.INVALID_PARAMETER)
+
+        for edge in doc.get_edges():
+            src = edge.get_source_id()
+            dst = edge.get_target_id()
+            if src == dst:
+                return ServiceResult.err(
+                    f"{ControllerConstants.MSG_SELF_LOOP_IN_SETTINGS}: '{src}'",
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+            if self._graph.get_node(src).is_err() or self._graph.get_node(dst).is_err():
+                return ServiceResult.err(
+                    f"Unknown node in settings edge '{src}' -> '{dst}'",
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+
+        if self._graph.has_cycle(doc.get_edges()):
+            return ServiceResult.err(
+                ControllerConstants.MSG_GRAPH_CYCLE_IN_SETTINGS,
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+
+        for nid in doc.get_audition().get_selected_ids():
+            if self._graph.get_node(nid).is_err():
+                return ServiceResult.err(
+                    f"Unknown node '{nid}' in audition selection",
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+
+        return ServiceResult.ok(True)
+
+    def replace_settings(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Validate strictly, replace document, re-hydrate runtime, and persist immediately."""
+        raw_doc = (
+            payload[ApiResponseKeys.SETTINGS]
+            if ApiResponseKeys.SETTINGS in payload
+            and isinstance(payload[ApiResponseKeys.SETTINGS], dict)
+            else payload
+        )
+        if not isinstance(raw_doc, dict):
+            return ServiceResult.err(
+                SettingsSchemaConstants.MSG_INVALID_ROOT,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+
+        val_res = self._validate_document_against_graph(raw_doc)
+        if val_res.is_err():
+            return ServiceResult.err(val_res.get_message(), code=val_res.get_code())
+
+        rep_res = self._state_store.replace_document(raw_doc, strict=True)
+        doc = rep_res.get_data()
+        if rep_res.is_err() or doc is None:
+            return ServiceResult.err(rep_res.get_message(), code=rep_res.get_code())
+
+        hyd_res = self._hydrator.hydrate_runtime(doc, preserve_monitor=True)
+        return ServiceResult.ok(
+            {
+                ApiResponseKeys.SETTINGS: doc.to_dict(),
+                ApiResponseKeys.SETTINGS_STATUS: (
+                    self._state_store.get_sync_status().to_dict()
+                ),
+                ApiResponseKeys.HYDRATION: hyd_res.get_data(),
+            },
+            rep_res.get_message(),
+        )
+
+    def save_settings(
+        self,
+        _params: dict[str, str],
+        _payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Force immediate flush of any pending debounced writes to disk."""
+        flush_res = self._state_store.flush_now()
+        if flush_res.is_err():
+            return ServiceResult.err(flush_res.get_message(), code=flush_res.get_code())
+        return ServiceResult.ok(
+            {
+                ApiResponseKeys.SETTINGS_STATUS: (
+                    self._state_store.get_sync_status().to_dict()
+                ),
+            },
+            flush_res.get_message(),
+        )
+
+    def reset_settings(
+        self,
+        _params: dict[str, str],
+        _payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Restore factory default settings, re-hydrate runtime, and persist immediately."""
+        reset_res = self._state_store.reset_to_defaults(persist=True)
+        fresh_doc = reset_res.get_data()
+        if reset_res.is_err() or fresh_doc is None:
+            return ServiceResult.err(reset_res.get_message(), code=reset_res.get_code())
+
+        hyd_res = self._hydrator.hydrate_runtime(fresh_doc, preserve_monitor=False)
+        return ServiceResult.ok(
+            {
+                ApiResponseKeys.SETTINGS: fresh_doc.to_dict(),
+                ApiResponseKeys.SETTINGS_STATUS: (
+                    self._state_store.get_sync_status().to_dict()
+                ),
+                ApiResponseKeys.HYDRATION: hyd_res.get_data(),
+            },
+            reset_res.get_message(),
+        )
+
+    def update_layout(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Update 2D node positions, active node set, and/or UI window bounds."""
+        updated_fields: dict[str, object] = {}
+
+        if SettingsJsonKeys.NODE_POSITIONS in payload:
+            raw_pos = payload[SettingsJsonKeys.NODE_POSITIONS]
+            if not isinstance(raw_pos, dict):
+                return ServiceResult.err(
+                    ControllerConstants.MSG_INVALID_POSITIONS,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            pos_res = self._state_store.update_node_positions(raw_pos)
+            if pos_res.is_err():
+                return ServiceResult.err(pos_res.get_message(), code=pos_res.get_code())
+            updated_fields[SettingsJsonKeys.NODE_POSITIONS] = pos_res.get_data()
+
+        if SettingsJsonKeys.ACTIVE_NODES in payload:
+            raw_active = payload[SettingsJsonKeys.ACTIVE_NODES]
+            if not isinstance(raw_active, list):
+                return ServiceResult.err(
+                    ControllerConstants.MSG_INVALID_ACTIVE_NODES,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            act_res = self._state_store.update_active_nodes([str(nid) for nid in raw_active])
+            if act_res.is_err():
+                return ServiceResult.err(act_res.get_message(), code=act_res.get_code())
+            updated_fields[SettingsJsonKeys.ACTIVE_NODES] = act_res.get_data()
+
+        if SettingsJsonKeys.UI in payload:
+            raw_ui = payload[SettingsJsonKeys.UI]
+            if not isinstance(raw_ui, dict):
+                return ServiceResult.err(
+                    ControllerConstants.MSG_INVALID_UI_OBJ,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            cur_ui = self._state_store.get_document_snapshot().get_ui()
+            has_w = (
+                SettingsJsonKeys.WINDOW_WIDTH in raw_ui
+                or SettingsJsonKeys.WIDTH_ALIAS in raw_ui
+            )
+            has_h = (
+                SettingsJsonKeys.WINDOW_HEIGHT in raw_ui
+                or SettingsJsonKeys.HEIGHT_ALIAS in raw_ui
+            )
+            raw_w = (
+                raw_ui[SettingsJsonKeys.WINDOW_WIDTH]
+                if SettingsJsonKeys.WINDOW_WIDTH in raw_ui
+                else raw_ui.get(SettingsJsonKeys.WIDTH_ALIAS)
+            )
+            raw_h = (
+                raw_ui[SettingsJsonKeys.WINDOW_HEIGHT]
+                if SettingsJsonKeys.WINDOW_HEIGHT in raw_ui
+                else raw_ui.get(SettingsJsonKeys.HEIGHT_ALIAS)
+            )
+
+            parsed_w = NumericClampHelper.parse_int(raw_w) if has_w else None
+            parsed_h = NumericClampHelper.parse_int(raw_h) if has_h else None
+            if (has_w and parsed_w is None) or (has_h and parsed_h is None):
+                return ServiceResult.err(
+                    ControllerConstants.MSG_INVALID_UI_NUMS,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+
+            ui_res = self._state_store.update_ui_window(
+                width=parsed_w if parsed_w is not None else cur_ui.get_width(),
+                height=parsed_h if parsed_h is not None else cur_ui.get_height(),
+            )
+            ui_obj = ui_res.get_data()
+            if ui_obj is not None:
+                updated_fields[SettingsJsonKeys.UI] = ui_obj.to_dict()
+
+        if not updated_fields:
+            return ServiceResult.err(
+                ControllerConstants.MSG_LAYOUT_EMPTY,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+
+        updated_fields[ApiResponseKeys.SETTINGS_STATUS] = (
+            self._state_store.get_sync_status().to_dict()
+        )
+        return ServiceResult.ok(updated_fields, ControllerConstants.MSG_LAYOUT_UPDATED)
+
+
 __all__ = [
+    "ApiResponseKeys",
+    "ControllerConstants",
     "BaseApiController",
     "HealthController",
     "DeviceController",
@@ -568,4 +1112,5 @@ __all__ = [
     "GraphController",
     "TelemetryController",
     "RecordingController",
+    "SettingsController",
 ]
