@@ -9,8 +9,12 @@ import time
 from typing import ClassVar
 
 from src.api.audio_stream import AudioStreamConstants, BrowserAudioStreamService
-from src.api.controllers import RecordingController
-from src.api.routes import ApiRouteConstants, ApiRouter, HttpMethod
+from src.api.routes import (
+    ApiRouteConstants,
+    ApiRouter,
+    HttpMethod,
+    IRecordingFileResolver,
+)
 from src.dsp.base import ServiceResult, StatusCode
 
 
@@ -118,7 +122,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     static_service: ClassVar[StaticAssetService | None] = None
     api_router: ClassVar[ApiRouter | None] = None
     browser_audio_stream: ClassVar[BrowserAudioStreamService | None] = None
-    recording_controller: ClassVar[RecordingController | None] = None
+    recording_controller: ClassVar[IRecordingFileResolver | None] = None
     shutdown_flag: ClassVar[threading.Event | None] = None
 
     def _read_request_body(self) -> bytes:
@@ -335,7 +339,7 @@ class HttpControlServerService:
         mockup_dir: Path | None = None,
         api_router: ApiRouter | None = None,
         browser_audio_stream: BrowserAudioStreamService | None = None,
-        recording_controller: RecordingController | None = None,
+        recording_controller: IRecordingFileResolver | None = None,
     ) -> None:
         self._host: str = host
         self._port: int = port
@@ -350,7 +354,7 @@ class HttpControlServerService:
         self._static_service: StaticAssetService = StaticAssetService(root_dir=self._mockup_dir)
         self._api_router: ApiRouter | None = api_router
         self._browser_audio_stream: BrowserAudioStreamService | None = browser_audio_stream
-        self._recording_controller: RecordingController | None = recording_controller
+        self._recording_controller: IRecordingFileResolver | None = recording_controller
         self._shutdown_flag: threading.Event = threading.Event()
         self._server: http.server.ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
@@ -393,7 +397,7 @@ class HttpControlServerService:
             static_service: ClassVar[StaticAssetService | None] = static_svc
             api_router: ClassVar[ApiRouter | None] = router
             browser_audio_stream: ClassVar[BrowserAudioStreamService | None] = audio_stream
-            recording_controller: ClassVar[RecordingController | None] = rec_ctrl
+            recording_controller: ClassVar[IRecordingFileResolver | None] = rec_ctrl
             shutdown_flag: ClassVar[threading.Event | None] = shut_flag
 
         return BoundResonantHandler

@@ -3,9 +3,19 @@
 from collections.abc import Callable
 from enum import Enum
 import json
+from pathlib import Path
 import re
+from typing import Protocol
 
 from src.dsp.base import ServiceResult, StatusCode
+
+
+class IRecordingFileResolver(Protocol):
+    """DIP/ISP protocol resolving validated WAV paths without importing controllers."""
+
+    def resolve_audio_file(self, rec_id: str, track_name: str) -> ServiceResult[Path]:
+        """Resolve validated WAV path for a recording track."""
+        ...
 
 
 class HttpMethod(Enum):
@@ -45,9 +55,14 @@ class ApiRouteConstants:
     ROUTE_RECORDING_ITEM: str = "/api/recordings/<rec_id>"
     ROUTE_RECORDING_AUDIO_PREFIX: str = "/api/recordings/"
     ROUTE_RECORDING_AUDIO_SEGMENT: str = "/audio/"
+    ROUTE_SETTINGS: str = "/api/settings"
+    ROUTE_SETTINGS_SAVE: str = "/api/settings/save"
+    ROUTE_SETTINGS_RESET: str = "/api/settings/reset"
+    ROUTE_LAYOUT: str = "/api/layout"
     MSG_PAYLOAD_TOO_LARGE: str = "JSON payload exceeds maximum 1 MiB limit"
     MSG_JSON_OBJECT_REQUIRED: str = "JSON body root must be an object"
     MSG_MALFORMED_JSON: str = "Malformed JSON request payload"
+    MSG_NON_FINITE_JSON: str = "JSON payload cannot contain NaN or Infinity"
     MSG_METHOD_NOT_ALLOWED: str = "HTTP method not allowed for this endpoint"
     MSG_ENDPOINT_NOT_FOUND: str = "API endpoint not found"
     NOT_FOUND_TOKEN: str = "not found"
@@ -147,6 +162,11 @@ class ApiRouter:
         """Return True if any registered route matches clean_path under any HTTP method."""
         return any(route.matches_path(clean_path) for route in self._routes)
 
+    @classmethod
+    def _reject_non_finite_constant(cls, raw_token: str) -> object:
+        """Reject non-standard NaN/Infinity JSON constants cleanly."""
+        raise ValueError(f"{ApiRouteConstants.MSG_NON_FINITE_JSON}: {raw_token}")
+
     def _decode_json_body(
         self,
         method: HttpMethod,
@@ -161,8 +181,11 @@ class ApiRouter:
                 code=StatusCode.INVALID_PARAMETER,
             )
         try:
-            decoded = json.loads(body_bytes.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+            decoded = json.loads(
+                body_bytes.decode("utf-8"),
+                parse_constant=self._reject_non_finite_constant,
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
             return ServiceResult.err(
                 ApiRouteConstants.MSG_MALFORMED_JSON,
                 code=StatusCode.INVALID_PARAMETER,
@@ -220,6 +243,7 @@ __all__ = [
     "HttpMethod",
     "ApiRouteConstants",
     "HttpStatusMapper",
+    "IRecordingFileResolver",
     "ApiRoute",
     "ApiRouter",
 ]

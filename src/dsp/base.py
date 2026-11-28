@@ -264,6 +264,11 @@ class AudioNode(ABC):
         """Return a shallow copy of all stored parameters."""
         return dict(self._parameters)
 
+    def clear_parameters(self) -> bool:
+        """Clear all stored parameters before re-hydrating or resetting to defaults."""
+        self._parameters.clear()
+        return True
+
     def get_telemetry(self) -> NodeTelemetry:
         """Return telemetry container."""
         return self._telemetry
