@@ -1,6 +1,7 @@
 """ResonantAudio application entry point, CLI orchestrator, and Phase 2 composition root."""
 
 import argparse
+from pathlib import Path
 import signal
 import sys
 import time
@@ -14,6 +15,7 @@ from src.api.controllers import (
     GraphController,
     HealthController,
     RecordingController,
+    SettingsController,
     TelemetryController,
 )
 from src.api.routes import ApiRouter
@@ -21,10 +23,35 @@ from src.api.server import HttpControlServerService, HttpServerConstants
 from src.audio.devices import DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService
 from src.audio.recorder import DualTrackRecorderService
-from src.dsp.base import DspBaseConstants, ServiceResult, StatusCode
+from src.config.state_store import (
+    PipelineStateStoreService,
+    SettingsRuntimeHydrator,
+    StateStoreJsonKeys,
+)
+from src.config.storage import (
+    InMemorySettingsRepository,
+    ISettingsRepository,
+    LocalJsonSettingsRepository,
+)
+from src.dsp.base import ServiceResult, StatusCode
 from src.dsp.graph import AudioGraphService, GraphEdge
 from src.dsp.pipeline import AudioPipelineService, PassthroughAudioNode
 from src.visualizer.telemetry import TelemetryCollectorService
+
+
+class LauncherConstants:
+    """CLI argument flags, help strings, and launcher diagnostic constants."""
+
+    FLAG_CONFIG_DIR: str = "--config-dir"
+    DEST_CONFIG_DIR: str = "config_dir"
+    HELP_CONFIG_DIR: str = "Custom directory path for local user settings.json persistence"
+    FLAG_NO_PERSIST: str = "--no-persist"
+    DEST_NO_PERSIST: str = "no_persist"
+    HELP_NO_PERSIST: str = (
+        "Run with ephemeral in-memory settings without reading or writing disk"
+    )
+    MSG_SETTINGS_LOAD_ERR: str = "Settings load warning"
+    MSG_SETTINGS_STORAGE: str = "Settings storage"
 
 
 class DefaultPipelineCatalog:
@@ -71,11 +98,15 @@ class AppLaunchOptions:
         http_port: int = HttpServerConstants.DEFAULT_PORT,
         http_host: str = HttpServerConstants.DEFAULT_HOST,
         no_gui: bool = False,
+        config_dir: Path | None = None,
+        no_persist: bool = False,
     ) -> None:
         self._enable_http: bool = enable_http
         self._http_port: int = http_port
         self._http_host: str = http_host
         self._no_gui: bool = no_gui
+        self._config_dir: Path | None = config_dir
+        self._no_persist: bool = no_persist
 
     def is_http_enabled(self) -> bool:
         """Return True if HTTP API server should boot."""
@@ -92,6 +123,14 @@ class AppLaunchOptions:
     def is_headless(self) -> bool:
         """Return True if running in headless background mode without desktop GUI."""
         return self._no_gui
+
+    def get_config_dir(self) -> Path | None:
+        """Return custom configuration directory override if provided."""
+        return self._config_dir
+
+    def is_no_persist(self) -> bool:
+        """Return True if disk settings persistence is disabled (in-memory only)."""
+        return self._no_persist
 
 
 class CliArgumentParserService:
@@ -142,13 +181,31 @@ class CliArgumentParserService:
             help="Run in headless background daemon mode without opening desktop GUI window",
         )
 
+        parser.add_argument(
+            LauncherConstants.FLAG_CONFIG_DIR,
+            dest=LauncherConstants.DEST_CONFIG_DIR,
+            type=str,
+            default=None,
+            help=LauncherConstants.HELP_CONFIG_DIR,
+        )
+
+        parser.add_argument(
+            LauncherConstants.FLAG_NO_PERSIST,
+            dest=LauncherConstants.DEST_NO_PERSIST,
+            action="store_true",
+            help=LauncherConstants.HELP_NO_PERSIST,
+        )
+
         try:
             parsed = parser.parse_args(args)
+            cfg_dir = Path(parsed.config_dir) if parsed.config_dir else None
             options = AppLaunchOptions(
                 enable_http=True,
                 http_port=parsed.http,
                 http_host=parsed.http_host,
                 no_gui=parsed.no_gui,
+                config_dir=cfg_dir,
+                no_persist=bool(parsed.no_persist),
             )
             return ServiceResult.ok(options, "Arguments parsed successfully")
         except SystemExit as exc:
@@ -170,9 +227,15 @@ class ApplicationLauncher:
 
     _active_instance: ClassVar["ApplicationLauncher | None"] = None
 
-    def __init__(self, options: AppLaunchOptions) -> None:
+    def __init__(
+        self,
+        options: AppLaunchOptions,
+        discovery: DeviceDiscoveryService | None = None,
+    ) -> None:
         self._options: AppLaunchOptions = options
-        self._discovery: DeviceDiscoveryService = DeviceDiscoveryService()
+        self._discovery: DeviceDiscoveryService = (
+            discovery if discovery is not None else DeviceDiscoveryService()
+        )
         self._graph: AudioGraphService = DefaultPipelineCatalog.build_default_graph()
         self._pipeline: AudioPipelineService = AudioPipelineService(graph_service=self._graph)
         self._telemetry: TelemetryCollectorService = TelemetryCollectorService()
@@ -184,6 +247,20 @@ class ApplicationLauncher:
             browser_stream=self._browser_stream,
             recorder=self._recorder,
             config=AudioEngineConfig(),
+        )
+        self._settings_repo: ISettingsRepository = (
+            InMemorySettingsRepository()
+            if options.is_no_persist()
+            else LocalJsonSettingsRepository(config_dir=options.get_config_dir())
+        )
+        self._state_store: PipelineStateStoreService = PipelineStateStoreService(
+            repository=self._settings_repo
+        )
+        self._hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(
+            discovery=self._discovery,
+            graph=self._graph,
+            pipeline=self._pipeline,
+            engine=self._engine,
         )
         self._api_router: ApiRouter = ApiRouter()
         self._recording_controller: RecordingController = RecordingController(
@@ -199,7 +276,7 @@ class ApplicationLauncher:
         ApplicationLauncher._active_instance = self
 
     def _wire_api_controllers(self) -> bool:
-        """Register all Phase 2 REST controllers onto the shared ApiRouter."""
+        """Register all REST controllers onto the shared ApiRouter."""
         HealthController(engine=self._engine).register_routes(self._api_router)
         DeviceController(discovery=self._discovery).register_routes(self._api_router)
         EngineControlController(
@@ -208,9 +285,19 @@ class ApplicationLauncher:
             pipeline=self._pipeline,
             recorder=self._recorder,
             browser_stream=self._browser_stream,
+            state_store=self._state_store,
         ).register_routes(self._api_router)
-        GraphController(graph=self._graph, pipeline=self._pipeline).register_routes(self._api_router)
+        GraphController(
+            graph=self._graph,
+            pipeline=self._pipeline,
+            state_store=self._state_store,
+        ).register_routes(self._api_router)
         TelemetryController(telemetry=self._telemetry).register_routes(self._api_router)
+        SettingsController(
+            state_store=self._state_store,
+            hydrator=self._hydrator,
+            graph=self._graph,
+        ).register_routes(self._api_router)
         self._recording_controller.register_routes(self._api_router)
         return True
 
@@ -222,26 +309,31 @@ class ApplicationLauncher:
         """Return composed real-time AudioEngineService."""
         return self._engine
 
+    def get_state_store(self) -> PipelineStateStoreService:
+        """Return composed PipelineStateStoreService."""
+        return self._state_store
+
     def is_running(self) -> bool:
         """Return True if application event loop is running."""
         return self._running
 
     def start(self) -> ServiceResult[bool]:
-        """Scan devices and start HTTP control server according to launch options."""
+        """Scan devices, hydrate saved user settings, and start HTTP control server."""
         self._discovery.scan_devices(force_refresh=False)
-        def_in = self._discovery.get_default_input().get_data()
-        if def_in is not None:
-            std_rate = DspBaseConstants.DEFAULT_SAMPLE_RATE
-            in_rate = std_rate if def_in.supports_rate(std_rate) else (
-                def_in.get_supported_rates()[0] if def_in.get_supported_rates() else std_rate
-            )
-            self._engine.reconfigure(
-                AudioEngineConfig(
-                    input_device_index=def_in.get_index(),
-                    sample_rate=std_rate,
-                    input_sample_rate=in_rate,
-                )
-            )
+        init_res = self._state_store.initialize()
+        if init_res.is_err():
+            warn_msg = f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: {init_res.get_message()}"
+            self._state_store.add_warning(warn_msg)
+            print(f"[{AppMetadata.NAME}] {warn_msg}", file=sys.stderr)
+        hyd_res = self._hydrator.hydrate_runtime(self._state_store.get_document_snapshot())
+        hyd_data = hyd_res.get_data()
+        if isinstance(hyd_data, dict):
+            raw_warnings = hyd_data.get(StateStoreJsonKeys.WARNINGS)
+            if isinstance(raw_warnings, list):
+                for warn in raw_warnings:
+                    self._state_store.add_warning(str(warn))
+        storage_loc = self._settings_repo.get_location_descriptor()
+        print(f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}")
 
         if self._options.is_http_enabled():
             self._http_server = HttpControlServerService(
@@ -265,15 +357,18 @@ class ApplicationLauncher:
         return ServiceResult.ok(True, "Application successfully started")
 
     def stop(self) -> ServiceResult[bool]:
-        """Gracefully stop recordings, audio engine, and HTTP server."""
+        """Gracefully stop recordings, audio engine, HTTP server, and flush settings."""
         self._running = False
         if self._recorder.is_recording():
             self._recorder.stop_recording()
         if self._engine.is_running():
             self._engine.stop()
+        stop_res: ServiceResult[bool] | None = None
         if self._http_server is not None and self._http_server.is_running():
             stop_res = self._http_server.stop()
             print(f"[{AppMetadata.NAME}] {stop_res.get_message()}")
+        self._state_store.shutdown()
+        if stop_res is not None:
             return stop_res
 
         return ServiceResult.ok(True, "Application stopped cleanly")
