@@ -13,14 +13,14 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-- **Active Phase**: `Phase 2: Hardware Audio I/O, Ring Buffers, In-Browser Monitor & A/B Filter Review (Implemented)`
-- **Active Milestone**: `Milestones 05–08 Complete (Automated Verification Passed; Ready for Interactive Web GUI Testing)`
-- **Active Task**: `Manual Browser Verification of Live Monitoring & Side-by-Side A/B Filter Review (/review.html), then Phase 3 (Milestone 09)`
+- **Active Phase**: `Milestone 03 (Local User Settings Storage — Automated Verified)`
+- **Active Milestone**: `Milestone 03 — Local User Settings Storage, State Store & Browser Hydration (Implemented)`
+- **Active Task**: `Manual Browser Verification of Settings Persistence & Phase 2 Live Monitoring, then Phase 3 (Milestone 09)`
 - **Next Subtask**: `Phase 3 -> Milestone 09 (Mic Input & Virtual Output DSP Nodes) Plan`
-- **Last Completed Subtask**: `Phase 2 Implementation, 62/62 Automated Tests Passing, and Mandatory HTML Plan Sync Completed`
-- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (All 62 automated tests pass; live Web GUI & `/review.html` manual checklist ready)
+- **Last Completed Subtask**: `Milestone 03 Implementation, 77/77 Automated Tests Passing, SOLID/Style Audit, and Mandatory HTML Plan Sync Completed`
+- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (All 77 automated tests pass; live Web GUI, settings persistence & `/review.html` ready for interactive testing)
 
-> **Session Resume Rule**: Phase 2 (`M05–M08`) plus the REST API Router/Controllers (`Task 2-002`) are fully implemented, audited for strict SOLID OOP compliance (0 violations), verified across 62 automated tests, and synced in [`docs/plans/phase2_plan.html`](./docs/plans/phase2_plan.html). Launch `.\.venv\Scripts\python.exe main.py -w 8765 -hl` to test live monitoring and Dual-Track A/B filter recording in the browser, or proceed directly to planning **Phase 3 (Milestone 09)**.
+> **Session Resume Rule**: Milestone 03 (`Tasks 3-001`–`3-004`, OS-local atomic `settings.json` persistence, `PipelineStateStoreService`, `SettingsRuntimeHydrator`, `/api/settings*` + `/api/layout`, and hydration-first `mockup.js`) is fully implemented, verified across **77/77 passing tests**, and synced in [`docs/plans/settings_storage_plan.html`](./docs/plans/settings_storage_plan.html). Launch `.\.venv\Scripts\python.exe main.py -w 8765 -hl` to verify browser reload/restart persistence manually, or proceed to planning **Phase 3 (Milestone 09)**.
 
 ---
 
@@ -57,6 +57,7 @@ Interactive HTML Presentations (Stepwise Slide Decks):
 - **Overarching 5-Phase / 20-Milestone Roadmap Deck**: [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html)
 - **Phase 1 Implemented Architecture & Active Plan Review (Task 2-002)**: [`docs/plans/phase1_implemented.html`](./docs/plans/phase1_implemented.html)
 - **Phase 2 Implemented Architecture (Milestones 05–08 — As-Built)**: [`docs/plans/phase2_plan.html`](./docs/plans/phase2_plan.html)
+- **Milestone 03 Implemented Architecture (Local User Settings Storage — As-Built)**: [`docs/plans/settings_storage_plan.html`](./docs/plans/settings_storage_plan.html)
 
 Detailed Markdown Specifications:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
@@ -67,7 +68,7 @@ Detailed Markdown Specifications:
 | :--- | :- | :--- | :--- | :--- |
 | **Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge** | **01** | Project Scaffolding, Dev Toolchain & Base Contracts | Directories (`src/api`, `src/dsp`, etc.), `pytest`/`ruff`/`mypy`, `AudioNode` & `ServiceResult` | 🟢 Completed |
 | **Phase 1** | **02** | Embedded HTTP API Server & Static Mockup Host | OOP HTTP server hosting `design/mockup/` + REST state & control endpoints | 🟢 Completed |
-| **Phase 1** | **03** | State Store & Mockup-to-Server Synchronization | Thread-safe state store mirroring `globalState` & `nodeStates` + `mockup.js` `fetch()` bridge | 🟡 Partial (Live Phase 2 bridge wired) |
+| **Phase 1** | **03** | Local User Settings Storage, State Store & Mockup Sync *(Moved to Now)* | OS-local atomic `settings.json`, `PipelineStateStoreService`, runtime hydration & browser sync | 🟢 Completed (Automated Verified) |
 | **Phase 1** | **04** | Real-Time Telemetry & Spectrum Streaming Endpoint | SSE / fast-poll `/api/telemetry/stream` feeding live Python metrics to browser canvas | 🟡 Partial (`/api/telemetry/snapshot` live) |
 | **Phase 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine** | **05** | Hardware Audio Device Enumeration Service | WASAPI scan, rate probing, `GET /api/devices` powering browser mic selectors | 🟢 Completed |
 | **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Browser Page Web Audio Monitor | 🟢 Completed |
@@ -84,7 +85,7 @@ Detailed Markdown Specifications:
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **17** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
 | **Phase 5** | **18** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
 | **Phase 5** | **19** | Embedded MCP Server Connector for AI Agent Control | Live Model Context Protocol server exposing graph, node params, and vocal telemetry | ⚪ Pending |
-| **Phase 5** | **20** | Presets, Virtual Cable Provisioning, Packaging & Rust Blueprint | JSON preset save/load, VB-Cable silent installer, standalone launcher + app-mode window, finalized Rust guide | ⚪ Pending |
+| **Phase 5** | **20** | Shareable Preset Libraries, Virtual Cable Provisioning, Packaging & Rust Blueprint | Shareable JSON preset import/export, VB-Cable silent installer, standalone launcher + app-mode window, finalized Rust guide | ⚪ Pending |
 
 ---
 
@@ -165,31 +166,54 @@ Detailed Markdown Specifications:
 
 ---
 
-## MILESTONE 03: State Store & Mockup-to-Server Synchronization
+## MILESTONE 03: Local User Settings Storage, State Store & Mockup-to-Server Synchronization *(Moved to Now)*
 
-### Task 3-001: Centralized Thread-Safe Pipeline State Store (`src/config/state_store.py`)
-- [ ] Implement `PipelineStateStoreService` mirroring the exact schema of `globalState`, `nodeStates`, `activeNodes`, `customEdges`, `nodePositions`, and `auditionState` from `design/mockup/mockup.js`, plus overarching and per-node preset catalogs
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Concurrent read/write safety, snapshot/rollback semantics, Global vs. Local Basic/Advanced mode propagation rules)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+### Task 3-001: Versioned Settings Schema, Defaults & Migration (`src/config/schema.py`)
+- [x] Implement `UserSettingsDocument`, `GlobalSettingsModel`, `NodeSettingsModel`, `NodePosition2D`, `UiWindowSettings`, `DefaultSettingsFactory` (mirroring `design/mockup/mockup.js` defaults), and `SettingsSchemaMigrator`
+  - [x] Plan ([`docs/plans/settings_storage_plan.html#s01-schema/overview`](./docs/plans/settings_storage_plan.html))
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Roundtrip serialization, bounds clamping, schema migration v0→v1, future version guard)
+  - [x] Testing
+    - [x] Smoke tests
+    - [x] Black box testing
 
-### Task 3-002: Interactive Mockup JS API Client Bridge (`design/mockup/mockup.js`)
-- [ ] Wire `mockup.js` actions (`applyNodePopup()`, `applyGlobalPopup()`, `setHardwareTier()`, `removeNode()`, `addNodeFromMenu()`, wire connect/disconnect, node drag positions, and audition selection clicks) to synchronize bidirectionally with the Python HTTP API server via an OOP `ResonantApiClient` class in JS
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (API round-trip state persistence across page reloads)
+### Task 3-002: Local Atomic JSON Repository & Crash Recovery (`src/config/storage.py`)
+- [x] Implement `SettingsPathResolver` (`--config-dir` > `RESONANT_AUDIO_CONFIG_DIR` > OS Local AppData), `ISettingsRepository`, `LocalJsonSettingsRepository` (atomic `.tmp` + `fsync` + `.bak` rotation + `.corrupt.*` quarantine), and `InMemorySettingsRepository`
+  - [x] Plan ([`docs/plans/settings_storage_plan.html#s02-storage/overview`](./docs/plans/settings_storage_plan.html))
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (First-boot defaults, atomic `.bak` rotation, corrupt primary recovery, path resolver priority, concurrent writes)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+
+### Task 3-003: Thread-Safe `PipelineStateStoreService` & `SettingsRuntimeHydrator` (`src/config/state_store.py`)
+- [x] Implement `PipelineStateStoreService` (Global vs. Local Basic/Advanced mode propagation, 250 ms debounced layout saves, immediate flush on shutdown) and `SettingsRuntimeHydrator` (4-tier mic matching by Name + Host API, DAG/node restoration, safe `monitor_enabled=False` boot)
+  - [x] Plan ([`docs/plans/settings_storage_plan.html#s03-store/overview`](./docs/plans/settings_storage_plan.html))
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Mode propagation rules, debounce coalescing, shutdown flush, 4-tier mic matching & unplugged fallback)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+
+### Task 3-004: REST Settings API, CLI Flags & Browser Hydration (`src/api/routes.py`, `src/api/controllers.py`, `main.py`, `design/mockup/mockup.js`, `design/mockup/index.html`)
+- [ ] Implement `SettingsController` (`/api/settings`, `/api/settings/save`, `/api/settings/reset`, `/api/layout`), optional `state_store` hooks in `EngineControlController`/`GraphController`, `--config-dir`/`--no-persist` CLI flags in `main.py`, and hydration-first `Phase2WorkstationBridge.init()` in `mockup.js`
+  - [x] Plan ([`docs/plans/settings_storage_plan.html#s04-api-ui/overview`](./docs/plans/settings_storage_plan.html))
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (End-to-end HTTP restart persistence, reset to defaults, malformed payload 400 handling)
   - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Manual testing (Modify node settings in browser, click OK, refresh browser page, verify all parameters and node positions persist from Python server)
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [ ] Manual testing (Modify global/node settings, drag nodes, refresh browser and restart `main.py`, verify full persistence)
 
 ---
 
@@ -564,8 +588,8 @@ Detailed Markdown Specifications:
 
 ## MILESTONE 20: Preset Persistence, Virtual Cable Provisioning, Standalone App Packaging & Rust Blueprint
 
-### Task 20-001: Graph Topology & JSON Preset Persistence (`src/config/presets.py`)
-- [ ] Serialize and deserialize full workstation states (all node instances, custom nodes, links, 2D canvas positions, parameters, and script paths) to JSON preset files via `GET /api/presets` and `POST /api/presets/save`
+### Task 20-001: Shareable Named Preset Libraries (`src/config/presets.py`)
+- [ ] Serialize and deserialize shareable named workstation preset packs (`presets/*.json` with node instances, custom nodes, links, 2D canvas positions, parameters, and script paths) via `GET /api/presets` and `POST /api/presets/save` *(Note: automatic local user settings persistence `settings.json` was pulled forward into Milestone 03)*
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
