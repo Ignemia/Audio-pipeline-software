@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ResonantAudio — Side-by-Side A/B Filter Review</title>
+  <style>
+    :root {
+      --bg-page: #090c12;
+      --bg-card: #121722;
+      --bg-card-header: #0f131d;
+      --bg-elev: #192030;
+      --border: #242d40;
+      --border-hover: #3b4968;
+      --text-main: #e2e8f0;
+      --text-muted: #8b98ad;
+      --text-dim: #5c687e;
+      --accent-a: #38bdf8;
+      --accent-b: #2dce89;
+      --accent-purple: #7c8cf8;
+      --danger: #f5365c;
+      --warning: #fb6340;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "Cascadia Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-page);
+      background-image:
+        radial-gradient(circle at 22% 10%, rgba(56, 189, 248, 0.08), transparent 45%),
+        radial-gradient(circle at 78% 12%, rgba(45, 206, 137, 0.08), transparent 45%);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 56px;
+      background: rgba(15, 19, 29, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 800;
+      font-size: 15px;
+      color: #fff;
+      letter-spacing: 0.3px;
+    }
+
+    .brand-square {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      background: linear-gradient(135deg, #5e72e4, #11cdef);
+    }
+
+    .page-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-b);
+      background: rgba(45, 206, 137, 0.12);
+      border: 1px solid rgba(45, 206, 137, 0.3);
+      padding: 3px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .shortcut-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border-hover);
+      color: #fff;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .nav-btn {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .nav-btn:hover {
+      border-color: var(--accent-purple);
+      color: #fff;
+    }
+
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      min-height: calc(100vh - 56px);
+    }
+
+    .sidebar {
+      background: rgba(14, 18, 28, 0.9);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+    .sidebar-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+    }
+
+    .takes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .take-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+    }
+    .take-card:hover {
+      border-color: var(--border-hover);
+      background: #161c2a;
+    }
+    .take-card.active {
+      border-color: var(--accent-purple);
+      background: rgba(94, 114, 228, 0.12);
+      box-shadow: 0 0 0 1px rgba(94, 114, 228, 0.35);
+    }
+
+    .take-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .take-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .take-delete-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-dim);
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .take-delete-btn:hover {
+      background: rgba(245, 54, 92, 0.18);
+      border-color: rgba(245, 54, 92, 0.45);
+      color: #fda4af;
+    }
+
+    .take-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+    .take-time {
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .workspace {
+      padding: 24px 28px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .empty-state {
+      margin: auto;
+      max-width: 480px;
+      text-align: center;
+      background: var(--bg-card);
+      border: 1px dashed var(--border-hover);
+      border-radius: 16px;
+      padding: 36px 28px;
+    }
+    .empty-state h2 {
+      font-size: 18px;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+    .empty-state p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    .transport-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .transport-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .t-btn {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .t-btn:hover { border-color: var(--border-hover); color: #fff; }
+    .t-btn.primary {
+      background: #5e72e4;
+      border-color: #5e72e4;
+      color: #fff;
+    }
+    .t-btn.primary:hover { background: #6f82f0; }
+    .t-btn.is-on {
+      border-color: var(--accent-purple);
+      background: rgba(94, 114, 228, 0.22);
+      color: #fff;
+    }
+
+    .ab-switcher {
+      display: inline-flex;
+      background: #0c1018;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .ab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 7px 16px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .ab-btn.active-a {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent-a);
+      color: #e0f2fe;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
+    }
+    .ab-btn.active-b {
+      background: rgba(45, 206, 137, 0.18);
+      border-color: var(--accent-b);
+      color: #d1fae5;
+      box-shadow: 0 0 12px rgba(45, 206, 137, 0.28);
+    }
+
+    .transport-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .time-readout {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      min-width: 128px;
+      text-align: right;
+    }
+    .vol-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .vol-wrap input { width: 84px; accent-color: #5e72e4; }
+
+    /* Side-by-Side Comparison Grid */
+    .tracks-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .track-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .track-card.listening-a {
+      border-color: var(--accent-a);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3), 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+    .track-card.listening-b {
+      border-color: var(--accent-b);
+      box-shadow: 0 0 0 1px rgba(45, 206, 137, 0.3), 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .track-head {
+      background: var(--bg-card-header);
+      border-bottom: 1px solid var(--border);
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .track-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .track-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+    .badge-a { background: rgba(56, 189, 248, 0.16); color: var(--accent-a); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .badge-b { background: rgba(45, 206, 137, 0.16); color: var(--accent-b); border: 1px solid rgba(45, 206, 137, 0.35); }
+
+    .track-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .dl-link {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-decoration: none;
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+    .dl-link:hover { border-color: var(--border-hover); color: #fff; }
+
+    .wave-wrap {
+      position: relative;
+      height: 190px;
+      background: #0a0d14;
+      cursor: crosshair;
+    }
+    .wave-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .track-foot {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .track-foot b { color: #fff; }
+
+    /* Quantitative KPI Delta Row */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+    }
+    .kpi-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      font-weight: 700;
+    }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .snapshot-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .snapshot-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+    .snapshot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .snap-node {
+      background: #0e131e;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .snap-node.is-selected {
+      border-color: rgba(45, 206, 137, 0.55);
+      background: rgba(45, 206, 137, 0.06);
+    }
+    .snap-node-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .snap-status {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--accent-b);
+    }
+    .snap-status.off { color: var(--text-dim); }
+    .snap-params {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    @media (max-width: 1060px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); max-height: 240px; }
+      .tracks-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark">
+        <span class="brand-square"></span>
+        <span>ResonantAudio</span>
+      </div>
+      <span class="page-tag">Side-by-Side A/B Filter Review</span>
+    </div>
+    <div class="topbar-right">
+      <div class="shortcut-hint">
+        <span><span class="kbd">Space</span> Play/Pause</span>
+        <span><span class="kbd">A</span> Raw</span>
+        <span><span class="kbd">B</span> Filter</span>
+        <span><span class="kbd">Tab</span> Toggle A/B</span>
+        <span><span class="kbd">L</span> Loop</span>
+      </div>
+      <a class="nav-btn" href="/">← Back to Pipeline</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Saved Takes (<span id="sidebar-count">0</span>)</span>
+        <button class="nav-btn" style="padding:4px 9px; font-size:11px;" id="btn-refresh-takes">↻ Refresh</button>
+      </div>
+      <div class="takes-list" id="takes-list"></div>
+    </aside>
+
+    <main class="workspace" id="workspace">
+      <div class="empty-state" id="empty-state">
+        <h2>No Dual-Track Recordings Yet</h2>
+        <p>
+          Open the main ResonantAudio Pipeline, select any filter (or Master Output), and click
+          <b>⏺ Rec A/B</b>. Live browser monitoring automatically mutes while both the
+          <b>Raw Microphone Input</b> and your <b>Selected Monitor Output</b> are recorded sample-aligned for side-by-side comparison here.
+        </p>
+        <a class="nav-btn" href="/" style="display:inline-block;">Open ResonantAudio Pipeline →</a>
+      </div>
+
+      <div id="review-content" style="display:none; flex-direction:column; gap:18px;">
+        <section class="transport-bar">
+          <div class="transport-controls">
+            <button class="t-btn primary" id="btn-play">▶ Play</button>
+            <button class="t-btn" id="btn-stop">⏹ Stop</button>
+            <button class="t-btn" id="btn-loop">🔁 Loop: OFF</button>
+          </div>
+
+          <div class="ab-switcher">
+            <button class="ab-btn active-a" id="btn-listen-a">A · Raw Mic Input</button>
+            <button class="ab-btn" id="btn-listen-b">B · Selected Filter</button>
+          </div>
+
+          <div class="transport-right">
+            <div class="vol-wrap">
+              <span>🔊</span>
+              <input type="range" id="vol-slider" min="0" max="1.5" step="0.02" value="1.0" title="Review Monitor Gain">
+            </div>
+            <div class="time-readout" id="time-readout">0:00.00 / 0:00.00</div>
+          </div>
+        </section>
+
+        <section class="tracks-grid">
+          <article class="track-card listening-a" id="card-track-a">
+            <div class="track-head">
+              <div class="track-title-wrap">
+                <span class="track-badge badge-a">TRACK A</span>
+                <span class="track-name">Raw Microphone Input</span>
+              </div>
+              <a class="dl-link" id="dl-raw" href="#" download>⬇ WAV</a>
+            </div>
+            <div class="wave-wrap" id="wrap-raw">
+              <canvas id="wave-raw"></canvas>
+            </div>
+            <div class="track-foot">
+              <span>Peak: <b id="stat-raw-peak">-120.0 dBFS</b></span>
+              <span>RMS: <b id="stat-raw-rms">-120.0 dBFS</b></span>
+            </div>
+          </article>
+
+          <article class="track-card" id="card-track-b">
+            <div class="track-head">
+              <div class="track-title-wrap">
+                <span class="track-badge badge-b">TRACK B</span>
+                <span class="track-name" id="track-b-title">Selected Monitor Output</span>
+              </div>
+              <a class="dl-link" id="dl-proc" href="#" download>⬇ WAV</a>
+            </div>
+            <div class="wave-wrap" id="wrap-proc">
+              <canvas id="wave-proc"></canvas>
+            </div>
+            <div class="track-foot">
+              <span>Peak: <b id="stat-proc-peak">-120.0 dBFS</b></span>
+              <span>RMS: <b id="stat-proc-rms">-120.0 dBFS</b></span>
+            </div>
+          </article>
+        </section>
+
+        <section class="kpi-row">
+          <div class="kpi-card">
+            <div class="kpi-label">Audition Target</div>
+            <div class="kpi-val" id="kpi-audition" style="font-size:13.5px; color:#2dce89;">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Peak Delta (B − A)</div>
+            <div class="kpi-val" id="kpi-peak-delta">0.00 dB</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">RMS Delta (B − A)</div>
+            <div class="kpi-val" id="kpi-rms-delta">0.00 dB</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Sample Rate</div>
+            <div class="kpi-val" id="kpi-sr">48,000 Hz</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Aligned Frames</div>
+            <div class="kpi-val" id="kpi-frames">0</div>
+          </div>
+        </section>
+
+        <section class="snapshot-card">
+          <div class="snapshot-title">Captured Pipeline &amp; Filter Parameter Snapshot</div>
+          <div class="snapshot-grid" id="snapshot-grid"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="review.js"></script>
+</body>
+</html>

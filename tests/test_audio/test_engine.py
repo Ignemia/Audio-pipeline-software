@@ -1,0 +1,171 @@
+"""Unit tests for AudioEngineService with mock IAudioStreamFactory (hardware-free)."""
+
+from collections.abc import Callable
+from pathlib import Path
+import time
+import numpy as np
+
+from src.api.audio_stream import BrowserAudioStreamService
+from src.audio.engine import (
+    AudioEngineConfig,
+    AudioEngineService,
+    AudioEngineStatus,
+    BufferSizePreset,
+    IAudioStreamFactory,
+    IManagedAudioStream,
+)
+from src.audio.recorder import DualTrackRecorderService
+from src.dsp.base import ServiceResult, StatusCode
+from src.dsp.graph import AudioGraphService, GraphEdge
+from src.dsp.pipeline import AuditionSelection, AudioPipelineService, PassthroughAudioNode
+from src.visualizer.telemetry import TelemetryCollectorService
+
+
+class MockManagedStream(IManagedAudioStream):
+    """In-memory audio stream stub exposing push_block() to simulate hardware mic callbacks."""
+
+    def __init__(self, callback: Callable[[np.ndarray, int, object, object], bool]) -> None:
+        self._callback = callback
+        self._active: bool = False
+        self.closed: bool = False
+
+    def start(self) -> bool:
+        self._active = True
+        return True
+
+    def stop(self) -> bool:
+        self._active = False
+        return True
+
+    def close(self) -> bool:
+        self._active = False
+        self.closed = True
+        return True
+
+    def is_active(self) -> bool:
+        return self._active
+
+    def inject_samples(self, samples: np.ndarray) -> bool:
+        return self._callback(samples, int(samples.shape[0]), None, None)
+
+
+class MockAudioStreamFactory(IAudioStreamFactory):
+    """Stream factory allowing controlled device failure injection for rollback tests."""
+
+    def __init__(self) -> None:
+        self.fail_device_indices: set[int] = set()
+        self.last_stream: MockManagedStream | None = None
+        self.open_count: int = 0
+
+    def open_input_stream(
+        self,
+        device_index: int | None,
+        sample_rate: int,
+        block_size: int,
+        callback: Callable[[np.ndarray, int, object, object], bool],
+    ) -> ServiceResult[IManagedAudioStream]:
+        self.open_count += 1
+        if device_index is not None and device_index in self.fail_device_indices:
+            return ServiceResult.err(f"Simulated mic open error for index {device_index}", StatusCode.ERROR)
+        stream = MockManagedStream(callback)
+        self.last_stream = stream
+        return ServiceResult.ok(stream, "Mock stream opened")
+
+
+class TestAudioEngineService:
+    """Verifies engine start/stop/reconfigure rollback and exclusive monitor vs. A/B recording routing."""
+
+    @staticmethod
+    def _create_stack(tmp_path: Path) -> tuple[
+        AudioEngineService,
+        MockAudioStreamFactory,
+        BrowserAudioStreamService,
+        DualTrackRecorderService,
+        TelemetryCollectorService,
+    ]:
+        graph = AudioGraphService()
+        graph.register_node(PassthroughAudioNode("input", "Mic Input"))
+        graph.register_node(PassthroughAudioNode("output", "Virtual Output"))
+        graph.replace_edges([GraphEdge("input", "output")])
+        pipeline = AudioPipelineService(graph_service=graph)
+        telemetry = TelemetryCollectorService()
+        browser_stream = BrowserAudioStreamService(chunk_frames=256)
+        recorder = DualTrackRecorderService(storage_dir=tmp_path)
+        factory = MockAudioStreamFactory()
+        engine = AudioEngineService(
+            pipeline=pipeline,
+            telemetry=telemetry,
+            browser_stream=browser_stream,
+            recorder=recorder,
+            stream_factory=factory,
+            config=AudioEngineConfig(input_device_index=1, monitor_enabled=True),
+        )
+        return (engine, factory, browser_stream, recorder, telemetry)
+
+    def test_start_stream_browser_monitor_and_exclusive_recording_diversion(self, tmp_path: Path) -> None:
+        engine, factory, browser_stream, recorder, telemetry = self._create_stack(tmp_path)
+
+        assert engine.start().is_ok()
+        assert engine.get_status() == AudioEngineStatus.RUNNING
+        assert factory.last_stream is not None
+
+        # 1. Monitoring enabled, not recording -> audio flows to BrowserAudioStreamService
+        block = np.full((128, 1), 0.25, dtype=np.float32)
+        for _ in range(4):
+            factory.last_stream.inject_samples(block)
+
+        deadline = time.monotonic() + 2.0
+        while not browser_stream.has_chunk_ready(256) and time.monotonic() < deadline:
+            time.sleep(0.005)
+
+        assert browser_stream.has_chunk_ready(256)
+        pcm = np.frombuffer(browser_stream.read_pcm_chunk(256), dtype="<f4")
+        np.testing.assert_allclose(pcm, 0.25, atol=1e-5)
+
+        # 2. Activate A/B recording -> live browser stream muted & audio diverted exclusively to recorder
+        browser_stream.set_recording_mute(True)
+        assert recorder.start_recording(AuditionSelection()).is_ok()
+        before_blocks = engine.get_blocks_processed()
+        for _ in range(4):
+            factory.last_stream.inject_samples(np.full((128, 1), 0.5, dtype=np.float32))
+
+        deadline = time.monotonic() + 2.0
+        while engine.get_blocks_processed() < before_blocks + 4 and time.monotonic() < deadline:
+            time.sleep(0.005)
+
+        # Browser stream returns silence while muted for recording
+        muted_pcm = np.frombuffer(browser_stream.read_pcm_chunk(256), dtype="<f4")
+        np.testing.assert_array_equal(muted_pcm, np.zeros(256, dtype="<f4"))
+
+        manifest = recorder.stop_recording().get_data()
+        assert manifest is not None
+        assert manifest.get_frame_count() == 512
+
+        # Telemetry collected non-empty snapshot
+        snap = telemetry.get_snapshot_dict()
+        assert snap["audition_label"] == "Master Output"
+
+        assert engine.stop().is_ok()
+        assert engine.get_status() == AudioEngineStatus.STOPPED
+
+    def test_reconfigure_rollback_on_device_open_failure(self, tmp_path: Path) -> None:
+        engine, factory, _, _, _ = self._create_stack(tmp_path)
+        assert engine.start().is_ok()
+        assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.BALANCED
+
+        # Valid live reconfigure to 64 samples
+        ok_cfg = AudioEngineConfig(input_device_index=1, buffer_size=BufferSizePreset.ULTRA_LOW)
+        assert engine.reconfigure(ok_cfg).is_ok()
+        assert engine.is_running() is True
+        assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
+
+        # Broken device index 99 -> fails and rolls back cleanly to working config (index 1, 64 samples)
+        factory.fail_device_indices.add(99)
+        bad_cfg = AudioEngineConfig(input_device_index=99, buffer_size=BufferSizePreset.STABLE)
+        res = engine.reconfigure(bad_cfg)
+        assert res.is_err()
+        assert engine.is_running() is True
+        assert engine.get_config().get_input_device_index() == 1
+        assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
+
+        assert engine.stop().is_ok()

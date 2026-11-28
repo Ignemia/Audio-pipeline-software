@@ -1,16 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ResonantAudio — Overarching 5-Phase / 20-Milestone Roadmap</title>
   <link rel="stylesheet" href="./shared/deck.css" />
 </head>
+
 <body class="island-body" data-deck-id="overarching_plan" data-deck-title="Overarching 5-Phase Roadmap">
 
   <div class="corner-top-left">
     <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5" />
+        <polyline points="12 19 5 12 12 5" />
+      </svg>
     </a>
     <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
       <span>Roadmap</span>
@@ -21,7 +27,11 @@
 
   <div class="corner-top-right">
     <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+      </svg>
       <span class="note-count-dot empty" id="notes-count-dot">0</span>
     </button>
   </div>
@@ -31,7 +41,9 @@
   <aside class="left-island" id="left-island" aria-label="Roadmap Phases">
     <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Phases (E)">
       <span class="left-island-toggle-label">5-Phase Split</span>
-      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+      <svg viewBox="0 0 24 24">
+        <polyline points="9 18 15 12 9 6" />
+      </svg>
     </button>
     <div class="left-island-divider"></div>
     <div class="left-island-list" id="left-island-list"></div>
@@ -40,34 +52,50 @@
   <main class="stage-shell">
 
     <!-- CHUNK 1: CORE ARCHITECTURE & VISION -->
-    <section class="chunk-group" data-chunk-id="core-vision" data-code="Architecture" data-label="Vision &amp; Threading" data-icon="compass" data-status="overview">
+    <section class="chunk-group" data-chunk-id="core-vision" data-code="Architecture"
+      data-label="Vision &amp; Threading" data-icon="compass" data-status="overview">
       <article class="lens-view" data-lens="overview" data-view-id="OV-CORE-OVR">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Master Roadmap</span><span class="status-pill overview">5 Phases · 20 Milestones</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Master Roadmap</span><span class="status-pill overview">5
+              Phases · 20 Milestones</span></div>
           <h1 class="view-title">ResonantAudio — Vertical-Slice Phasing Split</h1>
           <p class="view-lead">
-            A real-time modular vocal processing workstation built as a strict SOLID OOP Python Proof of Concept designed for clean 1:1 translation into native lock-free Rust.
+            A real-time modular vocal processing workstation built as a strict SOLID OOP Python Proof of Concept
+            designed for clean 1:1 translation into native lock-free Rust.
           </p>
         </header>
         <div class="airy-stack">
           <div class="kpi-row">
-            <div class="kpi-tile"><div class="kpi-label">Phases</div><div class="kpi-val">5 Phases</div><div class="kpi-sub">20 testable milestones</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Internal Bus</div><div class="kpi-val" style="color:var(--cyan);">48 kHz f32</div><div class="kpi-sub">Mono • 2.67 ms @ 128 smp</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Completed</div><div class="kpi-val" style="color:var(--emerald);">M01 + T2-001</div><div class="kpi-sub">29 / 29 automated tests</div></div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Phases</div>
+              <div class="kpi-val">5 Phases</div>
+              <div class="kpi-sub">20 testable milestones</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Internal Bus</div>
+              <div class="kpi-val" style="color:var(--cyan);">48 kHz f32</div>
+              <div class="kpi-sub">Mono • 2.67 ms @ 128 smp</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="kpi-label">Completed</div>
+              <div class="kpi-val" style="color:var(--emerald);">M01, M02, P2</div>
+              <div class="kpi-sub">62 / 62 automated tests</div>
+            </div>
           </div>
           <div class="step-flow">
-            <span class="step-node ok">P1: HTTP &amp; GUI Bridge</span><span class="step-arrow">→</span>
-            <span class="step-node warn">P2: Audio I/O &amp; DAG</span><span class="step-arrow">→</span>
+            <span class="step-node ok">P1: HTTP &amp; REST API</span><span class="step-arrow">→</span>
+            <span class="step-node ok">P2: Audio I/O, Monitor &amp; A/B</span><span class="step-arrow">→</span>
             <span class="step-node accent">P3: Vocal DSP Core</span><span class="step-arrow">→</span>
             <span class="step-node">P4: EQ/RTA &amp; AI/ANC</span><span class="step-arrow">→</span>
-            <span class="step-node">P5: Scripts, MCP &amp; Rust</span>
+            <span class="step-node">P5: Scripts, MCP &amp; VB-Cable</span>
           </div>
         </div>
       </article>
 
       <article class="lens-view wide-view" data-lens="uml" data-view-id="OV-CORE-UML">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Interactive Architecture Graph</span><span class="status-pill overview">Drag · Zoom · Click Any Node</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Interactive Architecture Graph</span><span
+              class="status-pill overview">Drag · Zoom · Click Any Node</span></div>
           <h1 class="view-title">4-Thread Real-Time Concurrency &amp; Control Plane</h1>
         </header>
         <div class="uml-interactive-shell">
@@ -145,14 +173,20 @@
       </article>
 
       <article class="lens-view" data-lens="decisions" data-view-id="OV-CORE-DEC">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Engineering Paradigm</span></div><h1 class="view-title">Strict SOLID OOP &amp; Rust 1:1 Parity</h1></header>
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Engineering Paradigm</span></div>
+          <h1 class="view-title">Strict SOLID OOP &amp; Rust 1:1 Parity</h1>
+        </header>
         <div class="airy-grid-2">
           <div class="airy-card accent-indigo">
             <h3>Mandatory Code Rules</h3>
             <ul class="airy-list">
-              <li><strong>Everything Is a Class:</strong> Zero standalone procedural functions or raw inline magic numbers/strings.</li>
-              <li><strong>No <code>-&gt; None</code> Methods:</strong> Every method returns an explicit typed output (<code>bool</code> or <code>ServiceResult[T]</code>).</li>
-              <li><strong>2-Axis HTML Plan Gate:</strong> Every phase/milestone passes interactive UML &amp; pseudocode review before coding.</li>
+              <li><strong>Everything Is a Class:</strong> Zero standalone procedural functions or raw inline magic
+                numbers/strings.</li>
+              <li><strong>No <code>-&gt; None</code> Methods:</strong> Every method returns an explicit typed output
+                (<code>bool</code> or <code>ServiceResult[T]</code>).</li>
+              <li><strong>2-Axis HTML Plan Gate:</strong> Every phase/milestone passes interactive UML &amp; pseudocode
+                review before coding.</li>
             </ul>
           </div>
           <div class="airy-card accent-emerald">
@@ -160,7 +194,8 @@
             <ul class="airy-list">
               <li><code>ABC</code> → <code>trait</code> · Service class → <code>struct + impl</code></li>
               <li><code>sounddevice</code> → <code>cpal</code> · SPSC → <code>rtrb</code></li>
-              <li><code>AudioGraph</code> → <code>petgraph</code> · AI → <code>deep_filter</code> / <code>nnnoiseless</code></li>
+              <li><code>AudioGraph</code> → <code>petgraph</code> · AI → <code>deep_filter</code> /
+                <code>nnnoiseless</code></li>
             </ul>
           </div>
         </div>
@@ -168,22 +203,49 @@
     </section>
 
     <!-- CHUNK 2: PHASE 1 -->
-    <section class="chunk-group" data-chunk-id="phase1" data-code="Phase 1" data-label="HTTP &amp; Live Bridge" data-icon="server" data-status="done">
+    <section class="chunk-group" data-chunk-id="phase1" data-code="Phase 1" data-label="HTTP &amp; Live Bridge"
+      data-icon="server" data-status="done">
       <article class="lens-view" data-lens="overview" data-view-id="OV-P1-OVR">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Phase 1 · Milestones 01–04</span><span class="status-pill done">M01 + T2-001 Done</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Phase 1 · Milestones 01–04</span><span
+              class="status-pill done">M01 + T2-001 Done</span></div>
           <h1 class="view-title">Foundation, HTTP Control Server &amp; Live Mockup Bridge</h1>
-          <p class="view-lead">Turns <code>design/mockup/</code> into an immediate live workstation backed by a strict SOLID Python control plane and real-time SSE telemetry.</p>
+          <p class="view-lead">Turns <code>design/mockup/</code> into an immediate live workstation backed by a strict
+            SOLID Python control plane and real-time SSE telemetry.</p>
         </header>
         <div class="airy-stack">
           <div class="table-wrap">
             <table class="airy-table">
-              <thead><tr><th>M#</th><th>Focus</th><th>Status</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>M#</th>
+                  <th>Focus</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
               <tbody>
-                <tr><td><strong>M01</strong></td><td>Repository scaffolding, <code>pyproject.toml</code>, <code>AudioNode</code> &amp; <code>ServiceResult&lt;T&gt;</code></td><td><span class="status-pill done">Done</span></td></tr>
-                <tr><td><strong>M02</strong></td><td>Embedded HTTP static server + CLI ✅ · REST JSON endpoints 🟡</td><td><span class="status-pill review">T2-002 Review</span></td></tr>
-                <tr><td><strong>M03</strong></td><td>Thread-safe <code>PipelineStateStoreService</code> + mockup JS <code>ResonantApiClient</code></td><td><span class="status-pill planned">Pending</span></td></tr>
-                <tr><td><strong>M04</strong></td><td><code>TelemetryStreamService</code> (<code>/api/telemetry/stream</code> SSE) replacing synthetic meters</td><td><span class="status-pill planned">Pending</span></td></tr>
+                <tr>
+                  <td><strong>M01</strong></td>
+                  <td>Repository scaffolding, <code>pyproject.toml</code>, <code>AudioNode</code> &amp;
+                    <code>ServiceResult&lt;T&gt;</code></td>
+                  <td><span class="status-pill done">Done</span></td>
+                </tr>
+                <tr>
+                  <td><strong>M02</strong></td>
+                  <td>Embedded HTTP static server + CLI + REST JSON API controllers</td>
+                  <td><span class="status-pill done">Done</span></td>
+                </tr>
+                <tr>
+                  <td><strong>M03</strong></td>
+                  <td>Thread-safe <code>PipelineStateStoreService</code> + mockup JS <code>ResonantApiClient</code></td>
+                  <td><span class="status-pill planned">Pending</span></td>
+                </tr>
+                <tr>
+                  <td><strong>M04</strong></td>
+                  <td><code>TelemetryStreamService</code> (<code>/api/telemetry/stream</code> SSE) replacing synthetic
+                    meters</td>
+                  <td><span class="status-pill planned">Pending</span></td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -193,112 +255,227 @@
     </section>
 
     <!-- CHUNK 3: PHASE 2 -->
-    <section class="chunk-group" data-chunk-id="phase2" data-code="Phase 2" data-label="Audio I/O &amp; DAG" data-icon="graph" data-status="review">
+    <section class="chunk-group" data-chunk-id="phase2" data-code="Phase 2" data-label="Audio I/O &amp; DAG"
+      data-icon="graph" data-status="done">
       <article class="lens-view" data-lens="overview" data-view-id="OV-P2-OVR">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Phase 2 · Milestones 05–08</span><span class="status-pill review">Plan Review Ready</span></div>
-          <h1 class="view-title">Hardware Audio I/O, Ring Buffers &amp; DAG Engine</h1>
-          <p class="view-lead">Establishes live microphone passthrough to VB-Cable and Monitor Headphones with Kahn's topological DAG and 5 ms click-free solo auditioning.</p>
+          <div class="view-eyebrow"><span class="tag-pill">Phase 2 · Milestones 05–08</span><span
+              class="status-pill done">Implemented · 62 Tests</span></div>
+          <h1 class="view-title">Hardware Audio I/O, In-Browser Monitor &amp; Dual-Track A/B Engine</h1>
+          <p class="view-lead">Live hardware mic capture into lock-free SPSC buffers, Kahn's topological DAG, 5 ms
+            click-free solo auditioning streamed to browser Web Audio, and synchronized Raw vs. Filter A/B recording
+            (<code>review.html</code>).</p>
         </header>
         <div class="airy-stack">
           <div class="table-wrap">
             <table class="airy-table">
-              <thead><tr><th>M#</th><th>Focus</th><th>Target Modules</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>M#</th>
+                  <th>Focus</th>
+                  <th>Target Modules</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
               <tbody>
-                <tr><td><strong>M05</strong></td><td>WASAPI hardware device discovery &amp; <code>GET /api/devices</code> (VB-Cable deferred to Phase 5)</td><td><code>devices.py</code></td></tr>
-                <tr><td><strong>M06</strong></td><td>Lock-free SPSC ring buffer, polyphase resampler &amp; in-browser Web Audio monitor stream</td><td><code>ring_buffer.py</code>, <code>resampler.py</code>, <code>engine.py</code>, <code>audio_stream.py</code></td></tr>
-                <tr><td><strong>M07</strong></td><td>Per-node nanosecond telemetry, dBFS ballistics &amp; drop-oldest SPSC queue</td><td><code>telemetry.py</code></td></tr>
-                <tr><td><strong>M08</strong></td><td>Kahn's DAG, 4-mode 5 ms auditioning &amp; Dual-Track A/B Recorder + side-by-side <code>review.html</code></td><td><code>graph.py</code>, <code>pipeline.py</code>, <code>recorder.py</code>, <code>review.html</code></td></tr>
+                <tr>
+                  <td><strong>M05</strong></td>
+                  <td>WASAPI hardware device discovery &amp; <code>GET /api/devices</code> (VB-Cable deferred to Phase
+                    5)</td>
+                  <td><code>devices.py</code></td>
+                  <td><span class="status-pill done">Done</span></td>
+                </tr>
+                <tr>
+                  <td><strong>M06</strong></td>
+                  <td>Lock-free SPSC ring buffer, polyphase resampler &amp; in-browser Web Audio monitor stream</td>
+                  <td><code>ring_buffer.py</code>, <code>resampler.py</code>, <code>engine.py</code>,
+                    <code>audio_stream.py</code></td>
+                  <td><span class="status-pill done">Done</span></td>
+                </tr>
+                <tr>
+                  <td><strong>M07</strong></td>
+                  <td>Per-node nanosecond telemetry, dBFS ballistics &amp; drop-oldest SPSC queue</td>
+                  <td><code>telemetry.py</code></td>
+                  <td><span class="status-pill done">Done</span></td>
+                </tr>
+                <tr>
+                  <td><strong>M08</strong></td>
+                  <td>Kahn's DAG, 4-mode 5 ms auditioning &amp; Dual-Track A/B Recorder + side-by-side
+                    <code>review.html</code></td>
+                  <td><code>graph.py</code>, <code>pipeline.py</code>, <code>recorder.py</code>,
+                    <code>review.html</code></td>
+                  <td><span class="status-pill done">Done</span></td>
+                </tr>
               </tbody>
             </table>
           </div>
-          <div><a class="glass-pill active" href="./phase2_plan.html">Open Detailed Phase 2 Plan →</a></div>
+          <div><a class="glass-pill active" href="./phase2_plan.html">Open As-Built Phase 2 Blueprint →</a></div>
         </div>
       </article>
     </section>
 
     <!-- CHUNK 4: PHASE 3 -->
-    <section class="chunk-group" data-chunk-id="phase3" data-code="Phase 3" data-label="Vocal DSP Core" data-icon="sliders" data-status="planned">
+    <section class="chunk-group" data-chunk-id="phase3" data-code="Phase 3" data-label="Vocal DSP Core"
+      data-icon="sliders" data-status="planned">
       <article class="lens-view" data-lens="overview" data-view-id="OV-P3-OVR">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Phase 3 · Milestones 09–12</span><span class="status-pill planned">Upcoming</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Phase 3 · Milestones 09–12</span><span
+              class="status-pill planned">Upcoming</span></div>
           <h1 class="view-title">Core Real-Time Vocal DSP Nodes</h1>
-          <p class="view-lead">Implements broadcast vocal conditioning and dynamics — every node inheriting <code>AudioNode</code> with pre-allocated states and Basic/Advanced modes.</p>
+          <p class="view-lead">Implements broadcast vocal conditioning and dynamics — every node inheriting
+            <code>AudioNode</code> with pre-allocated states and Basic/Advanced modes.</p>
         </header>
         <div class="airy-grid-2">
-          <div class="airy-card accent-indigo"><h3>M09 · Mic In &amp; Virtual Out</h3><p style="margin:0;">±24 dB trim, 5 Hz DC blocker, 180° phase invert, master output trim &amp; hard clip guard.</p></div>
-          <div class="airy-card accent-cyan"><h3>M10 · High-Pass Filter</h3><p style="margin:0;">12 / 18 / 24 dB/oct Butterworth Biquad (20–300 Hz) removing desk rumble &amp; vocal plosives.</p></div>
-          <div class="airy-card accent-purple"><h3>M11 · 5-State Noise Gate</h3><p style="margin:0;">CLOSED → ATTACK → OPEN → HOLD → RELEASE with dual-threshold hysteresis anti-chatter.</p></div>
-          <div class="airy-card accent-crimson"><h3>M12 · Leveler &amp; Limiter</h3><p style="margin:0;">Soft-knee "Boost Whispers &amp; Limit Yells" compressor + 0.5–5 ms lookahead brickwall limiter.</p></div>
+          <div class="airy-card accent-indigo">
+            <h3>M09 · Mic In &amp; Virtual Out</h3>
+            <p style="margin:0;">±24 dB trim, 5 Hz DC blocker, 180° phase invert, master output trim &amp; hard clip
+              guard.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>M10 · High-Pass Filter</h3>
+            <p style="margin:0;">12 / 18 / 24 dB/oct Butterworth Biquad (20–300 Hz) removing desk rumble &amp; vocal
+              plosives.</p>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3>M11 · 5-State Noise Gate</h3>
+            <p style="margin:0;">CLOSED → ATTACK → OPEN → HOLD → RELEASE with dual-threshold hysteresis anti-chatter.
+            </p>
+          </div>
+          <div class="airy-card accent-crimson">
+            <h3>M12 · Leveler &amp; Limiter</h3>
+            <p style="margin:0;">Soft-knee "Boost Whispers &amp; Limit Yells" compressor + 0.5–5 ms lookahead brickwall
+              limiter.</p>
+          </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="algorithms" data-view-id="OV-P3-ALGO">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Core Equations</span></div><h1 class="view-title">Phase 3 DSP Formulations</h1></header>
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Core Equations</span></div>
+          <h1 class="view-title">Phase 3 DSP Formulations</h1>
+        </header>
         <div class="airy-stack">
           <div class="formula-card">
             <div class="formula-title">Soft-Knee Uniform Vocal Leveler</div>
-            y_static = x_in + ((1/R - 1)·(x_in - T + W/2)²) / (2W)   for |x_in - T| ≤ W/2<br/>
+            y_static = x_in + ((1/R - 1)·(x_in - T + W/2)²) / (2W) for |x_in - T| ≤ W/2<br />
             GR_total[n] = G_whisper[n] - GR_yell[n] + MakeupGain
           </div>
           <div class="formula-card">
             <div class="formula-title">Lookahead Brickwall Limiter</div>
-            g_lim[n] = min(1.0,  10^(Ceiling/20) / max_{k ∈ [0..N_la]} |x[n+k]|)
+            g_lim[n] = min(1.0, 10^(Ceiling/20) / max_{k ∈ [0..N_la]} |x[n+k]|)
           </div>
         </div>
       </article>
     </section>
 
     <!-- CHUNK 5: PHASE 4 -->
-    <section class="chunk-group" data-chunk-id="phase4" data-code="Phase 4" data-label="EQ, RTA &amp; AI/ANC" data-icon="wave" data-status="planned">
+    <section class="chunk-group" data-chunk-id="phase4" data-code="Phase 4" data-label="EQ, RTA &amp; AI/ANC"
+      data-icon="wave" data-status="planned">
       <article class="lens-view" data-lens="overview" data-view-id="OV-P4-OVR">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Phase 4 · Milestones 13–16</span><span class="status-pill planned">Upcoming</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Phase 4 · Milestones 13–16</span><span
+              class="status-pill planned">Upcoming</span></div>
           <h1 class="view-title">Graphic EQ + Live RTA, AI Denoise &amp; Dual-Mic ANC</h1>
-          <p class="view-lead">Pairs visual-first vocal tone sculpting over live 2048-FFT vocal harmonics with hardware-tiered neural denoising and 2-mic acoustic subtraction.</p>
+          <p class="view-lead">Pairs visual-first vocal tone sculpting over live 2048-FFT vocal harmonics with
+            hardware-tiered neural denoising and 2-mic acoustic subtraction.</p>
         </header>
         <div class="airy-grid-2">
-          <div class="airy-card accent-cyan"><h3>M13 · Multi-Band Graphic EQ</h3><p style="margin:0;">7/10/15 &amp; custom 3–32 bands, Direct Form II Transposed peaking biquads, Bezier/B-Spline/Catmull curves.</p></div>
-          <div class="airy-card accent-indigo"><h3>M14 · 2048-FFT Live RTA</h3><p style="margin:0;">Hann-windowed Pre/Post-EQ spectrum with 60 dB/s ballistics overlaid behind EQ faders.</p></div>
-          <div class="airy-card accent-purple"><h3>M15 · RNNoise &amp; DeepFilterNet</h3><p style="margin:0;">480-sample FIFO hop adapter, room noise profiler, and Budget/Mid/High PC tier policies.</p></div>
-          <div class="airy-card accent-amber"><h3>M16 · Dual-Mic NLMS ANC</h3><p style="margin:0;">Reference mic delay compensation + 2-In/1-Out adaptive subtraction with Double-Talk Detection.</p></div>
+          <div class="airy-card accent-cyan">
+            <h3>M13 · Multi-Band Graphic EQ</h3>
+            <p style="margin:0;">7/10/15 &amp; custom 3–32 bands, Direct Form II Transposed peaking biquads,
+              Bezier/B-Spline/Catmull curves.</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3>M14 · 2048-FFT Live RTA</h3>
+            <p style="margin:0;">Hann-windowed Pre/Post-EQ spectrum with 60 dB/s ballistics overlaid behind EQ faders.
+            </p>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3>M15 · RNNoise &amp; DeepFilterNet</h3>
+            <p style="margin:0;">480-sample FIFO hop adapter, room noise profiler, and Budget/Mid/High PC tier policies.
+            </p>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>M16 · Dual-Mic NLMS ANC</h3>
+            <p style="margin:0;">Reference mic delay compensation + 2-In/1-Out adaptive subtraction with Double-Talk
+              Detection.</p>
+          </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="algorithms" data-view-id="OV-P4-ALGO">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Spectral &amp; Adaptive Equations</span></div><h1 class="view-title">Phase 4 DSP Formulations</h1></header>
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Spectral &amp; Adaptive Equations</span></div>
+          <h1 class="view-title">Phase 4 DSP Formulations</h1>
+        </header>
         <div class="formula-card">
           <div class="formula-title">Dual-Mic NLMS Adaptive Subtraction &amp; Double-Talk Guard</div>
-          e[n] = x_main[n] - ĥᵀ[n] · x_anc[n]<br/>
-          ĥ[n+1] = ĥ[n] + (μ / (‖x_anc[n]‖² + ε)) · e[n] · x_anc[n]   (halted μ = 0 when vocal DTD ξ &gt; ξ_thresh)
+          e[n] = x_main[n] - ĥᵀ[n] · x_anc[n]<br />
+          ĥ[n+1] = ĥ[n] + (μ / (‖x_anc[n]‖² + ε)) · e[n] · x_anc[n] (halted μ = 0 when vocal DTD ξ &gt; ξ_thresh)
         </div>
       </article>
     </section>
 
     <!-- CHUNK 6: PHASE 5 -->
-    <section class="chunk-group" data-chunk-id="phase5" data-code="Phase 5" data-label="Scripts, MCP &amp; Rust" data-icon="spark" data-status="planned">
+    <section class="chunk-group" data-chunk-id="phase5" data-code="Phase 5" data-label="Scripts, MCP &amp; Rust"
+      data-icon="spark" data-status="planned">
       <article class="lens-view" data-lens="overview" data-view-id="OV-P5-OVR">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Phase 5 · Milestones 17–20</span><span class="status-pill planned">Upcoming</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Phase 5 · Milestones 17–20</span><span
+              class="status-pill planned">Upcoming</span></div>
           <h1 class="view-title">Extensibility, MCP Agent Control &amp; Rust Blueprint</h1>
-          <p class="view-lead">Multi-instance node spawning, fault-isolated custom Python DSP scripting, embedded MCP server for AI agents, and standalone packaging.</p>
+          <p class="view-lead">Multi-instance node spawning, fault-isolated custom Python DSP scripting, embedded MCP
+            server for AI agents, and standalone packaging.</p>
         </header>
         <div class="airy-grid-2">
-          <div class="airy-card accent-indigo"><h3>M17–M18 · Factory &amp; Sandbox</h3><p style="margin:0;">Dynamic multi-instance node cloning + safe <code>UserScriptContext</code> with declarative UI sliders &amp; passthrough fault recovery.</p></div>
-          <div class="airy-card accent-emerald"><h3>M19–M20 · MCP, VB-Cable, Bundle &amp; Rust</h3><p style="margin:0;">Live MCP server tools, JSON presets, bundled VB-Cable auto-installer, PyInstaller app-mode bundle, and finalized Rust blueprint.</p></div>
+          <div class="airy-card accent-indigo">
+            <h3>M17–M18 · Factory &amp; Sandbox</h3>
+            <p style="margin:0;">Dynamic multi-instance node cloning + safe <code>UserScriptContext</code> with
+              declarative UI sliders &amp; passthrough fault recovery.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>M19–M20 · MCP, VB-Cable, Bundle &amp; Rust</h3>
+            <p style="margin:0;">Live MCP server tools, JSON presets, bundled VB-Cable auto-installer, PyInstaller
+              app-mode bundle, and finalized Rust blueprint.</p>
+          </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="decisions" data-view-id="OV-P5-DEC">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Production Rust Targets</span></div><h1 class="view-title">POC vs. Native Rust Projections</h1></header>
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Production Rust Targets</span></div>
+          <h1 class="view-title">POC vs. Native Rust Projections</h1>
+        </header>
         <div class="table-wrap">
           <table class="airy-table">
-            <thead><tr><th>Metric</th><th>Python POC</th><th>Rust Production</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Python POC</th>
+                <th>Rust Production</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr><td>Non-AI DSP Loop</td><td><code>0.8–2.5 ms</code></td><td style="color:var(--emerald);"><strong>0.02–0.08 ms (~30×)</strong></td></tr>
-              <tr><td>RNNoise Inference</td><td><code>2.0–4.0 ms</code></td><td style="color:var(--emerald);"><strong>0.2–0.5 ms (~8×)</strong></td></tr>
-              <tr><td>Min Stable Buffer</td><td><code>256 smp (5.3 ms)</code></td><td style="color:var(--emerald);"><strong>64 smp (1.3 ms)</strong></td></tr>
-              <tr><td>Memory Footprint</td><td><code>120–250 MB</code></td><td style="color:var(--emerald);"><strong>15–35 MB (-80%)</strong></td></tr>
+              <tr>
+                <td>Non-AI DSP Loop</td>
+                <td><code>0.8–2.5 ms</code></td>
+                <td style="color:var(--emerald);"><strong>0.02–0.08 ms (~30×)</strong></td>
+              </tr>
+              <tr>
+                <td>RNNoise Inference</td>
+                <td><code>2.0–4.0 ms</code></td>
+                <td style="color:var(--emerald);"><strong>0.2–0.5 ms (~8×)</strong></td>
+              </tr>
+              <tr>
+                <td>Min Stable Buffer</td>
+                <td><code>256 smp (5.3 ms)</code></td>
+                <td style="color:var(--emerald);"><strong>64 smp (1.3 ms)</strong></td>
+              </tr>
+              <tr>
+                <td>Memory Footprint</td>
+                <td><code>120–250 MB</code></td>
+                <td style="color:var(--emerald);"><strong>15–35 MB (-80%)</strong></td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -308,7 +485,9 @@
   </main>
 
   <aside class="notes-drawer" id="notes-drawer">
-    <div class="notes-header"><h3>✎ Review Notes</h3><button type="button" class="mini-btn" id="notes-close-btn">✕</button></div>
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3><button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
     <div class="notes-composer">
       <div class="notes-target" id="notes-target">[OV-CORE-OVR]</div>
       <select class="notes-select" id="notes-category">
@@ -318,7 +497,8 @@
         <option value="Question">Question</option>
         <option value="Approved">Approved</option>
       </select>
-      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <textarea class="notes-textarea" id="notes-textarea"
+        placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
       <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
     </div>
     <div class="notes-tabs">
@@ -335,4 +515,5 @@
   <div class="kbd-hint-pill">↑↓ Phases · ←→ Views · E Expand · N Notes</div>
   <script src="./shared/deck.js"></script>
 </body>
+
 </html>

@@ -1,0 +1,526 @@
+"""Real-time audio engine orchestrating mic capture, SPSC transport, DSP worker, browser monitoring, and recording."""
+
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+from enum import Enum
+import threading
+import time
+import numpy as np
+
+from src.api.audio_stream import BrowserAudioStreamService
+from src.audio.recorder import DualTrackRecorderService
+from src.audio.ring_buffer import RingBufferConstants, RingBufferMetrics, SpscRingBuffer
+from src.dsp.base import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp.pipeline import AudioPipelineService
+from src.dsp.resampler import AudioFormatAdapter, InputSampleType, StreamingResampler
+from src.visualizer.telemetry import TelemetryCollectorService
+
+
+class AudioEngineStatus(Enum):
+    """Lifecycle states of AudioEngineService."""
+
+    NOT_INITIATED = "NOT_INITIATED"
+    STARTING = "STARTING"
+    RUNNING = "RUNNING"
+    RECONFIGURING = "RECONFIGURING"
+    STOPPING = "STOPPING"
+    STOPPED = "STOPPED"
+    ERROR = "ERROR"
+
+
+class BufferSizePreset(Enum):
+    """Supported block sizes matching the browser workstation Settings dropdown."""
+
+    ULTRA_LOW = 64
+    BALANCED = 128
+    STABLE = 256
+
+    @classmethod
+    def from_int(cls, value: int) -> "BufferSizePreset | None":
+        """Resolve an integer sample count into a validated BufferSizePreset."""
+        for member in cls:
+            if member.value == value:
+                return member
+        return None
+
+
+class MonitorOutputTarget(Enum):
+    """Active destination for monitored audio."""
+
+    BROWSER_PAGE = "browser"
+    HARDWARE_DEVICE = "hardware"
+    DISABLED = "disabled"
+
+
+class AudioEngineConstants:
+    """Thread timing, channel count, and diagnostic message constants."""
+
+    CHANNEL_COUNT: int = 1
+    WORKER_IDLE_SLEEP_S: float = 0.0005
+    STOP_JOIN_TIMEOUT_S: float = 2.0
+    WORKER_THREAD_NAME: str = "ResonantAudioDspWorkerThread"
+    US_PER_SEC: float = 1_000_000.0
+    KEY_INPUT_RING: str = "input_ring"
+    KEY_BROWSER_RING: str = "browser_monitor_ring"
+    MSG_STARTED: str = "Real-time audio engine started"
+    MSG_ALREADY_RUNNING: str = "Audio engine is already running"
+    MSG_STOPPED: str = "Real-time audio engine stopped"
+    MSG_RECONFIGURED: str = "Audio engine reconfigured cleanly"
+    MSG_STAGED: str = "Audio engine config staged while stopped"
+    MSG_ROLLBACK: str = "Audio engine reconfiguration failed; rolled back to previous config"
+
+
+class AudioEngineConfig:
+    """Immutable validated configuration snapshot for AudioEngineService."""
+
+    def __init__(
+        self,
+        input_device_index: int | None = None,
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        input_sample_rate: int | None = None,
+        buffer_size: BufferSizePreset = BufferSizePreset.BALANCED,
+        monitor_target: MonitorOutputTarget = MonitorOutputTarget.BROWSER_PAGE,
+        monitor_enabled: bool = False,
+    ) -> None:
+        self._input_device_index: int | None = input_device_index
+        self._sample_rate: int = sample_rate
+        self._input_sample_rate: int = input_sample_rate if input_sample_rate is not None else sample_rate
+        self._buffer_size: BufferSizePreset = buffer_size
+        self._monitor_target: MonitorOutputTarget = monitor_target
+        self._monitor_enabled: bool = monitor_enabled
+
+    def get_input_device_index(self) -> int | None:
+        """Return target hardware microphone device index (None = OS default)."""
+        return self._input_device_index
+
+    def get_sample_rate(self) -> int:
+        """Return internal DSP sample rate in Hz."""
+        return self._sample_rate
+
+    def get_input_sample_rate(self) -> int:
+        """Return hardware microphone capture sample rate in Hz."""
+        return self._input_sample_rate
+
+    def get_buffer_size_preset(self) -> BufferSizePreset:
+        """Return BufferSizePreset enum."""
+        return self._buffer_size
+
+    def get_buffer_size_samples(self) -> int:
+        """Return block size in samples (64, 128, or 256)."""
+        return self._buffer_size.value
+
+    def get_monitor_target(self) -> MonitorOutputTarget:
+        """Return monitor audio routing destination."""
+        return self._monitor_target
+
+    def is_monitor_enabled(self) -> bool:
+        """Return True if live monitoring is enabled."""
+        return self._monitor_enabled
+
+    def get_deadline_us(self) -> float:
+        """Return real-time buffer processing deadline in microseconds."""
+        return (float(self._buffer_size.value) / float(self._sample_rate)) * AudioEngineConstants.US_PER_SEC
+
+    def with_monitoring(self, enabled: bool) -> "AudioEngineConfig":
+        """Return a new AudioEngineConfig with updated monitor_enabled flag."""
+        return AudioEngineConfig(
+            input_device_index=self._input_device_index,
+            sample_rate=self._sample_rate,
+            input_sample_rate=self._input_sample_rate,
+            buffer_size=self._buffer_size,
+            monitor_target=self._monitor_target,
+            monitor_enabled=enabled,
+        )
+
+    def validate(self) -> ServiceResult[bool]:
+        """Validate sample rates and buffer preset constraints."""
+        if (
+            self._sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
+            or self._sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
+        ):
+            return ServiceResult.err(
+                f"Internal sample rate {self._sample_rate} Hz out of bounds",
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+        if (
+            self._input_sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
+            or self._input_sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
+        ):
+            return ServiceResult.err(
+                f"Input sample rate {self._input_sample_rate} Hz out of bounds",
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+        return ServiceResult.ok(True, "AudioEngineConfig valid")
+
+    def to_dict(self) -> dict[str, object]:
+        """Serialize active engine configuration for GET /api/state."""
+        return {
+            "input_device_index": self._input_device_index,
+            "sample_rate": self._sample_rate,
+            "input_sample_rate": self._input_sample_rate,
+            "buffer_size": self._buffer_size.value,
+            "deadline_us": round(self.get_deadline_us(), 2),
+            "monitor_target": self._monitor_target.value,
+            "monitor_enabled": self._monitor_enabled,
+        }
+
+
+class IManagedAudioStream(ABC):
+    """Abstract lifecycle handle for an opened hardware audio stream."""
+
+    @abstractmethod
+    def start(self) -> bool:
+        """Begin audio callbacks."""
+        ...
+
+    @abstractmethod
+    def stop(self) -> bool:
+        """Stop audio callbacks."""
+        ...
+
+    @abstractmethod
+    def close(self) -> bool:
+        """Release underlying OS audio resources."""
+        ...
+
+    @abstractmethod
+    def is_active(self) -> bool:
+        """Return True while audio stream is actively running."""
+        ...
+
+
+class IAudioStreamFactory(ABC):
+    """Abstract PortAudio stream factory for Dependency Inversion and deterministic unit tests."""
+
+    @abstractmethod
+    def open_input_stream(
+        self,
+        device_index: int | None,
+        sample_rate: int,
+        block_size: int,
+        callback: Callable[[np.ndarray, int, object, object], bool],
+    ) -> ServiceResult[IManagedAudioStream]:
+        """Open a mono float32 hardware input stream."""
+        ...
+
+
+class SoundDeviceManagedStream(IManagedAudioStream):
+    """Concrete IManagedAudioStream wrapper around sounddevice.InputStream."""
+
+    def __init__(self, stream: object) -> None:
+        self._stream: object = stream
+
+    def start(self) -> bool:
+        """Start PortAudio stream."""
+        self._stream.start()  # type: ignore[attr-defined]
+        return True
+
+    def stop(self) -> bool:
+        """Stop PortAudio stream."""
+        self._stream.stop()  # type: ignore[attr-defined]
+        return True
+
+    def close(self) -> bool:
+        """Close PortAudio stream."""
+        self._stream.close()  # type: ignore[attr-defined]
+        return True
+
+    def is_active(self) -> bool:
+        """Return True when PortAudio stream is running."""
+        return bool(self._stream.active)  # type: ignore[attr-defined]
+
+
+class SoundDeviceStreamFactory(IAudioStreamFactory):
+    """Concrete sounddevice stream factory producing mono float32 PortAudio input streams."""
+
+    def open_input_stream(
+        self,
+        device_index: int | None,
+        sample_rate: int,
+        block_size: int,
+        callback: Callable[[np.ndarray, int, object, object], bool],
+    ) -> ServiceResult[IManagedAudioStream]:
+        """Instantiate a sounddevice.InputStream configured for 1-channel float32 capture."""
+        try:
+            import sounddevice as sd
+
+            stream = sd.InputStream(
+                device=device_index,
+                samplerate=sample_rate,
+                blocksize=block_size,
+                channels=AudioEngineConstants.CHANNEL_COUNT,
+                dtype="float32",
+                callback=callback,
+            )
+            return ServiceResult.ok(SoundDeviceManagedStream(stream), "Input stream opened")
+        except Exception as exc:
+            return ServiceResult.err(
+                f"Failed to open hardware input stream: {exc}",
+                code=StatusCode.ERROR,
+            )
+
+
+class AudioEngineService:
+    """Real-time audio engine routing mic capture through DSP to browser monitor and A/B recorder."""
+
+    def __init__(
+        self,
+        pipeline: AudioPipelineService,
+        telemetry: TelemetryCollectorService,
+        browser_stream: BrowserAudioStreamService,
+        recorder: DualTrackRecorderService | None = None,
+        stream_factory: IAudioStreamFactory | None = None,
+        config: AudioEngineConfig | None = None,
+    ) -> None:
+        self._pipeline: AudioPipelineService = pipeline
+        self._telemetry: TelemetryCollectorService = telemetry
+        self._browser_stream: BrowserAudioStreamService = browser_stream
+        self._recorder: DualTrackRecorderService | None = recorder
+        self._stream_factory: IAudioStreamFactory = (
+            stream_factory if stream_factory is not None else SoundDeviceStreamFactory()
+        )
+        self._config: AudioEngineConfig = config if config is not None else AudioEngineConfig()
+        self._status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
+        self._lifecycle_lock: threading.RLock = threading.RLock()
+
+        self._in_ring: SpscRingBuffer = SpscRingBuffer(capacity=RingBufferConstants.DEFAULT_CAPACITY)
+        self._resampler: StreamingResampler = StreamingResampler(
+            src_rate=self._config.get_input_sample_rate(),
+            dst_rate=self._config.get_sample_rate(),
+        )
+        self._scratch_in: np.ndarray = np.zeros(
+            self._config.get_buffer_size_samples(),
+            dtype=np.float32,
+        )
+        self._input_stream: IManagedAudioStream | None = None
+        self._worker_thread: threading.Thread | None = None
+        self._stop_event: threading.Event = threading.Event()
+        self._blocks_processed: int = 0
+
+    def get_status(self) -> AudioEngineStatus:
+        """Return current engine lifecycle status."""
+        return self._status
+
+    def is_running(self) -> bool:
+        """Return True when input stream and DSP worker are actively running."""
+        return self._status == AudioEngineStatus.RUNNING
+
+    def get_config(self) -> AudioEngineConfig:
+        """Return active immutable AudioEngineConfig."""
+        return self._config
+
+    def get_blocks_processed(self) -> int:
+        """Return cumulative number of audio blocks processed by the DSP worker."""
+        return self._blocks_processed
+
+    def get_ring_metrics(self) -> dict[str, RingBufferMetrics]:
+        """Return input and browser monitor ring buffer diagnostics."""
+        return {
+            AudioEngineConstants.KEY_INPUT_RING: self._in_ring.get_metrics(),
+            AudioEngineConstants.KEY_BROWSER_RING: self._browser_stream.get_ring_metrics(),
+        }
+
+    def set_monitoring_enabled(self, enabled: bool) -> ServiceResult[bool]:
+        """Toggle live browser page monitoring without restarting the hardware mic stream."""
+        with self._lifecycle_lock:
+            self._config = self._config.with_monitoring(enabled)
+            if not enabled:
+                self._browser_stream.reset()
+            return ServiceResult.ok(enabled, "Browser monitoring state updated")
+
+    def _on_input_callback(
+        self,
+        indata: np.ndarray,
+        _frames: int,
+        _time_info: object,
+        _status: object,
+    ) -> bool:
+        """Hard real-time audio callback: converts to mono float32 and writes lock-free to SPSC ring."""
+        mono = AudioFormatAdapter.to_float32_mono(indata, InputSampleType.FLOAT32)
+        self._in_ring.write(mono)
+        return True
+
+    def _reallocate_buffers(self, cfg: AudioEngineConfig) -> bool:
+        """Re-initialize pre-allocated buffers, resampler, and timing metadata while stopped."""
+        self._in_ring.reset()
+        self._browser_stream.set_sample_rate(cfg.get_sample_rate())
+        self._scratch_in = np.zeros(cfg.get_buffer_size_samples(), dtype=np.float32)
+        self._resampler.configure(
+            src_rate=cfg.get_input_sample_rate(),
+            dst_rate=cfg.get_sample_rate(),
+        )
+        self._pipeline.update_sample_rate(cfg.get_sample_rate())
+        self._telemetry.update_stream_timing(
+            sample_rate=cfg.get_sample_rate(),
+            buffer_size=cfg.get_buffer_size_samples(),
+        )
+        if self._recorder is not None:
+            self._recorder.set_sample_rate(cfg.get_sample_rate())
+        return True
+
+    def start(self) -> ServiceResult[bool]:
+        """Open hardware mic input stream and start background DSP worker thread."""
+        with self._lifecycle_lock:
+            if self._status == AudioEngineStatus.RUNNING:
+                return ServiceResult.ok(True, AudioEngineConstants.MSG_ALREADY_RUNNING)
+
+            val_res = self._config.validate()
+            if val_res.is_err():
+                return val_res
+
+            self._status = AudioEngineStatus.STARTING
+            self._reallocate_buffers(self._config)
+
+            open_res = self._stream_factory.open_input_stream(
+                device_index=self._config.get_input_device_index(),
+                sample_rate=self._config.get_input_sample_rate(),
+                block_size=self._config.get_buffer_size_samples(),
+                callback=self._on_input_callback,
+            )
+            stream_handle = open_res.get_data()
+            if open_res.is_err() or stream_handle is None:
+                self._status = AudioEngineStatus.ERROR
+                return ServiceResult.err(
+                    open_res.get_message(),
+                    code=StatusCode.ERROR,
+                    data=False,
+                )
+
+            try:
+                self._input_stream = stream_handle
+                self._stop_event.clear()
+                self._worker_thread = threading.Thread(
+                    target=self._dsp_worker_loop,
+                    name=AudioEngineConstants.WORKER_THREAD_NAME,
+                    daemon=True,
+                )
+                self._worker_thread.start()
+                self._input_stream.start()
+                self._status = AudioEngineStatus.RUNNING
+                return ServiceResult.ok(True, AudioEngineConstants.MSG_STARTED)
+            except Exception as exc:
+                self._stop_event.set()
+                if self._input_stream is not None:
+                    try:
+                        self._input_stream.close()
+                    except Exception:
+                        pass
+                    self._input_stream = None
+                self._status = AudioEngineStatus.ERROR
+                return ServiceResult.err(
+                    f"Failed to activate audio stream: {exc}",
+                    code=StatusCode.ERROR,
+                    data=False,
+                )
+
+    def stop(self) -> ServiceResult[bool]:
+        """Stop hardware input callbacks, terminate DSP worker thread, and release resources."""
+        with self._lifecycle_lock:
+            if self._status in (AudioEngineStatus.NOT_INITIATED, AudioEngineStatus.STOPPED):
+                self._status = AudioEngineStatus.STOPPED
+                return ServiceResult.ok(True, AudioEngineConstants.MSG_STOPPED)
+
+            self._status = AudioEngineStatus.STOPPING
+            self._stop_event.set()
+
+            if self._input_stream is not None:
+                try:
+                    self._input_stream.stop()
+                finally:
+                    self._input_stream.close()
+                self._input_stream = None
+
+            if self._worker_thread is not None and self._worker_thread.is_alive():
+                self._worker_thread.join(timeout=AudioEngineConstants.STOP_JOIN_TIMEOUT_S)
+            self._worker_thread = None
+
+            self._status = AudioEngineStatus.STOPPED
+            return ServiceResult.ok(True, AudioEngineConstants.MSG_STOPPED)
+
+    def reconfigure(self, new_config: AudioEngineConfig) -> ServiceResult[bool]:
+        """Atomically apply new mic/buffer config; rolls back to prior working config on failure."""
+        with self._lifecycle_lock:
+            val_res = new_config.validate()
+            if val_res.is_err():
+                return val_res
+
+            prev_config = self._config
+            was_running = self.is_running()
+            self._status = AudioEngineStatus.RECONFIGURING
+
+            if was_running:
+                self.stop()
+
+            self._config = new_config
+            self._reallocate_buffers(new_config)
+
+            if not was_running:
+                self._status = AudioEngineStatus.STOPPED
+                return ServiceResult.ok(True, AudioEngineConstants.MSG_STAGED)
+
+            start_res = self.start()
+            if start_res.is_err():
+                self._config = prev_config
+                self._reallocate_buffers(prev_config)
+                self.start()
+                return ServiceResult.err(
+                    f"{AudioEngineConstants.MSG_ROLLBACK}: {start_res.get_message()}",
+                    code=StatusCode.ERROR,
+                    data=False,
+                )
+
+            return ServiceResult.ok(True, AudioEngineConstants.MSG_RECONFIGURED)
+
+    def _dsp_worker_loop(self) -> int:
+        """Pull mic blocks from SPSC ring, evaluate DAG + audition, route to monitor or A/B recorder."""
+        block_size = self._config.get_buffer_size_samples()
+        while not self._stop_event.is_set():
+            if self._in_ring.available_read() < block_size:
+                time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
+                continue
+
+            self._in_ring.read_into(self._scratch_in)
+            raw_norm = self._resampler.process(self._scratch_in)
+
+            t_start = time.perf_counter_ns()
+            block_out = self._pipeline.process_block(raw_norm)
+            total_ns = time.perf_counter_ns() - t_start
+
+            monitor_buf = block_out.get_monitor_buffer()
+
+            # Exclusive branch: Dual-track A/B recording suppresses live browser monitoring
+            if self._recorder is not None and self._recorder.is_recording():
+                self._recorder.push_aligned_pair(raw_norm, monitor_buf)
+            elif (
+                self._config.is_monitor_enabled()
+                and self._config.get_monitor_target() == MonitorOutputTarget.BROWSER_PAGE
+            ):
+                self._browser_stream.push_monitor_block(monitor_buf)
+
+            self._telemetry.collect_cycle(
+                input_buffer=raw_norm,
+                output_buffer=monitor_buf,
+                total_dsp_ns=total_ns,
+                executed_nodes=block_out.get_executed_nodes(),
+                ring_metrics=self.get_ring_metrics(),
+                audition_label=block_out.get_audition_label(),
+            )
+            self._blocks_processed += 1
+
+        return self._blocks_processed
+
+
+__all__ = [
+    "AudioEngineStatus",
+    "BufferSizePreset",
+    "MonitorOutputTarget",
+    "AudioEngineConstants",
+    "AudioEngineConfig",
+    "IManagedAudioStream",
+    "IAudioStreamFactory",
+    "SoundDeviceManagedStream",
+    "SoundDeviceStreamFactory",
+    "AudioEngineService",
+]
