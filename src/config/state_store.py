@@ -4,6 +4,7 @@ import threading
 
 from src.audio.devices import AudioDeviceDirection, AudioDeviceInfo, DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService, MonitorOutputTarget
+from src.config.environment import RuntimeEnvironmentPolicy
 from src.config.schema import (
     DefaultSettingsFactory,
     GlobalSettingsModel,
@@ -18,7 +19,7 @@ from src.config.schema import (
 from src.config.storage import ISettingsRepository, SettingsLoadOutcome, StorageOrigin
 from src.dsp.base import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp.graph import AudioGraphService, GraphConstants, GraphEdge
-from src.dsp.pipeline import AuditionSelection, AudioPipelineService
+from src.dsp.pipeline import AuditionMode, AuditionSelection, AudioPipelineService
 
 
 class StateStoreJsonKeys:
@@ -129,17 +130,21 @@ class PipelineStateStoreService:
         repository: ISettingsRepository,
         defaults: DefaultSettingsFactory | None = None,
         debounce_sec: float = SettingsSchemaConstants.AUTOSAVE_DEBOUNCE_SEC,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
+        graph: AudioGraphService | None = None,
     ) -> None:
         self._repository: ISettingsRepository = repository
         self._defaults: DefaultSettingsFactory = (
             defaults if defaults is not None else DefaultSettingsFactory()
         )
+        self._env_policy: RuntimeEnvironmentPolicy | None = env_policy
+        self._graph: AudioGraphService | None = graph
         self._debounce_sec: float = max(
             StateStoreConstants.MIN_DEBOUNCE_SEC,
             float(debounce_sec),
         )
         self._lock: threading.RLock = threading.RLock()
-        self._document: UserSettingsDocument = self._defaults.create_default_document()
+        self._document: UserSettingsDocument = self._create_environment_default_document()
         self._origin: StorageOrigin = StorageOrigin.FACTORY_DEFAULTS
         self._warnings: list[str] = []
         self._dirty: bool = False
@@ -150,6 +155,34 @@ class PipelineStateStoreService:
         self._timer_generation: int = 0
         self._is_shutdown: bool = False
 
+    def _create_environment_default_document(self) -> UserSettingsDocument:
+        """Create factory defaults filtered to implemented nodes when in test env mode."""
+        base_doc = self._defaults.create_default_document()
+        if (
+            self._env_policy is None
+            or not self._env_policy.is_implemented_only()
+            or self._graph is None
+        ):
+            return base_doc
+
+        usable_ids = tuple(
+            n.get_node_id()
+            for n in self._graph.get_all_nodes()
+            if self._env_policy.is_node_usable(n)
+        )
+        edges = self._env_policy.build_default_edges(
+            usable_ids,
+            GraphConstants.INPUT_NODE_ID,
+            GraphConstants.OUTPUT_NODE_ID,
+        )
+        raw = base_doc.to_dict()
+        raw_graph = raw.get(SettingsJsonKeys.GRAPH)
+        if isinstance(raw_graph, dict):
+            raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(usable_ids)
+            raw_graph[SettingsJsonKeys.EDGES] = [e.to_dict() for e in edges]
+        parsed = UserSettingsDocument.from_dict(raw).get_data()
+        return parsed if parsed is not None else base_doc
+
     def initialize(self) -> ServiceResult[SettingsLoadOutcome]:
         """Load persisted settings, healing primary disk file on migration or .bak recovery."""
         with self._lock:
@@ -159,7 +192,14 @@ class PipelineStateStoreService:
             if load_res.is_err() or outcome is None:
                 return ServiceResult.err(load_res.get_message(), code=load_res.get_code())
 
-            self._document = outcome.get_document().clone()
+            if (
+                outcome.get_origin() == StorageOrigin.FACTORY_DEFAULTS
+                and self._env_policy is not None
+                and self._env_policy.is_implemented_only()
+            ):
+                self._document = self._create_environment_default_document()
+            else:
+                self._document = outcome.get_document().clone()
             self._origin = outcome.get_origin()
             self._warnings = list(outcome.get_warnings())
             self._last_saved_iso = self._document.get_saved_at_iso()
@@ -446,7 +486,7 @@ class PipelineStateStoreService:
     def reset_to_defaults(self, persist: bool = True) -> ServiceResult[UserSettingsDocument]:
         """Restore factory defaults across all settings and optionally persist immediately."""
         with self._lock:
-            fresh = self._defaults.create_default_document()
+            fresh = self._create_environment_default_document()
             self._cancel_timer_locked()
             self._replace_internal_locked(fresh)
             self._warnings.clear()
@@ -496,11 +536,13 @@ class SettingsRuntimeHydrator:
         graph: AudioGraphService,
         pipeline: AudioPipelineService,
         engine: AudioEngineService,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
     ) -> None:
         self._discovery: DeviceDiscoveryService = discovery
         self._graph: AudioGraphService = graph
         self._pipeline: AudioPipelineService = pipeline
         self._engine: AudioEngineService = engine
+        self._env_policy: RuntimeEnvironmentPolicy | None = env_policy
 
     def _pick_device_rate(self, device: AudioDeviceInfo, target_rate: int) -> int:
         """Select target_rate if device supports it, else device's first probed rate."""
@@ -576,7 +618,20 @@ class SettingsRuntimeHydrator:
                 f"{StateStoreConstants.MSG_SAVED_GRAPH_REJECTED_PREFIX} "
                 f"({edge_res.get_message()}); {StateStoreConstants.MSG_SAVED_GRAPH_RESTORED_SUFFIX}"
             )
-            self._graph.replace_edges(DefaultSettingsFactory.create_default_edges())
+            if self._env_policy is not None and self._env_policy.is_implemented_only():
+                usable_ids = tuple(
+                    n.get_node_id()
+                    for n in self._graph.get_all_nodes()
+                    if self._env_policy.is_node_usable(n)
+                )
+                fallback_edges = self._env_policy.build_default_edges(
+                    usable_ids,
+                    GraphConstants.INPUT_NODE_ID,
+                    GraphConstants.OUTPUT_NODE_ID,
+                )
+            else:
+                fallback_edges = DefaultSettingsFactory.create_default_edges()
+            self._graph.replace_edges(fallback_edges)
 
         doc_nodes = document.get_nodes()
         for live_node in self._graph.get_all_nodes():
@@ -593,17 +648,27 @@ class SettingsRuntimeHydrator:
             for param_key, param_val in node_cfg.get_params().items():
                 live_node.set_parameter(param_key, param_val)
 
+        saved_audition = document.get_audition()
         valid_aud_ids = [
             nid
-            for nid in document.get_audition().get_selected_ids()
+            for nid in saved_audition.get_selected_ids()
             if self._graph.get_node(nid).is_ok()
+            and (
+                self._env_policy is None
+                or self._env_policy.is_node_id_usable(nid, self._graph)
+            )
         ]
-        selection = (
-            AuditionSelection.from_node_ids(valid_aud_ids)
-            if valid_aud_ids
-            else AuditionSelection.from_node_ids([GraphConstants.OUTPUT_NODE_ID])
-        )
+        if saved_audition.get_mode() == AuditionMode.MULTI_SUBCHAIN:
+            selection = AuditionSelection.from_node_ids(
+                valid_aud_ids,
+                explicit_mode=AuditionMode.MULTI_SUBCHAIN,
+            )
+        elif valid_aud_ids:
+            selection = AuditionSelection.from_node_ids(valid_aud_ids)
+        else:
+            selection = AuditionSelection.from_node_ids([GraphConstants.OUTPUT_NODE_ID])
         self._pipeline.set_audition_selection(selection)
+        self._pipeline.get_shadow_pool().reset_all()
 
         global_cfg = document.get_global_settings()
         dev_idx, in_rate, dev_warning = self._resolve_saved_input_device(global_cfg)

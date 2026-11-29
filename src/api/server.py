@@ -168,9 +168,11 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.close_connection = True
 
-        stream_svc.register_client()
+        session_id = stream_svc.begin_session()
         try:
-            while self.shutdown_flag is None or not self.shutdown_flag.is_set():
+            while (
+                self.shutdown_flag is None or not self.shutdown_flag.is_set()
+            ) and stream_svc.is_session_current(session_id):
                 if not stream_svc.has_chunk_ready():
                     time.sleep(AudioStreamConstants.IDLE_POLL_SECONDS)
                     continue
@@ -182,6 +184,11 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                     time.sleep(
                         float(stream_svc.get_chunk_frames()) / float(stream_svc.get_sample_rate())
                     )
+            try:
+                self.wfile.write(AudioStreamConstants.CHUNK_TERMINATOR)
+                self.wfile.flush()
+            except OSError:
+                pass
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return True
         finally:

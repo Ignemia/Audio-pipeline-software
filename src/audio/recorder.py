@@ -81,6 +81,8 @@ class RecordingManifestKeys:
     RMS_DELTA_DB: str = "rms_delta_db"
     RAW_AUDIO_URL: str = "raw_audio_url"
     PROC_AUDIO_URL: str = "processed_audio_url"
+    ENVIRONMENT_MODE: str = "environment_mode"
+    DEFAULT_ENVIRONMENT_MODE: str = "full_workstation"
 
 
 class RecordingManifest:
@@ -100,6 +102,7 @@ class RecordingManifest:
         raw_rms_dbfs: float,
         proc_peak_dbfs: float,
         proc_rms_dbfs: float,
+        environment_mode: str = RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE,
     ) -> None:
         self._recording_id: str = recording_id
         self._created_iso: str = created_iso
@@ -116,6 +119,7 @@ class RecordingManifest:
         self._raw_rms_dbfs: float = raw_rms_dbfs
         self._proc_peak_dbfs: float = proc_peak_dbfs
         self._proc_rms_dbfs: float = proc_rms_dbfs
+        self._environment_mode: str = environment_mode
 
     def get_recording_id(self) -> str:
         """Return unique recording identifier."""
@@ -163,6 +167,7 @@ class RecordingManifest:
             RecordingManifestKeys.RMS_DELTA_DB: round(self._proc_rms_dbfs - self._raw_rms_dbfs, 2),
             RecordingManifestKeys.RAW_AUDIO_URL: f"/api/recordings/{self._recording_id}/audio/{TrackKind.RAW_INPUT.value}",
             RecordingManifestKeys.PROC_AUDIO_URL: f"/api/recordings/{self._recording_id}/audio/{TrackKind.PROCESSED_MONITOR.value}",
+            RecordingManifestKeys.ENVIRONMENT_MODE: self._environment_mode,
         }
 
     @classmethod
@@ -185,6 +190,12 @@ class RecordingManifest:
             raw_rms_dbfs=float(data.get(RecordingManifestKeys.RAW_RMS_DBFS, TelemetryConstants.FLOOR_DBFS)),  # type: ignore[arg-type]
             proc_peak_dbfs=float(data.get(RecordingManifestKeys.PROC_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS)),  # type: ignore[arg-type]
             proc_rms_dbfs=float(data.get(RecordingManifestKeys.PROC_RMS_DBFS, TelemetryConstants.FLOOR_DBFS)),  # type: ignore[arg-type]
+            environment_mode=str(
+                data.get(
+                    RecordingManifestKeys.ENVIRONMENT_MODE,
+                    RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE,
+                )
+            ),
         )
 
 
@@ -266,6 +277,7 @@ class DualTrackRecorderService:
         storage_dir: Path | None = None,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         ring_capacity: int = RecorderConstants.REC_RING_CAPACITY,
+        environment_mode: str = RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE,
     ) -> None:
         if storage_dir is None:
             repo_root = Path(__file__).resolve().parent.parent.parent
@@ -274,6 +286,7 @@ class DualTrackRecorderService:
             self._storage_dir = storage_dir.resolve()
 
         self._sample_rate: int = sample_rate
+        self._environment_mode: str = environment_mode
         self._status: RecorderStatus = RecorderStatus.IDLE
         self._raw_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
         self._proc_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
@@ -307,6 +320,15 @@ class DualTrackRecorderService:
     def is_recording(self) -> bool:
         """Return True when dual-track capture is actively accepting frames."""
         return self._status == RecorderStatus.RECORDING
+
+    def get_environment_mode(self) -> str:
+        """Return runtime environment mode recorded into new manifests."""
+        return self._environment_mode
+
+    def set_environment_mode(self, mode: str) -> bool:
+        """Set runtime environment mode label stored in recording manifests."""
+        self._environment_mode = mode
+        return True
 
     def set_sample_rate(self, sample_rate: int) -> bool:
         """Update sample rate used for future recordings."""
@@ -480,6 +502,7 @@ class DualTrackRecorderService:
                 raw_rms_dbfs=self._linear_to_dbfs(raw_rms_lin),
                 proc_peak_dbfs=self._linear_to_dbfs(self._proc_peak_lin),
                 proc_rms_dbfs=self._linear_to_dbfs(proc_rms_lin),
+                environment_mode=self._environment_mode,
             )
 
             meta_path = self._storage_dir / f"{self._active_id}{RecorderConstants.META_SUFFIX}"

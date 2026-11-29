@@ -1,6 +1,7 @@
 """Base contracts, status containers, and abstract AudioNode definitions for ResonantAudio."""
 
 from abc import ABC, abstractmethod
+import copy
 from enum import Enum
 import time
 from typing import Generic, TypeVar
@@ -24,6 +25,13 @@ class NodeConfigMode(Enum):
 
     BASIC = "basic"
     ADVANCED = "adv"
+
+
+class NodeImplementationStatus(Enum):
+    """Implementation maturity of a node used for test-environment gating."""
+
+    IMPLEMENTED = "implemented"
+    PASSTHROUGH_STUB = "passthrough_stub"
 
 
 class DspBaseConstants:
@@ -189,12 +197,15 @@ class AudioNode(ABC):
         node_id: str,
         name: str,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
     ) -> None:
         self._node_id: str = node_id
         self._name: str = name
         self._enabled: bool = True
         self._config_mode: NodeConfigMode = NodeConfigMode.BASIC
         self._sample_rate: int = sample_rate
+        self._implementation_status: NodeImplementationStatus = implementation_status
+        self._param_version: int = 0
         self._parameters: dict[str, object] = {}
         self._telemetry: NodeTelemetry = NodeTelemetry(node_id=node_id)
 
@@ -206,6 +217,29 @@ class AudioNode(ABC):
         """Return human-readable node name."""
         return self._name
 
+    def get_implementation_status(self) -> NodeImplementationStatus:
+        """Return implementation status classification for this node."""
+        return self._implementation_status
+
+    def is_implemented(self) -> bool:
+        """Return True if this node has a real implemented DSP processor."""
+        return self._implementation_status == NodeImplementationStatus.IMPLEMENTED
+
+    def set_implementation_status(self, status: NodeImplementationStatus) -> bool:
+        """Update node implementation status classification."""
+        self._implementation_status = status
+        self.bump_param_version()
+        return True
+
+    def get_param_version(self) -> int:
+        """Return monotonic parameter/state version used for O(1) shadow clone sync."""
+        return self._param_version
+
+    def bump_param_version(self) -> int:
+        """Increment and return parameter version counter after any observable mutation."""
+        self._param_version += 1
+        return self._param_version
+
     def is_enabled(self) -> bool:
         """Return True if node is active in the signal path."""
         return self._enabled
@@ -215,6 +249,7 @@ class AudioNode(ABC):
         self._enabled = enabled
         if not enabled:
             self._telemetry.set_bypassed(True)
+        self.bump_param_version()
         return True
 
     def get_config_mode(self) -> NodeConfigMode:
@@ -224,6 +259,7 @@ class AudioNode(ABC):
     def set_config_mode(self, mode: NodeConfigMode) -> bool:
         """Set configuration mode for this specific node."""
         self._config_mode = mode
+        self.bump_param_version()
         return True
 
     def get_sample_rate(self) -> int:
@@ -244,6 +280,7 @@ class AudioNode(ABC):
             )
         self._sample_rate = sample_rate
         self.reset()
+        self.bump_param_version()
         return ServiceResult.ok(True, "Sample rate successfully updated")
 
     def get_parameter(self, param_name: str) -> ServiceResult[object]:
@@ -256,8 +293,9 @@ class AudioNode(ABC):
         )
 
     def set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        """Set a parameter value."""
+        """Set a parameter value and bump version."""
         self._parameters[param_name] = value
+        self.bump_param_version()
         return ServiceResult.ok(True, f"Parameter '{param_name}' updated")
 
     def get_all_parameters(self) -> dict[str, object]:
@@ -267,6 +305,27 @@ class AudioNode(ABC):
     def clear_parameters(self) -> bool:
         """Clear all stored parameters before re-hydrating or resetting to defaults."""
         self._parameters.clear()
+        self.bump_param_version()
+        return True
+
+    def create_audition_clone(self) -> "AudioNode":
+        """Create an isolated shadow copy of this node for stateful Solo/Multi audition."""
+        clone = copy.deepcopy(self)
+        clone.reset()
+        clone._param_version = self._param_version
+        return clone
+
+    def sync_from(self, source: "AudioNode") -> bool:
+        """Copy configuration, enabled state, and parameters from source without wiping DSP memory."""
+        if source.get_sample_rate() != self._sample_rate:
+            self.set_sample_rate(source.get_sample_rate())
+        self.set_enabled(source.is_enabled())
+        self.set_config_mode(source.get_config_mode())
+        self.clear_parameters()
+        for key, val in source.get_all_parameters().items():
+            self.set_parameter(key, val)
+        self._implementation_status = source.get_implementation_status()
+        self._param_version = source.get_param_version()
         return True
 
     def get_telemetry(self) -> NodeTelemetry:
@@ -302,6 +361,7 @@ class AudioNode(ABC):
 __all__ = [
     "StatusCode",
     "NodeConfigMode",
+    "NodeImplementationStatus",
     "DspBaseConstants",
     "TelemetryKeys",
     "ServiceResult",

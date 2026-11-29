@@ -15,6 +15,7 @@ from src.audio.engine import (
     MonitorOutputTarget,
 )
 from src.audio.recorder import DualTrackRecorderService, TrackKind
+from src.config.environment import RuntimeEnvironmentPolicy
 from src.config.schema import (
     GlobalSettingsModel,
     NumericClampHelper,
@@ -22,9 +23,9 @@ from src.config.schema import (
     SettingsSchemaConstants,
 )
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
-from src.dsp.base import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp.base import AudioNode, DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
 from src.dsp.graph import AudioGraphService, GraphEdge, GraphJsonKeys
-from src.dsp.pipeline import AuditionSelection, AudioPipelineService
+from src.dsp.pipeline import AuditionConstants, AuditionSelection, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 
 
@@ -44,6 +45,8 @@ class ApiResponseKeys:
     GRAPH: str = "graph"
     SETTINGS: str = "settings"
     SETTINGS_STATUS: str = "settings_status"
+    ENVIRONMENT: str = "environment"
+    PREVIEW: str = "preview"
     GLOBAL_SETTINGS: str = "global_settings"
     HYDRATION: str = "hydration"
     MONITOR_ENABLED: str = "monitor_enabled"
@@ -185,6 +188,7 @@ class EngineControlController(BaseApiController):
         recorder: DualTrackRecorderService,
         browser_stream: BrowserAudioStreamService,
         state_store: PipelineStateStoreService | None = None,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
     ) -> None:
         self._engine: AudioEngineService = engine
         self._discovery: DeviceDiscoveryService = discovery
@@ -192,6 +196,9 @@ class EngineControlController(BaseApiController):
         self._recorder: DualTrackRecorderService = recorder
         self._browser_stream: BrowserAudioStreamService = browser_stream
         self._state_store: PipelineStateStoreService | None = state_store
+        self._env_policy: RuntimeEnvironmentPolicy = (
+            env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
+        )
 
     def register_routes(self, router: ApiRouter) -> bool:
         """Register state, global settings, and monitoring toggle endpoints."""
@@ -223,6 +230,7 @@ class EngineControlController(BaseApiController):
             ApiResponseKeys.IS_RECORDING: self._recorder.is_recording(),
             ApiResponseKeys.AUDITION: self._pipeline.get_audition_selection().to_dict(),
             ApiResponseKeys.GRAPH: self._pipeline.get_graph().to_topology_dict(),
+            ApiResponseKeys.ENVIRONMENT: self._env_policy.to_dict(self._pipeline.get_graph()),
         }
         if self._state_store is not None:
             result[ApiResponseKeys.SETTINGS] = self._state_store.get_state_dict()
@@ -419,10 +427,14 @@ class GraphController(BaseApiController):
         graph: AudioGraphService,
         pipeline: AudioPipelineService,
         state_store: PipelineStateStoreService | None = None,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
     ) -> None:
         self._graph: AudioGraphService = graph
         self._pipeline: AudioPipelineService = pipeline
         self._state_store: PipelineStateStoreService | None = state_store
+        self._env_policy: RuntimeEnvironmentPolicy = (
+            env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
+        )
 
     def register_routes(self, router: ApiRouter) -> bool:
         """Register graph topology, audition, and node parameter endpoints."""
@@ -451,9 +463,11 @@ class GraphController(BaseApiController):
         _params: dict[str, str],
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Return full DAG topology and compiled execution order."""
+        """Return full DAG topology, compiled execution order, and environment gate metadata."""
+        topology = self._graph.to_topology_dict()
+        topology[ApiResponseKeys.ENVIRONMENT] = self._env_policy.to_dict(self._graph)
         return ServiceResult.ok(
-            self._graph.to_topology_dict(),
+            topology,
             ControllerConstants.MSG_GRAPH_RETRIEVED,
         )
 
@@ -485,6 +499,10 @@ class GraphController(BaseApiController):
                     code=StatusCode.INVALID_PARAMETER,
                 )
             parsed.append(edge)
+
+        env_res = self._env_policy.validate_edges(parsed, self._graph)
+        if env_res.is_err():
+            return ServiceResult.err(env_res.get_message(), code=env_res.get_code())
 
         replace_res = self._graph.replace_edges(parsed)
         plan = replace_res.get_data()
@@ -534,6 +552,9 @@ class GraphController(BaseApiController):
             )
 
         normalized = [GraphEdge.normalize_node_id(str(nid)) for nid in raw_ids]
+        env_res = self._env_policy.validate_audition_ids(normalized, self._graph)
+        if env_res.is_err():
+            return ServiceResult.err(env_res.get_message(), code=env_res.get_code())
         for nid in normalized:
             if self._graph.get_node(nid).is_err():
                 return ServiceResult.err(
@@ -541,7 +562,25 @@ class GraphController(BaseApiController):
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
-        selection = AuditionSelection.from_node_ids(normalized)
+        raw_mode = payload.get(AuditionConstants.KEY_MODE)
+        parsed_mode = None
+        if raw_mode is not None:
+            parsed_mode = AuditionSelection.try_parse_mode(raw_mode)
+            if parsed_mode is None:
+                return ServiceResult.err(
+                    AuditionConstants.MSG_INVALID_AUDITION_MODE,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+
+        if len(normalized) > 1:
+            plan = self._graph.get_active_plan()
+            ordered_subset = [nid for nid in plan.get_ordered_ids() if nid in normalized]
+            remaining = [nid for nid in normalized if nid not in ordered_subset]
+            canonical_ids = ordered_subset + remaining
+        else:
+            canonical_ids = normalized
+
+        selection = AuditionSelection.from_node_ids(canonical_ids, explicit_mode=parsed_mode)
         self._pipeline.set_audition_selection(selection)
         if self._state_store is not None:
             store_res = self._state_store.update_audition_selection(selection)
@@ -549,12 +588,28 @@ class GraphController(BaseApiController):
                 return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
         return ServiceResult.ok(selection.to_dict(), ControllerConstants.MSG_AUDITION_UPDATED)
 
+    @classmethod
+    def _restore_node_snapshot(
+        cls,
+        node: AudioNode,
+        enabled: bool,
+        mode: NodeConfigMode,
+        params: dict[str, object],
+    ) -> bool:
+        """Atomically restore prior node state after a rejected parameter mutation."""
+        node.set_enabled(enabled)
+        node.set_config_mode(mode)
+        node.clear_parameters()
+        for key, val in params.items():
+            node.set_parameter(key, val)
+        return True
+
     def get_node(
         self,
         params: dict[str, str],
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Return single AudioNode parameters, enabled state, and telemetry."""
+        """Return single AudioNode parameters, enabled state, readiness, and telemetry."""
         node_id = GraphEdge.normalize_node_id(params.get(ApiResponseKeys.NODE_ID, ""))
         res = self._graph.get_node(node_id)
         node = res.get_data()
@@ -569,6 +624,8 @@ class GraphController(BaseApiController):
                 ApiResponseKeys.NAME: node.get_name(),
                 SettingsJsonKeys.ENABLED: node.is_enabled(),
                 SettingsJsonKeys.MODE: node.get_config_mode().value,
+                GraphJsonKeys.IMPLEMENTATION_STATUS: node.get_implementation_status().value,
+                GraphJsonKeys.IS_IMPLEMENTED: node.is_implemented(),
                 SettingsJsonKeys.PARAMS: node.get_all_parameters(),
                 ApiResponseKeys.TELEMETRY: node.get_telemetry().to_dict(),
             },
@@ -580,8 +637,12 @@ class GraphController(BaseApiController):
         params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Update AudioNode bypass/enabled state, config mode, and parameter values."""
+        """Validate and update AudioNode state, supporting atomic rollback and preview mode."""
         node_id = GraphEdge.normalize_node_id(params.get(ApiResponseKeys.NODE_ID, ""))
+        env_res = self._env_policy.validate_node_id(node_id, self._graph)
+        if env_res.is_err():
+            return ServiceResult.err(env_res.get_message(), code=env_res.get_code())
+
         res = self._graph.get_node(node_id)
         node = res.get_data()
         if res.is_err() or node is None:
@@ -589,6 +650,10 @@ class GraphController(BaseApiController):
                 f"Node '{node_id}' not found",
                 code=StatusCode.INVALID_PARAMETER,
             )
+
+        prev_enabled = node.is_enabled()
+        prev_mode = node.get_config_mode()
+        prev_params = node.get_all_parameters()
 
         if SettingsJsonKeys.BYPASSED in payload and isinstance(
             payload[SettingsJsonKeys.BYPASSED], bool
@@ -603,6 +668,7 @@ class GraphController(BaseApiController):
         if SettingsJsonKeys.MODE in payload and isinstance(payload[SettingsJsonKeys.MODE], str):
             parsed_mode = GlobalSettingsModel.try_parse_mode(payload[SettingsJsonKeys.MODE])
             if parsed_mode is None:
+                self._restore_node_snapshot(node, prev_enabled, prev_mode, prev_params)
                 return ServiceResult.err(
                     SettingsSchemaConstants.MSG_INVALID_APP_MODE,
                     code=StatusCode.INVALID_PARAMETER,
@@ -615,24 +681,27 @@ class GraphController(BaseApiController):
             SettingsJsonKeys.MODE,
             SettingsJsonKeys.ACTIVE_PRESET,
             SettingsJsonKeys.ACTIVE_PRESET_LEGACY,
+            ApiResponseKeys.PREVIEW,
         }
         raw_params = payload.get(SettingsJsonKeys.PARAMS)
         param_updates: dict[str, object] = {}
-        if isinstance(raw_params, dict):
-            for key, val in raw_params.items():
-                key_str = str(key)
-                if key_str in excluded_keys:
-                    continue
-                node.set_parameter(key_str, val)
-                param_updates[key_str] = val
-        else:
-            for key, val in payload.items():
-                key_str = str(key)
-                if key_str not in excluded_keys:
-                    node.set_parameter(key_str, val)
-                    param_updates[key_str] = val
+        source_map = raw_params if isinstance(raw_params, dict) else payload
+        for key, val in source_map.items():
+            key_str = str(key)
+            if key_str in excluded_keys:
+                continue
+            param_res = node.set_parameter(key_str, val)
+            if param_res.is_err():
+                self._restore_node_snapshot(node, prev_enabled, prev_mode, prev_params)
+                return ServiceResult.err(
+                    param_res.get_message(),
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            updated_val = node.get_all_parameters().get(key_str, val)
+            param_updates[key_str] = updated_val
 
-        if self._state_store is not None:
+        is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
+        if self._state_store is not None and not is_preview:
             preset_val: str | None = None
             clear_preset = False
             if SettingsJsonKeys.ACTIVE_PRESET in payload:
@@ -839,10 +908,14 @@ class SettingsController(BaseApiController):
         state_store: PipelineStateStoreService,
         hydrator: SettingsRuntimeHydrator,
         graph: AudioGraphService | None = None,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
     ) -> None:
         self._state_store: PipelineStateStoreService = state_store
         self._hydrator: SettingsRuntimeHydrator = hydrator
         self._graph: AudioGraphService | None = graph
+        self._env_policy: RuntimeEnvironmentPolicy = (
+            env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
+        )
 
     def register_routes(self, router: ApiRouter) -> bool:
         """Register settings and layout endpoints onto ApiRouter."""
@@ -932,6 +1005,21 @@ class SettingsController(BaseApiController):
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
+
+        if self._env_policy.is_implemented_only():
+            edge_res = self._env_policy.validate_edges(doc.get_edges(), self._graph)
+            if edge_res.is_err():
+                return edge_res
+            aud_res = self._env_policy.validate_audition_ids(
+                doc.get_audition().get_selected_ids(),
+                self._graph,
+            )
+            if aud_res.is_err():
+                return aud_res
+            for nid in doc.get_active_nodes():
+                node_res = self._env_policy.validate_node_id(nid, self._graph)
+                if node_res.is_err():
+                    return node_res
 
         return ServiceResult.ok(True)
 

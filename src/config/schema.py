@@ -1037,6 +1037,17 @@ class UserSettingsDocument:
                                 code=StatusCode.INVALID_PARAMETER,
                             )
                     else:
+                        raw_mode = raw_aud.get(SettingsJsonKeys.MODE)
+                        parsed_mode = (
+                            AuditionSelection.try_parse_mode(raw_mode)
+                            if raw_mode is not None
+                            else None
+                        )
+                        if raw_mode is not None and parsed_mode is None and strict:
+                            return ServiceResult.err(
+                                SettingsSchemaConstants.MSG_INVALID_AUDITION_SECTION,
+                                code=StatusCode.INVALID_PARAMETER,
+                            )
                         sel_ids = raw_aud.get(SettingsJsonKeys.SELECTED_NODE_IDS)
                         if isinstance(sel_ids, list):
                             norm_ids = [
@@ -1044,7 +1055,10 @@ class UserSettingsDocument:
                                 for nid in sel_ids
                                 if str(nid).strip()
                             ]
-                            audition = AuditionSelection.from_node_ids(norm_ids)
+                            audition = AuditionSelection.from_node_ids(
+                                norm_ids,
+                                explicit_mode=parsed_mode,
+                            )
                         elif strict:
                             return ServiceResult.err(
                                 SettingsSchemaConstants.MSG_INVALID_AUDITION_SECTION,
@@ -1216,6 +1230,7 @@ class DefaultSettingsFactory:
         "output": {
             "dest": "VB-Cable In",
             "gain": 0.0,
+            "outputCap": 0.0,
         },
     }
 

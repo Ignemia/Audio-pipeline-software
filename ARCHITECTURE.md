@@ -299,6 +299,7 @@ resonant-audio/
     │   ├── audio_stream.py     # Chunked f32le PCM monitor stream for browser Web Audio
     │   └── telemetry_stream.py # Real-time SSE / snapshot telemetry streaming
     ├── audio/
+    │   ├── com_guard.py        # Windows COM MTA scope for worker-thread PortAudio WASAPI calls
     │   ├── engine.py           # sounddevice/WASAPI stream management & browser monitor feed
     │   ├── ring_buffer.py      # SPSC ring buffer implementation
     │   ├── recorder.py         # Dual-track (Raw + Selected Monitor) lock-free WAV recorder
@@ -331,6 +332,7 @@ resonant-audio/
     │   └── server.py           # Embedded Model Context Protocol (MCP) server
     ├── config/
     │   ├── schema.py           # Versioned settings schema, defaults & migration
+    │   ├── environment.py      # Implemented-only testing environment guard (--test-env)
     │   ├── storage.py          # OS-local atomic JSON repository & .bak crash recovery
     │   ├── state_store.py      # Centralized thread-safe pipeline state store & hydrator
     │   └── presets.py          # Shareable named JSON preset libraries (Phase 5)

@@ -13,14 +13,14 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Stage 1 Docs Approved, Starting Task 9-000)`
-- **Active Milestone**: `Phase 3 Testing Foundation & M09 — Task 9-000 (Implemented-Only Testing Environment, A/B Recording & Live UI)`
-- **Active Task**: `Task 9-000 — Implemented-Only Testing Environment, Stateful A/B Recording & Live UI`
-- **Next Subtask**: `Implement Task 9-000 (RuntimeEnvironmentPolicy, AuditionShadowPool, Live Preview/Rollback & Inline Solo A/B UI)`
-- **Last Completed Subtask**: `Stage 1 Phase 3 Plan Docs Updated & Approved for Task 9-000 First`
-- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (All 77 automated tests pass; live Web GUI, settings persistence & `/review.html` ready for interactive testing)
+- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000 Implemented)`
+- **Active Milestone**: `Phase 3 Testing Foundation & M09 — Mic Input Conditioning & Master Output`
+- **Active Task**: `Task 9-000 (Automated Complete; Manual Browser Verify Optional) -> Next: Plan Review / Implement Task 9-001`
+- **Next Subtask**: `User Manual Verify Test Case 11 (--test-env & Inline Solo Rec) and Sign Off on Task 9-001 (M09 I/O Nodes)`
+- **Last Completed Subtask**: `Task 9-000 + Per-Node Headphones Monitor Toggle & Strict Multi-Mode Implemented, Tested (96/96 Passing), and Synchronized Across Plan Decks & Docs`
+- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–11 ready; `96 / 96` automated tests pass)
 
-> **Session Resume Rule**: The Phase 3 plan ([`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html)) is approved to begin with **`Task 9-000`** (Implemented-Only Testing Environment via `--test-env` / `--implemented-only`, stateful `AuditionShadowPool` isolation, inline popup `⏺ Rec Solo A/B`, strict param validation + `preview: true` rollback, and live popup telemetry). Only nodes marked `implemented` can be used in `implemented_only` mode (starting with `input` and `output`, auto-unlocking M09–M16 nodes as each is built). Do not begin M09 (`io_nodes.py`) until `Task 9-000` is implemented, tested, and synced.
+> **Session Resume Rule**: `Task 9-000` (Implemented-Only Testing Environment via `--test-env` / `--implemented-only`, stateful `AuditionShadowPool` isolation, live input gain & `input → target` Solo / connection-ordered Multi-Chain monitoring + per-node headphones toggle & strict 1/0-node `mode: "multi"`, Output Volume Cap ceiling, inline modal `⏺ Rec Solo A/B`, strict param validation + `"preview": true` rollback, live popup telemetry, `/review.html` Test Env badges, and COM-safe single-consumer WASAPI browser monitor streaming) is implemented, verified by 96/96 automated tests, and synced in [`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html#p3-testing-ui/overview). Next step is **Milestone 09 `Task 9-001`** (`src/dsp/primitives.py` & `src/dsp/io_nodes.py` — `Plan review` in [`docs/plans/phase3_plan.html#m09-io-nodes/overview`](./docs/plans/phase3_plan.html#m09-io-nodes/overview)). When M09 ships, flip `input` and `output` to the new node classes in `DefaultPipelineCatalog.build_graph()`.
 
 ---
 
@@ -377,13 +377,13 @@ Detailed Markdown Specifications:
 - [ ] Build the isolated `implemented_only` testing environment (`--test-env` / `--implemented-only`), protect stateful filters during Solo Audition & Dual-Track A/B Recording via `AuditionShadowPool`, add inline modal `⏺ Rec Solo A/B`, strict param validation + non-persisting `"preview": true` live slider dragging + Cancel rollback, and live Gate/Comp/Limiter popup telemetry *(Dual-Track A/B Recording & `/review.html` already built in M08 `Task 8-003`)*
   - [x] Plan ([`docs/plans/phase3_plan.html#p3-testing-ui/overview`](./docs/plans/phase3_plan.html))
   - [x] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Testing environment node/edge/preset locking, `test_env/` path isolation, `AuditionShadowPool` state isolation, live preview non-persistence, validation 400 rollback)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Testing environment node/edge/preset locking, `test_env/` path isolation, `AuditionShadowPool` state isolation, live preview non-persistence, validation 400 rollback)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
     - [ ] Manual testing (Launch `--test-env`, verify locked nodes, solo-audition `input`/`output`, record Raw vs. Solo A/B inside node popup, and inspect `/review.html`)
 
 ---

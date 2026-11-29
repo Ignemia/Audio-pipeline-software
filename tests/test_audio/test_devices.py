@@ -147,3 +147,23 @@ class TestDeviceDiscoveryService:
         assert isinstance(inputs, list)
         assert len(inputs) == 3
         assert DeviceJsonKeys.SUPPORTED_RATES in inputs[0]
+
+    def test_host_api_default_indices_override_mme_global_defaults(self) -> None:
+        backend = MockAudioBackendProvider()
+        backend.host_apis = [
+            {"name": "MME", "default_input_device": 0, "default_output_device": 3},
+            {"name": "Windows WASAPI", "default_input_device": 2, "default_output_device": 3},
+        ]
+        # Global MME default points to index 0 (not WASAPI)
+        backend.get_default_indices = lambda: (0, 3)  # type: ignore[method-assign]
+
+        svc = DeviceDiscoveryService(backend=backend)
+        res = svc.scan_devices(force_refresh=False)
+        assert res.is_ok()
+
+        def_in = svc.get_default_input().get_data()
+        assert def_in is not None
+        assert def_in.get_index() == 2
+        assert def_in.is_default() is True
+        payload = svc.build_api_payload()
+        assert payload[DeviceJsonKeys.DEFAULT_INPUT_INDEX] == 2

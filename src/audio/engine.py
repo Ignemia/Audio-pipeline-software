@@ -8,6 +8,7 @@ import time
 import numpy as np
 
 from src.api.audio_stream import BrowserAudioStreamService
+from src.audio.com_guard import WindowsComApartmentScope
 from src.audio.recorder import DualTrackRecorderService
 from src.audio.ring_buffer import RingBufferConstants, RingBufferMetrics, SpscRingBuffer
 from src.dsp.base import DspBaseConstants, ServiceResult, StatusCode
@@ -56,6 +57,9 @@ class AudioEngineConstants:
     """Thread timing, channel count, and diagnostic message constants."""
 
     CHANNEL_COUNT: int = 1
+    FALLBACK_STEREO_CHANNELS: int = 2
+    FALLBACK_AUTO_BLOCKSIZE: int = 0
+    FLOAT32_DTYPE: str = "float32"
     WORKER_IDLE_SLEEP_S: float = 0.0005
     STOP_JOIN_TIMEOUT_S: float = 2.0
     WORKER_THREAD_NAME: str = "ResonantAudioDspWorkerThread"
@@ -224,27 +228,47 @@ class SoundDeviceManagedStream(IManagedAudioStream):
         self._stream: object = stream
 
     def start(self) -> bool:
-        """Start PortAudio stream."""
-        self._stream.start()  # type: ignore[attr-defined]
+        """Start PortAudio stream inside a COM-initialized thread scope."""
+        with WindowsComApartmentScope():
+            self._stream.start()  # type: ignore[attr-defined]
         return True
 
     def stop(self) -> bool:
-        """Stop PortAudio stream."""
-        self._stream.stop()  # type: ignore[attr-defined]
+        """Stop PortAudio stream inside a COM-initialized thread scope."""
+        with WindowsComApartmentScope():
+            self._stream.stop()  # type: ignore[attr-defined]
         return True
 
     def close(self) -> bool:
-        """Close PortAudio stream."""
-        self._stream.close()  # type: ignore[attr-defined]
+        """Close PortAudio stream inside a COM-initialized thread scope."""
+        with WindowsComApartmentScope():
+            self._stream.close()  # type: ignore[attr-defined]
         return True
 
     def is_active(self) -> bool:
         """Return True when PortAudio stream is running."""
-        return bool(self._stream.active)  # type: ignore[attr-defined]
+        with WindowsComApartmentScope():
+            return bool(self._stream.active)  # type: ignore[attr-defined]
 
 
 class SoundDeviceStreamFactory(IAudioStreamFactory):
-    """Concrete sounddevice stream factory producing mono float32 PortAudio input streams."""
+    """Concrete sounddevice stream factory producing float32 PortAudio input streams."""
+
+    @classmethod
+    def _query_max_input_channels(cls, sd_mod: object, device_index: int | None) -> int:
+        """Query max input channel count cleanly inside an active COM scope."""
+        try:
+            target_idx = device_index
+            if target_idx is None:
+                default_pair = sd_mod.default.device  # type: ignore[attr-defined]
+                if default_pair and default_pair[0] is not None and int(default_pair[0]) >= 0:
+                    target_idx = int(default_pair[0])
+            if target_idx is None:
+                return AudioEngineConstants.CHANNEL_COUNT
+            dev_info = sd_mod.query_devices(target_idx)  # type: ignore[attr-defined]
+            return int(dev_info.get("max_input_channels", AudioEngineConstants.CHANNEL_COUNT))
+        except Exception:
+            return AudioEngineConstants.CHANNEL_COUNT
 
     def open_input_stream(
         self,
@@ -253,22 +277,51 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
         block_size: int,
         callback: Callable[[np.ndarray, int, object, object], bool],
     ) -> ServiceResult[IManagedAudioStream]:
-        """Instantiate a sounddevice.InputStream configured for 1-channel float32 capture."""
-        try:
-            import sounddevice as sd
+        """Instantiate sounddevice.InputStream with mono/stereo and host-blocksize fallbacks."""
+        with WindowsComApartmentScope():
+            try:
+                import sounddevice as sd
+            except Exception as exc:
+                return ServiceResult.err(
+                    f"Failed to import sounddevice: {exc}",
+                    code=StatusCode.ERROR,
+                )
 
-            stream = sd.InputStream(
-                device=device_index,
-                samplerate=sample_rate,
-                blocksize=block_size,
-                channels=AudioEngineConstants.CHANNEL_COUNT,
-                dtype="float32",
-                callback=callback,
-            )
-            return ServiceResult.ok(SoundDeviceManagedStream(stream), "Input stream opened")
-        except Exception as exc:
+            max_channels = self._query_max_input_channels(sd, device_index)
+            candidates: list[tuple[int, int]] = [
+                (AudioEngineConstants.CHANNEL_COUNT, block_size),
+            ]
+            if max_channels >= AudioEngineConstants.FALLBACK_STEREO_CHANNELS:
+                candidates.append((AudioEngineConstants.FALLBACK_STEREO_CHANNELS, block_size))
+            if block_size != AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE:
+                candidates.append(
+                    (AudioEngineConstants.CHANNEL_COUNT, AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE)
+                )
+                if max_channels >= AudioEngineConstants.FALLBACK_STEREO_CHANNELS:
+                    candidates.append(
+                        (
+                            AudioEngineConstants.FALLBACK_STEREO_CHANNELS,
+                            AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE,
+                        )
+                    )
+
+            last_exc: Exception | None = None
+            for channels, blk in candidates:
+                try:
+                    stream = sd.InputStream(
+                        device=device_index,
+                        samplerate=sample_rate,
+                        blocksize=blk,
+                        channels=channels,
+                        dtype=AudioEngineConstants.FLOAT32_DTYPE,
+                        callback=callback,
+                    )
+                    return ServiceResult.ok(SoundDeviceManagedStream(stream), "Input stream opened")
+                except Exception as exc:
+                    last_exc = exc
+
             return ServiceResult.err(
-                f"Failed to open hardware input stream: {exc}",
+                f"Failed to open hardware input stream: {last_exc}",
                 code=StatusCode.ERROR,
             )
 
@@ -337,7 +390,9 @@ class AudioEngineService:
         """Toggle live browser page monitoring without restarting the hardware mic stream."""
         with self._lifecycle_lock:
             self._config = self._config.with_monitoring(enabled)
-            if not enabled:
+            if enabled:
+                self._browser_stream.flush_ring()
+            else:
                 self._browser_stream.reset()
             return ServiceResult.ok(enabled, "Browser monitoring state updated")
 
@@ -517,6 +572,7 @@ class AudioEngineService:
                 executed_nodes=block_out.get_executed_nodes(),
                 ring_metrics=self.get_ring_metrics(),
                 audition_label=block_out.get_audition_label(),
+                audition_nodes=block_out.get_audition_nodes(),
             )
             self._blocks_processed += 1
 

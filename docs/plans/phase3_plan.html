@@ -46,13 +46,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 1: TASK 9-000 — TESTING ENV, A/B RECORDING & LIVE UI      -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="p3-testing-ui" data-code="P3 · 9-000" data-label="Test Env, A/B &amp; Live UI" data-icon="record" data-status="review">
+    <section class="chunk-group" data-chunk-id="p3-testing-ui" data-code="P3 · 9-000" data-label="Test Env, A/B &amp; Live UI" data-icon="record" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P3-ENV-UI-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Task 9-000 · First Deliverable (Phase 3 Foundation)</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · 19 New Tests (96 Total)</span>
           </div>
           <h1 class="view-title">Implemented-Only Testing Environment, A/B Recording &amp; Live UI</h1>
           <p class="view-lead">
@@ -97,7 +97,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · Task 9-000 Test Environment, Isolation &amp; Live UI</span>
-            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Testing Environment, Shadow Pool &amp; Live UI Architecture</h1>
         </header>
@@ -107,18 +107,18 @@
             "nodes": [
               {
                 "id": "env_enum_const",
-                "name": "RuntimeEnvironmentMode & EnvironmentConstants",
+                "name": "RuntimeEnvironmentMode, Constants & Keys",
                 "stereotype": "enum",
                 "module": "src/config/environment.py",
-                "srp": "Defines runtime modes (full_workstation, implemented_only), CLI flags, isolated test_env directory names, and error messages.",
+                "srp": "Defines runtime modes (full_workstation, implemented_only), CLI flags, isolated test_env directory names, and EnvironmentJsonKeys.",
                 "rustEquivalent": "enum RuntimeEnvironmentMode",
                 "x": 20, "y": 20,
                 "attributes": [
                   "FULL_WORKSTATION = 'full_workstation'",
                   "IMPLEMENTED_ONLY = 'implemented_only'",
                   "CLI_FLAG_TEST_ENV = '--test-env'",
-                  "TEST_ENV_CONFIG_SUBDIR = 'test_env'",
-                  "TEST_ENV_RECORDINGS_SUBDIR = 'test_env'"
+                  "MIN_CHAIN_NODES = 2",
+                  "TEST_ENV_CONFIG/RECORDINGS_SUBDIR = 'test_env'"
                 ]
               },
               {
@@ -131,15 +131,17 @@
                 "x": 20, "y": 270,
                 "attributes": [
                   "- _mode: RuntimeEnvironmentMode",
-                  "- _locked_nodes: dict[str, str]"
+                  "- _locked_nodes: dict[str, dict[str, str]]",
+                  "- _catalog_nodes: list[str]"
                 ],
                 "methods": [
                   "+ get_mode() -> RuntimeEnvironmentMode",
                   "+ is_implemented_only() -> bool",
-                  "+ is_node_usable(node: AudioNode) -> bool",
-                  "+ is_node_id_usable(node_id: str, graph: AudioGraphService) -> bool",
-                  "+ validate_edge(source_id: str, target_id: str, graph: AudioGraphService) -> ServiceResult[bool]",
+                  "+ register_catalog_node(node_id: str, name: str, status: NodeImplementationStatus) -> bool",
+                  "+ validate_node_id(node_id: str, graph: AudioGraphService) -> ServiceResult[bool]",
+                  "+ validate_edges(edges: list[GraphEdge], graph: AudioGraphService) -> ServiceResult[bool]",
                   "+ validate_audition_ids(ids: list[str], graph: AudioGraphService) -> ServiceResult[bool]",
+                  "+ build_default_edges(order: tuple[str, ...], in_id: str, out_id: str) -> list[GraphEdge]",
                   "+ to_dict(graph: AudioGraphService) -> dict[str, object]"
                 ]
               },
@@ -243,7 +245,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Environment Guard, Shadow Pool &amp; Live UI Flows</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Implemented-Only Gating, Shadow Sync &amp; Inline Solo Recording</h1>
           <p class="view-lead">Safe zero-allocation isolation plus deterministic preview/rollback and inline modal Solo A/B capture.</p>
@@ -288,6 +290,12 @@
         CALL slot.get_node().sync_from(primary)  // Updates params/mode/enabled while preserving zi state!
         CALL slot.set_synced_version(target_ver)
     RETURN slot.get_node()
+
+// Audition routing semantics inside AudioPipelineService._render_selection():
+// - ["input"] (RAW_INPUT): evaluates shadow input clone (gain trim &amp; phaseInvert active live)
+// - ["X"] (SOLO_NODE): evaluates direct chain raw -&gt; shadow(input) -&gt; shadow(X) (skips others)
+// - ["output"] (MASTER_OUTPUT): evaluates full DAG with Master gain + outputCap ceiling
+// - [A, B, ...] (MULTI_SUBCHAIN): evaluates strictly selected nodes in topological connection order
 
 // In AudioEngineService._process_audio_block():
 // Always emit Master node telemetry, then overlay active auditioned shadow metrics (when Solo/Multi)
@@ -343,6 +351,7 @@
               <tbody>
                 <tr><td><code>#top-bar-env-pill</code> &amp; locked cards</td><td>Shows <code>Implemented-Only Test Env</code> badge; greys out locked nodes, blocks popups/audition/wiring, locks <code>+ Add Node</code>.</td><td>Driven by <code>state.environment</code></td></tr>
                 <tr><td><code>#popup-rec-btn</code> &amp; <code>#popup-review-btn</code></td><td>Inline Solo A/B record toggle + direct <code>/review.html</code> link inside <code>#node-modal</code> while Solo Audition stays active.</td><td>Synced with <code>#btn-live-record</code></td></tr>
+                <tr><td><code>.node-monitor-btn</code> (Per-Node Headphones)</td><td>Reflects live monitor participation across Master/Input/Solo/Multi modes; click toggles general monitor (including strict 1-node &amp; 0-node <code>mode: "multi"</code>) while preserving standing selection across popups.</td><td>Synced with <code>POST /api/audition</code></td></tr>
                 <tr><td>Phase 3 Popups &amp; Card Stats</td><td>Adds <code>dcBlock</code>/<code>phaseInvert</code> (<code>input</code>), <code>detectMode</code> (<code>gate</code> Adv), <code>lookahead</code> (<code>comp</code> Adv), <code>truePeak</code> (<code>limiter</code> Adv), fixes <code>stat-lim-badge</code>.</td><td>Wired to real <code>node_metrics</code></td></tr>
               </tbody>
             </table>
@@ -373,13 +382,13 @@
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P3-ENV-UI-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_config/test_environment.py, test_pipeline.py &amp; test_phase3_env_and_recording.py</span><span class="status-pill review">Planned Unit, HTTP &amp; Manual Tests</span></div><h1 class="view-title">Task 9-000 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_config/test_environment.py, test_pipeline.py &amp; test_phase3_env_and_recording.py</span><span class="status-pill done">Passed · 96 / 96 Automated Tests</span></div><h1 class="view-title">Task 9-000 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong>Testing Environment Gating (Unit &amp; CLI):</strong> Verify <code>--test-env</code> / <code>--implemented-only</code> sets <code>IMPLEMENTED_ONLY</code>, registers only <code>input</code> &amp; <code>output</code> in baseline, chains edges automatically as nodes unlock, and isolates settings &amp; recording folders.</li>
-            <li><strong>API Enforcement &amp; Validation Rollback (HTTP):</strong> Verify unimplemented node updates, edges, preset loads, and solo requests return HTTP <code>400</code> in <code>implemented_only</code> mode; verify invalid param types roll back atomically; verify <code>"preview": true</code> updates live DSP without bumping <code>save_count</code>.</li>
-            <li><strong>Stateful Audition Isolation:</strong> Step a stateful synthetic IIR/counter node on Master while simultaneously auditioning Solo on a shadow clone — Master output matches uninterrupted reference bit-for-bit, and parameter sync triggers in O(1) via <code>_param_version</code>.</li>
-            <li><strong>Regression &amp; Manual Verification:</strong> All 77 existing tests pass unchanged (<code>full_workstation</code> default), plus Manual Test Case 11 testing <code>--test-env</code> UI locks and inline modal <code>⏺ Rec Solo A/B</code> $\rightarrow$ <code>review.html</code>.</li>
+            <li><strong>Testing Environment Gating (<code>test_environment.py</code> — 5 Passed):</strong> Verified <code>--test-env</code> / <code>--implemented-only</code> sets <code>IMPLEMENTED_ONLY</code>, registers only <code>input</code> &amp; <code>output</code> in baseline, chains edges automatically as nodes unlock, and isolates <code>test_env/</code> folders.</li>
+            <li><strong>API Enforcement, Preview/Rollback &amp; Audition Routing (<code>test_phase3_env_and_recording.py</code> — 6 Passed):</strong> Verified locked node HTTP <code>400</code> guards, <code>"preview": true</code> non-persistence, atomic validation rollback, live input gain scaling &amp; <code>outputCap</code> ceiling via HTTP, strict <code>mode: "multi"</code> 1-node &amp; 0-node general monitor toggles + hydration round-trips, per-node <code>.node-monitor-btn</code> buttons on all 10 canvas cards, connection-ordered multi-select, and <code>environment_mode</code> WAV manifests.</li>
+            <li><strong>Stateful Audition Isolation, Monitor Fix &amp; Routing (<code>test_pipeline.py</code>, <code>test_devices.py</code>, <code>test_engine.py</code>, <code>test_phase2_api.py</code>):</strong> Verified input gain/phase on monitor, direct <code>input → target</code> Solo, selective connection-ordered Multi-Chain, strict <code>MULTI_SUBCHAIN</code> single/empty bypass, <code>outputCap</code> ceiling, <code>AuditionShadowPool</code>, <code>WindowsComApartmentScope</code>, and single-consumer stream teardown.</li>
+            <li><strong>Regression &amp; Manual Verification:</strong> Full <code>pytest -q</code> suite passes <strong>96 / 96</strong>, Python modules compile, JS passes <code>node --check</code>, and Manual Test Case 11 is ready for browser inspection.</li>
           </ul>
         </div>
       </article>

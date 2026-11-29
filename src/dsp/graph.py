@@ -46,6 +46,8 @@ class GraphJsonKeys:
     EDGES: str = "edges"
     ORDERED_IDS: str = "ordered_ids"
     VERSION: str = "version"
+    IMPLEMENTATION_STATUS: str = "implementation_status"
+    IS_IMPLEMENTED: str = "is_implemented"
 
 
 class GraphEdge:
@@ -446,6 +448,8 @@ class AudioGraphService:
                         "name": n.get_name(),
                         "enabled": n.is_enabled(),
                         "mode": n.get_config_mode().value,
+                        GraphJsonKeys.IMPLEMENTATION_STATUS: n.get_implementation_status().value,
+                        GraphJsonKeys.IS_IMPLEMENTED: n.is_implemented(),
                         "params": n.get_all_parameters(),
                     }
                     for n in self._nodes.values()

@@ -6,6 +6,7 @@ import time
 import numpy as np
 
 from src.api.audio_stream import BrowserAudioStreamService
+from src.audio.com_guard import WindowsComApartmentScope
 from src.audio.engine import (
     AudioEngineConfig,
     AudioEngineService,
@@ -169,3 +170,19 @@ class TestAudioEngineService:
         assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
 
         assert engine.stop().is_ok()
+
+    def test_com_apartment_scope_and_browser_stream_session_invalidation(self) -> None:
+        with WindowsComApartmentScope() as scope:
+            assert isinstance(scope, WindowsComApartmentScope)
+            assert scope.enter_apartment() is True
+        assert scope.leave_apartment() is True
+
+        stream = BrowserAudioStreamService(chunk_frames=128)
+        s1 = stream.begin_session()
+        assert stream.is_session_current(s1) is True
+        s2 = stream.begin_session()
+        assert stream.is_session_current(s1) is False
+        assert stream.is_session_current(s2) is True
+
+        stream.reset()
+        assert stream.is_session_current(s2) is False
