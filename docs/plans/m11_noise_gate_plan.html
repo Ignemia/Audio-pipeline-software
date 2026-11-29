@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — M11 Deep Plan: 5-State Noise Gate &amp; Default Gate→AEC Chain</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="m11_noise_gate_plan" data-deck-title="M11 Deep Plan: 5-State Noise Gate &amp; Default Gate→AEC Chain">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="./phase3_plan.html#m11-gate/overview" title="Phase 3 Roadmap" style="text-decoration:none;">Phase 3 Map</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>M11 · Noise Gate</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">M11-DSP-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="M11 Noise Gate Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">M11 · Noise Gate</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: 11-001A — 5-STATE HYSTERESIS NOISE GATE DSP ENGINE      -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-dsp-gate" data-code="11-001A" data-label="5-State Gate DSP" data-icon="sliders" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M11-DSP-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 11 · Task 11-001A</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Zero-Allocation 5-State Hysteresis Noise Gate (<code>src/dsp/gate.py</code>)</h1>
+          <p class="view-lead">
+            Silences mechanical keyboards, PC fans, breathing, and idle room ambient floor before speech reaches downstream AEC and vocal processing using a sample-accurate 5-state finite state machine (<code>CLOSED</code>, <code>ATTACK</code>, <code>OPEN</code>, <code>HOLD</code>, <code>RELEASE</code>) with dual-threshold hysteresis and C-speed RMS/Peak detection.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">gate.py</div><div class="kpi-sub">src/dsp/gate.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">State Machine</div><div class="kpi-val" style="color:var(--purple);">5 States</div><div class="kpi-sub">6 dB Basic / Custom Adv hysteresis</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Block Budget</div><div class="kpi-val" style="color:var(--emerald);">&lt; 500 µs</div><div class="kpi-sub">128 smp · zero RT heap alloc</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-purple">
+              <h3>Anti-Chatter Hysteresis &amp; Ballistics</h3>
+              <ul class="airy-list">
+                <li><strong>Dual Thresholds:</strong> Opens when level crosses <code>thresh</code> (default <code>-42.0 dB</code>); begins hold only after dropping below <code>close_eff = min(thresh, closeThresh)</code> (default <code>-48.0 dB</code>).</li>
+                <li><strong>Exact Hold Timer:</strong> Counts <code>round(hold_ms × f_s / 1000)</code> samples in <code>HOLD</code> before entering <code>RELEASE</code>; speech return jumps cleanly back to <code>OPEN</code>.</li>
+                <li><strong>Click-Free Re-Trigger:</strong> Returning speech mid-<code>RELEASE</code> transitions directly into <code>ATTACK</code> from live gain <code>g[n-1]</code>; <code>floor &lt;= -96 dB</code> snaps to exact <code>0.0</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>Basic vs. Advanced Modes &amp; Telemetry</h3>
+              <ul class="airy-list">
+                <li><strong>Basic Mode:</strong> Exposes Threshold (<code>-54..-30 dB</code>) and Muting Style (<code>-80 dB</code> silence vs. <code>-55 dB</code> room tone), using <code>RMS</code> detection and automatic <code>6.0 dB</code> hysteresis (while preserving explicit preset gaps like <code>close_noisy</code> <code>-36/-44 dB</code>).</li>
+                <li><strong>Advanced Mode:</strong> Independent <code>thresh</code>, <code>closeThresh</code>, <code>attack</code> (<code>0.5–50 ms</code>), <code>hold</code> (<code>0–500 ms</code>), <code>release</code> (<code>10–1000 ms</code>), <code>floor</code> (<code>-96..0 dB</code>), and <code>detectMode</code> (<code>RMS</code> / <code>Peak</code>).</li>
+                <li><strong>Live Telemetry:</strong> Emits <code>gate_state</code>, <code>input_env_dbfs</code>, <code>gain_linear</code>, <code>gain_reduction_db</code>, <code>open_thresh_db</code>, <code>close_thresh_db</code>, <code>detect_mode</code>, <code>hold_remaining_ms</code>, and <code>is_open</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M11-DSP-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/gate.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Noise Gate DSP Class Architecture</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "gate_enums",
+                "name": "GateState & GateDetectMode",
+                "stereotype": "enum",
+                "module": "src/dsp/gate.py",
+                "srp": "Defines the 5-state hysteresis FSM enum and case-tolerant RMS/Peak detector mode enum.",
+                "rustEquivalent": "enum GateState + enum GateDetectMode",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "GateState: CLOSED, ATTACK, OPEN, HOLD, RELEASE",
+                  "GateDetectMode: RMS='RMS', PEAK='Peak'"
+                ],
+                "methods": [
+                  "+ GateDetectMode.try_from_str(raw: object) -> GateDetectMode | None"
+                ]
+              },
+              {
+                "id": "gate_consts",
+                "name": "GateConstants, Keys & Presets",
+                "stereotype": "constants",
+                "module": "src/dsp/gate.py",
+                "srp": "Encapsulates dB/ms bounds, 5 ms RMS window, 6 dB Basic hysteresis, snap epsilons, param/telemetry keys, and 5 vocal presets.",
+                "rustEquivalent": "mod gate_constants",
+                "x": 20, "y": 260,
+                "attributes": [
+                  "NODE_ID='gate' | BASIC_HYSTERESIS_DB=6.0",
+                  "THRESH: -80..0 dB | ATTACK: 0.5..50 ms",
+                  "HOLD: 0..500 ms | RELEASE: 10..1000 ms",
+                  "FLOOR: -96..0 dB | MUTE_SNAP_DB=-96.0",
+                  "OPEN_SNAP_GAIN=0.999 | CLOSE_SNAP_EPSILON=1e-6",
+                  "GateParamKeys, GateTelemetryKeys, GatePresetCatalog (5 presets)"
+                ]
+              },
+              {
+                "id": "dsp_prims",
+                "name": "DspUnitConverter & DspValueValidator",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Shared dB/linear math, exponential time-constant conversion, NaN/Inf scrubbing, and strict numeric validation.",
+                "rustEquivalent": "mod dsp_primitives",
+                "x": 20, "y": 540,
+                "methods": [
+                  "+ db_to_linear(db: float) -> float",
+                  "+ linear_to_db(linear: float, floor_db: float) -> float",
+                  "+ time_ms_to_coeff(ms: float, sample_rate: int) -> float",
+                  "+ sanitize_into(src: ndarray, dst: ndarray) -> int",
+                  "+ parse_finite_float(val: object, lo: float, hi: float, err_msg: str) -> ServiceResult[float]"
+                ]
+              },
+              {
+                "id": "level_detector",
+                "name": "GateLevelDetector",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Computes vectorized Peak |x[n]| or C-speed lfilter 5 ms exponential RMS power converted to clamped dBFS into pre-allocated scratch.",
+                "rustEquivalent": "struct GateLevelDetector",
+                "x": 420, "y": 20,
+                "attributes": [
+                  "- _sample_rate: int = 48000",
+                  "- _mode: GateDetectMode = RMS",
+                  "- _rms_window_ms: float = 5.0",
+                  "- _b / _a / _zi: ndarray[f64]",
+                  "- _sq_scratch: ndarray[f64]"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int, mode: GateDetectMode, rms_window_ms: float) -> bool",
+                  "+ get_mode() -> GateDetectMode",
+                  "+ detect_dbfs_into(samples: ndarray, out_db: ndarray, count: int) -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "gate_fsm",
+                "name": "NoiseGateStateMachine",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Executes O(1) steady-state fast paths + sample-accurate 5-state hysteresis FSM, exact hold countdown, and exponential ballistics.",
+                "rustEquivalent": "struct NoiseGateFsm",
+                "x": 420, "y": 320,
+                "attributes": [
+                  "- _state: GateState = CLOSED",
+                  "- _gain: float",
+                  "- _hold_samples: int | _hold_remaining: int",
+                  "- _attack_alpha / _release_alpha: float",
+                  "- _floor_linear: float"
+                ],
+                "methods": [
+                  "+ configure_ballistics(sample_rate: int, attack_ms: float, hold_ms: float, release_ms: float, floor_db: float) -> bool",
+                  "+ compute_gain_envelope(env_db: ndarray, open_db: float, close_db: float, out_gain: ndarray, count: int) -> GateState",
+                  "+ get_state() -> GateState",
+                  "+ get_current_gain() -> float",
+                  "+ get_floor_linear() -> float",
+                  "+ get_hold_remaining_samples() -> int",
+                  "+ is_open() -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "audio_node_base",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Base DSP node template contract with timing instrumentation, bypass, atomic batching, and in-place sync_from.",
+                "rustEquivalent": "trait AudioNode: Send",
+                "x": 850, "y": 20,
+                "methods": [
+                  "+ process(audio_buffer: ndarray) -> ndarray",
+                  "+ apply_parameter_batch(params: dict, enabled: bool | None, mode: NodeConfigMode | None) -> ServiceResult[bool]",
+                  "+ sync_from(source: AudioNode) -> bool"
+                ]
+              },
+              {
+                "id": "gate_node",
+                "name": "NoiseGateNode",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Orchestrates input sanitization, Basic/Advanced hysteresis, level detection, 5-state FSM gain multiplication, and telemetry emission.",
+                "rustEquivalent": "struct NoiseGateNode",
+                "x": 850, "y": 260,
+                "attributes": [
+                  "- _detector: GateLevelDetector",
+                  "- _fsm: NoiseGateStateMachine",
+                  "- _thresh_db: float = -42.0 | _close_thresh_db: float = -48.0",
+                  "- _attack_ms: float = 2.0 | _hold_ms: float = 60.0",
+                  "- _release_ms: float = 120.0 | _floor_db: float = -80.0",
+                  "- _detect_mode: GateDetectMode = RMS",
+                  "- _sanitized_buf / _env_db_buf / _gain_buf / _out_buf: ndarray[f32]"
+                ],
+                "methods": [
+                  "+ set_sample_rate(sample_rate: int) -> ServiceResult[bool]",
+                  "+ set_config_mode(mode: NodeConfigMode) -> bool",
+                  "+ set_parameter(param_name: str, value: object) -> ServiceResult[bool]",
+                  "+ apply_parameter_batch(params: dict, enabled: bool | None, mode: NodeConfigMode | None) -> ServiceResult[bool]",
+                  "+ get_effective_close_thresh_db() -> float",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "gate_node", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "gate_node", "to": "level_detector", "type": "composes", "label": "envelope" },
+              { "from": "gate_node", "to": "gate_fsm", "type": "composes", "label": "5-state FSM" },
+              { "from": "gate_fsm", "to": "gate_enums", "type": "uses", "label": "GateState" },
+              { "from": "level_detector", "to": "gate_enums", "type": "uses", "label": "GateDetectMode" },
+              { "from": "gate_node", "to": "gate_consts", "type": "uses", "label": "bounds & keys" },
+              { "from": "gate_node", "to": "dsp_prims", "type": "uses", "label": "sanitize & validate" },
+              { "from": "gate_fsm", "to": "dsp_prims", "type": "uses", "label": "time_ms_to_coeff" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M11-DSP-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; State Machine</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">C-Speed Envelope Detection, Fast Paths &amp; 5-State Hysteresis FSM</h1>
+          <p class="view-lead">Combines vectorized <code>lfilter</code> RMS detection with O(1) steady-state fast paths and sample-accurate transition ballistics.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">CLOSED</span><span class="step-arrow">→</span>
+            <span class="step-node accent">ATTACK (x ≥ T_open)</span><span class="step-arrow">→</span>
+            <span class="step-node ok">OPEN (g ≥ 0.999)</span><span class="step-arrow">→</span>
+            <span class="step-node warn">HOLD (x &lt; T_close_eff)</span><span class="step-arrow">→</span>
+            <span class="step-node err">RELEASE (hold == 0)</span>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Peak &amp; 5 ms lfilter RMS Envelope Detection</div>
+              Peak: x_dB[n] = clamp(20·log10(max(|x[n]|, 10⁻¹²)), -120, 0)<br />
+              RMS:  P[n] = α_rms·P[n-1] + (1 - α_rms)·x[n]²  (scipy.signal.lfilter, f64 zi)<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x_dB[n] = clamp(10·log10(max(P[n], 10⁻¹⁴)), -120, 0),  α_rms = exp(-1/(f_s·0.005))
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Exponential Gain Ballistics &amp; Hysteresis Guard</div>
+              Attack:  g[n] = α_att·g[n-1] + (1 - α_att)·1.0,  snap g = 1.0 if g ≥ 0.999<br />
+              Release: g[n] = α_rel·g[n-1] + (1 - α_rel)·g_floor,  snap CLOSED if |g - g_floor| ≤ 10⁻⁶<br />
+              T_close_eff = min(T_open, closeThresh)  (Basic auto-tracks max(-80, T_open - 6.0))
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">NoiseGateStateMachine.compute_gain_envelope()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD compute_gain_envelope(env_db: ndarray, open_db: float, close_db: float, out_gain: ndarray, count: int) -&gt; GateState:
+    close_eff = min(open_db, close_db)
+    IF self._state == CLOSED AND max(env_db[:count]) &lt; open_db:
+        self._gain = self._floor_linear
+        out_gain[:count] = self._floor_linear
+        RETURN CLOSED
+    IF self._state == OPEN AND min(env_db[:count]) &gt;= close_eff:
+        self._gain = 1.0
+        out_gain[:count] = 1.0
+        RETURN OPEN
+
+    FOR i IN 0 .. count - 1:
+        lvl = env_db[i]
+        IF self._state == CLOSED:
+            IF lvl &gt;= open_db:
+                self._state = ATTACK
+            ELSE:
+                self._gain = self._floor_linear
+        IF self._state == ATTACK:
+            self._gain = self._att_alpha * self._gain + (1.0 - self._att_alpha) * 1.0
+            IF self._gain &gt;= 0.999:
+                self._gain = 1.0
+                self._state = OPEN
+        ELIF self._state == OPEN:
+            self._gain = 1.0
+            IF lvl &lt; close_eff:
+                IF self._hold_samples &gt; 0:
+                    self._hold_remaining = self._hold_samples
+                    self._state = HOLD
+                ELSE:
+                    self._state = RELEASE
+        ELIF self._state == HOLD:
+            self._gain = 1.0
+            IF lvl &gt;= open_db:
+                self._state = OPEN
+            ELSE:
+                self._hold_remaining -= 1
+                IF self._hold_remaining &lt;= 0:
+                    self._state = RELEASE
+        ELIF self._state == RELEASE:
+            IF lvl &gt;= open_db:
+                self._state = ATTACK
+            ELSE:
+                self._gain = self._rel_alpha * self._gain + (1.0 - self._rel_alpha) * self._floor_linear
+                IF abs(self._gain - self._floor_linear) &lt;= 1e-6:
+                    self._gain = self._floor_linear
+                    self._state = CLOSED
+        out_gain[i] = self._gain
+    RETURN self._state</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M11-DSP-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Parameters, Enums, Presets &amp; Telemetry</span></div>
+          <h1 class="view-title"><code>NoiseGateNode</code> Contracts &amp; Encapsulated Constants</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Parameter</th><th>Default</th><th>Range</th><th>Basic vs. Advanced Role</th></tr></thead>
+              <tbody>
+                <tr><td><code>thresh</code></td><td><code>-42.0 dBFS</code></td><td><code>[-80.0, 0.0]</code></td><td>Open threshold (Basic slider constrains to <code>-54..-30</code>; backend accepts full range for presets).</td></tr>
+                <tr><td><code>closeThresh</code></td><td><code>-48.0 dBFS</code></td><td><code>[-80.0, 0.0]</code></td><td>Advanced hysteresis close level (Basic auto-tracks <code>max(-80, thresh - 6.0)</code> unless preset specifies valid gap).</td></tr>
+                <tr><td><code>attack</code></td><td><code>2.0 ms</code></td><td><code>[0.5, 50.0] ms</code></td><td>Fade-in time preventing clipped initial plosives/consonants.</td></tr>
+                <tr><td><code>hold</code></td><td><code>60.0 ms</code></td><td><code>[0.0, 500.0] ms</code></td><td>Exact sample hangover countdown before release starts.</td></tr>
+                <tr><td><code>release</code></td><td><code>120.0 ms</code></td><td><code>[10.0, 1000.0] ms</code></td><td>Smooth exponential fade-out to floor attenuation.</td></tr>
+                <tr><td><code>floor</code></td><td><code>-80.0 dB</code></td><td><code>[-96.0, 0.0] dB</code></td><td>Closed attenuation depth (<code>&lt;= -96.0 dB</code> snaps to exact <code>0.0</code> linear mute).</td></tr>
+                <tr><td><code>detectMode</code></td><td><code>"RMS"</code></td><td><code>"RMS" | "Peak"</code></td><td>5 ms vocal-smooth RMS (always active in Basic) vs. instantaneous Peak in Advanced.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>Telemetry Keys (<code>GateTelemetryKeys</code>):</strong> <code>gate_state</code> (<code>CLOSED..RELEASE</code>), <code>input_env_dbfs</code>, <code>gain_linear</code>, <code>gain_reduction_db</code>, <code>open_thresh_db</code>, <code>close_thresh_db</code>, <code>detect_mode</code>, <code>hold_remaining_ms</code>, <code>is_open</code>.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M11-DSP-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions &amp; Rust Parity</span></div><h1 class="view-title">Anti-Chatter Invariants, lfilter RMS &amp; Live State Preservation</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-purple">
+            <h3>6.0 dB Basic Hysteresis &amp; Clamped Close Invariant</h3>
+            <p style="margin:0;">Clamping <code>close_eff = min(open_db, close_db)</code> guarantees the FSM can never chatter even if an API caller sends <code>closeThresh &gt; thresh</code>. Using <code>6.0 dB</code> in Basic mode matches the factory <code>-42 / -48 dB</code> default while still honoring explicit preset gaps (e.g. <code>close_noisy</code> <code>-36 / -44 dB</code>).</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>C-Speed lfilter RMS, 1e-6 Close Snap &amp; Shadow Isolation</h3>
+            <p style="margin:0;">Running the 5 ms RMS power follower via <code>scipy.signal.lfilter</code> with persistent <code>float64</code> <code>zi</code> keeps block time well below <code>100 µs</code>. Tightening close snap to <code>1e-6</code> guarantees <code>-80 dB</code> (<code>1e-4</code>) settles within <code>±0.09 dB</code> before snapping. In-place <code>sync_from()</code> preserves live FSM/detector state without clicks.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M11-DSP-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_gate.py</span><span class="status-pill review">Planned Unit &amp; Performance Tests</span></div><h1 class="view-title">Task 11-001A Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Silence &amp; Bit-Exact Mute:</strong> <code>-70 dBFS</code> noise with <code>thresh=-42, floor=-80</code> stays <code>CLOSED</code> and attenuates by exact <code>-80.0 dB (±0.1 dB)</code>; <code>floor=-96</code> outputs bit-exact zeros.</li>
+            <li><strong>Anti-Chatter Hysteresis:</strong> Speech opens gate at <code>-20 dBFS</code>, then oscillates between <code>-46 dBFS</code> and <code>-43 dBFS</code> (inside <code>[-48, -42]</code>) — gate stays strictly <code>OPEN</code> with zero chatter.</li>
+            <li><strong>Exact Hold Sample Duration:</strong> Stepping below <code>closeThresh</code> keeps <code>gain == 1.0</code> for exact <code>N_hold = round(hold_ms × f_s / 1000)</code> samples before transitioning to <code>RELEASE</code>; speech return mid-<code>HOLD</code> resets back to <code>OPEN</code>.</li>
+            <li><strong>Ballistics, Re-Trigger &amp; Detectors:</strong> Attack/release time constants match exponential equations; returning speech mid-<code>RELEASE</code> ramps smoothly from live <code>g[n-1]</code>; <code>Peak</code> responds faster to single-sample impulses than 5 ms <code>RMS</code>.</li>
+            <li><strong>Validation, Shadow Isolation &amp; Budget:</strong> Rejects <code>bool</code>, <code>NaN</code>, <code>Inf</code>, out-of-range values, and invalid <code>detectMode</code>; <code>create_audition_clone()</code> + <code>sync_from()</code> preserves live state; 128-sample block executes in <code>&lt; 500 µs</code> with zero <code>NaN</code>/<code>Inf</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: 11-001B — DEFAULT IN->GATE->AEC TOPOLOGY & AEC SYNERGY  -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-aec-topology" data-code="11-001B" data-label="Gate→AEC Topology" data-icon="graph" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M11-TOP-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 11 · Task 11-001B</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Default <code>in → gate → aec → … → out</code> Optional Topology &amp; AEC Synergy</h1>
+          <p class="view-lead">
+            Places both optional <code>Noise Gate</code> (<code>gate</code>) and <code>Echo Cancellation</code> (<code>aec</code>) on the default canvas out of the box in exact <code>input → gate → aec → [other nodes] → output</code> order, upgrades settings schema <code>v1 → v2</code>, arms WASAPI loopback lazily when offline, and freezes AEC adaptive weights during upstream gated silence.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Full Default Chain</div><div class="kpi-val" style="color:var(--cyan);">9 Nodes · 8 Edges</div><div class="kpi-sub">in → gate → aec → denoise → … → out</div></div>
+            <div class="kpi-tile"><div class="kpi-label">--test-env Chain</div><div class="kpi-val" style="color:var(--emerald);">4 Nodes · 3 Edges</div><div class="kpi-sub">input → gate → aec → output</div></div>
+            <div class="kpi-tile"><div class="kpi-label">KD-001 Mitigation</div><div class="kpi-val" style="color:var(--purple);">-80 dB Floor</div><div class="kpi-sub">Breaks idle ambient feedback loop</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Default Active, Yet Fully Optional</h3>
+              <ul class="airy-list">
+                <li><strong><code>DefaultPipelineCatalog</code> (<code>main.py</code>):</strong> Promotes <code>gate</code> to <code>IMPLEMENTED</code> and moves <code>aec</code> into <code>DEFAULT_NODES</code> right after <code>gate</code>, so both Full Workstation and <code>--test-env</code> boot with <code>input → gate → aec → … → output</code>.</li>
+                <li><strong>Removable &amp; Re-Addable:</strong> Both <code>gate</code> and <code>aec</code> keep their <code>×</code> remove button and <code>+ Add Filter</code> toggle — removing either bridges around it; re-adding splices back into canonical rank order.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Upstream-Gate AEC Weight Preservation &amp; Lazy Loopback</h3>
+              <ul class="airy-list">
+                <li><strong>Freeze AEC Adaptation When Gated:</strong> Guards <code>PbfdafEchoCanceller</code> shadow NLMS adaptation and <code>_fg_diverged()</code> behind <code>e_mic &gt; ENERGY_ACTIVE_FLOOR</code> so converged room echo weights are preserved while <code>gate</code> is <code>CLOSED</code>.</li>
+                <li><strong>Lazy Loopback Arming:</strong> Adds <code>AudioEngineService.arm_loopback_target()</code> called by <code>SettingsRuntimeHydrator</code> so offline/unstarted hydrations arm loopback without spawning leaked Windows COM threads until <code>engine.start()</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M11-TOP-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · Topology, Schema v2 &amp; AEC Synergy</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Default Chain, Migration &amp; Upstream-Gate AEC Architecture</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "catalog",
+                "name": "DefaultPipelineCatalog",
+                "stereotype": "service",
+                "module": "main.py",
+                "srp": "Registers all 11 workstation nodes with DEFAULT_NODES ordered input -> gate -> aec -> ... -> output and instantiates NoiseGateNode.",
+                "rustEquivalent": "struct DefaultPipelineCatalog",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "DEFAULT_NODES: (input, gate, aec, denoise, hpf, comp, eq, limiter, output)",
+                  "OPTIONAL_NODES: (anc_input, anc_filter)",
+                  "IMPLEMENTATION_MATRIX['gate'] = IMPLEMENTED"
+                ],
+                "methods": [
+                  "+ create_node_for_id(node_id: str, display_name: str, impl_status: NodeImplementationStatus) -> AudioNode",
+                  "+ build_graph(env_mode: RuntimeEnvironmentMode, env_policy: RuntimeEnvironmentPolicy | None) -> AudioGraphService"
+                ]
+              },
+              {
+                "id": "schema_factory",
+                "name": "DefaultSettingsFactory & SettingsSchemaMigrator",
+                "stereotype": "service",
+                "module": "src/config/schema.py",
+                "srp": "Defines v2 9-node default chain, 5+4 canvas coordinates, and lossless v1 -> v2 upgrade for uncustomized M09 settings.",
+                "rustEquivalent": "struct DefaultSettingsFactory + SettingsMigrator",
+                "x": 20, "y": 310,
+                "attributes": [
+                  "CURRENT_SCHEMA_VERSION = 2 | SCHEMA_V1 = 1",
+                  "DEFAULT_ACTIVE_NODE_IDS (9 nodes incl. gate & aec)",
+                  "DEFAULT_EDGE_CHAIN (8 edges: input->gate->aec->...->output)",
+                  "DEFAULT_NODE_POSITIONS (5+4 two-row 1200x800 grid)"
+                ],
+                "methods": [
+                  "+ create_default_document() -> UserSettingsDocument",
+                  "+ needs_migration(raw: dict) -> bool",
+                  "+ migrate(raw: dict) -> ServiceResult[dict]"
+                ]
+              },
+              {
+                "id": "hydrator",
+                "name": "SettingsRuntimeHydrator",
+                "stereotype": "service",
+                "module": "src/config/state_store.py",
+                "srp": "Hydrates graph, node params, and arms WASAPI loopback lazily when AudioEngineService is not yet running.",
+                "rustEquivalent": "struct SettingsRuntimeHydrator",
+                "x": 450, "y": 20,
+                "methods": [
+                  "+ hydrate_runtime(document: UserSettingsDocument, preserve_monitor: bool) -> ServiceResult[dict]"
+                ]
+              },
+              {
+                "id": "audio_engine",
+                "name": "AudioEngineService",
+                "stereotype": "service",
+                "module": "src/audio/engine.py",
+                "srp": "Manages audio stream lifecycle and lazily arms/starts LoopbackReferenceService without leaking COM threads when stopped.",
+                "rustEquivalent": "struct AudioEngineService",
+                "x": 450, "y": 250,
+                "methods": [
+                  "+ arm_loopback_target(endpoint_id: str, enabled: bool) -> ServiceResult[bool]",
+                  "+ set_loopback_target(endpoint_id: str, enabled: bool) -> ServiceResult[bool]",
+                  "+ start() -> ServiceResult[bool]",
+                  "+ stop() -> ServiceResult[bool]"
+                ]
+              },
+              {
+                "id": "pbfdaf",
+                "name": "PbfdafEchoCanceller",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "Dual-filter MDF echo canceller that freezes shadow adaptation & foreground decay when upstream NoiseGate silences e_mic.",
+                "rustEquivalent": "struct PbfdafEchoCanceller",
+                "x": 860, "y": 130,
+                "attributes": [
+                  "Guard: e_mic > AecConstants.ENERGY_ACTIVE_FLOOR",
+                  "Preserves _weights & _w_shadow across gated silence",
+                  "Orthogonal projection guard guarantees E_out <= E_mic"
+                ],
+                "methods": [
+                  "# _process_128_frame(mic_128, ref_128, step_size, alpha_dtd, divergence_guard, err_out, echo_out) -> float",
+                  "# _fg_diverged(e_ref: float, e_err_fg: float, e_mic: float) -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "hydrator", "to": "schema_factory", "type": "uses", "label": "UserSettingsDocument" },
+              { "from": "hydrator", "to": "audio_engine", "type": "uses", "label": "arm_loopback_target()" },
+              { "from": "catalog", "to": "pbfdaf", "type": "uses", "label": "input -> gate -> aec" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M11-TOP-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Invariants</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Upstream-Gate AEC Weight Preservation, Schema v1→v2 &amp; Lazy Loopback</h1>
+          <p class="view-lead">Ensures <code>input → gate → aec</code> breaks idle ambient feedback without erasing AEC's learned room impulse response.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">Mic Input</span><span class="step-arrow">→</span>
+            <span class="step-node accent">Noise Gate (CLOSED: -80 dB)</span><span class="step-arrow">→</span>
+            <span class="step-node ok">AEC (Freeze Weights · β=0 Guard)</span><span class="step-arrow">→</span>
+            <span class="step-node">Downstream Chain → Output</span>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">PbfdafEchoCanceller Upstream-Gate Guard &amp; AudioEngineService.arm_loopback_target()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># 1. src/dsp/aec.py — Freeze shadow adaptation &amp; FG decay when upstream gate silences mic
+METHOD _fg_diverged(e_ref: float, e_err_fg: float, e_mic: float) -&gt; bool:
+    RETURN (
+        e_ref &gt; DTD_MIN_REF_ENERGY
+        AND e_mic &gt; ENERGY_ACTIVE_FLOOR
+        AND (e_err_fg &gt; FG_DIV_RATIO * e_mic + DIV_ENERGY_EPS
+             OR self._err_energy_erle &gt; FG_DIV_RATIO * self._mic_energy_erle + DIV_ENERGY_EPS)
+    )
+
+# Inside _process_128_frame():
+IF effective_step &gt; 0.0 AND e_ref &gt; DTD_MIN_REF_ENERGY AND e_mic &gt; ENERGY_ACTIVE_FLOOR:
+    # Run regularized PBFDAF NLMS update on self._w_shadow
+    # When gate is CLOSED (e_mic &lt;= 1e-8), weights stay frozen; orthogonal guard outputs err_out = mic_128
+
+# 2. src/audio/engine.py — Lazy loopback arming during offline hydration
+METHOD arm_loopback_target(endpoint_id: str, enabled: bool) -&gt; ServiceResult[bool]:
+    LOCK self._lifecycle_lock:
+        IF self.is_running():
+            RETURN self.set_loopback_target(endpoint_id, enabled)
+        self._loopback_endpoint = normalize_endpoint_id(endpoint_id)
+        self._loopback_desired = bool(enabled)
+        IF NOT enabled:
+            self._loopback.stop()
+        RETURN ServiceResult.ok(True, "Loopback target armed for next engine start")</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M11-TOP-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Schema v2 &amp; 5+4 Canvas Coordinates</span></div>
+          <h1 class="view-title">Default Node Order, Edges &amp; Spacious 1200×800 Grid</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Row</th><th>Node ID (DOM ID)</th><th>Default (x, y)</th><th>Default Active?</th><th>Optional?</th></tr></thead>
+              <tbody>
+                <tr><td>Top Row</td><td><code>input</code> (<code>node-input</code>)</td><td><code>(40, 70)</code></td><td>Yes (Full + Test Env)</td><td>No (Source)</td></tr>
+                <tr><td>Top Row</td><td><code>gate</code> (<code>node-gate</code>)</td><td><code>(260, 70)</code></td><td>Yes (Full + Test Env)</td><td>Yes (<code>×</code> / <code>+ Add Filter</code>)</td></tr>
+                <tr><td>Top Row</td><td><code>aec</code> (<code>node-aec</code>)</td><td><code>(480, 70)</code></td><td>Yes (Full + Test Env)</td><td>Yes (<code>×</code> / <code>+ Add Filter</code>)</td></tr>
+                <tr><td>Top Row</td><td><code>denoise</code> (<code>node-denoise</code>)</td><td><code>(700, 70)</code></td><td>Yes (Full only)</td><td>Yes</td></tr>
+                <tr><td>Top Row</td><td><code>hpf</code> (<code>node-hpf</code>)</td><td><code>(920, 70)</code></td><td>Yes (Full only)</td><td>Yes</td></tr>
+                <tr><td>Aux Row</td><td><code>anc_input</code> / <code>anc_filter</code></td><td><code>(40, 225)</code> / <code>(260, 225)</code></td><td>No (Hidden until added)</td><td>Yes</td></tr>
+                <tr><td>Bottom Row</td><td><code>comp</code> / <code>eq</code> / <code>limiter</code> / <code>output</code></td><td><code>(40..700, 380)</code></td><td>Yes (<code>output</code> in Test Env)</td><td><code>output</code> fixed; others Yes</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>Schema v1 → v2 Upgrade Rule:</strong> Uncustomized v1 <code>--test-env</code> files (<code>["input", "output"]</code>) upgrade cleanly to <code>["input", "gate", "aec", "output"]</code>; uncustomized v1 8-node full files upgrade to the 9-node <code>in → gate → aec → … → out</code> chain; any user-customized graph or parameter values are preserved untouched.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M11-TOP-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Architectural Decisions</span></div><h1 class="view-title">Why Gate Precedes AEC &amp; Why Weights Freeze During Silence</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-purple">
+            <h3>Breaking <code>KD-001</code> Idle Ambient Feedback</h3>
+            <p style="margin:0;">Placing <code>NoiseGateNode</code> between <code>MicInputNode</code> and <code>EchoCancellationNode</code> clamps idle room hiss by <code>-80 dB</code> before it reaches AEC or live speaker monitoring, cutting open-loop round-trip gain below oscillation thresholds even at elevated mic trim.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Zero Weight Washout &amp; Zero Leaked COM Threads</h3>
+            <p style="margin:0;">Freezing <code>PbfdafEchoCanceller</code> adaptation when <code>e_mic &lt;= ENERGY_ACTIVE_FLOOR</code> prevents quiet speaker passages during gated silence from zeroing out converged room echo weights. Lazy <code>arm_loopback_target()</code> prevents offline hydration tests from spawning live Windows COM capture threads.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M11-TOP-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_config/ + tests/test_dsp/test_aec.py</span><span class="status-pill review">Planned Integration Tests</span></div><h1 class="view-title">Task 11-001B Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Default Topology Parity:</strong> Full Workstation boots with 9 active nodes / 8 edges (<code>input → gate → aec → denoise → hpf → comp → eq → limiter → output</code>); <code>--test-env</code> boots with 4 active nodes / 3 edges (<code>input → gate → aec → output</code>).</li>
+            <li><strong>Schema v1 → v2 Migration:</strong> Legacy v1 <code>["input", "output"]</code> and 8-node files upgrade cleanly; v2 custom topologies (e.g. user removed <code>gate</code> or <code>aec</code>) reload verbatim without re-adding removed nodes.</li>
+            <li><strong>AEC Upstream-Gate Weight Preservation:</strong> Converge <code>EchoCancellationNode</code> on synthetic RIR, feed 50 blocks of gated silence (<code>mic == 0</code>) with active speaker reference, then resume speech+echo and verify ERLE remains immediately high without weight washout.</li>
+            <li><strong>Lazy Loopback Arming:</strong> Verify <code>SettingsRuntimeHydrator.hydrate_runtime()</code> on a stopped engine sets <code>_loopback_desired = True</code> without opening a COM loopback stream until <code>engine.start()</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: 11-001C — BROWSER GATE POPUP, LIVE METER & CANVAS WIRING-->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-ui-api" data-code="11-001C" data-label="Gate UI &amp; Wiring" data-icon="wave" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M11-UI-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 11 · Task 11-001C</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Browser Noise Gate Popup, Dual-Threshold Meter &amp; Generalized Optional Wiring</h1>
+          <p class="view-lead">
+            Wires the Noise Gate popup's live dual-threshold envelope &amp; gain-reduction meter, live canvas card state badge, Basic-mode 6 dB auto-hysteresis slider tracking, and generalized 1-in/1-out remove-bridge &amp; rank-ordered re-add splicing for both <code>gate</code> and <code>aec</code>.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Canvas DOM</div><div class="kpi-val" style="font-size:18px;">#node-gate</div><div class="kpi-sub">Visible before #node-aec</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Popup Meter</div><div class="kpi-val" style="color:var(--purple);">Dual Marker</div><div class="kpi-sub">Open + Close hysteresis + GR dB</div></div>
+            <div class="kpi-tile"><div class="kpi-label">REST Endpoint</div><div class="kpi-val" style="color:var(--cyan);">PUT /api/nodes/gate</div><div class="kpi-sub">Live preview + atomic rollback</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-purple">
+              <h3>Live Dual-Threshold Meter &amp; Card Badge</h3>
+              <ul class="airy-list">
+                <li><strong>Popup Meter Card:</strong> Renders live <code>input_env_dbfs</code> fill bar, Open Threshold marker (<code>#gate-live-thresh-marker</code>), Close Hysteresis marker (<code>#gate-live-close-marker</code>), Gain Reduction readout (<code>#gate-live-gr</code>), and 5-state pill (<code>#gate-live-state-badge</code>).</li>
+                <li><strong>Canvas Card Badge:</strong> Updates <code>#stat-gate-badge</code> live (<code>OPEN</code>, <code>HOLD</code>, <code>GATED</code>, <code>BYPASS</code>) alongside <code>#stat-gate-thresh</code> and <code>#stat-gate-rel</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>Generalized 1-In/1-Out Optional Remove &amp; Re-Add</h3>
+              <ul class="airy-list">
+                <li><strong><code>removeNode(type)</code>:</strong> Automatically bridges <code>prev → next</code> for any 1-in/1-out filter (<code>gate</code>, <code>aec</code>, etc.), preventing broken chains when removing either node.</li>
+                <li><strong><code>addNode(type)</code>:</strong> Splices re-added filters after their nearest active unlocked predecessor in <code>CANONICAL_MAIN_CHAIN</code> (<code>input → [anc_filter] → gate → aec → … → output</code>).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M11-UI-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · Frontend &amp; REST Control Plane</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Gate UI, Generalized Canvas Wiring &amp; API Integration</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "canvas_wiring",
+                "name": "Canvas Topology & Splice Helpers",
+                "stereotype": "controller",
+                "module": "design/mockup/mockup.js",
+                "srp": "Maintains CANONICAL_MAIN_CHAIN ordering, 5+4 defaultNodePositions, generalized 1-in/1-out removeNode() auto-bridge, and rank-aware addNode() auto-splice.",
+                "rustEquivalent": "struct CanvasGraphController",
+                "x": 20, "y": 30,
+                "attributes": [
+                  "CANONICAL_MAIN_CHAIN: [input, anc_filter, gate, aec, denoise, hpf, comp, eq, limiter, output]",
+                  "activeNodes: 9 default nodes (incl. gate & aec)",
+                  "graphEdges: 8 default edges (in->gate->aec->...->out)"
+                ],
+                "methods": [
+                  "+ addNode(type: str) -> bool",
+                  "+ removeNode(type: str) -> bool",
+                  "+ resetDefaultWiring() -> bool"
+                ]
+              },
+              {
+                "id": "gate_popup",
+                "name": "Noise Gate Popup & Live Telemetry",
+                "stereotype": "controller",
+                "module": "design/mockup/mockup.js + index.html",
+                "srp": "Renders Basic/Advanced Noise Gate controls, dual Open/Close threshold markers, live GR readout, 5-state pill, and canvas #stat-gate-badge.",
+                "rustEquivalent": "struct GatePopupView",
+                "x": 450, "y": 30,
+                "attributes": [
+                  "#gate-live-bar, #gate-live-db, #gate-live-gr",
+                  "#gate-live-thresh-marker, #gate-live-close-marker",
+                  "#gate-live-state-badge, #stat-gate-badge"
+                ],
+                "methods": [
+                  "+ _updatePopupGateTelemetry(telemData: dict) -> bool",
+                  "+ updateNodeCardStats(type: str, state: dict) -> bool",
+                  "+ applyPopupToggle(key: str, value: object, mode: str) -> bool"
+                ]
+              },
+              {
+                "id": "graph_ctrl",
+                "name": "GraphController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "Handles PUT /api/nodes/gate (preview & commit with atomic rollback), POST /api/graph/edges, and _sync_aec_loopback() when aec is removed/re-added.",
+                "rustEquivalent": "struct GraphController",
+                "x": 860, "y": 30,
+                "methods": [
+                  "+ update_node(params: dict, payload: dict) -> ServiceResult[dict]",
+                  "+ update_edges(params: dict, payload: dict) -> ServiceResult[dict]",
+                  "+ set_audition(params: dict, payload: dict) -> ServiceResult[dict]"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "canvas_wiring", "to": "graph_ctrl", "type": "flow", "label": "POST /api/graph/edges" },
+              { "from": "gate_popup", "to": "graph_ctrl", "type": "flow", "label": "PUT /api/nodes/gate (preview/commit)" },
+              { "from": "graph_ctrl", "to": "gate_popup", "type": "flow", "label": "GET /api/telemetry/snapshot" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M11-UI-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Canvas Splicing &amp; Telemetry Rendering</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Rank-Ordered Auto-Splice &amp; Auto-Bridge Algorithms</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Generalized 1-In/1-Out addNode() Splice &amp; removeNode() Bridge</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">CONST CANONICAL_MAIN_CHAIN = ["input", "anc_filter", "gate", "aec", "denoise", "hpf", "comp", "eq", "limiter", "output"]
+
+FUNCTION spliceMainChainNode(nodeType):
+    idx = CANONICAL_MAIN_CHAIN.indexOf(nodeType)
+    pred = nearest active unlocked node before idx in CANONICAL_MAIN_CHAIN
+    IF pred != NONE:
+        outEdge = first edge in graphEdges where fromNode == toDomId(pred) AND toNode != toDomId(nodeType)
+        IF outEdge != NONE:
+            remove outEdge from graphEdges
+            add edge (pred -&gt; nodeType) and edge (nodeType -&gt; outEdge.toNode)
+        ELSE:
+            succ = nearest active unlocked node after idx in CANONICAL_MAIN_CHAIN
+            add edge (pred -&gt; nodeType) and (IF succ != NONE: edge (nodeType -&gt; succ))
+    RETURN TRUE
+
+FUNCTION bridgeRemovedSingleInOutNode(nodeType):
+    domId = toDomId(nodeType)
+    incoming = edges where toNode == domId
+    outgoing = edges where fromNode == domId
+    remove all edges touching domId
+    IF len(incoming) == 1 AND len(outgoing) == 1:
+        add edge (incoming[0].fromNode -&gt; outgoing[0].toNode)
+    RETURN TRUE</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M11-UI-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">DOM Contracts &amp; REST Payloads</span></div>
+          <h1 class="view-title">Popup Telemetry &amp; <code>PUT /api/nodes/gate</code> Schema</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Element / Field</th><th>Source</th><th>Visual / API Behavior</th></tr></thead>
+              <tbody>
+                <tr><td><code>#gate-live-bar</code></td><td><code>custom_metrics.input_env_dbfs</code></td><td>Linear width mapping <code>[-80, 0] dBFS → [0%, 100%]</code>.</td></tr>
+                <tr><td><code>#gate-live-thresh-marker</code></td><td><code>tempState.thresh</code> / <code>open_thresh_db</code></td><td>Primary solid marker at open threshold position.</td></tr>
+                <tr><td><code>#gate-live-close-marker</code></td><td><code>tempState.closeThresh</code> / <code>close_thresh_db</code></td><td>Secondary dashed hysteresis marker showing close threshold.</td></tr>
+                <tr><td><code>#gate-live-gr</code></td><td><code>custom_metrics.gain_reduction_db</code></td><td>Monospace readout (e.g. <code>0.0 dB</code> open, <code>-80.0 dB</code> closed).</td></tr>
+                <tr><td><code>#gate-live-state-badge</code></td><td><code>custom_metrics.gate_state</code></td><td>5-state pill: <code>OPEN</code>/<code>ATTACK</code> (emerald), <code>HOLD</code> (cyan), <code>RELEASE</code> (amber), <code>CLOSED</code> (muted).</td></tr>
+                <tr><td><code>#stat-gate-badge</code></td><td><code>custom_metrics.gate_state</code></td><td>Canvas card header badge: <code>OPEN</code>, <code>HOLD</code>, <code>GATED</code>, or <code>BYPASS</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M11-UI-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">UX &amp; Control-Plane Decisions</span></div><h1 class="view-title">Zero-Friction Solo Tuning &amp; Immediate Preview</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Basic Slider Auto-Hysteresis Parity</h3>
+            <p style="margin:0;">Dragging the Basic <code>Noise Sensitivity</code> slider updates <code>tempState.thresh</code> and <code>tempState.closeThresh = Math.max(-80, thresh - 6)</code> together, moving both meter markers in sync and sending non-persisting <code>preview: true</code> updates.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Non-Blocking Telemetry Polling</h3>
+            <p style="margin:0;">All gate telemetry is written lock-free on the DSP worker thread and polled at <code>160 ms</code> by <code>Phase2WorkstationBridge._pollTelemetry()</code>, keeping the real-time audio path 100% isolated from HTTP I/O.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M11-UI-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_api/test_m11_gate_api.py + Manual TC 14</span><span class="status-pill review">Planned E2E &amp; Manual Tests</span></div><h1 class="view-title">Task 11-001C Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>REST API &amp; Rollback:</strong> Verify <code>PUT /api/nodes/gate</code> accepts valid Basic/Advanced payloads, supports non-persisting <code>preview: true</code>, rejects out-of-range/bool/NaN params with HTTP 400 + atomic rollback, and hydrates persisted settings across restarts.</li>
+            <li><strong>Optional Remove &amp; Re-Add E2E:</strong> Verify <code>--test-env</code> boots with <code>input → gate → aec → output</code>; removing <code>gate</code> bridges <code>input → aec → output</code>; removing <code>aec</code> bridges <code>input → gate → output</code> and stops loopback; re-adding restores <code>input → gate → aec → output</code>.</li>
+            <li><strong>UI Static Contracts &amp; JS Syntax:</strong> Verify <code>index.html</code> has visible <code>#node-gate</code> before <code>#node-aec</code>, <code>#stat-gate-badge</code>, <code>#gate-live-close-marker</code>, <code>#gate-live-gr</code>, and <code>node --check design/mockup/mockup.js</code> exits <code>0</code>.</li>
+            <li><strong>Manual Test Case 14 (Live Hardware):</strong> Launch <code>python main.py --test-env</code>, verify <code>input → gate → aec → output</code> on canvas, open Noise Gate popup, observe live envelope vs. Open/Close markers while speaking/pausing, and verify idle room noise feedback (<code>KD-001</code>) is silenced when Gate is closed.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[M11-DSP-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>

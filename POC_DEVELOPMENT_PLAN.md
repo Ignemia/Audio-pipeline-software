@@ -18,7 +18,7 @@ Hierarchy:
 - **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000 & Milestone 09 Complete & Code-Reviewed)`
 - **Active Milestone**: `M09 Complete (Live Verified & Review-Hardened; KD-001 Logged) → Next: Milestone 11 (5-State Noise Gate)`
 - **Active Task**: `Task 11-001 Plan Review (5-State Noise Gate prioritized ahead of M10 High-Pass Filter)`
-- **Next Subtask**: `Task 11-001 Plan Review (docs/plans/phase3_plan.html#m11-gate/overview) → Implement NoiseGateNode`
+- **Next Subtask**: `Task 11-001 Plan Review (docs/plans/m11_noise_gate_plan.html#m11-dsp-gate/overview & docs/plans/phase3_plan.html#m11-gate/overview) → Implement NoiseGateNode & Default in -> gate -> aec -> ... -> out Optional Chain`
 - **Last Completed Subtask**: `Milestone 09 (Tasks 9-001, 9-002, 9-003) + Hardware Stabilization, Code Review Fixes, Live Manual Testing (KD-001 Logged), All Docs & Plan Decks Synced (127 / 127 Passing)`
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; `127 / 127` automated tests pass)
 - **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`: ambient noise feedback loop audible above `-8 dB` input trim on open speakers — deferred post-M09)
@@ -64,6 +64,7 @@ Interactive HTML Presentations (Stepwise Slide Decks):
 - **Milestone 03 Implemented Architecture (Local User Settings Storage — As-Built)**: [`docs/plans/settings_storage_plan.html`](./docs/plans/settings_storage_plan.html)
 - **Phase 3 Blueprint (Milestones 09–12 — In Plan Review)**: [`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html)
 - **M09 Deep Plan: I/O Conditioning & Acoustic Echo Cancellation (`Tasks 9-001 – 9-003` — Implemented — As-Built)**: [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html)
+- **M11 Deep Plan: 5-State Noise Gate & Default `in → gate → aec → … → out` Optional Chain (`Task 11-001` — In Plan Review)**: [`docs/plans/m11_noise_gate_plan.html`](./docs/plans/m11_noise_gate_plan.html)
 
 Detailed Markdown Specifications & Living Records:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
@@ -458,9 +459,9 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 11: Noise Gate Node *(Prioritized Next After M09 Review)*
 
-### Task 11-001: Basic & Advanced Hysteresis Noise Gate DSP Engine (`src/dsp/gate.py`)
-- [ ] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `release`, `floor`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, and `detectMode` RMS/Peak), wired to `PUT /api/nodes/gate` and streaming live gate state & input envelope to the browser popup bar *(also pairs with `input -> aec` to mitigate ambient floor feedback noted in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) `KD-001`)*
-  - [x] Plan ([`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview))
+### Task 11-001: Basic & Advanced Hysteresis Noise Gate DSP Engine & Default `in → gate → aec → … → out` Optional Topology (`src/dsp/gate.py`, `main.py`, `src/config/schema.py`, `src/config/state_store.py`, `src/audio/engine.py`, `src/dsp/aec.py`, `design/mockup/`)
+- [ ] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `floor`, `6.0 dB` auto-hysteresis, `RMS`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, `release`, and `detectMode` RMS/Peak), place both optional `gate` and `aec` on the default canvas in `input -> gate -> aec -> [other nodes] -> output` order (with generalized remove-bridge / rank-ordered re-add splice, schema `v1 -> v2` migration, lazy loopback arming, and `PbfdafEchoCanceller` upstream-gate weight preservation), wired to `PUT /api/nodes/gate` and streaming live gate state & dual-threshold input envelope to the browser popup bar *(breaks idle ambient floor feedback noted in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) `KD-001`)*
+  - [x] Plan ([`docs/plans/m11_noise_gate_plan.html`](./docs/plans/m11_noise_gate_plan.html) & [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview))
   - [ ] Plan review *(Next prioritized milestone)*
   - [ ] Implement
   - [ ] Implementation code review

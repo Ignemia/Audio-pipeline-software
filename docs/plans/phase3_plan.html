@@ -1011,7 +1011,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
           </div>
           <h1 class="view-title">Basic &amp; Advanced 5-State Hysteresis Noise Gate (<code>gate</code>)</h1>
           <p class="view-lead">
-            Prioritized immediately after Milestone 09 (ahead of M10 High-Pass Filter): silences mechanical keyboards, PC fans, idle room ambient floor (synergizing with AEC <code>KD-001</code>), and breathing between phrases in <code>src/dsp/gate.py</code> using a sample-accurate 5-state finite state machine (<code>CLOSED</code>, <code>ATTACK</code>, <code>OPEN</code>, <code>HOLD</code>, <code>RELEASE</code>) with dual-threshold hysteresis and RMS/Peak detection.
+            Prioritized immediately after Milestone 09 (ahead of M10 High-Pass Filter): sits by default between <code>Mic Input</code> and <code>Echo Cancellation</code> (both optional yet active by default: <code>input → gate → aec → … → output</code>) to silence mechanical keyboards, PC fans, idle room ambient floor (breaking AEC <code>KD-001</code> feedback), and breathing in <code>src/dsp/gate.py</code> using a sample-accurate 5-state FSM (<code>CLOSED</code>, <code>ATTACK</code>, <code>OPEN</code>, <code>HOLD</code>, <code>RELEASE</code>) with dual-threshold hysteresis and C-speed <code>lfilter</code> RMS/Peak detection. See the <a href="./m11_noise_gate_plan.html" style="color:var(--cyan);">M11 Deep Plan Deck</a> for full 3-chunk architecture.
           </p>
         </header>
 
@@ -1034,9 +1034,9 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             <div class="airy-card accent-cyan">
               <h3>Basic vs. Advanced Modes &amp; Telemetry</h3>
               <ul class="airy-list">
-                <li><strong>Basic Mode:</strong> Exposes Threshold (<code>-54..-30 dB</code>) and Muting Style (<code>-80 dB</code> silence vs. <code>-55 dB</code> room tone) while enforcing safe <code>3 dB</code> auto-hysteresis.</li>
+                <li><strong>Basic Mode:</strong> Exposes Threshold (<code>-54..-30 dB</code>) and Muting Style (<code>-80 dB</code> silence vs. <code>-55 dB</code> room tone) while enforcing safe <code>6.0 dB</code> auto-hysteresis (preserving explicit preset gaps).</li>
                 <li><strong>Advanced Mode:</strong> Independent <code>thresh</code>, <code>closeThresh</code>, <code>attack</code> (0.5–50 ms), <code>hold</code> (0–500 ms), <code>release</code> (10–1000 ms), <code>floor</code> (-96..0 dB), and <code>detectMode</code> (<code>RMS</code>/<code>Peak</code>).</li>
-                <li><strong>Live Telemetry:</strong> Publishes <code>gate_state</code>, <code>input_env_dbfs</code>, <code>gain_reduction_db</code>, and <code>is_open</code>.</li>
+                <li><strong>Default Optional Placement:</strong> Both <code>gate</code> and <code>aec</code> start active by default in <code>input → gate → aec → … → output</code> order, with generalized remove-bridge and rank-ordered re-add splicing.</li>
               </ul>
             </div>
           </div>
@@ -1073,14 +1073,14 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "name": "GateConstants, Keys & Presets",
                 "stereotype": "constants",
                 "module": "src/dsp/gate.py",
-                "srp": "Encapsulates dB/ms bounds, 5 ms RMS integration constant, 3 dB Basic hysteresis, telemetry keys, and 5 presets.",
+                "srp": "Encapsulates dB/ms bounds, 5 ms RMS integration constant, 6.0 dB Basic hysteresis, 1e-6 close snap, telemetry keys, and 5 presets.",
                 "rustEquivalent": "mod gate_constants",
                 "x": 20, "y": 290,
                 "attributes": [
                   "THRESH: -80..0 dB | ATTACK: 0.5..50 ms",
                   "HOLD: 0..500 ms | RELEASE: 10..1000 ms",
                   "FLOOR: -96..0 dB | RMS_WIN_MS = 5.0",
-                  "BASIC_HYSTERESIS_DB = 3.0",
+                  "BASIC_HYSTERESIS_DB = 6.0 | CLOSE_SNAP = 1e-6",
                   "5 Presets: close_quiet..far_noisy"
                 ]
               },
@@ -1205,7 +1205,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
               <div class="formula-title">Exponential Gain Smoothing &amp; Hysteresis Guard</div>
               Attack:  g[n] = α_att·g[n-1] + (1 - α_att)·1.0<br />
               Release: g[n] = α_rel·g[n-1] + (1 - α_rel)·g_floor<br />
-              T_close_eff = max(-80, T_open - 3.0) [Basic] | min(T_open, closeThresh) [Adv]
+              T_close_eff = max(-80, T_open - 6.0) [Basic] | min(T_open, closeThresh) [Adv]
             </div>
           </div>
 
@@ -1246,7 +1246,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 self._state = ATTACK
             ELSE:
                 self._gain = self._rel_alpha * self._gain + (1.0 - self._rel_alpha) * self._floor_linear
-                IF abs(self._gain - self._floor_linear) &lt;= 1e-5:
+                IF abs(self._gain - self._floor_linear) &lt;= 1e-6:
                     self._gain = self._floor_linear
                     self._state = CLOSED
         out_gain[i] = self._gain
@@ -1266,7 +1266,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
               <thead><tr><th>Parameter</th><th>Default</th><th>Range</th><th>Basic vs. Advanced Role</th></tr></thead>
               <tbody>
                 <tr><td><code>thresh</code></td><td><code>-42.0 dBFS</code></td><td><code>[-80.0, 0.0]</code></td><td>Open threshold (Basic slider uses <code>-54..-30</code>).</td></tr>
-                <tr><td><code>closeThresh</code></td><td><code>-48.0 dBFS</code></td><td><code>[-80.0, 0.0]</code></td><td>Advanced hysteresis close level (Basic auto-sets <code>thresh - 3 dB</code>).</td></tr>
+                <tr><td><code>closeThresh</code></td><td><code>-48.0 dBFS</code></td><td><code>[-80.0, 0.0]</code></td><td>Advanced hysteresis close level (Basic auto-sets <code>thresh - 6.0 dB</code>).</td></tr>
                 <tr><td><code>attack</code></td><td><code>2.0 ms</code></td><td><code>[0.5, 50.0] ms</code></td><td>Fade-in time preventing clipped initial consonants.</td></tr>
                 <tr><td><code>hold</code></td><td><code>60 ms</code></td><td><code>[0, 500] ms</code></td><td>Hangover wait time before release begins.</td></tr>
                 <tr><td><code>release</code></td><td><code>120 ms</code></td><td><code>[10, 1000] ms</code></td><td>Smooth fade-out time to floor attenuation.</td></tr>
@@ -1286,7 +1286,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <div class="airy-grid-2">
           <div class="airy-card accent-purple">
             <h3>Clamped Hysteresis &amp; Auto-Margin</h3>
-            <p style="margin:0;">If a user drags <code>closeThresh</code> higher than <code>thresh</code> in Advanced mode, clamping <code>close_eff = min(open_db, close_db)</code> guarantees the gate never chatters infinitely. In Basic mode, an automatic <code>3.0 dB</code> hysteresis gap keeps trailing syllables smooth.</p>
+            <p style="margin:0;">If a user drags <code>closeThresh</code> higher than <code>thresh</code> in Advanced mode, clamping <code>close_eff = min(open_db, close_db)</code> guarantees the gate never chatters infinitely. In Basic mode, an automatic <code>6.0 dB</code> hysteresis gap keeps trailing syllables smooth.</p>
           </div>
           <div class="airy-card accent-emerald">
             <h3>Snap-to-Zero at -96 dB &amp; Fast Re-Trigger</h3>
