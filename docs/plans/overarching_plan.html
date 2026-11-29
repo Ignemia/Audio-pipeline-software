@@ -321,36 +321,42 @@
 
     <!-- CHUNK 4: PHASE 3 -->
     <section class="chunk-group" data-chunk-id="phase3" data-code="Phase 3" data-label="Vocal DSP Core"
-      data-icon="sliders" data-status="planned">
+      data-icon="sliders" data-status="review">
       <article class="lens-view" data-lens="overview" data-view-id="OV-P3-OVR">
         <header class="view-header">
           <div class="view-eyebrow"><span class="tag-pill">Phase 3 · Milestones 09–12</span><span
-              class="status-pill planned">Upcoming</span></div>
+              class="status-pill review">In Plan Review</span></div>
           <h1 class="view-title">Core Real-Time Vocal DSP Nodes</h1>
           <p class="view-lead">Implements broadcast vocal conditioning and dynamics — every node inheriting
             <code>AudioNode</code> with pre-allocated states and Basic/Advanced modes.</p>
         </header>
-        <div class="airy-grid-2">
-          <div class="airy-card accent-indigo">
-            <h3>M09 · Mic In &amp; Virtual Out</h3>
-            <p style="margin:0;">±24 dB trim, 5 Hz DC blocker, 180° phase invert, master output trim &amp; hard clip
-              guard.</p>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-indigo">
+              <h3>M09 · Mic In &amp; Virtual Out</h3>
+              <p style="margin:0;">±24 dB trim, 5 Hz DC blocker, 180° phase invert, master output trim &amp; hard clip
+                guard.</p>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>M10 · High-Pass Filter</h3>
+              <p style="margin:0;">6 / 12 / 18 / 24 dB/oct Butterworth Biquad (20–300 Hz) removing desk rumble &amp; vocal
+                plosives.</p>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>M11 · 5-State Noise Gate</h3>
+              <p style="margin:0;">CLOSED → ATTACK → OPEN → HOLD → RELEASE with dual-threshold hysteresis anti-chatter.
+              </p>
+            </div>
+            <div class="airy-card accent-crimson">
+              <h3>M12 · Leveler &amp; Limiter</h3>
+              <p style="margin:0;">Soft-knee "Boost Whispers &amp; Limit Yells" compressor + 0.5–5 ms lookahead brickwall
+                limiter.</p>
+            </div>
           </div>
-          <div class="airy-card accent-cyan">
-            <h3>M10 · High-Pass Filter</h3>
-            <p style="margin:0;">12 / 18 / 24 dB/oct Butterworth Biquad (20–300 Hz) removing desk rumble &amp; vocal
-              plosives.</p>
+          <div class="callout info">
+            <strong>Approved Phase 3 Entry Point (Task 9-000 First):</strong> Phase 3 starts with the <strong>Implemented-Only Testing Environment</strong> (<code>--test-env</code>), stateful <code>AuditionShadowPool</code> isolation, inline popup <code>⏺ Rec Solo A/B</code> controls, and live telemetry meters — letting each filter (M09–M12) be tested safely as it ships.
           </div>
-          <div class="airy-card accent-purple">
-            <h3>M11 · 5-State Noise Gate</h3>
-            <p style="margin:0;">CLOSED → ATTACK → OPEN → HOLD → RELEASE with dual-threshold hysteresis anti-chatter.
-            </p>
-          </div>
-          <div class="airy-card accent-crimson">
-            <h3>M12 · Leveler &amp; Limiter</h3>
-            <p style="margin:0;">Soft-knee "Boost Whispers &amp; Limit Yells" compressor + 0.5–5 ms lookahead brickwall
-              limiter.</p>
-          </div>
+          <div><a class="glass-pill active" href="./phase3_plan.html">Open Detailed Phase 3 Blueprint →</a></div>
         </div>
       </article>
 

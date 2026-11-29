@@ -1,0 +1,1924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — Phase 3 Architecture Plan (Core Real-Time Vocal DSP Nodes)</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="phase3_plan" data-deck-title="Phase 3: Core Real-Time Vocal DSP Nodes (M09–M12)">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>Phase 3</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">P3-ENV-UI-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="Phase 3 Tasks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">Phase 3 Tasks</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: TASK 9-000 — TESTING ENV, A/B RECORDING & LIVE UI      -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="p3-testing-ui" data-code="P3 · 9-000" data-label="Test Env, A/B &amp; Live UI" data-icon="record" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P3-ENV-UI-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Task 9-000 · First Deliverable (Phase 3 Foundation)</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Implemented-Only Testing Environment, A/B Recording &amp; Live UI</h1>
+          <p class="view-lead">
+            Establishes the Phase 3 verification harness first: an isolated <strong>Implemented-Only Testing Environment</strong> (<code>--test-env</code> / <code>--implemented-only</code>) where only real implemented nodes can be used, stateful <code>AuditionShadowPool</code> isolation for Solo A/B Recording, inline modal <code>⏺ Rec Solo A/B</code> controls, non-persisting live slider preview with Cancel rollback, and live popup telemetry.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="callout success">
+            <strong>Baseline A/B Recording Already Operational (Phase 2 M08 · Task 8-003):</strong>
+            <code>DualTrackRecorderService</code> (<code>src/audio/recorder.py</code>), <code>RecordingController</code>, and <code>design/mockup/review.html</code> / <code>review.js</code> already capture synchronized Raw Mic + Selected Monitor WAV pairs with side-by-side waveforms. Task 9-000 adds stateful filter isolation, inline solo recording inside node popups, and strict implemented-only gating so each Phase 3 filter can be tested cleanly as it ships.
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Env Guard Module</div><div class="kpi-val" style="font-size:17px;">environment.py</div><div class="kpi-sub">src/config/environment.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">CLI Activation</div><div class="kpi-val" style="color:var(--amber);">--test-env</div><div class="kpi-sub">Alias: --implemented-only</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Baseline Active Nodes</div><div class="kpi-val" style="color:var(--emerald);">input → output</div><div class="kpi-sub">Auto-unlocks M09–M12 on ship</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-amber">
+              <h3>Implemented-Only Testing Environment</h3>
+              <ul class="airy-list">
+                <li><strong>Node Implementation Metadata:</strong> Adds <code>NodeImplementationStatus</code> (<code>implemented</code> vs. <code>passthrough_stub</code>) and <code>implementation_status</code> to <code>AudioNode</code> / <code>PassthroughAudioNode</code>.</li>
+                <li><strong>Backend &amp; Catalog Isolation:</strong> Under <code>--test-env</code>, <code>DefaultPipelineCatalog</code> registers only implemented nodes (<code>input → output</code> initially) using isolated <code>test_env/</code> settings &amp; <code>recordings/test_env/</code> storage so production presets stay untouched.</li>
+                <li><strong>Strict API Guard &amp; UI Lock:</strong> <code>GraphController</code> &amp; <code>SettingsController</code> reject unimplemented nodes/edges/presets with HTTP <code>400</code>; unimplemented nodes appear greyed-out &amp; non-interactable in the browser UI.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Stateful A/B Isolation &amp; Live Popup UI</h3>
+              <ul class="airy-list">
+                <li><strong><code>AuditionShadowPool</code>:</strong> Keeps Master DAG primary node state completely separate from Solo/Multi audition and A/B recording shadow clones via O(1) <code>_param_version</code> sync.</li>
+                <li><strong>Inline <code>⏺ Rec Solo A/B</code> in Popup:</strong> Opening a node popup locks into Solo Audition; an inline record toggle + <code>📊 Review ↗</code> button records Raw vs. Solo Filter without closing the modal (which exits Solo).</li>
+                <li><strong>Live Telemetry &amp; Validation:</strong> Adds <code>"preview": true</code> debounced drag + Cancel rollback, strict 400 validation, missing Phase 3 popup controls, and live Gate/Comp/Limiter telemetry replacing synthetic <code>Math.sin()</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-ENV-UI-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · Task 9-000 Test Environment, Isolation &amp; Live UI</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Testing Environment, Shadow Pool &amp; Live UI Architecture</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "env_enum_const",
+                "name": "RuntimeEnvironmentMode & EnvironmentConstants",
+                "stereotype": "enum",
+                "module": "src/config/environment.py",
+                "srp": "Defines runtime modes (full_workstation, implemented_only), CLI flags, isolated test_env directory names, and error messages.",
+                "rustEquivalent": "enum RuntimeEnvironmentMode",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "FULL_WORKSTATION = 'full_workstation'",
+                  "IMPLEMENTED_ONLY = 'implemented_only'",
+                  "CLI_FLAG_TEST_ENV = '--test-env'",
+                  "TEST_ENV_CONFIG_SUBDIR = 'test_env'",
+                  "TEST_ENV_RECORDINGS_SUBDIR = 'test_env'"
+                ]
+              },
+              {
+                "id": "env_policy",
+                "name": "RuntimeEnvironmentPolicy",
+                "stereotype": "service",
+                "module": "src/config/environment.py",
+                "srp": "Enforces implemented-only usability rules across graph construction, API node/preset mutations, audition requests, and UI payload status.",
+                "rustEquivalent": "struct RuntimeEnvironmentPolicy",
+                "x": 20, "y": 270,
+                "attributes": [
+                  "- _mode: RuntimeEnvironmentMode",
+                  "- _locked_nodes: dict[str, str]"
+                ],
+                "methods": [
+                  "+ get_mode() -> RuntimeEnvironmentMode",
+                  "+ is_implemented_only() -> bool",
+                  "+ is_node_usable(node: AudioNode) -> bool",
+                  "+ is_node_id_usable(node_id: str, graph: AudioGraphService) -> bool",
+                  "+ validate_edge(source_id: str, target_id: str, graph: AudioGraphService) -> ServiceResult[bool]",
+                  "+ validate_audition_ids(ids: list[str], graph: AudioGraphService) -> ServiceResult[bool]",
+                  "+ to_dict(graph: AudioGraphService) -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "audio_node_base",
+                "name": "AudioNode & NodeImplementationStatus",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Adds implementation_status (implemented vs passthrough_stub), monotonic _param_version counter, create_audition_clone(), and sync_from().",
+                "rustEquivalent": "trait AudioNode + enum ImplStatus",
+                "x": 420, "y": 20,
+                "attributes": [
+                  "- _implementation_status: NodeImplementationStatus",
+                  "- _param_version: int = 0"
+                ],
+                "methods": [
+                  "+ is_implemented() -> bool",
+                  "+ get_implementation_status() -> NodeImplementationStatus",
+                  "+ get_param_version() -> int",
+                  "+ bump_param_version() -> int",
+                  "+ create_audition_clone() -> AudioNode",
+                  "+ sync_from(source: AudioNode) -> bool"
+                ]
+              },
+              {
+                "id": "shadow_pool",
+                "name": "AuditionShadowPool & AudioPipelineService",
+                "stereotype": "service",
+                "module": "src/dsp/pipeline.py",
+                "srp": "Runs Master DAG on primary nodes and Solo/Multi audition on isolated lazy shadow clones synced via O(1) _param_version.",
+                "rustEquivalent": "struct AuditionShadowPool",
+                "x": 420, "y": 310,
+                "attributes": [
+                  "- _active_clones: dict[str, ShadowSlot]",
+                  "- _prev_clones: dict[str, ShadowSlot]",
+                  "- _shadow_pool: AuditionShadowPool"
+                ],
+                "methods": [
+                  "+ resolve_shadow_node(primary: AudioNode, is_previous: bool) -> AudioNode",
+                  "+ reset_all() -> bool",
+                  "+ clear() -> bool",
+                  "+ process_block(raw_input: ndarray) -> PipelineBlockOutput"
+                ]
+              },
+              {
+                "id": "catalog_launcher",
+                "name": "DefaultPipelineCatalog & ApplicationLauncher",
+                "stereotype": "service",
+                "module": "main.py",
+                "srp": "Parses --test-env / --implemented-only, isolates test_env config/recording dirs, and builds full or implemented-only graphs.",
+                "rustEquivalent": "struct AppLauncher",
+                "x": 830, "y": 20,
+                "methods": [
+                  "+ build_graph(env_mode: RuntimeEnvironmentMode, policy: RuntimeEnvironmentPolicy) -> AudioGraphService",
+                  "+ run() -> int"
+                ]
+              },
+              {
+                "id": "controllers",
+                "name": "GraphController, SettingsController & RecordingController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "Enforces RuntimeEnvironmentPolicy (400 on unimplemented nodes/edges/presets), strict param rollback, preview:true skip-disk, and active audition telemetry.",
+                "rustEquivalent": "mod api_controllers",
+                "x": 830, "y": 240,
+                "methods": [
+                  "+ update_node(params: dict, payload: dict) -> ServiceResult[dict[str, object]]",
+                  "+ get_state(params: dict, payload: dict) -> ServiceResult[dict[str, object]]"
+                ]
+              },
+              {
+                "id": "mockup_bridge",
+                "name": "Phase2WorkstationBridge (Live Env & Solo A/B UI)",
+                "stereotype": "controller",
+                "module": "design/mockup/mockup.js",
+                "srp": "Locks unimplemented cards/menus in implemented_only mode, wires inline #popup-rec-btn Solo A/B recording, debounced live preview + Cancel rollback, and live telemetry meters.",
+                "rustEquivalent": "egui WorkstationController",
+                "x": 830, "y": 460,
+                "methods": [
+                  "+ applyEnvironmentLockState(envState: dict) -> bool",
+                  "+ togglePopupSoloRecording() -> Promise<bool>",
+                  "+ syncNodeParams(nodeId: str, state: dict, preview: bool) -> Promise<bool>"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "env_policy", "to": "env_enum_const", "type": "uses", "label": "mode & constants" },
+              { "from": "env_policy", "to": "audio_node_base", "type": "uses", "label": "checks is_implemented" },
+              { "from": "shadow_pool", "to": "audio_node_base", "type": "composes", "label": "clones & syncs" },
+              { "from": "catalog_launcher", "to": "env_policy", "type": "composes", "label": "configures env" },
+              { "from": "controllers", "to": "env_policy", "type": "uses", "label": "guards endpoints" },
+              { "from": "controllers", "to": "shadow_pool", "type": "uses", "label": "mutates & auditions" },
+              { "from": "mockup_bridge", "to": "controllers", "type": "flows", "label": "REST + preview" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P3-ENV-UI-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Environment Guard, Shadow Pool &amp; Live UI Flows</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Implemented-Only Gating, Shadow Sync &amp; Inline Solo Recording</h1>
+          <p class="view-lead">Safe zero-allocation isolation plus deterministic preview/rollback and inline modal Solo A/B capture.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">1. RuntimeEnvironmentPolicy &amp; DefaultPipelineCatalog.build_graph()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD DefaultPipelineCatalog.build_graph(env_mode: RuntimeEnvironmentMode, policy: RuntimeEnvironmentPolicy) -&gt; AudioGraphService:
+    specs = DefaultPipelineCatalog.FULL_WORKSTATION_NODE_SPECS
+    registered_ids = SET()
+    FOR (node_id, label, impl_status, default_gain) IN specs:
+        usable = (env_mode == FULL_WORKSTATION) OR (impl_status == IMPLEMENTED)
+        IF NOT usable:
+            CALL policy.register_locked_node(node_id, label, impl_status.value)
+            CONTINUE
+        node = build_catalog_node(node_id, label, impl_status, default_gain)
+        CALL graph.register_node(node)
+        ADD node_id TO registered_ids
+
+    IF env_mode == IMPLEMENTED_ONLY:
+        // Baseline M08: input -> output; auto-chains M09->M10->M11->M12->output as each node unlocks
+        edges = policy.build_default_edges(registered_ids, FULL_TOPOLOGY_ORDER)
+    ELSE:
+        edges = DefaultPipelineCatalog.DEFAULT_EDGES
+    CALL graph.replace_edges(edges)
+    RETURN graph</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">2. AuditionShadowPool.resolve_shadow_node() &amp; Active Telemetry Overlay</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD AuditionShadowPool.resolve_shadow_node(primary: AudioNode, is_previous: bool) -&gt; AudioNode:
+    pool = self._prev_clones IF is_previous ELSE self._active_clones
+    nid = primary.get_node_id()
+    target_ver = primary.get_param_version()
+    slot = pool.get(nid)
+    IF slot IS NONE:
+        clone = primary.create_audition_clone()
+        pool[nid] = ShadowSlot(clone, target_ver)
+        RETURN clone
+    IF slot.get_synced_version() != target_ver:
+        CALL slot.get_node().sync_from(primary)  // Updates params/mode/enabled while preserving zi state!
+        CALL slot.set_synced_version(target_ver)
+    RETURN slot.get_node()
+
+// In AudioEngineService._process_audio_block():
+// Always emit Master node telemetry, then overlay active auditioned shadow metrics (when Solo/Multi)
+// so popup meters reflect the exact filter parameters being auditioned &amp; A/B recorded.</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">3. GraphController.update_node() &amp; Inline Modal #popup-rec-btn Flow</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD GraphController.update_node(params: dict, payload: dict) -&gt; ServiceResult[dict[str, object]]:
+    CALL self._ensure_node_usable_in_env(node_id)   // 400 if locked in implemented_only mode
+    prev_snapshot = snapshot(node.is_enabled(), node.get_config_mode(), node.get_all_parameters())
+    FOR key, val IN incoming_params:
+        res = node.set_parameter(key, val)
+        IF res.is_err():
+            CALL restore(node, prev_snapshot)   // Atomic rollback on invalid input
+            RETURN ServiceResult.err(res.get_message(), INVALID_PARAMETER)
+    is_preview = payload.get("preview", FALSE) IS TRUE
+    IF self._state_store IS NOT NONE AND NOT is_preview:
+        CALL self._state_store.update_node_settings(...)
+    RETURN self.get_node(params, {})
+
+// In mockup.js #popup-rec-btn (inside #node-modal, does NOT call closeNodeModal!):
+// 1. Node popup already locks Audition to Solo [activeNodeId] (output=Master, input=Raw).
+// 2. Clicking "Rec Solo A/B" inside #node-modal toggles POST /api/recordings/start &amp; /stop
+//    while syncing top-bar button state and enabling "Review A/B" link to /review.html.
+// 3. Slider drag dispatches debounced (~50 ms) PUT /api/nodes/&lt;id&gt; {preview: true}; Cancel restores snapshot!</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P3-ENV-UI-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Enums, CLI Flags &amp; Environment Contracts</span></div>
+          <h1 class="view-title">Testing Environment &amp; Live UI Data Contracts</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Identifier / Field</th><th>Values / Defaults</th><th>Scope &amp; Behavior</th></tr></thead>
+              <tbody>
+                <tr><td><code>RuntimeEnvironmentMode</code></td><td><code>"full_workstation"</code> (default) | <code>"implemented_only"</code></td><td><code>full_workstation</code> preserves M01–M08 compatibility; <code>implemented_only</code> gates unimplemented stubs.</td></tr>
+                <tr><td><code>NodeImplementationStatus</code></td><td><code>"implemented"</code> | <code>"passthrough_stub"</code></td><td>Explicit readiness flag on every <code>AudioNode</code>; baseline Phase 3 starts with <code>input</code> &amp; <code>output</code> implemented.</td></tr>
+                <tr><td><code>--test-env</code> / <code>--implemented-only</code></td><td>CLI boolean flags (<code>main.py</code>)</td><td>Activates <code>implemented_only</code> mode and isolates storage paths cleanly.</td></tr>
+                <tr><td><code>test_env/</code> Config &amp; Recordings</td><td><code>&lt;config_dir&gt;/test_env/settings.json</code> &amp; <code>recordings/test_env/</code></td><td>Prevents test-environment wiring &amp; takes from overwriting user's full workstation graph/presets.</td></tr>
+                <tr><td><code>environment</code> JSON block</td><td><code>mode, implemented_only, implemented_nodes, locked_nodes</code></td><td>Returned inside <code>GET /api/state</code>, <code>GET /api/graph</code>, and embedded in <code>RecordingManifest.environment_mode</code>.</td></tr>
+                <tr><td><code>PUT /api/nodes/&lt;id&gt;</code> <code>preview</code></td><td><code>bool</code> (optional, default <code>False</code>)</td><td>Updates live DSP state + <code>_param_version</code> without writing to <code>settings.json</code> until final OK.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>UI Element / Popup</th><th>Phase 3 Enhancement</th><th>Status / Binding</th></tr></thead>
+              <tbody>
+                <tr><td><code>#top-bar-env-pill</code> &amp; locked cards</td><td>Shows <code>Implemented-Only Test Env</code> badge; greys out locked nodes, blocks popups/audition/wiring, locks <code>+ Add Node</code>.</td><td>Driven by <code>state.environment</code></td></tr>
+                <tr><td><code>#popup-rec-btn</code> &amp; <code>#popup-review-btn</code></td><td>Inline Solo A/B record toggle + direct <code>/review.html</code> link inside <code>#node-modal</code> while Solo Audition stays active.</td><td>Synced with <code>#btn-live-record</code></td></tr>
+                <tr><td>Phase 3 Popups &amp; Card Stats</td><td>Adds <code>dcBlock</code>/<code>phaseInvert</code> (<code>input</code>), <code>detectMode</code> (<code>gate</code> Adv), <code>lookahead</code> (<code>comp</code> Adv), <code>truePeak</code> (<code>limiter</code> Adv), fixes <code>stat-lim-badge</code>.</td><td>Wired to real <code>node_metrics</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P3-ENV-UI-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Key Architectural Choices for Task 9-000</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>Isolated <code>test_env/</code> Config &amp; Recordings Subdirs</h3>
+            <p style="margin:0;">Launching with <code>--test-env</code> must never corrupt a user's full 10-node workstation <code>settings.json</code> or mix stub takes with real filter takes. Routing persistence into <code>&lt;config_dir&gt;/test_env/</code> and WAVs into <code>recordings/test_env/</code> keeps full &amp; test modes cleanly separated (unless the user passes an explicit <code>--config-dir</code>).</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3><code>AuditionShadowPool</code> vs. Double-Stepping</h3>
+            <p style="margin:0;">Double-stepping an IIR filter or Gate hold timer on the same instance advances state at <code>2×</code> speed whenever the user solo-auditions or records A/B. Lazy shadow clones in <code>AuditionShadowPool</code> isolate audition state cleanly with zero RT heap allocations during steady-state playback.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Why Inline <code>#popup-rec-btn</code> Solves Solo Recording UX</h3>
+            <p style="margin:0;">Because closing <code>#node-modal</code> triggers <code>closeNodeModal()</code> and resets audition to <code>['output']</code> (Master), clicking top-bar <code>Rec A/B</code> while inspecting a single filter wasn't possible without losing Solo Audition. Putting <code>⏺ Rec Solo A/B</code> directly inside the modal header makes single-filter A/B testing effortless.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Progressive Auto-Unlock Across M09–M12</h3>
+            <p style="margin:0;">In <code>implemented_only</code> mode, <code>DefaultPipelineCatalog.build_graph()</code> inspects each node's <code>NodeImplementationStatus</code> rather than a hardcoded list. Today only <code>input</code> and <code>output</code> unlock; as M09 conditioning, M10 HPF, M11 Gate, and M12 Comp/Limiter ship, each node automatically unlocks in order!</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P3-ENV-UI-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_config/test_environment.py, test_pipeline.py &amp; test_phase3_env_and_recording.py</span><span class="status-pill review">Planned Unit, HTTP &amp; Manual Tests</span></div><h1 class="view-title">Task 9-000 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Testing Environment Gating (Unit &amp; CLI):</strong> Verify <code>--test-env</code> / <code>--implemented-only</code> sets <code>IMPLEMENTED_ONLY</code>, registers only <code>input</code> &amp; <code>output</code> in baseline, chains edges automatically as nodes unlock, and isolates settings &amp; recording folders.</li>
+            <li><strong>API Enforcement &amp; Validation Rollback (HTTP):</strong> Verify unimplemented node updates, edges, preset loads, and solo requests return HTTP <code>400</code> in <code>implemented_only</code> mode; verify invalid param types roll back atomically; verify <code>"preview": true</code> updates live DSP without bumping <code>save_count</code>.</li>
+            <li><strong>Stateful Audition Isolation:</strong> Step a stateful synthetic IIR/counter node on Master while simultaneously auditioning Solo on a shadow clone — Master output matches uninterrupted reference bit-for-bit, and parameter sync triggers in O(1) via <code>_param_version</code>.</li>
+            <li><strong>Regression &amp; Manual Verification:</strong> All 77 existing tests pass unchanged (<code>full_workstation</code> default), plus Manual Test Case 11 testing <code>--test-env</code> UI locks and inline modal <code>⏺ Rec Solo A/B</code> $\rightarrow$ <code>review.html</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: M09 / TASK 9-001 — MIC INPUT & VIRTUAL OUTPUT NODES     -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m09-io-nodes" data-code="M09 · 9-001" data-label="Mic In &amp; Virtual Out" data-icon="mic" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P3-M09-IO-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 09 · Task 9-001</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Mic Input Conditioning &amp; Virtual Output Nodes</h1>
+          <p class="view-lead">
+            Replaces the Phase 2 I/O passthrough stubs with real-time, zero-allocation vocal conditioning in <code>src/dsp/primitives.py</code> and <code>src/dsp/io_nodes.py</code>: 5 Hz DC offset removal, ±24 dB digital trim, 180° polarity inversion, and a hard safety clip guard at the virtual cable boundary.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Modules</div><div class="kpi-val" style="font-size:17px;">primitives.py + io_nodes.py</div><div class="kpi-sub">Shared zero-alloc DSP core</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Gain Trim Range</div><div class="kpi-val" style="color:var(--cyan);">±24.0 dB</div><div class="kpi-sub">Input trim &amp; Master out</div></div>
+            <div class="kpi-tile"><div class="kpi-label">DC Blocker</div><div class="kpi-val" style="color:var(--emerald);">5.0 Hz</div><div class="kpi-sub">float64 state (zero drift)</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>MicInputNode (<code>input</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>5 Hz DC Blocker:</strong> Removes hardware ADC voltage bias before downstream Gate/Compressor detectors evaluate RMS energy.</li>
+                <li><strong>Digital Gain Trim:</strong> Smoothly scales incoming vocal levels between <code>-24.0 dB</code> and <code>+24.0 dB</code>.</li>
+                <li><strong>180° Phase Invert:</strong> Multiplies by <code>-1.0</code> when enabled for dual-mic phase alignment testing.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>VirtualOutputNode (<code>output</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>Master Gain Stage:</strong> Final post-limiter trim (<code>-24.0</code> to <code>+24.0 dB</code>) wired to <code>PUT /api/nodes/output</code>.</li>
+                <li><strong>Hard Safety Clip Guard:</strong> Clamps strictly to <code>[-1.0, +1.0]</code> and scrubs <code>NaN</code>/<code>Inf</code> before WASAPI or browser PCM playback.</li>
+                <li><strong>Clip Telemetry:</strong> Exposes cumulative clipped sample count and <code>is_clipping</code> boolean flag.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M09-IO-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/primitives.py &amp; src/dsp/io_nodes.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Shared DSP Primitives &amp; I/O Nodes Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "dsp_primitives",
+                "name": "DspUnitConverter & DspValueValidator",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Pure class-encapsulated dB/linear math, time-constant coeff calculation, zero-alloc NaN/Inf scrubbing, and strict finite numeric/bool validation.",
+                "rustEquivalent": "mod dsp::primitives",
+                "x": 20, "y": 30,
+                "methods": [
+                  "+ db_to_linear(db: float) -> float",
+                  "+ linear_to_db(lin: float, floor_db: float) -> float",
+                  "+ time_ms_to_coeff(ms: float, sr: int) -> float",
+                  "+ sanitize_into(src: ndarray, dst: ndarray) -> int",
+                  "+ parse_clamped_float(val: object, lo: float, hi: float) -> ServiceResult[float]",
+                  "+ parse_bool(val: object) -> ServiceResult[bool]"
+                ]
+              },
+              {
+                "id": "io_consts",
+                "name": "IoNodeConstants & ParamKeys",
+                "stereotype": "constants",
+                "module": "src/dsp/io_nodes.py",
+                "srp": "Encapsulates ±24 dB trim/gain limits, 5 Hz DC blocker cutoff, safety clip [-1.0, +1.0], param/telemetry keys, and preset values.",
+                "rustEquivalent": "mod io_constants",
+                "x": 20, "y": 320,
+                "attributes": [
+                  "MIN_TRIM_DB = -24.0 | MAX_TRIM_DB = 24.0",
+                  "DC_BLOCK_CUTOFF_HZ = 5.0",
+                  "SAFETY_MIN = -1.0 | SAFETY_MAX = 1.0",
+                  "KEYS: dev, trim, dcBlock, phaseInvert, dest, gain"
+                ]
+              },
+              {
+                "id": "audio_node_base",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Base template contract providing timing instrumentation, bypass short-circuit, param version counter, and audition clone hooks.",
+                "rustEquivalent": "trait AudioNode: Send",
+                "x": 420, "y": 30,
+                "methods": [
+                  "+ process(audio_buffer: ndarray) -> ndarray",
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ clear_parameters() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "+ sync_from(source: AudioNode) -> bool"
+                ]
+              },
+              {
+                "id": "dc_blocker",
+                "name": "DcBlockerFilter",
+                "stereotype": "service",
+                "module": "src/dsp/io_nodes.py",
+                "srp": "Reusable 1st-order 5 Hz high-pass DC offset filter with float64 IIR state preventing float32 pole quantization drift.",
+                "rustEquivalent": "struct DcBlockerFilter",
+                "x": 420, "y": 320,
+                "attributes": [
+                  "- _sample_rate: int",
+                  "- _cutoff_hz: float = 5.0",
+                  "- _b: ndarray[f64, 2] | _a: ndarray[f64, 2]",
+                  "- _zi: ndarray[f64, 1]"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int) -> bool",
+                  "+ process_into(src: ndarray, dst: ndarray) -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "mic_input",
+                "name": "MicInputNode",
+                "stereotype": "service",
+                "module": "src/dsp/io_nodes.py",
+                "srp": "Pre-chain signal conditioning applying 5 Hz DC offset removal, ±24 dB digital gain trim, and 180° polarity inversion.",
+                "rustEquivalent": "struct MicInputNode",
+                "x": 820, "y": 30,
+                "attributes": [
+                  "- _trim_db: float = 0.0",
+                  "- _dc_block: bool = True",
+                  "- _phase_invert: bool = False",
+                  "- _effective_gain: float = 1.0",
+                  "- _dc_filter: DcBlockerFilter",
+                  "- _out_buf: ndarray[f32]"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              },
+              {
+                "id": "virt_output",
+                "name": "VirtualOutputNode",
+                "stereotype": "service",
+                "module": "src/dsp/io_nodes.py",
+                "srp": "Post-chain master gain stage (±24 dB) with mandatory hard safety clipping [-1.0, +1.0] and clip sample telemetry.",
+                "rustEquivalent": "struct VirtualOutputNode",
+                "x": 820, "y": 320,
+                "attributes": [
+                  "- _gain_db: float = 0.0",
+                  "- _linear_gain: float = 1.0",
+                  "- _clipped_samples: int = 0",
+                  "- _out_buf: ndarray[f32]"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "mic_input", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "virt_output", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "mic_input", "to": "dc_blocker", "type": "composes", "label": "dcBlock" },
+              { "from": "mic_input", "to": "dsp_primitives", "type": "uses", "label": "dB & validate" },
+              { "from": "virt_output", "to": "dsp_primitives", "type": "uses", "label": "dB & sanitize" },
+              { "from": "mic_input", "to": "io_consts", "type": "uses", "label": "bounds/keys" },
+              { "from": "virt_output", "to": "io_consts", "type": "uses", "label": "bounds/keys" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P3-M09-IO-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Pseudocode</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">1st-Order 5 Hz DC Blocker &amp; Signed Gain Conditioning</h1>
+          <p class="view-lead">Zero-allocation sample conditioning computed into pre-allocated <code>float32</code> buffers with <code>float64</code> DC-blocker IIR state.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node accent">1. Sanitize NaN/Inf</span><span class="step-arrow">→</span>
+            <span class="step-node">2. 5 Hz DC Blocker (f64 zi)</span><span class="step-arrow">→</span>
+            <span class="step-node">3. Signed Gain (trim × ±1)</span><span class="step-arrow">→</span>
+            <span class="step-node ok">4. Safety Clip &amp; Telemetry</span>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">1st-Order DC Blocker (Smith Formulation)</div>
+              R = exp(-2π · f_c / f_s) ≈ 0.9993455  (f_c = 5 Hz, f_s = 48 kHz)<br />
+              K = (1 + R) / 2   (exact unity gain at Nyquist, 0.0 at DC, -3.01 dB at 5 Hz)<br />
+              H(z) = K · (1 - z⁻¹) / (1 - R · z⁻¹)
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Signed Input Trim &amp; Output Safety Guard</div>
+              g_eff = (-1.0 if phaseInvert else +1.0) · 10^(trim_dB / 20.0)<br />
+              y_out[n] = clip(x[n] · 10^(gain_dB / 20.0), -1.0, +1.0)<br />
+              clipped_samples += count(|x[n] · g| &gt; 1.0)
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">MicInputNode._process_core() &amp; VirtualOutputNode._process_core()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD MicInputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = audio_buffer.shape[0]
+    IF n == 0: RETURN audio_buffer
+    CALL self._ensure_scratch(n)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._scratch)
+    IF self._dc_block:
+        CALL self._dc_filter.process_into(self._scratch[:n], self._out_buf[:n])
+    ELSE:
+        self._out_buf[:n] = self._scratch[:n]
+    IF self._effective_gain != 1.0:
+        self._out_buf[:n] *= self._effective_gain
+    CALL self._telemetry.set_custom_metric("trim_db", self._trim_db)
+    CALL self._telemetry.set_custom_metric("dc_block", self._dc_block)
+    CALL self._telemetry.set_custom_metric("phase_invert", self._phase_invert)
+    RETURN self._out_buf[:n]
+
+METHOD VirtualOutputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = audio_buffer.shape[0]
+    IF n == 0: RETURN audio_buffer
+    CALL self._ensure_scratch(n)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._out_buf[:n])
+    IF self._linear_gain != 1.0:
+        self._out_buf[:n] *= self._linear_gain
+    block_clips = count(|self._out_buf[:n]| &gt; 1.0)
+    self._clipped_samples += block_clips
+    CALL np.clip(self._out_buf[:n], -1.0, 1.0, out=self._out_buf[:n])
+    CALL self._telemetry.set_custom_metric("gain_db", self._gain_db)
+    CALL self._telemetry.set_custom_metric("clipped_samples", float(self._clipped_samples))
+    CALL self._telemetry.set_custom_metric("is_clipping", block_clips &gt; 0)
+    RETURN self._out_buf[:n]</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P3-M09-IO-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Constants, Keys &amp; Presets</span></div>
+          <h1 class="view-title"><code>IoNodeConstants</code>, Parameter Keys &amp; Telemetry</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Identifier</th><th>Default / Value</th><th>Bounds / Valid Values</th><th>Owner &amp; Purpose</th></tr></thead>
+              <tbody>
+                <tr><td><code>trim</code> (<code>input</code>)</td><td><code>0.0 dB</code></td><td><code>[-24.0, +24.0] dB</code></td><td><code>MicInputNode</code> digital preamp gain trim.</td></tr>
+                <tr><td><code>dcBlock</code> (<code>input</code>)</td><td><code>True</code></td><td><code>bool</code></td><td>Enables 5 Hz 1st-order DC offset removal filter.</td></tr>
+                <tr><td><code>phaseInvert</code> (<code>input</code>)</td><td><code>False</code></td><td><code>bool</code></td><td>Applies 180° polarity inversion (<code>× -1.0</code>).</td></tr>
+                <tr><td><code>dev</code> (<code>input</code>)</td><td><code>"Shure MV7"</code></td><td><code>str</code> (metadata)</td><td>Preserved safely by <code>hydrate_runtime()</code> without DSP error.</td></tr>
+                <tr><td><code>gain</code> (<code>output</code>)</td><td><code>0.0 dB</code></td><td><code>[-24.0, +24.0] dB</code></td><td><code>VirtualOutputNode</code> master output trim before safety clip.</td></tr>
+                <tr><td><code>dest</code> (<code>output</code>)</td><td><code>"VB-Cable In"</code></td><td><code>str</code> (metadata)</td><td>Destination sink label stored without mutating DSP audio.</td></tr>
+                <tr><td><code>DC_BLOCK_CUTOFF_HZ</code></td><td><code>5.0 Hz</code></td><td>Positive Hz</td><td>Sub-audible pole frequency removing ADC DC bias.</td></tr>
+                <tr><td><code>SAFETY_CLIP_MIN / MAX</code></td><td><code>-1.0 / +1.0</code></td><td><code>float32</code></td><td>Hard brickwall safety guard on final Virtual Output.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>IoPresetCatalog:</strong> <code>input.close</code> (<code>trim: 0.0</code>), <code>input.far</code> (<code>trim: +5.0</code>), <code>output.standard</code> (<code>gain: 0.0</code>), <code>output.boost</code> (<code>gain: +2.0</code>).
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P3-M09-IO-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions &amp; Rust Parity</span></div><h1 class="view-title">Float64 DC State &amp; Reusable Primitives</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Float64 State for High-Q / Low-Cutoff IIR</h3>
+            <p style="margin:0;">At <code>5 Hz / 48 kHz</code>, pole radius <code>R ≈ 0.9993455</code> loses significant mantissa precision in 32-bit float, causing DC limit cycles. Keeping <code>_b</code>, <code>_a</code>, and <code>_zi</code> in <code>float64</code> while casting only the output view to <code>float32</code> gives zero drift and maps directly to Rust <code>f64</code> filter state.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Shared <code>src/dsp/primitives.py</code> &amp; Safe Re-Hydration</h3>
+            <p style="margin:0;">Extracting <code>DcBlockerFilter</code>, <code>BiquadSosCascade</code>, <code>CircularDelayLine</code>, <code>DspUnitConverter</code>, and <code>DspValueValidator</code> eliminates duplicate math across Phases 3 and 4. Overriding <code>clear_parameters()</code> resets cached DSP fields to factory defaults before <code>SettingsRuntimeHydrator</code> applies saved JSON.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P3-M09-IO-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_io_nodes.py &amp; test_primitives.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M09 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Digital Trim Accuracy:</strong> <code>+6.0206 dB</code> scales sine peak by <code>2.0× (±1e-4)</code>; <code>-6.0206 dB</code> scales by <code>0.5×</code>.</li>
+            <li><strong>DC Offset Removal:</strong> Steady <code>+0.4</code> DC bias summed with a <code>1 kHz</code> sine converges to <code>|mean| &lt; 0.003</code> (<code>&lt;-50 dB</code>) while preserving <code>1 kHz</code> within <code>±0.05 dB</code>; setting <code>dcBlock=False</code> passes DC untouched.</li>
+            <li><strong>180° Phase Inversion &amp; Bypass:</strong> <code>phaseInvert=True</code> yields exact <code>y == -x</code>; <code>set_enabled(False)</code> returns unmodified buffer.</li>
+            <li><strong>Safety Clip &amp; Validator Guards:</strong> <code>3.0×</code> hot input clips strictly within <code>[-1.0, +1.0]</code> with <code>is_clipping == True</code>; <code>NaN</code>/<code>Inf</code> inputs scrub to finite zero; passing <code>bool</code> or out-of-range strings returns <code>StatusCode.INVALID_PARAMETER</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: M10 / TASK 10-001 — HIGH-PASS FILTER NODE               -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m10-highpass" data-code="M10 · 10-001" data-label="High-Pass Filter" data-icon="wave" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P3-M10-HPF-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 10 · Task 10-001</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Butterworth High-Pass Filter Node (<code>hpf</code>)</h1>
+          <p class="view-lead">
+            Eliminates sub-audible desk bumps, HVAC rumble, and vocal plosive wind pops in <code>src/dsp/highpass.py</code> across all 4 mockup slope orders (<code>6</code>, <code>12</code>, <code>18</code>, <code>24 dB/oct</code>), cutoff <code>20–300 Hz</code>, and tunable Q resonance <code>0.5–2.0</code>.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">highpass.py</div><div class="kpi-sub">src/dsp/highpass.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Cutoff &amp; Q</div><div class="kpi-val" style="color:var(--cyan);">20–300 Hz</div><div class="kpi-sub">Default 85 Hz · Q 0.7071</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Slope Orders</div><div class="kpi-val" style="color:var(--emerald);">6 / 12 / 18 / 24</div><div class="kpi-sub">dB/oct True Butterworth</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Exact -3.01 dB Butterworth Topology</h3>
+              <ul class="airy-list">
+                <li><strong>1st &amp; 2nd Order (6 / 12 dB/oct):</strong> Bilinear 1st-order section and RBJ Cookbook biquad (<code>Q = 0.7071</code> neutral).</li>
+                <li><strong>3rd &amp; 4th Order (18 / 24 dB/oct):</strong> True Butterworth pole-pair factorization (<code>Q₁=0.5412, Q₂=1.3066</code>) so cutoff stays at exact <code>-3.01 dB</code> rather than drooping to <code>-6.02 dB</code>.</li>
+                <li><strong>Click-Free Sweeps:</strong> Adjusting <code>cutoff</code> or <code>qFactor</code> hot-swaps SOS coefficients while preserving continuous <code>zi</code> filter state.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Basic vs. Advanced &amp; Presets</h3>
+              <ul class="airy-list">
+                <li><strong>Basic Mode:</strong> 3 ergonomic buttons — Gentle (<code>65 Hz</code>), Standard (<code>85 Hz</code>), Heavy Bump Cut (<code>110 Hz</code>) with neutral Butterworth Q.</li>
+                <li><strong>Advanced Mode:</strong> Continuous cutoff slider, 4-slope dropdown, resonant Q-factor (<code>0.5–2.0</code>), and analytical <code>|H(f)|</code> response API.</li>
+                <li><strong>Presets:</strong> <code>close</code> (85 Hz, 18 dB/oct), <code>far</code> (65 Hz, 12 dB/oct), <code>heavy_desk</code> (110 Hz, 24 dB/oct).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M10-HPF-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/highpass.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">High-Pass Filter Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "hpf_enums",
+                "name": "HpfSlopeOrder & HpfPresetId",
+                "stereotype": "enum",
+                "module": "src/dsp/highpass.py",
+                "srp": "Validated enumerations for 1st–4th order slopes (6/12/18/24 dB/oct) and HPF presets.",
+                "rustEquivalent": "enum HpfSlopeOrder + enum HpfPresetId",
+                "x": 20, "y": 30,
+                "attributes": [
+                  "ORDER_1 = '6 dB/oct' (1st)",
+                  "ORDER_2 = '12 dB/oct' (2nd)",
+                  "ORDER_3 = '18 dB/oct' (3rd)",
+                  "ORDER_4 = '24 dB/oct' (4th)",
+                  "HpfPresetId: CLOSE, FAR, HEAVY_DESK"
+                ],
+                "methods": [
+                  "+ try_parse(raw: object) -> ServiceResult[HpfSlopeOrder]",
+                  "+ get_order() -> int"
+                ]
+              },
+              {
+                "id": "hpf_consts",
+                "name": "HpfConstants & HpfPresetCatalog",
+                "stereotype": "constants",
+                "module": "src/dsp/highpass.py",
+                "srp": "Encapsulates cutoff/Q bounds, exact Butterworth stage Q factors, parameter keys, and preset definitions.",
+                "rustEquivalent": "mod hpf_constants",
+                "x": 20, "y": 330,
+                "attributes": [
+                  "CUTOFF: 20.0..300.0 Hz (default 85.0)",
+                  "Q_FACTOR: 0.5..2.0 (BW 0.70710678)",
+                  "Q_3RD_STAGE2 = 1.0",
+                  "Q_4TH_STAGE1 = 0.54119610",
+                  "Q_4TH_STAGE2 = 1.30656296"
+                ]
+              },
+              {
+                "id": "hpf_designer",
+                "name": "HighPassCoefficientDesigner",
+                "stereotype": "service",
+                "module": "src/dsp/highpass.py",
+                "srp": "Pure mathematical RBJ/Bilinear filter designer computing float64 SOS matrices and analytical |H(f)| in dB.",
+                "rustEquivalent": "struct HighPassDesigner",
+                "x": 420, "y": 30,
+                "methods": [
+                  "+ build_sos_matrix(cutoff_hz: float, slope: HpfSlopeOrder, q_factor: float, sr: int) -> ndarray",
+                  "+ design_first_order_hpf(fc: float, sr: int) -> ndarray",
+                  "+ design_rbj_biquad_hpf(fc: float, q: float, sr: int) -> ndarray",
+                  "+ evaluate_magnitude_db(sos: ndarray, freqs_hz: ndarray, sr: int) -> ndarray"
+                ]
+              },
+              {
+                "id": "sos_cascade",
+                "name": "BiquadSosCascade",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Pre-allocated float64 second-order-section (SOS) cascade runner executing scipy.signal.sosfilt with continuous zi state.",
+                "rustEquivalent": "struct BiquadCascade<const N: usize>",
+                "x": 420, "y": 320,
+                "attributes": [
+                  "- _sos: ndarray[f64, (max_sec, 6)]",
+                  "- _zi: ndarray[f64, (max_sec, 2)]",
+                  "- _active_sections: int"
+                ],
+                "methods": [
+                  "+ update_coefficients(sos: ndarray, reset_state: bool) -> bool",
+                  "+ process_into(src: ndarray, dst: ndarray) -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "audio_node_base",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
+                "rustEquivalent": "trait AudioNode: Send",
+                "x": 820, "y": 30
+              },
+              {
+                "id": "hpf_node",
+                "name": "HighPassFilterNode",
+                "stereotype": "service",
+                "module": "src/dsp/highpass.py",
+                "srp": "Real-time Butterworth/RBJ High-Pass Filter node managing parameter validation, live SOS updates, and telemetry.",
+                "rustEquivalent": "struct HighPassFilterNode",
+                "x": 820, "y": 270,
+                "attributes": [
+                  "- _cutoff_hz: float = 85.0",
+                  "- _slope: HpfSlopeOrder = ORDER_3",
+                  "- _q_factor: float = 0.70710678",
+                  "- _cascade: BiquadSosCascade",
+                  "- _out_buf: ndarray[f32]"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ apply_preset(preset: HpfPresetId) -> ServiceResult[bool]",
+                  "+ get_magnitude_response_db(freqs_hz: ndarray) -> ndarray",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "hpf_node", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "hpf_node", "to": "sos_cascade", "type": "composes", "label": "float64 SOS" },
+              { "from": "hpf_node", "to": "hpf_designer", "type": "uses", "label": "designs SOS" },
+              { "from": "hpf_node", "to": "hpf_enums", "type": "uses", "label": "slope & preset" },
+              { "from": "hpf_node", "to": "hpf_consts", "type": "uses", "label": "bounds & keys" },
+              { "from": "hpf_designer", "to": "hpf_consts", "type": "uses", "label": "Butterworth Qs" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P3-M10-HPF-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Equations</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">1st–4th Order Butterworth Pole Factorization &amp; RBJ Biquad</h1>
+          <p class="view-lead">Every slope order preserves exact <code>-3.01 dB</code> attenuation at <code>f_c</code> when Q is at neutral Butterworth (<code>1/√2</code>).</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">1st-Order Bilinear (6 dB/oct) &amp; RBJ Biquad (12 dB/oct)</div>
+              1st-order: K = tan(π · f_c / f_s)<br />
+              b = [1/(1+K), -1/(1+K), 0],   a = [1, (K-1)/(1+K), 0]<br />
+              RBJ 2nd-order: ω₀ = 2π·f_c/f_s,  α = sin(ω₀)/(2·Q)<br />
+              b = [(1+cos ω₀)/2, -(1+cos ω₀), (1+cos ω₀)/2] / (1+α)<br />
+              a = [1, -2·cos(ω₀)/(1+α), (1-α)/(1+α)]
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">3rd &amp; 4th Order Butterworth Cascades (18 / 24 dB/oct)</div>
+              Let q_scale = Q_user / (1 / √2)  (= 1.0 in neutral Butterworth)<br />
+              18 dB/oct (2 SOS): [1st-order @ f_c] ⊕ [2nd-order @ f_c, Q = 1.0 · q_scale]<br />
+              24 dB/oct (2 SOS): [2nd-order @ f_c, Q₁ = 0.54119610] ⊕<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[2nd-order @ f_c, Q₂ = 1.30656296 · q_scale]
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">HighPassCoefficientDesigner.build_sos_matrix() &amp; HighPassFilterNode._process_core()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD build_sos_matrix(cutoff_hz: float, slope: HpfSlopeOrder, q_factor: float, sr: int) -&gt; ndarray:
+    fc = clamp(cutoff_hz, 20.0, min(300.0, 0.45 * sr))
+    q_eff = q_factor IF mode == ADVANCED ELSE HpfConstants.BUTTERWORTH_Q
+    q_scale = q_eff / HpfConstants.BUTTERWORTH_Q
+
+    IF slope == ORDER_1:      // 6 dB/oct (1 section)
+        RETURN [design_first_order_hpf(fc, sr)]
+    ELIF slope == ORDER_2:    // 12 dB/oct (1 section)
+        RETURN [design_rbj_biquad_hpf(fc, q_eff, sr)]
+    ELIF slope == ORDER_3:    // 18 dB/oct (2 sections)
+        s1 = design_first_order_hpf(fc, sr)
+        s2 = design_rbj_biquad_hpf(fc, 1.0 * q_scale, sr)
+        RETURN vstack(s1, s2)
+    ELSE:                     // 24 dB/oct (2 sections)
+        s1 = design_rbj_biquad_hpf(fc, HpfConstants.Q_4TH_STAGE1, sr)
+        s2 = design_rbj_biquad_hpf(fc, HpfConstants.Q_4TH_STAGE2 * q_scale, sr)
+        RETURN vstack(s1, s2)
+
+METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = audio_buffer.shape[0]
+    IF n == 0: RETURN audio_buffer
+    CALL self._ensure_scratch(n)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._scratch[:n])
+    CALL self._cascade.process_into(self._scratch[:n], self._out_buf[:n])
+    CALL self._telemetry.set_custom_metric("cutoff_hz", self._cutoff_hz)
+    CALL self._telemetry.set_custom_metric("slope", self._slope.value)
+    CALL self._telemetry.set_custom_metric("q_factor", self._q_factor)
+    RETURN self._out_buf[:n]</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P3-M10-HPF-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Enums, Constants &amp; Presets</span></div>
+          <h1 class="view-title">HPF Parameter Contracts &amp; Butterworth Pole Constants</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Identifier</th><th>Default / Value</th><th>Bounds / Mapping</th><th>Description</th></tr></thead>
+              <tbody>
+                <tr><td><code>cutoff</code></td><td><code>85.0 Hz</code></td><td><code>[20.0, 300.0] Hz</code></td><td>High-pass -3 dB corner frequency (matches <code>schema.py</code>).</td></tr>
+                <tr><td><code>slope</code></td><td><code>"18 dB/oct"</code></td><td><code>6 / 12 / 18 / 24 dB/oct</code></td><td>Accepts UI strings or integer orders <code>1..4</code>.</td></tr>
+                <tr><td><code>qFactor</code></td><td><code>0.707</code></td><td><code>[0.5, 2.0]</code></td><td>Resonance factor applied in Advanced mode (fixed Butterworth in Basic).</td></tr>
+                <tr><td><code>BUTTERWORTH_Q</code></td><td><code>0.70710678</code></td><td><code>1 / √2</code></td><td>Maximally flat passband damping factor.</td></tr>
+                <tr><td><code>Q_4TH_STAGE1 / 2</code></td><td><code>0.5411961 / 1.3065630</code></td><td><code>1 / (2·cos(π/8, 3π/8))</code></td><td>Exact 4th-order Butterworth pole-pair Q factors.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>HpfPresetCatalog:</strong> <code>close</code> → <code>{cutoff: 85, slope: "18 dB/oct"}</code> · <code>far</code> → <code>{cutoff: 65, slope: "12 dB/oct"}</code> · <code>heavy_desk</code> → <code>{cutoff: 110, slope: "24 dB/oct"}</code>.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P3-M10-HPF-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Why True Butterworth Factorization + <code>float64</code> SOS</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>True Butterworth vs. Naive Q=0.707 Cascade</h3>
+            <p style="margin:0;">Cascading two identical <code>Q = 0.707</code> 2nd-order sections produces a Linkwitz-Riley filter at <code>-6.02 dB</code> at <code>f_c</code>. Factoring exact Butterworth pole pairs (<code>Q₁ = 0.5412</code>, <code>Q₂ = 1.3066</code>) keeps <code>f_c</code> strictly at <code>-3.01 dB</code> across all slopes.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Zero-Reset Frequency Sweeps</h3>
+            <p style="margin:0;">Because <code>BiquadSosCascade</code> retains continuous <code>zi</code> state when <code>cutoff</code> or <code>qFactor</code> changes within the same order, sweeping the slider live during Solo Audition never injects pops or zipper resets.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P3-M10-HPF-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_highpass.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M10 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>-3 dB Cutoff Accuracy:</strong> Sine waves at <code>f_c = 85 Hz</code> measure <code>-3.01 dB ±0.15 dB</code> for ALL 4 slopes (<code>6, 12, 18, 24 dB/oct</code>).</li>
+            <li><strong>Octave-Below Attenuation:</strong> Sine waves at <code>f_c / 2</code> measure <code>-7.0 / -12.3 / -18.1 / -24.1 dB (±0.3 dB)</code> respectively; passband at <code>10 × f_c</code> stays within <code>±0.1 dB</code>.</li>
+            <li><strong>Worst-Case Numerical Stability:</strong> Impulse test at <code>20 Hz, 24 dB/oct, Q = 2.0</code> decays smoothly to <code>&lt; 1e-5</code> with zero <code>NaN</code>/<code>Inf</code>.</li>
+            <li><strong>Chunk Continuity &amp; Presets:</strong> 128-sample chunked sweep matches continuous processing; <code>close / far / heavy_desk</code> apply exact expected parameters.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: M11 / TASK 11-001 — NOISE GATE NODE                     -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-gate" data-code="M11 · 11-001" data-label="5-State Noise Gate" data-icon="sliders" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P3-M11-GATE-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 11 · Task 11-001</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Basic &amp; Advanced 5-State Hysteresis Noise Gate (<code>gate</code>)</h1>
+          <p class="view-lead">
+            Silences mechanical keyboards, PC fans, and breathing between phrases in <code>src/dsp/gate.py</code> using a sample-accurate 5-state finite state machine (<code>CLOSED</code>, <code>ATTACK</code>, <code>OPEN</code>, <code>HOLD</code>, <code>RELEASE</code>) with dual-threshold hysteresis and RMS/Peak detection.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">gate.py</div><div class="kpi-sub">src/dsp/gate.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">State Machine</div><div class="kpi-val" style="color:var(--purple);">5 States</div><div class="kpi-sub">Anti-chatter hysteresis</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Floor Range</div><div class="kpi-val" style="color:var(--emerald);">-96..0 dB</div><div class="kpi-sub">Bit-exact mute @ -96 dB</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-purple">
+              <h3>Anti-Chatter Hysteresis &amp; Ballistics</h3>
+              <ul class="airy-list">
+                <li><strong>Dual Thresholds:</strong> Opens when level crosses <code>thresh</code> (default <code>-42 dB</code>); begins hold only after dropping below <code>closeThresh</code> (default <code>-48 dB</code>).</li>
+                <li><strong>Exact Hold Timer:</strong> Counts <code>round(hold_ms × f_s / 1000)</code> samples in <code>HOLD</code> before entering <code>RELEASE</code>; speech return jumps cleanly back to <code>OPEN</code>.</li>
+                <li><strong>Smooth Re-Trigger:</strong> If speech returns mid-<code>RELEASE</code>, <code>ATTACK</code> ramps smoothly from the current gain <code>g[n-1]</code> with zero clicks.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>Basic vs. Advanced Modes &amp; Telemetry</h3>
+              <ul class="airy-list">
+                <li><strong>Basic Mode:</strong> Exposes Threshold (<code>-54..-30 dB</code>) and Muting Style (<code>-80 dB</code> silence vs. <code>-55 dB</code> room tone) while enforcing safe <code>3 dB</code> auto-hysteresis.</li>
+                <li><strong>Advanced Mode:</strong> Independent <code>thresh</code>, <code>closeThresh</code>, <code>attack</code> (0.5–50 ms), <code>hold</code> (0–500 ms), <code>release</code> (10–1000 ms), <code>floor</code> (-96..0 dB), and <code>detectMode</code> (<code>RMS</code>/<code>Peak</code>).</li>
+                <li><strong>Live Telemetry:</strong> Publishes <code>gate_state</code>, <code>input_env_dbfs</code>, <code>gain_reduction_db</code>, and <code>is_open</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M11-GATE-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/gate.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Noise Gate Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "gate_enums",
+                "name": "GateState & GateDetectMode",
+                "stereotype": "enum",
+                "module": "src/dsp/gate.py",
+                "srp": "5-state hysteresis FSM enum (CLOSED, ATTACK, OPEN, HOLD, RELEASE) and level detector mode (RMS, PEAK).",
+                "rustEquivalent": "enum GateState + enum GateDetectMode",
+                "x": 20, "y": 30,
+                "attributes": [
+                  "GateState: CLOSED, ATTACK, OPEN, HOLD, RELEASE",
+                  "GateDetectMode: RMS='RMS', PEAK='Peak'"
+                ]
+              },
+              {
+                "id": "gate_consts",
+                "name": "GateConstants, Keys & Presets",
+                "stereotype": "constants",
+                "module": "src/dsp/gate.py",
+                "srp": "Encapsulates dB/ms bounds, 5 ms RMS integration constant, 3 dB Basic hysteresis, telemetry keys, and 5 presets.",
+                "rustEquivalent": "mod gate_constants",
+                "x": 20, "y": 290,
+                "attributes": [
+                  "THRESH: -80..0 dB | ATTACK: 0.5..50 ms",
+                  "HOLD: 0..500 ms | RELEASE: 10..1000 ms",
+                  "FLOOR: -96..0 dB | RMS_WIN_MS = 5.0",
+                  "BASIC_HYSTERESIS_DB = 3.0",
+                  "5 Presets: close_quiet..far_noisy"
+                ]
+              },
+              {
+                "id": "level_detector",
+                "name": "GateLevelDetector",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Computes per-sample Peak |x[n]| or 5 ms exponential RMS power converted to clamped dBFS into pre-allocated scratch.",
+                "rustEquivalent": "struct GateLevelDetector",
+                "x": 420, "y": 30,
+                "attributes": [
+                  "- _mode: GateDetectMode = RMS",
+                  "- _rms_alpha: float",
+                  "- _rms_power: float = 0.0"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int, mode: GateDetectMode) -> bool",
+                  "+ detect_dbfs_into(samples: ndarray, out_db: ndarray) -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "gate_fsm",
+                "name": "NoiseGateStateMachine",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Executes sample-accurate 5-state hysteresis FSM, exact sample hold countdown, and exponential attack/release gain smoothing.",
+                "rustEquivalent": "struct NoiseGateFsm",
+                "x": 420, "y": 310,
+                "attributes": [
+                  "- _state: GateState = CLOSED",
+                  "- _gain: float",
+                  "- _hold_remaining: int = 0",
+                  "- _attack_alpha / _release_alpha: float",
+                  "- _floor_linear: float"
+                ],
+                "methods": [
+                  "+ configure_ballistics(sr: int, att_ms: float, hold_ms: float, rel_ms: float, floor_db: float) -> bool",
+                  "+ compute_gain_envelope(env_db: ndarray, open_db: float, close_db: float, out_gain: ndarray) -> GateState",
+                  "+ get_state() -> GateState",
+                  "+ get_current_gain() -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "audio_node_base",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
+                "rustEquivalent": "trait AudioNode: Send",
+                "x": 820, "y": 30
+              },
+              {
+                "id": "gate_node",
+                "name": "NoiseGateNode",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Orchestrates level detection, Basic/Advanced hysteresis, FSM gain application, and real-time gate telemetry.",
+                "rustEquivalent": "struct NoiseGateNode",
+                "x": 820, "y": 270,
+                "attributes": [
+                  "- _detector: GateLevelDetector",
+                  "- _fsm: NoiseGateStateMachine",
+                  "- _thresh_db: float = -42.0",
+                  "- _close_thresh_db: float = -48.0",
+                  "- _attack_ms: float = 2.0 | _hold_ms: float = 60.0",
+                  "- _release_ms: float = 120.0 | _floor_db: float = -80.0",
+                  "- _env_buf / _gain_buf / _out_buf: ndarray[f32]"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ set_config_mode(mode: NodeConfigMode) -> bool",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "gate_node", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "gate_node", "to": "level_detector", "type": "composes", "label": "envelope" },
+              { "from": "gate_node", "to": "gate_fsm", "type": "composes", "label": "5-state FSM" },
+              { "from": "gate_fsm", "to": "gate_enums", "type": "uses", "label": "GateState" },
+              { "from": "level_detector", "to": "gate_enums", "type": "uses", "label": "DetectMode" },
+              { "from": "gate_node", "to": "gate_consts", "type": "uses", "label": "bounds & keys" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P3-M11-GATE-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; State Machine</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">5-State Hysteresis FSM &amp; Attack / Release Ballistics</h1>
+          <p class="view-lead">Enforces strict <code>T_close_eff &lt;= T_open</code> hysteresis and smooth re-triggering across all state transitions.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">CLOSED</span><span class="step-arrow">→</span>
+            <span class="step-node accent">ATTACK (x ≥ T_open)</span><span class="step-arrow">→</span>
+            <span class="step-node ok">OPEN (g ≥ 0.999)</span><span class="step-arrow">→</span>
+            <span class="step-node warn">HOLD (x &lt; T_close)</span><span class="step-arrow">→</span>
+            <span class="step-node err">RELEASE (hold == 0)</span>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Peak &amp; 5 ms RMS Envelope Detection</div>
+              Peak: x_dB[n] = 20·log10(|x[n]| + 10⁻⁷)<br />
+              RMS:  P[n] = α_rms·P[n-1] + (1 - α_rms)·x[n]²<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x_dB[n] = 10·log10(P[n] + 10⁻¹⁴),  α_rms = exp(-1/(f_s·0.005))
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Exponential Gain Smoothing &amp; Hysteresis Guard</div>
+              Attack:  g[n] = α_att·g[n-1] + (1 - α_att)·1.0<br />
+              Release: g[n] = α_rel·g[n-1] + (1 - α_rel)·g_floor<br />
+              T_close_eff = max(-80, T_open - 3.0) [Basic] | min(T_open, closeThresh) [Adv]
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">NoiseGateStateMachine.compute_gain_envelope()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD compute_gain_envelope(env_db: ndarray, open_db: float, close_db: float, out_gain: ndarray) -&gt; GateState:
+    close_eff = min(open_db, close_db)
+    FOR i IN 0 .. len(env_db) - 1:
+        lvl = env_db[i]
+        IF self._state == CLOSED:
+            IF lvl &gt;= open_db:
+                self._state = ATTACK
+            ELSE:
+                self._gain = self._floor_linear
+        IF self._state == ATTACK:
+            self._gain = self._att_alpha * self._gain + (1.0 - self._att_alpha) * 1.0
+            IF self._gain &gt;= 0.999:
+                self._gain = 1.0
+                self._state = OPEN
+        ELIF self._state == OPEN:
+            self._gain = 1.0
+            IF lvl &lt; close_eff:
+                IF self._hold_samples &gt; 0:
+                    self._hold_remaining = self._hold_samples
+                    self._state = HOLD
+                ELSE:
+                    self._state = RELEASE
+        ELIF self._state == HOLD:
+            self._gain = 1.0
+            IF lvl &gt;= open_db:
+                self._state = OPEN
+            ELSE:
+                self._hold_remaining -= 1
+                IF self._hold_remaining &lt;= 0:
+                    self._state = RELEASE
+        ELIF self._state == RELEASE:
+            IF lvl &gt;= open_db:
+                self._state = ATTACK
+            ELSE:
+                self._gain = self._rel_alpha * self._gain + (1.0 - self._rel_alpha) * self._floor_linear
+                IF abs(self._gain - self._floor_linear) &lt;= 1e-5:
+                    self._gain = self._floor_linear
+                    self._state = CLOSED
+        out_gain[i] = self._gain
+    RETURN self._state</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P3-M11-GATE-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Parameters, Enums &amp; Telemetry</span></div>
+          <h1 class="view-title"><code>NoiseGateNode</code> Contracts &amp; Presets</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Parameter</th><th>Default</th><th>Range</th><th>Basic vs. Advanced Role</th></tr></thead>
+              <tbody>
+                <tr><td><code>thresh</code></td><td><code>-42.0 dBFS</code></td><td><code>[-80.0, 0.0]</code></td><td>Open threshold (Basic slider uses <code>-54..-30</code>).</td></tr>
+                <tr><td><code>closeThresh</code></td><td><code>-48.0 dBFS</code></td><td><code>[-80.0, 0.0]</code></td><td>Advanced hysteresis close level (Basic auto-sets <code>thresh - 3 dB</code>).</td></tr>
+                <tr><td><code>attack</code></td><td><code>2.0 ms</code></td><td><code>[0.5, 50.0] ms</code></td><td>Fade-in time preventing clipped initial consonants.</td></tr>
+                <tr><td><code>hold</code></td><td><code>60 ms</code></td><td><code>[0, 500] ms</code></td><td>Hangover wait time before release begins.</td></tr>
+                <tr><td><code>release</code></td><td><code>120 ms</code></td><td><code>[10, 1000] ms</code></td><td>Smooth fade-out time to floor attenuation.</td></tr>
+                <tr><td><code>floor</code></td><td><code>-80 dB</code></td><td><code>[-96, 0] dB</code></td><td>Attenuation depth when closed (<code>-96 dB</code> = <code>0.0</code> linear mute).</td></tr>
+                <tr><td><code>detectMode</code></td><td><code>"RMS"</code></td><td><code>"RMS" | "Peak"</code></td><td>5 ms RMS speech energy vs. instantaneous peak detection.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>Telemetry Keys (<code>custom_metrics</code>):</strong> <code>gate_state</code> (<code>CLOSED..RELEASE</code>), <code>input_env_dbfs</code>, <code>gain_linear</code>, <code>gain_reduction_db</code>, <code>open_thresh_db</code>, <code>close_thresh_db</code>, <code>is_open</code>.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P3-M11-GATE-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Anti-Chatter Invariants &amp; Bit-Exact Mute</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-purple">
+            <h3>Clamped Hysteresis &amp; Auto-Margin</h3>
+            <p style="margin:0;">If a user drags <code>closeThresh</code> higher than <code>thresh</code> in Advanced mode, clamping <code>close_eff = min(open_db, close_db)</code> guarantees the gate never chatters infinitely. In Basic mode, an automatic <code>3.0 dB</code> hysteresis gap keeps trailing syllables smooth.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Snap-to-Zero at -96 dB &amp; Fast Re-Trigger</h3>
+            <p style="margin:0;">When <code>floor &lt;= -96.0 dB</code>, <code>_floor_linear</code> snaps to exact <code>0.0</code> for true digital silence. Re-triggering from <code>RELEASE</code> transitions directly into <code>ATTACK</code> from the live gain coefficient so rapid syllables never click.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P3-M11-GATE-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_gate.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M11 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Silence Attenuation:</strong> <code>-70 dBFS</code> noise with <code>thresh=-42, floor=-80</code> remains <code>CLOSED</code> and attenuates by exact <code>-80 dB (±0.1 dB)</code>; <code>floor=-96</code> outputs exact zeros.</li>
+            <li><strong>Anti-Chatter Hysteresis:</strong> Speech opens gate at <code>-20 dBFS</code>, then oscillates between <code>-46 dBFS</code> and <code>-43 dBFS</code> (inside <code>[-48, -42]</code>) — gate stays strictly <code>OPEN</code> with zero chatter.</li>
+            <li><strong>Exact Hold Sample Duration:</strong> Stepping below <code>closeThresh</code> keeps <code>gain == 1.0</code> for exact <code>N_hold = round(hold_ms × f_s / 1000)</code> samples before transitioning to <code>RELEASE</code>.</li>
+            <li><strong>Ballistics &amp; Performance:</strong> Attack/release constants match exponential equations; Peak vs. RMS detectors behave distinctly; 128-sample block runs in <code>&lt; 500 µs</code> with zero <code>NaN</code>/<code>Inf</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: M12 / TASK 12-001 — COMPRESSOR & UNIFORM VOCAL LEVELER  -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m12-compressor" data-code="M12 · 12-001" data-label="Compressor &amp; Leveler" data-icon="gauge" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P3-M12-COMP-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 12 · Task 12-001</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Dynamic Range Compressor &amp; Uniform Vocal Leveler (<code>comp</code>)</h1>
+          <p class="view-lead">
+            Delivers broadcast vocal consistency in <code>src/dsp/compressor.py</code>: Basic Mode implements the <strong>Uniform Vocal Leveler</strong> ("Boost Whispers &amp; Limit Yells" around a target volume), while Advanced Mode exposes full feed-forward soft-knee compression with sidechain lookahead delay.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">compressor.py</div><div class="kpi-sub">src/dsp/compressor.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Soft Knee</div><div class="kpi-val" style="color:var(--cyan);">C¹ Quadratic</div><div class="kpi-sub">0..20 dB smooth curve</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Lookahead</div><div class="kpi-val" style="color:var(--emerald);">0..5.0 ms</div><div class="kpi-sub">Pre-allocated ring delay</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-amber">
+              <h3>Basic Mode: Uniform Vocal Leveler</h3>
+              <ul class="airy-list">
+                <li><strong>Boost Whispers (<code>0..12 dB</code>):</strong> Noise-safe upward expansion lifts quiet speech between <code>-50 dBFS</code> and <code>T_eff</code> while tapering cleanly to <code>0 dB</code> below <code>-60 dBFS</code> so dead silence never pumps.</li>
+                <li><strong>Limit Yells (<code>10..100%</code>):</strong> Scales compression ratio (<code>2:1..8:1</code>) and attack speed (<code>25..5 ms</code>) identically to <code>mockup.js</code>'s <code>applyCompSimpleMacros()</code>.</li>
+                <li><strong>Target Output Volume (<code>-12..+6 dB</code>):</strong> Centers normalized speech around Discord / Broadcast loudness targets.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Advanced Mode: Feed-Forward Soft-Knee</h3>
+              <ul class="airy-list">
+                <li><strong>Independent Controls:</strong> Threshold (<code>-60..0</code>), Ratio (<code>1..20</code>), Knee (<code>0..20 dB</code>), Attack (<code>1..100 ms</code>), Release (<code>20..1000 ms</code>), Lookahead (<code>0..5 ms</code>), and Makeup (<code>0..30 dB</code>).</li>
+                <li><strong>Sidechain Lookahead:</strong> Detects peaks on the un-delayed signal while applying smoothed gain to the <code>CircularDelayLine</code> output.</li>
+                <li><strong>Transfer Curve API:</strong> Exposes sampled <code>(input_dB, output_dB)</code> curve and live GR/whisper telemetry.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M12-COMP-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/compressor.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Compressor &amp; Vocal Leveler Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "comp_consts",
+                "name": "CompressorConstants & Presets",
+                "stereotype": "constants",
+                "module": "src/dsp/compressor.py",
+                "srp": "Encapsulates all 10 parameter bounds, noise-safe whisper expansion bounds (-60..-50 dBFS), telemetry keys, and 6 presets.",
+                "rustEquivalent": "mod comp_constants",
+                "x": 20, "y": 30,
+                "attributes": [
+                  "THRESH: -60..0 | RATIO: 1..20 | KNEE: 0..20",
+                  "ATT: 1..100 ms | REL: 20..1000 ms | LA: 0..5 ms",
+                  "MAKEUP: 0..30 dB | WB: 0..12 | YT: 0..100%",
+                  "WHISPER_NOISE_CUT_DB = -60.0 | FLOOR = -50.0",
+                  "6 Presets: uniform, whispers, yells, balanced, broadcast, gentle"
+                ]
+              },
+              {
+                "id": "macro_mapper",
+                "name": "CompressorMacroMapper & Profile",
+                "stereotype": "dto",
+                "module": "src/dsp/compressor.py",
+                "srp": "Maps Basic-mode macros (whisperBoost, yellTame, targetVol) into an EffectiveCompressorProfile matching mockup.js.",
+                "rustEquivalent": "struct EffectiveCompressorProfile",
+                "x": 20, "y": 330,
+                "attributes": [
+                  "thresh_db: float | ratio: float | attack_ms: float",
+                  "makeup_db: float | max_whisper_boost_db: float"
+                ],
+                "methods": [
+                  "+ resolve_basic_profile(wb: float, yt: float, tv: float) -> EffectiveCompressorProfile"
+                ]
+              },
+              {
+                "id": "gain_computer",
+                "name": "SoftKneeGainComputer",
+                "stereotype": "service",
+                "module": "src/dsp/compressor.py",
+                "srp": "Pure mathematical evaluator for C¹ quadratic soft-knee compression, hard-knee fallback, bounded whisper lift, and 2D curve sampling.",
+                "rustEquivalent": "struct SoftKneeGainComputer",
+                "x": 420, "y": 30,
+                "methods": [
+                  "+ compute_static_output_db(x_db: float, thresh: float, ratio: float, knee: float) -> float",
+                  "+ compute_downward_gr_db(x_db: float, thresh: float, ratio: float, knee: float) -> float",
+                  "+ compute_whisper_boost_db(x_db: float, max_boost_db: float, thresh: float) -> float",
+                  "+ sample_transfer_curve(thresh: float, ratio: float, knee: float, makeup: float) -> list[tuple[float, float]]"
+                ]
+              },
+              {
+                "id": "delay_line",
+                "name": "CircularDelayLine",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Pre-allocated float32 ring delay line (up to 5 ms @ 192 kHz = 960 smp) shared by Compressor and Peak Limiter.",
+                "rustEquivalent": "struct CircularDelayLine",
+                "x": 420, "y": 320,
+                "attributes": [
+                  "- _buf: ndarray[f32]",
+                  "- _write_idx: int",
+                  "- _delay_samples: int"
+                ],
+                "methods": [
+                  "+ set_delay_samples(delay: int) -> bool",
+                  "+ process_into(src: ndarray, dst: ndarray) -> int",
+                  "+ get_delay_samples() -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "audio_node_base",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
+                "rustEquivalent": "trait AudioNode: Send",
+                "x": 820, "y": 30
+              },
+              {
+                "id": "comp_node",
+                "name": "CompressorNode",
+                "stereotype": "service",
+                "module": "src/dsp/compressor.py",
+                "srp": "Feed-forward Soft-Knee Compressor & Uniform Vocal Leveler with sidechain lookahead and asymmetric ballistics.",
+                "rustEquivalent": "struct CompressorNode",
+                "x": 820, "y": 270,
+                "attributes": [
+                  "- _gain_computer: SoftKneeGainComputer",
+                  "- _delay_line: CircularDelayLine",
+                  "- _gr_smooth_db: float = 0.0",
+                  "- _whisper_smooth_db: float = 0.0",
+                  "- _thresh_db / _ratio / _knee_db / _attack_ms / _release_ms / _lookahead_ms / _makeup_db",
+                  "- _whisper_boost_db / _yell_tame_pct / _target_vol_db",
+                  "- _delayed_buf / _gain_db_buf / _out_buf: ndarray[f32]"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ get_transfer_curve() -> list[tuple[float, float]]",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "comp_node", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "comp_node", "to": "gain_computer", "type": "composes", "label": "soft-knee math" },
+              { "from": "comp_node", "to": "delay_line", "type": "composes", "label": "lookahead" },
+              { "from": "comp_node", "to": "macro_mapper", "type": "uses", "label": "Basic macros" },
+              { "from": "comp_node", "to": "comp_consts", "type": "uses", "label": "bounds & keys" },
+              { "from": "macro_mapper", "to": "comp_consts", "type": "uses", "label": "macro weights" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P3-M12-COMP-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Equations</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Soft-Knee Curve &amp; Uniform Whisper/Yell Leveling Math</h1>
+          <p class="view-lead">Sidechain level detection runs on the un-delayed input while smoothed gain scales the lookahead-delayed audio path.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Quadratic Soft Knee (C¹ Smooth Derivative)</div>
+              x_dB ≤ T - W/2:     y = x_dB   (GR = 0)<br />
+              |x_dB - T| &lt; W/2:   y = x_dB + ((1/R - 1)·(x_dB - T + W/2)²) / (2W)<br />
+              x_dB ≥ T + W/2:     y = T + (x_dB - T) / R<br />
+              GR_dB[n] = y_static[n] - x_dB[n]  (≤ 0.0 dB)
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Basic Mode Macros &amp; Noise-Safe Whisper Lift</div>
+              T_eff = -15 - (wb/12)·17   |   R_eff = 2.0 + (yt/100)·6.0<br />
+              att_eff = 25 - (yt/100)·20 ms   |   mk_eff = wb·0.55 + (yt/100)·2.5 + tv<br />
+              G_whisper(x_dB) = 0  for x_dB ≤ -60 or x_dB ≥ T_eff;<br />
+              ramped (0.45·wb)·fade·((T_eff - x_dB)/(T_eff + 50)) in (-60, T_eff)
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">CompressorNode._process_core(audio_buffer)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD _process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = audio_buffer.shape[0]
+    IF n == 0: RETURN audio_buffer
+    CALL self._ensure_scratch(n)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._scratch[:n])
+    CALL self._delay_line.process_into(self._scratch[:n], self._delayed_buf[:n])
+
+    profile = self._resolve_active_profile()   // Basic macros OR raw Advanced params
+    FOR i IN 0 .. n - 1:
+        x_db = DspUnitConverter.linear_to_db(abs(self._scratch[i]), -120.0)
+        gr_target = SoftKneeGainComputer.compute_downward_gr_db(x_db, profile.thresh, profile.ratio, self._knee_db)
+        alpha = self._att_alpha IF gr_target &lt; self._gr_smooth_db ELSE self._rel_alpha
+        self._gr_smooth_db = alpha * self._gr_smooth_db + (1.0 - alpha) * gr_target
+
+        wb_target = SoftKneeGainComputer.compute_whisper_boost_db(x_db, profile.max_whisper_db, profile.thresh)
+        wb_alpha = self._wb_att_alpha IF wb_target &gt; self._whisper_smooth_db ELSE self._wb_rel_alpha
+        self._whisper_smooth_db = wb_alpha * self._whisper_smooth_db + (1.0 - wb_alpha) * wb_target
+
+        total_gain_db = self._gr_smooth_db + self._whisper_smooth_db + profile.makeup_db
+        self._out_buf[i] = self._delayed_buf[i] * DspUnitConverter.db_to_linear(total_gain_db)
+
+    CALL self._publish_telemetry(self._scratch[:n], self._out_buf[:n], profile)
+    RETURN self._out_buf[:n]</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P3-M12-COMP-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Parameters, Macros &amp; Presets</span></div>
+          <h1 class="view-title"><code>CompressorNode</code> Parameter &amp; Telemetry Contract</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Parameter</th><th>Default</th><th>Range</th><th>Mode Scope</th></tr></thead>
+              <tbody>
+                <tr><td><code>thresh</code></td><td><code>-20.0 dBFS</code></td><td><code>[-60.0, 0.0]</code></td><td>Advanced direct / Basic derived from <code>whisperBoost</code>.</td></tr>
+                <tr><td><code>ratio</code></td><td><code>3.5 : 1</code></td><td><code>[1.0, 20.0]</code></td><td>Advanced direct / Basic derived from <code>yellTame</code>.</td></tr>
+                <tr><td><code>knee</code></td><td><code>6.0 dB</code></td><td><code>[0.0, 20.0] dB</code></td><td>Quadratic soft-knee width (<code>0</code> = hard knee).</td></tr>
+                <tr><td><code>attack</code> / <code>release</code></td><td><code>12.0 / 100 ms</code></td><td><code>[1..100] / [20..1000] ms</code></td><td>Ballistic time constants for gain reduction smoothing.</td></tr>
+                <tr><td><code>lookahead</code></td><td><code>1.5 ms</code></td><td><code>[0.0, 5.0] ms</code></td><td>Lookahead audio delay (<code>72 smp @ 48 kHz</code>).</td></tr>
+                <tr><td><code>makeup</code></td><td><code>4.0 dB</code></td><td><code>[0.0, 30.0] dB</code></td><td>Advanced post-compression makeup gain.</td></tr>
+                <tr><td><code>whisperBoost</code></td><td><code>6.0 dB</code></td><td><code>[0.0, 12.0] dB</code></td><td>Basic upward quiet-speech lift.</td></tr>
+                <tr><td><code>yellTame</code> / <code>targetVol</code></td><td><code>50% / 0.0 dB</code></td><td><code>[0..100%] / [-12..+6 dB]</code></td><td>Basic scream clamping &amp; normalized loudness target.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>Telemetry Keys (<code>custom_metrics</code>):</strong> <code>input_dbfs</code>, <code>output_dbfs</code>, <code>gain_reduction_db</code> (≤ 0), <code>whisper_boost_db</code> (≥ 0), <code>effective_thresh_db</code>, <code>effective_ratio</code>, <code>latency_samples</code>.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P3-M12-COMP-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Separating Basic Leveler Macros from Pure Studio Mode</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>Mode-Isolated DSP Profiles</h3>
+            <p style="margin:0;">In <code>BASIC</code> mode, <code>CompressorMacroMapper</code> computes threshold, ratio, attack, makeup, and bounded upward whisper lift cleanly from the 3 user-friendly sliders. In <code>ADVANCED</code> mode, upward whisper expansion turns off (<code>0 dB</code>) so the compressor obeys the exact textbook soft-knee transfer curve.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Silence-Safe -60 → -50 dBFS Window</h3>
+            <p style="margin:0;">Naive upward expansion amplifies room hiss during silence. Tapering <code>G_whisper</code> linearly to <code>0.0</code> between <code>-50 dBFS</code> and <code>-60 dBFS</code> ensures whispered syllables get boosted while silent gaps remain quiet.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P3-M12-COMP-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M12-001 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Static Soft-Knee Accuracy:</strong> Below <code>T - W/2</code> matches 1:1 (<code>±0.05 dB</code>), above <code>T + W/2</code> matches <code>T + (x - T)/R</code>, and numerical derivative across <code>T ± W/2</code> is strictly continuous (<code>C¹</code>); <code>knee=0</code> handles hard knee without zero-division.</li>
+            <li><strong>Whisper Boost &amp; Silence Guard:</strong> In Basic mode, <code>-35 dBFS</code> quiet speech receives positive boost while <code>-75 dBFS</code> silence receives <code>0.0 dB</code> upward lift; <code>-2 dBFS</code> yell burst clamps downward.</li>
+            <li><strong>Lookahead Delay Alignment:</strong> Impulse arrives at exact sample index <code>round(lookahead_ms × f_s / 1000)</code> (<code>72</code> samples at <code>1.5 ms, 48 kHz</code>).</li>
+            <li><strong>Stability &amp; Speed:</strong> Zero <code>NaN</code>/<code>Inf</code> on clipping/silence; 128-sample block completes well under deadline.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 5: M12 / TASK 12-002 — LOOKAHEAD BRICKWALL PEAK LIMITER    -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m12-limiter" data-code="M12 · 12-002" data-label="Peak Limiter" data-icon="shield" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P3-M12-LIM-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 12 · Task 12-002</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Lookahead Brickwall Peak Limiter (<code>limiter</code>)</h1>
+          <p class="view-lead">
+            Guarantees zero digital overshoots on sudden screams, claps, or microphone bumps in <code>src/dsp/limiter.py</code> using an <code>O(1)</code> monotonic lookahead peak deque, 4× Catmull-Rom inter-sample true-peak detection, and Fast/Smooth release recovery.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">limiter.py</div><div class="kpi-sub">src/dsp/limiter.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Ceiling Range</div><div class="kpi-val" style="color:var(--crimson);">-12..0 dBFS</div><div class="kpi-sub">Default -1.0 dBFS</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Window Search</div><div class="kpi-val" style="color:var(--emerald);">O(1) Deque</div><div class="kpi-sub">Zero per-block allocs</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-crimson">
+              <h3>Mathematical Zero-Overshoot Guarantee</h3>
+              <ul class="airy-list">
+                <li><strong>Sliding Lookahead Window:</strong> <code>SlidingWindowMaxDetector</code> tracks the peak over <code>N_la + 1</code> samples in <code>O(1)</code> amortized time so gain reduces <em>before</em> the transient exits the delay line.</li>
+                <li><strong>4× True-Peak Guard:</strong> <code>TruePeakEstimator</code> evaluates Catmull-Rom cubic Hermite points at <code>t ∈ {0.25, 0.50, 0.75}</code> to catch inter-sample overshoots before Opus/DAC conversion.</li>
+                <li><strong>Final Brickwall Clamping Guard:</strong> Applies <code>min(g_env[n], C_lin / |x_del[n]|)</code> so even instantaneous <code>+12 dBFS</code> impulses never exceed <code>ceiling</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Basic &amp; Advanced Modes</h3>
+              <ul class="airy-list">
+                <li><strong>Basic Mode:</strong> Maximum Scream Ceiling (<code>-6.0..0.0 dBFS</code>) + quick chips (<code>-2.5</code>, <code>-1.0</code>, <code>-0.5</code>, <code>0.0</code>) + Reaction Speed (<code>fast</code> 35 ms / 1.5 ms vs. <code>smooth</code> 75 ms / 2.0 ms).</li>
+                <li><strong>Advanced Mode:</strong> Independent <code>ceiling</code> (<code>-12..0 dBFS</code>), <code>release</code> (<code>10..500 ms</code>), <code>lookahead</code> (<code>0.5..5.0 ms</code>), and <code>truePeak</code> toggle.</li>
+                <li><strong>Live Scream Guard Telemetry:</strong> Streams <code>gain_reduction_db</code>, <code>is_limiting</code>, and <code>output_peak_dbfs</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M12-LIM-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/limiter.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Lookahead Peak Limiter Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "lim_enums",
+                "name": "LimiterReactionMode & PresetId",
+                "stereotype": "enum",
+                "module": "src/dsp/limiter.py",
+                "srp": "Reaction speed enum (FAST = 35 ms/1.5 ms, SMOOTH = 75 ms/2.0 ms) and 4 limiter preset IDs.",
+                "rustEquivalent": "enum LimiterReactionMode",
+                "x": 20, "y": 30,
+                "attributes": [
+                  "LimiterReactionMode: FAST='fast', SMOOTH='smooth'",
+                  "LimiterPresetId: GAMER_SCREAM, HEADPHONE_SAFE, BROADCAST_MASTER, LOUD_MAX"
+                ]
+              },
+              {
+                "id": "lim_consts",
+                "name": "LimiterConstants & ParamKeys",
+                "stereotype": "constants",
+                "module": "src/dsp/limiter.py",
+                "srp": "Encapsulates ceiling/release/lookahead bounds, reaction timing presets, telemetry keys, and preset catalog.",
+                "rustEquivalent": "mod limiter_constants",
+                "x": 20, "y": 300,
+                "attributes": [
+                  "CEILING: -12.0..0.0 dBFS (default -1.0)",
+                  "RELEASE: 10.0..500.0 ms (default 40.0)",
+                  "LOOKAHEAD: 0.5..5.0 ms (default 1.5)",
+                  "FAST_REL=35 ms / SMOOTH_REL=75 ms"
+                ]
+              },
+              {
+                "id": "true_peak",
+                "name": "TruePeakEstimator",
+                "stereotype": "service",
+                "module": "src/dsp/limiter.py",
+                "srp": "Zero-allocation 4× Catmull-Rom cubic Hermite inter-sample peak (ISP) estimator detecting overshoots between sample instants.",
+                "rustEquivalent": "struct TruePeakEstimator",
+                "x": 420, "y": 30,
+                "attributes": [
+                  "- _x0: float | _x1: float | _x2: float"
+                ],
+                "methods": [
+                  "+ estimate_sample_peak(sample: float, enabled: bool) -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "max_deque",
+                "name": "SlidingWindowMaxDetector",
+                "stereotype": "service",
+                "module": "src/dsp/limiter.py",
+                "srp": "Pre-allocated O(1) amortized monotonic decreasing ring-deque computing max over N_la + 1 samples.",
+                "rustEquivalent": "struct MonotonicMaxDeque",
+                "x": 420, "y": 270,
+                "attributes": [
+                  "- _dq_idx: ndarray[i64]",
+                  "- _dq_val: ndarray[f32]",
+                  "- _head: int | _tail: int | _step: int",
+                  "- _window_len: int"
+                ],
+                "methods": [
+                  "+ configure(window_len: int) -> bool",
+                  "+ push_and_max(value: float) -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "delay_line",
+                "name": "CircularDelayLine",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Pre-allocated float32 lookahead delay ring delaying audio by N_la = round(lookahead_ms × sr / 1000) samples.",
+                "rustEquivalent": "struct CircularDelayLine",
+                "x": 420, "y": 540
+              },
+              {
+                "id": "audio_node_base",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
+                "rustEquivalent": "trait AudioNode: Send",
+                "x": 820, "y": 30
+              },
+              {
+                "id": "lim_node",
+                "name": "PeakLimiterNode",
+                "stereotype": "service",
+                "module": "src/dsp/limiter.py",
+                "srp": "Brickwall Lookahead Peak Limiter with zero-overshoot safety guard, 4× true-peak mode, and live scream-guard telemetry.",
+                "rustEquivalent": "struct PeakLimiterNode",
+                "x": 820, "y": 270,
+                "attributes": [
+                  "- _ceiling_db: float = -1.0 | _ceiling_lin: float",
+                  "- _release_ms: float = 40.0 | _lookahead_ms: float = 1.5",
+                  "- _reaction_mode: LimiterReactionMode = FAST",
+                  "- _true_peak: bool = True | _gain_env: float = 1.0",
+                  "- _delay_line: CircularDelayLine",
+                  "- _peak_window: SlidingWindowMaxDetector",
+                  "- _isp_estimator: TruePeakEstimator"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "lim_node", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "lim_node", "to": "true_peak", "type": "composes", "label": "ISP 4x" },
+              { "from": "lim_node", "to": "max_deque", "type": "composes", "label": "O(1) max" },
+              { "from": "lim_node", "to": "delay_line", "type": "composes", "label": "lookahead" },
+              { "from": "lim_node", "to": "lim_enums", "type": "uses", "label": "reaction/preset" },
+              { "from": "lim_node", "to": "lim_consts", "type": "uses", "label": "bounds & keys" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P3-M12-LIM-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Equations</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">4× True-Peak ISP + O(1) Lookahead Envelope</h1>
+          <p class="view-lead">Instant-attack gain anticipation paired with exponential release and a per-sample ceiling guard.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">4× Catmull-Rom Inter-Sample Peak &amp; Target Gain</div>
+              p(t) = 0.5·[2x₁ + (-x₀+x₂)t + (2x₀-5x₁+4x₂-x₃)t² + (-x₀+3x₁-3x₂+x₃)t³]<br />
+              p_peak[n] = max(|x[n]|, |p(0.25)|, |p(0.50)|, |p(0.75)|)<br />
+              g_target[n] = min(1.0, C_lin / max(max_{j∈[0..N_la]} p_peak[n-j], ε))
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Release Smoothing &amp; Brickwall Invariant</div>
+              g_env[n] = g_target[n]  if g_target[n] &lt; g_env[n-1]<br />
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;else α_rel·g_env[n-1] + (1 - α_rel)·g_target[n]<br />
+              g_safe[n] = min(g_env[n], C_lin / max(|x_del[n]|, ε))<br />
+              ⇒ |y[n]| = |x_del[n] · g_safe[n]| ≤ C_lin  ∀ n
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SlidingWindowMaxDetector &amp; PeakLimiterNode._process_core()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD SlidingWindowMaxDetector.push_and_max(value: float) -&gt; float:
+    idx = self._step
+    self._step += 1
+    // Pop expired front element outside [idx - window_len + 1 .. idx]
+    IF self._count &gt; 0 AND self._dq_idx[self._head] &lt;= idx - self._window_len:
+        self._head = (self._head + 1) % self._capacity
+        self._count -= 1
+    // Maintain strictly decreasing deque values
+    WHILE self._count &gt; 0:
+        back = (self._tail - 1) % self._capacity
+        IF self._dq_val[back] &lt;= value:
+            self._tail = back
+            self._count -= 1
+        ELSE:
+            BREAK
+    self._dq_idx[self._tail] = idx
+    self._dq_val[self._tail] = value
+    self._tail = (self._tail + 1) % self._capacity
+    self._count += 1
+    RETURN self._dq_val[self._head]
+
+METHOD PeakLimiterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = audio_buffer.shape[0]
+    IF n == 0: RETURN audio_buffer
+    CALL self._ensure_scratch(n)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._scratch[:n])
+    CALL self._delay_line.process_into(self._scratch[:n], self._delayed_buf[:n])
+
+    min_gain = 1.0
+    FOR i IN 0 .. n - 1:
+        peak_val = self._isp_estimator.estimate_sample_peak(self._scratch[i], self._true_peak)
+        win_max = self._peak_window.push_and_max(peak_val)
+        g_target = min(1.0, self._ceiling_lin / max(win_max, 1e-9))
+        IF g_target &lt; self._gain_env:
+            self._gain_env = g_target
+        ELSE:
+            self._gain_env = self._rel_alpha * self._gain_env + (1.0 - self._rel_alpha) * g_target
+
+        del_sample = self._delayed_buf[i]
+        g_safe = min(self._gain_env, self._ceiling_lin / max(abs(del_sample), 1e-9))
+        self._out_buf[i] = del_sample * g_safe
+        min_gain = min(min_gain, g_safe)
+
+    CALL self._telemetry.set_custom_metric("gain_reduction_db", DspUnitConverter.linear_to_db(min_gain, -60.0))
+    CALL self._telemetry.set_custom_metric("is_limiting", min_gain &lt; 0.999)
+    CALL self._telemetry.set_custom_metric("ceiling_dbfs", self._ceiling_db)
+    RETURN self._out_buf[:n]</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P3-M12-LIM-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Parameters, Modes &amp; Presets</span></div>
+          <h1 class="view-title"><code>PeakLimiterNode</code> Parameter &amp; Telemetry Contract</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Parameter</th><th>Default</th><th>Range</th><th>Description</th></tr></thead>
+              <tbody>
+                <tr><td><code>ceiling</code></td><td><code>-1.0 dBFS</code></td><td><code>[-12.0, 0.0] dBFS</code></td><td>Absolute brickwall output ceiling (Basic UI uses <code>-6.0..0.0</code>).</td></tr>
+                <tr><td><code>release</code></td><td><code>40 ms</code></td><td><code>[10, 500] ms</code></td><td>Exponential gain recovery time after peak passes.</td></tr>
+                <tr><td><code>lookahead</code></td><td><code>1.5 ms</code></td><td><code>[0.5, 5.0] ms</code></td><td>Circular delay buffer length (<code>72 smp @ 48 kHz</code>).</td></tr>
+                <tr><td><code>reactionMode</code></td><td><code>"fast"</code></td><td><code>"fast" | "smooth"</code></td><td><code>fast</code> → 35 ms / 1.5 ms; <code>smooth</code> → 75 ms / 2.0 ms.</td></tr>
+                <tr><td><code>truePeak</code></td><td><code>True</code></td><td><code>bool</code></td><td>Enables 4× Catmull-Rom inter-sample peak estimation.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>LimiterPresetCatalog:</strong> <code>gamer_scream</code> (<code>-1.0 / 35 ms / 1.5 ms / fast</code>), <code>headphone_safe</code> (<code>-2.5 / 45 ms / 2.0 ms / fast</code>), <code>broadcast_master</code> (<code>-0.5 / 75 ms / 1.5 ms / smooth</code>), <code>loud_max</code> (<code>0.0 / 40 ms / 1.0 ms / fast</code>).
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P3-M12-LIM-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">O(1) Deque &amp; 4× Catmull-Rom True-Peak</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-crimson">
+            <h3>O(1) Ring-Deque vs. Naive Per-Sample <code>np.max()</code></h3>
+            <p style="margin:0;">Scanning <code>N_la = 72–240</code> lookahead samples per sample costs <code>O(B × N_la)</code> (~30,000 ops/block). A fixed-capacity monotonic ring-deque computes the exact sliding window maximum in <code>O(1)</code> amortized time with zero Python object allocations.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Lightweight 4× Catmull-Rom ISP Guard</h3>
+            <p style="margin:0;">Evaluating 3 cubic Hermite midpoint phases catches inter-sample peaks (like <code>f_s/4</code> 45°-shifted sines reaching <code>+2.1 dBTP</code>) without the 4× polyphase FIR CPU cost, keeping real-time headroom wide open for Phase 4 AI denoisers.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P3-M12-LIM-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M12-002 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Brickwall Ceiling Guarantee:</strong> A <code>+12 dBFS</code> (<code>3.981</code> linear) burst and step impulse NEVER exceeds <code>10^(ceiling/20) + 1e-6</code> at any output sample.</li>
+            <li><strong>Transparent Sub-Ceiling Passband:</strong> Signals peaking at <code>-12 dBFS</code> pass with exact <code>1.0</code> gain (zero distortion) after the <code>N_la</code> sample delay.</li>
+            <li><strong>Fast vs. Smooth Recovery &amp; True-Peak:</strong> <code>fast</code> (35 ms) recovers measurably faster than <code>smooth</code> (75 ms); <code>truePeak=True</code> clamps a <code>12 kHz</code> 45°-phase sine whose sample peaks sit at <code>-0.5 dBFS</code> while inter-sample peaks exceed ceiling.</li>
+            <li><strong>Performance &amp; Stability:</strong> Zero <code>NaN</code>/<code>Inf</code>; 128-sample block completes in <code>&lt; 500 µs</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[P3-ENV-UI-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>

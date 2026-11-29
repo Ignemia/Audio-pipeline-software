@@ -13,14 +13,14 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-- **Active Phase**: `Milestone 03 (Local User Settings Storage — Automated Verified)`
-- **Active Milestone**: `Milestone 03 — Local User Settings Storage, State Store & Browser Hydration (Implemented)`
-- **Active Task**: `Manual Browser Verification of Settings Persistence & Phase 2 Live Monitoring, then Phase 3 (Milestone 09)`
-- **Next Subtask**: `Phase 3 -> Milestone 09 (Mic Input & Virtual Output DSP Nodes) Plan`
-- **Last Completed Subtask**: `Milestone 03 Implementation, 77/77 Automated Tests Passing, SOLID/Style Audit, and Mandatory HTML Plan Sync Completed`
+- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Stage 1 Docs Approved, Starting Task 9-000)`
+- **Active Milestone**: `Phase 3 Testing Foundation & M09 — Task 9-000 (Implemented-Only Testing Environment, A/B Recording & Live UI)`
+- **Active Task**: `Task 9-000 — Implemented-Only Testing Environment, Stateful A/B Recording & Live UI`
+- **Next Subtask**: `Implement Task 9-000 (RuntimeEnvironmentPolicy, AuditionShadowPool, Live Preview/Rollback & Inline Solo A/B UI)`
+- **Last Completed Subtask**: `Stage 1 Phase 3 Plan Docs Updated & Approved for Task 9-000 First`
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (All 77 automated tests pass; live Web GUI, settings persistence & `/review.html` ready for interactive testing)
 
-> **Session Resume Rule**: Milestone 03 (`Tasks 3-001`–`3-004`, OS-local atomic `settings.json` persistence, `PipelineStateStoreService`, `SettingsRuntimeHydrator`, `/api/settings*` + `/api/layout`, and hydration-first `mockup.js`) is fully implemented, verified across **77/77 passing tests**, and synced in [`docs/plans/settings_storage_plan.html`](./docs/plans/settings_storage_plan.html). Launch `.\.venv\Scripts\python.exe main.py -w 8765 -hl` to verify browser reload/restart persistence manually, or proceed to planning **Phase 3 (Milestone 09)**.
+> **Session Resume Rule**: The Phase 3 plan ([`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html)) is approved to begin with **`Task 9-000`** (Implemented-Only Testing Environment via `--test-env` / `--implemented-only`, stateful `AuditionShadowPool` isolation, inline popup `⏺ Rec Solo A/B`, strict param validation + `preview: true` rollback, and live popup telemetry). Only nodes marked `implemented` can be used in `implemented_only` mode (starting with `input` and `output`, auto-unlocking M09–M16 nodes as each is built). Do not begin M09 (`io_nodes.py`) until `Task 9-000` is implemented, tested, and synced.
 
 ---
 
@@ -58,6 +58,7 @@ Interactive HTML Presentations (Stepwise Slide Decks):
 - **Phase 1 Implemented Architecture & Active Plan Review (Task 2-002)**: [`docs/plans/phase1_implemented.html`](./docs/plans/phase1_implemented.html)
 - **Phase 2 Implemented Architecture (Milestones 05–08 — As-Built)**: [`docs/plans/phase2_plan.html`](./docs/plans/phase2_plan.html)
 - **Milestone 03 Implemented Architecture (Local User Settings Storage — As-Built)**: [`docs/plans/settings_storage_plan.html`](./docs/plans/settings_storage_plan.html)
+- **Phase 3 Blueprint (Milestones 09–12 — In Plan Review)**: [`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html)
 
 Detailed Markdown Specifications:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
@@ -74,10 +75,10 @@ Detailed Markdown Specifications:
 | **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Browser Page Web Audio Monitor | 🟢 Completed |
 | **Phase 2** | **07** | Live Telemetry Collector & Browser Meter Integration | Nanosecond per-node timing, Peak/RMS dBFS meters, latency readout in mockup UI | 🟢 Completed |
 | **Phase 2** | **08** | Topological DAG, Solo Audition & Dual-Track A/B Recorder | Kahn's topological sort, 4-mode $5\text{ ms}$ crossfade auditioning, Dual-Track Raw vs. Filter recorder & side-by-side `review.html` | 🟢 Completed |
-| **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input & Virtual Output Nodes | Digital Gain Trim, $5\text{ Hz}$ DC Blocker, Phase Invert ($180^\circ$), Master Output Gain | ⚪ Pending |
-| **Phase 3** | **10** | High-Pass Filter Node | $12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | ⚪ Pending |
-| **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter | ⚪ Pending |
-| **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead brickwall limiter | ⚪ Pending |
+| **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input & Virtual Output Nodes | Digital Gain Trim, $5\text{ Hz}$ DC Blocker, Phase Invert ($180^\circ$), Master Output Gain | 🟡 Plan Review |
+| **Phase 3** | **10** | High-Pass Filter Node | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | 🟡 Plan Review |
+| **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter | 🟡 Plan Review |
+| **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead brickwall limiter & stateful A/B wiring | 🟡 Plan Review |
 | **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **13** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
 | **Phase 4** | **14** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
 | **Phase 4** | **15** | Noise Profiler, RNNoise & DeepFilterNet AI Denoiser | $480$-sample FIFO, room noise profiler, RNNoise, DeepFilterNet & Hardware Tier policies | ⚪ Pending |
@@ -370,11 +371,28 @@ Detailed Markdown Specifications:
 
 # PHASE 3: Core Real-Time Vocal DSP Nodes
 
+## Phase 3 Foundation: Implemented-Only Testing Environment, A/B Recording & Live UI
+
+### Task 9-000: Implemented-Only Testing Environment, Stateful Audition Isolation & Live A/B Testing UI (`src/config/environment.py`, `src/dsp/base.py`, `src/dsp/pipeline.py`, `main.py`, `src/api/controllers.py`, `design/mockup/`)
+- [ ] Build the isolated `implemented_only` testing environment (`--test-env` / `--implemented-only`), protect stateful filters during Solo Audition & Dual-Track A/B Recording via `AuditionShadowPool`, add inline modal `⏺ Rec Solo A/B`, strict param validation + non-persisting `"preview": true` live slider dragging + Cancel rollback, and live Gate/Comp/Limiter popup telemetry *(Dual-Track A/B Recording & `/review.html` already built in M08 `Task 8-003`)*
+  - [x] Plan ([`docs/plans/phase3_plan.html#p3-testing-ui/overview`](./docs/plans/phase3_plan.html))
+  - [x] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (Testing environment node/edge/preset locking, `test_env/` path isolation, `AuditionShadowPool` state isolation, live preview non-persistence, validation 400 rollback)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Launch `--test-env`, verify locked nodes, solo-audition `input`/`output`, record Raw vs. Solo A/B inside node popup, and inspect `/review.html`)
+
+---
+
 ## MILESTONE 09: Mic Input & Virtual Output Nodes
 
-### Task 9-001: Mic Input Conditioning & Master Output DSP Nodes (`src/dsp/io_nodes.py`)
+### Task 9-001: Mic Input Conditioning & Master Output DSP Nodes (`src/dsp/primitives.py`, `src/dsp/io_nodes.py`)
 - [ ] Implement `MicInputNode` (`trim` dB gain $-24\text{ to }+24\text{ dB}$, 1st-order $5\text{ Hz}$ `dcBlock` filter, $180^\circ$ `phaseInvert`) and `VirtualOutputNode` (`gain` dB master trim, hard safety clip guard) wired to `PUT /api/nodes/input` and `PUT /api/nodes/output`
-  - [ ] Plan
+  - [x] Plan ([`docs/plans/phase3_plan.html#m09-io-nodes/overview`](./docs/plans/phase3_plan.html))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
@@ -390,8 +408,8 @@ Detailed Markdown Specifications:
 ## MILESTONE 10: High-Pass Filter Node
 
 ### Task 10-001: High-Pass Filter DSP Engine & Mockup Popup Binding (`src/dsp/highpass.py`)
-- [ ] Implement Butterworth/Biquad High-Pass Filter (`cutoff` $20\text{–}300\text{ Hz}$, `slope` $12 / 18 / 24\text{ dB/oct}$, `qFactor` $0.5\text{–}2.0$) with pre-allocated state arrays, wired to `PUT /api/nodes/hpf` and HPF presets (`close`, `far`, `heavy_desk`)
-  - [ ] Plan
+- [ ] Implement Butterworth/Biquad High-Pass Filter (`cutoff` $20\text{–}300\text{ Hz}$, `slope` $6 / 12 / 18 / 24\text{ dB/oct}$, `qFactor` $0.5\text{–}2.0$) with pre-allocated state arrays, wired to `PUT /api/nodes/hpf` and HPF presets (`close`, `far`, `heavy_desk`)
+  - [x] Plan ([`docs/plans/phase3_plan.html#m10-highpass/overview`](./docs/plans/phase3_plan.html))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
@@ -408,7 +426,7 @@ Detailed Markdown Specifications:
 
 ### Task 11-001: Basic & Advanced Hysteresis Noise Gate DSP Engine (`src/dsp/gate.py`)
 - [ ] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `release`, `floor`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, and `detectMode` RMS/Peak), wired to `PUT /api/nodes/gate` and streaming live gate state & input envelope to the browser popup bar
-  - [ ] Plan
+  - [x] Plan ([`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
@@ -425,7 +443,7 @@ Detailed Markdown Specifications:
 
 ### Task 12-001: Dynamic Range Compressor & Uniform Vocal Leveler (`src/dsp/compressor.py`)
 - [ ] Implement `CompressorNode` supporting Basic Mode Uniform Vocal Leveler (`whisperBoost` upward makeup, `yellTame` downward ratio/threshold macro, `targetVol` LUFS/dB target) and Advanced Mode (`thresh`, `ratio`, `knee` quadratic soft-knee, `attack`, `release`, `lookahead`, `makeup`), wired to `PUT /api/nodes/comp` and streaming live input/output/gain-reduction telemetry to the browser's 2D compression curve plot
-  - [ ] Plan
+  - [x] Plan ([`docs/plans/phase3_plan.html#m12-compressor/overview`](./docs/plans/phase3_plan.html))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
@@ -438,7 +456,7 @@ Detailed Markdown Specifications:
 
 ### Task 12-002: Lookahead Brickwall Peak Limiter (`src/dsp/limiter.py`)
 - [ ] Implement `PeakLimiterNode` with pre-allocated lookahead circular buffer (`lookahead` $0.5\text{–}5.0\text{ ms}$), brickwall `ceiling` ($-6.0\text{ to }0.0\text{ dBFS}$), `release` ($10\text{–}250\text{ ms}$), `reactionMode` (`fast` / `smooth`), and `truePeak` guard, wired to `PUT /api/nodes/limiter`
-  - [ ] Plan
+  - [x] Plan ([`docs/plans/phase3_plan.html#m12-limiter/overview`](./docs/plans/phase3_plan.html))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
