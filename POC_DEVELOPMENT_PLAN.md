@@ -13,16 +13,16 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000 & Milestone 09 Complete; Prepared for Code Review)`
-- **Active Milestone**: `M09 Complete (Live Verified; KD-001 Logged) → Next: Milestone 11 (5-State Noise Gate)`
-- **Active Task**: `M09 Tabula-Rasa Code Review → Task 11-001 Plan Review (Noise Gate prioritized ahead of M10 High-Pass Filter)`
-- **Next Subtask**: `Reviewer Agent Review (docs/reviews/m09_io_and_aec_review_notes.md) → Commit → M11 Noise Gate Plan Review`
-- **Last Completed Subtask**: `Milestone 09 (Tasks 9-001, 9-002, 9-003) + 7-Bug Hardware Stabilization, Live Manual Testing (KD-001 Logged), All Docs & Plan Decks Synced (123 / 123 Passing)`
-- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; `123 / 123` automated tests pass)
+- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000 & Milestone 09 Complete & Code-Reviewed)`
+- **Active Milestone**: `M09 Complete (Live Verified & Review-Hardened; KD-001 Logged) → Next: Milestone 11 (5-State Noise Gate)`
+- **Active Task**: `Task 11-001 Plan Review (5-State Noise Gate prioritized ahead of M10 High-Pass Filter)`
+- **Next Subtask**: `Task 11-001 Plan Review (docs/plans/phase3_plan.html#m11-gate/overview) → Implement NoiseGateNode`
+- **Last Completed Subtask**: `Milestone 09 (Tasks 9-001, 9-002, 9-003) + Hardware Stabilization, Code Review Fixes, Live Manual Testing (KD-001 Logged), All Docs & Plan Decks Synced (127 / 127 Passing)`
+- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; `127 / 127` automated tests pass)
 - **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`: ambient noise feedback loop audible above `-8 dB` input trim on open speakers — deferred post-M09)
-- **Reviewer Briefing**: [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md) (Tabula-rasa intent, architecture, and stabilization rationale for `HEAD 60251a6` diff)
+- **Reviewer Briefing**: [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md) (M09 intent, architecture, and stabilization rationale)
 
-> **Session Resume Rule**: **Milestone 09 (Tasks 9-001 – 9-003)** — shared zero-alloc primitives (`src/dsp/primitives.py` including `AudioHopFramer`), `MicInputNode` & `VirtualOutputNode` (`src/dsp/io_nodes.py` with atomic in-place `sync_from()`, `ParameterSmoother`, `outputCap`, Clip/Cap telemetry), pure-`ctypes` 7.1-aware WASAPI Loopback + consumer-trimmed SPSC single-pop `IReferenceAwareNode` transport (`src/audio/loopback.py`), Dual-Filter PBFDAF Speaker AEC + smoothed Wiener Shared-STFT Room Dereverb (`src/dsp/aec.py`), continuous 48 kHz `AudioWorklet` browser monitor (`MonitorRingProcessor`), and optional `+ Add Filter` `#node-aec` UI with Echo Test Burst + immediate segmented toggle previews — is **complete, verified (`123 / 123` automated tests + live hardware Test Cases 12–13 passing, `KD-001` logged)**, and **prepared for code review (uncommitted)** before moving to **Milestone 11 (`5-State Noise Gate`)** in [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview) (prioritized ahead of M10 High-Pass Filter).
+> **Session Resume Rule**: **Milestone 09 (Tasks 9-001 – 9-003)** — shared zero-alloc primitives (`src/dsp/primitives.py` including `AudioHopFramer`), `MicInputNode` & `VirtualOutputNode` (`src/dsp/io_nodes.py` with atomic in-place `sync_from()`, `ParameterSmoother`, `outputCap`, Clip/Cap telemetry), pure-`ctypes` 7.1-aware WASAPI Loopback + consumer-trimmed SPSC single-pop `IReferenceAwareNode` transport (`src/audio/loopback.py` with thread-safe `update_sample_rate()` & `AudioEngineService` loopback re-arming), Dual-Filter PBFDAF Speaker AEC + constant-delay smoothed Wiener Shared-STFT Room Dereverb (`src/dsp/aec.py`), continuous 48 kHz `AudioWorklet` browser monitor (`MonitorRingProcessor`), and optional `+ Add Filter` `#node-aec` UI with Echo Test Burst + immediate segmented toggle previews — is **complete, code-reviewed, and verified (`127 / 127` automated tests + live hardware Test Cases 12–13 passing, `KD-001` logged)**. Next step is **Milestone 11 (`5-State Noise Gate`)** Plan Review in [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview) (prioritized ahead of M10 High-Pass Filter).
 
 ---
 

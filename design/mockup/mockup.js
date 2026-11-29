@@ -17,7 +17,7 @@ const nodeStates = {
     aecStrength: 75,
     tailMs: 128,
     delayMode: 'auto',
-    manualDelayMs: 45,
+    manualDelayMs: 0,
     stepSize: 0.45,
     dtdSensitivity: 0.55,
     resDepthDb: 18,

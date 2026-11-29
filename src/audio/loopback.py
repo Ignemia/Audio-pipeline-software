@@ -55,6 +55,9 @@ class WasapiLoopbackConstants:
     FALLBACK_CHANNELS: int = 2
     RING_CAPACITY: int = 16384
     MAX_PACKET_FRAMES: int = 1920
+    MIN_BLOCK_SIZE: int = 32
+    DEFAULT_BLOCK_ALIGN: int = 8
+    STEREO_HALF: float = 0.5
     TARGET_FILL_BLOCKS: int = 2
     MAX_FILL_BLOCKS: int = 6
     SIGNAL_PEAK_THRESHOLD: float = 1e-4
@@ -95,6 +98,13 @@ class WasapiLoopbackConstants:
     KEY_HAS_SIGNAL: str = "has_signal"
     KEY_LEVEL_DBFS: str = "level_dbfs"
     MSG_LOOPBACK_UPDATED: str = "Loopback reference target updated"
+    MSG_LOOPBACK_OPENED: str = "WASAPI loopback opened"
+    MSG_WINDOWS_ONLY: str = "WASAPI is only supported on Windows"
+    MSG_LOOPBACK_NON_WIN: str = "WASAPI loopback unavailable on non-Windows"
+    MSG_OPEN_ENDPOINT_FAIL: str = "Failed to open render endpoint for loopback"
+    MSG_ACTIVATE_CLIENT_FAIL: str = "Failed to activate IAudioClient"
+    MSG_READ_MIX_FMT_FAIL: str = "Failed to read loopback mix format"
+    MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"
 
 
 class WasapiGuidStruct(ctypes.Structure):
@@ -216,7 +226,7 @@ class WasapiComVtableCaller:
     def create_device_enumerator(cls) -> ServiceResult[ctypes.c_void_p]:
         """CoCreateInstance(CLSID_MMDeviceEnumerator, IID_IMMDeviceEnumerator)."""
         if sys.platform != ComGuardConstants.PLATFORM_WIN32:
-            return ServiceResult.err("WASAPI is only supported on Windows", code=StatusCode.ERROR)
+            return ServiceResult.err(WasapiLoopbackConstants.MSG_WINDOWS_ONLY, code=StatusCode.ERROR)
         clsid = WasapiGuidStruct.from_uuid_str(WasapiLoopbackConstants.CLSID_MM_DEVICE_ENUMERATOR)
         iid = WasapiGuidStruct.from_uuid_str(WasapiLoopbackConstants.IID_IMM_DEVICE_ENUMERATOR)
         out_ptr = ctypes.c_void_p()
@@ -504,7 +514,7 @@ class WasapiLoopbackStream(ILoopbackStream):
         self._sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
         self._channels: int = WasapiLoopbackConstants.FALLBACK_CHANNELS
         self._bits_per_sample: int = WasapiLoopbackConstants.BITS_32
-        self._block_align: int = 8
+        self._block_align: int = WasapiLoopbackConstants.DEFAULT_BLOCK_ALIGN
         self._is_float: bool = True
         self._audio_client: ctypes.c_void_p | None = None
         self._capture_client: ctypes.c_void_p | None = None
@@ -550,7 +560,9 @@ class WasapiLoopbackStream(ILoopbackStream):
             return arr
         shaped = arr.reshape(frames, channels)
         if channels == 2:
-            return (0.5 * (shaped[:, 0] + shaped[:, 1])).astype(np.float32, copy=False)
+            return (WasapiLoopbackConstants.STEREO_HALF * (shaped[:, 0] + shaped[:, 1])).astype(
+                np.float32, copy=False
+            )
         if channels == 6:
             weights = np.asarray(WasapiLoopbackConstants.ITU_DOWNMIX_6CH, dtype=np.float32)
             return np.clip(
@@ -592,7 +604,7 @@ class WasapiLoopbackStream(ILoopbackStream):
     def open(self) -> ServiceResult[bool]:
         """Initialize shared-mode WASAPI loopback IAudioClient and IAudioCaptureClient."""
         if sys.platform != ComGuardConstants.PLATFORM_WIN32:
-            return ServiceResult.err("WASAPI loopback unavailable on non-Windows", data=False)
+            return ServiceResult.err(WasapiLoopbackConstants.MSG_LOOPBACK_NON_WIN, data=False)
 
         with WindowsComApartmentScope():
             enum_res = WasapiComVtableCaller.create_device_enumerator()
@@ -622,7 +634,7 @@ class WasapiLoopbackStream(ILoopbackStream):
                         [self._endpoint_id, ctypes.byref(dev_ptr)],
                     )
                 if hr_dev < 0 or not dev_ptr.value:
-                    return ServiceResult.err("Failed to open render endpoint for loopback", data=False)
+                    return ServiceResult.err(WasapiLoopbackConstants.MSG_OPEN_ENDPOINT_FAIL, data=False)
 
                 client_ptr = ctypes.c_void_p()
                 iid_ac = WasapiGuidStruct.from_uuid_str(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
@@ -643,7 +655,7 @@ class WasapiLoopbackStream(ILoopbackStream):
                     ],
                 )
                 if hr_act < 0 or not client_ptr.value:
-                    return ServiceResult.err("Failed to activate IAudioClient", data=False)
+                    return ServiceResult.err(WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL, data=False)
 
                 self._audio_client = client_ptr
                 hr_fmt = WasapiComVtableCaller.call_hr(
@@ -654,7 +666,7 @@ class WasapiLoopbackStream(ILoopbackStream):
                 )
                 if hr_fmt < 0 or not fmt_ptr.value:
                     self.close()
-                    return ServiceResult.err("Failed to read loopback mix format", data=False)
+                    return ServiceResult.err(WasapiLoopbackConstants.MSG_READ_MIX_FMT_FAIL, data=False)
 
                 (
                     self._sample_rate,
@@ -703,9 +715,9 @@ class WasapiLoopbackStream(ILoopbackStream):
                 )
                 if hr_svc < 0 or not cap_ptr.value:
                     self.close()
-                    return ServiceResult.err("Failed to get IAudioCaptureClient service", data=False)
+                    return ServiceResult.err(WasapiLoopbackConstants.MSG_GET_CAPTURE_SVC_FAIL, data=False)
                 self._capture_client = cap_ptr
-                return ServiceResult.ok(True, "WASAPI loopback opened")
+                return ServiceResult.ok(True, WasapiLoopbackConstants.MSG_LOOPBACK_OPENED)
             finally:
                 if fmt_ptr.value:
                     ctypes.windll.ole32.CoTaskMemFree(fmt_ptr)
@@ -855,7 +867,7 @@ class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
         open_res = stream.open()
         if open_res.is_err():
             return ServiceResult.err(open_res.get_message())
-        return ServiceResult.ok(stream, "WASAPI loopback opened")
+        return ServiceResult.ok(stream, WasapiLoopbackConstants.MSG_LOOPBACK_OPENED)
 
 
 class LoopbackReferenceService:
@@ -912,10 +924,16 @@ class LoopbackReferenceService:
         return self._has_signal
 
     def update_sample_rate(self, sample_rate: int, block_size: int) -> bool:
-        """Update DSP sample rate & block size without leaking stale ring history."""
+        """Update DSP sample rate & block size safely without racing an active capture thread."""
         with self._lock:
             self._target_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
-            self._block_size = max(32, int(block_size))
+            self._block_size = max(WasapiLoopbackConstants.MIN_BLOCK_SIZE, int(block_size))
+            was_enabled = self._enabled
+            active_endpoint = self._active_endpoint
+            if was_enabled:
+                self.stop()
+                self.set_target_device(endpoint_id=active_endpoint, enabled=True)
+                return True
             src_rate = (
                 self._stream.get_native_sample_rate()
                 if self._stream is not None

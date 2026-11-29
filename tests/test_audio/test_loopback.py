@@ -212,3 +212,23 @@ class TestLoopbackReferenceService:
         buf[:, 1] = stereo  # Front Right; ch 2..7 silent (like SteelSeries Sonar 7.1)
         decoded = WasapiLoopbackStream.decode_pcm_bytes(buf.tobytes(), frames, 8, 32, True)
         np.testing.assert_allclose(decoded, stereo, atol=1e-5)
+
+    def test_update_sample_rate_while_running_restarts_safely(self) -> None:
+        factory = MockLoopbackFactory(sample_rate=48000)
+        svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
+        assert svc.set_target_device("{mock-spk-1}", enabled=True).is_ok()
+        assert svc.is_enabled() is True
+
+        assert svc.update_sample_rate(sample_rate=48000, block_size=256) is True
+        assert svc.is_enabled() is True
+        assert svc.get_active_endpoint_id() == "{mock-spk-1}"
+
+        factory.stream.push_packet(np.full(256, 0.3, dtype=np.float32), is_silent=False)
+        deadline = time.monotonic() + 1.5
+        while svc._ring.available_read() < 256 and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+        dst = np.zeros(256, dtype=np.float32)
+        assert svc.read_aligned_block(dst, 256) is True
+        np.testing.assert_allclose(dst, 0.3, atol=1e-5)
+        svc.stop()

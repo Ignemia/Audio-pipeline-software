@@ -228,3 +228,41 @@ class TestEchoCancellationNode:
             outs_self.append(aec_self.process(voice[idx : idx + 128]).copy())
         ys = np.concatenate(outs_self)[48000:]
         assert np.max(np.abs(np.diff(ys))) <= 1.8 * float(np.max(np.abs(np.diff(voice[48000:]))))
+
+    def test_ref_active_transitions_keep_constant_stft_delay_without_glitches(self) -> None:
+        aec = EchoCancellationNode(sample_rate=48000)
+        assert aec.set_parameter("dereverbEnabled", False).is_ok()
+        assert aec.set_parameter("resDepthDb", 18.0).is_ok()
+
+        n_blocks = 80
+        n_total = n_blocks * 128
+        t = np.arange(n_total, dtype=np.float32) / 48000.0
+        voice = (0.25 * np.sin(2.0 * math.pi * 320.0 * t)).astype(np.float32)
+        zero_ref = np.zeros(128, dtype=np.float32)
+
+        outs: list[np.ndarray] = []
+        for blk_idx in range(n_blocks):
+            mic_blk = voice[blk_idx * 128 : (blk_idx + 1) * 128]
+            # Toggle ref_active repeatedly every 10 blocks while dereverb is OFF
+            ref_on = (blk_idx // 10) % 2 == 1
+            aec.set_reference_buffer(zero_ref, has_signal=ref_on)
+            outs.append(aec.process(mic_blk).copy())
+
+        y_tail = np.concatenate(outs)[1024:]
+        x_tail = voice[1024:]
+        assert np.all(np.isfinite(y_tail))
+        jump_ratio = float(np.max(np.abs(np.diff(y_tail)))) / max(
+            float(np.max(np.abs(np.diff(x_tail)))), 1e-6
+        )
+        assert jump_ratio < 1.35
+
+    def test_basic_mode_batch_without_strength_still_enforces_macros(self) -> None:
+        aec = EchoCancellationNode(sample_rate=48000)
+        assert aec.set_parameter("aecStrength", 0.0).is_ok()
+        res = aec.apply_parameter_batch(
+            {"stepSize": 0.80, "resDepthDb": 30.0},
+            mode=NodeConfigMode.BASIC,
+        )
+        assert res.is_ok()
+        assert aec.is_aec_effective() is False
+        assert float(aec.get_all_parameters()["resDepthDb"]) == 0.0

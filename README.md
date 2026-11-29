@@ -149,7 +149,7 @@ python main.py --http 8765 --no-gui
 # Launch isolated Implemented-Only Testing Environment (recommended during POC)
 .venv\Scripts\python.exe main.py -w 8765 -hl --test-env
 
-# Run full automated test suite (123 tests)
+# Run full automated test suite (127 tests)
 .venv\Scripts\pytest.exe -q
 ```
 

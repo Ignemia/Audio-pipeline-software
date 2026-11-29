@@ -9,7 +9,7 @@ import numpy as np
 
 from src.api.audio_stream import BrowserAudioStreamService
 from src.audio.com_guard import WindowsComApartmentScope
-from src.audio.loopback import LoopbackReferenceService
+from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
 from src.audio.recorder import DualTrackRecorderService
 from src.audio.ring_buffer import RingBufferConstants, RingBufferMetrics, SpscRingBuffer
 from src.dsp.base import DspBaseConstants, ServiceResult, StatusCode
@@ -356,6 +356,8 @@ class AudioEngineService:
                 block_size=self._config.get_buffer_size_samples(),
             )
         )
+        self._loopback_desired: bool = self._loopback.is_enabled()
+        self._loopback_endpoint: str = self._loopback.get_active_endpoint_id()
         self._status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
         self._lifecycle_lock: threading.RLock = threading.RLock()
 
@@ -399,7 +401,16 @@ class AudioEngineService:
 
     def set_loopback_target(self, endpoint_id: str, enabled: bool) -> ServiceResult[bool]:
         """Switch or toggle speaker loopback capture target without disturbing mic audio."""
-        return self._loopback.set_target_device(endpoint_id=endpoint_id, enabled=enabled)
+        with self._lifecycle_lock:
+            clean_id = (
+                endpoint_id.strip()
+                if endpoint_id and endpoint_id.strip()
+                else WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+            )
+            self._loopback_endpoint = clean_id
+            res = self._loopback.set_target_device(endpoint_id=clean_id, enabled=enabled)
+            self._loopback_desired = bool(enabled) and res.is_ok()
+            return res
 
     def get_ring_metrics(self) -> dict[str, RingBufferMetrics]:
         """Return input and browser monitor ring buffer diagnostics."""
@@ -491,6 +502,11 @@ class AudioEngineService:
                 )
                 self._worker_thread.start()
                 self._input_stream.start()
+                if self._loopback_desired and not self._loopback.is_enabled():
+                    self._loopback.set_target_device(
+                        endpoint_id=self._loopback_endpoint,
+                        enabled=True,
+                    )
                 self._status = AudioEngineStatus.RUNNING
                 return ServiceResult.ok(True, AudioEngineConstants.MSG_STARTED)
             except Exception as exc:
