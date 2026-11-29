@@ -14,6 +14,7 @@ from src.audio.engine import (
     BufferSizePreset,
     MonitorOutputTarget,
 )
+from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
 from src.audio.recorder import DualTrackRecorderService, TrackKind
 from src.config.environment import RuntimeEnvironmentPolicy
 from src.config.schema import (
@@ -23,7 +24,15 @@ from src.config.schema import (
     SettingsSchemaConstants,
 )
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
-from src.dsp.base import AudioNode, DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp.aec import AecConstants, AecParamKeys, AecTelemetryKeys, EchoCancellationNode
+from src.dsp.base import (
+    AudioNode,
+    DspBaseConstants,
+    NodeConfigMode,
+    ServiceResult,
+    StatusCode,
+    TelemetryKeys,
+)
 from src.dsp.graph import AudioGraphService, GraphEdge, GraphJsonKeys
 from src.dsp.pipeline import AuditionConstants, AuditionSelection, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
@@ -37,6 +46,9 @@ class ApiResponseKeys:
     UPTIME_SEC: str = "uptime_sec"
     ENGINE_STATUS: str = "engine_status"
     ENGINE_CONFIG: str = "engine_config"
+    LOOPBACK: str = "loopback"
+    PLAYBACK_OUTPUTS: str = "playback_outputs"
+    DEVICE_ID: str = "device_id"
     MONITOR_STREAM_URL: str = "monitor_stream_url"
     MONITOR_MUTED_FOR_RECORDING: str = "monitor_muted_for_recording"
     RECORDER_STATUS: str = "recorder_status"
@@ -72,6 +84,7 @@ class ControllerConstants:
     MSG_GLOBAL_UPDATED: str = "Global settings updated"
     MSG_MONITOR_UPDATED: str = "Browser monitoring updated"
     MSG_MONITOR_FLAG_REQ: str = "Boolean field 'enabled' is required"
+    MSG_DEVICE_ID_STR_REQ: str = "Field 'device_id' must be a string"
     MSG_GRAPH_RETRIEVED: str = "Graph retrieved"
     MSG_EDGES_LIST_REQ: str = "Field 'edges' must be a list of edge objects"
     MSG_EDGE_OBJ_REQ: str = "Each edge entry must be a JSON object"
@@ -132,10 +145,15 @@ class HealthController(BaseApiController):
 
 
 class DeviceController(BaseApiController):
-    """Exposes GET /api/devices and POST /api/devices/refresh for hardware mic discovery."""
+    """Exposes GET /api/devices and POST /api/devices/refresh for hardware mic & speaker loopback discovery."""
 
-    def __init__(self, discovery: DeviceDiscoveryService) -> None:
+    def __init__(
+        self,
+        discovery: DeviceDiscoveryService,
+        loopback_service: LoopbackReferenceService | None = None,
+    ) -> None:
         self._discovery: DeviceDiscoveryService = discovery
+        self._loopback: LoopbackReferenceService | None = loopback_service
 
     def register_routes(self, router: ApiRouter) -> bool:
         """Register hardware device endpoints."""
@@ -151,6 +169,15 @@ class DeviceController(BaseApiController):
         )
         return True
 
+    def _build_device_payload(self) -> dict[str, object]:
+        """Return mic/output PortAudio endpoints plus optional WASAPI render loopback list."""
+        payload = self._discovery.build_api_payload()
+        if self._loopback is not None:
+            payload[ApiResponseKeys.PLAYBACK_OUTPUTS] = [
+                dev.to_dict() for dev in self._loopback.list_devices()
+            ]
+        return payload
+
     def get_devices(
         self,
         _params: dict[str, str],
@@ -160,7 +187,7 @@ class DeviceController(BaseApiController):
         if not self._discovery.get_cached_devices():
             self._discovery.scan_devices(force_refresh=False)
         return ServiceResult.ok(
-            self._discovery.build_api_payload(),
+            self._build_device_payload(),
             ControllerConstants.MSG_DEVICES_LISTED,
         )
 
@@ -172,7 +199,7 @@ class DeviceController(BaseApiController):
         """Force PortAudio refresh and return updated endpoint list."""
         self._discovery.scan_devices(force_refresh=True)
         return ServiceResult.ok(
-            self._discovery.build_api_payload(),
+            self._build_device_payload(),
             ControllerConstants.MSG_DEVICES_REFRESHED,
         )
 
@@ -211,6 +238,9 @@ class EngineControlController(BaseApiController):
         router.register_route(
             ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_MONITOR, self.set_monitor)
         )
+        router.register_route(
+            ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_AUDIO_LOOPBACK, self.set_loopback)
+        )
         return True
 
     def get_state(
@@ -222,6 +252,7 @@ class EngineControlController(BaseApiController):
         result: dict[str, object] = {
             ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
             ApiResponseKeys.ENGINE_CONFIG: self._engine.get_config().to_dict(),
+            ApiResponseKeys.LOOPBACK: self._engine.get_loopback_service().get_status_dict(),
             ApiResponseKeys.MONITOR_STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
             ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: (
                 self._browser_stream.is_muted_for_recording()
@@ -418,6 +449,32 @@ class EngineControlController(BaseApiController):
             ControllerConstants.MSG_MONITOR_UPDATED,
         )
 
+    def set_loopback(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Switch or toggle speaker loopback capture target via POST /api/audio/loopback."""
+        raw_dev = payload.get(ApiResponseKeys.DEVICE_ID, WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID)
+        if not isinstance(raw_dev, str):
+            return ServiceResult.err(
+                ControllerConstants.MSG_DEVICE_ID_STR_REQ,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        raw_enabled = payload.get(SettingsJsonKeys.ENABLED, True)
+        if not isinstance(raw_enabled, bool):
+            return ServiceResult.err(
+                ControllerConstants.MSG_MONITOR_FLAG_REQ,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        res = self._engine.set_loopback_target(raw_dev.strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, raw_enabled)
+        if res.is_err():
+            return ServiceResult.err(res.get_message(), code=res.get_code())
+        return ServiceResult.ok(
+            self._engine.get_loopback_service().get_status_dict(),
+            res.get_message(),
+        )
+
 
 class GraphController(BaseApiController):
     """Exposes DAG rewiring, node parameter updates, and 4-mode Click-to-Audition endpoints."""
@@ -428,6 +485,7 @@ class GraphController(BaseApiController):
         pipeline: AudioPipelineService,
         state_store: PipelineStateStoreService | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
+        engine: AudioEngineService | None = None,
     ) -> None:
         self._graph: AudioGraphService = graph
         self._pipeline: AudioPipelineService = pipeline
@@ -435,6 +493,7 @@ class GraphController(BaseApiController):
         self._env_policy: RuntimeEnvironmentPolicy = (
             env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
         )
+        self._engine: AudioEngineService | None = engine
 
     def register_routes(self, router: ApiRouter) -> bool:
         """Register graph topology, audition, and node parameter endpoints."""
@@ -523,7 +582,30 @@ class GraphController(BaseApiController):
             if store_res.is_err():
                 return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
 
+        self._sync_aec_loopback()
         return ServiceResult.ok(plan.to_dict(), replace_res.get_message())
+
+    def _sync_aec_loopback(self) -> bool:
+        """Keep AudioEngineService loopback active iff 'aec' is wired/auditioned and effectively needs loopback."""
+        if self._engine is None:
+            return False
+        res = self._graph.get_node(AecConstants.NODE_ID)
+        aec_node = res.get_data()
+        if res.is_err() or aec_node is None:
+            return False
+        plan_ids = self._graph.get_active_plan().get_ordered_ids()
+        sel_ids = self._pipeline.get_audition_selection().get_selected_ids()
+        aec_in_use = (AecConstants.NODE_ID in plan_ids) or (AecConstants.NODE_ID in sel_ids)
+        params = aec_node.get_all_parameters()
+        ref_dev = str(params.get(AecParamKeys.REF_DEVICE, AecConstants.DEFAULT_REF_DEVICE))
+        if isinstance(aec_node, EchoCancellationNode):
+            loop_needed = aec_node.is_loopback_required()
+        else:
+            cancel_loop = bool(params.get(AecParamKeys.CANCEL_SPEAKER_LOOP, True))
+            loop_needed = aec_node.is_enabled() and cancel_loop
+        should_run = aec_in_use and loop_needed
+        self._engine.set_loopback_target(ref_dev, should_run)
+        return True
 
     def get_audition(
         self,
@@ -582,6 +664,7 @@ class GraphController(BaseApiController):
 
         selection = AuditionSelection.from_node_ids(canonical_ids, explicit_mode=parsed_mode)
         self._pipeline.set_audition_selection(selection)
+        self._sync_aec_loopback()
         if self._state_store is not None:
             store_res = self._state_store.update_audition_selection(selection)
             if store_res.is_err():
@@ -597,11 +680,8 @@ class GraphController(BaseApiController):
         params: dict[str, object],
     ) -> bool:
         """Atomically restore prior node state after a rejected parameter mutation."""
-        node.set_enabled(enabled)
-        node.set_config_mode(mode)
         node.clear_parameters()
-        for key, val in params.items():
-            node.set_parameter(key, val)
+        node.apply_parameter_batch(params, enabled=enabled, mode=mode)
         return True
 
     def get_node(
@@ -655,14 +735,15 @@ class GraphController(BaseApiController):
         prev_mode = node.get_config_mode()
         prev_params = node.get_all_parameters()
 
+        next_enabled: bool | None = None
         if SettingsJsonKeys.BYPASSED in payload and isinstance(
             payload[SettingsJsonKeys.BYPASSED], bool
         ):
-            node.set_enabled(not payload[SettingsJsonKeys.BYPASSED])
+            next_enabled = not payload[SettingsJsonKeys.BYPASSED]
         if SettingsJsonKeys.ENABLED in payload and isinstance(
             payload[SettingsJsonKeys.ENABLED], bool
         ):
-            node.set_enabled(payload[SettingsJsonKeys.ENABLED])
+            next_enabled = payload[SettingsJsonKeys.ENABLED]
 
         parsed_mode: NodeConfigMode | None = None
         if SettingsJsonKeys.MODE in payload and isinstance(payload[SettingsJsonKeys.MODE], str):
@@ -673,7 +754,6 @@ class GraphController(BaseApiController):
                     SettingsSchemaConstants.MSG_INVALID_APP_MODE,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            node.set_config_mode(parsed_mode)
 
         excluded_keys = {
             SettingsJsonKeys.BYPASSED,
@@ -684,21 +764,32 @@ class GraphController(BaseApiController):
             ApiResponseKeys.PREVIEW,
         }
         raw_params = payload.get(SettingsJsonKeys.PARAMS)
-        param_updates: dict[str, object] = {}
         source_map = raw_params if isinstance(raw_params, dict) else payload
-        for key, val in source_map.items():
-            key_str = str(key)
-            if key_str in excluded_keys:
-                continue
-            param_res = node.set_parameter(key_str, val)
-            if param_res.is_err():
-                self._restore_node_snapshot(node, prev_enabled, prev_mode, prev_params)
-                return ServiceResult.err(
-                    param_res.get_message(),
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            updated_val = node.get_all_parameters().get(key_str, val)
-            param_updates[key_str] = updated_val
+        filtered_params: dict[str, object] = {
+            str(key): val
+            for key, val in source_map.items()
+            if str(key) not in excluded_keys
+        }
+        batch_res = node.apply_parameter_batch(
+            filtered_params,
+            enabled=next_enabled,
+            mode=parsed_mode,
+        )
+        if batch_res.is_err():
+            self._restore_node_snapshot(node, prev_enabled, prev_mode, prev_params)
+            return ServiceResult.err(
+                batch_res.get_message(),
+                code=StatusCode.INVALID_PARAMETER,
+            )
+
+        node_params_now = node.get_all_parameters()
+        param_updates: dict[str, object] = {
+            key_str: node_params_now.get(key_str, val)
+            for key_str, val in filtered_params.items()
+        }
+        for derived_key in node_params_now:
+            if derived_key not in param_updates:
+                param_updates[derived_key] = node_params_now[derived_key]
 
         is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
         if self._state_store is not None and not is_preview:
@@ -730,6 +821,9 @@ class GraphController(BaseApiController):
             )
             if store_res.is_err():
                 return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
+
+        if node_id == AecConstants.NODE_ID:
+            self._sync_aec_loopback()
 
         return self.get_node(params, {})
 
@@ -852,7 +946,20 @@ class RecordingController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Stop dual-track capture, finalize WAV files, and release recording mute."""
-        res = self._recorder.stop_recording()
+        aec_erle: float | None = None
+        loopback_name = ""
+        aec_res = self._pipeline.get_graph().get_node(AecConstants.NODE_ID)
+        aec_node = aec_res.get_data()
+        if aec_res.is_ok() and aec_node is not None and aec_node.is_enabled():
+            custom = aec_node.get_telemetry().to_dict().get(TelemetryKeys.CUSTOM_METRICS)
+            if isinstance(custom, dict) and isinstance(custom.get(AecTelemetryKeys.ERLE_DB), (int, float)):
+                aec_erle = float(custom[AecTelemetryKeys.ERLE_DB])
+            loopback_name = self._engine.get_loopback_service().get_active_device_name()
+
+        res = self._recorder.stop_recording(
+            aec_avg_erle_db=aec_erle,
+            loopback_device_name=loopback_name,
+        )
         self._browser_stream.set_recording_mute(False)
         manifest = res.get_data()
         if res.is_err() or manifest is None:

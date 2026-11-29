@@ -206,6 +206,7 @@ class AudioNode(ABC):
         self._sample_rate: int = sample_rate
         self._implementation_status: NodeImplementationStatus = implementation_status
         self._param_version: int = 0
+        self._batch_depth: int = 0
         self._parameters: dict[str, object] = {}
         self._telemetry: NodeTelemetry = NodeTelemetry(node_id=node_id)
 
@@ -237,8 +238,33 @@ class AudioNode(ABC):
 
     def bump_param_version(self) -> int:
         """Increment and return parameter version counter after any observable mutation."""
+        if self._batch_depth > 0:
+            return self._param_version
         self._param_version += 1
         return self._param_version
+
+    def apply_parameter_batch(
+        self,
+        params: dict[str, object],
+        enabled: bool | None = None,
+        mode: NodeConfigMode | None = None,
+    ) -> ServiceResult[bool]:
+        """Atomically apply enabled, mode, and params with a single final _param_version bump."""
+        self._batch_depth += 1
+        try:
+            if enabled is not None:
+                self.set_enabled(enabled)
+            if mode is not None:
+                self.set_config_mode(mode)
+            for key, val in params.items():
+                res = self.set_parameter(str(key), val)
+                if res.is_err():
+                    return res
+        finally:
+            self._batch_depth = max(0, self._batch_depth - 1)
+        if self._batch_depth == 0:
+            self.bump_param_version()
+        return ServiceResult.ok(True, "Parameter batch applied")
 
     def is_enabled(self) -> bool:
         """Return True if node is active in the signal path."""
@@ -316,14 +342,18 @@ class AudioNode(ABC):
         return clone
 
     def sync_from(self, source: "AudioNode") -> bool:
-        """Copy configuration, enabled state, and parameters from source without wiping DSP memory."""
+        """Copy configuration, enabled state, and parameters in-place without wiping DSP memory."""
         if source.get_sample_rate() != self._sample_rate:
             self.set_sample_rate(source.get_sample_rate())
-        self.set_enabled(source.is_enabled())
-        self.set_config_mode(source.get_config_mode())
-        self.clear_parameters()
-        for key, val in source.get_all_parameters().items():
-            self.set_parameter(key, val)
+        source_params = source.get_all_parameters()
+        for obsolete_key in list(self._parameters.keys()):
+            if obsolete_key not in source_params:
+                self._parameters.pop(obsolete_key, None)
+        self.apply_parameter_batch(
+            source_params,
+            enabled=source.is_enabled(),
+            mode=source.get_config_mode(),
+        )
         self._implementation_status = source.get_implementation_status()
         self._param_version = source.get_param_version()
         return True
@@ -358,6 +388,20 @@ class AudioNode(ABC):
         ...
 
 
+class IReferenceAwareNode(ABC):
+    """Abstract interface for DSP nodes consuming a non-blocking far-end speaker reference."""
+
+    @abstractmethod
+    def set_reference_buffer(self, ref_buffer: np.ndarray, has_signal: bool) -> bool:
+        """Bind far-end speaker reference slice for the upcoming _process_core() call."""
+        ...
+
+    @abstractmethod
+    def has_reference_signal(self) -> bool:
+        """Return True if the active reference slice contains non-silent speaker audio."""
+        ...
+
+
 __all__ = [
     "StatusCode",
     "NodeConfigMode",
@@ -367,4 +411,5 @@ __all__ = [
     "ServiceResult",
     "NodeTelemetry",
     "AudioNode",
+    "IReferenceAwareNode",
 ]

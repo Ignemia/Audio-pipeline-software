@@ -160,6 +160,13 @@ class SpscRingBuffer:
 
         return to_read
 
+    def skip(self, count: int) -> int:
+        """Advance read cursor by up to available unread samples without allocation."""
+        avail = max(0, self._write_pos - self._read_pos)
+        to_skip = max(0, min(int(count), avail))
+        self._read_pos += to_skip
+        return to_skip
+
     def get_overrun_count(self) -> int:
         """Return cumulative producer overrun count."""
         return self._overrun_count

@@ -13,14 +13,16 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000 Implemented)`
-- **Active Milestone**: `M09 — Mic Input Conditioning, Virtual Output & Optional Acoustic Echo Cancellation (Tasks 9-001 – 9-003)`
-- **Active Task**: `M09 Deep Plan Review (Tasks 9-001, 9-002, 9-003)`
-- **Next Subtask**: `User Plan Review & Sign-Off on docs/plans/m09_io_and_aec_plan.html (Tasks 9-001 – 9-003)`
-- **Last Completed Subtask**: `Task 9-000 + Per-Node Headphones Monitor Toggle & Strict Multi-Mode Implemented, Tested (96/96 Passing), Committed (4d3f619), and M09 + AEC Deep Plan Authored`
-- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–11 ready; `96 / 96` automated tests pass)
+- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000 & Milestone 09 Complete; Prepared for Code Review)`
+- **Active Milestone**: `M09 Complete (Live Verified; KD-001 Logged) → Next: Milestone 11 (5-State Noise Gate)`
+- **Active Task**: `M09 Tabula-Rasa Code Review → Task 11-001 Plan Review (Noise Gate prioritized ahead of M10 High-Pass Filter)`
+- **Next Subtask**: `Reviewer Agent Review (docs/reviews/m09_io_and_aec_review_notes.md) → Commit → M11 Noise Gate Plan Review`
+- **Last Completed Subtask**: `Milestone 09 (Tasks 9-001, 9-002, 9-003) + 7-Bug Hardware Stabilization, Live Manual Testing (KD-001 Logged), All Docs & Plan Decks Synced (123 / 123 Passing)`
+- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; `123 / 123` automated tests pass)
+- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`: ambient noise feedback loop audible above `-8 dB` input trim on open speakers — deferred post-M09)
+- **Reviewer Briefing**: [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md) (Tabula-rasa intent, architecture, and stabilization rationale for `HEAD 60251a6` diff)
 
-> **Session Resume Rule**: Deep planning for **Milestone 09 (Tasks 9-001 – 9-003)** — shared zero-alloc primitives (`src/dsp/primitives.py`), `MicInputNode` & `VirtualOutputNode` (`src/dsp/io_nodes.py` with `ParameterSmoother`, `outputCap`, Clip/Cap telemetry), pure-`ctypes` WASAPI Loopback + single-pop `IReferenceAwareNode` transport (`src/audio/loopback.py`), PBFDAF Speaker AEC + Shared-STFT Room Dereverb (`src/dsp/aec.py`), and optional `+ Add Filter` `#node-aec` UI with Built-In Echo Test Burst + immediate segmented toggle previews — is now ready for **`Plan review`** in [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html). Stop here until the user signs off on the M09 deep plan!
+> **Session Resume Rule**: **Milestone 09 (Tasks 9-001 – 9-003)** — shared zero-alloc primitives (`src/dsp/primitives.py` including `AudioHopFramer`), `MicInputNode` & `VirtualOutputNode` (`src/dsp/io_nodes.py` with atomic in-place `sync_from()`, `ParameterSmoother`, `outputCap`, Clip/Cap telemetry), pure-`ctypes` 7.1-aware WASAPI Loopback + consumer-trimmed SPSC single-pop `IReferenceAwareNode` transport (`src/audio/loopback.py`), Dual-Filter PBFDAF Speaker AEC + smoothed Wiener Shared-STFT Room Dereverb (`src/dsp/aec.py`), continuous 48 kHz `AudioWorklet` browser monitor (`MonitorRingProcessor`), and optional `+ Add Filter` `#node-aec` UI with Echo Test Burst + immediate segmented toggle previews — is **complete, verified (`123 / 123` automated tests + live hardware Test Cases 12–13 passing, `KD-001` logged)**, and **prepared for code review (uncommitted)** before moving to **Milestone 11 (`5-State Noise Gate`)** in [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview) (prioritized ahead of M10 High-Pass Filter).
 
 ---
 
@@ -59,12 +61,15 @@ Interactive HTML Presentations (Stepwise Slide Decks):
 - **Phase 2 Implemented Architecture (Milestones 05–08 — As-Built)**: [`docs/plans/phase2_plan.html`](./docs/plans/phase2_plan.html)
 - **Milestone 03 Implemented Architecture (Local User Settings Storage — As-Built)**: [`docs/plans/settings_storage_plan.html`](./docs/plans/settings_storage_plan.html)
 - **Phase 3 Blueprint (Milestones 09–12 — In Plan Review)**: [`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html)
-- **M09 Deep Plan: I/O Conditioning & Acoustic Echo Cancellation (`Tasks 9-001 – 9-003` — Active Plan Review)**: [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html)
+- **M09 Deep Plan: I/O Conditioning & Acoustic Echo Cancellation (`Tasks 9-001 – 9-003` — Implemented — As-Built)**: [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html)
 
-Detailed Markdown Specifications:
+Detailed Markdown Specifications & Living Records:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
 - Audio DSP Algorithms, Equations, and Leveling Math: [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md)
 - Microservice Contracts, HTTP API & Concurrency Architecture: [`ARCHITECTURE.md`](./ARCHITECTURE.md)
+- Manual Test Harness & Hardware Verification Steps: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md)
+- Known Defects & Deferred Room for Improvement: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md)
+- M09 Tabula-Rasa Review Briefing: [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md)
 
 | Phase | # | Milestone | Focus | Status |
 | :--- | :- | :--- | :--- | :--- |
@@ -76,9 +81,9 @@ Detailed Markdown Specifications:
 | **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Browser Page Web Audio Monitor | 🟢 Completed |
 | **Phase 2** | **07** | Live Telemetry Collector & Browser Meter Integration | Nanosecond per-node timing, Peak/RMS dBFS meters, latency readout in mockup UI | 🟢 Completed |
 | **Phase 2** | **08** | Topological DAG, Solo Audition & Dual-Track A/B Recorder | Kahn's topological sort, 4-mode $5\text{ ms}$ crossfade auditioning, Dual-Track Raw vs. Filter recorder & side-by-side `review.html` | 🟢 Completed |
-| **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input, Virtual Output & Optional Speaker AEC + Dereverb | Shared Primitives, Smoothed Trim/Gain, $5\text{ Hz}$ DC Blocker, `outputCap`, `ctypes` WASAPI Loopback PBFDAF AEC & Room Dereverb | 🟡 Plan Review |
-| **Phase 3** | **10** | High-Pass Filter Node | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | 🟡 Plan Review |
-| **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter | 🟡 Plan Review |
+| **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input, Virtual Output & Optional Speaker AEC + Dereverb | Shared Primitives (`AudioHopFramer`), Smoothed Trim/Gain, $5\text{ Hz}$ DC Blocker, `outputCap`, 7.1-aware `ctypes` WASAPI Loopback Dual-Filter PBFDAF AEC & Room Dereverb | 🟢 Completed (`KD-001` Logged) |
+| **Phase 3** | **10** | High-Pass Filter Node *(Scheduled after M11)* | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | 🟡 Plan Review |
+| **Phase 3** | **11** | Noise Gate Node *(Prioritized Next)* | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter *(synergizes with `KD-001`)* | 🟡 Plan Review (Next) |
 | **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead brickwall limiter & stateful A/B wiring | 🟡 Plan Review |
 | **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **13** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
 | **Phase 4** | **14** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
@@ -392,52 +397,52 @@ Detailed Markdown Specifications:
 ## MILESTONE 09: Mic Input, Virtual Output & Optional Speaker AEC / Dereverb
 
 ### Task 9-001: Shared DSP Primitives, Mic Input Conditioning & Virtual Output Nodes (`src/dsp/primitives.py`, `src/dsp/io_nodes.py`, `main.py`)
-- [ ] Implement `DspUnitConverter`, `DspValueValidator`, `ParameterSmoother`, `CircularDelayLine`, `DcBlockerFilter`, `StftFrameProcessor`, `BiquadSosCascade`, `MicInputNode` (`trim`, `dcBlock`, `phaseInvert`, `gainSmoothMs`), and `VirtualOutputNode` (`gain`, `outputCap`, `gainSmoothMs`, clip/cap telemetry) swapped into `DefaultPipelineCatalog.build_graph()`
+- [x] Implement `DspUnitConverter`, `DspValueValidator`, `ParameterSmoother`, `CircularDelayLine`, `DcBlockerFilter`, `StftFrameProcessor`, `BiquadSosCascade`, `AudioHopFramer`, `MicInputNode` (`trim`, `dcBlock`, `phaseInvert`, `gainSmoothMs`), and `VirtualOutputNode` (`gain`, `outputCap`, `gainSmoothMs`, clip/cap telemetry) swapped into `DefaultPipelineCatalog.build_graph()`
   - [x] Plan ([`docs/plans/m09_io_and_aec_plan.html#m09-primitives/overview`](./docs/plans/m09_io_and_aec_plan.html#m09-primitives/overview))
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (`tests/test_dsp/test_primitives.py`, `tests/test_dsp/test_io_nodes.py`: STFT COLA unity, smoother zipper-free ramp, DC removal, trim/gain, polarity invert, `outputCap`, clip telemetry, audition isolation)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-    - [ ] Manual testing (Manual Test Case 12: Mic Input & Virtual Output conditioning, `outputCap`, Clip/Cap LED)
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (`tests/test_dsp/test_primitives.py`, `tests/test_dsp/test_io_nodes.py`: STFT COLA unity, smoother zipper-free ramp, `AudioHopFramer` arbitrary-block framing, DC removal, trim/gain, polarity invert, `outputCap`, clip telemetry, in-place `sync_from` state preservation)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (Manual Test Case 12: Mic Input & Virtual Output conditioning, `outputCap`, Clip/Cap LED — live verified)
 
-### Task 9-002: Pure-Python `ctypes` WASAPI Loopback, `IReferenceAwareNode` & PBFDAF Speaker AEC + Shared-STFT Room Dereverb (`src/audio/loopback.py`, `src/dsp/base.py`, `src/dsp/pipeline.py`, `src/audio/engine.py`, `src/dsp/aec.py`)
-- [ ] Implement pure-`ctypes` Windows Core Audio loopback enumerator & stream capture, drift-regulated `LoopbackReferenceService` (non-blocking silent zero fallback), single-pop reference injection across Master & Shadow clones, GCC-PHAT `BulkDelayEstimator`, Geigel + coherence `DoubleTalkDetector`, partitioned MDF `PbfdafEchoCanceller` ($32\text{–}256\text{ ms}$), `SpectralPostFilterService` (RES + shared-STFT RT60 Room Dereverb), and `EchoCancellationNode` (`aec`)
+### Task 9-002: Pure-Python `ctypes` WASAPI Loopback, `IReferenceAwareNode` & Dual-Filter PBFDAF Speaker AEC + Shared-STFT Room Dereverb (`src/audio/loopback.py`, `src/dsp/base.py`, `src/dsp/pipeline.py`, `src/audio/engine.py`, `src/dsp/aec.py`)
+- [x] Implement pure-`ctypes` Windows Core Audio loopback enumerator & stream capture (with ITU 6ch/8ch surround mono downmix), consumer-side drift-regulated `LoopbackReferenceService` (non-blocking silent zero fallback), single-pop reference injection across Master & Shadow clones, GCC-PHAT `BulkDelayEstimator`, 256 ms Geigel + Stage-2 coherence `DoubleTalkDetector`, Dual-Filter Shadow/Foreground MDF `PbfdafEchoCanceller` ($32\text{–}256\text{ ms}$) with per-frame orthogonal non-amplifying guard, `SpectralPostFilterService` (3-bin + temporal smoothed Wiener RES & voice-safe Room Dereverb), and `EchoCancellationNode` (`aec`)
   - [x] Plan ([`docs/plans/m09_io_and_aec_plan.html#m09-wasapi-loopback/overview`](./docs/plans/m09_io_and_aec_plan.html#m09-wasapi-loopback/overview))
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (`tests/test_audio/test_loopback.py`, `tests/test_dsp/test_aec.py`: silent non-blocking read, multi-channel mixdown, drift slip, synthetic RIR ERLE ≥ 20 dB, DTD protection, dereverb attenuation, divergence guard)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-    - [ ] Manual testing (Manual Test Case 13 part 1: WASAPI loopback live packet capture & delay lock)
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (`tests/test_audio/test_loopback.py`, `tests/test_dsp/test_aec.py`: silent non-blocking read, multi-channel/7.1 mixdown, consumer-side drift slip, synthetic RIR ERLE ≥ 20 dB, DTD + louder-speaker & self-loopback protection, arbitrary `44.1 kHz` 139/140 & 64 block continuity, dereverb attenuation, divergence guard)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (Manual Test Case 13 part 1: WASAPI loopback live packet capture & delay lock — works decently; see `KD-001` in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) for ambient feedback above `-8 dB` input trim)
 
-### Task 9-003: Optional AEC Node UI, Basic/Advanced Popups, Live Diagnostics, Echo Test Burst & Toggle Live Preview (`design/mockup/`, `src/api/controllers.py`, `src/config/schema.py`, `src/config/state_store.py`)
-- [ ] Register optional `aec` node in `+ Add Filter` (unlocked in `--test-env`, auto-splice/unbridge wiring), wire Basic "Cancel Speakers Feedback Loop" + full Advanced parameter grid + live ERLE/Delay/Loopback/DTD telemetry + `AecEchoTestBurstPlayer` + I/O dBFS meters + immediate `"preview": true` on all segmented toggles + `GET /api/devices` `playback_outputs` & `POST /api/audio/loopback`
+### Task 9-003: Optional AEC Node UI, Basic/Advanced Popups, Live Diagnostics, Echo Test Burst & Toggle Live Preview (`design/mockup/`, `src/api/controllers.py`, `src/api/server.py`, `src/config/schema.py`, `src/config/state_store.py`)
+- [x] Register optional `aec` node in `+ Add Filter` (unlocked in `--test-env`, auto-splice/unbridge wiring), wire Basic "Cancel Speakers Feedback Loop" (including atomic `0%` override parity) + full Advanced parameter grid + live ERLE/Delay/Loopback/DTD telemetry + `AecEchoTestBurstPlayer` + I/O dBFS meters + immediate `"preview": true` on all segmented toggles + continuous 48 kHz `MonitorRingProcessor` `AudioWorklet` browser monitor + `GET /api/devices` `playback_outputs` & `POST /api/audio/loopback`
   - [x] Plan ([`docs/plans/m09_io_and_aec_plan.html#m09-ui-api/overview`](./docs/plans/m09_io_and_aec_plan.html#m09-ui-api/overview))
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (`tests/test_api/test_m09_io_and_aec_api.py`: `playback_outputs`, `POST /api/audio/loopback`, `--test-env` optional `aec` unlock, settings hydration, UI element & segmented toggle preview verification)
-  - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-    - [ ] Manual testing (Manual Test Case 13 part 2: Add Echo Cancellation, play Speaker Echo Test Burst or music, verify live ERLE, Room Dereverb, and `⏺ Rec Solo A/B` in `/review.html`)
+  - [x] Plan review
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (`tests/test_api/test_m09_io_and_aec_api.py`: `playback_outputs`, `POST /api/audio/loopback`, `--test-env` optional `aec` unlock, settings hydration, Basic 0% override parity, UI element & `AudioWorklet` contract verification)
+  - [x] Testing
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [x] Manual testing (Manual Test Case 13 part 2: Add Echo Cancellation, verify live speaker cancellation & `/review.html` — verified decently on hardware; `KD-001` logged in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md))
 
 ---
 
-## MILESTONE 10: High-Pass Filter Node
+## MILESTONE 10: High-Pass Filter Node *(Deferred Behind M11 Noise Gate)*
 
 ### Task 10-001: High-Pass Filter DSP Engine & Mockup Popup Binding (`src/dsp/highpass.py`)
 - [ ] Implement Butterworth/Biquad High-Pass Filter (`cutoff` $20\text{–}300\text{ Hz}$, `slope` $6 / 12 / 18 / 24\text{ dB/oct}$, `qFactor` $0.5\text{–}2.0$) with pre-allocated state arrays, wired to `PUT /api/nodes/hpf` and HPF presets (`close`, `far`, `heavy_desk`)
-  - [x] Plan ([`docs/plans/phase3_plan.html#m10-highpass/overview`](./docs/plans/phase3_plan.html))
-  - [ ] Plan review
+  - [x] Plan ([`docs/plans/phase3_plan.html#m10-highpass/overview`](./docs/plans/phase3_plan.html#m10-highpass/overview))
+  - [ ] Plan review *(Scheduled after M11 Noise Gate)*
   - [ ] Implement
   - [ ] Implementation code review
   - [ ] Write unit tests ($-3\text{ dB}$ accuracy at cutoff $f_c$, sub-bass attenuation per slope order, impulse stability, zero `NaN`/`Inf`)
@@ -449,12 +454,12 @@ Detailed Markdown Specifications:
 
 ---
 
-## MILESTONE 11: Noise Gate Node
+## MILESTONE 11: Noise Gate Node *(Prioritized Next After M09 Review)*
 
 ### Task 11-001: Basic & Advanced Hysteresis Noise Gate DSP Engine (`src/dsp/gate.py`)
-- [ ] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `release`, `floor`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, and `detectMode` RMS/Peak), wired to `PUT /api/nodes/gate` and streaming live gate state & input envelope to the browser popup bar
-  - [x] Plan ([`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html))
-  - [ ] Plan review
+- [ ] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `release`, `floor`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, and `detectMode` RMS/Peak), wired to `PUT /api/nodes/gate` and streaming live gate state & input envelope to the browser popup bar *(also pairs with `input -> aec` to mitigate ambient floor feedback noted in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) `KD-001`)*
+  - [x] Plan ([`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview))
+  - [ ] Plan review *(Next prioritized milestone)*
   - [ ] Implement
   - [ ] Implementation code review
   - [ ] Write unit tests (Silence muting, speech opening, anti-chatter hysteresis verification, exact hold sample duration, attack/release ballistics)

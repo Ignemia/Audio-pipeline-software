@@ -39,8 +39,10 @@ from src.config.storage import (
     LocalJsonSettingsRepository,
     SettingsPathResolver,
 )
-from src.dsp.base import NodeImplementationStatus, ServiceResult, StatusCode
+from src.dsp.aec import EchoCancellationNode
+from src.dsp.base import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
 from src.dsp.graph import AudioGraphService, GraphEdge
+from src.dsp.io_nodes import MicInputNode, VirtualOutputNode
 from src.dsp.pipeline import AudioPipelineService, PassthroughAudioNode
 from src.visualizer.telemetry import TelemetryCollectorService
 
@@ -81,11 +83,13 @@ class DefaultPipelineCatalog:
         ("output", "Virtual Output"),
     )
     OPTIONAL_NODES: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("aec", "Echo Cancellation"),
         ("anc_input", "ANC Mic Input"),
         ("anc_filter", "ANC Filter"),
     )
     IMPLEMENTATION_MATRIX: ClassVar[dict[str, NodeImplementationStatus]] = {
         "input": NodeImplementationStatus.IMPLEMENTED,
+        "aec": NodeImplementationStatus.IMPLEMENTED,
         "gate": NodeImplementationStatus.PASSTHROUGH_STUB,
         "denoise": NodeImplementationStatus.PASSTHROUGH_STUB,
         "hpf": NodeImplementationStatus.PASSTHROUGH_STUB,
@@ -103,6 +107,26 @@ class DefaultPipelineCatalog:
         return cls.IMPLEMENTATION_MATRIX.get(
             node_id,
             NodeImplementationStatus.PASSTHROUGH_STUB,
+        )
+
+    @classmethod
+    def create_node_for_id(
+        cls,
+        node_id: str,
+        display_name: str,
+        impl_status: NodeImplementationStatus,
+    ) -> AudioNode:
+        """Instantiate concrete DSP implementation class for implemented nodes, else stub."""
+        if node_id == "input":
+            return MicInputNode(node_id=node_id, name=display_name, implementation_status=impl_status)
+        if node_id == "output":
+            return VirtualOutputNode(node_id=node_id, name=display_name, implementation_status=impl_status)
+        if node_id == "aec":
+            return EchoCancellationNode(node_id=node_id, name=display_name, implementation_status=impl_status)
+        return PassthroughAudioNode(
+            node_id=node_id,
+            name=display_name,
+            implementation_status=impl_status,
         )
 
     @classmethod
@@ -126,13 +150,7 @@ class DefaultPipelineCatalog:
                 and impl_status != NodeImplementationStatus.IMPLEMENTED
             ):
                 continue
-            graph.register_node(
-                PassthroughAudioNode(
-                    node_id=node_id,
-                    name=display_name,
-                    implementation_status=impl_status,
-                )
-            )
+            graph.register_node(cls.create_node_for_id(node_id, display_name, impl_status))
             if any(nid == node_id for nid, _ in cls.DEFAULT_NODES):
                 default_order_ids.append(node_id)
 
@@ -393,7 +411,10 @@ class ApplicationLauncher:
     def _wire_api_controllers(self) -> bool:
         """Register all REST controllers onto the shared ApiRouter."""
         HealthController(engine=self._engine).register_routes(self._api_router)
-        DeviceController(discovery=self._discovery).register_routes(self._api_router)
+        DeviceController(
+            discovery=self._discovery,
+            loopback_service=self._engine.get_loopback_service(),
+        ).register_routes(self._api_router)
         EngineControlController(
             engine=self._engine,
             discovery=self._discovery,
@@ -408,6 +429,7 @@ class ApplicationLauncher:
             pipeline=self._pipeline,
             state_store=self._state_store,
             env_policy=self._env_policy,
+            engine=self._engine,
         ).register_routes(self._api_router)
         TelemetryController(telemetry=self._telemetry).register_routes(self._api_router)
         SettingsController(

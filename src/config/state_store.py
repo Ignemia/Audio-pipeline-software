@@ -4,6 +4,7 @@ import threading
 
 from src.audio.devices import AudioDeviceDirection, AudioDeviceInfo, DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService, MonitorOutputTarget
+from src.audio.loopback import WasapiLoopbackConstants
 from src.config.environment import RuntimeEnvironmentPolicy
 from src.config.schema import (
     DefaultSettingsFactory,
@@ -17,6 +18,7 @@ from src.config.schema import (
     UserSettingsDocument,
 )
 from src.config.storage import ISettingsRepository, SettingsLoadOutcome, StorageOrigin
+from src.dsp.aec import AecConstants, AecParamKeys, EchoCancellationNode
 from src.dsp.base import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp.graph import AudioGraphService, GraphConstants, GraphEdge
 from src.dsp.pipeline import AuditionMode, AuditionSelection, AudioPipelineService
@@ -169,6 +171,7 @@ class PipelineStateStoreService:
             n.get_node_id()
             for n in self._graph.get_all_nodes()
             if self._env_policy.is_node_usable(n)
+            and n.get_node_id() in DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS
         )
         edges = self._env_policy.build_default_edges(
             usable_ids,
@@ -643,10 +646,11 @@ class SettingsRuntimeHydrator:
                 live_node.set_enabled(True)
                 live_node.set_config_mode(document.get_global_settings().get_app_mode())
                 continue
-            live_node.set_enabled(node_cfg.is_enabled())
-            live_node.set_config_mode(node_cfg.get_mode())
-            for param_key, param_val in node_cfg.get_params().items():
-                live_node.set_parameter(param_key, param_val)
+            live_node.apply_parameter_batch(
+                dict(node_cfg.get_params()),
+                enabled=node_cfg.is_enabled(),
+                mode=node_cfg.get_mode(),
+            )
 
         saved_audition = document.get_audition()
         valid_aud_ids = [
@@ -692,6 +696,29 @@ class SettingsRuntimeHydrator:
                     f"{StateStoreConstants.MSG_ENGINE_RECONF_WARN_PREFIX}: "
                     f"{reconf_res.get_message()}"
                 )
+
+        aec_active = (
+            AecConstants.NODE_ID in document.get_active_nodes()
+            and AecConstants.NODE_ID in self._graph.get_active_plan().get_ordered_ids()
+        )
+        aec_node = self._graph.get_node(AecConstants.NODE_ID).get_data()
+        if isinstance(aec_node, EchoCancellationNode):
+            loop_needed = aec_node.is_loopback_required()
+        elif aec_node is not None:
+            loop_needed = aec_node.is_enabled() and bool(
+                aec_node.get_all_parameters().get(AecParamKeys.CANCEL_SPEAKER_LOOP, True)
+            )
+        else:
+            loop_needed = False
+
+        if aec_active and aec_node is not None and loop_needed:
+            aec_params = aec_node.get_all_parameters()
+            ref_dev = str(
+                aec_params.get(AecParamKeys.REF_DEVICE, WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID)
+            )
+            self._engine.set_loopback_target(ref_dev, True)
+        else:
+            self._engine.set_loopback_target(WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, False)
 
         return ServiceResult.ok(
             {

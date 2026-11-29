@@ -165,11 +165,16 @@ A signature capability of ResonantAudio is the **Selection Audition Engine**: us
 | **Select a Single DSP Node** (e.g. `Noise Gate`) | $\text{Input} \rightarrow \text{Selected Node} \rightarrow \text{Monitor}$ | **Solo Audition**: Hear *only* the effect of that individual node in isolation. |
 | **Shift-Click Multi-Selection** (e.g. `Gate` + `AI Denoise`) | $\text{Input} \rightarrow \text{Selected Nodes (in graph order)} \rightarrow \text{Monitor}$ | Audition sub-chains (e.g. test Gate + Denoise combo before adding EQ). |
 
-### Real-Time Routing Implementation
+### Real-Time Routing & WASAPI Loopback Reference Transport
 - The DSP worker maintains two output targets:
   1. **Virtual Cable Output**: Always streams the complete Master Output graph to Discord/OBS/Games without interruption.
   2. **Local Monitor (Headphones)**: Streams the dynamically auditioned node or sub-chain with zero pops or clicks.
 - If headphone monitoring is disabled, the audition state directly switches the preview to the active audition sub-graph.
+- **Far-End Speaker Loopback (`LoopbackReferenceService` + `IReferenceAwareNode`)**:
+  - `src/audio/loopback.py` captures shared-mode Windows speaker audio via pure-`ctypes` Core Audio COM (`AUDCLNT_STREAMFLAGS_LOOPBACK`), applies ITU 6ch/8ch virtual-surround mono mixdown without stereo level dilution, resamples to $48\text{ kHz}$, and writes into an SPSC ring buffer trimmed strictly on the consumer thread (zero-filling non-blockingly when speakers are silent or disabled).
+  - `AudioEngineService._dsp_worker_loop()` executes a **single non-blocking pop** per audio block and passes `far_end_reference` to `AudioPipelineService`, which broadcasts the same array cleanly to Master and `AuditionShadowPool` clones of `IReferenceAwareNode` (`EchoCancellationNode`).
+  - `BrowserAudioMonitorPlayer` (`design/mockup/mockup.js`) uses a $48\text{ kHz}$ `AudioContext` + inline `MonitorRingProcessor` `AudioWorklet` circular ring buffer (with `AudioBufferSourceNode` fallback) for click-free continuous playback even on $96\text{ kHz}$ Windows audio devices.
+  - REST endpoints: `GET /api/devices` exposes `playback_outputs`, `POST /api/audio/loopback` switches/toggles the loopback target, `PUT /api/nodes/<id>` executes atomic `apply_parameter_batch()` updates preserving shadow DSP filter states via in-place `sync_from()`, and `GraphController._sync_aec_loopback()` auto-arms capture iff `aec.is_loopback_required()` is true.
 
 ---
 
@@ -267,6 +272,8 @@ resonant-audio/
 ├── ARCHITECTURE.md
 ├── DSP_SPECIFICATION.md
 ├── POC_DEVELOPMENT_PLAN.md
+├── MANUAL_TESTING_PLAN.md      # Hardware verification checklist (TC 1–13)
+├── KNOWN_DEFECTS.md            # Active defect register & deferred improvements (KD-001)
 ├── RUST_MIGRATION_GUIDE.md
 ├── AGENTS.md
 ├── CONTRIBUTING.md
@@ -275,18 +282,22 @@ resonant-audio/
 ├── design/
 │   └── mockup/                 # Interactive Web GUI served by Python HTTP API
 │       ├── index.html
-│       ├── mockup.js           # Includes BrowserAudioMonitorPlayer (Web Audio API)
+│       ├── mockup.js           # Includes MonitorRingProcessor AudioWorklet & AecEchoTestBurstPlayer
 │       ├── review.html         # Side-by-side Raw vs. Selected Filter A/B review page
 │       ├── review.js           # Synchronized dual-waveform & seamless A/B playback
 │       └── style.css
 ├── docs/
-│   └── plans/                  # Interactive HTML slide-deck plan presentations (UML & pseudocode)
-│       ├── index.html          # Presentation hub linking roadmap and phase plan decks
-│       ├── overarching_plan.html
-│       ├── phase1_implemented.html
-│       ├── phase2_plan.html
-│       ├── settings_storage_plan.html
-│       └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
+│   ├── plans/                  # Interactive HTML slide-deck plan presentations (UML & pseudocode)
+│   │   ├── index.html          # Presentation hub linking roadmap and phase plan decks
+│   │   ├── overarching_plan.html
+│   │   ├── phase1_implemented.html
+│   │   ├── phase2_plan.html
+│   │   ├── phase3_plan.html      # Phase 3 Architecture Plan (9-000 & M09 Done; M11 Gate Next)
+│   │   ├── m09_io_and_aec_plan.html # M09 Deep Plan (Primitives, I/O Conditioning, Loopback & AEC)
+│   │   ├── settings_storage_plan.html
+│   │   └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
+│   └── reviews/                # Tabula-rasa code review handoff briefings & engineering rationale
+│       └── m09_io_and_aec_review_notes.md
 ├── installer/                  # Bundled virtual audio cable & packaging
 │   ├── setup_virtual_cable.py
 │   └── build_package.py
@@ -301,16 +312,19 @@ resonant-audio/
     ├── audio/
     │   ├── com_guard.py        # Windows COM MTA scope for worker-thread PortAudio WASAPI calls
     │   ├── engine.py           # sounddevice/WASAPI stream management & browser monitor feed
+    │   ├── loopback.py         # Pure-ctypes Windows WASAPI loopback capture & drift-regulated SPSC ref
     │   ├── ring_buffer.py      # SPSC ring buffer implementation
     │   ├── recorder.py         # Dual-track (Raw + Selected Monitor) lock-free WAV recorder
     │   └── devices.py          # Device enumeration and virtual cable detection
     ├── dsp/
     │   ├── graph.py            # DAG audio graph & topological sort controller
     │   ├── pipeline.py         # Sequential & audition sub-graph evaluator
-    │   ├── base.py             # AudioNode & ServiceResult base contracts
+    │   ├── base.py             # AudioNode, IReferenceAwareNode & ServiceResult base contracts
+    │   ├── primitives.py       # Shared zero-alloc smoother, 5 Hz DC blocker, STFT, SOS, validators
     │   ├── node_factory.py     # Multi-instance & custom node spawner
     │   ├── resampler.py        # Input format & sample rate adapter
-    │   ├── io_nodes.py         # Mic Input (trim/DC block/phase) & Virtual Output
+    │   ├── io_nodes.py         # Mic Input (trim/DC block/phase) & Virtual Output (outputCap/clip)
+    │   ├── aec.py              # Optional PBFDAF Speaker AEC, GCC-PHAT delay, DTD & Room Dereverb
     │   ├── anc_input.py        # Secondary ambient reference mic input
     │   ├── anc_filter.py       # 2-in / 1-out adaptive acoustic subtraction filter
     │   ├── gate.py             # Basic & Advanced Noise Gate
@@ -348,6 +362,8 @@ resonant-audio/
 - For interactive UI components, geometric pin sockets, adaptive docking, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 - For mathematical formulations, transfer functions, and algorithms: see [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md).
 - For development milestones and implementation checklists: see [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md).
+- For known hardware defects & deferred improvements: see [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
+- For the M09 + stabilization review handoff notes: see [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md).
 - For the production Rust rewrite blueprint: see [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md).
 - For agent pair-programming rules: see [`AGENTS.md`](./AGENTS.md).
 

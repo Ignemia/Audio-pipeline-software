@@ -168,7 +168,7 @@ class TestPhase3EnvAndRecordingApi:
             assert code == 200
             env = state["data"][EnvironmentJsonKeys.MODE] if EnvironmentJsonKeys.MODE in state["data"] else state["data"]["environment"]  # type: ignore[index]
             assert env[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "output"]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "output", "aec"]
             assert "gate" in env[EnvironmentJsonKeys.LOCKED_NODES]
 
             code, graph_resp = h.request_json("GET", "/api/graph")
@@ -419,6 +419,7 @@ class TestPhase3EnvAndRecordingApi:
         html = html_path.read_text(encoding="utf-8")
         expected_nodes = (
             "input",
+            "aec",
             "anc_input",
             "anc_filter",
             "gate",

@@ -9,6 +9,7 @@ import numpy as np
 
 from src.api.audio_stream import BrowserAudioStreamService
 from src.audio.com_guard import WindowsComApartmentScope
+from src.audio.loopback import LoopbackReferenceService
 from src.audio.recorder import DualTrackRecorderService
 from src.audio.ring_buffer import RingBufferConstants, RingBufferMetrics, SpscRingBuffer
 from src.dsp.base import DspBaseConstants, ServiceResult, StatusCode
@@ -337,6 +338,7 @@ class AudioEngineService:
         recorder: DualTrackRecorderService | None = None,
         stream_factory: IAudioStreamFactory | None = None,
         config: AudioEngineConfig | None = None,
+        loopback_service: LoopbackReferenceService | None = None,
     ) -> None:
         self._pipeline: AudioPipelineService = pipeline
         self._telemetry: TelemetryCollectorService = telemetry
@@ -346,6 +348,14 @@ class AudioEngineService:
             stream_factory if stream_factory is not None else SoundDeviceStreamFactory()
         )
         self._config: AudioEngineConfig = config if config is not None else AudioEngineConfig()
+        self._loopback: LoopbackReferenceService = (
+            loopback_service
+            if loopback_service is not None
+            else LoopbackReferenceService(
+                sample_rate=self._config.get_sample_rate(),
+                block_size=self._config.get_buffer_size_samples(),
+            )
+        )
         self._status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
         self._lifecycle_lock: threading.RLock = threading.RLock()
 
@@ -356,6 +366,10 @@ class AudioEngineService:
         )
         self._scratch_in: np.ndarray = np.zeros(
             self._config.get_buffer_size_samples(),
+            dtype=np.float32,
+        )
+        self._scratch_ref: np.ndarray = np.zeros(
+            self._config.get_buffer_size_samples() * 2,
             dtype=np.float32,
         )
         self._input_stream: IManagedAudioStream | None = None
@@ -378,6 +392,14 @@ class AudioEngineService:
     def get_blocks_processed(self) -> int:
         """Return cumulative number of audio blocks processed by the DSP worker."""
         return self._blocks_processed
+
+    def get_loopback_service(self) -> LoopbackReferenceService:
+        """Return associated LoopbackReferenceService instance."""
+        return self._loopback
+
+    def set_loopback_target(self, endpoint_id: str, enabled: bool) -> ServiceResult[bool]:
+        """Switch or toggle speaker loopback capture target without disturbing mic audio."""
+        return self._loopback.set_target_device(endpoint_id=endpoint_id, enabled=enabled)
 
     def get_ring_metrics(self) -> dict[str, RingBufferMetrics]:
         """Return input and browser monitor ring buffer diagnostics."""
@@ -413,6 +435,11 @@ class AudioEngineService:
         self._in_ring.reset()
         self._browser_stream.set_sample_rate(cfg.get_sample_rate())
         self._scratch_in = np.zeros(cfg.get_buffer_size_samples(), dtype=np.float32)
+        self._scratch_ref = np.zeros(cfg.get_buffer_size_samples() * 2, dtype=np.float32)
+        self._loopback.update_sample_rate(
+            sample_rate=cfg.get_sample_rate(),
+            block_size=cfg.get_buffer_size_samples(),
+        )
         self._resampler.configure(
             src_rate=cfg.get_input_sample_rate(),
             dst_rate=cfg.get_sample_rate(),
@@ -502,6 +529,7 @@ class AudioEngineService:
                 self._worker_thread.join(timeout=AudioEngineConstants.STOP_JOIN_TIMEOUT_S)
             self._worker_thread = None
 
+            self._loopback.stop()
             self._status = AudioEngineStatus.STOPPED
             return ServiceResult.ok(True, AudioEngineConstants.MSG_STOPPED)
 
@@ -549,9 +577,18 @@ class AudioEngineService:
 
             self._in_ring.read_into(self._scratch_in)
             raw_norm = self._resampler.process(self._scratch_in)
+            ref_len = int(raw_norm.shape[0])
+            if self._scratch_ref.shape[0] < ref_len:
+                self._scratch_ref = np.zeros(ref_len, dtype=np.float32)
+            ref_view = self._scratch_ref[:ref_len]
+            ref_has_signal = self._loopback.read_aligned_block(ref_view, ref_len)
 
             t_start = time.perf_counter_ns()
-            block_out = self._pipeline.process_block(raw_norm)
+            block_out = self._pipeline.process_block(
+                raw_norm,
+                far_end_reference=ref_view,
+                ref_has_signal=ref_has_signal,
+            )
             total_ns = time.perf_counter_ns() - t_start
 
             monitor_buf = block_out.get_monitor_buffer()

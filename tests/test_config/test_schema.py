@@ -24,8 +24,9 @@ class TestSettingsSchema:
     def test_default_factory_parity_with_mockup(self) -> None:
         doc = DefaultSettingsFactory.create_default_document()
         nodes = doc.get_nodes()
-        assert len(nodes) == 10
+        assert len(nodes) == 11
         assert len(doc.get_active_nodes()) == 8
+        assert "aec" not in doc.get_active_nodes()
         assert "anc_input" not in doc.get_active_nodes()
         assert "anc_filter" not in doc.get_active_nodes()
         assert len(doc.get_edges()) == 7

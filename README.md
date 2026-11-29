@@ -45,7 +45,9 @@ ResonantAudio was born out of frustration with the current state of consumer and
   - Strict mono signal path for maximum efficiency.
 - **Dynamic Reorderable DSP Chain**:
   - **Basic vs. Advanced Mode Control**: Global Settings sets the default mode across all pipeline nodes; switching a specific node to Advanced inside its popup overrides the mode for that node only.
-  - **Noise Gate**: Dual-mode (Basic: threshold/attack/release; Advanced: hysteresis & hold).
+  - **Mic Input & Virtual Output Conditioning *(Implemented in M09)***: 5 Hz `float64` DC offset blocker, zipper-free smoothed `±24 dB` trim/gain, `180°` polarity invert, and smoothed `outputCap` brickwall safety guard with Clip/Cap LED telemetry.
+  - **Optional Speaker Echo Cancellation (AEC) & Room Dereverb *(Implemented in M09)***: Pure-`ctypes` Windows Core Audio speaker loopback capture feeding a GCC-PHAT + Dual-Filter PBFDAF echo canceller + shared-STFT Wiener post-filter and late-reverb room suppressor.
+  - **Noise Gate *(Next Milestone — M11)***: Dual-mode (Basic: threshold/floor macro; Advanced: 5-state hysteresis & hold).
   - **AI Noise Removal**: Selectable models (DeepFilterNet, RNNoise, or Off) with clear CPU impact and gaming suitability ratings adapted to the detected hardware tier.
   - **Peak Limiter**: Fast-attack brickwall peak protection to prevent clipping.
   - **Compressor & Limiter Uniform Vocal Leveler**: Dual-mode vocal leveling designed to "Boost Whispers" (upward expansion) and "Limit Yells" (downward clamping) to a uniform target loudness.
@@ -106,6 +108,10 @@ ResonantAudio was born out of frustration with the current state of consumer and
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md): Concurrency model, ring buffers, DAG microservices, audition matrix, and ANC topology.
 - [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md): Mathematical formulations, algorithms, and parameters for all audio nodes (including uniform vocal leveling and ANC subtraction).
 - [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md): Phased roadmap from milestone 1 (audio loopback) to full packaging.
+- [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md): Hardware manual verification steps (Test Cases 1–13) and `--test-env` testing guide.
+- [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md): Active defect log (`KD-001`) and deferred room-for-improvement items.
+- [`docs/plans/index.html`](./docs/plans/index.html): Interactive 2-axis UML & pseudocode architecture presentations.
+- [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md): Tabula-rasa code review briefing for Milestone 09 & audio stabilization changes.
 - [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md): Architecture mappings, crate choices (`cpal`, `rtrb`, `ort`, `egui`), and zero-allocation patterns.
 - [`AGENTS.md`](./AGENTS.md): Operational instructions and guidelines for AI coding agents.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): Code style, environment setup, and pull request workflows.
@@ -140,9 +146,11 @@ python main.py
 # Run in background daemon / headless mode with HTTP Control API server
 python main.py --http 8765 --no-gui
 
-# Short-form CLI flags
-python main.py -w 8765 -hl
-python main.py -h 8765 -hh 127.0.0.1 --headless
+# Launch isolated Implemented-Only Testing Environment (recommended during POC)
+.venv\Scripts\python.exe main.py -w 8765 -hl --test-env
+
+# Run full automated test suite (123 tests)
+.venv\Scripts\pytest.exe -q
 ```
 
 ---

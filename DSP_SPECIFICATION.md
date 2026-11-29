@@ -280,9 +280,35 @@ $$\xi[n] = \frac{|\langle x_{\text{main}}, x_{\text{anc}} \rangle|}{\|x_{\text{m
 
 ---
 
-## 11. Cross-Reference Documentation
+## 11. Mic Input Conditioning, Virtual Output & Optional Speaker AEC + Room Dereverb (Milestone 09 — Implemented)
+
+### 11.1 Shared Zero-Allocation Primitives (`src/dsp/primitives.py`)
+- **`DspUnitConverter` / `DspValueValidator`**: Finite numeric clamping (rejecting `bool`/`NaN`/`Inf`), dB $\leftrightarrow$ linear conversions, exponential time constants, and in-place non-finite scrubbing (`sanitize_into`).
+- **`ParameterSmoother`**: Per-sample exponential smoother ($y[n] = \alpha y[n-1] + (1-\alpha) y_{\text{target}}$, default $\tau = 5.0\text{ ms}$, snaps immediately before first processed block or when `gainSmoothMs = 0.0`) preventing zipper noise during live slider drags.
+- **`DcBlockerFilter` (`5.0 Hz`, `float64` state)**: 1st-order Smith DC formulation $H(z) = \frac{1+R}{2}\frac{1 - z^{-1}}{1 - R z^{-1}}$ with $R = \exp(-2\pi f_c / f_s)$ maintaining exact unity passband gain and zero float32 quantization drift.
+- **`StftFrameProcessor` (`512`-pt / `128`-hop)**: $\sqrt{\text{Hann}}$ analysis + synthesis overlap-add (75% overlap, exact COLA unity) shared in a single STFT pass by AEC Residual Echo Suppression and Room Dereverb.
+- **`AudioHopFramer`**: Zero-allocation dual-input/single-output circular FIFO framing arbitrary resampled/buffer block sizes (`64`, `139`, `140`, `256`) cleanly into constant-latency $128$-sample hops.
+
+### 11.2 Mic Input & Virtual Output Nodes (`src/dsp/io_nodes.py`)
+- **`MicInputNode` (`input`)**: `NaN/Inf` sanitize $\rightarrow$ toggleable `5 Hz` DC blocker (`dcBlock`) $\rightarrow$ smoothed `[-24.0, +24.0]` dB `trim` with `180°` `phaseInvert`. Emits `dc_offset_est` telemetry.
+- **`VirtualOutputNode` (`output`)**: Pre-allocated smoothed master `gain` (`[-24.0, +24.0]` dB) $\rightarrow$ smoothed `outputCap` ceiling (`[-36.0, 0.0]` dBFS) $\rightarrow$ hard hardware safety guard `[-1.0, +1.0]`. Emits `cap_engaged`, `is_clipping`, `clipped_samples`, and `headroom_db`.
+
+### 11.3 Optional Echo Cancellation Node (`aec`, `src/dsp/aec.py` + `src/audio/loopback.py`)
+1. **Far-End Reference (`LoopbackReferenceService`)**: Pure-`ctypes` Windows Core Audio COM (`AUDCLNT_STREAMFLAGS_LOOPBACK`), ITU 6ch (`ITU_DOWNMIX_6CH`) and 8ch (`ITU_DOWNMIX_8CH`) stereo-preserving virtual-surround mono mixdown, streaming resampler to $48\text{ kHz}$, consumer-side drift-regulated SPSC ring buffer (`read_aligned_block()` calls `skip()`), and single-pop `IReferenceAwareNode` broadcast to Master and `AuditionShadowPool` clones. Zero-fills non-blockingly when speakers are silent.
+2. **Bulk Acoustic Delay Alignment (`BulkDelayEstimator`)**: 32768-pt GCC-PHAT cross-correlation over $[0, 250]\text{ ms}$ with PSR hysteresis lock ($\text{CORR\_MIN\_PSR} = 4.5$) and manual ms override (`delayMode`: `auto` / `manual`).
+3. **Dual-Filter Partitioned Block FDAF (`PbfdafEchoCanceller`)**: $128$-sample hop / $256$-pt FFT ($P \in [12, 96]$ partitions covering $32\text{–}256\text{ ms}$ acoustic tail), shadow/foreground dual-filter weight architecture (`SHADOW_PROMOTE_STREAK = 3`, shadow divergence reset at `DIVERGENCE_RATIO = 1.85` over `4` blocks, `NLMS_REG_FRACTION = 0.01`, `NLMS_OVERLAP_COMPENSATION = 1.25`, `NLMS_MAX_NORM_STEP = 0.90`), hard per-frame orthogonal non-amplifying projection guard ($\beta = \operatorname{clamp}(\frac{\langle \text{mic}, \hat{e} \rangle}{\|\hat{e}\|^2 + \epsilon}, 0, 1) \implies E_{\text{out}} \le E_{\text{mic}}$), and Divergence Guard auto-reset.
+4. **Double-Talk Protection (`DoubleTalkDetector`)**: Stage-1 Geigel $256\text{ ms}$ ($96$-block) tail-max ratio + Stage-2 smoothed coherence/excess detector (gated at `erle_db >= 4.0`) halting shadow adaptation when near-end speech overlaps speaker playback.
+5. **Shared-STFT Wiener Post-Filter (`SpectralPostFilterService`)**: 3-bin (`[0.2, 0.6, 0.2]`) + temporal (`0.72`) smoothed Wiener Residual Echo Suppression (`resDepthDb`, `gainFloorDb`) and voice-safe late-reverb suppression (`DEREVERB_OVER_SUB = 0.65`, `dereverbEnabled`, `dereverbStrength`, `roomRt60Ms`, `earlyReflectMs`) with asymmetric attack (`0.78`) / release (`0.50`) gain smoothing in one 512/128 STFT pass.
+
+> **Known Operational Defect (`KD-001`)**: Live `Mic Input -> Echo Cancellation` cancels speaker playback cleanly up to `-8.0 dB` input trim; pushing `Mic Input` gain above `-8.0 dB` can excite an audible ambient room noise feedback loop over open speakers. See [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) for hypotheses, workaround, and planned follow-up alongside **M11 Noise Gate**.
+
+---
+
+## 12. Cross-Reference Documentation
 
 - For interactive GUI controls, geometric pin sockets, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 - For threading, lock-free ring buffers, and DAG execution architecture: see [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 - For milestone implementation schedule and testing: see [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md).
+- For known operational defects and deferred improvements: see [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
+- For M09 tabula-rasa review notes and stabilization rationale: see [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md).
 
