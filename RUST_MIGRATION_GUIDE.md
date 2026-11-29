@@ -9,12 +9,16 @@ This guide documents the technical roadmap, library ecosystem, and architectural
 | Component | Python POC | Rust Production Equivalent | Rationale |
 | :--- | :--- | :--- | :--- |
 | **Audio I/O** | `sounddevice` (PortAudio) | [`cpal`](https://crates.io/crates/cpal) | Standard cross-platform Rust audio library (WASAPI, CoreAudio, ALSA, JACK). |
-| **Ring Buffers** | NumPy SPSC / atomic indices | [`rtrb`](https://crates.io/crates/rtrb) | Real-time safe, wait-free, lock-free single-producer single-consumer ring buffer. |
+| **Speaker Loopback (AEC)** | `WasapiLoopbackStream` (`ctypes` COM + ITU 6ch/8ch mixdown) | [`wasapi`](https://crates.io/crates/wasapi) | Direct Windows Core Audio shared-mode `AUDCLNT_STREAMFLAGS_LOOPBACK` capture with zero C++ glue. |
+| **Ring Buffers** | NumPy SPSC / consumer-trimmed `SpscRingBuffer` & `AudioHopFramer` | [`rtrb`](https://crates.io/crates/rtrb) | Real-time safe, wait-free, lock-free single-producer single-consumer ring buffer & fixed-hop framing. |
+| **I/O Conditioning** | `MicInputNode` & `VirtualOutputNode` (`DcBlockerFilter` f64, `ParameterSmoother`) | Custom `f64` 1st-order IIR + branchless ramp | Zero-allocation trim/gain smoothing, 5 Hz DC removal, and `outputCap` ceiling telemetry. |
 | **GUI Framework** | Web Mockup GUI + Python HTTP API | [`egui`](https://crates.io/crates/egui) / [`eframe`](https://crates.io/crates/eframe) (or Tauri) | Immediate-mode native GUI (or lightweight WebView) with zero-cost plots and low memory footprint. |
+| **Live Audition Monitor** | `BrowserAudioMonitorPlayer` (`48 kHz` `MonitorRingProcessor` `AudioWorklet`) | Dedicated `cpal` monitor stream + `rtrb` | Eliminates browser Web Audio timing jitter and HTML5 resampling completely in native Rust. |
 | **Node Graph Canvas** | `design/mockup/mockup.js` 2D SVG/DOM | [`egui_node_graph`](https://crates.io/crates/egui_node_graph) or [`imnodes-rs`](https://crates.io/crates/imnodes) | Native immediate-mode node graph editor with geometric square/circle pins and bezier wires. |
 | **Graph Topology & DAG** | Python `networkx` / custom DAG | [`petgraph`](https://crates.io/crates/petgraph) | High-performance graph data structure with fast topological sort and cycle detection. |
-| **Biquad Filters (EQ)** | Custom NumPy Biquads | [`biquad`](https://crates.io/crates/biquad) or custom SIMD | Direct biquad implementation with zero allocation; vectorized via `wide` or `std::simd`. |
-| **FFT for RTA** | `numpy.fft.rfft` | [`realfft`](https://crates.io/crates/realfft) / [`rustfft`](https://crates.io/crates/rustfft) | High-performance real-to-complex FFT with AVX2/NEON acceleration. |
+| **Biquad Filters (EQ)** | Custom NumPy Biquads (`BiquadSosCascade`) | [`biquad`](https://crates.io/crates/biquad) or custom SIMD | Direct biquad implementation with zero allocation; vectorized via `wide` or `std::simd`. |
+| **FFT for RTA & STFT** | `numpy.fft.rfft` / `StftFrameProcessor` | [`realfft`](https://crates.io/crates/realfft) / [`rustfft`](https://crates.io/crates/rustfft) | High-performance real-to-complex FFT with AVX2/NEON acceleration. |
+| **Speaker AEC & Dereverb** | `EchoCancellationNode` (Dual-Filter PBFDAF + GCC-PHAT + shared-STFT Wiener) | Custom SIMD MDF (`realfft` + `wide`) | Sub-millisecond partitioned block frequency-domain adaptive filter with orthogonal energy guard. |
 | **ANC Subtraction** | NumPy NLMS adaptive filter | Custom SIMD NLMS filter | Pure Rust vector arithmetic with double-talk detection. |
 | **DeepFilterNet** | `df.enhance` (Python package) | [`deep_filter`](https://crates.io/crates/deep_filter) | Official native Rust implementation provided by the DeepFilterNet authors! |
 | **RNNoise Inference** | ONNX Runtime / `nnnoiseless` | [`nnnoiseless`](https://crates.io/crates/nnnoiseless) | Pure Rust port of RNNoise with zero external dependencies. |
@@ -115,4 +119,6 @@ A major long-term objective is delivering a unified experience across Windows, m
 - For mathematical formulations and DSP algorithms: see [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md).
 - For overall microservices design and concurrency: see [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 - For Python POC development milestones: see [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md).
+- For known defects & deferred improvements (`KD-001`): see [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
+- For M09 implementation intent & stabilization rationale: see [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md).
 

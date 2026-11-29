@@ -211,14 +211,34 @@ A circular floating `+` button in the bottom-left canvas corner opens a glassmor
 
 ---
 
-## 9. Mapping from Web Mockup GUI + Python HTTP API to Production Rust (`egui`)
+## 9. Live Audition Monitoring, Optional Speaker AEC (`#node-aec`) & `--test-env` Controls
+
+Implemented across M08–M09 to turn the interactive mockup into a live hardware debugging and auditioning cockpit:
+
+- **Per-Node Headphones Monitor Selection (`#mon-btn-*`) & Modal Soloing**:
+  - Every node card header carries a clickable headphones toggle (`#mon-btn-input`, `#mon-btn-aec`, `#mon-btn-output`, etc.) that selects or deselects that node inside the ordered general monitor chain (`selectedMonitorIds`) as if unselected filters were skipped.
+  - Opening any node modal automatically solos that node downstream of `Mic Input` (`input -> ... -> node`) and offers an inline **`⏺ Rec Solo A/B`** + **`📊 Review ↗`** workflow (`/review.html`) without closing the modal.
+- **Continuous 48 kHz `AudioWorklet` Monitor (`BrowserAudioMonitorPlayer`)**:
+  - Live browser monitoring uses a 48 kHz `AudioContext` backed by an inline Blob `AudioWorklet` (`MonitorRingProcessor`, 16,384-sample circular buffer with prime/drift thresholds and fractional-phase linear interpolation for 96 kHz OS devices, plus `AudioBufferSourceNode` fallback).
+- **Immediate Live Parameter Preview & Segmented Toggle Sync**:
+  - Slider drags emit non-persisting `"preview": true` updates via `PUT /api/nodes/<id>`, while segmented toggle buttons call `applyPopupToggle()` for instant acoustic feedback; clicking **Cancel** restores the prior backend snapshot cleanly.
+- **Optional Echo Cancellation Card (`#node-aec` & `#mon-btn-aec`)**:
+  - Starts hidden in `+ Add Filter` (keeping default baseline canvases uncluttered as `Mic Input -> Virtual Cable`) and unlocks even under `--test-env`. Adding it auto-splices `src -> aec -> dst`; removing it cleanly re-bridges `src -> dst`.
+  - **Basic Mode**: Primary *"Cancel Speakers Feedback Loop"* toggle, Speaker Loopback Reference Device picker (`GET /api/devices` `playback_outputs`), *"AEC Cancellation Strength"* (`0–100%`), and toggleable *"Room Echo / Dereverb"* (`dereverbStrength`).
+  - **Advanced Mode**: Full parameter grid (`tailMs`, `delayMode` Auto/Manual, `manualDelayMs`, `stepSize`, `dtdSensitivity`, `resDepthDb`, `gainFloorDb`, `divergenceGuard`, `roomRt60Ms`, `earlyReflectMs`).
+  - **Diagnostics, Feedback Safety & Built-In Test Burst**: Live telemetry card (Loopback dBFS + `LOOP ACTIVE` LED, Auto Delay + `LOCKED`, `ERLE dB`, `Double-Talk` protection pill, Room Dereverb dB), amber browser-monitor self-loopback warning banner (`.aec-loop-warning`), and **`AecEchoTestBurstPlayer`** button (`2.5 s` alignment chirp + modulated speech-band speaker burst that temporarily pauses browser headphone monitoring to avoid howl).
+
+---
+
+## 10. Mapping from Web Mockup GUI + Python HTTP API to Production Rust (`egui`)
 
 | Mockup Element | Python POC (Web Mockup + HTTP API) | Rust Production (`egui` / `egui_node_graph`) |
 | :--- | :--- | :--- |
 | **Canvas** | `design/mockup/index.html` + `mockup.js` 2D DOM/SVG node canvas | `egui_node_graph::NodeGraphViewer` |
-| **Node Cards** | `.audio-node` cards synced via `PUT /api/nodes/<id>` | `egui_node_graph::NodeSpec` & custom frame painter |
+| **Node Cards** | `.audio-node` cards (including optional `#node-aec` + `#mon-btn-*`) synced via `PUT /api/nodes/<id>` | `egui_node_graph::NodeSpec` & custom frame painter |
 | **Pin Sockets** | `.pin-in` (Square) / `.pin-out` (Circle) synced via `POST /api/graph/edges` | `egui_node_graph::InputParam` / `OutputParam` with custom shape renderers (`Rect` vs `Circle`) |
 | **Wires & Cables** | `#wires-svg` cubic Bezier `<path>` with dynamic tangents | `egui::Painter::cubic_bezier()` with dynamic tangents |
 | **EQ & RTA Plot** | HTML5 `<canvas>` (`#eq-interactive-canvas`) fed by `GET /api/telemetry/stream` | `egui_plot::Plot` with real-time vertex buffers |
+| **Live Monitor Playback** | `BrowserAudioMonitorPlayer` (`48 kHz` `MonitorRingProcessor` `AudioWorklet`) | Native `cpal` monitor output stream fed from `AuditionShadowPool` SPSC ring |
 | **Sliders & Knobs** | HTML range inputs & interactive canvas drag handles | `egui::Slider` with custom DAW styling |
 | **Glassmorphism** | CSS `backdrop-filter: blur(12px)` & dark DAW palette | `egui::Color32::from_rgba_premultiplied()` with background blur passes |

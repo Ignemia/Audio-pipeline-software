@@ -1144,6 +1144,7 @@ class DefaultSettingsFactory:
 
     DEFAULT_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
         "node-input": (50.0, 70.0),
+        "node-aec": (280.0, 210.0),
         "node-anc-input": (50.0, 240.0),
         "node-anc-filter": (280.0, 155.0),
         "node-gate": (280.0, 70.0),
@@ -1161,6 +1162,24 @@ class DefaultSettingsFactory:
             "trim": 0.0,
             "dcBlock": True,
             "phaseInvert": False,
+            "gainSmoothMs": 5.0,
+        },
+        "aec": {
+            "cancelSpeakerLoop": True,
+            "refDevice": "default",
+            "aecStrength": 75,
+            "tailMs": 128.0,
+            "delayMode": "auto",
+            "manualDelayMs": 0.0,
+            "stepSize": 0.45,
+            "dtdSensitivity": 0.55,
+            "resDepthDb": 18.0,
+            "gainFloorDb": -24.0,
+            "dereverbEnabled": False,
+            "dereverbStrength": 45,
+            "roomRt60Ms": 450.0,
+            "earlyReflectMs": 32.0,
+            "divergenceGuard": True,
         },
         "anc_input": {
             "dev": "Realtek Audio (Rear Ambient Mic)",
@@ -1231,6 +1250,7 @@ class DefaultSettingsFactory:
             "dest": "VB-Cable In",
             "gain": 0.0,
             "outputCap": 0.0,
+            "gainSmoothMs": 5.0,
         },
     }
 

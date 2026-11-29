@@ -83,6 +83,8 @@ class RecordingManifestKeys:
     PROC_AUDIO_URL: str = "processed_audio_url"
     ENVIRONMENT_MODE: str = "environment_mode"
     DEFAULT_ENVIRONMENT_MODE: str = "full_workstation"
+    AEC_AVG_ERLE_DB: str = "aec_avg_erle_db"
+    LOOPBACK_DEVICE_NAME: str = "loopback_device_name"
 
 
 class RecordingManifest:
@@ -103,6 +105,8 @@ class RecordingManifest:
         proc_peak_dbfs: float,
         proc_rms_dbfs: float,
         environment_mode: str = RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE,
+        aec_avg_erle_db: float | None = None,
+        loopback_device_name: str = "",
     ) -> None:
         self._recording_id: str = recording_id
         self._created_iso: str = created_iso
@@ -120,6 +124,8 @@ class RecordingManifest:
         self._proc_peak_dbfs: float = proc_peak_dbfs
         self._proc_rms_dbfs: float = proc_rms_dbfs
         self._environment_mode: str = environment_mode
+        self._aec_avg_erle_db: float | None = aec_avg_erle_db
+        self._loopback_device_name: str = loopback_device_name
 
     def get_recording_id(self) -> str:
         """Return unique recording identifier."""
@@ -147,7 +153,7 @@ class RecordingManifest:
 
     def to_dict(self) -> dict[str, object]:
         """Serialize manifest to JSON dictionary including track audio URLs."""
-        return {
+        payload: dict[str, object] = {
             RecordingManifestKeys.RECORDING_ID: self._recording_id,
             RecordingManifestKeys.CREATED_ISO: self._created_iso,
             RecordingManifestKeys.SAMPLE_RATE: self._sample_rate,
@@ -169,6 +175,11 @@ class RecordingManifest:
             RecordingManifestKeys.PROC_AUDIO_URL: f"/api/recordings/{self._recording_id}/audio/{TrackKind.PROCESSED_MONITOR.value}",
             RecordingManifestKeys.ENVIRONMENT_MODE: self._environment_mode,
         }
+        if self._aec_avg_erle_db is not None:
+            payload[RecordingManifestKeys.AEC_AVG_ERLE_DB] = round(self._aec_avg_erle_db, 2)
+        if self._loopback_device_name:
+            payload[RecordingManifestKeys.LOOPBACK_DEVICE_NAME] = self._loopback_device_name
+        return payload
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> "RecordingManifest":
@@ -177,6 +188,8 @@ class RecordingManifest:
         sel_ids = tuple(str(item) for item in raw_ids) if isinstance(raw_ids, list) else ()
         raw_params = data.get(RecordingManifestKeys.NODE_PARAMS_SNAPSHOT, {})
         params_dict = dict(raw_params) if isinstance(raw_params, dict) else {}
+        raw_erle = data.get(RecordingManifestKeys.AEC_AVG_ERLE_DB)
+        parsed_erle = float(raw_erle) if isinstance(raw_erle, (int, float)) else None
         return cls(
             recording_id=str(data.get(RecordingManifestKeys.RECORDING_ID, "")),
             created_iso=str(data.get(RecordingManifestKeys.CREATED_ISO, "")),
@@ -196,6 +209,8 @@ class RecordingManifest:
                     RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE,
                 )
             ),
+            aec_avg_erle_db=parsed_erle,
+            loopback_device_name=str(data.get(RecordingManifestKeys.LOOPBACK_DEVICE_NAME, "")),
         )
 
 
@@ -460,7 +475,11 @@ class DualTrackRecorderService:
             TelemetryConstants.DB_MULTIPLIER * math.log10(value + TelemetryConstants.EPSILON),
         )
 
-    def stop_recording(self) -> ServiceResult[RecordingManifest]:
+    def stop_recording(
+        self,
+        aec_avg_erle_db: float | None = None,
+        loopback_device_name: str = "",
+    ) -> ServiceResult[RecordingManifest]:
         """Flush rings, finalize WAV headers, write manifest JSON, and return RecordingManifest."""
         with self._lifecycle_lock:
             if self._status != RecorderStatus.RECORDING:
@@ -503,6 +522,8 @@ class DualTrackRecorderService:
                 proc_peak_dbfs=self._linear_to_dbfs(self._proc_peak_lin),
                 proc_rms_dbfs=self._linear_to_dbfs(proc_rms_lin),
                 environment_mode=self._environment_mode,
+                aec_avg_erle_db=aec_avg_erle_db,
+                loopback_device_name=loopback_device_name,
             )
 
             meta_path = self._storage_dir / f"{self._active_id}{RecorderConstants.META_SUFFIX}"

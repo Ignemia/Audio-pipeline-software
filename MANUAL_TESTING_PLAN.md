@@ -247,3 +247,51 @@ Run the DSP contract test suite:
 - Only currently implemented nodes (`input → output` at baseline; auto-unlocking as M09–M12 nodes ship) can be wired, opened, or auditioned, and takes are saved cleanly under `recordings/test_env/` with a `🧪 Test Env` badge on `/review.html`.
 - Dragging a slider updates live DSP immediately (`preview: true`) without dirtying `settings.json`, while clicking **Cancel** restores the previous DSP state cleanly.
 - Inline **⏺ Rec Solo A/B** stays in Solo Audition throughout recording without closing the node modal.
+
+---
+
+## 🧪 Test Case 12: Mic Input & Virtual Output Conditioning, `outputCap`, Smoothing & Live Meters (M09)
+
+**Objective**: Verify M09 real-time `MicInputNode` (`dcBlock`, `phaseInvert`, smoothed `±24 dB` trim), `VirtualOutputNode` (`outputCap` ceiling, hard `[-1.0, +1.0]` safety guard), live Peak/RMS/Clip/Cap LED meters, and immediate live preview on segmented toggles.
+
+### Steps:
+1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
+2. Enable **🎧 Monitor: ON** in the top bar (using headphones).
+3. Click **`Mic Input`** (`input`), verify the **Live Meter Card** displays Peak dBFS, RMS dBFS, `SAFE` LED, and live **DC Offset Est**.
+4. Drag **Microphone Input Gain** cleanly from `-12 dB` to `+12 dB` and verify smooth click-free volume change; toggle **5 Hz DC Offset Blocker** (`On` ↔ `Off`) and **Polarity (180° Phase Invert)** (`Normal` ↔ `Invert`), then switch to **Advanced** mode inside the modal to test **Gain Smoothing Time (`gainSmoothMs`)** (`0.0–30.0 ms`).
+5. Click **`Virtual Cable`** (`output`) and drag **Output Master Gain** up while lowering **Output Volume Cap (Ceiling)** (e.g. `-12.0 dBFS` or `-18.0 dBFS`), then speak loudly.
+6. Click **Cancel** without saving to confirm settings revert cleanly, or click **OK** and refresh the page to verify persistence.
+
+### Expected Results:
+- Live Peak/RMS dBFS meters track your microphone smoothly at ~6 FPS; DC Estimate settles near `0` when `dcBlock` is active.
+- Segmented toggles (`dcBlock`, `phaseInvert`, `gainSmoothMs` mode switching) take effect immediately in live monitor audio without waiting for **OK**.
+- Lowering `outputCap` caps output cleanly at the target ceiling and flips the LED badge from **`SAFE`** to **`CAP ENGAGED`** (or **`CLIPPING (N)`** if pushed hard into `[-1.0, +1.0]`).
+
+---
+
+## 🧪 Test Case 13: Optional Echo Cancellation (`+ Add Filter`), Speaker Loopback Test Burst & Room Dereverb (M09)
+
+**Objective**: Verify the optional **`Echo Cancellation`** node (`aec`) stays hidden by default, unlocks in `--test-env`, captures real Windows speaker playback via pure-`ctypes` WASAPI loopback, displays live ERLE/Delay/DTD telemetry, suppresses speaker acoustic feedback & room echo, and supports A/B comparison on `/review.html`.
+
+### Steps:
+1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and confirm **only** `Mic Input → Virtual Cable` are visible on canvas (`Echo Cancellation` is hidden).
+2. Click **`+` Add Filter** (bottom-left) and confirm **`Echo Cancellation`** is unlocked (`+ Add`), while unimplemented nodes (e.g. `Noise Gate`) remain `🔒 Locked`.
+3. Click **`+ Add`** on **Echo Cancellation**: confirm the `#node-aec` card appears and auto-splices downstream of `Mic Input` (`Mic Input → Echo Cancellation → Virtual Cable`), and notice its top-left **Headphones** toggle button (`#mon-btn-aec`).
+4. Open **`Echo Cancellation`** (auto-soloing `input → aec`).
+5. In **Basic** mode:
+   - Confirm **Cancel Speakers Feedback Loop** is **ON** and select your active Windows speakers in **Speaker Loopback Reference Device** (or leave on `Windows Default Playback Speakers (Auto)`).
+   - Turn on your desktop speakers (not headphones) or click **🔊 Play Speaker Echo Test Burst** inside the **Live Speaker Loopback & Echo Telemetry** card (or play music/speech out of speakers while recording).
+   - Observe **Loopback Level (dBFS)**, **LOOP ACTIVE** LED, **Auto Delay (`xx.x ms · LOCKED`)**, **ERLE (`dB`)**, and **Double-Talk Detector** (`VOICE PROTECTED (DOUBLE-TALK)` while speaking over the speaker burst).
+   - Toggle **Room Echo / Dereverb** **ON** and sweep **Dereverb Strength** while speaking farther from the mic in an untreated room.
+6. Switch to **Advanced** mode and verify every tunable parameter is modifiable (`tailMs`, `delayMode` Auto/Manual, `manualDelayMs`, `stepSize`, `dtdSensitivity`, `resDepthDb`, `gainFloorDb`, `divergenceGuard`, `roomRt60Ms`, `earlyReflectMs`).
+7. Click **⏺ Rec Solo A/B** inside the popup while playing the **Speaker Echo Test Burst** + speaking, stop recording, and open **`📊 Review ↗`** (`/review.html`).
+
+### Expected Results:
+- WASAPI loopback starts automatically without crashing or blocking the mic stream even when speakers are completely silent.
+- Playing the built-in **Speaker Echo Test Burst** or external speaker audio light ups **`LOOP ACTIVE`**, locks **Auto Delay (ms)**, and raises **ERLE (dB)** while suppressing speaker bleed in Track B (`Processed`) vs. Track A (`Raw Mic Input`) on `/review.html`.
+- Removing `Echo Cancellation` (`×`) cleanly bridges `Mic Input → Virtual Cable` again.
+
+### Observed Hardware Verification Notes (`2026-11-29`) & Known Defect (`KD-001`)
+- **Live Result**: `Mic Input → Echo Cancellation` was verified on real Windows hardware and works decently across normal operating trim (`<= -8 dB`), continuous `AudioWorklet` monitoring (`MonitorRingProcessor`), and `44.1 kHz` / `96 kHz` audio endpoints.
+- **Known Defect (`KD-001` — Deferred Room for Improvement)**: When **`Mic Input` gain (`trim`) is raised above `-8.0 dB`** during live `input → aec` monitoring over open speakers, ambient room noise triggers an audible acoustic feedback tail even without external audio playback. See [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) for workaround and planned follow-up alongside **Milestone 11 (`Noise Gate`)**.
+- **Browser Cache Tip**: After pulling frontend updates to `design/mockup/mockup.js`, perform a hard refresh (`Ctrl+Shift+R`) so the latest inline `MonitorRingProcessor` `AudioWorklet` loads cleanly.

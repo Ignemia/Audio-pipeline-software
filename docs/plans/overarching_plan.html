@@ -78,8 +78,8 @@
             </div>
             <div class="kpi-tile">
               <div class="kpi-label">Completed</div>
-              <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, 9-000</div>
-              <div class="kpi-sub">96 / 96 automated tests</div>
+              <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09</div>
+              <div class="kpi-sub">123 / 123 automated tests</div>
             </div>
           </div>
           <div class="step-flow">
@@ -333,7 +333,7 @@
         <div class="airy-stack">
           <div class="airy-grid-2">
             <div class="airy-card accent-indigo">
-              <h3>M09 · Mic In, Virtual Out &amp; Optional AEC</h3>
+              <h3>M09 · Mic In, Virtual Out &amp; Optional AEC <span class="status-pill done" style="margin-left:6px;">Implemented</span></h3>
               <p style="margin:0;">±24 dB smoothed trim/gain, 5 Hz DC blocker, 180° phase invert, <code>outputCap</code> &amp; Clip/Cap meters, plus optional pure-<code>ctypes</code> WASAPI Loopback PBFDAF Speaker AEC &amp; Shared-STFT Room Dereverb.</p>
             </div>
             <div class="airy-card accent-cyan">
@@ -353,7 +353,7 @@
             </div>
           </div>
           <div class="callout info">
-            <strong>Phase 3 Task 9-000 Implemented (96 / 96 Tests):</strong> Implemented-Only Testing Environment (<code>--test-env</code>), stateful <code>AuditionShadowPool</code> isolation (input gain, direct <code>input → target</code> Solo, selective connection-ordered Multi-Chain + per-node headphones toggle &amp; strict 1/0-node <code>mode: "multi"</code>, Output Cap), inline modal <code>⏺ Rec Solo A/B</code>, live preview/rollback &amp; COM-safe WASAPI browser monitor are built and passing — ready for M09–M12 DSP filters.
+            <strong>Phase 3 Task 9-000 &amp; Milestone 09 Complete (123 / 123 Tests · Prepared for Review):</strong> Implemented-Only Testing Environment (<code>--test-env</code>), stateful <code>AuditionShadowPool</code> isolation, shared zero-alloc primitives (<code>AudioHopFramer</code>), smoothed <code>MicInputNode</code> &amp; <code>VirtualOutputNode</code> with atomic in-place batch sync, continuous 48 kHz <code>AudioWorklet</code> browser monitor, and optional pure-<code>ctypes</code> 7.1-aware WASAPI Loopback Dual-Filter PBFDAF Speaker AEC + smoothed Wiener Room Dereverb are live-verified (<code>KD-001</code> logged in <code>KNOWN_DEFECTS.md</code>; review notes in <code>docs/reviews/m09_io_and_aec_review_notes.md</code>) — <strong>Next Priority: M11 Noise Gate</strong> (ahead of M10 High-Pass Filter).
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <a class="glass-pill active" href="./m09_io_and_aec_plan.html">Open Deep M09 I/O + AEC Blueprint →</a>

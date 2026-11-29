@@ -98,14 +98,14 @@ class TestRuntimeEnvironmentPolicy:
             env_policy=policy,
         )
         registered_ids = [n.get_node_id() for n in graph.get_all_nodes()]
-        assert registered_ids == ["input", "output"]
+        assert registered_ids == ["input", "output", "aec"]
         assert [(e.get_source_id(), e.get_target_id()) for e in graph.get_edges()] == [
             ("input", "output")
         ]
 
         payload = policy.to_dict(graph)
         assert payload[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
-        assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "output"]
+        assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "output", "aec"]
         assert "gate" in payload[EnvironmentJsonKeys.LOCKED_NODES]  # type: ignore[operator]
         assert "comp" in payload[EnvironmentJsonKeys.LOCKED_NODES]  # type: ignore[operator]
 

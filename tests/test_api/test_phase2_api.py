@@ -193,9 +193,11 @@ class TestPhase2LiveHttpApi:
             assert resp.getheader(AudioStreamConstants.HEADER_SAMPLE_RATE) == "48000"
             assert resp.getheader(AudioStreamConstants.HEADER_FORMAT) == "f32le"
 
-            # Inject live microphone frames (0.8 amplitude; EQ solo has -6.0 dB trim -> ~0.4009)
-            for _ in range(4):
-                h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.8, dtype=np.float32))
+            # Inject live 440 Hz vocal test sine frames (0.8 amplitude; EQ solo has -6.0 dB trim -> ~0.4009)
+            for blk in range(4):
+                t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
+                tone = (0.8 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
+                h.stream_factory.last_stream.inject_samples(tone)
 
             raw_chunk = resp.read(256 * 4)
             conn.close()
@@ -215,8 +217,10 @@ class TestPhase2LiveHttpApi:
             conn2.request("GET", AudioStreamConstants.ROUTE_MONITOR_STREAM)
             resp2 = conn2.getresponse()
             assert resp2.status == 200
-            for _ in range(4):
-                h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.5, dtype=np.float32))
+            for blk in range(4):
+                t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
+                tone = (0.5 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
+                h.stream_factory.last_stream.inject_samples(tone)
             raw2 = resp2.read(256 * 4)
             assert len(raw2) == 256 * 4
             assert float(np.max(np.abs(np.frombuffer(raw2, dtype="<f4")))) > 0.2
@@ -244,9 +248,11 @@ class TestPhase2LiveHttpApi:
             assert h.browser_stream.is_muted_for_recording() is True
             assert h.stream_factory.last_stream is not None
 
-            # Inject 16 blocks (2048 samples)
-            for _ in range(16):
-                h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.6, dtype=np.float32))
+            # Inject 16 blocks (2048 samples) of 440 Hz AC sine wave
+            for blk in range(16):
+                t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
+                tone = (0.6 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
+                h.stream_factory.last_stream.inject_samples(tone)
             deadline = time.monotonic() + 2.0
             while h.engine.get_blocks_processed() < 16 and time.monotonic() < deadline:
                 time.sleep(0.005)

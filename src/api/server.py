@@ -157,19 +157,19 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 ServiceResult.err("Browser monitor audio stream unavailable").to_dict(),
             )
 
-        self.send_response(HttpServerConstants.HTTP_OK)
-        self.send_header("Content-Type", AudioStreamConstants.CONTENT_TYPE_PCM)
-        self.send_header("Transfer-Encoding", "chunked")
-        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Connection", "close")
-        for header_k, header_v in stream_svc.get_stream_headers().items():
-            self.send_header(header_k, header_v)
-        self.end_headers()
-        self.close_connection = True
-
         session_id = stream_svc.begin_session()
         try:
+            self.send_response(HttpServerConstants.HTTP_OK)
+            self.send_header("Content-Type", AudioStreamConstants.CONTENT_TYPE_PCM)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Connection", "close")
+            for header_k, header_v in stream_svc.get_stream_headers().items():
+                self.send_header(header_k, header_v)
+            self.end_headers()
+            self.close_connection = True
+
             while (
                 self.shutdown_flag is None or not self.shutdown_flag.is_set()
             ) and stream_svc.is_session_current(session_id):

@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp.base import (
     AudioNode,
     DspBaseConstants,
+    IReferenceAwareNode,
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
@@ -527,6 +528,23 @@ class AudioPipelineService:
             self._scratch_silence = np.zeros(block_len, dtype=np.float32)
         return True
 
+    def _inject_reference(
+        self,
+        nodes: tuple[AudioNode, ...],
+        ref_buffer: np.ndarray | None,
+        has_signal: bool,
+        block_len: int,
+    ) -> bool:
+        """Bind single-popped far-end reference buffer onto any IReferenceAwareNode cleanly."""
+        bound = False
+        effective_ref = ref_buffer if ref_buffer is not None else self._scratch_silence[:block_len]
+        effective_sig = has_signal if ref_buffer is not None else False
+        for node in nodes:
+            if isinstance(node, IReferenceAwareNode):
+                node.set_reference_buffer(effective_ref, effective_sig)
+                bound = True
+        return bound
+
     def _evaluate_chain(
         self,
         raw_input: np.ndarray,
@@ -563,12 +581,15 @@ class AudioPipelineService:
         plan: CompiledExecutionPlan,
         selection: AuditionSelection,
         is_previous: bool = False,
+        far_end_reference: np.ndarray | None = None,
+        ref_has_signal: bool = False,
     ) -> tuple[np.ndarray, tuple[AudioNode, ...]]:
         """Render monitor buffer on isolated shadow clones for all 4 audition modes."""
         mode = selection.get_mode()
         if mode == AuditionMode.MASTER_OUTPUT:
             return master_output, ()
 
+        n = int(raw_input.shape[0])
         if mode == AuditionMode.RAW_INPUT:
             # Mic Input open: process through input node clone so input gain & phase apply live
             in_res = self._graph.get_node(GraphConstants.INPUT_NODE_ID)
@@ -576,6 +597,7 @@ class AudioPipelineService:
             if in_res.is_err() or in_node is None:
                 return raw_input, ()
             shadow_in = self._shadow_pool.resolve_shadow_node(in_node, is_previous=is_previous)
+            self._inject_reference((shadow_in,), far_end_reference, ref_has_signal, n)
             return self._evaluate_chain(raw_input, (shadow_in,)), (shadow_in,)
 
         selected_ids = selection.get_selected_ids()
@@ -598,9 +620,15 @@ class AudioPipelineService:
             self._shadow_pool.resolve_shadow_node(node, is_previous=is_previous)
             for node in ordered_subchain
         )
+        self._inject_reference(shadow_chain, far_end_reference, ref_has_signal, n)
         return self._evaluate_chain(raw_input, shadow_chain), shadow_chain
 
-    def process_block(self, raw_input: np.ndarray) -> PipelineBlockOutput:
+    def process_block(
+        self,
+        raw_input: np.ndarray,
+        far_end_reference: np.ndarray | None = None,
+        ref_has_signal: bool = False,
+    ) -> PipelineBlockOutput:
         """Compute Master DAG output and crossfaded Monitor Audition output for one audio block."""
         n = int(raw_input.shape[0])
         self._ensure_scratch_capacity(n)
@@ -610,6 +638,7 @@ class AudioPipelineService:
         ordered_nodes = plan.get_ordered_nodes()
 
         if plan.has_complete_path() and ordered_nodes:
+            self._inject_reference(ordered_nodes, far_end_reference, ref_has_signal, n)
             master = self._evaluate_chain(raw_input, ordered_nodes)
         else:
             master = self._scratch_silence[:n]
@@ -620,6 +649,8 @@ class AudioPipelineService:
             plan,
             active_sel,
             is_previous=False,
+            far_end_reference=far_end_reference,
+            ref_has_signal=ref_has_signal,
         )
 
         if self._crossfader.is_transitioning():
@@ -629,6 +660,8 @@ class AudioPipelineService:
                 plan,
                 self._prev_selection,
                 is_previous=True,
+                far_end_reference=far_end_reference,
+                ref_has_signal=ref_has_signal,
             )
             out_view = self._scratch_monitor[:n]
             self._crossfader.blend(prev_mon, next_mon, out_view)

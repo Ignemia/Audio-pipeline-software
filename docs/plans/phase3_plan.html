@@ -397,17 +397,17 @@
     <!-- ================================================================ -->
     <!-- CHUNK 2: M09 / TASK 9-001 — MIC INPUT & VIRTUAL OUTPUT NODES     -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m09-io-nodes" data-code="M09 · 9-001" data-label="Mic In &amp; Virtual Out" data-icon="mic" data-status="review">
+    <section class="chunk-group" data-chunk-id="m09-io-nodes" data-code="M09 · 9-001" data-label="Mic In &amp; Virtual Out" data-icon="mic" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P3-M09-IO-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 09 · Task 9-001</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · 27 New M09 Tests</span>
           </div>
           <h1 class="view-title">Mic Input Conditioning &amp; Virtual Output Nodes</h1>
           <p class="view-lead">
-            Replaces the Phase 2 I/O passthrough stubs with real-time, zero-allocation vocal conditioning in <code>src/dsp/primitives.py</code> and <code>src/dsp/io_nodes.py</code> (5 Hz DC blocker, ±24 dB smoothed trim/gain, 180° phase invert, <code>outputCap</code> ceiling &amp; Clip/Cap telemetry), paired with the optional <strong>Echo Cancellation (<code>aec</code>)</strong> node (WASAPI loopback PBFDAF Speaker AEC + Shared-STFT Room Dereverb).
+            Replaces the Phase 2 I/O passthrough stubs with real-time, zero-allocation vocal conditioning in <code>src/dsp/primitives.py</code> and <code>src/dsp/io_nodes.py</code> (5 Hz DC blocker, ±24 dB smoothed trim/gain, 180° phase invert, <code>outputCap</code> ceiling &amp; Clip/Cap telemetry), paired with the optional <strong>Echo Cancellation (<code>aec</code>)</strong> node (WASAPI loopback Dual-Filter PBFDAF Speaker AEC + Shared-STFT Room Dereverb; see <code>KNOWN_DEFECTS.md</code> <code>KD-001</code> &amp; <code>docs/reviews/m09_io_and_aec_review_notes.md</code>).
           </p>
         </header>
 
@@ -448,7 +448,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/dsp/primitives.py &amp; src/dsp/io_nodes.py</span>
-            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Shared DSP Primitives &amp; I/O Nodes Class Graph</h1>
         </header>
@@ -499,6 +499,7 @@
                 "methods": [
                   "+ process(audio_buffer: ndarray) -> ndarray",
                   "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ apply_parameter_batch(params: dict, enabled: bool | None, mode: NodeConfigMode | None) -> ServiceResult[bool]",
                   "+ clear_parameters() -> bool",
                   "+ create_audition_clone() -> AudioNode",
                   "+ sync_from(source: AudioNode) -> bool"
@@ -589,7 +590,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Algorithms &amp; Pseudocode</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">1st-Order 5 Hz DC Blocker &amp; Signed Gain Conditioning</h1>
           <p class="view-lead">Zero-allocation sample conditioning computed into pre-allocated <code>float32</code> buffers with <code>float64</code> DC-blocker IIR state.</p>
@@ -690,13 +691,13 @@ METHOD VirtualOutputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
           </div>
           <div class="airy-card accent-emerald">
             <h3>Shared <code>src/dsp/primitives.py</code> &amp; Safe Re-Hydration</h3>
-            <p style="margin:0;">Extracting <code>DcBlockerFilter</code>, <code>BiquadSosCascade</code>, <code>CircularDelayLine</code>, <code>DspUnitConverter</code>, and <code>DspValueValidator</code> eliminates duplicate math across Phases 3 and 4. Overriding <code>clear_parameters()</code> resets cached DSP fields to factory defaults before <code>SettingsRuntimeHydrator</code> applies saved JSON.</p>
+            <p style="margin:0;">Extracting <code>DcBlockerFilter</code>, <code>BiquadSosCascade</code>, <code>CircularDelayLine</code>, <code>AudioHopFramer</code>, <code>DspUnitConverter</code>, and <code>DspValueValidator</code> eliminates duplicate math across Phases 3 and 4. <code>AudioNode.apply_parameter_batch()</code> and in-place <code>sync_from()</code> keep live DSP filter states click-free while <code>clear_parameters()</code> remains for fresh startup hydration in <code>SettingsRuntimeHydrator</code>.</p>
           </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P3-M09-IO-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_io_nodes.py &amp; test_primitives.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M09 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_io_nodes.py, test_primitives.py, test_aec.py &amp; test_loopback.py</span><span class="status-pill done">Passed · 27 M09 Tests (123 / 123 Suite)</span></div><h1 class="view-title">M09 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>Digital Trim Accuracy:</strong> <code>+6.0206 dB</code> scales sine peak by <code>2.0× (±1e-4)</code>; <code>-6.0206 dB</code> scales by <code>0.5×</code>.</li>
@@ -1006,11 +1007,11 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 11 · Task 11-001</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill review">Plan Review · Next Prioritized Milestone</span>
           </div>
           <h1 class="view-title">Basic &amp; Advanced 5-State Hysteresis Noise Gate (<code>gate</code>)</h1>
           <p class="view-lead">
-            Silences mechanical keyboards, PC fans, and breathing between phrases in <code>src/dsp/gate.py</code> using a sample-accurate 5-state finite state machine (<code>CLOSED</code>, <code>ATTACK</code>, <code>OPEN</code>, <code>HOLD</code>, <code>RELEASE</code>) with dual-threshold hysteresis and RMS/Peak detection.
+            Prioritized immediately after Milestone 09 (ahead of M10 High-Pass Filter): silences mechanical keyboards, PC fans, idle room ambient floor (synergizing with AEC <code>KD-001</code>), and breathing between phrases in <code>src/dsp/gate.py</code> using a sample-accurate 5-state finite state machine (<code>CLOSED</code>, <code>ATTACK</code>, <code>OPEN</code>, <code>HOLD</code>, <code>RELEASE</code>) with dual-threshold hysteresis and RMS/Peak detection.
           </p>
         </header>
 

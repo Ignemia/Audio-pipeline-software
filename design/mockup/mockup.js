@@ -9,7 +9,26 @@ let tempState = null;            // Live working copy while popup is open
 
 // Single source of truth for node parameter states
 const nodeStates = {
-  input: { dev: 'Shure MV7', trim: 0.0, bypassed: false, dcBlock: true, phaseInvert: false },
+  input: { dev: 'Shure MV7', trim: 0.0, bypassed: false, dcBlock: true, phaseInvert: false, gainSmoothMs: 5.0 },
+  aec: {
+    mode: 'basic',
+    cancelSpeakerLoop: true,
+    refDevice: 'default',
+    aecStrength: 75,
+    tailMs: 128,
+    delayMode: 'auto',
+    manualDelayMs: 45,
+    stepSize: 0.45,
+    dtdSensitivity: 0.55,
+    resDepthDb: 18,
+    gainFloorDb: -24,
+    dereverbEnabled: false,
+    dereverbStrength: 45,
+    roomRt60Ms: 450,
+    earlyReflectMs: 32,
+    divergenceGuard: true,
+    bypassed: false
+  },
   anc_input: {
     mode: 'basic',
     dev: 'Realtek Audio (Rear Ambient Mic)',
@@ -74,7 +93,7 @@ const nodeStates = {
     ceiling: -1.0, release: 40, lookahead: 1.5, reactionMode: 'fast', truePeak: true,
     bypassed: false
   },
-  output: { dest: 'VB-Cable In', gain: 0.0, outputCap: 0.0, bypassed: false }
+  output: { dest: 'VB-Cable In', gain: 0.0, outputCap: 0.0, gainSmoothMs: 5.0, bypassed: false }
 };
 
 // Global Application Settings (Mode is Primary + Overarching Presets)
@@ -200,12 +219,58 @@ const nodePresets = {
     }
   },
   input: {
-    close: { label: 'Mic Closer (0.0 dB Normal Trim)', values: { trim: 0.0 } },
-    far: { label: 'Mic Further (+5.0 dB Digital Boost)', values: { trim: 5.0 } }
+    close: { label: 'Mic Closer (0.0 dB Normal Trim)', values: { trim: 0.0, dcBlock: true, phaseInvert: false } },
+    far: { label: 'Mic Further (+5.0 dB Digital Boost)', values: { trim: 5.0, dcBlock: true, phaseInvert: false } }
   },
   output: {
-    standard: { label: 'Standard Master (0.0 dB)', values: { gain: 0.0 } },
-    boost: { label: 'Stream Master Boost (+2.0 dB)', values: { gain: 2.0 } }
+    standard: { label: 'Standard Master (0.0 dB)', values: { gain: 0.0, outputCap: 0.0 } },
+    boost: { label: 'Stream Master Boost (+2.0 dB)', values: { gain: 2.0, outputCap: -0.5 } }
+  },
+  aec: {
+    desk_speakers: {
+      label: 'Desk Speakers (Balanced 128 ms AEC)',
+      values: {
+        cancelSpeakerLoop: true,
+        aecStrength: 75,
+        tailMs: 128,
+        delayMode: 'auto',
+        dereverbEnabled: false,
+        dereverbStrength: 40
+      }
+    },
+    living_room: {
+      label: 'Living Room Speakers + Room Echo Reduction',
+      values: {
+        cancelSpeakerLoop: true,
+        aecStrength: 88,
+        tailMs: 200,
+        delayMode: 'auto',
+        dereverbEnabled: true,
+        dereverbStrength: 65,
+        roomRt60Ms: 650
+      }
+    },
+    headphone_leak: {
+      label: 'Open-Back Headphone Bleed Guard (64 ms)',
+      values: {
+        cancelSpeakerLoop: true,
+        aecStrength: 55,
+        tailMs: 64,
+        delayMode: 'auto',
+        dereverbEnabled: false,
+        resDepthDb: 12
+      }
+    },
+    dereverb_only: {
+      label: 'Headphones + Room Dereverb Only',
+      values: {
+        cancelSpeakerLoop: false,
+        aecStrength: 0,
+        dereverbEnabled: true,
+        dereverbStrength: 55,
+        roomRt60Ms: 500
+      }
+    }
   }
 };
 
@@ -572,6 +637,97 @@ const paramClarifications = {
     higher: 'Lifts a naturally quiet microphone before processing.',
     lower: 'Reduces digital level if the hardware microphone preamp is coming in too hot.',
     suggestions: 'Aim for raw microphone dialogue to sit around -18 to -12 dBFS (Default: 0.0 dB)'
+  },
+  io_smooth: {
+    title: 'Parameter Zipper-Noise Smoothing',
+    desc: 'Exponential ramp duration applied when changing gain or ceiling so live slider drags never click or pop.',
+    higher: 'Ultra-smooth transitions (10–25 ms) during live automation.',
+    lower: 'Instantaneous step response (0–5 ms) with minimal lag (Default: 5.0 ms).',
+    suggestions: 'Real-time dialogue: 5.0 ms (Default) | Instant step tests: 0.0 ms'
+  },
+  aec_loop: {
+    title: 'Cancel Speakers Feedback Loop',
+    desc: 'Uses Windows WASAPI speaker loopback audio as a real-time far-end reference to subtract speaker playback before it loops back through your mic.',
+    higher: 'ON: Adapts a PBFDAF linear echo model + residual post-filter against the active playback speakers.',
+    lower: 'OFF: Disables speaker loopback subtraction (useful if wearing closed headphones and only using Room Dereverb).',
+    suggestions: 'Enable whenever using desk speakers, soundbars, or open-back headphones.'
+  },
+  aec_ref_device: {
+    title: 'Speaker Loopback Reference Endpoint',
+    desc: 'Selects which Windows audio playback endpoint feeds the AEC reference path (zero-latency WASAPI loopback).',
+    higher: 'Choose your exact active speaker output if multiple audio devices exist.',
+    lower: 'Default follows your current Windows Default Playback Speakers.',
+    suggestions: 'Recommended: Windows Default Playback Speakers (Auto)'
+  },
+  aec_strength: {
+    title: 'AEC Cancellation Strength',
+    desc: 'Controls overall aggressiveness of both the adaptive PBFDAF filter step rate and residual spectral echo suppression.',
+    higher: 'Maximum speaker suppression (80–100%), cutting stubborn room speaker tail at slightly higher residual gating risk.',
+    lower: 'Gentle cancellation (30–60%) preserving full natural ambient bloom during double-talk.',
+    suggestions: 'Desk speakers: 75% (Default) | Loud far speakers: 85–95%'
+  },
+  aec_dereverb: {
+    title: 'Room Echo / Dereverb',
+    desc: 'Suppresses late room reflections ("boxy hall echo") caused by hard walls in untreated rooms, sharing the 512-pt STFT pass.',
+    higher: 'Stronger dereverb (55–80%) makes untreated rooms sound closer and drier.',
+    lower: 'Subtle (25–45%) reduces hollow tails without thinning vocal warmth.',
+    suggestions: 'Untreated room / distant mic: On at 45–65%'
+  },
+  aec_tail: {
+    title: 'Adaptive Filter Tail Length',
+    desc: 'Duration of acoustic impulse response memory modeled by the partitioned FFT adaptive filter.',
+    higher: '200–256 ms handles large, reverberant rooms where speaker reflections bounce multiple times.',
+    lower: '64–128 ms uses less CPU and converges faster in dry desk setups.',
+    suggestions: 'Near-field desk monitors: 128 ms | Large reverberant room: 200 ms'
+  },
+  aec_delay: {
+    title: 'Bulk Acoustic & USB Buffering Delay',
+    desc: 'Aligns Windows loopback audio against mic arrival timing before the adaptive filter.',
+    higher: 'Manual Delay lets you lock a measured ms offset.',
+    lower: 'Auto (GCC-PHAT) continuously locks onto speaker-to-mic propagation delay (0–250 ms).',
+    suggestions: 'Recommended: Auto (GCC-PHAT)'
+  },
+  aec_step: {
+    title: 'PBFDAF Adaptation Step Size',
+    desc: 'Controls how quickly the partitioned frequency-domain NLMS weights adapt to speaker movement or room changes.',
+    higher: '0.60–0.85 adapts rapidly after moving your mic or chair, slightly noisier steady state.',
+    lower: '0.20–0.45 gives deep steady-state cancellation and strong robustness to vocal bursts.',
+    suggestions: 'Balanced: 0.45 (Default)'
+  },
+  aec_dtd: {
+    title: 'Double-Talk Detector Sensitivity',
+    desc: 'Detects when you speak at the same time your speakers play, freezing adaptive weights to prevent canceling your own voice.',
+    higher: 'More eager voice protection (0.70–0.85) — slower echo adaptation during speech.',
+    lower: 'Balanced (0.45–0.55) allows rapid echo convergence while protecting vocal timbre.',
+    suggestions: 'Default: 0.55'
+  },
+  aec_res: {
+    title: 'Residual Echo Suppression Depth',
+    desc: 'Post-filter spectral suppression applied to leftover non-linear speaker harmonics after PBFDAF subtraction.',
+    higher: '24–36 dB crushes faint speaker bleed.',
+    lower: '12–18 dB keeps speech transparent when speakers and voice overlap.',
+    suggestions: 'Balanced: 18 dB (Default)'
+  },
+  aec_floor: {
+    title: 'Spectral Post-Filter Gain Floor',
+    desc: 'Minimum linear attenuation cap applied in the spectral post-filter so background tone never chops to harsh digital zeros.',
+    higher: '-12 to -18 dBFS leaves soft natural room ambience.',
+    lower: '-30 to -45 dBFS produces near-silent speaker muting between phrases.',
+    suggestions: 'Default: -24 dBFS'
+  },
+  aec_rt60: {
+    title: 'Estimated Room RT60 Decay',
+    desc: 'Target room reverberation decay constant used by the exponential spectral decay estimator.',
+    higher: '700–1200 ms models concrete, glass, or tiled halls with long echoes.',
+    lower: '200–450 ms fits carpeted bedrooms or desk nooks.',
+    suggestions: 'Typical untreated bedroom/office: 450 ms (Default)'
+  },
+  aec_early: {
+    title: 'Early Reflections Protection Boundary',
+    desc: 'Time offset dividing beneficial early chest reflections from smeared late room reverb tails.',
+    higher: '45–60 ms preserves natural room warmth longer before suppressing late decay.',
+    lower: '20–32 ms starts dereverb earlier for a very dry studio close-mic tone.',
+    suggestions: 'Default: 32 ms'
   }
 };
 
@@ -780,6 +936,7 @@ function updateDimensionDisplays(w, h) {
  * ========================================================================= */
 const defaultNodePositions = {
   'node-input': { x: 50, y: 70 },
+  'node-aec': { x: 280, y: 210 },
   'node-anc-input': { x: 50, y: 240 },
   'node-anc-filter': { x: 280, y: 155 },
   'node-gate': { x: 280, y: 70 },
@@ -1026,6 +1183,21 @@ function addNode(type) {
     if (!graphEdges.some(e => e.fromNode === 'node-anc-filter')) {
       graphEdges.push({ id: `e_${Date.now()}_3`, fromNode: 'node-anc-filter', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' });
     }
+  } else if (type === 'aec') {
+    const outEdge = graphEdges.find(e => e.fromNode === 'node-input' && e.toNode !== 'node-aec');
+    if (outEdge) {
+      graphEdges = graphEdges.filter(e => e.id !== outEdge.id);
+      if (!graphEdges.some(e => e.fromNode === 'node-input' && e.toNode === 'node-aec')) {
+        graphEdges.push({ id: `e_${Date.now()}_aec_in`, fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-aec', toPin: 'pin-in' });
+      }
+      if (!graphEdges.some(e => e.fromNode === 'node-aec' && e.toNode === outEdge.toNode)) {
+        graphEdges.push({ id: `e_${Date.now()}_aec_out`, fromNode: 'node-aec', fromPin: 'pin-out', toNode: outEdge.toNode, toPin: outEdge.toPin });
+      }
+    } else if (isNodeActive('output') && !graphEdges.some(e => e.fromNode === 'node-aec' || e.toNode === 'node-aec')) {
+      graphEdges.push({ id: `e_${Date.now()}_aec_in`, fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-aec', toPin: 'pin-in' });
+      graphEdges.push({ id: `e_${Date.now()}_aec_out`, fromNode: 'node-aec', fromPin: 'pin-out', toNode: 'node-output', toPin: 'pin-in' });
+    }
+    updateNodeCardStats('aec', nodeStates.aec);
   }
 
   updateContainerLayout();
@@ -1041,8 +1213,37 @@ function removeNode(type) {
   const el = document.getElementById(domId);
   if (el) el.classList.add('is-hidden');
 
+  let bridgeFrom = null;
+  let bridgeTo = null;
+  if (type === 'aec') {
+    const incoming = graphEdges.filter(e => e.toNode === 'node-aec');
+    const outgoing = graphEdges.filter(e => e.fromNode === 'node-aec');
+    if (incoming.length === 1 && outgoing.length === 1) {
+      bridgeFrom = incoming[0];
+      bridgeTo = outgoing[0];
+    }
+  }
+
   // Remove edges connected to this node
   graphEdges = graphEdges.filter(e => e.fromNode !== domId && e.toNode !== domId);
+
+  if (bridgeFrom && bridgeTo) {
+    const fromType = window.phase2Bridge ? window.phase2Bridge._fromDomNodeId(bridgeFrom.fromNode) : bridgeFrom.fromNode.replace(/^node-/, '');
+    const toType = window.phase2Bridge ? window.phase2Bridge._fromDomNodeId(bridgeTo.toNode) : bridgeTo.toNode.replace(/^node-/, '');
+    if (
+      isNodeActive(fromType) &&
+      isNodeActive(toType) &&
+      !graphEdges.some(e => e.fromNode === bridgeFrom.fromNode && e.toNode === bridgeTo.toNode)
+    ) {
+      graphEdges.push({
+        id: `e_${Date.now()}_aec_br`,
+        fromNode: bridgeFrom.fromNode,
+        fromPin: bridgeFrom.fromPin || 'pin-out',
+        toNode: bridgeTo.toNode,
+        toPin: bridgeTo.toPin || 'pin-in'
+      });
+    }
+  }
 
   // If anc_input is removed, anc_filter must also be removed
   if (type === 'anc_input' && isNodeActive('anc_filter')) {
@@ -1367,6 +1568,23 @@ function renderDropupMenu() {
         </div>
       </div>
       ${badgeBtn('anc_filter', !hasAncIn)}
+    </div>
+
+    <!-- Echo & Room Cancellation Section -->
+    <div class="dropup-section-label">Echo &amp; Room Cancellation (WASAPI Loopback)</div>
+
+    <div class="dropup-item ${lockClass('aec')} ${isNodeActive('aec') && !isLockedFn('aec') ? 'in-canvas' : ''}" onclick="toggleNode('aec')">
+      <div class="dropup-item-left">
+        <span class="dropup-icon" style="color:#14b8a6;">🔁</span>
+        <div class="dropup-item-info">
+          <div class="dropup-item-name">
+            <span>Echo Cancellation</span>
+            <span class="dropup-tag tag-two-in">1-IN · 1-OUT · LOOPBACK</span>
+          </div>
+          <div class="dropup-item-desc">Cancels desktop speaker feedback via Windows WASAPI loopback and optionally suppresses untreated room reverb.</div>
+        </div>
+      </div>
+      ${badgeBtn('aec')}
     </div>
 
     <!-- Standard Vocal Chain Section -->
@@ -1837,6 +2055,50 @@ function setNodeConfigMode(mode) {
   }
 }
 
+function applyAecBasicMacros(stateObj) {
+  if (!stateObj || typeof stateObj !== 'object') return false;
+  const pct = Math.max(0, Math.min(100, Number(stateObj.aecStrength ?? 75)));
+  stateObj.aecStrength = pct;
+  if (pct <= 0) {
+    stateObj.stepSize = 0.10;
+    stateObj.resDepthDb = 0;
+    stateObj.dtdSensitivity = 0.45;
+  } else {
+    const frac = pct / 100.0;
+    stateObj.stepSize = Math.round((0.10 + 0.45 * frac) * 10000) / 10000;
+    stateObj.resDepthDb = Math.round((22.0 * frac) * 100) / 100;
+    stateObj.dtdSensitivity = Math.round((0.45 + 0.30 * frac) * 10000) / 10000;
+  }
+  return true;
+}
+
+function handleAecStrengthInput(rawVal) {
+  if (!tempState) return false;
+  const pct = Math.max(0, Math.min(100, parseFloat(rawVal) || 0));
+  tempState.aecStrength = pct;
+  if (currentConfigMode !== 'adv') {
+    applyAecBasicMacros(tempState);
+  }
+  const lbl = document.getElementById('val-aec-strength');
+  if (lbl) lbl.innerText = `${pct}%`;
+  return true;
+}
+
+function applyPopupToggle(key, value, nextMode = null) {
+  if (!tempState) return false;
+  tempState[key] = value;
+  setNodeConfigMode(nextMode || currentConfigMode);
+  if (window.phase2Bridge && currentNodeType) {
+    window.phase2Bridge.cancelNodePreview();
+    window.phase2Bridge.syncNodeParams(currentNodeType, tempState, true);
+    if (currentNodeType === 'aec' && key === 'cancelSpeakerLoop') {
+      const effectiveOn = Boolean(value) && !(currentConfigMode !== 'adv' && Number(tempState.aecStrength ?? 75) <= 0);
+      window.phase2Bridge.syncLoopbackDevice(tempState.refDevice || 'default', effectiveOn);
+    }
+  }
+  return true;
+}
+
 /* =========================================================================
  * 4. Node Presets Application
  * ========================================================================= */
@@ -2036,6 +2298,9 @@ function closeNodeModal() {
   stopEqRtaAnimation();
   stopCompAnimation();
   stopLimiterAnimation();
+  if (window.aecBurstPlayer && window.aecBurstPlayer.isPlaying()) {
+    window.aecBurstPlayer.stop();
+  }
   document.getElementById('node-modal').classList.remove('open');
   document.querySelectorAll('.audio-node').forEach(n => n.classList.remove('selected'));
   currentNodeType = null;
@@ -2055,6 +2320,23 @@ function updateNodeCardStats(type, s) {
   if (!s) return;
   if (type === 'input') {
     document.getElementById('stat-input-trim').textContent = `${s.trim > 0 ? '+' : ''}${s.trim.toFixed(1)} dB`;
+  } else if (type === 'aec') {
+    const badgeEl = document.getElementById('stat-aec-badge');
+    const modeEl = document.getElementById('stat-aec-mode');
+    const loopOn = s.cancelSpeakerLoop !== false;
+    const revOn = Boolean(s.dereverbEnabled);
+    if (badgeEl) {
+      if (loopOn && revOn) badgeEl.textContent = 'AEC+REV';
+      else if (loopOn) badgeEl.textContent = 'AEC';
+      else if (revOn) badgeEl.textContent = 'DEREV';
+      else badgeEl.textContent = 'IDLE';
+    }
+    if (modeEl) {
+      if (loopOn && revOn) modeEl.textContent = 'Loop + Room';
+      else if (loopOn) modeEl.textContent = 'Speaker Loop';
+      else if (revOn) modeEl.textContent = 'Dereverb Only';
+      else modeEl.textContent = 'Standby';
+    }
   } else if (type === 'anc_input') {
     const devEl = document.getElementById('stat-ancin-dev');
     const delayEl = document.getElementById('stat-ancin-delay');
@@ -2796,8 +3078,8 @@ function buildControlsHtml(type, s, mode) {
                 <span class="param-val">${s.phaseInvert ? '180° Inverted' : '0° Normal'}</span>
               </div>
               <div class="seg-options">
-                <button class="seg-opt-btn ${!s.phaseInvert ? 'active' : ''}" onclick="tempState.phaseInvert=false; setNodeConfigMode('basic')">0° In-Phase (Standard)</button>
-                <button class="seg-opt-btn ${s.phaseInvert ? 'active' : ''}" onclick="tempState.phaseInvert=true; setNodeConfigMode('basic')">180° Inverted (Hardware Reversal)</button>
+                <button class="seg-opt-btn ${!s.phaseInvert ? 'active' : ''}" onclick="applyPopupToggle('phaseInvert', false, 'basic')">0° In-Phase (Standard)</button>
+                <button class="seg-opt-btn ${s.phaseInvert ? 'active' : ''}" onclick="applyPopupToggle('phaseInvert', true, 'basic')">180° Inverted (Hardware Reversal)</button>
               </div>
             </div>
           </div>`;
@@ -3032,9 +3314,9 @@ function buildControlsHtml(type, s, mode) {
               </div>
               <div class="seg-options">
                 <button class="seg-opt-btn ${s.floor === -80 ? 'active' : ''}"
-                  onclick="tempState.floor=-80; setNodeConfigMode('basic');">Total Silence (-80dB)</button>
+                  onclick="applyPopupToggle('floor', -80, 'basic');">Total Silence (-80dB)</button>
                 <button class="seg-opt-btn ${s.floor === -55 ? 'active' : ''}"
-                  onclick="tempState.floor=-55; setNodeConfigMode('basic');">Natural Room Tone (-55dB)</button>
+                  onclick="applyPopupToggle('floor', -55, 'basic');">Natural Room Tone (-55dB)</button>
               </div>
             </div>
           </div>`;
@@ -3098,9 +3380,9 @@ function buildControlsHtml(type, s, mode) {
               </div>
               <div class="seg-options">
                 <button class="seg-opt-btn ${detMode === 'RMS' ? 'active' : ''}"
-                  onclick="tempState.detectMode='RMS'; setNodeConfigMode('adv');">RMS Envelope (Vocal Smooth)</button>
+                  onclick="applyPopupToggle('detectMode', 'RMS', 'adv');">RMS Envelope (Vocal Smooth)</button>
                 <button class="seg-opt-btn ${detMode === 'Peak' ? 'active' : ''}"
-                  onclick="tempState.detectMode='Peak'; setNodeConfigMode('adv');">Peak Detector (Transient Fast)</button>
+                  onclick="applyPopupToggle('detectMode', 'Peak', 'adv');">Peak Detector (Transient Fast)</button>
               </div>
             </div>
           </div>`;
@@ -3772,13 +4054,290 @@ function buildControlsHtml(type, s, mode) {
               </div>
               <div class="seg-options">
                 <button class="seg-opt-btn ${s.truePeak !== false ? 'active' : ''}"
-                  onclick="tempState.truePeak=true; setNodeConfigMode('adv');">True-Peak On</button>
+                  onclick="applyPopupToggle('truePeak', true, 'adv');">True-Peak On</button>
                 <button class="seg-opt-btn ${s.truePeak === false ? 'active' : ''}"
-                  onclick="tempState.truePeak=false; setNodeConfigMode('adv');">Off</button>
+                  onclick="applyPopupToggle('truePeak', false, 'adv');">Off</button>
               </div>
             </div>
           </div>`;
       }
+
+    case 'aec': {
+      const cancelLoop = s.cancelSpeakerLoop !== false;
+      const dereverbOn = Boolean(s.dereverbEnabled);
+      const delayMode = s.delayMode === 'manual' ? 'manual' : 'auto';
+      const divGuard = s.divergenceGuard !== false;
+      const aecStr = typeof s.aecStrength === 'number' ? s.aecStrength : 75;
+      const derevStr = typeof s.dereverbStrength === 'number' ? s.dereverbStrength : 45;
+      const tailMs = typeof s.tailMs === 'number' ? s.tailMs : 128;
+      const manDelayMs = typeof s.manualDelayMs === 'number' ? s.manualDelayMs : 45;
+      const stepSz = typeof s.stepSize === 'number' ? s.stepSize : 0.45;
+      const dtdSens = typeof s.dtdSensitivity === 'number' ? s.dtdSensitivity : 0.55;
+      const resDb = typeof s.resDepthDb === 'number' ? s.resDepthDb : 18;
+      const floorDb = typeof s.gainFloorDb === 'number' ? s.gainFloorDb : -24;
+      const rt60Ms = typeof s.roomRt60Ms === 'number' ? s.roomRt60Ms : 450;
+      const earlyMs = typeof s.earlyReflectMs === 'number' ? s.earlyReflectMs : 32;
+      const refDev = typeof s.refDevice === 'string' && s.refDevice ? s.refDevice : 'default';
+
+      const outputs = (window.phase2Bridge && Array.isArray(window.phase2Bridge.playbackOutputs))
+        ? window.phase2Bridge.playbackOutputs
+        : [];
+      const refOptionsHtml = [
+        `<option value="default" ${refDev === 'default' ? 'selected' : ''}>Windows Default Playback Speakers (Auto)</option>`,
+        ...outputs.map(dev => {
+          const id = String(dev.endpoint_id || dev.id || '');
+          const name = String(dev.name || id);
+          const rateVal = Number(dev.sample_rate || 48000);
+          const rateTxt = `${(rateVal / 1000).toFixed(rateVal % 1000 === 0 ? 0 : 1)} kHz`;
+          const star = dev.is_default ? ' ★' : '';
+          return `<option value="${id}" ${refDev === id ? 'selected' : ''}>${name} (${rateTxt})${star}</option>`;
+        })
+      ].join('');
+
+      const diagCardHtml = `
+        <div class="aec-diag-card">
+          <div class="aec-diag-header">
+            <span>📡 Live Speaker Loopback &amp; Echo Telemetry</span>
+            <span class="diag-led" id="aec-diag-loop-led">LOOP IDLE</span>
+          </div>
+          <div class="aec-diag-grid">
+            <div class="aec-diag-pill">
+              <span class="aec-diag-pill-label"><span>Loopback Level</span></span>
+              <span class="aec-diag-pill-val" id="aec-diag-loopback">-120.0 dBFS</span>
+            </div>
+            <div class="aec-diag-pill">
+              <span class="aec-diag-pill-label"><span>Auto Delay</span></span>
+              <span class="aec-diag-pill-val" id="aec-diag-delay">-- ms · SEARCHING</span>
+            </div>
+            <div class="aec-diag-pill">
+              <span class="aec-diag-pill-label"><span>Echo Return Loss (ERLE)</span></span>
+              <span class="aec-diag-pill-val" id="aec-diag-erle">0.0 dB</span>
+            </div>
+            <div class="aec-diag-pill" style="grid-column: span 2;">
+              <span class="aec-diag-pill-label"><span>Double-Talk Detector</span></span>
+              <span class="diag-led" id="aec-diag-dtd">READY</span>
+            </div>
+            <div class="aec-diag-pill">
+              <span class="aec-diag-pill-label"><span>Room Dereverb</span></span>
+              <span class="aec-diag-pill-val" id="aec-diag-dereverb">-0.0 dB</span>
+            </div>
+          </div>
+          <div class="aec-diag-actions">
+            <button type="button" class="btn-echo-burst" id="btn-aec-echo-burst" onclick="toggleAecEchoTestBurst()">
+              🔊 Play Speaker Echo Test Burst
+            </button>
+            <span style="font-size:10px; color:var(--text-dim);">Plays 2.5s speech-band burst to speakers so WASAPI loopback &amp; ERLE can be verified live.</span>
+          </div>
+        </div>`;
+
+      const monitorLoopAdvisory = (cancelLoop && window.phase2Bridge && window.phase2Bridge.monitorEnabled)
+        ? `<div class="aec-loop-warning" id="aec-loop-warning">
+             <span>⚠️</span>
+             <span><strong>Heads up:</strong> Live Browser Monitor routes your mic to Windows speakers, which WASAPI loopback hears as echo. Use headphones or A/B Recording to test speaker AEC cleanly.</span>
+           </div>`
+        : '';
+
+      if (!isAdv) {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            ${monitorLoopAdvisory}
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Cancel Speakers Feedback Loop</span>${renderHelpBtn('aec_loop')}</span>
+                <span class="param-val">${cancelLoop ? 'Loopback AEC Active' : 'Speaker Loop Off'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${cancelLoop ? 'active' : ''}"
+                  onclick="applyPopupToggle('cancelSpeakerLoop', true, 'basic');">ON — Cancel Speaker Echo</button>
+                <button class="seg-opt-btn ${!cancelLoop ? 'active' : ''}"
+                  onclick="applyPopupToggle('cancelSpeakerLoop', false, 'basic');">OFF — Headphones Only</button>
+              </div>
+            </div>
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Speaker Loopback Reference Device</span>${renderHelpBtn('aec_ref_device')}</span>
+              </div>
+              <select class="form-select" id="aec-ref-device-select"
+                onchange="tempState.refDevice=this.value; if(window.phase2Bridge){window.phase2Bridge.syncLoopbackDevice(this.value, Boolean(tempState.cancelSpeakerLoop));}">
+                ${refOptionsHtml}
+              </select>
+            </div>
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>AEC Cancellation Strength</span>${renderHelpBtn('aec_strength')}</span>
+                <span class="param-val" id="val-aec-strength">${aecStr}%</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="100" step="1" value="${aecStr}"
+                oninput="handleAecStrengthInput(this.value)">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Room Echo / Dereverb</span>${renderHelpBtn('aec_dereverb')}</span>
+                <span class="param-val">${dereverbOn ? 'On' : 'Off'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${dereverbOn ? 'active' : ''}"
+                  onclick="applyPopupToggle('dereverbEnabled', true, 'basic');">On (Dry Room)</button>
+                <button class="seg-opt-btn ${!dereverbOn ? 'active' : ''}"
+                  onclick="applyPopupToggle('dereverbEnabled', false, 'basic');">Off</button>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Dereverb Strength</span>${renderHelpBtn('aec_dereverb')}</span>
+                <span class="param-val" id="val-aec-dereverb-str">${derevStr}%</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="100" step="1" value="${derevStr}"
+                oninput="tempState.dereverbStrength=parseFloat(this.value); document.getElementById('val-aec-dereverb-str').innerText=this.value+'%'">
+            </div>
+            ${diagCardHtml}
+          </div>`;
+      } else {
+        return `
+          ${presetBar}
+          <div class="param-grid">
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Cancel Speakers Feedback Loop</span>${renderHelpBtn('aec_loop')}</span>
+                <span class="param-val">${cancelLoop ? 'On' : 'Off'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${cancelLoop ? 'active' : ''}"
+                  onclick="applyPopupToggle('cancelSpeakerLoop', true, 'adv');">On</button>
+                <button class="seg-opt-btn ${!cancelLoop ? 'active' : ''}"
+                  onclick="applyPopupToggle('cancelSpeakerLoop', false, 'adv');">Off</button>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Speaker Loopback Endpoint</span>${renderHelpBtn('aec_ref_device')}</span>
+              </div>
+              <select class="form-select" id="aec-ref-device-select"
+                onchange="tempState.refDevice=this.value; if(window.phase2Bridge){window.phase2Bridge.syncLoopbackDevice(this.value, Boolean(tempState.cancelSpeakerLoop));}">
+                ${refOptionsHtml}
+              </select>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>AEC Cancellation Strength</span>${renderHelpBtn('aec_strength')}</span>
+                <span class="param-val" id="val-aec-strength">${aecStr}%</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="100" step="1" value="${aecStr}"
+                oninput="tempState.aecStrength=parseFloat(this.value); document.getElementById('val-aec-strength').innerText=this.value+'%'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Adaptive Tail Length</span>${renderHelpBtn('aec_tail')}</span>
+                <span class="param-val" id="val-aec-tail">${tailMs} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="32" max="256" step="8" value="${tailMs}"
+                oninput="tempState.tailMs=parseFloat(this.value); document.getElementById('val-aec-tail').innerText=this.value+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Delay Alignment Mode</span>${renderHelpBtn('aec_delay')}</span>
+                <span class="param-val">${delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${delayMode === 'auto' ? 'active' : ''}"
+                  onclick="applyPopupToggle('delayMode', 'auto', 'adv');">Auto</button>
+                <button class="seg-opt-btn ${delayMode === 'manual' ? 'active' : ''}"
+                  onclick="applyPopupToggle('delayMode', 'manual', 'adv');">Manual</button>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Manual Delay Offset</span>${renderHelpBtn('aec_delay')}</span>
+                <span class="param-val" id="val-aec-manual-delay">${manDelayMs} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="250" step="1" value="${manDelayMs}"
+                oninput="tempState.manualDelayMs=parseFloat(this.value); document.getElementById('val-aec-manual-delay').innerText=this.value+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>PBFDAF Step Size (μ)</span>${renderHelpBtn('aec_step')}</span>
+                <span class="param-val" id="val-aec-step">${stepSz.toFixed(2)}</span>
+              </div>
+              <input type="range" class="param-slider" min="0.05" max="0.85" step="0.05" value="${stepSz}"
+                oninput="tempState.stepSize=parseFloat(this.value); document.getElementById('val-aec-step').innerText=parseFloat(this.value).toFixed(2)">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Double-Talk Sensitivity</span>${renderHelpBtn('aec_dtd')}</span>
+                <span class="param-val" id="val-aec-dtd">${dtdSens.toFixed(2)}</span>
+              </div>
+              <input type="range" class="param-slider" min="0.10" max="0.90" step="0.05" value="${dtdSens}"
+                oninput="tempState.dtdSensitivity=parseFloat(this.value); document.getElementById('val-aec-dtd').innerText=parseFloat(this.value).toFixed(2)">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Residual Echo Suppression</span>${renderHelpBtn('aec_res')}</span>
+                <span class="param-val" id="val-aec-res">${resDb} dB</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="36" step="1" value="${resDb}"
+                oninput="tempState.resDepthDb=parseFloat(this.value); document.getElementById('val-aec-res').innerText=this.value+' dB'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Spectral Gain Floor</span>${renderHelpBtn('aec_floor')}</span>
+                <span class="param-val" id="val-aec-floor">${floorDb} dBFS</span>
+              </div>
+              <input type="range" class="param-slider" min="-60" max="-6" step="1" value="${floorDb}"
+                oninput="tempState.gainFloorDb=parseFloat(this.value); document.getElementById('val-aec-floor').innerText=this.value+' dBFS'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Divergence Guard</span></span>
+                <span class="param-val">${divGuard ? 'Active' : 'Off'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${divGuard ? 'active' : ''}"
+                  onclick="applyPopupToggle('divergenceGuard', true, 'adv');">On</button>
+                <button class="seg-opt-btn ${!divGuard ? 'active' : ''}"
+                  onclick="applyPopupToggle('divergenceGuard', false, 'adv');">Off</button>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Room Echo / Dereverb</span>${renderHelpBtn('aec_dereverb')}</span>
+                <span class="param-val">${dereverbOn ? 'On' : 'Off'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${dereverbOn ? 'active' : ''}"
+                  onclick="applyPopupToggle('dereverbEnabled', true, 'adv');">On</button>
+                <button class="seg-opt-btn ${!dereverbOn ? 'active' : ''}"
+                  onclick="applyPopupToggle('dereverbEnabled', false, 'adv');">Off</button>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Dereverb Strength</span>${renderHelpBtn('aec_dereverb')}</span>
+                <span class="param-val" id="val-aec-dereverb-str">${derevStr}%</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="100" step="1" value="${derevStr}"
+                oninput="tempState.dereverbStrength=parseFloat(this.value); document.getElementById('val-aec-dereverb-str').innerText=this.value+'%'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Room RT60 Decay</span>${renderHelpBtn('aec_rt60')}</span>
+                <span class="param-val" id="val-aec-rt60">${rt60Ms} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="150" max="1200" step="25" value="${rt60Ms}"
+                oninput="tempState.roomRt60Ms=parseFloat(this.value); document.getElementById('val-aec-rt60').innerText=this.value+' ms'">
+            </div>
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Early Reflection Protection</span>${renderHelpBtn('aec_early')}</span>
+                <span class="param-val" id="val-aec-early">${earlyMs} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="20" max="60" step="2" value="${earlyMs}"
+                oninput="tempState.earlyReflectMs=parseFloat(this.value); document.getElementById('val-aec-early').innerText=this.value+' ms'">
+            </div>
+            ${diagCardHtml}
+          </div>`;
+      }
+    }
 
     default: // input / output
       const isOut = type === 'output';
@@ -3786,11 +4345,32 @@ function buildControlsHtml(type, s, mode) {
         ? (typeof s.gain === 'number' ? s.gain : (typeof s.trim === 'number' ? s.trim : 0.0))
         : (typeof s.trim === 'number' ? s.trim : 0.0);
       const outCapVal = typeof s.outputCap === 'number' ? s.outputCap : 0.0;
+      const smoothMsVal = typeof s.gainSmoothMs === 'number' ? s.gainSmoothMs : 5.0;
       const dcOn = s.dcBlock !== false;
       const phaseInv = Boolean(s.phaseInvert);
+      const ioLiveCard = `
+        <div class="io-live-meter-card">
+          <div class="io-meter-header">
+            <span>${isOut ? 'Virtual Output Level & Safety Meter' : 'Mic Input Level & Conditioning Meter'}</span>
+            <div class="io-meter-metrics">
+              <span>Peak: <strong id="io-live-peak">-120.0 dBFS</strong></span>
+              <span>RMS: <strong id="io-live-rms">-120.0 dBFS</strong></span>
+            </div>
+            <span class="diag-led is-active" id="io-live-status-led">SAFE</span>
+          </div>
+          <div class="io-meter-track">
+            <div class="io-meter-fill" id="io-live-bar"></div>
+          </div>
+          <div class="io-meter-foot">
+            ${isOut
+              ? '<span>Headroom: <strong id="io-live-headroom">0.0 dB</strong></span><span>Hardware Guard: [-1.0, +1.0]</span>'
+              : '<span>DC Offset Est: <strong id="io-live-dc">0.000000</strong></span><span>5 Hz High-Pass Conditioning</span>'}
+          </div>
+        </div>`;
       return `
         ${presetBar}
         <div class="param-grid">
+          ${ioLiveCard}
           <div class="param-card" style="grid-column: span 2;">
             <div class="param-label-row">
               <span class="param-name-wrap"><span>${isOut ? 'Output Master Gain' : 'Microphone Input Gain'}</span>${renderHelpBtn('io_gain')}</span>
@@ -3815,9 +4395,9 @@ function buildControlsHtml(type, s, mode) {
             </div>
             <div class="seg-options">
               <button class="seg-opt-btn ${dcOn ? 'active' : ''}"
-                onclick="tempState.dcBlock=true; setNodeConfigMode(currentConfigMode);">On (5 Hz)</button>
+                onclick="applyPopupToggle('dcBlock', true);">On (5 Hz)</button>
               <button class="seg-opt-btn ${!dcOn ? 'active' : ''}"
-                onclick="tempState.dcBlock=false; setNodeConfigMode(currentConfigMode);">Off</button>
+                onclick="applyPopupToggle('dcBlock', false);">Off</button>
             </div>
           </div>
           <div class="param-card">
@@ -3827,11 +4407,20 @@ function buildControlsHtml(type, s, mode) {
             </div>
             <div class="seg-options">
               <button class="seg-opt-btn ${!phaseInv ? 'active' : ''}"
-                onclick="tempState.phaseInvert=false; setNodeConfigMode(currentConfigMode);">Normal (0°)</button>
+                onclick="applyPopupToggle('phaseInvert', false);">Normal (0°)</button>
               <button class="seg-opt-btn ${phaseInv ? 'active' : ''}"
-                onclick="tempState.phaseInvert=true; setNodeConfigMode(currentConfigMode);">Invert (180°)</button>
+                onclick="applyPopupToggle('phaseInvert', true);">Invert (180°)</button>
             </div>
           </div>`}
+          ${isAdv ? `
+          <div class="param-card" style="grid-column: span 2;">
+            <div class="param-label-row">
+              <span class="param-name-wrap"><span>Gain Smoothing Time (Zipper Guard)</span>${renderHelpBtn('io_smooth')}</span>
+              <span class="param-val" id="val-io-smooth">${smoothMsVal.toFixed(1)} ms</span>
+            </div>
+            <input type="range" class="param-slider" min="0" max="30" step="0.5" value="${smoothMsVal}"
+              oninput="tempState.gainSmoothMs=parseFloat(this.value); document.getElementById('val-io-smooth').innerText=parseFloat(this.value).toFixed(1)+' ms'">
+          </div>` : ''}
         </div>`;
   }
 }
@@ -4860,12 +5449,128 @@ function cancelGlobalPopup() {
 class BrowserAudioMonitorPlayer {
   static SAMPLE_RATE = 48000;
   static BYTES_PER_SAMPLE = 4;
-  static JITTER_CUSHION_SEC = 0.028;
-  static MAX_LAG_SEC = 0.14;
+  static JITTER_CUSHION_SEC = 0.045;
+  static MAX_LAG_SEC = 0.16;
+  static WORKLET_NAME = 'monitor-ring-processor';
+  static WORKLET_CODE = `
+class MonitorRingProcessor extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    this.cap = 16384;
+    this.mask = this.cap - 1;
+    this.ring = new Float32Array(this.cap);
+    this.writePos = 0;
+    this.readPos = 0;
+    this.primed = false;
+    this.primeSamples = 1536;
+    this.maxQueued = 6144;
+    this.targetQueued = 2048;
+    this.lastOut = 0.0;
+    this.srcRate = (options && options.processorOptions && options.processorOptions.streamSampleRate) || sampleRate;
+    this.fracPhase = 0.0;
+    this.port.onmessage = (ev) => {
+      const msg = ev.data;
+      if (!msg) return;
+      if (msg.type === 'rate' && Number.isFinite(msg.sampleRate)) {
+        this.srcRate = msg.sampleRate;
+        return;
+      }
+      if (msg.type === 'reset') {
+        this.ring.fill(0);
+        this.writePos = 0;
+        this.readPos = 0;
+        this.primed = false;
+        this.lastOut = 0.0;
+        this.fracPhase = 0.0;
+        return;
+      }
+      const chunk = msg instanceof Float32Array ? msg : (msg.samples instanceof Float32Array ? msg.samples : null);
+      if (!chunk || chunk.length === 0) return;
+      const queued = this.writePos - this.readPos;
+      if (queued + chunk.length >= this.cap) {
+        this.readPos = this.writePos - Math.min(this.targetQueued, queued);
+      }
+      for (let i = 0; i < chunk.length; i++) {
+        this.ring[this.writePos & this.mask] = chunk[i];
+        this.writePos++;
+      }
+      if (!this.primed && (this.writePos - this.readPos) >= this.primeSamples) {
+        this.primed = true;
+      }
+      if ((this.writePos - this.readPos) > this.maxQueued) {
+        this.readPos = this.writePos - this.targetQueued;
+      }
+    };
+  }
+
+  process(_inputs, outputs) {
+    const out = outputs[0] && outputs[0][0];
+    if (!out) return true;
+    const avail = this.writePos - this.readPos;
+    if (!this.primed || avail < 2) {
+      if (this.primed && avail < 2) {
+        this.primed = false;
+        this.readPos = this.writePos;
+      }
+      for (let i = 0; i < out.length; i++) {
+        this.lastOut *= 0.92;
+        out[i] = this.lastOut;
+      }
+      return true;
+    }
+
+    const ratio = this.srcRate / sampleRate;
+    if (Math.abs(ratio - 1.0) < 1e-4) {
+      for (let i = 0; i < out.length; i++) {
+        if (this.readPos < this.writePos) {
+          const s = this.ring[this.readPos & this.mask];
+          this.readPos++;
+          this.lastOut = s;
+          out[i] = s;
+        } else {
+          this.primed = false;
+          this.lastOut *= 0.92;
+          out[i] = this.lastOut;
+        }
+      }
+      return true;
+    }
+
+    for (let i = 0; i < out.length; i++) {
+      const idx0 = this.readPos + Math.floor(this.fracPhase);
+      if (idx0 + 1 < this.writePos) {
+        const alpha = this.fracPhase - Math.floor(this.fracPhase);
+        const s0 = this.ring[idx0 & this.mask];
+        const s1 = this.ring[(idx0 + 1) & this.mask];
+        const s = s0 + (s1 - s0) * alpha;
+        this.lastOut = s;
+        out[i] = s;
+        this.fracPhase += ratio;
+        if (this.fracPhase >= 1.0) {
+          const adv = Math.floor(this.fracPhase);
+          this.readPos += adv;
+          this.fracPhase -= adv;
+        }
+      } else {
+        this.primed = false;
+        this.readPos = this.writePos;
+        this.fracPhase = 0.0;
+        this.lastOut *= 0.92;
+        out[i] = this.lastOut;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('monitor-ring-processor', MonitorRingProcessor);
+`;
 
   constructor() {
     this.audioCtx = null;
     this.gainNode = null;
+    this.workletNode = null;
+    this.workletReady = false;
+    this.workletBlobUrl = null;
     this.abortController = null;
     this.nextPlayTime = 0;
     this.active = false;
@@ -4877,16 +5582,47 @@ class BrowserAudioMonitorPlayer {
     return this.active;
   }
 
-  async prepareAudioContext() {
+  async prepareAudioContext(preferredRate = BrowserAudioMonitorPlayer.SAMPLE_RATE) {
+    const targetRate = Number.isFinite(preferredRate) && preferredRate >= 8000 ? preferredRate : BrowserAudioMonitorPlayer.SAMPLE_RATE;
     if (!this.audioCtx || this.audioCtx.state === 'closed') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      this.audioCtx = new AudioCtx();
+      try {
+        this.audioCtx = new AudioCtx({ sampleRate: targetRate, latencyHint: 'interactive' });
+      } catch (_err) {
+        try {
+          this.audioCtx = new AudioCtx({ latencyHint: 'interactive' });
+        } catch (_fallbackErr) {
+          this.audioCtx = new AudioCtx();
+        }
+      }
       this.gainNode = this.audioCtx.createGain();
       this.gainNode.gain.value = 1.0;
       this.gainNode.connect(this.audioCtx.destination);
+      this.workletReady = false;
+      this.workletNode = null;
     }
     if (this.audioCtx.state === 'suspended') {
       await this.audioCtx.resume();
+    }
+    if (!this.workletReady && this.audioCtx.audioWorklet && typeof this.audioCtx.audioWorklet.addModule === 'function') {
+      try {
+        if (!this.workletBlobUrl) {
+          const blob = new Blob([BrowserAudioMonitorPlayer.WORKLET_CODE], { type: 'application/javascript' });
+          this.workletBlobUrl = URL.createObjectURL(blob);
+        }
+        await this.audioCtx.audioWorklet.addModule(this.workletBlobUrl);
+        this.workletNode = new AudioWorkletNode(this.audioCtx, BrowserAudioMonitorPlayer.WORKLET_NAME, {
+          numberOfInputs: 0,
+          numberOfOutputs: 1,
+          outputChannelCount: [1],
+          processorOptions: { streamSampleRate: this.streamSampleRate || targetRate }
+        });
+        this.workletNode.connect(this.gainNode);
+        this.workletReady = true;
+      } catch (_workletErr) {
+        this.workletNode = null;
+        this.workletReady = false;
+      }
     }
     return true;
   }
@@ -4902,9 +5638,12 @@ class BrowserAudioMonitorPlayer {
 
   async start(streamUrl = '/api/audio/monitor/stream', onStreamEnded = null) {
     this._abortStreamReader();
-    await this.prepareAudioContext();
+    await this.prepareAudioContext(this.streamSampleRate);
     this.onStreamEnded = typeof onStreamEnded === 'function' ? onStreamEnded : null;
     this.nextPlayTime = this.audioCtx.currentTime + BrowserAudioMonitorPlayer.JITTER_CUSHION_SEC;
+    if (this.workletReady && this.workletNode) {
+      this.workletNode.port.postMessage({ type: 'reset' });
+    }
 
     this.abortController = new AbortController();
     this.active = true;
@@ -4931,6 +5670,9 @@ class BrowserAudioMonitorPlayer {
       const rawRate = parseInt(response.headers.get('X-Audio-Sample-Rate') || '', 10);
       if (Number.isFinite(rawRate) && rawRate >= 8000 && rawRate <= 192000) {
         this.streamSampleRate = rawRate;
+        if (this.workletReady && this.workletNode) {
+          this.workletNode.port.postMessage({ type: 'rate', sampleRate: rawRate });
+        }
       }
 
       const reader = response.body.getReader();
@@ -4978,6 +5720,10 @@ class BrowserAudioMonitorPlayer {
 
   _scheduleChunk(floatSamples) {
     if (!this.active || !this.audioCtx || !this.gainNode || floatSamples.length === 0) return false;
+    if (this.workletReady && this.workletNode) {
+      this.workletNode.port.postMessage(floatSamples, [floatSamples.buffer]);
+      return true;
+    }
     const sampleRate = this.streamSampleRate || BrowserAudioMonitorPlayer.SAMPLE_RATE;
     const buf = this.audioCtx.createBuffer(1, floatSamples.length, sampleRate);
     buf.getChannelData(0).set(floatSamples);
@@ -4998,6 +5744,18 @@ class BrowserAudioMonitorPlayer {
   async stop() {
     this._abortStreamReader();
     this.onStreamEnded = null;
+    if (this.workletNode) {
+      try {
+        this.workletNode.port.postMessage({ type: 'reset' });
+        this.workletNode.disconnect();
+      } catch (_err) { /* ignore */ }
+      this.workletNode = null;
+    }
+    this.workletReady = false;
+    if (this.workletBlobUrl) {
+      try { URL.revokeObjectURL(this.workletBlobUrl); } catch (_err) { /* ignore */ }
+      this.workletBlobUrl = null;
+    }
     if (this.audioCtx) {
       try { await this.audioCtx.close(); } catch (_err) { /* ignore */ }
       this.audioCtx = null;
@@ -5008,11 +5766,140 @@ class BrowserAudioMonitorPlayer {
   }
 }
 
+class AecEchoTestBurstPlayer {
+  static DURATION_SEC = 2.5;
+  static SAMPLE_RATE = 48000;
+
+  constructor() {
+    this.audioCtx = null;
+    this.active = false;
+    this.stopTimerId = null;
+    this.resumeMonitorAfter = false;
+    this._sources = [];
+  }
+
+  isPlaying() {
+    return this.active;
+  }
+
+  _updateButtonState(playing) {
+    const btn = document.getElementById('btn-aec-echo-burst');
+    if (!btn) return false;
+    btn.classList.toggle('is-playing', Boolean(playing));
+    btn.textContent = playing ? '⏹ Stop Speaker Echo Test Burst' : '🔊 Play Speaker Echo Test Burst';
+    return true;
+  }
+
+  async playBurst() {
+    if (this.active) {
+      await this.stop();
+      return false;
+    }
+
+    const bridge = window.phase2Bridge || null;
+    this.resumeMonitorAfter = Boolean(bridge && bridge.monitorEnabled && bridge.player && bridge.player.isPlaying());
+    if (this.resumeMonitorAfter && bridge) {
+      await bridge.player.stop();
+      bridge._updateTransportButtons();
+    }
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return false;
+    if (!this.audioCtx || this.audioCtx.state === 'closed') {
+      this.audioCtx = new AudioCtx();
+    }
+    if (this.audioCtx.state === 'suspended') {
+      await this.audioCtx.resume();
+    }
+
+    const sr = this.audioCtx.sampleRate || AecEchoTestBurstPlayer.SAMPLE_RATE;
+    const totalSamples = Math.floor(sr * AecEchoTestBurstPlayer.DURATION_SEC);
+    const buffer = this.audioCtx.createBuffer(1, totalSamples, sr);
+    const ch = buffer.getChannelData(0);
+
+    // 120ms alignment chirp (600Hz -> 1800Hz) + speech-cadence shaped burst
+    const chirpSamples = Math.floor(0.12 * sr);
+    for (let i = 0; i < totalSamples; i++) {
+      const t = i / sr;
+      if (i < chirpSamples) {
+        const frac = i / Math.max(1, chirpSamples);
+        const freq = 600 + 1200 * frac;
+        const env = Math.sin(Math.PI * frac);
+        ch[i] = 0.28 * env * Math.sin(2 * Math.PI * freq * t);
+      } else {
+        const cadence = 0.45 + 0.55 * Math.max(0, Math.sin(2 * Math.PI * 3.2 * t));
+        const edge = Math.min(1.0, (totalSamples - i) / (0.04 * sr));
+        ch[i] = (Math.random() * 2 - 1) * 0.28 * cadence * edge;
+      }
+    }
+
+    const src = this.audioCtx.createBufferSource();
+    src.buffer = buffer;
+
+    const hp = this.audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 300;
+    const lp = this.audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 3400;
+
+    const gain = this.audioCtx.createGain();
+    gain.gain.value = 0.85;
+
+    src.connect(hp);
+    hp.connect(lp);
+    lp.connect(gain);
+    gain.connect(this.audioCtx.destination);
+
+    this._sources = [src];
+    this.active = true;
+    this._updateButtonState(true);
+
+    src.onended = () => {
+      if (this.active) {
+        this.stop();
+      }
+    };
+    src.start();
+
+    if (this.stopTimerId) clearTimeout(this.stopTimerId);
+    this.stopTimerId = setTimeout(() => {
+      this.stop();
+    }, Math.round((AecEchoTestBurstPlayer.DURATION_SEC + 0.1) * 1000));
+    return true;
+  }
+
+  async stop() {
+    if (this.stopTimerId) {
+      clearTimeout(this.stopTimerId);
+      this.stopTimerId = null;
+    }
+    this.active = false;
+    for (const s of this._sources) {
+      try { s.onended = null; s.stop(); } catch (_err) { /* ignore */ }
+    }
+    this._sources = [];
+    this._updateButtonState(false);
+
+    const bridge = window.phase2Bridge || null;
+    const shouldResume = this.resumeMonitorAfter;
+    this.resumeMonitorAfter = false;
+    if (shouldResume && bridge && bridge.monitorEnabled && !bridge.isRecording && !bridge.player.isPlaying()) {
+      await bridge.player.start('/api/audio/monitor/stream', (reason) => {
+        bridge._handleMonitorStreamEnded(reason);
+      });
+      bridge._updateTransportButtons();
+    }
+    return true;
+  }
+}
+
 class Phase2WorkstationBridge {
   static TELEMETRY_POLL_MS = 160;
   static PREVIEW_DEBOUNCE_MS = 50;
   static ALL_CANVAS_NODES = [
     'input',
+    'aec',
     'anc_input',
     'anc_filter',
     'gate',
@@ -5038,6 +5925,7 @@ class Phase2WorkstationBridge {
     this.latestRecordingId = null;
     this.latestTelemetry = null;
     this.modalPreviewBound = false;
+    this.playbackOutputs = [];
     this.environment = {
       mode: 'full_workstation',
       label: 'Full Workstation',
@@ -5363,6 +6251,7 @@ class Phase2WorkstationBridge {
       const res = await fetch('/api/devices', { cache: 'no-store' });
       const json = await res.json();
       if (!json || !json.success || !json.data) return false;
+      this.playbackOutputs = Array.isArray(json.data.playback_outputs) ? json.data.playback_outputs : [];
       const inputs = json.data.inputs || [];
       const micSelect = document.getElementById('cfg-mic');
       if (!micSelect || inputs.length === 0) return false;
@@ -6237,6 +7126,28 @@ class Phase2WorkstationBridge {
     return true;
   }
 
+  async syncLoopbackDevice(deviceId, enabled = true) {
+    if (!this.online) return false;
+    try {
+      const res = await fetch('/api/audio/loopback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device_id: deviceId || 'default',
+          enabled: Boolean(enabled)
+        })
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        this.showToast(`Loopback error: ${json.message || 'Unable to switch playback reference'}`, 'error');
+        return false;
+      }
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   async syncNodeParams(nodeId, stateObj, isPreview = false) {
     if (!this.online) return false;
     try {
@@ -6326,14 +7237,119 @@ class Phase2WorkstationBridge {
         txt.textContent = `${peakDb} dB · ${dspText}`;
       }
       this._updatePopupGateTelemetry(d);
+      this._updatePopupNodeTelemetry(d);
       return true;
     } catch (_err) {
       return false;
     }
   }
+
+  _updatePopupNodeTelemetry(telemData) {
+    if (!telemData || typeof telemData !== 'object') return false;
+    const metricsMap = telemData.node_metrics || {};
+
+    // Always keep canvas AEC ERLE stat fresh when node is wired/processed
+    const aecNode = metricsMap.aec || {};
+    const aecCustom = aecNode.custom_metrics || {};
+    const cardErleEl = document.getElementById('stat-aec-erle');
+    if (cardErleEl && typeof aecCustom.erle_db === 'number') {
+      cardErleEl.textContent = `${aecCustom.erle_db.toFixed(1)} dB`;
+    }
+
+    const modal = document.getElementById('node-modal');
+    if (!modal || !modal.classList.contains('open')) return false;
+
+    if (currentNodeType === 'aec') {
+      const loopDb = typeof aecCustom.loopback_dbfs === 'number' ? aecCustom.loopback_dbfs : -120.0;
+      const loopActive = Boolean(aecCustom.loopback_active);
+      const delayMs = typeof aecCustom.estimated_delay_ms === 'number' ? aecCustom.estimated_delay_ms : 0.0;
+      const delayLocked = Boolean(aecCustom.delay_locked);
+      const erleDb = typeof aecCustom.erle_db === 'number' ? aecCustom.erle_db : 0.0;
+      const dtdActive = Boolean(aecCustom.dtd_active);
+      const derevDb = typeof aecCustom.dereverb_reduction_db === 'number' ? aecCustom.dereverb_reduction_db : 0.0;
+
+      const loopEl = document.getElementById('aec-diag-loopback');
+      const loopLed = document.getElementById('aec-diag-loop-led');
+      const delayEl = document.getElementById('aec-diag-delay');
+      const erleEl = document.getElementById('aec-diag-erle');
+      const dtdLed = document.getElementById('aec-diag-dtd');
+      const derevEl = document.getElementById('aec-diag-dereverb');
+
+      if (loopEl) loopEl.textContent = `${loopDb.toFixed(1)} dBFS`;
+      if (loopLed) {
+        loopLed.textContent = loopActive ? 'LOOP ACTIVE' : 'LOOP IDLE';
+        loopLed.classList.toggle('is-active', loopActive);
+      }
+      if (delayEl) {
+        delayEl.textContent = `${delayMs.toFixed(1)} ms · ${delayLocked ? 'LOCKED' : 'SEARCHING'}`;
+      }
+      if (erleEl) erleEl.textContent = `${erleDb.toFixed(1)} dB`;
+      if (dtdLed) {
+        dtdLed.textContent = dtdActive ? 'VOICE PROTECTED (DOUBLE-TALK)' : 'ADAPTING FILTER';
+        dtdLed.classList.toggle('is-warn', dtdActive);
+        dtdLed.classList.toggle('is-active', !dtdActive && loopActive);
+      }
+      if (derevEl) derevEl.textContent = `-${derevDb.toFixed(1)} dB`;
+      return true;
+    }
+
+    if (currentNodeType === 'input' || currentNodeType === 'output') {
+      const m = metricsMap[currentNodeType] || {};
+      const custom = m.custom_metrics || {};
+      const peakDb = typeof m.peak_dbfs === 'number'
+        ? m.peak_dbfs
+        : (currentNodeType === 'input' ? (telemData.input_peak_dbfs ?? -120.0) : (telemData.output_peak_dbfs ?? -120.0));
+      const rmsDb = typeof m.rms_dbfs === 'number'
+        ? m.rms_dbfs
+        : (currentNodeType === 'input' ? (telemData.input_rms_dbfs ?? -120.0) : (telemData.output_rms_dbfs ?? -120.0));
+
+      const peakEl = document.getElementById('io-live-peak');
+      const rmsEl = document.getElementById('io-live-rms');
+      const barEl = document.getElementById('io-live-bar');
+      const ledEl = document.getElementById('io-live-status-led');
+      const dcEl = document.getElementById('io-live-dc');
+      const headEl = document.getElementById('io-live-headroom');
+
+      if (peakEl) peakEl.textContent = `${peakDb.toFixed(1)} dBFS`;
+      if (rmsEl) rmsEl.textContent = `${rmsDb.toFixed(1)} dBFS`;
+      if (barEl) {
+        const pct = Math.max(0, Math.min(100, ((peakDb + 80.0) / 80.0) * 100));
+        barEl.style.width = `${pct.toFixed(1)}%`;
+      }
+      if (ledEl) {
+        const isClip = Boolean(custom.is_clipping);
+        const capOn = Boolean(custom.cap_engaged);
+        const clipCount = Number(custom.clipped_samples || 0);
+        ledEl.classList.remove('is-active', 'is-warn', 'is-clip');
+        if (isClip || peakDb >= -0.05) {
+          ledEl.classList.add('is-clip');
+          ledEl.textContent = clipCount > 0 ? `CLIPPING (${clipCount})` : 'CLIPPING';
+        } else if (capOn) {
+          ledEl.classList.add('is-warn');
+          ledEl.textContent = 'CAP ENGAGED';
+        } else {
+          ledEl.classList.add('is-active');
+          ledEl.textContent = 'SAFE';
+        }
+      }
+      if (dcEl && typeof custom.dc_offset_est === 'number') {
+        dcEl.textContent = custom.dc_offset_est.toFixed(6);
+      }
+      if (headEl && typeof custom.headroom_db === 'number') {
+        headEl.textContent = `${custom.headroom_db.toFixed(1)} dB`;
+      }
+      return true;
+    }
+    return false;
+  }
 }
 
+window.aecBurstPlayer = new AecEchoTestBurstPlayer();
 window.phase2Bridge = new Phase2WorkstationBridge();
+
+function toggleAecEchoTestBurst() {
+  return window.aecBurstPlayer ? window.aecBurstPlayer.playBurst() : false;
+}
 
 function toggleLiveMonitor() {
   return window.phase2Bridge.toggleMonitor();
