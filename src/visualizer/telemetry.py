@@ -270,6 +270,7 @@ class TelemetryCollectorService:
         ring_metrics: dict[str, RingBufferMetrics] | None = None,
         audition_label: str = TelemetryConstants.DEFAULT_AUDITION_LABEL,
         force_emit: bool = False,
+        audition_nodes: tuple[AudioNode, ...] | list[AudioNode] = (),
     ) -> bool:
         """Update meter ballistics on every block and publish throttled packet at ~60 FPS."""
         block_len = int(input_buffer.shape[0]) if input_buffer.size > 0 else self._buffer_size
@@ -304,6 +305,9 @@ class TelemetryCollectorService:
 
         node_map: dict[str, dict[str, object]] = {}
         for node in executed_nodes:
+            node_map[node.get_node_id()] = node.get_telemetry().to_dict()
+        # Overlay active Solo/Multi shadow node telemetry so popup meters track the auditioned signal
+        for node in audition_nodes:
             node_map[node.get_node_id()] = node.get_telemetry().to_dict()
 
         packet = PipelineTelemetryPacket(

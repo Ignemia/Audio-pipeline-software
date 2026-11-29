@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from typing import ClassVar
 
+from src.audio.com_guard import WindowsComApartmentScope
 from src.dsp.base import ServiceResult, StatusCode
 
 
@@ -57,6 +58,8 @@ class DeviceJsonKeys:
     OUTPUTS: str = "outputs"
     DEFAULT_INPUT_INDEX: str = "default_input_index"
     DEFAULT_OUTPUT_INDEX: str = "default_output_index"
+    HOST_DEFAULT_INPUT_DEVICE: str = "default_input_device"
+    HOST_DEFAULT_OUTPUT_DEVICE: str = "default_output_device"
 
 
 class AudioDeviceInfo:
@@ -192,26 +195,29 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
         sd = self._import_sounddevice()
         if sd is None:
             return []
-        raw_apis = sd.query_hostapis()  # type: ignore[attr-defined]
-        return [dict(item) for item in raw_apis]
+        with WindowsComApartmentScope():
+            raw_apis = sd.query_hostapis()  # type: ignore[attr-defined]
+            return [dict(item) for item in raw_apis]
 
     def query_devices(self) -> list[dict[str, object]]:
         """Return PortAudio device records."""
         sd = self._import_sounddevice()
         if sd is None:
             return []
-        raw_devs = sd.query_devices()  # type: ignore[attr-defined]
-        return [dict(item) for item in raw_devs]
+        with WindowsComApartmentScope():
+            raw_devs = sd.query_devices()  # type: ignore[attr-defined]
+            return [dict(item) for item in raw_devs]
 
     def get_default_indices(self) -> tuple[int, int]:
         """Return PortAudio default (input, output) device indices."""
         sd = self._import_sounddevice()
         if sd is None:
             return (DeviceConstants.INVALID_DEVICE_INDEX, DeviceConstants.INVALID_DEVICE_INDEX)
-        pair = sd.default.device  # type: ignore[attr-defined]
-        in_idx = int(pair[0]) if pair[0] is not None else DeviceConstants.INVALID_DEVICE_INDEX
-        out_idx = int(pair[1]) if pair[1] is not None else DeviceConstants.INVALID_DEVICE_INDEX
-        return (in_idx, out_idx)
+        with WindowsComApartmentScope():
+            pair = sd.default.device  # type: ignore[attr-defined]
+            in_idx = int(pair[0]) if pair[0] is not None else DeviceConstants.INVALID_DEVICE_INDEX
+            out_idx = int(pair[1]) if pair[1] is not None else DeviceConstants.INVALID_DEVICE_INDEX
+            return (in_idx, out_idx)
 
     def check_settings(
         self,
@@ -224,34 +230,36 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
         sd = self._import_sounddevice()
         if sd is None:
             return False
-        try:
-            if is_input:
-                sd.check_input_settings(  # type: ignore[attr-defined]
-                    device=device_index,
-                    channels=channels,
-                    samplerate=sample_rate,
-                )
-            else:
-                sd.check_output_settings(  # type: ignore[attr-defined]
-                    device=device_index,
-                    channels=channels,
-                    samplerate=sample_rate,
-                )
-            return True
-        except Exception:
-            return False
+        with WindowsComApartmentScope():
+            try:
+                if is_input:
+                    sd.check_input_settings(  # type: ignore[attr-defined]
+                        device=device_index,
+                        channels=channels,
+                        samplerate=sample_rate,
+                    )
+                else:
+                    sd.check_output_settings(  # type: ignore[attr-defined]
+                        device=device_index,
+                        channels=channels,
+                        samplerate=sample_rate,
+                    )
+                return True
+            except Exception:
+                return False
 
     def refresh_backend(self) -> bool:
         """Terminate and re-initialize PortAudio to pick up newly attached hardware."""
         sd = self._import_sounddevice()
         if sd is None:
             return False
-        try:
-            sd._terminate()  # type: ignore[attr-defined]
-            sd._initialize()  # type: ignore[attr-defined]
-            return True
-        except Exception:
-            return False
+        with WindowsComApartmentScope():
+            try:
+                sd._terminate()  # type: ignore[attr-defined]
+                sd._initialize()  # type: ignore[attr-defined]
+                return True
+            except Exception:
+                return False
 
 
 class DeviceDiscoveryService:
@@ -328,11 +336,20 @@ class DeviceDiscoveryService:
         host_apis = self._backend.query_host_apis()
         raw_devices = self._backend.query_devices()
         def_in, def_out = self._backend.get_default_indices()
-        self._default_input_index = def_in
-        self._default_output_index = def_out
 
         target_api_idx, api_label = self._select_preferred_host_api_index(host_apis)
         self._active_host_api_name = api_label
+        if target_api_idx is not None and 0 <= target_api_idx < len(host_apis):
+            host_info = host_apis[target_api_idx]
+            raw_host_in = host_info.get(DeviceJsonKeys.HOST_DEFAULT_INPUT_DEVICE)
+            raw_host_out = host_info.get(DeviceJsonKeys.HOST_DEFAULT_OUTPUT_DEVICE)
+            if isinstance(raw_host_in, int) and not isinstance(raw_host_in, bool) and raw_host_in >= 0:
+                def_in = raw_host_in
+            if isinstance(raw_host_out, int) and not isinstance(raw_host_out, bool) and raw_host_out >= 0:
+                def_out = raw_host_out
+
+        self._default_input_index = def_in
+        self._default_output_index = def_out
 
         discovered: list[AudioDeviceInfo] = []
         for idx, raw in enumerate(raw_devices):

@@ -206,6 +206,27 @@ class TestPhase2LiveHttpApi:
             # Telemetry snapshot available
             code, tel = h.request_json("GET", "/api/telemetry/snapshot")
             assert code == 200 and "output_peak_dbfs" in tel["data"]  # type: ignore[operator]
+
+            # Toggle Monitor OFF -> active stream listener terminates cleanly (active_clients == 0)
+            code, mon_off = h.request_json("POST", "/api/monitor", {"enabled": False})
+            assert code == 200 and mon_off["data"]["monitor_enabled"] is False  # type: ignore[index]
+            assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
+            conn2 = http.client.HTTPConnection("127.0.0.1", h.port, timeout=5)
+            conn2.request("GET", AudioStreamConstants.ROUTE_MONITOR_STREAM)
+            resp2 = conn2.getresponse()
+            assert resp2.status == 200
+            for _ in range(4):
+                h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.5, dtype=np.float32))
+            raw2 = resp2.read(256 * 4)
+            assert len(raw2) == 256 * 4
+            assert float(np.max(np.abs(np.frombuffer(raw2, dtype="<f4")))) > 0.2
+            # Disabling monitoring terminates stream thread cleanly without client hanging
+            assert h.request_json("POST", "/api/monitor", {"enabled": False})[0] == 200
+            deadline = time.monotonic() + 2.0
+            while h.browser_stream.get_active_clients() > 0 and time.monotonic() < deadline:
+                time.sleep(0.01)
+            conn2.close()
+            assert h.browser_stream.get_active_clients() == 0
         finally:
             h.shutdown()
 

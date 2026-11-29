@@ -1,0 +1,151 @@
+"""Unit tests for RuntimeEnvironmentPolicy, --test-env CLI flags, and catalog gating."""
+
+from pathlib import Path
+
+from main import CliArgumentParserService, DefaultPipelineCatalog
+from src.config.environment import (
+    EnvironmentConstants,
+    EnvironmentJsonKeys,
+    RuntimeEnvironmentMode,
+    RuntimeEnvironmentPolicy,
+)
+from src.dsp.base import NodeImplementationStatus
+from src.dsp.graph import AudioGraphService, GraphEdge
+from src.dsp.pipeline import PassthroughAudioNode
+
+
+class TestRuntimeEnvironmentPolicy:
+    """Verifies implemented-only node gating, edge validation, and CLI isolation."""
+
+    @staticmethod
+    def _build_mixed_graph() -> AudioGraphService:
+        graph = AudioGraphService()
+        graph.register_node(
+            PassthroughAudioNode(
+                "input",
+                "Mic Input",
+                implementation_status=NodeImplementationStatus.IMPLEMENTED,
+            )
+        )
+        graph.register_node(
+            PassthroughAudioNode(
+                "gate",
+                "Noise Gate",
+                implementation_status=NodeImplementationStatus.PASSTHROUGH_STUB,
+            )
+        )
+        graph.register_node(
+            PassthroughAudioNode(
+                "output",
+                "Virtual Output",
+                implementation_status=NodeImplementationStatus.IMPLEMENTED,
+            )
+        )
+        return graph
+
+    def test_full_workstation_allows_stubs_and_implemented(self) -> None:
+        graph = self._build_mixed_graph()
+        policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
+        assert policy.is_implemented_only() is False
+        assert policy.validate_node_id("gate", graph).is_ok()
+        assert policy.validate_edges([GraphEdge("input", "gate")], graph).is_ok()
+        assert policy.validate_audition_ids(["gate"], graph).is_ok()
+
+    def test_implemented_only_blocks_stub_nodes_edges_and_audition(self) -> None:
+        graph = self._build_mixed_graph()
+        policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+        assert policy.is_implemented_only() is True
+        assert policy.validate_node_id("input", graph).is_ok()
+        assert policy.validate_node_id("output", graph).is_ok()
+
+        gate_res = policy.validate_node_id("gate", graph)
+        assert gate_res.is_err()
+
+        edge_err = policy.validate_edges([GraphEdge("input", "gate")], graph)
+        assert edge_err.is_err()
+
+        edge_ok = policy.validate_edges([GraphEdge("input", "output")], graph)
+        assert edge_ok.is_ok()
+
+        aud_err = policy.validate_audition_ids(["gate"], graph)
+        assert aud_err.is_err()
+
+        aud_ok = policy.validate_audition_ids(["input"], graph)
+        assert aud_ok.is_ok()
+
+    def test_auto_chains_implemented_nodes_progressively(self) -> None:
+        policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+        baseline_edges = policy.build_default_edges(("input", "output"), "input", "output")
+        assert [(e.get_source_id(), e.get_target_id()) for e in baseline_edges] == [
+            ("input", "output")
+        ]
+
+        progressed_edges = policy.build_default_edges(
+            ("input", "hpf", "gate", "output"),
+            "input",
+            "output",
+        )
+        assert [(e.get_source_id(), e.get_target_id()) for e in progressed_edges] == [
+            ("input", "hpf"),
+            ("hpf", "gate"),
+            ("gate", "output"),
+        ]
+
+    def test_catalog_build_graph_baseline_and_cli_flags(self) -> None:
+        policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+        graph = DefaultPipelineCatalog.build_graph(
+            env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
+            env_policy=policy,
+        )
+        registered_ids = [n.get_node_id() for n in graph.get_all_nodes()]
+        assert registered_ids == ["input", "output"]
+        assert [(e.get_source_id(), e.get_target_id()) for e in graph.get_edges()] == [
+            ("input", "output")
+        ]
+
+        payload = policy.to_dict(graph)
+        assert payload[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
+        assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "output"]
+        assert "gate" in payload[EnvironmentJsonKeys.LOCKED_NODES]  # type: ignore[operator]
+        assert "comp" in payload[EnvironmentJsonKeys.LOCKED_NODES]  # type: ignore[operator]
+
+        for flag in (
+            EnvironmentConstants.CLI_FLAG_TEST_ENV,
+            EnvironmentConstants.CLI_FLAG_IMPLEMENTED_ONLY,
+        ):
+            parsed = CliArgumentParserService.parse_arguments([flag, "--no-persist"])
+            assert parsed.is_ok()
+            opts = parsed.get_data()
+            assert opts is not None
+            assert opts.is_test_env() is True
+            assert opts.get_environment_mode() == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+
+        default_parsed = CliArgumentParserService.parse_arguments(["--no-persist"])
+        assert default_parsed.is_ok()
+        default_opts = default_parsed.get_data()
+        assert default_opts is not None
+        assert default_opts.is_test_env() is False
+        assert default_opts.get_environment_mode() == RuntimeEnvironmentMode.FULL_WORKSTATION
+
+    def test_application_launcher_isolates_test_env_paths(self, tmp_path: Path) -> None:
+        from main import AppLaunchOptions, ApplicationLauncher
+        from tests.test_audio.test_devices import MockAudioBackendProvider
+        from src.audio.devices import DeviceDiscoveryService
+
+        opts = AppLaunchOptions(
+            enable_http=False,
+            no_gui=True,
+            config_dir=tmp_path / "custom_test_cfg",
+            no_persist=False,
+            environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
+        )
+        launcher = ApplicationLauncher(
+            options=opts,
+            discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+        )
+        assert launcher.get_environment_policy().is_implemented_only() is True
+        assert (
+            EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
+            in str(launcher._recorder.get_storage_dir())
+        )
+        launcher.stop()

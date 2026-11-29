@@ -21,6 +21,7 @@ class AudioStreamConstants:
     ROUTE_MONITOR_STREAM: str = "/api/audio/monitor/stream"
     IDLE_POLL_SECONDS: float = 0.004
     BYTES_PER_FLOAT32: int = 4
+    CHUNK_TERMINATOR: bytes = b"0\r\n\r\n"
 
 
 class BrowserAudioStreamService:
@@ -39,6 +40,7 @@ class BrowserAudioStreamService:
         self._silence_bytes: bytes = np.zeros(self._chunk_frames, dtype="<f4").tobytes()
         self._is_muted_for_recording: bool = False
         self._active_clients: int = 0
+        self._session_generation: int = 0
         self._client_lock: threading.Lock = threading.Lock()
 
     def get_sample_rate(self) -> int:
@@ -65,6 +67,25 @@ class BrowserAudioStreamService:
     def is_muted_for_recording(self) -> bool:
         """Return True when live browser monitor playback is muted for recording."""
         return self._is_muted_for_recording
+
+    def begin_session(self) -> int:
+        """Start a new single-consumer HTTP stream session, superseding any stale listener."""
+        with self._client_lock:
+            self._session_generation += 1
+            self._active_clients += 1
+            self._pcm_ring.reset()
+            return self._session_generation
+
+    def is_session_current(self, session_id: int) -> bool:
+        """Return True if session_id is still the active monitor listener."""
+        with self._client_lock:
+            return session_id == self._session_generation
+
+    def invalidate_sessions(self) -> int:
+        """Invalidate any active HTTP stream listeners so idle threads terminate promptly."""
+        with self._client_lock:
+            self._session_generation += 1
+            return self._session_generation
 
     def register_client(self) -> int:
         """Track a newly connected browser Web Audio listener and return active count."""
@@ -125,8 +146,13 @@ class BrowserAudioStreamService:
         """Return ring buffer diagnostics for telemetry monitoring."""
         return self._pcm_ring.get_metrics()
 
+    def flush_ring(self) -> bool:
+        """Clear queued PCM samples without terminating active HTTP listener sessions."""
+        return self._pcm_ring.reset()
+
     def reset(self) -> bool:
-        """Flush buffered samples and clear mute state."""
+        """Invalidate active stream listeners, flush buffered samples, and clear mute state."""
+        self.invalidate_sessions()
         self._is_muted_for_recording = False
         return self._pcm_ring.reset()
 

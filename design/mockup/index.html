@@ -87,6 +87,11 @@
                 <span class="live-dot dot-offline" id="live-backend-dot"></span>
                 <span id="live-telemetry-text">Offline</span>
               </div>
+              <div class="env-mode-pill" id="top-bar-env-pill" style="display:none;"
+                title="Implemented-Only Testing Environment active: only real implemented DSP nodes can be used.">
+                <span class="env-dot"></span>
+                <span id="top-bar-env-label">Implemented-Only Test Env</span>
+              </div>
               <button class="live-pill-btn" id="btn-live-monitor" onclick="toggleLiveMonitor()"
                 title="Stream selected monitor audio directly into this browser page's active output device">
                 <span>🎧 Monitor: <b id="live-monitor-label">OFF</b></span>
@@ -102,7 +107,7 @@
                 <span class="rec-count-badge" id="live-rec-count">0</span>
               </a>
               <div class="audition-pill" id="audition-status" onclick="resetAuditionToMaster()"
-                title="Click to return to Master Output. Shift-Click filter nodes to audition a multi-filter sub-chain.">
+                title="Click to return to Master Output. Shift-Click any unlocked nodes (including Mic Input &amp; Virtual Output) to monitor only those nodes in connection order.">
                 Monitoring: <span>Master Output</span>
               </div>
               <div class="hw-spec-pill" id="top-bar-hw-pill" onclick="cycleHardwareTier()"
@@ -133,6 +138,17 @@
               <!-- 1. Mic Input -->
               <div class="audio-node" id="node-input" data-name="Mic Input" onclick="openNodePopup('input')">
                 <div class="pin pin-out"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-input" data-node="input"
+                  aria-pressed="false" title="Toggle Mic Input in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('input')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <div class="node-header">
                   <div class="node-title-group">
                     <span class="node-icon-dot dot-io"></span>
@@ -152,6 +168,17 @@
               <div class="audio-node is-hidden" id="node-anc-input" data-name="ANC Mic Input"
                 onclick="openNodePopup('anc_input')">
                 <div class="pin pin-out" title="Ambient Reference Audio Stream"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-anc-input" data-node="anc_input"
+                  aria-pressed="false" title="Toggle ANC Mic Input in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('anc_input')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <button class="node-remove-btn" title="Remove ANC Mic Input"
                   onclick="event.stopPropagation(); removeNode('anc_input')">×</button>
                 <div class="node-header">
@@ -177,6 +204,17 @@
                 <div class="pin pin-in pin-in-main" title="Input 1: Main Vocal Stream"></div>
                 <div class="pin pin-in pin-in-anc" title="Input 2: ANC Ambient Mic Reference"></div>
                 <div class="pin pin-out" title="Output: Subtracted Clean Vocal Stream"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-anc-filter" data-node="anc_filter"
+                  aria-pressed="false" title="Toggle ANC Filter in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('anc_filter')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <button class="node-remove-btn" title="Remove ANC Filter"
                   onclick="event.stopPropagation(); removeNode('anc_filter')">×</button>
                 <div class="node-header">
@@ -200,6 +238,17 @@
               <div class="audio-node" id="node-gate" data-name="Noise Gate" onclick="openNodePopup('gate')">
                 <div class="pin pin-in"></div>
                 <div class="pin pin-out"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-gate" data-node="gate"
+                  aria-pressed="false" title="Toggle Noise Gate in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('gate')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <button class="node-remove-btn" title="Remove from pipeline"
                   onclick="event.stopPropagation(); removeNode('gate')">×</button>
                 <div class="node-header">
@@ -221,6 +270,17 @@
               <div class="audio-node" id="node-denoise" data-name="AI Denoise" onclick="openNodePopup('denoise')">
                 <div class="pin pin-in"></div>
                 <div class="pin pin-out"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-denoise" data-node="denoise"
+                  aria-pressed="false" title="Toggle AI Denoise in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('denoise')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <button class="node-remove-btn" title="Remove from pipeline"
                   onclick="event.stopPropagation(); removeNode('denoise')">×</button>
                 <div class="node-header">
@@ -244,6 +304,17 @@
               <div class="audio-node" id="node-hpf" data-name="High-Pass Filter" onclick="openNodePopup('hpf')">
                 <div class="pin pin-in"></div>
                 <div class="pin pin-out"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-hpf" data-node="hpf"
+                  aria-pressed="false" title="Toggle High-Pass Filter in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('hpf')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <button class="node-remove-btn" title="Remove from pipeline"
                   onclick="event.stopPropagation(); removeNode('hpf')">×</button>
                 <div class="node-header">
@@ -265,6 +336,17 @@
               <div class="audio-node" id="node-comp" data-name="Compressor" onclick="openNodePopup('comp')">
                 <div class="pin pin-in"></div>
                 <div class="pin pin-out"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-comp" data-node="comp"
+                  aria-pressed="false" title="Toggle Compressor in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('comp')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <button class="node-remove-btn" title="Remove from pipeline"
                   onclick="event.stopPropagation(); removeNode('comp')">×</button>
                 <div class="node-header">
@@ -286,6 +368,17 @@
               <div class="audio-node" id="node-eq" data-name="Graphic EQ" onclick="openNodePopup('eq')">
                 <div class="pin pin-in"></div>
                 <div class="pin pin-out"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-eq" data-node="eq"
+                  aria-pressed="false" title="Toggle Graphic EQ in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('eq')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <button class="node-remove-btn" title="Remove from pipeline"
                   onclick="event.stopPropagation(); removeNode('eq')">×</button>
                 <div class="node-header">
@@ -306,6 +399,17 @@
               <div class="audio-node" id="node-limiter" data-name="Peak Limiter" onclick="openNodePopup('limiter')">
                 <div class="pin pin-in"></div>
                 <div class="pin pin-out"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-limiter" data-node="limiter"
+                  aria-pressed="false" title="Toggle Peak Limiter in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('limiter')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <button class="node-remove-btn" title="Remove from pipeline"
                   onclick="event.stopPropagation(); removeNode('limiter')">×</button>
                 <div class="node-header">
@@ -326,6 +430,17 @@
               <!-- 8. Virtual Output -->
               <div class="audio-node" id="node-output" data-name="Virtual Output" onclick="openNodePopup('output')">
                 <div class="pin pin-in"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-output" data-node="output"
+                  aria-pressed="false" title="Toggle Virtual Output in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('output')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
                 <div class="node-header">
                   <div class="node-title-group">
                     <span class="node-icon-dot dot-io"></span>
@@ -375,6 +490,14 @@
                   </div>
                   <button class="btn-bypass-badge" id="popup-bypass-btn" onclick="togglePopupBypass()">Active
                     (In)</button>
+                  <button class="live-pill-btn live-rec-btn popup-rec-btn" id="popup-rec-btn"
+                    onclick="togglePopupSoloRecord()"
+                    title="Record Raw Mic vs. this Solo-Auditioned node without leaving the popup">
+                    <span class="rec-dot"></span>
+                    <span id="popup-rec-label">Rec Solo A/B</span>
+                  </button>
+                  <a class="live-pill-btn live-review-link popup-review-link" id="popup-review-btn"
+                    href="/review.html" target="_blank" title="Open Side-by-Side A/B Review">📊 Review ↗</a>
                 </div>
                 <button class="btn-secondary" style="padding: 2px 8px; font-size: 13px;" onclick="cancelNodePopup()"
                   title="Cancel changes">✕</button>

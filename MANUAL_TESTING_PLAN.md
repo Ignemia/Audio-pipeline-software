@@ -228,3 +228,22 @@ Run the DSP contract test suite:
 - Both waveforms align identically sample-for-sample with zero playhead drift.
 - Pressing `A` / `B` / `Tab` switches smoothly without audible pops.
 - Saved files live under `recordings/` (git-ignored) and disappear cleanly when deleted.
+
+---
+
+## 🧪 Test Case 11: Implemented-Only Testing Environment (`--test-env`), Live Preview & Inline Popup Solo A/B
+
+**Objective**: Verify `--test-env` restricts usage strictly to implemented nodes, supports live slider previews without extra disk writes, rolls back on **Cancel**, and records Raw vs. Solo Filter directly inside `#node-modal`.
+
+### Steps:
+1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
+2. Open `http://127.0.0.1:8765/` and inspect the top bar and canvas.
+3. Click **`+` Add Node** (bottom-left) and try clicking any locked node (`Noise Gate`, `High-Pass Filter`, etc.).
+4. Open **`Mic Input`** (`input`), verify the **5 Hz DC Offset Blocker** and **Polarity (180° Phase Invert)** controls appear, drag the Gain slider, then click **Cancel**.
+5. Re-open **`Virtual Cable`** (`output`) or **`Mic Input`** (`input`), enable monitoring or adjust Gain, click **⏺ Rec Solo A/B** *inside the popup header*, speak for 3 seconds, click **⏹ Stop** inside the popup, then click **📊 Review ↗**.
+
+### Expected Results:
+- Top bar displays the amber **Implemented-Only Test Env** badge; unimplemented cards/drop-up items show **`LOCKED`** and display an error toast if clicked.
+- Only currently implemented nodes (`input → output` at baseline; auto-unlocking as M09–M12 nodes ship) can be wired, opened, or auditioned, and takes are saved cleanly under `recordings/test_env/` with a `🧪 Test Env` badge on `/review.html`.
+- Dragging a slider updates live DSP immediately (`preview: true`) without dirtying `settings.json`, while clicking **Cancel** restores the previous DSP state cleanly.
+- Inline **⏺ Rec Solo A/B** stays in Solo Audition throughout recording without closing the node modal.

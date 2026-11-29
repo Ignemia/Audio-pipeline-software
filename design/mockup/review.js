@@ -269,6 +269,9 @@ class SideBySideReviewController {
       card.className = 'take-card' + (this.selectedTake && this.selectedTake.recording_id === take.recording_id ? ' active' : '');
       const deltaStr = `${take.rms_delta_db >= 0 ? '+' : ''}${Number(take.rms_delta_db).toFixed(1)} dB RMS`;
       const created = take.created_iso ? new Date(take.created_iso).toLocaleString() : take.recording_id;
+      const envBadge = take.environment_mode === 'implemented_only'
+        ? '<span class="take-env-badge">🧪 Test Env</span>'
+        : '';
 
       card.innerHTML = `
         <div class="take-card-top">
@@ -280,6 +283,7 @@ class SideBySideReviewController {
           <span>${deltaStr}</span>
         </div>
         <div class="take-time">${created}</div>
+        ${envBadge}
       `;
 
       card.addEventListener('click', (e) => {
@@ -325,7 +329,8 @@ class SideBySideReviewController {
     this.els.reviewContent.style.display = 'flex';
 
     // Populate metadata & quantitative stats
-    this.els.trackBTitle.textContent = take.audition_label || 'Selected Monitor Output';
+    const envSuffix = take.environment_mode === 'implemented_only' ? ' · [🧪 Test Env]' : '';
+    this.els.trackBTitle.textContent = `${take.audition_label || 'Selected Monitor Output'}${envSuffix}`;
     this.els.btnB.textContent = `B · ${take.audition_label || 'Selected Filter'}`;
     this.els.dlRaw.href = take.raw_audio_url;
     this.els.dlProc.href = take.processed_audio_url;

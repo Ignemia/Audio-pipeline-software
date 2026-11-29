@@ -22,7 +22,12 @@ from src.api.routes import ApiRouter
 from src.api.server import HttpControlServerService, HttpServerConstants
 from src.audio.devices import DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService
-from src.audio.recorder import DualTrackRecorderService
+from src.audio.recorder import DualTrackRecorderService, RecorderConstants
+from src.config.environment import (
+    EnvironmentConstants,
+    RuntimeEnvironmentMode,
+    RuntimeEnvironmentPolicy,
+)
 from src.config.state_store import (
     PipelineStateStoreService,
     SettingsRuntimeHydrator,
@@ -32,8 +37,9 @@ from src.config.storage import (
     InMemorySettingsRepository,
     ISettingsRepository,
     LocalJsonSettingsRepository,
+    SettingsPathResolver,
 )
-from src.dsp.base import ServiceResult, StatusCode
+from src.dsp.base import NodeImplementationStatus, ServiceResult, StatusCode
 from src.dsp.graph import AudioGraphService, GraphEdge
 from src.dsp.pipeline import AudioPipelineService, PassthroughAudioNode
 from src.visualizer.telemetry import TelemetryCollectorService
@@ -50,8 +56,15 @@ class LauncherConstants:
     HELP_NO_PERSIST: str = (
         "Run with ephemeral in-memory settings without reading or writing disk"
     )
+    FLAG_TEST_ENV: str = EnvironmentConstants.CLI_FLAG_TEST_ENV
+    FLAG_IMPLEMENTED_ONLY: str = EnvironmentConstants.CLI_FLAG_IMPLEMENTED_ONLY
+    DEST_TEST_ENV: str = "test_env"
+    HELP_TEST_ENV: str = (
+        "Launch isolated implemented-only testing environment (locks unimplemented DSP stubs)"
+    )
     MSG_SETTINGS_LOAD_ERR: str = "Settings load warning"
     MSG_SETTINGS_STORAGE: str = "Settings storage"
+    MSG_ENV_MODE: str = "Environment mode"
 
 
 class DefaultPipelineCatalog:
@@ -71,22 +84,76 @@ class DefaultPipelineCatalog:
         ("anc_input", "ANC Mic Input"),
         ("anc_filter", "ANC Filter"),
     )
+    IMPLEMENTATION_MATRIX: ClassVar[dict[str, NodeImplementationStatus]] = {
+        "input": NodeImplementationStatus.IMPLEMENTED,
+        "gate": NodeImplementationStatus.PASSTHROUGH_STUB,
+        "denoise": NodeImplementationStatus.PASSTHROUGH_STUB,
+        "hpf": NodeImplementationStatus.PASSTHROUGH_STUB,
+        "comp": NodeImplementationStatus.PASSTHROUGH_STUB,
+        "eq": NodeImplementationStatus.PASSTHROUGH_STUB,
+        "limiter": NodeImplementationStatus.PASSTHROUGH_STUB,
+        "output": NodeImplementationStatus.IMPLEMENTED,
+        "anc_input": NodeImplementationStatus.PASSTHROUGH_STUB,
+        "anc_filter": NodeImplementationStatus.PASSTHROUGH_STUB,
+    }
+
+    @classmethod
+    def get_implementation_status(cls, node_id: str) -> NodeImplementationStatus:
+        """Return configured implementation status for a catalog node ID."""
+        return cls.IMPLEMENTATION_MATRIX.get(
+            node_id,
+            NodeImplementationStatus.PASSTHROUGH_STUB,
+        )
+
+    @classmethod
+    def build_graph(
+        cls,
+        env_mode: RuntimeEnvironmentMode = RuntimeEnvironmentMode.FULL_WORKSTATION,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
+    ) -> AudioGraphService:
+        """Instantiate an AudioGraphService for full workstation or implemented-only testing."""
+        graph = AudioGraphService()
+        policy = env_policy if env_policy is not None else RuntimeEnvironmentPolicy(mode=env_mode)
+        policy.clear_catalog_tracking()
+
+        all_specs = (*cls.DEFAULT_NODES, *cls.OPTIONAL_NODES)
+        default_order_ids: list[str] = []
+        for node_id, display_name in all_specs:
+            impl_status = cls.get_implementation_status(node_id)
+            policy.register_catalog_node(node_id, display_name, impl_status)
+            if (
+                env_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                and impl_status != NodeImplementationStatus.IMPLEMENTED
+            ):
+                continue
+            graph.register_node(
+                PassthroughAudioNode(
+                    node_id=node_id,
+                    name=display_name,
+                    implementation_status=impl_status,
+                )
+            )
+            if any(nid == node_id for nid, _ in cls.DEFAULT_NODES):
+                default_order_ids.append(node_id)
+
+        if env_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY:
+            edges = policy.build_default_edges(
+                tuple(default_order_ids),
+                cls.DEFAULT_NODES[0][0],
+                cls.DEFAULT_NODES[-1][0],
+            )
+        else:
+            edges = [
+                GraphEdge(cls.DEFAULT_NODES[i][0], cls.DEFAULT_NODES[i + 1][0])
+                for i in range(len(cls.DEFAULT_NODES) - 1)
+            ]
+        graph.replace_edges(edges)
+        return graph
 
     @classmethod
     def build_default_graph(cls) -> AudioGraphService:
-        """Instantiate an AudioGraphService populated with the default linear vocal chain."""
-        graph = AudioGraphService()
-        for node_id, display_name in cls.DEFAULT_NODES:
-            graph.register_node(PassthroughAudioNode(node_id=node_id, name=display_name))
-        for node_id, display_name in cls.OPTIONAL_NODES:
-            graph.register_node(PassthroughAudioNode(node_id=node_id, name=display_name))
-
-        edges = [
-            GraphEdge(cls.DEFAULT_NODES[i][0], cls.DEFAULT_NODES[i + 1][0])
-            for i in range(len(cls.DEFAULT_NODES) - 1)
-        ]
-        graph.replace_edges(edges)
-        return graph
+        """Instantiate an AudioGraphService populated with the full default linear vocal chain."""
+        return cls.build_graph(env_mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
 
 
 class AppLaunchOptions:
@@ -100,6 +167,7 @@ class AppLaunchOptions:
         no_gui: bool = False,
         config_dir: Path | None = None,
         no_persist: bool = False,
+        environment_mode: RuntimeEnvironmentMode = EnvironmentConstants.DEFAULT_MODE,
     ) -> None:
         self._enable_http: bool = enable_http
         self._http_port: int = http_port
@@ -107,6 +175,7 @@ class AppLaunchOptions:
         self._no_gui: bool = no_gui
         self._config_dir: Path | None = config_dir
         self._no_persist: bool = no_persist
+        self._environment_mode: RuntimeEnvironmentMode = environment_mode
 
     def is_http_enabled(self) -> bool:
         """Return True if HTTP API server should boot."""
@@ -131,6 +200,14 @@ class AppLaunchOptions:
     def is_no_persist(self) -> bool:
         """Return True if disk settings persistence is disabled (in-memory only)."""
         return self._no_persist
+
+    def get_environment_mode(self) -> RuntimeEnvironmentMode:
+        """Return selected RuntimeEnvironmentMode."""
+        return self._environment_mode
+
+    def is_test_env(self) -> bool:
+        """Return True when launched in implemented-only testing environment."""
+        return self._environment_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
 
 
 class CliArgumentParserService:
@@ -196,9 +273,22 @@ class CliArgumentParserService:
             help=LauncherConstants.HELP_NO_PERSIST,
         )
 
+        parser.add_argument(
+            LauncherConstants.FLAG_TEST_ENV,
+            LauncherConstants.FLAG_IMPLEMENTED_ONLY,
+            dest=LauncherConstants.DEST_TEST_ENV,
+            action="store_true",
+            help=LauncherConstants.HELP_TEST_ENV,
+        )
+
         try:
             parsed = parser.parse_args(args)
             cfg_dir = Path(parsed.config_dir) if parsed.config_dir else None
+            env_mode = (
+                RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                if bool(parsed.test_env)
+                else RuntimeEnvironmentMode.FULL_WORKSTATION
+            )
             options = AppLaunchOptions(
                 enable_http=True,
                 http_port=parsed.http,
@@ -206,6 +296,7 @@ class CliArgumentParserService:
                 no_gui=parsed.no_gui,
                 config_dir=cfg_dir,
                 no_persist=bool(parsed.no_persist),
+                environment_mode=env_mode,
             )
             return ServiceResult.ok(options, "Arguments parsed successfully")
         except SystemExit as exc:
@@ -236,11 +327,26 @@ class ApplicationLauncher:
         self._discovery: DeviceDiscoveryService = (
             discovery if discovery is not None else DeviceDiscoveryService()
         )
-        self._graph: AudioGraphService = DefaultPipelineCatalog.build_default_graph()
+        self._env_policy: RuntimeEnvironmentPolicy = RuntimeEnvironmentPolicy(
+            mode=options.get_environment_mode()
+        )
+        self._graph: AudioGraphService = DefaultPipelineCatalog.build_graph(
+            env_mode=options.get_environment_mode(),
+            env_policy=self._env_policy,
+        )
         self._pipeline: AudioPipelineService = AudioPipelineService(graph_service=self._graph)
         self._telemetry: TelemetryCollectorService = TelemetryCollectorService()
         self._browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
-        self._recorder: DualTrackRecorderService = DualTrackRecorderService()
+        repo_root = Path(__file__).resolve().parent
+        recordings_dir = (
+            (repo_root / RecorderConstants.RECORDINGS_REL_DIR / EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR)
+            if options.is_test_env()
+            else (repo_root / RecorderConstants.RECORDINGS_REL_DIR)
+        )
+        self._recorder: DualTrackRecorderService = DualTrackRecorderService(
+            storage_dir=recordings_dir,
+            environment_mode=options.get_environment_mode().value,
+        )
         self._engine: AudioEngineService = AudioEngineService(
             pipeline=self._pipeline,
             telemetry=self._telemetry,
@@ -248,19 +354,28 @@ class ApplicationLauncher:
             recorder=self._recorder,
             config=AudioEngineConfig(),
         )
+        effective_config_dir = options.get_config_dir()
+        if effective_config_dir is None and options.is_test_env():
+            effective_config_dir = (
+                SettingsPathResolver.resolve_config_dir()
+                / EnvironmentConstants.TEST_ENV_CONFIG_SUBDIR
+            )
         self._settings_repo: ISettingsRepository = (
             InMemorySettingsRepository()
             if options.is_no_persist()
-            else LocalJsonSettingsRepository(config_dir=options.get_config_dir())
+            else LocalJsonSettingsRepository(config_dir=effective_config_dir)
         )
         self._state_store: PipelineStateStoreService = PipelineStateStoreService(
-            repository=self._settings_repo
+            repository=self._settings_repo,
+            env_policy=self._env_policy,
+            graph=self._graph,
         )
         self._hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(
             discovery=self._discovery,
             graph=self._graph,
             pipeline=self._pipeline,
             engine=self._engine,
+            env_policy=self._env_policy,
         )
         self._api_router: ApiRouter = ApiRouter()
         self._recording_controller: RecordingController = RecordingController(
@@ -286,17 +401,20 @@ class ApplicationLauncher:
             recorder=self._recorder,
             browser_stream=self._browser_stream,
             state_store=self._state_store,
+            env_policy=self._env_policy,
         ).register_routes(self._api_router)
         GraphController(
             graph=self._graph,
             pipeline=self._pipeline,
             state_store=self._state_store,
+            env_policy=self._env_policy,
         ).register_routes(self._api_router)
         TelemetryController(telemetry=self._telemetry).register_routes(self._api_router)
         SettingsController(
             state_store=self._state_store,
             hydrator=self._hydrator,
             graph=self._graph,
+            env_policy=self._env_policy,
         ).register_routes(self._api_router)
         self._recording_controller.register_routes(self._api_router)
         return True
@@ -312,6 +430,10 @@ class ApplicationLauncher:
     def get_state_store(self) -> PipelineStateStoreService:
         """Return composed PipelineStateStoreService."""
         return self._state_store
+
+    def get_environment_policy(self) -> RuntimeEnvironmentPolicy:
+        """Return active RuntimeEnvironmentPolicy."""
+        return self._env_policy
 
     def is_running(self) -> bool:
         """Return True if application event loop is running."""
@@ -334,6 +456,12 @@ class ApplicationLauncher:
                     self._state_store.add_warning(str(warn))
         storage_loc = self._settings_repo.get_location_descriptor()
         print(f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}")
+        env_label = (
+            EnvironmentConstants.LABEL_IMPLEMENTED_ONLY
+            if self._env_policy.is_implemented_only()
+            else EnvironmentConstants.LABEL_FULL_WORKSTATION
+        )
+        print(f"[{AppMetadata.NAME}] {LauncherConstants.MSG_ENV_MODE}: {env_label}")
 
         if self._options.is_http_enabled():
             self._http_server = HttpControlServerService(

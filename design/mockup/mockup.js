@@ -74,7 +74,7 @@ const nodeStates = {
     ceiling: -1.0, release: 40, lookahead: 1.5, reactionMode: 'fast', truePeak: true,
     bypassed: false
   },
-  output: { dest: 'VB-Cable In', gain: 0.0, bypassed: false }
+  output: { dest: 'VB-Cable In', gain: 0.0, outputCap: 0.0, bypassed: false }
 };
 
 // Global Application Settings (Mode is Primary + Overarching Presets)
@@ -906,6 +906,14 @@ let graphEdges = [
 
 function connectNodes(fromNode, fromPin, toNode, toPin) {
   if (fromNode === toNode) return false;
+  if (window.phase2Bridge) {
+    const srcId = window.phase2Bridge._fromDomNodeId(fromNode);
+    const dstId = window.phase2Bridge._fromDomNodeId(toNode);
+    if (window.phase2Bridge.isNodeLocked(srcId) || window.phase2Bridge.isNodeLocked(dstId)) {
+      window.phase2Bridge.showToast('Cannot wire locked node in Implemented-Only Test Env.', 'error');
+      return false;
+    }
+  }
   const previousEdges = graphEdges.map(e => ({ ...e }));
   // An input pin can only receive one connection
   graphEdges = graphEdges.filter(e => !(e.toNode === toNode && e.toPin === toPin));
@@ -952,6 +960,25 @@ function autoArrangeNodes() {
 }
 
 function resetDefaultWiring() {
+  if (window.phase2Bridge && window.phase2Bridge.environment && window.phase2Bridge.environment.implemented_only) {
+    const chain = Phase2WorkstationBridge.ALL_CANVAS_NODES.filter(
+      (nid) => !window.phase2Bridge.isNodeLocked(nid) && isNodeActive(nid)
+    );
+    const rebuilt = [];
+    for (let i = 0; i < chain.length - 1; i++) {
+      rebuilt.push({
+        id: `e_env_${i + 1}`,
+        fromNode: window.phase2Bridge._toDomNodeId(chain[i]),
+        fromPin: 'pin-out',
+        toNode: window.phase2Bridge._toDomNodeId(chain[i + 1]),
+        toPin: 'pin-in'
+      });
+    }
+    graphEdges = rebuilt;
+    drawWires();
+    window.phase2Bridge.syncGraphEdges(graphEdges, null);
+    return;
+  }
   graphEdges = [
     { id: 'e1', fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' },
     { id: 'e2', fromNode: 'node-gate', fromPin: 'pin-out', toNode: 'node-denoise', toPin: 'pin-in' },
@@ -974,6 +1001,10 @@ function resetDefaultWiring() {
 }
 
 function addNode(type) {
+  if (window.phase2Bridge && window.phase2Bridge.isNodeLocked(type)) {
+    window.phase2Bridge.showToast(`'${type}' is locked in Implemented-Only Test Env until implemented.`, 'error');
+    return;
+  }
   if (type === 'anc_filter' && !isNodeActive('anc_input')) {
     alert('ANC Filter requires an ANC Mic Input node first to provide the room noise reference stream.');
     return;
@@ -1032,6 +1063,10 @@ function removeNode(type) {
 }
 
 function toggleNode(type) {
+  if (window.phase2Bridge && window.phase2Bridge.isNodeLocked(type)) {
+    window.phase2Bridge.showToast(`'${type}' is locked in Implemented-Only Test Env until implemented.`, 'error');
+    return;
+  }
   if (isNodeActive(type)) {
     removeNode(type);
   } else {
@@ -1148,6 +1183,10 @@ function initPinWiring() {
     const nodeEl = pin.closest('.audio-node');
     if (!nodeEl) return;
     const nodeId = nodeEl.id;
+    if (window.phase2Bridge && window.phase2Bridge.isNodeLocked(window.phase2Bridge._fromDomNodeId(nodeId))) {
+      window.phase2Bridge.showToast('Cannot wire locked node in Implemented-Only Test Env.', 'error');
+      return;
+    }
 
     if (pin.classList.contains('pin-out')) {
       const isAnc = (nodeId === 'node-anc-input');
@@ -1270,8 +1309,21 @@ function renderDropupMenu() {
   const dropup = document.getElementById('node-dropup-menu');
   if (!dropup) return;
 
-  const hasAncIn = isNodeActive('anc_input');
-  const hasAncFilter = isNodeActive('anc_filter');
+  const isLockedFn = (nid) => Boolean(window.phase2Bridge && window.phase2Bridge.isNodeLocked(nid));
+  const badgeBtn = (nid, extraDisabled = false) => {
+    if (isLockedFn(nid)) {
+      return '<button class="dropup-action-btn btn-locked" disabled>🔒 Locked</button>';
+    }
+    if (extraDisabled) {
+      return '<button class="dropup-action-btn btn-locked" disabled>🔒 Locked</button>';
+    }
+    return `<button class="dropup-action-btn ${isNodeActive(nid) ? 'btn-remove' : 'btn-add'}">${isNodeActive(nid) ? '✓ Active' : '+ Add'}</button>`;
+  };
+  const lockClass = (nid) => (isLockedFn(nid) ? 'locked-item' : '');
+
+  const hasAncIn = isNodeActive('anc_input') && !isLockedFn('anc_input');
+  const hasAncFilter = isNodeActive('anc_filter') && !isLockedFn('anc_filter');
+  const ancFilterDisabled = isLockedFn('anc_filter') || !hasAncIn;
 
   dropup.innerHTML = `
     <div class="dropup-header">
@@ -1282,7 +1334,7 @@ function renderDropupMenu() {
     <!-- Acoustic Noise Cancellation Section -->
     <div class="dropup-section-label">Acoustic Noise Cancellation (Dual-Mic)</div>
 
-    <div class="dropup-item ${hasAncIn ? 'in-canvas' : ''}" onclick="toggleNode('anc_input')">
+    <div class="dropup-item ${lockClass('anc_input')} ${hasAncIn ? 'in-canvas' : ''}" onclick="toggleNode('anc_input')">
       <div class="dropup-item-left">
         <span class="dropup-icon" style="color:#f59e0b;">📡</span>
         <div class="dropup-item-info">
@@ -1293,13 +1345,11 @@ function renderDropupMenu() {
           <div class="dropup-item-desc">Secondary room mic facing away from you to capture ambient noise reference.</div>
         </div>
       </div>
-      <button class="dropup-action-btn ${hasAncIn ? 'btn-remove' : 'btn-add'}">
-        ${hasAncIn ? '✓ Active' : '+ Add'}
-      </button>
+      ${badgeBtn('anc_input')}
     </div>
 
-    <div class="dropup-item ${!hasAncIn ? 'disabled' : ''} ${hasAncFilter ? 'in-canvas' : ''}"
-      onclick="${hasAncIn ? "toggleNode('anc_filter')" : "alert('ANC Filter requires an ANC Mic Input node first to provide the room noise reference stream.')"}">
+    <div class="dropup-item ${lockClass('anc_filter')} ${ancFilterDisabled ? 'disabled' : ''} ${hasAncFilter ? 'in-canvas' : ''}"
+      onclick="${ancFilterDisabled ? "toggleNode('anc_filter')" : "toggleNode('anc_filter')"}">
       <div class="dropup-item-left">
         <span class="dropup-icon" style="color:#38bdf8;">🛡️</span>
         <div class="dropup-item-info">
@@ -1308,21 +1358,21 @@ function renderDropupMenu() {
             <span class="dropup-tag tag-two-in">2-IN · 1-OUT</span>
           </div>
           <div class="dropup-item-desc">
-            ${hasAncIn
-      ? 'Subtracts ambient room noise from main vocal stream using adaptive phase alignment.'
-      : '🔒 <em>Locked: Requires ANC Mic Input first as reference stream.</em>'}
+            ${isLockedFn('anc_filter')
+      ? '🔒 <em>Not yet implemented (locked in Test Env).</em>'
+      : (hasAncIn
+        ? 'Subtracts ambient room noise from main vocal stream using adaptive phase alignment.'
+        : '🔒 <em>Locked: Requires ANC Mic Input first as reference stream.</em>')}
           </div>
         </div>
       </div>
-      <button class="dropup-action-btn ${!hasAncIn ? 'btn-locked' : hasAncFilter ? 'btn-remove' : 'btn-add'}" ${!hasAncIn ? 'disabled' : ''}>
-        ${!hasAncIn ? '🔒 Locked' : hasAncFilter ? '✓ Active' : '+ Add'}
-      </button>
+      ${badgeBtn('anc_filter', !hasAncIn)}
     </div>
 
     <!-- Standard Vocal Chain Section -->
     <div class="dropup-section-label">Vocal Processing Chain</div>
 
-    <div class="dropup-item ${isNodeActive('gate') ? 'in-canvas' : ''}" onclick="toggleNode('gate')">
+    <div class="dropup-item ${lockClass('gate')} ${isNodeActive('gate') ? 'in-canvas' : ''}" onclick="toggleNode('gate')">
       <div class="dropup-item-left">
         <span class="dropup-icon" style="color:#a78bfa;">⚡</span>
         <div class="dropup-item-info">
@@ -1330,12 +1380,10 @@ function renderDropupMenu() {
           <div class="dropup-item-desc">Mutes low room floor and breathing between spoken phrases.</div>
         </div>
       </div>
-      <button class="dropup-action-btn ${isNodeActive('gate') ? 'btn-remove' : 'btn-add'}">
-        ${isNodeActive('gate') ? '✓ Active' : '+ Add'}
-      </button>
+      ${badgeBtn('gate')}
     </div>
 
-    <div class="dropup-item ${isNodeActive('denoise') ? 'in-canvas' : ''}" onclick="toggleNode('denoise')">
+    <div class="dropup-item ${lockClass('denoise')} ${isNodeActive('denoise') ? 'in-canvas' : ''}" onclick="toggleNode('denoise')">
       <div class="dropup-item-left">
         <span class="dropup-icon" style="color:#4ade80;">🧠</span>
         <div class="dropup-item-info">
@@ -1343,12 +1391,10 @@ function renderDropupMenu() {
           <div class="dropup-item-desc">DeepFilterNet / RNNoise deep learning noise suppression.</div>
         </div>
       </div>
-      <button class="dropup-action-btn ${isNodeActive('denoise') ? 'btn-remove' : 'btn-add'}">
-        ${isNodeActive('denoise') ? '✓ Active' : '+ Add'}
-      </button>
+      ${badgeBtn('denoise')}
     </div>
 
-    <div class="dropup-item ${isNodeActive('hpf') ? 'in-canvas' : ''}" onclick="toggleNode('hpf')">
+    <div class="dropup-item ${lockClass('hpf')} ${isNodeActive('hpf') ? 'in-canvas' : ''}" onclick="toggleNode('hpf')">
       <div class="dropup-item-left">
         <span class="dropup-icon" style="color:#38bdf8;">〰️</span>
         <div class="dropup-item-info">
@@ -1356,12 +1402,10 @@ function renderDropupMenu() {
           <div class="dropup-item-desc">Removes desk bumps, AC sub-bass rumble, and mic boom.</div>
         </div>
       </div>
-      <button class="dropup-action-btn ${isNodeActive('hpf') ? 'btn-remove' : 'btn-add'}">
-        ${isNodeActive('hpf') ? '✓ Active' : '+ Add'}
-      </button>
+      ${badgeBtn('hpf')}
     </div>
 
-    <div class="dropup-item ${isNodeActive('comp') ? 'in-canvas' : ''}" onclick="toggleNode('comp')">
+    <div class="dropup-item ${lockClass('comp')} ${isNodeActive('comp') ? 'in-canvas' : ''}" onclick="toggleNode('comp')">
       <div class="dropup-item-left">
         <span class="dropup-icon" style="color:#fb923c;">🎙️</span>
         <div class="dropup-item-info">
@@ -1369,12 +1413,10 @@ function renderDropupMenu() {
           <div class="dropup-item-desc">Normalizes vocal volume: boosts whispers and caps screams.</div>
         </div>
       </div>
-      <button class="dropup-action-btn ${isNodeActive('comp') ? 'btn-remove' : 'btn-add'}">
-        ${isNodeActive('comp') ? '✓ Active' : '+ Add'}
-      </button>
+      ${badgeBtn('comp')}
     </div>
 
-    <div class="dropup-item ${isNodeActive('eq') ? 'in-canvas' : ''}" onclick="toggleNode('eq')">
+    <div class="dropup-item ${lockClass('eq')} ${isNodeActive('eq') ? 'in-canvas' : ''}" onclick="toggleNode('eq')">
       <div class="dropup-item-left">
         <span class="dropup-icon" style="color:#818cf8;">📊</span>
         <div class="dropup-item-info">
@@ -1382,12 +1424,10 @@ function renderDropupMenu() {
           <div class="dropup-item-desc">Custom band parametric equalizer with live spectrum analyzer.</div>
         </div>
       </div>
-      <button class="dropup-action-btn ${isNodeActive('eq') ? 'btn-remove' : 'btn-add'}">
-        ${isNodeActive('eq') ? '✓ Active' : '+ Add'}
-      </button>
+      ${badgeBtn('eq')}
     </div>
 
-    <div class="dropup-item ${isNodeActive('limiter') ? 'in-canvas' : ''}" onclick="toggleNode('limiter')">
+    <div class="dropup-item ${lockClass('limiter')} ${isNodeActive('limiter') ? 'in-canvas' : ''}" onclick="toggleNode('limiter')">
       <div class="dropup-item-left">
         <span class="dropup-icon" style="color:#f87171;">🛡️</span>
         <div class="dropup-item-info">
@@ -1395,9 +1435,7 @@ function renderDropupMenu() {
           <div class="dropup-item-desc">Zero-overshoot brickwall ceiling to prevent clipping and screaming distortion.</div>
         </div>
       </div>
-      <button class="dropup-action-btn ${isNodeActive('limiter') ? 'btn-remove' : 'btn-add'}">
-        ${isNodeActive('limiter') ? '✓ Active' : '+ Add'}
-      </button>
+      ${badgeBtn('limiter')}
     </div>
 
     <!-- Canvas Tools Section -->
@@ -1792,6 +1830,10 @@ function setNodeConfigMode(mode) {
       if (mode === 'basic') setTimeout(() => startLimiterAnimation(), 10);
       else stopLimiterAnimation();
     }
+    const modalOpen = document.getElementById('node-modal')?.classList.contains('open');
+    if (modalOpen && window.phase2Bridge) {
+      window.phase2Bridge.scheduleNodePreview(currentNodeType, tempState);
+    }
   }
 }
 
@@ -1843,6 +1885,9 @@ function applyNodePreset(presetKey) {
   if (currentNodeType === 'hpf') setTimeout(() => drawHpfCurve(tempState.cutoff), 10);
   if (currentNodeType === 'comp' && currentConfigMode === 'basic') setTimeout(() => startCompAnimation(), 10);
   if (currentNodeType === 'limiter' && currentConfigMode === 'basic') setTimeout(() => startLimiterAnimation(), 10);
+  if (window.phase2Bridge && currentNodeType && tempState) {
+    window.phase2Bridge.scheduleNodePreview(currentNodeType, tempState);
+  }
 }
 
 function renderNodePresetBar(type) {
@@ -1870,14 +1915,17 @@ function renderNodePresetBar(type) {
 function openNodePopup(type) {
   if (justDraggedNode) return;
   if (activeConnectingPin) return;
-
-  // Shift-Click on processing nodes toggles multi-node audition without opening modal
-  if (window.event && window.event.shiftKey && window.phase2Bridge && type !== 'input' && type !== 'output') {
-    window.phase2Bridge.toggleMultiAudition(type);
+  if (window.phase2Bridge && window.phase2Bridge.isNodeLocked(type)) {
+    window.phase2Bridge.showToast(`'${type}' is locked in Implemented-Only Test Env until implemented.`, 'error');
     return;
   }
 
-  if (window.phase2Bridge) window.phase2Bridge.clearMultiAuditionVisuals();
+  // Shift-Click on ANY unlocked node toggles general monitor selection without opening modal
+  if (window.event && window.event.shiftKey && window.phase2Bridge) {
+    window.phase2Bridge.toggleGeneralMonitorNode(type);
+    return;
+  }
+
   closeHelp();
   currentNodeType = type;
   activeSnapshot = JSON.parse(JSON.stringify(nodeStates[type]));
@@ -1893,11 +1941,16 @@ function openNodePopup(type) {
   if (nodeEl) nodeEl.classList.add('selected');
 
   const nodeName = nodeEl ? nodeEl.getAttribute('data-name') : type;
-  const auditionPill = document.getElementById('audition-status');
-  if (type === 'output') auditionPill.innerHTML = 'Monitoring: <span>Master Output</span>';
-  else if (type === 'input') auditionPill.innerHTML = 'Monitoring: <span>Raw Mic (Unprocessed)</span>';
-  else auditionPill.innerHTML = `Monitoring: <span>Solo (${nodeName})</span>`;
-  if (window.phase2Bridge) window.phase2Bridge.syncAudition([type]);
+  if (window.phase2Bridge) {
+    window.phase2Bridge.enterPopupAudition(type);
+  } else {
+    const auditionPill = document.getElementById('audition-status');
+    if (auditionPill) {
+      if (type === 'output') auditionPill.innerHTML = 'Monitoring: <span>Master Output</span>';
+      else if (type === 'input') auditionPill.innerHTML = 'Monitoring: <span>Mic Input</span>';
+      else auditionPill.innerHTML = `Monitoring: <span>Solo (Mic Input → ${nodeName})</span>`;
+    }
+  }
 
   document.getElementById('popup-node-title').textContent = `${nodeName} Settings`;
   updateBypassBtn(tempState.bypassed);
@@ -1936,11 +1989,15 @@ function togglePopupBypass() {
   if (!tempState) return;
   tempState.bypassed = !tempState.bypassed;
   updateBypassBtn(tempState.bypassed);
+  if (window.phase2Bridge && currentNodeType) {
+    window.phase2Bridge.scheduleNodePreview(currentNodeType, tempState);
+  }
 }
 
 function applyNodePopup() {
   closeHelp();
   if (!currentNodeType || !tempState) return;
+  if (window.phase2Bridge) window.phase2Bridge.cancelNodePreview();
 
   nodeStates[currentNodeType] = JSON.parse(JSON.stringify(tempState));
 
@@ -1956,7 +2013,7 @@ function applyNodePopup() {
   updateTopBarPresetDisplay();
 
   if (window.phase2Bridge) {
-    window.phase2Bridge.syncNodeParams(currentNodeType, tempState);
+    window.phase2Bridge.syncNodeParams(currentNodeType, tempState, false);
     window.phase2Bridge.syncGlobalSettings({ active_overarching: 'custom', silent: true });
   }
   closeNodeModal();
@@ -1964,6 +2021,12 @@ function applyNodePopup() {
 
 function cancelNodePopup() {
   closeHelp();
+  if (window.phase2Bridge) {
+    window.phase2Bridge.cancelNodePreview();
+    if (currentNodeType && activeSnapshot) {
+      window.phase2Bridge.syncNodeParams(currentNodeType, activeSnapshot, true);
+    }
+  }
   tempState = null;
   activeSnapshot = null;
   closeNodeModal();
@@ -1975,11 +2038,13 @@ function closeNodeModal() {
   stopLimiterAnimation();
   document.getElementById('node-modal').classList.remove('open');
   document.querySelectorAll('.audio-node').forEach(n => n.classList.remove('selected'));
-  if (!window.phase2Bridge || !window.phase2Bridge.hasMultiAudition()) {
-    document.getElementById('audition-status').innerHTML = 'Monitoring: <span>Master Output</span>';
-    if (window.phase2Bridge) window.phase2Bridge.syncAudition(['output']);
-  }
   currentNodeType = null;
+  if (window.phase2Bridge) {
+    window.phase2Bridge.restoreGeneralMonitor();
+  } else {
+    const auditionPill = document.getElementById('audition-status');
+    if (auditionPill) auditionPill.innerHTML = 'Monitoring: <span>Master Output</span>';
+  }
 }
 
 /* =========================================================================
@@ -2063,8 +2128,14 @@ function updateNodeCardStats(type, s) {
   } else if (type === 'limiter') {
     document.getElementById('stat-lim-ceil').textContent = `${s.ceiling.toFixed(1)} dBFS`;
     document.getElementById('stat-lim-rel').textContent = `${s.release} ms`;
+    const badgeEl = document.getElementById('stat-lim-badge');
+    if (badgeEl) badgeEl.textContent = `${s.ceiling.toFixed(1)} dB`;
   } else if (type === 'output') {
-    document.getElementById('stat-out-gain').textContent = `${s.gain > 0 ? '+' : ''}${s.gain.toFixed(1)} dB`;
+    const outGain = typeof s.gain === 'number' ? s.gain : (typeof s.trim === 'number' ? s.trim : 0.0);
+    const capTxt = (typeof s.outputCap === 'number' && s.outputCap < 0)
+      ? ` · Cap ${s.outputCap.toFixed(1)}`
+      : '';
+    document.getElementById('stat-out-gain').textContent = `${outGain > 0 ? '+' : ''}${outGain.toFixed(1)} dB${capTxt}`;
   } else if (type === 'eq') {
     const count = s.bandCount || (s.gains ? s.gains.length : 10);
     const badge = document.getElementById('stat-eq-badge');
@@ -2544,26 +2615,51 @@ function startCompAnimation() {
     compAnimTime += 0.05;
     const bar = document.getElementById('norm-live-bar');
     if (bar && tempState) {
-      // Simulate speech dynamics cycle: whisper -> speak -> yell -> breathe
-      const cycle = Math.sin(compAnimTime * 1.8);
-      const subCycle = Math.sin(compAnimTime * 0.7);
-      let rawVoiceLevel = 0.5 + 0.35 * cycle + 0.15 * subCycle;
-      rawVoiceLevel = Math.max(0.08, Math.min(0.96, rawVoiceLevel));
+      const bridge = window.phase2Bridge;
+      if (bridge && bridge.online && bridge.latestTelemetry) {
+        const telem = bridge.latestTelemetry;
+        const metricsMap = telem.node_metrics || {};
+        const compMetrics = metricsMap.comp && metricsMap.comp.custom_metrics ? metricsMap.comp.custom_metrics : null;
+        const outDb = compMetrics && typeof compMetrics.output_dbfs === 'number'
+          ? compMetrics.output_dbfs
+          : (typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : -60.0);
+        const pct = Math.max(4, Math.min(98, ((outDb + 60.0) / 60.0) * 100));
+        bar.style.width = `${Math.round(pct)}%`;
 
-      const wb = tempState.whisperBoost !== undefined ? tempState.whisperBoost : 6.0;
-      const yt = tempState.yellTame !== undefined ? tempState.yellTame : 50;
+        const wbEl = document.getElementById('telem-whisper-val');
+        const scEl = document.getElementById('telem-scream-val');
+        const pill = document.getElementById('norm-status-pill');
+        if (compMetrics) {
+          if (wbEl && typeof compMetrics.whisper_boost_db === 'number') {
+            wbEl.textContent = `+${compMetrics.whisper_boost_db.toFixed(1)} dB`;
+          }
+          if (scEl && typeof compMetrics.gain_reduction_db === 'number') {
+            scEl.textContent = `${compMetrics.gain_reduction_db.toFixed(1)} dB`;
+          }
+          if (pill && typeof compMetrics.gain_reduction_db === 'number') {
+            pill.textContent = compMetrics.gain_reduction_db < -0.3 ? '● Compressing' : '● Live Signal';
+          }
+        }
+      } else {
+        // Offline standalone HTML preview demo curve
+        const cycle = Math.sin(compAnimTime * 1.8);
+        const subCycle = Math.sin(compAnimTime * 0.7);
+        let rawVoiceLevel = 0.5 + 0.35 * cycle + 0.15 * subCycle;
+        rawVoiceLevel = Math.max(0.08, Math.min(0.96, rawVoiceLevel));
 
-      let outputLevel = rawVoiceLevel;
-      if (rawVoiceLevel < 0.35) {
-        // Boost whisper toward target window
-        const lift = (wb / 12) * (0.42 - rawVoiceLevel);
-        outputLevel += lift;
-      } else if (rawVoiceLevel > 0.68) {
-        // Squash yell toward target window
-        const clamp = (yt / 100) * (rawVoiceLevel - 0.65);
-        outputLevel -= clamp;
+        const wb = tempState.whisperBoost !== undefined ? tempState.whisperBoost : 6.0;
+        const yt = tempState.yellTame !== undefined ? tempState.yellTame : 50;
+
+        let outputLevel = rawVoiceLevel;
+        if (rawVoiceLevel < 0.35) {
+          const lift = (wb / 12) * (0.42 - rawVoiceLevel);
+          outputLevel += lift;
+        } else if (rawVoiceLevel > 0.68) {
+          const clamp = (yt / 100) * (rawVoiceLevel - 0.65);
+          outputLevel -= clamp;
+        }
+        bar.style.width = `${Math.round(outputLevel * 100)}%`;
       }
-      bar.style.width = `${Math.round(outputLevel * 100)}%`;
     }
     compAnimId = requestAnimationFrame(animate);
   }
@@ -2586,26 +2682,54 @@ function startLimiterAnimation() {
     if (bar && tempState) {
       const ceil = tempState.ceiling !== undefined ? tempState.ceiling : -1.0;
       const ceilPct = Math.max(10, Math.min(99, ((ceil + 6) / 6) * 100));
+      const bridge = window.phase2Bridge;
 
-      const spike = Math.pow(Math.max(0, Math.sin(limAnimTime * 2.2)), 4);
-      const base = 0.45 + 0.25 * Math.sin(limAnimTime * 1.1);
-      const speechPeak = Math.min(1.0, base + spike * 0.45);
-      const peakPct = speechPeak * 100;
+      if (bridge && bridge.online && bridge.latestTelemetry) {
+        const telem = bridge.latestTelemetry;
+        const metricsMap = telem.node_metrics || {};
+        const limMetrics = metricsMap.limiter && metricsMap.limiter.custom_metrics ? metricsMap.limiter.custom_metrics : null;
+        const peakDb = typeof telem.output_peak_dbfs === 'number' ? telem.output_peak_dbfs : -60.0;
+        const peakPct = Math.max(2, Math.min(ceilPct, ((peakDb + 60.0) / 60.0) * 100));
+        bar.style.width = `${peakPct}%`;
 
-      bar.style.width = `${Math.min(ceilPct, peakPct)}%`;
+        if (badge) {
+          const isLimiting = Boolean(limMetrics && limMetrics.is_limiting) || (peakDb >= ceil - 0.1);
+          const grDb = limMetrics && typeof limMetrics.gain_reduction_db === 'number'
+            ? Math.abs(limMetrics.gain_reduction_db)
+            : Math.max(0, peakDb - ceil);
+          badge.classList.toggle('active', isLimiting);
+          const icon = document.getElementById('scream-blocked-icon');
+          const txt = document.getElementById('scream-blocked-text');
+          if (isLimiting) {
+            if (icon) icon.textContent = '🛡️';
+            if (txt) txt.textContent = `Scream Blocked (-${grDb.toFixed(1)} dB)`;
+          } else {
+            if (icon) icon.textContent = '●';
+            if (txt) txt.textContent = 'Ceiling Protected';
+          }
+        }
+      } else {
+        // Offline standalone HTML preview demo curve
+        const spike = Math.pow(Math.max(0, Math.sin(limAnimTime * 2.2)), 4);
+        const base = 0.45 + 0.25 * Math.sin(limAnimTime * 1.1);
+        const speechPeak = Math.min(1.0, base + spike * 0.45);
+        const peakPct = speechPeak * 100;
 
-      if (badge) {
-        const isCapping = peakPct >= ceilPct;
-        badge.classList.toggle('active', isCapping);
-        const icon = document.getElementById('scream-blocked-icon');
-        const txt = document.getElementById('scream-blocked-text');
-        if (isCapping) {
-          const cutDb = ((peakPct - ceilPct) / 100 * 8.5).toFixed(1);
-          if (icon) icon.textContent = '🛡️';
-          if (txt) txt.textContent = `Scream Blocked (-${cutDb} dB)`;
-        } else {
-          if (icon) icon.textContent = '●';
-          if (txt) txt.textContent = 'Ceiling Protected';
+        bar.style.width = `${Math.min(ceilPct, peakPct)}%`;
+
+        if (badge) {
+          const isCapping = peakPct >= ceilPct;
+          badge.classList.toggle('active', isCapping);
+          const icon = document.getElementById('scream-blocked-icon');
+          const txt = document.getElementById('scream-blocked-text');
+          if (isCapping) {
+            const cutDb = ((peakPct - ceilPct) / 100 * 8.5).toFixed(1);
+            if (icon) icon.textContent = '🛡️';
+            if (txt) txt.textContent = `Scream Blocked (-${cutDb} dB)`;
+          } else {
+            if (icon) icon.textContent = '●';
+            if (txt) txt.textContent = 'Ceiling Protected';
+          }
         }
       }
     }
@@ -2869,18 +2993,33 @@ function buildControlsHtml(type, s, mode) {
           </div>`;
       }
 
-    case 'gate':
+    case 'gate': {
+      const threshPct = Math.max(2, Math.min(98, (((s.thresh ?? -42.0) + 80) / 80) * 100));
+      const detMode = s.detectMode || 'RMS';
+      const liveGateCard = `
+        <div class="gate-live-meter-card">
+          <div class="gate-live-header">
+            <span>Live Gate Input Envelope</span>
+            <span id="gate-live-db" style="font-family:var(--font-mono); color:var(--text-muted);">-- dBFS</span>
+            <span class="gate-state-pill" id="gate-live-state-badge">IDLE</span>
+          </div>
+          <div class="gate-live-track">
+            <div class="gate-live-fill" id="gate-live-bar"></div>
+            <div class="gate-thresh-marker" id="gate-live-thresh-marker" style="left: ${threshPct.toFixed(1)}%;"></div>
+          </div>
+        </div>`;
       if (!isAdv) {
         return `
           ${presetBar}
           <div class="param-grid">
+            ${liveGateCard}
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Noise Sensitivity (Threshold)</span>${renderHelpBtn('gate_thresh')}</span>
                 <span class="param-val" id="val-thresh">${s.thresh.toFixed(1)} dB</span>
               </div>
               <input type="range" class="param-slider" min="-54" max="-30" step="1" value="${s.thresh}"
-                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'">
+                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,((tempState.thresh+80)/80)*100)).toFixed(1)+'%';}">
               <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
                 <span>Quiet Room (-54 dB)</span>
                 <span>Normal (-42 dB)</span>
@@ -2903,13 +3042,14 @@ function buildControlsHtml(type, s, mode) {
         return `
           ${presetBar}
           <div class="param-grid">
+            ${liveGateCard}
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Open Threshold</span>${renderHelpBtn('gate_thresh')}</span>
                 <span class="param-val" id="val-thresh">${s.thresh.toFixed(1)} dB</span>
               </div>
               <input type="range" class="param-slider" min="-80" max="0" step="0.5" value="${s.thresh}"
-                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'">
+                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,((tempState.thresh+80)/80)*100)).toFixed(1)+'%';}">
             </div>
             <div class="param-card">
               <div class="param-label-row">
@@ -2951,8 +3091,21 @@ function buildControlsHtml(type, s, mode) {
               <input type="range" class="param-slider" min="-96" max="0" step="1" value="${s.floor}"
                 oninput="tempState.floor=parseInt(this.value); document.getElementById('val-floor').innerText=this.value+' dB'">
             </div>
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Level Detector Mode</span></span>
+                <span class="param-val">${detMode}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${detMode === 'RMS' ? 'active' : ''}"
+                  onclick="tempState.detectMode='RMS'; setNodeConfigMode('adv');">RMS Envelope (Vocal Smooth)</button>
+                <button class="seg-opt-btn ${detMode === 'Peak' ? 'active' : ''}"
+                  onclick="tempState.detectMode='Peak'; setNodeConfigMode('adv');">Peak Detector (Transient Fast)</button>
+              </div>
+            </div>
           </div>`;
       }
+    }
 
     case 'comp':
       deriveCompSimpleFromDsp(s);
@@ -3103,6 +3256,14 @@ function buildControlsHtml(type, s, mode) {
               </div>
               <input type="range" class="param-slider" min="0" max="24" step="0.5" value="${s.makeup}"
                 oninput="tempState.makeup=parseFloat(this.value); document.getElementById('val-comp-mk').innerText='+'+this.value+' dB'">
+            </div>
+            <div class="param-card" style="grid-column: span 2;">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Lookahead Buffer</span></span>
+                <span class="param-val" id="val-comp-la">${(s.lookahead ?? 1.5).toFixed(1)} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="0" max="5" step="0.5" value="${s.lookahead ?? 1.5}"
+                oninput="tempState.lookahead=parseFloat(this.value); document.getElementById('val-comp-la').innerText=parseFloat(this.value).toFixed(1)+' ms'">
             </div>
           </div>`;
       }
@@ -3604,22 +3765,73 @@ function buildControlsHtml(type, s, mode) {
               <input type="range" class="param-slider" min="0.5" max="3" step="0.1" value="${s.lookahead}"
                 oninput="tempState.lookahead=parseFloat(this.value); document.getElementById('val-lim-la').innerText=this.value+' ms'">
             </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>True-Peak 4× ISP Guard</span></span>
+                <span class="param-val">${s.truePeak !== false ? 'Enabled' : 'Sample Only'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${s.truePeak !== false ? 'active' : ''}"
+                  onclick="tempState.truePeak=true; setNodeConfigMode('adv');">True-Peak On</button>
+                <button class="seg-opt-btn ${s.truePeak === false ? 'active' : ''}"
+                  onclick="tempState.truePeak=false; setNodeConfigMode('adv');">Off</button>
+              </div>
+            </div>
           </div>`;
       }
 
     default: // input / output
       const isOut = type === 'output';
+      const ioVal = isOut
+        ? (typeof s.gain === 'number' ? s.gain : (typeof s.trim === 'number' ? s.trim : 0.0))
+        : (typeof s.trim === 'number' ? s.trim : 0.0);
+      const outCapVal = typeof s.outputCap === 'number' ? s.outputCap : 0.0;
+      const dcOn = s.dcBlock !== false;
+      const phaseInv = Boolean(s.phaseInvert);
       return `
         ${presetBar}
         <div class="param-grid">
           <div class="param-card" style="grid-column: span 2;">
             <div class="param-label-row">
               <span class="param-name-wrap"><span>${isOut ? 'Output Master Gain' : 'Microphone Input Gain'}</span>${renderHelpBtn('io_gain')}</span>
-              <span class="param-val" id="val-io-gain">${isOut ? s.gain : s.trim} dB</span>
+              <span class="param-val" id="val-io-gain">${ioVal} dB</span>
             </div>
-            <input type="range" class="param-slider" min="-24" max="24" step="0.5" value="${isOut ? s.gain : s.trim}"
+            <input type="range" class="param-slider" min="-24" max="24" step="0.5" value="${ioVal}"
               oninput="${isOut ? 'tempState.gain' : 'tempState.trim'}=parseFloat(this.value); document.getElementById('val-io-gain').innerText=this.value+' dB'">
           </div>
+          ${isOut ? `
+          <div class="param-card" style="grid-column: span 2;">
+            <div class="param-label-row">
+              <span class="param-name-wrap"><span>Output Volume Cap (Ceiling)</span>${renderHelpBtn('lim_ceiling')}</span>
+              <span class="param-val" id="val-io-cap">${outCapVal.toFixed(1)} dBFS</span>
+            </div>
+            <input type="range" class="param-slider" min="-36" max="0" step="0.5" value="${outCapVal}"
+              oninput="tempState.outputCap=parseFloat(this.value); document.getElementById('val-io-cap').innerText=parseFloat(this.value).toFixed(1)+' dBFS'">
+          </div>` : `
+          <div class="param-card">
+            <div class="param-label-row">
+              <span class="param-name-wrap"><span>5 Hz DC Offset Blocker</span></span>
+              <span class="param-val">${dcOn ? 'Active' : 'Off'}</span>
+            </div>
+            <div class="seg-options">
+              <button class="seg-opt-btn ${dcOn ? 'active' : ''}"
+                onclick="tempState.dcBlock=true; setNodeConfigMode(currentConfigMode);">On (5 Hz)</button>
+              <button class="seg-opt-btn ${!dcOn ? 'active' : ''}"
+                onclick="tempState.dcBlock=false; setNodeConfigMode(currentConfigMode);">Off</button>
+            </div>
+          </div>
+          <div class="param-card">
+            <div class="param-label-row">
+              <span class="param-name-wrap"><span>Polarity (180° Phase Invert)</span></span>
+              <span class="param-val">${phaseInv ? 'Inverted' : 'Normal (0°)'}</span>
+            </div>
+            <div class="seg-options">
+              <button class="seg-opt-btn ${!phaseInv ? 'active' : ''}"
+                onclick="tempState.phaseInvert=false; setNodeConfigMode(currentConfigMode);">Normal (0°)</button>
+              <button class="seg-opt-btn ${phaseInv ? 'active' : ''}"
+                onclick="tempState.phaseInvert=true; setNodeConfigMode(currentConfigMode);">Invert (180°)</button>
+            </div>
+          </div>`}
         </div>`;
   }
 }
@@ -4657,42 +4869,77 @@ class BrowserAudioMonitorPlayer {
     this.abortController = null;
     this.nextPlayTime = 0;
     this.active = false;
+    this.streamSampleRate = BrowserAudioMonitorPlayer.SAMPLE_RATE;
+    this.onStreamEnded = null;
   }
 
   isPlaying() {
     return this.active;
   }
 
-  async start(streamUrl = '/api/audio/monitor/stream') {
-    await this.stop();
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    this.audioCtx = new AudioCtx({ sampleRate: BrowserAudioMonitorPlayer.SAMPLE_RATE });
+  async prepareAudioContext() {
+    if (!this.audioCtx || this.audioCtx.state === 'closed') {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.audioCtx = new AudioCtx();
+      this.gainNode = this.audioCtx.createGain();
+      this.gainNode.gain.value = 1.0;
+      this.gainNode.connect(this.audioCtx.destination);
+    }
     if (this.audioCtx.state === 'suspended') {
       await this.audioCtx.resume();
     }
-    this.gainNode = this.audioCtx.createGain();
-    this.gainNode.gain.value = 1.0;
-    this.gainNode.connect(this.audioCtx.destination);
+    return true;
+  }
+
+  _abortStreamReader() {
+    this.active = false;
+    if (this.abortController) {
+      try { this.abortController.abort(); } catch (_err) { /* ignore */ }
+      this.abortController = null;
+    }
+    return true;
+  }
+
+  async start(streamUrl = '/api/audio/monitor/stream', onStreamEnded = null) {
+    this._abortStreamReader();
+    await this.prepareAudioContext();
+    this.onStreamEnded = typeof onStreamEnded === 'function' ? onStreamEnded : null;
     this.nextPlayTime = this.audioCtx.currentTime + BrowserAudioMonitorPlayer.JITTER_CUSHION_SEC;
 
     this.abortController = new AbortController();
     this.active = true;
-    this._consumeStream(streamUrl, this.abortController.signal);
+    const sep = streamUrl.includes('?') ? '&' : '?';
+    const bustedUrl = `${streamUrl}${sep}t=${Date.now()}`;
+    this._consumeStream(bustedUrl, this.abortController.signal);
     return true;
   }
 
   async _consumeStream(streamUrl, signal) {
     let leftover = new Uint8Array(0);
+    let endedUnexpectedly = false;
+    let endReason = 'Monitor audio stream closed';
     try {
       const response = await fetch(streamUrl, { signal, cache: 'no-store' });
       if (!response.ok || !response.body) {
+        endedUnexpectedly = this.active;
+        endReason = `Monitor stream HTTP ${response.status}`;
         this.active = false;
+        if (endedUnexpectedly && this.onStreamEnded) this.onStreamEnded(endReason);
         return false;
       }
+
+      const rawRate = parseInt(response.headers.get('X-Audio-Sample-Rate') || '', 10);
+      if (Number.isFinite(rawRate) && rawRate >= 8000 && rawRate <= 192000) {
+        this.streamSampleRate = rawRate;
+      }
+
       const reader = response.body.getReader();
       while (this.active) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          endedUnexpectedly = this.active;
+          break;
+        }
         if (!value || value.byteLength === 0) continue;
 
         let combined;
@@ -4714,15 +4961,25 @@ class BrowserAudioMonitorPlayer {
           this._scheduleChunk(floatSamples);
         }
       }
-    } catch (_err) {
-      // Expected AbortError when monitoring stops or recording begins
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return true;
+      }
+      endedUnexpectedly = this.active;
+      endReason = err && err.message ? err.message : endReason;
+    }
+
+    if (endedUnexpectedly) {
+      this.active = false;
+      if (this.onStreamEnded) this.onStreamEnded(endReason);
     }
     return true;
   }
 
   _scheduleChunk(floatSamples) {
     if (!this.active || !this.audioCtx || !this.gainNode || floatSamples.length === 0) return false;
-    const buf = this.audioCtx.createBuffer(1, floatSamples.length, BrowserAudioMonitorPlayer.SAMPLE_RATE);
+    const sampleRate = this.streamSampleRate || BrowserAudioMonitorPlayer.SAMPLE_RATE;
+    const buf = this.audioCtx.createBuffer(1, floatSamples.length, sampleRate);
     buf.getChannelData(0).set(floatSamples);
 
     const src = this.audioCtx.createBufferSource();
@@ -4739,11 +4996,8 @@ class BrowserAudioMonitorPlayer {
   }
 
   async stop() {
-    this.active = false;
-    if (this.abortController) {
-      try { this.abortController.abort(); } catch (_err) { /* ignore */ }
-      this.abortController = null;
-    }
+    this._abortStreamReader();
+    this.onStreamEnded = null;
     if (this.audioCtx) {
       try { await this.audioCtx.close(); } catch (_err) { /* ignore */ }
       this.audioCtx = null;
@@ -4756,6 +5010,7 @@ class BrowserAudioMonitorPlayer {
 
 class Phase2WorkstationBridge {
   static TELEMETRY_POLL_MS = 160;
+  static PREVIEW_DEBOUNCE_MS = 50;
   static ALL_CANVAS_NODES = [
     'input',
     'anc_input',
@@ -4779,13 +5034,94 @@ class Phase2WorkstationBridge {
     this.recTimerId = null;
     this.telemetryTimerId = null;
     this.toastTimerId = null;
-    this.multiAuditionIds = new Set();
+    this.previewTimerId = null;
+    this.latestRecordingId = null;
+    this.latestTelemetry = null;
+    this.modalPreviewBound = false;
+    this.environment = {
+      mode: 'full_workstation',
+      label: 'Full Workstation',
+      implemented_only: false,
+      implemented_nodes: [],
+      locked_nodes: []
+    };
+    this.generalMonitorCustom = false;
+    this.generalMonitorIds = new Set();
+    this.multiAuditionIds = this.generalMonitorIds;
+    this.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
+    this._auditionRequestSeq = 0;
     this.player = new BrowserAudioMonitorPlayer();
   }
 
+  _bindPopupLivePreview() {
+    if (this.modalPreviewBound) return true;
+    const body = document.getElementById('popup-node-body');
+    if (!body) return false;
+    const onMutate = () => {
+      if (this.online && currentNodeType && tempState) {
+        this.scheduleNodePreview(currentNodeType, tempState);
+      }
+    };
+    body.addEventListener('input', onMutate);
+    body.addEventListener('change', onMutate);
+    this.modalPreviewBound = true;
+    return true;
+  }
+
+  isNodeLocked(nodeId) {
+    if (!this.environment || !this.environment.implemented_only) return false;
+    return Array.isArray(this.environment.locked_nodes)
+      && this.environment.locked_nodes.includes(nodeId);
+  }
+
+  applyEnvironmentState(env) {
+    if (!env || typeof env !== 'object') return false;
+    this.environment = env;
+
+    const pill = document.getElementById('top-bar-env-pill');
+    const lbl = document.getElementById('top-bar-env-label');
+    const isTestEnv = Boolean(env.implemented_only);
+    if (pill) {
+      pill.style.display = isTestEnv ? 'inline-flex' : 'none';
+    }
+    if (lbl && typeof env.label === 'string') {
+      lbl.textContent = env.label;
+    }
+
+    for (const nid of Phase2WorkstationBridge.ALL_CANVAS_NODES) {
+      const el = document.getElementById(this._toDomNodeId(nid));
+      if (!el) continue;
+      const locked = this.isNodeLocked(nid);
+      el.classList.toggle('node-locked', locked);
+      const header = el.querySelector('.node-header');
+      if (header) {
+        const existingBadge = header.querySelector('.node-locked-badge');
+        if (locked && !existingBadge) {
+          const badge = document.createElement('span');
+          badge.className = 'node-locked-badge';
+          badge.textContent = 'LOCKED';
+          header.appendChild(badge);
+        } else if (!locked && existingBadge) {
+          existingBadge.remove();
+        }
+      }
+    }
+    renderDropupMenu();
+    for (const nid of Array.from(this.generalMonitorIds)) {
+      if (this.isNodeLocked(nid)) {
+        this.generalMonitorIds.delete(nid);
+      }
+    }
+    this._applyGeneralMonitorCardVisuals();
+    this.refreshMonitorIndicators();
+    return true;
+  }
+
   async init() {
+    this._bindPopupLivePreview();
     if (window.location.protocol === 'file:') {
       this._setOfflineBadge('Mockup Mode');
+      this.refreshMonitorIndicators();
       return false;
     }
     this.isHydrating = true;
@@ -4800,10 +5136,12 @@ class Phase2WorkstationBridge {
       await this.loadInitialState();
       await this.refreshRecordingCount();
       this._startTelemetryPolling();
+      this.refreshMonitorIndicators();
       return true;
     } catch (_err) {
       this.online = false;
       this._setOfflineBadge('Offline');
+      this.refreshMonitorIndicators();
       return false;
     } finally {
       this.isHydrating = false;
@@ -4970,21 +5308,9 @@ class Phase2WorkstationBridge {
 
       const aud = graphSec.audition;
       if (aud && Array.isArray(aud.selected_node_ids)) {
-        this.clearMultiAuditionVisuals();
-        document.querySelectorAll('.audio-node.selected').forEach((n) => n.classList.remove('selected'));
-        if (aud.mode === 'multi') {
-          for (const nid of aud.selected_node_ids) {
-            this.multiAuditionIds.add(nid);
-            const el = document.getElementById(this._toDomNodeId(nid));
-            if (el) el.classList.add('multi-selected');
-          }
-        } else if (aud.mode === 'solo' && aud.selected_node_ids.length === 1) {
-          const soloEl = document.getElementById(this._toDomNodeId(aud.selected_node_ids[0]));
-          if (soloEl) soloEl.classList.add('selected');
-        }
-        if (typeof aud.label === 'string') {
-          this._setAuditionPillText(aud.label);
-        }
+        this._syncAuditionStateFromServer(aud);
+      } else {
+        this.refreshMonitorIndicators();
       }
 
       updateTopBarModeDisplay();
@@ -5086,8 +5412,17 @@ class Phase2WorkstationBridge {
       if (!this.monitorEnabled && this.player.isPlaying()) {
         await this.player.stop();
       }
+      if (json.data.environment) {
+        this.applyEnvironmentState(json.data.environment);
+      }
       if (json.data.settings) {
         this._applyHydratedSettings(json.data.settings, json.data.settings_status || null);
+      }
+      if (json.data.audition && Array.isArray(json.data.audition.selected_node_ids)) {
+        this._syncAuditionStateFromServer(json.data.audition);
+      }
+      if (json.data.environment) {
+        this.applyEnvironmentState(json.data.environment);
       }
       this.isRecording = Boolean(json.data.is_recording);
       this._updateTransportButtons();
@@ -5120,8 +5455,12 @@ class Phase2WorkstationBridge {
       return false;
     }
 
-    const nextEnabled = !this.monitorEnabled;
+    const nextEnabled = !(this.monitorEnabled && this.player.isPlaying());
     try {
+      if (nextEnabled) {
+        // Prepare AudioContext synchronously within the click gesture before awaiting fetch
+        await this.player.prepareAudioContext();
+      }
       const res = await fetch('/api/monitor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -5129,6 +5468,9 @@ class Phase2WorkstationBridge {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
+        if (nextEnabled) await this.player.stop();
+        this.monitorEnabled = false;
+        this._updateTransportButtons();
         this.showToast(`Monitor error: ${json.message || 'Unable to start audio device'}`, 'error');
         return false;
       }
@@ -5136,7 +5478,9 @@ class Phase2WorkstationBridge {
       this.monitorEnabled = nextEnabled;
       if (nextEnabled) {
         const streamUrl = (json.data && json.data.stream_url) || '/api/audio/monitor/stream';
-        await this.player.start(streamUrl);
+        await this.player.start(streamUrl, (reason) => {
+          this._handleMonitorStreamEnded(reason);
+        });
         this.showToast('🎧 Live browser monitoring active (48 kHz mono → active browser output)', 'success');
       } else {
         await this.player.stop();
@@ -5145,9 +5489,20 @@ class Phase2WorkstationBridge {
       this._updateTransportButtons();
       return true;
     } catch (err) {
+      if (nextEnabled) await this.player.stop();
+      this._updateTransportButtons();
       this.showToast(`Monitor connection failed: ${err.message}`, 'error');
       return false;
     }
+  }
+
+  _handleMonitorStreamEnded(reason) {
+    if (!this.isRecording) {
+      this.monitorEnabled = false;
+      this.showToast(`Monitor stream ended: ${reason || 'disconnected'}`, 'error');
+    }
+    this._updateTransportButtons();
+    return true;
   }
 
   async toggleRecord() {
@@ -5198,13 +5553,18 @@ class Phase2WorkstationBridge {
       await this.refreshRecordingCount();
 
       if (this.wasMonitorBeforeRec && this.monitorEnabled) {
-        await this.player.start('/api/audio/monitor/stream');
+        await this.player.start('/api/audio/monitor/stream', (reason) => {
+          this._handleMonitorStreamEnded(reason);
+        });
       }
       this._updateTransportButtons();
 
       if (res.ok && json.success && json.data) {
         const d = json.data;
+        this.latestRecordingId = d.recording_id || null;
         const reviewHref = `/review.html?id=${encodeURIComponent(d.recording_id)}`;
+        const popupReviewBtn = document.getElementById('popup-review-btn');
+        if (popupReviewBtn) popupReviewBtn.href = reviewHref;
         this.showToast(
           `✓ Saved ${d.audition_label} (${Number(d.duration_sec).toFixed(1)}s)`,
           'success',
@@ -5230,8 +5590,11 @@ class Phase2WorkstationBridge {
       const sec = Math.floor((Date.now() - this.recStartEpochMs) / 1000);
       const mins = Math.floor(sec / 60);
       const rem = sec % 60;
+      const text = `Stop ${mins}:${rem < 10 ? '0' : ''}${rem}`;
       const lbl = document.getElementById('live-record-label');
-      if (lbl) lbl.textContent = `Stop ${mins}:${rem < 10 ? '0' : ''}${rem}`;
+      if (lbl) lbl.textContent = text;
+      const popupLbl = document.getElementById('popup-rec-label');
+      if (popupLbl) popupLbl.textContent = text;
     }, 250);
     return true;
   }
@@ -5249,14 +5612,19 @@ class Phase2WorkstationBridge {
     const monLbl = document.getElementById('live-monitor-label');
     const recBtn = document.getElementById('btn-live-record');
     const recLbl = document.getElementById('live-record-label');
+    const popupRecBtn = document.getElementById('popup-rec-btn');
+    const popupRecLbl = document.getElementById('popup-rec-label');
 
     if (monBtn && monLbl) {
       if (this.isRecording) {
         monBtn.className = 'live-pill-btn is-muted-note';
         monLbl.textContent = 'MUTED (REC)';
-      } else if (this.monitorEnabled) {
+      } else if (this.monitorEnabled && this.player.isPlaying()) {
         monBtn.className = 'live-pill-btn is-active';
         monLbl.textContent = 'ON';
+      } else if (this.monitorEnabled && !this.player.isPlaying()) {
+        monBtn.className = 'live-pill-btn is-muted-note';
+        monLbl.textContent = 'CLICK TO LISTEN';
       } else {
         monBtn.className = 'live-pill-btn';
         monLbl.textContent = 'OFF';
@@ -5267,6 +5635,12 @@ class Phase2WorkstationBridge {
       recBtn.classList.toggle('is-recording', this.isRecording);
       if (!this.isRecording) {
         recLbl.textContent = 'Rec A/B';
+      }
+    }
+    if (popupRecBtn && popupRecLbl) {
+      popupRecBtn.classList.toggle('is-recording', this.isRecording);
+      if (!this.isRecording) {
+        popupRecLbl.textContent = 'Rec Solo A/B';
       }
     }
     return true;
@@ -5345,11 +5719,14 @@ class Phase2WorkstationBridge {
           params: cleanParams
         };
       }
-      const edgesPayload = graphEdges.map((e) => ({
-        source_id: this._fromDomNodeId(e.fromNode),
-        target_id: this._fromDomNodeId(e.toNode),
-        target_port: e.toPin === 'pin-in-anc' ? 'anc' : 'main'
-      }));
+      const unlockedNodes = Array.from(activeNodes).filter((nid) => !this.isNodeLocked(nid));
+      const edgesPayload = graphEdges
+        .filter((e) => !this.isNodeLocked(this._fromDomNodeId(e.fromNode)) && !this.isNodeLocked(this._fromDomNodeId(e.toNode)))
+        .map((e) => ({
+          source_id: this._fromDomNodeId(e.fromNode),
+          target_id: this._fromDomNodeId(e.toNode),
+          target_port: e.toPin === 'pin-in-anc' ? 'anc' : 'main'
+        }));
       const docPayload = {
         schema_version: 1,
         global: {
@@ -5363,7 +5740,7 @@ class Phase2WorkstationBridge {
         },
         nodes: nodesPayload,
         graph: {
-          active_nodes: Array.from(activeNodes),
+          active_nodes: unlockedNodes,
           edges: edgesPayload
         },
         layout: {
@@ -5423,6 +5800,7 @@ class Phase2WorkstationBridge {
   }
 
   async syncGraphEdges(edges, previousEdges) {
+    this.onGraphTopologyChanged();
     if (!this.online) return false;
     try {
       const res = await fetch('/api/graph/edges', {
@@ -5438,6 +5816,7 @@ class Phase2WorkstationBridge {
         if (Array.isArray(previousEdges)) {
           graphEdges = previousEdges;
           drawWires();
+          this.onGraphTopologyChanged();
         }
         this.showToast(`Graph rejected: ${json.message || 'Cycle detected'}`, 'error');
         return false;
@@ -5448,66 +5827,417 @@ class Phase2WorkstationBridge {
     }
   }
 
+  _getActiveUnlockedNodes() {
+    const result = [];
+    for (const nid of Phase2WorkstationBridge.ALL_CANVAS_NODES) {
+      if (activeNodes.has(nid) && !this.isNodeLocked(nid)) {
+        result.push(nid);
+      }
+    }
+    return result;
+  }
+
+  _kahnSortNodeIds(eligibleIds) {
+    const eligibleSet = new Set(eligibleIds);
+    if (eligibleSet.size === 0) return [];
+    const inDegree = new Map();
+    const adjacency = new Map();
+    const rank = new Map();
+    Phase2WorkstationBridge.ALL_CANVAS_NODES.forEach((id, idx) => rank.set(id, idx));
+
+    for (const id of eligibleSet) {
+      inDegree.set(id, 0);
+      adjacency.set(id, []);
+    }
+
+    for (const edge of graphEdges) {
+      const src = this._fromDomNodeId(edge.fromNode);
+      const dst = this._fromDomNodeId(edge.toNode);
+      if (src !== dst && eligibleSet.has(src) && eligibleSet.has(dst)) {
+        adjacency.get(src).push(dst);
+        inDegree.set(dst, inDegree.get(dst) + 1);
+      }
+    }
+
+    const queue = [];
+    for (const [id, deg] of inDegree.entries()) {
+      if (deg === 0) queue.push(id);
+    }
+    queue.sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
+
+    const ordered = [];
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      ordered.push(curr);
+      const neighbors = [...adjacency.get(curr)].sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
+      for (const nxt of neighbors) {
+        const nextDeg = inDegree.get(nxt) - 1;
+        inDegree.set(nxt, nextDeg);
+        if (nextDeg === 0) {
+          queue.push(nxt);
+          queue.sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
+        }
+      }
+    }
+    return ordered;
+  }
+
+  _computeMasterWiredNodeIds() {
+    const eligible = this._getActiveUnlockedNodes();
+    const eligibleSet = new Set(eligible);
+    if (!eligibleSet.has('input') || !eligibleSet.has('output')) {
+      return [];
+    }
+
+    const fwd = new Map();
+    const rev = new Map();
+    for (const id of eligibleSet) {
+      fwd.set(id, []);
+      rev.set(id, []);
+    }
+    for (const edge of graphEdges) {
+      const src = this._fromDomNodeId(edge.fromNode);
+      const dst = this._fromDomNodeId(edge.toNode);
+      if (eligibleSet.has(src) && eligibleSet.has(dst)) {
+        fwd.get(src).push(dst);
+        rev.get(dst).push(src);
+      }
+    }
+
+    const fromInput = new Set();
+    const stack = ['input'];
+    while (stack.length > 0) {
+      const curr = stack.pop();
+      if (fromInput.has(curr)) continue;
+      fromInput.add(curr);
+      for (const nxt of fwd.get(curr) || []) stack.push(nxt);
+    }
+    if (!fromInput.has('output')) return [];
+
+    const toOutput = new Set();
+    const revStack = ['output'];
+    while (revStack.length > 0) {
+      const curr = revStack.pop();
+      if (toOutput.has(curr)) continue;
+      toOutput.add(curr);
+      for (const prv of rev.get(curr) || []) revStack.push(prv);
+    }
+
+    const orderedAll = this._kahnSortNodeIds(eligible);
+    if (orderedAll.length === eligible.length) {
+      return orderedAll.filter((id) => toOutput.has(id));
+    }
+    return Array.from(toOutput);
+  }
+
+  _orderNodeIdsByGraph(nodeIds) {
+    const wanted = new Set(nodeIds);
+    const eligible = this._getActiveUnlockedNodes();
+    const ordered = this._kahnSortNodeIds(eligible).filter((id) => wanted.has(id));
+    const seen = new Set(ordered);
+    for (const id of nodeIds) {
+      if (!seen.has(id) && activeNodes.has(id) && !this.isNodeLocked(id)) {
+        ordered.push(id);
+        seen.add(id);
+      }
+    }
+    return ordered;
+  }
+
+  getAppliedMonitorNodeIds() {
+    const aud = this.activeAudition || { mode: 'output', selected_node_ids: ['output'] };
+    const ids = Array.isArray(aud.selected_node_ids) ? aud.selected_node_ids : [];
+    const mode = aud.mode || 'output';
+    const isUsable = (id) => activeNodes.has(id) && !this.isNodeLocked(id);
+
+    if (mode === 'output') {
+      return new Set(this._computeMasterWiredNodeIds());
+    }
+    if (mode === 'input') {
+      return new Set(isUsable('input') ? ['input'] : []);
+    }
+    if (mode === 'solo') {
+      return new Set(['input', ...ids].filter(isUsable));
+    }
+    return new Set(ids.filter(isUsable));
+  }
+
+  refreshMonitorIndicators() {
+    const applied = this.getAppliedMonitorNodeIds();
+    for (const nid of Phase2WorkstationBridge.ALL_CANVAS_NODES) {
+      const btn = document.querySelector(`.node-monitor-btn[data-node="${nid}"]`);
+      if (!btn) continue;
+      const locked = this.isNodeLocked(nid);
+      const isOn = !locked && applied.has(nid);
+      btn.classList.toggle('is-monitored', isOn);
+      btn.classList.toggle('is-locked', locked);
+      btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+      if (locked) {
+        btn.title = 'Locked in Implemented-Only Test Env';
+      } else if (isOn) {
+        btn.title = 'Applied to monitor — Click to exclude from general monitor';
+      } else {
+        btn.title = 'Not applied to monitor — Click to include in general monitor';
+      }
+    }
+    return true;
+  }
+
+  _applyGeneralMonitorCardVisuals() {
+    document.querySelectorAll('.audio-node.multi-selected').forEach((n) => n.classList.remove('multi-selected'));
+    if (!this.generalMonitorCustom || currentNodeType) return false;
+    for (const nid of this.generalMonitorIds) {
+      const el = document.getElementById(this._toDomNodeId(nid));
+      if (el) el.classList.add('multi-selected');
+    }
+    return true;
+  }
+
   hasMultiAudition() {
-    return this.multiAuditionIds.size > 0;
+    return this.generalMonitorCustom;
   }
 
   clearMultiAuditionVisuals() {
-    this.multiAuditionIds.clear();
+    this.generalMonitorCustom = false;
+    this.generalMonitorIds.clear();
     document.querySelectorAll('.audio-node.multi-selected').forEach((n) => n.classList.remove('multi-selected'));
     return true;
   }
 
-  toggleMultiAudition(nodeType) {
-    if (this.multiAuditionIds.has(nodeType)) {
-      this.multiAuditionIds.delete(nodeType);
-    } else {
-      this.multiAuditionIds.add(nodeType);
+  toggleGeneralMonitorNode(nodeType) {
+    if (this.isNodeLocked(nodeType)) {
+      this.showToast(`'${nodeType}' is locked in Implemented-Only Test Env.`, 'error');
+      return false;
+    }
+    if (!activeNodes.has(nodeType)) {
+      return false;
     }
 
-    document.querySelectorAll('.audio-node').forEach((n) => n.classList.remove('multi-selected'));
-    const names = [];
-    for (const nid of this.multiAuditionIds) {
-      const domId = nid === 'anc_input' ? 'node-anc-input' : (nid === 'anc_filter' ? 'node-anc-filter' : `node-${nid}`);
-      const el = document.getElementById(domId);
-      if (el) {
-        el.classList.add('multi-selected');
-        names.push(el.getAttribute('data-name') || nid);
+    if (!this.generalMonitorCustom) {
+      this.generalMonitorIds.clear();
+      for (const nid of this.getAppliedMonitorNodeIds()) {
+        this.generalMonitorIds.add(nid);
       }
+      this.generalMonitorCustom = true;
     }
 
-    if (this.multiAuditionIds.size === 0) {
-      this._setAuditionPillText('Master Output');
-      this.syncAudition(['output']);
+    if (this.generalMonitorIds.has(nodeType)) {
+      this.generalMonitorIds.delete(nodeType);
     } else {
-      this._setAuditionPillText(`Multi (${names.join(' + ')})`);
-      this.syncAudition(Array.from(this.multiAuditionIds));
+      this.generalMonitorIds.add(nodeType);
     }
+
+    const masterIds = this._computeMasterWiredNodeIds();
+    const matchesMaster =
+      masterIds.length > 0 &&
+      this.generalMonitorIds.size === masterIds.length &&
+      masterIds.every((id) => this.generalMonitorIds.has(id));
+
+    if (matchesMaster) {
+      this.generalMonitorCustom = false;
+      this.generalMonitorIds.clear();
+      this.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
+      this._applyGeneralMonitorCardVisuals();
+      this._setAuditionPillText('Master Output');
+      this.refreshMonitorIndicators();
+      this.syncAudition(['output']);
+      return true;
+    }
+
+    const ordered = this._orderNodeIdsByGraph(Array.from(this.generalMonitorIds));
+    this.activeAudition = { mode: 'multi', selected_node_ids: ordered };
+    this._applyGeneralMonitorCardVisuals();
+    this._setAuditionPillText(
+      this._formatAuditionSelectionLabel(this.activeAudition) || 'Raw Bypass (No Nodes)'
+    );
+    this.refreshMonitorIndicators();
+    this.syncAudition(ordered, 'multi');
     return true;
   }
 
-  resetAuditionToMaster() {
-    this.clearMultiAuditionVisuals();
+  toggleMultiAudition(nodeType) {
+    return this.toggleGeneralMonitorNode(nodeType);
+  }
+
+  enterPopupAudition(type) {
+    document.querySelectorAll('.audio-node.multi-selected').forEach((n) => n.classList.remove('multi-selected'));
+    if (type === 'output') {
+      this.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
+    } else if (type === 'input') {
+      this.activeAudition = { mode: 'input', selected_node_ids: ['input'] };
+    } else {
+      this.activeAudition = { mode: 'solo', selected_node_ids: [type] };
+    }
+    const label = this._formatAuditionSelectionLabel(this.activeAudition);
+    if (label) this._setAuditionPillText(label);
+    this.refreshMonitorIndicators();
+    this.syncAudition([type]);
+    return true;
+  }
+
+  restoreGeneralMonitor() {
+    if (this.generalMonitorCustom) {
+      for (const nid of Array.from(this.generalMonitorIds)) {
+        if (!activeNodes.has(nid) || this.isNodeLocked(nid)) {
+          this.generalMonitorIds.delete(nid);
+        }
+      }
+      const ordered = this._orderNodeIdsByGraph(Array.from(this.generalMonitorIds));
+      this.activeAudition = { mode: 'multi', selected_node_ids: ordered };
+      this._applyGeneralMonitorCardVisuals();
+      this._setAuditionPillText(
+        this._formatAuditionSelectionLabel(this.activeAudition) || 'Raw Bypass (No Nodes)'
+      );
+      this.refreshMonitorIndicators();
+      this.syncAudition(ordered, 'multi');
+      return true;
+    }
+
+    this.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
+    this._applyGeneralMonitorCardVisuals();
     this._setAuditionPillText('Master Output');
+    this.refreshMonitorIndicators();
     this.syncAudition(['output']);
     return true;
   }
 
-  async syncAudition(nodeIds) {
+  onGraphTopologyChanged() {
+    for (const nid of Array.from(this.generalMonitorIds)) {
+      if (!activeNodes.has(nid) || this.isNodeLocked(nid)) {
+        this.generalMonitorIds.delete(nid);
+      }
+    }
+    if (this.generalMonitorCustom && !currentNodeType) {
+      const ordered = this._orderNodeIdsByGraph(Array.from(this.generalMonitorIds));
+      this.activeAudition = { mode: 'multi', selected_node_ids: ordered };
+      this._applyGeneralMonitorCardVisuals();
+      this._setAuditionPillText(
+        this._formatAuditionSelectionLabel(this.activeAudition) || 'Raw Bypass (No Nodes)'
+      );
+      if (this.online && !this.isHydrating) {
+        this.syncAudition(ordered, 'multi');
+      }
+    }
+    this.refreshMonitorIndicators();
+    return true;
+  }
+
+  _syncAuditionStateFromServer(aud) {
+    if (!aud || !Array.isArray(aud.selected_node_ids)) return false;
+    document.querySelectorAll('.audio-node.selected').forEach((n) => n.classList.remove('selected'));
+    this.generalMonitorIds.clear();
+
+    if (aud.mode === 'multi') {
+      this.generalMonitorCustom = true;
+      for (const nid of aud.selected_node_ids) {
+        this.generalMonitorIds.add(nid);
+      }
+      this.activeAudition = {
+        mode: 'multi',
+        selected_node_ids: [...aud.selected_node_ids]
+      };
+    } else {
+      this.generalMonitorCustom = false;
+      this.activeAudition = {
+        mode: aud.mode || 'output',
+        selected_node_ids: [...aud.selected_node_ids]
+      };
+      if (aud.mode === 'solo' && aud.selected_node_ids.length === 1) {
+        const soloEl = document.getElementById(this._toDomNodeId(aud.selected_node_ids[0]));
+        if (soloEl) soloEl.classList.add('selected');
+      }
+    }
+
+    this._applyGeneralMonitorCardVisuals();
+    const formatted = this._formatAuditionSelectionLabel(this.activeAudition);
+    if (formatted) {
+      this._setAuditionPillText(formatted);
+    } else if (typeof aud.label === 'string') {
+      this._setAuditionPillText(aud.label);
+    }
+    this.refreshMonitorIndicators();
+    return true;
+  }
+
+  _formatAuditionSelectionLabel(auditionObj) {
+    if (!auditionObj || typeof auditionObj !== 'object') return null;
+    const ids = Array.isArray(auditionObj.selected_node_ids) ? auditionObj.selected_node_ids : [];
+    const displayName = (nid) => {
+      const el = document.getElementById(this._toDomNodeId(nid));
+      return (el && el.getAttribute('data-name')) || nid;
+    };
+    if (auditionObj.mode === 'output') return 'Master Output';
+    if (auditionObj.mode === 'input') return 'Mic Input';
+    if (auditionObj.mode === 'solo' && ids.length === 1) {
+      return `Solo (Mic Input → ${displayName(ids[0])})`;
+    }
+    if (auditionObj.mode === 'multi') {
+      if (ids.length === 0) return 'Raw Bypass (No Nodes)';
+      return `Chain (${ids.map(displayName).join(' → ')})`;
+    }
+    if (ids.length > 0) {
+      return `Chain (${ids.map(displayName).join(' → ')})`;
+    }
+    return typeof auditionObj.label === 'string' ? auditionObj.label : null;
+  }
+
+  resetAuditionToMaster() {
+    this.generalMonitorCustom = false;
+    this.generalMonitorIds.clear();
+    return this.restoreGeneralMonitor();
+  }
+
+  async syncAudition(nodeIds, explicitMode = null) {
     if (!this.online) return false;
+    const reqSeq = ++this._auditionRequestSeq;
     try {
+      const payload = { selected_node_ids: nodeIds };
+      if (explicitMode) payload.mode = explicitMode;
       const res = await fetch('/api/audition', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ selected_node_ids: nodeIds })
+        body: JSON.stringify(payload)
       });
-      return res.ok;
+      if (!res.ok) return false;
+      const json = await res.json().catch(() => null);
+      if (reqSeq !== this._auditionRequestSeq) return false;
+      if (json && json.success && json.data) {
+        this.activeAudition = {
+          mode: json.data.mode || (explicitMode || 'output'),
+          selected_node_ids: Array.isArray(json.data.selected_node_ids)
+            ? json.data.selected_node_ids
+            : []
+        };
+        const formatted = this._formatAuditionSelectionLabel(this.activeAudition);
+        if (formatted) this._setAuditionPillText(formatted);
+        this.refreshMonitorIndicators();
+      }
+      return true;
     } catch (_err) {
       return false;
     }
   }
 
-  async syncNodeParams(nodeId, stateObj) {
+  cancelNodePreview() {
+    if (this.previewTimerId) {
+      clearTimeout(this.previewTimerId);
+      this.previewTimerId = null;
+    }
+    return true;
+  }
+
+  scheduleNodePreview(nodeId, stateObj) {
+    if (!this.online || !nodeId || !stateObj) return false;
+    this.cancelNodePreview();
+    const snapshotCopy = JSON.parse(JSON.stringify(stateObj));
+    this.previewTimerId = setTimeout(() => {
+      this.previewTimerId = null;
+      this.syncNodeParams(nodeId, snapshotCopy, true);
+    }, Phase2WorkstationBridge.PREVIEW_DEBOUNCE_MS);
+    return true;
+  }
+
+  async syncNodeParams(nodeId, stateObj, isPreview = false) {
     if (!this.online) return false;
     try {
       const res = await fetch(`/api/nodes/${encodeURIComponent(nodeId)}`, {
@@ -5517,10 +6247,16 @@ class Phase2WorkstationBridge {
           bypassed: Boolean(stateObj.bypassed),
           mode: stateObj.mode || 'basic',
           active_preset: stateObj._activePreset || null,
+          preview: Boolean(isPreview),
           params: stateObj
         })
       });
-      return res.ok;
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        this.showToast(`Node error: ${json.message || 'Invalid parameter'}`, 'error');
+        return false;
+      }
+      return true;
     } catch (_err) {
       return false;
     }
@@ -5533,6 +6269,39 @@ class Phase2WorkstationBridge {
     return true;
   }
 
+  _updatePopupGateTelemetry(telemData) {
+    if (currentNodeType !== 'gate') return false;
+    const modal = document.getElementById('node-modal');
+    if (!modal || !modal.classList.contains('open')) return false;
+
+    const metricsMap = telemData.node_metrics || {};
+    const gateNode = metricsMap.gate || {};
+    const custom = gateNode.custom_metrics || {};
+    const envDb = typeof custom.input_env_dbfs === 'number'
+      ? custom.input_env_dbfs
+      : (typeof telemData.input_rms_dbfs === 'number' ? telemData.input_rms_dbfs : -80.0);
+    const gateState = typeof custom.gate_state === 'string'
+      ? custom.gate_state.toUpperCase()
+      : (envDb >= ((tempState && tempState.thresh) || -42.0) ? 'OPEN' : 'CLOSED');
+
+    const fillEl = document.getElementById('gate-live-bar');
+    const dbEl = document.getElementById('gate-live-db');
+    const stateEl = document.getElementById('gate-live-state-badge');
+    if (fillEl) {
+      const pct = Math.max(0, Math.min(100, ((envDb + 80.0) / 80.0) * 100));
+      fillEl.style.width = `${pct.toFixed(1)}%`;
+    }
+    if (dbEl) {
+      dbEl.textContent = `${envDb.toFixed(1)} dBFS`;
+    }
+    if (stateEl) {
+      stateEl.textContent = gateState;
+      stateEl.classList.toggle('state-open', gateState === 'OPEN' || gateState === 'ATTACK');
+      stateEl.classList.toggle('state-closed', gateState === 'CLOSED');
+    }
+    return true;
+  }
+
   async _pollTelemetry() {
     try {
       const res = await fetch('/api/telemetry/snapshot', { cache: 'no-store' });
@@ -5541,6 +6310,7 @@ class Phase2WorkstationBridge {
       if (!json || !json.success || !json.data) return false;
 
       const d = json.data;
+      this.latestTelemetry = d;
       const dot = document.getElementById('live-backend-dot');
       const txt = document.getElementById('live-telemetry-text');
       const peakDb = typeof d.output_peak_dbfs === 'number' ? d.output_peak_dbfs.toFixed(1) : '-120.0';
@@ -5555,6 +6325,7 @@ class Phase2WorkstationBridge {
       if (txt) {
         txt.textContent = `${peakDb} dB · ${dspText}`;
       }
+      this._updatePopupGateTelemetry(d);
       return true;
     } catch (_err) {
       return false;
@@ -5572,8 +6343,16 @@ function toggleLiveRecord() {
   return window.phase2Bridge.toggleRecord();
 }
 
+function togglePopupSoloRecord() {
+  return window.phase2Bridge.toggleRecord();
+}
+
 function resetAuditionToMaster() {
   return window.phase2Bridge.resetAuditionToMaster();
+}
+
+function toggleNodeMonitor(nodeType) {
+  return window.phase2Bridge ? window.phase2Bridge.toggleGeneralMonitorNode(nodeType) : false;
 }
 
 function resetAllUserSettings() {
