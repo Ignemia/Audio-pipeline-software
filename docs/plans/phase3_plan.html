@@ -407,11 +407,16 @@
           </div>
           <h1 class="view-title">Mic Input Conditioning &amp; Virtual Output Nodes</h1>
           <p class="view-lead">
-            Replaces the Phase 2 I/O passthrough stubs with real-time, zero-allocation vocal conditioning in <code>src/dsp/primitives.py</code> and <code>src/dsp/io_nodes.py</code>: 5 Hz DC offset removal, ±24 dB digital trim, 180° polarity inversion, and a hard safety clip guard at the virtual cable boundary.
+            Replaces the Phase 2 I/O passthrough stubs with real-time, zero-allocation vocal conditioning in <code>src/dsp/primitives.py</code> and <code>src/dsp/io_nodes.py</code> (5 Hz DC blocker, ±24 dB smoothed trim/gain, 180° phase invert, <code>outputCap</code> ceiling &amp; Clip/Cap telemetry), paired with the optional <strong>Echo Cancellation (<code>aec</code>)</strong> node (WASAPI loopback PBFDAF Speaker AEC + Shared-STFT Room Dereverb).
           </p>
         </header>
 
         <div class="airy-stack">
+          <div class="callout info">
+            <strong>Full Implementation Blueprint Ready (Tasks 9-001 – 9-003):</strong>
+            Review every class signature, constant, math equation, WASAPI loopback contract, AEC/Dereverb state diagram, UI test-burst flow, and automated test target in the dedicated deep-dive deck:
+            <div style="margin-top:10px;"><a class="glass-pill active" href="./m09_io_and_aec_plan.html">Open Deep M09 I/O + AEC Blueprint →</a></div>
+          </div>
           <div class="kpi-row">
             <div class="kpi-tile"><div class="kpi-label">Modules</div><div class="kpi-val" style="font-size:17px;">primitives.py + io_nodes.py</div><div class="kpi-sub">Shared zero-alloc DSP core</div></div>
             <div class="kpi-tile"><div class="kpi-label">Gain Trim Range</div><div class="kpi-val" style="color:var(--cyan);">±24.0 dB</div><div class="kpi-sub">Input trim &amp; Master out</div></div>
