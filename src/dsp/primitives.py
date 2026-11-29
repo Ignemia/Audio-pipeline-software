@@ -31,8 +31,10 @@ class DspPrimitiveConstants:
     MIN_DC_HZ: float = 1.0
     MAX_DC_HZ: float = 40.0
     DEFAULT_DELAY_BLOCK_CAPACITY: int = 1024
+    DEFAULT_MAX_DELAY_SAMPLES: int = 12000
     DEFAULT_FRAMER_CAPACITY: int = 2048
     MIN_FRAMER_CAPACITY: int = 512
+    MIN_HOP_SIZE: int = 16
     MSG_INVALID_FLOAT: str = "Expected a finite numeric value within allowed range"
     MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
     MSG_INVALID_CHOICE: str = "Value is not one of the permitted options"
@@ -225,7 +227,10 @@ class ParameterSmoother:
 class CircularDelayLine:
     """Pre-allocated circular ring delay buffer supporting bulk acoustic alignment."""
 
-    def __init__(self, max_delay_samples: int = 12000) -> None:
+    def __init__(
+        self,
+        max_delay_samples: int = DspPrimitiveConstants.DEFAULT_MAX_DELAY_SAMPLES,
+    ) -> None:
         self._max_delay: int = 0
         self._capacity: int = 0
         self._buf: np.ndarray = np.zeros(1, dtype=np.float32)
@@ -483,7 +488,7 @@ class AudioHopFramer:
         hop_size: int = DspPrimitiveConstants.DEFAULT_STFT_HOP,
         capacity: int = DspPrimitiveConstants.DEFAULT_FRAMER_CAPACITY,
     ) -> None:
-        self._hop_size: int = max(16, int(hop_size))
+        self._hop_size: int = max(DspPrimitiveConstants.MIN_HOP_SIZE, int(hop_size))
         min_cap = max(DspPrimitiveConstants.MIN_FRAMER_CAPACITY, self._hop_size * 4, int(capacity))
         cap = 1 << (min_cap - 1).bit_length()
         self._capacity: int = cap

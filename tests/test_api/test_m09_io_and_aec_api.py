@@ -546,3 +546,41 @@ class TestM09IoAndAecApi:
             np.testing.assert_allclose(out.get_master_buffer(), in_node._out_buf[:128], atol=1e-7)  # type: ignore[attr-defined]
         finally:
             h.shutdown()
+
+    def test_engine_reconfigure_and_restart_preserves_armed_loopback(self, tmp_path: Path) -> None:
+        """Changing global buffer size or restarting engine must re-arm WASAPI loopback when AEC needs it."""
+        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            assert (
+                h.request_json(
+                    "POST",
+                    "/api/graph/edges",
+                    {
+                        "edges": [
+                            {"source_id": "input", "target_id": "aec"},
+                            {"source_id": "aec", "target_id": "output"},
+                        ],
+                        "active_nodes": ["input", "aec", "output"],
+                    },
+                )[0]
+                == 200
+            )
+            assert h.loopback_service.is_enabled() is True
+
+            # Start engine via monitor endpoint
+            assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
+            assert h.engine.is_running() is True
+            assert h.loopback_service.is_enabled() is True
+
+            # Reconfigure buffer size while running (calls engine.stop() -> start())
+            assert h.request_json("PUT", "/api/global", {"buffer": 256})[0] == 200
+            assert h.engine.is_running() is True
+            assert h.loopback_service.is_enabled() is True
+
+            # Explicit stop then start must also re-arm loopback cleanly
+            assert h.engine.stop().is_ok()
+            assert h.loopback_service.is_enabled() is False
+            assert h.engine.start().is_ok()
+            assert h.loopback_service.is_enabled() is True
+        finally:
+            h.shutdown()
