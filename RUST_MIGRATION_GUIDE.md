@@ -1,6 +1,8 @@
 # Rust Migration & Production Implementation Guide
 
-This guide documents the technical roadmap, library ecosystem, and architectural patterns for porting ResonantAudio from the Python Proof of Concept to a high-performance, cross-platform **Rust** binary.
+This guide documents the technical roadmap, library ecosystem, and architectural patterns for porting **ResonantAudio** from the Python Proof of Concept to a high-performance, cross-platform **Rust** binary.
+
+> **Naming Note**: *ResonantAudio* is just an AI-generated placeholder name used during the Python POC so there is something to work with. Coming up with an original, creative product name is part of the Rust migration.
 
 ---
 

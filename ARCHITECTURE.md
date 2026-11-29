@@ -1,5 +1,7 @@
 # ResonantAudio Architecture & System Design
 
+> **Note**: *ResonantAudio* is a temporary, AI-generated working title used for the Python POC so there is something concrete to work with; an original name will be chosen during the Rust migration. The implementation is mostly vibecoded with Google Gemini, which is why the strict SOLID OOP, UML, and plan-review workflow below is enforced—human review of the UML and plans keeps the architecture coherent instead of turning into spaghetti slop.
+
 ## 1. Overview & Architectural Principles
 
 ResonantAudio is designed as a **real-time audio processing pipeline** with a strict separation of concerns:

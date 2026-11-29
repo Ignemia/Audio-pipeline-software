@@ -1,7 +1,12 @@
-# ResonantAudio (Proof of Concept)
+# ResonantAudio *(Working Title — Python POC)*
 
 > **Real-Time Modular Microphone Audio Processing Pipeline**  
 > *Python Prototype & Proof of Concept for a High-Performance Rust Implementation.*
+
+> [!NOTE]
+> **About the Name & Development Workflow**  
+> - **Placeholder Name**: *ResonantAudio* is just an AI-generated working title used for prototyping so there is something concrete to reference. An original, creative name will be chosen during the Rust migration.  
+> - **How This Is Built**: This project is mostly **vibecoded with Google Gemini**. My role as the developer is primarily **reviewing the interactive UML diagrams, architecture specs, and milestone plans** (in `docs/plans/` and `POC_DEVELOPMENT_PLAN.md`) to keep the design coherent and prevent the codebase from turning into spaghetti slop.
 
 ResonantAudio is an audio processing application designed to capture raw microphone input, route it through a flexible, user-reorderable DSP pipeline (featuring AI noise suppression, noise gate, compressor, limiter, high-pass filter, and a real-time spectrum-visualized graphic EQ), and output the enhanced signal to an OS virtual audio device for use in Discord, OBS, games, and streaming software.
 
@@ -161,7 +166,7 @@ python main.py --http 8765 --no-gui
 | :--- | :--- | :--- | :--- |
 | **Phase 1** | Python HTTP API + Web Mockup GUI + NumPy | Windows POC | 🟡 In Progress |
 | **Phase 2** | Python + ONNX/DeepFilterNet | DSP Tuning & UX validation | ⚪ Planned |
-| **Phase 3** | Rust (`cpal` + `rtrb` + `egui`) | Native Windows MVP | ⚪ Planned |
+| **Phase 3** | Rust (`cpal` + `rtrb` + `egui`) | Native Windows MVP & Original Name / Rebrand | ⚪ Planned |
 | **Phase 4** | Rust Cross-Platform | Windows, macOS (CoreAudio), Linux (PipeWire) | ⚪ Planned |
 
 ---
