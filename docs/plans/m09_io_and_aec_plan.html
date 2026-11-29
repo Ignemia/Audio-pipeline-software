@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — M09 Deep Plan: I/O Conditioning &amp; Acoustic Echo Cancellation</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="m09_io_and_aec_plan" data-deck-title="M09 Deep Plan: I/O Conditioning &amp; Acoustic Echo Cancellation">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="./phase3_plan.html#m09-io-nodes/overview" title="Phase 3 Roadmap" style="text-decoration:none;">Phase 3 Map</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>M09 · I/O + AEC</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">M09-PRIM-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="M09 I/O and AEC Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">M09 · I/O &amp; AEC</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: 9-001A — SHARED ZERO-ALLOCATION DSP PRIMITIVES          -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m09-primitives" data-code="9-001A" data-label="DSP Primitives" data-icon="cpu" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M09-PRIM-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Task 9-001 · Shared Foundation</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Shared Zero-Allocation DSP Primitives (<code>src/dsp/primitives.py</code>)</h1>
+          <p class="view-lead">
+            Builds the reusable math, smoothing, validation, delay, STFT, and `float64` IIR building blocks used by <code>MicInputNode</code>, <code>VirtualOutputNode</code>, and <code>EchoCancellationNode</code> now, and reused across M10 HPF, M13 EQ, and M15 AI Denoise later.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">primitives.py</div><div class="kpi-sub">src/dsp/primitives.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">RT Allocation</div><div class="kpi-val" style="color:var(--emerald);">Zero Heap</div><div class="kpi-sub">Pre-allocated in-place buffers</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Filter Precision</div><div class="kpi-val" style="color:var(--cyan);">float64 State</div><div class="kpi-sub">Zero low-frequency limit cycles</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Converters, Validators &amp; Smoothing</h3>
+              <ul class="airy-list">
+                <li><strong><code>DspUnitConverter</code>:</strong> dB↔linear math, time-constant coefficients, and in-place <code>NaN</code>/<code>Inf</code> scrubbing.</li>
+                <li><strong><code>DspValueValidator</code>:</strong> Rejects <code>bool</code> passed as <code>float</code>, non-finite numbers, and invalid enum strings with <code>StatusCode.INVALID_PARAMETER</code>.</li>
+                <li><strong><code>ParameterSmoother</code>:</strong> ~5 ms zipper-free exponential gain/ceiling ramping (<code>gainSmoothMs = 0.0</code> for instant step in Advanced).</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Filters, Delay Lines &amp; Shared STFT</h3>
+              <ul class="airy-list">
+                <li><strong><code>DcBlockerFilter</code>:</strong> 1st-order Smith 5 Hz IIR DC offset remover with live <code>get_dc_estimate()</code>.</li>
+                <li><strong><code>CircularDelayLine</code>:</strong> O(1) pre-allocated delay ring supporting <code>0–250 ms</code> integer &amp; fractional delay reads.</li>
+                <li><strong><code>StftFrameProcessor</code> &amp; <code>BiquadSosCascade</code>:</strong> 512-pt $\sqrt{\text{Hann}}$ 75%-overlap COLA STFT shared by AEC RES + Dereverb, plus DF2T SOS IIR cascade.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M09-PRIM-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/primitives.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Shared DSP Primitives Class Architecture</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "prim_consts",
+                "name": "DspPrimitiveConstants",
+                "stereotype": "constants",
+                "module": "src/dsp/primitives.py",
+                "srp": "Centralizes numerical epsilons, smoothing ms bounds, STFT 512/128 defaults, DC cutoff, and validator error messages.",
+                "rustEquivalent": "mod dsp_constants",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "EPSILON = 1e-12 | DB_DIVISOR = 20.0",
+                  "DEFAULT_FLOOR_DB = -120.0",
+                  "MIN_SMOOTH_MS = 0.0 | MAX_SMOOTH_MS = 50.0",
+                  "DEFAULT_SMOOTH_MS = 5.0",
+                  "DEFAULT_STFT_SIZE = 512 | DEFAULT_STFT_HOP = 128"
+                ]
+              },
+              {
+                "id": "unit_conv",
+                "name": "DspUnitConverter",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Pure class-encapsulated dB/linear math, exponential time-constant coefficients, and zero-alloc NaN/Inf scrubbing.",
+                "rustEquivalent": "struct DspUnitConverter",
+                "x": 400, "y": 20,
+                "methods": [
+                  "+ db_to_linear(db: float) -> float",
+                  "+ linear_to_db(linear: float, floor_db: float) -> float",
+                  "+ time_ms_to_coeff(ms: float, sr: int) -> float",
+                  "+ sanitize_into(src: ndarray, dst: ndarray) -> int"
+                ]
+              },
+              {
+                "id": "val_check",
+                "name": "DspValueValidator",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Strict finite float range checks, boolean type enforcement, and discrete option validation returning ServiceResult.",
+                "rustEquivalent": "struct DspValueValidator",
+                "x": 780, "y": 20,
+                "methods": [
+                  "+ parse_finite_float(val: object, lo: float, hi: float, msg: str) -> ServiceResult[float]",
+                  "+ parse_bool(val: object, msg: str) -> ServiceResult[bool]",
+                  "+ parse_str_choice(val: object, allowed: tuple[str, ...], msg: str) -> ServiceResult[str]"
+                ]
+              },
+              {
+                "id": "param_smooth",
+                "name": "ParameterSmoother",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Per-sample exponential smoother eliminating zipper noise when dragging gain/cap sliders live; supports 0 ms bypass.",
+                "rustEquivalent": "struct ParameterSmoother",
+                "x": 20, "y": 300,
+                "attributes": [
+                  "- _current: float = 1.0",
+                  "- _target: float = 1.0",
+                  "- _alpha: float = 0.9958",
+                  "- _smooth_ms: float = 5.0",
+                  "- _sample_rate: int = 48000"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int, smooth_ms: float) -> bool",
+                  "+ set_target(target: float, immediate: bool) -> bool",
+                  "+ fill_ramp(dst: ndarray, count: int) -> bool",
+                  "+ get_current() -> float",
+                  "+ reset(value: float) -> bool"
+                ]
+              },
+              {
+                "id": "delay_line",
+                "name": "CircularDelayLine",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Pre-allocated circular ring delay buffer supporting bulk acoustic delay alignment from 0 to 12000 samples (250 ms).",
+                "rustEquivalent": "struct CircularDelayLine",
+                "x": 400, "y": 300,
+                "attributes": [
+                  "- _buf: ndarray[f32]",
+                  "- _capacity: int",
+                  "- _write_pos: int = 0"
+                ],
+                "methods": [
+                  "+ configure(max_delay_samples: int) -> bool",
+                  "+ write_and_read(src: ndarray, dst: ndarray, delay_samples: int) -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "dc_blocker",
+                "name": "DcBlockerFilter",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Reusable 1st-order Smith 5 Hz DC offset blocker maintaining b/a/zi in float64 to prevent float32 pole quantization drift.",
+                "rustEquivalent": "struct DcBlockerFilter",
+                "x": 780, "y": 300,
+                "attributes": [
+                  "- _cutoff_hz: float = 5.0",
+                  "- _b: ndarray[f64, 2]",
+                  "- _a: ndarray[f64, 2]",
+                  "- _zi: ndarray[f64, 1]",
+                  "- _dc_est: float = 0.0"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int, cutoff_hz: float) -> bool",
+                  "+ process_into(src: ndarray, dst: ndarray) -> int",
+                  "+ get_dc_estimate() -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "stft_proc",
+                "name": "StftFrameProcessor",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Pre-allocated 512-pt sqrt-Hann analysis and 75%-overlap COLA OLA synthesis matching B=128 hop (zero extra block latency).",
+                "rustEquivalent": "struct StftFrameProcessor",
+                "x": 20, "y": 580,
+                "attributes": [
+                  "- _fft_size: int = 512",
+                  "- _hop_size: int = 128",
+                  "- _win: ndarray[f32, 512]",
+                  "- _in_hist: ndarray[f32, 512]",
+                  "- _ola_acc: ndarray[f32, 512]"
+                ],
+                "methods": [
+                  "+ configure(fft_size: int, hop_size: int) -> bool",
+                  "+ analyze_block(hop_in: ndarray) -> ndarray",
+                  "+ synthesize_block(spec: ndarray, hop_out: ndarray) -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "biquad_sos",
+                "name": "BiquadSosCascade",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Float64 Direct Form II Transposed second-order section cascade shared by upcoming M10 HPF and M13 Graphic EQ.",
+                "rustEquivalent": "struct BiquadSosCascade",
+                "x": 400, "y": 580,
+                "attributes": [
+                  "- _sos: ndarray[f64, Nx6]",
+                  "- _zi: ndarray[f64, Nx2]",
+                  "- _sections: int = 0"
+                ],
+                "methods": [
+                  "+ set_sos(sos: ndarray) -> bool",
+                  "+ process_into(src: ndarray, dst: ndarray) -> int",
+                  "+ reset() -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "unit_conv", "to": "prim_consts", "type": "uses", "label": "EPSILON / DB" },
+              { "from": "val_check", "to": "prim_consts", "type": "uses", "label": "messages" },
+              { "from": "param_smooth", "to": "unit_conv", "type": "uses", "label": "time_ms_to_coeff" },
+              { "from": "dc_blocker", "to": "prim_consts", "type": "uses", "label": "DC_BLOCK_DEFAULT_HZ" },
+              { "from": "stft_proc", "to": "prim_consts", "type": "uses", "label": "STFT 512 / 128" },
+              { "from": "delay_line", "to": "prim_consts", "type": "uses", "label": "bounds" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M09-PRIM-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Equations</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Zipper-Free Smoothing, Smith DC Blocker &amp; COLA STFT</h1>
+          <p class="view-lead">Every block-rate math kernel operates strictly in pre-allocated NumPy views with zero per-block heap growth.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">1. Exponential Parameter Smoother</div>
+              τ = smooth_ms / 1000.0<br />
+              α = exp(-1.0 / (f_s · τ))   (0.0 when smooth_ms == 0)<br />
+              g[n] = α · g[n-1] + (1 - α) · g_target<br />
+              Vectorized block ramp via lfilter([1-α], [1, -α], ones(N)*g_target, zi=[α·g_prev])
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">2. Smith 1st-Order 5 Hz DC Blocker (f64)</div>
+              R = exp(-2π · 5.0 / f_s) ≈ 0.9993455 @ 48 kHz<br />
+              K = (1 + R) / 2   (0.0 at 0 Hz, 1.0 at Nyquist, -3.01 dB at 5 Hz)<br />
+              H(z) = K · (1 - z⁻¹) / (1 - R · z⁻¹)<br />
+              dc_est = mean(x[n] - y[n])  (reported cleanly to telemetry)
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">StftFrameProcessor.analyze_block() &amp; synthesize_block() (N=512, Hop=128)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD StftFrameProcessor.analyze_block(hop_in: ndarray[128]) -&gt; ndarray[257, c64]:
+    # Slide 384 past samples left, append 128 new samples (total 512, zero new hop delay)
+    self._in_hist[:384] = self._in_hist[128:]
+    self._in_hist[384:] = hop_in[:128]
+    np.multiply(self._in_hist, self._win, out=self._frame_buf)   # sqrt-Hann analysis
+    RETURN np.fft.rfft(self._frame_buf)
+
+METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: ndarray[128]) -&gt; int:
+    frame_time = np.fft.irfft(spec, n=512).astype(np.float32)
+    self._ola_acc += frame_time * self._win                       # sqrt-Hann synthesis -> Hann^2
+    # 75% overlap sqrt-Hann COLA normalization constant = 2.0
+    hop_out[:128] = self._ola_acc[:128] * self._cola_inv_scale
+    self._ola_acc[:384] = self._ola_acc[128:]
+    self._ola_acc[384:] = 0.0
+    RETURN 128</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M09-PRIM-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Constants &amp; Bounds</span></div>
+          <h1 class="view-title"><code>DspPrimitiveConstants</code> &amp; Numerical Guarantees</h1>
+        </header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant / Component</th><th>Default / Bounds</th><th>Notes &amp; Rationale</th></tr></thead>
+            <tbody>
+              <tr><td><code>EPSILON</code></td><td><code>1e-12</code></td><td>Prevents <code>log10(0)</code> and division by zero across RMS, GCC-PHAT, and Wiener gains.</td></tr>
+              <tr><td><code>ParameterSmoother.smooth_ms</code></td><td><code>5.0 ms</code> (<code>[0.0, 50.0]</code>)</td><td>240 samples @ 48 kHz; eliminates zipper noise during live gain/cap preview drags.</td></tr>
+              <tr><td><code>DcBlockerFilter.cutoff_hz</code></td><td><code>5.0 Hz</code> (<code>[1.0, 40.0]</code>)</td><td>Preserves lowest vocal fundamental (~65 Hz) while killing ADC DC offset &lt; -50 dB.</td></tr>
+              <tr><td><code>StftFrameProcessor</code></td><td><code>N = 512, H = 128</code></td><td>Exact 75% overlap matching <code>BufferSizePreset.BALANCED</code> (4 hops per FFT frame, unity COLA).</td></tr>
+              <tr><td><code>CircularDelayLine.capacity</code></td><td><code>12000 + B</code> samples</td><td>Covers up to 250 ms speaker acoustic/OS buffer offset @ 48 kHz cleanly.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M09-PRIM-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Why Shared Primitives &amp; Zero-Delay Analysis Windows</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Float64 IIR + Vectorized Smoother</h3>
+            <p style="margin:0;">A 5 Hz pole at 48 kHz sits at <code>R = 0.9993455</code>, which quantizes heavily in <code>float32</code>. Using <code>scipy.signal.lfilter</code> in <code>float64</code> runs in microseconds in C and eliminates Python sample loops.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Exact COLA With <code>sqrt(Hann)</code> at 4× Overlap</h3>
+            <p style="margin:0;">For a 512-pt Hann window shifted every 128 samples, $\sum_{m} w_{\text{hann}}[n - 128m] = 2.0$ identically inside the overlap region — meaning bypass/unity reconstruction is bit-accurate within <code>&lt; 1e-6</code>.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M09-PRIM-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_primitives.py</span><span class="status-pill review">Planned Tests</span></div><h1 class="view-title">Primitives Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Unity STFT Reconstruction:</strong> <code>StftFrameProcessor</code> reconstructs multi-tone vocals after 512-sample warmup within <code>atol=1e-5</code>.</li>
+            <li><strong>Zipper-Free Ramp:</strong> Stepping <code>ParameterSmoother</code> from <code>1.0</code> to <code>2.0</code> over 128 samples produces monotonic step deltas with zero step-jump &gt; <code>0.005</code>/sample; <code>0.0 ms</code> jumps immediately.</li>
+            <li><strong>Validator Strictness:</strong> <code>parse_finite_float(True, ...)</code> (bool), <code>float('nan')</code>, <code>float('inf')</code>, and out-of-range strings all return <code>StatusCode.INVALID_PARAMETER</code>.</li>
+            <li><strong>Delay Accuracy:</strong> <code>CircularDelayLine.write_and_read</code> aligns impulse bursts at exact <code>delay = 0, 128, 3000</code> samples across wrap-around boundaries.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: 9-001B — MIC INPUT & VIRTUAL OUTPUT NODES               -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m09-io-nodes" data-code="9-001B" data-label="Mic In &amp; Virtual Out" data-icon="mic" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M09-IO-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Task 9-001 · Endpoint DSP Nodes</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Mic Input &amp; Virtual Output Conditioning Nodes (<code>src/dsp/io_nodes.py</code>)</h1>
+          <p class="view-lead">
+            Replaces <code>PassthroughAudioNode</code> on <code>input</code> and <code>output</code> in <code>DefaultPipelineCatalog.build_graph()</code> with dedicated, real-time-safe <code>MicInputNode</code> and <code>VirtualOutputNode</code> instances featuring 5 Hz DC blocking, zipper-free smoothed trim/gain, 180° phase invert, <code>outputCap</code> ceiling, and clip/cap telemetry.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">io_nodes.py</div><div class="kpi-sub">src/dsp/io_nodes.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Input Conditioning</div><div class="kpi-val" style="color:var(--cyan);">±24 dB + 5 Hz DC</div><div class="kpi-sub">+ 180° Phase Invert &amp; Smooth</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Output Ceiling</div><div class="kpi-val" style="color:var(--emerald);">[-36, 0] dBFS</div><div class="kpi-sub">outputCap + Hard [-1, +1] Guard</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3><code>MicInputNode</code> (<code>input</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>Order of Operations:</strong> Sanitize <code>NaN</code>/<code>Inf</code> → optional 5 Hz <code>DcBlockerFilter</code> → smoothed <code>trim</code> (±24 dB) × polarity (<code>±1</code>).</li>
+                <li><strong>DC Stability:</strong> Removes cheap USB/3.5 mm mic ADC offset so Noise Gate, AEC DTD, and Compressor never misread bias as voice energy.</li>
+                <li><strong>Live Telemetry:</strong> Publishes <code>trim_db</code>, <code>dc_block</code>, <code>phase_invert</code>, <code>gain_smooth_ms</code>, and <code>dc_offset_est</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3><code>VirtualOutputNode</code> (<code>output</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>Smoothed Gain + Ceiling:</strong> Applies smoothed master <code>gain</code> (±24 dB), then enforces smoothed <code>outputCap</code> ceiling (<code>-36.0..0.0 dBFS</code>, hard capped at <code>±1.0</code>).</li>
+                <li><strong>Clip &amp; Cap Telemetry:</strong> Exposes <code>clipped_samples</code>, <code>is_clipping</code>, <code>cap_engaged</code>, <code>output_cap_dbfs</code>, and <code>headroom_db</code> to popup meters.</li>
+                <li><strong>Alias &amp; Reset Safety:</strong> Overrides <code>clear_parameters()</code> so rollback and preset switches restore exact factory defaults cleanly.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M09-IO-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/io_nodes.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Mic Input &amp; Virtual Output Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "io_consts",
+                "name": "IoNodeConstants & IoNodeParamKeys",
+                "stereotype": "constants",
+                "module": "src/dsp/io_nodes.py",
+                "srp": "Encapsulates +-24 dB trim/gain limits, -36..0 dBFS outputCap, smoothing ms bounds, parameter keys, and error strings.",
+                "rustEquivalent": "mod io_constants",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "MIN_GAIN_DB = -24.0 | MAX_GAIN_DB = 24.0",
+                  "MIN_CAP_DB = -36.0 | MAX_CAP_DB = 0.0",
+                  "DC_CUTOFF_HZ = 5.0 | SAFETY_LIMIT = 1.0",
+                  "KEYS: trim, dcBlock, phaseInvert, gain, outputCap, gainSmoothMs"
+                ]
+              },
+              {
+                "id": "audio_node_base",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Base DSP contract with timing instrumentation, bypass short-circuit, param versioning, and audition clone interface.",
+                "rustEquivalent": "trait AudioNode: Send",
+                "x": 400, "y": 20,
+                "methods": [
+                  "+ process(audio_buffer: ndarray) -> ndarray",
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ clear_parameters() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "+ sync_from(source: AudioNode) -> bool"
+                ]
+              },
+              {
+                "id": "io_presets",
+                "name": "IoPresetCatalog & IoNodeTelemetryKeys",
+                "stereotype": "constants",
+                "module": "src/dsp/io_nodes.py",
+                "srp": "Defines telemetry metric keys (dc_offset_est, clipped_samples, cap_engaged) and preset dictionaries for input/output.",
+                "rustEquivalent": "mod io_presets",
+                "x": 780, "y": 20,
+                "attributes": [
+                  "CLOSE: trim 0.0 | FAR: trim +5.0",
+                  "OUT_STD: gain 0.0 | OUT_BOOST: gain +2.0",
+                  "TELEM: is_clipping, cap_engaged, headroom_db"
+                ]
+              },
+              {
+                "id": "dsp_primitives",
+                "name": "DcBlockerFilter & ParameterSmoother",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Provides float64 5 Hz DC offset removal, NaN/Inf scrubbing, and zipper-free gain/cap ramping.",
+                "rustEquivalent": "mod dsp::primitives",
+                "x": 20, "y": 300,
+                "methods": [
+                  "+ process_into(src: ndarray, dst: ndarray) -> int",
+                  "+ fill_ramp(dst: ndarray, count: int) -> bool",
+                  "+ sanitize_into(src: ndarray, dst: ndarray) -> int"
+                ]
+              },
+              {
+                "id": "mic_input",
+                "name": "MicInputNode",
+                "stereotype": "service",
+                "module": "src/dsp/io_nodes.py",
+                "srp": "Conditions raw mic signal with NaN scrub, 5 Hz DC blocker, smoothed digital trim (+-24 dB), and 180 deg phase invert.",
+                "rustEquivalent": "struct MicInputNode",
+                "x": 400, "y": 300,
+                "attributes": [
+                  "- _trim_db: float = 0.0",
+                  "- _dc_block: bool = True",
+                  "- _phase_invert: bool = False",
+                  "- _smooth_ms: float = 5.0",
+                  "- _dc_filter: DcBlockerFilter",
+                  "- _gain_smoother: ParameterSmoother"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              },
+              {
+                "id": "virt_output",
+                "name": "VirtualOutputNode",
+                "stereotype": "service",
+                "module": "src/dsp/io_nodes.py",
+                "srp": "Applies smoothed master gain (+-24 dB) and smoothed outputCap ceiling ([-36, 0] dBFS) with safety clip & cap telemetry.",
+                "rustEquivalent": "struct VirtualOutputNode",
+                "x": 780, "y": 300,
+                "attributes": [
+                  "- _gain_db: float = 0.0",
+                  "- _cap_db: float = 0.0",
+                  "- _smooth_ms: float = 5.0",
+                  "- _clipped_samples: int = 0",
+                  "- _gain_smoother: ParameterSmoother",
+                  "- _cap_smoother: ParameterSmoother"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              },
+              {
+                "id": "catalog",
+                "name": "DefaultPipelineCatalog",
+                "stereotype": "service",
+                "module": "main.py",
+                "srp": "Instantiates MicInputNode('input') and VirtualOutputNode('output') as IMPLEMENTED nodes in full and test-env graphs.",
+                "rustEquivalent": "struct PipelineCatalog",
+                "x": 400, "y": 580,
+                "methods": [
+                  "+ create_node_for_id(node_id: str, name: str, sr: int) -> AudioNode",
+                  "+ build_graph(env_mode: RuntimeEnvironmentMode, policy: RuntimeEnvironmentPolicy) -> AudioGraphService"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "mic_input", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "virt_output", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "mic_input", "to": "dsp_primitives", "type": "composes", "label": "DC + Smoother" },
+              { "from": "virt_output", "to": "dsp_primitives", "type": "composes", "label": "Gain + Cap Smoothers" },
+              { "from": "mic_input", "to": "io_consts", "type": "uses", "label": "bounds & keys" },
+              { "from": "virt_output", "to": "io_consts", "type": "uses", "label": "bounds & keys" },
+              { "from": "mic_input", "to": "io_presets", "type": "uses", "label": "telemetry keys" },
+              { "from": "virt_output", "to": "io_presets", "type": "uses", "label": "telemetry keys" },
+              { "from": "catalog", "to": "mic_input", "type": "uses", "label": "creates" },
+              { "from": "catalog", "to": "virt_output", "type": "uses", "label": "creates" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M09-IO-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Signal Flow &amp; Pseudocode</span></div>
+          <h1 class="view-title"><code>MicInputNode</code> &amp; <code>VirtualOutputNode</code> Per-Block Processing</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node accent">1. Scrub NaN/Inf</span><span class="step-arrow">→</span>
+            <span class="step-node">2. 5 Hz DC Block</span><span class="step-arrow">→</span>
+            <span class="step-node">3. Smoothed Gain Ramp</span><span class="step-arrow">→</span>
+            <span class="step-node ok">4. Smoothed outputCap &amp; Clip Guard</span>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">MicInputNode._process_core() &amp; VirtualOutputNode._process_core()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD MicInputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = int(audio_buffer.shape[0])
+    IF n == 0: RETURN audio_buffer
+    CALL self._ensure_capacity(n)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._scratch[:n])
+    IF self._dc_block:
+        CALL self._dc_filter.process_into(self._scratch[:n], self._out_buf[:n])
+    ELSE:
+        np.copyto(self._out_buf[:n], self._scratch[:n])
+    CALL self._gain_smoother.fill_ramp(self._gain_ramp[:n], n)
+    np.multiply(self._out_buf[:n], self._gain_ramp[:n], out=self._out_buf[:n])
+    CALL self._telemetry.set_custom_metric("trim_db", self._trim_db)
+    CALL self._telemetry.set_custom_metric("dc_offset_est", self._dc_filter.get_dc_estimate())
+    RETURN self._out_buf[:n]
+
+METHOD VirtualOutputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = int(audio_buffer.shape[0])
+    IF n == 0: RETURN audio_buffer
+    CALL self._ensure_capacity(n)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._out_buf[:n])
+    CALL self._gain_smoother.fill_ramp(self._gain_ramp[:n], n)
+    np.multiply(self._out_buf[:n], self._gain_ramp[:n], out=self._out_buf[:n])
+    CALL self._cap_smoother.fill_ramp(self._cap_ramp[:n], n)
+    np.minimum(self._cap_ramp[:n], 1.0, out=self._cap_ramp[:n])
+    np.abs(self._out_buf[:n], out=self._scratch[:n])
+    clip_hits = int(np.count_nonzero(self._scratch[:n] &gt; 1.0))
+    cap_hits = int(np.count_nonzero(self._scratch[:n] &gt; self._cap_ramp[:n]))
+    self._clipped_samples += clip_hits
+    np.clip(self._out_buf[:n], -self._cap_ramp[:n], self._cap_ramp[:n], out=self._out_buf[:n])
+    CALL self._telemetry.set_custom_metric("is_clipping", clip_hits &gt; 0)
+    CALL self._telemetry.set_custom_metric("cap_engaged", cap_hits &gt; 0)
+    CALL self._telemetry.set_custom_metric("clipped_samples", float(self._clipped_samples))
+    RETURN self._out_buf[:n]</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M09-IO-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Parameters &amp; Telemetry</span></div><h1 class="view-title">I/O Node Parameters, Metadata &amp; Telemetry Keys</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Node / Key</th><th>Default</th><th>Valid Range</th><th>Behavior</th></tr></thead>
+            <tbody>
+              <tr><td><code>input.trim</code></td><td><code>0.0 dB</code></td><td><code>[-24.0, +24.0] dB</code></td><td>Also accepts legacy <code>gain</code> / <code>gain_db</code> while deduplicating aliases cleanly.</td></tr>
+              <tr><td><code>input.dcBlock</code></td><td><code>True</code></td><td><code>bool</code></td><td>Enables/disables 5 Hz 1st-order DC blocker.</td></tr>
+              <tr><td><code>input.phaseInvert</code></td><td><code>False</code></td><td><code>bool</code></td><td>Flips sign of smoother target (<code>-1.0 * 10^(trim/20)</code>).</td></tr>
+              <tr><td><code>input.gainSmoothMs</code></td><td><code>5.0 ms</code></td><td><code>[0.0, 30.0] ms</code></td><td>Modifiable in Advanced; <code>0.0</code> disables smoothing for step response tests.</td></tr>
+              <tr><td><code>output.gain</code></td><td><code>0.0 dB</code></td><td><code>[-24.0, +24.0] dB</code></td><td>Smoothed post-chain master trim before output ceiling.</td></tr>
+              <tr><td><code>output.outputCap</code></td><td><code>0.0 dBFS</code></td><td><code>[-36.0, 0.0] dBFS</code></td><td>Smoothed symmetrical brickwall ceiling preventing speaker/browser blasting.</td></tr>
+              <tr><td><code>output.gainSmoothMs</code></td><td><code>5.0 ms</code></td><td><code>[0.0, 30.0] ms</code></td><td>Applies identically to gain and ceiling changes.</td></tr>
+              <tr><td>Telemetry (<code>output</code>)</td><td><code>0 clips</code></td><td><code>clipped_samples, is_clipping, cap_engaged, headroom_db</code></td><td>Drives live popup dBFS bar + Clip/Cap LED.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M09-IO-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Immediate Reset vs. Smooth Dragging on Test Inputs</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Separate <code>set_parameter()</code> vs. <code>sync_from()</code></h3>
+            <p style="margin:0;">When initializing via constructor or hydrating initial state, smoothers snap immediately (<code>immediate=True</code>) so startup takes zero ramp blocks. Live edits via <code>PUT /api/nodes/*</code> ramp smoothly over <code>gainSmoothMs</code> (and users can set <code>0 ms</code> in Advanced).</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3><code>dev</code> &amp; <code>dest</code> Metadata Tolerance</h3>
+            <p style="margin:0;">Existing persisted <code>settings.json</code> files store <code>dev: "Shure MV7"</code> on <code>input</code> and <code>dest: "VB-Cable In"</code> on <code>output</code>. Both classes store string metadata cleanly without rejecting hydration.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M09-IO-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_io_nodes.py</span><span class="status-pill review">Planned Unit Tests</span></div><h1 class="view-title">Task 9-001 Verification Targets</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>DC Removal + Passband Integrity:</strong> <code>+0.4</code> DC bias + <code>1 kHz</code> sine drops below <code>|mean| &lt; 0.003</code> (&lt;-50 dB) with 1 kHz preserved within <code>±0.05 dB</code>; <code>dcBlock=False</code> passes DC untouched.</li>
+            <li><strong>Signed Trim &amp; Smoothing:</strong> <code>+6.0206 dB</code> reaches <code>2.0x</code>; <code>phaseInvert=True</code> flips polarity; dragging trim smoothly produces zero discontinuity click.</li>
+            <li><strong>Output Cap &amp; Clip Telemetry:</strong> <code>gain=+18 dB</code> with <code>outputCap=-12.0412 dBFS</code> clamps peak strictly to <code>≤ 0.251</code> with <code>cap_engaged=True</code>; exceeding <code>1.0</code> increments <code>clipped_samples</code> and sets <code>is_clipping=True</code>.</li>
+            <li><strong>Audition Shadow Parity:</strong> Cloning <code>MicInputNode</code> / <code>VirtualOutputNode</code> via <code>create_audition_clone()</code> isolates <code>DcBlockerFilter</code> state while syncing parameters cleanly.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: 9-002A — PURE-PYTHON CTYPES WASAPI LOOPBACK & TRANSPORT -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m09-wasapi-loopback" data-code="9-002A" data-label="WASAPI Loopback" data-icon="ring" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M09-LOOP-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Task 9-002 Part A · Far-End Speaker Reference</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Pure-Python <code>ctypes</code> WASAPI Loopback &amp; Single-Pop Reference Transport</h1>
+          <p class="view-lead">
+            Captures Windows render-endpoint audio cleanly via Windows Core Audio COM (<code>IMMDeviceEnumerator</code> + <code>IAudioClient</code> loopback) with zero new pip dependencies, resamples &amp; drift-regulates to 48 kHz mono inside a lock-free SPSC ring, and feeds both Master and Shadow AEC clones without ever stalling when speakers are quiet.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">loopback.py</div><div class="kpi-sub">src/audio/loopback.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Dependencies</div><div class="kpi-val" style="color:var(--emerald);">Zero New Deps</div><div class="kpi-sub">Pure ctypes + ole32/mmdevapi</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Silence Behavior</div><div class="kpi-val" style="color:var(--cyan);">Non-Blocking</div><div class="kpi-sub">AUDCLNT_BUFFERFLAGS_SILENT → 0.0</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-indigo">
+              <h3>Windows Core Audio COM Loopback</h3>
+              <ul class="airy-list">
+                <li><strong>Device Enumeration:</strong> <code>WasapiLoopbackEnumerator</code> queries active render endpoints (<code>eRender</code>, <code>DEVICE_STATE_ACTIVE</code>) with friendly names and OS default marker.</li>
+                <li><strong>Loopback Capture Stream:</strong> Opens shared-mode <code>IAudioClient</code> with <code>AUDCLNT_STREAMFLAGS_LOOPBACK</code>; decodes float32 / PCM16 / PCM24 / PCM32 and downmixes N channels to mono float32.</li>
+                <li><strong>Quiet-Speaker Safety:</strong> WASAPI sets <code>AUDCLNT_BUFFERFLAGS_SILENT</code> or pauses packets when nothing is playing; capture emits zeros and <code>read_aligned_block()</code> never blocks the mic DSP thread.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>Single-Pop Transport Across Master &amp; Shadow</h3>
+              <ul class="airy-list">
+                <li><strong>Drift Regulator:</strong> Keeps <code>_ref_ring</code> centered at <code>2–4</code> blocks via micro slip/pad so speaker &amp; mic crystal clock skew never accumulates latency.</li>
+                <li><strong><code>IReferenceAwareNode</code> Contract:</strong> Nodes needing far-end audio implement <code>set_reference_buffer(ref_buf, has_signal)</code> in <code>src/dsp/base.py</code>.</li>
+                <li><strong>One Pop Per Block:</strong> <code>AudioEngineService</code> pops once from <code>LoopbackReferenceService</code> and passes the exact slice to both Master DAG and <code>AuditionShadowPool</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M09-LOOP-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/audio/loopback.py &amp; Reference Transport</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">WASAPI Loopback &amp; Reference Injection Architecture</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "lb_consts",
+                "name": "WasapiLoopbackConstants",
+                "stereotype": "constants",
+                "module": "src/audio/loopback.py",
+                "srp": "Holds Core Audio COM CLSIDs/IIDs, AUDCLNT_STREAMFLAGS_LOOPBACK, WAVEFORMATEX tags, and drift watermarks.",
+                "rustEquivalent": "mod wasapi_constants",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "AUDCLNT_STREAMFLAGS_LOOPBACK = 0x00020000",
+                  "AUDCLNT_BUFFERFLAGS_SILENT = 0x2",
+                  "TARGET_FILL_BLOCKS = 2 | MAX_FILL_BLOCKS = 6",
+                  "SILENCE_RMS_DBFS = -75.0"
+                ]
+              },
+              {
+                "id": "lb_iface",
+                "name": "ILoopbackStream & ILoopbackStreamFactory",
+                "stereotype": "abstract",
+                "module": "src/audio/loopback.py",
+                "srp": "DIP abstractions decoupling LoopbackReferenceService from physical Windows WASAPI endpoints for deterministic testing.",
+                "rustEquivalent": "trait LoopbackStream",
+                "x": 400, "y": 20,
+                "methods": [
+                  "+ list_render_devices() -> list[LoopbackDeviceInfo]",
+                  "+ open_loopback(endpoint_id: str) -> ServiceResult[ILoopbackStream]",
+                  "+ read_packet_frames(max_frames: int) -> tuple[ndarray, bool]",
+                  "+ get_native_sample_rate() -> int",
+                  "+ close() -> bool"
+                ]
+              },
+              {
+                "id": "ref_iface",
+                "name": "IReferenceAwareNode",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Optional mixin/ABC for DSP nodes requiring a far-end speaker reference buffer alongside primary microphone input.",
+                "rustEquivalent": "trait ReferenceAwareNode",
+                "x": 780, "y": 20,
+                "methods": [
+                  "+ set_reference_buffer(ref_buffer: ndarray, has_signal: bool) -> bool",
+                  "+ has_reference_signal() -> bool"
+                ]
+              },
+              {
+                "id": "lb_com",
+                "name": "WasapiComVtableCaller & Enumerator",
+                "stereotype": "service",
+                "module": "src/audio/loopback.py",
+                "srp": "Invokes Core Audio COM vtable slots via ctypes inside WindowsComApartmentScope and enumerates render endpoints.",
+                "rustEquivalent": "struct WasapiEnumerator",
+                "x": 20, "y": 300,
+                "methods": [
+                  "+ call_vtable(ptr: c_void_p, slot: int, restype: object, argtypes: list, args: list) -> object",
+                  "+ enumerate_render_devices() -> ServiceResult[list[LoopbackDeviceInfo]]",
+                  "+ activate_audio_client(endpoint_id: str) -> ServiceResult[object]"
+                ]
+              },
+              {
+                "id": "lb_stream",
+                "name": "WasapiLoopbackStream & LoopbackDeviceInfo",
+                "stereotype": "service",
+                "module": "src/audio/loopback.py",
+                "srp": "Manages shared IAudioClient/IAudioCaptureClient packets, format decoding (f32/PCM16/24/32), and mono downmixing.",
+                "rustEquivalent": "struct WasapiLoopbackStream",
+                "x": 400, "y": 300,
+                "attributes": [
+                  "- _endpoint_id: str",
+                  "- _sample_rate: int",
+                  "- _channels: int",
+                  "- _bits_per_sample: int",
+                  "- _is_float: bool"
+                ],
+                "methods": [
+                  "+ start() -> bool",
+                  "+ stop() -> bool",
+                  "+ read_packet_frames(max_frames: int) -> tuple[ndarray, bool]",
+                  "+ close() -> bool"
+                ]
+              },
+              {
+                "id": "lb_service",
+                "name": "LoopbackReferenceService",
+                "stereotype": "service",
+                "module": "src/audio/loopback.py",
+                "srp": "Runs loopback capture thread, resamples to 48 kHz, regulates clock drift in SpscRingBuffer, and serves non-blocking reads.",
+                "rustEquivalent": "struct LoopbackReferenceService",
+                "x": 780, "y": 300,
+                "attributes": [
+                  "- _ring: SpscRingBuffer",
+                  "- _resampler: StreamingResampler",
+                  "- _active_endpoint: str = 'default'",
+                  "- _enabled: bool = False",
+                  "- _has_signal: bool = False"
+                ],
+                "methods": [
+                  "+ set_target_device(endpoint_id: str, enabled: bool) -> ServiceResult[bool]",
+                  "+ read_aligned_block(dst: ndarray, count: int) -> bool",
+                  "+ get_loopback_level_dbfs() -> float",
+                  "+ stop() -> bool"
+                ]
+              },
+              {
+                "id": "engine_svc",
+                "name": "AudioEngineService",
+                "stereotype": "service",
+                "module": "src/audio/engine.py",
+                "srp": "Pops one aligned reference block per mic DSP cycle and passes it directly into AudioPipelineService.process_block().",
+                "rustEquivalent": "struct AudioEngineService",
+                "x": 20, "y": 580,
+                "attributes": [
+                  "- _loopback: LoopbackReferenceService",
+                  "- _scratch_ref: ndarray[f32]"
+                ],
+                "methods": [
+                  "+ set_loopback_target(endpoint_id: str, enabled: bool) -> ServiceResult[bool]",
+                  "- _dsp_worker_loop() -> bool"
+                ]
+              },
+              {
+                "id": "pipeline_svc",
+                "name": "AudioPipelineService & AuditionShadowPool",
+                "stereotype": "service",
+                "module": "src/dsp/pipeline.py",
+                "srp": "Injects same non-blocking reference buffer into every IReferenceAwareNode across Master DAG and shadow clones.",
+                "rustEquivalent": "struct AudioPipelineService",
+                "x": 400, "y": 580,
+                "methods": [
+                  "+ process_block(raw_input: ndarray, far_end_reference: ndarray, ref_has_signal: bool) -> PipelineBlockOutput",
+                  "- _inject_reference(nodes: tuple[AudioNode, ...], ref_buf: ndarray, has_signal: bool) -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "lb_stream", "to": "lb_iface", "type": "implements", "label": "implements" },
+              { "from": "lb_com", "to": "lb_consts", "type": "uses", "label": "COM IIDs" },
+              { "from": "lb_stream", "to": "lb_com", "type": "uses", "label": "IAudioClient" },
+              { "from": "lb_service", "to": "lb_iface", "type": "uses", "label": "opens stream" },
+              { "from": "lb_service", "to": "lb_consts", "type": "uses", "label": "watermarks" },
+              { "from": "engine_svc", "to": "lb_service", "type": "composes", "label": "reads ref" },
+              { "from": "engine_svc", "to": "pipeline_svc", "type": "flows", "label": "raw + ref" },
+              { "from": "pipeline_svc", "to": "ref_iface", "type": "uses", "label": "injects ref" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M09-LOOP-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Loopback Thread &amp; Drift Control</span></div><h1 class="view-title">WASAPI Packet Capture &amp; Clock-Drift Regulation</h1></header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node accent">1. IAudioCaptureClient Packet</span><span class="step-arrow">→</span>
+            <span class="step-node">2. Decode &amp; Mono Mix</span><span class="step-arrow">→</span>
+            <span class="step-node">3. Resample → 48 kHz</span><span class="step-arrow">→</span>
+            <span class="step-node ok">4. Watermark Slip + SPSC Pop</span>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">LoopbackReferenceService Capture Loop &amp; Single-Pop Read</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD LoopbackReferenceService._capture_loop() -&gt; bool:
+    WHILE NOT self._stop_event.is_set():
+        pkt, is_silent = self._stream.read_packet_frames(max_frames=960)
+        IF pkt.size &gt; 0:
+            resampled = self._resampler.process(pkt)
+            self._ring.write(resampled)
+            self._has_signal = NOT is_silent AND peak(resampled) &gt; 1e-4
+        # Gentle drift regulation: keep backlog within [1, 6] blocks
+        IF self._ring.available_read() &gt; 6 * self._block_size:
+            excess = self._ring.available_read() - 2 * self._block_size
+            CALL self._ring.skip(excess)
+        SLEEP 2 ms
+
+METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&gt; bool:
+    IF NOT self._enabled OR self._ring.available_read() &lt; count:
+        dst[:count] = 0.0
+        RETURN False
+    CALL self._ring.read_into(dst[:count], count)
+    RETURN self._has_signal AND np.max(np.abs(dst[:count])) &gt; 1e-4</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M09-LOOP-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">COM Constants &amp; Format Support</span></div><h1 class="view-title"><code>WasapiLoopbackConstants</code> &amp; Device Schema</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Identifier / Flag</th><th>Value</th><th>Role</th></tr></thead>
+            <tbody>
+              <tr><td><code>AUDCLNT_STREAMFLAGS_LOOPBACK</code></td><td><code>0x00020000</code></td><td>Instructs WASAPI shared <code>IAudioClient::Initialize</code> on a render device to tap speaker output.</td></tr>
+              <tr><td><code>AUDCLNT_BUFFERFLAGS_SILENT</code></td><td><code>0x00000002</code></td><td>Indicates OS render mixer is silent; capture emits clean zero frames.</td></tr>
+              <tr><td>Supported Native Formats</td><td><code>float32, PCM16, PCM24, PCM32, EXTENSIBLE</code></td><td>Covers Windows Stereo (2ch) and spatial surround endpoints mixed to mono.</td></tr>
+              <tr><td><code>TARGET_FILL_BLOCKS / MAX_FILL_BLOCKS</code></td><td><code>2 / 6</code> blocks</td><td>Bounds loopback ring latency within ~5–16 ms while allowing smooth crystal clock variance.</td></tr>
+              <tr><td><code>AudioPipelineService.process_block()</code></td><td><code>far_end_reference: ndarray | None = None</code></td><td>Backwards-compatible signature: existing callers passing only <code>raw_input</code> continue unchanged.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M09-LOOP-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Architecture Rationales</span></div><h1 class="view-title">Why Pure <code>ctypes</code> WASAPI Loopback + Single-Pop Shadow Injection</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Zero Third-Party Wheel Dependencies</h3>
+            <p style="margin:0;">Standard <code>sounddevice 0.5.6</code> omits <code>pyaudiowpatch</code>'s loopback flag. Talking directly to <code>ole32</code> + <code>IMMDeviceEnumerator</code> + <code>IAudioClient</code> over <code>ctypes</code> inside <code>WindowsComApartmentScope</code> avoids C++ build-tool headaches on Windows and maps 1:1 to Rust's <code>wasapi</code> crate.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>No Double-Pop During Solo / Multi Audition</h3>
+            <p style="margin:0;">When solo-auditioning <code>input → aec</code> or recording A/B, both the Master <code>aec</code> and the Shadow <code>aec</code> evaluate the same block. Popping <code>_ref_ring</code> once in <code>AudioEngineService</code> guarantees identical phase-aligned reference buffers on Master and Shadow.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M09-LOOP-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_audio/test_loopback.py</span><span class="status-pill review">Planned Unit &amp; Mock Tests</span></div><h1 class="view-title">Loopback &amp; Reference Transport Tests</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Silent / Disconnected Speaker Safety:</strong> <code>read_aligned_block()</code> returns <code>False</code> and zero-fills <code>dst</code> immediately without blocking when speakers are silent or disabled.</li>
+            <li><strong>PCM Decoding &amp; Multi-Channel Mixdown:</strong> Mock stereo PCM16, 24-bit packed PCM, and 6-channel float32 render packets decode and downmix cleanly to normalized mono <code>[-1.0, +1.0]</code>.</li>
+            <li><strong>Drift Bounds:</strong> Pushing excess speaker packets triggers overflow slip so backlog never grows above <code>MAX_FILL_BLOCKS</code>.</li>
+            <li><strong>Shadow Parity Test:</strong> Injecting a mock reference burst during Solo A/B audition delivers identical reference samples to both primary Master <code>EchoCancellationNode</code> and shadow clone.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: 9-002B — PBFDAF SPEAKER AEC + SHARED-STFT DEREVERB      -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m09-aec-dsp" data-code="9-002B" data-label="AEC &amp; Room Dereverb" data-icon="wave" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M09-AEC-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Task 9-002 Part B · Core DSP Engine</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">PBFDAF Speaker Echo Cancellation &amp; Shared-STFT Room Dereverb (<code>src/dsp/aec.py</code>)</h1>
+          <p class="view-lead">
+            Combines GCC-PHAT acoustic delay auto-alignment (<code>0–250 ms</code>), multi-partition frequency-domain NLMS (<code>32–256 ms</code> echo tail), Geigel + coherence Double-Talk protection, Divergence Guard, Residual Echo Suppression, and a toggleable Late-Reverb Room Dereverb stage inside <code>EchoCancellationNode</code>.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Adaptive Core</div><div class="kpi-val" style="font-size:18px;">PBFDAF (MDF)</div><div class="kpi-sub">N_FFT=256 · 12–96 partitions</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Echo Tail Range</div><div class="kpi-val" style="color:var(--cyan);">32–256 ms</div><div class="kpi-sub">0–250 ms Auto GCC-PHAT Delay</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Post-Filter STFT</div><div class="kpi-val" style="color:var(--emerald);">512 / 128 Shared</div><div class="kpi-sub">RES + Room Dereverb (&lt;0.55 ms CPU)</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Stage 1: Speaker-to-Mic Linear AEC</h3>
+              <ul class="airy-list">
+                <li><strong>Bulk Delay Alignment:</strong> GCC-PHAT aligns OS loopback buffer delay vs. room acoustic flight time automatically (<code>delayMode: auto|manual</code>).</li>
+                <li><strong>PBFDAF Constrained MDF:</strong> Models long speaker-to-mic room impulse responses linearly across frequency bins, avoiding time-domain NLMS instability and $O(L \cdot B)$ CPU cost.</li>
+                <li><strong>Double-Talk &amp; Divergence Safe:</strong> Freezes filter adaptation whenever your near-end voice overlaps speaker audio; resets diverging weights cleanly.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Stage 2: Shared-STFT RES &amp; Room Dereverb</h3>
+              <ul class="airy-list">
+                <li><strong>Residual Echo Suppression (RES):</strong> Attenuates nonlinear speaker cone harmonic echo left behind after linear subtraction.</li>
+                <li><strong>Toggleable Room Dereverb:</strong> Uses the exact same 512-pt STFT pass with an delayed exponential RT60 late-reverb estimator (<code>earlyReflectMs</code> preserves voice directness; zero extra STFT pass!).</li>
+                <li><strong>Independent Controls:</strong> Users can turn speaker AEC OFF and use Room Dereverb solo, turn Dereverb OFF for pure speaker AEC, or run both together.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M09-AEC-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/aec.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">AEC &amp; Room Dereverb Class Architecture</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "aec_consts",
+                "name": "AecConstants, AecDelayMode & Presets",
+                "stereotype": "constants",
+                "module": "src/dsp/aec.py",
+                "srp": "Defines block/FFT sizes (128/256), tail/delay/RT60 bounds, AecDelayMode enum, telemetry keys, and presets.",
+                "rustEquivalent": "mod aec_constants",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "PBFDAF_BLOCK = 128 | PBFDAF_FFT = 256 | BINS = 129",
+                  "MIN_TAIL_MS = 32.0 | MAX_TAIL_MS = 256.0",
+                  "MAX_DELAY_MS = 250.0 | RT60 = [150, 1200] ms",
+                  "PRESETS: desk_speakers, living_room, headphone_leak, dereverb_only"
+                ]
+              },
+              {
+                "id": "audio_ref_base",
+                "name": "AudioNode + IReferenceAwareNode",
+                "stereotype": "abstract",
+                "module": "src/dsp/base.py",
+                "srp": "Dual contracts combining real-time DSP execution with far-end speaker loopback reference reception.",
+                "rustEquivalent": "trait AudioNode + ReferenceAwareNode",
+                "x": 400, "y": 20,
+                "methods": [
+                  "+ process(audio_buffer: ndarray) -> ndarray",
+                  "+ set_reference_buffer(ref_buf: ndarray, has_sig: bool) -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "+ sync_from(source: AudioNode) -> bool"
+                ]
+              },
+              {
+                "id": "delay_est",
+                "name": "BulkDelayEstimator & CircularDelayLine",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "Estimates bulk acoustic + OS buffer offset (0-250 ms) via GCC-PHAT peak-to-sidelobe ratio and aligns reference.",
+                "rustEquivalent": "struct BulkDelayEstimator",
+                "x": 780, "y": 20,
+                "attributes": [
+                  "- _delay_samples: int = 0",
+                  "- _is_locked: bool = False",
+                  "- _psr_score: float = 0.0",
+                  "- _delay_line: CircularDelayLine"
+                ],
+                "methods": [
+                  "+ push_and_align(ref_in: ndarray, mic_in: ndarray, aligned_out: ndarray, manual_ms: float, auto: bool) -> int",
+                  "+ get_estimated_delay_ms() -> float",
+                  "+ is_locked() -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "dtd_service",
+                "name": "DoubleTalkDetector",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "Combines Geigel energy ratio and far-end/error coherence to gate adaptive filter weight updates during voice talk.",
+                "rustEquivalent": "struct DoubleTalkDetector",
+                "x": 20, "y": 300,
+                "attributes": [
+                  "- _sensitivity: float = 0.5",
+                  "- _hold_blocks: int = 0",
+                  "- _alpha_dtd: float = 1.0",
+                  "- _is_dtd: bool = False"
+                ],
+                "methods": [
+                  "+ evaluate(mic_blk: ndarray, ref_blk: ndarray, err_blk: ndarray, has_ref: bool) -> float",
+                  "+ is_double_talk() -> bool",
+                  "+ set_sensitivity(val: float) -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "pbfdaf",
+                "name": "PbfdafEchoCanceller",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "50% overlap-save partitioned-block frequency-domain NLMS filter with round-robin gradient constraint & divergence guard.",
+                "rustEquivalent": "struct PbfdafEchoCanceller",
+                "x": 400, "y": 300,
+                "attributes": [
+                  "- _partitions: int = 48",
+                  "- _x_hist: ndarray[c64, Px129]",
+                  "- _weights: ndarray[c64, Px129]",
+                  "- _sxx: ndarray[f32, 129]",
+                  "- _erle_db: float = 0.0"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int, tail_ms: float) -> bool",
+                  "+ process_block(mic_blk: ndarray, aligned_ref: ndarray, step: float, alpha_dtd: float, guard: bool, err_out: ndarray, echo_out: ndarray) -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "post_filter",
+                "name": "SpectralPostFilterService",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "Runs nonlinear Residual Echo Suppression (RES) and RT60 Room Dereverberation in a single shared 512/128 STFT pass.",
+                "rustEquivalent": "struct SpectralPostFilter",
+                "x": 780, "y": 300,
+                "attributes": [
+                  "- _reverb_psd: ndarray[f32, 257]",
+                  "- _psd_ring: ndarray[f32, Rx257]",
+                  "- _res_depth_db: float = 18.0",
+                  "- _dereverb_strength: float = 0.0",
+                  "- _room_rt60_ms: float = 450.0"
+                ],
+                "methods": [
+                  "+ process_block(err_blk: ndarray, echo_est: ndarray, aec_active: bool, out_blk: ndarray) -> float",
+                  "+ configure_dereverb(enabled: bool, strength: float, rt60_ms: float, early_ms: float) -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "aec_node",
+                "name": "EchoCancellationNode",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "Orchestrates speaker loopback cancellation + room dereverb with Basic macros, full Advanced params, and live diagnostics.",
+                "rustEquivalent": "struct EchoCancellationNode",
+                "x": 400, "y": 580,
+                "attributes": [
+                  "- _cancel_speaker_loop: bool = True",
+                  "- _ref_device: str = 'default'",
+                  "- _dereverb_enabled: bool = False",
+                  "- _delay_est: BulkDelayEstimator",
+                  "- _pbfdaf: PbfdafEchoCanceller",
+                  "- _post: SpectralPostFilterService"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ set_reference_buffer(ref_buf: ndarray, has_sig: bool) -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "+ clear_parameters() -> bool",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              },
+              {
+                "id": "stft_shared",
+                "name": "StftFrameProcessor (Shared 512/128)",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Provides 75%-overlap Hann analysis and COLA synthesis shared across RES and Room Dereverb without extra FFT latency.",
+                "rustEquivalent": "struct StftFrameProcessor",
+                "x": 780, "y": 580,
+                "methods": [
+                  "+ analyze_block(hop_in: ndarray) -> ndarray",
+                  "+ synthesize_block(spec: ndarray, hop_out: ndarray) -> int"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "aec_node", "to": "audio_ref_base", "type": "implements", "label": "extends" },
+              { "from": "aec_node", "to": "aec_consts", "type": "uses", "label": "params & presets" },
+              { "from": "aec_node", "to": "delay_est", "type": "composes", "label": "aligns ref" },
+              { "from": "aec_node", "to": "dtd_service", "type": "composes", "label": "step gating" },
+              { "from": "aec_node", "to": "pbfdaf", "type": "composes", "label": "linear cancel" },
+              { "from": "aec_node", "to": "post_filter", "type": "composes", "label": "RES + dereverb" },
+              { "from": "post_filter", "to": "stft_shared", "type": "composes", "label": "512/128 STFT" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M09-AEC-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Mathematical Equations &amp; Loop</span></div><h1 class="view-title">PBFDAF Linear Subtraction, RES &amp; Late-Reverb Suppression</h1></header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">PBFDAF / MDF Equations (B=128, N_FFT=256)</div>
+              Echo Est: D_hat[k] = Σ_{p=0}^{P-1} W_p[k] · X_p[k]<br />
+              Error: e[n] = y[n] - irfft(D_hat)[-B:]<br />
+              NLMS Step: W_p[k] ← (1 - λ)W_p[k] + (μ · α_dtd / (S_xx[k] + δ)) · E[k] · X_p*[k]<br />
+              ERLE(dB) = 10 · log10(E_y_smooth / (E_e_smooth + ε))
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Shared-STFT Late-Reverb Dereverb (512 / 128)</div>
+              Early frame delay: D_early = round(earlyReflectMs · f_s / (1000 · H))<br />
+              α_rt60 = exp(-6.9078 · H / (f_s · (roomRt60Ms / 1000.0)))<br />
+              Φ_rev[k, m] = α_rt60 · Φ_rev[k, m-1] + (1 - α_rt60) · |E[k, m - D_early]|²<br />
+              G_derev[k, m] = max(G_floor, 1 - s_derev · (Φ_rev[k, m] / (|E[k, m]|² + ε)))
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">EchoCancellationNode._process_core(audio_buffer)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD EchoCancellationNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
+    IF NOT self._cancel_speaker_loop AND NOT self._dereverb_enabled:
+        RETURN audio_buffer
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._mic_clean[:n])
+    IF self._cancel_speaker_loop:
+        # 1. Align speaker loopback delay (GCC-PHAT auto or manual ms)
+        CALL self._delay_est.push_and_align(
+            self._ref_buf[:n], self._mic_clean[:n], self._ref_aligned[:n],
+            self._manual_delay_ms, self._delay_mode == AecDelayMode.AUTO
+        )
+        # 2. Compute double-talk alpha and run partitioned frequency-domain subtraction
+        alpha_dtd = self._dtd.evaluate(self._mic_clean[:n], self._ref_aligned[:n], self._prev_err, self._ref_active)
+        erle_db = self._pbfdaf.process_block(
+            self._mic_clean[:n], self._ref_aligned[:n], self._step_size, alpha_dtd,
+            self._divergence_guard, self._err_buf[:n], self._echo_est[:n]
+        )
+    ELSE:
+        np.copyto(self._err_buf[:n], self._mic_clean[:n])
+        self._echo_est[:n] = 0.0
+    # 3. Single shared 512/128 STFT pass applies RES (if AEC active) + Room Dereverb (if enabled)
+    derev_db = self._post_filter.process_block(
+        self._err_buf[:n], self._echo_est[:n], aec_active=(self._cancel_speaker_loop AND self._ref_active),
+        out_blk=self._out_buf[:n]
+    )
+    CALL self._update_aec_telemetry(erle_db, derev_db)
+    RETURN self._out_buf[:n]</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M09-AEC-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">All Basic &amp; Advanced Parameters</span></div><h1 class="view-title"><code>EchoCancellationNode</code> Parameter Catalog &amp; Presets</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Parameter Key</th><th>Default</th><th>Range / Options</th><th>Mode Visibility &amp; Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>cancelSpeakerLoop</code></td><td><code>True</code></td><td><code>bool</code></td><td><strong>Basic &amp; Adv:</strong> Primary "Cancel Speakers Feedback Loop" on/off toggle.</td></tr>
+              <tr><td><code>refDevice</code></td><td><code>"default"</code></td><td>Endpoint ID / <code>"default"</code></td><td><strong>Basic &amp; Adv:</strong> Selects which Windows speaker playback device feeds loopback reference.</td></tr>
+              <tr><td><code>aecStrength</code></td><td><code>75</code></td><td><code>[0, 100] %</code></td><td><strong>Basic:</strong> Macro scaling <code>stepSize</code>, <code>resDepthDb</code>, and DTD robustness together.</td></tr>
+              <tr><td><code>dereverbEnabled</code></td><td><code>False</code></td><td><code>bool</code></td><td><strong>Basic &amp; Adv:</strong> Enables shared-STFT late-reverb room echo suppressor.</td></tr>
+              <tr><td><code>dereverbStrength</code></td><td><code>45</code></td><td><code>[0, 100] %</code></td><td><strong>Basic &amp; Adv:</strong> Depth of late room tail attenuation.</td></tr>
+              <tr><td><code>tailMs</code></td><td><code>128.0 ms</code></td><td><code>[32.0, 256.0] ms</code></td><td><strong>Adv:</strong> PBFDAF partition count <code>12–96</code> covering room decay length.</td></tr>
+              <tr><td><code>delayMode</code> / <code>manualDelayMs</code></td><td><code>"auto"</code> / <code>0.0 ms</code></td><td><code>auto|manual</code> / <code>[0, 250]</code></td><td><strong>Adv:</strong> Switches between automatic GCC-PHAT lock and fixed manual offset.</td></tr>
+              <tr><td><code>stepSize</code></td><td><code>0.45</code></td><td><code>[0.05, 0.85]</code></td><td><strong>Adv:</strong> PBFDAF normalized adaptation rate $\mu$.</td></tr>
+              <tr><td><code>dtdSensitivity</code></td><td><code>0.55</code></td><td><code>[0.10, 0.90]</code></td><td><strong>Adv:</strong> Controls how aggressively Double-Talk Detector freezes adaptation during voice.</td></tr>
+              <tr><td><code>resDepthDb</code> / <code>gainFloorDb</code></td><td><code>18 dB</code> / <code>-24 dBFS</code></td><td><code>[0, 36] dB</code> / <code>[-60, -6]</code></td><td><strong>Adv:</strong> Residual nonlinear echo suppression depth and natural floor clamp.</td></tr>
+              <tr><td><code>roomRt60Ms</code> / <code>earlyReflectMs</code></td><td><code>450 ms</code> / <code>32 ms</code></td><td><code>[150, 1200]</code> / <code>[20, 60]</code></td><td><strong>Adv:</strong> Tunes RT60 exponential tail decay and direct-speech protection window.</td></tr>
+              <tr><td><code>divergenceGuard</code></td><td><code>True</code></td><td><code>bool</code></td><td><strong>Adv:</strong> Instant fallback + reset if echo error exceeds <code>1.5×</code> input energy.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M09-AEC-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">PBFDAF Over Naive NLMS + Shared-STFT Over WPE</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Why Partitioned Frequency-Domain (MDF)</h3>
+            <p style="margin:0;">Cancelling speaker echo in an untreated bedroom requires a <code>128–200 ms</code> tail (<code>6,144–9,600</code> taps @ 48 kHz). Time-domain NLMS would exceed our <code>2.67 ms</code> CPU budget and suffer slow colored-noise convergence. MDF whitens bins cleanly in ~0.35 ms/block.</p>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3>Shared STFT Combines RES + Room Dereverb</h3>
+            <p style="margin:0;">Residual echo suppression already runs a 512/128 Hann STFT pass on <code>e[n]</code>. Computing RT60 late-reverb PSD suppression inside the exact same FFT/IFFT pair adds &lt; 50 µs and introduces zero second window latency.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M09-AEC-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_aec.py</span><span class="status-pill review">Planned Verification</span></div><h1 class="view-title">AEC &amp; Room Dereverb Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Synthetic Acoustic Echo Convergence (ERLE):</strong> Convolving far-end speech/noise through a <code>110 ms</code> delayed sparse RIR converges within <code>&lt; 2.0 s</code> to <code>ERLE &gt;= 20 dB</code> with auto-detected delay within <code>±2 ms</code>.</li>
+            <li><strong>Double-Talk Voice Preservation:</strong> Summing strong near-end vocal tone alongside far-end echo preserves near-end SNR within <code>±1.5 dB</code> and triggers <code>dtd_active=True</code> without erasing weights.</li>
+            <li><strong>Room Dereverberation Reduction:</strong> With speaker loop OFF and <code>dereverbEnabled=True</code>, synthetic 500 ms exponential room tail achieves measurable late-tail suppression (<code>dereverb_reduction_db &gt; 4 dB</code>) with zero clipping.</li>
+            <li><strong>Divergence Guard &amp; Performance:</strong> Step-noise feedback surge triggers safe recovery cleanly; 128-sample block runs well under <code>0.8 ms</code> average (&lt;30% of 2.67 ms budget) with zero <code>NaN</code>/<code>Inf</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 5: 9-003 — UI POPUPS, API, TEST BURST & PERSISTENCE        -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m09-ui-api" data-code="9-003" data-label="UI, API &amp; Test Burst" data-icon="sliders" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M09-UI-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Task 9-003 · Full End-to-End Integration</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Optional AEC Card, Live Telemetry, Built-In Echo Burst &amp; Segmented Preview</h1>
+          <p class="view-lead">
+            Wires <code>EchoCancellationNode</code> into the canvas <code>+ Add Filter</code> menu (with automatic insertion/removal bridging), Basic/Advanced popups, real-time diagnostic telemetry + <strong>Play Speaker Echo Test Burst</strong> button, upgraded I/O Clip/Cap meters, and instant live preview on all segmented toggle buttons.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Canvas Node</div><div class="kpi-val" style="font-size:18px;">#node-aec</div><div class="kpi-sub">Optional via + Add Filter</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Basic Mode Hero</div><div class="kpi-val" style="color:var(--cyan);">Feedback Toggle</div><div class="kpi-sub">+ Device, Strength, Dereverb</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Built-In Test Tool</div><div class="kpi-val" style="color:var(--emerald);">Echo Test Burst</div><div class="kpi-sub">2.5s Speaker Sweep + Noise</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Canvas, Popups &amp; Interactive Diagnostics</h3>
+              <ul class="airy-list">
+                <li><strong>Smart Auto-Splice:</strong> Adding <code>aec</code> inserts it directly after <code>Mic Input</code>; removing it cleanly reconnects the downstream chain.</li>
+                <li><strong>Live AEC Telemetry Panel:</strong> Displays <code>Loopback Level dBFS</code>, <code>Auto Delay ms + Lock</code>, <code>ERLE (+dB)</code>, <code>Double-Talk LED</code>, and <code>Dereverb (-dB)</code> inside the popup.</li>
+                <li><strong>Play Echo Test Burst:</strong> Fires a 2.5 s speech-band test burst through speakers to confirm WASAPI Loopback lock, ERLE, and <code>⏺ Rec Solo A/B</code> in one click.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>I/O Telemetry Upgrades &amp; Preview Consistency</h3>
+              <ul class="airy-list">
+                <li><strong>Input / Output Meters:</strong> Live Peak/RMS dBFS meter bar + Clip/Cap status pill (<code>SAFE</code>, <code>CAP ENGAGED</code>, <code>CLIPPING</code>) + Advanced <code>gainSmoothMs</code> slider.</li>
+                <li><strong>Immediate Segmented Toggle Preview:</strong> Fixes <code>dcBlock</code>, <code>phaseInvert</code>, <code>cancelSpeakerLoop</code>, <code>dereverbEnabled</code>, <code>delayMode</code>, etc., to trigger live <code>"preview": true</code> immediately on click (and Cancel still rolls back cleanly!).</li>
+                <li><strong><code>GET /api/devices</code> &amp; <code>POST /api/audio/loopback</code>:</strong> Lists Windows speaker playback endpoints and switches loopback target live without restarting mic capture.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M09-UI-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · API Controllers, Schema, UI Bridge &amp; Test Burst</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">End-to-End UI, REST API &amp; Persistence Wiring</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "dev_ctrl",
+                "name": "DeviceController & EngineController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "Exposes speaker playback_outputs in GET /api/devices and live speaker loopback switching via POST /api/audio/loopback.",
+                "rustEquivalent": "mod api::devices",
+                "x": 20, "y": 20,
+                "methods": [
+                  "+ list_devices(params: dict, body: dict) -> ServiceResult[dict]",
+                  "+ set_loopback(params: dict, body: dict) -> ServiceResult[dict]"
+                ]
+              },
+              {
+                "id": "graph_ctrl",
+                "name": "GraphController & RecordingController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "Validates and applies live preview + commit updates to input/aec/output and enriches A/B manifests with ERLE/loopback info.",
+                "rustEquivalent": "mod api::graph",
+                "x": 400, "y": 20,
+                "methods": [
+                  "+ update_node(params: dict, body: dict) -> ServiceResult[dict]",
+                  "+ start_recording(params: dict, body: dict) -> ServiceResult[dict]",
+                  "+ stop_recording(params: dict, body: dict) -> ServiceResult[dict]"
+                ]
+              },
+              {
+                "id": "schema_cfg",
+                "name": "DefaultSettingsFactory & SettingsSchema",
+                "stereotype": "dto",
+                "module": "src/config/schema.py",
+                "srp": "Stores optional 'aec' default params and canvas coordinates (node-aec) while keeping 8-node default active list intact.",
+                "rustEquivalent": "struct UserSettingsDocument",
+                "x": 780, "y": 20,
+                "attributes": [
+                  "DEFAULT_NODE_PARAMS['aec']",
+                  "DEFAULT_NODE_POSITIONS['node-aec'] = (280, 210)",
+                  "DEFAULT_ACTIVE_NODE_IDS (unchanged 8)"
+                ],
+                "methods": [
+                  "+ create_default_nodes() -> dict[str, NodeSettingsModel]",
+                  "+ from_dict(raw: dict, strict: bool) -> ServiceResult[UserSettingsDocument]"
+                ]
+              },
+              {
+                "id": "state_store",
+                "name": "PipelineStateStoreService & Hydrator",
+                "stereotype": "service",
+                "module": "src/config/state_store.py",
+                "srp": "Hydrates input/aec/output parameters and activates LoopbackReferenceService when 'aec' is active with speaker cancellation on.",
+                "rustEquivalent": "struct PipelineStateStore",
+                "x": 20, "y": 300,
+                "methods": [
+                  "+ hydrate_runtime(doc: UserSettingsDocument, preserve_monitor: bool) -> ServiceResult[dict]",
+                  "+ update_node_settings(node_id: str, enabled: bool, mode: NodeConfigMode, params: dict) -> ServiceResult[bool]"
+                ]
+              },
+              {
+                "id": "env_catalog",
+                "name": "DefaultPipelineCatalog & EnvPolicy",
+                "stereotype": "service",
+                "module": "main.py",
+                "srp": "Registers EchoCancellationNode('aec') as IMPLEMENTED optional node so it is selectable in + Add Filter even under --test-env.",
+                "rustEquivalent": "struct DefaultPipelineCatalog",
+                "x": 400, "y": 300,
+                "methods": [
+                  "+ create_node_for_id(node_id: str, name: str, sr: int) -> AudioNode",
+                  "+ build_graph(env_mode: RuntimeEnvironmentMode, policy: RuntimeEnvironmentPolicy) -> AudioGraphService"
+                ]
+              },
+              {
+                "id": "telemetry_svc",
+                "name": "TelemetryCollectorService",
+                "stereotype": "service",
+                "module": "src/visualizer/telemetry.py",
+                "srp": "Publishes live node_metrics for input, aec (loopback_dbfs, delay_ms, erle_db, dtd_active), and output (clipped_samples, cap_engaged).",
+                "rustEquivalent": "struct TelemetryCollector",
+                "x": 780, "y": 300,
+                "methods": [
+                  "+ collect_cycle(executed_nodes: tuple, audition_nodes: tuple, dsp_us: float) -> bool",
+                  "+ get_snapshot_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "ui_bridge",
+                "name": "Phase2WorkstationBridge & Popup UI",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "Renders #node-aec card & modal, populates speaker dropdown, updates live AEC/IO meters, and triggers immediate toggle previews.",
+                "rustEquivalent": "mod ui::bridge",
+                "x": 20, "y": 580,
+                "methods": [
+                  "+ addNode(type: str) -> bool",
+                  "+ removeNode(type: str) -> bool",
+                  "+ _updatePopupNodeTelemetry(snapshot: object) -> bool",
+                  "+ scheduleNodePreview(node_id: str, state: object) -> bool"
+                ]
+              },
+              {
+                "id": "test_burst",
+                "name": "AecEchoTestBurstPlayer (WebAudio)",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "Plays a 2.5s vocal-band chirp + pink noise burst to OS speakers so user can test WASAPI loopback, delay lock & ERLE immediately.",
+                "rustEquivalent": "mod ui::test_burst",
+                "x": 400, "y": 580,
+                "methods": [
+                  "+ playEchoTestBurst() -> Promise[bool]",
+                  "+ stopEchoTestBurst() -> bool",
+                  "+ isPlaying() -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "ui_bridge", "to": "dev_ctrl", "type": "flows", "label": "GET devices / POST loopback" },
+              { "from": "ui_bridge", "to": "graph_ctrl", "type": "flows", "label": "PUT node / Rec Solo" },
+              { "from": "ui_bridge", "to": "telemetry_svc", "type": "flows", "label": "polls node_metrics" },
+              { "from": "ui_bridge", "to": "test_burst", "type": "composes", "label": "Play Burst btn" },
+              { "from": "state_store", "to": "schema_cfg", "type": "uses", "label": "loads defaults" },
+              { "from": "graph_ctrl", "to": "state_store", "type": "uses", "label": "persists" },
+              { "from": "env_catalog", "to": "state_store", "type": "uses", "label": "hydrates" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M09-UI-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">UX &amp; Wiring Behavior</span></div><h1 class="view-title">Auto-Splice Wiring, Segmented Toggle Live Preview &amp; Echo Burst Flow</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Optional Node Splice (`addNode('aec')` / `removeNode('aec')`) &amp; Loopback Sync</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">FUNCTION addNode('aec'):
+    IF node 'aec' locked in test env: SHOW error toast; RETURN False
+    Mark 'aec' active &amp; visible; include its .node-monitor-btn
+    Find current outgoing edge from 'node-input' (e.g. node-input -&gt; target)
+    Replace 'node-input -&gt; target' with ('node-input -&gt; node-aec') AND ('node-aec -&gt; target')
+    Redraw wires, refresh monitor indicators, and sync graph edges + activate speaker loopback
+
+FUNCTION removeNode('aec'):
+    Find incoming edge (src -&gt; node-aec) and outgoing edge (node-aec -&gt; dst)
+    Remove 'node-aec' edges; IF src and dst still active: bridge (src -&gt; dst)
+    Hide #node-aec, redraw wires, update monitors, sync graph edges &amp; pause loopback
+
+FUNCTION setSegmentedToggleAndPreview(field, value):
+    tempState[field] = value
+    Re-render current Basic/Advanced popup controls
+    IF window.phase2Bridge: CALL window.phase2Bridge.scheduleNodePreview(currentNodeType, tempState)</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M09-UI-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">API Endpoints &amp; Manifest Fields</span></div><h1 class="view-title">HTTP Control Plane &amp; Settings Schema Additions</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Endpoint / Schema Field</th><th>Payload / Type</th><th>Contract</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /api/devices</code></td><td><code>{ inputs, outputs, playback_outputs }</code></td><td><code>playback_outputs</code> lists active Windows render devices from <code>WasapiLoopbackEnumerator</code>.</td></tr>
+              <tr><td><code>POST /api/audio/loopback</code></td><td><code>{ "device_id": "default"|str, "enabled": bool }</code></td><td>Hot-switches speaker loopback stream without stopping mic stream.</td></tr>
+              <tr><td><code>RecordingManifest</code> (optional)</td><td><code>aec_avg_erle_db, loopback_device_name</code></td><td>Populated when <code>aec</code> was active during an A/B recording; backwards-compatible defaults.</td></tr>
+              <tr><td>Drop-Up Item <code>aec</code></td><td><code>Echo Cancellation</code> (Unlocked when M09 ships)</td><td>Listed in <code>+ Add Filter</code> menu alongside <code>ANC</code>, unlocked in <code>--test-env</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M09-UI-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">UX &amp; Safety Rationales</span></div><h1 class="view-title">Optional Placement + One-Click Speaker Loopback Validation</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>Auto-Splice Preserves Clean 2-Node Baseline</h3>
+            <p style="margin:0;">Users testing pure Mic In → Virtual Out or using headphones don't get cluttered by AEC by default; users on desktop speakers click <code>+ Add Filter → Echo Cancellation</code> and it wires straight behind <code>Mic Input</code> in one click.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Feedback-Safe Speaker Test Burst</h3>
+            <p style="margin:0;">Clicking <strong>Play Speaker Echo Test Burst</strong> temporarily warns/mutes browser headphone monitor while emitting the test burst ONLY to the user's speakers so WASAPI loopback captures clean acoustic bleed into the mic — letting ERLE and Solo A/B recording be tested safely without howling.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M09-UI-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_api/test_m09_io_and_aec_api.py + Manual TC 12–13</span><span class="status-pill review">Planned End-to-End Tests</span></div><h1 class="view-title">Task 9-003 API, UI &amp; Manual Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>API Integration Tests:</strong> Verify <code>GET /api/devices</code> includes <code>playback_outputs</code>, <code>POST /api/audio/loopback</code> switches mock loopback endpoint, <code>--test-env</code> unlocks <code>input</code>, <code>output</code>, and optional <code>aec</code> while keeping unimplemented M10–M16 nodes locked, and settings persist across reload.</li>
+            <li><strong>UI Binding Assertions:</strong> Verify <code>index.html</code> has <code>#node-aec</code> with <code>#mon-btn-aec</code>, <code>mockup.js</code> defines <code>aec</code> popup controls (Basic + Advanced), <code>AecEchoTestBurstPlayer</code>, and segmented toggle buttons trigger <code>scheduleNodePreview()</code>.</li>
+            <li><strong>Manual Test Case 12 (M09 I/O):</strong> Test <code>--test-env</code> with 5 Hz DC block, gain smoothing, polarity invert, outputCap ceiling, and Clip/Cap LEDs.</li>
+            <li><strong>Manual Test Case 13 (Speaker AEC + Room Dereverb):</strong> Add Echo Cancellation from <code>+ Add Filter</code>, toggle <strong>Cancel Speakers Feedback Loop</strong>, play speaker music or Test Echo Burst, confirm Auto Delay locks and <code>⏺ Rec Solo A/B</code> attenuates speaker bleed cleanly in <code>/review.html</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[M09-PRIM-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>
