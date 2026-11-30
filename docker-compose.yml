@@ -1,0 +1,64 @@
+# Usage:
+#   docker compose up --build app          # run the app (headless, HTTP API + web GUI on :8765)
+#   docker compose run --rm tests           # run the full pytest suite
+#   docker compose run --rm tests pytest tests/test_dsp -k gate   # custom pytest invocation
+#   docker compose up --build app-test-env  # app in implemented-only test environment (:8766)
+#
+# Note: Docker containers (esp. on Windows/macOS) have no access to host audio hardware, so the
+# containerised app exposes the control API / web GUI but device discovery will be empty.
+
+services:
+  tests:
+    build:
+      context: .
+      target: test
+    image: resonant-audio:test
+    profiles: ["test"]
+    environment:
+      PYTHONPATH: /app
+    # Mount sources so edits on the host are picked up without rebuilding.
+    volumes:
+      - ./src:/app/src
+      - ./tests:/app/tests
+      - ./design:/app/design
+      - ./main.py:/app/main.py:ro
+      - ./pyproject.toml:/app/pyproject.toml:ro
+    command: ["python", "-m", "pytest"]
+
+  app:
+    build:
+      context: .
+      target: runtime
+    image: resonant-audio:latest
+    restart: unless-stopped
+    ports:
+      - "${RESONANT_HTTP_PORT:-8765}:8765"
+    volumes:
+      - resonant-config:/data/config
+      - resonant-recordings:/data/recordings
+
+  # Same runtime image, launched with --test-env (locks unimplemented DSP stubs, isolated settings).
+  app-test-env:
+    build:
+      context: .
+      target: runtime
+    image: resonant-audio:latest
+    profiles: ["test"]
+    ports:
+      - "${RESONANT_TEST_ENV_HTTP_PORT:-8766}:8766"
+    volumes:
+      - resonant-config-test:/data/config
+    command:
+      - "--headless"
+      - "--test-env"
+      - "--http"
+      - "8766"
+      - "--http-host"
+      - "0.0.0.0"
+      - "--config-dir"
+      - "/data/config"
+
+volumes:
+  resonant-config:
+  resonant-recordings:
+  resonant-config-test:
