@@ -33,7 +33,8 @@ from src.dsp.base import (
     StatusCode,
     TelemetryKeys,
 )
-from src.dsp.graph import AudioGraphService, GraphEdge, GraphJsonKeys
+from src.dsp.graph import AudioGraphService, GraphConstants, GraphEdge, GraphJsonKeys
+from src.dsp.io_nodes import IoNodeParamKeys
 from src.dsp.pipeline import AuditionConstants, AuditionSelection, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 
@@ -399,6 +400,12 @@ class EngineControlController(BaseApiController):
             )
             if store_res.is_err():
                 return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
+
+        if dev_name is not None:
+            in_res = self._pipeline.get_graph().get_node(GraphConstants.INPUT_NODE_ID)
+            in_node = in_res.get_data()
+            if in_res.is_ok() and in_node is not None:
+                in_node.set_parameter(IoNodeParamKeys.DEV, dev_name)
 
         if target_mode is not None:
             for node in self._pipeline.get_graph().get_all_nodes():
@@ -865,11 +872,34 @@ class RecordingController(BaseApiController):
         engine: AudioEngineService,
         pipeline: AudioPipelineService,
         browser_stream: BrowserAudioStreamService,
+        discovery: DeviceDiscoveryService | None = None,
     ) -> None:
         self._recorder: DualTrackRecorderService = recorder
         self._engine: AudioEngineService = engine
         self._pipeline: AudioPipelineService = pipeline
         self._browser_stream: BrowserAudioStreamService = browser_stream
+        self._discovery: DeviceDiscoveryService | None = discovery
+
+    def _resolve_active_input_device(self) -> tuple[str, int | None]:
+        """Resolve the actual active hardware microphone name and index for manifest metadata."""
+        dev_idx = self._engine.get_config().get_input_device_index()
+        if self._discovery is not None:
+            if not self._discovery.get_cached_devices():
+                self._discovery.scan_devices(force_refresh=False)
+            if dev_idx is not None:
+                found = self._discovery.find_device_by_index(dev_idx).get_data()
+                if found is not None:
+                    return (found.get_name(), found.get_index())
+            def_in = self._discovery.get_default_input().get_data()
+            if def_in is not None:
+                return (def_in.get_name(), def_in.get_index())
+        in_res = self._pipeline.get_graph().get_node(GraphConstants.INPUT_NODE_ID)
+        in_node = in_res.get_data()
+        if in_res.is_ok() and in_node is not None:
+            raw_dev = in_node.get_all_parameters().get(IoNodeParamKeys.DEV)
+            if isinstance(raw_dev, str) and raw_dev.strip():
+                return (raw_dev.strip(), dev_idx)
+        return ("", dev_idx)
 
     def register_routes(self, router: ApiRouter) -> bool:
         """Register recording lifecycle & catalog endpoints."""
@@ -910,12 +940,16 @@ class RecordingController(BaseApiController):
             if start_eng.is_err():
                 return ServiceResult.err(start_eng.get_message(), code=start_eng.get_code())
 
+        mic_name, mic_idx = self._resolve_active_input_device()
         params_snapshot: dict[str, object] = {}
         for node in self._pipeline.get_graph().get_all_nodes():
+            node_params = node.get_all_parameters()
+            if node.get_node_id() == GraphConstants.INPUT_NODE_ID and mic_name:
+                node_params[IoNodeParamKeys.DEV] = mic_name
             params_snapshot[node.get_node_id()] = {
                 SettingsJsonKeys.ENABLED: node.is_enabled(),
                 SettingsJsonKeys.MODE: node.get_config_mode().value,
-                SettingsJsonKeys.PARAMS: node.get_all_parameters(),
+                SettingsJsonKeys.PARAMS: node_params,
             }
         if isinstance(payload.get(ApiResponseKeys.NOTE), str):
             params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
@@ -925,6 +959,8 @@ class RecordingController(BaseApiController):
         res = self._recorder.start_recording(
             audition=audition,
             node_params_snapshot=params_snapshot,
+            input_device_name=mic_name,
+            input_device_index=mic_idx,
         )
         rec_id = res.get_data()
         if res.is_err() or rec_id is None:

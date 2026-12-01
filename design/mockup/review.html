@@ -458,7 +458,7 @@
     /* Quantitative KPI Delta Row */
     .kpi-row {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(6, 1fr);
       gap: 12px;
     }
     .kpi-card {
@@ -559,7 +559,7 @@
         <span><span class="kbd">Tab</span> Toggle A/B</span>
         <span><span class="kbd">L</span> Loop</span>
       </div>
-      <a class="nav-btn" href="/">← Back to Pipeline</a>
+      <a class="nav-btn" href="index.html">← Back to Pipeline</a>
     </div>
   </header>
 
@@ -580,7 +580,7 @@
           <b>⏺ Rec A/B</b>. Live browser monitoring automatically mutes while both the
           <b>Raw Microphone Input</b> and your <b>Selected Monitor Output</b> are recorded sample-aligned for side-by-side comparison here.
         </p>
-        <a class="nav-btn" href="/" style="display:inline-block;">Open ResonantAudio Pipeline →</a>
+        <a class="nav-btn" href="index.html" style="display:inline-block;">Open ResonantAudio Pipeline →</a>
       </div>
 
       <div id="review-content" style="display:none; flex-direction:column; gap:18px;">
@@ -642,6 +642,10 @@
         </section>
 
         <section class="kpi-row">
+          <div class="kpi-card">
+            <div class="kpi-label">Microphone</div>
+            <div class="kpi-val" id="kpi-mic" style="font-size:13px; color:#38bdf8;">—</div>
+          </div>
           <div class="kpi-card">
             <div class="kpi-label">Audition Target</div>
             <div class="kpi-val" id="kpi-audition" style="font-size:13.5px; color:#2dce89;">—</div>

@@ -21,6 +21,7 @@ from src.config.storage import ISettingsRepository, SettingsLoadOutcome, Storage
 from src.dsp.aec import AecConstants, AecParamKeys, EchoCancellationNode
 from src.dsp.base import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp.graph import AudioGraphService, GraphConstants, GraphEdge
+from src.dsp.io_nodes import IoNodeParamKeys
 from src.dsp.pipeline import AuditionMode, AuditionSelection, AudioPipelineService
 
 
@@ -678,6 +679,12 @@ class SettingsRuntimeHydrator:
         dev_idx, in_rate, dev_warning = self._resolve_saved_input_device(global_cfg)
         if dev_warning is not None:
             warnings.append(dev_warning)
+
+        if dev_idx is not None:
+            resolved_dev = self._discovery.find_device_by_index(dev_idx).get_data()
+            in_node = self._graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
+            if resolved_dev is not None and in_node is not None:
+                in_node.set_parameter(IoNodeParamKeys.DEV, resolved_dev.get_name())
 
         cur_engine_cfg = self._engine.get_config()
         target_monitor = cur_engine_cfg.is_monitor_enabled() if preserve_monitor else False
