@@ -304,3 +304,104 @@ class TestEchoCancellationNode:
         out_rms = float(np.sqrt(np.mean(np.square(np.concatenate(resume_out)))))
         resumed_erle = 20.0 * math.log10(in_rms / max(out_rms, 1e-9))
         assert resumed_erle >= 12.0
+
+    def test_closed_loop_speaker_feedback_with_positive_trim_and_gate_silences(self) -> None:
+        """Closed-loop monitor feedback with +5 dB mic trim must be killed by Gate + AEC."""
+        from pathlib import Path
+        import wave
+        from src.dsp.gate import NoiseGateNode
+        from src.dsp.io_nodes import MicInputNode, VirtualOutputNode
+
+        sr = 48000
+        sample_path = Path("tests/samples/real_vocal_raw_48k.wav")
+        if sample_path.exists():
+            with wave.open(str(sample_path), "rb") as wf:
+                raw = (
+                    np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32)
+                    / 32768.0
+                )
+            speech = raw[int(0.5 * sr) : int(3.0 * sr)]
+        else:
+            speech = self._make_far_end_signal(int(2.5 * sr), seed=77)
+        burst = np.concatenate([speech, np.zeros(int(3.0 * sr), dtype=np.float32)])
+
+        # Acoustic RIR (10 ms air delay + 300 ms room decay) with spk_gain=0.85 -> eff_loop=1.51 (+3.6 dB)
+        rir_len = int(0.08 * sr)
+        rir = np.zeros(rir_len, dtype=np.float32)
+        d_air = int(0.010 * sr)
+        rng = np.random.default_rng(42)
+        t_dec = np.arange(rir_len - d_air, dtype=np.float32) / float(sr)
+        rir[d_air] = 1.0
+        rir[d_air + 1 :] = (
+            rng.standard_normal(rir_len - d_air - 1).astype(np.float32)
+            * 0.18
+            * np.exp(-6.9078 * t_dec[1:] / 0.30).astype(np.float32)
+        )
+        rir *= 0.85 / (float(np.sqrt(np.sum(rir ** 2))) + 1e-12)
+
+        inp = MicInputNode(sample_rate=sr)
+        inp.set_parameter("trim", 5.0)
+        gate = NoiseGateNode(sample_rate=sr)
+        gate.set_parameter("thresh", -40.0)
+        gate.set_parameter("closeThresh", -48.0)
+        aec = EchoCancellationNode(sample_rate=sr)
+        aec.set_parameter("aecStrength", 75.0)
+        aec.set_parameter("dereverbEnabled", False)
+        outn = VirtualOutputNode(sample_rate=sr)
+        outn.set_parameter("outputCap", 0.0)
+
+        mon_delay = int(0.085 * sr)
+        blk = 256
+        n_blocks = len(burst) // blk
+        out_sig = np.zeros(n_blocks * blk, dtype=np.float32)
+        spk_hist = np.zeros(n_blocks * blk + mon_delay + rir_len + 1024, dtype=np.float32)
+
+        for b_idx in range(n_blocks):
+            s0, s1 = b_idx * blk, (b_idx + 1) * blk
+            mic = burst[s0:s1].copy()
+            start_i = max(0, s0 - rir_len + 1)
+            seg = spk_hist[start_i:s1]
+            if seg.size > 0 and np.any(seg):
+                conv = np.convolve(seg, rir, mode="full")
+                off = s0 - start_i
+                mic = np.clip(mic + conv[off : off + blk].astype(np.float32), -1.0, 1.0)
+            ref = spk_hist[s0:s1]
+            has_ref = float(np.max(np.abs(ref))) > 1e-4
+
+            x = inp.process(mic)
+            x = gate.process(x)
+            aec.set_reference_buffer(ref, has_ref)
+            x = aec.process(x)
+            y = outn.process(x)
+            out_sig[s0:s1] = y
+            spk_hist[s0 + mon_delay : s1 + mon_delay] = y
+
+        assert np.all(np.isfinite(out_sig))
+        # By 1.5s-3.0s after speech ends, feedback loop must be completely eliminated (< -60 dBFS)
+        tail = out_sig[int(4.0 * sr) : int(5.5 * sr)]
+        tail_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(np.square(tail)))) + 1e-12)
+        assert tail_rms_db < -60.0, f"Closed-loop feedback failed to die out: {tail_rms_db:.1f} dBFS"
+
+    def test_double_talk_detector_tracks_high_gain_echo_without_false_freeze(self) -> None:
+        """Correlated echo with > 1.0 power gain must not freeze DTD, while near-end voice still triggers."""
+        from src.dsp.aec import DoubleTalkDetector
+
+        dtd = DoubleTalkDetector(sensitivity=0.70)
+        rng = np.random.default_rng(101)
+        ref = (0.15 * rng.standard_normal(128)).astype(np.float32)
+        # Simulated +6 dB acoustic+trim echo path (2.0x amplitude = 4.0x power!)
+        echo = (2.0 * ref).astype(np.float32)
+
+        for _ in range(30):
+            alpha = dtd.evaluate(mic_blk=echo, ref_blk=ref, echo_est_blk=echo, has_ref=True, erle_db=10.0)
+            assert alpha == 1.0
+            assert dtd.is_double_talk() is False
+
+        assert dtd.get_path_gain_estimate() > 1.5
+
+        # Now add strong uncorrelated near-end voice -> DTD must trigger immediately
+        near_voice = (0.8 * rng.standard_normal(128)).astype(np.float32)
+        mixed = (echo + near_voice).astype(np.float32)
+        alpha_dt = dtd.evaluate(mic_blk=mixed, ref_blk=ref, echo_est_blk=echo, has_ref=True, erle_db=10.0)
+        assert alpha_dt == 0.0
+        assert dtd.is_double_talk() is True

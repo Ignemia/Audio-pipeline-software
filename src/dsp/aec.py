@@ -118,6 +118,10 @@ class AecConstants:
     DTD_STAGE2_MIN_ERLE_DB: float = 4.0
     DTD_GEIGEL_BASE: float = 2.6
     DTD_GEIGEL_SLOPE: float = 1.2
+    DTD_COLD_START_GAIN_CAP: float = 16.0
+    DTD_MAX_PATH_GAIN: float = 25.0
+    DTD_PATH_GAIN_UP_SMOOTH: float = 0.55
+    DTD_PATH_GAIN_DOWN_SMOOTH: float = 0.94
     DTD_CORR_BASE: float = 0.25
     DTD_CORR_SLOPE: float = 0.40
     DTD_EXCESS_BASE: float = 2.2
@@ -398,6 +402,7 @@ class DoubleTalkDetector:
         self._mic_energy_smooth: float = AecConstants.ZERO_FLOAT
         self._echo_energy_smooth: float = AecConstants.ZERO_FLOAT
         self._corr_smooth: float = AecConstants.UNITY
+        self._path_gain_est: float = AecConstants.UNITY
         self._hold_blocks: int = 0
         self._is_dtd: bool = False
         self._alpha_dtd: float = AecConstants.DTD_MAX_ALPHA
@@ -414,13 +419,18 @@ class DoubleTalkDetector:
         """Return True when near-end vocal talk was detected over speaker echo."""
         return self._is_dtd
 
+    def get_path_gain_estimate(self) -> float:
+        """Return tracked acoustic + input-trim echo-path power gain (>= 1.0)."""
+        return self._path_gain_est
+
     def reset(self) -> bool:
-        """Reset energy trackers and hold counter."""
+        """Reset energy trackers, adaptive path gain, and hold counter."""
         self._ref_tail_window.fill(AecConstants.ZERO_FLOAT)
         self._tail_head = 0
         self._mic_energy_smooth = AecConstants.ZERO_FLOAT
         self._echo_energy_smooth = AecConstants.ZERO_FLOAT
         self._corr_smooth = AecConstants.UNITY
+        self._path_gain_est = AecConstants.UNITY
         self._hold_blocks = 0
         self._is_dtd = False
         self._alpha_dtd = AecConstants.DTD_MAX_ALPHA
@@ -434,8 +444,7 @@ class DoubleTalkDetector:
         has_ref: bool,
         erle_db: float = AecConstants.ZERO_FLOAT,
     ) -> float:
-        """Compute adaptation scaling alpha_dtd in [0.0, 1.0]."""
-        _ = erle_db
+        """Compute adaptation scaling alpha_dtd in [0.0, 1.0] with gain-invariant echo tracking."""
         n_spl = float(max(1, int(mic_blk.shape[0])))
         e_mic = float(np.mean(np.square(mic_blk, dtype=np.float32)))
         e_ref = float(np.mean(np.square(ref_blk, dtype=np.float32)))
@@ -455,16 +464,19 @@ class DoubleTalkDetector:
             self._alpha_dtd = AecConstants.DTD_MIN_ALPHA
             return self._alpha_dtd
 
-        # Stage 1: Geigel excess ratio over full 256 ms speaker delay tail
+        # Stage 1: Gain-adaptive Geigel excess ratio over full 256 ms speaker delay tail.
+        # Only during true cold-start (before foreground has any learned echo energy) allow
+        # generous acoustic+trim gain headroom so +5..+10 dB mic trim never freezes shadow AEC.
+        _ = erle_db
         geigel_gain_cap = AecConstants.DTD_GEIGEL_BASE - AecConstants.DTD_GEIGEL_SLOPE * self._sensitivity
-        dtd_trigger = e_mic > geigel_gain_cap * max_ref_tail
+        has_learned_echo = self._echo_energy_smooth > AecConstants.DTD_MIN_ECHO_ENERGY
+        effective_geigel_cap = geigel_gain_cap * self._path_gain_est
+        if not has_learned_echo:
+            effective_geigel_cap = max(effective_geigel_cap, AecConstants.DTD_COLD_START_GAIN_CAP)
+        dtd_trigger = e_mic > effective_geigel_cap * max_ref_tail
 
-        # Stage 2: Smoothed echo coherence + excess protection (dual-filter handles cold-start safely)
-        if (
-            erle_db >= AecConstants.DTD_STAGE2_MIN_ERLE_DB
-            and e_mic > AecConstants.DTD_MIN_MIC_ENERGY
-            and self._echo_energy_smooth > AecConstants.DTD_MIN_ECHO_ENERGY
-        ):
+        # Stage 2: Gain-invariant echo coherence + adaptive acoustic path gain tracking
+        if has_learned_echo and e_mic > AecConstants.DTD_MIN_MIC_ENERGY:
             denom = math.sqrt(e_mic * max(e_echo, DspPrimitiveConstants.EPSILON)) + DspPrimitiveConstants.EPSILON
             inst_corr = abs(float(np.dot(mic_blk, echo_est_blk))) / (denom * n_spl)
             c_smooth = AecConstants.DTD_CORR_SMOOTH
@@ -473,7 +485,28 @@ class DoubleTalkDetector:
             )
             min_corr = AecConstants.DTD_CORR_BASE + AecConstants.DTD_CORR_SLOPE * self._sensitivity
             excess_ratio = AecConstants.DTD_EXCESS_BASE - self._sensitivity
-            if (
+            echo_dominated = (
+                inst_corr >= min_corr
+                and self._mic_energy_smooth <= excess_ratio * self._echo_energy_smooth
+            )
+            if echo_dominated:
+                inst_path_gain = self._echo_energy_smooth / max(
+                    max_ref_tail,
+                    AecConstants.DTD_MIN_REF_ENERGY,
+                )
+                clamped_gain = max(
+                    AecConstants.UNITY,
+                    min(AecConstants.DTD_MAX_PATH_GAIN, inst_path_gain),
+                )
+                p_s = (
+                    AecConstants.DTD_PATH_GAIN_UP_SMOOTH
+                    if clamped_gain > self._path_gain_est
+                    else AecConstants.DTD_PATH_GAIN_DOWN_SMOOTH
+                )
+                self._path_gain_est = p_s * self._path_gain_est + (AecConstants.UNITY - p_s) * clamped_gain
+                # Correlated echo explains mic energy -> do not let raw Geigel cap freeze adaptation
+                dtd_trigger = False
+            elif (
                 not dtd_trigger
                 and self._mic_energy_smooth > excess_ratio * self._echo_energy_smooth
                 and self._corr_smooth < min_corr
@@ -591,6 +624,8 @@ class PbfdafEchoCanceller:
         divergence_guard: bool,
         err_out: np.ndarray,
         echo_out: np.ndarray,
+        dtd: DoubleTalkDetector | None = None,
+        has_ref: bool = True,
     ) -> float:
         """Process one exact 128-sample frame through dual-filter shadow/foreground MDF AEC."""
         blk = AecConstants.PBFDAF_BLOCK_SIZE
@@ -613,6 +648,16 @@ class PbfdafEchoCanceller:
         echo_bg_spec = np.sum(self._w_shadow * x_ordered, axis=0)
         echo_fg = np.fft.irfft(echo_fg_spec, n=n_fft)[blk:].astype(np.float32, copy=False)
         echo_bg = np.fft.irfft(echo_bg_spec, n=n_fft)[blk:].astype(np.float32, copy=False)
+
+        if dtd is not None:
+            # Evaluate DTD using sample-exact current-hop echo_fg (zero 128-sample lag bias)
+            alpha_dtd = dtd.evaluate(
+                mic_blk=mic_128[:blk],
+                ref_blk=ref_128[:blk],
+                echo_est_blk=echo_fg,
+                has_ref=has_ref,
+                erle_db=self._erle_db,
+            )
 
         err_fg = mic_128[:blk] - echo_fg
         err_bg = mic_128[:blk] - echo_bg
@@ -761,6 +806,8 @@ class PbfdafEchoCanceller:
         divergence_guard: bool,
         err_out: np.ndarray,
         echo_out: np.ndarray,
+        dtd: DoubleTalkDetector | None = None,
+        has_ref: bool = True,
     ) -> float:
         """Run PBFDAF across arbitrary multiples/sub-multiples of 128 samples cleanly."""
         n = int(mic_blk.shape[0])
@@ -774,6 +821,8 @@ class PbfdafEchoCanceller:
                 divergence_guard,
                 err_out,
                 echo_out,
+                dtd=dtd,
+                has_ref=has_ref,
             )
 
         offset = 0
@@ -787,6 +836,8 @@ class PbfdafEchoCanceller:
                 divergence_guard,
                 err_out[offset : offset + blk],
                 echo_out[offset : offset + blk],
+                dtd=dtd,
+                has_ref=has_ref,
             )
             offset += blk
         if offset < n:
@@ -1491,21 +1542,16 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode):
                 self._pbfdaf.reset()
                 self._dtd.reset()
                 echo_128.fill(AecConstants.ZERO_FLOAT)
-            alpha_dtd = self._dtd.evaluate(
-                mic_blk=mic_128,
-                ref_blk=aligned_128,
-                echo_est_blk=echo_128,
-                has_ref=self._ref_active,
-                erle_db=self._pbfdaf.get_erle_db(),
-            )
             erle_db = self._pbfdaf.process_block(
                 mic_blk=mic_128,
                 aligned_ref=aligned_128,
                 step_size=self._step_size,
-                alpha_dtd=alpha_dtd,
+                alpha_dtd=AecConstants.DTD_MAX_ALPHA,
                 divergence_guard=self._divergence_guard,
                 err_out=err_128,
                 echo_out=echo_128,
+                dtd=self._dtd,
+                has_ref=self._ref_active,
             )
         else:
             np.copyto(err_128, mic_128, casting="unsafe")
