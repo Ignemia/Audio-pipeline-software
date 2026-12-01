@@ -935,17 +935,17 @@ function updateDimensionDisplays(w, h) {
  * 1. Node Graph Topology, Free 2D Drag-and-Drop & Custom Rewiring
  * ========================================================================= */
 const defaultNodePositions = {
-  'node-input': { x: 50, y: 70 },
-  'node-aec': { x: 280, y: 210 },
-  'node-anc-input': { x: 50, y: 240 },
-  'node-anc-filter': { x: 280, y: 155 },
-  'node-gate': { x: 280, y: 70 },
-  'node-denoise': { x: 510, y: 70 },
-  'node-hpf': { x: 740, y: 70 },
-  'node-comp': { x: 50, y: 380 },
-  'node-eq': { x: 280, y: 380 },
-  'node-limiter': { x: 510, y: 380 },
-  'node-output': { x: 740, y: 380 }
+  'node-input': { x: 40, y: 70 },
+  'node-gate': { x: 260, y: 70 },
+  'node-aec': { x: 480, y: 70 },
+  'node-denoise': { x: 700, y: 70 },
+  'node-hpf': { x: 920, y: 70 },
+  'node-anc-input': { x: 40, y: 225 },
+  'node-anc-filter': { x: 260, y: 225 },
+  'node-comp': { x: 40, y: 380 },
+  'node-eq': { x: 260, y: 380 },
+  'node-limiter': { x: 480, y: 380 },
+  'node-output': { x: 700, y: 380 }
 };
 
 let nodePositions = {};
@@ -1032,6 +1032,7 @@ function initNodeDragging() {
 const activeNodes = new Set([
   'input',
   'gate',
+  'aec',
   'denoise',
   'hpf',
   'comp',
@@ -1053,12 +1054,13 @@ function updateContainerLayout() {
 
 let graphEdges = [
   { id: 'e1', fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' },
-  { id: 'e2', fromNode: 'node-gate', fromPin: 'pin-out', toNode: 'node-denoise', toPin: 'pin-in' },
-  { id: 'e3', fromNode: 'node-denoise', fromPin: 'pin-out', toNode: 'node-hpf', toPin: 'pin-in' },
-  { id: 'e4', fromNode: 'node-hpf', fromPin: 'pin-out', toNode: 'node-comp', toPin: 'pin-in' },
-  { id: 'e5', fromNode: 'node-comp', fromPin: 'pin-out', toNode: 'node-eq', toPin: 'pin-in' },
-  { id: 'e6', fromNode: 'node-eq', fromPin: 'pin-out', toNode: 'node-limiter', toPin: 'pin-in' },
-  { id: 'e7', fromNode: 'node-limiter', fromPin: 'pin-out', toNode: 'node-output', toPin: 'pin-in' }
+  { id: 'e2', fromNode: 'node-gate', fromPin: 'pin-out', toNode: 'node-aec', toPin: 'pin-in' },
+  { id: 'e3', fromNode: 'node-aec', fromPin: 'pin-out', toNode: 'node-denoise', toPin: 'pin-in' },
+  { id: 'e4', fromNode: 'node-denoise', fromPin: 'pin-out', toNode: 'node-hpf', toPin: 'pin-in' },
+  { id: 'e5', fromNode: 'node-hpf', fromPin: 'pin-out', toNode: 'node-comp', toPin: 'pin-in' },
+  { id: 'e6', fromNode: 'node-comp', fromPin: 'pin-out', toNode: 'node-eq', toPin: 'pin-in' },
+  { id: 'e7', fromNode: 'node-eq', fromPin: 'pin-out', toNode: 'node-limiter', toPin: 'pin-in' },
+  { id: 'e8', fromNode: 'node-limiter', fromPin: 'pin-out', toNode: 'node-output', toPin: 'pin-in' }
 ];
 
 function connectNodes(fromNode, fromPin, toNode, toPin) {
@@ -1117,42 +1119,43 @@ function autoArrangeNodes() {
 }
 
 function resetDefaultWiring() {
-  if (window.phase2Bridge && window.phase2Bridge.environment && window.phase2Bridge.environment.implemented_only) {
-    const chain = Phase2WorkstationBridge.ALL_CANVAS_NODES.filter(
-      (nid) => !window.phase2Bridge.isNodeLocked(nid) && isNodeActive(nid)
-    );
-    const rebuilt = [];
-    for (let i = 0; i < chain.length - 1; i++) {
-      rebuilt.push({
-        id: `e_env_${i + 1}`,
-        fromNode: window.phase2Bridge._toDomNodeId(chain[i]),
-        fromPin: 'pin-out',
-        toNode: window.phase2Bridge._toDomNodeId(chain[i + 1]),
-        toPin: 'pin-in'
-      });
-    }
-    graphEdges = rebuilt;
-    drawWires();
-    window.phase2Bridge.syncGraphEdges(graphEdges, null);
-    return;
+  const implOnly = Boolean(
+    window.phase2Bridge &&
+    window.phase2Bridge.environment &&
+    window.phase2Bridge.environment.implemented_only
+  );
+  const toDomId = (nid) => (
+    window.phase2Bridge
+      ? window.phase2Bridge._toDomNodeId(nid)
+      : (nid === 'anc_input' ? 'node-anc-input' : (nid === 'anc_filter' ? 'node-anc-filter' : `node-${nid}`))
+  );
+  const isAvailable = (nid) => isNodeActive(nid) && (!implOnly || !window.phase2Bridge.isNodeLocked(nid));
+
+  const chain = Phase2WorkstationBridge.CANONICAL_MAIN_CHAIN.filter(isAvailable);
+  const rebuilt = [];
+  for (let i = 0; i < chain.length - 1; i++) {
+    const cur = chain[i];
+    const nxt = chain[i + 1];
+    rebuilt.push({
+      id: `e_${i + 1}`,
+      fromNode: toDomId(cur),
+      fromPin: 'pin-out',
+      toNode: toDomId(nxt),
+      toPin: nxt === 'anc_filter' ? 'pin-in-main' : 'pin-in'
+    });
   }
-  graphEdges = [
-    { id: 'e1', fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' },
-    { id: 'e2', fromNode: 'node-gate', fromPin: 'pin-out', toNode: 'node-denoise', toPin: 'pin-in' },
-    { id: 'e3', fromNode: 'node-denoise', fromPin: 'pin-out', toNode: 'node-hpf', toPin: 'pin-in' },
-    { id: 'e4', fromNode: 'node-hpf', fromPin: 'pin-out', toNode: 'node-comp', toPin: 'pin-in' },
-    { id: 'e5', fromNode: 'node-comp', fromPin: 'pin-out', toNode: 'node-eq', toPin: 'pin-in' },
-    { id: 'e6', fromNode: 'node-eq', fromPin: 'pin-out', toNode: 'node-limiter', toPin: 'pin-in' },
-    { id: 'e7', fromNode: 'node-limiter', fromPin: 'pin-out', toNode: 'node-output', toPin: 'pin-in' }
-  ];
-  if (isNodeActive('anc_filter')) {
-    graphEdges = graphEdges.filter(e => !(e.fromNode === 'node-input' && e.toNode === 'node-gate'));
-    graphEdges.push({ id: 'e-anc-main', fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-anc-filter', toPin: 'pin-in-main' });
-    if (isNodeActive('anc_input')) {
-      graphEdges.push({ id: 'e-anc-ref', fromNode: 'node-anc-input', fromPin: 'pin-out', toNode: 'node-anc-filter', toPin: 'pin-in-anc', isAnc: true });
-    }
-    graphEdges.push({ id: 'e-anc-out', fromNode: 'node-anc-filter', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' });
+  if (isAvailable('anc_input') && isAvailable('anc_filter')) {
+    rebuilt.push({
+      id: 'e-anc-ref',
+      fromNode: 'node-anc-input',
+      fromPin: 'pin-out',
+      toNode: 'node-anc-filter',
+      toPin: 'pin-in-anc',
+      isAnc: true
+    });
   }
+
+  graphEdges = rebuilt;
   drawWires();
   if (window.phase2Bridge) window.phase2Bridge.syncGraphEdges(graphEdges, null);
 }
@@ -1167,7 +1170,12 @@ function addNode(type) {
     return;
   }
   activeNodes.add(type);
-  const domId = type === 'anc_input' ? 'node-anc-input' : (type === 'anc_filter' ? 'node-anc-filter' : `node-${type}`);
+  const toDomId = (nid) => (
+    window.phase2Bridge
+      ? window.phase2Bridge._toDomNodeId(nid)
+      : (nid === 'anc_input' ? 'node-anc-input' : (nid === 'anc_filter' ? 'node-anc-filter' : `node-${nid}`))
+  );
+  const domId = toDomId(type);
   const el = document.getElementById(domId);
   if (el) el.classList.remove('is-hidden');
 
@@ -1183,21 +1191,56 @@ function addNode(type) {
     if (!graphEdges.some(e => e.fromNode === 'node-anc-filter')) {
       graphEdges.push({ id: `e_${Date.now()}_3`, fromNode: 'node-anc-filter', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' });
     }
-  } else if (type === 'aec') {
-    const outEdge = graphEdges.find(e => e.fromNode === 'node-input' && e.toNode !== 'node-aec');
-    if (outEdge) {
-      graphEdges = graphEdges.filter(e => e.id !== outEdge.id);
-      if (!graphEdges.some(e => e.fromNode === 'node-input' && e.toNode === 'node-aec')) {
-        graphEdges.push({ id: `e_${Date.now()}_aec_in`, fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-aec', toPin: 'pin-in' });
+  } else if (type !== 'anc_input') {
+    const chain = Phase2WorkstationBridge.CANONICAL_MAIN_CHAIN;
+    const idx = chain.indexOf(type);
+    const isUnlocked = (nid) => !window.phase2Bridge || !window.phase2Bridge.isNodeLocked(nid);
+
+    let pred = null;
+    for (let i = idx - 1; i >= 0; i--) {
+      if (isNodeActive(chain[i]) && isUnlocked(chain[i])) {
+        pred = chain[i];
+        break;
       }
-      if (!graphEdges.some(e => e.fromNode === 'node-aec' && e.toNode === outEdge.toNode)) {
-        graphEdges.push({ id: `e_${Date.now()}_aec_out`, fromNode: 'node-aec', fromPin: 'pin-out', toNode: outEdge.toNode, toPin: outEdge.toPin });
-      }
-    } else if (isNodeActive('output') && !graphEdges.some(e => e.fromNode === 'node-aec' || e.toNode === 'node-aec')) {
-      graphEdges.push({ id: `e_${Date.now()}_aec_in`, fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-aec', toPin: 'pin-in' });
-      graphEdges.push({ id: `e_${Date.now()}_aec_out`, fromNode: 'node-aec', fromPin: 'pin-out', toNode: 'node-output', toPin: 'pin-in' });
     }
-    updateNodeCardStats('aec', nodeStates.aec);
+    let succ = null;
+    for (let i = idx + 1; i < chain.length; i++) {
+      if (isNodeActive(chain[i]) && isUnlocked(chain[i])) {
+        succ = chain[i];
+        break;
+      }
+    }
+
+    if (pred) {
+      const predDom = toDomId(pred);
+      const outEdge = graphEdges.find(e => e.fromNode === predDom && e.toNode !== domId);
+      if (outEdge) {
+        graphEdges = graphEdges.filter(e => e.id !== outEdge.id);
+        if (!graphEdges.some(e => e.fromNode === predDom && e.toNode === domId)) {
+          graphEdges.push({ id: `e_${Date.now()}_${type}_in`, fromNode: predDom, fromPin: 'pin-out', toNode: domId, toPin: 'pin-in' });
+        }
+        if (!graphEdges.some(e => e.fromNode === domId && e.toNode === outEdge.toNode)) {
+          graphEdges.push({ id: `e_${Date.now()}_${type}_out`, fromNode: domId, fromPin: 'pin-out', toNode: outEdge.toNode, toPin: outEdge.toPin });
+        }
+      } else {
+        if (!graphEdges.some(e => e.fromNode === predDom && e.toNode === domId)) {
+          graphEdges.push({ id: `e_${Date.now()}_${type}_in`, fromNode: predDom, fromPin: 'pin-out', toNode: domId, toPin: 'pin-in' });
+        }
+        if (succ) {
+          const succDom = toDomId(succ);
+          if (!graphEdges.some(e => e.fromNode === domId && e.toNode === succDom)) {
+            graphEdges.push({
+              id: `e_${Date.now()}_${type}_out`,
+              fromNode: domId,
+              fromPin: 'pin-out',
+              toNode: succDom,
+              toPin: succ === 'anc_filter' ? 'pin-in-main' : 'pin-in'
+            });
+          }
+        }
+      }
+    }
+    updateNodeCardStats(type, nodeStates[type]);
   }
 
   updateContainerLayout();
@@ -1215,9 +1258,9 @@ function removeNode(type) {
 
   let bridgeFrom = null;
   let bridgeTo = null;
-  if (type === 'aec') {
-    const incoming = graphEdges.filter(e => e.toNode === 'node-aec');
-    const outgoing = graphEdges.filter(e => e.fromNode === 'node-aec');
+  if (type !== 'anc_input' && type !== 'anc_filter') {
+    const incoming = graphEdges.filter(e => e.toNode === domId);
+    const outgoing = graphEdges.filter(e => e.fromNode === domId);
     if (incoming.length === 1 && outgoing.length === 1) {
       bridgeFrom = incoming[0];
       bridgeTo = outgoing[0];
@@ -1236,7 +1279,7 @@ function removeNode(type) {
       !graphEdges.some(e => e.fromNode === bridgeFrom.fromNode && e.toNode === bridgeTo.toNode)
     ) {
       graphEdges.push({
-        id: `e_${Date.now()}_aec_br`,
+        id: `e_${Date.now()}_${type}_br`,
         fromNode: bridgeFrom.fromNode,
         fromPin: bridgeFrom.fromPin || 'pin-out',
         toNode: bridgeTo.toNode,
@@ -2352,6 +2395,12 @@ function updateNodeCardStats(type, s) {
   } else if (type === 'gate') {
     document.getElementById('stat-gate-thresh').textContent = `${s.thresh.toFixed(1)} dB`;
     document.getElementById('stat-gate-rel').textContent = `${s.release} ms`;
+    const gateBadgeEl = document.getElementById('stat-gate-badge');
+    if (gateBadgeEl) {
+      gateBadgeEl.textContent = s.bypassed ? 'BYPASS' : 'ACTIVE';
+      gateBadgeEl.classList.toggle('badge-bypassed', Boolean(s.bypassed));
+      gateBadgeEl.classList.toggle('badge-active', !s.bypassed);
+    }
   } else if (type === 'denoise') {
     const modelEl = document.getElementById('stat-denoise-model');
     const limitEl = document.getElementById('stat-denoise-limit');
@@ -3276,18 +3325,23 @@ function buildControlsHtml(type, s, mode) {
       }
 
     case 'gate': {
-      const threshPct = Math.max(2, Math.min(98, (((s.thresh ?? -42.0) + 80) / 80) * 100));
+      const openDb = s.thresh ?? -42.0;
+      const closeEffDb = isAdv ? Math.min(openDb, s.closeThresh ?? -48.0) : Math.max(-80.0, openDb - 6.0);
+      const threshPct = Math.max(2, Math.min(98, ((openDb + 80) / 80) * 100));
+      const closePct = Math.max(2, Math.min(98, ((closeEffDb + 80) / 80) * 100));
       const detMode = s.detectMode || 'RMS';
       const liveGateCard = `
         <div class="gate-live-meter-card">
           <div class="gate-live-header">
             <span>Live Gate Input Envelope</span>
             <span id="gate-live-db" style="font-family:var(--font-mono); color:var(--text-muted);">-- dBFS</span>
+            <span id="gate-live-gr" style="font-family:var(--font-mono); color:var(--text-dim);">GR: -- dB</span>
             <span class="gate-state-pill" id="gate-live-state-badge">IDLE</span>
           </div>
           <div class="gate-live-track">
             <div class="gate-live-fill" id="gate-live-bar"></div>
-            <div class="gate-thresh-marker" id="gate-live-thresh-marker" style="left: ${threshPct.toFixed(1)}%;"></div>
+            <div class="gate-close-marker" id="gate-live-close-marker" style="left: ${closePct.toFixed(1)}%;" title="Close Threshold (Hysteresis)"></div>
+            <div class="gate-thresh-marker" id="gate-live-thresh-marker" style="left: ${threshPct.toFixed(1)}%;" title="Open Threshold"></div>
           </div>
         </div>`;
       if (!isAdv) {
@@ -3301,7 +3355,7 @@ function buildControlsHtml(type, s, mode) {
                 <span class="param-val" id="val-thresh">${s.thresh.toFixed(1)} dB</span>
               </div>
               <input type="range" class="param-slider" min="-54" max="-30" step="1" value="${s.thresh}"
-                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,((tempState.thresh+80)/80)*100)).toFixed(1)+'%';}">
+                oninput="tempState.thresh=parseFloat(this.value); tempState.closeThresh=Math.max(-80, tempState.thresh - 6.0); document.getElementById('val-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,((tempState.thresh+80)/80)*100)).toFixed(1)+'%';} const cmk=document.getElementById('gate-live-close-marker'); if(cmk){cmk.style.left=Math.max(2,Math.min(98,((tempState.closeThresh+80)/80)*100)).toFixed(1)+'%';}">
               <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
                 <span>Quiet Room (-54 dB)</span>
                 <span>Normal (-42 dB)</span>
@@ -3331,7 +3385,7 @@ function buildControlsHtml(type, s, mode) {
                 <span class="param-val" id="val-thresh">${s.thresh.toFixed(1)} dB</span>
               </div>
               <input type="range" class="param-slider" min="-80" max="0" step="0.5" value="${s.thresh}"
-                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,((tempState.thresh+80)/80)*100)).toFixed(1)+'%';}">
+                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,((tempState.thresh+80)/80)*100)).toFixed(1)+'%';} const cmk=document.getElementById('gate-live-close-marker'); if(cmk){const effClose=Math.min(tempState.thresh, tempState.closeThresh ?? -48.0); cmk.style.left=Math.max(2,Math.min(98,((effClose+80)/80)*100)).toFixed(1)+'%';}">
             </div>
             <div class="param-card">
               <div class="param-label-row">
@@ -3339,7 +3393,7 @@ function buildControlsHtml(type, s, mode) {
                 <span class="param-val" id="val-close-thresh">${s.closeThresh.toFixed(1)} dB</span>
               </div>
               <input type="range" class="param-slider" min="-80" max="0" step="0.5" value="${s.closeThresh}"
-                oninput="tempState.closeThresh=parseFloat(this.value); document.getElementById('val-close-thresh').innerText=this.value+' dB'">
+                oninput="tempState.closeThresh=parseFloat(this.value); document.getElementById('val-close-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,(((tempState.thresh ?? -42.0)+80)/80)*100)).toFixed(1)+'%';} const cmk=document.getElementById('gate-live-close-marker'); if(cmk){const effClose=Math.min(tempState.thresh ?? -42.0, tempState.closeThresh); cmk.style.left=Math.max(2,Math.min(98,((effClose+80)/80)*100)).toFixed(1)+'%';}">
             </div>
             <div class="param-card">
               <div class="param-label-row">
@@ -5899,10 +5953,22 @@ class Phase2WorkstationBridge {
   static PREVIEW_DEBOUNCE_MS = 50;
   static ALL_CANVAS_NODES = [
     'input',
-    'aec',
     'anc_input',
     'anc_filter',
     'gate',
+    'aec',
+    'denoise',
+    'hpf',
+    'comp',
+    'eq',
+    'limiter',
+    'output'
+  ];
+  static CANONICAL_MAIN_CHAIN = [
+    'input',
+    'anc_filter',
+    'gate',
+    'aec',
     'denoise',
     'hpf',
     'comp',
@@ -6617,7 +6683,7 @@ class Phase2WorkstationBridge {
           target_port: e.toPin === 'pin-in-anc' ? 'anc' : 'main'
         }));
       const docPayload = {
-        schema_version: 1,
+        schema_version: 2,
         global: {
           app_mode: globalState.appMode,
           active_overarching: globalState.activeOverarching,
@@ -7191,12 +7257,14 @@ class Phase2WorkstationBridge {
     const envDb = typeof custom.input_env_dbfs === 'number'
       ? custom.input_env_dbfs
       : (typeof telemData.input_rms_dbfs === 'number' ? telemData.input_rms_dbfs : -80.0);
+    const grDb = typeof custom.gain_reduction_db === 'number' ? custom.gain_reduction_db : null;
     const gateState = typeof custom.gate_state === 'string'
       ? custom.gate_state.toUpperCase()
       : (envDb >= ((tempState && tempState.thresh) || -42.0) ? 'OPEN' : 'CLOSED');
 
     const fillEl = document.getElementById('gate-live-bar');
     const dbEl = document.getElementById('gate-live-db');
+    const grEl = document.getElementById('gate-live-gr');
     const stateEl = document.getElementById('gate-live-state-badge');
     if (fillEl) {
       const pct = Math.max(0, Math.min(100, ((envDb + 80.0) / 80.0) * 100));
@@ -7205,9 +7273,14 @@ class Phase2WorkstationBridge {
     if (dbEl) {
       dbEl.textContent = `${envDb.toFixed(1)} dBFS`;
     }
+    if (grEl) {
+      grEl.textContent = grDb !== null ? `GR: ${grDb.toFixed(1)} dB` : 'GR: -- dB';
+    }
     if (stateEl) {
       stateEl.textContent = gateState;
       stateEl.classList.toggle('state-open', gateState === 'OPEN' || gateState === 'ATTACK');
+      stateEl.classList.toggle('state-hold', gateState === 'HOLD');
+      stateEl.classList.toggle('state-release', gateState === 'RELEASE');
       stateEl.classList.toggle('state-closed', gateState === 'CLOSED');
     }
     return true;
@@ -7254,6 +7327,23 @@ class Phase2WorkstationBridge {
     const cardErleEl = document.getElementById('stat-aec-erle');
     if (cardErleEl && typeof aecCustom.erle_db === 'number') {
       cardErleEl.textContent = `${aecCustom.erle_db.toFixed(1)} dB`;
+    }
+
+    // Always keep canvas Gate badge fresh when gate telemetry is present
+    if (metricsMap.gate) {
+      const gateBadgeEl = document.getElementById('stat-gate-badge');
+      if (gateBadgeEl) {
+        const isBypassed = Boolean(nodeStates.gate && nodeStates.gate.bypassed);
+        if (isBypassed) {
+          gateBadgeEl.textContent = 'BYPASS';
+        } else {
+          const gCustom = metricsMap.gate.custom_metrics || {};
+          const gState = typeof gCustom.gate_state === 'string' ? gCustom.gate_state.toUpperCase() : '';
+          if (gState === 'OPEN' || gState === 'ATTACK') gateBadgeEl.textContent = 'OPEN';
+          else if (gState === 'HOLD') gateBadgeEl.textContent = 'HOLD';
+          else if (gState === 'CLOSED' || gState === 'RELEASE') gateBadgeEl.textContent = 'GATED';
+        }
+      }
     }
 
     const modal = document.getElementById('node-modal');

@@ -47,13 +47,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 1: 11-001A — 5-STATE HYSTERESIS NOISE GATE DSP ENGINE      -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m11-dsp-gate" data-code="11-001A" data-label="5-State Gate DSP" data-icon="sliders" data-status="review">
+    <section class="chunk-group" data-chunk-id="m11-dsp-gate" data-code="11-001A" data-label="5-State Gate DSP" data-icon="sliders" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M11-DSP-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 11 · Task 11-001A</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Zero-Allocation 5-State Hysteresis Noise Gate (<code>src/dsp/gate.py</code>)</h1>
           <p class="view-lead">
@@ -93,7 +93,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/dsp/gate.py</span>
-            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Noise Gate DSP Class Architecture</h1>
         </header>
@@ -163,7 +163,7 @@
                   "- _mode: GateDetectMode = RMS",
                   "- _rms_window_ms: float = 5.0",
                   "- _b / _a / _zi: ndarray[f64]",
-                  "- _sq_scratch: ndarray[f64]"
+                  "- _sq_scratch: ndarray[f64] | _work_f32: ndarray[f32]"
                 ],
                 "methods": [
                   "+ configure(sample_rate: int, mode: GateDetectMode, rms_window_ms: float) -> bool",
@@ -184,7 +184,7 @@
                   "- _state: GateState = CLOSED",
                   "- _gain: float",
                   "- _hold_samples: int | _hold_remaining: int",
-                  "- _attack_alpha / _release_alpha: float",
+                  "- _alpha_atk / _alpha_rel: float",
                   "- _floor_linear: float"
                 ],
                 "methods": [
@@ -222,7 +222,7 @@
                 "x": 850, "y": 260,
                 "attributes": [
                   "- _detector: GateLevelDetector",
-                  "- _fsm: NoiseGateStateMachine",
+                  "- _state_machine: NoiseGateStateMachine",
                   "- _thresh_db: float = -42.0 | _close_thresh_db: float = -48.0",
                   "- _attack_ms: float = 2.0 | _hold_ms: float = 60.0",
                   "- _release_ms: float = 120.0 | _floor_db: float = -80.0",
@@ -235,6 +235,7 @@
                   "+ set_parameter(param_name: str, value: object) -> ServiceResult[bool]",
                   "+ apply_parameter_batch(params: dict, enabled: bool | None, mode: NodeConfigMode | None) -> ServiceResult[bool]",
                   "+ get_effective_close_thresh_db() -> float",
+                  "+ get_gate_state() -> GateState",
                   "+ clear_parameters() -> bool",
                   "+ reset() -> bool",
                   "+ create_audition_clone() -> AudioNode",
@@ -261,7 +262,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Algorithms &amp; State Machine</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">C-Speed Envelope Detection, Fast Paths &amp; 5-State Hysteresis FSM</h1>
           <p class="view-lead">Combines vectorized <code>lfilter</code> RMS detection with O(1) steady-state fast paths and sample-accurate transition ballistics.</p>
@@ -387,7 +388,7 @@
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M11-DSP-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_gate.py</span><span class="status-pill review">Planned Unit &amp; Performance Tests</span></div><h1 class="view-title">Task 11-001A Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_gate.py</span><span class="status-pill done">Passed · 13 Unit + 5 E2E Tests (148 / 148 Suite)</span></div><h1 class="view-title">Task 11-001A Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>Silence &amp; Bit-Exact Mute:</strong> <code>-70 dBFS</code> noise with <code>thresh=-42, floor=-80</code> stays <code>CLOSED</code> and attenuates by exact <code>-80.0 dB (±0.1 dB)</code>; <code>floor=-96</code> outputs bit-exact zeros.</li>
@@ -403,13 +404,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 2: 11-001B — DEFAULT IN->GATE->AEC TOPOLOGY & AEC SYNERGY  -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m11-aec-topology" data-code="11-001B" data-label="Gate→AEC Topology" data-icon="graph" data-status="review">
+    <section class="chunk-group" data-chunk-id="m11-aec-topology" data-code="11-001B" data-label="Gate→AEC Topology" data-icon="graph" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M11-TOP-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 11 · Task 11-001B</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Default <code>in → gate → aec → … → out</code> Optional Topology &amp; AEC Synergy</h1>
           <p class="view-lead">
@@ -447,7 +448,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · Topology, Schema v2 &amp; AEC Synergy</span>
-            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Default Chain, Migration &amp; Upstream-Gate AEC Architecture</h1>
         </header>
@@ -515,6 +516,7 @@
                 "x": 450, "y": 250,
                 "methods": [
                   "+ arm_loopback_target(endpoint_id: str, enabled: bool) -> ServiceResult[bool]",
+                  "+ is_loopback_armed() -> bool",
                   "+ set_loopback_target(endpoint_id: str, enabled: bool) -> ServiceResult[bool]",
                   "+ start() -> ServiceResult[bool]",
                   "+ stop() -> ServiceResult[bool]"
@@ -553,7 +555,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Algorithms &amp; Invariants</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Upstream-Gate AEC Weight Preservation, Schema v1→v2 &amp; Lazy Loopback</h1>
           <p class="view-lead">Ensures <code>input → gate → aec</code> breaks idle ambient feedback without erasing AEC's learned room impulse response.</p>
@@ -638,7 +640,7 @@ METHOD arm_loopback_target(endpoint_id: str, enabled: bool) -&gt; ServiceResult[
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M11-TOP-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_config/ + tests/test_dsp/test_aec.py</span><span class="status-pill review">Planned Integration Tests</span></div><h1 class="view-title">Task 11-001B Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_config/ + tests/test_dsp/test_aec.py</span><span class="status-pill done">Passed · 13 Unit + 5 E2E Tests (148 / 148 Suite)</span></div><h1 class="view-title">Task 11-001B Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>Default Topology Parity:</strong> Full Workstation boots with 9 active nodes / 8 edges (<code>input → gate → aec → denoise → hpf → comp → eq → limiter → output</code>); <code>--test-env</code> boots with 4 active nodes / 3 edges (<code>input → gate → aec → output</code>).</li>
@@ -653,13 +655,13 @@ METHOD arm_loopback_target(endpoint_id: str, enabled: bool) -&gt; ServiceResult[
     <!-- ================================================================ -->
     <!-- CHUNK 3: 11-001C — BROWSER GATE POPUP, LIVE METER & CANVAS WIRING-->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m11-ui-api" data-code="11-001C" data-label="Gate UI &amp; Wiring" data-icon="wave" data-status="review">
+    <section class="chunk-group" data-chunk-id="m11-ui-api" data-code="11-001C" data-label="Gate UI &amp; Wiring" data-icon="wave" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M11-UI-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 11 · Task 11-001C</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Browser Noise Gate Popup, Dual-Threshold Meter &amp; Generalized Optional Wiring</h1>
           <p class="view-lead">
@@ -697,7 +699,7 @@ METHOD arm_loopback_target(endpoint_id: str, enabled: bool) -&gt; ServiceResult[
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · Frontend &amp; REST Control Plane</span>
-            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Gate UI, Generalized Canvas Wiring &amp; API Integration</h1>
         </header>
@@ -772,7 +774,7 @@ METHOD arm_loopback_target(endpoint_id: str, enabled: bool) -&gt; ServiceResult[
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Canvas Splicing &amp; Telemetry Rendering</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Rank-Ordered Auto-Splice &amp; Auto-Bridge Algorithms</h1>
         </header>
@@ -843,7 +845,7 @@ FUNCTION bridgeRemovedSingleInOutNode(nodeType):
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M11-UI-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_api/test_m11_gate_api.py + Manual TC 14</span><span class="status-pill review">Planned E2E &amp; Manual Tests</span></div><h1 class="view-title">Task 11-001C Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_api/test_m11_gate_api.py + Manual TC 14</span><span class="status-pill done">Passed · 13 Unit + 5 E2E Tests (148 / 148 Suite)</span></div><h1 class="view-title">Task 11-001C Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>REST API &amp; Rollback:</strong> Verify <code>PUT /api/nodes/gate</code> accepts valid Basic/Advanced payloads, supports non-persisting <code>preview: true</code>, rejects out-of-range/bool/NaN params with HTTP 400 + atomic rollback, and hydrates persisted settings across restarts.</li>

@@ -295,3 +295,35 @@ Run the DSP contract test suite:
 - **Live Result**: `Mic Input → Echo Cancellation` was verified on real Windows hardware and works decently across normal operating trim (`<= -8 dB`), continuous `AudioWorklet` monitoring (`MonitorRingProcessor`), and `44.1 kHz` / `96 kHz` audio endpoints.
 - **Known Defect (`KD-001` — Deferred Room for Improvement)**: When **`Mic Input` gain (`trim`) is raised above `-8.0 dB`** during live `input → aec` monitoring over open speakers, ambient room noise triggers an audible acoustic feedback tail even without external audio playback. See [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) for workaround and planned follow-up alongside **Milestone 11 (`Noise Gate`)**.
 - **Browser Cache Tip**: After pulling frontend updates to `design/mockup/mockup.js`, perform a hard refresh (`Ctrl+Shift+R`) so the latest inline `MonitorRingProcessor` `AudioWorklet` loads cleanly.
+
+---
+
+## 🧪 Test Case 14: Milestone 11 — 5-State Noise Gate & Default `input → gate → aec → output` Chain
+
+**Objective**: Verify `NoiseGateNode` (`src/dsp/gate.py`) in live hardware operation, its default optional placement upstream of `EchoCancellationNode` (`input → gate → aec → output`), dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
+
+### Steps:
+1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
+2. Confirm the canvas boots with **4 active nodes / 3 edges** in exact order: **`Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`**.
+3. Enable **🎧 Monitor: ON** in the top bar and click **`Noise Gate`** (`#node-gate`) to open its modal (auto-soloing `input → gate`).
+4. **Basic Mode & Dual-Threshold Live Meter**:
+   - Stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`-80.0 dB`**.
+   - Drag **Noise Sensitivity (`thresh`)** in Basic mode and confirm both the solid **Open Threshold** marker (`#gate-live-thresh-marker`) and dashed **Close Hysteresis** marker (`#gate-live-close-marker`) move together with a `6.0 dB` gap.
+   - Speak normally and pause: observe `#gate-live-bar` cross the Open marker (`OPEN`, `0.0 dB` GR), hold briefly after speech ends (`HOLD`), and fade smoothly back to `CLOSED` without chattering.
+   - Toggle **Muting Style** (`Silence -80 dB` vs. `Room Tone -55 dB`) and verify immediate live preview; click **Cancel** to verify rollback or **OK** to persist.
+5. **Advanced Mode Hysteresis, Ballistics & Detect Mode**:
+   - Switch to **Advanced** mode inside the modal and independently adjust **Close Threshold (`closeThresh`)**, **Attack (`0.5–50 ms`)**, **Hold (`0–500 ms`)**, **Release (`10–1000 ms`)**, **Floor (`-96..0 dB`)**, and **Detect Mode (`RMS` ↔ `Peak`)**.
+   - Set **Floor** to `-96 dB` and verify bit-exact digital silence when closed.
+6. **Optional Remove & Rank-Ordered Re-Add**:
+   - Click `×` on **`Noise Gate`**: confirm the chain auto-bridges to `Mic Input → Echo Cancellation → Virtual Cable`.
+   - Click `+ Add Filter` → **`+ Add`** on **Noise Gate**: confirm it re-splices cleanly back to `Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`.
+   - Repeat `×` and `+ Add` on **`Echo Cancellation`** to confirm `Mic Input → Noise Gate → Virtual Cable` bridging and restoration.
+7. **`KD-001` Idle Ambient Feedback Check**:
+   - Click **`Virtual Cable`** (`output`) to monitor the full `input → gate → aec → output` chain over open speakers and gradually raise `Mic Input` trim above `-8.0 dB` while silent.
+   - Verify idle room noise stays clamped at `-80 dB` when `Noise Gate` is `CLOSED` without self-oscillating, and that speaking + speaker echo playback still cancels cleanly without AEC weight washout.
+
+### Expected Results:
+- Default `--test-env` boots cleanly with `input → gate → aec → output`.
+- Live popup meter and `#stat-gate-badge` track `CLOSED / ATTACK / OPEN / HOLD / RELEASE` smoothly with zero audio clicks or UI stalls.
+- Removing and re-adding either `gate` or `aec` preserves unbroken wiring in canonical order.
+- Idle ambient feedback (`KD-001`) is broken while `Noise Gate` is closed; record live hardware outcome in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).

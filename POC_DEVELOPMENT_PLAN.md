@@ -15,13 +15,13 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000 & Milestone 09 Complete & Code-Reviewed)`
-- **Active Milestone**: `M09 Complete (Live Verified & Review-Hardened; KD-001 Logged) → Next: Milestone 11 (5-State Noise Gate)`
-- **Active Task**: `Task 11-001 Plan Review (5-State Noise Gate prioritized ahead of M10 High-Pass Filter)`
-- **Next Subtask**: `Task 11-001 Plan Review (docs/plans/m11_noise_gate_plan.html#m11-dsp-gate/overview & docs/plans/phase3_plan.html#m11-gate/overview) → Implement NoiseGateNode & Default in -> gate -> aec -> ... -> out Optional Chain`
-- **Last Completed Subtask**: `Milestone 09 (Tasks 9-001, 9-002, 9-003) + Hardware Stabilization, Code Review Fixes, Live Manual Testing (KD-001 Logged), All Docs & Plan Decks Synced (127 / 127 Passing)`
-- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; `127 / 127` automated tests pass)
-- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`: ambient noise feedback loop audible above `-8 dB` input trim on open speakers — deferred post-M09)
+- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000, M09 & M11 Implemented)`
+- **Active Milestone**: `M11 Implemented & Automated Verified (148 / 148 Passing) → Live Manual Test Case 14 / Next: Milestone 10 (High-Pass Filter)`
+- **Active Task**: `Task 11-001 Live Manual Hardware Verification (Manual TC 14) → Next: Task 10-001 Plan Review (High-Pass Filter)`
+- **Next Subtask**: `Manual Test Case 14 (MANUAL_TESTING_PLAN.md) → Task 10-001 Plan Review (docs/plans/phase3_plan.html#m10-highpass/overview)`
+- **Last Completed Subtask**: `Milestone 11 (Task 11-001: 5-State Noise Gate DSP, Default in -> gate -> aec -> ... -> out Topology, Schema v1->v2, AEC Upstream-Gate Weight Preservation, Dual-Threshold Popup Meter & Plan Sync — 148 / 148 Passing, 0 Warnings)`
+- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; Test Case 14 ready; `148 / 148` automated tests pass)
+- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`: ambient noise feedback loop audible above `-8 dB` input trim on open speakers — mitigated by M11 upstream Noise Gate, pending live TC 14 check)
 - **Reviewer Briefing**: [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md) (M09 intent, architecture, and stabilization rationale)
 
 > **Session Resume Rule**: **Milestone 09 (Tasks 9-001 – 9-003)** — shared zero-alloc primitives (`src/dsp/primitives.py` including `AudioHopFramer`), `MicInputNode` & `VirtualOutputNode` (`src/dsp/io_nodes.py` with atomic in-place `sync_from()`, `ParameterSmoother`, `outputCap`, Clip/Cap telemetry), pure-`ctypes` 7.1-aware WASAPI Loopback + consumer-trimmed SPSC single-pop `IReferenceAwareNode` transport (`src/audio/loopback.py` with thread-safe `update_sample_rate()` & `AudioEngineService` loopback re-arming), Dual-Filter PBFDAF Speaker AEC + constant-delay smoothed Wiener Shared-STFT Room Dereverb (`src/dsp/aec.py`), continuous 48 kHz `AudioWorklet` browser monitor (`MonitorRingProcessor`), and optional `+ Add Filter` `#node-aec` UI with Echo Test Burst + immediate segmented toggle previews — is **complete, code-reviewed, and verified (`127 / 127` automated tests + live hardware Test Cases 12–13 passing, `KD-001` logged)**. Next step is **Milestone 11 (`5-State Noise Gate`)** Plan Review in [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview) (prioritized ahead of M10 High-Pass Filter).
@@ -86,7 +86,7 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 2** | **08** | Topological DAG, Solo Audition & Dual-Track A/B Recorder | Kahn's topological sort, 4-mode $5\text{ ms}$ crossfade auditioning, Dual-Track Raw vs. Filter recorder & side-by-side `review.html` | 🟢 Completed |
 | **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input, Virtual Output & Optional Speaker AEC + Dereverb | Shared Primitives (`AudioHopFramer`), Smoothed Trim/Gain, $5\text{ Hz}$ DC Blocker, `outputCap`, 7.1-aware `ctypes` WASAPI Loopback Dual-Filter PBFDAF AEC & Room Dereverb | 🟢 Completed (`KD-001` Logged) |
 | **Phase 3** | **10** | High-Pass Filter Node *(Scheduled after M11)* | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | 🟡 Plan Review |
-| **Phase 3** | **11** | Noise Gate Node *(Prioritized Next)* | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter *(synergizes with `KD-001`)* | 🟡 Plan Review (Next) |
+| **Phase 3** | **11** | Noise Gate Node *(Prioritized Next)* | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter *(synergizes with `KD-001`)* | 🟢 Implemented (148 / 148 Automated; Manual TC 14 Ready) |
 | **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead brickwall limiter & stateful A/B wiring | 🟡 Plan Review |
 | **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **13** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
 | **Phase 4** | **14** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
@@ -462,15 +462,15 @@ Detailed Markdown Specifications & Living Records:
 ### Task 11-001: Basic & Advanced Hysteresis Noise Gate DSP Engine & Default `in → gate → aec → … → out` Optional Topology (`src/dsp/gate.py`, `main.py`, `src/config/schema.py`, `src/config/state_store.py`, `src/audio/engine.py`, `src/dsp/aec.py`, `design/mockup/`)
 - [ ] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `floor`, `6.0 dB` auto-hysteresis, `RMS`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, `release`, and `detectMode` RMS/Peak), place both optional `gate` and `aec` on the default canvas in `input -> gate -> aec -> [other nodes] -> output` order (with generalized remove-bridge / rank-ordered re-add splice, schema `v1 -> v2` migration, lazy loopback arming, and `PbfdafEchoCanceller` upstream-gate weight preservation), wired to `PUT /api/nodes/gate` and streaming live gate state & dual-threshold input envelope to the browser popup bar *(breaks idle ambient floor feedback noted in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) `KD-001`)*
   - [x] Plan ([`docs/plans/m11_noise_gate_plan.html`](./docs/plans/m11_noise_gate_plan.html) & [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview))
-  - [ ] Plan review *(Next prioritized milestone)*
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Silence muting, speech opening, anti-chatter hysteresis verification, exact hold sample duration, attack/release ballistics)
+  - [x] Plan review *(Approved & implemented)*
+  - [x] Implement
+  - [x] Implementation code review
+  - [x] Write unit tests (Silence muting, speech opening, anti-chatter hysteresis verification, exact hold sample duration, attack/release ballistics)
   - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
-    - [ ] Black box testing
-    - [ ] Manual testing (Open Noise Gate popup in browser, observe live input envelope vs. threshold markers, and test gate opening/closing while speaking)
+    - [x] Integration testing
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [ ] Manual testing (Manual Test Case 14: Open Noise Gate popup in browser, observe live input envelope vs. threshold markers, and test gate opening/closing while speaking)
 
 ---
 

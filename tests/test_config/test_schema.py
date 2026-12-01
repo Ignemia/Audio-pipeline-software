@@ -16,6 +16,7 @@ from src.config.schema import (
     UserSettingsDocument,
 )
 from src.dsp.base import NodeConfigMode, StatusCode
+from src.dsp.graph import GraphEdge
 
 
 class TestSettingsSchema:
@@ -24,12 +25,14 @@ class TestSettingsSchema:
     def test_default_factory_parity_with_mockup(self) -> None:
         doc = DefaultSettingsFactory.create_default_document()
         nodes = doc.get_nodes()
+        active = doc.get_active_nodes()
         assert len(nodes) == 11
-        assert len(doc.get_active_nodes()) == 8
-        assert "aec" not in doc.get_active_nodes()
-        assert "anc_input" not in doc.get_active_nodes()
-        assert "anc_filter" not in doc.get_active_nodes()
-        assert len(doc.get_edges()) == 7
+        assert len(active) == 9
+        assert "aec" in active
+        assert active.index("gate") < active.index("aec")
+        assert "anc_input" not in active
+        assert "anc_filter" not in active
+        assert len(doc.get_edges()) == 8
         assert doc.get_global_settings().get_buffer_size() == BufferSizePreset.BALANCED
         assert doc.get_global_settings().get_app_mode() == NodeConfigMode.BASIC
         assert (
@@ -138,3 +141,78 @@ class TestSettingsSchema:
 
         cleared = node.with_updates(clear_active_preset=True)
         assert cleared.get_active_preset() is None
+
+    def test_v1_to_v2_migration_upgrades_legacy_defaults_and_preserves_custom(self) -> None:
+        # 1) Uncustomized legacy M09 --test-env default upgrades to input->gate->aec->output
+        v1_test_env: dict[str, object] = {
+            SettingsJsonKeys.SCHEMA_VERSION: 1,
+            SettingsJsonKeys.GRAPH: {
+                SettingsJsonKeys.ACTIVE_NODES: ["input", "output"],
+                SettingsJsonKeys.EDGES: [GraphEdge("input", "output").to_dict()],
+            },
+            SettingsJsonKeys.LAYOUT: {
+                SettingsJsonKeys.NODE_POSITIONS: {
+                    k: {"x": v[0], "y": v[1]}
+                    for k, v in SettingsSchemaMigrator.LEGACY_V1_NODE_POSITIONS.items()
+                }
+            },
+        }
+        assert SettingsSchemaMigrator.needs_migration(v1_test_env) is True
+        res_te = SettingsSchemaMigrator.migrate(v1_test_env)
+        assert res_te.is_ok()
+        mig_te = res_te.get_data()
+        assert mig_te is not None
+        assert mig_te[SettingsJsonKeys.SCHEMA_VERSION] == 2
+        doc_te = UserSettingsDocument.from_dict(mig_te).get_data()
+        assert doc_te is not None
+        assert doc_te.get_active_nodes() == ["input", "gate", "aec", "output"]
+        assert [(e.get_source_id(), e.get_target_id()) for e in doc_te.get_edges()] == [
+            ("input", "gate"),
+            ("gate", "aec"),
+            ("aec", "output"),
+        ]
+        assert doc_te.get_node_positions()["node-aec"].get_x() == 480.0
+        assert doc_te.get_node_positions()["node-aec"].get_y() == 70.0
+
+        # 2) Uncustomized legacy 8-node full chain upgrades to 9-node / 8-edge defaults
+        v1_full: dict[str, object] = {
+            SettingsJsonKeys.SCHEMA_VERSION: 1,
+            SettingsJsonKeys.GRAPH: {
+                SettingsJsonKeys.ACTIVE_NODES: list(SettingsSchemaMigrator.LEGACY_V1_FULL_NODES),
+                SettingsJsonKeys.EDGES: [
+                    GraphEdge(s, d).to_dict() for s, d in SettingsSchemaMigrator.LEGACY_V1_FULL_EDGES
+                ],
+            },
+        }
+        res_full = SettingsSchemaMigrator.migrate(v1_full)
+        assert res_full.is_ok()
+        doc_full = UserSettingsDocument.from_dict(res_full.get_data()).get_data()
+        assert doc_full is not None
+        assert len(doc_full.get_active_nodes()) == 9
+        assert "aec" in doc_full.get_active_nodes()
+        assert len(doc_full.get_edges()) == 8
+
+        # 3) Custom user topology and dragged coordinates are preserved untouched
+        v1_custom: dict[str, object] = {
+            SettingsJsonKeys.SCHEMA_VERSION: 1,
+            SettingsJsonKeys.GRAPH: {
+                SettingsJsonKeys.ACTIVE_NODES: ["input", "gate", "output"],
+                SettingsJsonKeys.EDGES: [
+                    GraphEdge("input", "gate").to_dict(),
+                    GraphEdge("gate", "output").to_dict(),
+                ],
+            },
+            SettingsJsonKeys.LAYOUT: {
+                SettingsJsonKeys.NODE_POSITIONS: {
+                    "node-gate": {"x": 333.0, "y": 144.0},
+                }
+            },
+        }
+        res_custom = SettingsSchemaMigrator.migrate(v1_custom)
+        assert res_custom.is_ok()
+        doc_custom = UserSettingsDocument.from_dict(res_custom.get_data()).get_data()
+        assert doc_custom is not None
+        assert doc_custom.get_active_nodes() == ["input", "gate", "output"]
+        assert len(doc_custom.get_edges()) == 2
+        assert doc_custom.get_node_positions()["node-gate"].get_x() == 333.0
+        assert doc_custom.get_node_positions()["node-gate"].get_y() == 144.0

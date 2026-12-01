@@ -60,6 +60,12 @@ The noise gate silences background ambient sound (keyboard clicks, computer fans
    - Attack smoothing: $g[n] = \alpha_{\text{att}} g[n-1] + (1 - \alpha_{\text{att}}) \cdot 1.0$ where $\alpha_{\text{att}} = \exp\left(-\frac{1}{f_s \cdot \tau_{\text{attack}}}\right)$
    - Release smoothing: $g[n] = \alpha_{\text{rel}} g[n-1] + (1 - \alpha_{\text{rel}}) \cdot g_{\text{floor}}$ where $\alpha_{\text{rel}} = \exp\left(-\frac{1}{f_s \cdot \tau_{\text{release}}}\right)$
 
+### As-Built Implementation Notes (`src/dsp/gate.py` — Milestone 11)
+- **C-Speed `lfilter` 5 ms RMS & Peak Detector (`GateLevelDetector`)**: Computes vectorized Peak $|x[n]|$ or one-pole exponential 5 ms RMS power $P[n] = \alpha_{\text{rms}} P[n-1] + (1 - \alpha_{\text{rms}}) x[n]^2$ via `scipy.signal.lfilter` with persistent `float64` filter state (`zi`) into pre-allocated scratch buffers.
+- **Basic-Mode Auto-Hysteresis (`6.0 dB`)**: In Basic mode, editing `thresh` automatically tracks `closeThresh = max(-80.0, thresh - 6.0)` while preserving explicit preset hysteresis gaps (e.g. `close_noisy`: `-36 / -44 dB`); effective close threshold is always clamped via $T_{\text{close,eff}} = \min(T_{\text{open}}, \text{closeThresh})$.
+- **Bit-Exact Mute & Close Snap**: Setting `floor <= -96.0 dB` snaps linear attenuation floor to exact `0.0` (true digital mute). Release snaps to `CLOSED` when $|g[n] - g_{\text{floor}}| \le 10^{-6}$ (ensuring `-80 dB` / $10^{-4}$ settles within $\pm 0.09\text{ dB}$).
+- **Default Optional `input -> gate -> aec -> ... -> output` Topology & AEC Synergy**: Both `gate` and `aec` start active by default in `input -> gate -> aec -> ... -> output` order (while remaining removable/re-addable). `PbfdafEchoCanceller` guards shadow NLMS adaptation and foreground divergence detection behind `e_mic > ENERGY_ACTIVE_FLOOR` (`1e-8`) so converged room echo weights are preserved across gated silence.
+
 ---
 
 ## 4. AI Noise Removal Node

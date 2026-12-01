@@ -78,8 +78,8 @@
             </div>
             <div class="kpi-tile">
               <div class="kpi-label">Completed</div>
-              <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09</div>
-              <div class="kpi-sub">127 / 127 automated tests</div>
+              <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11</div>
+              <div class="kpi-sub">148 / 148 automated tests</div>
             </div>
           </div>
           <div class="step-flow">
@@ -342,7 +342,7 @@
                 plosives.</p>
             </div>
             <div class="airy-card accent-purple">
-              <h3>M11 · 5-State Noise Gate (Plan Review)</h3>
+              <h3>M11 · 5-State Noise Gate (Implemented) <span class="status-pill done" style="margin-left:6px;">Implemented</span></h3>
               <p style="margin:0;">CLOSED → ATTACK → OPEN → HOLD → RELEASE with 6 dB/custom hysteresis; default optional <code>in → gate → aec → … → out</code> placement.
               </p>
             </div>
@@ -353,7 +353,7 @@
             </div>
           </div>
           <div class="callout info">
-            <strong>Phase 3 Task 9-000 &amp; Milestone 09 Complete (127 / 127 Tests · Code-Reviewed):</strong> Implemented-Only Testing Environment (<code>--test-env</code>), stateful <code>AuditionShadowPool</code> isolation, shared zero-alloc primitives (<code>AudioHopFramer</code>), smoothed <code>MicInputNode</code> &amp; <code>VirtualOutputNode</code> with atomic in-place batch sync, continuous 48 kHz <code>AudioWorklet</code> browser monitor, and optional pure-<code>ctypes</code> 7.1-aware WASAPI Loopback Dual-Filter PBFDAF Speaker AEC + constant-delay smoothed Wiener Room Dereverb are live-verified (<code>KD-001</code> logged in <code>KNOWN_DEFECTS.md</code>; review notes in <code>docs/reviews/m09_io_and_aec_review_notes.md</code>) — <strong>Next Priority: M11 Noise Gate</strong> (ahead of M10 High-Pass Filter).
+            <strong>Phase 3 Task 9-000, M09 &amp; M11 Complete (148 / 148 Tests):</strong> Implemented-Only Testing Environment (<code>--test-env</code>), stateful <code>AuditionShadowPool</code> isolation, shared zero-alloc primitives (<code>AudioHopFramer</code>), smoothed <code>MicInputNode</code> &amp; <code>VirtualOutputNode</code>, optional pure-<code>ctypes</code> 7.1-aware WASAPI Loopback Dual-Filter PBFDAF Speaker AEC + Shared-STFT Room Dereverb, and the zero-alloc 5-state hysteresis <code>NoiseGateNode</code> (<code>src/dsp/gate.py</code>) placed upstream of AEC by default (<code>in → gate → aec → … → out</code> with AEC weight preservation) are implemented &amp; automated-verified (Manual TC 14 ready for live hardware check) — <strong>Next Priority: M10 High-Pass Filter</strong>.
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <a class="glass-pill active" href="./m09_io_and_aec_plan.html">Open Deep M09 I/O + AEC Blueprint →</a>

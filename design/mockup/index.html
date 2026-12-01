@@ -234,8 +234,40 @@
                 </div>
               </div>
 
-              <!-- 1D. Echo Cancellation & Room Dereverb (Optional 1-In / 1-Out WASAPI Loopback) -->
-              <div class="audio-node is-hidden" id="node-aec" data-name="Echo Cancellation"
+              <!-- 2. Noise Gate -->
+              <div class="audio-node" id="node-gate" data-name="Noise Gate" onclick="openNodePopup('gate')">
+                <div class="pin pin-in"></div>
+                <div class="pin pin-out"></div>
+                <button type="button" class="node-monitor-btn" id="mon-btn-gate" data-node="gate"
+                  aria-pressed="false" title="Toggle Noise Gate in general monitor"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="event.stopPropagation(); toggleNodeMonitor('gate')">
+                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
+                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
+                  </svg>
+                </button>
+                <button class="node-remove-btn" title="Remove from pipeline"
+                  onclick="event.stopPropagation(); removeNode('gate')">×</button>
+                <div class="node-header">
+                  <div class="node-title-group">
+                    <span class="node-icon-dot dot-dynamics"></span>
+                    <span>Noise Gate</span>
+                  </div>
+                  <span class="node-badge badge-active" id="stat-gate-badge">ACTIVE</span>
+                </div>
+                <div class="node-body">
+                  <div class="node-param-row"><span>Threshold:</span><span class="node-param-val"
+                      id="stat-gate-thresh">-42.0 dB</span></div>
+                  <div class="node-param-row"><span>Release:</span><span class="node-param-val" id="stat-gate-rel">120
+                      ms</span></div>
+                </div>
+              </div>
+
+              <!-- 2B. Echo Cancellation & Room Dereverb (1-In / 1-Out WASAPI Loopback) -->
+              <div class="audio-node" id="node-aec" data-name="Echo Cancellation"
                 onclick="openNodePopup('aec')">
                 <div class="pin pin-in"></div>
                 <div class="pin pin-out"></div>
@@ -264,38 +296,6 @@
                       id="stat-aec-mode">Speaker Loop</span></div>
                   <div class="node-param-row"><span>ERLE:</span><span class="node-param-val"
                       id="stat-aec-erle">0.0 dB</span></div>
-                </div>
-              </div>
-
-              <!-- 2. Noise Gate -->
-              <div class="audio-node" id="node-gate" data-name="Noise Gate" onclick="openNodePopup('gate')">
-                <div class="pin pin-in"></div>
-                <div class="pin pin-out"></div>
-                <button type="button" class="node-monitor-btn" id="mon-btn-gate" data-node="gate"
-                  aria-pressed="false" title="Toggle Noise Gate in general monitor"
-                  onpointerdown="event.stopPropagation()"
-                  onclick="event.stopPropagation(); toggleNodeMonitor('gate')">
-                  <svg class="hp-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
-                    stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
-                    <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
-                    <line class="hp-slash" x1="3" y1="3" x2="21" y2="21"></line>
-                  </svg>
-                </button>
-                <button class="node-remove-btn" title="Remove from pipeline"
-                  onclick="event.stopPropagation(); removeNode('gate')">×</button>
-                <div class="node-header">
-                  <div class="node-title-group">
-                    <span class="node-icon-dot dot-dynamics"></span>
-                    <span>Noise Gate</span>
-                  </div>
-                  <span class="node-badge badge-active">ACTIVE</span>
-                </div>
-                <div class="node-body">
-                  <div class="node-param-row"><span>Threshold:</span><span class="node-param-val"
-                      id="stat-gate-thresh">-42.0 dB</span></div>
-                  <div class="node-param-row"><span>Release:</span><span class="node-param-val" id="stat-gate-rel">120
-                      ms</span></div>
                 </div>
               </div>
 

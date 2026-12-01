@@ -41,6 +41,7 @@ from src.config.storage import (
 )
 from src.dsp.aec import EchoCancellationNode
 from src.dsp.base import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
+from src.dsp.gate import NoiseGateNode
 from src.dsp.graph import AudioGraphService, GraphEdge
 from src.dsp.io_nodes import MicInputNode, VirtualOutputNode
 from src.dsp.pipeline import AudioPipelineService, PassthroughAudioNode
@@ -75,6 +76,7 @@ class DefaultPipelineCatalog:
     DEFAULT_NODES: ClassVar[tuple[tuple[str, str], ...]] = (
         ("input", "Mic Input"),
         ("gate", "Noise Gate"),
+        ("aec", "Echo Cancellation"),
         ("denoise", "AI Denoise"),
         ("hpf", "High-Pass Filter"),
         ("comp", "Compressor"),
@@ -83,14 +85,13 @@ class DefaultPipelineCatalog:
         ("output", "Virtual Output"),
     )
     OPTIONAL_NODES: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("aec", "Echo Cancellation"),
         ("anc_input", "ANC Mic Input"),
         ("anc_filter", "ANC Filter"),
     )
     IMPLEMENTATION_MATRIX: ClassVar[dict[str, NodeImplementationStatus]] = {
         "input": NodeImplementationStatus.IMPLEMENTED,
+        "gate": NodeImplementationStatus.IMPLEMENTED,
         "aec": NodeImplementationStatus.IMPLEMENTED,
-        "gate": NodeImplementationStatus.PASSTHROUGH_STUB,
         "denoise": NodeImplementationStatus.PASSTHROUGH_STUB,
         "hpf": NodeImplementationStatus.PASSTHROUGH_STUB,
         "comp": NodeImplementationStatus.PASSTHROUGH_STUB,
@@ -121,6 +122,8 @@ class DefaultPipelineCatalog:
             return MicInputNode(node_id=node_id, name=display_name, implementation_status=impl_status)
         if node_id == "output":
             return VirtualOutputNode(node_id=node_id, name=display_name, implementation_status=impl_status)
+        if node_id == "gate":
+            return NoiseGateNode(node_id=node_id, name=display_name, implementation_status=impl_status)
         if node_id == "aec":
             return EchoCancellationNode(node_id=node_id, name=display_name, implementation_status=impl_status)
         return PassthroughAudioNode(

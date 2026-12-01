@@ -266,3 +266,41 @@ class TestEchoCancellationNode:
         assert res.is_ok()
         assert aec.is_aec_effective() is False
         assert float(aec.get_all_parameters()["resDepthDb"]) == 0.0
+
+    def test_upstream_gated_silence_preserves_converged_weights_without_washout(self) -> None:
+        aec = EchoCancellationNode(sample_rate=48000)
+        aec.set_parameter("resDepthDb", 18.0)
+        aec.set_parameter("stepSize", 0.55)
+        n_train = 48000 * 2
+        n_gated = 50 * 128
+        n_resume = 24 * 128
+        n_total = n_train + n_gated + n_resume
+        ref = self._make_far_end_signal(n_total, seed=31)
+        echo_full = self._apply_sparse_rir(ref, delay_samples=480)  # 10 ms
+
+        # Phase 1: Converge on synthetic RIR
+        for idx in range(0, n_train, 128):
+            aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
+            aec.process(echo_full[idx : idx + 128])
+
+        # Phase 2: Feed 50 blocks of upstream-gated silence (mic = 0) with active far-end speaker
+        zero_mic = np.zeros(128, dtype=np.float32)
+        for blk_i, idx in enumerate(range(n_train, n_train + n_gated, 128)):
+            aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
+            gated_out = aec.process(zero_mic)
+            if blk_i >= 5:
+                assert float(np.max(np.abs(gated_out))) <= 1e-6
+
+        # Phase 3: Immediately resume echo; weights must still cancel without washout
+        resume_in: list[np.ndarray] = []
+        resume_out: list[np.ndarray] = []
+        for idx in range(n_train + n_gated, n_total, 128):
+            mic_blk = echo_full[idx : idx + 128]
+            aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
+            resume_in.append(mic_blk)
+            resume_out.append(aec.process(mic_blk).copy())
+
+        in_rms = float(np.sqrt(np.mean(np.square(np.concatenate(resume_in)))))
+        out_rms = float(np.sqrt(np.mean(np.square(np.concatenate(resume_out)))))
+        resumed_erle = 20.0 * math.log10(in_rms / max(out_rms, 1e-9))
+        assert resumed_erle >= 12.0

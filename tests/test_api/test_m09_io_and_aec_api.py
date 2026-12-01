@@ -284,29 +284,47 @@ class TestM09IoAndAecApi:
         self,
         tmp_path: Path,
     ) -> None:
-        """AEC is hidden on fresh --test-env boot, can splice input->aec->output, solo, and preview."""
+        """Fresh --test-env boot has input->gate->aec->output, supports removing/re-splicing AEC, solo, and preview."""
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             _, st0 = h.request_json("GET", "/api/state")
             active0 = st0["data"]["settings"]["graph"]["active_nodes"]  # type: ignore[index]
             env = st0["data"][ApiResponseKeys.ENVIRONMENT]  # type: ignore[index]
-            assert active0 == ["input", "output"]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "output", "aec"]
+            assert active0 == ["input", "gate", "aec", "output"]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "gate", "aec", "output"]
+            assert h.engine.is_loopback_armed() is True
 
-            # Splice optional AEC downstream of input
+            # Remove AEC -> loopback stops
+            code_rem, rem_resp = h.request_json(
+                "POST",
+                "/api/graph/edges",
+                {
+                    "active_nodes": ["input", "gate", "output"],
+                    "edges": [
+                        {"fromNode": "node-input", "toNode": "node-gate", "toPin": "pin-in"},
+                        {"fromNode": "node-gate", "toNode": "node-output", "toPin": "pin-in"},
+                    ],
+                },
+            )
+            assert code_rem == 200
+            assert rem_resp["data"]["ordered_ids"] == ["input", "gate", "output"]  # type: ignore[index]
+            assert h.loopback_service.is_enabled() is False
+
+            # Re-splice AEC downstream of gate -> loopback automatically enabled
             code_wire, wire_resp = h.request_json(
                 "POST",
                 "/api/graph/edges",
                 {
-                    "active_nodes": ["input", "aec", "output"],
+                    "active_nodes": ["input", "gate", "aec", "output"],
                     "edges": [
-                        {"fromNode": "node-input", "toNode": "node-aec", "toPin": "pin-in"},
+                        {"fromNode": "node-input", "toNode": "node-gate", "toPin": "pin-in"},
+                        {"fromNode": "node-gate", "toNode": "node-aec", "toPin": "pin-in"},
                         {"fromNode": "node-aec", "toNode": "node-output", "toPin": "pin-in"},
                     ],
                 },
             )
             assert code_wire == 200
-            assert wire_resp["data"]["ordered_ids"] == ["input", "aec", "output"]  # type: ignore[index]
+            assert wire_resp["data"]["ordered_ids"] == ["input", "gate", "aec", "output"]  # type: ignore[index]
 
             # Wiring AEC active automatically enables speaker loopback when cancelSpeakerLoop=True
             assert h.loopback_service.is_enabled() is True

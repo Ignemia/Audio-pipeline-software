@@ -2815,6 +2815,16 @@ body {
   border-color: rgba(45, 206, 137, 0.6);
   color: #6ee7b7;
 }
+.gate-state-pill.state-hold {
+  background: rgba(17, 205, 239, 0.16);
+  border-color: rgba(17, 205, 239, 0.55);
+  color: #67e8f9;
+}
+.gate-state-pill.state-release {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fcd34d;
+}
 .gate-state-pill.state-closed {
   background: rgba(245, 54, 92, 0.16);
   border-color: rgba(245, 54, 92, 0.5);
@@ -2834,6 +2844,15 @@ body {
   background: linear-gradient(90deg, #ef4444 0%, #f59e0b 45%, #2dce89 80%);
   transition: width 0.06s linear;
 }
+.gate-close-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed #a78bfa;
+  box-shadow: 0 0 5px rgba(167, 139, 250, 0.65);
+  pointer-events: none;
+}
 .gate-thresh-marker {
   position: absolute;
   top: 0;
@@ -2841,6 +2860,7 @@ body {
   width: 2px;
   background: #38bdf8;
   box-shadow: 0 0 6px #38bdf8;
+  pointer-events: none;
 }
 
 /* Per-Node Headphones Monitor Toggle */

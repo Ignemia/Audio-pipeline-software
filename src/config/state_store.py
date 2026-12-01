@@ -716,9 +716,9 @@ class SettingsRuntimeHydrator:
             ref_dev = str(
                 aec_params.get(AecParamKeys.REF_DEVICE, WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID)
             )
-            self._engine.set_loopback_target(ref_dev, True)
+            self._engine.arm_loopback_target(ref_dev, True)
         else:
-            self._engine.set_loopback_target(WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, False)
+            self._engine.arm_loopback_target(WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, False)
 
         return ServiceResult.ok(
             {

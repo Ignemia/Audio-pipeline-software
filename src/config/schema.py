@@ -16,9 +16,10 @@ from src.dsp.pipeline import AuditionSelection
 class SettingsSchemaConstants:
     """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 1
+    CURRENT_SCHEMA_VERSION: int = 2
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
+    SCHEMA_V1: int = 1
     COORD_ROUND_DIGITS: int = 2
     APP_DIR_NAME: str = "ResonantAudio"
     SETTINGS_FILENAME: str = "settings.json"
@@ -1124,6 +1125,7 @@ class DefaultSettingsFactory:
     DEFAULT_ACTIVE_NODE_IDS: ClassVar[tuple[str, ...]] = (
         "input",
         "gate",
+        "aec",
         "denoise",
         "hpf",
         "comp",
@@ -1134,7 +1136,8 @@ class DefaultSettingsFactory:
 
     DEFAULT_EDGE_CHAIN: ClassVar[tuple[tuple[str, str], ...]] = (
         ("input", "gate"),
-        ("gate", "denoise"),
+        ("gate", "aec"),
+        ("aec", "denoise"),
         ("denoise", "hpf"),
         ("hpf", "comp"),
         ("comp", "eq"),
@@ -1143,17 +1146,17 @@ class DefaultSettingsFactory:
     )
 
     DEFAULT_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
-        "node-input": (50.0, 70.0),
-        "node-aec": (280.0, 210.0),
-        "node-anc-input": (50.0, 240.0),
-        "node-anc-filter": (280.0, 155.0),
-        "node-gate": (280.0, 70.0),
-        "node-denoise": (510.0, 70.0),
-        "node-hpf": (740.0, 70.0),
-        "node-comp": (50.0, 380.0),
-        "node-eq": (280.0, 380.0),
-        "node-limiter": (510.0, 380.0),
-        "node-output": (740.0, 380.0),
+        "node-input": (40.0, 70.0),
+        "node-gate": (260.0, 70.0),
+        "node-aec": (480.0, 70.0),
+        "node-denoise": (700.0, 70.0),
+        "node-hpf": (920.0, 70.0),
+        "node-anc-input": (40.0, 225.0),
+        "node-anc-filter": (260.0, 225.0),
+        "node-comp": (40.0, 380.0),
+        "node-eq": (260.0, 380.0),
+        "node-limiter": (480.0, 380.0),
+        "node-output": (700.0, 380.0),
     }
 
     DEFAULT_NODE_PARAMS: ClassVar[dict[str, dict[str, object]]] = {
@@ -1321,6 +1324,48 @@ class DefaultSettingsFactory:
 class SettingsSchemaMigrator:
     """Upgrades older settings dictionaries to CURRENT_SCHEMA_VERSION sequentially."""
 
+    LEGACY_V1_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = ("input", "output")
+    LEGACY_V1_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (("input", "output"),)
+    V2_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = ("input", "gate", "aec", "output")
+    V2_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("input", "gate"),
+        ("gate", "aec"),
+        ("aec", "output"),
+    )
+    LEGACY_V1_FULL_NODES: ClassVar[tuple[str, ...]] = (
+        "input",
+        "gate",
+        "denoise",
+        "hpf",
+        "comp",
+        "eq",
+        "limiter",
+        "output",
+    )
+    LEGACY_V1_FULL_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("input", "gate"),
+        ("gate", "denoise"),
+        ("denoise", "hpf"),
+        ("hpf", "comp"),
+        ("comp", "eq"),
+        ("eq", "limiter"),
+        ("limiter", "output"),
+    )
+    LEGACY_V1_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
+        "node-input": (50.0, 70.0),
+        "node-aec": (280.0, 210.0),
+        "node-anc-input": (50.0, 240.0),
+        "node-anc-filter": (280.0, 155.0),
+        "node-gate": (280.0, 70.0),
+        "node-denoise": (510.0, 70.0),
+        "node-hpf": (740.0, 70.0),
+        "node-comp": (50.0, 380.0),
+        "node-eq": (280.0, 380.0),
+        "node-limiter": (510.0, 380.0),
+        "node-output": (740.0, 380.0),
+    }
+    COORD_MATCH_TOLERANCE: ClassVar[float] = 1e-3
+
     @classmethod
     def needs_migration(cls, raw: dict[str, object]) -> bool:
         """Return True if raw payload has a schema_version older than current."""
@@ -1334,6 +1379,117 @@ class SettingsSchemaMigrator:
             <= parsed
             < SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         )
+
+    @classmethod
+    def _extract_edge_pairs(cls, raw_edges: object) -> tuple[tuple[str, str], ...] | None:
+        """Normalize raw JSON edge list into canonical (src, dst) tuples."""
+        if not isinstance(raw_edges, list):
+            return None
+        pairs: list[tuple[str, str]] = []
+        for item in raw_edges:
+            if not isinstance(item, dict):
+                return None
+            edge_res = GraphEdge.from_dict(item)
+            edge_obj = edge_res.get_data()
+            if edge_res.is_err() or edge_obj is None:
+                return None
+            pairs.append((edge_obj.get_source_id(), edge_obj.get_target_id()))
+        return tuple(pairs)
+
+    @classmethod
+    def _matches_legacy_v1_positions(cls, raw_positions: dict[str, object]) -> bool:
+        """Return True if every stored coordinate matches untouched legacy v1 defaults."""
+        if not raw_positions:
+            return False
+        for raw_key, pos_val in raw_positions.items():
+            dom_key = DefaultSettingsFactory.to_dom_node_id(str(raw_key))
+            expected = cls.LEGACY_V1_NODE_POSITIONS.get(dom_key)
+            if expected is None or not isinstance(pos_val, dict):
+                return False
+            px = NumericClampHelper.parse_float(pos_val.get(SettingsJsonKeys.X))
+            py = NumericClampHelper.parse_float(pos_val.get(SettingsJsonKeys.Y))
+            if px is None or py is None:
+                return False
+            if (
+                abs(px - expected[0]) > cls.COORD_MATCH_TOLERANCE
+                or abs(py - expected[1]) > cls.COORD_MATCH_TOLERANCE
+            ):
+                return False
+        return True
+
+    @classmethod
+    def _upgrade_v0_to_v1(cls, upgraded: dict[str, object]) -> bool:
+        """Promote legacy v0 flat keys into nested global/nodes/graph/layout/ui sections."""
+        global_sec = upgraded.get(SettingsJsonKeys.GLOBAL)
+        if not isinstance(global_sec, dict):
+            global_sec = {}
+            upgraded[SettingsJsonKeys.GLOBAL] = global_sec
+        for flat_key in (
+            SettingsJsonKeys.APP_MODE,
+            SettingsJsonKeys.ACTIVE_OVERARCHING,
+            SettingsJsonKeys.HARDWARE_TIER,
+            SettingsJsonKeys.BUFFER_SIZE,
+            SettingsJsonKeys.BUFFER_ALIAS,
+            SettingsJsonKeys.MIC_ALIAS,
+            SettingsJsonKeys.INPUT_DEVICE_NAME,
+        ):
+            if flat_key in upgraded and flat_key not in global_sec:
+                global_sec[flat_key] = upgraded.pop(flat_key)
+
+        upgraded.setdefault(SettingsJsonKeys.NODES, {})
+        upgraded.setdefault(SettingsJsonKeys.GRAPH, {})
+        upgraded.setdefault(SettingsJsonKeys.LAYOUT, {})
+        upgraded.setdefault(SettingsJsonKeys.UI, {})
+        upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V1
+        return True
+
+    @classmethod
+    def _upgrade_v1_to_v2(cls, upgraded: dict[str, object]) -> bool:
+        """Upgrade untouched v1 default topologies and 5+4 grid coordinates to v2."""
+        raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
+        if isinstance(raw_graph, dict):
+            raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
+            raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
+            if isinstance(raw_active, list):
+                norm_active = tuple(
+                    GraphEdge.normalize_node_id(str(nid))
+                    for nid in raw_active
+                    if isinstance(nid, str) and nid.strip()
+                )
+                edge_pairs = cls._extract_edge_pairs(raw_edges)
+                if (
+                    norm_active == cls.LEGACY_V1_TEST_ENV_NODES
+                    and edge_pairs == cls.LEGACY_V1_TEST_ENV_EDGES
+                ):
+                    raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V2_TEST_ENV_NODES)
+                    raw_graph[SettingsJsonKeys.EDGES] = [
+                        GraphEdge(src, dst).to_dict() for src, dst in cls.V2_TEST_ENV_EDGES
+                    ]
+                elif (
+                    norm_active == cls.LEGACY_V1_FULL_NODES
+                    and edge_pairs == cls.LEGACY_V1_FULL_EDGES
+                ):
+                    raw_graph[SettingsJsonKeys.ACTIVE_NODES] = (
+                        DefaultSettingsFactory.create_default_active_nodes()
+                    )
+                    raw_graph[SettingsJsonKeys.EDGES] = [
+                        edge.to_dict() for edge in DefaultSettingsFactory.create_default_edges()
+                    ]
+
+        raw_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
+        if isinstance(raw_layout, dict):
+            raw_positions = raw_layout.get(SettingsJsonKeys.NODE_POSITIONS)
+            if isinstance(raw_positions, dict) and cls._matches_legacy_v1_positions(raw_positions):
+                raw_layout[SettingsJsonKeys.NODE_POSITIONS] = {
+                    dom_id: {
+                        SettingsJsonKeys.X: coords[0],
+                        SettingsJsonKeys.Y: coords[1],
+                    }
+                    for dom_id, coords in DefaultSettingsFactory.DEFAULT_NODE_POSITIONS.items()
+                }
+
+        upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        return True
 
     @classmethod
     def migrate(cls, raw: dict[str, object]) -> ServiceResult[dict[str, object]]:
@@ -1363,30 +1519,14 @@ class SettingsSchemaMigrator:
             )
 
         upgraded = deepcopy(raw)
-        if parsed_ver == SettingsSchemaConstants.SCHEMA_V0:
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = (
-                SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            )
-            global_sec = upgraded.get(SettingsJsonKeys.GLOBAL)
-            if not isinstance(global_sec, dict):
-                global_sec = {}
-                upgraded[SettingsJsonKeys.GLOBAL] = global_sec
-            for flat_key in (
-                SettingsJsonKeys.APP_MODE,
-                SettingsJsonKeys.ACTIVE_OVERARCHING,
-                SettingsJsonKeys.HARDWARE_TIER,
-                SettingsJsonKeys.BUFFER_SIZE,
-                SettingsJsonKeys.BUFFER_ALIAS,
-                SettingsJsonKeys.MIC_ALIAS,
-                SettingsJsonKeys.INPUT_DEVICE_NAME,
-            ):
-                if flat_key in upgraded and flat_key not in global_sec:
-                    global_sec[flat_key] = upgraded.pop(flat_key)
-
-            upgraded.setdefault(SettingsJsonKeys.NODES, {})
-            upgraded.setdefault(SettingsJsonKeys.GRAPH, {})
-            upgraded.setdefault(SettingsJsonKeys.LAYOUT, {})
-            upgraded.setdefault(SettingsJsonKeys.UI, {})
+        current_ver = parsed_ver
+        if current_ver == SettingsSchemaConstants.SCHEMA_V0:
+            cls._upgrade_v0_to_v1(upgraded)
+            current_ver = SettingsSchemaConstants.SCHEMA_V1
+        if current_ver == SettingsSchemaConstants.SCHEMA_V1:
+            cls._upgrade_v1_to_v2(upgraded)
+            current_ver = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        upgraded[SettingsJsonKeys.SCHEMA_VERSION] = current_ver
 
         return ServiceResult.ok(upgraded, SettingsSchemaConstants.MSG_MIGRATED_OK)
 

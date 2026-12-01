@@ -624,7 +624,7 @@ class PbfdafEchoCanceller:
 
         d = AecConstants.ERLE_SMOOTH_DECAY
         one_minus_d = AecConstants.UNITY - d
-        if e_ref > AecConstants.DTD_MIN_REF_ENERGY or e_mic > AecConstants.ENERGY_ACTIVE_FLOOR:
+        if e_ref > AecConstants.DTD_MIN_REF_ENERGY and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR:
             self._mic_energy_erle = d * self._mic_energy_erle + one_minus_d * e_mic
             self._err_energy_erle = d * self._err_energy_erle + one_minus_d * e_err_fg
             self._bg_err_smooth = d * self._bg_err_smooth + one_minus_d * e_err_bg
@@ -666,7 +666,11 @@ class PbfdafEchoCanceller:
             AecConstants.NLMS_MAX_NORM_STEP,
             float(step_size) * AecConstants.NLMS_OVERLAP_COMPENSATION,
         ) * float(alpha_dtd)
-        if effective_step > AecConstants.ZERO_FLOAT and e_ref > AecConstants.DTD_MIN_REF_ENERGY:
+        if (
+            effective_step > AecConstants.ZERO_FLOAT
+            and e_ref > AecConstants.DTD_MIN_REF_ENERGY
+            and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
+        ):
             self._err_padded[:blk] = AecConstants.ZERO_FLOAT
             self._err_padded[blk:] = err_bg
             err_spec = np.fft.rfft(self._err_padded, n=n_fft).astype(np.complex64, copy=False)
@@ -740,6 +744,7 @@ class PbfdafEchoCanceller:
         """Return True if foreground filter itself begins injecting energy above raw mic."""
         return (
             e_ref > AecConstants.DTD_MIN_REF_ENERGY
+            and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
             and (
                 e_err_fg > AecConstants.FG_DIV_RATIO * e_mic + AecConstants.DIV_ENERGY_EPS
                 or self._err_energy_erle
