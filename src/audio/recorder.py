@@ -85,6 +85,8 @@ class RecordingManifestKeys:
     DEFAULT_ENVIRONMENT_MODE: str = "full_workstation"
     AEC_AVG_ERLE_DB: str = "aec_avg_erle_db"
     LOOPBACK_DEVICE_NAME: str = "loopback_device_name"
+    INPUT_DEVICE_NAME: str = "input_device_name"
+    INPUT_DEVICE_INDEX: str = "input_device_index"
 
 
 class RecordingManifest:
@@ -107,6 +109,8 @@ class RecordingManifest:
         environment_mode: str = RecordingManifestKeys.DEFAULT_ENVIRONMENT_MODE,
         aec_avg_erle_db: float | None = None,
         loopback_device_name: str = "",
+        input_device_name: str = "",
+        input_device_index: int | None = None,
     ) -> None:
         self._recording_id: str = recording_id
         self._created_iso: str = created_iso
@@ -126,6 +130,8 @@ class RecordingManifest:
         self._environment_mode: str = environment_mode
         self._aec_avg_erle_db: float | None = aec_avg_erle_db
         self._loopback_device_name: str = loopback_device_name
+        self._input_device_name: str = input_device_name
+        self._input_device_index: int | None = input_device_index
 
     def get_recording_id(self) -> str:
         """Return unique recording identifier."""
@@ -150,6 +156,14 @@ class RecordingManifest:
     def get_rms_delta_db(self) -> float:
         """Return processed RMS minus raw RMS in dB."""
         return self._proc_rms_dbfs - self._raw_rms_dbfs
+
+    def get_input_device_name(self) -> str:
+        """Return hardware microphone name active during this recording."""
+        return self._input_device_name
+
+    def get_input_device_index(self) -> int | None:
+        """Return hardware microphone device index active during this recording."""
+        return self._input_device_index
 
     def to_dict(self) -> dict[str, object]:
         """Serialize manifest to JSON dictionary including track audio URLs."""
@@ -179,6 +193,10 @@ class RecordingManifest:
             payload[RecordingManifestKeys.AEC_AVG_ERLE_DB] = round(self._aec_avg_erle_db, 2)
         if self._loopback_device_name:
             payload[RecordingManifestKeys.LOOPBACK_DEVICE_NAME] = self._loopback_device_name
+        if self._input_device_name:
+            payload[RecordingManifestKeys.INPUT_DEVICE_NAME] = self._input_device_name
+        if self._input_device_index is not None:
+            payload[RecordingManifestKeys.INPUT_DEVICE_INDEX] = self._input_device_index
         return payload
 
     @classmethod
@@ -190,6 +208,12 @@ class RecordingManifest:
         params_dict = dict(raw_params) if isinstance(raw_params, dict) else {}
         raw_erle = data.get(RecordingManifestKeys.AEC_AVG_ERLE_DB)
         parsed_erle = float(raw_erle) if isinstance(raw_erle, (int, float)) else None
+        raw_dev_idx = data.get(RecordingManifestKeys.INPUT_DEVICE_INDEX)
+        parsed_dev_idx = (
+            int(raw_dev_idx)
+            if isinstance(raw_dev_idx, int) and not isinstance(raw_dev_idx, bool)
+            else None
+        )
         return cls(
             recording_id=str(data.get(RecordingManifestKeys.RECORDING_ID, "")),
             created_iso=str(data.get(RecordingManifestKeys.CREATED_ISO, "")),
@@ -211,6 +235,8 @@ class RecordingManifest:
             ),
             aec_avg_erle_db=parsed_erle,
             loopback_device_name=str(data.get(RecordingManifestKeys.LOOPBACK_DEVICE_NAME, "")),
+            input_device_name=str(data.get(RecordingManifestKeys.INPUT_DEVICE_NAME, "")),
+            input_device_index=parsed_dev_idx,
         )
 
 
@@ -318,6 +344,8 @@ class DualTrackRecorderService:
         self._active_created_iso: str = ""
         self._active_audition: AuditionSelection = AuditionSelection()
         self._active_params: dict[str, object] = {}
+        self._active_input_device_name: str = ""
+        self._active_input_device_index: int | None = None
         self._raw_peak_lin: float = 0.0
         self._proc_peak_lin: float = 0.0
         self._raw_sum_sq: float = 0.0
@@ -362,6 +390,8 @@ class DualTrackRecorderService:
         self,
         audition: AuditionSelection,
         node_params_snapshot: dict[str, object] | None = None,
+        input_device_name: str = "",
+        input_device_index: int | None = None,
     ) -> ServiceResult[str]:
         """Open dual WAV files and start background writer thread; returns recording_id."""
         with self._lifecycle_lock:
@@ -393,6 +423,8 @@ class DualTrackRecorderService:
             self._active_created_iso = datetime.now(timezone.utc).isoformat()
             self._active_audition = audition
             self._active_params = dict(node_params_snapshot) if node_params_snapshot else {}
+            self._active_input_device_name = input_device_name
+            self._active_input_device_index = input_device_index
             self._raw_peak_lin = 0.0
             self._proc_peak_lin = 0.0
             self._raw_sum_sq = 0.0
@@ -524,6 +556,8 @@ class DualTrackRecorderService:
                 environment_mode=self._environment_mode,
                 aec_avg_erle_db=aec_avg_erle_db,
                 loopback_device_name=loopback_device_name,
+                input_device_name=self._active_input_device_name,
+                input_device_index=self._active_input_device_index,
             )
 
             meta_path = self._storage_dir / f"{self._active_id}{RecorderConstants.META_SUFFIX}"
