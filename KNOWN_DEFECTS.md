@@ -35,6 +35,37 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 
 ---
 
+### `KD-002` — Live Monitor Into Audible Speakers Causes Cleaned Vocals to Feedback-Loop Onto Themselves
+
+- **Status**: `Open` (Partially mitigated by `2aa4654`; deferred for future AEC / feedback-suppression hardening)
+- **Severity**: `Medium` (Does not affect Dual-Track A/B Recording or headphone monitoring; affects open-speaker live self-monitoring)
+- **Component**: `EchoCancellationNode` (`src/dsp/aec.py`) + `NoiseGateNode` (`src/dsp/gate.py`) + `LoopbackReferenceService` (`src/audio/loopback.py`) + `BrowserAudioMonitorPlayer` (`design/mockup/mockup.js`)
+- **Reported During**: Post-Milestone 11 Live Monitor & Speaker Feedback Hardware Testing (2026-12-01)
+
+#### Observed Behavior
+- When **live Monitor** is enabled and routed to desktop speakers that are audible to the microphone (`Mic Input -> Noise Gate -> Echo Cancellation -> Output -> Browser Monitor -> Speakers -> Mic`), speaking into the microphone causes the **cleaned vocal output** playing from the speakers to be picked back up by the microphone and **feedback-loop onto itself** (audible echo/re-circulation on top of live speech).
+- During **Dual-Track A/B Recording** (`⏺ Rec Solo A/B`), live browser monitoring is automatically muted so no feedback loop occurs, causing live monitor output and recorded output to sound noticeably different when using open speakers.
+- Commit `2aa4654` fixed the 100% false-DTD freeze under positive mic trim (`+5 dB`) and the 128-sample DTD coherence lag, significantly improving stability and preventing runaway full-scale howling, but live vocal self-monitoring over audible speakers still exhibits residual vocal feedback-looping.
+
+#### Technical Root-Cause Hypotheses
+1. **Self-Monitoring Round-Trip Latency & Closed-Loop Vocal Recirculation**:
+   Browser Web Audio monitoring (`BrowserAudioStreamService` + `MonitorRingProcessor` buffering + OS/WASAPI output) introduces ~60–110 ms of round-trip latency. While speaking continuously, the delayed cleaned voice from the speakers overlaps with ongoing near-end speech (continuous double-talk), limiting PBFDAF convergence rate and allowing residual vocal energy to re-enter the mic.
+2. **Non-Linear Noise Gate Upstream of AEC (`input -> gate -> aec -> output`)**:
+   Because `NoiseGateNode` currently sits upstream of `EchoCancellationNode`, gate `ATTACK`/`RELEASE` gain envelopes non-linearly modulate speaker echo before AEC sees it, and speaker echo above threshold can hold or re-trigger the gate open.
+3. **Click-to-Audition Solo Bypass**:
+   Opening a node settings popup (`Mic Input` or `Noise Gate`) while Monitor is ON switches live monitoring to Solo Audition (`input` or `input -> gate`), bypassing `EchoCancellationNode` until the popup is closed.
+
+#### Workaround
+- Use **headphones** whenever live browser monitoring is enabled.
+- When using open desktop speakers, keep live **Monitor OFF** and rely on **Dual-Track A/B Recording** (`⏺ Rec Solo A/B`) + A/B Review (`review.html`) to audition the true processed signal without acoustic feedback.
+- Keep node popups closed during live speaker monitoring so audition stays on `Master Output`.
+
+#### Planned Resolution Path
+1. **Evaluate Post-AEC Gating / Order Guidance (`input -> aec -> gate -> output`)**: Investigate moving `EchoCancellationNode` upstream of `NoiseGateNode` (or adding a post-AEC residual suppressor / feedback-howl guard) so AEC always models a strictly linear echo path and the gate closes cleanly on post-AEC residual echo.
+2. **Dedicated Self-Monitor Feedback & Howl Suppression**: Evaluate frequency-shifting / notch howl suppression or stronger closed-loop residual echo suppression when live browser monitor is active over open speakers.
+
+---
+
 ## Defect Log Template
 
 ```markdown
