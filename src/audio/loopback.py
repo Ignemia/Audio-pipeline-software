@@ -37,7 +37,7 @@ class WasapiLoopbackConstants:
     AUDCLNT_SHAREMODE_SHARED: int = 0
     AUDCLNT_STREAMFLAGS_LOOPBACK: int = 0x00020000
     AUDCLNT_BUFFERFLAGS_SILENT: int = 0x2
-    BUFFER_DURATION_HNS: int = 400_000  # 40 ms shared buffer in 100-ns units
+    BUFFER_DURATION_HNS: int = 200_000  # 20 ms shared buffer in 100-ns units
     VT_LPWSTR: int = 31
 
     WAVE_FORMAT_PCM: int = 1
@@ -59,7 +59,7 @@ class WasapiLoopbackConstants:
     DEFAULT_BLOCK_ALIGN: int = 8
     STEREO_HALF: float = 0.5
     TARGET_FILL_BLOCKS: int = 2
-    MAX_FILL_BLOCKS: int = 6
+    MAX_FILL_BLOCKS: int = 4
     SIGNAL_PEAK_THRESHOLD: float = 1e-4
     CHANNEL_ACTIVE_RMS: float = 1e-6
     MIN_DOWNMIX_CLIP: float = -1.0
