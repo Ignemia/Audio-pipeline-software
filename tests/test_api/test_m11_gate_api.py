@@ -465,5 +465,14 @@ class TestM11NoiseGateApi:
             "CANONICAL_MAIN_CHAIN",
             "gate-live-close-marker",
             "gate-live-gr",
+            "input-mic-select",
+            "handleInputMicChange",
         ):
             assert token in js, f"Missing JS token: {token}"
+
+        assert 'id="btn-review-ab" href="review.html"' in html
+        assert 'id="popup-review-btn"\n                    href="review.html"' in html or 'id="popup-review-btn" href="review.html"' in html
+        review_html = (root / "design" / "mockup" / "review.html").read_text(encoding="utf-8")
+        review_js = (root / "design" / "mockup" / "review.js").read_text(encoding="utf-8")
+        assert 'id="kpi-mic"' in review_html
+        assert "input_device_name" in review_js

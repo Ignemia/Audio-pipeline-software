@@ -404,6 +404,7 @@ class ApplicationLauncher:
             engine=self._engine,
             pipeline=self._pipeline,
             browser_stream=self._browser_stream,
+            discovery=self._discovery,
         )
         self._wire_api_controllers()
 

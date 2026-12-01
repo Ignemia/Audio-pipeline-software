@@ -92,6 +92,7 @@ class ImplementedEnvApiHarness:
             engine=self.engine,
             pipeline=self.pipeline,
             browser_stream=self.browser_stream,
+            discovery=self.discovery,
         )
         HealthController(self.engine).register_routes(self.router)
         DeviceController(self.discovery).register_routes(self.router)
@@ -258,6 +259,7 @@ class TestPhase3EnvAndRecordingApi:
     def test_ab_recording_in_test_env_tags_manifest_and_preserves_wavs(self, tmp_path: Path) -> None:
         h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
+            assert h.request_json("PUT", "/api/global", {"input_device_index": 2})[0] == 200
             assert h.request_json("PUT", "/api/nodes/output", {"params": {"trim": -6.0}})[0] == 200
             assert h.request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0] == 200
             assert h.request_json("POST", "/api/recordings/start", {})[0] == 200
@@ -279,6 +281,9 @@ class TestPhase3EnvAndRecordingApi:
             assert manifest["environment_mode"] == "implemented_only"  # type: ignore[index]
             assert manifest["frame_count"] > 0  # type: ignore[index]
             assert manifest["rms_delta_db"] < -5.0  # type: ignore[index]
+            assert manifest["input_device_name"] == "Legacy Headset Mic"  # type: ignore[index]
+            assert manifest["input_device_index"] == 2  # type: ignore[index]
+            assert manifest["node_params_snapshot"]["input"]["params"]["dev"] == "Legacy Headset Mic"  # type: ignore[index]
         finally:
             h.shutdown()
 

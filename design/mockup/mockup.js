@@ -2319,7 +2319,31 @@ function applyNodePopup() {
 
   if (window.phase2Bridge) {
     window.phase2Bridge.syncNodeParams(currentNodeType, tempState, false);
-    window.phase2Bridge.syncGlobalSettings({ active_overarching: 'custom', silent: true });
+    if (currentNodeType === 'input' && typeof tempState.dev === 'string' && tempState.dev) {
+      globalState.mic = tempState.dev;
+      const micEl = document.getElementById('cfg-mic');
+      let devIdx = null;
+      if (micEl) {
+        for (let i = 0; i < micEl.options.length; i++) {
+          if (micEl.options[i].value === tempState.dev) {
+            micEl.selectedIndex = i;
+            const rawIdx = micEl.options[i].getAttribute('data-device-index');
+            if (rawIdx !== null && !Number.isNaN(parseInt(rawIdx, 10))) {
+              devIdx = parseInt(rawIdx, 10);
+            }
+            break;
+          }
+        }
+      }
+      window.phase2Bridge.syncGlobalSettings({
+        active_overarching: 'custom',
+        mic: tempState.dev,
+        input_device_index: devIdx,
+        silent: true
+      });
+    } else {
+      window.phase2Bridge.syncGlobalSettings({ active_overarching: 'custom', silent: true });
+    }
   }
   closeNodeModal();
 }
@@ -2330,6 +2354,29 @@ function cancelNodePopup() {
     window.phase2Bridge.cancelNodePreview();
     if (currentNodeType && activeSnapshot) {
       window.phase2Bridge.syncNodeParams(currentNodeType, activeSnapshot, true);
+      if (currentNodeType === 'input' && tempState && activeSnapshot.dev && activeSnapshot.dev !== tempState.dev) {
+        globalState.mic = activeSnapshot.dev;
+        const micEl = document.getElementById('cfg-mic');
+        let devIdx = null;
+        if (micEl) {
+          for (let i = 0; i < micEl.options.length; i++) {
+            if (micEl.options[i].value === activeSnapshot.dev) {
+              micEl.selectedIndex = i;
+              const rawIdx = micEl.options[i].getAttribute('data-device-index');
+              if (rawIdx !== null && !Number.isNaN(parseInt(rawIdx, 10))) {
+                devIdx = parseInt(rawIdx, 10);
+              }
+              break;
+            }
+          }
+        }
+        updateNodeCardStats('input', activeSnapshot);
+        window.phase2Bridge.syncGlobalSettings({
+          mic: activeSnapshot.dev,
+          input_device_index: devIdx,
+          silent: true
+        });
+      }
     }
   }
   tempState = null;
@@ -2363,6 +2410,11 @@ function updateNodeCardStats(type, s) {
   if (!s) return;
   if (type === 'input') {
     document.getElementById('stat-input-trim').textContent = `${s.trim > 0 ? '+' : ''}${s.trim.toFixed(1)} dB`;
+    const devLabel = document.getElementById('stat-input-dev');
+    if (devLabel && typeof s.dev === 'string' && s.dev.trim()) {
+      const parts = s.dev.trim().split(' ');
+      devLabel.textContent = parts.slice(0, 2).join(' ');
+    }
   } else if (type === 'aec') {
     const badgeEl = document.getElementById('stat-aec-badge');
     const modeEl = document.getElementById('stat-aec-mode');
@@ -4402,6 +4454,41 @@ function buildControlsHtml(type, s, mode) {
       const smoothMsVal = typeof s.gainSmoothMs === 'number' ? s.gainSmoothMs : 5.0;
       const dcOn = s.dcBlock !== false;
       const phaseInv = Boolean(s.phaseInvert);
+      const selectedMicName = (typeof s.dev === 'string' && s.dev.trim())
+        ? s.dev.trim()
+        : (globalState.mic || 'Default Microphone');
+      let micOptionsHtml = '';
+      if (!isOut) {
+        const liveInputs = (window.phase2Bridge && Array.isArray(window.phase2Bridge.inputDevices))
+          ? window.phase2Bridge.inputDevices
+          : [];
+        if (liveInputs.length > 0) {
+          const hasSelected = liveInputs.some((d) => d.name === selectedMicName);
+          if (!hasSelected && selectedMicName) {
+            micOptionsHtml += `<option value="${selectedMicName.replace(/"/g, '&quot;')}" selected>${selectedMicName}</option>`;
+          }
+          for (const dev of liveInputs) {
+            const devRates = Array.isArray(dev.rates) ? dev.rates : (Array.isArray(dev.supported_rates) ? dev.supported_rates : []);
+            const rateLabel = devRates.length > 0
+              ? `${(devRates[0] / 1000).toFixed(devRates[0] % 1000 === 0 ? 0 : 1)} kHz`
+              : '48 kHz';
+            const label = `[${dev.host_api}] ${dev.name} (${rateLabel})${dev.is_default ? ' ★' : ''}`;
+            const isSel = dev.name === selectedMicName;
+            micOptionsHtml += `<option value="${dev.name.replace(/"/g, '&quot;')}" data-device-index="${dev.index}" ${isSel ? 'selected' : ''}>${label}</option>`;
+          }
+        } else {
+          const cfgMicEl = document.getElementById('cfg-mic');
+          if (cfgMicEl && cfgMicEl.options.length > 0) {
+            for (const opt of Array.from(cfgMicEl.options)) {
+              const idxAttr = opt.getAttribute('data-device-index');
+              const isSel = opt.value === selectedMicName;
+              micOptionsHtml += `<option value="${opt.value.replace(/"/g, '&quot;')}" ${idxAttr !== null ? `data-device-index="${idxAttr}"` : ''} ${isSel ? 'selected' : ''}>${opt.textContent}</option>`;
+            }
+          } else {
+            micOptionsHtml = `<option value="${selectedMicName.replace(/"/g, '&quot;')}" selected>${selectedMicName}</option>`;
+          }
+        }
+      }
       const ioLiveCard = `
         <div class="io-live-meter-card">
           <div class="io-meter-header">
@@ -4425,6 +4512,16 @@ function buildControlsHtml(type, s, mode) {
         ${presetBar}
         <div class="param-grid">
           ${ioLiveCard}
+          ${!isOut ? `
+          <div class="param-card" style="grid-column: span 2;">
+            <div class="param-label-row">
+              <span class="param-name-wrap"><span>Recording Input Microphone</span></span>
+              <span class="param-val" id="val-input-mic-badge">${selectedMicName.split(' ').slice(0, 3).join(' ')}</span>
+            </div>
+            <select class="param-select" id="input-mic-select" onchange="handleInputMicChange(this)">
+              ${micOptionsHtml}
+            </select>
+          </div>` : ''}
           <div class="param-card" style="grid-column: span 2;">
             <div class="param-label-row">
               <span class="param-name-wrap"><span>${isOut ? 'Output Master Gain' : 'Microphone Input Gain'}</span>${renderHelpBtn('io_gain')}</span>
@@ -5464,6 +5561,7 @@ function applyGlobalPopup() {
   const selectedOpt = micEl.options[micEl.selectedIndex];
   const deviceIdxAttr = selectedOpt ? selectedOpt.getAttribute('data-device-index') : null;
   globalState.mic = micEl.value;
+  nodeStates.input.dev = globalState.mic;
   globalState.phones = document.getElementById('cfg-phones').value;
   globalState.buffer = document.getElementById('cfg-buffer').value;
 
@@ -5991,6 +6089,7 @@ class Phase2WorkstationBridge {
     this.latestRecordingId = null;
     this.latestTelemetry = null;
     this.modalPreviewBound = false;
+    this.inputDevices = [];
     this.playbackOutputs = [];
     this.environment = {
       mode: 'full_workstation',
@@ -6177,6 +6276,7 @@ class Phase2WorkstationBridge {
         const activeOpt = micEl.options[micEl.selectedIndex];
         if (activeOpt) {
           globalState.mic = activeOpt.value;
+          nodeStates.input.dev = activeOpt.value;
           const devLabel = document.getElementById('stat-input-dev');
           if (devLabel) {
             const parts = activeOpt.value.split(' ');
@@ -6299,8 +6399,6 @@ class Phase2WorkstationBridge {
       el.appendChild(document.createTextNode(' — '));
       const link = document.createElement('a');
       link.href = linkSpec.href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
       link.textContent = linkSpec.text;
       el.appendChild(link);
     }
@@ -6319,6 +6417,7 @@ class Phase2WorkstationBridge {
       if (!json || !json.success || !json.data) return false;
       this.playbackOutputs = Array.isArray(json.data.playback_outputs) ? json.data.playback_outputs : [];
       const inputs = json.data.inputs || [];
+      this.inputDevices = inputs;
       const micSelect = document.getElementById('cfg-mic');
       if (!micSelect || inputs.length === 0) return false;
 
@@ -6340,6 +6439,7 @@ class Phase2WorkstationBridge {
       const activeOpt = micSelect.options[micSelect.selectedIndex];
       if (activeOpt) {
         globalState.mic = activeOpt.value;
+        nodeStates.input.dev = activeOpt.value;
         const devLabel = document.getElementById('stat-input-dev');
         if (devLabel) {
           const parts = activeOpt.value.split(' ');
@@ -6517,9 +6617,11 @@ class Phase2WorkstationBridge {
       if (res.ok && json.success && json.data) {
         const d = json.data;
         this.latestRecordingId = d.recording_id || null;
-        const reviewHref = `/review.html?id=${encodeURIComponent(d.recording_id)}`;
+        const reviewHref = `review.html?id=${encodeURIComponent(d.recording_id)}`;
         const popupReviewBtn = document.getElementById('popup-review-btn');
         if (popupReviewBtn) popupReviewBtn.href = reviewHref;
+        const topReviewBtn = document.getElementById('btn-review-ab');
+        if (topReviewBtn) topReviewBtn.href = reviewHref;
         this.showToast(
           `✓ Saved ${d.audition_label} (${Number(d.duration_sec).toFixed(1)}s)`,
           'success',
@@ -7436,6 +7538,49 @@ class Phase2WorkstationBridge {
 
 window.aecBurstPlayer = new AecEchoTestBurstPlayer();
 window.phase2Bridge = new Phase2WorkstationBridge();
+
+function handleInputMicChange(selectEl) {
+  if (!selectEl) return false;
+  const micName = selectEl.value;
+  const opt = selectEl.options[selectEl.selectedIndex];
+  const rawIdx = opt ? opt.getAttribute('data-device-index') : null;
+  const deviceIdx = rawIdx !== null && !Number.isNaN(parseInt(rawIdx, 10)) ? parseInt(rawIdx, 10) : null;
+
+  if (tempState) tempState.dev = micName;
+  globalState.mic = micName;
+  nodeStates.input.dev = micName;
+
+  const badge = document.getElementById('val-input-mic-badge');
+  if (badge) badge.textContent = micName.split(' ').slice(0, 3).join(' ');
+
+  const devLabel = document.getElementById('stat-input-dev');
+  if (devLabel) {
+    const parts = micName.trim().split(' ');
+    devLabel.textContent = parts.slice(0, 2).join(' ');
+  }
+
+  const cfgMic = document.getElementById('cfg-mic');
+  if (cfgMic) {
+    for (let i = 0; i < cfgMic.options.length; i++) {
+      if (cfgMic.options[i].value === micName) {
+        cfgMic.selectedIndex = i;
+        break;
+      }
+    }
+  }
+
+  if (window.phase2Bridge) {
+    window.phase2Bridge.syncGlobalSettings({
+      mic: micName,
+      input_device_index: deviceIdx,
+      silent: false
+    });
+    if (tempState) {
+      window.phase2Bridge.syncNodeParams('input', tempState, true);
+    }
+  }
+  return true;
+}
 
 function toggleAecEchoTestBurst() {
   return window.aecBurstPlayer ? window.aecBurstPlayer.playBurst() : false;

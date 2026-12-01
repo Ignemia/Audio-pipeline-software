@@ -150,6 +150,7 @@ class SideBySideReviewController {
       statRawRms: document.getElementById('stat-raw-rms'),
       statProcPeak: document.getElementById('stat-proc-peak'),
       statProcRms: document.getElementById('stat-proc-rms'),
+      kpiMic: document.getElementById('kpi-mic'),
       kpiAudition: document.getElementById('kpi-audition'),
       kpiPeakDelta: document.getElementById('kpi-peak-delta'),
       kpiRmsDelta: document.getElementById('kpi-rms-delta'),
@@ -273,6 +274,9 @@ class SideBySideReviewController {
         ? '<span class="take-env-badge">🧪 Test Env</span>'
         : '';
 
+      const micLabel = take.input_device_name
+        || (take.node_params_snapshot && take.node_params_snapshot.input && take.node_params_snapshot.input.params && take.node_params_snapshot.input.params.dev)
+        || '';
       card.innerHTML = `
         <div class="take-card-top">
           <div class="take-label" title="${take.audition_label}">${take.audition_label || take.recording_id}</div>
@@ -282,6 +286,7 @@ class SideBySideReviewController {
           <span>${Number(take.duration_sec).toFixed(2)} s</span>
           <span>${deltaStr}</span>
         </div>
+        ${micLabel ? `<div class="take-time" title="${micLabel}">🎙️ ${micLabel}</div>` : ''}
         <div class="take-time">${created}</div>
         ${envBadge}
       `;
@@ -340,6 +345,13 @@ class SideBySideReviewController {
     this.els.statProcPeak.textContent = `${Number(take.proc_peak_dbfs).toFixed(2)} dBFS`;
     this.els.statProcRms.textContent = `${Number(take.proc_rms_dbfs).toFixed(2)} dBFS`;
 
+    const micName = take.input_device_name
+      || (take.node_params_snapshot && take.node_params_snapshot.input && take.node_params_snapshot.input.params && take.node_params_snapshot.input.params.dev)
+      || 'Default Microphone';
+    if (this.els.kpiMic) {
+      this.els.kpiMic.textContent = micName;
+      this.els.kpiMic.title = micName;
+    }
     this.els.kpiAudition.textContent = take.audition_label || 'Master Output';
     this.els.kpiPeakDelta.textContent = `${take.peak_delta_db >= 0 ? '+' : ''}${Number(take.peak_delta_db).toFixed(2)} dB`;
     this.els.kpiRmsDelta.textContent = `${take.rms_delta_db >= 0 ? '+' : ''}${Number(take.rms_delta_db).toFixed(2)} dB`;
