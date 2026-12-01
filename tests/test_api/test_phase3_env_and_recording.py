@@ -24,6 +24,7 @@ from src.api.routes import ApiRouter
 from src.api.server import HttpControlServerService
 from src.audio.devices import DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService
+from src.audio.loopback import LoopbackReferenceService
 from src.audio.recorder import DualTrackRecorderService
 from src.config.environment import (
     EnvironmentJsonKeys,
@@ -35,6 +36,7 @@ from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHyd
 from src.config.storage import LocalJsonSettingsRepository
 from src.dsp.pipeline import AuditionMode, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
+from tests.test_api.test_m09_io_and_aec_api import ApiMockLoopbackFactory
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory
 
@@ -57,11 +59,13 @@ class ImplementedEnvApiHarness:
             environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY.value,
         )
         self.stream_factory = MockAudioStreamFactory()
+        self.loopback_service = LoopbackReferenceService(factory=ApiMockLoopbackFactory())
         self.engine = AudioEngineService(
             pipeline=self.pipeline,
             telemetry=self.telemetry,
             browser_stream=self.browser_stream,
             recorder=self.recorder,
+            loopback_service=self.loopback_service,
             stream_factory=self.stream_factory,
             config=AudioEngineConfig(input_device_index=1),
         )
@@ -168,15 +172,15 @@ class TestPhase3EnvAndRecordingApi:
             assert code == 200
             env = state["data"][EnvironmentJsonKeys.MODE] if EnvironmentJsonKeys.MODE in state["data"] else state["data"]["environment"]  # type: ignore[index]
             assert env[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "output", "aec"]
-            assert "gate" in env[EnvironmentJsonKeys.LOCKED_NODES]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "gate", "aec", "output"]
+            assert "hpf" in env[EnvironmentJsonKeys.LOCKED_NODES]
 
             code, graph_resp = h.request_json("GET", "/api/graph")
             assert code == 200
-            assert graph_resp["data"]["ordered_ids"] == ["input", "output"]  # type: ignore[index]
+            assert graph_resp["data"]["ordered_ids"] == ["input", "gate", "aec", "output"]  # type: ignore[index]
 
             # Unimplemented node update, graph rewire, audition, and settings import must be blocked (400)
-            code, _ = h.request_json("PUT", "/api/nodes/gate", {"params": {"thresh": -40.0}})
+            code, _ = h.request_json("PUT", "/api/nodes/hpf", {"params": {"cutoff": 100.0}})
             assert code == 400
 
             code, _ = h.request_json(
@@ -197,7 +201,7 @@ class TestPhase3EnvAndRecordingApi:
             code, cur_settings = h.request_json("GET", "/api/settings")
             assert code == 200
             bad_doc = dict(cur_settings["data"]["settings"])  # type: ignore[index]
-            bad_doc["graph"]["active_nodes"] = ["input", "gate", "output"]  # type: ignore[index]
+            bad_doc["graph"]["active_nodes"] = ["input", "hpf", "output"]  # type: ignore[index]
             code, _ = h.request_json("PUT", "/api/settings", {"settings": bad_doc})
             assert code == 400
         finally:

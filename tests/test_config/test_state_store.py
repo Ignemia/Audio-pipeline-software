@@ -138,7 +138,7 @@ class TestStateStoreAndHydrator:
         )
         assert reloaded.initialize().is_ok()
         assert reloaded.get_document_snapshot().get_ui().get_width() == 1600
-        assert reloaded.get_document_snapshot().get_node_positions()["node-gate"].get_x() == 280.0
+        assert reloaded.get_document_snapshot().get_node_positions()["node-gate"].get_x() == 260.0
 
     def test_v0_migration_and_backup_recovery_heal_primary_on_initialize(
         self,
@@ -155,7 +155,7 @@ class TestStateStoreAndHydrator:
         outcome = init_res.get_data()
         assert outcome is not None and outcome.was_migrated() is True
         on_disk = json.loads(repo.get_settings_path().read_text(encoding="utf-8"))
-        assert on_disk[SettingsJsonKeys.SCHEMA_VERSION] == 1
+        assert on_disk[SettingsJsonKeys.SCHEMA_VERSION] == 2
 
         # Corrupt primary -> backup recovery heals primary so next boot loads DISK_PRIMARY
         assert store.update_global_settings({SettingsJsonKeys.BUFFER_SIZE: 256}).is_ok()
@@ -248,3 +248,38 @@ class TestStateStoreAndHydrator:
         assert hyd_cyc is not None
         assert len(hyd_cyc[StateStoreJsonKeys.WARNINGS]) >= 1  # type: ignore[arg-type]
         assert graph.get_active_plan().has_complete_path() is True
+
+    def test_offline_hydrate_arms_loopback_without_spawning_com_stream(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
+        discovery.scan_devices(force_refresh=False)
+        graph = DefaultPipelineCatalog.build_default_graph()
+        pipeline = AudioPipelineService(graph_service=graph)
+        engine = AudioEngineService(
+            pipeline=pipeline,
+            telemetry=TelemetryCollectorService(),
+            browser_stream=BrowserAudioStreamService(),
+            recorder=DualTrackRecorderService(storage_dir=tmp_path),
+            stream_factory=MockAudioStreamFactory(),
+        )
+        hydrator = SettingsRuntimeHydrator(discovery, graph, pipeline, engine)
+
+        # Default v2 document has active + enabled AEC -> arms loopback offline without starting COM
+        doc = DefaultSettingsFactory.create_default_document()
+        assert engine.is_running() is False
+        assert hydrator.hydrate_runtime(doc).is_ok()
+        assert engine.is_loopback_armed() is True
+        assert engine.get_loopback_service().is_enabled() is False
+
+        # Disabling AEC disarms loopback cleanly
+        raw_disabled = doc.to_dict()
+        raw_nodes = raw_disabled[SettingsJsonKeys.NODES]
+        assert isinstance(raw_nodes, dict)
+        raw_nodes["aec"][SettingsJsonKeys.ENABLED] = False  # type: ignore[index]
+        disabled_doc = UserSettingsDocument.from_dict(raw_disabled).get_data()
+        assert disabled_doc is not None
+        assert hydrator.hydrate_runtime(disabled_doc).is_ok()
+        assert engine.is_loopback_armed() is False
+        assert engine.get_loopback_service().is_enabled() is False

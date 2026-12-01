@@ -1001,13 +1001,13 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
     <!-- ================================================================ -->
     <!-- CHUNK 3: M11 / TASK 11-001 — NOISE GATE NODE                     -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m11-gate" data-code="M11 · 11-001" data-label="5-State Noise Gate" data-icon="sliders" data-status="review">
+    <section class="chunk-group" data-chunk-id="m11-gate" data-code="M11 · 11-001" data-label="5-State Noise Gate" data-icon="sliders" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P3-M11-GATE-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 11 · Task 11-001</span>
-            <span class="status-pill review">Plan Review · Next Prioritized Milestone</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Basic &amp; Advanced 5-State Hysteresis Noise Gate (<code>gate</code>)</h1>
           <p class="view-lead">
@@ -1047,7 +1047,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/dsp/gate.py</span>
-            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Noise Gate Class Graph</h1>
         </header>
@@ -1089,17 +1089,20 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "name": "GateLevelDetector",
                 "stereotype": "service",
                 "module": "src/dsp/gate.py",
-                "srp": "Computes per-sample Peak |x[n]| or 5 ms exponential RMS power converted to clamped dBFS into pre-allocated scratch.",
+                "srp": "Computes per-sample Peak |x[n]| or C-speed lfilter 5 ms exponential RMS power converted to clamped dBFS into pre-allocated scratch.",
                 "rustEquivalent": "struct GateLevelDetector",
                 "x": 420, "y": 30,
                 "attributes": [
+                  "- _sample_rate: int = 48000",
                   "- _mode: GateDetectMode = RMS",
-                  "- _rms_alpha: float",
-                  "- _rms_power: float = 0.0"
+                  "- _rms_window_ms: float = 5.0",
+                  "- _b / _a / _zi: ndarray[f64]",
+                  "- _sq_scratch: ndarray[f64] | _work_f32: ndarray[f32]"
                 ],
                 "methods": [
-                  "+ configure(sample_rate: int, mode: GateDetectMode) -> bool",
-                  "+ detect_dbfs_into(samples: ndarray, out_db: ndarray) -> float",
+                  "+ configure(sample_rate: int, mode: GateDetectMode, rms_window_ms: float) -> bool",
+                  "+ get_mode() -> GateDetectMode",
+                  "+ detect_dbfs_into(samples: ndarray, out_db: ndarray, count: int) -> float",
                   "+ reset() -> bool"
                 ]
               },
@@ -1114,15 +1117,18 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "attributes": [
                   "- _state: GateState = CLOSED",
                   "- _gain: float",
-                  "- _hold_remaining: int = 0",
-                  "- _attack_alpha / _release_alpha: float",
+                  "- _hold_samples: int | _hold_remaining: int = 0",
+                  "- _alpha_atk / _alpha_rel: float",
                   "- _floor_linear: float"
                 ],
                 "methods": [
-                  "+ configure_ballistics(sr: int, att_ms: float, hold_ms: float, rel_ms: float, floor_db: float) -> bool",
-                  "+ compute_gain_envelope(env_db: ndarray, open_db: float, close_db: float, out_gain: ndarray) -> GateState",
+                  "+ configure_ballistics(sample_rate: int, attack_ms: float, hold_ms: float, release_ms: float, floor_db: float) -> bool",
+                  "+ compute_gain_envelope(env_db: ndarray, open_db: float, close_db: float, out_gain: ndarray, count: int) -> GateState",
                   "+ get_state() -> GateState",
                   "+ get_current_gain() -> float",
+                  "+ get_floor_linear() -> float",
+                  "+ get_hold_remaining_samples() -> int",
+                  "+ is_open() -> bool",
                   "+ reset() -> bool"
                 ]
               },
@@ -1145,16 +1151,20 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "x": 820, "y": 270,
                 "attributes": [
                   "- _detector: GateLevelDetector",
-                  "- _fsm: NoiseGateStateMachine",
+                  "- _state_machine: NoiseGateStateMachine",
                   "- _thresh_db: float = -42.0",
                   "- _close_thresh_db: float = -48.0",
                   "- _attack_ms: float = 2.0 | _hold_ms: float = 60.0",
                   "- _release_ms: float = 120.0 | _floor_db: float = -80.0",
-                  "- _env_buf / _gain_buf / _out_buf: ndarray[f32]"
+                  "- _sanitized_buf / _env_db_buf / _gain_buf / _out_buf: ndarray[f32]"
                 ],
                 "methods": [
-                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ set_sample_rate(sample_rate: int) -> ServiceResult[bool]",
+                  "+ set_parameter(param_name: str, value: object) -> ServiceResult[bool]",
+                  "+ apply_parameter_batch(params: dict, enabled: bool | None, mode: NodeConfigMode | None) -> ServiceResult[bool]",
                   "+ set_config_mode(mode: NodeConfigMode) -> bool",
+                  "+ get_effective_close_thresh_db() -> float",
+                  "+ get_gate_state() -> GateState",
                   "+ clear_parameters() -> bool",
                   "+ reset() -> bool",
                   "+ create_audition_clone() -> AudioNode",
@@ -1179,7 +1189,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Algorithms &amp; State Machine</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">5-State Hysteresis FSM &amp; Attack / Release Ballistics</h1>
           <p class="view-lead">Enforces strict <code>T_close_eff &lt;= T_open</code> hysteresis and smooth re-triggering across all state transitions.</p>
@@ -1296,7 +1306,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P3-M11-GATE-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_gate.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M11 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_gate.py + tests/test_api/test_m11_gate_api.py</span><span class="status-pill done">Passed · 18 M11 Tests (148 / 148 Suite)</span></div><h1 class="view-title">M11 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>Silence Attenuation:</strong> <code>-70 dBFS</code> noise with <code>thresh=-42, floor=-80</code> remains <code>CLOSED</code> and attenuates by exact <code>-80 dB (±0.1 dB)</code>; <code>floor=-96</code> outputs exact zeros.</li>

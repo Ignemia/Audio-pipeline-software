@@ -30,8 +30,8 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 - Use headphones for continuous live monitoring (as noted in the amber `.aec-loop-warning` banner inside `#node-modal`), or keep live browser monitor **OFF** when testing high microphone trim while recording Dual-Track A/B via `⏺ Rec Solo A/B`.
 
 #### Planned Resolution Path
-1. **Next Milestone — `M11` (`5-State Noise Gate`)**: Implement `src/dsp/gate.py` next (prioritized ahead of `M10 High-Pass Filter`) and validate `Mic Input -> Echo Cancellation -> Noise Gate` (plus optional pre-gate workflows) to clamp idle ambient room noise below open-loop feedback thresholds.
-2. **Post-M11 AEC Feedback Hardening Pass**: Evaluate closed-loop self-howling / ambient howl suppression inside `EchoCancellationNode` (e.g., adaptive open-loop energy floor tracking, comfort-noise / sub-threshold attenuation, or low-level residual gain shaping when microphone trim is elevated).
+1. **Milestone 11 (`5-State Noise Gate` — Implemented; Pending Live Hardware Verification)**: `src/dsp/gate.py` (`NoiseGateNode`) is now implemented and placed upstream of `aec` by default (`input -> gate -> aec -> ... -> output`), clamping idle ambient room noise by `-80 dB` before it reaches AEC or live monitoring while `PbfdafEchoCanceller` freezes adaptive weights across gated silence (`e_mic <= ENERGY_ACTIVE_FLOOR`). Keep `KD-001` **Open** pending live hardware verification in **Manual Test Case 14** ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md)).
+2. **Post-M11 AEC Feedback Hardening Pass**: If any residual self-howling remains when the gate is open or bypassed at high trim, evaluate closed-loop self-howling / ambient howl suppression inside `EchoCancellationNode` (e.g., adaptive open-loop energy floor tracking, comfort-noise / sub-threshold attenuation, or low-level residual gain shaping when microphone trim is elevated).
 
 ---
 

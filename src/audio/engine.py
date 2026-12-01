@@ -73,6 +73,7 @@ class AudioEngineConstants:
     MSG_RECONFIGURED: str = "Audio engine reconfigured cleanly"
     MSG_STAGED: str = "Audio engine config staged while stopped"
     MSG_ROLLBACK: str = "Audio engine reconfiguration failed; rolled back to previous config"
+    MSG_LOOPBACK_ARMED: str = "Speaker loopback target armed for next engine start"
 
 
 class AudioEngineConfig:
@@ -398,6 +399,26 @@ class AudioEngineService:
     def get_loopback_service(self) -> LoopbackReferenceService:
         """Return associated LoopbackReferenceService instance."""
         return self._loopback
+
+    def is_loopback_armed(self) -> bool:
+        """Return True when speaker loopback capture is armed for live or next start."""
+        return self._loopback_desired
+
+    def arm_loopback_target(self, endpoint_id: str, enabled: bool) -> ServiceResult[bool]:
+        """Arm loopback endpoint without starting COM capture until engine is running."""
+        with self._lifecycle_lock:
+            if self.is_running():
+                return self.set_loopback_target(endpoint_id=endpoint_id, enabled=enabled)
+            clean_id = (
+                endpoint_id.strip()
+                if endpoint_id and endpoint_id.strip()
+                else WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+            )
+            self._loopback_endpoint = clean_id
+            self._loopback_desired = bool(enabled)
+            if not enabled:
+                self._loopback.stop()
+            return ServiceResult.ok(True, AudioEngineConstants.MSG_LOOPBACK_ARMED)
 
     def set_loopback_target(self, endpoint_id: str, enabled: bool) -> ServiceResult[bool]:
         """Switch or toggle speaker loopback capture target without disturbing mic audio."""
