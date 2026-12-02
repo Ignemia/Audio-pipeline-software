@@ -3,7 +3,7 @@
 
 import numpy as np
 
-from src.dsp_math import ScratchBuffer
+from src.dsp_math import LevelMeter, ScratchBuffer
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
@@ -79,10 +79,11 @@ class AudioPipelineService:
         return ServiceResult.ok(True, "Pipeline sample rate updated")
 
     def reset_all_nodes(self) -> bool:
-        """Reset all registered nodes and crossfade state."""
+        """Reset all registered nodes, audition shadow clones, and crossfade state."""
         self._crossfader.reset()
         for node in self._graph.get_all_nodes():
             node.reset()
+        self._shadow_pool.reset_all()
         return True
 
     def _ensure_scratch_capacity(self, block_len: int) -> bool:
@@ -113,10 +114,14 @@ class AudioPipelineService:
         raw_input: np.ndarray,
         nodes: tuple[AudioNode, ...],
     ) -> np.ndarray:
-        """Run an ordered tuple of AudioNodes sequentially starting from raw_input."""
+        """Run an ordered tuple of AudioNodes sequentially starting from raw_input and record per-node dBFS."""
         signal = raw_input
         for node in nodes:
             signal = node.process(signal)
+            node.get_telemetry().update_levels(
+                peak_dbfs=LevelMeter.peak_dbfs(signal),
+                rms_dbfs=LevelMeter.rms_dbfs(signal),
+            )
         return signal
 
     def _resolve_ordered_subchain(

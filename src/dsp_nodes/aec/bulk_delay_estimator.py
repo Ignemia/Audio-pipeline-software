@@ -12,6 +12,7 @@ from src.dsp_math import (
     DspPrimitiveConstants,
 )
 from src.dsp_nodes.aec.constants import AecConstants
+from src.dsp_nodes.aec.delay_lock_supervisor import DelayLockSupervisor
 
 
 class BulkDelayEstimator:
@@ -23,6 +24,7 @@ class BulkDelayEstimator:
         self._delay_line: CircularDelayLine = CircularDelayLine(
             max_delay_samples=AecConstants.DEFAULT_MAX_DELAY_SAMPLES
         )
+        self._lock_supervisor: DelayLockSupervisor = DelayLockSupervisor(sample_rate=sample_rate)
         self._ref_hist: np.ndarray = np.zeros(AecConstants.CORR_WINDOW_SAMPLES, dtype=np.float32)
         self._mic_hist: np.ndarray = np.zeros(AecConstants.CORR_WINDOW_SAMPLES, dtype=np.float32)
         self._block_counter: int = 0
@@ -44,12 +46,14 @@ class BulkDelayEstimator:
             int(round((AecConstants.MAX_DELAY_MS / DspConstants.MS_PER_SEC) * float(sr))),
         )
         self._delay_line.configure(max_delay_samples=self._max_delay_samples)
+        self._lock_supervisor.configure(sample_rate=sr)
         self.reset()
         return True
 
     def reset(self) -> bool:
-        """Clear correlation history and unlock delay estimate."""
+        """Clear correlation history, lock supervisor, and delay estimate."""
         self._delay_line.reset()
+        self._lock_supervisor.reset()
         self._ref_hist.fill(DspConstants.ZERO)
         self._mic_hist.fill(DspConstants.ZERO)
         self._block_counter = 0
@@ -81,10 +85,23 @@ class BulkDelayEstimator:
         """Return True once consecutive GCC-PHAT peaks agree cleanly."""
         return self._is_locked
 
+    def get_unlock_count(self) -> int:
+        """Return cumulative adaptive Tier-2 delay unlock transitions."""
+        return self._lock_supervisor.get_unlock_count()
+
+    def get_psr_score(self) -> float:
+        """Return latest GCC-PHAT peak-to-sidelobe ratio."""
+        return self._psr_score
+
+    def is_degraded(self) -> bool:
+        """Return True when supervisor suspects stale alignment pending re-confirmation."""
+        return self._lock_supervisor.is_degraded()
+
     def _run_gcc_phat(
         self,
         current_erle_db: float = DspConstants.ZERO,
         tail_samples: int = 0,
+        divergence_resets: int = 0,
     ) -> bool:
         """Compute GCC-PHAT over sliding 16384-sample history with non-destructive re-lock hysteresis."""
         ref_energy = float(np.mean(np.square(self._ref_hist, dtype=np.float32)))
@@ -136,22 +153,36 @@ class BulkDelayEstimator:
                 if peak_idx < AecConstants.ZERO_DELAY_FAST_ZONE_SAMPLES
                 else max(0, peak_idx - AecConstants.CORR_PRE_MARGIN_SAMPLES)
             )
-            within_active_tail = (
+            healthy_tail = (
                 tail_samples > AecConstants.DELAY_TAIL_GUARD_MARGIN
                 and self._applied_delay
                 <= peak_idx
                 < (self._applied_delay + tail_samples - AecConstants.DELAY_TAIL_GUARD_MARGIN)
             )
-            in_tail = within_active_tail and (
-                self._is_locked or current_erle_db >= AecConstants.DELAY_RESET_BYPASS_ERLE_DB
+            front_half_limit = self._applied_delay + int(
+                round(float(tail_samples) * AecConstants.DELAY_DEGRADED_HEADROOM_FRAC)
             )
+            degraded_tail_ok = (
+                tail_samples > AecConstants.DELAY_TAIL_GUARD_MARGIN
+                and self._applied_delay <= peak_idx < front_half_limit
+            )
+            use_healthy_window = current_erle_db >= AecConstants.DELAY_RESET_BYPASS_ERLE_DB or (
+                self._is_locked and not self._lock_supervisor.is_degraded()
+            )
+            in_tail = healthy_tail if use_healthy_window else degraded_tail_ok
             if not in_tail:
                 if abs(new_applied - self._applied_delay) > AecConstants.PBFDAF_BLOCK_SIZE:
                     self._delay_jumped = True
                 self._applied_delay = new_applied
                 self._estimated_lag = peak_idx
-            elif not self._is_locked:
-                self._estimated_lag = peak_idx
+                self._lock_supervisor.on_lock_acquired(divergence_resets)
+            else:
+                if not self._is_locked or self._lock_supervisor.is_degraded():
+                    self._estimated_lag = peak_idx
+                if not self._is_locked:
+                    self._lock_supervisor.on_lock_acquired(divergence_resets)
+                elif degraded_tail_ok:
+                    self._lock_supervisor.on_in_tail_confirmed(divergence_resets)
             self._is_locked = True
         return True
 
@@ -165,6 +196,8 @@ class BulkDelayEstimator:
         current_erle_db: float = DspConstants.ZERO,
         tail_samples: int = 0,
         dtd_active: bool = False,
+        has_ref: bool = True,
+        divergence_resets: int = 0,
     ) -> int:
         """Track reference/mic histories and output delay-aligned reference block."""
         n = int(ref_in.shape[0])
@@ -183,16 +216,30 @@ class BulkDelayEstimator:
             self._mic_hist[keep:] = mic_in[:n]
 
         if auto_mode:
-            self._block_counter += 1
-            if (
-                (self._block_counter % AecConstants.CORR_UPDATE_INTERVAL_BLOCKS) == 0
-                and not (self._is_locked and dtd_active)
-            ):
-                self._run_gcc_phat(
-                    current_erle_db=current_erle_db,
-                    tail_samples=tail_samples,
-                )
-            target_delay = self._applied_delay if self._is_locked else 0
+            blk_ref_e = float(np.mean(np.square(ref_in, dtype=np.float32)))
+            allow_dtd_probe, trigger_unlock = self._lock_supervisor.observe(
+                is_locked=self._is_locked,
+                has_ref=has_ref,
+                ref_energy=blk_ref_e,
+                erle_db=current_erle_db,
+                divergence_resets=divergence_resets,
+            )
+            if trigger_unlock:
+                self._is_locked = False
+                self._prev_candidate_lag = -1
+                self._cand_streak = 0
+            if has_ref:
+                self._block_counter += 1
+                if (
+                    (self._block_counter % AecConstants.CORR_UPDATE_INTERVAL_BLOCKS) == 0
+                    and (not (self._is_locked and dtd_active) or allow_dtd_probe)
+                ):
+                    self._run_gcc_phat(
+                        current_erle_db=current_erle_db,
+                        tail_samples=tail_samples,
+                        divergence_resets=divergence_resets,
+                    )
+            target_delay = self._applied_delay
         else:
             manual_samples = int(
                 round((float(manual_ms) / DspConstants.MS_PER_SEC) * float(self._sample_rate))
@@ -201,5 +248,6 @@ class BulkDelayEstimator:
             self._applied_delay = target_delay
             self._estimated_lag = target_delay
             self._is_locked = True
+            self._lock_supervisor.on_lock_acquired(divergence_resets)
 
         return self._delay_line.write_and_read(ref_in, aligned_out, delay_samples=target_delay)

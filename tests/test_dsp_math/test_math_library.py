@@ -73,8 +73,13 @@ class TestLevelMeter:
 
     def test_silence_and_per_channel(self) -> None:
         zeros = np.zeros(256, dtype=np.float32)
+        empty = np.zeros(0, dtype=np.float32)
         assert LevelMeter.rms(zeros) == 0.0
         assert LevelMeter.rms_dbfs(zeros) == DspUnitConverter.linear_to_db(0.0)
+        assert LevelMeter.peak_dbfs(empty) == -120.0
+        assert LevelMeter.rms_dbfs(empty) == -120.0
+        half = np.full(64, 0.5, dtype=np.float32)
+        assert abs(LevelMeter.peak_dbfs(half) - (-6.0206)) < 1e-2
         stereo = np.stack([np.ones(64, np.float32), np.zeros(64, np.float32)], axis=1)
         per = LevelMeter.rms_per_channel(stereo)
         assert per.shape == (2,) and per[0] == 1.0 and per[1] == 0.0
