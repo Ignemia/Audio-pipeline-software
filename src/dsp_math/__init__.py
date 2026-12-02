@@ -20,6 +20,10 @@ from src.dsp_math.audio_hop_framer import AudioHopFramer
 from src.dsp_math.resampler_constants import InputSampleType, ResamplerConstants
 from src.dsp_math.audio_format_adapter import AudioFormatAdapter
 from src.dsp_math.streaming_resampler import StreamingResampler
+from src.dsp_math.clock_drift_constants import ClockDriftConstants
+from src.dsp_math.packet_timing_dll import PacketTimingDll
+from src.dsp_math.clock_drift_controller import ClockDriftController
+from src.dsp_math.variable_rate_resampler import VariableRateResampler
 
 __all__ = [
     "DspConstants",
@@ -44,4 +48,8 @@ __all__ = [
     "ResamplerConstants",
     "AudioFormatAdapter",
     "StreamingResampler",
+    "ClockDriftConstants",
+    "PacketTimingDll",
+    "ClockDriftController",
+    "VariableRateResampler",
 ]
