@@ -4,12 +4,25 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 
 ---
 
+## 🎯 Open-Speaker Echo Handling Progress Tracker (`MicInputNode` Gain Ladder)
+
+Because live speaker-to-mic loop stability improves monotonically as we fix clock drift, delay lockup, howling protection, and residual suppression, progress on `KD-001` and `KD-002` is benchmarked against the **maximum `Mic Input` gain (`trim`)** at which open-speaker monitoring handles echo cleanly without feedback runaway:
+
+| Input Gain (`trim`) | Status | Milestone / Date | Live Verification Summary |
+| :---: | :--- | :--- | :--- |
+| **`-8.0 dB`** | ✅ Baseline | **M09** (2026-11-29) | Initial pre-gate/pre-ASRC ceiling before ambient self-oscillation on open speakers (`KD-001`) |
+| **`-6.0 dB`** | ✅ **Achieved** | **M11.2 Step 1 (`511dcb8`)** (2026-12-02) | Verified live after event-driven WASAPI loopback + Silent Render Keeper + Adriaensen DLL/PI + Smith-Gossett ASRC (`+2.0 dB` live stability headroom over M09 baseline) |
+| **`0.0 dB`** | 🎯 **Primary Target** | **M11.2 Steps 2–3** | Unity mic trim must handle open-speaker echo cleanly without feedback loop (`DelayLockSupervisor` adaptive re-unlock + DTD-independent emergency howl override & RES fallback) |
+| **`+10.0 dB`** | 🚀 **Stretch Target** | **Future High-Gain Hardening** | Target stable open-speaker echo cancellation even at `+10.0 dB` boosted mic trim |
+
+---
+
 ## Active Defects
 
-### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above `-8 dB` Input Gain (`input -> aec`)
+### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above Stable Input Gain Ceiling (`input -> aec`)
 
-- **Status**: `In Progress (M11.1 Automated Fixes Implemented; Pending Live Hardware Verification)`
-- **Severity**: `Medium` (Feature works well up to `-8 dB` input trim; M11.1 automated fixes verified; full suite now `280` tests, awaiting user live speaker check)
+- **Status**: `In Progress (M11.2 Step 1 Verified Live up to -6.0 dB; Steps 2–3 Targeting 0.0 dB & Stretch +10.0 dB)`
+- **Severity**: `Medium` (Stable up to `-6.0 dB` live after M11.2 Step 1 `511dcb8`; `290 / 290` automated tests passing)
 - **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/node.py`) + `MicInputNode` (`src/dsp_nodes/{mic_input,virtual_output}/node.py`) + Live Browser/Speaker Monitor (`Mic Input -> Echo Cancellation -> Monitor`)
 - **Reported During**: Milestone 09 Manual Live Hardware Verification (2026-11-29)
 
@@ -30,18 +43,20 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 - Use headphones for continuous live monitoring (as noted in the amber `.aec-loop-warning` banner inside `#node-modal`), or keep live browser monitor **OFF** when testing high microphone trim while recording Dual-Track A/B via `⏺ Rec Solo A/B`.
 
 #### Planned Resolution Path
-1. **Milestone 11.1 (`Tasks 11-002A..D` — Automated Fixes Implemented; Pending Live Hardware Verification)**:
+1. **Milestone 11.1 (`Tasks 11-002A..D` — Implemented)**:
    - Reordered canonical default pipeline to `input -> aec -> gate -> ... -> output` (Schema V3 migration) so `EchoCancellationNode` models a strictly linear echo path and `NoiseGateNode` cleanly closes on residual echo tails without gate-modulated nonlinearity.
    - Added 4th-order `250 Hz` HPF + 2nd-order `4,500 Hz` LPF voice-band sidechain, `15.0 ms` RMS smoothing, `12 × 200 ms` stationarity-gated Min-Stats anti-latch margin guard, and non-blocking `POST /api/nodes/gate/calibrate` P95 room-floor calibration in `src/dsp_nodes/gate/node.py`.
    - Added Cohen & Berdugo (2002) MCRA stationary-noise-transparent dereverb and DTD-gated narrowband howl suppressor in `src/dsp_nodes/aec/node.py`.
-   - Remains `In Progress` until verified by user on live hardware (`Shure MV7` + open speakers).
+2. **Milestone 11.2 (`Loopback Clock Sync & AEC Hardening` — Step 1 Verified Live @ `-6.0 dB`; Steps 2–4 Targeting `0.0 dB` / `+10.0 dB`)**:
+   - **Step 1 (`511dcb8`, Implemented & Verified Live)**: Replaced sleep-jittered loopback polling with event-driven WASAPI capture + Silent Render Keeper + Adriaensen QPC DLL/PI controller + Smith-Gossett ASRC (`src/dsp_math/`, `src/audio/loopback.py`), lifting clean live speaker echo handling from `-8.0 dB` to **`-6.0 dB`** input gain (`trim`).
+   - **Steps 2–4 (Targeting `0.0 dB` Primary & `+10.0 dB` Stretch)**: Step 2 (`DelayLockSupervisor` adaptive re-unlock, Plan Review ready) + Step 3 (DTD-independent emergency howl override & RES fallback) + Step 4 (`KD-003` shadow reset & Schema V3 fix).
 
 ---
 
 ### `KD-002` — Live Monitor Into Audible Speakers Causes Cleaned Vocals to Feedback-Loop Onto Themselves
 
-- **Status**: `In Progress (M11.1 Automated Fixes Implemented; Pending Live Hardware Verification)`
-- **Severity**: `Medium` (Automated 85 ms continuous-speech closed-loop tests pass at `0 dB` and `+5 dB` trim with `0` divergence resets; awaiting user live speaker check)
+- **Status**: `In Progress (M11.2 Step 1 Improved Ceiling to -6.0 dB Live; Steps 2–3 Targeting 0.0 dB)`
+- **Severity**: `Medium` (Echo handled live up to `-6.0 dB` input trim after `511dcb8`; targeting `0.0 dB` unity trim via M11.2 Steps 2–3 and `+10.0 dB` stretch goal)
 - **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/node.py`) + `LoopbackReferenceService` (`src/audio/loopback.py`) + `BrowserAudioMonitorPlayer` (`design/mockup/mockup.js`)
 - **Reported During**: Post-Milestone 11 Live Monitor & Speaker Feedback Hardware Testing (2026-12-01)
 
@@ -64,10 +79,12 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 - Keep node popups closed during live speaker monitoring so audition stays on `Master Output`.
 
 #### Planned Resolution Path
-1. **Milestone 11.1 (`Tasks 11-002B..C` — Automated Fixes Implemented; Pending Live Hardware Verification)**:
+1. **Milestone 11.1 (`Tasks 11-002B..C` — Implemented)**:
    - Replaced binary shadow freeze with **Valin (2007)** continuous per-bin error-normalized NLMS step, upgraded RES to **WebRTC AEC3** subtractive Wiener filtering, added active-tail non-destructive `BulkDelayEstimator` lock hysteresis + DTD re-lock freeze, and added DTD-gated `ClosedLoopHowlSuppressor` (`src/dsp_nodes/aec/node.py`).
    - Promoted canonical `input -> aec -> gate -> ... -> output` default topology (`Schema V3`), tightened HTTP monitor streaming (`512 -> 256` frames, `2 ms` poll) and `MonitorRingProcessor` (`1536/6144/2048 -> 768/3072/1024`), and added `keepAecOnMonitor` Solo-Audition AEC Guard in `design/mockup/mockup.js`.
-   - Verified in automated continuous-speech 85 ms closed-loop test (`test_kd002_continuous_speech_closed_loop_high_snr_and_zero_divergence`) with `0` divergence resets across both `0 dB` and `+5 dB` mic trim. Remains `In Progress` pending live user open-speaker confirmation.
+2. **Milestone 11.2 (Step 1 Live `-6.0 dB` Verified → Steps 2–4 Targeting `0.0 dB` & `+10.0 dB`)**:
+   - Step 1 (`511dcb8`) stabilized loopback timing (`event_driven=True`, QPC DLL/PI, Smith-Gossett ASRC), enabling clean live echo cancellation at `-6.0 dB` `MicInputNode` trim.
+   - Steps 2–3 target unity `0.0 dB` input trim live on speakers, with `+10.0 dB` tracked as our future high-gain stretch target.
 
 ---
 
@@ -122,4 +139,7 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 - [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md)
 - [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html)
 - [`docs/plans/m11_1_idle_room_fix_plan.html`](./docs/plans/m11_1_idle_room_fix_plan.html)
+- [`docs/plans/m11_2_loopback_aec_fix_plan.html`](./docs/plans/m11_2_loopback_aec_fix_plan.html)
 - [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md)
+- [`docs/dsp_research/loopback_clock_sync.md`](./docs/dsp_research/loopback_clock_sync.md)
+- [`docs/dsp_research/aec_delay_estimation.md`](./docs/dsp_research/aec_delay_estimation.md)
