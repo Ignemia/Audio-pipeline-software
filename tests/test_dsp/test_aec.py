@@ -594,3 +594,147 @@ class TestEchoCancellationNode:
         assert cm_locked[AecTelemetryKeys.AEC_STATE] == AecOperatingState.LOCKED.value  # type: ignore[index]
         assert AecTelemetryKeys.HOWL_BINS_SUPPRESSED in cm_locked  # type: ignore[operator]
 
+    def test_step2_cont_dtd_tail_edge_noncausal_recovery_and_speech_immunity(self) -> None:
+        """DelayLockSupervisor breaks continuous DOUBLE_TALK deadlock & tail-edge shifts with zero false unlocks on speech."""
+        sr = 48000
+        rng = np.random.default_rng(7)
+
+        # 1) CONT_DTD: 6 ms -> 160 ms continuous broadband shift @ 1.4x gain
+        ref_cont = (0.18 * rng.standard_normal(sr * 5)).astype(np.float32)
+        mic_cont = np.zeros_like(ref_cont)
+        mic_cont[288 : int(sr * 1.5)] = 0.6 * ref_cont[0 : int(sr * 1.5) - 288]
+        mic_cont[int(sr * 1.5) :] = 1.4 * ref_cont[int(sr * 1.5) - 7680 : sr * 5 - 7680]
+        aec_cont = EchoCancellationNode(sample_rate=sr)
+        for idx in range(0, len(ref_cont), 128):
+            aec_cont.set_reference_buffer(ref_cont[idx : idx + 128], True)
+            aec_cont.process(mic_cont[idx : idx + 128])
+        cm_cont = aec_cont.get_telemetry().to_dict()["custom_metrics"]
+        assert abs(float(cm_cont["estimated_delay_ms"]) - 160.0) <= 2.0  # type: ignore[arg-type]
+        assert float(cm_cont["erle_db"]) >= 25.0  # type: ignore[arg-type]
+        assert cm_cont["dtd_active"] is False
+
+        # 2) TAILEDGE: 6 ms -> 110 ms direct + 135 ms room reflection
+        ref_tail = self._make_far_end_signal(sr * 5, seed=15)
+        mic_tail = np.zeros_like(ref_tail)
+        mic_tail[288 : sr * 2] = 0.55 * ref_tail[0 : sr * 2 - 288]
+        mic_tail[sr * 2 :] = 0.55 * ref_tail[sr * 2 - 5280 : sr * 5 - 5280] + 0.30 * ref_tail[sr * 2 - 6500 : sr * 5 - 6500]
+        aec_tail = EchoCancellationNode(sample_rate=sr)
+        for idx in range(0, len(ref_tail), 128):
+            aec_tail.set_reference_buffer(ref_tail[idx : idx + 128], True)
+            aec_tail.process(mic_tail[idx : idx + 128])
+        cm_tail = aec_tail.get_telemetry().to_dict()["custom_metrics"]
+        assert abs(float(cm_tail["estimated_delay_ms"]) - 110.0) <= 2.5  # type: ignore[arg-type]
+        assert float(cm_tail["erle_db"]) >= 20.0  # type: ignore[arg-type]
+
+        # 3) NONCAUSAL: 110 ms -> 20 ms shift
+        ref_nc = (0.18 * rng.standard_normal(sr * 5)).astype(np.float32)
+        mic_nc = np.zeros_like(ref_nc)
+        mic_nc[5280 : sr * 2] = 0.6 * ref_nc[0 : sr * 2 - 5280]
+        mic_nc[sr * 2 :] = 0.9 * ref_nc[sr * 2 - 960 : sr * 5 - 960]
+        aec_nc = EchoCancellationNode(sample_rate=sr)
+        for idx in range(0, len(ref_nc), 128):
+            aec_nc.set_reference_buffer(ref_nc[idx : idx + 128], True)
+            aec_nc.process(mic_nc[idx : idx + 128])
+        cm_nc = aec_nc.get_telemetry().to_dict()["custom_metrics"]
+        assert abs(float(cm_nc["estimated_delay_ms"]) - 20.0) <= 2.0  # type: ignore[arg-type]
+        assert float(cm_nc["erle_db"]) >= 25.0  # type: ignore[arg-type]
+
+        # 4) REAL_DT: 3.0 s continuous loud near-end voice over 10 ms echo must NOT unlock or jump
+        ref_dt = self._make_far_end_signal(sr * 5, seed=21)
+        echo_dt = np.zeros_like(ref_dt)
+        echo_dt[480:] = 0.5 * ref_dt[:-480]
+        t_dt = np.arange(sr * 5, dtype=np.float32) / float(sr)
+        near_v = np.zeros_like(ref_dt)
+        near_v[sr * 2 :] = (
+            0.45 * np.sin(2.0 * math.pi * 320.0 * t_dt[sr * 2 :])
+            + 0.15 * np.sin(2.0 * math.pi * 960.0 * t_dt[sr * 2 :])
+        ).astype(np.float32)
+        mic_dt = echo_dt + near_v
+        aec_dt = EchoCancellationNode(sample_rate=sr)
+        aec_dt.set_parameter("resDepthDb", 0.0)
+        jumps = 0
+        outs_dt: list[np.ndarray] = []
+        for idx in range(0, len(ref_dt), 128):
+            prev_app = aec_dt._delay_est.get_applied_delay_samples()
+            aec_dt.set_reference_buffer(ref_dt[idx : idx + 128], True)
+            y = aec_dt.process(mic_dt[idx : idx + 128]).copy()
+            if idx >= sr * 2 and aec_dt._delay_est.get_applied_delay_samples() != prev_app:
+                jumps += 1
+            outs_dt.append(y)
+        assert jumps == 0
+        assert aec_dt._delay_est.get_unlock_count() == 0
+        y_dt = np.concatenate(outs_dt)[sr * 2 + 4096 :]
+        v_dt = near_v[sr * 2 + 4096 :]
+        corr = float(np.dot(y_dt, v_dt)) / (
+            math.sqrt(float(np.sum(y_dt ** 2)) * float(np.sum(v_dt ** 2))) + 1e-12
+        )
+        assert corr >= 0.90
+
+    def test_step3_emergency_howl_override_and_post_reset_res_fallback(self) -> None:
+        """Step 3 emergency howl catches feedback under latched DTD, rejects 2f0 vowels, and holds post-reset RES."""
+        from src.dsp_nodes.aec import ClosedLoopHowlSuppressor, SpectralPostFilterService
+
+        # 1) Emergency howl under dtd_active=True: stays silent for 10 hops, catches at hop 18
+        bins = 257
+        howl = ClosedLoopHowlSuppressor(bins=bins)
+        psd = np.full(bins, 1e-6, dtype=np.float32)
+        psd[40] = 0.05
+        out_gain = np.ones(bins, dtype=np.float32)
+        for hop in range(20):
+            cnt = howl.compute_gain(psd, has_ref=True, dtd_active=True, gain_floor=0.0625, out_gain=out_gain)
+            if hop < 10:
+                assert cnt == 0
+                assert float(out_gain[40]) == 1.0
+        assert howl.get_howl_bins_attenuated() >= 1
+        assert float(out_gain[40]) < 0.25
+
+        # 2) Voiced harmonic vowel (f0=bin 12, 2f0=bin 24, 4f0=bin 48) rejected under DTD, unless near-clip (0.25)
+        howl.reset()
+        psd_harm = np.full(bins, 1e-6, dtype=np.float32)
+        psd_harm[12] = 0.05
+        psd_harm[24] = 0.015  # PHPR(12) = 3.33 < 10.0 -> rejected
+        psd_harm[48] = 0.003  # PHPR(24) = 5.0 < 10.0 -> rejected; PAPR(48) < 32.0 -> rejected
+        for _ in range(30):
+            assert howl.compute_gain(psd_harm, has_ref=True, dtd_active=True, gain_floor=0.0625, out_gain=out_gain) == 0
+        psd_harm[12] = 0.30  # Saturation clip override lifts harmonic guard on dominant peak
+        for _ in range(20):
+            howl.compute_gain(psd_harm, has_ref=True, dtd_active=True, gain_floor=0.0625, out_gain=out_gain)
+        assert howl.get_howl_bins_attenuated() >= 1
+        assert float(out_gain[12]) < 0.25
+
+        # 3) Zero-weight post-reset SpectralPostFilterService fallback suppresses delayed speaker echo >= 12 dB
+        sr = 48000
+        rng = np.random.default_rng(5)
+        post = SpectralPostFilterService(sample_rate=sr)
+        post.configure_post_params(
+            res_depth_db=18.0,
+            gain_floor_db=-24.0,
+            dereverb_enabled=False,
+            dereverb_strength=0.0,
+            room_rt60_ms=450.0,
+            early_reflect_ms=32.0,
+        )
+        assert post.notify_linear_reset() is True
+        ref_sig = (0.20 * rng.standard_normal(sr)).astype(np.float32)
+        err_sig = np.zeros_like(ref_sig)
+        err_sig[128:] = 0.50 * ref_sig[:-128]
+        zero_echo = np.zeros(128, dtype=np.float32)
+        out_blk = np.zeros(128, dtype=np.float32)
+        outs: list[np.ndarray] = []
+        for idx in range(0, len(ref_sig), 128):
+            post.process_block(
+                err_blk=err_sig[idx : idx + 128],
+                echo_est=zero_echo,
+                aec_active=True,
+                out_blk=out_blk,
+                stft_required=True,
+                dtd_active=False,
+                aligned_ref=ref_sig[idx : idx + 128],
+                linear_erle_db=0.0,
+            )
+            outs.append(out_blk.copy())
+        in_rms = float(np.sqrt(np.mean(np.square(err_sig[sr // 4 :]))))
+        out_rms = float(np.sqrt(np.mean(np.square(np.concatenate(outs)[sr // 4 :]))))
+        supp_db = 20.0 * math.log10(in_rms / max(out_rms, 1e-12))
+        assert supp_db >= 12.0
+

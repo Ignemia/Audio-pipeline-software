@@ -4,7 +4,7 @@ from collections import deque
 import time
 import numpy as np
 
-from src.dsp_math import DspUnitConverter, LevelMeter
+from src.dsp_math import LevelMeter
 from src.audio.ring_buffer import RingBufferMetrics
 from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
 
@@ -142,12 +142,8 @@ class MeterBallisticsCalculator:
         if samples.size == 0:
             return (TelemetryConstants.FLOOR_DBFS, TelemetryConstants.FLOOR_DBFS)
 
-        abs_samples = np.abs(samples)
-        peak_lin = LevelMeter.peak(abs_samples)
-        rms_lin = LevelMeter.rms(samples, dtype=np.float64)
-
-        peak_db = DspUnitConverter.linear_to_db(peak_lin, TelemetryConstants.FLOOR_DBFS)
-        rms_db = DspUnitConverter.linear_to_db(rms_lin, TelemetryConstants.FLOOR_DBFS)
+        peak_db = LevelMeter.peak_dbfs(samples, TelemetryConstants.FLOOR_DBFS)
+        rms_db = LevelMeter.rms_dbfs(samples, dtype=np.float64, floor_db=TelemetryConstants.FLOOR_DBFS)
         return (peak_db, rms_db)
 
     def update(self, samples: np.ndarray, dt_sec: float) -> tuple[float, float]:

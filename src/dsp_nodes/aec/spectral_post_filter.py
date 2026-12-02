@@ -30,6 +30,10 @@ class SpectralPostFilterService:
             fft_size=DspPrimitiveConstants.DEFAULT_STFT_SIZE,
             hop_size=DspPrimitiveConstants.DEFAULT_STFT_HOP,
         )
+        self._ref_stft: StftFrameProcessor = StftFrameProcessor(
+            fft_size=DspPrimitiveConstants.DEFAULT_STFT_SIZE,
+            hop_size=DspPrimitiveConstants.DEFAULT_STFT_HOP,
+        )
         bins = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1
         self._bins: int = bins
         self._psd_ring: np.ndarray = np.zeros((AecConstants.POST_PSD_RING_FRAMES, bins), dtype=np.float32)
@@ -37,6 +41,9 @@ class SpectralPostFilterService:
         self._reverb_psd: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_err_smooth: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_echo_smooth: np.ndarray = np.zeros(bins, dtype=np.float32)
+        self._psd_ref_hold: np.ndarray = np.zeros(bins, dtype=np.float32)
+        self._r_linear_buf: np.ndarray = np.zeros(bins, dtype=np.float32)
+        self._r_eff_buf: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_transient: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_tmp: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._sub_erle: np.ndarray = np.ones(bins, dtype=np.float32) * AecConstants.RES_SUB_ERLE_INIT
@@ -46,6 +53,10 @@ class SpectralPostFilterService:
         self._gain_smooth: np.ndarray = np.ones(bins, dtype=np.float32)
         self._stat_tracker: StationaryPsdTracker = StationaryPsdTracker(bins=bins)
         self._howl_guard: ClosedLoopHowlSuppressor = ClosedLoopHowlSuppressor(bins=bins)
+
+        self._cold_echo_hops: int = 0
+        self._low_erle_hops: int = 0
+        self._post_reset_hold_hops: int = 0
 
         self._res_depth_db: float = AecConstants.DEFAULT_RES_DEPTH_DB
         self._gain_floor_db: float = AecConstants.DEFAULT_GAIN_FLOOR_DB
@@ -87,15 +98,24 @@ class SpectralPostFilterService:
         """Return count of narrowband howling bins notched on latest hop."""
         return self._howl_guard.get_howl_bins_attenuated()
 
+    def notify_linear_reset(self) -> bool:
+        """Arm post-reset non-linear render-envelope RES hold after PBFDAF resets."""
+        self._post_reset_hold_hops = AecConstants.RES_FALLBACK_POST_RESET_HOPS
+        return True
+
     def reset(self) -> bool:
         """Clear STFT analysis/synthesis histories, PSD smoothers, MCRA, howl & reverb estimators."""
         self._err_stft.reset()
         self._echo_stft.reset()
+        self._ref_stft.reset()
         self._psd_ring.fill(DspConstants.ZERO)
         self._ring_head = 0
         self._reverb_psd.fill(DspConstants.ZERO)
         self._psd_err_smooth.fill(DspConstants.ZERO)
         self._psd_echo_smooth.fill(DspConstants.ZERO)
+        self._psd_ref_hold.fill(DspConstants.ZERO)
+        self._r_linear_buf.fill(DspConstants.ZERO)
+        self._r_eff_buf.fill(DspConstants.ZERO)
         self._psd_transient.fill(DspConstants.ZERO)
         self._psd_tmp.fill(DspConstants.ZERO)
         self._sub_erle.fill(AecConstants.RES_SUB_ERLE_INIT)
@@ -105,6 +125,9 @@ class SpectralPostFilterService:
         self._gain_smooth.fill(DspConstants.UNITY)
         self._stat_tracker.reset()
         self._howl_guard.reset()
+        self._cold_echo_hops = 0
+        self._low_erle_hops = 0
+        self._post_reset_hold_hops = 0
         self._dereverb_reduction_db = DspConstants.ZERO
         return True
 
@@ -124,8 +147,11 @@ class SpectralPostFilterService:
         aec_active: bool,
         out_hop: np.ndarray,
         dtd_active: bool = False,
+        aligned_ref: np.ndarray | None = None,
+        linear_erle_db: float = DspConstants.ZERO,
     ) -> float:
-        """Run 512/128 STFT analysis, compute WebRTC subtractive RES * MCRA Dereverb * Howl guard, and OLA."""
+        """Run 512/128 STFT analysis, compute WebRTC subtractive/fallback RES * MCRA Dereverb * Howl guard, and OLA."""
+        hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
         spec_err = self._err_stft.analyze_block(err_hop)
         psd_inst = np.real(spec_err * np.conj(spec_err)).astype(np.float32, copy=False)
         self._smooth_spectrum_3bin(psd_inst, self._psd_tmp)
@@ -139,6 +165,16 @@ class SpectralPostFilterService:
         psd_echo_inst = np.real(spec_echo * np.conj(spec_echo)).astype(np.float32, copy=False)
         self._smooth_spectrum_3bin(psd_echo_inst, self._psd_tmp)
         self._psd_echo_smooth = OnePoleSmoother.blend(self._psd_echo_smooth, self._psd_tmp, s_err)
+
+        hold_decay = np.float32(AecConstants.RES_FALLBACK_HOLD_DECAY)
+        if aligned_ref is not None:
+            spec_ref = self._ref_stft.analyze_block(aligned_ref[:hop])
+            psd_ref = np.real(spec_ref * np.conj(spec_ref)).astype(np.float32, copy=False)
+            np.maximum(psd_ref, hold_decay * self._psd_ref_hold, out=self._psd_ref_hold)
+            ref_energy = float(np.mean(np.square(aligned_ref[:hop], dtype=np.float32)))
+        else:
+            self._psd_ref_hold *= hold_decay
+            ref_energy = DspConstants.ZERO
 
         inst_erle_k = np.clip(
             (self._psd_echo_smooth + self._psd_err_smooth)
@@ -156,30 +192,92 @@ class SpectralPostFilterService:
             self._sub_erle,
         )
 
-        echo_energy = float(
-            np.mean(np.square(echo_hop[: DspPrimitiveConstants.DEFAULT_STFT_HOP], dtype=np.float32))
-        )
+        echo_energy = float(np.mean(np.square(echo_hop[:hop], dtype=np.float32)))
+        if aec_active and echo_energy <= AecConstants.POST_RES_MIN_ECHO_ENERGY:
+            self._cold_echo_hops += 1
+        else:
+            self._cold_echo_hops = 0
+
         if (
+            aec_active
+            and not dtd_active
+            and ref_energy > AecConstants.POST_RES_MIN_ECHO_ENERGY
+            and linear_erle_db < AecConstants.RES_FALLBACK_MIN_ERLE_DB
+        ):
+            self._low_erle_hops += 1
+        else:
+            self._low_erle_hops = 0
+
+        if (
+            echo_energy > AecConstants.POST_RES_MIN_ECHO_ENERGY
+            and linear_erle_db >= AecConstants.DELAY_RESET_BYPASS_ERLE_DB
+        ):
+            self._post_reset_hold_hops = 0
+
+        use_linear = (
             aec_active
             and self._res_depth_db > DspConstants.ZERO
             and echo_energy > AecConstants.POST_RES_MIN_ECHO_ENERGY
-        ):
+        )
+        use_fallback = (
+            aec_active
+            and self._res_depth_db > DspConstants.ZERO
+            and aligned_ref is not None
+            and ref_energy > AecConstants.POST_RES_MIN_ECHO_ENERGY
+            and (
+                self._post_reset_hold_hops > 0
+                or self._cold_echo_hops >= AecConstants.RES_FALLBACK_COLD_HOPS
+                or self._low_erle_hops >= AecConstants.RES_FALLBACK_LOW_ERLE_HOPS
+            )
+        )
+
+        if use_linear or use_fallback:
             beta_res = (
                 AecConstants.POST_RES_BETA_BASE
                 + (self._res_depth_db / AecConstants.MAX_RES_DEPTH_DB) * AecConstants.POST_RES_BETA_SPAN
             )
             res_floor = max(gain_floor, DspUnitConverter.db_to_linear(-self._res_depth_db))
-            r_hat = self._psd_echo_smooth / np.maximum(
-                np.float32(AecConstants.RES_SUB_ERLE_FLOOR),
-                self._sub_erle,
-            )
+            if use_linear:
+                np.divide(
+                    self._psd_echo_smooth,
+                    np.maximum(np.float32(AecConstants.RES_SUB_ERLE_FLOOR), self._sub_erle),
+                    out=self._r_linear_buf,
+                )
+            else:
+                self._r_linear_buf.fill(DspConstants.ZERO)
+
+            if use_fallback and use_linear:
+                np.maximum(
+                    self._r_linear_buf,
+                    np.float32(AecConstants.RES_FALLBACK_PATH_GAIN) * self._psd_ref_hold,
+                    out=self._r_eff_buf,
+                )
+                eff_floor = res_floor
+            elif use_fallback:
+                np.multiply(
+                    self._psd_ref_hold,
+                    np.float32(AecConstants.RES_FALLBACK_PATH_GAIN),
+                    out=self._r_eff_buf,
+                )
+                eff_floor = (
+                    max(res_floor, DspUnitConverter.db_to_linear(AecConstants.RES_FALLBACK_DTD_GAIN_FLOOR_DB))
+                    if dtd_active
+                    else res_floor
+                )
+            else:
+                np.copyto(self._r_eff_buf, self._r_linear_buf, casting="unsafe")
+                eff_floor = res_floor
+
             np.divide(
-                self._psd_err_smooth - beta_res * r_hat,
+                self._psd_err_smooth - beta_res * self._r_eff_buf,
                 self._psd_err_smooth + DspPrimitiveConstants.EPSILON,
                 out=self._g_term,
             )
-            np.clip(self._g_term, res_floor, DspConstants.UNITY, out=self._g_term)
+            np.clip(self._g_term, eff_floor, DspConstants.UNITY, out=self._g_term)
             self._g_total *= self._g_term
+
+        if self._post_reset_hold_hops > 0:
+            self._post_reset_hold_hops -= 1
 
         self._stat_tracker.update_and_extract_transient(self._psd_err_smooth, self._psd_transient)
 
@@ -256,6 +354,8 @@ class SpectralPostFilterService:
         out_blk: np.ndarray,
         stft_required: bool | None = None,
         dtd_active: bool = False,
+        aligned_ref: np.ndarray | None = None,
+        linear_erle_db: float = DspConstants.ZERO,
     ) -> float:
         """Apply single-STFT post-filter (or clean passthrough if neither RES nor Dereverb needs STFT)."""
         n = int(err_blk.shape[0])
@@ -276,17 +376,26 @@ class SpectralPostFilterService:
                 aec_active,
                 out_blk,
                 dtd_active=dtd_active,
+                aligned_ref=aligned_ref,
+                linear_erle_db=linear_erle_db,
             )
 
         offset = 0
         last_red = self._dereverb_reduction_db
         while offset + hop <= n:
+            ref_slice = (
+                aligned_ref[offset : offset + hop]
+                if aligned_ref is not None and aligned_ref.shape[0] >= offset + hop
+                else None
+            )
             last_red = self._process_128_hop(
                 err_blk[offset : offset + hop],
                 echo_est[offset : offset + hop],
                 aec_active,
                 out_blk[offset : offset + hop],
                 dtd_active=dtd_active,
+                aligned_ref=ref_slice,
+                linear_erle_db=linear_erle_db,
             )
             offset += hop
         if offset < n:
