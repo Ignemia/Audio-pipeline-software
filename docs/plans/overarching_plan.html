@@ -78,8 +78,8 @@
             </div>
             <div class="kpi-tile">
               <div class="kpi-label">Completed</div>
-              <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11</div>
-              <div class="kpi-sub">148 / 148 automated tests</div>
+              <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11, M11.1</div>
+              <div class="kpi-sub">163 / 163 automated tests</div>
             </div>
           </div>
           <div class="step-flow">
@@ -130,7 +130,7 @@
                 "srp": "Executes compiled topological DAG + 5 ms crossfade audition monitor + perf_counter_ns() timing.",
                 "rustEquivalent": "Dedicated RT worker thread",
                 "x": 670, "y": 80,
-                "methods": ["Resample → ANC → Gate → AI → HPF → Comp → EQ(RTA) → Limiter"]
+                "methods": ["Resample → ANC → AEC → Gate → AI → HPF → Comp → EQ(RTA) → Limiter"]
               },
               {
                 "id": "rb_out",
@@ -342,8 +342,8 @@
                 plosives.</p>
             </div>
             <div class="airy-card accent-purple">
-              <h3>M11 · 5-State Noise Gate (Implemented) <span class="status-pill done" style="margin-left:6px;">Implemented</span></h3>
-              <p style="margin:0;">CLOSED → ATTACK → OPEN → HOLD → RELEASE with 6 dB/custom hysteresis; default optional <code>in → gate → aec → … → out</code> placement.
+              <h3>M11 + M11.1 · 5-State Noise Gate &amp; AEC Hardening <span class="status-pill done" style="margin-left:6px;">Implemented</span></h3>
+              <p style="margin:0;">CLOSED → ATTACK → OPEN → HOLD → RELEASE with voice-band sidechain, stationarity Min-Stats anti-latch, 1-click P95 calibration, and canonical <code>in → aec → gate → … → out</code> placement.
               </p>
             </div>
             <div class="airy-card accent-crimson">
@@ -353,7 +353,7 @@
             </div>
           </div>
           <div class="callout info">
-            <strong>Phase 3 Task 9-000, M09 &amp; M11 Complete (148 / 148 Tests):</strong> Implemented-Only Testing Environment (<code>--test-env</code>), stateful <code>AuditionShadowPool</code> isolation, shared zero-alloc primitives (<code>AudioHopFramer</code>), smoothed <code>MicInputNode</code> &amp; <code>VirtualOutputNode</code>, optional pure-<code>ctypes</code> 7.1-aware WASAPI Loopback Dual-Filter PBFDAF Speaker AEC + Shared-STFT Room Dereverb, and the zero-alloc 5-state hysteresis <code>NoiseGateNode</code> (<code>src/dsp/gate.py</code>) placed upstream of AEC by default (<code>in → gate → aec → … → out</code> with AEC weight preservation) are implemented &amp; automated-verified (Manual TC 14 ready for live hardware check) — <strong>Next Priority: M10 High-Pass Filter</strong>.
+            <strong>Phase 3 Task 9-000, M09, M11 &amp; M11.1 Complete (163 / 163 Tests):</strong> Implemented-Only Testing Environment (<code>--test-env</code>), stateful <code>AuditionShadowPool</code> isolation, shared zero-alloc primitives (<code>AudioHopFramer</code>), smoothed <code>MicInputNode</code> &amp; <code>VirtualOutputNode</code>, optional pure-<code>ctypes</code> WASAPI Loopback Valin-PBFDAF Speaker AEC + MCRA Dereverb + Howl Guard (<code>src/dsp/aec.py</code>), and sidechain-filtered anti-latch <code>NoiseGateNode</code> (<code>src/dsp/gate.py</code>) placed downstream of AEC in canonical linear order (<code>in → aec → gate → … → out</code>, Schema V3) are implemented &amp; automated-verified (pending live hardware speaker check for <code>KD-001</code> / <code>KD-002</code>) — <strong>Next Priority: M10 High-Pass Filter</strong>.
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <a class="glass-pill active" href="./m09_io_and_aec_plan.html">Open Deep M09 I/O + AEC Blueprint →</a>

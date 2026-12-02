@@ -16,10 +16,18 @@ from src.dsp.pipeline import AuditionSelection
 class SettingsSchemaConstants:
     """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 2
+    CURRENT_SCHEMA_VERSION: int = 3
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
+    SCHEMA_V2: int = 2
+    GATE_NODE_ID: str = "gate"
+    GATE_DOM_ID: str = "node-gate"
+    AEC_DOM_ID: str = "node-aec"
+    V2_GATE_DEFAULT_X: float = 260.0
+    V2_GATE_DEFAULT_Y: float = 70.0
+    V2_AEC_DEFAULT_X: float = 480.0
+    V2_AEC_DEFAULT_Y: float = 70.0
     COORD_ROUND_DIGITS: int = 2
     APP_DIR_NAME: str = "ResonantAudio"
     SETTINGS_FILENAME: str = "settings.json"
@@ -1124,8 +1132,8 @@ class DefaultSettingsFactory:
 
     DEFAULT_ACTIVE_NODE_IDS: ClassVar[tuple[str, ...]] = (
         "input",
-        "gate",
         "aec",
+        "gate",
         "denoise",
         "hpf",
         "comp",
@@ -1135,9 +1143,9 @@ class DefaultSettingsFactory:
     )
 
     DEFAULT_EDGE_CHAIN: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "gate"),
-        ("gate", "aec"),
-        ("aec", "denoise"),
+        ("input", "aec"),
+        ("aec", "gate"),
+        ("gate", "denoise"),
         ("denoise", "hpf"),
         ("hpf", "comp"),
         ("comp", "eq"),
@@ -1147,8 +1155,8 @@ class DefaultSettingsFactory:
 
     DEFAULT_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
         "node-input": (40.0, 70.0),
-        "node-gate": (260.0, 70.0),
-        "node-aec": (480.0, 70.0),
+        "node-aec": (260.0, 70.0),
+        "node-gate": (480.0, 70.0),
         "node-denoise": (700.0, 70.0),
         "node-hpf": (920.0, 70.0),
         "node-anc-input": (40.0, 225.0),
@@ -1200,13 +1208,18 @@ class DefaultSettingsFactory:
             "muStep": 0.015,
         },
         "gate": {
-            "thresh": -42.0,
-            "closeThresh": -48.0,
+            "thresh": -48.0,
+            "closeThresh": -54.0,
             "attack": 2.0,
-            "hold": 60,
-            "release": 120,
-            "floor": -80,
+            "hold": 150,
+            "release": 200,
+            "floor": -40,
             "detectMode": "RMS",
+            "rmsWindowMs": 15.0,
+            "sidechainEnabled": True,
+            "sidechainHpfHz": 250.0,
+            "sidechainLpfHz": 4500.0,
+            "autoFloorMargin": True,
         },
         "denoise": {
             "model": "RNNoise",
@@ -1332,6 +1345,53 @@ class SettingsSchemaMigrator:
         ("gate", "aec"),
         ("aec", "output"),
     )
+    V3_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = ("input", "aec", "gate", "output")
+    V3_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("input", "aec"),
+        ("aec", "gate"),
+        ("gate", "output"),
+    )
+    V2_FULL_NODES: ClassVar[tuple[str, ...]] = (
+        "input",
+        "gate",
+        "aec",
+        "denoise",
+        "hpf",
+        "comp",
+        "eq",
+        "limiter",
+        "output",
+    )
+    V2_FULL_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("input", "gate"),
+        ("gate", "aec"),
+        ("aec", "denoise"),
+        ("denoise", "hpf"),
+        ("hpf", "comp"),
+        ("comp", "eq"),
+        ("eq", "limiter"),
+        ("limiter", "output"),
+    )
+    V2_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
+        "node-input": (40.0, 70.0),
+        "node-gate": (260.0, 70.0),
+        "node-aec": (480.0, 70.0),
+        "node-denoise": (700.0, 70.0),
+        "node-hpf": (920.0, 70.0),
+        "node-anc-input": (40.0, 225.0),
+        "node-anc-filter": (260.0, 225.0),
+        "node-comp": (40.0, 380.0),
+        "node-eq": (260.0, 380.0),
+        "node-limiter": (480.0, 380.0),
+        "node-output": (700.0, 380.0),
+    }
+    V2_LEGACY_GATE_PARAMS: ClassVar[dict[str, float]] = {
+        "thresh": -42.0,
+        "closeThresh": -48.0,
+        "hold": 60.0,
+        "release": 120.0,
+        "floor": -80.0,
+    }
     LEGACY_V1_FULL_NODES: ClassVar[tuple[str, ...]] = (
         "input",
         "gate",
@@ -1469,11 +1529,9 @@ class SettingsSchemaMigrator:
                     norm_active == cls.LEGACY_V1_FULL_NODES
                     and edge_pairs == cls.LEGACY_V1_FULL_EDGES
                 ):
-                    raw_graph[SettingsJsonKeys.ACTIVE_NODES] = (
-                        DefaultSettingsFactory.create_default_active_nodes()
-                    )
+                    raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V2_FULL_NODES)
                     raw_graph[SettingsJsonKeys.EDGES] = [
-                        edge.to_dict() for edge in DefaultSettingsFactory.create_default_edges()
+                        GraphEdge(src, dst).to_dict() for src, dst in cls.V2_FULL_EDGES
                     ]
 
         raw_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
@@ -1485,8 +1543,104 @@ class SettingsSchemaMigrator:
                         SettingsJsonKeys.X: coords[0],
                         SettingsJsonKeys.Y: coords[1],
                     }
-                    for dom_id, coords in DefaultSettingsFactory.DEFAULT_NODE_POSITIONS.items()
+                    for dom_id, coords in cls.V2_NODE_POSITIONS.items()
                 }
+
+        upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V2
+        return True
+
+    @classmethod
+    def _matches_v2_gate_aec_coords(cls, raw_positions: dict[str, object]) -> bool:
+        """Return True when node-gate and node-aec still sit at untouched V2 coordinates."""
+        pos_gate = raw_positions.get(SettingsSchemaConstants.GATE_DOM_ID)
+        pos_aec = raw_positions.get(SettingsSchemaConstants.AEC_DOM_ID)
+        if not isinstance(pos_gate, dict) or not isinstance(pos_aec, dict):
+            return False
+        gx = NumericClampHelper.parse_float(pos_gate.get(SettingsJsonKeys.X))
+        gy = NumericClampHelper.parse_float(pos_gate.get(SettingsJsonKeys.Y))
+        ax = NumericClampHelper.parse_float(pos_aec.get(SettingsJsonKeys.X))
+        ay = NumericClampHelper.parse_float(pos_aec.get(SettingsJsonKeys.Y))
+        if gx is None or gy is None or ax is None or ay is None:
+            return False
+        return (
+            abs(gx - SettingsSchemaConstants.V2_GATE_DEFAULT_X) <= cls.COORD_MATCH_TOLERANCE
+            and abs(gy - SettingsSchemaConstants.V2_GATE_DEFAULT_Y) <= cls.COORD_MATCH_TOLERANCE
+            and abs(ax - SettingsSchemaConstants.V2_AEC_DEFAULT_X) <= cls.COORD_MATCH_TOLERANCE
+            and abs(ay - SettingsSchemaConstants.V2_AEC_DEFAULT_Y) <= cls.COORD_MATCH_TOLERANCE
+        )
+
+    @classmethod
+    def _upgrade_v2_gate_params(cls, raw_nodes: dict[str, object]) -> bool:
+        """Backfill V3 gate keys and upgrade untouched V2 factory gate defaults."""
+        gate_entry = raw_nodes.get(SettingsSchemaConstants.GATE_NODE_ID)
+        if not isinstance(gate_entry, dict):
+            return False
+        gate_params = gate_entry.get(SettingsJsonKeys.PARAMS)
+        if not isinstance(gate_params, dict):
+            return False
+        v3_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[SettingsSchemaConstants.GATE_NODE_ID]
+        matches_v2_factory = True
+        for key, legacy_val in cls.V2_LEGACY_GATE_PARAMS.items():
+            cur_val = NumericClampHelper.parse_float(gate_params.get(key))
+            if cur_val is None or abs(cur_val - legacy_val) > cls.COORD_MATCH_TOLERANCE:
+                matches_v2_factory = False
+                break
+        if matches_v2_factory:
+            for key in cls.V2_LEGACY_GATE_PARAMS:
+                gate_params[key] = v3_defaults[key]
+        for key, default_val in v3_defaults.items():
+            gate_params.setdefault(key, default_val)
+        return True
+
+    @classmethod
+    def _upgrade_v2_to_v3(cls, upgraded: dict[str, object]) -> bool:
+        """Reorder untouched V2 gate->aec defaults to canonical aec->gate while keeping custom graphs."""
+        raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
+        if isinstance(raw_graph, dict):
+            raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
+            raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
+            if isinstance(raw_active, list):
+                norm_active = tuple(
+                    GraphEdge.normalize_node_id(str(nid))
+                    for nid in raw_active
+                    if isinstance(nid, str) and nid.strip()
+                )
+                edge_pairs = cls._extract_edge_pairs(raw_edges)
+                if norm_active == cls.V2_TEST_ENV_NODES and edge_pairs == cls.V2_TEST_ENV_EDGES:
+                    raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V3_TEST_ENV_NODES)
+                    raw_graph[SettingsJsonKeys.EDGES] = [
+                        GraphEdge(src, dst).to_dict() for src, dst in cls.V3_TEST_ENV_EDGES
+                    ]
+                elif norm_active == cls.V2_FULL_NODES and edge_pairs == cls.V2_FULL_EDGES:
+                    raw_graph[SettingsJsonKeys.ACTIVE_NODES] = (
+                        DefaultSettingsFactory.create_default_active_nodes()
+                    )
+                    raw_graph[SettingsJsonKeys.EDGES] = [
+                        edge.to_dict() for edge in DefaultSettingsFactory.create_default_edges()
+                    ]
+
+        raw_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
+        if isinstance(raw_layout, dict):
+            raw_positions = raw_layout.get(SettingsJsonKeys.NODE_POSITIONS)
+            if isinstance(raw_positions, dict) and cls._matches_v2_gate_aec_coords(raw_positions):
+                aec_coords = DefaultSettingsFactory.DEFAULT_NODE_POSITIONS[
+                    SettingsSchemaConstants.AEC_DOM_ID
+                ]
+                gate_coords = DefaultSettingsFactory.DEFAULT_NODE_POSITIONS[
+                    SettingsSchemaConstants.GATE_DOM_ID
+                ]
+                raw_positions[SettingsSchemaConstants.AEC_DOM_ID] = {
+                    SettingsJsonKeys.X: aec_coords[0],
+                    SettingsJsonKeys.Y: aec_coords[1],
+                }
+                raw_positions[SettingsSchemaConstants.GATE_DOM_ID] = {
+                    SettingsJsonKeys.X: gate_coords[0],
+                    SettingsJsonKeys.Y: gate_coords[1],
+                }
+
+        raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
+        if isinstance(raw_nodes, dict):
+            cls._upgrade_v2_gate_params(raw_nodes)
 
         upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         return True
@@ -1525,6 +1679,9 @@ class SettingsSchemaMigrator:
             current_ver = SettingsSchemaConstants.SCHEMA_V1
         if current_ver == SettingsSchemaConstants.SCHEMA_V1:
             cls._upgrade_v1_to_v2(upgraded)
+            current_ver = SettingsSchemaConstants.SCHEMA_V2
+        if current_ver == SettingsSchemaConstants.SCHEMA_V2:
+            cls._upgrade_v2_to_v3(upgraded)
             current_ver = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         upgraded[SettingsJsonKeys.SCHEMA_VERSION] = current_ver
 

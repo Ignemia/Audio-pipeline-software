@@ -75,8 +75,8 @@ class DefaultPipelineCatalog:
 
     DEFAULT_NODES: ClassVar[tuple[tuple[str, str], ...]] = (
         ("input", "Mic Input"),
-        ("gate", "Noise Gate"),
         ("aec", "Echo Cancellation"),
+        ("gate", "Noise Gate"),
         ("denoise", "AI Denoise"),
         ("hpf", "High-Pass Filter"),
         ("comp", "Compressor"),

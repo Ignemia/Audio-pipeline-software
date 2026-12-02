@@ -1,0 +1,31 @@
+# ResonantAudio — DSP Academic & Specialist Research Library
+
+This folder is the **mandatory engineering reference library** for every DSP filter, conditioning stage, analyzer, and audio algorithm in **ResonantAudio**.
+
+> **Mandatory Operating Rule (see [`AGENTS.md`](../../AGENTS.md))**:
+> Every single filter in ResonantAudio **MUST** have a dedicated, source-cited research dossier in `docs/dsp_research/` backed by trustworthy peer-reviewed academic papers (IEEE, JAES/AES, Acta Acustica, EURASIP, arXiv, or standard DSP textbooks) and/or authoritative specialist documentation (ITU-T, ITU-R, EBU, WebRTC, SpeexDSP, FabFilter, Shure, DPA, iZotope). Those sources are **imperative** to how each filter's equations, detector topologies, stability guards, and scenario-specific default presets are designed and implemented.
+
+---
+
+## Required Structure of Every Filter Dossier
+
+1. **Verified Bibliography (DOIs & Canonical URLs)**: Peer-reviewed papers, standards, and trusted specialist manuals.
+2. **Mathematical & Algorithmic Foundations**: Exact equations, filter orders, window/frame geometry, and state machines.
+3. **Failure Modes & Stability Guards**: Edge cases (crest ripple, hysteresis latch-up, double-talk divergence, stationary bias, howling, NaN/Inf).
+4. **Specialist-Recommended Default Settings Matrix**: Quantitative defaults across real-world environments (quiet studio, untreated desk/PC fans, far-field mic, noisy/construction, open speakers).
+5. **Direct Mapping to ResonantAudio Classes**: Exact class, constant, enum, and preset mappings in `src/dsp/` and `docs/plans/`.
+
+---
+
+## 11-Node Filter-to-Literature Coverage Registry
+
+| Milestone | Node ID(s) | Filter / Subsystem | Dossier File | Status | Canonical Authorities |
+| :--- | :--- | :--- | :--- | :---: | :--- |
+| **M09** | `input`, `output` | Mic Input DC Blocker, Trim & Output Cap | *(Inline in `DSP_SPECIFICATION.md` §11; dossier planned)* | 🟡 Baseline | Julius O. Smith III (CCRMA DC Blocker), ITU-R BS.1770-4 |
+| **M09 / M11.1** | `aec` | Speaker AEC (PBFDAF/MDF), GCC-PHAT, DTD, Dereverb & Howling Guard | [`acoustic_echo_cancellation.md`](./acoustic_echo_cancellation.md) | 🟢 **Complete** | Soo & Pang (1990), Ochiai et al. (1977), Valin (2007), WebRTC AEC3, Knapp & Carter (1976), Benesty et al. (2000), Lebart et al. (2001), Habets et al. (2009), Nakatani et al. (2010), van Waterschoot & Moonen (2011), ITU-T P.340 / G.168 |
+| **M10** | `hpf` | Butterworth High-Pass Filter | `high_pass_filter.md` *(Required before M10 Implement)* | ⚪ Pending | Butterworth (1930), RBJ Audio EQ Cookbook, Shure / DPA vocal proximity guides |
+| **M11 / M11.1** | `gate` | 5-State Hysteresis Noise Gate & Adaptive Floor | [`noise_gate.md`](./noise_gate.md) | 🟢 **Complete** | Giannoulis, Massberg & Reiss (2012 JAES), Zölzer *DAFX* (2011), Reiss & McPherson (2014), Martin (2001 Minimum Statistics), Cohen & Berdugo (2002 MCRA), ITU-T P.340, FabFilter Pro-G, iZotope, Shure, *Sound On Sound* |
+| **M12** | `comp`, `limiter` | Dynamic Range Compressor & Lookahead Peak Limiter | `compressor_and_limiter.md` *(Required before M12 Implement)* | ⚪ Pending | Giannoulis, Massberg & Reiss (2012 JAES), Zölzer *DAFX*, EBU R128 / ITU-R BS.1770-4 |
+| **M13 / M14** | `eq`, `rta` | Multi-Band Graphic EQ & 2048-FFT Live RTA | `graphic_eq_and_rta.md` *(Required before M13 Implement)* | ⚪ Pending | RBJ Audio EQ Cookbook, ANSI S1.11 / IEC 61260, Welch (1967), Harris (1978) |
+| **M15** | `denoise` | RNNoise & DeepFilterNet AI Denoiser | `ai_denoise.md` *(Required before M15 Implement)* | ⚪ Pending | Valin (2018 RNNoise, `arXiv:1709.08243`), Schröter et al. (2022 DeepFilterNet, `arXiv:2110.05588`) |
+| **M16** | `anc_input`, `anc_filter` | Dual-Mic NLMS Acoustic Noise Cancellation | `dual_mic_anc.md` *(Required before M16 Implement)* | ⚪ Pending | Widrow et al. (1975, `DOI: 10.1109/PROC.1975.10036`), Haykin *Adaptive Filter Theory* |

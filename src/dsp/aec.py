@@ -1,4 +1,9 @@
-"""Partitioned-Block Frequency-Domain Speaker AEC, GCC-PHAT Delay Estimator & Shared-STFT Room Dereverb."""
+"""Partitioned-Block Frequency-Domain Speaker AEC, GCC-PHAT Delay Estimator & Shared-STFT Room Dereverb.
+
+Grounded in docs/dsp_research/acoustic_echo_cancellation.md (Soo & Pang 1990, Ochiai et al. 1977,
+Valin 2007 continuous per-bin step, Knapp & Carter 1976 GCC-PHAT, WebRTC AEC3 subtractive RES,
+Cohen & Berdugo 2002 MCRA + Habets et al. 2009 LRSV Dereverb, and van Waterschoot & Moonen 2011).
+"""
 
 from enum import Enum
 import math
@@ -29,6 +34,31 @@ class AecDelayMode(Enum):
 
     AUTO = "auto"
     MANUAL = "manual"
+
+
+class AecOperatingState(Enum):
+    """Canonical AEC operating state distinguishing idle loopback from active cancellation."""
+
+    IDLE_NO_REF = "IDLE_NO_REF"
+    CONVERGING = "CONVERGING"
+    LOCKED = "LOCKED"
+    DOUBLE_TALK = "DOUBLE_TALK"
+
+    @classmethod
+    def from_runtime_flags(
+        cls,
+        has_ref: bool,
+        locked: bool,
+        dtd: bool,
+    ) -> "AecOperatingState":
+        """Derive honest operating state from active reference, lock status, and double-talk."""
+        if not has_ref:
+            return cls.IDLE_NO_REF
+        if dtd:
+            return cls.DOUBLE_TALK
+        if locked:
+            return cls.LOCKED
+        return cls.CONVERGING
 
 
 class AecConstants:
@@ -76,9 +106,15 @@ class AecConstants:
     CORR_UPDATE_INTERVAL_BLOCKS: int = 16
     CORR_PRE_MARGIN_SAMPLES: int = 128
     CORR_MIN_PSR: float = 4.5
+    CORR_RELOCK_MIN_PSR: float = 5.5
+    CORR_INIT_STREAK: int = 2
+    CORR_RELOCK_STREAK: int = 3
     CORR_LOCK_TOLERANCE_SAMPLES: int = 24
     CORR_NEIGHBORHOOD_SAMPLES: int = 32
     CORR_MIN_REF_ENERGY: float = 1e-6
+    ZERO_DELAY_FAST_ZONE_SAMPLES: int = 512
+    DELAY_RESET_BYPASS_ERLE_DB: float = 5.0
+    DELAY_TAIL_GUARD_MARGIN: int = 512
 
     SXX_DECAY: float = 0.78
     NLMS_REG_DELTA: float = 1e-5
@@ -86,13 +122,31 @@ class AecConstants:
     NLMS_LEAK: float = 1e-4
     NLMS_OVERLAP_COMPENSATION: float = 1.25
     NLMS_MAX_NORM_STEP: float = 0.90
+    VALIN_SPEC_SMOOTH: float = 0.70
+    VALIN_SPEC_INIT: float = 1e-5
+    VALIN_LEAK_INIT: float = 0.25
+    VALIN_ETA_MIN: float = 0.04
+    VALIN_ETA_MAX: float = 1.0
+    VALIN_ETA_UP_SMOOTH: float = 0.96
+    VALIN_ETA_DOWN_SMOOTH: float = 0.85
+    VALIN_COLD_GAIN_MIN: float = 1.0
+    VALIN_COLD_GAIN_MAX: float = 6.0
+    VALIN_COLD_PROXY_HALF: float = 0.5
+    VALIN_COLD_FLOOR_SCALE: float = 0.08
+    VALIN_STEP_SCALE: float = 0.85
+    VALIN_MU_MIN_CAP: float = 0.20
+    VALIN_MU_STEP_MULT: float = 1.65
+    VALIN_SEE_EPS: float = 1e-6
+    VALIN_YY_MIN_SUM: float = 1e-5
+    VALIN_PROMOTE_STREAK: int = 2
+    VALIN_PROMOTE_RATIO: float = 0.95
     ERLE_SMOOTH_DECAY: float = 0.85
     MAX_ERLE_DB: float = 45.0
     DIVERGENCE_RATIO: float = 1.85
     DIVERGENCE_PATIENCE_BLOCKS: int = 4
-    SHADOW_PROMOTE_RATIO: float = 0.94
+    SHADOW_PROMOTE_RATIO: float = 0.95
     SHADOW_PROMOTE_MIC_RATIO: float = 0.96
-    SHADOW_PROMOTE_STREAK: int = 3
+    SHADOW_PROMOTE_STREAK: int = 2
     FG_DIV_RATIO: float = 1.25
     FG_DIV_DECAY: float = 0.25
     DEFAULT_PARTITIONS: int = 48
@@ -130,16 +184,36 @@ class AecConstants:
     POST_PSD_RING_FRAMES: int = 32
     POST_PSD_SMOOTH: float = 0.72
     POST_GAIN_SMOOTH: float = 0.65
-    POST_GAIN_ATTACK: float = 0.78
-    POST_GAIN_RELEASE: float = 0.50
+    POST_GAIN_ATTACK: float = 0.72
+    POST_GAIN_RELEASE: float = 0.45
     POST_RES_MIN_ECHO_ENERGY: float = 1e-8
     POST_SPEC_SIDE_WEIGHT: float = 0.2
     POST_SPEC_CENTER_WEIGHT: float = 0.6
-    POST_RES_BETA_BASE: float = 0.15
-    POST_RES_BETA_SPAN: float = 1.10
+    RES_POST_PSD_SMOOTH: float = 0.65
+    RES_SUB_ERLE_INIT: float = 2.0
+    RES_SUB_ERLE_SMOOTH: float = 0.92
+    RES_SUB_ERLE_FLOOR: float = 1.5
+    RES_SUB_ERLE_MAX: float = 64.0
+    RES_ECHO_DOM_MIN_PSD: float = 1e-7
+    RES_ECHO_DOM_RATIO: float = 0.5
+    POST_RES_BETA_BASE: float = 0.75
+    POST_RES_BETA_SPAN: float = 1.15
     DEREVERB_OVER_SUB: float = 0.65
     DEREVERB_FLOOR_SPAN: float = 0.75
     DEREVERB_TELEM_SMOOTH: float = 0.85
+
+    MCRA_SUBWIN_HOPS: int = 100
+    MCRA_DELTA: float = 5.0
+    MCRA_ALPHA_P: float = 0.20
+    MCRA_ALPHA_D: float = 0.85
+    MCRA_EXCESS_GAMMA: float = 3.0
+
+    HOWL_PNPR_LINEAR: float = 16.0
+    HOWL_PAPR_LINEAR: float = 16.0
+    HOWL_STREAK_HOPS: int = 6
+    HOWL_MIN_BIN_POWER: float = 1e-6
+    HOWL_OUTER_RADIUS: int = 5
+    HOWL_INNER_RADIUS: int = 1
 
     BASIC_MIN_STEP_SIZE: float = 0.10
     BASIC_SPAN_STEP_SIZE: float = 0.45
@@ -198,6 +272,8 @@ class AecTelemetryKeys:
     DTD_ACTIVE: str = "dtd_active"
     DEREVERB_REDUCTION_DB: str = "dereverb_reduction_db"
     DIVERGENCE_RESETS: str = "divergence_resets"
+    AEC_STATE: str = "aec_state"
+    HOWL_BINS_SUPPRESSED: str = "howl_bins_suppressed"
 
 
 class AecPresetCatalog:
@@ -254,6 +330,7 @@ class BulkDelayEstimator:
         self._estimated_lag: int = 0
         self._applied_delay: int = 0
         self._prev_candidate_lag: int = -1
+        self._cand_streak: int = 0
         self._is_locked: bool = False
         self._delay_jumped: bool = False
         self._psr_score: float = AecConstants.ZERO_FLOAT
@@ -280,6 +357,7 @@ class BulkDelayEstimator:
         self._estimated_lag = 0
         self._applied_delay = 0
         self._prev_candidate_lag = -1
+        self._cand_streak = 0
         self._is_locked = False
         self._delay_jumped = False
         self._psr_score = AecConstants.ZERO_FLOAT
@@ -304,8 +382,12 @@ class BulkDelayEstimator:
         """Return True once consecutive GCC-PHAT peaks agree cleanly."""
         return self._is_locked
 
-    def _run_gcc_phat(self) -> bool:
-        """Compute GCC-PHAT over sliding 16384-sample history zero-padded to 32768."""
+    def _run_gcc_phat(
+        self,
+        current_erle_db: float = AecConstants.ZERO_FLOAT,
+        tail_samples: int = 0,
+    ) -> bool:
+        """Compute GCC-PHAT over sliding 16384-sample history with non-destructive re-lock hysteresis."""
         ref_energy = float(np.mean(np.square(self._ref_hist, dtype=np.float32)))
         if ref_energy < AecConstants.CORR_MIN_REF_ENERGY:
             return False
@@ -335,20 +417,43 @@ class BulkDelayEstimator:
         psr = peak_val / noise_rms
         self._psr_score = psr
 
-        if psr < AecConstants.CORR_MIN_PSR:
+        min_psr = AecConstants.CORR_RELOCK_MIN_PSR if self._is_locked else AecConstants.CORR_MIN_PSR
+        if psr < min_psr:
             return False
 
         if (
             self._prev_candidate_lag >= 0
             and abs(peak_idx - self._prev_candidate_lag) <= AecConstants.CORR_LOCK_TOLERANCE_SAMPLES
         ):
-            new_applied = max(0, peak_idx - AecConstants.CORR_PRE_MARGIN_SAMPLES)
-            if abs(new_applied - self._applied_delay) > AecConstants.PBFDAF_BLOCK_SIZE:
-                self._delay_jumped = True
-            self._estimated_lag = peak_idx
-            self._is_locked = True
-            self._applied_delay = new_applied
+            self._cand_streak += 1
+        else:
+            self._cand_streak = 1
         self._prev_candidate_lag = peak_idx
+
+        req_streak = AecConstants.CORR_RELOCK_STREAK if self._is_locked else AecConstants.CORR_INIT_STREAK
+        if self._cand_streak >= req_streak:
+            new_applied = (
+                0
+                if peak_idx < AecConstants.ZERO_DELAY_FAST_ZONE_SAMPLES
+                else max(0, peak_idx - AecConstants.CORR_PRE_MARGIN_SAMPLES)
+            )
+            within_active_tail = (
+                tail_samples > AecConstants.DELAY_TAIL_GUARD_MARGIN
+                and self._applied_delay
+                <= peak_idx
+                < (self._applied_delay + tail_samples - AecConstants.DELAY_TAIL_GUARD_MARGIN)
+            )
+            in_tail = within_active_tail and (
+                self._is_locked or current_erle_db >= AecConstants.DELAY_RESET_BYPASS_ERLE_DB
+            )
+            if not in_tail:
+                if abs(new_applied - self._applied_delay) > AecConstants.PBFDAF_BLOCK_SIZE:
+                    self._delay_jumped = True
+                self._applied_delay = new_applied
+                self._estimated_lag = peak_idx
+            elif not self._is_locked:
+                self._estimated_lag = peak_idx
+            self._is_locked = True
         return True
 
     def push_and_align(
@@ -358,6 +463,9 @@ class BulkDelayEstimator:
         aligned_out: np.ndarray,
         manual_ms: float,
         auto_mode: bool,
+        current_erle_db: float = AecConstants.ZERO_FLOAT,
+        tail_samples: int = 0,
+        dtd_active: bool = False,
     ) -> int:
         """Track reference/mic histories and output delay-aligned reference block."""
         n = int(ref_in.shape[0])
@@ -377,8 +485,14 @@ class BulkDelayEstimator:
 
         if auto_mode:
             self._block_counter += 1
-            if (self._block_counter % AecConstants.CORR_UPDATE_INTERVAL_BLOCKS) == 0:
-                self._run_gcc_phat()
+            if (
+                (self._block_counter % AecConstants.CORR_UPDATE_INTERVAL_BLOCKS) == 0
+                and not (self._is_locked and dtd_active)
+            ):
+                self._run_gcc_phat(
+                    current_erle_db=current_erle_db,
+                    tail_samples=tail_samples,
+                )
             target_delay = self._applied_delay if self._is_locked else 0
         else:
             manual_samples = int(
@@ -544,6 +658,9 @@ class PbfdafEchoCanceller:
         self._weights: np.ndarray = np.zeros((default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
         self._w_shadow: np.ndarray = np.zeros((default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
         self._sxx: np.ndarray = np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.NLMS_REG_DELTA
+        self._see: np.ndarray = np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
+        self._syy: np.ndarray = np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
+        self._leak_est: float = AecConstants.VALIN_LEAK_INIT
         self._ref_overlap: np.ndarray = np.zeros(AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32)
         self._err_padded: np.ndarray = np.zeros(AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32)
         self._x_head: int = 0
@@ -604,6 +721,9 @@ class PbfdafEchoCanceller:
         self._weights.fill(0.0)
         self._w_shadow.fill(0.0)
         self._sxx.fill(AecConstants.NLMS_REG_DELTA)
+        self._see.fill(AecConstants.VALIN_SPEC_INIT)
+        self._syy.fill(AecConstants.VALIN_SPEC_INIT)
+        self._leak_est = AecConstants.VALIN_LEAK_INIT
         self._ref_overlap.fill(AecConstants.ZERO_FLOAT)
         self._err_padded.fill(AecConstants.ZERO_FLOAT)
         self._x_head = 0
@@ -700,30 +820,87 @@ class PbfdafEchoCanceller:
         ):
             self._weights *= np.float32(AecConstants.FG_DIV_DECAY)
 
-        # Adapt strictly on shadow filter using regularized, step-capped PBFDAF NLMS
-        inst_pow = np.sum(np.real(x_ordered * np.conj(x_ordered)), axis=0)
+        # Adapt strictly on shadow filter using Valin (2007) continuous per-bin error-normalized NLMS
+        inst_pow = np.sum(np.real(x_ordered * np.conj(x_ordered)), axis=0).astype(np.float32, copy=False)
         self._sxx = (
             AecConstants.SXX_DECAY * self._sxx
             + (AecConstants.UNITY - AecConstants.SXX_DECAY) * inst_pow
         )
 
-        effective_step = min(
-            AecConstants.NLMS_MAX_NORM_STEP,
-            float(step_size) * AecConstants.NLMS_OVERLAP_COMPENSATION,
-        ) * float(alpha_dtd)
+        mu_cap = (
+            min(
+                AecConstants.MAX_STEP_SIZE,
+                max(
+                    AecConstants.VALIN_MU_MIN_CAP,
+                    float(step_size) * AecConstants.VALIN_MU_STEP_MULT,
+                ),
+            )
+            if float(step_size) > AecConstants.ZERO_FLOAT
+            else AecConstants.ZERO_FLOAT
+        )
+        if alpha_dtd <= AecConstants.ZERO_FLOAT and dtd is None:
+            mu_cap = AecConstants.ZERO_FLOAT
         if (
-            effective_step > AecConstants.ZERO_FLOAT
+            mu_cap > AecConstants.ZERO_FLOAT
+            and has_ref
             and e_ref > AecConstants.DTD_MIN_REF_ENERGY
             and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
         ):
             self._err_padded[:blk] = AecConstants.ZERO_FLOAT
             self._err_padded[blk:] = err_bg
             err_spec = np.fft.rfft(self._err_padded, n=n_fft).astype(np.complex64, copy=False)
+            inst_see = np.real(err_spec * np.conj(err_spec)).astype(np.float32, copy=False)
+            inst_syy = np.real(echo_bg_spec * np.conj(echo_bg_spec)).astype(np.float32, copy=False)
+            s_v = AecConstants.VALIN_SPEC_SMOOTH
+            one_minus_v = AecConstants.UNITY - s_v
+            self._see = s_v * self._see + one_minus_v * inst_see
+            self._syy = s_v * self._syy + one_minus_v * inst_syy
+
+            yy_tot = float(np.sum(self._syy))
+            ee_tot = float(np.sum(self._see))
+            if yy_tot > AecConstants.VALIN_YY_MIN_SUM:
+                inst_eta = min(
+                    AecConstants.VALIN_ETA_MAX,
+                    max(
+                        AecConstants.VALIN_ETA_MIN,
+                        ee_tot / (yy_tot + DspPrimitiveConstants.EPSILON),
+                    ),
+                )
+                a_eta = (
+                    AecConstants.VALIN_ETA_UP_SMOOTH
+                    if inst_eta > self._leak_est
+                    else AecConstants.VALIN_ETA_DOWN_SMOOTH
+                )
+                self._leak_est = a_eta * self._leak_est + (AecConstants.UNITY - a_eta) * inst_eta
+
+            g_cold = (
+                max(
+                    AecConstants.VALIN_COLD_GAIN_MIN,
+                    min(AecConstants.VALIN_COLD_GAIN_MAX, dtd.get_path_gain_estimate()),
+                )
+                if dtd is not None
+                else AecConstants.VALIN_COLD_GAIN_MIN
+            )
+            echo_pow_proxy = np.maximum(
+                self._syy,
+                (inst_pow / float(p_count)) * (AecConstants.VALIN_COLD_PROXY_HALF * g_cold),
+            )
+            res_echo_est = (
+                self._leak_est * echo_pow_proxy
+                + AecConstants.VALIN_COLD_FLOOR_SCALE * (self._sxx / float(p_count))
+            )
+            mu_k = np.minimum(
+                mu_cap,
+                AecConstants.VALIN_STEP_SCALE
+                * res_echo_est
+                / (np.maximum(inst_see, self._see) + AecConstants.VALIN_SEE_EPS),
+            ).astype(np.float32, copy=False)
+
             reg_floor = max(
                 AecConstants.NLMS_REG_DELTA,
                 AecConstants.NLMS_REG_FRACTION * float(np.mean(self._sxx)),
             )
-            norm_step = (effective_step / (self._sxx + reg_floor)).astype(np.float32)
+            norm_step = (mu_k / (self._sxx + reg_floor)).astype(np.float32, copy=False)
             weighted_err = err_spec * norm_step
             self._w_shadow *= np.float32(AecConstants.UNITY - AecConstants.NLMS_LEAK)
             self._w_shadow += np.conj(x_ordered) * weighted_err[np.newaxis, :]
@@ -846,8 +1023,173 @@ class PbfdafEchoCanceller:
         return last_erle
 
 
+class StationaryPsdTracker:
+    """Cohen & Berdugo (2002) MCRA stationary noise PSD tracker extracting transient reverb excess."""
+
+    def __init__(self, bins: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1) -> None:
+        self._bins: int = max(3, int(bins))
+        self._mcra_smin: np.ndarray = np.zeros(self._bins, dtype=np.float32)
+        self._mcra_stmp: np.ndarray = np.zeros(self._bins, dtype=np.float32)
+        self._mcra_p: np.ndarray = np.zeros(self._bins, dtype=np.float32)
+        self._noise_psd: np.ndarray = np.zeros(self._bins, dtype=np.float32)
+        self._cnt: int = 0
+        self._primed: bool = False
+        self.configure(self._bins)
+
+    def configure(self, bins: int) -> bool:
+        """Resize MCRA spectral buffers cleanly for bin count."""
+        b = max(3, int(bins))
+        if b != self._bins:
+            self._bins = b
+            self._mcra_smin = np.zeros(b, dtype=np.float32)
+            self._mcra_stmp = np.zeros(b, dtype=np.float32)
+            self._mcra_p = np.zeros(b, dtype=np.float32)
+            self._noise_psd = np.zeros(b, dtype=np.float32)
+        return self.reset()
+
+    def get_stationary_psd(self) -> np.ndarray:
+        """Return current tracked stationary noise PSD vector."""
+        return self._noise_psd
+
+    def reset(self) -> bool:
+        """Clear MCRA minimum statistics and stationary noise PSD estimate."""
+        self._mcra_smin.fill(AecConstants.ZERO_FLOAT)
+        self._mcra_stmp.fill(AecConstants.ZERO_FLOAT)
+        self._mcra_p.fill(AecConstants.ZERO_FLOAT)
+        self._noise_psd.fill(AecConstants.ZERO_FLOAT)
+        self._cnt = 0
+        self._primed = False
+        return True
+
+    def update_and_extract_transient(
+        self,
+        psd_smooth: np.ndarray,
+        transient_out: np.ndarray,
+    ) -> float:
+        """Update MCRA stationary noise floor and write Habets transient excess into transient_out."""
+        b = self._bins
+        psd_v = psd_smooth[:b]
+        if not self._primed:
+            np.copyto(self._noise_psd, psd_v, casting="unsafe")
+            np.copyto(self._mcra_smin, psd_v, casting="unsafe")
+            np.copyto(self._mcra_stmp, psd_v, casting="unsafe")
+            self._primed = True
+        else:
+            self._cnt += 1
+            if self._cnt >= AecConstants.MCRA_SUBWIN_HOPS:
+                np.minimum(self._mcra_stmp, psd_v, out=self._mcra_smin)
+                np.copyto(self._mcra_stmp, psd_v, casting="unsafe")
+                self._cnt = 0
+            else:
+                np.minimum(self._mcra_smin, psd_v, out=self._mcra_smin)
+                np.minimum(self._mcra_stmp, psd_v, out=self._mcra_stmp)
+
+            sr_ratio = psd_v / (self._mcra_smin + DspPrimitiveConstants.EPSILON)
+            indicator = (sr_ratio > AecConstants.MCRA_DELTA).astype(np.float32, copy=False)
+            ap = AecConstants.MCRA_ALPHA_P
+            self._mcra_p = ap * self._mcra_p + (AecConstants.UNITY - ap) * indicator
+            alpha_d = (
+                AecConstants.MCRA_ALPHA_D
+                + (AecConstants.UNITY - AecConstants.MCRA_ALPHA_D) * self._mcra_p
+            )
+            self._noise_psd = alpha_d * self._noise_psd + (AecConstants.UNITY - alpha_d) * psd_v
+
+        np.subtract(psd_v, np.float32(AecConstants.MCRA_EXCESS_GAMMA) * self._noise_psd, out=transient_out[:b])
+        np.maximum(transient_out[:b], AecConstants.ZERO_FLOAT, out=transient_out[:b])
+        return float(np.sum(transient_out[:b]))
+
+
+class ClosedLoopHowlSuppressor:
+    """DTD-gated van Waterschoot & Moonen (2011) PNPR + PAPR + IPMP narrowband feedback suppressor."""
+
+    def __init__(self, bins: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1) -> None:
+        self._bins: int = max(3, int(bins))
+        self._streak: np.ndarray = np.zeros(self._bins, dtype=np.int32)
+        self._cs_buf: np.ndarray = np.zeros(self._bins + 1, dtype=np.float64)
+        self._lo: np.ndarray = np.zeros(self._bins, dtype=np.int32)
+        self._hi: np.ndarray = np.zeros(self._bins, dtype=np.int32)
+        self._in_lo: np.ndarray = np.zeros(self._bins, dtype=np.int32)
+        self._in_hi: np.ndarray = np.zeros(self._bins, dtype=np.int32)
+        self._nb_cnt: np.ndarray = np.ones(self._bins, dtype=np.float32)
+        self._howl_bins_attenuated: int = 0
+        self.configure(self._bins)
+
+    def configure(self, bins: int) -> bool:
+        """Pre-allocate cumulative-sum index bounds and zero persistence streaks."""
+        b = max(3, int(bins))
+        self._bins = b
+        self._streak = np.zeros(b, dtype=np.int32)
+        self._cs_buf = np.zeros(b + 1, dtype=np.float64)
+        idx_k = np.arange(b, dtype=np.int32)
+        self._lo = np.maximum(0, idx_k - AecConstants.HOWL_OUTER_RADIUS)
+        self._hi = np.minimum(b, idx_k + AecConstants.HOWL_OUTER_RADIUS + 1)
+        self._in_lo = np.maximum(0, idx_k - AecConstants.HOWL_INNER_RADIUS)
+        self._in_hi = np.minimum(b, idx_k + AecConstants.HOWL_INNER_RADIUS + 1)
+        self._nb_cnt = np.maximum(
+            1,
+            (self._hi - self._lo) - (self._in_hi - self._in_lo),
+        ).astype(np.float32)
+        self._howl_bins_attenuated = 0
+        return True
+
+    def get_howl_bins_attenuated(self) -> int:
+        """Return count of spectral bins actively notched on the latest hop."""
+        return self._howl_bins_attenuated
+
+    def reset(self) -> bool:
+        """Reset all per-bin feedback persistence counters."""
+        self._streak.fill(0)
+        self._cs_buf.fill(AecConstants.ZERO_FLOAT)
+        self._howl_bins_attenuated = 0
+        return True
+
+    def compute_gain(
+        self,
+        psd_raw: np.ndarray,
+        has_ref: bool,
+        dtd_active: bool,
+        gain_floor: float,
+        out_gain: np.ndarray,
+    ) -> int:
+        """Compute per-bin howl notch gain into out_gain[:bins] only when not speaking."""
+        b = self._bins
+        out_gain[:b].fill(AecConstants.UNITY)
+        if not has_ref or dtd_active:
+            self._streak = np.maximum(0, self._streak - 1)
+            self._howl_bins_attenuated = 0
+            return 0
+
+        p_view = psd_raw[:b]
+        frame_avg = float(np.mean(p_view)) + DspPrimitiveConstants.EPSILON
+        self._cs_buf[0] = AecConstants.ZERO_FLOAT
+        np.cumsum(p_view, dtype=np.float64, out=self._cs_buf[1:])
+
+        nb_sum = (self._cs_buf[self._hi] - self._cs_buf[self._lo]) - (
+            self._cs_buf[self._in_hi] - self._cs_buf[self._in_lo]
+        )
+        nb_mean = (nb_sum / self._nb_cnt).astype(np.float32, copy=False) + DspPrimitiveConstants.EPSILON
+        pnpr = p_view / nb_mean
+        papr = p_view / frame_avg
+        is_howl = (
+            (pnpr > AecConstants.HOWL_PNPR_LINEAR)
+            & (papr > AecConstants.HOWL_PAPR_LINEAR)
+            & (p_view > AecConstants.HOWL_MIN_BIN_POWER)
+        )
+        self._streak = np.where(is_howl, self._streak + 1, np.maximum(0, self._streak - 1))
+        active = self._streak >= AecConstants.HOWL_STREAK_HOPS
+        count = int(np.count_nonzero(active))
+        self._howl_bins_attenuated = count
+        if count > 0:
+            notch = np.maximum(
+                np.float32(gain_floor),
+                np.float32(AecConstants.UNITY) / np.sqrt(np.maximum(np.float32(AecConstants.UNITY), pnpr)),
+            )
+            np.copyto(out_gain[:b], notch, where=active)
+        return count
+
+
 class SpectralPostFilterService:
-    """Combines smoothed Wiener RES and voice-safe RT60 Dereverb in one 512/128 STFT pass."""
+    """Combines WebRTC subtractive Wiener RES, MCRA Habets Dereverb & Howl Guard in one 512/128 STFT."""
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
         self._sample_rate: int = sample_rate
@@ -866,10 +1208,15 @@ class SpectralPostFilterService:
         self._reverb_psd: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_err_smooth: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_echo_smooth: np.ndarray = np.zeros(bins, dtype=np.float32)
+        self._psd_transient: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_tmp: np.ndarray = np.zeros(bins, dtype=np.float32)
+        self._sub_erle: np.ndarray = np.ones(bins, dtype=np.float32) * AecConstants.RES_SUB_ERLE_INIT
         self._g_total: np.ndarray = np.ones(bins, dtype=np.float32)
         self._g_term: np.ndarray = np.ones(bins, dtype=np.float32)
+        self._g_howl: np.ndarray = np.ones(bins, dtype=np.float32)
         self._gain_smooth: np.ndarray = np.ones(bins, dtype=np.float32)
+        self._stat_tracker: StationaryPsdTracker = StationaryPsdTracker(bins=bins)
+        self._howl_guard: ClosedLoopHowlSuppressor = ClosedLoopHowlSuppressor(bins=bins)
 
         self._res_depth_db: float = AecConstants.DEFAULT_RES_DEPTH_DB
         self._gain_floor_db: float = AecConstants.DEFAULT_GAIN_FLOOR_DB
@@ -907,8 +1254,12 @@ class SpectralPostFilterService:
         """Return smoothed Room Dereverb late-tail attenuation in positive dB."""
         return self._dereverb_reduction_db
 
+    def get_howl_bins_attenuated(self) -> int:
+        """Return count of narrowband howling bins notched on latest hop."""
+        return self._howl_guard.get_howl_bins_attenuated()
+
     def reset(self) -> bool:
-        """Clear STFT analysis/synthesis histories, PSD smoothers, and reverb estimators."""
+        """Clear STFT analysis/synthesis histories, PSD smoothers, MCRA, howl & reverb estimators."""
         self._err_stft.reset()
         self._echo_stft.reset()
         self._psd_ring.fill(AecConstants.ZERO_FLOAT)
@@ -916,10 +1267,15 @@ class SpectralPostFilterService:
         self._reverb_psd.fill(AecConstants.ZERO_FLOAT)
         self._psd_err_smooth.fill(AecConstants.ZERO_FLOAT)
         self._psd_echo_smooth.fill(AecConstants.ZERO_FLOAT)
+        self._psd_transient.fill(AecConstants.ZERO_FLOAT)
         self._psd_tmp.fill(AecConstants.ZERO_FLOAT)
+        self._sub_erle.fill(AecConstants.RES_SUB_ERLE_INIT)
         self._g_total.fill(AecConstants.UNITY)
         self._g_term.fill(AecConstants.UNITY)
+        self._g_howl.fill(AecConstants.UNITY)
         self._gain_smooth.fill(AecConstants.UNITY)
+        self._stat_tracker.reset()
+        self._howl_guard.reset()
         self._dereverb_reduction_db = AecConstants.ZERO_FLOAT
         return True
 
@@ -938,44 +1294,70 @@ class SpectralPostFilterService:
         echo_hop: np.ndarray,
         aec_active: bool,
         out_hop: np.ndarray,
+        dtd_active: bool = False,
     ) -> float:
-        """Run 512/128 STFT analysis, compute smooth Wiener RES * Dereverb gain, and OLA synthesize."""
+        """Run 512/128 STFT analysis, compute WebRTC subtractive RES * MCRA Dereverb * Howl guard, and OLA."""
         spec_err = self._err_stft.analyze_block(err_hop)
         psd_inst = np.real(spec_err * np.conj(spec_err)).astype(np.float32, copy=False)
         self._smooth_spectrum_3bin(psd_inst, self._psd_tmp)
-        s = AecConstants.POST_PSD_SMOOTH
-        one_minus_s = AecConstants.UNITY - s
-        self._psd_err_smooth = s * self._psd_err_smooth + one_minus_s * self._psd_tmp
+        s_err = AecConstants.RES_POST_PSD_SMOOTH
+        one_minus_err = AecConstants.UNITY - s_err
+        self._psd_err_smooth = s_err * self._psd_err_smooth + one_minus_err * self._psd_tmp
 
         gain_floor = DspUnitConverter.db_to_linear(self._gain_floor_db)
         self._g_total.fill(AecConstants.UNITY)
 
-        echo_energy = float(np.mean(np.square(echo_hop[: DspPrimitiveConstants.DEFAULT_STFT_HOP], dtype=np.float32)))
+        spec_echo = self._echo_stft.analyze_block(echo_hop)
+        psd_echo_inst = np.real(spec_echo * np.conj(spec_echo)).astype(np.float32, copy=False)
+        self._smooth_spectrum_3bin(psd_echo_inst, self._psd_tmp)
+        self._psd_echo_smooth = s_err * self._psd_echo_smooth + one_minus_err * self._psd_tmp
+
+        inst_erle_k = np.clip(
+            (self._psd_echo_smooth + self._psd_err_smooth)
+            / (self._psd_err_smooth + DspPrimitiveConstants.EPSILON),
+            AecConstants.UNITY,
+            AecConstants.RES_SUB_ERLE_MAX,
+        )
+        echo_dom = (self._psd_echo_smooth > AecConstants.RES_ECHO_DOM_MIN_PSD) & (
+            self._psd_echo_smooth > AecConstants.RES_ECHO_DOM_RATIO * self._psd_err_smooth
+        )
+        sub_s = AecConstants.RES_SUB_ERLE_SMOOTH
+        self._sub_erle = np.where(
+            echo_dom,
+            sub_s * self._sub_erle + (AecConstants.UNITY - sub_s) * inst_erle_k,
+            self._sub_erle,
+        )
+
+        echo_energy = float(
+            np.mean(np.square(echo_hop[: DspPrimitiveConstants.DEFAULT_STFT_HOP], dtype=np.float32))
+        )
         if (
             aec_active
             and self._res_depth_db > AecConstants.ZERO_FLOAT
             and echo_energy > AecConstants.POST_RES_MIN_ECHO_ENERGY
         ):
-            spec_echo = self._echo_stft.analyze_block(echo_hop)
-            psd_echo_inst = np.real(spec_echo * np.conj(spec_echo)).astype(np.float32, copy=False)
-            self._smooth_spectrum_3bin(psd_echo_inst, self._psd_tmp)
-            self._psd_echo_smooth = s * self._psd_echo_smooth + one_minus_s * self._psd_tmp
-
             beta_res = (
                 AecConstants.POST_RES_BETA_BASE
                 + (self._res_depth_db / AecConstants.MAX_RES_DEPTH_DB) * AecConstants.POST_RES_BETA_SPAN
             )
             res_floor = max(gain_floor, DspUnitConverter.db_to_linear(-self._res_depth_db))
-            ratio_res = self._psd_echo_smooth / (self._psd_err_smooth + DspPrimitiveConstants.EPSILON)
-            np.divide(AecConstants.UNITY, AecConstants.UNITY + beta_res * ratio_res, out=self._g_term)
+            r_hat = self._psd_echo_smooth / np.maximum(
+                np.float32(AecConstants.RES_SUB_ERLE_FLOOR),
+                self._sub_erle,
+            )
+            np.divide(
+                self._psd_err_smooth - beta_res * r_hat,
+                self._psd_err_smooth + DspPrimitiveConstants.EPSILON,
+                out=self._g_term,
+            )
             np.clip(self._g_term, res_floor, AecConstants.UNITY, out=self._g_term)
             self._g_total *= self._g_term
-        else:
-            self._psd_echo_smooth *= np.float32(s)
+
+        self._stat_tracker.update_and_extract_transient(self._psd_err_smooth, self._psd_transient)
 
         if self._dereverb_enabled and self._dereverb_strength > AecConstants.ZERO_FLOAT:
             self._ring_head = (self._ring_head + 1) % AecConstants.POST_PSD_RING_FRAMES
-            np.copyto(self._psd_ring[self._ring_head], self._psd_err_smooth, casting="unsafe")
+            np.copyto(self._psd_ring[self._ring_head], self._psd_transient, casting="unsafe")
 
             hop_ms = (float(DspPrimitiveConstants.DEFAULT_STFT_HOP) * AecConstants.MS_PER_SEC) / float(
                 self._sample_rate
@@ -1021,6 +1403,15 @@ class SpectralPostFilterService:
         else:
             self._dereverb_reduction_db = AecConstants.ZERO_FLOAT
 
+        self._howl_guard.compute_gain(
+            psd_raw=psd_inst,
+            has_ref=aec_active,
+            dtd_active=dtd_active,
+            gain_floor=gain_floor,
+            out_gain=self._g_howl,
+        )
+        self._g_total *= self._g_howl
+
         np.clip(self._g_total, gain_floor, AecConstants.UNITY, out=self._g_total)
         alpha_gain = np.where(
             self._g_total < self._gain_smooth,
@@ -1039,6 +1430,7 @@ class SpectralPostFilterService:
         aec_active: bool,
         out_blk: np.ndarray,
         stft_required: bool | None = None,
+        dtd_active: bool = False,
     ) -> float:
         """Apply single-STFT post-filter (or clean passthrough if neither RES nor Dereverb needs STFT)."""
         n = int(err_blk.shape[0])
@@ -1053,7 +1445,13 @@ class SpectralPostFilterService:
 
         hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
         if n == hop:
-            return self._process_128_hop(err_blk, echo_est, aec_active, out_blk)
+            return self._process_128_hop(
+                err_blk,
+                echo_est,
+                aec_active,
+                out_blk,
+                dtd_active=dtd_active,
+            )
 
         offset = 0
         last_red = self._dereverb_reduction_db
@@ -1063,6 +1461,7 @@ class SpectralPostFilterService:
                 echo_est[offset : offset + hop],
                 aec_active,
                 out_blk[offset : offset + hop],
+                dtd_active=dtd_active,
             )
             offset += hop
         if offset < n:
@@ -1516,6 +1915,16 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode):
             AecTelemetryKeys.DIVERGENCE_RESETS,
             float(self._pbfdaf.get_divergence_resets()),
         )
+        aec_state = AecOperatingState.from_runtime_flags(
+            has_ref=(self.is_aec_effective() and self._ref_active),
+            locked=self._delay_est.is_locked(),
+            dtd=self._dtd.is_double_talk(),
+        )
+        self._telemetry.set_custom_metric(AecTelemetryKeys.AEC_STATE, aec_state.value)
+        self._telemetry.set_custom_metric(
+            AecTelemetryKeys.HOWL_BINS_SUPPRESSED,
+            self._post.get_howl_bins_attenuated(),
+        )
         return True
 
     def _run_128_hop_pipeline(
@@ -1537,6 +1946,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode):
                 aligned_out=aligned_128,
                 manual_ms=self._manual_delay_ms,
                 auto_mode=(self._delay_mode == AecDelayMode.AUTO),
+                current_erle_db=self._pbfdaf.get_erle_db(),
+                tail_samples=self._pbfdaf.get_partitions() * AecConstants.PBFDAF_BLOCK_SIZE,
+                dtd_active=self._dtd.is_double_talk(),
             )
             if self._delay_est.consume_delay_jump():
                 self._pbfdaf.reset()
@@ -1563,6 +1975,7 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode):
             aec_active=(aec_on and self._ref_active),
             out_blk=out_128,
             stft_required=aec_on,
+            dtd_active=self._dtd.is_double_talk(),
         )
         return (erle_db, derev_db)
 
@@ -1584,6 +1997,11 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode):
                 AecTelemetryKeys.DEREVERB_REDUCTION_DB,
                 AecConstants.ZERO_FLOAT,
             )
+            self._telemetry.set_custom_metric(
+                AecTelemetryKeys.AEC_STATE,
+                AecOperatingState.IDLE_NO_REF.value,
+            )
+            self._telemetry.set_custom_metric(AecTelemetryKeys.HOWL_BINS_SUPPRESSED, 0)
             return audio_buffer
 
         if not self._was_active:
@@ -1637,6 +2055,7 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode):
 
 __all__ = [
     "AecDelayMode",
+    "AecOperatingState",
     "AecConstants",
     "AecParamKeys",
     "AecTelemetryKeys",
@@ -1644,6 +2063,8 @@ __all__ = [
     "BulkDelayEstimator",
     "DoubleTalkDetector",
     "PbfdafEchoCanceller",
+    "StationaryPsdTracker",
+    "ClosedLoopHowlSuppressor",
     "SpectralPostFilterService",
     "EchoCancellationNode",
 ]

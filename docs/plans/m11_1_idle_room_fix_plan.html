@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — M11.1 Fix Plan: Idle Room Gate Latch-Up, KD-001 &amp; KD-002 AEC/Topology Hardening</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="m11_1_idle_room_fix_plan" data-deck-title="M11.1 Fix Plan: Idle Room Gate Latch-Up, KD-001 &amp; KD-002 Hardening">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="./m11_noise_gate_plan.html" title="M11 Noise Gate Plan" style="text-decoration:none;">M11 Gate Plan</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>M11.1 · Idle Room, KD-001 &amp; KD-002</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">M111-INV-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="M11.1 Investigation &amp; Fix Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">M11.1 · Fix Plan</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: INV-01 — ROOM & KD-002 FORENSICS (2aa4654 / 51448a7)     -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-1-forensics" data-code="INV-01" data-label="Room &amp; KD-002 Forensics" data-icon="wave" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M111-INV-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Forensic Audit · rec_20261201_152202_737_output + 2aa4654 / 51448a7</span>
+            <span class="status-pill done">Verified · M11.1 Implemented</span>
+          </div>
+          <h1 class="view-title">Idle Room Latch-Up &amp; Open-Speaker Monitor Loop Root Causes</h1>
+          <p class="view-lead">
+            Unifies the 5-stage forensic autopsy of <code>rec_20261201_152202_737_output</code> (reproduced to <code>r = 0.999864</code>) with a deep audit of commits <code>2aa4654</code> and <code>51448a7</code> (<code>KD-002</code>, <code>150</code> passing baseline tests). Literature dossiers: <code>docs/dsp_research/noise_gate.md</code> &amp; <code>docs/dsp_research/acoustic_echo_cancellation.md</code>.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Idle Room Delta</div><div class="kpi-val" style="color:var(--amber);">-49.36 → -53.12</div><div class="kpi-sub">Gate CLOSED only 0.19% · 237.3 Hz fan (50.1%)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Dereverb Stationary Bias</div><div class="kpi-val" style="color:var(--crimson);">-3.76 dB Cut</div><div class="kpi-sub">MCRA fix drops bias to -0.27 dB (+7.76 dB reverb)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">HEAD 2aa4654 (KD-002)</div><div class="kpi-val" style="color:var(--crimson);">-5.0 dB SNR</div><div class="kpi-sub">Binary DTD deadlock + 4-10 div resets @ +5 dB</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Proposed Valin + AEC→Gate</div><div class="kpi-val" style="color:var(--emerald);">+8.7..+10.1 dB</div><div class="kpi-sub">0 div resets · corr 0.93-0.95 · tail &lt; -123 dBFS</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-crimson">
+              <h3>Idle Room Failure Causes (<code>G1–G4</code> &amp; <code>A1–A2</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>G1 · Unfiltered Full-Band Sidechain:</strong> <code>GateLevelDetector</code> watches <code>0–24 kHz</code>, so a <code>237.3 Hz</code> PC fan tone (<code>50.1%</code> power; <code>63.9% &lt; 250 Hz</code>) triggers opening. Above <code>300 Hz</code>, room RMS is <code>-55.51 dBFS</code>.</li>
+                <li><strong>G2 · 5.0 ms RMS Crest Ripple (+6.44 dB):</strong> <code>5 ms</code> covers <code>1.18</code> cycles at <code>237 Hz</code>, spiking <code>max = -42.92 dBFS</code> (<code>17.88% &gt;= -48 dBFS</code>).</li>
+                <li><strong>G3 · Hysteresis Latch-Up:</strong> <code>98.51%</code> of samples sit <code>&gt;= closeThresh (-54 dB)</code> and <code>60 ms</code> HOLD bridges the <code>1.49%</code> dips → <code>99.81%</code> unclosed.</li>
+                <li><strong>G4 · Blind UI Labels:</strong> Basic slider labels <code>-54 dB</code> <em>"Quiet Room"</em> and <code>-55 dB</code> relative attenuation <em>"Natural Room Tone"</em> (actually <code>-104 dBFS</code> hard mute!).</li>
+                <li><strong>A1/A2 · Idle AEC + Stationary Dereverb:</strong> With <code>ref=0</code>, ERLE is <code>0.0 dB</code>, yet un-subtracted Dereverb turns steady noise into flat gain <code>1/(1+0.65) = -3.76 dB</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3><code>2aa4654</code> &amp; <code>KD-002</code> Open-Speaker Root Causes (<code>K1–K4</code>)</h3>
+              <ul class="airy-list">
+                <li><strong>K1 · Binary Geigel DTD Deadlock:</strong> <code>2aa4654</code> fixed 128-spl lag and cold-start freeze, but under continuous speech + <code>85 ms</code> speaker loop, <code>_path_gain_est</code> stays stuck at <code>1.00</code>. Once echo builds, <code>effective_geigel_cap</code> drops from <code>16.0</code> to <code>1.70</code>, causing <code>45–100%</code> binary freeze across all 129 bins.</li>
+                <li><strong>K2 · Un-Normalized NLMS + Weak RES:</strong> Omitting <code>S_ee[k]</code> from the shadow denominator causes <code>4–10</code> divergence resets, while <code>1/(1+beta*ratio)</code> leaks <code>45%</code> residual echo.</li>
+                <li><strong>K3 · Destructive Delay Resets:</strong> Continuous speech shifts GCC-PHAT peaks, wiping converged PBFDAF weights mid-talk even inside the active tail.</li>
+                <li><strong>K4 · Non-Linear Gate Upstream + Solo Bypass:</strong> <code>gate -> aec</code> modulates speaker echo non-linearly, loses <code>+80 dB</code> on pure speaker playback, and <code>enterPopupAudition()</code> silently bypasses <code>aec</code> when clicking Mic/Gate popups (with <code>~60–110 ms</code> ring latency).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M111-INV-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">As-Built Signal-Flow Forensics · HEAD 2aa4654</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">Failure Chain Across Idle Room WAV &amp; Open-Speaker Monitor Loop</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "inv_mic",
+                "name": "MicInputNode (Shure MV7)",
+                "stereotype": "service",
+                "module": "src/dsp/io_nodes.py",
+                "srp": "Captures idle room (-49.36 dBFS, 237.3 Hz 50.1% fan tone) or closed-loop voice + speaker echo (+0..+8 dB trim).",
+                "rustEquivalent": "struct MicInputNode",
+                "x": 20, "y": 140,
+                "attributes": [
+                  "idle_rms = -49.36 dBFS | fan = 237.3 Hz",
+                  "trim = +0..+8 dB | dcBlock = false/true"
+                ],
+                "methods": [
+                  "+ process(audio_buffer: ndarray) -> ndarray"
+                ]
+              },
+              {
+                "id": "inv_gate",
+                "name": "NoiseGateNode (HEAD: G1-G4)",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Full-band 5 ms RMS latches OPEN 99.81% on idle room AND non-linearly modulates speaker echo upstream of AEC.",
+                "rustEquivalent": "struct NoiseGateNode",
+                "x": 340, "y": 40,
+                "attributes": [
+                  "band = 0-24 kHz | RMS = 5.0 ms (+6.4 dB ripple)",
+                  "CLOSED = 0.19% | non-linear mod before AEC"
+                ],
+                "methods": [
+                  "+ process(audio_buffer: ndarray) -> ndarray"
+                ]
+              },
+              {
+                "id": "inv_dtd",
+                "name": "DoubleTalkDetector + PBFDAF (K1-K3)",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "HEAD 2aa4654 zero-lag Geigel freezes all 129 bins when _path_gain_est=1.0 during continuous speech; GCC-PHAT wipes weights.",
+                "rustEquivalent": "struct PbfdafEchoCanceller",
+                "x": 340, "y": 300,
+                "attributes": [
+                  "effective_geigel_cap drops 16.0 -> 1.70",
+                  "KD-002 HEAD: -5.0..+0.2 dB SNR, 4-10 div resets"
+                ],
+                "methods": [
+                  "+ evaluate(mic_blk: ndarray, ref_blk: ndarray, echo_est_blk: ndarray, has_ref: bool, erle_db: float) -> float"
+                ]
+              },
+              {
+                "id": "inv_post",
+                "name": "SpectralPostFilterService (A2 + K2)",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "Un-subtracted Dereverb cuts steady noise by -3.76 dB; multiplicative 1/(1+beta*ratio) RES leaks 45% echo.",
+                "rustEquivalent": "struct SpectralPostFilter",
+                "x": 700, "y": 40,
+                "attributes": [
+                  "idle_derev_bias = -3.76 dB",
+                  "mult_res_gain = 0.55 @ ratio=1.0"
+                ],
+                "methods": [
+                  "+ process_block(err_blk: ndarray, echo_est: ndarray, aec_active: bool, out_blk: ndarray, stft_required: bool | None) -> float"
+                ]
+              },
+              {
+                "id": "inv_mon",
+                "name": "MonitorRing + Audition (K4)",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "1536-2048 spl worklet ring + 512 spl HTTP stream (~60-110 ms loop); enterPopupAudition bypasses AEC on Mic/Gate click.",
+                "rustEquivalent": "struct MonitorStreamService",
+                "x": 700, "y": 300,
+                "attributes": [
+                  "primeSamples = 1536 | targetQueued = 2048",
+                  "enterPopupAudition('gate') drops 'aec'"
+                ],
+                "methods": [
+                  "+ enterPopupAudition(nodeType: str) -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "inv_mic", "to": "inv_gate", "type": "flow", "label": "fan hum + loop echo" },
+              { "from": "inv_gate", "to": "inv_dtd", "type": "flow", "label": "modulated echo" },
+              { "from": "inv_dtd", "to": "inv_post", "type": "flow", "label": "residual + noise" },
+              { "from": "inv_post", "to": "inv_mon", "type": "flow", "label": "60-110ms loop" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M111-INV-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Mathematical Root-Cause Proof</span><span class="status-pill review">Verified Empirically</span></div><h1 class="view-title">Latch-Up, Dereverb Bias &amp; Binary DTD Deadlock Equations</h1></header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">1. Gate Latch-Up &amp; Dereverb Stationary Bias</div>
+              P(E_5ms &ge; -48 dB) = 17.88% &nbsp;|&nbsp; P(E_5ms &ge; -54 dB) = 98.51% &rArr; CLOSED = 0.19%<br />
+              Steady Noise: delayed_psd[k] &approx; P_err[k] &rArr; G_derev[k] = 1/(1 + 0.65) = -4.35 dB
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">2. HEAD 2aa4654 KD-002 Deadlock</div>
+              Under continuous talk: _path_gain_est &rarr; 1.00 (no pure-echo hops)<br />
+              has_learned_echo=True &rArr; geigel_cap drops 16.0 &rarr; 1.70 &rArr; &alpha;_dtd = 0 (all 129 bins frozen)
+            </div>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Unified 5-Stage Forensics Summary (HEAD 2aa4654 + 51448a7)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># IDLE ROOM WAV (rec_20261201_152202_737_output):
+#   1. Bit-exact replay on 139/140-spl resampled blocks matched processed.wav at r = 0.999864 (RMSE = 0.000037).
+#   2. Welch 16,384-pt FFT isolated 237.3 Hz fan peak (50.1% power; 63.9% &lt; 250 Hz); 5 ms RMS adds +6.44 dB ripple.
+#   3. Un-subtracted Dereverb (100%) subtracted a steady -3.76 dB off stationary noise even with ref_active=False.
+# KD-002 OPEN-SPEAKER SELF-MONITOR (2aa4654 + 51448a7):
+#   4. 2aa4654 passed all 150 tests &amp; fixed cold-start freeze, yet closed-loop speech @ +5 dB hit -5.0 dB SNR, div=4.
+#   5. Moving AEC -&gt; Gate + Valin continuous step + WebRTC subtractive RES yields +8.7..+10.1 dB SNR, div=0, tail &lt; -123 dBFS.</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M111-INV-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Measured Welch PSD &amp; Envelope Percentiles</span></div><h1 class="view-title">Room Spectral Profile vs. Sidechain Envelope Stability</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Frequency Band</th><th>Raw Power (dBFS)</th><th>Processed Power (dBFS)</th><th>Delta (dB)</th><th>Forensic Diagnosis</th></tr></thead>
+              <tbody>
+                <tr><td><code>0 – 60 Hz</code></td><td><code>-62.66 dB</code></td><td><code>-66.44 dB</code></td><td><code>-3.78 dB</code></td><td>Sub-bass rumble (23.4 Hz peak); <code>dcBlock=false</code></td></tr>
+                <tr><td><code>60 – 120 Hz</code></td><td><code>-63.34 dB</code></td><td><code>-67.27 dB</code></td><td><code>-3.94 dB</code></td><td>Mains/chassis hum (85.0 Hz peak); static Dereverb cut only</td></tr>
+                <tr><td><code>120 – 250 Hz</code></td><td><code>-51.92 dB</code></td><td><code>-55.89 dB</code></td><td><code>-3.97 dB</code></td><td><strong>Dominant 237.3 Hz PC fan hum (50.1% of entire room energy!)</strong></td></tr>
+                <tr><td><code>250 – 500 Hz</code></td><td><code>-55.71 dB</code></td><td><code>-59.65 dB</code></td><td><code>-3.94 dB</code></td><td>Upper fan skirt; attenuated by 250 Hz 4th-order sidechain HPF</td></tr>
+                <tr><td><code>500 – 4,000 Hz</code></td><td><code>-58.62 dB</code></td><td><code>-61.46 dB</code></td><td><code>-2.84 dB</code></td><td>Core ITU-T P.340 vocal band — room noise is <code>&gt; 9 dB</code> quieter here</td></tr>
+                <tr><td><code>4,000 – 24,000 Hz</code></td><td><code>-67.42 dB</code></td><td><code>-70.35 dB</code></td><td><code>-2.93 dB</code></td><td>Preamp hiss; filtered by 4,500 Hz 2nd-order sidechain LPF</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>2aa4654 Test Baseline Verified:</strong> Ran <code>.\.venv\Scripts\pytest.exe -q</code> on commit <code>51448a7</code> → <strong><code>150 passed in 20.54s</code></strong> (<code>0</code> failures, <code>0</code> warnings).
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M111-INV-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Root-Cause Remediation Map</span></div><h1 class="view-title">Mapping Every Defect to a Dedicated SOLID Fix Chunk</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Noise Gate &amp; Dereverb SRP Alignment</h3>
+            <ul class="airy-list">
+              <li><strong>Chunk <code>11-002A</code>:</strong> Fix <code>G1–G3</code> in <code>src/dsp/gate.py</code> via <code>GateSidechainFilter</code> (4th-ord 250 Hz HPF + 2nd-ord 4500 Hz LPF), <code>15 ms</code> RMS, and stationarity-gated <code>AmbientNoiseFloorTracker</code>.</li>
+              <li><strong>Chunk <code>11-002D</code>:</strong> Fix <code>G4</code> &amp; blind UX via 1-click Calibration API, Ambient Floor markers, and specialist <code>-18 / -40 / -80 dB</code> Muting Styles.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3><code>KD-001</code> &amp; <code>KD-002</code> Closed-Loop Hardening</h3>
+            <ul class="airy-list">
+              <li><strong>Chunk <code>11-002B</code>:</strong> Fix <code>A2</code> + <code>K1–K3</code> in <code>src/dsp/aec.py</code> via Valin (2007) continuous shadow step, WebRTC AEC3 subtractive Wiener RES, MCRA Dereverb, non-destructive GCC-PHAT hysteresis, and <code>PNPR+PAPR+IPMP</code> howl guard.</li>
+              <li><strong>Chunk <code>11-002C</code>:</strong> Fix <code>K4</code> by adopting canonical <code>input -> aec -> gate</code> order, Solo-Audition AEC protection, and lower monitor ring latency.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M111-INV-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Verified 5-Scenario Before/After Benchmark</span><span class="status-pill review">Measured on Shure MV7 WAVs</span></div><h1 class="view-title">Empirical Lab Results Across Idle Room, Far-End, Speech &amp; <code>KD-002</code></h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Scenario</th><th>HEAD <code>2aa4654</code> (`gate -> aec`)</th><th>Proposed <code>gate -> aec</code></th><th>Proposed <code>aec -> gate</code> (Default)</th></tr></thead>
+            <tbody>
+              <tr><td><strong>1. Idle Room WAV (<code>-48/-54 dB</code>)</strong></td><td><code>-53.12 dBFS</code> (<code>0.19%</code> closed)</td><td><code>-129.72 dBFS</code> (<code>100.0%</code> closed)</td><td><code>-129.82 dBFS</code> (<code>100.0%</code> closed)</td></tr>
+              <tr><td><strong>1B. Dereverb Only (<code>100%</code>, Idle / 550ms RIR)</strong></td><td><code>-3.76 dB</code> flat noise cut</td><td>N/A (Post-filter property)</td><td><strong><code>-0.27 dB</code> idle / <code>+7.76 dB</code> reverb tail</strong></td></tr>
+              <tr><td><strong>2. Pure Far-End Speaker (110 ms, Silent User)</strong></td><td>Not isolated</td><td><code>-54.3 / -49.5 dBFS</code> (<code>33.9 dB</code> supp)</td><td><strong><code>-134.3 / -129.5 dBFS</code> (<code>113.9 dB</code> · +80 dB!)</strong></td></tr>
+              <tr><td><strong>3A. <code>KD-002</code> Live Loop (<code>trim=+0, th=-48</code>)</strong></td><td><code>SNR +0.1 · r 0.6854 · div 10 · -50.0</code></td><td><code>SNR +6.9 · r 0.9008 · div 0 · -128.8</code></td><td><strong><code>SNR +10.1 · r 0.9498 · div 0 · -125.7</code></strong></td></tr>
+              <tr><td><strong>3B. <code>KD-002</code> Live Loop (<code>trim=+5, th=-48</code>)</strong></td><td><code>SNR -5.0 · r 0.4099 · div 4 · -48.0</code></td><td><code>SNR +8.5 · r 0.9266 · div 0 · -122.8</code></td><td><strong><code>SNR +8.7 · r 0.9303 · div 0 · -123.4</code></strong></td></tr>
+              <tr><td><strong>3C. <code>KD-002</code> Live Loop (<code>trim=+8, th=-42</code>)</strong></td><td><code>SNR +0.2 · r 0.6344 · div 5 · -45.4</code></td><td><code>SNR +4.9 · r 0.8309 · div 0 · -119.3</code></td><td><strong><code>SNR +4.8 · r 0.8300 · div 0 · -120.4</code></strong></td></tr>
+              <tr><td><strong>4. Real Vocal Speech (No Speakers)</strong></td><td><code>corr = 0.999</code> · tail <code>-47.3 dBFS</code></td><td>N/A</td><td><strong><code>corr = 0.99996</code> · tail <code>-101.9 dBFS</code></strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: 11-002A — VOICE SIDECHAIN & STATIONARY FLOOR TRACKER    -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-1-gate-dsp" data-code="11-002A" data-label="Voice Sidechain &amp; Floor" data-icon="sliders" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M111-GATE-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Fix Plan · Task 11-002A · src/dsp/gate.py</span>
+            <span class="status-pill done">Implemented · 18 Gate Tests</span>
+          </div>
+          <h1 class="view-title">Voice-Band Sidechain Filter, 15 ms RMS &amp; Stationarity Floor Tracker</h1>
+          <p class="view-lead">
+            Upgrades <code>NoiseGateNode</code> with two zero-allocation SOLID services — <code>GateSidechainFilter</code> (4th-order <code>250 Hz</code> HPF + 2nd-order <code>4,500 Hz</code> LPF on detection buffer only) and <code>AmbientNoiseFloorTracker</code> (stationarity-gated Minimum Statistics + 1.5 s P95 room calibrator) — plus <code>15.0 ms</code> RMS smoothing. Dossier: <code>docs/dsp_research/noise_gate.md</code>.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Sidechain Band</div><div class="kpi-val" style="color:var(--cyan);">250 – 4500 Hz</div><div class="kpi-sub">4th-ord HPF (-24 dB/oct) + 2nd-ord LPF (ITU P.340)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">RMS Window</div><div class="kpi-val" style="color:var(--purple);">15.0 ms</div><div class="kpi-sub">Reiss &amp; McPherson (2014) ripple suppression</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Stationarity Ring</div><div class="kpi-val" style="color:var(--emerald);">12 × 200 ms</div><div class="kpi-sub">Martin (2001) + spread &lt; 9 dB speech lock</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3><code>GateSidechainFilter</code> (FabFilter Pro-G / ITU-T P.340)</h3>
+              <ul class="airy-list">
+                <li>Composes <code>BiquadSosCascade</code> (<code>src/dsp/primitives.py</code>) with pre-allocated <code>_sc_buf</code> (`float32`, 3 SOS sections total, zero RT allocation).</li>
+                <li>Configurable <code>sidechainEnabled</code> (default <code>True</code>), <code>sidechainHpfHz</code> (<code>[20, 500] Hz</code>, default <code>250 Hz</code>), and <code>sidechainLpfHz</code> (<code>[1500, 20000] Hz</code>, default <code>4500 Hz</code>).</li>
+                <li>Audio path stays 100% full-band (<code>20 Hz – 20 kHz</code>) — zero vocal thinning (<code>r = 0.99996</code>).</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3><code>AmbientNoiseFloorTracker</code> (Martin 2001 · <code>10.1109/89.928915</code>)</h3>
+              <ul class="airy-list">
+                <li>Upward floor updates ONLY occur when a 200 ms sub-window has low dynamic modulation (<code>max - min &lt; 9.0 dB</code>) and sits at <code>&lt;= -30.0 dBFS</code>, preventing drift during continuous speech <code>&gt; 1.2 s</code>!</li>
+                <li>Startup 30 ms prime guard ignores zero-init IIR ramp blocks; <code>autoFloorMargin</code> clamps <code>T_open_eff = max(thresh, F_amb + 6.5)</code> and <code>T_close_eff = min(T_open_eff - 3.0, max(closeThresh, F_amb + 2.5))</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M111-GATE-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/gate.py (As-Built M11.1)</span>
+            <span class="status-pill done">Implemented · Zero -&gt; None</span>
+          </div>
+          <h1 class="view-title">Upgraded Noise Gate DSP Class Architecture</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "biquad_sos",
+                "name": "BiquadSosCascade",
+                "stereotype": "service",
+                "module": "src/dsp/primitives.py",
+                "srp": "Shared float64 DF2T second-order section cascade used by GateSidechainFilter (3 SOS sections for 4th HPF + 2nd LPF).",
+                "rustEquivalent": "struct BiquadSosCascade",
+                "x": 20, "y": 40,
+                "methods": [
+                  "+ set_sos(sos: ndarray) -> bool",
+                  "+ process_into(src: ndarray, dst: ndarray) -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "sc_filter",
+                "name": "GateSidechainFilter",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Applies configurable 4th-order Butterworth HPF (250 Hz) + 2nd-order LPF (4500 Hz) strictly to detection buffer _sc_buf.",
+                "rustEquivalent": "struct GateSidechainFilter",
+                "x": 360, "y": 20,
+                "attributes": [
+                  "- _sample_rate: int = 48000",
+                  "- _enabled: bool = True",
+                  "- _hpf_hz: float = 250.0 | _lpf_hz: float = 4500.0",
+                  "- _cascade: BiquadSosCascade"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int, enabled: bool, hpf_hz: float, lpf_hz: float) -> bool",
+                  "+ is_enabled() -> bool",
+                  "+ get_hpf_hz() -> float",
+                  "+ get_lpf_hz() -> float",
+                  "+ process_into(src: ndarray, dst: ndarray, count: int) -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "floor_tracker",
+                "name": "AmbientNoiseFloorTracker",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Stationarity-gated 12x200 ms Minimum Statistics floor estimator, anti-latch guard, and 1.5 s P95 room calibrator.",
+                "rustEquivalent": "struct AmbientNoiseFloorTracker",
+                "x": 360, "y": 290,
+                "attributes": [
+                  "- _sample_rate: int = 48000",
+                  "- _floor_dbfs: float = -65.0 | _initialized: bool = False",
+                  "- _sub_ring: ndarray[f64] (12 x 200 ms)",
+                  "- _calibrating: bool = False | _cal_blocks: list[float]",
+                  "- _cal_result: tuple[float, float] | None"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int) -> bool",
+                  "+ update_block(env_db: ndarray, count: int) -> float",
+                  "+ compute_effective_thresholds(user_open_db: float, user_close_db: float, auto_margin: bool) -> tuple[float, float]",
+                  "+ start_calibration(duration_ms: float) -> bool",
+                  "+ is_calibrating() -> bool",
+                  "+ consume_calibrated_thresholds() -> tuple[float, float] | None",
+                  "+ get_floor_dbfs() -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "gate_det_v2",
+                "name": "GateLevelDetector",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Zero-alloc Peak or 15.0 ms (configurable [2.0, 50.0] ms) lfilter RMS envelope detector.",
+                "rustEquivalent": "struct GateLevelDetector",
+                "x": 780, "y": 20,
+                "attributes": [
+                  "- _rms_window_ms: float = 15.0",
+                  "- _last_mean_dbfs: float = -120.0"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int, mode: GateDetectMode, rms_window_ms: float) -> bool",
+                  "+ detect_dbfs_into(samples: ndarray, out_db: ndarray, count: int) -> float",
+                  "+ get_last_mean_dbfs() -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "gate_node_v2",
+                "name": "NoiseGateNode",
+                "stereotype": "service",
+                "module": "src/dsp/gate.py",
+                "srp": "Orchestrates sanitize -> GateSidechainFilter -> GateLevelDetector -> AmbientNoiseFloorTracker -> 5-state FSM -> output.",
+                "rustEquivalent": "struct NoiseGateNode",
+                "x": 780, "y": 290,
+                "attributes": [
+                  "- _sidechain_filter: GateSidechainFilter",
+                  "- _floor_tracker: AmbientNoiseFloorTracker",
+                  "- _detector: GateLevelDetector",
+                  "- _state_machine: NoiseGateStateMachine",
+                  "- _sidechain_enabled: bool = True | _auto_floor_margin: bool = True",
+                  "- _rms_window_ms: float = 15.0 | _sc_buf: ndarray[f32]"
+                ],
+                "methods": [
+                  "+ start_room_calibration(duration_ms: float) -> ServiceResult[bool]",
+                  "+ consume_pending_calibration() -> tuple[float, float] | None",
+                  "+ get_effective_thresholds_db() -> tuple[float, float]",
+                  "+ set_parameter(param_name: str, value: object) -> ServiceResult[bool]",
+                  "+ reset() -> bool",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "sc_filter", "to": "biquad_sos", "type": "composes", "label": "4th HPF + 2nd LPF" },
+              { "from": "gate_node_v2", "to": "sc_filter", "type": "composes", "label": "sidechain" },
+              { "from": "gate_node_v2", "to": "floor_tracker", "type": "composes", "label": "floor & cal" },
+              { "from": "gate_node_v2", "to": "gate_det_v2", "type": "composes", "label": "15ms RMS" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M111-GATE-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Algorithms &amp; Equations</span></div><h1 class="view-title">Stationarity-Gated Floor Tracking &amp; Effective Thresholds</h1></header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Stationarity-Gated Minimum Statistics (2.4 s Ring)</div>
+              Skip IIR startup ramp (&le; 30 ms or mean &le; -95 dBFS).<br />
+              If E_blk &lt; F_amb: F_amb &larr; &alpha;_dn&middot;F_amb + (1 - &alpha;_dn)&middot;E_blk (&tau;=120 ms)<br />
+              Every 200 ms: if (max - min &lt; 9.0 dB) and (sub_mean &le; -30 dBFS):<br />
+              &nbsp;&nbsp;push(sub_mean) &rarr; F_amb &larr; s&middot;F_amb + (1 - s)&middot;median(ring)
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Anti-Latch Effective Thresholds</div>
+              T_open_eff  = max(T_open,  F_amb + 6.5 dB)<br />
+              T_close_eff = min(T_open_eff - 3.0 dB, max(T_close, F_amb + 2.5 dB))<br />
+              1-Click Cal (1.5 s): T_open = clamp(P95 + 6.0), T_close = clamp(P95 + 2.0)
+            </div>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">NoiseGateNode._process_core() — Zero-Alloc Flow</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD _process_core(audio_buffer: ndarray) -&gt; ndarray:
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._sanitized_buf)
+    CALL self._sidechain_filter.process_into(self._sanitized_buf, self._sc_buf, n)
+    LET peak_db = self._detector.detect_dbfs_into(self._sc_buf, self._env_db_buf, n)
+    LET amb_db  = self._floor_tracker.update_block(self._env_db_buf, n)
+    LET (open_eff, close_eff) = self._floor_tracker.compute_effective_thresholds(
+        self._thresh_db, self.get_effective_close_thresh_db(), self._auto_floor_margin
+    )
+    LET end_state = self._state_machine.compute_gain_envelope(self._env_db_buf, open_eff, close_eff, self._gain_buf, n)
+    self._out_buf[:n] = self._sanitized_buf[:n] * self._gain_buf[:n]
+    RETURN self._out_buf[:n]</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M111-GATE-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">New Constants, Parameters &amp; Telemetry</span></div><h1 class="view-title"><code>GateConstants</code>, <code>GateParamKeys</code> &amp; <code>GateTelemetryKeys</code> Additions</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Identifier</th><th>Default / Value</th><th>Bounds / Type</th><th>Literature Rationale</th></tr></thead>
+            <tbody>
+              <tr><td><code>sidechainEnabled</code></td><td><code>True</code></td><td><code>bool</code></td><td>Enables 4th HPF + 2nd LPF detection filter (audio path stays full-band).</td></tr>
+              <tr><td><code>sidechainHpfHz</code></td><td><code>250.0 Hz</code></td><td><code>[20.0, 500.0] Hz</code></td><td>4th-order Butterworth rejecting 237 Hz PC fans &amp; desk rumble (ITU P.340).</td></tr>
+              <tr><td><code>sidechainLpfHz</code></td><td><code>4500.0 Hz</code></td><td><code>[1500, 20000] Hz</code></td><td>2nd-order Butterworth rejecting high-frequency hiss &amp; keyboard clicks.</td></tr>
+              <tr><td><code>rmsWindowMs</code></td><td><code>15.0 ms</code></td><td><code>[2.0, 50.0] ms</code></td><td>Reiss &amp; McPherson (2014): cuts +6.44 dB 237 Hz ripple while staying snappy.</td></tr>
+              <tr><td><code>autoFloorMargin</code></td><td><code>True</code></td><td><code>bool</code></td><td>Martin (2001): enforces +6.5/+2.5 dB headroom over tracked room floor.</td></tr>
+              <tr><td><code>STATIONARY_SPREAD_MAX_DB</code></td><td><code>9.0 dB</code></td><td><code>12 x 200 ms ring</code></td><td>Prevents continuous speech &gt; 1.2 s from pulling noise floor upward.</td></tr>
+              <tr><td><code>Telemetry Keys (New)</code></td><td>5 keys</td><td><code>float / bool</code></td><td><code>ambient_floor_dbfs</code>, <code>effective_open_thresh_db</code>, <code>effective_close_thresh_db</code>, <code>is_calibrating</code>, <code>sidechain_enabled</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M111-GATE-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Trade-Offs &amp; Compatibility</span></div><h1 class="view-title">Sidechain Transparency &amp; Static-DC Test Compatibility</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Sidechain-Only Filtering = Zero Vocal Thinning</h3>
+            <p style="margin:0;">Filtering only <code>_sc_buf</code> (not <code>_sanitized_buf</code>) preserves chest warmth (<code>85–250 Hz</code>) and sibilance air (<code>5–16 kHz</code>) at <code>r = 0.99996</code> on real Shure MV7 vocals while muting the <code>237.3 Hz</code> fan tone 100.0%.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Existing <code>tests/test_dsp/test_gate.py</code> Compatibility</h3>
+            <p style="margin:0;">Existing static-DC deadband unit tests use <code>TestGateSignalFactory.dc_dbfs()</code> (<code>0 Hz</code> DC), which is attenuated by a <code>250 Hz</code> HPF. Those tests will explicitly pass <code>sidechainEnabled=False, autoFloorMargin=False</code> or use <code>TestGateSignalFactory.sine_rms_dbfs(..., 440.0)</code> (already present in the file).</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M111-GATE-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Tests · tests/test_dsp/test_gate.py</span></div><h1 class="view-title">Task 11-002A Verification Targets</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>237 Hz Fan Rejection Test:</strong> Feed <code>-48 dBFS</code> <code>237 Hz</code> sine wave with <code>thresh=-48 dB</code>; verify gate stays <code>CLOSED</code> while <code>440 Hz</code> speech at <code>-20 dBFS</code> opens cleanly to unity gain.</li>
+            <li><strong>Anti-Latch Extreme Slider Test:</strong> Feed idle room WAV (or <code>-49 dBFS</code> pink noise) with <code>thresh=-54 dB, autoFloorMargin=True</code>; verify <code>CLOSED &gt;= 99.5%</code> and output RMS <code>&lt; -100 dBFS</code>.</li>
+            <li><strong>Continuous-Speech Stationarity Guard Test:</strong> Feed 1 s room noise followed by 5 s continuous amplitude-modulated speech (&gt; 10 dB crest); verify <code>ambient_floor_dbfs</code> drifts by <code>&lt; 0.5 dB</code> and zero speech chops occur.</li>
+            <li><strong>1-Click Calibration Test:</strong> Trigger <code>start_room_calibration(1500.0)</code> on <code>-49 dBFS</code> room noise; verify <code>consume_pending_calibration()</code> returns <code>open &approx; P95 + 6.0</code>, <code>close &approx; P95 + 2.0</code>.</li>
+            <li><strong>Real-WAV Regression + CPU Budget:</strong> Replay <code>tests/samples/real_vocal_raw_48k.wav</code>; verify active speech correlation <code>&gt;= 0.999</code>, trailing silence <code>&lt; -90 dBFS</code>, and 128-spl CPU budget <code>&lt; 500 µs</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: 11-002B — VALIN AEC, SUBTRACTIVE RES, DEREVERB & HOWL   -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-1-aec-post" data-code="11-002B" data-label="Valin AEC, RES &amp; Howl" data-icon="shield" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M111-AEC-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Fix Plan · Task 11-002B · src/dsp/aec.py</span>
+            <span class="status-pill done">Implemented · 16 AEC Tests</span>
+          </div>
+          <h1 class="view-title">Valin Continuous Shadow Step, WebRTC RES, MCRA Dereverb &amp; Howl Guard</h1>
+          <p class="view-lead">
+            Resolves both the <code>-3.76 dB</code> idle-room Dereverb bias and the <code>2aa4654 / KD-002</code> continuous-speech DTD deadlock. Replaces binary shadow freeze with <strong>Valin (2007)</strong> per-bin error-normalized learning rate, upgrades RES to <strong>WebRTC AEC3</strong> subtractive Wiener filtering, adds <strong>MCRA (Cohen 2002)</strong> stationary subtraction, non-destructive GCC-PHAT hysteresis, and a DTD-gated <strong>van Waterschoot (2011)</strong> howl notch guard — all within <code>~149 µs / 128-spl</code> CPU and zero extra STFT latency.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Shadow AEC Update</div><div class="kpi-val" style="color:var(--cyan);">Valin (2007)</div><div class="kpi-sub">Per-bin continuous &mu;[k] · 0 div resets</div></div>
+            <div class="kpi-tile"><div class="kpi-label">RES Filter</div><div class="kpi-val" style="color:var(--purple);">WebRTC AEC3</div><div class="kpi-sub">Subband-ERLE subtractive Wiener gain</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Dereverb Noise Bias</div><div class="kpi-val" style="color:var(--emerald);">-0.27 dB Idle</div><div class="kpi-sub">MCRA &delta;=5, &gamma;=3 · +7.76 dB reverb tail</div></div>
+            <div class="kpi-tile"><div class="kpi-label">CPU Budget (128 spl)</div><div class="kpi-val" style="color:var(--emerald);">149 µs</div><div class="kpi-sub">6% of 2.67 ms RT budget · 0 extra FFTs</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3><code>PbfdafEchoCanceller</code> + <code>BulkDelayEstimator</code> + <code>DTD</code></h3>
+              <ul class="airy-list">
+                <li><strong>Valin (2007) Shadow Step:</strong> Reuses <code>echo_bg_spec</code> (<code>0</code> extra FFTs) to scale <code>mu[k]</code> smoothly by <code>res_echo_est[k] / max(inst_see[k], see[k])</code>; speech bins back off in <code>0</code> frames while echo bins keep converging.</li>
+                <li><strong>Preserves <code>2aa4654</code> Contract:</strong> Keeps <code>DoubleTalkDetector</code> zero-lag <code>_path_gain_est</code> intact for telemetry (<code>dtd_active</code>), cold-start seeding (<code>[1.0, 6.0]</code>), and howl speech gating.</li>
+                <li><strong>Non-Destructive GCC-PHAT:</strong> Delays <code>&lt; 512 spl</code> stay at <code>0</code>; post-lock re-lock needs <code>PSR &gt;= 5.5</code> × <code>3</code>; skips weight reset if peak is inside converged tail (<code>ERLE &gt;= 5 dB</code>).</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3><code>SpectralPostFilterService</code> + <code>MCRA</code> + <code>HowlGuard</code></h3>
+              <ul class="airy-list">
+                <li><strong>WebRTC Subtractive RES:</strong> Estimates residual echo <code>R_hat = S_echo / max(1.5, sub_erle)</code> and computes <code>max(res_floor, (S_err - beta*R_hat) / S_err)</code>.</li>
+                <li><strong><code>StationaryPsdTracker</code> (Cohen 2002 MCRA + Habets 2009):</strong> <code>MCRA_DELTA = 5.0</code>, <code>100</code>-hop sub-windows, <code>gamma = 3.0</code> excess extraction → <code>-0.27 dB</code> steady bias, <code>+7.76 dB</code> real reverb suppression.</li>
+                <li><strong><code>ClosedLoopHowlSuppressor</code> (van Waterschoot 2011):</strong> Requires <code>PNPR &gt; 16.0</code> AND <code>PAPR &gt; 16.0</code> AND <code>IPMP &gt;= 6</code> hops AND <code>not dtd_active</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M111-AEC-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp/aec.py (As-Built M11.1)</span>
+            <span class="status-pill done">Implemented · Zero -&gt; None</span>
+          </div>
+          <h1 class="view-title">Valin PBFDAF, Non-Destructive Delay, MCRA &amp; Howl Architecture</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "aec_state_enum",
+                "name": "AecOperatingState",
+                "stereotype": "enum",
+                "module": "src/dsp/aec.py",
+                "srp": "Canonical telemetry state enum distinguishing idle no-reference from active speaker cancellation.",
+                "rustEquivalent": "enum AecOperatingState",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "IDLE_NO_REF = 'IDLE_NO_REF'",
+                  "CONVERGING = 'CONVERGING'",
+                  "LOCKED = 'LOCKED'",
+                  "DOUBLE_TALK = 'DOUBLE_TALK'"
+                ],
+                "methods": [
+                  "+ from_runtime_flags(has_ref: bool, locked: bool, dtd: bool) -> AecOperatingState"
+                ]
+              },
+              {
+                "id": "delay_est_v2",
+                "name": "BulkDelayEstimator",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "GCC-PHAT correlator with <512 spl zero-delay zone, PSR 5.5x3 re-lock hysteresis, and in-tail reset guard.",
+                "rustEquivalent": "struct BulkDelayEstimator",
+                "x": 20, "y": 260,
+                "attributes": [
+                  "- _is_locked: bool | _applied_delay: int",
+                  "- _cand_streak: int | _prev_candidate_lag: int"
+                ],
+                "methods": [
+                  "+ push_and_align(ref_in: ndarray, mic_in: ndarray, aligned_out: ndarray, manual_ms: float, auto_mode: bool, current_erle_db: float, tail_samples: int, dtd_active: bool) -> int",
+                  "+ consume_delay_jump() -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "dtd_v2",
+                "name": "DoubleTalkDetector",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "Preserves 2aa4654 zero-lag gain-adaptive _path_gain_est for telemetry, cold-start seeding, and howl gating.",
+                "rustEquivalent": "struct DoubleTalkDetector",
+                "x": 380, "y": 20,
+                "attributes": [
+                  "- _path_gain_est: float = 1.0",
+                  "- _is_dtd: bool | _corr_smooth: float"
+                ],
+                "methods": [
+                  "+ evaluate(mic_blk: ndarray, ref_blk: ndarray, echo_est_blk: ndarray, has_ref: bool, erle_db: float) -> float",
+                  "+ get_path_gain_estimate() -> float",
+                  "+ is_double_talk() -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "pbfdaf_v2",
+                "name": "PbfdafEchoCanceller",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "Dual-filter PBFDAF using Valin (2007) continuous per-bin error-normalized step size + projection guard.",
+                "rustEquivalent": "struct PbfdafEchoCanceller",
+                "x": 380, "y": 260,
+                "attributes": [
+                  "- _see: ndarray[f32] | _syy: ndarray[f32]",
+                  "- _leak_est: float = 0.25",
+                  "- _promote_streak: int | _divergence_resets: int"
+                ],
+                "methods": [
+                  "+ process_block(mic_blk: ndarray, aligned_ref: ndarray, step_size: float, alpha_dtd: float, divergence_guard: bool, err_out: ndarray, echo_out: ndarray, dtd: DoubleTalkDetector | None, has_ref: bool) -> float",
+                  "+ get_erle_db() -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "stat_psd",
+                "name": "StationaryPsdTracker",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "Cohen & Berdugo (2002) MCRA (100-hop min, delta=5.0) extracting transient excess P_err - 3.0*S_v.",
+                "rustEquivalent": "struct StationaryPsdTracker",
+                "x": 760, "y": 20,
+                "attributes": [
+                  "- _mcra_smin: ndarray[f32] | _mcra_stmp: ndarray[f32]",
+                  "- _mcra_p: ndarray[f32] | _noise_psd: ndarray[f32]"
+                ],
+                "methods": [
+                  "+ configure(bins: int) -> bool",
+                  "+ update_and_extract_transient(psd_smooth: ndarray, transient_out: ndarray) -> float",
+                  "+ get_stationary_psd() -> ndarray",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "howl_guard",
+                "name": "ClosedLoopHowlSuppressor",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "DTD-gated PNPR (>16) + PAPR (>16) + IPMP (>=6 hops) narrowband feedback notch suppressor for KD-001.",
+                "rustEquivalent": "struct ClosedLoopHowlSuppressor",
+                "x": 760, "y": 280,
+                "attributes": [
+                  "- _streak: ndarray[i32] (257 bins)",
+                  "- _howl_bins: int = 0"
+                ],
+                "methods": [
+                  "+ configure(bins: int) -> bool",
+                  "+ compute_gain(psd_raw: ndarray, has_ref: bool, dtd_active: bool, gain_floor: float, out_gain: ndarray) -> int",
+                  "+ get_howl_bins_attenuated() -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "post_svc_v2",
+                "name": "SpectralPostFilterService",
+                "stereotype": "service",
+                "module": "src/dsp/aec.py",
+                "srp": "WebRTC AEC3 subband-ERLE subtractive Wiener RES + MCRA Dereverb + HowlGuard in one 512/128 STFT pass.",
+                "rustEquivalent": "struct SpectralPostFilter",
+                "x": 1120, "y": 140,
+                "attributes": [
+                  "- _sub_erle: ndarray[f32] (257 bins)",
+                  "- _stat_tracker: StationaryPsdTracker",
+                  "- _howl_guard: ClosedLoopHowlSuppressor"
+                ],
+                "methods": [
+                  "+ process_block(err_blk: ndarray, echo_est: ndarray, aec_active: bool, out_blk: ndarray, stft_required: bool | None, dtd_active: bool) -> float",
+                  "+ get_howl_bins_attenuated() -> int",
+                  "+ reset() -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "pbfdaf_v2", "to": "dtd_v2", "type": "uses", "label": "g_cold &amp; telemetry" },
+              { "from": "post_svc_v2", "to": "stat_psd", "type": "composes", "label": "MCRA transient" },
+              { "from": "post_svc_v2", "to": "howl_guard", "type": "composes", "label": "KD-001 notch" },
+              { "from": "post_svc_v2", "to": "aec_state_enum", "type": "uses", "label": "telemetry" },
+              { "from": "pbfdaf_v2", "to": "delay_est_v2", "type": "uses", "label": "aligned ref" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M111-AEC-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Exact Closed-Loop DSP Equations</span></div><h1 class="view-title">Valin (2007) Continuous Step, Subtractive RES &amp; MCRA Dereverb</h1></header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">1. Valin (2007) Per-Bin Error-Normalized Shadow Step</div>
+              S_ee[k] = 0.7&middot;S_ee[k] + 0.3&middot;|E[k]|&sup2;, &nbsp; S_yy[k] = 0.7&middot;S_yy[k] + 0.3&middot;|Y_bg[k]|&sup2;<br />
+              &eta;_inst = clip(&Sigma;S_ee / (&Sigma;S_yy + &epsilon;), 0.04, 1.0) &nbsp;(&alpha;_up=0.96, &alpha;_dn=0.85)<br />
+              R_res[k] = &eta;&middot;max(S_yy[k], 0.5&middot;g_cold&middot;inst_sxx[k]/P) + 0.08&middot;S_xx[k]/P<br />
+              &mu;[k] = min(&mu;_cap, 0.85&middot;R_res[k] / (max(|E[k]|&sup2;, S_ee[k]) + 1e-6))
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">2. WebRTC Subtractive RES &amp; MCRA Dereverb</div>
+              ERLE_k &larr; 0.92&middot;ERLE_k + 0.08&middot;(S_echo + S_err)/(S_err + &epsilon;) &nbsp;[if echo &gt; 0.5&middot;err]<br />
+              G_res[k] = clip((S_err[k] - &beta;_res&middot;S_echo[k]/max(1.5, ERLE_k)) / S_err[k], floor, 1)<br />
+              P_exc[k] = max(0, S_err[k] - 3.0&middot;S_mcra[k]) &nbsp;(Cohen 2002 &delta;=5.0)<br />
+              Howl: PNPR&gt;16 &and; PAPR&gt;16 &and; streak&ge;6 &and; not dtd &rArr; 1/&radic;PNPR
+            </div>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Non-Destructive BulkDelayEstimator Lock Logic</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">LET req_psr    = CORR_RELOCK_MIN_PSR (5.5) IF self._is_locked ELSE CORR_MIN_PSR (4.5)
+LET req_streak = CORR_RELOCK_STREAK (3)    IF self._is_locked ELSE 2
+IF psr &gt;= req_psr AND streak &gt;= req_streak:
+    LET new_applied = 0 IF peak_idx &lt; 512 ELSE max(0, peak_idx - 128)
+    LET in_tail = (erle_db &gt;= 5.0) AND (self._applied_delay &lt;= peak_idx &lt; self._applied_delay + tail_samples - 512)
+    IF NOT in_tail:
+        IF abs(new_applied - self._applied_delay) &gt; 128: self._delay_jumped = True
+        self._applied_delay = new_applied</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M111-AEC-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">New AEC Constants &amp; Telemetry Keys</span></div><h1 class="view-title"><code>AecConstants</code> &amp; <code>AecTelemetryKeys</code> Additions</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant / Key</th><th>Value</th><th>Unit / Type</th><th>Literature Basis &amp; Role</th></tr></thead>
+            <tbody>
+              <tr><td><code>VALIN_SPEC_SMOOTH</code></td><td><code>0.70 / 0.30</code></td><td>scalar</td><td>Valin (2007): <code>_see</code> &amp; <code>_syy</code> power smoothing for continuous step.</td></tr>
+              <tr><td><code>VALIN_ETA_BOUNDS</code></td><td><code>[0.04, 1.00]</code></td><td><code>up=0.96, dn=0.85</code></td><td>Tracks residual-to-echo leakage ratio; <code>g_cold in [1.0, 6.0]</code>.</td></tr>
+              <tr><td><code>ZERO_DELAY_FAST_ZONE</code></td><td><code>512 / 5.5 x 3</code></td><td>samples / PSR</td><td>Near-field speakers keep delay 0; prevents mid-speech weight wipes.</td></tr>
+              <tr><td><code>RES_SUB_ERLE_SMOOTH</code></td><td><code>0.92 / min 1.5</code></td><td><code>beta 0.75+1.15f</code></td><td>WebRTC AEC3 subband-ERLE subtractive Wiener residual suppression.</td></tr>
+              <tr><td><code>MCRA_PARAMS</code></td><td><code>100 / 5.0 / 3.0</code></td><td>hops / &delta; / &gamma;</td><td>Cohen &amp; Berdugo (2002) MCRA + Habets (2009) Dereverb (<code>-0.27 dB</code> idle).</td></tr>
+              <tr><td><code>HOWL_THRESHOLDS</code></td><td><code>16.0 / 16.0 / 6</code></td><td>PNPR / PAPR / hops</td><td>van Waterschoot &amp; Moonen (2011) DTD-gated narrowband notch (<code>KD-001</code>).</td></tr>
+              <tr><td><code>AecTelemetryKeys (New)</code></td><td><code>aec_state</code>, <code>howl_bins_suppressed</code></td><td><code>str</code> / <code>int</code></td><td>Surfaces honest <code>IDLE_NO_REF</code> vs <code>LOCKED</code> / <code>DOUBLE_TALK</code> state.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M111-AEC-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Architectural &amp; Research Trade-Offs</span></div><h1 class="view-title">Why Valin + Subtractive RES Beats Schroeder &amp; Binary DTD</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-purple">
+            <h3>Preserving Vocal Pitch Integrity (Deferring Schroeder Shifting)</h3>
+            <p style="margin:0;">While Schroeder (1964, <code>10.1121/1.1919270</code>) frequency shifting stabilizes PA systems, shifting live vocal self-monitoring by 3–5 Hz introduces audible pitch beating and detuning. Valin (2007) + WebRTC RES + <code>aec -> gate</code> already lifts <code>KD-002</code> SNR by <code>+10..+13.7 dB</code> with untouched natural voice timbre.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Strict SRP &amp; Zero Added Latency</h3>
+            <p style="margin:0;">We keep broadband stationary noise removal in <strong>M15 (AI Denoise)</strong> rather than overloading AEC. Reusing <code>echo_bg_spec</code> and the existing <code>512/128</code> STFT keeps total CPU at <code>~149 µs</code> per 128-spl block with <code>0</code> extra latency.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M111-AEC-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Unit &amp; Closed-Loop Tests · tests/test_dsp/test_aec.py</span></div><h1 class="view-title">Task 11-002B Verification Targets</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Zero Breakage of <code>2aa4654</code> Suite:</strong> All existing <code>test_aec.py</code> tests pass unmodified (including <code>test_double_talk_detector_tracks_high_gain_echo_without_false_freeze</code>, <code>test_double_talk_detection_preserves_near_end_voice</code> with <code>corr &gt; 0.85</code>, and upstream gated silence).</li>
+            <li><strong><code>KD-002</code> Continuous Speech Closed-Loop Test:</strong> 10.5 s real vocal speech + idle room tail with 85 ms monitor loop @ <code>0 dB</code> and <code>+5 dB</code> trim: verify <code>divergence_resets == 0</code>, active speech <code>SNR &gt;= +6.0 dB</code>, <code>corr &gt;= 0.90</code>, and silence tail <code>&lt; -100 dBFS</code>.</li>
+            <li><strong>Stationary Noise Dereverb Transparency:</strong> With <code>dereverbEnabled=True, strength=100%</code> on steady pink/room noise, verify <code>abs(delta_rms) &lt; 0.5 dB</code> and <code>dereverb_reduction_db &lt; 0.9 dB</code>, while 550 ms reverb burst still suppresses <code>&gt;= 5.0 dB</code>.</li>
+            <li><strong>DTD-Gated Howl &amp; State Telemetry Test:</strong> Inject sustained narrowband feedback tone when <code>dtd=False</code> → notched cleanly; inject pure vocal chord when <code>dtd=True</code> → untouched; verify <code>aec_state == "IDLE_NO_REF"</code> when loopback silent.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: 11-002C — AEC->GATE TOPOLOGY, SOLO GUARD & MONITOR RING -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-1-topology" data-code="11-002C" data-label="AEC→Gate Order &amp; Monitor" data-icon="graph" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M111-TOPO-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Fix Plan · Task 11-002C · Schema v3, Topology &amp; Monitor Ring</span>
+            <span class="status-pill done">Implemented · Schema V3</span>
+          </div>
+          <h1 class="view-title">Canonical <code>AEC → Gate</code> Order, Solo-Audition Guard &amp; Ring Tightening</h1>
+          <p class="view-lead">
+            Aligns default pipeline order with WebRTC APM &amp; SpeexDSP (<code>input -> aec -> gate -> ... -> output</code>), introduces clean Schema v3 migration for uncustomized default graphs, protects users from <code>KD-002</code> solo-audition bypass when clicking Mic/Gate popups while live speaker monitor is ON, and shaves <code>~25–35 ms</code> off browser monitor round-trip delay.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Pure Speaker Playback</div><div class="kpi-val" style="color:var(--emerald);">+80.0 dB Win</div><div class="kpi-sub">aec→gate -134.3 dBFS vs gate→aec -54.3 dBFS</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Monitor Worklet Ring</div><div class="kpi-val" style="color:var(--cyan);">16 – 21 ms</div><div class="kpi-sub">primeSamples 1536→768 · target 2048→1024</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Solo-Audition Guard</div><div class="kpi-val" style="color:var(--purple);">AEC Protected</div><div class="kpi-sub">Includes 'aec' when Monitor ON + Speaker AEC active</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Canonical LTI Order (<code>schema.py</code>, <code>main.py</code>, <code>index.html</code>, <code>mockup.js</code>)</h3>
+              <ul class="airy-list">
+                <li>Updates <code>DefaultSettingsFactory</code>, <code>DefaultPipelineCatalog.DEFAULT_NODES</code>, <code>CANONICAL_MAIN_CHAIN</code>, and <code>V3_TEST_ENV_*</code> so <code>aec</code> runs before <code>gate</code> (preserving linear echo path before non-linear gating).</li>
+                <li><code>CURRENT_SCHEMA_VERSION = 3</code> migrates only uncustomized V0/V1/V2 default chains; user-edited custom graphs are never overwritten.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Monitor Latency &amp; Solo Bypass Guard (<code>audio_stream.py</code>, <code>mockup.js</code>)</h3>
+              <ul class="airy-list">
+                <li>Reduces <code>STREAM_CHUNK_FRAMES: 512 -> 256</code> (<code>5.3 ms</code>) and <code>MonitorRingProcessor</code> buffer targets by 2× (<code>768 / 1024 / 3072 spl</code>), shrinking closed-loop convergence lag.</li>
+                <li>Adds <code>keepAecOnMonitor = true</code> on <code>Phase2WorkstationBridge</code>: opening Mic Input or Gate popup while live Monitor is ON monitors <code>['input','aec']</code> / <code>['input','aec','gate']</code> unless user unchecks protection or records A/B.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M111-TOPO-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · Topology, Migration &amp; Monitor Bridge (As-Built)</span>
+            <span class="status-pill done">Implemented · Zero -&gt; None</span>
+          </div>
+          <h1 class="view-title">Schema v3 Topology Migration &amp; Protected Audition Control</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "schema_migrator_v3",
+                "name": "SettingsSchemaMigrator",
+                "stereotype": "service",
+                "module": "src/config/schema.py",
+                "srp": "Migrates uncustomized V0/V1/V2 default topologies to Schema V3 (input -> aec -> gate -> output) while preserving custom graphs.",
+                "rustEquivalent": "struct SettingsMigrator",
+                "x": 20, "y": 40,
+                "attributes": [
+                  "CURRENT_SCHEMA_VERSION = 3",
+                  "V3_TEST_ENV_NODES = ('input','aec','gate','output')",
+                  "V2_TEST_ENV_NODES = ('input','gate','aec','output')"
+                ],
+                "methods": [
+                  "+ migrate_dict(raw: dict[str, object]) -> tuple[dict[str, object], bool]",
+                  "- _is_uncustomized_v2_default(raw_graph: dict[str, object]) -> bool"
+                ]
+              },
+              {
+                "id": "catalog_v3",
+                "name": "DefaultPipelineCatalog",
+                "stereotype": "constants",
+                "module": "main.py",
+                "srp": "Registers default workstation and --test-env implemented node catalog in canonical WebRTC APM LTI order (aec before gate).",
+                "rustEquivalent": "mod default_catalog",
+                "x": 400, "y": 40,
+                "attributes": [
+                  "DEFAULT_NODES = (input, aec, gate, denoise, hpf, comp, eq, limiter, output)"
+                ],
+                "methods": [
+                  "+ build_graph(env_mode: RuntimeEnvironmentMode, env_policy: RuntimeEnvironmentPolicy | None) -> AudioGraphService"
+                ]
+              },
+              {
+                "id": "stream_svc_v3",
+                "name": "BrowserAudioStreamService",
+                "stereotype": "service",
+                "module": "src/api/audio_stream.py",
+                "srp": "Streams 256-spl f32le HTTP chunks with 2 ms idle poll to cut closed-loop browser monitor round-trip delay.",
+                "rustEquivalent": "struct MonitorStreamService",
+                "x": 400, "y": 290,
+                "attributes": [
+                  "STREAM_CHUNK_FRAMES = 256 (5.3 ms)",
+                  "IDLE_POLL_SECONDS = 0.002"
+                ],
+                "methods": [
+                  "+ read_pcm_chunk(frame_count: int | None) -> bytes",
+                  "+ push_monitor_block(samples: ndarray) -> int"
+                ]
+              },
+              {
+                "id": "bridge_audition_v3",
+                "name": "Phase2WorkstationBridge",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "Routes popup solo audition safely with keepAecOnMonitor guard and runs tightened 768/1024/3072 MonitorRingProcessor.",
+                "rustEquivalent": "struct AuditionUiBridge",
+                "x": 800, "y": 140,
+                "attributes": [
+                  "+ keepAecOnMonitor: bool = true",
+                  "+ primeSamples: int = 768 | targetQueued: int = 1024"
+                ],
+                "methods": [
+                  "+ enterPopupAudition(nodeType: str) -> bool",
+                  "+ setKeepAecOnMonitor(enabled: bool) -> bool",
+                  "+ _buildProtectedAuditionIds(nodeType: str) -> list[str]"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "schema_migrator_v3", "to": "catalog_v3", "type": "syncs", "label": "V3 default order" },
+              { "from": "bridge_audition_v3", "to": "stream_svc_v3", "type": "consumes", "label": "256-spl PCM" },
+              { "from": "bridge_audition_v3", "to": "catalog_v3", "type": "uses", "label": "CANONICAL_MAIN_CHAIN" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M111-TOPO-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Migration &amp; Protected Solo Audition Logic</span></div><h1 class="view-title">Conditional AEC Solo Protection &amp; V2 → V3 Migration Flow</h1></header>
+        <div class="pseudo-block">
+          <div class="pseudo-header"><span class="pseudo-title">Phase2WorkstationBridge.enterPopupAudition(type) &amp; V3 Migration</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+          <pre class="pseudo-code">METHOD _buildProtectedAuditionIds(type: str) -&gt; list[str]:
+    LET aec_active = activeNodes.has('aec') AND NOT nodeStates.aec.bypassed AND Boolean(nodeStates.aec.params.cancelSpeakerLoop)
+    IF self.monitorEnabled AND NOT self.isRecording AND self.keepAecOnMonitor AND aec_active AND (type IN ['input', 'gate']):
+        IF type == 'input': RETURN ['input', 'aec']      # Audition 'multi' keeps live speaker cancellation ON
+        RETURN ['input', 'aec', 'gate']                  # User hears true Gate threshold over AEC-cleaned mic!
+    RETURN [type]                                        # Headphones / Monitor OFF / Master Output unchanged
+
+# SettingsSchemaMigrator (V2 -&gt; V3):
+#   Only swap V2 uncustomized ('input' -&gt; 'gate' -&gt; 'aec' -&gt; ...) to ('input' -&gt; 'aec' -&gt; 'gate' -&gt; ...)
+#   AND remap default card positions node-aec (260, 70) / node-gate (480, 70) if unmodified.</pre>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M111-TOPO-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Schema, Stream &amp; Worklet Constants</span></div><h1 class="view-title">exact Schema v3 &amp; Monitor Buffer Constants</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Identifier</th><th>Old (<code>2aa4654</code>)</th><th>New (M11.1)</th><th>Impact</th></tr></thead>
+            <tbody>
+              <tr><td><code>CURRENT_SCHEMA_VERSION</code></td><td><code>2</code></td><td><code>3</code></td><td>Auto-upgrades default V0/V1/V2 graphs to <code>aec -&gt; gate</code>.</td></tr>
+              <tr><td><code>DEFAULT_ACTIVE_NODE_IDS</code></td><td><code>input, gate, aec, ...</code></td><td><code>input, aec, gate, ...</code></td><td>Linear echo cancellation runs before non-linear gate (WebRTC APM).</td></tr>
+              <tr><td><code>STREAM_CHUNK_FRAMES / POLL</code></td><td><code>512 / 4 ms</code></td><td><code>256 / 2 ms</code></td><td>Slices HTTP chunk latency in half (5.3 ms per chunk).</td></tr>
+              <tr><td><code>MonitorRingProcessor</code></td><td><code>1536 / 2048 / 6144</code></td><td><code>768 / 1024 / 3072</code></td><td>Trims worklet cushion from 32–43 ms down to 16–21 ms.</td></tr>
+              <tr><td><code>keepAecOnMonitor</code></td><td><code>N/A (bypassed AEC)</code></td><td><code>True (toggleable)</code></td><td>Prevents sudden feedback squeal when opening Mic/Gate popups live.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M111-TOPO-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Topology Decision Proof</span></div><h1 class="view-title">Why <code>input → aec → gate</code> Is Strictly Superior to <code>gate → aec</code></h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Empirical + Theoretical Proof</h3>
+            <p style="margin:0;">In <code>aec -> gate</code>, speaker echo reaches PBFDAF as a stationary LTI convolution, yielding <strong>+80.0 dB extra suppression</strong> during speaker playback while silent (`-134.3` vs `-54.3 dBFS`), higher <code>KD-002</code> continuous speech SNR (`+10.1` vs `+6.9 dB` at `0 dB` trim), and identical <code>100.0% CLOSED</code> idle room muting (`-129.82 dBFS`).</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>No Loss of Manual Flexibility</h3>
+            <p style="margin:0;">Because the DAG is user-editable on the canvas and <code>PbfdafEchoCanceller</code> retains its upstream-gated freeze guard (`e_mic <= ENERGY_ACTIVE_FLOOR`), users can still wire `gate -> aec` manually anytime and both directions pass all unit tests.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M111-TOPO-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Exact File &amp; Test Sync Matrix</span></div><h1 class="view-title">Task 11-002C Test Updates &amp; New Integration Checks</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Synchronize Default-Order Assertions Across 6 Existing Test Files:</strong> Update expected default <code>ordered_ids</code> / schema version <code>3</code> in <code>test_m09_io_and_aec_api.py</code>, <code>test_m11_gate_api.py</code>, <code>test_phase3_env_and_recording.py</code>, <code>test_environment.py</code>, <code>test_schema.py</code>, and <code>test_storage.py</code> (keeping explicit manual <code>gate -> aec</code> splice tests intact!).</li>
+            <li><strong>New Schema V2 → V3 Migration Tests:</strong> Verify uncustomized V2 default upgrades cleanly to <code>["input","aec","gate","output"]</code> while a user-customized graph retains its custom edges &amp; coordinates verbatim.</li>
+            <li><strong>New Protected Solo Audition Tests:</strong> Verify <code>keepAecOnMonitor=true</code> routes Mic/Gate solo audition through <code>aec</code> when monitor is ON, and cleanly stops doing so when <code>isRecording=true</code> or monitor is OFF.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 5: 11-002D — CALIBRATE API, SPECIALIST PRESETS & HONEST UI -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-1-ui-cal" data-code="11-002D" data-label="Calibrate API &amp; Honest UI" data-icon="gauge" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M111-UI-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Fix Plan · Task 11-002D · REST API, Schema Presets &amp; Mockup UI</span>
+            <span class="status-pill done">Implemented · 163 / 163 Tests Passing</span>
+          </div>
+          <h1 class="view-title">1-Click Room Calibration, Specialist Muting Styles &amp; Honest AEC UI</h1>
+          <p class="view-lead">
+            Exposes <code>POST /api/nodes/gate/calibrate</code>, adds a live Ambient Floor Marker + <strong>🎯 Auto-Calibrate Room (1.5s)</strong> button to the Noise Gate popup, replaces the broken <em>"Natural Room Tone (-55 dB)"</em> misnomer with literature-backed <code>-18 / -40 / -80 dB</code> Muting Styles, recalibrates presets, and displays explicit <em>"AEC Idle — No Speaker Audio"</em> &amp; <em>"🛡️ AEC Protected Solo"</em> badges.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Noise Gate Popup &amp; Calibration API</h3>
+              <ul class="airy-list">
+                <li><strong>Ambient Floor &amp; Effective Ticks:</strong> Renders live <code>ambient_floor_dbfs</code> on <code>#gate-live-bar</code> plus dashed effective threshold markers when <code>autoFloorMargin</code> raises thresholds above room noise.</li>
+                <li><strong>🎯 Auto-Calibrate Room (1.5s):</strong> Calls <code>POST /api/nodes/gate/calibrate</code>; samples 1.5 s non-blockingly on DSP worker and persists calibrated <code>thresh / closeThresh</code> when finished.</li>
+                <li><strong>Advanced Sidechain Panel:</strong> Exposes <code>sidechainEnabled</code>, <code>sidechainHpfHz</code> (<code>20–500 Hz</code>), <code>sidechainLpfHz</code> (<code>1.5k–20k Hz</code>), <code>rmsWindowMs</code> (<code>2–50 ms</code>), and <code>autoFloorMargin</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Specialist Muting Styles, Presets &amp; Honest AEC Status</h3>
+              <ul class="airy-list">
+                <li><strong>FabFilter / SOS / iZotope Vocal Tiers:</strong> <strong>Natural Vocal (<code>-18 dB</code>)</strong>, <strong>Deep Quiet (<code>-40 dB</code>)</strong>, and <strong>Total Silence (<code>-80 dB</code>)</strong> — eliminates jarring "noise pumping" vs. accidental <code>-104 dBFS</code> dead-air drop-outs.</li>
+                <li><strong>Recalibrated Presets:</strong> Sets <code>far_quiet</code> to <code>-44 / -50 dB, floor=-18 dB, hpf=250 Hz</code> and tailors per-scenario sidechain HPF/LPF in <code>GatePresetCatalog</code> &amp; <code>mockup.js</code>.</li>
+                <li><strong>Honest AEC Diagnostics:</strong> Shows <em>"No Speaker Audio — AEC Idle"</em> whenever <code>aec_state === "IDLE_NO_REF"</code>, displays <code>howl_bins_suppressed</code>, and shows the <code>🛡️ AEC Protected Solo</code> chip in Mic/Gate popups during live speaker monitoring.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M111-UI-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · Control Plane &amp; UI Sync (As-Built)</span>
+            <span class="status-pill done">Implemented · Zero -&gt; None</span>
+          </div>
+          <h1 class="view-title">Room Calibration REST API &amp; Honest Telemetry Binding</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "api_routes_v2",
+                "name": "ApiRouteConstants",
+                "stereotype": "constants",
+                "module": "src/api/routes.py",
+                "srp": "Registers canonical REST route for 1-click Noise Gate room floor calibration.",
+                "rustEquivalent": "mod api_routes",
+                "x": 20, "y": 40,
+                "attributes": [
+                  "ROUTE_GATE_CALIBRATE = '/api/nodes/gate/calibrate'"
+                ],
+                "methods": [
+                  "+ register_routes(router: ApiRouter) -> bool"
+                ]
+              },
+              {
+                "id": "graph_ctrl_v2",
+                "name": "GraphController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "Triggers non-blocking room calibration on NoiseGateNode and commits finished thresholds into PipelineStateStoreService.",
+                "rustEquivalent": "struct GraphController",
+                "x": 380, "y": 40,
+                "methods": [
+                  "+ calibrate_gate(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+                  "+ update_node(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]"
+                ]
+              },
+              {
+                "id": "ui_bridge_v2",
+                "name": "Phase2WorkstationBridge",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "Renders live ambient floor marker, effective threshold ticks, calibration countdown, honest AEC idle badge, and Protected Solo chip.",
+                "rustEquivalent": "struct GateAndAecPanel",
+                "x": 800, "y": 40,
+                "methods": [
+                  "+ calibrateGateRoomFloor() -> Promise<bool>",
+                  "+ _updatePopupGateTelemetry(telemData: object) -> bool",
+                  "+ _updatePopupNodeTelemetry(telemData: object) -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "ui_bridge_v2", "to": "graph_ctrl_v2", "type": "flow", "label": "POST /api/nodes/gate/calibrate" },
+              { "from": "graph_ctrl_v2", "to": "api_routes_v2", "type": "uses", "label": "route constant" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M111-UI-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Calibration &amp; Telemetry Sync Flow</span></div><h1 class="view-title">Non-Blocking 1.5 s Room Calibration Sequence</h1></header>
+        <div class="step-flow">
+          <span class="step-node">1. Click Calibrate</span><span class="step-arrow">→</span>
+          <span class="step-node accent">2. POST /api/nodes/gate/calibrate</span><span class="step-arrow">→</span>
+          <span class="step-node warn">3. DSP Worker Collects 1.5 s P95</span><span class="step-arrow">→</span>
+          <span class="step-node ok">4. Poll /telemetry &amp; Persist thresh/closeThresh</span>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M111-UI-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">REST, Schema &amp; UI Presets</span></div><h1 class="view-title">API Payloads, Specialist Muting Tiers &amp; Schema Defaults</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Surface / Key</th><th>Value / Schema</th><th>Rationale</th></tr></thead>
+            <tbody>
+              <tr><td><code>POST /api/nodes/gate/calibrate</code></td><td><code>{"duration_ms": 1500}</code> &rarr; <code>{"calibrating": true}</code></td><td>Zero audio-thread blocking; auto-commits calibrated P95 + 6/2 dB.</td></tr>
+              <tr><td><code>DEFAULT_NODE_PARAMS["gate"]</code></td><td><code>sidechainEnabled: true</code>, <code>250/4500 Hz</code>, <code>15 ms</code>, <code>autoFloorMargin: true</code></td><td>Matches ITU-T P.340 &amp; Martin (2001); leniently merged onto saved files.</td></tr>
+              <tr><td>Muting Style Segmented Buttons</td><td><code>-18 dB</code> (Natural Vocal) · <code>-40 dB</code> (Deep Quiet) · <code>-80 dB</code> (Total Silence)</td><td>Replaces mislabeled <code>-55 dB</code> button with FabFilter/SOS tiers.</td></tr>
+              <tr><td><code>far_quiet</code> Preset</td><td><code>thresh=-44, close=-50, floor=-18, hpf=250</code></td><td>Fixes <code>-48/-54</code> latch-up on 30–50 cm desk mics while keeping warmth.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M111-UI-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">UX &amp; Honesty Decisions</span></div><h1 class="view-title">Out-of-the-Box Safety Without Hiding Telemetry</h1></header>
+        <div class="airy-card accent-cyan">
+          <p style="margin:0;">Enabling <code>sidechainEnabled=true</code> and <code>autoFloorMargin=true</code> by default ensures immediate fan-hum rejection without manual threshold guessing, while dashed effective threshold ticks, live ambient floor markers, and explicit <code>IDLE_NO_REF</code> AEC badges ensure the UI never hides what the DSP is actually doing.</p>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M111-UI-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Integration &amp; Live Hardware Verification</span></div><h1 class="view-title">Task 11-002D Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>API &amp; JS Syntax Verification:</strong> Verify <code>POST /api/nodes/gate/calibrate</code>, new <code>PUT /api/nodes/gate</code> param bounds, preset sync, and <code>node --check design/mockup/mockup.js</code> exit <code>0</code>.</li>
+            <li><strong>Live Hardware Re-Test 1 (Manual TC 14):</strong> Record 10 s idle room on <code>Shure MV7</code> with <code>aec</code> + <code>gate</code> enabled (<code>dereverbEnabled=True</code>) → verify processed WAV drops to silence with zero latch-up or fake <code>-3.76 dB</code> cut.</li>
+            <li><strong>Live Hardware Re-Test 2 (<code>KD-001</code> &amp; <code>KD-002</code>):</strong> Enable live browser Monitor over open speakers, click into Gate/Mic popups (Protected Solo active), speak continuously @ <code>0 dB</code> &amp; <code>+5 dB</code> trim → verify clean speech and dead tail before updating <code>KNOWN_DEFECTS.md</code>.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[M111-INV-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>

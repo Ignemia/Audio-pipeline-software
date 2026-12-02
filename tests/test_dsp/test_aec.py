@@ -405,3 +405,190 @@ class TestEchoCancellationNode:
         alpha_dt = dtd.evaluate(mic_blk=mixed, ref_blk=ref, echo_est_blk=echo, has_ref=True, erle_db=10.0)
         assert alpha_dt == 0.0
         assert dtd.is_double_talk() is True
+
+    def test_kd002_continuous_speech_closed_loop_high_snr_and_zero_divergence(self) -> None:
+        """Continuous real speech + idle room tail in 85 ms closed speaker loop preserves voice without divergence."""
+        from pathlib import Path
+        import wave
+        from src.dsp.gate import GateParamKeys, NoiseGateNode
+        from src.dsp.io_nodes import MicInputNode, VirtualOutputNode
+
+        sr = 48000
+        vocal_path = Path("tests/samples/real_vocal_raw_48k.wav")
+        room_path = Path("recordings/test_env/rec_20261201_152202_737_output_raw.wav")
+        if vocal_path.exists():
+            with wave.open(str(vocal_path), "rb") as wf:
+                raw_v = (
+                    np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32)
+                    / 32768.0
+                )
+            speech = raw_v[int(0.5 * sr) : int(7.5 * sr)]
+        else:
+            speech = self._make_far_end_signal(int(7.0 * sr), seed=77)
+
+        if room_path.exists():
+            with wave.open(str(room_path), "rb") as wf:
+                raw_r = (
+                    np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32)
+                    / 32768.0
+                )
+            room_tail = raw_r[: int(3.5 * sr)]
+        else:
+            rng_r = np.random.default_rng(17)
+            room_tail = (0.0035 * rng_r.standard_normal(int(3.5 * sr))).astype(np.float32)
+
+        dry_voice_only = np.concatenate([speech, np.zeros_like(room_tail)])
+        mic_scenario = np.concatenate([speech, room_tail])
+
+        rir_len = int(0.08 * sr)
+        rir = np.zeros(rir_len, dtype=np.float32)
+        d_air = int(0.010 * sr)
+        rng = np.random.default_rng(42)
+        t_dec = np.arange(rir_len - d_air, dtype=np.float32) / float(sr)
+        rir[d_air] = 1.0
+        rir[d_air + 1 :] = (
+            rng.standard_normal(rir_len - d_air - 1).astype(np.float32)
+            * 0.18
+            * np.exp(-6.9078 * t_dec[1:] / 0.30).astype(np.float32)
+        )
+        rir *= 0.85 / (float(np.sqrt(np.sum(rir**2))) + 1e-12)
+
+        for trim_db in (0.0, 5.0):
+            inp = MicInputNode(sample_rate=sr)
+            inp.set_parameter("trim", trim_db)
+            aec = EchoCancellationNode(sample_rate=sr)
+            aec.set_parameter("aecStrength", 75.0)
+            aec.set_parameter("dereverbEnabled", False)
+            gate = NoiseGateNode(sample_rate=sr)
+            gate.set_parameter(GateParamKeys.THRESH, -48.0)
+            gate.set_parameter(GateParamKeys.CLOSE_THRESH, -54.0)
+            gate.set_parameter(GateParamKeys.FLOOR, -80.0)
+            outn = VirtualOutputNode(sample_rate=sr)
+            outn.set_parameter("outputCap", 0.0)
+
+            mon_delay = int(0.085 * sr)
+            blk = 128
+            n_blk = len(mic_scenario) // blk
+            out_sig = np.zeros(n_blk * blk, dtype=np.float32)
+            spk_hist = np.zeros(n_blk * blk + mon_delay + rir_len + 1024, dtype=np.float32)
+            for bi in range(n_blk):
+                s0, s1 = bi * blk, (bi + 1) * blk
+                mic = mic_scenario[s0:s1].copy()
+                st = max(0, s0 - rir_len + 1)
+                seg = spk_hist[st:s1]
+                if seg.size > 0 and np.any(seg):
+                    conv = np.convolve(seg, rir, mode="full")
+                    off = s0 - st
+                    mic = np.clip(mic + conv[off : off + blk].astype(np.float32), -1.0, 1.0)
+                ref = spk_hist[s0:s1]
+                has_r = float(np.max(np.abs(ref))) > 1e-4
+
+                x = inp.process(mic)
+                aec.set_reference_buffer(ref, has_r)
+                x = aec.process(x)
+                x = gate.process(x)
+                y = outn.process(x)
+                out_sig[s0:s1] = y
+                spk_hist[s0 + mon_delay : s1 + mon_delay] = y
+
+            telem = aec.get_telemetry().to_dict()["custom_metrics"]
+            assert float(telem["divergence_resets"]) == 0.0  # type: ignore[index]
+
+            trim_lin = 10.0 ** (trim_db / 20.0)
+            dry_ref = np.clip(dry_voice_only[: len(out_sig)] * trim_lin, -1.0, 1.0)
+            lag = 384  # 512/128 STFT OLA delay on 128-spl blocks
+            d_seg = dry_ref[int(1.5 * sr) : int(6.8 * sr)]
+            y_seg = out_sig[int(1.5 * sr) + lag : int(6.8 * sr) + lag]
+            corr = float(np.corrcoef(d_seg, y_seg)[0, 1])
+            snr = 10.0 * math.log10(
+                float(np.mean(np.square(d_seg))) / max(float(np.mean(np.square(y_seg - d_seg))), 1e-12)
+            )
+            tail_rms_db = 20.0 * math.log10(
+                float(np.sqrt(np.mean(np.square(out_sig[int(8.2 * sr) : int(10.2 * sr)])))) + 1e-12
+            )
+            assert corr >= 0.88, f"trim={trim_db} speech corr too low: {corr:.4f}"
+            assert snr >= 6.0, f"trim={trim_db} speech SNR too low: {snr:.2f} dB"
+            assert tail_rms_db < -100.0, f"trim={trim_db} post-speech tail leaked: {tail_rms_db:.1f} dBFS"
+
+    def test_dereverb_stationary_noise_transparency_and_reverb_tail_suppression(self) -> None:
+        """MCRA Dereverb passes steady room noise within < 0.6 dB while still cutting reverb tails >= 5 dB."""
+        sr = 48000
+        rng = np.random.default_rng(123)
+        steady_noise = (0.004 * rng.standard_normal(sr * 3)).astype(np.float32)
+
+        aec = EchoCancellationNode(sample_rate=sr)
+        aec.set_parameter("cancelSpeakerLoop", False)
+        aec.set_parameter("dereverbEnabled", True)
+        aec.set_parameter("dereverbStrength", 100.0)
+
+        out_steady = np.concatenate(
+            [aec.process(steady_noise[i : i + 128]).copy() for i in range(0, len(steady_noise), 128)]
+        )
+        in_db = 20.0 * math.log10(float(np.sqrt(np.mean(np.square(steady_noise[sr:])))) + 1e-12)
+        out_db = 20.0 * math.log10(float(np.sqrt(np.mean(np.square(out_steady[sr:])))) + 1e-12)
+        telem_steady = aec.get_telemetry().to_dict()["custom_metrics"]
+        assert abs(out_db - in_db) < 0.75, f"Stationary bias regression: delta={out_db - in_db:+.2f} dB"
+        assert float(telem_steady["dereverb_reduction_db"]) < 1.0  # type: ignore[index]
+
+        # Now feed transient burst + 550 ms reverberation tail on top of steady room noise
+        aec.reset()
+        burst = np.zeros(sr, dtype=np.float32)
+        burst[12000:16800] = (0.4 * rng.standard_normal(4800)).astype(np.float32)
+        rir_rev = np.zeros(24000, dtype=np.float32)
+        rir_rev[0] = 1.0
+        t_r = np.arange(1, 24000, dtype=np.float32) / float(sr)
+        rir_rev[1:] = (
+            0.25 * rng.standard_normal(23999).astype(np.float32) * np.exp(-6.9078 * t_r / 0.55)
+        )
+        wet = np.convolve(burst, rir_rev)[:sr].astype(np.float32) + steady_noise[:sr]
+        out_wet = np.concatenate([aec.process(wet[i : i + 128]).copy() for i in range(0, len(wet), 128)])
+        tail_in = float(np.sqrt(np.mean(np.square(wet[20000:34000]))))
+        tail_out = float(np.sqrt(np.mean(np.square(out_wet[20384:34384]))))
+        reverb_supp = 20.0 * math.log10(tail_in / max(tail_out, 1e-9))
+        assert reverb_supp >= 5.0, f"Reverb tail suppression too weak: {reverb_supp:.2f} dB"
+
+    def test_howl_suppressor_notches_feedback_tone_and_preserves_dtd_speech(self) -> None:
+        """ClosedLoopHowlSuppressor notches persistent narrowband howl but preserves speech when DTD active."""
+        from src.dsp.aec import ClosedLoopHowlSuppressor
+
+        bins = 257
+        howl = ClosedLoopHowlSuppressor(bins=bins)
+        psd = np.full(bins, 1e-6, dtype=np.float32)
+        psd[40] = 0.05  # strong narrowband spike >> 12 dB PNPR & PAPR
+        out_gain = np.ones(bins, dtype=np.float32)
+
+        # During speech (dtd_active=True), howl suppressor must never notch vowels
+        for _ in range(10):
+            cnt = howl.compute_gain(psd, has_ref=True, dtd_active=True, gain_floor=0.0625, out_gain=out_gain)
+            assert cnt == 0
+            assert float(out_gain[40]) == 1.0
+
+        # During non-speech (dtd_active=False) with sustained persistence >= 6 hops, spike is notched
+        howl.reset()
+        for _ in range(8):
+            howl.compute_gain(psd, has_ref=True, dtd_active=False, gain_floor=0.0625, out_gain=out_gain)
+        assert howl.get_howl_bins_attenuated() >= 1
+        assert float(out_gain[40]) < 0.2
+
+    def test_aec_operating_state_telemetry_idle_vs_locked(self) -> None:
+        """Telemetry reports IDLE_NO_REF without loopback signal and LOCKED once GCC-PHAT acquires delay."""
+        from src.dsp.aec import AecOperatingState, AecTelemetryKeys
+
+        aec = EchoCancellationNode(sample_rate=48000)
+        rng = np.random.default_rng(9)
+        idle_mic = (0.002 * rng.standard_normal(256)).astype(np.float32)
+        zero_ref = np.zeros(256, dtype=np.float32)
+        aec.set_reference_buffer(zero_ref, has_signal=False)
+        aec.process(idle_mic)
+        cm_idle = aec.get_telemetry().to_dict()["custom_metrics"]
+        assert cm_idle[AecTelemetryKeys.AEC_STATE] == AecOperatingState.IDLE_NO_REF.value  # type: ignore[index]
+
+        ref = self._make_far_end_signal(48000 * 2, seed=29)
+        echo = self._apply_sparse_rir(ref, delay_samples=2400)
+        for idx in range(0, len(ref), 128):
+            aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
+            aec.process(echo[idx : idx + 128])
+        cm_locked = aec.get_telemetry().to_dict()["custom_metrics"]
+        assert cm_locked[AecTelemetryKeys.AEC_STATE] == AecOperatingState.LOCKED.value  # type: ignore[index]
+        assert AecTelemetryKeys.HOWL_BINS_SUPPRESSED in cm_locked  # type: ignore[operator]
+

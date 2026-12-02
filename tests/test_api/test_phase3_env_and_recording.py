@@ -173,12 +173,12 @@ class TestPhase3EnvAndRecordingApi:
             assert code == 200
             env = state["data"][EnvironmentJsonKeys.MODE] if EnvironmentJsonKeys.MODE in state["data"] else state["data"]["environment"]  # type: ignore[index]
             assert env[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "gate", "aec", "output"]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "aec", "gate", "output"]
             assert "hpf" in env[EnvironmentJsonKeys.LOCKED_NODES]
 
             code, graph_resp = h.request_json("GET", "/api/graph")
             assert code == 200
-            assert graph_resp["data"]["ordered_ids"] == ["input", "gate", "aec", "output"]  # type: ignore[index]
+            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
 
             # Unimplemented node update, graph rewire, audition, and settings import must be blocked (400)
             code, _ = h.request_json("PUT", "/api/nodes/hpf", {"params": {"cutoff": 100.0}})
