@@ -13,6 +13,7 @@ from src.config.schema import (
     DefaultSettingsFactory,
     HardwareTier,
     SettingsJsonKeys,
+    SettingsSchemaConstants,
     UserSettingsDocument,
 )
 from src.config.state_store import (
@@ -138,7 +139,8 @@ class TestStateStoreAndHydrator:
         )
         assert reloaded.initialize().is_ok()
         assert reloaded.get_document_snapshot().get_ui().get_width() == 1600
-        assert reloaded.get_document_snapshot().get_node_positions()["node-gate"].get_x() == 260.0
+        assert reloaded.get_document_snapshot().get_node_positions()["node-gate"].get_x() == 480.0
+        assert reloaded.get_document_snapshot().get_node_positions()["node-aec"].get_x() == 260.0
 
     def test_v0_migration_and_backup_recovery_heal_primary_on_initialize(
         self,
@@ -155,7 +157,7 @@ class TestStateStoreAndHydrator:
         outcome = init_res.get_data()
         assert outcome is not None and outcome.was_migrated() is True
         on_disk = json.loads(repo.get_settings_path().read_text(encoding="utf-8"))
-        assert on_disk[SettingsJsonKeys.SCHEMA_VERSION] == 2
+        assert on_disk[SettingsJsonKeys.SCHEMA_VERSION] == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
 
         # Corrupt primary -> backup recovery heals primary so next boot loads DISK_PRIMARY
         assert store.update_global_settings({SettingsJsonKeys.BUFFER_SIZE: 256}).is_ok()

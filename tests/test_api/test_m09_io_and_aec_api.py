@@ -284,14 +284,14 @@ class TestM09IoAndAecApi:
         self,
         tmp_path: Path,
     ) -> None:
-        """Fresh --test-env boot has input->gate->aec->output, supports removing/re-splicing AEC, solo, and preview."""
+        """Fresh --test-env boot has input->aec->gate->output, supports removing/re-splicing AEC, solo, and preview."""
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             _, st0 = h.request_json("GET", "/api/state")
             active0 = st0["data"]["settings"]["graph"]["active_nodes"]  # type: ignore[index]
             env = st0["data"][ApiResponseKeys.ENVIRONMENT]  # type: ignore[index]
-            assert active0 == ["input", "gate", "aec", "output"]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "gate", "aec", "output"]
+            assert active0 == ["input", "aec", "gate", "output"]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "aec", "gate", "output"]
             assert h.engine.is_loopback_armed() is True
 
             # Remove AEC -> loopback stops
@@ -310,21 +310,21 @@ class TestM09IoAndAecApi:
             assert rem_resp["data"]["ordered_ids"] == ["input", "gate", "output"]  # type: ignore[index]
             assert h.loopback_service.is_enabled() is False
 
-            # Re-splice AEC downstream of gate -> loopback automatically enabled
+            # Re-splice AEC upstream of gate -> loopback automatically enabled
             code_wire, wire_resp = h.request_json(
                 "POST",
                 "/api/graph/edges",
                 {
-                    "active_nodes": ["input", "gate", "aec", "output"],
+                    "active_nodes": ["input", "aec", "gate", "output"],
                     "edges": [
-                        {"fromNode": "node-input", "toNode": "node-gate", "toPin": "pin-in"},
-                        {"fromNode": "node-gate", "toNode": "node-aec", "toPin": "pin-in"},
-                        {"fromNode": "node-aec", "toNode": "node-output", "toPin": "pin-in"},
+                        {"fromNode": "node-input", "toNode": "node-aec", "toPin": "pin-in"},
+                        {"fromNode": "node-aec", "toNode": "node-gate", "toPin": "pin-in"},
+                        {"fromNode": "node-gate", "toNode": "node-output", "toPin": "pin-in"},
                     ],
                 },
             )
             assert code_wire == 200
-            assert wire_resp["data"]["ordered_ids"] == ["input", "gate", "aec", "output"]  # type: ignore[index]
+            assert wire_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
 
             # Wiring AEC active automatically enables speaker loopback when cancelSpeakerLoop=True
             assert h.loopback_service.is_enabled() is True
@@ -600,5 +600,28 @@ class TestM09IoAndAecApi:
             assert h.loopback_service.is_enabled() is False
             assert h.engine.start().is_ok()
             assert h.loopback_service.is_enabled() is True
+        finally:
+            h.shutdown()
+
+    def test_aec_telemetry_exposes_idle_no_ref_state_and_howl_metric(self, tmp_path: Path) -> None:
+        """Telemetry snapshot reports IDLE_NO_REF and howl_bins_suppressed=0 when speaker loopback is silent."""
+        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
+            assert h.stream_factory.last_stream is not None
+
+            blk = np.zeros((128, 1), dtype=np.float32)
+            for _ in range(4):
+                before = h.engine.get_blocks_processed()
+                h.stream_factory.last_stream.inject_samples(blk)
+                deadline = time.monotonic() + 2.0
+                while h.engine.get_blocks_processed() < before + 1 and time.monotonic() < deadline:
+                    time.sleep(0.005)
+
+            code_t, snap = h.request_json("GET", "/api/telemetry/snapshot")
+            assert code_t == 200
+            aec_cm = snap["data"]["node_metrics"]["aec"]["custom_metrics"]  # type: ignore[index]
+            assert aec_cm["aec_state"] == "IDLE_NO_REF"
+            assert aec_cm["howl_bins_suppressed"] == 0
         finally:
             h.shutdown()

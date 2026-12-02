@@ -49,6 +49,7 @@ class ApiRouteConstants:
     ROUTE_GRAPH_EDGES: str = "/api/graph/edges"
     ROUTE_AUDITION: str = "/api/audition"
     ROUTE_NODE: str = "/api/nodes/<node_id>"
+    ROUTE_GATE_CALIBRATE: str = "/api/nodes/gate/calibrate"
     ROUTE_TELEMETRY_SNAPSHOT: str = "/api/telemetry/snapshot"
     ROUTE_RECORDINGS: str = "/api/recordings"
     ROUTE_RECORDINGS_START: str = "/api/recordings/start"

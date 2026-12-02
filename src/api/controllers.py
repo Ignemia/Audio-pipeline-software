@@ -33,6 +33,7 @@ from src.dsp.base import (
     StatusCode,
     TelemetryKeys,
 )
+from src.dsp.gate import GateConstants, GateParamKeys, NoiseGateNode
 from src.dsp.graph import AudioGraphService, GraphConstants, GraphEdge, GraphJsonKeys
 from src.dsp.io_nodes import IoNodeParamKeys
 from src.dsp.pipeline import AuditionConstants, AuditionSelection, AudioPipelineService
@@ -73,6 +74,8 @@ class ApiResponseKeys:
     COUNT: str = "count"
     DELETED_ID: str = "deleted_id"
     NOTE: str = "note"
+    CALIBRATING: str = "calibrating"
+    DURATION_MS: str = "duration_ms"
 
 
 class ControllerConstants:
@@ -104,6 +107,7 @@ class ControllerConstants:
     MSG_INVALID_UI_NUMS: str = "UI window width/height must be finite integers"
     MSG_GRAPH_CYCLE_IN_SETTINGS: str = "Settings graph contains a feedback cycle"
     MSG_SELF_LOOP_IN_SETTINGS: str = "Settings graph cannot contain self-loop edges"
+    MSG_GATE_CAL_NOT_FOUND: str = "Noise Gate node not found or invalid"
 
 
 class BaseApiController(ABC):
@@ -517,6 +521,9 @@ class GraphController(BaseApiController):
             ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_AUDITION, self.set_audition)
         )
         router.register_route(
+            ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_GATE_CALIBRATE, self.calibrate_gate)
+        )
+        router.register_route(
             ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_NODE, self.get_node)
         )
         router.register_route(
@@ -705,6 +712,16 @@ class GraphController(BaseApiController):
                 f"Node '{node_id}' not found",
                 code=StatusCode.INVALID_PARAMETER,
             )
+        if isinstance(node, NoiseGateNode):
+            cal = node.consume_pending_calibration()
+            if cal is not None and self._state_store is not None:
+                self._state_store.update_node_settings(
+                    node_id=GateConstants.NODE_ID,
+                    params={
+                        GateParamKeys.THRESH: cal[0],
+                        GateParamKeys.CLOSE_THRESH: cal[1],
+                    },
+                )
         return ServiceResult.ok(
             {
                 ApiResponseKeys.NODE_ID: node.get_node_id(),
@@ -833,6 +850,38 @@ class GraphController(BaseApiController):
             self._sync_aec_loopback()
 
         return self.get_node(params, {})
+
+    def calibrate_gate(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Trigger non-blocking 1.5 s Noise Gate room-floor calibration on audio thread."""
+        env_res = self._env_policy.validate_node_id(GateConstants.NODE_ID, self._graph)
+        if env_res.is_err():
+            return ServiceResult.err(env_res.get_message(), code=env_res.get_code())
+
+        node_res = self._graph.get_node(GateConstants.NODE_ID)
+        node = node_res.get_data()
+        if node_res.is_err() or not isinstance(node, NoiseGateNode):
+            return ServiceResult.err(
+                ControllerConstants.MSG_GATE_CAL_NOT_FOUND,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+
+        raw_dur = payload.get(ApiResponseKeys.DURATION_MS, GateConstants.CAL_DEFAULT_MS)
+        start_res = node.start_room_calibration(duration_ms=raw_dur)  # type: ignore[arg-type]
+        if start_res.is_err():
+            return ServiceResult.err(start_res.get_message(), code=start_res.get_code())
+
+        return ServiceResult.ok(
+            {
+                ApiResponseKeys.NODE_ID: GateConstants.NODE_ID,
+                ApiResponseKeys.CALIBRATING: True,
+                ApiResponseKeys.DURATION_MS: float(raw_dur),  # type: ignore[arg-type]
+            },
+            start_res.get_message(),
+        )
 
 
 class TelemetryController(BaseApiController):

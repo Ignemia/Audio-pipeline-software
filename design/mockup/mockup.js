@@ -50,9 +50,14 @@ const nodeStates = {
   },
   gate: {
     mode: 'basic',
-    thresh: -42.0, closeThresh: -48.0,
-    attack: 2.0, hold: 60, release: 120, floor: -80,
+    thresh: -48.0, closeThresh: -54.0,
+    attack: 2.0, hold: 150, release: 200, floor: -40,
     detectMode: 'RMS',
+    rmsWindowMs: 15.0,
+    sidechainEnabled: true,
+    sidechainHpfHz: 250.0,
+    sidechainLpfHz: 4500.0,
+    autoFloorMargin: true,
     bypassed: false
   },
   denoise: {
@@ -126,11 +131,11 @@ const nodePresets = {
     balanced_office: { label: '🏢 Balanced Room Subtraction', values: { strength: 80, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 50, filterBand: 'Full Band (40 Hz - 8 kHz)' } }
   },
   gate: {
-    close_quiet: { label: 'Mic Closer to Face · Quiet Room', values: { thresh: -42, closeThresh: -48, attack: 2.0, hold: 60, release: 120, floor: -75 } },
-    close_noisy: { label: 'Mic Closer to Face · Mechanical Keyboard & Fans', values: { thresh: -36, closeThresh: -44, attack: 1.5, hold: 40, release: 90, floor: -85 } },
-    close_construction: { label: 'Mic Closer to Face · Construction Behind Window', values: { thresh: -32, closeThresh: -40, attack: 1.5, hold: 30, release: 75, floor: -90 } },
-    far_quiet: { label: 'Mic Further from Face (30–50 cm) · Quiet Room', values: { thresh: -48, closeThresh: -54, attack: 2.0, hold: 80, release: 140, floor: -65 } },
-    far_noisy: { label: 'Mic Further from Face (30–50 cm) · Noisy Room', values: { thresh: -40, closeThresh: -48, attack: 1.8, hold: 60, release: 100, floor: -80 } }
+    close_quiet: { label: 'Mic Closer to Face · Quiet Room', values: { thresh: -42, closeThresh: -48, attack: 2.0, hold: 60, release: 140, floor: -18, sidechainEnabled: true, sidechainHpfHz: 120.0, sidechainLpfHz: 6000.0, rmsWindowMs: 15.0, autoFloorMargin: true } },
+    close_noisy: { label: 'Mic Closer to Face · Mechanical Keyboard & Fans', values: { thresh: -36, closeThresh: -44, attack: 1.5, hold: 40, release: 110, floor: -40, sidechainEnabled: true, sidechainHpfHz: 280.0, sidechainLpfHz: 4500.0, rmsWindowMs: 15.0, autoFloorMargin: true } },
+    close_construction: { label: 'Mic Closer to Face · Construction Behind Window', values: { thresh: -32, closeThresh: -40, attack: 1.5, hold: 35, release: 90, floor: -80, sidechainEnabled: true, sidechainHpfHz: 300.0, sidechainLpfHz: 4200.0, rmsWindowMs: 15.0, autoFloorMargin: true } },
+    far_quiet: { label: 'Mic Further from Face (30–50 cm) · Quiet Room', values: { thresh: -44, closeThresh: -50, attack: 2.0, hold: 80, release: 160, floor: -18, sidechainEnabled: true, sidechainHpfHz: 250.0, sidechainLpfHz: 4500.0, rmsWindowMs: 15.0, autoFloorMargin: true } },
+    far_noisy: { label: 'Mic Further from Face (30–50 cm) · Noisy Room', values: { thresh: -38, closeThresh: -46, attack: 1.8, hold: 60, release: 120, floor: -40, sidechainEnabled: true, sidechainHpfHz: 280.0, sidechainLpfHz: 4500.0, rmsWindowMs: 15.0, autoFloorMargin: true } }
   },
   denoise: {
     quiet: { label: 'Quiet Room · Subtle Ambient Floor', values: { model: 'RNNoise', limit: 18 } },
@@ -329,7 +334,7 @@ const overarchingPresets = {
     apply: () => {
       nodeStates.input.trim = 5.0;
       nodeStates.hpf.cutoff = 65; nodeStates.hpf.slope = '12 dB/oct';
-      nodeStates.gate.thresh = -48; nodeStates.gate.closeThresh = -54; nodeStates.gate.floor = -65;
+      nodeStates.gate.thresh = -48; nodeStates.gate.closeThresh = -54; nodeStates.gate.hold = 150; nodeStates.gate.release = 200; nodeStates.gate.floor = -40; nodeStates.gate.sidechainEnabled = true; nodeStates.gate.autoFloorMargin = true;
       nodeStates.denoise.model = 'RNNoise'; nodeStates.denoise.limit = 22;
       nodeStates.comp.thresh = -26; nodeStates.comp.ratio = 4.5; nodeStates.comp.makeup = 6.5;
       nodeStates.comp.whisperBoost = 8.0; nodeStates.comp.yellTame = 55; nodeStates.comp.targetVol = 0.0;
@@ -936,8 +941,8 @@ function updateDimensionDisplays(w, h) {
  * ========================================================================= */
 const defaultNodePositions = {
   'node-input': { x: 40, y: 70 },
-  'node-gate': { x: 260, y: 70 },
-  'node-aec': { x: 480, y: 70 },
+  'node-aec': { x: 260, y: 70 },
+  'node-gate': { x: 480, y: 70 },
   'node-denoise': { x: 700, y: 70 },
   'node-hpf': { x: 920, y: 70 },
   'node-anc-input': { x: 40, y: 225 },
@@ -1053,9 +1058,9 @@ function updateContainerLayout() {
 }
 
 let graphEdges = [
-  { id: 'e1', fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' },
-  { id: 'e2', fromNode: 'node-gate', fromPin: 'pin-out', toNode: 'node-aec', toPin: 'pin-in' },
-  { id: 'e3', fromNode: 'node-aec', fromPin: 'pin-out', toNode: 'node-denoise', toPin: 'pin-in' },
+  { id: 'e1', fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-aec', toPin: 'pin-in' },
+  { id: 'e2', fromNode: 'node-aec', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' },
+  { id: 'e3', fromNode: 'node-gate', fromPin: 'pin-out', toNode: 'node-denoise', toPin: 'pin-in' },
   { id: 'e4', fromNode: 'node-denoise', fromPin: 'pin-out', toNode: 'node-hpf', toPin: 'pin-in' },
   { id: 'e5', fromNode: 'node-hpf', fromPin: 'pin-out', toNode: 'node-comp', toPin: 'pin-in' },
   { id: 'e6', fromNode: 'node-comp', fromPin: 'pin-out', toNode: 'node-eq', toPin: 'pin-in' },
@@ -1181,15 +1186,16 @@ function addNode(type) {
 
   // If adding anc_filter, auto-connect default wires if not present
   if (type === 'anc_filter') {
+    const firstDownstream = isNodeActive('aec') ? 'node-aec' : (isNodeActive('gate') ? 'node-gate' : 'node-output');
     if (!graphEdges.some(e => e.toNode === 'node-anc-filter' && e.toPin === 'pin-in-main')) {
-      graphEdges = graphEdges.filter(e => !(e.fromNode === 'node-input' && e.toNode === 'node-gate'));
+      graphEdges = graphEdges.filter(e => !(e.fromNode === 'node-input' && e.toNode === firstDownstream));
       graphEdges.push({ id: `e_${Date.now()}_1`, fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-anc-filter', toPin: 'pin-in-main' });
     }
     if (isNodeActive('anc_input') && !graphEdges.some(e => e.toNode === 'node-anc-filter' && e.toPin === 'pin-in-anc')) {
       graphEdges.push({ id: `e_${Date.now()}_2`, fromNode: 'node-anc-input', fromPin: 'pin-out', toNode: 'node-anc-filter', toPin: 'pin-in-anc', isAnc: true });
     }
     if (!graphEdges.some(e => e.fromNode === 'node-anc-filter')) {
-      graphEdges.push({ id: `e_${Date.now()}_3`, fromNode: 'node-anc-filter', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' });
+      graphEdges.push({ id: `e_${Date.now()}_3`, fromNode: 'node-anc-filter', fromPin: 'pin-out', toNode: firstDownstream, toPin: 'pin-in' });
     }
   } else if (type !== 'anc_input') {
     const chain = Phase2WorkstationBridge.CANONICAL_MAIN_CHAIN;
@@ -1294,9 +1300,10 @@ function removeNode(type) {
     const filterEl = document.getElementById('node-anc-filter');
     if (filterEl) filterEl.classList.add('is-hidden');
     graphEdges = graphEdges.filter(e => e.fromNode !== 'node-anc-filter' && e.toNode !== 'node-anc-filter');
-    // Bridge input directly to gate
-    if (isNodeActive('input') && isNodeActive('gate') && !graphEdges.some(e => e.fromNode === 'node-input')) {
-      graphEdges.push({ id: `e_${Date.now()}_br`, fromNode: 'node-input', fromPin: 'pin-out', toNode: 'node-gate', toPin: 'pin-in' });
+    // Bridge input directly to first downstream node
+    const bridgeTarget = isNodeActive('aec') ? 'node-aec' : (isNodeActive('gate') ? 'node-gate' : 'node-output');
+    if (isNodeActive('input') && !graphEdges.some(e => e.fromNode === 'node-input')) {
+      graphEdges.push({ id: `e_${Date.now()}_br`, fromNode: 'node-input', fromPin: 'pin-out', toNode: bridgeTarget, toPin: 'pin-in' });
     }
   }
 
@@ -3131,6 +3138,30 @@ function stopLimiterAnimation() {
 /* =========================================================================
  * 7. Popup Control HTML Templates (Basic vs Advanced + Preset Bar)
  * ========================================================================= */
+function renderAecSoloGuardBanner() {
+  const b = window.phase2Bridge;
+  if (
+    !b
+    || !b.monitorEnabled
+    || !activeNodes.has('aec')
+    || !nodeStates.aec
+    || nodeStates.aec.bypassed
+    || nodeStates.aec.cancelSpeakerLoop === false
+  ) {
+    return '';
+  }
+  const checked = b.keepAecOnMonitor !== false ? 'checked' : '';
+  return `
+    <div class="aec-solo-guard-bar" id="aec-solo-guard-bar">
+      <label for="chk-keep-aec-monitor">
+        <input type="checkbox" id="chk-keep-aec-monitor" ${checked}
+          onchange="window.phase2Bridge && window.phase2Bridge.toggleKeepAecOnMonitor(this.checked)">
+        <span>Keep AEC active while previewing on speakers</span>
+      </label>
+      <span style="font-size:10px; opacity:0.85;">Prevents speaker loopback howl</span>
+    </div>`;
+}
+
 function buildControlsHtml(type, s, mode) {
   const isAdv = mode === 'adv';
   const presetBar = renderNodePresetBar(type);
@@ -3377,11 +3408,17 @@ function buildControlsHtml(type, s, mode) {
       }
 
     case 'gate': {
-      const openDb = s.thresh ?? -42.0;
-      const closeEffDb = isAdv ? Math.min(openDb, s.closeThresh ?? -48.0) : Math.max(-80.0, openDb - 6.0);
+      const openDb = s.thresh ?? -48.0;
+      const closeEffDb = isAdv ? Math.min(openDb, s.closeThresh ?? -54.0) : Math.max(-80.0, openDb - 6.0);
       const threshPct = Math.max(2, Math.min(98, ((openDb + 80) / 80) * 100));
       const closePct = Math.max(2, Math.min(98, ((closeEffDb + 80) / 80) * 100));
       const detMode = s.detectMode || 'RMS';
+      const scEnabled = s.sidechainEnabled !== false;
+      const scHpfHz = s.sidechainHpfHz ?? 250.0;
+      const scLpfHz = s.sidechainLpfHz ?? 4500.0;
+      const rmsWinMs = s.rmsWindowMs ?? 15.0;
+      const autoFloorOn = s.autoFloorMargin !== false;
+      const aecGuardBanner = renderAecSoloGuardBanner();
       const liveGateCard = `
         <div class="gate-live-meter-card">
           <div class="gate-live-header">
@@ -3392,25 +3429,34 @@ function buildControlsHtml(type, s, mode) {
           </div>
           <div class="gate-live-track">
             <div class="gate-live-fill" id="gate-live-bar"></div>
-            <div class="gate-close-marker" id="gate-live-close-marker" style="left: ${closePct.toFixed(1)}%;" title="Close Threshold (Hysteresis)"></div>
-            <div class="gate-thresh-marker" id="gate-live-thresh-marker" style="left: ${threshPct.toFixed(1)}%;" title="Open Threshold"></div>
+            <div class="gate-floor-marker" id="gate-live-floor-marker" style="left: 18.8%;" title="Estimated Room Noise Floor"></div>
+            <div class="gate-eff-marker is-close" id="gate-live-eff-close-marker" style="left: ${closePct.toFixed(1)}%;" title="Effective Guarded Close Threshold"></div>
+            <div class="gate-eff-marker" id="gate-live-eff-open-marker" style="left: ${threshPct.toFixed(1)}%;" title="Effective Guarded Open Threshold"></div>
+            <div class="gate-close-marker" id="gate-live-close-marker" style="left: ${closePct.toFixed(1)}%;" title="Nominal Close Threshold"></div>
+            <div class="gate-thresh-marker" id="gate-live-thresh-marker" style="left: ${threshPct.toFixed(1)}%;" title="Nominal Open Threshold"></div>
+          </div>
+          <div class="gate-live-foot">
+            <span>Ambient Room Floor: <strong id="gate-live-floor-db">-- dBFS</strong></span>
+            <button type="button" class="btn-gate-calibrate" id="btn-gate-calibrate"
+              onclick="window.phase2Bridge && window.phase2Bridge.calibrateGateRoomFloor()">Calibrate Room Floor (1.5s)</button>
           </div>
         </div>`;
       if (!isAdv) {
         return `
           ${presetBar}
           <div class="param-grid">
+            ${aecGuardBanner}
             ${liveGateCard}
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Noise Sensitivity (Threshold)</span>${renderHelpBtn('gate_thresh')}</span>
                 <span class="param-val" id="val-thresh">${s.thresh.toFixed(1)} dB</span>
               </div>
-              <input type="range" class="param-slider" min="-54" max="-30" step="1" value="${s.thresh}"
+              <input type="range" class="param-slider" id="slider-gate-thresh" min="-54" max="-30" step="1" value="${s.thresh}"
                 oninput="tempState.thresh=parseFloat(this.value); tempState.closeThresh=Math.max(-80, tempState.thresh - 6.0); document.getElementById('val-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,((tempState.thresh+80)/80)*100)).toFixed(1)+'%';} const cmk=document.getElementById('gate-live-close-marker'); if(cmk){cmk.style.left=Math.max(2,Math.min(98,((tempState.closeThresh+80)/80)*100)).toFixed(1)+'%';}">
               <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
                 <span>Quiet Room (-54 dB)</span>
-                <span>Normal (-42 dB)</span>
+                <span>Normal (-48 dB)</span>
                 <span>Noisy Room (-30 dB)</span>
               </div>
             </div>
@@ -3419,10 +3465,12 @@ function buildControlsHtml(type, s, mode) {
                 <span class="param-name-wrap"><span>Muting Style</span>${renderHelpBtn('gate_floor')}</span>
               </div>
               <div class="seg-options">
+                <button class="seg-opt-btn ${s.floor === -18 ? 'active' : ''}"
+                  onclick="applyPopupToggle('floor', -18, 'basic');">Natural Broadcast (-18 dB)</button>
+                <button class="seg-opt-btn ${s.floor === -40 ? 'active' : ''}"
+                  onclick="applyPopupToggle('floor', -40, 'basic');">Clean Room (-40 dB)</button>
                 <button class="seg-opt-btn ${s.floor === -80 ? 'active' : ''}"
-                  onclick="applyPopupToggle('floor', -80, 'basic');">Total Silence (-80dB)</button>
-                <button class="seg-opt-btn ${s.floor === -55 ? 'active' : ''}"
-                  onclick="applyPopupToggle('floor', -55, 'basic');">Natural Room Tone (-55dB)</button>
+                  onclick="applyPopupToggle('floor', -80, 'basic');">Hard Mute (-80 dB)</button>
               </div>
             </div>
           </div>`;
@@ -3430,22 +3478,23 @@ function buildControlsHtml(type, s, mode) {
         return `
           ${presetBar}
           <div class="param-grid">
+            ${aecGuardBanner}
             ${liveGateCard}
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Open Threshold</span>${renderHelpBtn('gate_thresh')}</span>
                 <span class="param-val" id="val-thresh">${s.thresh.toFixed(1)} dB</span>
               </div>
-              <input type="range" class="param-slider" min="-80" max="0" step="0.5" value="${s.thresh}"
-                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,((tempState.thresh+80)/80)*100)).toFixed(1)+'%';} const cmk=document.getElementById('gate-live-close-marker'); if(cmk){const effClose=Math.min(tempState.thresh, tempState.closeThresh ?? -48.0); cmk.style.left=Math.max(2,Math.min(98,((effClose+80)/80)*100)).toFixed(1)+'%';}">
+              <input type="range" class="param-slider" id="slider-gate-thresh" min="-80" max="0" step="0.5" value="${s.thresh}"
+                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,((tempState.thresh+80)/80)*100)).toFixed(1)+'%';} const cmk=document.getElementById('gate-live-close-marker'); if(cmk){const effClose=Math.min(tempState.thresh, tempState.closeThresh ?? -54.0); cmk.style.left=Math.max(2,Math.min(98,((effClose+80)/80)*100)).toFixed(1)+'%';}">
             </div>
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Close Hysteresis</span>${renderHelpBtn('gate_close_thresh')}</span>
                 <span class="param-val" id="val-close-thresh">${s.closeThresh.toFixed(1)} dB</span>
               </div>
-              <input type="range" class="param-slider" min="-80" max="0" step="0.5" value="${s.closeThresh}"
-                oninput="tempState.closeThresh=parseFloat(this.value); document.getElementById('val-close-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,(((tempState.thresh ?? -42.0)+80)/80)*100)).toFixed(1)+'%';} const cmk=document.getElementById('gate-live-close-marker'); if(cmk){const effClose=Math.min(tempState.thresh ?? -42.0, tempState.closeThresh); cmk.style.left=Math.max(2,Math.min(98,((effClose+80)/80)*100)).toFixed(1)+'%';}">
+              <input type="range" class="param-slider" id="slider-gate-close-thresh" min="-80" max="0" step="0.5" value="${s.closeThresh}"
+                oninput="tempState.closeThresh=parseFloat(this.value); document.getElementById('val-close-thresh').innerText=this.value+' dB'; const mk=document.getElementById('gate-live-thresh-marker'); if(mk){mk.style.left=Math.max(2,Math.min(98,(((tempState.thresh ?? -48.0)+80)/80)*100)).toFixed(1)+'%';} const cmk=document.getElementById('gate-live-close-marker'); if(cmk){const effClose=Math.min(tempState.thresh ?? -48.0, tempState.closeThresh); cmk.style.left=Math.max(2,Math.min(98,((effClose+80)/80)*100)).toFixed(1)+'%';}">
             </div>
             <div class="param-card">
               <div class="param-label-row">
@@ -3479,7 +3528,7 @@ function buildControlsHtml(type, s, mode) {
               <input type="range" class="param-slider" min="-96" max="0" step="1" value="${s.floor}"
                 oninput="tempState.floor=parseInt(this.value); document.getElementById('val-floor').innerText=this.value+' dB'">
             </div>
-            <div class="param-card" style="grid-column: span 2;">
+            <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Level Detector Mode</span></span>
                 <span class="param-val">${detMode}</span>
@@ -3490,6 +3539,54 @@ function buildControlsHtml(type, s, mode) {
                 <button class="seg-opt-btn ${detMode === 'Peak' ? 'active' : ''}"
                   onclick="applyPopupToggle('detectMode', 'Peak', 'adv');">Peak Detector (Transient Fast)</button>
               </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>RMS Integration Window</span></span>
+                <span class="param-val" id="val-gate-rms-win">${Number(rmsWinMs).toFixed(1)} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="2" max="50" step="0.5" value="${rmsWinMs}"
+                oninput="tempState.rmsWindowMs=parseFloat(this.value); document.getElementById('val-gate-rms-win').innerText=parseFloat(this.value).toFixed(1)+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Sidechain Voice Bandpass</span></span>
+                <span class="param-val">${scEnabled ? 'On' : 'Off'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${scEnabled ? 'active' : ''}"
+                  onclick="applyPopupToggle('sidechainEnabled', true, 'adv');">On (Bandpass)</button>
+                <button class="seg-opt-btn ${!scEnabled ? 'active' : ''}"
+                  onclick="applyPopupToggle('sidechainEnabled', false, 'adv');">Off (Fullband)</button>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Auto Floor Guard (Anti-Latch)</span></span>
+                <span class="param-val">${autoFloorOn ? 'On (+6.5/+2.5 dB)' : 'Off (Manual)'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${autoFloorOn ? 'active' : ''}"
+                  onclick="applyPopupToggle('autoFloorMargin', true, 'adv');">On (Safe Guard)</button>
+                <button class="seg-opt-btn ${!autoFloorOn ? 'active' : ''}"
+                  onclick="applyPopupToggle('autoFloorMargin', false, 'adv');">Off (Fixed)</button>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Sidechain High-Pass</span></span>
+                <span class="param-val" id="val-gate-sc-hpf">${Math.round(scHpfHz)} Hz</span>
+              </div>
+              <input type="range" class="param-slider" min="20" max="500" step="10" value="${scHpfHz}"
+                oninput="tempState.sidechainHpfHz=parseFloat(this.value); document.getElementById('val-gate-sc-hpf').innerText=Math.round(this.value)+' Hz'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Sidechain Low-Pass</span></span>
+                <span class="param-val" id="val-gate-sc-lpf">${Math.round(scLpfHz)} Hz</span>
+              </div>
+              <input type="range" class="param-slider" min="1500" max="20000" step="100" value="${scLpfHz}"
+                oninput="tempState.sidechainLpfHz=parseFloat(this.value); document.getElementById('val-gate-sc-lpf').innerText=Math.round(this.value)+' Hz'">
             </div>
           </div>`;
       }
@@ -4219,9 +4316,13 @@ function buildControlsHtml(type, s, mode) {
               <span class="aec-diag-pill-label"><span>Echo Return Loss (ERLE)</span></span>
               <span class="aec-diag-pill-val" id="aec-diag-erle">0.0 dB</span>
             </div>
-            <div class="aec-diag-pill" style="grid-column: span 2;">
+            <div class="aec-diag-pill">
               <span class="aec-diag-pill-label"><span>Double-Talk Detector</span></span>
-              <span class="diag-led" id="aec-diag-dtd">READY</span>
+              <span class="diag-led" id="aec-diag-dtd">STANDBY (NO SPEAKER REF)</span>
+            </div>
+            <div class="aec-diag-pill">
+              <span class="aec-diag-pill-label"><span>Howl Guard</span></span>
+              <span class="diag-led" id="aec-diag-howl">CLEAR</span>
             </div>
             <div class="aec-diag-pill">
               <span class="aec-diag-pill-label"><span>Room Dereverb</span></span>
@@ -4511,6 +4612,7 @@ function buildControlsHtml(type, s, mode) {
       return `
         ${presetBar}
         <div class="param-grid">
+          ${!isOut ? renderAecSoloGuardBanner() : ''}
           ${ioLiveCard}
           ${!isOut ? `
           <div class="param-card" style="grid-column: span 2;">
@@ -5614,9 +5716,9 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
     this.writePos = 0;
     this.readPos = 0;
     this.primed = false;
-    this.primeSamples = 1536;
-    this.maxQueued = 6144;
-    this.targetQueued = 2048;
+    this.primeSamples = 768;
+    this.maxQueued = 3072;
+    this.targetQueued = 1024;
     this.lastOut = 0.0;
     this.srcRate = (options && options.processorOptions && options.processorOptions.streamSampleRate) || sampleRate;
     this.fracPhase = 0.0;
@@ -6053,8 +6155,8 @@ class Phase2WorkstationBridge {
     'input',
     'anc_input',
     'anc_filter',
-    'gate',
     'aec',
+    'gate',
     'denoise',
     'hpf',
     'comp',
@@ -6065,8 +6167,8 @@ class Phase2WorkstationBridge {
   static CANONICAL_MAIN_CHAIN = [
     'input',
     'anc_filter',
-    'gate',
     'aec',
+    'gate',
     'denoise',
     'hpf',
     'comp',
@@ -6101,6 +6203,7 @@ class Phase2WorkstationBridge {
     this.generalMonitorCustom = false;
     this.generalMonitorIds = new Set();
     this.multiAuditionIds = this.generalMonitorIds;
+    this.keepAecOnMonitor = true;
     this.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
     this._auditionRequestSeq = 0;
     this.player = new BrowserAudioMonitorPlayer();
@@ -7116,8 +7219,98 @@ class Phase2WorkstationBridge {
     return this.toggleGeneralMonitorNode(nodeType);
   }
 
+  toggleKeepAecOnMonitor(enabled) {
+    this.keepAecOnMonitor = Boolean(enabled);
+    if (currentNodeType) {
+      this.enterPopupAudition(currentNodeType);
+    }
+    return true;
+  }
+
+  async calibrateGateRoomFloor() {
+    if (!this.online) {
+      this.showToast('Room calibration requires the live DSP backend.', 'error');
+      return false;
+    }
+    const btn = document.getElementById('btn-gate-calibrate');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Calibrating room (1.5s)...';
+    }
+    try {
+      const res = await fetch('/api/nodes/gate/calibrate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ duration_ms: 1500 })
+      });
+      if (!res.ok) {
+        this.showToast('Failed to start room calibration.', 'error');
+        return false;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1650));
+      const getRes = await fetch('/api/nodes/gate', { cache: 'no-store' });
+      if (getRes.ok) {
+        const json = await getRes.json();
+        const params = json && json.data && json.data.params ? json.data.params : null;
+        if (params && typeof params.thresh === 'number') {
+          nodeStates.gate.thresh = params.thresh;
+          nodeStates.gate.closeThresh = typeof params.closeThresh === 'number'
+            ? params.closeThresh
+            : Math.max(-80, params.thresh - 6.0);
+          if (currentNodeType === 'gate' && tempState) {
+            tempState.thresh = nodeStates.gate.thresh;
+            tempState.closeThresh = nodeStates.gate.closeThresh;
+            const tValEl = document.getElementById('val-thresh');
+            if (tValEl) tValEl.textContent = `${tempState.thresh.toFixed(1)} dB`;
+            const cValEl = document.getElementById('val-close-thresh');
+            if (cValEl) cValEl.textContent = `${tempState.closeThresh.toFixed(1)} dB`;
+            const tSlider = document.getElementById('slider-gate-thresh');
+            if (tSlider) tSlider.value = String(tempState.thresh);
+            const cSlider = document.getElementById('slider-gate-close-thresh');
+            if (cSlider) cSlider.value = String(tempState.closeThresh);
+            const mk = document.getElementById('gate-live-thresh-marker');
+            if (mk) mk.style.left = `${Math.max(2, Math.min(98, ((tempState.thresh + 80) / 80) * 100)).toFixed(1)}%`;
+            const cmk = document.getElementById('gate-live-close-marker');
+            if (cmk) cmk.style.left = `${Math.max(2, Math.min(98, ((Math.min(tempState.thresh, tempState.closeThresh) + 80) / 80) * 100)).toFixed(1)}%`;
+          }
+          updateNodeCardStats('gate', nodeStates.gate);
+          this.showToast(`Room calibrated: Open ${nodeStates.gate.thresh.toFixed(1)} dB / Close ${nodeStates.gate.closeThresh.toFixed(1)} dB`, 'info');
+        }
+      }
+      return true;
+    } catch (_err) {
+      this.showToast('Room calibration request failed.', 'error');
+      return false;
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Calibrate Room Floor (1.5s)';
+      }
+    }
+  }
+
   enterPopupAudition(type) {
     document.querySelectorAll('.audio-node.multi-selected').forEach((n) => n.classList.remove('multi-selected'));
+    const canGuardWithAec = (
+      this.monitorEnabled
+      && this.keepAecOnMonitor
+      && activeNodes.has('aec')
+      && nodeStates.aec
+      && !nodeStates.aec.bypassed
+      && nodeStates.aec.cancelSpeakerLoop !== false
+      && type !== 'aec'
+      && type !== 'output'
+    );
+    if (canGuardWithAec) {
+      const guardedIds = type === 'input' ? ['input', 'aec'] : ['input', 'aec', type];
+      const ordered = this._orderNodeIdsByGraph(guardedIds);
+      this.activeAudition = { mode: 'multi', selected_node_ids: ordered };
+      const label = this._formatAuditionSelectionLabel(this.activeAudition);
+      if (label) this._setAuditionPillText(`${label} (AEC Guard)`);
+      this.refreshMonitorIndicators();
+      this.syncAudition(ordered, 'multi');
+      return true;
+    }
     if (type === 'output') {
       this.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
     } else if (type === 'input') {
@@ -7362,12 +7555,20 @@ class Phase2WorkstationBridge {
     const grDb = typeof custom.gain_reduction_db === 'number' ? custom.gain_reduction_db : null;
     const gateState = typeof custom.gate_state === 'string'
       ? custom.gate_state.toUpperCase()
-      : (envDb >= ((tempState && tempState.thresh) || -42.0) ? 'OPEN' : 'CLOSED');
+      : (envDb >= ((tempState && tempState.thresh) || -48.0) ? 'OPEN' : 'CLOSED');
+    const floorDb = typeof custom.ambient_floor_dbfs === 'number' ? custom.ambient_floor_dbfs : null;
+    const effOpenDb = typeof custom.effective_open_thresh_db === 'number' ? custom.effective_open_thresh_db : null;
+    const effCloseDb = typeof custom.effective_close_thresh_db === 'number' ? custom.effective_close_thresh_db : null;
+    const isCalibrating = Boolean(custom.is_calibrating);
 
     const fillEl = document.getElementById('gate-live-bar');
     const dbEl = document.getElementById('gate-live-db');
     const grEl = document.getElementById('gate-live-gr');
     const stateEl = document.getElementById('gate-live-state-badge');
+    const floorDbEl = document.getElementById('gate-live-floor-db');
+    const floorMk = document.getElementById('gate-live-floor-marker');
+    const effOpenMk = document.getElementById('gate-live-eff-open-marker');
+    const effCloseMk = document.getElementById('gate-live-eff-close-marker');
     if (fillEl) {
       const pct = Math.max(0, Math.min(100, ((envDb + 80.0) / 80.0) * 100));
       fillEl.style.width = `${pct.toFixed(1)}%`;
@@ -7378,12 +7579,24 @@ class Phase2WorkstationBridge {
     if (grEl) {
       grEl.textContent = grDb !== null ? `GR: ${grDb.toFixed(1)} dB` : 'GR: -- dB';
     }
+    if (floorDbEl) {
+      floorDbEl.textContent = floorDb !== null ? `${floorDb.toFixed(1)} dBFS` : '-- dBFS';
+    }
+    if (floorMk && floorDb !== null) {
+      floorMk.style.left = `${Math.max(2, Math.min(98, ((floorDb + 80.0) / 80.0) * 100)).toFixed(1)}%`;
+    }
+    if (effOpenMk && effOpenDb !== null) {
+      effOpenMk.style.left = `${Math.max(2, Math.min(98, ((effOpenDb + 80.0) / 80.0) * 100)).toFixed(1)}%`;
+    }
+    if (effCloseMk && effCloseDb !== null) {
+      effCloseMk.style.left = `${Math.max(2, Math.min(98, ((effCloseDb + 80.0) / 80.0) * 100)).toFixed(1)}%`;
+    }
     if (stateEl) {
-      stateEl.textContent = gateState;
-      stateEl.classList.toggle('state-open', gateState === 'OPEN' || gateState === 'ATTACK');
-      stateEl.classList.toggle('state-hold', gateState === 'HOLD');
-      stateEl.classList.toggle('state-release', gateState === 'RELEASE');
-      stateEl.classList.toggle('state-closed', gateState === 'CLOSED');
+      stateEl.textContent = isCalibrating ? 'CALIBRATING' : gateState;
+      stateEl.classList.toggle('state-open', !isCalibrating && (gateState === 'OPEN' || gateState === 'ATTACK'));
+      stateEl.classList.toggle('state-hold', isCalibrating || gateState === 'HOLD');
+      stateEl.classList.toggle('state-release', !isCalibrating && gateState === 'RELEASE');
+      stateEl.classList.toggle('state-closed', !isCalibrating && gateState === 'CLOSED');
     }
     return true;
   }
@@ -7426,9 +7639,15 @@ class Phase2WorkstationBridge {
     // Always keep canvas AEC ERLE stat fresh when node is wired/processed
     const aecNode = metricsMap.aec || {};
     const aecCustom = aecNode.custom_metrics || {};
+    const aecState = typeof aecCustom.aec_state === 'string' ? aecCustom.aec_state : '';
+    const isIdleNoRef = !aecCustom.loopback_active || aecState === 'IDLE_NO_REF';
     const cardErleEl = document.getElementById('stat-aec-erle');
-    if (cardErleEl && typeof aecCustom.erle_db === 'number') {
-      cardErleEl.textContent = `${aecCustom.erle_db.toFixed(1)} dB`;
+    if (cardErleEl) {
+      if (isIdleNoRef) {
+        cardErleEl.textContent = 'Idle';
+      } else if (typeof aecCustom.erle_db === 'number') {
+        cardErleEl.textContent = `${aecCustom.erle_db.toFixed(1)} dB`;
+      }
     }
 
     // Always keep canvas Gate badge fresh when gate telemetry is present
@@ -7459,12 +7678,14 @@ class Phase2WorkstationBridge {
       const erleDb = typeof aecCustom.erle_db === 'number' ? aecCustom.erle_db : 0.0;
       const dtdActive = Boolean(aecCustom.dtd_active);
       const derevDb = typeof aecCustom.dereverb_reduction_db === 'number' ? aecCustom.dereverb_reduction_db : 0.0;
+      const howlBins = typeof aecCustom.howl_bins_suppressed === 'number' ? aecCustom.howl_bins_suppressed : 0;
 
       const loopEl = document.getElementById('aec-diag-loopback');
       const loopLed = document.getElementById('aec-diag-loop-led');
       const delayEl = document.getElementById('aec-diag-delay');
       const erleEl = document.getElementById('aec-diag-erle');
       const dtdLed = document.getElementById('aec-diag-dtd');
+      const howlLed = document.getElementById('aec-diag-howl');
       const derevEl = document.getElementById('aec-diag-dereverb');
 
       if (loopEl) loopEl.textContent = `${loopDb.toFixed(1)} dBFS`;
@@ -7473,13 +7694,27 @@ class Phase2WorkstationBridge {
         loopLed.classList.toggle('is-active', loopActive);
       }
       if (delayEl) {
-        delayEl.textContent = `${delayMs.toFixed(1)} ms · ${delayLocked ? 'LOCKED' : 'SEARCHING'}`;
+        delayEl.textContent = isIdleNoRef
+          ? 'Idle (no speaker signal)'
+          : `${delayMs.toFixed(1)} ms · ${delayLocked ? 'LOCKED' : 'SEARCHING'}`;
       }
-      if (erleEl) erleEl.textContent = `${erleDb.toFixed(1)} dB`;
+      if (erleEl) {
+        erleEl.textContent = isIdleNoRef ? '-- (Idle)' : `${erleDb.toFixed(1)} dB`;
+      }
       if (dtdLed) {
-        dtdLed.textContent = dtdActive ? 'VOICE PROTECTED (DOUBLE-TALK)' : 'ADAPTING FILTER';
-        dtdLed.classList.toggle('is-warn', dtdActive);
-        dtdLed.classList.toggle('is-active', !dtdActive && loopActive);
+        if (isIdleNoRef) {
+          dtdLed.textContent = 'STANDBY (NO SPEAKER REF)';
+          dtdLed.classList.remove('is-warn', 'is-active');
+        } else {
+          dtdLed.textContent = dtdActive ? 'VOICE PROTECTED (DOUBLE-TALK)' : 'ADAPTING FILTER';
+          dtdLed.classList.toggle('is-warn', dtdActive);
+          dtdLed.classList.toggle('is-active', !dtdActive && loopActive);
+        }
+      }
+      if (howlLed) {
+        howlLed.textContent = howlBins > 0 ? `NOTCHING (${howlBins})` : 'CLEAR';
+        howlLed.classList.toggle('is-warn', howlBins > 0);
+        howlLed.classList.toggle('is-active', howlBins === 0);
       }
       if (derevEl) derevEl.textContent = `-${derevDb.toFixed(1)} dB`;
       return true;

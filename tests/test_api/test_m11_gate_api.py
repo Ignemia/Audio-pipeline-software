@@ -1,6 +1,7 @@
 """End-to-end HTTP integration tests for Milestone 11 Noise Gate & Default Chain Ordering."""
 
 import json
+import math
 from pathlib import Path
 import re
 import socket
@@ -185,17 +186,17 @@ class TestM11NoiseGateApi:
     """End-to-end HTTP integration coverage for Milestone 11 Noise Gate."""
 
     def test_fresh_test_env_boot_chain_and_gate_defaults(self, tmp_path: Path) -> None:
-        """Fresh --test-env boot produces input->gate->aec->output and returns NoiseGateNode defaults."""
+        """Fresh --test-env boot produces input->aec->gate->output and returns NoiseGateNode defaults."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_g, graph_resp = h.request_json("GET", "/api/graph")
             assert code_g == 200
-            assert graph_resp["data"]["ordered_ids"] == ["input", "gate", "aec", "output"]  # type: ignore[index]
+            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
 
             code_s, state_resp = h.request_json("GET", "/api/state")
             assert code_s == 200
             env = state_resp["data"][ApiResponseKeys.ENVIRONMENT]  # type: ignore[index]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "gate", "aec", "output"]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "aec", "gate", "output"]
 
             code_n, node_resp = h.request_json("GET", "/api/nodes/gate")
             assert code_n == 200
@@ -311,12 +312,12 @@ class TestM11NoiseGateApi:
             gate_cm = tel["data"]["node_metrics"]["gate"]["custom_metrics"]  # type: ignore[index]
             assert gate_cm[GateTelemetryKeys.GATE_STATE] == GateState.CLOSED.value
             assert gate_cm[GateTelemetryKeys.INPUT_ENV_DBFS] < -55.0
-            assert gate_cm[GateTelemetryKeys.GAIN_REDUCTION_DB] >= 75.0
+            assert abs(float(gate_cm[GateTelemetryKeys.GAIN_REDUCTION_DB]) - 40.0) <= 0.5  # type: ignore[arg-type]
 
-            # Verify output PCM is strongly attenuated (KD-001 suppression) and drain buffer
+            # Verify output PCM is attenuated by Clean Room -40 dB default floor and drain buffer
             pcm_closed = np.frombuffer(h.browser_stream.read_pcm_chunk(6 * 128), dtype="<f4")
             assert len(pcm_closed) >= 128
-            assert float(np.max(np.abs(pcm_closed[-128:]))) < amp_noise * 1e-3
+            assert float(np.max(np.abs(pcm_closed[-128:]))) < amp_noise * 0.015
 
             # Phase 2: Inject -12 dBFS speech sine wave block-by-block (~42 ms to settle into OPEN)
             amp_speech = float(10.0 ** (-12.0 / 20.0))
@@ -391,21 +392,21 @@ class TestM11NoiseGateApi:
             assert code == 200
             assert resp["data"]["ordered_ids"] == ["input", "output"]  # type: ignore[index]
 
-            # 4. Re-add both -> [input, gate, aec, output] and customize gate params
+            # 4. Re-add both -> [input, aec, gate, output] and customize gate params
             code, resp = h1.request_json(
                 "POST",
                 "/api/graph/edges",
                 {
-                    "active_nodes": ["input", "gate", "aec", "output"],
+                    "active_nodes": ["input", "aec", "gate", "output"],
                     "edges": [
-                        {"fromNode": "node-input", "toNode": "node-gate", "toPin": "pin-in"},
-                        {"fromNode": "node-gate", "toNode": "node-aec", "toPin": "pin-in"},
-                        {"fromNode": "node-aec", "toNode": "node-output", "toPin": "pin-in"},
+                        {"fromNode": "node-input", "toNode": "node-aec", "toPin": "pin-in"},
+                        {"fromNode": "node-aec", "toNode": "node-gate", "toPin": "pin-in"},
+                        {"fromNode": "node-gate", "toNode": "node-output", "toPin": "pin-in"},
                     ],
                 },
             )
             assert code == 200
-            assert resp["data"]["ordered_ids"] == ["input", "gate", "aec", "output"]  # type: ignore[index]
+            assert resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
             assert h1.loopback_service.is_enabled() is True
 
             assert (
@@ -432,7 +433,7 @@ class TestM11NoiseGateApi:
         try:
             code_g, graph_resp = h2.request_json("GET", "/api/graph")
             assert code_g == 200
-            assert graph_resp["data"]["ordered_ids"] == ["input", "gate", "aec", "output"]  # type: ignore[index]
+            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
 
             code_n, node_resp = h2.request_json("GET", "/api/nodes/gate")
             assert code_n == 200
@@ -444,7 +445,7 @@ class TestM11NoiseGateApi:
             h2.shutdown()
 
     def test_ui_static_contracts_for_m11_gate_and_chain_order(self) -> None:
-        """Verify mockup HTML & JS expose #node-gate before #node-aec, live badges, and canonical chain."""
+        """Verify mockup HTML & JS expose #node-aec before #node-gate, live badges, and canonical chain."""
         root = Path(__file__).resolve().parents[2]
         html = (root / "design" / "mockup" / "index.html").read_text(encoding="utf-8")
         js = (root / "design" / "mockup" / "mockup.js").read_text(encoding="utf-8")
@@ -453,7 +454,7 @@ class TestM11NoiseGateApi:
         aec_idx = html.find('id="node-aec"')
         assert gate_idx != -1, "Missing #node-gate in index.html"
         assert aec_idx != -1, "Missing #node-aec in index.html"
-        assert gate_idx < aec_idx, "#node-gate must appear before #node-aec in index.html"
+        assert aec_idx < gate_idx, "#node-aec must appear before #node-gate in index.html"
 
         aec_tag_match = re.search(r'<div[^>]*id="node-aec"[^>]*>', html)
         assert aec_tag_match is not None, "Could not locate #node-aec opening div tag"
@@ -464,7 +465,17 @@ class TestM11NoiseGateApi:
         for token in (
             "CANONICAL_MAIN_CHAIN",
             "gate-live-close-marker",
+            "gate-live-floor-marker",
+            "gate-live-eff-open-marker",
             "gate-live-gr",
+            "btn-gate-calibrate",
+            "calibrateGateRoomFloor",
+            "toggleKeepAecOnMonitor",
+            "STANDBY (NO SPEAKER REF)",
+            "aec-diag-howl",
+            "Natural Broadcast (-18 dB)",
+            "Clean Room (-40 dB)",
+            "Hard Mute (-80 dB)",
             "input-mic-select",
             "handleInputMicChange",
         ):
@@ -476,3 +487,92 @@ class TestM11NoiseGateApi:
         review_js = (root / "design" / "mockup" / "review.js").read_text(encoding="utf-8")
         assert 'id="kpi-mic"' in review_html
         assert "input_device_name" in review_js
+
+    def test_gate_calibrate_endpoint_runs_non_blocking_and_updates_thresholds(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """POST /api/nodes/gate/calibrate starts P95 calibration without blocking and persists new thresholds."""
+        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
+            assert h.stream_factory.last_stream is not None
+
+            # Reject invalid calibration duration
+            code_bad, _ = h.request_json("POST", "/api/nodes/gate/calibrate", {"duration_ms": 100.0})
+            assert code_bad == 400
+            code_bool, _ = h.request_json("POST", "/api/nodes/gate/calibrate", {"duration_ms": True})
+            assert code_bool == 400
+
+            t0 = time.monotonic()
+            code_cal, cal_resp = h.request_json(
+                "POST",
+                "/api/nodes/gate/calibrate",
+                {"duration_ms": 600.0},
+            )
+            elapsed_ms = (time.monotonic() - t0) * 1000.0
+            assert code_cal == 200
+            assert cal_resp["data"]["calibrating"] is True  # type: ignore[index]
+            assert elapsed_ms < 200.0, f"Calibration endpoint blocked caller for {elapsed_ms:.1f} ms"
+
+            # Feed 800 ms of steady -50 dBFS 500 Hz room noise in 256-sample blocks
+            amp = float(10.0 ** (-50.0 / 20.0)) * math.sqrt(2.0)
+            t_vec = np.arange(256, dtype=np.float32) / 48000.0
+            noise_blk = (amp * np.sin(2.0 * np.pi * 500.0 * t_vec)).astype(np.float32).reshape(256, 1)
+            for _ in range(160):
+                before = h.engine.get_blocks_processed()
+                h.stream_factory.last_stream.inject_samples(noise_blk)
+                deadline = time.monotonic() + 2.0
+                while h.engine.get_blocks_processed() < before + 1 and time.monotonic() < deadline:
+                    time.sleep(0.002)
+
+            code_g, node_resp = h.request_json("GET", "/api/nodes/gate")
+            assert code_g == 200
+            params = node_resp["data"]["params"]  # type: ignore[index]
+            assert -46.5 <= float(params[GateParamKeys.THRESH]) <= -41.5
+            assert -52.5 <= float(params[GateParamKeys.CLOSE_THRESH]) <= -45.5
+
+            # Verify calibrated values were synced into state_store snapshot
+            doc_gate = h.state_store.get_document_snapshot().get_nodes()[GateConstants.NODE_ID].get_params()
+            assert doc_gate[GateParamKeys.THRESH] == params[GateParamKeys.THRESH]
+            assert doc_gate[GateParamKeys.CLOSE_THRESH] == params[GateParamKeys.CLOSE_THRESH]
+        finally:
+            h.shutdown()
+
+    def test_gate_new_sidechain_and_auto_floor_params_via_api(self, tmp_path: Path) -> None:
+        """PUT /api/nodes/gate validates sidechain bandpass, RMS window, and autoFloorMargin cleanly."""
+        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            code_ok, resp_ok = h.request_json(
+                "PUT",
+                "/api/nodes/gate",
+                {
+                    "preview": False,
+                    "mode": NodeConfigMode.ADVANCED.value,
+                    "params": {
+                        GateParamKeys.SIDECHAIN_ENABLED: True,
+                        GateParamKeys.SIDECHAIN_HPF_HZ: 280.0,
+                        GateParamKeys.SIDECHAIN_LPF_HZ: 4200.0,
+                        GateParamKeys.RMS_WINDOW_MS: 20.0,
+                        GateParamKeys.AUTO_FLOOR_MARGIN: False,
+                    },
+                },
+            )
+            assert code_ok == 200
+            p = resp_ok["data"]["params"]  # type: ignore[index]
+            assert p[GateParamKeys.SIDECHAIN_ENABLED] is True
+            assert p[GateParamKeys.SIDECHAIN_HPF_HZ] == 280.0
+            assert p[GateParamKeys.SIDECHAIN_LPF_HZ] == 4200.0
+            assert p[GateParamKeys.RMS_WINDOW_MS] == 20.0
+            assert p[GateParamKeys.AUTO_FLOOR_MARGIN] is False
+
+            for bad_key, bad_val in (
+                (GateParamKeys.SIDECHAIN_HPF_HZ, 10.0),
+                (GateParamKeys.SIDECHAIN_LPF_HZ, 500.0),
+                (GateParamKeys.RMS_WINDOW_MS, 100.0),
+                (GateParamKeys.AUTO_FLOOR_MARGIN, "yes"),
+            ):
+                code_err, _ = h.request_json("PUT", "/api/nodes/gate", {"params": {bad_key: bad_val}})
+                assert code_err == 400, f"Expected 400 for {bad_key}={bad_val!r}"
+        finally:
+            h.shutdown()
