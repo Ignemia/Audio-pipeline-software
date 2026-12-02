@@ -82,6 +82,11 @@ class TestNoiseGateCoreBehavior:
     def test_hysteresis_prevents_chatter_in_deadband(self) -> None:
         """Signal in [-48, -42] dBFS stays CLOSED if closed, and stays OPEN if already open."""
         node = NoiseGateNode()
+        # Isolate pure 0 Hz DC hysteresis state machine without 250 Hz sidechain HPF or auto-floor margin
+        assert node.set_parameter(GateParamKeys.THRESH, -42.0).is_ok()
+        assert node.set_parameter(GateParamKeys.SIDECHAIN_ENABLED, False).is_ok()
+        assert node.set_parameter(GateParamKeys.AUTO_FLOOR_MARGIN, False).is_ok()
+        assert node.set_parameter(GateParamKeys.RMS_WINDOW_MS, 5.0).is_ok()
         deadband = TestGateSignalFactory.dc_dbfs(-45.0, 512)
 
         # Starting CLOSED: -45 dBFS is below -42 dBFS open threshold -> remains CLOSED
@@ -303,6 +308,8 @@ class TestNoiseGateContractsAndPerformance:
         """create_audition_clone() isolates state and sync_from() preserves live OPEN state."""
         src = NoiseGateNode()
         src.set_config_mode(NodeConfigMode.ADVANCED)
+        assert src.set_parameter(GateParamKeys.SIDECHAIN_ENABLED, False).is_ok()
+        assert src.set_parameter(GateParamKeys.AUTO_FLOOR_MARGIN, False).is_ok()
         assert src.set_parameter(GateParamKeys.THRESH, -35.0).is_ok()
         assert src.set_parameter(GateParamKeys.CLOSE_THRESH, -42.0).is_ok()
 
@@ -359,3 +366,175 @@ class TestNoiseGateContractsAndPerformance:
         elapsed_us = (time.perf_counter_ns() - t0) / 1000.0
         avg_us = elapsed_us / float(iterations)
         assert avg_us < 500.0, f"Average 128-sample block took {avg_us:.1f} us (>= 500 us)"
+
+
+class TestNoiseGateM111Upgrades:
+    """Verifies M11.1 voice-band sidechain, stationarity floor tracker, calibration & real-WAV muting."""
+
+    def test_sidechain_rejects_237hz_fan_hum_while_opening_on_speech(self) -> None:
+        """4th-order 250 Hz sidechain HPF blocks -48 dBFS 237 Hz fan hum but opens cleanly on 440 Hz speech."""
+        node = NoiseGateNode()
+        assert node.set_parameter(GateParamKeys.THRESH, -48.0).is_ok()
+        assert node.set_parameter(GateParamKeys.AUTO_FLOOR_MARGIN, False).is_ok()
+
+        # Fan tone at -46 dBFS / 237.3 Hz sits above nominal -48 dB threshold but below 250 Hz HPF
+        fan_hum = TestGateSignalFactory.sine_rms_dbfs(-46.0, 237.3, 48000)
+        outs_fan = [node.process(fan_hum[i : i + 128]).copy() for i in range(0, len(fan_hum), 128)]
+        assert node.get_gate_state() == GateState.CLOSED
+        tail_fan_rms = float(np.sqrt(np.mean(np.square(np.concatenate(outs_fan)[-12000:]))))
+        tail_fan_db = DspUnitConverter.linear_to_db(tail_fan_rms, floor_db=-160.0)
+        assert tail_fan_db < -80.0
+
+        # Full-band speech (440 Hz @ -20 dBFS) opens cleanly to unity without vocal thinning
+        speech = TestGateSignalFactory.sine_rms_dbfs(-20.0, 440.0, 4096)
+        out_sp = np.concatenate([node.process(speech[i : i + 128]).copy() for i in range(0, len(speech), 128)])
+        assert node.get_gate_state() == GateState.OPEN
+        np.testing.assert_allclose(out_sp[-512:], speech[-512:], rtol=1e-4, atol=1e-5)
+
+    def test_anti_latch_extreme_slider_on_stationary_room_noise(self) -> None:
+        """Even at extreme -54/-60 dB slider, stationarity floor guard keeps idle room noise >= 99.5% CLOSED."""
+        from pathlib import Path
+        import wave
+
+        node = NoiseGateNode()
+        assert node.set_parameter(GateParamKeys.THRESH, -54.0).is_ok()
+        assert node.set_parameter(GateParamKeys.CLOSE_THRESH, -60.0).is_ok()
+        assert node.set_parameter(GateParamKeys.FLOOR, -80.0).is_ok()
+        assert node.set_parameter(GateParamKeys.AUTO_FLOOR_MARGIN, True).is_ok()
+
+        wav_path = Path("recordings/test_env/rec_20261201_152202_737_output_raw.wav")
+        if wav_path.exists():
+            with wave.open(str(wav_path), "rb") as wf:
+                raw = (
+                    np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32)
+                    / 32768.0
+                )
+        else:
+            rng = np.random.default_rng(7)
+            t = np.arange(48000 * 5, dtype=np.float64) / 48000.0
+            fan = DspUnitConverter.db_to_linear(-50.0) * math.sqrt(2.0) * np.sin(2.0 * math.pi * 237.3 * t)
+            hiss = DspUnitConverter.db_to_linear(-54.0) * rng.standard_normal(len(t))
+            raw = (fan + hiss).astype(np.float32)
+
+        closed_blocks = 0
+        total_blocks = 0
+        outs: list[np.ndarray] = []
+        for idx in range(0, len(raw) - 256, 256):
+            blk = raw[idx : idx + 256]
+            outs.append(node.process(blk).copy())
+            total_blocks += 1
+            if node.get_gate_state() == GateState.CLOSED:
+                closed_blocks += 1
+
+        closed_frac = float(closed_blocks) / float(max(1, total_blocks))
+        assert closed_frac >= 0.995, f"Expected >= 99.5% CLOSED, got {closed_frac * 100:.2f}%"
+        out_all = np.concatenate(outs)
+        out_rms_db = DspUnitConverter.linear_to_db(
+            float(np.sqrt(np.mean(np.square(out_all[4800:])))),
+            floor_db=-160.0,
+        )
+        assert out_rms_db < -100.0
+
+    def test_stationarity_guard_prevents_floor_drift_during_continuous_speech(self) -> None:
+        """Continuous modulated speech (> 1.2 s without pauses) must not pull noise floor upward."""
+        node = NoiseGateNode()
+        assert node.set_parameter(GateParamKeys.THRESH, -44.0).is_ok()
+
+        # 1.2 s steady idle room noise around -50 dBFS (voice band)
+        room = TestGateSignalFactory.sine_rms_dbfs(-50.0, 380.0, int(48000 * 1.2))
+        for idx in range(0, len(room) - 128, 128):
+            node.process(room[idx : idx + 128])
+        cm_before = node.get_telemetry().to_dict()[TelemetryKeys.CUSTOM_METRICS]
+        floor_before = float(cm_before[GateTelemetryKeys.AMBIENT_FLOOR_DBFS])  # type: ignore[index]
+
+        # 5.0 s continuous modulated speech (high dynamic modulation -> spread > 9 dB)
+        t = np.arange(48000 * 5, dtype=np.float64) / 48000.0
+        carrier = 0.7 * np.sin(2.0 * math.pi * 440.0 * t) + 0.3 * np.sin(2.0 * math.pi * 880.0 * t)
+        mod = 0.04 + 0.22 * (0.5 + 0.5 * np.sin(2.0 * math.pi * 4.0 * t))
+        speech = (carrier * mod).astype(np.float32)
+
+        for idx in range(0, len(speech) - 128, 128):
+            node.process(speech[idx : idx + 128])
+        cm_after = node.get_telemetry().to_dict()[TelemetryKeys.CUSTOM_METRICS]
+        floor_after = float(cm_after[GateTelemetryKeys.AMBIENT_FLOOR_DBFS])  # type: ignore[index]
+        assert abs(floor_after - floor_before) < 1.5, f"Floor drifted: {floor_before} -> {floor_after}"
+        assert node.get_gate_state() in (GateState.OPEN, GateState.HOLD)
+
+    def test_one_click_room_calibration_sets_p95_thresholds(self) -> None:
+        """start_room_calibration collects P95 non-blockingly and sets open/close thresholds."""
+        node = NoiseGateNode()
+        assert node.start_room_calibration(100.0).get_code() == StatusCode.INVALID_PARAMETER
+        assert node.start_room_calibration(True).get_code() == StatusCode.INVALID_PARAMETER  # type: ignore[arg-type]
+        assert node.start_room_calibration(9999.0).get_code() == StatusCode.INVALID_PARAMETER
+
+        res = node.start_room_calibration(600.0)
+        assert res.is_ok()
+        noise = TestGateSignalFactory.sine_rms_dbfs(-49.0, 500.0, int(48000 * 0.8))
+        for idx in range(0, len(noise) - 128, 128):
+            node.process(noise[idx : idx + 128])
+
+        cm = node.get_telemetry().to_dict()[TelemetryKeys.CUSTOM_METRICS]
+        assert cm[GateTelemetryKeys.IS_CALIBRATING] is False  # type: ignore[index]
+        cal = node.consume_pending_calibration()
+        assert cal is not None
+        open_cal, close_cal = cal
+        assert -47.0 <= open_cal <= -39.0
+        assert close_cal < open_cal
+        assert abs(float(node.get_all_parameters()[GateParamKeys.THRESH]) - open_cal) < 1e-6
+
+    def test_new_sidechain_rms_validation_and_real_vocal_wav(self) -> None:
+        """Strict bounds validation on sidechain/rms/autoFloor params and clean real-WAV speech pass."""
+        from pathlib import Path
+        import wave
+
+        node = NoiseGateNode()
+        bad_cases: list[tuple[str, object]] = [
+            (GateParamKeys.SIDECHAIN_ENABLED, "yes"),
+            (GateParamKeys.AUTO_FLOOR_MARGIN, 1),
+            (GateParamKeys.SIDECHAIN_HPF_HZ, 5.0),
+            (GateParamKeys.SIDECHAIN_HPF_HZ, 900.0),
+            (GateParamKeys.SIDECHAIN_HPF_HZ, True),
+            (GateParamKeys.SIDECHAIN_LPF_HZ, 500.0),
+            (GateParamKeys.SIDECHAIN_LPF_HZ, 25000.0),
+            (GateParamKeys.RMS_WINDOW_MS, 0.5),
+            (GateParamKeys.RMS_WINDOW_MS, 80.0),
+            (GateParamKeys.RMS_WINDOW_MS, False),
+        ]
+        for key, bad_val in bad_cases:
+            r = node.set_parameter(key, bad_val)
+            assert r.is_err(), f"Expected error for {key}={bad_val!r}"
+            assert r.get_code() == StatusCode.INVALID_PARAMETER
+
+        # Verify all 14 telemetry keys populated
+        node.process(TestGateSignalFactory.sine_rms_dbfs(-25.0, 440.0, 128))
+        custom = node.get_telemetry().to_dict()[TelemetryKeys.CUSTOM_METRICS]
+        for k in (
+            GateTelemetryKeys.AMBIENT_FLOOR_DBFS,
+            GateTelemetryKeys.EFFECTIVE_OPEN_THRESH_DB,
+            GateTelemetryKeys.EFFECTIVE_CLOSE_THRESH_DB,
+            GateTelemetryKeys.IS_CALIBRATING,
+            GateTelemetryKeys.SIDECHAIN_ENABLED,
+        ):
+            assert k in custom  # type: ignore[operator]
+
+        vocal_path = Path("tests/samples/real_vocal_raw_48k.wav")
+        if vocal_path.exists():
+            with wave.open(str(vocal_path), "rb") as wf:
+                raw_v = (
+                    np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32)
+                    / 32768.0
+                )
+            gate_v = NoiseGateNode()
+            gate_v.set_parameter(GateParamKeys.THRESH, -48.0)
+            gate_v.set_parameter(GateParamKeys.CLOSE_THRESH, -54.0)
+            out_v = np.zeros(len(raw_v) - (len(raw_v) % 256), dtype=np.float32)
+            for idx in range(0, len(out_v), 256):
+                out_v[idx : idx + 256] = gate_v.process(raw_v[idx : idx + 256])
+            sp_corr = float(np.corrcoef(raw_v[48000 : 48000 * 7], out_v[48000 : 48000 * 7])[0, 1])
+            assert sp_corr >= 0.999, f"Real vocal correlation dropped to {sp_corr:.5f}"
+            tail_rms_db = DspUnitConverter.linear_to_db(
+                float(np.sqrt(np.mean(np.square(out_v[int(48000 * 15.3) : int(48000 * 16.2)])))),
+                floor_db=-160.0,
+            )
+            assert tail_rms_db < -70.0
+

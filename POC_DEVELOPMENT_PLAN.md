@@ -15,13 +15,13 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000, M09 & M11 Implemented)`
-- **Active Milestone**: `M11 Implemented & Automated Verified (148 / 148 Passing) → Live Manual Test Case 14 / Next: Milestone 10 (High-Pass Filter)`
-- **Active Task**: `Task 11-001 Live Manual Hardware Verification (Manual TC 14) → Next: Task 10-001 Plan Review (High-Pass Filter)`
-- **Next Subtask**: `Manual Test Case 14 (MANUAL_TESTING_PLAN.md) → Task 10-001 Plan Review (docs/plans/phase3_plan.html#m10-highpass/overview)`
-- **Last Completed Subtask**: `Milestone 11 (Task 11-001: 5-State Noise Gate DSP, Default in -> gate -> aec -> ... -> out Topology, Schema v1->v2, AEC Upstream-Gate Weight Preservation, Dual-Threshold Popup Meter & Plan Sync — 148 / 148 Passing, 0 Warnings)`
-- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; Test Case 14 ready; `148 / 148` automated tests pass)
-- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`: ambient noise feedback loop audible above `-8 dB` input trim on open speakers — mitigated by M11 upstream Noise Gate, pending live TC 14 check)
+- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000, M09, M11 & M11.1 Implemented)`
+- **Active Milestone**: `M11.1 Implemented & Automated Verified (163 / 163 Passing) → Live Manual Hardware Re-Test (TC 14 / KD-001 / KD-002) → Next: Milestone 10 (High-Pass Filter)`
+- **Active Task**: `Task 11-002 M11.1 Live Hardware Verification (Pending User Open-Speaker Test) → Next: Task 10-001 Plan Review (High-Pass Filter)`
+- **Next Subtask**: `Live Hardware Verification of M11.1 Fixes (KD-001 / KD-002 / Manual TC 14) → Task 10-001 Plan Review (docs/plans/phase3_plan.html#m10-highpass/overview)`
+- **Last Completed Subtask**: `Task 11-002A..D M11.1 Hardening (Voice-Band Gate Sidechain + Min-Stats Anti-Latch + Calibrate API, Valin Continuous AEC + Subtractive RES + MCRA Dereverb + DTD-Gated Howl Guard + Active-Tail Delay Lock Hysteresis, Canonical aec -> gate Order, Schema V3 Migration, Monitor Ring Tightening, Solo-Audition AEC Guard & Honest UI — 163 / 163 Passing, 0 Warnings)`
+- **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; Test Case 14 + KD-001/KD-002 speaker re-test ready; `163 / 163` automated tests pass)
+- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001` & `KD-002`: `In Progress` — M11.1 automated fixes implemented & verified cleanly; pending user live speaker verification)
 - **Reviewer Briefing**: [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md) (M09 intent, architecture, and stabilization rationale)
 
 > **Session Resume Rule**: **Milestone 09 (Tasks 9-001 – 9-003)** — shared zero-alloc primitives (`src/dsp/primitives.py` including `AudioHopFramer`), `MicInputNode` & `VirtualOutputNode` (`src/dsp/io_nodes.py` with atomic in-place `sync_from()`, `ParameterSmoother`, `outputCap`, Clip/Cap telemetry), pure-`ctypes` 7.1-aware WASAPI Loopback + consumer-trimmed SPSC single-pop `IReferenceAwareNode` transport (`src/audio/loopback.py` with thread-safe `update_sample_rate()` & `AudioEngineService` loopback re-arming), Dual-Filter PBFDAF Speaker AEC + constant-delay smoothed Wiener Shared-STFT Room Dereverb (`src/dsp/aec.py`), continuous 48 kHz `AudioWorklet` browser monitor (`MonitorRingProcessor`), and optional `+ Add Filter` `#node-aec` UI with Echo Test Burst + immediate segmented toggle previews — is **complete, code-reviewed, and verified (`127 / 127` automated tests + live hardware Test Cases 12–13 passing, `KD-001` logged)**. Next step is **Milestone 11 (`5-State Noise Gate`)** Plan Review in [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview) (prioritized ahead of M10 High-Pass Filter).
@@ -64,11 +64,13 @@ Interactive HTML Presentations (Stepwise Slide Decks):
 - **Milestone 03 Implemented Architecture (Local User Settings Storage — As-Built)**: [`docs/plans/settings_storage_plan.html`](./docs/plans/settings_storage_plan.html)
 - **Phase 3 Blueprint (Milestones 09–12 — In Plan Review)**: [`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html)
 - **M09 Deep Plan: I/O Conditioning & Acoustic Echo Cancellation (`Tasks 9-001 – 9-003` — Implemented — As-Built)**: [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html)
-- **M11 Deep Plan: 5-State Noise Gate & Default `in → gate → aec → … → out` Optional Chain (`Task 11-001` — In Plan Review)**: [`docs/plans/m11_noise_gate_plan.html`](./docs/plans/m11_noise_gate_plan.html)
+- **M11 Deep Plan: 5-State Noise Gate (`Task 11-001` — Implemented)**: [`docs/plans/m11_noise_gate_plan.html`](./docs/plans/m11_noise_gate_plan.html)
+- **M11.1 Hardening Plan: Idle Room Gate, `KD-001` & `KD-002` (`Tasks 11-002A – 11-002D` — Implemented — As-Built)**: [`docs/plans/m11_1_idle_room_fix_plan.html`](./docs/plans/m11_1_idle_room_fix_plan.html)
 
 Detailed Markdown Specifications & Living Records:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
 - Audio DSP Algorithms, Equations, and Leveling Math: [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md)
+- Academic & Specialist DSP Research Library (Mandatory Filter Grounding): [`docs/dsp_research/README.md`](./docs/dsp_research/README.md)
 - Microservice Contracts, HTTP API & Concurrency Architecture: [`ARCHITECTURE.md`](./ARCHITECTURE.md)
 - Manual Test Harness & Hardware Verification Steps: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md)
 - Known Defects & Deferred Room for Improvement: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md)
@@ -471,6 +473,20 @@ Detailed Markdown Specifications & Living Records:
     - [x] Smoke tests
     - [x] Black box testing
     - [ ] Manual testing (Manual Test Case 14: Open Noise Gate popup in browser, observe live input envelope vs. threshold markers, and test gate opening/closing while speaking)
+
+### Task 11-002: M11.1 Idle-Room Anti-Latch, `KD-001`/`KD-002` Hardening & Canonical `aec -> gate` Order (`src/dsp/gate.py`, `src/dsp/aec.py`, `src/config/schema.py`, `src/api/`, `design/mockup/`)
+- [x] Research & implement `GateSidechainFilter` (4th-ord `250 Hz` HPF + 2nd-ord `4.5 kHz` LPF), `15 ms` RMS, `AmbientNoiseFloorTracker` (`12 × 200 ms` stationarity-gated Min-Stats anti-latch + non-blocking 1.5 s P95 room calibration via `POST /api/nodes/gate/calibrate`), Valin (2007) continuous per-bin step + WebRTC AEC3 subtractive RES + Cohen & Berdugo (2002) MCRA dereverb + DTD-gated howl notch suppressor + active-tail GCC-PHAT lock hysteresis (`BulkDelayEstimator`), Schema V3 (`input -> aec -> gate -> ... -> output`), Monitor Ring tightening (`256`-spl HTTP / `768–3072`-spl Worklet), Solo-Audition AEC Guard, and Honest AEC/Gate UI
+  - [x] Research Dossiers ([`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.md), [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md))
+  - [x] Plan ([`docs/plans/m11_1_idle_room_fix_plan.html`](./docs/plans/m11_1_idle_room_fix_plan.html))
+  - [x] Plan review *(Approved & implemented)*
+  - [x] Implement (`Tasks 11-002A`, `11-002B`, `11-002C`, `11-002D`)
+  - [x] Implementation code review & SOLID AST audit (`0` procedural defs, `0 -> None` methods)
+  - [x] Write unit & API tests (`tests/test_dsp/test_gate.py`, `tests/test_dsp/test_aec.py`, `tests/test_config/test_schema.py`, `tests/test_api/test_m11_gate_api.py`, `tests/test_api/test_m09_io_and_aec_api.py`)
+  - [ ] Testing
+    - [x] Integration testing (`163 / 163` pytest passing, `node --check mockup.js` exit `0`)
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [ ] Manual testing (Live open-speaker hardware verification of `KD-001`, `KD-002`, 1.5 s room calibration, and idle-room recording)
 
 ---
 

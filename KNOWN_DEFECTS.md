@@ -8,8 +8,8 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 
 ### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above `-8 dB` Input Gain (`input -> aec`)
 
-- **Status**: `Open` (Deferred post-M09; approved for review as room for future improvement)
-- **Severity**: `Medium` (Feature works well up to `-8 dB` input trim; usable with Gain Gate / headphone discipline)
+- **Status**: `In Progress (M11.1 Automated Fixes Implemented; Pending Live Hardware Verification)`
+- **Severity**: `Medium` (Feature works well up to `-8 dB` input trim; M11.1 automated fixes pass `163 / 163` tests, awaiting user live speaker check)
 - **Component**: `EchoCancellationNode` (`src/dsp/aec.py`) + `MicInputNode` (`src/dsp/io_nodes.py`) + Live Browser/Speaker Monitor (`Mic Input -> Echo Cancellation -> Monitor`)
 - **Reported During**: Milestone 09 Manual Live Hardware Verification (2026-11-29)
 
@@ -30,15 +30,18 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 - Use headphones for continuous live monitoring (as noted in the amber `.aec-loop-warning` banner inside `#node-modal`), or keep live browser monitor **OFF** when testing high microphone trim while recording Dual-Track A/B via `⏺ Rec Solo A/B`.
 
 #### Planned Resolution Path
-1. **Milestone 11 (`5-State Noise Gate` — Implemented; Pending Live Hardware Verification)**: `src/dsp/gate.py` (`NoiseGateNode`) is now implemented and placed upstream of `aec` by default (`input -> gate -> aec -> ... -> output`), clamping idle ambient room noise by `-80 dB` before it reaches AEC or live monitoring while `PbfdafEchoCanceller` freezes adaptive weights across gated silence (`e_mic <= ENERGY_ACTIVE_FLOOR`). Keep `KD-001` **Open** pending live hardware verification in **Manual Test Case 14** ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md)).
-2. **Post-M11 AEC Feedback Hardening Pass**: If any residual self-howling remains when the gate is open or bypassed at high trim, evaluate closed-loop self-howling / ambient howl suppression inside `EchoCancellationNode` (e.g., adaptive open-loop energy floor tracking, comfort-noise / sub-threshold attenuation, or low-level residual gain shaping when microphone trim is elevated).
+1. **Milestone 11.1 (`Tasks 11-002A..D` — Automated Fixes Implemented; Pending Live Hardware Verification)**:
+   - Reordered canonical default pipeline to `input -> aec -> gate -> ... -> output` (Schema V3 migration) so `EchoCancellationNode` models a strictly linear echo path and `NoiseGateNode` cleanly closes on residual echo tails without gate-modulated nonlinearity.
+   - Added 4th-order `250 Hz` HPF + 2nd-order `4,500 Hz` LPF voice-band sidechain, `15.0 ms` RMS smoothing, `12 × 200 ms` stationarity-gated Min-Stats anti-latch margin guard, and non-blocking `POST /api/nodes/gate/calibrate` P95 room-floor calibration in `src/dsp/gate.py`.
+   - Added Cohen & Berdugo (2002) MCRA stationary-noise-transparent dereverb and DTD-gated narrowband howl suppressor in `src/dsp/aec.py`.
+   - Remains `In Progress` until verified by user on live hardware (`Shure MV7` + open speakers).
 
 ---
 
 ### `KD-002` — Live Monitor Into Audible Speakers Causes Cleaned Vocals to Feedback-Loop Onto Themselves
 
-- **Status**: `Open` (Partially mitigated by `2aa4654`; deferred for future AEC / feedback-suppression hardening)
-- **Severity**: `Medium` (Does not affect Dual-Track A/B Recording or headphone monitoring; affects open-speaker live self-monitoring)
+- **Status**: `In Progress (M11.1 Automated Fixes Implemented; Pending Live Hardware Verification)`
+- **Severity**: `Medium` (Automated 85 ms continuous-speech closed-loop tests pass at `0 dB` and `+5 dB` trim with `0` divergence resets; awaiting user live speaker check)
 - **Component**: `EchoCancellationNode` (`src/dsp/aec.py`) + `NoiseGateNode` (`src/dsp/gate.py`) + `LoopbackReferenceService` (`src/audio/loopback.py`) + `BrowserAudioMonitorPlayer` (`design/mockup/mockup.js`)
 - **Reported During**: Post-Milestone 11 Live Monitor & Speaker Feedback Hardware Testing (2026-12-01)
 
@@ -61,8 +64,10 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 - Keep node popups closed during live speaker monitoring so audition stays on `Master Output`.
 
 #### Planned Resolution Path
-1. **Evaluate Post-AEC Gating / Order Guidance (`input -> aec -> gate -> output`)**: Investigate moving `EchoCancellationNode` upstream of `NoiseGateNode` (or adding a post-AEC residual suppressor / feedback-howl guard) so AEC always models a strictly linear echo path and the gate closes cleanly on post-AEC residual echo.
-2. **Dedicated Self-Monitor Feedback & Howl Suppression**: Evaluate frequency-shifting / notch howl suppression or stronger closed-loop residual echo suppression when live browser monitor is active over open speakers.
+1. **Milestone 11.1 (`Tasks 11-002B..C` — Automated Fixes Implemented; Pending Live Hardware Verification)**:
+   - Replaced binary shadow freeze with **Valin (2007)** continuous per-bin error-normalized NLMS step, upgraded RES to **WebRTC AEC3** subtractive Wiener filtering, added active-tail non-destructive `BulkDelayEstimator` lock hysteresis + DTD re-lock freeze, and added DTD-gated `ClosedLoopHowlSuppressor` (`src/dsp/aec.py`).
+   - Promoted canonical `input -> aec -> gate -> ... -> output` default topology (`Schema V3`), tightened HTTP monitor streaming (`512 -> 256` frames, `2 ms` poll) and `MonitorRingProcessor` (`1536/6144/2048 -> 768/3072/1024`), and added `keepAecOnMonitor` Solo-Audition AEC Guard in `design/mockup/mockup.js`.
+   - Verified in automated continuous-speech 85 ms closed-loop test (`test_kd002_continuous_speech_closed_loop_high_snr_and_zero_divergence`) with `0` divergence resets across both `0 dB` and `+5 dB` mic trim. Remains `In Progress` pending live user open-speaker confirmation.
 
 ---
 
@@ -97,3 +102,5 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 - [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md)
 - [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md)
 - [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html)
+- [`docs/plans/m11_1_idle_room_fix_plan.html`](./docs/plans/m11_1_idle_room_fix_plan.html)
+- [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md)

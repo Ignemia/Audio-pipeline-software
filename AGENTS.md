@@ -23,6 +23,21 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 
 ---
 
+## 📚 Mandatory Academic & Specialist DSP Research Gate (`docs/dsp_research/`)
+
+**Every single DSP filter, conditioning stage, analyzer, or audio algorithm** (`MicInput`, `VirtualOutput`, `NoiseGate`, `EchoCancellation` & `Dereverb`, `HighPassFilter`, `Compressor`, `PeakLimiter`, `GraphicEQ`, `RtaAnalyzer`, `AiDenoise`, `DualMicAnc`, etc.) **MUST** be grounded in existing, trustworthy peer-reviewed research and specialist audio-engineering documentation **before** its plan can pass `Plan review` or enter `Implement`:
+
+1. **Dedicated Source-Cited Dossier (`docs/dsp_research/<filter>.md`)**:
+   - Before finalizing any filter plan, research and save a structured Markdown dossier in [`docs/dsp_research/`](./docs/dsp_research/README.md) registered in its coverage table.
+   - Cite **trustworthy peer-reviewed papers** (IEEE, JAES/AES, Acta Acustica, EURASIP, arXiv, or foundational DSP textbooks such as Zölzer *DAFX*, Reiss & McPherson, Julius O. Smith III, Haykin, Widrow) **and/or authoritative specialist documentation** (ITU-T / ITU-R / EBU standards, WebRTC / SpeexDSP upstream specs, FabFilter / Shure / DPA / iZotope engineering guides) with verified DOIs and URLs.
+2. **Imperative Implementation Mandate**:
+   - Cited research papers and specialist guides are **imperative to how we implement each filter**—they directly govern the mathematical equations, detector/sidechain topology, filter orders, time constants, attenuation range/floor behavior, stability guards, and scenario-specific default presets.
+   - Never invent arbitrary magic numbers, window sizes, or presets without citing a documented engineering or academic rationale.
+3. **Mandatory Cross-Referencing**:
+   - Every HTML plan deck (`docs/plans/*.html` `Decisions` & `Data` lenses), `DSP_SPECIFICATION.md` section, and `src/dsp/*.py` module docstring MUST reference its corresponding `docs/dsp_research/<filter>.md` dossier.
+
+---
+
 ## 🔍 Mandatory Planning & User Approval Gate (`Plan` $\rightarrow$ `Plan review`)
 
 During the **`Plan`** phase of every phase, milestone, or deliverable subtask in `POC_DEVELOPMENT_PLAN.md`, **BEFORE writing any implementation code**, you MUST produce an **interactive, slide-based HTML specification webpage** in `docs/plans/` (registered in [`docs/plans/index.html`](./docs/plans/index.html)) using the shared presentation framework (`docs/plans/shared/deck.css`, `docs/plans/shared/deck.js`).
@@ -93,7 +108,8 @@ Plan files in `docs/plans/` are **living as-built architecture documents**, neve
 ## 📋 Task & Commit Checklist
 
 When developing or modifying features:
-1. **Interactive HTML Plan & User Sign-Off**: Generate/update the 2-axis floating-island HTML plan in `docs/plans/` (with Interactive UML JSON specs, data/enums/constants, algorithms/formulas/pseudocode, decisions, and verification targets) during `Plan`, register it in `docs/plans/index.html`, and obtain user sign-off during `Plan review`.
+1. **Academic & Specialist DSP Research Dossier (`docs/dsp_research/`)**: For any DSP filter or audio algorithm, create/update its source-cited dossier in [`docs/dsp_research/`](./docs/dsp_research/README.md) with verified DOIs/URLs and recommended default matrices, and derive the filter's equations and defaults directly from those sources.
+2. **Interactive HTML Plan & User Sign-Off**: Generate/update the 2-axis floating-island HTML plan in `docs/plans/` (with Interactive UML JSON specs, data/enums/constants, algorithms/formulas/pseudocode, decisions, and verification targets) during `Plan`, register it in `docs/plans/index.html`, and obtain user sign-off during `Plan review`.
 2. **Strict OOP & Return Types**: Verify everything is encapsulated in classes/enums and every method returns an explicit non-`None` output (`bool`, typed value, or result object).
 3. **DSP Unit Tests**: Every newly created or modified class/service must have corresponding unit tests in `tests/` verifying:
    - Output buffer shape, dtype, and return status codes.
@@ -109,6 +125,7 @@ When developing or modifying features:
 
 ## 🚫 Common Pitfalls to Avoid
 
+- **Implementing or Planning a Filter Without Cited Specialist Research**: Never design, tune, or implement any DSP filter without first documenting trustworthy academic papers and/or specialist engineering references in `docs/dsp_research/` and deriving its equations and default settings from them.
 - **Writing Code Before Plan Approval**: Never jump to `Implement` without showing the user every class interface, enum, string, constant, and formula first.
 - **Leaving Plan HTML Files Stale After Implementation**: Never mark a task complete without flipping its chunk/milestone status to `done` and reconciling its Interactive UML JSON, constants, pseudocode, and test counts in `docs/plans/phase<N>_*.html`, `overarching_plan.html`, and `index.html`.
 - **Procedural Functions or `-> None` Methods**: Never write standalone `def foo():` functions outside a class, and never write methods without a return value.

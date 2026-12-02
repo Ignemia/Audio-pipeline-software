@@ -29,7 +29,7 @@ class TestSettingsSchema:
         assert len(nodes) == 11
         assert len(active) == 9
         assert "aec" in active
-        assert active.index("gate") < active.index("aec")
+        assert active.index("aec") < active.index("gate")
         assert "anc_input" not in active
         assert "anc_filter" not in active
         assert len(doc.get_edges()) == 8
@@ -42,7 +42,7 @@ class TestSettingsSchema:
         assert doc.get_global_settings().get_hardware_tier() == HardwareTier.HIGH
         assert doc.get_ui().get_width() == 1200
         assert doc.get_ui().get_height() == 800
-        assert nodes["gate"].get_params()["thresh"] == -42.0
+        assert nodes["gate"].get_params()["thresh"] == -48.0
         assert len(nodes["eq"].get_params()["gains"]) == 10  # type: ignore[arg-type]
 
     def test_full_document_roundtrip_and_lenient_partial_global(self) -> None:
@@ -142,8 +142,8 @@ class TestSettingsSchema:
         cleared = node.with_updates(clear_active_preset=True)
         assert cleared.get_active_preset() is None
 
-    def test_v1_to_v2_migration_upgrades_legacy_defaults_and_preserves_custom(self) -> None:
-        # 1) Uncustomized legacy M09 --test-env default upgrades to input->gate->aec->output
+    def test_v1_to_v2_to_v3_migration_upgrades_legacy_defaults_and_preserves_custom(self) -> None:
+        # 1) Uncustomized legacy M09 --test-env default upgrades V1 -> V2 -> V3: input->aec->gate->output
         v1_test_env: dict[str, object] = {
             SettingsJsonKeys.SCHEMA_VERSION: 1,
             SettingsJsonKeys.GRAPH: {
@@ -162,17 +162,19 @@ class TestSettingsSchema:
         assert res_te.is_ok()
         mig_te = res_te.get_data()
         assert mig_te is not None
-        assert mig_te[SettingsJsonKeys.SCHEMA_VERSION] == 2
+        assert mig_te[SettingsJsonKeys.SCHEMA_VERSION] == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         doc_te = UserSettingsDocument.from_dict(mig_te).get_data()
         assert doc_te is not None
-        assert doc_te.get_active_nodes() == ["input", "gate", "aec", "output"]
+        assert doc_te.get_active_nodes() == ["input", "aec", "gate", "output"]
         assert [(e.get_source_id(), e.get_target_id()) for e in doc_te.get_edges()] == [
-            ("input", "gate"),
-            ("gate", "aec"),
-            ("aec", "output"),
+            ("input", "aec"),
+            ("aec", "gate"),
+            ("gate", "output"),
         ]
-        assert doc_te.get_node_positions()["node-aec"].get_x() == 480.0
+        assert doc_te.get_node_positions()["node-aec"].get_x() == 260.0
         assert doc_te.get_node_positions()["node-aec"].get_y() == 70.0
+        assert doc_te.get_node_positions()["node-gate"].get_x() == 480.0
+        assert doc_te.get_node_positions()["node-gate"].get_y() == 70.0
 
         # 2) Uncustomized legacy 8-node full chain upgrades to 9-node / 8-edge defaults
         v1_full: dict[str, object] = {
@@ -216,3 +218,94 @@ class TestSettingsSchema:
         assert len(doc_custom.get_edges()) == 2
         assert doc_custom.get_node_positions()["node-gate"].get_x() == 333.0
         assert doc_custom.get_node_positions()["node-gate"].get_y() == 144.0
+
+    def test_v2_to_v3_migration_upgrades_default_and_preserves_custom(self) -> None:
+        """V2 untouched defaults reorder gate->aec to aec->gate while custom wiring/params survive."""
+        v2_default: dict[str, object] = {
+            SettingsJsonKeys.SCHEMA_VERSION: 2,
+            SettingsJsonKeys.GRAPH: {
+                SettingsJsonKeys.ACTIVE_NODES: ["input", "gate", "aec", "output"],
+                SettingsJsonKeys.EDGES: [
+                    GraphEdge("input", "gate").to_dict(),
+                    GraphEdge("gate", "aec").to_dict(),
+                    GraphEdge("aec", "output").to_dict(),
+                ],
+            },
+            SettingsJsonKeys.LAYOUT: {
+                SettingsJsonKeys.NODE_POSITIONS: {
+                    "node-gate": {"x": 260.0, "y": 70.0},
+                    "node-aec": {"x": 480.0, "y": 70.0},
+                }
+            },
+            SettingsJsonKeys.NODES: {
+                "gate": {
+                    SettingsJsonKeys.PARAMS: {
+                        "thresh": -42.0,
+                        "closeThresh": -48.0,
+                        "hold": 60,
+                        "release": 120,
+                        "floor": -80,
+                    }
+                }
+            },
+        }
+        res_def = SettingsSchemaMigrator.migrate(v2_default)
+        assert res_def.is_ok()
+        mig_def = res_def.get_data()
+        assert mig_def is not None
+        assert mig_def[SettingsJsonKeys.SCHEMA_VERSION] == 3
+        doc_def = UserSettingsDocument.from_dict(mig_def).get_data()
+        assert doc_def is not None
+        assert doc_def.get_active_nodes() == ["input", "aec", "gate", "output"]
+        assert [(e.get_source_id(), e.get_target_id()) for e in doc_def.get_edges()] == [
+            ("input", "aec"),
+            ("aec", "gate"),
+            ("gate", "output"),
+        ]
+        assert doc_def.get_node_positions()["node-aec"].get_x() == 260.0
+        assert doc_def.get_node_positions()["node-gate"].get_x() == 480.0
+        gate_params = doc_def.get_nodes()["gate"].get_params()
+        assert gate_params["thresh"] == -48.0
+        assert gate_params["floor"] == -40
+        assert gate_params["sidechainEnabled"] is True
+
+        # Customized V2 topology (input->gate->output) and custom gate thresh must be preserved
+        v2_custom: dict[str, object] = {
+            SettingsJsonKeys.SCHEMA_VERSION: 2,
+            SettingsJsonKeys.GRAPH: {
+                SettingsJsonKeys.ACTIVE_NODES: ["input", "gate", "aec", "output"],
+                SettingsJsonKeys.EDGES: [
+                    GraphEdge("input", "gate").to_dict(),
+                    GraphEdge("gate", "output").to_dict(),
+                ],
+            },
+            SettingsJsonKeys.LAYOUT: {
+                SettingsJsonKeys.NODE_POSITIONS: {
+                    "node-gate": {"x": 310.0, "y": 120.0},
+                    "node-aec": {"x": 520.0, "y": 120.0},
+                }
+            },
+            SettingsJsonKeys.NODES: {
+                "gate": {
+                    SettingsJsonKeys.PARAMS: {
+                        "thresh": -39.0,
+                        "closeThresh": -45.0,
+                        "hold": 60,
+                        "release": 120,
+                        "floor": -80,
+                    }
+                }
+            },
+        }
+        res_cust = SettingsSchemaMigrator.migrate(v2_custom)
+        assert res_cust.is_ok()
+        doc_cust = UserSettingsDocument.from_dict(res_cust.get_data()).get_data()
+        assert doc_cust is not None
+        assert [(e.get_source_id(), e.get_target_id()) for e in doc_cust.get_edges()] == [
+            ("input", "gate"),
+            ("gate", "output"),
+        ]
+        assert doc_cust.get_node_positions()["node-gate"].get_x() == 310.0
+        cust_gate = doc_cust.get_nodes()["gate"].get_params()
+        assert cust_gate["thresh"] == -39.0
+        assert cust_gate["sidechainEnabled"] is True
