@@ -4,8 +4,8 @@ import math
 import numpy as np
 from scipy import signal
 
-from src.dsp.base import StatusCode
-from src.dsp.primitives import (
+from src.dsp_core import StatusCode
+from src.dsp_math import (
     AudioHopFramer,
     BiquadSosCascade,
     CircularDelayLine,

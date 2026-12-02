@@ -1,6 +1,6 @@
 # DSP Research Dossier: Vocal Noise Gates, Downward Expanders & Adaptive Noise Floor Tracking
 
-> **Target ResonantAudio Node**: `NoiseGateNode` (`gate`, `src/dsp/gate.py`) — Milestones 11 & 11.1  
+> **Target ResonantAudio Node**: `NoiseGateNode` (`gate`, `src/dsp_nodes/gate/node.py`) — Milestones 11 & 11.1  
 > **Status**: Complete · Imperative Reference for Implementation & Presets
 
 ---
@@ -77,7 +77,7 @@
 
 ---
 
-## 4. Direct Mapping to ResonantAudio Classes (`src/dsp/gate.py`)
+## 4. Direct Mapping to ResonantAudio Classes (`src/dsp_nodes/gate/node.py`)
 
 - `GateSidechainFilter`: Implements **[NG-2, NG-6, NG-7]** 4th-order Butterworth HPF (`250 Hz`) + 2nd-order Butterworth LPF (`4500 Hz`) via `BiquadSosCascade` (`3` SOS sections) strictly on `_sc_buf`.
 - `GateLevelDetector`: Implements **[NG-1, NG-3]** `15.0 ms` causal IIR RMS via `scipy.signal.lfilter` (`float64` `zi`).

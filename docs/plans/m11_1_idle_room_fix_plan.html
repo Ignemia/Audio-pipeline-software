@@ -109,7 +109,7 @@
                 "id": "inv_mic",
                 "name": "MicInputNode (Shure MV7)",
                 "stereotype": "service",
-                "module": "src/dsp/io_nodes.py",
+                "module": "src/dsp_nodes/{mic_input,virtual_output}/node.py",
                 "srp": "Captures idle room (-49.36 dBFS, 237.3 Hz 50.1% fan tone) or closed-loop voice + speaker echo (+0..+8 dB trim).",
                 "rustEquivalent": "struct MicInputNode",
                 "x": 20, "y": 140,
@@ -125,7 +125,7 @@
                 "id": "inv_gate",
                 "name": "NoiseGateNode (HEAD: G1-G4)",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Full-band 5 ms RMS latches OPEN 99.81% on idle room AND non-linearly modulates speaker echo upstream of AEC.",
                 "rustEquivalent": "struct NoiseGateNode",
                 "x": 340, "y": 40,
@@ -141,7 +141,7 @@
                 "id": "inv_dtd",
                 "name": "DoubleTalkDetector + PBFDAF (K1-K3)",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "HEAD 2aa4654 zero-lag Geigel freezes all 129 bins when _path_gain_est=1.0 during continuous speech; GCC-PHAT wipes weights.",
                 "rustEquivalent": "struct PbfdafEchoCanceller",
                 "x": 340, "y": 300,
@@ -157,7 +157,7 @@
                 "id": "inv_post",
                 "name": "SpectralPostFilterService (A2 + K2)",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Un-subtracted Dereverb cuts steady noise by -3.76 dB; multiplicative 1/(1+beta*ratio) RES leaks 45% echo.",
                 "rustEquivalent": "struct SpectralPostFilter",
                 "x": 700, "y": 40,
@@ -253,14 +253,14 @@
           <div class="airy-card accent-cyan">
             <h3>Noise Gate &amp; Dereverb SRP Alignment</h3>
             <ul class="airy-list">
-              <li><strong>Chunk <code>11-002A</code>:</strong> Fix <code>G1–G3</code> in <code>src/dsp/gate.py</code> via <code>GateSidechainFilter</code> (4th-ord 250 Hz HPF + 2nd-ord 4500 Hz LPF), <code>15 ms</code> RMS, and stationarity-gated <code>AmbientNoiseFloorTracker</code>.</li>
+              <li><strong>Chunk <code>11-002A</code>:</strong> Fix <code>G1–G3</code> in <code>src/dsp_nodes/gate/node.py</code> via <code>GateSidechainFilter</code> (4th-ord 250 Hz HPF + 2nd-ord 4500 Hz LPF), <code>15 ms</code> RMS, and stationarity-gated <code>AmbientNoiseFloorTracker</code>.</li>
               <li><strong>Chunk <code>11-002D</code>:</strong> Fix <code>G4</code> &amp; blind UX via 1-click Calibration API, Ambient Floor markers, and specialist <code>-18 / -40 / -80 dB</code> Muting Styles.</li>
             </ul>
           </div>
           <div class="airy-card accent-purple">
             <h3><code>KD-001</code> &amp; <code>KD-002</code> Closed-Loop Hardening</h3>
             <ul class="airy-list">
-              <li><strong>Chunk <code>11-002B</code>:</strong> Fix <code>A2</code> + <code>K1–K3</code> in <code>src/dsp/aec.py</code> via Valin (2007) continuous shadow step, WebRTC AEC3 subtractive Wiener RES, MCRA Dereverb, non-destructive GCC-PHAT hysteresis, and <code>PNPR+PAPR+IPMP</code> howl guard.</li>
+              <li><strong>Chunk <code>11-002B</code>:</strong> Fix <code>A2</code> + <code>K1–K3</code> in <code>src/dsp_nodes/aec/node.py</code> via Valin (2007) continuous shadow step, WebRTC AEC3 subtractive Wiener RES, MCRA Dereverb, non-destructive GCC-PHAT hysteresis, and <code>PNPR+PAPR+IPMP</code> howl guard.</li>
               <li><strong>Chunk <code>11-002C</code>:</strong> Fix <code>K4</code> by adopting canonical <code>input -> aec -> gate</code> order, Solo-Audition AEC protection, and lower monitor ring latency.</li>
             </ul>
           </div>
@@ -294,7 +294,7 @@
       <article class="lens-view" data-lens="overview" data-view-id="M111-GATE-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Fix Plan · Task 11-002A · src/dsp/gate.py</span>
+            <span class="tag-pill">Fix Plan · Task 11-002A · src/dsp_nodes/gate/node.py</span>
             <span class="status-pill done">Implemented · 18 Gate Tests</span>
           </div>
           <h1 class="view-title">Voice-Band Sidechain Filter, 15 ms RMS &amp; Stationarity Floor Tracker</h1>
@@ -314,7 +314,7 @@
             <div class="airy-card accent-cyan">
               <h3><code>GateSidechainFilter</code> (FabFilter Pro-G / ITU-T P.340)</h3>
               <ul class="airy-list">
-                <li>Composes <code>BiquadSosCascade</code> (<code>src/dsp/primitives.py</code>) with pre-allocated <code>_sc_buf</code> (`float32`, 3 SOS sections total, zero RT allocation).</li>
+                <li>Composes <code>BiquadSosCascade</code> (<code>src/dsp_math/</code>) with pre-allocated <code>_sc_buf</code> (`float32`, 3 SOS sections total, zero RT allocation).</li>
                 <li>Configurable <code>sidechainEnabled</code> (default <code>True</code>), <code>sidechainHpfHz</code> (<code>[20, 500] Hz</code>, default <code>250 Hz</code>), and <code>sidechainLpfHz</code> (<code>[1500, 20000] Hz</code>, default <code>4500 Hz</code>).</li>
                 <li>Audio path stays 100% full-band (<code>20 Hz – 20 kHz</code>) — zero vocal thinning (<code>r = 0.99996</code>).</li>
               </ul>
@@ -333,7 +333,7 @@
       <article class="lens-view wide-view" data-lens="uml" data-view-id="M111-GATE-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/gate.py (As-Built M11.1)</span>
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/gate/node.py (As-Built M11.1)</span>
             <span class="status-pill done">Implemented · Zero -&gt; None</span>
           </div>
           <h1 class="view-title">Upgraded Noise Gate DSP Class Architecture</h1>
@@ -346,7 +346,7 @@
                 "id": "biquad_sos",
                 "name": "BiquadSosCascade",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Shared float64 DF2T second-order section cascade used by GateSidechainFilter (3 SOS sections for 4th HPF + 2nd LPF).",
                 "rustEquivalent": "struct BiquadSosCascade",
                 "x": 20, "y": 40,
@@ -360,7 +360,7 @@
                 "id": "sc_filter",
                 "name": "GateSidechainFilter",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Applies configurable 4th-order Butterworth HPF (250 Hz) + 2nd-order LPF (4500 Hz) strictly to detection buffer _sc_buf.",
                 "rustEquivalent": "struct GateSidechainFilter",
                 "x": 360, "y": 20,
@@ -383,7 +383,7 @@
                 "id": "floor_tracker",
                 "name": "AmbientNoiseFloorTracker",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Stationarity-gated 12x200 ms Minimum Statistics floor estimator, anti-latch guard, and 1.5 s P95 room calibrator.",
                 "rustEquivalent": "struct AmbientNoiseFloorTracker",
                 "x": 360, "y": 290,
@@ -409,7 +409,7 @@
                 "id": "gate_det_v2",
                 "name": "GateLevelDetector",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Zero-alloc Peak or 15.0 ms (configurable [2.0, 50.0] ms) lfilter RMS envelope detector.",
                 "rustEquivalent": "struct GateLevelDetector",
                 "x": 780, "y": 20,
@@ -428,7 +428,7 @@
                 "id": "gate_node_v2",
                 "name": "NoiseGateNode",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Orchestrates sanitize -> GateSidechainFilter -> GateLevelDetector -> AmbientNoiseFloorTracker -> 5-state FSM -> output.",
                 "rustEquivalent": "struct NoiseGateNode",
                 "x": 780, "y": 290,
@@ -550,7 +550,7 @@
       <article class="lens-view" data-lens="overview" data-view-id="M111-AEC-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Fix Plan · Task 11-002B · src/dsp/aec.py</span>
+            <span class="tag-pill">Fix Plan · Task 11-002B · src/dsp_nodes/aec/node.py</span>
             <span class="status-pill done">Implemented · 16 AEC Tests</span>
           </div>
           <h1 class="view-title">Valin Continuous Shadow Step, WebRTC RES, MCRA Dereverb &amp; Howl Guard</h1>
@@ -591,7 +591,7 @@
       <article class="lens-view wide-view" data-lens="uml" data-view-id="M111-AEC-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/aec.py (As-Built M11.1)</span>
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/aec/node.py (As-Built M11.1)</span>
             <span class="status-pill done">Implemented · Zero -&gt; None</span>
           </div>
           <h1 class="view-title">Valin PBFDAF, Non-Destructive Delay, MCRA &amp; Howl Architecture</h1>
@@ -604,7 +604,7 @@
                 "id": "aec_state_enum",
                 "name": "AecOperatingState",
                 "stereotype": "enum",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Canonical telemetry state enum distinguishing idle no-reference from active speaker cancellation.",
                 "rustEquivalent": "enum AecOperatingState",
                 "x": 20, "y": 20,
@@ -622,7 +622,7 @@
                 "id": "delay_est_v2",
                 "name": "BulkDelayEstimator",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "GCC-PHAT correlator with <512 spl zero-delay zone, PSR 5.5x3 re-lock hysteresis, and in-tail reset guard.",
                 "rustEquivalent": "struct BulkDelayEstimator",
                 "x": 20, "y": 260,
@@ -640,7 +640,7 @@
                 "id": "dtd_v2",
                 "name": "DoubleTalkDetector",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Preserves 2aa4654 zero-lag gain-adaptive _path_gain_est for telemetry, cold-start seeding, and howl gating.",
                 "rustEquivalent": "struct DoubleTalkDetector",
                 "x": 380, "y": 20,
@@ -659,7 +659,7 @@
                 "id": "pbfdaf_v2",
                 "name": "PbfdafEchoCanceller",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Dual-filter PBFDAF using Valin (2007) continuous per-bin error-normalized step size + projection guard.",
                 "rustEquivalent": "struct PbfdafEchoCanceller",
                 "x": 380, "y": 260,
@@ -678,7 +678,7 @@
                 "id": "stat_psd",
                 "name": "StationaryPsdTracker",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Cohen & Berdugo (2002) MCRA (100-hop min, delta=5.0) extracting transient excess P_err - 3.0*S_v.",
                 "rustEquivalent": "struct StationaryPsdTracker",
                 "x": 760, "y": 20,
@@ -697,7 +697,7 @@
                 "id": "howl_guard",
                 "name": "ClosedLoopHowlSuppressor",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "DTD-gated PNPR (>16) + PAPR (>16) + IPMP (>=6 hops) narrowband feedback notch suppressor for KD-001.",
                 "rustEquivalent": "struct ClosedLoopHowlSuppressor",
                 "x": 760, "y": 280,
@@ -716,7 +716,7 @@
                 "id": "post_svc_v2",
                 "name": "SpectralPostFilterService",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "WebRTC AEC3 subband-ERLE subtractive Wiener RES + MCRA Dereverb + HowlGuard in one 512/128 STFT pass.",
                 "rustEquivalent": "struct SpectralPostFilter",
                 "x": 1120, "y": 140,

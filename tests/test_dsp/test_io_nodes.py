@@ -3,8 +3,10 @@
 import math
 import numpy as np
 
-from src.dsp.base import NodeImplementationStatus, StatusCode
-from src.dsp.io_nodes import IoNodeTelemetryKeys, MicInputNode, VirtualOutputNode
+from src.dsp_core import NodeImplementationStatus, StatusCode
+from src.dsp_nodes.io_common import IoNodeTelemetryKeys
+from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
 class TestIoNodes:
@@ -105,5 +107,5 @@ class TestIoNodes:
         clone_out.process((0.2 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32))
         primary_out.set_parameter("gain", -6.0)
         clone_out.sync_from(primary_out)
-        assert clone_out._has_processed_block is True
-        assert clone_out._gain_smoother.get_current() > 0.75
+        assert clone_out._gain.has_processed_block() is True
+        assert clone_out._gain.get_current_linear() > 0.75

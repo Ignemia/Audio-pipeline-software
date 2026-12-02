@@ -11,9 +11,10 @@ import time
 import wave
 import numpy as np
 
+from src.dsp_math import DspUnitConverter
 from src.audio.ring_buffer import SpscRingBuffer
-from src.dsp.base import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp.pipeline import AuditionSelection
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_graph import AuditionSelection
 from src.visualizer.telemetry import TelemetryConstants
 
 
@@ -502,10 +503,7 @@ class DualTrackRecorderService:
     @classmethod
     def _linear_to_dbfs(cls, value: float) -> float:
         """Convert non-negative linear amplitude to clamped dBFS."""
-        return max(
-            TelemetryConstants.FLOOR_DBFS,
-            TelemetryConstants.DB_MULTIPLIER * math.log10(value + TelemetryConstants.EPSILON),
-        )
+        return DspUnitConverter.linear_to_db(value, TelemetryConstants.FLOOR_DBFS)
 
     def stop_recording(
         self,

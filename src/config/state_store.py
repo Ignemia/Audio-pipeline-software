@@ -4,7 +4,6 @@ import threading
 
 from src.audio.devices import AudioDeviceDirection, AudioDeviceInfo, DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService, MonitorOutputTarget
-from src.audio.loopback import WasapiLoopbackConstants
 from src.config.environment import RuntimeEnvironmentPolicy
 from src.config.schema import (
     DefaultSettingsFactory,
@@ -18,11 +17,13 @@ from src.config.schema import (
     UserSettingsDocument,
 )
 from src.config.storage import ISettingsRepository, SettingsLoadOutcome, StorageOrigin
-from src.dsp.aec import AecConstants, AecParamKeys, EchoCancellationNode
-from src.dsp.base import NodeConfigMode, ServiceResult, StatusCode
-from src.dsp.graph import AudioGraphService, GraphConstants, GraphEdge
-from src.dsp.io_nodes import IoNodeParamKeys
-from src.dsp.pipeline import AuditionMode, AuditionSelection, AudioPipelineService
+from src.audio.loopback_target_resolver import LoopbackTargetResolver
+from src.dsp_core import NodeIds
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
+from src.api.graph_edge_parser import NodeIdNormalizer
+from src.dsp_graph import AudioGraphService, GraphConstants, GraphEdge
+from src.dsp_nodes.io_common import IoNodeParamKeys
+from src.dsp_graph import AuditionMode, AuditionSelection, AudioPipelineService
 
 
 class StateStoreJsonKeys:
@@ -330,7 +331,7 @@ class PipelineStateStoreService:
     ) -> ServiceResult[NodeSettingsModel]:
         """Update a single node's local settings (never affects siblings) and flush."""
         with self._lock:
-            norm_id = GraphEdge.normalize_node_id(node_id)
+            norm_id = NodeIdNormalizer.normalize(node_id)
             nodes = self._document.get_nodes()
             existing = nodes.get(norm_id)
             if existing is None:
@@ -362,7 +363,7 @@ class PipelineStateStoreService:
             next_active = self._document.get_active_nodes()
             if active_nodes is not None:
                 cleaned = [
-                    GraphEdge.normalize_node_id(str(nid))
+                    NodeIdNormalizer.normalize(str(nid))
                     for nid in active_nodes
                     if str(nid).strip()
                 ]
@@ -389,7 +390,7 @@ class PipelineStateStoreService:
         """Update active node visibility set and schedule debounced persistence."""
         with self._lock:
             cleaned = [
-                GraphEdge.normalize_node_id(str(nid))
+                NodeIdNormalizer.normalize(str(nid))
                 for nid in active_nodes
                 if str(nid).strip()
             ]
@@ -705,27 +706,12 @@ class SettingsRuntimeHydrator:
                 )
 
         aec_active = (
-            AecConstants.NODE_ID in document.get_active_nodes()
-            and AecConstants.NODE_ID in self._graph.get_active_plan().get_ordered_ids()
+            NodeIds.AEC in document.get_active_nodes()
+            and NodeIds.AEC in self._graph.get_active_plan().get_ordered_ids()
         )
-        aec_node = self._graph.get_node(AecConstants.NODE_ID).get_data()
-        if isinstance(aec_node, EchoCancellationNode):
-            loop_needed = aec_node.is_loopback_required()
-        elif aec_node is not None:
-            loop_needed = aec_node.is_enabled() and bool(
-                aec_node.get_all_parameters().get(AecParamKeys.CANCEL_SPEAKER_LOOP, True)
-            )
-        else:
-            loop_needed = False
-
-        if aec_active and aec_node is not None and loop_needed:
-            aec_params = aec_node.get_all_parameters()
-            ref_dev = str(
-                aec_params.get(AecParamKeys.REF_DEVICE, WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID)
-            )
-            self._engine.arm_loopback_target(ref_dev, True)
-        else:
-            self._engine.arm_loopback_target(WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, False)
+        aec_node = self._graph.get_node(NodeIds.AEC).get_data()
+        target = LoopbackTargetResolver.resolve(aec_node, aec_active)
+        self._engine.arm_loopback_target(target.device, target.should_run)
 
         return ServiceResult.ok(
             {

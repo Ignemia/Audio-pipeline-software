@@ -24,7 +24,7 @@ from src.api.server import HttpControlServerService
 from src.audio.devices import DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService
 from src.audio.recorder import DualTrackRecorderService
-from src.dsp.pipeline import AudioPipelineService
+from src.dsp_graph import AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory

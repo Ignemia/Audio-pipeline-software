@@ -1,0 +1,36 @@
+"""AEC Enumerations.."""
+
+from enum import Enum
+
+
+
+class AecDelayMode(Enum):
+    """Acoustic delay alignment mode."""
+
+    AUTO = "auto"
+    MANUAL = "manual"
+
+
+class AecOperatingState(Enum):
+    """Canonical AEC operating state distinguishing idle loopback from active cancellation."""
+
+    IDLE_NO_REF = "IDLE_NO_REF"
+    CONVERGING = "CONVERGING"
+    LOCKED = "LOCKED"
+    DOUBLE_TALK = "DOUBLE_TALK"
+
+    @classmethod
+    def from_runtime_flags(
+        cls,
+        has_ref: bool,
+        locked: bool,
+        dtd: bool,
+    ) -> "AecOperatingState":
+        """Derive honest operating state from active reference, lock status, and double-talk."""
+        if not has_ref:
+            return cls.IDLE_NO_REF
+        if dtd:
+            return cls.DOUBLE_TALK
+        if locked:
+            return cls.LOCKED
+        return cls.CONVERGING

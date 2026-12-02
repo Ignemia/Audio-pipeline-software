@@ -8,9 +8,11 @@ from typing import ClassVar
 
 from src import AppMetadata
 from src.audio.engine import BufferSizePreset
-from src.dsp.base import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
-from src.dsp.graph import GraphConstants, GraphEdge
-from src.dsp.pipeline import AuditionSelection
+from src.dsp_core import NodeIds
+from src.dsp_core import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
+from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
+from src.dsp_graph import GraphConstants, GraphEdge
+from src.dsp_graph import AuditionSelection
 
 
 class SettingsSchemaConstants:
@@ -21,7 +23,7 @@ class SettingsSchemaConstants:
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
     SCHEMA_V2: int = 2
-    GATE_NODE_ID: str = "gate"
+    GATE_NODE_ID: str = NodeIds.GATE
     GATE_DOM_ID: str = "node-gate"
     AEC_DOM_ID: str = "node-aec"
     V2_GATE_DEFAULT_X: float = 260.0
@@ -904,7 +906,7 @@ class UserSettingsDocument:
     def _normalize_active_nodes(cls, raw_active: list[object]) -> list[str]:
         """Normalize active node IDs and guarantee mandatory input/output endpoints."""
         cleaned = [
-            GraphEdge.normalize_node_id(str(item))
+            NodeIdNormalizer.normalize(str(item))
             for item in raw_active
             if isinstance(item, str) and item.strip()
         ]
@@ -969,7 +971,7 @@ class UserSettingsDocument:
                     )
             else:
                 for raw_id, node_payload in raw_nodes.items():
-                    nid = GraphEdge.normalize_node_id(str(raw_id))
+                    nid = NodeIdNormalizer.normalize(str(raw_id))
                     base_node = merged_nodes.get(nid)
                     node_res = NodeSettingsModel.from_dict(nid, node_payload, base=base_node)
                     parsed_node = node_res.get_data()
@@ -1018,7 +1020,7 @@ class UserSettingsDocument:
                         parsed_edges: list[GraphEdge] = []
                         valid_edges = True
                         for item in raw_edges:
-                            edge_res = GraphEdge.from_dict(item) if isinstance(item, dict) else None
+                            edge_res = GraphEdgeParser.parse(item) if isinstance(item, dict) else None
                             edge_obj = edge_res.get_data() if edge_res is not None else None
                             if edge_res is None or edge_res.is_err() or edge_obj is None:
                                 if strict:
@@ -1060,7 +1062,7 @@ class UserSettingsDocument:
                         sel_ids = raw_aud.get(SettingsJsonKeys.SELECTED_NODE_IDS)
                         if isinstance(sel_ids, list):
                             norm_ids = [
-                                GraphEdge.normalize_node_id(str(nid))
+                                NodeIdNormalizer.normalize(str(nid))
                                 for nid in sel_ids
                                 if str(nid).strip()
                             ]
@@ -1278,7 +1280,7 @@ class DefaultSettingsFactory:
     @classmethod
     def to_dom_node_id(cls, raw_id: str) -> str:
         """Convert canonical node_id (e.g. 'anc_input') into DOM ID ('node-anc-input')."""
-        norm = GraphEdge.normalize_node_id(raw_id)
+        norm = NodeIdNormalizer.normalize(raw_id)
         hyphenated = norm.replace(
             SettingsSchemaConstants.ANCHOR_UNDERSCORE,
             SettingsSchemaConstants.ANCHOR_HYPHEN,
@@ -1449,7 +1451,7 @@ class SettingsSchemaMigrator:
         for item in raw_edges:
             if not isinstance(item, dict):
                 return None
-            edge_res = GraphEdge.from_dict(item)
+            edge_res = GraphEdgeParser.parse(item)
             edge_obj = edge_res.get_data()
             if edge_res.is_err() or edge_obj is None:
                 return None
@@ -1512,7 +1514,7 @@ class SettingsSchemaMigrator:
             raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
             if isinstance(raw_active, list):
                 norm_active = tuple(
-                    GraphEdge.normalize_node_id(str(nid))
+                    NodeIdNormalizer.normalize(str(nid))
                     for nid in raw_active
                     if isinstance(nid, str) and nid.strip()
                 )
@@ -1601,7 +1603,7 @@ class SettingsSchemaMigrator:
             raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
             if isinstance(raw_active, list):
                 norm_active = tuple(
-                    GraphEdge.normalize_node_id(str(nid))
+                    NodeIdNormalizer.normalize(str(nid))
                     for nid in raw_active
                     if isinstance(nid, str) and nid.strip()
                 )

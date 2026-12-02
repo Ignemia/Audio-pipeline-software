@@ -15,7 +15,7 @@ from src.api.routes import (
     HttpMethod,
     IRecordingFileResolver,
 )
-from src.dsp.base import ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode
 
 
 class HttpServerStatus(Enum):

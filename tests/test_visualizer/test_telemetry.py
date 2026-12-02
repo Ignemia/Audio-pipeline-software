@@ -3,7 +3,7 @@
 import math
 import numpy as np
 
-from src.dsp.pipeline import PassthroughAudioNode
+from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer.telemetry import (
     MeterBallisticsCalculator,
     PipelineTelemetryKeys,

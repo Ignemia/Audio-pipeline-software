@@ -1,0 +1,171 @@
+"""Mic Input conditioning node (5 Hz DC blocker, smoothed trim, polarity invert)."""
+
+import numpy as np
+
+from src.dsp_math import ScratchBuffer
+from src.dsp_math import DspConstants
+from src.dsp_core import NodeIds
+from src.dsp_core import (
+    AudioNode,
+    DspBaseConstants,
+    NodeImplementationStatus,
+    ServiceResult,
+)
+from src.dsp_math import (
+    DcBlockerFilter,
+    DspUnitConverter,
+    DspValueValidator,
+)
+from src.dsp_output_controls import GainStage, GainStageConfig
+
+from src.dsp_nodes.io_common import (
+    IoNodeConstants,
+    IoNodeParamKeys,
+    IoNodeTelemetryKeys,
+)
+
+
+class MicInputNode(AudioNode):
+    """Pre-chain vocal conditioning: 5 Hz DC blocker, smoothed +-24 dB trim, and 180 deg invert."""
+
+    def __init__(
+        self,
+        node_id: str = NodeIds.INPUT,
+        name: str = "Mic Input",
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
+    ) -> None:
+        super().__init__(
+            node_id=node_id,
+            name=name,
+            sample_rate=sample_rate,
+            implementation_status=implementation_status,
+        )
+        self._dc_block: bool = True
+        self._dc_filter: DcBlockerFilter = DcBlockerFilter(
+            sample_rate=sample_rate,
+            cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ,
+        )
+        self._gain: GainStage = GainStage(
+            sample_rate,
+            GainStageConfig(
+                IoNodeConstants.MIN_GAIN_DB,
+                IoNodeConstants.MAX_GAIN_DB,
+                IoNodeConstants.DEFAULT_SMOOTH_MS,
+                IoNodeConstants.MAX_SMOOTH_MS,
+                IoNodeConstants.MSG_INVALID_GAIN,
+                IoNodeConstants.MSG_INVALID_SMOOTH,
+            ),
+        )
+        cap = IoNodeConstants.INITIAL_SCRATCH_CAPACITY
+        self._scratch: np.ndarray = np.zeros(cap, dtype=np.float32)
+        self._out_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+        self._init_default_parameters()
+
+    def _init_default_parameters(self) -> bool:
+        """Populate canonical default dictionary values."""
+        self._dc_block = True
+        self._dc_filter.configure(sample_rate=self._sample_rate, cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ)
+        self._gain.restore_defaults()
+        self._parameters[IoNodeParamKeys.DEV] = IoNodeConstants.DEFAULT_INPUT_DEV
+        self._parameters[IoNodeParamKeys.TRIM] = self._gain.get_gain_db()
+        self._parameters[IoNodeParamKeys.DC_BLOCK] = self._dc_block
+        self._parameters[IoNodeParamKeys.PHASE_INVERT] = self._gain.get_invert()
+        self._parameters[IoNodeParamKeys.GAIN_SMOOTH_MS] = self._gain.get_smooth_ms()
+        return True
+
+    def _ensure_scratch_capacity(self, block_len: int) -> bool:
+        """Grow pre-allocated scratch buffers only when block size exceeds capacity."""
+        self._scratch = ScratchBuffer.ensure(self._scratch, block_len)
+        self._out_buf = ScratchBuffer.ensure(self._out_buf, block_len)
+        return True
+
+    def set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
+        """Reconfigure DC blocker and smoother coefficients on sample rate change."""
+        res = super().set_sample_rate(sample_rate)
+        if res.is_ok():
+            self._dc_filter.configure(
+                sample_rate=self._sample_rate,
+                cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ,
+            )
+            self._gain.configure(self._sample_rate)
+        return res
+
+    def clear_parameters(self) -> bool:
+        """Reset cached conditioning fields and parameter map back to defaults before hydration."""
+        res = super().clear_parameters()
+        self._dc_block = True
+        self._gain.restore_defaults()
+        self._dc_filter.reset()
+        return res
+
+    def set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Validate and apply trim, dcBlock, phaseInvert, gainSmoothMs, or device label."""
+        if param_name in IoNodeParamKeys.INPUT_GAIN_ALIASES:
+            gain_res = self._gain.set_gain_db(value)
+            numeric = gain_res.get_data()
+            if gain_res.is_err() or numeric is None:
+                return ServiceResult.err(gain_res.get_message(), code=gain_res.get_code(), data=False)
+            for alias in IoNodeParamKeys.INPUT_GAIN_ALIASES:
+                if alias != IoNodeParamKeys.TRIM:
+                    self._parameters.pop(alias, None)
+            return super().set_parameter(IoNodeParamKeys.TRIM, numeric)
+
+        if param_name == IoNodeParamKeys.DC_BLOCK:
+            parsed_b = DspValueValidator.parse_bool(value, IoNodeConstants.MSG_INVALID_BOOL)
+            flag = parsed_b.get_data()
+            if parsed_b.is_err() or flag is None:
+                return ServiceResult.err(parsed_b.get_message(), code=parsed_b.get_code(), data=False)
+            self._dc_block = flag
+            return super().set_parameter(param_name, flag)
+
+        if param_name == IoNodeParamKeys.PHASE_INVERT:
+            parsed_p = DspValueValidator.parse_bool(value, IoNodeConstants.MSG_INVALID_BOOL)
+            inv = parsed_p.get_data()
+            if parsed_p.is_err() or inv is None:
+                return ServiceResult.err(parsed_p.get_message(), code=parsed_p.get_code(), data=False)
+            self._gain.set_invert(inv)
+            return super().set_parameter(param_name, inv)
+
+        if param_name == IoNodeParamKeys.GAIN_SMOOTH_MS:
+            smooth_res = self._gain.set_smooth_ms(value)
+            ms_val = smooth_res.get_data()
+            if smooth_res.is_err() or ms_val is None:
+                return ServiceResult.err(smooth_res.get_message(), code=smooth_res.get_code(), data=False)
+            return super().set_parameter(param_name, ms_val)
+
+        return super().set_parameter(param_name, value)
+
+    def reset(self) -> bool:
+        """Reset DC blocker state and snap gain smoother cleanly to target."""
+        self._dc_filter.reset()
+        self._gain.reset()
+        return True
+
+    def create_audition_clone(self) -> AudioNode:
+        """Create an isolated stateful clone for AuditionShadowPool."""
+        return self._clone_by_construction()
+
+    def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
+        """Scrub NaN/Inf, apply 5 Hz DC blocker, multiply by smoothed signed gain ramp."""
+        n = int(audio_buffer.shape[0])
+        if n <= 0:
+            return audio_buffer
+        self._ensure_scratch_capacity(n)
+        DspUnitConverter.sanitize_into(audio_buffer, self._scratch)
+        if self._dc_block:
+            self._dc_filter.process_into(self._scratch[:n], self._out_buf)
+        else:
+            np.copyto(self._out_buf[:n], self._scratch[:n], casting="unsafe")
+
+        self._gain.process_inplace(self._out_buf, n)
+
+        self._telemetry.set_custom_metric(IoNodeTelemetryKeys.TRIM_DB, self._gain.get_gain_db())
+        self._telemetry.set_custom_metric(IoNodeTelemetryKeys.DC_BLOCK, self._dc_block)
+        self._telemetry.set_custom_metric(IoNodeTelemetryKeys.PHASE_INVERT, self._gain.get_invert())
+        self._telemetry.set_custom_metric(IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self._gain.get_smooth_ms())
+        self._telemetry.set_custom_metric(
+            IoNodeTelemetryKeys.DC_OFFSET_EST,
+            round(self._dc_filter.get_dc_estimate(), 6) if self._dc_block else DspConstants.ZERO,
+        )
+        return self._out_buf[:n]

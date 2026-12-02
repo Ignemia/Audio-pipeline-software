@@ -1,0 +1,87 @@
+"""GATE Constants.."""
+
+
+
+
+class GateConstants:
+    """Bounds, defaults, numerical constants, and validation messages for NoiseGateNode."""
+
+    DEFAULT_NAME: str = "Noise Gate"
+    MIN_THRESH_DB: float = -80.0
+    MAX_THRESH_DB: float = 0.0
+    DEFAULT_THRESH_DB: float = -48.0
+    DEFAULT_CLOSE_THRESH_DB: float = -54.0
+    BASIC_HYSTERESIS_DB: float = 6.0
+    MIN_ATTACK_MS: float = 0.5
+    MAX_ATTACK_MS: float = 50.0
+    DEFAULT_ATTACK_MS: float = 2.0
+    MIN_HOLD_MS: float = 0.0
+    MAX_HOLD_MS: float = 500.0
+    DEFAULT_HOLD_MS: float = 150.0
+    MIN_RELEASE_MS: float = 10.0
+    MAX_RELEASE_MS: float = 1000.0
+    DEFAULT_RELEASE_MS: float = 200.0
+    MIN_FLOOR_DB: float = -96.0
+    MAX_FLOOR_DB: float = 0.0
+    DEFAULT_FLOOR_DB: float = -40.0
+    MUTE_SNAP_DB: float = -96.0
+    RMS_WINDOW_MS: float = 15.0
+    MIN_RMS_WINDOW_MS: float = 2.0
+    MAX_RMS_WINDOW_MS: float = 50.0
+
+    DEFAULT_SIDECHAIN_ENABLED: bool = True
+    SIDECHAIN_HPF_ORDER: int = 4
+    SIDECHAIN_LPF_ORDER: int = 2
+    MIN_SIDECHAIN_HPF_HZ: float = 20.0
+    MAX_SIDECHAIN_HPF_HZ: float = 500.0
+    DEFAULT_SIDECHAIN_HPF_HZ: float = 250.0
+    MIN_SIDECHAIN_LPF_HZ: float = 1500.0
+    MAX_SIDECHAIN_LPF_HZ: float = 20000.0
+    DEFAULT_SIDECHAIN_LPF_HZ: float = 4500.0
+    SIDECHAIN_MIN_BAND_GAP_HZ: float = 200.0
+    SIDECHAIN_NYQ_HPF_CAP: float = 0.45
+    SIDECHAIN_NYQ_LPF_CAP: float = 0.92
+
+    DEFAULT_AUTO_FLOOR_MARGIN: bool = True
+    FLOOR_INIT_DBFS: float = -65.0
+    FLOOR_ACTIVE_SIGNAL_DBFS: float = -95.0
+    FLOOR_STARTUP_PRIME_MS: float = 30.0
+    FLOOR_SUBWIN_MS: float = 200.0
+    FLOOR_SUBWIN_COUNT: int = 12
+    FLOOR_STATIONARY_SPREAD_MAX_DB: float = 9.0
+    FLOOR_STATIONARY_CEILING_DBFS: float = -30.0
+    FLOOR_DOWN_TIME_MS: float = 120.0
+    FLOOR_DOWN_SMOOTH: float = 0.25
+    FLOOR_UP_SMOOTH: float = 0.55
+    FLOOR_VALLEY_SMOOTH: float = 0.40
+    FLOOR_OPEN_MARGIN_DB: float = 6.5
+    FLOOR_CLOSE_MARGIN_DB: float = 2.5
+    FLOOR_MIN_HYST_GAP_DB: float = 3.0
+
+    CAL_MIN_MS: float = 500.0
+    CAL_MAX_MS: float = 5000.0
+    CAL_DEFAULT_MS: float = 1500.0
+    CAL_MAX_BLOCKS: int = 4096
+    CAL_PERCENTILE: float = 95.0
+    CAL_OPEN_OFFSET_DB: float = 6.0
+    CAL_CLOSE_OFFSET_DB: float = 2.0
+
+    POWER_EPSILON: float = 1e-14
+    OPEN_SNAP_GAIN: float = 0.999
+    CLOSE_SNAP_EPSILON: float = 1e-6
+    INITIAL_SCRATCH_CAPACITY: int = 1024
+    MSG_INVALID_THRESH: str = "Gate open threshold must be a finite number in [-80.0, 0.0] dBFS"
+    MSG_INVALID_CLOSE_THRESH: str = (
+        "Gate close threshold must be a finite number in [-80.0, 0.0] dBFS"
+    )
+    MSG_INVALID_ATTACK: str = "Gate attack time must be a finite number in [0.5, 50.0] ms"
+    MSG_INVALID_HOLD: str = "Gate hold time must be a finite number in [0.0, 500.0] ms"
+    MSG_INVALID_RELEASE: str = "Gate release time must be a finite number in [10.0, 1000.0] ms"
+    MSG_INVALID_FLOOR: str = "Gate attenuation floor must be a finite number in [-96.0, 0.0] dB"
+    MSG_INVALID_DETECT_MODE: str = "Gate detectMode must be 'RMS' or 'Peak'"
+    MSG_INVALID_BOOL: str = "Boolean flag expected for Noise Gate parameter"
+    MSG_INVALID_SC_HPF: str = "sidechainHpfHz must be a finite number in [20.0, 500.0] Hz"
+    MSG_INVALID_SC_LPF: str = "sidechainLpfHz must be a finite number in [1500.0, 20000.0] Hz"
+    MSG_INVALID_RMS_WINDOW: str = "rmsWindowMs must be a finite number in [2.0, 50.0] ms"
+    MSG_INVALID_CAL_DURATION: str = "Room calibration duration_ms must be in [500.0, 5000.0] ms"
+    MSG_CAL_STARTED: str = "Noise Gate room calibration started"

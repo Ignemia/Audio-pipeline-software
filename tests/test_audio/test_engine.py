@@ -16,9 +16,10 @@ from src.audio.engine import (
     IManagedAudioStream,
 )
 from src.audio.recorder import DualTrackRecorderService
-from src.dsp.base import ServiceResult, StatusCode
-from src.dsp.graph import AudioGraphService, GraphEdge
-from src.dsp.pipeline import AuditionSelection, AudioPipelineService, PassthroughAudioNode
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_graph import AuditionSelection, AudioPipelineService
+from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer.telemetry import TelemetryCollectorService
 
 

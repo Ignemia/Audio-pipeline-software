@@ -1,0 +1,29 @@
+"""Single implementation of RMS and peak level measurement."""
+
+import numpy as np
+
+from src.dsp_math.unit_converter import DspUnitConverter
+
+
+class LevelMeter:
+    """Block RMS, per-channel RMS, peak, and dBFS measurements."""
+
+    @classmethod
+    def rms(cls, samples: np.ndarray, dtype: type = np.float32) -> float:
+        """Root-mean-square of a 1-D block, accumulated in dtype."""
+        return float(np.sqrt(np.mean(np.square(samples, dtype=dtype))))
+
+    @classmethod
+    def rms_per_channel(cls, samples: np.ndarray, dtype: type = np.float32) -> np.ndarray:
+        """RMS of each column of an (N, C) block."""
+        return np.sqrt(np.mean(np.square(samples, dtype=dtype), axis=0))
+
+    @classmethod
+    def peak(cls, samples: np.ndarray) -> float:
+        """Maximum absolute sample value."""
+        return float(np.max(np.abs(samples)))
+
+    @classmethod
+    def rms_dbfs(cls, samples: np.ndarray, dtype: type = np.float32) -> float:
+        """RMS expressed in dBFS using the shared converter."""
+        return DspUnitConverter.linear_to_db(cls.rms(samples, dtype))

@@ -7,7 +7,7 @@ import wave
 import numpy as np
 
 from src.audio.recorder import DualTrackRecorderService, RecorderStatus, TrackKind
-from src.dsp.pipeline import AuditionSelection
+from src.dsp_graph import AuditionSelection
 
 
 class TestDualTrackRecorderService:

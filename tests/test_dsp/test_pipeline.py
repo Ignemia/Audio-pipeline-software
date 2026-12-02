@@ -2,16 +2,10 @@
 
 import numpy as np
 
-from src.dsp.base import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
-from src.dsp.graph import AudioGraphService, GraphEdge
-from src.dsp.pipeline import (
-    AuditionMode,
-    AuditionSelection,
-    AuditionShadowPool,
-    AudioPipelineService,
-    CrossfadeMixer,
-    PassthroughAudioNode,
-)
+from src.dsp_core import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
+from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_graph import AuditionMode, AuditionSelection, AuditionShadowPool, AudioPipelineService, CrossfadeMixer
+from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer.telemetry import TelemetryCollectorService
 
 

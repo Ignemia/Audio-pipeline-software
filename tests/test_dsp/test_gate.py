@@ -4,14 +4,14 @@ import math
 import time
 import numpy as np
 
-from src.dsp.base import (
+from src.dsp_core import (
     DspBaseConstants,
     NodeConfigMode,
     NodeImplementationStatus,
     StatusCode,
     TelemetryKeys,
 )
-from src.dsp.gate import (
+from src.dsp_nodes.gate import (
     GateConstants,
     GateDetectMode,
     GateLevelDetector,
@@ -22,7 +22,7 @@ from src.dsp.gate import (
     NoiseGateNode,
     NoiseGateStateMachine,
 )
-from src.dsp.primitives import DspUnitConverter
+from src.dsp_math import DspUnitConverter
 
 
 class TestGateSignalFactory:
@@ -461,13 +461,13 @@ class TestNoiseGateM111Upgrades:
         assert node.get_gate_state() in (GateState.OPEN, GateState.HOLD)
 
     def test_one_click_room_calibration_sets_p95_thresholds(self) -> None:
-        """start_room_calibration collects P95 non-blockingly and sets open/close thresholds."""
+        """start_calibration collects P95 non-blockingly and sets open/close thresholds."""
         node = NoiseGateNode()
-        assert node.start_room_calibration(100.0).get_code() == StatusCode.INVALID_PARAMETER
-        assert node.start_room_calibration(True).get_code() == StatusCode.INVALID_PARAMETER  # type: ignore[arg-type]
-        assert node.start_room_calibration(9999.0).get_code() == StatusCode.INVALID_PARAMETER
+        assert node.start_calibration(100.0).get_code() == StatusCode.INVALID_PARAMETER
+        assert node.start_calibration(True).get_code() == StatusCode.INVALID_PARAMETER  # type: ignore[arg-type]
+        assert node.start_calibration(9999.0).get_code() == StatusCode.INVALID_PARAMETER
 
-        res = node.start_room_calibration(600.0)
+        res = node.start_calibration(600.0)
         assert res.is_ok()
         noise = TestGateSignalFactory.sine_rms_dbfs(-49.0, 500.0, int(48000 * 0.8))
         for idx in range(0, len(noise) - 128, 128):
@@ -475,9 +475,10 @@ class TestNoiseGateM111Upgrades:
 
         cm = node.get_telemetry().to_dict()[TelemetryKeys.CUSTOM_METRICS]
         assert cm[GateTelemetryKeys.IS_CALIBRATING] is False  # type: ignore[index]
-        cal = node.consume_pending_calibration()
+        cal = node.consume_calibration_result()
         assert cal is not None
-        open_cal, close_cal = cal
+        open_cal = cal.get_params()[GateParamKeys.THRESH]
+        close_cal = cal.get_params()[GateParamKeys.CLOSE_THRESH]
         assert -47.0 <= open_cal <= -39.0
         assert close_cal < open_cal
         assert abs(float(node.get_all_parameters()[GateParamKeys.THRESH]) - open_cal) < 1e-6

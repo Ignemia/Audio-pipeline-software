@@ -10,15 +10,16 @@ from src.audio.loopback import (
     LoopbackReferenceService,
     WasapiLoopbackStream,
 )
-from src.dsp.base import (
+from src.dsp_core import (
     AudioNode,
     IReferenceAwareNode,
     NodeImplementationStatus,
     ServiceResult,
 )
-from src.dsp.graph import AudioGraphService, GraphEdge
-from src.dsp.io_nodes import MicInputNode, VirtualOutputNode
-from src.dsp.pipeline import AuditionSelection, AudioPipelineService
+from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.virtual_output import VirtualOutputNode
+from src.dsp_graph import AuditionSelection, AudioPipelineService
 
 
 class MockLoopbackStream(ILoopbackStream):

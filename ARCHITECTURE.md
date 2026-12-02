@@ -265,7 +265,29 @@ ResonantAudio includes a built-in **MCP Server** allowing external AI assistants
 
 ---
 
-## 10. Directory Structure
+## 10. DSP Library Set & Dependency Rules
+
+The DSP code is organised as a layered set of libraries so every formula and contract has exactly one home and the whole set can later be ported as units (see [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md) section 6; no Rust is implemented).
+
+| Library | Responsibility | May import |
+| :--- | :--- | :--- |
+| `src/dsp_core` | Contracts (`AudioNode`, `ServiceResult`, `StatusCode`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
+| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer` | `dsp_core` |
+| `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter` (`ILevelStage`) | `dsp_core`, `dsp_math` |
+| `src/dsp_nodes` | Node implementations and `DefaultNodeCatalog` (the single node list) | `dsp_core`, `dsp_math`, `dsp_output_controls` |
+| `src/dsp_graph` | DAG compilation and pipeline execution with audition | `dsp_core`, `dsp_math` |
+| `src/dsp_cli` | Offline runner: `py src/dsp_nodes/<node>/__init__.py -i in.wav -o out.wav -p settings.json [-r ref.wav]` | `dsp_core`, `dsp_math`, `dsp_nodes` |
+| host (`src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py`) | HTTP API, device I/O, settings, telemetry, composition root | any library, but never concrete node classes |
+
+**Rules enforced by tests** (`tests/architecture/`): the import table above, no node package importing another node package (only `io_common` is shared by `mic_input` and `virtual_output`), one class per file except an explicit allow-list of small bundles, unchanged public names of the `aec` and `gate` packages. Host code reaches nodes only through `NodeRegistry` and capability interfaces (`LoopbackTargetResolver` decides loopback capture; `ICalibratable` powers `/api/nodes/gate/calibrate`).
+
+**Adding a node**: add one `CatalogEntry` in `src/dsp_nodes/default_node_catalog.py` (id from `NodeIds`, metadata, `*ParamKeys` class), create `src/dsp_nodes/<node>/` with `__init__.py` (re-exports plus the guarded CLI entry), add golden-vector cases, a smoke test and unit tests; no other file needs editing.
+
+**Testing layers**: unit tests per class, golden vectors (`tests/golden`, regenerate only on intentional behaviour change with `python -m tests.golden.golden_vectors --record`), per-library smoke tests (`pytest -m smoke`), integration smokes (`pytest -m integration`), architecture guards, HTTP API tests, and a GUI contract test (`tests/test_api/test_gui_contract.py`) asserting every `/api/...` path used by `design/mockup/` is served by the backend.
+
+---
+
+## 11. Directory Structure
 
 ```
 resonant-audio/
@@ -294,12 +316,23 @@ resonant-audio/
 │   │   ├── overarching_plan.html
 │   │   ├── phase1_implemented.html
 │   │   ├── phase2_plan.html
-│   │   ├── phase3_plan.html      # Phase 3 Architecture Plan (9-000 & M09 Done; M11 Gate Next)
+│   │   ├── phase3_plan.html      # Phase 3 Architecture Plan (9-000, M09, M11, M11.1 Done)
+│   │   ├── dsp_library_set_plan.html # Library-set refactor plan (S0-S4 implemented; Rust stages out of scope)
+│   │   ├── s3_dsp_core_plan.html     # S3: dsp_core, capabilities, NodeRegistry, architecture guard
+│   │   ├── s4_library_split_plan.html # S4: output controls, dsp_graph, module splits, cleanups
 │   │   ├── m09_io_and_aec_plan.html # M09 Deep Plan (Primitives, I/O Conditioning, Loopback & AEC)
 │   │   ├── settings_storage_plan.html
 │   │   └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
 │   └── reviews/                # Tabula-rasa code review handoff briefings & engineering rationale
 │       └── m09_io_and_aec_review_notes.md
+├── .github/workflows/tests.yml # CI: ruff, smoke tests, full suite with coverage (Python 3.12)
+├── tests/                      # unit, golden vectors, smoke, integration, architecture, API tests
+│   ├── golden/                 # Deterministic golden-vector baseline (npz) and recorder
+│   ├── smoke/                  # Per-library smoke tests on tests/samples/real_vocal_raw_48k.wav
+│   ├── integration/            # Pipeline, CLI-chain equivalence, app-settings acceptance
+│   ├── architecture/           # Dependency rules, one-class-per-file layout guards
+│   ├── support/                # Shared helpers (sample audio loader)
+│   └── test_*/                 # Per-library unit tests (dsp_core, dsp_math, dsp_output_controls, dsp_graph, dsp_cli, ...)
 ├── installer/                  # Bundled virtual audio cable & packaging
 │   ├── setup_virtual_cable.py
 │   └── build_package.py
@@ -318,28 +351,28 @@ resonant-audio/
     │   ├── ring_buffer.py      # SPSC ring buffer implementation
     │   ├── recorder.py         # Dual-track (Raw + Selected Monitor) lock-free WAV recorder
     │   └── devices.py          # Device enumeration and virtual cable detection
-    ├── dsp/
-    │   ├── graph.py            # DAG audio graph & topological sort controller
-    │   ├── pipeline.py         # Sequential & audition sub-graph evaluator
-    │   ├── base.py             # AudioNode, IReferenceAwareNode & ServiceResult base contracts
-    │   ├── primitives.py       # Shared zero-alloc smoother, 5 Hz DC blocker, STFT, SOS, validators
-    │   ├── node_factory.py     # Multi-instance & custom node spawner
-    │   ├── resampler.py        # Input format & sample rate adapter
-    │   ├── io_nodes.py         # Mic Input (trim/DC block/phase) & Virtual Output (outputCap/clip)
-    │   ├── aec.py              # Optional PBFDAF Speaker AEC, GCC-PHAT delay, DTD & Room Dereverb
-    │   ├── anc_input.py        # Secondary ambient reference mic input
-    │   ├── anc_filter.py       # 2-in / 1-out adaptive acoustic subtraction filter
-    │   ├── gate.py             # Basic & Advanced Noise Gate
-    │   ├── denoise_fifo.py     # Fixed-frame FIFO hop adapter
-    │   ├── noise_profiler.py   # Speech/silence VAD & room noise sampler
-    │   ├── denoise_rnnoise.py  # Lightweight RNNoise engine
-    │   ├── denoise_deepfilter.py # Full-band DeepFilterNet engine
-    │   ├── denoise.py          # Unified AI Denoiser node
-    │   ├── limiter.py          # Peak Limiter
-    │   ├── compressor.py       # Basic & Advanced Compressor & Vocal Leveler
-    │   ├── highpass.py         # Butterworth High-Pass Biquad filter
-    │   ├── eq.py               # 7/10/15/Custom Band Graphic EQ (Biquad filters)
-    │   └── custom_node.py      # Programmable user script node wrapper
+    ├── dsp_core/               # Contracts: StatusCode, ServiceResult, AudioNode, NodeTelemetry, capability interfaces,
+    │   │                       #   NodeRegistry, NodeIds, NodeMeta (no dependencies)
+    │   └── (one class per file: audio_node.py, service_result.py, node_registry.py, calibratable.py, ...)
+    ├── dsp_math/               # Single source of DSP math: constants, unit conversion, LevelMeter, one-pole blend,
+    │   │                       #   ParameterSmoother, DC blocker, SOS cascade + Butterworth design, FFT/STFT, resampler,
+    │   │                       #   delay line, hop framer, SubWindowMinimum, ScratchBuffer (depends on dsp_core)
+    │   └── (one class per file)
+    ├── dsp_output_controls/    # Level stages: GainStage, CeilingCap, HeadroomMeter behind ILevelStage
+    ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI)
+    │   ├── aec/                # constants, keys, modes, presets, bulk_delay_estimator, double_talk_detector,
+    │   │                       #   pbfdaf_echo_canceller, stationary_psd_tracker, closed_loop_howl_suppressor,
+    │   │                       #   spectral_post_filter, node (EchoCancellationNode)
+    │   ├── gate/               # constants, keys, modes, presets, gate_sidechain_filter, ambient_noise_floor_tracker,
+    │   │                       #   gate_level_detector, noise_gate_state_machine, node (NoiseGateNode)
+    │   ├── mic_input/          # MicInputNode
+    │   ├── virtual_output/     # VirtualOutputNode
+    │   ├── io_common/          # Constants/keys/presets shared by the two I/O nodes
+    │   ├── passthrough/        # PassthroughAudioNode stub used for unimplemented filters
+    │   ├── class_node_factory.py, default_node_catalog.py   # the single list of nodes (NodeRegistry entries)
+    │   └── (planned: highpass/, compressor/, limiter/, eq/, denoise/, anc_input/, anc_filter/, custom_node/)
+    ├── dsp_graph/              # AudioGraphService (DAG, Kahn sort), AudioPipelineService (audition, crossfade) - one class per file
+    ├── dsp_cli/                # Offline per-node runner (arguments, settings loader, WAV I/O, block renderer, report writer)
     ├── hardware/
     │   └── profiler.py         # Hardware tier detection & AI engine policy service
     ├── scripting/
@@ -359,13 +392,13 @@ resonant-audio/
 
 ---
 
-## 11. Cross-Reference Documentation
+## 12. Cross-Reference Documentation
 
 - For interactive UI components, geometric pin sockets, adaptive docking, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 - For mathematical formulations, transfer functions, and algorithms: see [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md).
 - For development milestones and implementation checklists: see [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md).
 - For known hardware defects & deferred improvements: see [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
 - For the M09 + stabilization review handoff notes: see [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md).
-- For the production Rust rewrite blueprint: see [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md).
+- For the Rust migration blueprint (documentation only, nothing implemented): see [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md).
 - For agent pair-programming rules: see [`AGENTS.md`](./AGENTS.md).
 

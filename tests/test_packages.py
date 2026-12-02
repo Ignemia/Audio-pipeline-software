@@ -5,7 +5,7 @@ from src import AppMetadata, PackageInfoBase, PackageStatus
 from src.api import ApiPackageInfo
 from src.audio import AudioPackageInfo
 from src.config import ConfigPackageInfo
-from src.dsp import DspPackageInfo
+from src.dsp_graph import DspPackageInfo
 from src.hardware import HardwarePackageInfo
 from src.mcp import McpPackageInfo
 from src.scripting import ScriptingPackageInfo
@@ -59,7 +59,7 @@ class TestPackageDescriptors(unittest.TestCase):
         descriptors: list[tuple[PackageInfoBase, str]] = [
             (ApiPackageInfo(), "src.api"),
             (AudioPackageInfo(), "src.audio"),
-            (DspPackageInfo(), "src.dsp"),
+            (DspPackageInfo(), "src.dsp_graph"),
             (VisualizerPackageInfo(), "src.visualizer"),
             (HardwarePackageInfo(), "src.hardware"),
             (ScriptingPackageInfo(), "src.scripting"),

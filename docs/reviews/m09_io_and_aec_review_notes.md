@@ -19,10 +19,10 @@
   git diff 60251a6 -- main.py src/ design/ tests/
   ```
 - **New Source & Test Modules (`??` Untracked)**:
-  - `src/dsp/primitives.py` — Shared zero-alloc DSP utilities, `ParameterSmoother`, `DcBlockerFilter`, `CircularDelayLine`, `StftFrameProcessor`, `BiquadSosCascade`, `AudioHopFramer`.
-  - `src/dsp/io_nodes.py` — `MicInputNode` (`input`) and `VirtualOutputNode` (`output`).
+  - `src/dsp_math/` — Shared zero-alloc DSP utilities, `ParameterSmoother`, `DcBlockerFilter`, `CircularDelayLine`, `StftFrameProcessor`, `BiquadSosCascade`, `AudioHopFramer`.
+  - `src/dsp_nodes/{mic_input,virtual_output}/node.py` — `MicInputNode` (`input`) and `VirtualOutputNode` (`output`).
   - `src/audio/loopback.py` — Pure-`ctypes` Windows Core Audio (`IAudioClient` / `IAudioCaptureClient`) WASAPI loopback capture & SPSC reference transport.
-  - `src/dsp/aec.py` — `EchoCancellationNode` (`aec`) combining GCC-PHAT delay estimator, Double-Talk Detector, Dual-Filter PBFDAF linear echo canceller, and shared-STFT Wiener RES + Room Dereverb post-filter.
+  - `src/dsp_nodes/aec/node.py` — `EchoCancellationNode` (`aec`) combining GCC-PHAT delay estimator, Double-Talk Detector, Dual-Filter PBFDAF linear echo canceller, and shared-STFT Wiener RES + Room Dereverb post-filter.
   - `tests/test_dsp/test_primitives.py`, `tests/test_dsp/test_io_nodes.py`, `tests/test_audio/test_loopback.py`, `tests/test_dsp/test_aec.py`, `tests/test_api/test_m09_io_and_aec_api.py`.
 
 ---
@@ -49,13 +49,13 @@ Milestone 09 delivers three tightly coupled capabilities inside the **Phase 3 `-
 
 | Order | File | Responsibility / Role in This Diff |
 | :--- | :--- | :--- |
-| 1 | `src/dsp/base.py` | Adds `IReferenceAwareNode`, `AudioNode.apply_parameter_batch()` (`_batch_depth` single version bump), and in-place `AudioNode.sync_from()` (no longer calls `clear_parameters()`). |
-| 2 | `src/dsp/primitives.py` | Reusable zero-alloc DSP kernels: `DspUnitConverter`, `DspValueValidator`, `ParameterSmoother`, `CircularDelayLine`, `DcBlockerFilter` (`f64`), `StftFrameProcessor` (512/128 COLA), `BiquadSosCascade`, and `AudioHopFramer`. |
-| 3 | `src/dsp/io_nodes.py` | Concrete `MicInputNode` (`input`) and `VirtualOutputNode` (`output`) with clip/cap/DC telemetry and shadow-safe cloning. |
+| 1 | `src/dsp_core/` | Adds `IReferenceAwareNode`, `AudioNode.apply_parameter_batch()` (`_batch_depth` single version bump), and in-place `AudioNode.sync_from()` (no longer calls `clear_parameters()`). |
+| 2 | `src/dsp_math/` | Reusable zero-alloc DSP kernels: `DspUnitConverter`, `DspValueValidator`, `ParameterSmoother`, `CircularDelayLine`, `DcBlockerFilter` (`f64`), `StftFrameProcessor` (512/128 COLA), `BiquadSosCascade`, and `AudioHopFramer`. |
+| 3 | `src/dsp_nodes/{mic_input,virtual_output}/node.py` | Concrete `MicInputNode` (`input`) and `VirtualOutputNode` (`output`) with clip/cap/DC telemetry and shadow-safe cloning. |
 | 4 | `src/audio/ring_buffer.py` | Adds `SpscRingBuffer.skip(count)` for consumer-side drift trimming without breaking single-writer SPSC invariants. |
 | 5 | `src/audio/loopback.py` | Pure-`ctypes` COM WASAPI loopback device enumeration + capture + ITU 6ch/8ch mono downmix + `LoopbackReferenceService`. |
-| 6 | `src/dsp/aec.py` | `BulkDelayEstimator` (GCC-PHAT), `DoubleTalkDetector`, dual-filter `PbfdafEchoCanceller` with orthogonal energy guard, `SpectralPostFilterService`, and `EchoCancellationNode`. |
-| 7 | `src/dsp/pipeline.py` & `src/audio/engine.py` | Single-pop far-end reference read in `AudioEngineService._dsp_worker_loop()` injected once into Master and `AuditionShadowPool` nodes; loopback target lifecycle management. |
+| 6 | `src/dsp_nodes/aec/node.py` | `BulkDelayEstimator` (GCC-PHAT), `DoubleTalkDetector`, dual-filter `PbfdafEchoCanceller` with orthogonal energy guard, `SpectralPostFilterService`, and `EchoCancellationNode`. |
+| 7 | `src/dsp_graph/audio_pipeline_service.py` & `src/audio/engine.py` | Single-pop far-end reference read in `AudioEngineService._dsp_worker_loop()` injected once into Master and `AuditionShadowPool` nodes; loopback target lifecycle management. |
 | 8 | `src/audio/recorder.py` | Records optional `aec_avg_erle_db` and `loopback_device_name` metadata cleanly into A/B `RecordingManifest`. |
 | 9 | `main.py` & `src/config/schema.py` & `src/config/state_store.py` | Registers `MicInputNode`, `VirtualOutputNode`, and optional `EchoCancellationNode` in `DefaultPipelineCatalog`, ensures legacy `settings.json` stays valid, and uses `sync_from()`/batching during hydration. |
 | 10 | `src/api/routes.py`, `src/api/controllers.py`, `src/api/server.py` | Adds `playback_outputs` on `/api/devices`, `POST /api/audio/loopback`, optional `aec` `--test-env` unlock, atomic `apply_parameter_batch()` in `PUT /api/nodes/<id>`, `_sync_aec_loopback()` gated by `is_loopback_required()`, and HTTP `begin_session()` ordering fix. |
@@ -68,7 +68,7 @@ Milestone 09 delivers three tightly coupled capabilities inside the **Phase 3 `-
 
 If you read the code *tabula rasa*, several invariants and guards will look unusually defensive. Every one of them was introduced to fix a real audio artifact or concurrency bug observed on real hardware (`44.1 kHz` / `96 kHz` Windows devices, 7.1 virtual surround headsets, and open desktop speakers).
 
-### Decision 1 — `AudioHopFramer` Primed with `hop_size` Zeros (`src/dsp/primitives.py`, `src/dsp/aec.py`)
+### Decision 1 — `AudioHopFramer` Primed with `hop_size` Zeros (`src/dsp_math/`, `src/dsp_nodes/aec/node.py`)
 - **Why it exists**: PBFDAF uses `PBFDAF_BLOCK_SIZE = 128` (`N_FFT = 256`), and the shared STFT uses `DEFAULT_STFT_HOP = 128` (`N_FFT = 512`). On `44.1 kHz` Windows microphones resampled to `48 kHz`, audio callbacks arrive with alternating **`139` and `140` samples** (not multiples of `128`). Similarly, `BufferSizePreset` supports `64`-sample callbacks.
 - **Why naive chunking failed**: Leaving trailing modulo samples (`n % 128`) bypassed or raw-copied caused massive sample jumps (`23.7×` jump ratio) every `~3 ms`, which sounded like crackly static whenever AEC or Dereverb was enabled.
 - **What `AudioHopFramer` does**:
@@ -76,7 +76,7 @@ If you read the code *tabula rasa*, several invariants and guards will look unus
   - For any other block size (`64`, `139`, `140`, `256`), it pairs mic + aligned reference into `AudioHopFramer`, pops exact `128`-sample hops through `_run_128_hop_pipeline()`, pushes processed hops to `_out_fifo`, and pops exactly `n` continuous samples out.
   - **Why `reset()` primes `_out_w = self._hop_size` (`128` zeros)**: Ensures `_out_fifo` always has at least `n` samples ready after the first callback even when `n < 128` or `139`/`140` alternates against `128`, trading a constant 1-hop (`2.67 ms`) structural delay for 100% glitch-free continuity (`jump_ratio = 0.775×`).
 
-### Decision 2 — Dual-Filter Shadow/Foreground `PbfdafEchoCanceller` + Orthogonal Energy Guard (`src/dsp/aec.py`)
+### Decision 2 — Dual-Filter Shadow/Foreground `PbfdafEchoCanceller` + Orthogonal Energy Guard (`src/dsp_nodes/aec/node.py`)
 - **Why it exists**: Single-filter PBFDAF failed catastrophically in two scenarios:
   1. Unconverged / mis-delayed speaker echo during cold start or loud-speaker double-talk added anti-correlated errors onto near-end voice, blowing up RMS (`5.50×` noise blowup) — the literal *"angry lava"* distortion the user hit.
   2. Tight single-filter divergence resets wiped weights prematurely on natural speech pauses.
@@ -89,18 +89,18 @@ If you read the code *tabula rasa*, several invariants and guards will look unus
   - **Hard Per-Frame Orthogonal Projection Guard (`_process_128_frame`, lines 671–687)**:
     Before emitting `err_out` and `echo_out`, if `e_err_fg > e_mic`, the node projects `mic_128` onto `echo_fg` with $\beta = \operatorname{clamp}(\frac{\langle \text{mic}, \hat{e} \rangle}{\|\hat{e}\|^2 + \epsilon}, 0, 1)$ and outputs $\text{mic} - \beta \hat{e}$. By Pythagorean orthogonality, **$E_{\text{out}} \le E_{\text{mic}}$ holds mathematically on every single 128-sample frame**, even if speakers blast loud audio directly into live browser self-monitoring.
 
-### Decision 3 — `DoubleTalkDetector`: 256 ms Geigel Tail + Stage-2 `erle_db >= 4.0` Gate (`src/dsp/aec.py`)
+### Decision 3 — `DoubleTalkDetector`: 256 ms Geigel Tail + Stage-2 `erle_db >= 4.0` Gate (`src/dsp_nodes/aec/node.py`)
 - **Why Stage 1 uses a 96-block ring (`DTD_TAIL_BLOCKS = 96`)**: `96 × 128` samples `@ 48 kHz` equals **`256 ms`**, covering the entire acoustic delay + RIR tail. Checking instantaneous block energy ratio `e_mic / e_ref` alone fails whenever speaker audio lags by `50–150 ms` across a room.
 - **Why Stage 2 (`inst_corr` + excess ratio) is gated by `erle_db >= 4.0`**: When testing cold-start echo convergence without near-end voice, `_echo_est` initially is weak/uncorrelated (`erle_db ≈ 0`). When Stage 2 ran un-gated from frame 0, it triggered ~392 false double-talk freezes and stalled convergence. Keeping Stage 2 gated at `erle_db >= 4.0` relies safely on the dual-filter + orthogonal guard during initial convergence, then engages Stage 2 protection cleanly once the foreground filter is locked onto the speaker echo path.
 
-### Decision 4 — `SpectralPostFilterService`: 3-Bin + Temporal PSD Smoothing & `DEREVERB_OVER_SUB = 0.65` (`src/dsp/aec.py`)
+### Decision 4 — `SpectralPostFilterService`: 3-Bin + Temporal PSD Smoothing & `DEREVERB_OVER_SUB = 0.65` (`src/dsp_nodes/aec/node.py`)
 - **Why it looks conservative**: Computing raw per-bin Wiener gains directly from single-frame DFT magnitudes produced tonal "musical noise" grain (*"possessed sand"*) when Dereverb or RES was active, and high dereverb over-subtraction hollowed out close-mic vocals.
 - **As-built design**:
   - Single shared `512/128` $\sqrt{\text{Hann}}$ STFT (`_err_stft`) serves both RES and RT60 Dereverb (`zero` extra transform latency).
   - Instantaneous PSDs are 3-bin smoothed (`[0.2, 0.6, 0.2]`) and EMA-smoothed temporally (`POST_PSD_SMOOTH = 0.72`).
   - Dereverb uses delayed late-reverb tail estimation with `DEREVERB_OVER_SUB = 0.65` and a strength-scaled gain floor `max(gain_floor, 1.0 - 0.75 * strength_scale)` followed by asymmetric attack/release smoothing (`POST_GAIN_ATTACK = 0.78`, `POST_GAIN_RELEASE = 0.50`).
 
-### Decision 5 — `AudioNode.apply_parameter_batch()`, In-Place `sync_from()`, and Basic Mode Macro Priority (`src/dsp/base.py`, `src/dsp/aec.py`, `src/api/controllers.py`)
+### Decision 5 — `AudioNode.apply_parameter_batch()`, In-Place `sync_from()`, and Basic Mode Macro Priority (`src/dsp_core/`, `src/dsp_nodes/aec/node.py`, `src/api/controllers.py`)
 - **Why `sync_from()` stopped calling `clear_parameters()`**: Previously, `AudioNode.sync_from()` cleared parameters and reset internal filter objects (`DcBlockerFilter`, `ParameterSmoother`), causing audible clicks and DC bias resets whenever the user solo-auditioned or tweaked a slider live. Now `sync_from()` pops only obsolete keys and delegates to `apply_parameter_batch(..., enabled=..., mode=...)`, updating targets in place while keeping `DcBlockerFilter` IIR `zi` state and `ParameterSmoother._current` intact (`immediate=False` during live sync; immediate only on `create_audition_clone` / constructor init).
 - **Why `_batch_depth` exists**: `AuditionShadowPool` synchronizes clones lazily in `O(1)` when `source.get_param_version() != clone.get_param_version()`. Without `_batch_depth`, applying 10 parameters in a single `PUT /api/nodes/<id>` bumped version 10 times mid-update, allowing the audio worker thread to observe half-updated parameter states (e.g., `mode: basic` before `aecStrength: 0`). `_batch_depth` guarantees **one** atomic `_param_version` increment at the end of `apply_parameter_batch()`.
 - **Why `apply_basic_macros()` leaves `self._parameters["stepSize"] = 0.10` when `aecStrength = 0%`**:
@@ -113,7 +113,7 @@ If you read the code *tabula rasa*, several invariants and guards will look unus
 - **Why ITU 6ch/8ch weights (`ITU_DOWNMIX_6CH` / `ITU_DOWNMIX_8CH`)**: Windows virtual-surround headset endpoints (e.g., Razer/SteelSeries/DTS/Windows Sonic 7.1 devices) expose 6 or 8 channels where stereo playback populates only FL/FR (`ch 0, 1`) while surround channels are `0.0`. Uniform `mean(axis=1)` (`1/8`) attenuated speaker reference by **`-12 dB`** (`-18 dB` power), starving GCC-PHAT and PBFDAF. Explicit ITU weights `(0.5, 0.5, 0.35, 0.0, 0.25, 0.25, ...)` preserve stereo unity level cleanly.
 - **Why drift trimming (`skip()`) moved from `_capture_loop()` to `read_aligned_block()`**: Initially `_capture_loop()` (the producer thread) called `self._ring.skip(excess)` when loopback queued past `MAX_FILL_BLOCKS = 6`. In a lock-free SPSC ring buffer (`SpscRingBuffer`), **`_read_pos` may ONLY be written by the consumer thread**, otherwise producer and consumer race and corrupt sample framing! Moving `skip(avail - target_queued)` strictly inside `read_aligned_block()` restores strict SPSC single-writer safety.
 
-### Decision 7 — Single-Pop Far-End Reference Broadcast (`src/audio/engine.py`, `src/dsp/pipeline.py`)
+### Decision 7 — Single-Pop Far-End Reference Broadcast (`src/audio/engine.py`, `src/dsp_graph/audio_pipeline_service.py`)
 - **Why**: Both Master DAG (`VirtualOutput`) and `AuditionShadowPool` (`Solo` / `Multi` Monitor / Track B A/B Recording) need the exact same speaker reference block simultaneously. Popping `LoopbackReferenceService.read_aligned_block()` **once per block** in `AudioEngineService._dsp_worker_loop()` and broadcasting that immutable slice via `AudioPipelineService._inject_reference()` prevents double-consuming the loopback ring (which previously ran both pipelines at `2×` speed / phase-torn echo cancellation whenever headphones monitor or A/B recording was active).
 
 ### Decision 8 — `HttpControlServerService` `begin_session()` Before Headers (`src/api/server.py`)
@@ -149,7 +149,7 @@ If you read the code *tabula rasa*, several invariants and guards will look unus
 
 - **`KD-001` (Logged in [`KNOWN_DEFECTS.md`](../../KNOWN_DEFECTS.md))**:
   `Mic Input -> Echo Cancellation` works decently across normal gains (`trim <= -8 dB`), **but pushing `Mic Input` trim above `-8 dB`** makes an acoustic/monitor feedback tail audible even from idle ambient room noise alone. Accepted as deferred room for improvement (workaround: keep trim `<= -8 dB` on open speakers or use headphones).
-- **Next Milestone**: **Milestone 11 (`5-State Noise Gate` — `src/dsp/gate.py`)** has been prioritized ahead of `M10` (`High-Pass Filter`) per user direction, both to deliver gating next and to silence idle ambient floor feeding into AEC (`KD-001`).
+- **Next Milestone**: **Milestone 11 (`5-State Noise Gate` — `src/dsp_nodes/gate/node.py`)** has been prioritized ahead of `M10` (`High-Pass Filter`) per user direction, both to deliver gating next and to silence idle ambient floor feeding into AEC (`KD-001`).
 
 ---
 
@@ -177,7 +177,7 @@ Please scrutinize the uncommitted code directly against these critical invariant
 
 1. **Real-Time & Allocation Audit (`_process_core` / `_dsp_worker_loop`)**:
    - Confirm no locks, disk/network calls, or unbounded per-block allocations sneak into `MicInputNode._process_core()`, `VirtualOutputNode._process_core()`, `EchoCancellationNode._process_core()`, `PbfdafEchoCanceller._process_128_frame()`, `SpectralPostFilterService._process_128_hop()`, or `AudioHopFramer`.
-   - Note any NumPy temporary allocations (`np.fft.rfft`, sliced arithmetic) in `src/dsp/aec.py` that are bounded/acceptable for the Python POC vs. worth noting for future C/Rust porting or minor pre-allocation polish.
+   - Note any NumPy temporary allocations (`np.fft.rfft`, sliced arithmetic) in `src/dsp_nodes/aec/node.py` that are bounded/acceptable for the Python POC vs. worth noting for future C/Rust porting or minor pre-allocation polish.
 2. **Thread Safety & SPSC / COM Lifecycle**:
    - Verify `LoopbackReferenceService` only mutates `_read_pos` (`skip`, `read_into`) on the audio engine consumer thread (`read_aligned_block`) and `_write_pos` on `_capture_loop`, and cleanly closes COM pointers & joins thread on `stop()`.
    - Verify `HttpControlServerService._stream_browser_monitor_pcm()` cannot interleave superseded sessions on rapid reconnects.

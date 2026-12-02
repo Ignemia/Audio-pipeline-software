@@ -458,7 +458,7 @@
                 "id": "fmt_adapter",
                 "name": "AudioFormatAdapter",
                 "stereotype": "service",
-                "module": "src/dsp/resampler.py",
+                "module": "src/dsp_math/streaming_resampler.py",
                 "srp": "Converts hardware int16/int24/stereo frames into sanitized mono float32 [-1.0, +1.0].",
                 "rustEquivalent": "struct SampleFormatConverter",
                 "x": 440, "y": 60,
@@ -473,7 +473,7 @@
                 "id": "resampler",
                 "name": "StreamingResampler",
                 "stereotype": "service",
-                "module": "src/dsp/resampler.py",
+                "module": "src/dsp_math/streaming_resampler.py",
                 "srp": "Stateful rational polyphase FIR resampler converting 16 kHz / 44.1 kHz seamlessly to 48 kHz.",
                 "rustEquivalent": "rubato::FftFixedIn / PolyphaseResampler",
                 "x": 810, "y": 140,
@@ -497,7 +497,7 @@
                 "id": "sample_enum",
                 "name": "InputSampleType & Constants",
                 "stereotype": "enum",
-                "module": "src/dsp/resampler.py",
+                "module": "src/dsp_math/streaming_resampler.py",
                 "srp": "Defines FLOAT32, INT16, INT24 plus normalization divisors (32768.0, 8388608.0) and Kaiser beta.",
                 "rustEquivalent": "enum SampleFormat",
                 "x": 440, "y": 340,
@@ -1129,7 +1129,7 @@
         <div class="airy-stack">
           <div class="airy-grid-2">
             <div class="airy-card accent-indigo">
-              <h3>DAG Engine (<code>src/dsp/graph.py</code>)</h3>
+              <h3>DAG Engine (<code>src/dsp_graph/</code>)</h3>
               <ul class="airy-list">
                 <li><strong>Cycle Guard:</strong> Rejects self-loops and feedback loops before touching the active plan.</li>
                 <li><strong>Atomic Snapshot Swap:</strong> Publishes frozen <code>CompiledExecutionPlan</code> so DSP never acquires a lock.</li>
@@ -1169,7 +1169,7 @@
                 "id": "edge_dto",
                 "name": "GraphEdge",
                 "stereotype": "dto",
-                "module": "src/dsp/graph.py",
+                "module": "src/dsp_graph/",
                 "srp": "Immutable directed connection carrying source_id, target_id, and InputPortRole (MAIN / ANC_REF).",
                 "rustEquivalent": "struct GraphEdge",
                 "x": 30, "y": 50,
@@ -1188,7 +1188,7 @@
                 "id": "graph_svc",
                 "name": "AudioGraphService",
                 "stereotype": "service",
-                "module": "src/dsp/graph.py",
+                "module": "src/dsp_graph/",
                 "srp": "Manages node registry, rejects cycles via Kahn's sort, prunes orphan branches, and publishes frozen plans.",
                 "rustEquivalent": "petgraph::DiGraph + CompiledPlan",
                 "x": 30, "y": 290,
@@ -1210,7 +1210,7 @@
                 "id": "compiled_plan",
                 "name": "CompiledExecutionPlan",
                 "stereotype": "dto",
-                "module": "src/dsp/graph.py",
+                "module": "src/dsp_graph/",
                 "srp": "Immutable lock-free execution snapshot containing topological node order and fan-in edge map.",
                 "rustEquivalent": "Arc<CompiledExecutionPlan>",
                 "x": 420, "y": 60,
@@ -1230,7 +1230,7 @@
                 "id": "pipeline_svc",
                 "name": "AudioPipelineService",
                 "stereotype": "service",
-                "module": "src/dsp/pipeline.py",
+                "module": "src/dsp_graph/audio_pipeline_service.py",
                 "srp": "Evaluates Master Virtual Cable chain + dynamic Audition monitor path with 5 ms crossfade transitions.",
                 "rustEquivalent": "struct AudioPipeline",
                 "x": 420, "y": 310,
@@ -1251,7 +1251,7 @@
                 "id": "xfade",
                 "name": "CrossfadeMixer",
                 "stereotype": "service",
-                "module": "src/dsp/pipeline.py",
+                "module": "src/dsp_graph/audio_pipeline_service.py",
                 "srp": "Pre-allocated 5 ms (240-sample @ 48 kHz) raised-cosine blender spanning arbitrary block boundaries.",
                 "rustEquivalent": "struct CosineCrossfader",
                 "x": 820, "y": 140,
@@ -1271,7 +1271,7 @@
                 "id": "aud_sel",
                 "name": "AuditionSelection & Mode",
                 "stereotype": "enum",
-                "module": "src/dsp/pipeline.py",
+                "module": "src/dsp_graph/audio_pipeline_service.py",
                 "srp": "Encapsulates AuditionMode (MASTER_OUTPUT, RAW_INPUT, SOLO_NODE, MULTI_SUBCHAIN) and selected IDs.",
                 "rustEquivalent": "enum AuditionSelection",
                 "x": 820, "y": 370,

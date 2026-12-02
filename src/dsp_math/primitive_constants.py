@@ -1,0 +1,31 @@
+"""Numerical epsilons, smoothing bounds, STFT geometry, and validation messages."""
+
+
+
+from src.dsp_core import DspBaseConstants
+
+
+class DspPrimitiveConstants:
+    """Numerical epsilons, smoothing bounds, STFT geometry, and validation messages."""
+
+    EPSILON: float = 1e-12
+    DEFAULT_FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS
+    MIN_SMOOTH_MS: float = 0.0
+    MAX_SMOOTH_MS: float = 50.0
+    DEFAULT_SMOOTH_MS: float = 5.0
+    SNAP_EPSILON: float = 1e-7
+    COLA_DEFAULT_SCALE: float = 0.5
+    DEFAULT_STFT_SIZE: int = 512
+    DEFAULT_STFT_HOP: int = 128
+    MIN_STFT_SIZE: int = 64
+    DC_BLOCK_DEFAULT_HZ: float = 5.0
+    MIN_DC_HZ: float = 1.0
+    MAX_DC_HZ: float = 40.0
+    DEFAULT_DELAY_BLOCK_CAPACITY: int = 1024
+    DEFAULT_MAX_DELAY_SAMPLES: int = 12000
+    DEFAULT_FRAMER_CAPACITY: int = 2048
+    MIN_FRAMER_CAPACITY: int = 512
+    MIN_HOP_SIZE: int = 16
+    MSG_INVALID_FLOAT: str = "Expected a finite numeric value within allowed range"
+    MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
+    MSG_INVALID_CHOICE: str = "Value is not one of the permitted options"

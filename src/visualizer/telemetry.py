@@ -1,23 +1,21 @@
 """Per-node nanosecond telemetry collector, dBFS meter ballistics, and drop-oldest SPSC queue."""
 
 from collections import deque
-import math
 import time
 import numpy as np
 
+from src.dsp_math import DspUnitConverter, LevelMeter
 from src.audio.ring_buffer import RingBufferMetrics
-from src.dsp.base import AudioNode, DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
 
 
 class TelemetryConstants:
     """Encapsulated ballistics, queue capacity, and timing conversion constants."""
 
-    EPSILON: float = 1e-7
     FLOOR_DBFS: float = -120.0
     DECAY_RATE_DB_PER_SEC: float = 60.0
     QUEUE_MAX_PACKETS: int = 32
     EMIT_INTERVAL_MS: float = 16.6
-    DB_MULTIPLIER: float = 20.0
     NS_PER_US: float = 1000.0
     NS_PER_MS: float = 1_000_000.0
     US_PER_SEC: float = 1_000_000.0
@@ -145,17 +143,11 @@ class MeterBallisticsCalculator:
             return (TelemetryConstants.FLOOR_DBFS, TelemetryConstants.FLOOR_DBFS)
 
         abs_samples = np.abs(samples)
-        peak_lin = float(np.max(abs_samples))
-        rms_lin = float(np.sqrt(np.mean(np.square(samples, dtype=np.float64))))
+        peak_lin = LevelMeter.peak(abs_samples)
+        rms_lin = LevelMeter.rms(samples, dtype=np.float64)
 
-        peak_db = max(
-            TelemetryConstants.FLOOR_DBFS,
-            TelemetryConstants.DB_MULTIPLIER * math.log10(peak_lin + TelemetryConstants.EPSILON),
-        )
-        rms_db = max(
-            TelemetryConstants.FLOOR_DBFS,
-            TelemetryConstants.DB_MULTIPLIER * math.log10(rms_lin + TelemetryConstants.EPSILON),
-        )
+        peak_db = DspUnitConverter.linear_to_db(peak_lin, TelemetryConstants.FLOOR_DBFS)
+        rms_db = DspUnitConverter.linear_to_db(rms_lin, TelemetryConstants.FLOOR_DBFS)
         return (peak_db, rms_db)
 
     def update(self, samples: np.ndarray, dt_sec: float) -> tuple[float, float]:

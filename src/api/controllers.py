@@ -24,8 +24,11 @@ from src.config.schema import (
     SettingsSchemaConstants,
 )
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
-from src.dsp.aec import AecConstants, AecParamKeys, AecTelemetryKeys, EchoCancellationNode
-from src.dsp.base import (
+from src.dsp_nodes.aec import AecTelemetryKeys
+from src.audio.loopback_target_resolver import LoopbackTargetResolver
+from src.dsp_core import NodeIds
+from src.dsp_core import ICalibratable
+from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
     NodeConfigMode,
@@ -33,10 +36,11 @@ from src.dsp.base import (
     StatusCode,
     TelemetryKeys,
 )
-from src.dsp.gate import GateConstants, GateParamKeys, NoiseGateNode
-from src.dsp.graph import AudioGraphService, GraphConstants, GraphEdge, GraphJsonKeys
-from src.dsp.io_nodes import IoNodeParamKeys
-from src.dsp.pipeline import AuditionConstants, AuditionSelection, AudioPipelineService
+from src.dsp_nodes.gate import GateConstants
+from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
+from src.dsp_graph import AudioGraphService, GraphConstants, GraphEdge, GraphJsonKeys
+from src.dsp_nodes.io_common import IoNodeParamKeys
+from src.dsp_graph import AuditionConstants, AuditionSelection, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 
 
@@ -564,7 +568,7 @@ class GraphController(BaseApiController):
                     ControllerConstants.MSG_EDGE_OBJ_REQ,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            edge_res = GraphEdge.from_dict(item)
+            edge_res = GraphEdgeParser.parse(item)
             edge = edge_res.get_data()
             if edge_res.is_err() or edge is None:
                 return ServiceResult.err(
@@ -603,22 +607,15 @@ class GraphController(BaseApiController):
         """Keep AudioEngineService loopback active iff 'aec' is wired/auditioned and effectively needs loopback."""
         if self._engine is None:
             return False
-        res = self._graph.get_node(AecConstants.NODE_ID)
+        res = self._graph.get_node(NodeIds.AEC)
         aec_node = res.get_data()
         if res.is_err() or aec_node is None:
             return False
         plan_ids = self._graph.get_active_plan().get_ordered_ids()
         sel_ids = self._pipeline.get_audition_selection().get_selected_ids()
-        aec_in_use = (AecConstants.NODE_ID in plan_ids) or (AecConstants.NODE_ID in sel_ids)
-        params = aec_node.get_all_parameters()
-        ref_dev = str(params.get(AecParamKeys.REF_DEVICE, AecConstants.DEFAULT_REF_DEVICE))
-        if isinstance(aec_node, EchoCancellationNode):
-            loop_needed = aec_node.is_loopback_required()
-        else:
-            cancel_loop = bool(params.get(AecParamKeys.CANCEL_SPEAKER_LOOP, True))
-            loop_needed = aec_node.is_enabled() and cancel_loop
-        should_run = aec_in_use and loop_needed
-        self._engine.set_loopback_target(ref_dev, should_run)
+        aec_in_use = (NodeIds.AEC in plan_ids) or (NodeIds.AEC in sel_ids)
+        target = LoopbackTargetResolver.resolve(aec_node, aec_in_use)
+        self._engine.set_loopback_target(target.device, target.should_run)
         return True
 
     def get_audition(
@@ -647,7 +644,7 @@ class GraphController(BaseApiController):
                 code=StatusCode.INVALID_PARAMETER,
             )
 
-        normalized = [GraphEdge.normalize_node_id(str(nid)) for nid in raw_ids]
+        normalized = [NodeIdNormalizer.normalize(str(nid)) for nid in raw_ids]
         env_res = self._env_policy.validate_audition_ids(normalized, self._graph)
         if env_res.is_err():
             return ServiceResult.err(env_res.get_message(), code=env_res.get_code())
@@ -704,7 +701,7 @@ class GraphController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Return single AudioNode parameters, enabled state, readiness, and telemetry."""
-        node_id = GraphEdge.normalize_node_id(params.get(ApiResponseKeys.NODE_ID, ""))
+        node_id = NodeIdNormalizer.normalize(params.get(ApiResponseKeys.NODE_ID, ""))
         res = self._graph.get_node(node_id)
         node = res.get_data()
         if res.is_err() or node is None:
@@ -712,15 +709,12 @@ class GraphController(BaseApiController):
                 f"Node '{node_id}' not found",
                 code=StatusCode.INVALID_PARAMETER,
             )
-        if isinstance(node, NoiseGateNode):
-            cal = node.consume_pending_calibration()
+        if isinstance(node, ICalibratable):
+            cal = node.consume_calibration_result()
             if cal is not None and self._state_store is not None:
                 self._state_store.update_node_settings(
-                    node_id=GateConstants.NODE_ID,
-                    params={
-                        GateParamKeys.THRESH: cal[0],
-                        GateParamKeys.CLOSE_THRESH: cal[1],
-                    },
+                    node_id=node.get_node_id(),
+                    params=cal.get_params(),
                 )
         return ServiceResult.ok(
             {
@@ -742,7 +736,7 @@ class GraphController(BaseApiController):
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Validate and update AudioNode state, supporting atomic rollback and preview mode."""
-        node_id = GraphEdge.normalize_node_id(params.get(ApiResponseKeys.NODE_ID, ""))
+        node_id = NodeIdNormalizer.normalize(params.get(ApiResponseKeys.NODE_ID, ""))
         env_res = self._env_policy.validate_node_id(node_id, self._graph)
         if env_res.is_err():
             return ServiceResult.err(env_res.get_message(), code=env_res.get_code())
@@ -846,7 +840,7 @@ class GraphController(BaseApiController):
             if store_res.is_err():
                 return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
 
-        if node_id == AecConstants.NODE_ID:
+        if node_id == NodeIds.AEC:
             self._sync_aec_loopback()
 
         return self.get_node(params, {})
@@ -857,26 +851,26 @@ class GraphController(BaseApiController):
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Trigger non-blocking 1.5 s Noise Gate room-floor calibration on audio thread."""
-        env_res = self._env_policy.validate_node_id(GateConstants.NODE_ID, self._graph)
+        env_res = self._env_policy.validate_node_id(NodeIds.GATE, self._graph)
         if env_res.is_err():
             return ServiceResult.err(env_res.get_message(), code=env_res.get_code())
 
-        node_res = self._graph.get_node(GateConstants.NODE_ID)
+        node_res = self._graph.get_node(NodeIds.GATE)
         node = node_res.get_data()
-        if node_res.is_err() or not isinstance(node, NoiseGateNode):
+        if node_res.is_err() or not isinstance(node, ICalibratable):
             return ServiceResult.err(
                 ControllerConstants.MSG_GATE_CAL_NOT_FOUND,
                 code=StatusCode.INVALID_PARAMETER,
             )
 
         raw_dur = payload.get(ApiResponseKeys.DURATION_MS, GateConstants.CAL_DEFAULT_MS)
-        start_res = node.start_room_calibration(duration_ms=raw_dur)  # type: ignore[arg-type]
+        start_res = node.start_calibration(duration_ms=raw_dur)  # type: ignore[arg-type]
         if start_res.is_err():
             return ServiceResult.err(start_res.get_message(), code=start_res.get_code())
 
         return ServiceResult.ok(
             {
-                ApiResponseKeys.NODE_ID: GateConstants.NODE_ID,
+                ApiResponseKeys.NODE_ID: NodeIds.GATE,
                 ApiResponseKeys.CALIBRATING: True,
                 ApiResponseKeys.DURATION_MS: float(raw_dur),  # type: ignore[arg-type]
             },
@@ -1033,7 +1027,7 @@ class RecordingController(BaseApiController):
         """Stop dual-track capture, finalize WAV files, and release recording mute."""
         aec_erle: float | None = None
         loopback_name = ""
-        aec_res = self._pipeline.get_graph().get_node(AecConstants.NODE_ID)
+        aec_res = self._pipeline.get_graph().get_node(NodeIds.AEC)
         aec_node = aec_res.get_data()
         if aec_res.is_ok() and aec_node is not None and aec_node.is_enabled():
             custom = aec_node.get_telemetry().to_dict().get(TelemetryKeys.CUSTOM_METRICS)

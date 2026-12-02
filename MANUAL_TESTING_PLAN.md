@@ -1,7 +1,7 @@
 # ResonantAudio — Manual Testing Plan (Phase 1 & Phase 2)
 
 This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M02)** and **Phase 2 (M05–M08)**:
-1. Virtual environment and full 62-test automated pytest suite.
+1. Virtual environment and the full automated pytest suite (280 tests: unit, golden vectors, smoke, integration, architecture, API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
 3. Embedded HTTP server serving the live interactive web GUI (`design/mockup/`) and `/review.html`.
 4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and buffer preset switching (`64`/`128`/`256`).
@@ -13,7 +13,7 @@ This document provides step-by-step manual testing verification procedures cover
 ## 📋 Test Matrix & Prerequisites
 
 ### Prerequisites
-- Python 3.10+ (Current environment: Python 3.12 64-bit)
+- Python 3.12 (64-bit)
 - PowerShell or Windows Command Prompt
 - Any modern web browser (Edge, Chrome, Firefox)
 - Terminal location: `F:\Projects\Audio pipeline software`
@@ -22,7 +22,7 @@ This document provides step-by-step manual testing verification procedures cover
 
 ## 🧪 Test Case 1: Automated Test Suite Sanity Check
 
-**Objective**: Verify all 62 automated unit, integration, concurrency, and black-box API tests pass cleanly with zero warnings.
+**Objective**: Verify all 280 automated unit, golden-vector, smoke, integration, architecture, concurrency, and black-box API tests pass cleanly with zero warnings.
 
 ### Steps:
 ```powershell
@@ -30,11 +30,12 @@ This document provides step-by-step manual testing verification procedures cover
 ```
 
 ### Expected Results:
-- Output shows `62 passed`.
+- Output shows `280 passed`.
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
   - `tests/test_audio/test_devices.py`, `test_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
-  - `tests/test_dsp/test_base.py`, `test_resampler.py`, `test_graph.py`, `test_pipeline.py`
+  - `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_graph/`, `tests/test_dsp/`
+  - `tests/smoke/`, `tests/integration/`, `tests/architecture/`, `tests/golden/` (via `tests/test_golden/`)
   - `tests/test_visualizer/test_telemetry.py`
   - `tests/test_packages.py`, `tests/test_toolchain.py`
 
@@ -144,7 +145,7 @@ try {
 ### Steps:
 Run the DSP contract test suite:
 ```powershell
-.\.venv\Scripts\pytest.exe tests/test_dsp/test_base.py -v
+.\.venv\Scripts\pytest.exe tests/test_dsp_core/test_base.py -v
 ```
 
 ### Expected Results:
@@ -300,7 +301,7 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 14: Milestone 11 — 5-State Noise Gate & Default `input → gate → aec → output` Chain
 
-**Objective**: Verify `NoiseGateNode` (`src/dsp/gate.py`) in live hardware operation, its default optional placement upstream of `EchoCancellationNode` (`input → gate → aec → output`), dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
+**Objective**: Verify `NoiseGateNode` (`src/dsp_nodes/gate/node.py`) in live hardware operation, its default optional placement upstream of `EchoCancellationNode` (`input → gate → aec → output`), dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
 
 ### Steps:
 1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
@@ -327,3 +328,29 @@ Run the DSP contract test suite:
 - Live popup meter and `#stat-gate-badge` track `CLOSED / ATTACK / OPEN / HOLD / RELEASE` smoothly with zero audio clicks or UI stalls.
 - Removing and re-adding either `gate` or `aec` preserves unbroken wiring in canonical order.
 - Idle ambient feedback (`KD-001`) is broken while `Noise Gate` is closed; record live hardware outcome in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
+
+---
+
+## 🧪 Test Case 15: Offline Node Runner on a Recording (no audio device)
+
+**Objective**: Verify every node runs directly from its package `__init__.py` on a WAV file and that echo cancellation uses a reference recording.
+
+### Steps:
+1. Use any mono or stereo WAV (for example `tests\samples\real_vocal_raw_48k.wav`) and, for echo cancellation, a second WAV containing the speaker loopback.
+2. Run each node from an unrelated working directory (proves the path bootstrap):
+```powershell
+.\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\gate\__init__.py -i in.wav -o out_gate.wav --report gate.json
+.\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\aec\__init__.py -i mic.wav -o out_aec.wav -r loopback.wav
+.\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\mic_input\__init__.py -i in.wav -o out_mic.wav
+.\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\virtual_output\__init__.py -i in.wav -o out_vout.wav --bit-depth 24
+```
+3. Run the same command with an unknown parameter in a settings file (`-p bad.json` containing `{"notAParam": 1}`) and with the output file already present.
+4. Run the AEC without `-r`.
+
+### Expected Results:
+- Each command prints one summary line (node, frames, channels, rate, input/output peak and RMS) and exits `0`; output length equals input length.
+- `--report` writes JSON with levels, final telemetry, settings and warnings.
+- Unknown parameter exits `3` and lists the valid parameter names; existing output without `--overwrite` exits `2`.
+- AEC without `-r` prints a warning that audio passes through unprocessed and exits `0`.
+- Settings may be a flat parameter object, a per-node object (`enabled`, `mode`, `params`), or the full application `settings.json` (the entry for that node is used).
+
