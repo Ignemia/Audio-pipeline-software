@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ResonantAudio — M11.2 Fix Plan: Step 1 Done (WASAPI ASRC) &amp; Step 2 Plan Review (Adaptive Delay Re-Unlock)</title>
+  <title>ResonantAudio — M11.2 Fix Plan: Step 1 Done &amp; Steps 2–4 Plan Review (Complete)</title>
   <link rel="stylesheet" href="./shared/deck.css" />
 </head>
-<body class="island-body" data-deck-id="m11_2_loopback_aec_fix_plan" data-deck-title="M11.2 Fix Plan: Step 1 Done &amp; Step 2 Plan Review (Delay Re-Unlock)">
+<body class="island-body" data-deck-id="m11_2_loopback_aec_fix_plan" data-deck-title="M11.2 Fix Plan: Step 1 Done &amp; Steps 2–4 Plan Review">
 
   <!-- QUIET CORNER CONTROLS -->
   <div class="corner-top-left">
@@ -52,12 +52,12 @@
       <article class="lens-view" data-lens="overview" data-view-id="M112-ROAD-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Live Hardware Forensics · main (511dcb8)</span>
-            <span class="status-pill review">Step 1 Merged · Step 2 Plan Review · Steps 3–4 Planned</span>
+            <span class="tag-pill">Live Hardware Forensics · main (97ad6f7)</span>
+            <span class="status-pill review">Step 1 Done (-6 dB Live) · Steps 2–4 Plan Review</span>
           </div>
           <h1 class="view-title">M11.2 Live Open-Speaker Feedback-Loop Fix Roadmap (Steps 1–4)</h1>
           <p class="view-lead">
-            Diagnosed via 8.0 s live mic-vs-output telemetry on <code>M-Audio M-Track (44.1 kHz)</code> + <code>Speakers Realtek USB2.0 (48 kHz)</code>. <strong>Step 1</strong> (event-driven WASAPI + DLL/PI + Smith-Gossett ASRC) is merged on <code>main</code> (<code>511dcb8</code>, <code>290/290</code> tests passing). <strong>Step 2</strong> is now ready for Plan Review in Chunks <code>S2-SUP</code> &amp; <code>S2-DELAY</code> (research: <code>docs/dsp_research/aec_delay_estimation.md</code>).
+            Diagnosed via 8.0 s live mic-vs-output telemetry on <code>M-Audio M-Track (44.1 kHz)</code> + <code>Speakers Realtek USB2.0 (48 kHz)</code>. <strong>Step 1</strong> is merged on <code>main</code> (<code>511dcb8</code>, verified live up to <code>-6.0 dB</code> input trim). <strong>Steps 2, 3 &amp; 4</strong> are now fully researched (<code>aec_delay_estimation.md</code>, <code>aec_howl_and_res_fallback.md</code>, <code>pipeline_metering_and_lifecycle.md</code>) and ready for Plan Review in Chunks <code>S2-SUP</code> through <code>S4-HOST</code> targeting <code>0.0 dB</code> (stretch <code>+10.0 dB</code>).
           </p>
         </header>
 
@@ -79,11 +79,11 @@
               </ul>
             </div>
             <div class="airy-card accent-amber">
-              <h3>Step 2 (Active Plan Review · Chunks S2-SUP / S2-DELAY) &amp; Steps 3–4</h3>
+              <h3>Steps 2–4 (All In Plan Review · Chunks S2-SUP through S4-HOST)</h3>
               <ul class="airy-list">
                 <li><strong>Step 2 · Adaptive Delay Re-Unlock &amp; Shift Recovery:</strong> Decouple <code>DelayLockSupervisor</code> into <code>BulkDelayEstimator</code> to cure continuous <code>DOUBLE_TALK</code> delay deadlock (<code>CONT_DTD: 0.0 → 37.1 dB ERLE</code>) and tail-edge starvation (<code>TAILEDGE: 4.8 → 29.2 dB</code>) with zero double-talk regressions (<code>REAL_DT: 0 jumps</code>) and bit-exact golden parity (<code>0.00e+00</code>).</li>
-                <li><strong>Step 3 · Emergency Howl Override &amp; RES Fallback:</strong> Add high-PNPR/PAPR narrowband feedback notch override in <code>ClosedLoopHowlSuppressor</code> even when <code>dtd_active</code> is True, plus loopback-energy RES fallback in <code>SpectralPostFilterService</code> after PBFDAF resets.</li>
-                <li><strong>Step 4 · Lifecycle, Schema &amp; Node Meters:</strong> Fix <code>KD-003</code> (<code>AudioPipelineService.reset_all_nodes()</code> resets <code>_shadow_pool</code>), convert <code>SettingsSchemaMigrator._upgrade_v2_to_v3()</code> to set-based checks, and populate per-node <code>peak_dbfs</code>/<code>rms_dbfs</code> in <code>AudioNode.process()</code>.</li>
+                <li><strong>Step 3 · Emergency Howl Override &amp; RES Fallback:</strong> Add 5-criteria DTD-independent howl override (<code>PNPR &gt; 64</code>, <code>PAPR &gt; 32</code>, vectorized PHPR 2nd-harmonic speech rejection, IMS &ge; <code>0.70</code>, <code>18</code>-hop persistence) in <code>ClosedLoopHowlSuppressor</code>, plus WebRTC render-envelope <code>NonLinearEstimate</code> fallback in <code>SpectralPostFilterService</code> (<code>18.00 dB</code> suppression with zero linear weights).</li>
+                <li><strong>Step 4 · Lifecycle, Schema V3 &amp; DIP-Clean dBFS Meters:</strong> Fix <code>KD-003</code> (<code>AudioPipelineService.reset_all_nodes()</code> resets <code>_shadow_pool</code>), convert <code>SettingsSchemaMigrator</code> to set-based DAG isomorphism (<code>_matches_topology</code>), add <code>LevelMeter.peak_dbfs()</code>, and populate per-node <code>peak_dbfs</code>/<code>rms_dbfs</code> in <code>AudioPipelineService._evaluate_chain()</code>.</li>
               </ul>
             </div>
           </div>
@@ -141,32 +141,33 @@
                 "name": "Step 3: HowlSuppressor + SpectralPostFilter",
                 "stereotype": "service",
                 "module": "src/dsp_nodes/aec/{closed_loop_howl_suppressor,spectral_post_filter}.py",
-                "srp": "Prevents runaway howling when DTD is latched by +5 dB trim/runaway and maintains RES fallback during PBFDAF resets.",
+                "srp": "5-criteria DTD-independent emergency howling override and WebRTC NonLinearEstimate render-envelope RES fallback.",
                 "rustEquivalent": "struct ClosedLoopHowlSuppressor",
                 "x": 360, "y": 260,
                 "attributes": [
-                  "Planned Follow-On Step 3",
-                  "Emergency PNPR/PAPR override independent of DTD"
+                  "In Plan Review (Chunks S3-HOWL, S3-RES)",
+                  "18-hop PHPR/IMS howl guard | 18 dB fallback RES"
                 ],
                 "methods": [
-                  "+ compute_gain(psd_raw: ndarray, has_ref: bool, dtd_active: bool, gain_floor: float, out_gain: ndarray) -> int"
+                  "+ compute_gain(psd_raw: ndarray, has_ref: bool, dtd_active: bool, gain_floor: float, out_gain: ndarray) -> int",
+                  "+ notify_linear_reset() -> bool"
                 ]
               },
               {
                 "id": "step4_host",
                 "name": "Step 4: Pipeline Reset, Schema V3 & Node Meters",
                 "stereotype": "controller",
-                "module": "src/dsp_graph/audio_pipeline_service.py + src/config/schema.py + src/dsp_core/audio_node.py",
-                "srp": "Fixes KD-003 shadow pool reset, repairs set-based v2->v3 gate/aec ordering migration, and populates per-node peak/rms dBFS.",
+                "module": "src/dsp_graph/audio_pipeline_service.py + src/config/schema.py + src/dsp_math/level_meter.py",
+                "srp": "Fixes KD-003 shadow pool reset, repairs set-based v1/v2/v3 topology migration, and populates per-node peak/rms dBFS cleanly via DIP.",
                 "rustEquivalent": "struct AudioPipelineService",
                 "x": 710, "y": 140,
                 "attributes": [
-                  "Planned Follow-On Step 4",
-                  "KD-003 + Schema V3 + NodeTelemetry dBFS"
+                  "In Plan Review (Chunk S4-HOST)",
+                  "KD-003 + _matches_topology + LevelMeter.peak_dbfs"
                 ],
                 "methods": [
                   "+ reset_all_nodes() -> bool",
-                  "+ process(audio_buffer: ndarray) -> ndarray"
+                  "- _evaluate_chain(raw_input: ndarray, nodes: tuple) -> ndarray"
                 ]
               }
             ],
@@ -197,11 +198,12 @@
 # STEP 2 (ACTIVE PLAN REVIEW — Chunks S2-SUP, S2-DELAY):
 #   - Add DelayLockSupervisor (300 ms / 1 div -> DTD probe; 850 ms / 2 div -> re-unlock w/ 512 ms cooldown).
 #   - Dual-regime in_tail guard (50% degraded headroom), non-destructive _applied_delay hold, has_ref gate.
-# STEP 3 (NEXT — HowlSuppressor + SpectralPostFilter):
-#   - Allow extreme-PNPR/PAPR feedback howl notching even under DTD, plus loopback-energy RES fallback.
-# STEP 4 (NEXT — KD-003, Schema V3 &amp; Telemetry):
-#   - Call self._shadow_pool.reset_all() inside AudioPipelineService.reset_all_nodes().
-#   - Fix set-based v2->v3 ordering check in SettingsSchemaMigrator; populate per-node peak/rms dBFS.</pre>
+# STEP 3 (PLAN REVIEW — Chunks S3-HOWL, S3-RES):
+#   - 5-criteria DTD-independent howl override (PNPR>64, PAPR>32, PHPR>=10, IMS>=0.70, 18 hops).
+#   - WebRTC render-envelope NonLinearEstimate fallback when linear echo_energy <= 1e-8 or ERLE < 3 dB.
+# STEP 4 (PLAN REVIEW — Chunk S4-HOST):
+#   - Call self._shadow_pool.reset_all() inside AudioPipelineService.reset_all_nodes() (KD-003).
+#   - Set-based _matches_topology() in SettingsSchemaMigrator; LevelMeter.peak_dbfs() in _evaluate_chain().</pre>
           </div>
         </div>
       </article>
@@ -214,8 +216,8 @@
             <tbody>
               <tr><td><strong>Step 1</strong></td><td>Loopback underruns (<code>-120 dBFS</code>), <code>skip()</code> jumps, 44.1k/48k crystal skew, wake sleep jitter</td><td><code>src/dsp_math/clock_drift_*.py</code>, <code>packet_timing_dll.py</code>, <code>variable_rate_resampler.py</code>, <code>src/audio/loopback.py</code></td><td><span class="status-pill done">Merged on main (511dcb8)</span></td></tr>
               <tr><td><strong>Step 2</strong></td><td><code>BulkDelayEstimator</code> locked during continuous <code>DOUBLE_TALK</code> &amp; clipped tail edge</td><td><code>src/dsp_nodes/aec/delay_lock_supervisor.py</code>, <code>bulk_delay_estimator.py</code>, <code>constants.py</code>, <code>node.py</code></td><td><span class="status-pill review">Detailed Below (Chunks 5–6)</span></td></tr>
-              <tr><td><strong>Step 3</strong></td><td><code>ClosedLoopHowlSuppressor</code> disabled when <code>dtd_active=True</code>; RES off on PBFDAF reset</td><td><code>src/dsp_nodes/aec/closed_loop_howl_suppressor.py</code>, <code>spectral_post_filter.py</code></td><td><span class="status-pill planned">Follow-On M11.2 Plan</span></td></tr>
-              <tr><td><strong>Step 4</strong></td><td><code>KD-003</code> shadow reset omission; ordered tuple bug in Schema V3; missing per-node dBFS</td><td><code>src/dsp_graph/audio_pipeline_service.py</code>, <code>src/config/schema.py</code>, <code>src/dsp_core/audio_node.py</code></td><td><span class="status-pill planned">Follow-On M11.2 Plan</span></td></tr>
+              <tr><td><strong>Step 3</strong></td><td><code>ClosedLoopHowlSuppressor</code> disabled when <code>dtd_active=True</code>; RES off on PBFDAF reset</td><td><code>src/dsp_nodes/aec/closed_loop_howl_suppressor.py</code>, <code>spectral_post_filter.py</code>, <code>constants.py</code>, <code>node.py</code></td><td><span class="status-pill review">Detailed Below (Chunks 7–8)</span></td></tr>
+              <tr><td><strong>Step 4</strong></td><td><code>KD-003</code> shadow reset omission; ordered tuple bug in Schema V3; missing per-node dBFS</td><td><code>src/dsp_graph/audio_pipeline_service.py</code>, <code>src/config/schema.py</code>, <code>src/dsp_math/level_meter.py</code>, <code>src/dsp_core/audio_node.py</code></td><td><span class="status-pill review">Detailed Below (Chunk 9)</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -246,7 +248,7 @@
             <ul class="airy-list">
               <li><strong>Step 1 Gate (Done · 290/290):</strong> 30 s simulated <code>±200/±500 ppm</code> + <code>±2.5 ms</code> jitter soak achieved <code>underrun_count == 0</code>, <code>hard_skip_count == 0</code>, AEC <code>true_ERLE &gt; 25 dB</code>, and full suite merged cleanly to <code>main</code> (<code>511dcb8</code>).</li>
               <li><strong>Step 2 Gate (Plan Review · Chunks S2-SUP / S2-DELAY):</strong> Recover cleanly from <code>CONT_DTD</code> (<code>37.1 dB ERLE</code>), <code>TAILEDGE</code> (<code>29.2 dB</code>), and <code>NONCAUSAL</code> (<code>36.7 dB</code>) shifts while holding <code>0</code> false unlocks on sustained <code>REAL_DT</code> (<code>corr = 0.9800</code>) and bit-exact <code>0.00e+00</code> golden parity.</li>
-              <li><strong>Step 3–4 Gate:</strong> Live open-speaker self-monitoring (<code>MONITOR: True</code>, <code>Speakers Realtek USB2.0</code> + <code>M-Audio M-Track</code>) stays convergence-locked without runaway clipping, all architecture tests pass, and <code>pytest -q</code> remains 100% green.</li>
+              <li><strong>Step 3–4 Gate (Plan Review · Chunks S3-HOWL / S3-RES / S4-HOST):</strong> Catch continuous howling under latched DTD within <code>18</code> hops (<code>48 ms</code>) with <code>0</code> false speech hits, hold <code>18.00 dB</code> post-reset RES fallback, resolve <code>KD-003</code> + set-based V3 migration + DIP-clean per-node dBFS meters, keep golden parity at <code>0.00e+00</code>, and push live open-speaker stability from <code>-6.0 dB</code> to <code>0.0 dB</code> (<code>+10.0 dB</code> stretch).</li>
             </ul>
           </div>
           <div class="airy-card accent-cyan">
@@ -1533,6 +1535,568 @@ INSIDE _run_gcc_phat (when _cand_streak &gt;= req_streak):
           <ul class="airy-list">
             <li><strong>Extended <code>tests/test_dsp/test_aec.py</code>:</strong> Automated scenarios covering <code>CONT_DTD</code> (6&rarr;160 ms continuous broadband @ 1.4&times; gain &rarr; ERLE &ge; 25 dB), <code>TAILEDGE</code> (6&rarr;110 ms + 135 ms tail &rarr; re-aligns cleanly &ge; 20 dB), <code>NONCAUSAL</code> (110&rarr;20 ms jump &ge; 25 dB), <code>REVERB_SH</code>, and sustained 3 s <code>REAL_DT</code> (<code>0</code> unlocks, <code>0</code> jumps, voice corr &ge; 0.90).</li>
             <li><strong>Architecture &amp; Golden Regression Gates:</strong> <code>pytest tests/architecture/ -q</code> (<code>7 passed</code>), <code>pytest tests/test_golden/ -q</code> (<code>0.00e+00</code> Step 2 diff vs baseline), <code>pytest -m smoke -q</code>, and full <code>pytest -q</code> must all remain 100% green before moving to Step 3.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 7: S3-HOWL — EMERGENCY DTD-INDEPENDENT HOWL OVERRIDE       -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s3-howl-override" data-code="S3-HOWL" data-label="Step 3A: Emergency Howl Guard" data-icon="shield" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M112-S3HWL-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 3A · src/dsp_nodes/aec/closed_loop_howl_suppressor.py</span>
+            <span class="status-pill review">Plan Review · 5-Criteria Conjunction Override</span>
+          </div>
+          <h1 class="view-title">ClosedLoopHowlSuppressor: DTD-Independent Feedback Emergency Path</h1>
+          <p class="view-lead">
+            Adds a parallel vectorized 5-criteria emergency path (<code>PNPR</code>, <code>PAPR</code>, 2nd-harmonic <code>PHPR</code> speech discrimination, non-decaying <code>IMS</code>, and <code>18</code>-hop <code>IPMP</code> persistence) grounded in van Waterschoot &amp; Moonen (2010/2011) and Khoubrouy et al. (2015) (<code>docs/dsp_research/aec_howl_and_res_fallback.md</code>). Stops runaway acoustic howling even while <code>DoubleTalkDetector</code> is latched.
+          </p>
+        </header>
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Emergency PNPR/PAPR</div><div class="kpi-val" style="color:var(--crimson);">&gt; 18 / 15 dB</div><div class="kpi-sub">64.0 / 32.0 linear (+6/+3 dB stricter)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">PHPR 2f0 Guard</div><div class="kpi-val" style="color:var(--cyan);">&ge; 10.0 dB</div><div class="kpi-sub">Rejects voiced vowels · lifts @ clip (0.25)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">IPMP Persistence</div><div class="kpi-val" style="color:var(--amber);">18 hops</div><div class="kpi-sub">48.0 ms @ 48k · preserves 10-hop DTD test</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Speech False Hits</div><div class="kpi-val" style="color:var(--emerald);">0 / 5.0 s</div><div class="kpi-sub">real_vocal_48k max streak 4 &lt; 18</div></div>
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-rose">
+              <h3>Root Defect Fixed</h3>
+              <p style="margin:0;">Pre-Step-3 <code>compute_gain()</code> cleared streaks whenever <code>dtd_active == True</code>. Because closed-loop howling above unity gain immediately latches DTD (38/40 frames in live telemetry), howling suppression shut itself off when needed most.</p>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Pre-Allocated Vectorized Conjunction</h3>
+              <p style="margin:0;">All harmonic lookup indices (<code>_h2_valid</code>, <code>_h2_m1</code>, <code>_h2_k</code>, <code>_h2_p1</code>), <code>_prev_psd</code>, and <code>_emergency_streak</code> are allocated once in <code>configure(bins)</code> for zero-alloc O(B) NumPy evaluation.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M112-S3HWL-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 3A Zero-Alloc Detector Architecture</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">ClosedLoopHowlSuppressor &amp; AecConstants Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "aec_const_s3h",
+                "name": "AecConstants",
+                "stereotype": "constants",
+                "module": "src/dsp_nodes/aec/constants.py",
+                "srp": "Encapsulates standard (16/16/6-hop) and emergency (64/32/10-PHPR/0.70-IMS/18-hop) howling thresholds cleanly.",
+                "rustEquivalent": "mod aec::constants",
+                "x": 20, "y": 50,
+                "attributes": [
+                  "+ HOWL_EMERGENCY_PNPR_LINEAR: float = 64.0",
+                  "+ HOWL_EMERGENCY_PAPR_LINEAR: float = 32.0",
+                  "+ HOWL_EMERGENCY_PHPR_LINEAR: float = 10.0",
+                  "+ HOWL_EMERGENCY_CLIP_OVERRIDE_POWER: float = 0.25",
+                  "+ HOWL_EMERGENCY_IMS_RATIO: float = 0.70",
+                  "+ HOWL_EMERGENCY_MIN_BIN_POWER: float = 1e-4",
+                  "+ HOWL_EMERGENCY_STREAK_HOPS: int = 18"
+                ],
+                "methods": []
+              },
+              {
+                "id": "howl_sup_s3",
+                "name": "ClosedLoopHowlSuppressor",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/aec/closed_loop_howl_suppressor.py",
+                "srp": "Computes narrowband howl notch gains using DTD-gated standard detector in parallel with DTD-independent 5-criteria emergency detector.",
+                "rustEquivalent": "struct ClosedLoopHowlSuppressor",
+                "x": 460, "y": 40,
+                "attributes": [
+                  "- _streak: ndarray | _emergency_streak: ndarray",
+                  "- _prev_psd: ndarray | _cs_buf: ndarray",
+                  "- _h2_valid: ndarray | _h2_k: ndarray",
+                  "- _h2_m1: ndarray | _h2_p1: ndarray",
+                  "- _howl_bins_attenuated: int"
+                ],
+                "methods": [
+                  "+ configure(bins: int) -> bool",
+                  "+ get_howl_bins_attenuated() -> int",
+                  "+ reset() -> bool",
+                  "+ compute_gain(psd_raw: ndarray, has_ref: bool, dtd_active: bool, gain_floor: float, out_gain: ndarray) -> int"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "howl_sup_s3", "to": "aec_const_s3h", "type": "uses", "label": "emergency &amp; standard thresholds" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M112-S3HWL-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">5-Criteria Emergency Conjunction</span></div><h1 class="view-title">Vectorized PHPR + IMS + IPMP Flow</h1></header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">1. Cumsum PNPR &amp; PAPR</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node accent">2. Vectorized 2f0 PHPR Speech Filter</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node warn">3. IMS &ge; 0.70 &amp; 18-Hop Streak</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node ok">4. Smooth 1/sqrt(PNPR) Notch</span>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">ClosedLoopHowlSuppressor.compute_gain(...)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD compute_gain(psd_raw, has_ref, dtd_active, gain_floor, out_gain) -&gt; int:
+  out_gain[:b].fill(1.0)
+  IF not has_ref:
+    _streak = max(0, _streak - 1); _emergency_streak = max(0, _emergency_streak - 1)
+    copy(psd_raw[:b], _prev_psd); _howl_bins_attenuated = 0; RETURN 0
+
+  compute pnpr, papr via pre-allocated _cs_buf
+  IF not dtd_active:
+    std_hit = (pnpr &gt; 16.0) &amp; (papr &gt; 16.0) &amp; (p &gt; 1e-6)
+    _streak = where(std_hit, _streak + 1, max(0, _streak - 1))
+  ELSE:
+    _streak = max(0, _streak - 1)
+
+  h2_peak = max(p[_h2_m1], p[_h2_k], p[_h2_p1]) + EPSILON
+  is_harmonic_speech = _h2_valid &amp; ((p / h2_peak) &lt; 10.0) &amp; (p &lt; 0.25)
+  ims_ok = p &gt;= (0.70 * _prev_psd)
+  em_hit = (pnpr &gt; 64.0) &amp; (papr &gt; 32.0) &amp; (p &gt; 1e-4) &amp; (~is_harmonic_speech) &amp; ims_ok
+  _emergency_streak = where(em_hit, _emergency_streak + 1, max(0, _emergency_streak - 1))
+  copy(p, _prev_psd)
+
+  active = (_streak &gt;= 6) | (_emergency_streak &gt;= 18)
+  RETURN notch_active_bins(active, pnpr, gain_floor, out_gain)</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M112-S3HWL-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 3A Constants (AecConstants)</span></div><h1 class="view-title">Emergency Howling Detector Parameters</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant</th><th>Value</th><th>Equivalent</th><th>Literature Basis</th></tr></thead>
+            <tbody>
+              <tr><td><code>HOWL_EMERGENCY_PNPR_LINEAR</code></td><td><code>64.0</code></td><td><code>+18.0 dB</code></td><td>+6 dB stricter narrowband isolation [HRF-1, HRF-2]</td></tr>
+              <tr><td><code>HOWL_EMERGENCY_PAPR_LINEAR</code></td><td><code>32.0</code></td><td><code>+15.0 dB</code></td><td>Dominant peak vs frame mean [HRF-1, HRF-2]</td></tr>
+              <tr><td><code>HOWL_EMERGENCY_PHPR_LINEAR</code></td><td><code>10.0</code></td><td><code>+10.0 dB</code></td><td>2nd-harmonic speech formant guard [HRF-2, HRF-3]</td></tr>
+              <tr><td><code>HOWL_EMERGENCY_CLIP_OVERRIDE_POWER</code></td><td><code>0.25</code></td><td>Near-clip PSD</td><td>Lifts harmonic guard if feedback saturates [HRF-1]</td></tr>
+              <tr><td><code>HOWL_EMERGENCY_IMS_RATIO</code></td><td><code>0.70</code></td><td>Interframe &ge; 0.7x</td><td>Rejects decaying plosives &amp; tails [HRF-2]</td></tr>
+              <tr><td><code>HOWL_EMERGENCY_MIN_BIN_POWER</code></td><td><code>1e-4</code></td><td>PSD floor</td><td>Prevents low-level noise false triggers [HRF-2]</td></tr>
+              <tr><td><code>HOWL_EMERGENCY_STREAK_HOPS</code></td><td><code>18</code></td><td><code>48.0 ms</code> @ 48k</td><td>Clears 10-hop DTD test; &lt; 50 ms feedback catch [HRF-2, HRF-8]</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M112-S3HWL-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Selectivity vs. Latency Trade-Offs</span></div><h1 class="view-title">Key Design Decisions for Step 3A</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Why 18 Hops + PHPR Instead of Lowering Standard DTD</h3>
+            <p style="margin:0;">Existing <code>test_howl_suppressor_notches_feedback_tone_and_preserves_dtd_speech</code> asserts <code>10</code> hops of a narrowband tone under DTD stay completely un-notched. Requiring <code>18</code> hops (<code>48 ms</code>) plus 2nd-harmonic PHPR preserves that contract and natural vowels while catching real oscillation 20&times; faster than human clip runaway.</p>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Why Clip Override Power (0.25) Exists</h3>
+            <p style="margin:0;">Once an acoustic howl hits nonlinear ADC or output clipping, odd/even harmonics emerge rapidly. Lifting the <code>2k</code> harmonic block once a bin reaches <code>0.25</code> PSD ensures heavily clipped runaway tones never escape the emergency notch.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M112-S3HWL-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 3A Test Targets</span></div><h1 class="view-title">Emergency Howl Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Existing 10-Hop DTD Speech Guard:</strong> Must pass unchanged (<code>first_10_max == 0</code>, <code>out_gain[40] == 1.0</code>).</li>
+            <li><strong>Emergency Catch Under Latched DTD:</strong> Continuous 1.5 kHz howl under <code>dtd_active=True</code> notches at hop 18 (<code>out_gain[k] &lt; 0.2</code>).</li>
+            <li><strong>Harmonic &amp; Real Speech Immunity:</strong> Pitched <code>f0 + 2*f0</code> harmonic vowels (40 hops) and 5 s <code>real_vocal_48k.wav</code> yield <code>0</code> emergency false hits.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 8: S3-RES — RENDER-ENVELOPE RES FALLBACK                   -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s3-res-fallback" data-code="S3-RES" data-label="Step 3B: Render RES Fallback" data-icon="sliders" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M112-S3RES-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 3B · spectral_post_filter.py + node.py</span>
+            <span class="status-pill review">Plan Review · WebRTC NonLinearEstimate Pattern</span>
+          </div>
+          <h1 class="view-title">SpectralPostFilterService: Render-Envelope RES Fallback</h1>
+          <p class="view-lead">
+            Follows WebRTC AEC3 <code>ResidualEchoEstimator::NonLinearEstimate()</code> and Faller &amp; Chen (2005) (<code>docs/dsp_research/aec_howl_and_res_fallback.md</code>). Uses a <code>22 ms</code> exponential peak-hold spectral envelope of <code>aligned_ref</code> whenever linear weights reset, stay cold (&ge; 6 hops), or yield ERLE &lt; <code>3.0 dB</code> without DTD.
+          </p>
+        </header>
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Zero-Weight Supp.</div><div class="kpi-val" style="color:var(--emerald);">18.00 dB</div><div class="kpi-sub">Fallback suppression @ default resDepthDb</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Post-Reset Cover</div><div class="kpi-val" style="color:var(--cyan);">48 hops</div><div class="kpi-sub">128 ms hold after delay-jump reset</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Cold-Start Gate</div><div class="kpi-val" style="color:var(--purple);">6 hops</div><div class="kpi-sub">16 ms · keeps 3-hop golden parity 0.00</div></div>
+            <div class="kpi-tile"><div class="kpi-label">DTD Soft Floor</div><div class="kpi-val" style="color:var(--amber);">-12.0 dB</div><div class="kpi-sub">Protects speech intelligibility during DTD</div></div>
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Why Linear-Only RES Fails During Transients</h3>
+              <p style="margin:0;">When <code>consume_delay_jump()</code> resets PBFDAF or startup weights are zero, <code>echo_hop == 0</code> disables linear RES completely (<code>echo_energy &le; 1e-8</code>), allowing raw delayed speaker echo through until NLMS re-converges.</p>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Seamless Max-Envelope Handoff</h3>
+              <p style="margin:0;">When active, fallback takes <code>r_eff = max(r_linear, 0.50 * _psd_ref_hold)</code> inside the existing subtractive Wiener equation, transitioning continuously back to pure linear RES once weights re-learn.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M112-S3RES-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 3B Post-Filter &amp; Reset Coupling</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">SpectralPostFilterService &amp; EchoCancellationNode Collaboration</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "aec_node_s3r",
+                "name": "EchoCancellationNode",
+                "stereotype": "node",
+                "module": "src/dsp_nodes/aec/node.py",
+                "srp": "Notifies SpectralPostFilterService on delay-jump PBFDAF resets and forwards aligned_128 + erle_db cleanly.",
+                "rustEquivalent": "struct EchoCancellationNode",
+                "x": 20, "y": 50,
+                "attributes": [
+                  "- _post: SpectralPostFilterService",
+                  "- _pbfdaf: PbfdafEchoCanceller"
+                ],
+                "methods": [
+                  "- _run_128_hop_pipeline(...) -> tuple[float, float]"
+                ]
+              },
+              {
+                "id": "post_svc_s3r",
+                "name": "SpectralPostFilterService",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/aec/spectral_post_filter.py",
+                "srp": "Runs shared 512/128 STFT subtractive Wiener RES with WebRTC render-envelope fallback, MCRA Dereverb, and emergency howl guard.",
+                "rustEquivalent": "struct SpectralPostFilterService",
+                "x": 420, "y": 30,
+                "attributes": [
+                  "- _ref_stft: StftFrameProcessor",
+                  "- _psd_ref_hold: ndarray",
+                  "- _cold_echo_hops: int",
+                  "- _post_reset_hold_hops: int"
+                ],
+                "methods": [
+                  "+ notify_linear_reset() -> bool",
+                  "+ process_block(err_blk: ndarray, echo_est: ndarray, aec_active: bool, out_blk: ndarray, stft_required: bool | None, dtd_active: bool, aligned_ref: ndarray | None, linear_erle_db: float) -> float"
+                ]
+              },
+              {
+                "id": "aec_const_s3r",
+                "name": "AecConstants",
+                "stereotype": "constants",
+                "module": "src/dsp_nodes/aec/constants.py",
+                "srp": "Defines 6 Step 3B render-envelope RES fallback thresholds and decay rates.",
+                "rustEquivalent": "mod aec::constants",
+                "x": 420, "y": 310,
+                "attributes": [
+                  "+ RES_FALLBACK_HOLD_DECAY: float = 0.88",
+                  "+ RES_FALLBACK_PATH_GAIN: float = 0.50",
+                  "+ RES_FALLBACK_COLD_HOPS: int = 6",
+                  "+ RES_FALLBACK_POST_RESET_HOPS: int = 48",
+                  "+ RES_FALLBACK_MIN_ERLE_DB: float = 3.0",
+                  "+ RES_FALLBACK_DTD_GAIN_FLOOR_DB: float = -12.0"
+                ],
+                "methods": []
+              }
+            ],
+            "edges": [
+              { "from": "aec_node_s3r", "to": "post_svc_s3r", "type": "composes", "label": "notify_linear_reset + aligned_ref" },
+              { "from": "post_svc_s3r", "to": "aec_const_s3r", "type": "uses", "label": "fallback thresholds" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M112-S3RES-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Render Peak-Hold &amp; Subtractive Fallback</span></div><h1 class="view-title">Fallback Activation Gate &amp; Envelope Estimator</h1></header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">1. Analyze aligned_ref STFT</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node accent">2. Update 0.88 Peak-Hold Envelope</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node warn">3. Check Reset/Cold(&ge;6)/LowERLE Gate</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node ok">4. Subtract max(r_lin, 0.5*hold)</span>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SpectralPostFilterService Fallback Path</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">IF aligned_ref is not None:
+  psd_ref = real(spec_ref * conj(spec_ref))
+  _psd_ref_hold = max(psd_ref, 0.88 * _psd_ref_hold)
+ELSE:
+  _psd_ref_hold *= 0.88
+
+_cold_echo_hops = (_cold_echo_hops + 1) IF (aec_active AND echo_energy &lt;= 1e-8) ELSE 0
+use_fallback = (
+  aec_active AND _res_depth_db &gt; 0.0 AND ref_energy &gt; 1e-8 AND aligned_ref is not None
+  AND (_post_reset_hold_hops &gt; 0 OR _cold_echo_hops &gt;= 6 OR (not dtd_active AND linear_erle_db &lt; 3.0))
+)
+IF use_fallback:
+  r_eff = max(r_linear, 0.50 * _psd_ref_hold)
+  eff_floor = max(res_floor, db_to_lin(-12.0)) IF dtd_active ELSE res_floor
+  _g_term = clip((_psd_err_smooth - beta_res * r_eff) / (_psd_err_smooth + EPS), eff_floor, 1.0)</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M112-S3RES-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 3B Constants (AecConstants)</span></div><h1 class="view-title">Render-Envelope Fallback Parameters</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant</th><th>Value</th><th>Role</th><th>Standard / Citation</th></tr></thead>
+            <tbody>
+              <tr><td><code>RES_FALLBACK_HOLD_DECAY</code></td><td><code>0.88</code></td><td>~22 ms peak-hold covering pre-margin jitter</td><td>WebRTC <code>EchoGeneratingPower</code> [HRF-7]</td></tr>
+              <tr><td><code>RES_FALLBACK_PATH_GAIN</code></td><td><code>0.50</code></td><td>Conservative power coupling on fallback</td><td>WebRTC <code>NonLinearEstimate</code> [HRF-7]</td></tr>
+              <tr><td><code>RES_FALLBACK_COLD_HOPS</code></td><td><code>6</code></td><td>Engages at 16 ms (&gt; 3-hop golden startup)</td><td>Preserves golden parity [HRF-7]</td></tr>
+              <tr><td><code>RES_FALLBACK_POST_RESET_HOPS</code></td><td><code>48</code></td><td>128 ms instant cover after delay jump reset</td><td>Post-reset PBFDAF cover [HRF-7]</td></tr>
+              <tr><td><code>RES_FALLBACK_MIN_ERLE_DB</code></td><td><code>3.0</code> dB</td><td>Non-DTD unconverged echo gate</td><td>ITU-T P.340 / G.168 [HRF-8]</td></tr>
+              <tr><td><code>RES_FALLBACK_DTD_GAIN_FLOOR_DB</code></td><td><code>-12.0</code> dBFS</td><td>Gentle double-talk speech preservation floor</td><td>Faller &amp; Chen / Gustafsson [HRF-4, HRF-5]</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M112-S3RES-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Golden Invariant &amp; Double-Talk Safety</span></div><h1 class="view-title">Key Design Decisions for Step 3B</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Why Cold Gate Starts at 6 Hops (&gt; 3)</h3>
+            <p style="margin:0;">Inspection of <code>node_aec</code> in the frozen golden archive proved only hops <code>0..2</code> (3 hops total) have zero linear <code>echo_est</code> before PBFDAF produces echo. Starting cold-start fallback at hop <code>6</code> keeps golden vectors bit-identical (<code>0.00e+00</code>) while covering genuine unconverged loops.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Why Post-Reset Hold Uses Explicit Notification</h3>
+            <p style="margin:0;">Wait-free <code>notify_linear_reset()</code> immediately arms <code>48</code> hops (<code>128 ms</code>) right after a real delay jump resets weights—providing zero-gap protection in real use without disturbing static cold startups.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M112-S3RES-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 3B Automated Test Matrix</span></div><h1 class="view-title">Fallback RES &amp; Live Target Verification</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Zero-Weight Fallback Test:</strong> Feed delayed echo with zero linear weights + <code>notify_linear_reset()</code> &rarr; verify fallback RES achieves &ge; <code>12 dB</code> (<code>18.00 dB</code> simulated) suppression immediately.</li>
+            <li><strong>Closed-Loop Unity/High-Gain Check:</strong> Combined Step 2 + Step 3 open-speaker test at <code>0.0 dB</code> trim verifies stability without divergence/howl runaway; golden vectors stay bit-exact.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 9: S4-HOST — LIFECYCLE, SCHEMA V3 SET MATCH & NODE METERS  -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s4-lifecycle-meters" data-code="S4-HOST" data-label="Step 4: KD-003, Schema &amp; Meters" data-icon="graph" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M112-S4HST-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 4 · dsp_math + dsp_core + dsp_graph + config</span>
+            <span class="status-pill review">Plan Review · DIP-Compliant Host &amp; Lifecycle Fixes</span>
+          </div>
+          <h1 class="view-title">KD-003 Shadow Reset, Set-Based Schema V3 &amp; Per-Node dBFS Meters</h1>
+          <p class="view-lead">
+            Completes Step 4 hygiene cleanly without breaking <code>tests/architecture/</code> DIP rules (<code>docs/dsp_research/pipeline_metering_and_lifecycle.md</code>): resets <code>AuditionShadowPool</code> inside <code>AudioPipelineService.reset_all_nodes()</code>, upgrades <code>SettingsSchemaMigrator</code> to order-independent set isomorphism, and populates per-node <code>peak_dbfs</code>/<code>rms_dbfs</code> via <code>LevelMeter</code>.
+          </p>
+        </header>
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">KD-003 Shadow Fix</div><div class="kpi-val" style="color:var(--emerald);">_shadow_pool</div><div class="kpi-sub">Active &amp; prev clones reset on reset_all_nodes</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Schema V3 Match</div><div class="kpi-val" style="color:var(--cyan);">frozenset</div><div class="kpi-sub">Fixes permuted UI node/edge JSON lists</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Node dBFS Formula</div><div class="kpi-val" style="color:var(--purple);">AES17 / BS.1770</div><div class="kpi-sub">LevelMeter.peak_dbfs() in src/dsp_math/</div></div>
+            <div class="kpi-tile"><div class="kpi-label">DIP Compliance</div><div class="kpi-val" style="color:var(--emerald);">0 core deps</div><div class="kpi-sub">test_core_has_no_dependencies stays green</div></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M112-S4HST-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Clean Dependency-Inverted Step 4 Graph</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">Step 4 Lifecycle, Schema &amp; Metering Architecture</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "level_meter_s4",
+                "name": "LevelMeter",
+                "stereotype": "service",
+                "module": "src/dsp_math/level_meter.py",
+                "srp": "Single home for AES17 digital full-scale peak_dbfs() and rms_dbfs() calculations.",
+                "rustEquivalent": "mod dsp_math::level_meter",
+                "x": 20, "y": 40,
+                "attributes": [],
+                "methods": [
+                  "+ rms_dbfs(samples: ndarray, dtype: type) -> float",
+                  "+ peak_dbfs(samples: ndarray) -> float"
+                ]
+              },
+              {
+                "id": "audio_node_s4",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp_core/audio_node.py",
+                "srp": "Resets NodeTelemetry timing and peak/rms dBFS levels to SILENCE_DBFS on reset() with zero external library imports.",
+                "rustEquivalent": "trait AudioNode",
+                "x": 20, "y": 260,
+                "attributes": [
+                  "# _telemetry: NodeTelemetry"
+                ],
+                "methods": [
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "pipe_svc_s4",
+                "name": "AudioPipelineService",
+                "stereotype": "service",
+                "module": "src/dsp_graph/audio_pipeline_service.py",
+                "srp": "Resets AuditionShadowPool in reset_all_nodes() (KD-003) and populates per-node peak/rms dBFS cleanly inside _evaluate_chain().",
+                "rustEquivalent": "struct AudioPipelineService",
+                "x": 420, "y": 40,
+                "attributes": [
+                  "- _shadow_pool: AuditionShadowPool",
+                  "- _crossfader: CrossfadeMixer"
+                ],
+                "methods": [
+                  "+ reset_all_nodes() -> bool",
+                  "- _evaluate_chain(raw_input: ndarray, nodes: tuple) -> ndarray"
+                ]
+              },
+              {
+                "id": "schema_mig_s4",
+                "name": "SettingsSchemaMigrator",
+                "stereotype": "service",
+                "module": "src/config/schema.py",
+                "srp": "Detects uncustomized legacy topologies regardless of node/edge JSON ordering using set-based isomorphism before migrating.",
+                "rustEquivalent": "struct SettingsSchemaMigrator",
+                "x": 420, "y": 260,
+                "attributes": [],
+                "methods": [
+                  "+ _matches_topology(norm_active: tuple, edge_pairs: tuple | None, expected_nodes: tuple, expected_edges: tuple) -> bool",
+                  "+ _upgrade_v1_to_v2(upgraded: dict) -> bool",
+                  "+ _upgrade_v2_to_v3(upgraded: dict) -> bool"
+                ]
+              },
+              {
+                "id": "telem_calc_s4",
+                "name": "MeterBallisticsCalculator",
+                "stereotype": "service",
+                "module": "src/visualizer/telemetry.py",
+                "srp": "Delegates instantaneous peak/rms dBFS math to LevelMeter (single formula source).",
+                "rustEquivalent": "struct MeterBallisticsCalculator",
+                "x": 790, "y": 40,
+                "attributes": [],
+                "methods": [
+                  "+ compute_instant_dbfs(samples: ndarray) -> tuple[float, float]"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "pipe_svc_s4", "to": "level_meter_s4", "type": "uses", "label": "peak_dbfs &amp; rms_dbfs" },
+              { "from": "pipe_svc_s4", "to": "audio_node_s4", "type": "uses", "label": "update_levels &amp; reset" },
+              { "from": "telem_calc_s4", "to": "level_meter_s4", "type": "uses", "label": "shared peak_dbfs" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M112-S4HST-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 4 Implementations</span></div><h1 class="view-title">Shadow Pool Reset, Per-Node Metering &amp; Set Isomorphism</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">AudioPipelineService, LevelMeter &amp; SettingsSchemaMigrator</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># 1. src/dsp_math/level_meter.py
+METHOD peak_dbfs(cls, samples: ndarray) -&gt; float:
+  IF samples.size == 0: RETURN DspBaseConstants.SILENCE_DBFS
+  RETURN DspUnitConverter.linear_to_db(cls.peak(samples), DspBaseConstants.SILENCE_DBFS)
+
+# 2. src/dsp_graph/audio_pipeline_service.py
+METHOD reset_all_nodes() -&gt; bool:
+  _crossfader.reset()
+  FOR node IN _graph.get_all_nodes(): node.reset()
+  _shadow_pool.reset_all()   # Fixes KD-003!
+  RETURN True
+
+METHOD _evaluate_chain(raw_input, nodes) -&gt; ndarray:
+  signal = raw_input
+  FOR node IN nodes:
+    signal = node.process(signal)
+    node.get_telemetry().update_levels(LevelMeter.peak_dbfs(signal), LevelMeter.rms_dbfs(signal))
+  RETURN signal
+
+# 3. src/config/schema.py
+METHOD _matches_topology(cls, norm_active, edge_pairs, exp_nodes, exp_edges) -&gt; bool:
+  IF edge_pairs is None: RETURN False
+  RETURN (
+    len(norm_active) == len(exp_nodes) AND frozenset(norm_active) == frozenset(exp_nodes)
+    AND len(edge_pairs) == len(exp_edges) AND frozenset(edge_pairs) == frozenset(exp_edges)
+  )</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M112-S4HST-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">API &amp; Schema Contracts</span></div><h1 class="view-title">Step 4 File Changes &amp; Contracts</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Module</th><th>Change</th><th>Invariant Preserved</th></tr></thead>
+            <tbody>
+              <tr><td><code>src/dsp_math/level_meter.py</code></td><td>Add <code>LevelMeter.peak_dbfs()</code></td><td>Single formula owner; single class per file</td></tr>
+              <tr><td><code>src/dsp_core/audio_node.py</code></td><td>Reset levels to <code>SILENCE_DBFS</code> in <code>reset()</code></td><td>Zero imports from <code>dsp_math</code> (<code>test_core_has_no_dependencies</code>)</td></tr>
+              <tr><td><code>src/dsp_graph/audio_pipeline_service.py</code></td><td>Reset <code>_shadow_pool</code> + update node levels in <code>_evaluate_chain()</code></td><td>Fixes <code>KD-003</code> &amp; populates master + audition meters</td></tr>
+              <tr><td><code>src/config/schema.py</code></td><td>Add <code>_matches_topology()</code> in V1&rarr;V2 and V2&rarr;V3</td><td>Upgrades permuted legacy defaults; keeps custom graphs untouched</td></tr>
+              <tr><td><code>src/visualizer/telemetry.py</code></td><td>Use <code>LevelMeter.peak_dbfs()</code></td><td>Eliminates duplicate <code>np.abs</code>/<code>linear_to_db</code> in telemetry calculator</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M112-S4HST-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Architecture Discovery</span></div><h1 class="view-title">Why Metering Sits in AudioPipelineService Rather Than AudioNode</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Protecting <code>test_core_has_no_dependencies</code></h3>
+            <p style="margin:0;">Calling <code>LevelMeter</code> directly inside <code>AudioNode.process()</code> (<code>src/dsp_core/audio_node.py</code>) would fail CI architecture guard <code>test_core_has_no_dependencies</code>, while inlining <code>np.max/log10</code> in <code>dsp_core</code> violates the single-home formula rule. Calling <code>LevelMeter.peak_dbfs</code> &amp; <code>rms_dbfs</code> inside <code>AudioPipelineService._evaluate_chain()</code> cleanly satisfies DIP.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Protecting Custom Topologies in <code>_matches_topology</code></h3>
+            <p style="margin:0;">Requiring both equal tuple lengths (rejecting duplicates) and equal <code>frozenset</code>s for nodes AND edges upgrades UI-appended default chains like <code>[input, output, aec, gate]</code> to canonical <code>aec -&gt; gate</code> without touching custom graphs.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M112-S4HST-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 4 Test &amp; Defect Closure Targets</span></div><h1 class="view-title">Step 4 Automated Test &amp; Documentation Sync Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong><code>tests/test_dsp_graph/test_public_api.py</code>:</strong> Verify <code>AudioPipelineService.reset_all_nodes()</code> resets active &amp; previous clones in <code>_shadow_pool</code>, plus verify every evaluated node reports accurate live <code>peak_dbfs</code> / <code>rms_dbfs</code> in telemetry.</li>
+            <li><strong><code>tests/test_config/test_schema.py</code>:</strong> Verify permuted V2 <code>["input", "output", "aec", "gate"]</code> + out-of-order edges migrate to V3 <code>aec -&gt; gate</code> while custom graphs still remain untouched.</li>
+            <li><strong><code>KNOWN_DEFECTS.md</code> &amp; Full Suite:</strong> Mark <code>KD-003</code> Resolved, verify <code>tests/architecture/</code>, <code>tests/test_golden/</code>, and full <code>pytest -q</code> stay 100% green, then re-test live speaker telemetry at <code>0.0 dB</code> mic trim.</li>
           </ul>
         </div>
       </article>
