@@ -199,8 +199,12 @@ class AudioNode(ABC):
         return self._telemetry
 
     def reset(self) -> bool:
-        """Reset internal filter states and histories (base implementation clears telemetry timing)."""
+        """Reset internal filter states and histories (base implementation clears telemetry timing and levels)."""
         self._telemetry.update_timing(0)
+        self._telemetry.update_levels(
+            DspBaseConstants.SILENCE_DBFS,
+            DspBaseConstants.SILENCE_DBFS,
+        )
         return True
 
     def process(self, audio_buffer: np.ndarray) -> np.ndarray:

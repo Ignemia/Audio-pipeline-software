@@ -80,6 +80,7 @@
 | `RES_FALLBACK_PATH_GAIN` | `0.50` | power scale | Conservative far-end-to-mic fallback coupling factor for `NonLinearEstimate` **[HRF-7]** |
 | `RES_FALLBACK_COLD_HOPS` | `6` | `16.0 ms` @ 48k | Engages after 6 zero-echo hops (preserves golden `node_aec` 3-hop startup parity) **[HRF-7]** |
 | `RES_FALLBACK_POST_RESET_HOPS` | `48` | `128.0 ms` @ 48k | Immediate RES cover window after `consume_delay_jump()` resets PBFDAF weights **[HRF-7]** |
+| `RES_FALLBACK_LOW_ERLE_HOPS` | `32` | `85.3 ms` @ 48k | Unconverged non-DTD grace period before fallback engages below `3.0 dB` **[HRF-7, HRF-8]** |
 | `RES_FALLBACK_MIN_ERLE_DB` | `3.0` | `dB` | Engages non-DTD unconverged RES fallback below `3.0 dB` linear ERLE **[HRF-7, HRF-8]** |
 | `RES_FALLBACK_DTD_GAIN_FLOOR_DB` | `-12.0` | `dBFS` | Gentle fallback floor during double-talk keeping speech natural **[HRF-4, HRF-5]** |
 

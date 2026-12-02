@@ -12,7 +12,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 | :---: | :--- | :--- | :--- |
 | **`-8.0 dB`** | ✅ Baseline | **M09** (2026-11-29) | Initial pre-gate/pre-ASRC ceiling before ambient self-oscillation on open speakers (`KD-001`) |
 | **`-6.0 dB`** | ✅ **Achieved** | **M11.2 Step 1 (`511dcb8`)** (2026-12-02) | Verified live after event-driven WASAPI loopback + Silent Render Keeper + Adriaensen DLL/PI + Smith-Gossett ASRC (`+2.0 dB` live stability headroom over M09 baseline) |
-| **`0.0 dB`** | 🎯 **Primary Target** | **M11.2 Steps 2–3** | Unity mic trim must handle open-speaker echo cleanly without feedback loop (`DelayLockSupervisor` adaptive re-unlock + DTD-independent emergency howl override & RES fallback) |
+| **`0.0 dB`** | 🧪 **Impl. · Pending Live Check** | **M11.2 Steps 2–4** (2026-12-02) | `DelayLockSupervisor` adaptive re-unlock + 5-criteria emergency howl override + WebRTC `NonLinearEstimate` RES fallback implemented & automated-verified; ready for live speaker check |
 | **`+10.0 dB`** | 🚀 **Stretch Target** | **Future High-Gain Hardening** | Target stable open-speaker echo cancellation even at `+10.0 dB` boosted mic trim |
 
 ---
@@ -21,8 +21,8 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above Stable Input Gain Ceiling (`input -> aec`)
 
-- **Status**: `In Progress (M11.2 Step 1 Verified Live up to -6.0 dB; Steps 2–3 Targeting 0.0 dB & Stretch +10.0 dB)`
-- **Severity**: `Medium` (Stable up to `-6.0 dB` live after M11.2 Step 1 `511dcb8`; `290 / 290` automated tests passing)
+- **Status**: `In Progress (M11.2 Steps 1–4 Implemented & Automated Verified; Live -6.0 dB Verified, Pending Live 0.0 dB Speaker Check)`
+- **Severity**: `Medium` (Stable up to `-6.0 dB` live after Step 1 `511dcb8`; Steps 2–4 implemented & verified across continuous `DOUBLE_TALK` shift, howl override, and fallback RES tests)
 - **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/node.py`) + `MicInputNode` (`src/dsp_nodes/{mic_input,virtual_output}/node.py`) + Live Browser/Speaker Monitor (`Mic Input -> Echo Cancellation -> Monitor`)
 - **Reported During**: Milestone 09 Manual Live Hardware Verification (2026-11-29)
 
@@ -49,14 +49,14 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
    - Added Cohen & Berdugo (2002) MCRA stationary-noise-transparent dereverb and DTD-gated narrowband howl suppressor in `src/dsp_nodes/aec/node.py`.
 2. **Milestone 11.2 (`Loopback Clock Sync & AEC Hardening` — Step 1 Verified Live @ `-6.0 dB`; Steps 2–4 Targeting `0.0 dB` / `+10.0 dB`)**:
    - **Step 1 (`511dcb8`, Implemented & Verified Live)**: Replaced sleep-jittered loopback polling with event-driven WASAPI capture + Silent Render Keeper + Adriaensen QPC DLL/PI controller + Smith-Gossett ASRC (`src/dsp_math/`, `src/audio/loopback.py`), lifting clean live speaker echo handling from `-8.0 dB` to **`-6.0 dB`** input gain (`trim`).
-   - **Steps 2–4 (Targeting `0.0 dB` Primary & `+10.0 dB` Stretch)**: Step 2 (`DelayLockSupervisor` adaptive re-unlock, Plan Review ready) + Step 3 (DTD-independent emergency howl override & RES fallback) + Step 4 (`KD-003` shadow reset & Schema V3 fix).
+   - **Steps 2–4 (Implemented · Automated Verified, Pending Live `0.0 dB` Check)**: Step 2 (`DelayLockSupervisor` adaptive re-unlock in `src/dsp_nodes/aec/delay_lock_supervisor.py` & `bulk_delay_estimator.py`) + Step 3 (5-criteria DTD-independent emergency howl override in `closed_loop_howl_suppressor.py` & render-envelope RES fallback in `spectral_post_filter.py`) + Step 4 (`KD-003` shadow reset, set-based Schema V3 `_matches_topology()`, and DIP-clean per-node `peak_dbfs`/`rms_dbfs`).
 
 ---
 
 ### `KD-002` — Live Monitor Into Audible Speakers Causes Cleaned Vocals to Feedback-Loop Onto Themselves
 
-- **Status**: `In Progress (M11.2 Step 1 Improved Ceiling to -6.0 dB Live; Steps 2–3 Targeting 0.0 dB)`
-- **Severity**: `Medium` (Echo handled live up to `-6.0 dB` input trim after `511dcb8`; targeting `0.0 dB` unity trim via M11.2 Steps 2–3 and `+10.0 dB` stretch goal)
+- **Status**: `In Progress (M11.2 Steps 1–4 Implemented; Live -6.0 dB Verified, Pending Live 0.0 dB Check)`
+- **Severity**: `Medium` (Echo handled live up to `-6.0 dB` input trim after `511dcb8`; Steps 2–4 targeting `0.0 dB` unity trim implemented & verified in offline suite)
 - **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/node.py`) + `LoopbackReferenceService` (`src/audio/loopback.py`) + `BrowserAudioMonitorPlayer` (`design/mockup/mockup.js`)
 - **Reported During**: Post-Milestone 11 Live Monitor & Speaker Feedback Hardware Testing (2026-12-01)
 
@@ -90,7 +90,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-003` — `AudioPipelineService.reset_all_nodes()` Does Not Reset Audition Shadow Clones
 
-- **Status**: `Open`
+- **Status**: `Resolved (M11.2 Step 4)`
 - **Severity**: `Low`
 - **Component**: `AudioPipelineService` (`src/dsp_graph/audio_pipeline_service.py`)
 - **Reported During**: S4.2 refactor audit (2026-12-02)
@@ -102,8 +102,8 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 #### Technical Root-Cause Hypotheses
 - Leftover from an earlier refactor; the shadow-pool reset was never wired into the surviving method.
 
-#### Planned Resolution Path
-- Decide whether shadow clones should be reset on `reset_all_nodes()` (likely yes: call `self._shadow_pool.reset_all()`), then update the pinning test.
+#### Resolution
+- **Fixed in M11.2 Step 4**: Wired `self._shadow_pool.reset_all()` directly inside `AudioPipelineService.reset_all_nodes()` alongside resetting all graph nodes and `CrossfadeMixer`, and updated `AudioNode.reset()` to reset telemetry `peak_dbfs`/`rms_dbfs` to `SILENCE_DBFS`. Verified in `tests/test_dsp_graph/test_public_api.py::TestResetAllNodes::test_resets_every_graph_node_and_crossfader` asserting both `_active_clones` and `_prev_clones` are reset.
 
 ---
 

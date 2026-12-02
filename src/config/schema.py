@@ -1443,6 +1443,24 @@ class SettingsSchemaMigrator:
         )
 
     @classmethod
+    def _matches_topology(
+        cls,
+        norm_active: tuple[str, ...],
+        edge_pairs: tuple[tuple[str, str], ...] | None,
+        expected_nodes: tuple[str, ...],
+        expected_edges: tuple[tuple[str, str], ...],
+    ) -> bool:
+        """Return True when active nodes and edges match expected sets regardless of serialization order."""
+        if edge_pairs is None:
+            return False
+        return (
+            len(norm_active) == len(expected_nodes)
+            and frozenset(norm_active) == frozenset(expected_nodes)
+            and len(edge_pairs) == len(expected_edges)
+            and frozenset(edge_pairs) == frozenset(expected_edges)
+        )
+
+    @classmethod
     def _extract_edge_pairs(cls, raw_edges: object) -> tuple[tuple[str, str], ...] | None:
         """Normalize raw JSON edge list into canonical (src, dst) tuples."""
         if not isinstance(raw_edges, list):
@@ -1519,17 +1537,21 @@ class SettingsSchemaMigrator:
                     if isinstance(nid, str) and nid.strip()
                 )
                 edge_pairs = cls._extract_edge_pairs(raw_edges)
-                if (
-                    norm_active == cls.LEGACY_V1_TEST_ENV_NODES
-                    and edge_pairs == cls.LEGACY_V1_TEST_ENV_EDGES
+                if cls._matches_topology(
+                    norm_active,
+                    edge_pairs,
+                    cls.LEGACY_V1_TEST_ENV_NODES,
+                    cls.LEGACY_V1_TEST_ENV_EDGES,
                 ):
                     raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V2_TEST_ENV_NODES)
                     raw_graph[SettingsJsonKeys.EDGES] = [
                         GraphEdge(src, dst).to_dict() for src, dst in cls.V2_TEST_ENV_EDGES
                     ]
-                elif (
-                    norm_active == cls.LEGACY_V1_FULL_NODES
-                    and edge_pairs == cls.LEGACY_V1_FULL_EDGES
+                elif cls._matches_topology(
+                    norm_active,
+                    edge_pairs,
+                    cls.LEGACY_V1_FULL_NODES,
+                    cls.LEGACY_V1_FULL_EDGES,
                 ):
                     raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V2_FULL_NODES)
                     raw_graph[SettingsJsonKeys.EDGES] = [
@@ -1608,12 +1630,22 @@ class SettingsSchemaMigrator:
                     if isinstance(nid, str) and nid.strip()
                 )
                 edge_pairs = cls._extract_edge_pairs(raw_edges)
-                if norm_active == cls.V2_TEST_ENV_NODES and edge_pairs == cls.V2_TEST_ENV_EDGES:
+                if cls._matches_topology(
+                    norm_active,
+                    edge_pairs,
+                    cls.V2_TEST_ENV_NODES,
+                    cls.V2_TEST_ENV_EDGES,
+                ):
                     raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V3_TEST_ENV_NODES)
                     raw_graph[SettingsJsonKeys.EDGES] = [
                         GraphEdge(src, dst).to_dict() for src, dst in cls.V3_TEST_ENV_EDGES
                     ]
-                elif norm_active == cls.V2_FULL_NODES and edge_pairs == cls.V2_FULL_EDGES:
+                elif cls._matches_topology(
+                    norm_active,
+                    edge_pairs,
+                    cls.V2_FULL_NODES,
+                    cls.V2_FULL_EDGES,
+                ):
                     raw_graph[SettingsJsonKeys.ACTIVE_NODES] = (
                         DefaultSettingsFactory.create_default_active_nodes()
                     )

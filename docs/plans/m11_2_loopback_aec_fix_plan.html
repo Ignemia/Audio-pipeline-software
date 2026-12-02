@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ResonantAudio — M11.2 Fix Plan: Step 1 Done &amp; Steps 2–4 Plan Review (Complete)</title>
+  <title>ResonantAudio — M11.2 Fix Plan: Steps 1–4 Implemented (Pending Live 0 dB Hardware Check)</title>
   <link rel="stylesheet" href="./shared/deck.css" />
 </head>
-<body class="island-body" data-deck-id="m11_2_loopback_aec_fix_plan" data-deck-title="M11.2 Fix Plan: Step 1 Done &amp; Steps 2–4 Plan Review">
+<body class="island-body" data-deck-id="m11_2_loopback_aec_fix_plan" data-deck-title="M11.2 Fix Plan: Steps 1–4 Implemented">
 
   <!-- QUIET CORNER CONTROLS -->
   <div class="corner-top-left">
@@ -52,12 +52,12 @@
       <article class="lens-view" data-lens="overview" data-view-id="M112-ROAD-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Live Hardware Forensics · main (97ad6f7)</span>
-            <span class="status-pill review">Step 1 Done (-6 dB Live) · Steps 2–4 Plan Review</span>
+            <span class="tag-pill">Live Hardware Forensics · main (97ad6f7+)</span>
+            <span class="status-pill done">Steps 1–4 Implemented · Pending Live 0 dB Check</span>
           </div>
           <h1 class="view-title">M11.2 Live Open-Speaker Feedback-Loop Fix Roadmap (Steps 1–4)</h1>
           <p class="view-lead">
-            Diagnosed via 8.0 s live mic-vs-output telemetry on <code>M-Audio M-Track (44.1 kHz)</code> + <code>Speakers Realtek USB2.0 (48 kHz)</code>. <strong>Step 1</strong> is merged on <code>main</code> (<code>511dcb8</code>, verified live up to <code>-6.0 dB</code> input trim). <strong>Steps 2, 3 &amp; 4</strong> are now fully researched (<code>aec_delay_estimation.md</code>, <code>aec_howl_and_res_fallback.md</code>, <code>pipeline_metering_and_lifecycle.md</code>) and ready for Plan Review in Chunks <code>S2-SUP</code> through <code>S4-HOST</code> targeting <code>0.0 dB</code> (stretch <code>+10.0 dB</code>).
+            Diagnosed via 8.0 s live mic-vs-output telemetry on <code>M-Audio M-Track (44.1 kHz)</code> + <code>Speakers Realtek USB2.0 (48 kHz)</code>. <strong>Steps 1–4</strong> are now implemented and verified by automated unit, architecture, smoke, and golden-vector suites (<code>main</code> working tree atop <code>fba4d24</code>); next step is live open-speaker testing at <code>0.0 dB</code> (stretch <code>+10.0 dB</code>).
           </p>
         </header>
 
@@ -78,8 +78,8 @@
                 <li><strong>Diagnostics:</strong> Expose <code>drift_ppm</code>, <code>fill_ms</code>, <code>underrun_count</code>, <code>hard_skip_count</code>, and <code>discontinuity_count</code> cleanly via <code>GET /api/state</code>.</li>
               </ul>
             </div>
-            <div class="airy-card accent-amber">
-              <h3>Steps 2–4 (All In Plan Review · Chunks S2-SUP through S4-HOST)</h3>
+            <div class="airy-card accent-emerald">
+              <h3>Steps 2–4 (Implemented · Chunks S2-SUP through S4-HOST)</h3>
               <ul class="airy-list">
                 <li><strong>Step 2 · Adaptive Delay Re-Unlock &amp; Shift Recovery:</strong> Decouple <code>DelayLockSupervisor</code> into <code>BulkDelayEstimator</code> to cure continuous <code>DOUBLE_TALK</code> delay deadlock (<code>CONT_DTD: 0.0 → 37.1 dB ERLE</code>) and tail-edge starvation (<code>TAILEDGE: 4.8 → 29.2 dB</code>) with zero double-talk regressions (<code>REAL_DT: 0 jumps</code>) and bit-exact golden parity (<code>0.00e+00</code>).</li>
                 <li><strong>Step 3 · Emergency Howl Override &amp; RES Fallback:</strong> Add 5-criteria DTD-independent howl override (<code>PNPR &gt; 64</code>, <code>PAPR &gt; 32</code>, vectorized PHPR 2nd-harmonic speech rejection, IMS &ge; <code>0.70</code>, <code>18</code>-hop persistence) in <code>ClosedLoopHowlSuppressor</code>, plus WebRTC render-envelope <code>NonLinearEstimate</code> fallback in <code>SpectralPostFilterService</code> (<code>18.00 dB</code> suppression with zero linear weights).</li>
@@ -215,9 +215,9 @@
             <thead><tr><th>Step</th><th>Primary Defect Fixed</th><th>Target Files</th><th>Planning Status</th></tr></thead>
             <tbody>
               <tr><td><strong>Step 1</strong></td><td>Loopback underruns (<code>-120 dBFS</code>), <code>skip()</code> jumps, 44.1k/48k crystal skew, wake sleep jitter</td><td><code>src/dsp_math/clock_drift_*.py</code>, <code>packet_timing_dll.py</code>, <code>variable_rate_resampler.py</code>, <code>src/audio/loopback.py</code></td><td><span class="status-pill done">Merged on main (511dcb8)</span></td></tr>
-              <tr><td><strong>Step 2</strong></td><td><code>BulkDelayEstimator</code> locked during continuous <code>DOUBLE_TALK</code> &amp; clipped tail edge</td><td><code>src/dsp_nodes/aec/delay_lock_supervisor.py</code>, <code>bulk_delay_estimator.py</code>, <code>constants.py</code>, <code>node.py</code></td><td><span class="status-pill review">Detailed Below (Chunks 5–6)</span></td></tr>
-              <tr><td><strong>Step 3</strong></td><td><code>ClosedLoopHowlSuppressor</code> disabled when <code>dtd_active=True</code>; RES off on PBFDAF reset</td><td><code>src/dsp_nodes/aec/closed_loop_howl_suppressor.py</code>, <code>spectral_post_filter.py</code>, <code>constants.py</code>, <code>node.py</code></td><td><span class="status-pill review">Detailed Below (Chunks 7–8)</span></td></tr>
-              <tr><td><strong>Step 4</strong></td><td><code>KD-003</code> shadow reset omission; ordered tuple bug in Schema V3; missing per-node dBFS</td><td><code>src/dsp_graph/audio_pipeline_service.py</code>, <code>src/config/schema.py</code>, <code>src/dsp_math/level_meter.py</code>, <code>src/dsp_core/audio_node.py</code></td><td><span class="status-pill review">Detailed Below (Chunk 9)</span></td></tr>
+              <tr><td><strong>Step 2</strong></td><td><code>BulkDelayEstimator</code> locked during continuous <code>DOUBLE_TALK</code> &amp; clipped tail edge</td><td><code>src/dsp_nodes/aec/delay_lock_supervisor.py</code>, <code>bulk_delay_estimator.py</code>, <code>constants.py</code>, <code>node.py</code></td><td><span class="status-pill done">Implemented (Chunks 5–6)</span></td></tr>
+              <tr><td><strong>Step 3</strong></td><td><code>ClosedLoopHowlSuppressor</code> disabled when <code>dtd_active=True</code>; RES off on PBFDAF reset</td><td><code>src/dsp_nodes/aec/closed_loop_howl_suppressor.py</code>, <code>spectral_post_filter.py</code>, <code>constants.py</code>, <code>node.py</code></td><td><span class="status-pill done">Implemented (Chunks 7–8)</span></td></tr>
+              <tr><td><strong>Step 4</strong></td><td><code>KD-003</code> shadow reset omission; ordered tuple bug in Schema V3; missing per-node dBFS</td><td><code>src/dsp_graph/audio_pipeline_service.py</code>, <code>src/config/schema.py</code>, <code>src/dsp_math/level_meter.py</code>, <code>src/dsp_core/audio_node.py</code></td><td><span class="status-pill done">Implemented (Chunk 9)</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -1080,13 +1080,13 @@ METHOD read_aligned_block(dst: ndarray, count: int) -&gt; bool:
     <!-- ================================================================ -->
     <!-- CHUNK 5: S2-SUP — DELAY LOCK SUPERVISOR & CONSTANTS              -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="s2-lock-supervisor" data-code="S2-SUP" data-label="Step 2A: DelayLockSupervisor" data-icon="gauge" data-status="review">
+    <section class="chunk-group" data-chunk-id="s2-lock-supervisor" data-code="S2-SUP" data-label="Step 2A: DelayLockSupervisor" data-icon="gauge" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M112-S2SUP-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Step 2A · src/dsp_nodes/aec/delay_lock_supervisor.py</span>
-            <span class="status-pill review">Plan Review · Tier-1/Tier-2 Escalation</span>
+            <span class="status-pill done">Implemented · Step 2A Verified</span>
           </div>
           <h1 class="view-title">DelayLockSupervisor: Breaking Double-Talk &amp; Divergence Deadlocks</h1>
           <p class="view-lead">
@@ -1302,13 +1302,13 @@ METHOD read_aligned_block(dst: ndarray, count: int) -&gt; bool:
     <!-- ================================================================ -->
     <!-- CHUNK 6: S2-DELAY — BULK DELAY ESTIMATOR & NODE WIRING           -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="s2-delay-integration" data-code="S2-DELAY" data-label="Step 2B: Estimator &amp; Node Wire" data-icon="wave" data-status="review">
+    <section class="chunk-group" data-chunk-id="s2-delay-integration" data-code="S2-DELAY" data-label="Step 2B: Estimator &amp; Node Wire" data-icon="wave" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M112-S2DLY-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Step 2B · bulk_delay_estimator.py + node.py</span>
-            <span class="status-pill review">Plan Review · Non-Destructive Hold &amp; Dual Tail Guard</span>
+            <span class="status-pill done">Implemented · Step 2B Verified</span>
           </div>
           <h1 class="view-title">BulkDelayEstimator Re-Unlock Integration &amp; Dual-Regime Tail Guard</h1>
           <p class="view-lead">
@@ -1543,13 +1543,13 @@ INSIDE _run_gcc_phat (when _cand_streak &gt;= req_streak):
     <!-- ================================================================ -->
     <!-- CHUNK 7: S3-HOWL — EMERGENCY DTD-INDEPENDENT HOWL OVERRIDE       -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="s3-howl-override" data-code="S3-HOWL" data-label="Step 3A: Emergency Howl Guard" data-icon="shield" data-status="review">
+    <section class="chunk-group" data-chunk-id="s3-howl-override" data-code="S3-HOWL" data-label="Step 3A: Emergency Howl Guard" data-icon="shield" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M112-S3HWL-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Step 3A · src/dsp_nodes/aec/closed_loop_howl_suppressor.py</span>
-            <span class="status-pill review">Plan Review · 5-Criteria Conjunction Override</span>
+            <span class="status-pill done">Implemented · Step 3A Verified</span>
           </div>
           <h1 class="view-title">ClosedLoopHowlSuppressor: DTD-Independent Feedback Emergency Path</h1>
           <p class="view-lead">
@@ -1722,13 +1722,13 @@ INSIDE _run_gcc_phat (when _cand_streak &gt;= req_streak):
     <!-- ================================================================ -->
     <!-- CHUNK 8: S3-RES — RENDER-ENVELOPE RES FALLBACK                   -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="s3-res-fallback" data-code="S3-RES" data-label="Step 3B: Render RES Fallback" data-icon="sliders" data-status="review">
+    <section class="chunk-group" data-chunk-id="s3-res-fallback" data-code="S3-RES" data-label="Step 3B: Render RES Fallback" data-icon="sliders" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M112-S3RES-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Step 3B · spectral_post_filter.py + node.py</span>
-            <span class="status-pill review">Plan Review · WebRTC NonLinearEstimate Pattern</span>
+            <span class="status-pill done">Implemented · Step 3B Verified</span>
           </div>
           <h1 class="view-title">SpectralPostFilterService: Render-Envelope RES Fallback</h1>
           <p class="view-lead">
@@ -1793,8 +1793,8 @@ INSIDE _run_gcc_phat (when _cand_streak &gt;= req_streak):
                 "x": 420, "y": 30,
                 "attributes": [
                   "- _ref_stft: StftFrameProcessor",
-                  "- _psd_ref_hold: ndarray",
-                  "- _cold_echo_hops: int",
+                  "- _psd_ref_hold: ndarray | _r_linear_buf: ndarray",
+                  "- _cold_echo_hops: int | _low_erle_hops: int",
                   "- _post_reset_hold_hops: int"
                 ],
                 "methods": [
@@ -1815,6 +1815,7 @@ INSIDE _run_gcc_phat (when _cand_streak &gt;= req_streak):
                   "+ RES_FALLBACK_PATH_GAIN: float = 0.50",
                   "+ RES_FALLBACK_COLD_HOPS: int = 6",
                   "+ RES_FALLBACK_POST_RESET_HOPS: int = 48",
+                  "+ RES_FALLBACK_LOW_ERLE_HOPS: int = 32",
                   "+ RES_FALLBACK_MIN_ERLE_DB: float = 3.0",
                   "+ RES_FALLBACK_DTD_GAIN_FLOOR_DB: float = -12.0"
                 ],
@@ -1870,6 +1871,7 @@ IF use_fallback:
               <tr><td><code>RES_FALLBACK_PATH_GAIN</code></td><td><code>0.50</code></td><td>Conservative power coupling on fallback</td><td>WebRTC <code>NonLinearEstimate</code> [HRF-7]</td></tr>
               <tr><td><code>RES_FALLBACK_COLD_HOPS</code></td><td><code>6</code></td><td>Engages at 16 ms (&gt; 3-hop golden startup)</td><td>Preserves golden parity [HRF-7]</td></tr>
               <tr><td><code>RES_FALLBACK_POST_RESET_HOPS</code></td><td><code>48</code></td><td>128 ms instant cover after delay jump reset</td><td>Post-reset PBFDAF cover [HRF-7]</td></tr>
+              <tr><td><code>RES_FALLBACK_LOW_ERLE_HOPS</code></td><td><code>32</code></td><td>85.3 ms unconverged grace before fallback</td><td>Non-DTD low-ERLE cover [HRF-7, HRF-8]</td></tr>
               <tr><td><code>RES_FALLBACK_MIN_ERLE_DB</code></td><td><code>3.0</code> dB</td><td>Non-DTD unconverged echo gate</td><td>ITU-T P.340 / G.168 [HRF-8]</td></tr>
               <tr><td><code>RES_FALLBACK_DTD_GAIN_FLOOR_DB</code></td><td><code>-12.0</code> dBFS</td><td>Gentle double-talk speech preservation floor</td><td>Faller &amp; Chen / Gustafsson [HRF-4, HRF-5]</td></tr>
             </tbody>
@@ -1905,13 +1907,13 @@ IF use_fallback:
     <!-- ================================================================ -->
     <!-- CHUNK 9: S4-HOST — LIFECYCLE, SCHEMA V3 SET MATCH & NODE METERS  -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="s4-lifecycle-meters" data-code="S4-HOST" data-label="Step 4: KD-003, Schema &amp; Meters" data-icon="graph" data-status="review">
+    <section class="chunk-group" data-chunk-id="s4-lifecycle-meters" data-code="S4-HOST" data-label="Step 4: KD-003, Schema &amp; Meters" data-icon="graph" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M112-S4HST-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Step 4 · dsp_math + dsp_core + dsp_graph + config</span>
-            <span class="status-pill review">Plan Review · DIP-Compliant Host &amp; Lifecycle Fixes</span>
+            <span class="status-pill done">Implemented · Step 4 Verified</span>
           </div>
           <h1 class="view-title">KD-003 Shadow Reset, Set-Based Schema V3 &amp; Per-Node dBFS Meters</h1>
           <p class="view-lead">
@@ -1950,8 +1952,8 @@ IF use_fallback:
                 "x": 20, "y": 40,
                 "attributes": [],
                 "methods": [
-                  "+ rms_dbfs(samples: ndarray, dtype: type) -> float",
-                  "+ peak_dbfs(samples: ndarray) -> float"
+                  "+ rms_dbfs(samples: ndarray, dtype: type, floor_db: float) -> float",
+                  "+ peak_dbfs(samples: ndarray, floor_db: float) -> float"
                 ]
               },
               {

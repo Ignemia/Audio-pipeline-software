@@ -509,10 +509,13 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
                 current_erle_db=self._pbfdaf.get_erle_db(),
                 tail_samples=self._pbfdaf.get_partitions() * AecConstants.PBFDAF_BLOCK_SIZE,
                 dtd_active=self._dtd.is_double_talk(),
+                has_ref=self._ref_active,
+                divergence_resets=self._pbfdaf.get_divergence_resets(),
             )
             if self._delay_est.consume_delay_jump():
                 self._pbfdaf.reset()
                 self._dtd.reset()
+                self._post.notify_linear_reset()
                 echo_128.fill(DspConstants.ZERO)
             erle_db = self._pbfdaf.process_block(
                 mic_blk=mic_128,
@@ -536,6 +539,8 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             out_blk=out_128,
             stft_required=aec_on,
             dtd_active=self._dtd.is_double_talk(),
+            aligned_ref=(aligned_128 if aec_on else None),
+            linear_erle_db=erle_db,
         )
         return (erle_db, derev_db)
 

@@ -309,3 +309,26 @@ class TestSettingsSchema:
         cust_gate = doc_cust.get_nodes()["gate"].get_params()
         assert cust_gate["thresh"] == -39.0
         assert cust_gate["sidechainEnabled"] is True
+
+        # Permuted V2 active_nodes and out-of-order edges still upgrade cleanly to canonical V3 aec -> gate
+        v2_permuted: dict[str, object] = {
+            SettingsJsonKeys.SCHEMA_VERSION: 2,
+            SettingsJsonKeys.GRAPH: {
+                SettingsJsonKeys.ACTIVE_NODES: ["input", "output", "aec", "gate"],
+                SettingsJsonKeys.EDGES: [
+                    GraphEdge("aec", "output").to_dict(),
+                    GraphEdge("input", "gate").to_dict(),
+                    GraphEdge("gate", "aec").to_dict(),
+                ],
+            },
+        }
+        res_perm = SettingsSchemaMigrator.migrate(v2_permuted)
+        assert res_perm.is_ok()
+        doc_perm = UserSettingsDocument.from_dict(res_perm.get_data()).get_data()
+        assert doc_perm is not None
+        assert doc_perm.get_active_nodes() == ["input", "aec", "gate", "output"]
+        assert [(e.get_source_id(), e.get_target_id()) for e in doc_perm.get_edges()] == [
+            ("input", "aec"),
+            ("aec", "gate"),
+            ("gate", "output"),
+        ]
