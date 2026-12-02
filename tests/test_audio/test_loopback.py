@@ -1,5 +1,6 @@
 """Unit and mock-stream tests for pure-ctypes WASAPI loopback & single-pop reference transport."""
 
+import math
 import time
 import numpy as np
 
@@ -7,16 +8,20 @@ from src.audio.loopback import (
     ILoopbackStream,
     ILoopbackStreamFactory,
     LoopbackDeviceInfo,
+    LoopbackPacket,
     LoopbackReferenceService,
+    WasapiLoopbackConstants,
     WasapiLoopbackStream,
 )
 from src.dsp_core import (
     AudioNode,
     IReferenceAwareNode,
+    NodeConfigMode,
     NodeImplementationStatus,
     ServiceResult,
 )
 from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from src.dsp_graph import AuditionSelection, AudioPipelineService
@@ -232,4 +237,202 @@ class TestLoopbackReferenceService:
         dst = np.zeros(256, dtype=np.float32)
         assert svc.read_aligned_block(dst, 256) is True
         np.testing.assert_allclose(dst, 0.3, atol=1e-5)
+        svc.stop()
+
+    def test_loopback_packet_flags_and_timestamps(self) -> None:
+        pkt = LoopbackPacket(
+            samples=np.full(480, 0.2, dtype=np.float32),
+            is_silent=False,
+            is_discontinuity=True,
+            dev_pos=960,
+            qpc_ns=123_456_000,
+            arrival_s=0.0,
+        )
+        assert pkt.frame_count() == 480
+        assert pkt.is_discontinuity is True
+        assert abs(pkt.effective_timestamp_s() - 0.123456) < 1e-9
+
+        pkt_wall = LoopbackPacket(
+            samples=np.zeros(480, dtype=np.float32),
+            is_silent=True,
+            qpc_ns=999_000_000,
+            arrival_s=5.5,
+        )
+        assert pkt_wall.effective_timestamp_s() == 5.5
+
+
+class PeriodicDriftMockStream(ILoopbackStream):
+    """Periodic 480-frame hardware-like mock exposing native device period and event flags."""
+
+    def __init__(self, sample_rate: int = 48000, period_frames: int = 480) -> None:
+        self._sample_rate: int = sample_rate
+        self._period_frames: int = period_frames
+        self._started: bool = False
+
+    def start(self) -> bool:
+        self._started = True
+        return True
+
+    def stop(self) -> bool:
+        self._started = False
+        return True
+
+    def close(self) -> bool:
+        self._started = False
+        return True
+
+    def get_native_sample_rate(self) -> int:
+        return self._sample_rate
+
+    def get_device_period_frames(self) -> int:
+        return self._period_frames
+
+    def read_packet_frames(self, _max_frames: int) -> tuple[np.ndarray, bool]:
+        return (np.zeros(0, dtype=np.float32), True)
+
+
+class PeriodicDriftMockFactory(ILoopbackStreamFactory):
+    """Factory vending a PeriodicDriftMockStream."""
+
+    def __init__(self, sample_rate: int = 48000, period_frames: int = 480) -> None:
+        self.stream: PeriodicDriftMockStream = PeriodicDriftMockStream(
+            sample_rate=sample_rate,
+            period_frames=period_frames,
+        )
+
+    def list_render_devices(self) -> list[LoopbackDeviceInfo]:
+        return [
+            LoopbackDeviceInfo(
+                endpoint_id="{mock-periodic}",
+                name="Mock Periodic USB Speakers",
+                sample_rate=self.stream.get_native_sample_rate(),
+                channels=2,
+                is_default=True,
+            )
+        ]
+
+    def open_loopback(self, _endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+        return ServiceResult.ok(self.stream, "Opened periodic mock")
+
+
+class TestPeriodicClockDriftLoopbackAndAec:
+    """Verifies consumer-pull ASRC LoopbackReferenceService with +200 ppm drift & AEC convergence."""
+
+    def test_periodic_asrc_200ppm_drift_eliminates_slips_and_restores_aec_erle(self) -> None:
+        rng = np.random.default_rng(42)
+        sr = 48000
+        ppm = 200.0
+        rate_ratio = 1.0 + ppm * 1e-6
+        dur_s = 12.0
+        n_mic = int(dur_s * sr)
+        n_spk = int(math.ceil(n_mic * rate_ratio)) + 4096
+
+        # Build realistic band-limited far-end playback signal at drifted speaker clock
+        raw = rng.standard_normal(n_spk).astype(np.float64)
+        fft = np.fft.rfft(raw)
+        freqs = np.fft.rfftfreq(n_spk, d=1.0 / float(sr))
+        fft[(freqs < 200.0) | (freqs > 4000.0)] = 0.0
+        x_spk = (np.fft.irfft(fft, n=n_spk) * 0.25).astype(np.float32)
+
+        # Build 20 ms room IR @ 20 ms acoustic delay (safely causal past ~12.9 ms ASRC buffer)
+        ir_len = 960
+        t_ir = np.arange(ir_len, dtype=np.float64) / float(sr)
+        ir = np.zeros(ir_len, dtype=np.float64)
+        ir[0] = 1.0
+        ir += 0.25 * rng.standard_normal(ir_len) * np.exp(-t_ir / 0.010)
+        ir = (ir / np.sqrt(np.sum(ir ** 2)) * 0.6).astype(np.float32)
+
+        idx_f = np.arange(n_mic, dtype=np.float64) * rate_ratio
+        spk_on_mic = np.interp(idx_f, np.arange(n_spk, dtype=np.float64), x_spk.astype(np.float64)).astype(np.float32)
+        ac_delay = 960  # 20 ms acoustic + DAC/ADC latency
+        mic_echo = np.zeros(n_mic, dtype=np.float32)
+        conv = np.convolve(spk_on_mic, ir, mode="full")[:n_mic]
+        mic_echo[ac_delay:] = conv[: n_mic - ac_delay]
+        mic_sig = mic_echo + (rng.standard_normal(n_mic) * 0.001).astype(np.float32)
+
+        factory = PeriodicDriftMockFactory(sample_rate=sr, period_frames=480)
+        svc = LoopbackReferenceService(factory=factory, sample_rate=sr, block_size=256)
+        assert svc.set_target_device("{mock-periodic}", enabled=True).is_ok()
+        # Stop background thread so test drives deterministic virtual timestamps cleanly
+        svc._stop_event.set()
+        if svc._thread is not None:
+            svc._thread.join(timeout=1.0)
+            svc._thread = None
+
+        aec = EchoCancellationNode()
+        aec.apply_parameter_batch(
+            {
+                "cancelSpeakerLoop": True,
+                "aecStrength": 75.0,
+                "tailMs": 128.0,
+                "delayMode": "auto",
+                "dereverbEnabled": False,
+                "divergenceGuard": True,
+            },
+            enabled=True,
+            mode=NodeConfigMode.BASIC,
+        )
+
+        pkt_frames = 480
+        true_pkt_period_s = float(pkt_frames) / (float(sr) * rate_ratio)
+        cons_period_s = 256.0 / 44100.0
+        pkt_idx = 0
+        next_pkt_t = true_pkt_period_s
+        next_wake = next_pkt_t + float(rng.uniform(-0.002, 0.002))
+        t_cons = cons_period_s
+        phase_44 = 0
+        mic_pos = 0
+        pkt_seq = 0
+        in_pow_late = 0.0
+        out_pow_late = 0.0
+        ref_buf = np.zeros(512, dtype=np.float32)
+
+        while mic_pos + 280 < n_mic:
+            while next_wake <= t_cons and (pkt_idx + 1) * pkt_frames <= n_spk:
+                chunk = x_spk[pkt_idx * pkt_frames : (pkt_idx + 1) * pkt_frames]
+                svc._ring.write(chunk)
+                pkt_seq += 1
+                svc._pkt_seq = pkt_seq
+                qpc_ts = next_pkt_t + float(rng.uniform(-1.5e-5, 1.5e-5))
+                svc._latest_pkt_snap = (pkt_seq, pkt_frames, qpc_ts, False)
+                pkt_idx += 1
+                next_pkt_t = float(pkt_idx + 1) * true_pkt_period_s
+                next_wake = max(next_wake + 0.001, next_pkt_t + float(rng.uniform(-0.002, 0.002)))
+
+            num = 256 * 160 - phase_44
+            blk_len = (num + 146) // 147
+            phase_44 = (phase_44 + blk_len * 147) - 256 * 160
+            m_blk = mic_sig[mic_pos : mic_pos + blk_len]
+            mic_pos += blk_len
+
+            ref_view = ref_buf[:blk_len]
+            has_ref = svc.read_aligned_block(ref_view, blk_len, now_s=t_cons)
+            aec.set_reference_buffer(ref_view, has_ref)
+            y = aec.process(m_blk)
+
+            if t_cons >= 7.0:
+                in_pow_late += float(np.sum(m_blk.astype(np.float64) ** 2))
+                out_pow_late += float(np.sum(y.astype(np.float64) ** 2))
+            t_cons += cons_period_s
+
+        diag = svc.get_diagnostics()
+        status = svc.get_status_dict()
+        true_erle_db = 10.0 * math.log10(in_pow_late / max(1e-12, out_pow_late))
+        assert diag.primed is True
+        assert diag.underrun_count == 0
+        assert diag.hard_skip_count == 0
+        assert abs(diag.drift_ppm - ppm) < 25.0
+        assert WasapiLoopbackConstants.KEY_DRIFT_PPM in status
+        assert WasapiLoopbackConstants.KEY_UNDERRUN_COUNT in status
+        assert true_erle_db > 25.0, f"Expected >25 dB ERLE with Step 1 ASRC, got {true_erle_db:.1f} dB"
+
+        # Verify discontinuity ingestion + stall recovery cleanly re-primes
+        svc._pkt_seq += 1
+        svc._latest_pkt_snap = (svc._pkt_seq, pkt_frames, t_cons + 0.01, True)
+        svc._ring.reset()  # simulate stall draining ring
+        assert svc.read_aligned_block(ref_buf[:blk_len], blk_len, now_s=t_cons + 0.02) is False
+        diag_after = svc.get_diagnostics()
+        assert diag_after.discontinuity_count == 1
+        assert diag_after.underrun_count == 1
+        assert diag_after.primed is False
         svc.stop()
