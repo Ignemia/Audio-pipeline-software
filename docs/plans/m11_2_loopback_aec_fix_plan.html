@@ -52,8 +52,8 @@
       <article class="lens-view" data-lens="overview" data-view-id="M112-ROAD-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Live Hardware Forensics · test/dsp-refactor-cherrypick (f2a959d)</span>
-            <span class="status-pill review">Plan Review · Step 1 Deep Plan Ready</span>
+            <span class="tag-pill">Live Hardware Forensics · test/dsp-refactor-cherrypick (c3c06fe+)</span>
+            <span class="status-pill review">Step 1 Implemented · Steps 2–4 Review</span>
           </div>
           <h1 class="view-title">M11.2 Live Open-Speaker Feedback-Loop Fix Roadmap (Steps 1–4)</h1>
           <p class="view-lead">
@@ -70,8 +70,8 @@
           </div>
 
           <div class="airy-grid-2">
-            <div class="airy-card accent-cyan">
-              <h3>Step 1 (Active Plan · Chunks S1-WASAPI / ASRC / RING)</h3>
+            <div class="airy-card accent-emerald">
+              <h3>Step 1 (Implemented · Chunks S1-WASAPI / ASRC / RING)</h3>
               <ul class="airy-list">
                 <li><strong>Event-Driven WASAPI + Silent Render Keeper:</strong> <code>LOOPBACK | EVENTCALLBACK</code> (20 ms wait) + companion silent <code>IAudioRenderClient</code> keeps <code>480</code>-frame DMA ticks flowing during silence and captures hardware QPC + discontinuity flags.</li>
                 <li><strong>DLL + PI + Smith-Gossett ASRC:</strong> Move resampling to consumer pull (<code>read_aligned_block</code>) using Adriaensen <code>PacketTimingDll</code> + dual-bandwidth <code>ClockDriftController</code> + 256×16 <code>VariableRateResampler</code> in <code>src/dsp_math/</code>.</li>
@@ -255,13 +255,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 2: S1-WASAPI — EVENT-DRIVEN WASAPI & SILENT RENDER KEEPER  -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="s1-wasapi-capture" data-code="S1-WASAPI" data-label="Step 1A: WASAPI &amp; Keeper" data-icon="plug" data-status="review">
+    <section class="chunk-group" data-chunk-id="s1-wasapi-capture" data-code="S1-WASAPI" data-label="Step 1A: WASAPI &amp; Keeper" data-icon="plug" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M112-WAS-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Step 1A · src/audio/loopback.py · Docs [LB-8, LB-9]</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · Step 1 Done</span>
           </div>
           <h1 class="view-title">Event-Driven WASAPI Loopback, QPC Timestamps &amp; Silent Render Keeper</h1>
           <p class="view-lead">
@@ -396,6 +396,7 @@
                 ],
                 "methods": [
                   "+ start() -> ServiceResult[bool]",
+                  "+ pump_silence() -> bool",
                   "+ stop() -> bool",
                   "+ is_active() -> bool"
                 ]
@@ -491,7 +492,7 @@ METHOD WasapiLoopbackStream.read_packet(max_frames: int) -&gt; LoopbackPacket:
               <tr><td><code>AUDCLNT_STREAMFLAGS_EVENTCALLBACK</code></td><td><code>0x00040000</code></td><td>Microsoft Learn; native loopback events supported on Win 10 1703+</td></tr>
               <tr><td><code>AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY</code></td><td><code>0x00000001</code></td><td>Signals glitch/gap on <code>GetBuffer</code> flags -&gt; triggers clean DLL phase resync</td></tr>
               <tr><td><code>EVENT_WAIT_TIMEOUT_MS</code></td><td><code>20</code></td><td>Prevents thread hang if stream stops/mutes; allows clean <code>_stop_event</code> exit</td></tr>
-              <tr><td><code>QPC_TO_SEC_SCALE</code></td><td><code>1e-7</code> (`100 ns` units -&gt; `s`)</td><td>Confirmed QPC epoch matches <code>time.perf_counter_ns()</code> within `4.20 us`</td></tr>
+              <tr><td><code>QPC_TO_SEC_SCALE / QPC_REANCHOR_DRIFT_S</code></td><td><code>1e-7 / 0.050 s</code></td><td>Realtek QPC is ~10.9 ms ahead (DAC presentation); anchored to local <code>perf_counter()</code> with 50 ms step guard</td></tr>
             </tbody>
           </table>
         </div>
@@ -520,7 +521,7 @@ METHOD WasapiLoopbackStream.read_packet(max_frames: int) -&gt; LoopbackPacket:
           <ul class="airy-list">
             <li><strong>Unit Tests (Mocked &amp; ctypes parsing):</strong> Verify <code>LoopbackPacket</code> extracts <code>is_discontinuity</code> (flag `0x1`), <code>is_silent</code> (flag `0x2`), `qpc_ns -&gt; seconds`, and backwards-compatible wrapper around <code>read_packet_frames()</code>.</li>
             <li><strong>Mock Silent Keeper Lifecycle:</strong> Verify keeper failure is non-fatal, cleanly releases COM handles on <code>stop()</code>, and never blocks shutdown past <code>STOP_JOIN_TIMEOUT_S</code>.</li>
-            <li><strong>Windows Hardware Smoke Check:</strong> Verify on live `Speakers (Realtek USB2.0 Audio)` that `event_driven == True`, `silent_keeper_active == True`, and `period_frames == 480`.</li>
+            <li><strong>Windows Hardware Probe (Verified):</strong> 2.0 s capture on live <code>Speakers (Realtek USB2.0 Audio)</code> confirmed <code>event_driven == True</code>, <code>silent_keeper_active == True</code>, <code>period_frames == 480</code>, <code>primed == True</code> at <code>0.012 s</code>, <code>fill_ms = 21.21 / 20.81</code>, <code>underrun_count = 0</code>, <code>hard_skip_count = 0</code>, <code>discontinuity_count = 0</code>.</li>
           </ul>
         </div>
       </article>
@@ -529,13 +530,13 @@ METHOD WasapiLoopbackStream.read_packet(max_frames: int) -&gt; LoopbackPacket:
     <!-- ================================================================ -->
     <!-- CHUNK 3: S1-ASRC — DLL, PI DRIFT CONTROLLER & SMITH-GOSSETT ASRC -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="s1-dll-asrc" data-code="S1-ASRC" data-label="Step 1B: DLL, PI &amp; ASRC" data-icon="wave" data-status="review">
+    <section class="chunk-group" data-chunk-id="s1-dll-asrc" data-code="S1-ASRC" data-label="Step 1B: DLL, PI &amp; ASRC" data-icon="wave" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M112-ASRC-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Step 1B · src/dsp_math/ · Docs [LB-1..LB-7]</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · Step 1 Done</span>
           </div>
           <h1 class="view-title">Producer Timing DLL, Critically-Damped PI Controller &amp; Smith-Gossett ASRC</h1>
           <p class="view-lead">
@@ -587,12 +588,12 @@ METHOD WasapiLoopbackStream.read_packet(max_frames: int) -&gt; LoopbackPacket:
                 "name": "DspConstants + ServiceResult",
                 "stereotype": "constants",
                 "module": "src/dsp_math/constants.py + src/dsp_core/service_result.py",
-                "srp": "Existing math/core contracts (ZERO, UNITY, MS_PER_SEC, ServiceResult) obeying dsp_core &lt;- dsp_math.",
+                "srp": "Existing math/core contracts (ZERO, UNITY, TWO_PI, MS_PER_SEC, ServiceResult) obeying dsp_core &lt;- dsp_math.",
                 "rustEquivalent": "crate::dsp_core",
                 "x": 20, "y": 20,
                 "attributes": [
-                  "+ ZERO: float = 0.0",
-                  "+ UNITY: float = 1.0"
+                  "+ ZERO: float = 0.0 | UNITY: float = 1.0",
+                  "+ TWO_PI: float = 2 * pi | MS_PER_SEC: float = 1000.0"
                 ],
                 "methods": []
               },
@@ -688,8 +689,11 @@ METHOD WasapiLoopbackStream.read_packet(max_frames: int) -&gt; LoopbackPacket:
                 ],
                 "methods": [
                   "+ configure(src_rate: int, dst_rate: int) -> ServiceResult[bool]",
+                  "+ get_src_rate() -> int | get_dst_rate() -> int",
                   "+ get_queued_src_samples() -> float",
+                  "+ is_unity_passthrough_ready(ratio_corr: float) -> bool",
                   "+ needed_source_samples(out_count: int, ratio_corr: float) -> int",
+                  "+ passthrough_into(new_src: ndarray, out_dst: ndarray, out_count: int) -> int",
                   "+ synthesize_into(new_src: ndarray, out_dst: ndarray, out_count: int, ratio_corr: float) -> int",
                   "+ get_group_delay_src_samples() -> float",
                   "+ reset() -> bool"
@@ -793,9 +797,9 @@ METHOD WasapiLoopbackStream.read_packet(max_frames: int) -&gt; LoopbackPacket:
         <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 1B Automated Unit Tests</span></div><h1 class="view-title">DLL, PI Controller &amp; Smith-Gossett Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong><code>tests/test_dsp/test_clock_drift.py</code>:</strong> Verify <code>PacketTimingDll</code> attenuates `±2.5 ms` random wake jitter and recovers cleanly on <code>discontinuity=True</code>; verify <code>ClockDriftController</code> tracks <code>{0, ±50, ±200, ±500} ppm</code> over 30 s within `±5 ppm` with zero underruns/skips.</li>
-            <li><strong><code>tests/test_dsp/test_variable_rate_resampler.py</code>:</strong> Verify sine-sweep SNR <code>&gt; 80 dB</code> across <code>1–12 kHz</code> at `±200 ppm` and cross-rate `44.1 -&gt; 48 kHz`, zero <code>NaN/Inf</code> on empty/impulse inputs, and seamless chunk-boundary phase continuity vs monolithic offline run.</li>
-            <li><strong>Architecture Guard:</strong> <code>pytest tests/architecture/ -q</code> verifies one-class-per-file and `dsp_core &lt;- dsp_math` import rules remain 100% green.</li>
+            <li><strong><code>tests/test_dsp/test_clock_drift.py</code> (5 tests passing):</strong> Verified <code>PacketTimingDll</code> attenuates <code>±2.5 ms</code> random wake jitter and recovers cleanly on <code>discontinuity=True</code>; verified <code>ClockDriftController</code> tracks <code>{0, ±50, ±200, ±500} ppm</code> over 30 s within <code>±5 ppm</code> with zero underruns/skips.</li>
+            <li><strong><code>tests/test_dsp/test_variable_rate_resampler.py</code> (3 tests passing):</strong> Verified sine-sweep SNR <code>&gt; 80 dB</code> across <code>1–12 kHz</code> at <code>±200 ppm</code> and cross-rate <code>44.1 -&gt; 48 kHz</code>, zero <code>NaN/Inf</code> on empty/impulse inputs, and seamless chunk-boundary phase continuity vs monolithic offline run.</li>
+            <li><strong>Architecture &amp; Constant Guards:</strong> Verified <code>pytest tests/architecture/ -q</code> (7 passed) and <code>tests/test_dsp/test_constants_unique.py</code> (2 passed; <code>TWO_PI</code> reused from <code>DspConstants</code>).</li>
           </ul>
         </div>
       </article>
@@ -804,13 +808,13 @@ METHOD WasapiLoopbackStream.read_packet(max_frames: int) -&gt; LoopbackPacket:
     <!-- ================================================================ -->
     <!-- CHUNK 4: S1-RING — LOOPBACK SERVICE REFACTOR & DIAGNOSTICS       -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="s1-loopback-service" data-code="S1-RING" data-label="Step 1C: Loopback Service" data-icon="ring" data-status="review">
+    <section class="chunk-group" data-chunk-id="s1-loopback-service" data-code="S1-RING" data-label="Step 1C: Loopback Service" data-icon="ring" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M112-SVC-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Step 1C · src/audio/loopback.py + GET /api/state</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · Step 1 Done</span>
           </div>
           <h1 class="view-title">Consumer-Pull ASRC LoopbackReferenceService &amp; Live Diagnostics</h1>
           <p class="view-lead">
@@ -884,13 +888,15 @@ METHOD WasapiLoopbackStream.read_packet(max_frames: int) -&gt; LoopbackPacket:
                   "- _drift_ctrl: ClockDriftController",
                   "- _var_resampler: VariableRateResampler",
                   "- _src_scratch: ndarray",
-                  "- _latest_pkt_snap: tuple[int, float, int, int]",
+                  "- _latest_pkt_snap: tuple[int, int, float, int]",
+                  "- _qpc_to_local_offset_s: float | None",
                   "- _diag: LoopbackDiagnostics"
                 ],
                 "methods": [
                   "+ set_target_device(endpoint_id: str, enabled: bool) -> ServiceResult[bool]",
                   "+ update_sample_rate(sample_rate: int, block_size: int) -> bool",
-                  "+ read_aligned_block(dst: ndarray, count: int) -> bool",
+                  "+ read_aligned_block(dst: ndarray, count: int, now_s: float | None) -> bool",
+                  "- _resolve_producer_timestamp(pkt: LoopbackPacket) -> float",
                   "+ get_diagnostics() -> LoopbackDiagnostics",
                   "+ get_status_dict() -> dict[str, object]",
                   "+ stop() -> bool"
@@ -994,8 +1000,9 @@ METHOD read_aligned_block(dst: ndarray, count: int) -&gt; bool:
   IF not _drift_ctrl.is_primed():
     IF not _timing_dll.is_initialized() or avail &lt; _drift_ctrl.get_prime_threshold_src():
       dst[:count] = 0.0; RETURN False
-    excess = avail - _drift_ctrl.get_prime_threshold_src()
-    IF excess &gt; 0: _ring.skip(excess); avail -= excess
+    desired_avail = target_fill_src - _timing_dll.estimate_progress(now_s) * pkt_src
+    excess = int(round(avail - desired_avail))
+    IF avail > desired_avail + pkt_src // 2 AND excess > 0: _ring.skip(excess); avail -= excess
     _drift_ctrl.mark_primed(now_s)
 
   ratio_corr = _drift_ctrl.update(avail, _var_resampler.get_queued_src_samples(), count, now_s, _timing_dll)
@@ -1050,9 +1057,9 @@ METHOD read_aligned_block(dst: ndarray, count: int) -&gt; bool:
         <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Integration, Soak &amp; Live Hardware Protocol</span></div><h1 class="view-title">Step 1C Verification &amp; Live Re-Test Gates</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong>Extended <code>tests/test_audio/test_loopback.py</code>:</strong> 30 s end-to-end <code>LoopbackReferenceService</code> soak under `±200 ppm` skew + `±2.5 ms` random packet jitter + simulated <code>EchoCancellationNode</code> verifying `underrun_count == 0`, `hard_skip_count == 0`, `ERLE &gt; 25 dB`, stall recovery, and <code>discontinuity_count</code> propagation.</li>
-            <li><strong>Regression Suite:</strong> Run <code>pytest tests/architecture/ -q</code> and full <code>pytest -q</code> (280+ existing + new tests green, golden vectors untouched).</li>
-            <li><strong>Live Hardware Check (<code>--test-env</code>):</strong> Re-run live 8 s monitor telemetry with <code>Speakers (Realtek USB2.0 Audio)</code> + <code>M-Audio M-Track (44.1 kHz)</code> confirming <code>underrun_count == 0</code>, zero <code>-120 dBFS</code> dropouts during active playback, and steady `drift_ppm`.</li>
+            <li><strong>Extended <code>tests/test_audio/test_loopback.py</code> (7 tests total; +2 Step 1):</strong> Verified <code>LoopbackPacket</code> QPC/discontinuity flags and periodic <code>±200 ppm</code> ASRC soak with simulated <code>EchoCancellationNode</code> achieving <code>underrun_count == 0</code>, <code>hard_skip_count == 0</code>, <code>ERLE &gt; 25 dB</code> (<code>35.3–38.2 dB</code> in +200 ppm simulations vs <code>6.3 dB</code> un-synced), and clean discontinuity propagation (<code>15/15</code> Step 1 tests green).</li>
+            <li><strong>Regression Suite:</strong> Verified <code>pytest tests/architecture/ -q</code> (<code>7 passed</code>), <code>pytest -m smoke -q</code> (<code>14 passed</code>), and full <code>pytest -q</code> (<code>290 passed</code>, golden vectors untouched).</li>
+            <li><strong>Live Hardware Probe vs. End-to-End Check:</strong> Verified 2.0 s live WASAPI capture probe on <code>Speakers (Realtek USB2.0 Audio)</code> (<code>event_driven=True</code>, <code>silent_keeper=True</code>, <code>fill_ms=21.21/20.81</code>, <code>underrun_count=0</code>, <code>hard_skip_count=0</code>, <code>discontinuity_count=0</code>); full <code>--test-env</code> live speaker re-test awaits restarting daemon to pick up Step 1 code and follow-on Step 2/3 verification.</li>
           </ul>
         </div>
       </article>

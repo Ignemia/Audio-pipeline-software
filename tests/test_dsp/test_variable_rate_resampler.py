@@ -1,0 +1,85 @@
+"""Unit tests for Smith & Gossett (1984) VariableRateResampler SNR, phase continuity, and safety."""
+
+import math
+import numpy as np
+
+from src.dsp_math import VariableRateResampler
+
+
+class TestVariableRateResampler:
+    """Verifies multi-tone SNR, cross-rate synthesis, chunk continuity, and NaN/Inf scrubbing."""
+
+    def test_high_snr_across_voice_and_upper_band_at_drifted_rate(self) -> None:
+        sr = 48000
+        ratio_corr = 1.00015  # +150 ppm drift
+        resamp = VariableRateResampler(src_rate=sr, dst_rate=sr)
+        n_src = 48000
+        t_src = np.arange(n_src, dtype=np.float64) / float(sr)
+        out_len = 20000
+        out_blk = 278
+
+        for freq_hz in (1000.0, 4000.0, 8000.0, 12000.0):
+            resamp.reset()
+            src_sig = np.sin(2.0 * math.pi * freq_hz * t_src).astype(np.float32)
+            # Align reference phase to resampler origin (half - 1) src samples
+            phase0 = resamp.get_group_delay_src_samples()
+            chunks: list[np.ndarray] = []
+            src_ptr = 0
+            out_dst = np.zeros(out_blk, dtype=np.float32)
+            while sum(c.shape[0] for c in chunks) < out_len:
+                need = resamp.needed_source_samples(out_blk, ratio_corr)
+                piece = src_sig[src_ptr : src_ptr + need]
+                src_ptr += need
+                resamp.synthesize_into(piece, out_dst, out_blk, ratio_corr)
+                chunks.append(out_dst.copy())
+
+            rendered = np.concatenate(chunks)[:out_len].astype(np.float64)
+            # Compare steady-state slice after initial history flush (sample 500 onwards)
+            idx_out = np.arange(500, out_len, dtype=np.float64)
+            # Effective source coordinate for output k starts at (phase0 + k * ratio_corr) minus initial 16 zero-pad!
+            src_coords = (phase0 + idx_out * ratio_corr) - 16.0
+            expected = np.sin(2.0 * math.pi * freq_hz * (src_coords / float(sr)))
+            err = rendered[500:] - expected
+            snr_db = 10.0 * math.log10(float(np.mean(expected ** 2)) / max(1e-18, float(np.mean(err ** 2))))
+            assert snr_db > 80.0, f"SNR at {freq_hz} Hz was only {snr_db:.2f} dB"
+
+    def test_cross_rate_44100_to_48000_preserves_tone_cleanly(self) -> None:
+        src_sr = 44100
+        dst_sr = 48000
+        resamp = VariableRateResampler(src_rate=src_sr, dst_rate=dst_sr)
+        t_src = np.arange(44100, dtype=np.float64) / float(src_sr)
+        src_sig = np.sin(2.0 * math.pi * 1000.0 * t_src).astype(np.float32)
+
+        chunks: list[np.ndarray] = []
+        src_ptr = 0
+        out_blk = 256
+        out_dst = np.zeros(out_blk, dtype=np.float32)
+        for _ in range(50):
+            need = resamp.needed_source_samples(out_blk, 1.0)
+            resamp.synthesize_into(src_sig[src_ptr : src_ptr + need], out_dst, out_blk, 1.0)
+            src_ptr += need
+            chunks.append(out_dst.copy())
+
+        rendered = np.concatenate(chunks).astype(np.float64)
+        idx_out = np.arange(500, rendered.shape[0], dtype=np.float64)
+        step = float(src_sr) / float(dst_sr)
+        src_coords = (resamp.get_group_delay_src_samples() + idx_out * step) - 16.0
+        expected = np.sin(2.0 * math.pi * 1000.0 * (src_coords / float(src_sr)))
+        err = rendered[500:] - expected
+        snr_db = 10.0 * math.log10(float(np.mean(expected ** 2)) / max(1e-18, float(np.mean(err ** 2))))
+        assert snr_db > 78.0
+
+    def test_unity_passthrough_and_non_finite_scrubbing(self) -> None:
+        resamp = VariableRateResampler(src_rate=48000, dst_rate=48000)
+        assert resamp.is_unity_passthrough_ready(1.0) is True
+        src = np.array([0.25, float("nan"), -0.5, float("inf")] * 32, dtype=np.float32)
+        dst = np.zeros(128, dtype=np.float32)
+        written = resamp.passthrough_into(src, dst, 128)
+        assert written == 128
+        assert bool(np.all(np.isfinite(dst)))
+        assert float(dst[0]) == 0.25
+        assert float(dst[1]) == 0.0
+        assert float(dst[2]) == -0.5
+
+        err_res = resamp.configure(src_rate=1000, dst_rate=48000)
+        assert err_res.is_err() is True
