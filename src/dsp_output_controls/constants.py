@@ -1,0 +1,14 @@
+"""Constants shared by every level stage."""
+
+
+class LevelStageConstants:
+    """Ceiling range, safety limit, and polarity signs."""
+
+    MIN_CAP_DB: float = -36.0
+    MAX_CAP_DB: float = 0.0
+    DEFAULT_CAP_DB: float = 0.0
+    SAFETY_LIMIT: float = 1.0
+    PHASE_NORMAL: float = 1.0
+    PHASE_INVERTED: float = -1.0
+    INITIAL_RAMP_CAPACITY: int = 1024
+    DEFAULT_GAIN_DB: float = 0.0

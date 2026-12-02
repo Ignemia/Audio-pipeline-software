@@ -5,7 +5,7 @@ from enum import Enum
 from typing import ClassVar
 
 from src.audio.com_guard import WindowsComApartmentScope
-from src.dsp.base import ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode
 
 
 class AudioDeviceDirection(Enum):

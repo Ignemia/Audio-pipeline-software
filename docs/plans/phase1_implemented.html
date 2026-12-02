@@ -211,7 +211,7 @@
           </div>
           <h1 class="view-title">Base <code>AudioNode</code> &amp; <code>ServiceResult&lt;T&gt;</code> Contracts</h1>
           <p class="view-lead">
-            The universal DSP foundation in <code>src/dsp/base.py</code>: typed Rust-style outcomes, nanosecond per-node benchmarking, and zero-allocation bypass template processing.
+            The universal DSP foundation in <code>src/dsp_core/</code>: typed Rust-style outcomes, nanosecond per-node benchmarking, and zero-allocation bypass template processing.
           </p>
         </header>
 
@@ -235,7 +235,7 @@
 
       <article class="lens-view wide-view" data-lens="uml" data-view-id="P1-M01-DSP-UML">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Interactive UML · src/dsp/base.py</span><span class="status-pill done">Implemented</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Interactive UML · src/dsp_core/</span><span class="status-pill done">Implemented</span></div>
           <h1 class="view-title">Base DSP Contracts Class Graph</h1>
         </header>
         <div class="uml-interactive-shell">
@@ -246,7 +246,7 @@
                 "id": "status_code",
                 "name": "StatusCode",
                 "stereotype": "enum",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Canonical operation status codes mirroring Rust error/result semantics.",
                 "rustEquivalent": "enum AudioStatusCode",
                 "x": 30, "y": 40,
@@ -256,7 +256,7 @@
                 "id": "svc_result",
                 "name": "ServiceResult<T>",
                 "stereotype": "dto",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Generic typed operation outcome with factory helpers ok() and err().",
                 "rustEquivalent": "Result<T, AudioError>",
                 "x": 30, "y": 290,
@@ -274,7 +274,7 @@
                 "id": "audio_node",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Abstract base contract and timed bypass template method for every DSP effect node.",
                 "rustEquivalent": "pub trait AudioNode: Send",
                 "x": 420, "y": 110,
@@ -301,7 +301,7 @@
                 "id": "node_tel",
                 "name": "NodeTelemetry",
                 "stereotype": "dto",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Stores per-node nanosecond latency, dBFS levels, bypass state, and algorithm-specific metrics.",
                 "rustEquivalent": "struct NodeTelemetry",
                 "x": 820, "y": 40,
@@ -323,7 +323,7 @@
                 "id": "dsp_consts",
                 "name": "NodeConfigMode & Constants",
                 "stereotype": "constants",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Centralizes NodeConfigMode (BASIC/ADVANCED), DspBaseConstants, and TelemetryKeys.",
                 "rustEquivalent": "enum NodeConfigMode + consts",
                 "x": 820, "y": 310,
@@ -354,7 +354,7 @@
             Δt_ns = max(0, t_end - t_start)  •  Δt_µs = Δt_ns / 1000.0  •  Δt_ms = Δt_ns / 1_000_000.0
           </div>
           <div class="pseudo-block">
-            <div class="pseudo-header"><span class="pseudo-title">src/dsp/base.py</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <div class="pseudo-header"><span class="pseudo-title">src/dsp_core/</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
             <pre class="pseudo-code">METHOD AudioNode.process(audio_buffer: ndarray) -> ndarray:
     IF NOT self._enabled:
         CALL self._telemetry.set_bypassed(TRUE)

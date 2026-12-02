@@ -2,7 +2,6 @@
 
 from abc import ABC, abstractmethod
 import ctypes
-from ctypes import wintypes
 import sys
 import threading
 import time
@@ -10,11 +9,11 @@ from typing import ClassVar
 import uuid
 import numpy as np
 
+from src.dsp_math import DspConstants, LevelMeter
 from src.audio.com_guard import ComGuardConstants, WindowsComApartmentScope
 from src.audio.ring_buffer import SpscRingBuffer
-from src.dsp.base import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp.primitives import DspPrimitiveConstants, DspUnitConverter
-from src.dsp.resampler import StreamingResampler
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_math import StreamingResampler
 
 
 class WasapiLoopbackConstants:
@@ -577,7 +576,7 @@ class WasapiLoopbackStream(ILoopbackStream):
                 WasapiLoopbackConstants.MIN_DOWNMIX_CLIP,
                 WasapiLoopbackConstants.MAX_DOWNMIX_CLIP,
             ).astype(np.float32, copy=False)
-        ch_rms = np.sqrt(np.mean(np.square(shaped, dtype=np.float32), axis=0))
+        ch_rms = LevelMeter.rms_per_channel(shaped)
         active_cnt = max(2, int(np.count_nonzero(ch_rms > WasapiLoopbackConstants.CHANNEL_ACTIVE_RMS)))
         return np.clip(
             np.sum(shaped, axis=1, dtype=np.float32) / np.float32(active_cnt),
@@ -1033,7 +1032,7 @@ class LoopbackReferenceService:
         if count <= 0:
             return False
         if not self._enabled or self._ring.available_read() < count:
-            dst[:count] = DspPrimitiveConstants.ZERO
+            dst[:count] = DspConstants.ZERO
             self._last_level_dbfs = DspBaseConstants.SILENCE_DBFS
             return False
 
@@ -1045,8 +1044,7 @@ class LoopbackReferenceService:
             self._ring.skip(avail - target_queued)
 
         self._ring.read_into(dst[:count])
-        rms = float(np.sqrt(np.mean(np.square(dst[:count], dtype=np.float32))))
-        self._last_level_dbfs = DspUnitConverter.linear_to_db(rms)
+        self._last_level_dbfs = LevelMeter.rms_dbfs(dst[:count])
         peak = float(np.max(np.abs(dst[:count])))
         active = peak > WasapiLoopbackConstants.SIGNAL_PEAK_THRESHOLD
         self._has_signal = active

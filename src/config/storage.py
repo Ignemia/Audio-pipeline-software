@@ -16,7 +16,7 @@ from src.config.schema import (
     SettingsSchemaMigrator,
     UserSettingsDocument,
 )
-from src.dsp.base import ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode
 
 
 class StorageOrigin(Enum):

@@ -55,7 +55,7 @@
             <span class="tag-pill">Task 9-001 · Shared Foundation</span>
             <span class="status-pill done">Implemented</span>
           </div>
-          <h1 class="view-title">Shared Zero-Allocation DSP Primitives (<code>src/dsp/primitives.py</code>)</h1>
+          <h1 class="view-title">Shared Zero-Allocation DSP Primitives (<code>src/dsp_math/</code>)</h1>
           <p class="view-lead">
             Builds the reusable math, smoothing, validation, delay, STFT, and `float64` IIR building blocks used by <code>MicInputNode</code>, <code>VirtualOutputNode</code>, and <code>EchoCancellationNode</code> now, and reused across M10 HPF, M13 EQ, and M15 AI Denoise later.
           </p>
@@ -63,7 +63,7 @@
 
         <div class="airy-stack">
           <div class="kpi-row">
-            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">primitives.py</div><div class="kpi-sub">src/dsp/primitives.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">primitives.py</div><div class="kpi-sub">src/dsp_math/</div></div>
             <div class="kpi-tile"><div class="kpi-label">RT Allocation</div><div class="kpi-val" style="color:var(--emerald);">Zero Heap</div><div class="kpi-sub">Pre-allocated in-place buffers</div></div>
             <div class="kpi-tile"><div class="kpi-label">Filter Precision</div><div class="kpi-val" style="color:var(--cyan);">float64 State</div><div class="kpi-sub">Zero low-frequency limit cycles</div></div>
           </div>
@@ -92,7 +92,7 @@
       <article class="lens-view wide-view" data-lens="uml" data-view-id="M09-PRIM-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/primitives.py</span>
+            <span class="tag-pill">Interactive UML · src/dsp_math/</span>
             <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Shared DSP Primitives Class Architecture</h1>
@@ -105,7 +105,7 @@
                 "id": "prim_consts",
                 "name": "DspPrimitiveConstants",
                 "stereotype": "constants",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Centralizes numerical epsilons, smoothing ms bounds, STFT 512/128 defaults, DC cutoff, and validator error messages.",
                 "rustEquivalent": "mod dsp_constants",
                 "x": 20, "y": 20,
@@ -122,7 +122,7 @@
                 "id": "unit_conv",
                 "name": "DspUnitConverter",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Pure class-encapsulated dB/linear math, exponential time-constant coefficients, and zero-alloc NaN/Inf scrubbing.",
                 "rustEquivalent": "struct DspUnitConverter",
                 "x": 400, "y": 20,
@@ -137,7 +137,7 @@
                 "id": "val_check",
                 "name": "DspValueValidator",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Strict finite float range checks, boolean type enforcement, and discrete option validation returning ServiceResult.",
                 "rustEquivalent": "struct DspValueValidator",
                 "x": 780, "y": 20,
@@ -151,7 +151,7 @@
                 "id": "param_smooth",
                 "name": "ParameterSmoother",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Per-sample exponential smoother eliminating zipper noise when dragging gain/cap sliders live; supports 0 ms bypass.",
                 "rustEquivalent": "struct ParameterSmoother",
                 "x": 20, "y": 300,
@@ -174,7 +174,7 @@
                 "id": "delay_line",
                 "name": "CircularDelayLine",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Pre-allocated circular ring delay buffer supporting bulk acoustic delay alignment from 0 to 12000 samples (250 ms).",
                 "rustEquivalent": "struct CircularDelayLine",
                 "x": 400, "y": 300,
@@ -193,7 +193,7 @@
                 "id": "dc_blocker",
                 "name": "DcBlockerFilter",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Reusable 1st-order Smith 5 Hz DC offset blocker maintaining b/a/zi in float64 to prevent float32 pole quantization drift.",
                 "rustEquivalent": "struct DcBlockerFilter",
                 "x": 780, "y": 300,
@@ -215,7 +215,7 @@
                 "id": "stft_proc",
                 "name": "StftFrameProcessor",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Pre-allocated 512-pt sqrt-Hann analysis and 75%-overlap COLA OLA synthesis matching B=128 hop (zero extra block latency).",
                 "rustEquivalent": "struct StftFrameProcessor",
                 "x": 20, "y": 580,
@@ -237,7 +237,7 @@
                 "id": "biquad_sos",
                 "name": "BiquadSosCascade",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Float64 Direct Form II Transposed second-order section cascade shared by upcoming M10 HPF and M13 Graphic EQ.",
                 "rustEquivalent": "struct BiquadSosCascade",
                 "x": 400, "y": 580,
@@ -256,7 +256,7 @@
                 "id": "hop_framer",
                 "name": "AudioHopFramer",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Zero-allocation dual-input/single-output circular FIFO framing arbitrary block sizes (64, 139, 140, 256) into exact 128-sample hops.",
                 "rustEquivalent": "struct AudioHopFramer",
                 "x": 780, "y": 580,
@@ -398,7 +398,7 @@ METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: nda
             <span class="tag-pill">Task 9-001 · Endpoint DSP Nodes</span>
             <span class="status-pill done">Implemented</span>
           </div>
-          <h1 class="view-title">Mic Input &amp; Virtual Output Conditioning Nodes (<code>src/dsp/io_nodes.py</code>)</h1>
+          <h1 class="view-title">Mic Input &amp; Virtual Output Conditioning Nodes (<code>src/dsp_nodes/{mic_input,virtual_output}/node.py</code>)</h1>
           <p class="view-lead">
             Replaces <code>PassthroughAudioNode</code> on <code>input</code> and <code>output</code> in <code>DefaultPipelineCatalog.build_graph()</code> with dedicated, real-time-safe <code>MicInputNode</code> and <code>VirtualOutputNode</code> instances featuring 5 Hz DC blocking, zipper-free smoothed trim/gain, 180° phase invert, <code>outputCap</code> ceiling, and clip/cap telemetry.
           </p>
@@ -406,7 +406,7 @@ METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: nda
 
         <div class="airy-stack">
           <div class="kpi-row">
-            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">io_nodes.py</div><div class="kpi-sub">src/dsp/io_nodes.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">io_nodes.py</div><div class="kpi-sub">src/dsp_nodes/{mic_input,virtual_output}/node.py</div></div>
             <div class="kpi-tile"><div class="kpi-label">Input Conditioning</div><div class="kpi-val" style="color:var(--cyan);">±24 dB + 5 Hz DC</div><div class="kpi-sub">+ 180° Phase Invert &amp; Smooth</div></div>
             <div class="kpi-tile"><div class="kpi-label">Output Ceiling</div><div class="kpi-val" style="color:var(--emerald);">[-36, 0] dBFS</div><div class="kpi-sub">outputCap + Hard [-1, +1] Guard</div></div>
           </div>
@@ -435,7 +435,7 @@ METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: nda
       <article class="lens-view wide-view" data-lens="uml" data-view-id="M09-IO-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/io_nodes.py</span>
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/{mic_input,virtual_output}/node.py</span>
             <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Mic Input &amp; Virtual Output Class Graph</h1>
@@ -448,7 +448,7 @@ METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: nda
                 "id": "io_consts",
                 "name": "IoNodeConstants & IoNodeParamKeys",
                 "stereotype": "constants",
-                "module": "src/dsp/io_nodes.py",
+                "module": "src/dsp_nodes/{mic_input,virtual_output}/node.py",
                 "srp": "Encapsulates +-24 dB trim/gain limits, -36..0 dBFS outputCap, smoothing ms bounds, parameter keys, and error strings.",
                 "rustEquivalent": "mod io_constants",
                 "x": 20, "y": 20,
@@ -463,7 +463,7 @@ METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: nda
                 "id": "audio_node_base",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Base DSP contract with timing instrumentation, bypass short-circuit, param versioning, and audition clone interface.",
                 "rustEquivalent": "trait AudioNode: Send",
                 "x": 400, "y": 20,
@@ -479,7 +479,7 @@ METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: nda
                 "id": "io_presets",
                 "name": "IoPresetCatalog & IoNodeTelemetryKeys",
                 "stereotype": "constants",
-                "module": "src/dsp/io_nodes.py",
+                "module": "src/dsp_nodes/{mic_input,virtual_output}/node.py",
                 "srp": "Defines telemetry metric keys (dc_offset_est, clipped_samples, cap_engaged) and preset dictionaries for input/output.",
                 "rustEquivalent": "mod io_presets",
                 "x": 780, "y": 20,
@@ -493,7 +493,7 @@ METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: nda
                 "id": "dsp_primitives",
                 "name": "DcBlockerFilter & ParameterSmoother",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Provides float64 5 Hz DC offset removal, NaN/Inf scrubbing, and zipper-free gain/cap ramping.",
                 "rustEquivalent": "mod dsp::primitives",
                 "x": 20, "y": 300,
@@ -507,7 +507,7 @@ METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: nda
                 "id": "mic_input",
                 "name": "MicInputNode",
                 "stereotype": "service",
-                "module": "src/dsp/io_nodes.py",
+                "module": "src/dsp_nodes/{mic_input,virtual_output}/node.py",
                 "srp": "Conditions raw mic signal with NaN scrub, 5 Hz DC blocker, smoothed digital trim (+-24 dB), and 180 deg phase invert.",
                 "rustEquivalent": "struct MicInputNode",
                 "x": 400, "y": 300,
@@ -531,7 +531,7 @@ METHOD StftFrameProcessor.synthesize_block(spec: ndarray[257, c64], hop_out: nda
                 "id": "virt_output",
                 "name": "VirtualOutputNode",
                 "stereotype": "service",
-                "module": "src/dsp/io_nodes.py",
+                "module": "src/dsp_nodes/{mic_input,virtual_output}/node.py",
                 "srp": "Applies smoothed master gain (+-24 dB) and smoothed outputCap ceiling ([-36, 0] dBFS) with safety clip & cap telemetry.",
                 "rustEquivalent": "struct VirtualOutputNode",
                 "x": 780, "y": 300,
@@ -717,7 +717,7 @@ METHOD VirtualOutputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
               <h3>Single-Pop Transport Across Master &amp; Shadow</h3>
               <ul class="airy-list">
                 <li><strong>Drift Regulator:</strong> Keeps <code>_ref_ring</code> centered at <code>2–4</code> blocks via micro slip/pad so speaker &amp; mic crystal clock skew never accumulates latency.</li>
-                <li><strong><code>IReferenceAwareNode</code> Contract:</strong> Nodes needing far-end audio implement <code>set_reference_buffer(ref_buf, has_signal)</code> in <code>src/dsp/base.py</code>.</li>
+                <li><strong><code>IReferenceAwareNode</code> Contract:</strong> Nodes needing far-end audio implement <code>set_reference_buffer(ref_buf, has_signal)</code> in <code>src/dsp_core/</code>.</li>
                 <li><strong>One Pop Per Block:</strong> <code>AudioEngineService</code> pops once from <code>LoopbackReferenceService</code> and passes the exact slice to both Master DAG and <code>AuditionShadowPool</code>.</li>
               </ul>
             </div>
@@ -772,7 +772,7 @@ METHOD VirtualOutputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "ref_iface",
                 "name": "IReferenceAwareNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Optional mixin/ABC for DSP nodes requiring a far-end speaker reference buffer alongside primary microphone input.",
                 "rustEquivalent": "trait ReferenceAwareNode",
                 "x": 780, "y": 20,
@@ -860,7 +860,7 @@ METHOD VirtualOutputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "pipeline_svc",
                 "name": "AudioPipelineService & AuditionShadowPool",
                 "stereotype": "service",
-                "module": "src/dsp/pipeline.py",
+                "module": "src/dsp_graph/audio_pipeline_service.py",
                 "srp": "Injects same non-blocking reference buffer into every IReferenceAwareNode across Master DAG and shadow clones.",
                 "rustEquivalent": "struct AudioPipelineService",
                 "x": 400, "y": 580,
@@ -978,7 +978,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
             <span class="tag-pill">Task 9-002 Part B · Core DSP Engine</span>
             <span class="status-pill done">Implemented</span>
           </div>
-          <h1 class="view-title">PBFDAF Speaker Echo Cancellation &amp; Shared-STFT Room Dereverb (<code>src/dsp/aec.py</code>)</h1>
+          <h1 class="view-title">PBFDAF Speaker Echo Cancellation &amp; Shared-STFT Room Dereverb (<code>src/dsp_nodes/aec/node.py</code>)</h1>
           <p class="view-lead">
             Combines GCC-PHAT acoustic delay auto-alignment (<code>0–250 ms</code>), multi-partition frequency-domain NLMS (<code>32–256 ms</code> echo tail), Geigel + coherence Double-Talk protection, Divergence Guard, Residual Echo Suppression, and a toggleable Late-Reverb Room Dereverb stage inside <code>EchoCancellationNode</code>.
           </p>
@@ -1015,7 +1015,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
       <article class="lens-view wide-view" data-lens="uml" data-view-id="M09-AEC-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/aec.py</span>
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/aec/node.py</span>
             <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">AEC &amp; Room Dereverb Class Architecture</h1>
@@ -1028,7 +1028,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
                 "id": "aec_consts",
                 "name": "AecConstants, AecDelayMode & Presets",
                 "stereotype": "constants",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Defines block/FFT sizes (128/256), tail/delay/RT60 bounds, AecDelayMode enum, telemetry keys, and presets.",
                 "rustEquivalent": "mod aec_constants",
                 "x": 20, "y": 20,
@@ -1043,7 +1043,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
                 "id": "audio_ref_base",
                 "name": "AudioNode + IReferenceAwareNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Dual contracts combining real-time DSP execution with far-end speaker loopback reference reception.",
                 "rustEquivalent": "trait AudioNode + ReferenceAwareNode",
                 "x": 400, "y": 20,
@@ -1058,7 +1058,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
                 "id": "delay_est",
                 "name": "BulkDelayEstimator & CircularDelayLine",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Estimates bulk acoustic + OS buffer offset (0-250 ms) via GCC-PHAT peak-to-sidelobe ratio and aligns reference.",
                 "rustEquivalent": "struct BulkDelayEstimator",
                 "x": 780, "y": 20,
@@ -1079,7 +1079,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
                 "id": "dtd_service",
                 "name": "DoubleTalkDetector",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Combines Geigel energy ratio and far-end/error coherence to gate adaptive filter weight updates during voice talk.",
                 "rustEquivalent": "struct DoubleTalkDetector",
                 "x": 20, "y": 300,
@@ -1100,7 +1100,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
                 "id": "pbfdaf",
                 "name": "PbfdafEchoCanceller",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Dual-filter (shadow/foreground) 50% overlap-save PBFDAF NLMS with promotion hysteresis & per-frame orthogonal non-amplifying guard.",
                 "rustEquivalent": "struct PbfdafEchoCanceller",
                 "x": 400, "y": 300,
@@ -1123,7 +1123,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
                 "id": "post_filter",
                 "name": "SpectralPostFilterService",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Runs 3-bin + temporal smoothed Wiener RES and voice-safe RT60 Room Dereverberation in one shared 512/128 STFT pass.",
                 "rustEquivalent": "struct SpectralPostFilter",
                 "x": 780, "y": 300,
@@ -1145,7 +1145,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
                 "id": "aec_node",
                 "name": "EchoCancellationNode",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Orchestrates hop-framed speaker loopback cancellation + room dereverb with Basic macro priority, atomic batches, and live diagnostics.",
                 "rustEquivalent": "struct EchoCancellationNode",
                 "x": 400, "y": 580,
@@ -1174,7 +1174,7 @@ METHOD LoopbackReferenceService.read_aligned_block(dst: ndarray, count: int) -&g
                 "id": "stft_shared",
                 "name": "StftFrameProcessor (Shared 512/128)",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Provides 75%-overlap Hann analysis and COLA synthesis shared across RES and Room Dereverb without extra FFT latency.",
                 "rustEquivalent": "struct StftFrameProcessor",
                 "x": 780, "y": 580,

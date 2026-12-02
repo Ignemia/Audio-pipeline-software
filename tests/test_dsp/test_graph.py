@@ -1,7 +1,8 @@
 """Unit tests for AudioGraphService, Kahn's topological sort, cycle rejection, and ANC 2-input fan-in."""
 
-from src.dsp.graph import AudioGraphService, GraphEdge, InputPortRole
-from src.dsp.pipeline import PassthroughAudioNode
+from src.api.graph_edge_parser import GraphEdgeParser
+from src.dsp_graph import AudioGraphService, GraphEdge, InputPortRole
+from src.dsp_nodes.passthrough import PassthroughAudioNode
 
 
 class TestAudioGraphService:
@@ -75,7 +76,7 @@ class TestAudioGraphService:
         ]
         parsed: list[GraphEdge] = []
         for raw in raw_mockup_edges:
-            e_res = GraphEdge.from_dict(raw)
+            e_res = GraphEdgeParser.parse(raw)
             assert e_res.is_ok()
             edge = e_res.get_data()
             assert edge is not None

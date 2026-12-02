@@ -35,15 +35,16 @@ from src.config.environment import (
 )
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
 from src.config.storage import LocalJsonSettingsRepository
-from src.dsp.base import NodeConfigMode
-from src.dsp.gate import (
+from src.dsp_core import NodeIds
+from src.dsp_core import NodeConfigMode
+from src.dsp_nodes.gate import (
     GateConstants,
     GateDetectMode,
     GateParamKeys,
     GateState,
     GateTelemetryKeys,
 )
-from src.dsp.pipeline import AudioPipelineService
+from src.dsp_graph import AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 from tests.test_api.test_m09_io_and_aec_api import ApiMockLoopbackFactory
 from tests.test_audio.test_devices import MockAudioBackendProvider
@@ -533,7 +534,7 @@ class TestM11NoiseGateApi:
             assert -52.5 <= float(params[GateParamKeys.CLOSE_THRESH]) <= -45.5
 
             # Verify calibrated values were synced into state_store snapshot
-            doc_gate = h.state_store.get_document_snapshot().get_nodes()[GateConstants.NODE_ID].get_params()
+            doc_gate = h.state_store.get_document_snapshot().get_nodes()[NodeIds.GATE].get_params()
             assert doc_gate[GateParamKeys.THRESH] == params[GateParamKeys.THRESH]
             assert doc_gate[GateParamKeys.CLOSE_THRESH] == params[GateParamKeys.CLOSE_THRESH]
         finally:

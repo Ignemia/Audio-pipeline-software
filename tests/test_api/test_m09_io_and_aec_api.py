@@ -40,11 +40,12 @@ from src.config.environment import (
 from src.config.schema import SettingsJsonKeys, UserSettingsDocument
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
 from src.config.storage import LocalJsonSettingsRepository
-from src.dsp.aec import AecConstants, AecDelayMode, AecParamKeys, EchoCancellationNode
-from src.dsp.base import NodeConfigMode, ServiceResult
-from src.dsp.graph import GraphConstants
-from src.dsp.io_nodes import IoNodeParamKeys
-from src.dsp.pipeline import AuditionMode, AudioPipelineService
+from src.dsp_nodes.aec import AecDelayMode, AecParamKeys, EchoCancellationNode
+from src.dsp_core import NodeIds
+from src.dsp_core import NodeConfigMode, ServiceResult
+from src.dsp_graph import GraphConstants
+from src.dsp_nodes.io_common import IoNodeParamKeys
+from src.dsp_graph import AuditionMode, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory
@@ -333,11 +334,11 @@ class TestM09IoAndAecApi:
             code_aud, aud_resp = h.request_json(
                 "POST",
                 "/api/audition",
-                {"selected_node_ids": [AecConstants.NODE_ID]},
+                {"selected_node_ids": [NodeIds.AEC]},
             )
             assert code_aud == 200
             assert aud_resp["data"]["mode"] == AuditionMode.SOLO_NODE.value  # type: ignore[index]
-            assert aud_resp["data"]["selected_node_ids"] == [AecConstants.NODE_ID]  # type: ignore[index]
+            assert aud_resp["data"]["selected_node_ids"] == [NodeIds.AEC]  # type: ignore[index]
             assert aud_resp["data"]["label"] == "Solo (input -> aec)"  # type: ignore[index]
 
             # Live preview + invalid rollback on AEC & I/O nodes
@@ -466,7 +467,7 @@ class TestM09IoAndAecApi:
 
             in_node = h.graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
             out_node = h.graph.get_node(GraphConstants.OUTPUT_NODE_ID).get_data()
-            aec_node = h.graph.get_node(AecConstants.NODE_ID).get_data()
+            aec_node = h.graph.get_node(NodeIds.AEC).get_data()
             assert in_node is not None and out_node is not None and aec_node is not None
 
             assert in_node.get_all_parameters()[IoNodeParamKeys.TRIM] == 4.5
@@ -549,7 +550,7 @@ class TestM09IoAndAecApi:
             code, resp = h.request_json("PUT", "/api/nodes/aec", stale_payload)
             assert code == 200 and resp["success"] is True
 
-            aec_node = h.graph.get_node(AecConstants.NODE_ID).get_data()
+            aec_node = h.graph.get_node(NodeIds.AEC).get_data()
             assert isinstance(aec_node, EchoCancellationNode)
             assert aec_node.is_aec_effective() is False
             assert aec_node.is_loopback_required() is False

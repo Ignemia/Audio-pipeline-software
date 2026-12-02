@@ -126,7 +126,7 @@
                 "id": "t_dsp",
                 "name": "DSP Worker Thread",
                 "stereotype": "service",
-                "module": "src/dsp/pipeline.py",
+                "module": "src/dsp_graph/audio_pipeline_service.py",
                 "srp": "Executes compiled topological DAG + 5 ms crossfade audition monitor + perf_counter_ns() timing.",
                 "rustEquivalent": "Dedicated RT worker thread",
                 "x": 670, "y": 80,
@@ -353,7 +353,7 @@
             </div>
           </div>
           <div class="callout info">
-            <strong>Phase 3 Task 9-000, M09, M11 &amp; M11.1 Complete (163 / 163 Tests):</strong> Implemented-Only Testing Environment (<code>--test-env</code>), stateful <code>AuditionShadowPool</code> isolation, shared zero-alloc primitives (<code>AudioHopFramer</code>), smoothed <code>MicInputNode</code> &amp; <code>VirtualOutputNode</code>, optional pure-<code>ctypes</code> WASAPI Loopback Valin-PBFDAF Speaker AEC + MCRA Dereverb + Howl Guard (<code>src/dsp/aec.py</code>), and sidechain-filtered anti-latch <code>NoiseGateNode</code> (<code>src/dsp/gate.py</code>) placed downstream of AEC in canonical linear order (<code>in → aec → gate → … → out</code>, Schema V3) are implemented &amp; automated-verified (pending live hardware speaker check for <code>KD-001</code> / <code>KD-002</code>) — <strong>Next Priority: M10 High-Pass Filter</strong>.
+            <strong>Phase 3 Task 9-000, M09, M11 &amp; M11.1 Complete (163 / 163 Tests):</strong> Implemented-Only Testing Environment (<code>--test-env</code>), stateful <code>AuditionShadowPool</code> isolation, shared zero-alloc primitives (<code>AudioHopFramer</code>), smoothed <code>MicInputNode</code> &amp; <code>VirtualOutputNode</code>, optional pure-<code>ctypes</code> WASAPI Loopback Valin-PBFDAF Speaker AEC + MCRA Dereverb + Howl Guard (<code>src/dsp_nodes/aec/node.py</code>), and sidechain-filtered anti-latch <code>NoiseGateNode</code> (<code>src/dsp_nodes/gate/node.py</code>) placed downstream of AEC in canonical linear order (<code>in → aec → gate → … → out</code>, Schema V3) are implemented &amp; automated-verified (pending live hardware speaker check for <code>KD-001</code> / <code>KD-002</code>) — <strong>Next Priority: M10 High-Pass Filter</strong>.
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <a class="glass-pill active" href="./m09_io_and_aec_plan.html">Open Deep M09 I/O + AEC Blueprint →</a>

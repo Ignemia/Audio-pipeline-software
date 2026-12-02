@@ -1,6 +1,6 @@
 # DSP Research Dossier: Acoustic Echo Cancellation (AEC), Room Dereverberation & Howling Control
 
-> **Target ResonantAudio Node**: `EchoCancellationNode` (`aec`, `src/dsp/aec.py` + `src/audio/loopback.py`) — Milestones 09 & 11.1  
+> **Target ResonantAudio Node**: `EchoCancellationNode` (`aec`, `src/dsp_nodes/aec/node.py` + `src/audio/loopback.py`) — Milestones 09 & 11.1  
 > **Status**: Complete · Imperative Reference for Implementation, Topology & Presets
 
 ---
@@ -123,7 +123,7 @@
 
 ---
 
-## 4. Direct Mapping to ResonantAudio Classes (`src/dsp/aec.py` & Control/UI Topology)
+## 4. Direct Mapping to ResonantAudio Classes (`src/dsp_nodes/aec/node.py` & Control/UI Topology)
 
 - `BulkDelayEstimator`: Implements **[AEC-4]** 32,768-pt GCC-PHAT with asymmetric PSR re-lock hysteresis (`4.5/2` unlocked, `5.5/3` locked), near-field `< 512 spl` zero-delay fast zone, and in-tail coverage protection.
 - `DoubleTalkDetector`: Implements **[AEC-5]** zero-lag gain-adaptive Geigel + normalized echo coherence DTD (`2aa4654` public contract preserved) for telemetry (`dtd_active`), cold-start path-gain seeding, and howl speech gating.

@@ -1,0 +1,94 @@
+"""Command-line argument parsing for the offline node CLI runner."""
+
+import argparse
+from pathlib import Path
+
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_cli.constants import BitDepth, CliConstants
+from src.dsp_cli.models import CliRequest
+
+
+class ArgparseExit(Exception):
+    """Raised instead of SystemExit so parsing never terminates the process."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status: int = status
+        self.message: str = message
+
+
+class NonExitingArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser whose exit() raises ArgparseExit."""
+
+    def exit(self, status: int = 0, message: str | None = None) -> int:
+        raise ArgparseExit(status, message or "")
+
+    def error(self, message: str) -> int:
+        raise ArgparseExit(2, message)
+
+
+class CliArgumentParser:
+    """Defines CLI flags and converts argv into a validated CliRequest."""
+
+    @classmethod
+    def _build(cls, prog: str) -> NonExitingArgumentParser:
+        parser = NonExitingArgumentParser(prog=prog, description=CliConstants.PROG_DESCRIPTION)
+        parser.add_argument(*CliConstants.FLAG_INPUT, required=True, help=CliConstants.HELP_INPUT)
+        parser.add_argument(*CliConstants.FLAG_OUTPUT, required=True, help=CliConstants.HELP_OUTPUT)
+        parser.add_argument(*CliConstants.FLAG_PARAMS, default=None, help=CliConstants.HELP_PARAMS)
+        parser.add_argument(*CliConstants.FLAG_REFERENCE, default=None, help=CliConstants.HELP_REFERENCE)
+        parser.add_argument(CliConstants.FLAG_BLOCK, type=int, default=CliConstants.DEFAULT_BLOCK, help=CliConstants.HELP_BLOCK)
+        parser.add_argument(
+            CliConstants.FLAG_BIT_DEPTH,
+            default=CliConstants.DEFAULT_BIT_DEPTH,
+            help=CliConstants.HELP_BIT_DEPTH,
+        )
+        parser.add_argument(CliConstants.FLAG_REPORT, default=None, help=CliConstants.HELP_REPORT)
+        parser.add_argument(CliConstants.FLAG_OVERWRITE, action="store_true", help=CliConstants.HELP_OVERWRITE)
+        return parser
+
+    @classmethod
+    def parse(cls, prog: str, argv: list) -> ServiceResult:
+        """Return ServiceResult[CliRequest]; help requests return ok(None, help_text)."""
+        parser = cls._build(prog)
+        try:
+            ns = parser.parse_args(argv)
+        except ArgparseExit as exc:
+            if exc.status == 0:
+                return ServiceResult.ok(None, parser.format_help())
+            return ServiceResult.err(exc.message, code=StatusCode.INVALID_PARAMETER)
+        return cls._validate(ns)
+
+    @classmethod
+    def _validate(cls, ns: argparse.Namespace) -> ServiceResult:
+        input_path = Path(ns.input)
+        output_path = Path(ns.output)
+        if not input_path.is_file():
+            return ServiceResult.err(f"{CliConstants.MSG_INPUT_MISSING}: {input_path}", code=StatusCode.INVALID_PARAMETER)
+        if output_path.exists() and not ns.overwrite:
+            return ServiceResult.err(f"{CliConstants.MSG_OUTPUT_EXISTS}: {output_path}", code=StatusCode.INVALID_PARAMETER)
+        if not output_path.resolve().parent.is_dir():
+            return ServiceResult.err(f"{CliConstants.MSG_OUTPUT_DIR_MISSING}: {output_path.parent}", code=StatusCode.INVALID_PARAMETER)
+        ref_path = Path(ns.reference) if ns.reference else None
+        if ref_path is not None and not ref_path.is_file():
+            return ServiceResult.err(f"{CliConstants.MSG_REFERENCE_MISSING}: {ref_path}", code=StatusCode.INVALID_PARAMETER)
+        if not CliConstants.MIN_BLOCK <= ns.block <= CliConstants.MAX_BLOCK:
+            return ServiceResult.err(
+                f"{CliConstants.MSG_BLOCK_RANGE} [{CliConstants.MIN_BLOCK}, {CliConstants.MAX_BLOCK}]",
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        try:
+            depth = BitDepth(ns.bit_depth)
+        except ValueError:
+            return ServiceResult.err(CliConstants.MSG_BIT_DEPTH, code=StatusCode.INVALID_PARAMETER)
+        request = CliRequest(
+            input_path=input_path,
+            output_path=output_path,
+            params_path=Path(ns.params) if ns.params else None,
+            reference_path=ref_path,
+            block=ns.block,
+            bit_depth=depth,
+            report_path=Path(ns.report) if ns.report else None,
+            overwrite=ns.overwrite,
+        )
+        return ServiceResult.ok(request)

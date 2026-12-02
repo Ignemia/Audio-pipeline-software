@@ -115,7 +115,67 @@ A major long-term objective is delivering a unified experience across Windows, m
 
 ---
 
-## 6. Cross-Reference Documentation
+## 6. Python Library Set as the Migration Blueprint (Documentation Only)
+
+> **Status: the Rust migration has not started and no Rust code is part of this repository.** The Python POC was reorganised into a layered library set so that a later port is a mechanical translation. This section records what that layout guarantees and what a future port must reproduce. It is reference material, not a work plan.
+
+### 6.1 Library to Crate Mapping
+
+| Python package | Responsibility | Future Rust unit | Depends on (enforced today by `tests/architecture/`) |
+| :--- | :--- | :--- | :--- |
+| `src/dsp_core` | `StatusCode`, `ServiceResult`, `AudioNode`, `NodeTelemetry`, capability traits (`ICalibratable`, `ILoopbackConsumer`, `IReferenceAwareNode`), `NodeRegistry`, `NodeIds`, `NodeMeta` | `resonant-dsp-core` (`rlib`) | nothing |
+| `src/dsp_math` | constants, unit conversion, level meter, smoothing, delay line, DC blocker, SOS cascade and Butterworth design, FFT/STFT, resampler, sub-window minimum, scratch helper | `resonant-dsp-math` | core |
+| `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter` (`ILevelStage`) | `resonant-dsp-output-controls` | core, math |
+| `src/dsp_nodes` | `MicInputNode`, `VirtualOutputNode`, `NoiseGateNode`, `EchoCancellationNode`, `PassthroughAudioNode`, `DefaultNodeCatalog` | `resonant-dsp-nodes` | core, math, output_controls |
+| `src/dsp_graph` | `AudioGraphService`, `AudioPipelineService`, audition and crossfade | `resonant-dsp-graph` | core, math |
+| `src/dsp_cli` | offline per-node runner (`py <node>/__init__.py -i in.wav -o out.wav -p settings.json`) | a thin binary crate over the nodes crate | core, math, nodes |
+| `src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py` | host: HTTP API, device I/O, settings, telemetry | the application crate (`cpal`, `rtrb`, `egui`) | any library; never concrete node classes |
+
+Python modules are one class per file (small enum/key/DTO bundles are listed explicitly in `tests/architecture/test_module_layout.py`), which maps one file to one Rust module.
+
+### 6.2 Numerical Behaviour a Port Must Reproduce
+
+| Python source | Library behaviour relied on | Notes for a port |
+| :--- | :--- | :--- |
+| `ParameterSmoother`, `DcBlockerFilter` | `scipy.signal.lfilter` with carried state, float64 internals, float32 buffers | direct form II transposed; state must carry across blocks (block-split invariance) |
+| `BiquadSosCascade` | `scipy.signal.sosfilt` with state | same recursion per section |
+| `BiquadDesigner` | `scipy.signal.butter(order, wn, btype, output="sos")` | compare coefficients and frequency response; section order can differ |
+| `StreamingResampler` | `scipy.signal.firwin` Kaiser design, polyphase bank | group delay is part of the contract |
+| `FftEngine`, `StftFrameProcessor` | `numpy.fft.rfft/irfft`, periodic sqrt-Hann, COLA scale | different FFT libraries round differently: tolerance, not bit equality |
+| gate level detector | `scipy.signal.lfilter` power smoothing, `log10` with explicit floors | floors and epsilon are constants, not magic numbers |
+| epsilon policy | single amplitude epsilon `1e-12` (`DspPrimitiveConstants.EPSILON`) for all dB math; display floor `-120 dBFS` | telemetry and recorder use the same path |
+
+Buffers are float32; filter state and accumulators are float64. Constants have one source (`src/dsp_math/constants.py`, `DspBaseConstants`, the per-node `*ParamKeys` classes).
+
+### 6.3 Interface Conventions Worth Keeping
+
+These are design intentions for a future C ABI or in-process trait boundary; nothing here is implemented.
+
+- Handle-based objects: create, process, set parameter, snapshot telemetry, destroy.
+- Every function returns a status, never throws: the Python rule "no `-> None`" maps to `Result`/status codes. Python `StatusCode` values (`OK`, `ERROR`, `WARNING`, `INVALID_PARAMETER`, `BYPASSED`) are the intended ABI table.
+- Parameters cross the boundary as typed ids and `f64`; the string keys (`GateParamKeys`, `AecParamKeys`, `IoNodeParamKeys`) are the single naming source.
+- No allocation, locking or I/O in `process`. Python mirrors this with pre-allocated buffers and `ScratchBuffer.ensure` (growth only when a block exceeds capacity).
+- Node construction goes through `NodeRegistry` and `DefaultNodeCatalog`; capabilities (`ICalibratable`, `ILoopbackConsumer`, `IReferenceAwareNode`) replace `isinstance` on concrete nodes.
+
+### 6.4 Verification Assets Already in the Repository
+
+A port can be judged against these without writing new Python:
+
+- **Golden vectors** (`tests/golden/golden_vectors.npz`, 48 cases: primitives, gate, AEC, mic input, virtual output, passthrough variants). Regenerate with `python -m tests.golden.golden_vectors --record` only when behaviour is changed on purpose. Comparison rule used throughout: relative error 1e-6 on float32 buffers, 1e-4 on telemetry scalars, exact on counters and states.
+- **Real recording** `tests/samples/real_vocal_raw_48k.wav`, used by `tests/smoke/` (per library) and `tests/integration/` (full pipeline, CLI-chain equals in-process chain, default app settings accepted by every node).
+- **Offline CLI** as a black-box runner: any implementation exposing the same flags can be diffed against the Python output on the same WAV.
+- **Architecture tests** (`tests/architecture/`) documenting the allowed dependencies and the module layout.
+
+### 6.5 Behaviours To Decide Before or During a Port
+
+- `KD-003`: `AudioPipelineService.reset_all_nodes()` does not reset audition shadow clones (see `KNOWN_DEFECTS.md`).
+- Gate floor tracker (stationarity-gated median of sub-window means) and the AEC MCRA tracker (two-buffer running minimum) are different algorithms; only the latter is a shared primitive (`SubWindowMinimum`).
+- The gate envelope is a per-sample loop; a vectorised envelope follower was deliberately not introduced in Python.
+- Live open-speaker verification (`KD-001`, `KD-002`) is still pending for the Python AEC/gate and should precede any port of those two nodes.
+
+---
+
+## 7. Cross-Reference Documentation
 
 - For complete UI/UX specifications, node graph interactions, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 - For mathematical formulations and DSP algorithms: see [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md).

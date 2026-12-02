@@ -149,7 +149,7 @@
                 "id": "audio_node_base",
                 "name": "AudioNode & NodeImplementationStatus",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Adds implementation_status (implemented vs passthrough_stub), monotonic _param_version counter, create_audition_clone(), and sync_from().",
                 "rustEquivalent": "trait AudioNode + enum ImplStatus",
                 "x": 420, "y": 20,
@@ -170,7 +170,7 @@
                 "id": "shadow_pool",
                 "name": "AuditionShadowPool & AudioPipelineService",
                 "stereotype": "service",
-                "module": "src/dsp/pipeline.py",
+                "module": "src/dsp_graph/audio_pipeline_service.py",
                 "srp": "Runs Master DAG on primary nodes and Solo/Multi audition on isolated lazy shadow clones synced via O(1) _param_version.",
                 "rustEquivalent": "struct AuditionShadowPool",
                 "x": 420, "y": 310,
@@ -407,7 +407,7 @@
           </div>
           <h1 class="view-title">Mic Input Conditioning &amp; Virtual Output Nodes</h1>
           <p class="view-lead">
-            Replaces the Phase 2 I/O passthrough stubs with real-time, zero-allocation vocal conditioning in <code>src/dsp/primitives.py</code> and <code>src/dsp/io_nodes.py</code> (5 Hz DC blocker, ±24 dB smoothed trim/gain, 180° phase invert, <code>outputCap</code> ceiling &amp; Clip/Cap telemetry), paired with the optional <strong>Echo Cancellation (<code>aec</code>)</strong> node (WASAPI loopback Dual-Filter PBFDAF Speaker AEC + Shared-STFT Room Dereverb; see <code>KNOWN_DEFECTS.md</code> <code>KD-001</code> &amp; <code>docs/reviews/m09_io_and_aec_review_notes.md</code>).
+            Replaces the Phase 2 I/O passthrough stubs with real-time, zero-allocation vocal conditioning in <code>src/dsp_math/</code> and <code>src/dsp_nodes/{mic_input,virtual_output}/node.py</code> (5 Hz DC blocker, ±24 dB smoothed trim/gain, 180° phase invert, <code>outputCap</code> ceiling &amp; Clip/Cap telemetry), paired with the optional <strong>Echo Cancellation (<code>aec</code>)</strong> node (WASAPI loopback Dual-Filter PBFDAF Speaker AEC + Shared-STFT Room Dereverb; see <code>KNOWN_DEFECTS.md</code> <code>KD-001</code> &amp; <code>docs/reviews/m09_io_and_aec_review_notes.md</code>).
           </p>
         </header>
 
@@ -447,7 +447,7 @@
       <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M09-IO-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/primitives.py &amp; src/dsp/io_nodes.py</span>
+            <span class="tag-pill">Interactive UML · src/dsp_math/ &amp; src/dsp_nodes/{mic_input,virtual_output}/node.py</span>
             <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Shared DSP Primitives &amp; I/O Nodes Class Graph</h1>
@@ -460,7 +460,7 @@
                 "id": "dsp_primitives",
                 "name": "DspUnitConverter & DspValueValidator",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Pure class-encapsulated dB/linear math, time-constant coeff calculation, zero-alloc NaN/Inf scrubbing, and strict finite numeric/bool validation.",
                 "rustEquivalent": "mod dsp::primitives",
                 "x": 20, "y": 30,
@@ -477,7 +477,7 @@
                 "id": "io_consts",
                 "name": "IoNodeConstants & ParamKeys",
                 "stereotype": "constants",
-                "module": "src/dsp/io_nodes.py",
+                "module": "src/dsp_nodes/{mic_input,virtual_output}/node.py",
                 "srp": "Encapsulates ±24 dB trim/gain limits, 5 Hz DC blocker cutoff, safety clip [-1.0, +1.0], param/telemetry keys, and preset values.",
                 "rustEquivalent": "mod io_constants",
                 "x": 20, "y": 320,
@@ -492,7 +492,7 @@
                 "id": "audio_node_base",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Base template contract providing timing instrumentation, bypass short-circuit, param version counter, and audition clone hooks.",
                 "rustEquivalent": "trait AudioNode: Send",
                 "x": 420, "y": 30,
@@ -509,7 +509,7 @@
                 "id": "dc_blocker",
                 "name": "DcBlockerFilter",
                 "stereotype": "service",
-                "module": "src/dsp/io_nodes.py",
+                "module": "src/dsp_nodes/{mic_input,virtual_output}/node.py",
                 "srp": "Reusable 1st-order 5 Hz high-pass DC offset filter with float64 IIR state preventing float32 pole quantization drift.",
                 "rustEquivalent": "struct DcBlockerFilter",
                 "x": 420, "y": 320,
@@ -529,7 +529,7 @@
                 "id": "mic_input",
                 "name": "MicInputNode",
                 "stereotype": "service",
-                "module": "src/dsp/io_nodes.py",
+                "module": "src/dsp_nodes/{mic_input,virtual_output}/node.py",
                 "srp": "Pre-chain signal conditioning applying 5 Hz DC offset removal, ±24 dB digital gain trim, and 180° polarity inversion.",
                 "rustEquivalent": "struct MicInputNode",
                 "x": 820, "y": 30,
@@ -553,7 +553,7 @@
                 "id": "virt_output",
                 "name": "VirtualOutputNode",
                 "stereotype": "service",
-                "module": "src/dsp/io_nodes.py",
+                "module": "src/dsp_nodes/{mic_input,virtual_output}/node.py",
                 "srp": "Post-chain master gain stage (±24 dB) with mandatory hard safety clipping [-1.0, +1.0] and clip sample telemetry.",
                 "rustEquivalent": "struct VirtualOutputNode",
                 "x": 820, "y": 320,
@@ -690,7 +690,7 @@ METHOD VirtualOutputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             <p style="margin:0;">At <code>5 Hz / 48 kHz</code>, pole radius <code>R ≈ 0.9993455</code> loses significant mantissa precision in 32-bit float, causing DC limit cycles. Keeping <code>_b</code>, <code>_a</code>, and <code>_zi</code> in <code>float64</code> while casting only the output view to <code>float32</code> gives zero drift and maps directly to Rust <code>f64</code> filter state.</p>
           </div>
           <div class="airy-card accent-emerald">
-            <h3>Shared <code>src/dsp/primitives.py</code> &amp; Safe Re-Hydration</h3>
+            <h3>Shared <code>src/dsp_math/</code> &amp; Safe Re-Hydration</h3>
             <p style="margin:0;">Extracting <code>DcBlockerFilter</code>, <code>BiquadSosCascade</code>, <code>CircularDelayLine</code>, <code>AudioHopFramer</code>, <code>DspUnitConverter</code>, and <code>DspValueValidator</code> eliminates duplicate math across Phases 3 and 4. <code>AudioNode.apply_parameter_batch()</code> and in-place <code>sync_from()</code> keep live DSP filter states click-free while <code>clear_parameters()</code> remains for fresh startup hydration in <code>SettingsRuntimeHydrator</code>.</p>
           </div>
         </div>
@@ -821,7 +821,7 @@ METHOD VirtualOutputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "sos_cascade",
                 "name": "BiquadSosCascade",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Pre-allocated float64 second-order-section (SOS) cascade runner executing scipy.signal.sosfilt with continuous zi state.",
                 "rustEquivalent": "struct BiquadCascade<const N: usize>",
                 "x": 420, "y": 320,
@@ -840,7 +840,7 @@ METHOD VirtualOutputNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "audio_node_base",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
                 "rustEquivalent": "trait AudioNode: Send",
                 "x": 820, "y": 30
@@ -1011,13 +1011,13 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
           </div>
           <h1 class="view-title">Basic &amp; Advanced 5-State Hysteresis Noise Gate (<code>gate</code>)</h1>
           <p class="view-lead">
-            Prioritized immediately after Milestone 09 (ahead of M10 High-Pass Filter): sits by default between <code>Mic Input</code> and <code>Echo Cancellation</code> (both optional yet active by default: <code>input → gate → aec → … → output</code>) to silence mechanical keyboards, PC fans, idle room ambient floor (breaking AEC <code>KD-001</code> feedback), and breathing in <code>src/dsp/gate.py</code> using a sample-accurate 5-state FSM (<code>CLOSED</code>, <code>ATTACK</code>, <code>OPEN</code>, <code>HOLD</code>, <code>RELEASE</code>) with dual-threshold hysteresis and C-speed <code>lfilter</code> RMS/Peak detection. See the <a href="./m11_noise_gate_plan.html" style="color:var(--cyan);">M11 Deep Plan Deck</a> for full 3-chunk architecture.
+            Prioritized immediately after Milestone 09 (ahead of M10 High-Pass Filter): sits by default between <code>Mic Input</code> and <code>Echo Cancellation</code> (both optional yet active by default: <code>input → gate → aec → … → output</code>) to silence mechanical keyboards, PC fans, idle room ambient floor (breaking AEC <code>KD-001</code> feedback), and breathing in <code>src/dsp_nodes/gate/node.py</code> using a sample-accurate 5-state FSM (<code>CLOSED</code>, <code>ATTACK</code>, <code>OPEN</code>, <code>HOLD</code>, <code>RELEASE</code>) with dual-threshold hysteresis and C-speed <code>lfilter</code> RMS/Peak detection. See the <a href="./m11_noise_gate_plan.html" style="color:var(--cyan);">M11 Deep Plan Deck</a> for full 3-chunk architecture.
           </p>
         </header>
 
         <div class="airy-stack">
           <div class="kpi-row">
-            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">gate.py</div><div class="kpi-sub">src/dsp/gate.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">gate.py</div><div class="kpi-sub">src/dsp_nodes/gate/node.py</div></div>
             <div class="kpi-tile"><div class="kpi-label">State Machine</div><div class="kpi-val" style="color:var(--purple);">5 States</div><div class="kpi-sub">Anti-chatter hysteresis</div></div>
             <div class="kpi-tile"><div class="kpi-label">Floor Range</div><div class="kpi-val" style="color:var(--emerald);">-96..0 dB</div><div class="kpi-sub">Bit-exact mute @ -96 dB</div></div>
           </div>
@@ -1046,7 +1046,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
       <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M11-GATE-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/gate.py</span>
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/gate/node.py</span>
             <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Noise Gate Class Graph</h1>
@@ -1059,7 +1059,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "gate_enums",
                 "name": "GateState & GateDetectMode",
                 "stereotype": "enum",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "5-state hysteresis FSM enum (CLOSED, ATTACK, OPEN, HOLD, RELEASE) and level detector mode (RMS, PEAK).",
                 "rustEquivalent": "enum GateState + enum GateDetectMode",
                 "x": 20, "y": 30,
@@ -1072,7 +1072,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "gate_consts",
                 "name": "GateConstants, Keys & Presets",
                 "stereotype": "constants",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Encapsulates dB/ms bounds, 5 ms RMS integration constant, 6.0 dB Basic hysteresis, 1e-6 close snap, telemetry keys, and 5 presets.",
                 "rustEquivalent": "mod gate_constants",
                 "x": 20, "y": 290,
@@ -1088,7 +1088,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "level_detector",
                 "name": "GateLevelDetector",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Computes per-sample Peak |x[n]| or C-speed lfilter 5 ms exponential RMS power converted to clamped dBFS into pre-allocated scratch.",
                 "rustEquivalent": "struct GateLevelDetector",
                 "x": 420, "y": 30,
@@ -1110,7 +1110,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "gate_fsm",
                 "name": "NoiseGateStateMachine",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Executes sample-accurate 5-state hysteresis FSM, exact sample hold countdown, and exponential attack/release gain smoothing.",
                 "rustEquivalent": "struct NoiseGateFsm",
                 "x": 420, "y": 310,
@@ -1136,7 +1136,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "audio_node_base",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
                 "rustEquivalent": "trait AudioNode: Send",
                 "x": 820, "y": 30
@@ -1145,7 +1145,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "gate_node",
                 "name": "NoiseGateNode",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Orchestrates level detection, Basic/Advanced hysteresis, FSM gain application, and real-time gate telemetry.",
                 "rustEquivalent": "struct NoiseGateNode",
                 "x": 820, "y": 270,
@@ -1426,7 +1426,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "delay_line",
                 "name": "CircularDelayLine",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Pre-allocated float32 ring delay line (up to 5 ms @ 192 kHz = 960 smp) shared by Compressor and Peak Limiter.",
                 "rustEquivalent": "struct CircularDelayLine",
                 "x": 420, "y": 320,
@@ -1446,7 +1446,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "audio_node_base",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
                 "rustEquivalent": "trait AudioNode: Send",
                 "x": 820, "y": 30
@@ -1727,7 +1727,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "delay_line",
                 "name": "CircularDelayLine",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Pre-allocated float32 lookahead delay ring delaying audio by N_la = round(lookahead_ms × sr / 1000) samples.",
                 "rustEquivalent": "struct CircularDelayLine",
                 "x": 420, "y": 540
@@ -1736,7 +1736,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "audio_node_base",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
                 "rustEquivalent": "trait AudioNode: Send",
                 "x": 820, "y": 30

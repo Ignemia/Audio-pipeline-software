@@ -62,7 +62,7 @@ The noise gate silences background ambient sound (keyboard clicks, computer fans
    - Attack smoothing: $g[n] = \alpha_{\text{att}} g[n-1] + (1 - \alpha_{\text{att}}) \cdot 1.0$ where $\alpha_{\text{att}} = \exp\left(-\frac{1}{f_s \cdot \tau_{\text{attack}}}\right)$
    - Release smoothing: $g[n] = \alpha_{\text{rel}} g[n-1] + (1 - \alpha_{\text{rel}}) \cdot g_{\text{floor}}$ where $\alpha_{\text{rel}} = \exp\left(-\frac{1}{f_s \cdot \tau_{\text{release}}}\right)$
 
-### As-Built Implementation Notes (`src/dsp/gate.py` — Milestone 11 + M11.1 Hardening)
+### As-Built Implementation Notes (`src/dsp_nodes/gate/node.py` — Milestone 11 + M11.1 Hardening)
 Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.md):
 - **Voice-Band Sidechain Conditioning (`GateSidechainFilter`)**: Optional detection-only 4th-order `250 Hz` Butterworth HPF + 2nd-order `4,500 Hz` LPF (`BiquadSosCascade`, pre-allocated `_sc_buf`, zero audible vocal thinning) rejecting low-frequency PC fan/rumble energy (`237 Hz` hum) and HF hiss before RMS/Peak envelope tracking.
 - **C-Speed `lfilter` `15 ms` RMS & Peak Detector (`GateLevelDetector`)**: Computes vectorized Peak $|x[n]|$ or one-pole exponential `15.0 ms` RMS power (`rmsWindowMs` in `[2.0, 50.0] ms`, Reiss & McPherson 2014 ripple reduction) via `scipy.signal.lfilter` with persistent `float64` filter state (`zi`).
@@ -292,18 +292,18 @@ $$\xi[n] = \frac{|\langle x_{\text{main}}, x_{\text{anc}} \rangle|}{\|x_{\text{m
 
 ## 11. Mic Input Conditioning, Virtual Output & Optional Speaker AEC + Room Dereverb (Milestone 09 — Implemented)
 
-### 11.1 Shared Zero-Allocation Primitives (`src/dsp/primitives.py`)
+### 11.1 Shared Zero-Allocation Primitives (`src/dsp_math/`)
 - **`DspUnitConverter` / `DspValueValidator`**: Finite numeric clamping (rejecting `bool`/`NaN`/`Inf`), dB $\leftrightarrow$ linear conversions, exponential time constants, and in-place non-finite scrubbing (`sanitize_into`).
 - **`ParameterSmoother`**: Per-sample exponential smoother ($y[n] = \alpha y[n-1] + (1-\alpha) y_{\text{target}}$, default $\tau = 5.0\text{ ms}$, snaps immediately before first processed block or when `gainSmoothMs = 0.0`) preventing zipper noise during live slider drags.
 - **`DcBlockerFilter` (`5.0 Hz`, `float64` state)**: 1st-order Smith DC formulation $H(z) = \frac{1+R}{2}\frac{1 - z^{-1}}{1 - R z^{-1}}$ with $R = \exp(-2\pi f_c / f_s)$ maintaining exact unity passband gain and zero float32 quantization drift.
 - **`StftFrameProcessor` (`512`-pt / `128`-hop)**: $\sqrt{\text{Hann}}$ analysis + synthesis overlap-add (75% overlap, exact COLA unity) shared in a single STFT pass by AEC Residual Echo Suppression and Room Dereverb.
 - **`AudioHopFramer`**: Zero-allocation dual-input/single-output circular FIFO framing arbitrary resampled/buffer block sizes (`64`, `139`, `140`, `256`) cleanly into constant-latency $128$-sample hops.
 
-### 11.2 Mic Input & Virtual Output Nodes (`src/dsp/io_nodes.py`)
+### 11.2 Mic Input & Virtual Output Nodes (`src/dsp_nodes/{mic_input,virtual_output}/node.py`)
 - **`MicInputNode` (`input`)**: `NaN/Inf` sanitize $\rightarrow$ toggleable `5 Hz` DC blocker (`dcBlock`) $\rightarrow$ smoothed `[-24.0, +24.0]` dB `trim` with `180°` `phaseInvert`. Emits `dc_offset_est` telemetry.
 - **`VirtualOutputNode` (`output`)**: Pre-allocated smoothed master `gain` (`[-24.0, +24.0]` dB) $\rightarrow$ smoothed `outputCap` ceiling (`[-36.0, 0.0]` dBFS) $\rightarrow$ hard hardware safety guard `[-1.0, +1.0]`. Emits `cap_engaged`, `is_clipping`, `clipped_samples`, and `headroom_db`.
 
-### 11.3 Optional Echo Cancellation Node (`aec`, `src/dsp/aec.py` + `src/audio/loopback.py`)
+### 11.3 Optional Echo Cancellation Node (`aec`, `src/dsp_nodes/aec/node.py` + `src/audio/loopback.py`)
 Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md):
 1. **Far-End Reference (`LoopbackReferenceService`)**: Pure-`ctypes` Windows Core Audio COM (`AUDCLNT_STREAMFLAGS_LOOPBACK`), ITU 6ch (`ITU_DOWNMIX_6CH`) and 8ch (`ITU_DOWNMIX_8CH`) stereo-preserving virtual-surround mono mixdown, streaming resampler to $48\text{ kHz}$, consumer-side drift-regulated SPSC ring buffer (`read_aligned_block()` calls `skip()`), and single-pop `IReferenceAwareNode` broadcast to Master and `AuditionShadowPool` clones. Zero-fills non-blockingly when speakers are silent (`AecOperatingState.IDLE_NO_REF`).
 2. **Bulk Acoustic Delay Alignment (`BulkDelayEstimator`)**: 32768-pt GCC-PHAT cross-correlation over $[0, 250]\text{ ms}$ with `512`-sample zero-delay fast zone, `PSR 5.5 × 3` post-lock hysteresis, active-tail re-lock guard (`in_tail` prevents destructive weight resets while peak lies inside converged PBFDAF partitions), double-talk re-lock freeze (`dtd_active`), and manual ms override (`delayMode`: `auto` / `manual`).
@@ -313,11 +313,42 @@ Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_resea
    - **Cohen & Berdugo (2002) MCRA Stationary-Noise-Transparent Dereverb**: Estimates stationary room floor PSD (`MCRA_DELTA = 5.0`, `100`-hop sub-window, `MCRA_EXCESS_GAMMA = 3.0`) so steady ambient room noise is passed cleanly while exponential late-reverb tails remain strongly suppressed.
    - **DTD-Gated Howl Guard (`ClosedLoopHowlSuppressor`)**: van Waterschoot & Moonen (2011) `PNPR > 16.0` AND `PAPR > 16.0` AND `IPMP >= 6` hops narrowband resonance detector (strictly gated off when `dtd_active=True` so harmonic singing/speech is never notched), emitting `howl_bins_suppressed` & `aec_state` telemetry.
 
-> **Known Operational Defects (`KD-001` & `KD-002` — `In Progress` in M11.1)**: Automated DSP, canonical `aec -> gate` ordering, solo-audition AEC guard, and monitor ring tightening (`256`-spl HTTP / `768–3072`-spl Worklet) are implemented and passing `163 / 163` tests; open-speaker live hardware verification awaits user confirmation in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
+> **Known Operational Defects (`KD-001` & `KD-002` — `In Progress` in M11.1)**: Automated DSP, canonical `aec -> gate` ordering, solo-audition AEC guard, and monitor ring tightening (`256`-spl HTTP / `768–3072`-spl Worklet) are implemented and passing (full suite: `280` tests); open-speaker live hardware verification awaits user confirmation in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
 
 ---
 
-## 12. Cross-Reference Documentation
+## 12. Shared DSP Math & Level Stages (Library Refactor — Implemented)
+
+Formulas used by more than one node are implemented once in `src/dsp_math` and `src/dsp_output_controls`.
+
+**Unit conversion and metering**
+
+$$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \qquad dB_{pow} = 10\log_{10}(\max(p,\varepsilon))$$
+
+- Amplitude epsilon $\varepsilon = 10^{-12}$ everywhere (`DspPrimitiveConstants.EPSILON`); displayed levels are clamped at $-120$ dBFS (`DspBaseConstants.SILENCE_DBFS`). Telemetry and the recorder use the same path as the DSP.
+- $\mathrm{rms}=\sqrt{\tfrac1N\sum x_i^2}$, computed by `LevelMeter` (float32 or float64 accumulator chosen by the caller); peak is $\max|x_i|$.
+
+**Smoothing**
+
+- One-pole blend $y_n = \alpha\,y_{n-1} + (1-\alpha)\,x_n$ (`OnePoleSmoother.blend`), coefficient from a time constant $\alpha = e^{-1/(f_s\,\tau)}$.
+- `ParameterSmoother`: zipper-free gain ramp (0 ms means instant); `DcBlockerFilter`: first-order 5 Hz DC blocker with float64 state.
+
+**Level stages (`src/dsp_output_controls`)**
+
+- `GainStage`: target $g = s\cdot 10^{dB/20}$ with $s=-1$ when polarity is inverted; ramp toward $g$; snaps to the target before the first processed block.
+- `CeilingCap`: $\mathrm{cap}_n=\min(1.0,\ \text{ramp to }10^{dB_{cap}/20})$; counts samples with $|y|>1.0$ (clip hits) and $|y|>\mathrm{cap}_n$ (cap hits); output $y\leftarrow\mathrm{clip}(y,-\mathrm{cap}_n,+\mathrm{cap}_n)$.
+- `HeadroomMeter`: $-20\log_{10}(\max(\mathrm{peak},\varepsilon))$.
+- Mic Input, Virtual Output and the passthrough placeholder nodes are compositions of these stages.
+
+**Spectral and filter design primitives**
+
+- `FftEngine` (real FFT), `WindowFactory.hann_periodic`, `StftFrameProcessor` (periodic sqrt-Hann, COLA normalisation) feed the AEC.
+- `BiquadDesigner.butter_sos` designs the Butterworth sections used by the gate's voice-band sidechain; `BiquadSosCascade` runs them with persistent float64 state.
+- `SubWindowMinimum` is the Cohen–Berdugo two-buffer running minimum used by the AEC's MCRA noise tracker. The gate's floor tracker (stationarity-gated median of sub-window means) is a different algorithm and stays inside the gate.
+
+---
+
+## 13. Cross-Reference Documentation
 
 - For interactive GUI controls, geometric pin sockets, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 - For peer-reviewed DSP papers, specialist engineering references, and scenario default matrices: see [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) ([`noise_gate.md`](./docs/dsp_research/noise_gate.md), [`acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md)).

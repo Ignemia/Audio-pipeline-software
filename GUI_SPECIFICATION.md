@@ -230,7 +230,28 @@ Implemented across M08–M09 to turn the interactive mockup into a live hardware
 
 ---
 
-## 10. Mapping from Web Mockup GUI + Python HTTP API to Production Rust (`egui`)
+## 10. GUI to Backend Contract
+
+The web mockup (`design/mockup/`) is a live GUI served by the embedded HTTP server and talks to the backend only through the REST/SSE paths below. The DSP library refactor (`src/dsp_core`, `src/dsp_math`, `src/dsp_output_controls`, `src/dsp_nodes`, `src/dsp_graph`) did **not** change any path, payload key or node id, so no GUI code change was required.
+
+| GUI feature | Endpoint(s) |
+| :--- | :--- |
+| Health, full state, global settings, layout | `/api/health`, `/api/state`, `/api/global`, `/api/layout` |
+| Devices and monitor/loopback control | `/api/devices`, `/api/monitor`, `/api/audio/loopback`, `/api/audio/monitor/stream` |
+| Node parameters and mode | `/api/nodes/<node_id>` |
+| Noise gate room calibration (any node implementing `ICalibratable`) | `/api/nodes/gate/calibrate` |
+| Cabling and audition | `/api/graph/edges`, `/api/audition` |
+| Meters and telemetry | `/api/telemetry/snapshot` |
+| Dual-track A/B recording and review page | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |
+| Persistence | `/api/settings`, `/api/settings/reset` |
+
+Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `eq`, `limiter`, `output`, `anc_input`, `anc_filter`) come from `NodeIds` in `src/dsp_core`; DOM ids such as `node-anc-input` are normalised by `NodeIdNormalizer` (`src/api/graph_edge_parser.py`). Node availability, order and the implemented/stub flag come from the backend node registry.
+
+**Guard**: `tests/test_api/test_gui_contract.py` scans `mockup.js`, `review.js` and the HTML files for `/api/...` paths and fails if any is not served by the backend routes. After editing `mockup.js`, also run `node --check design/mockup/mockup.js`.
+
+---
+
+## 11. Mapping from Web Mockup GUI + Python HTTP API to Production Rust (`egui`)
 
 | Mockup Element | Python POC (Web Mockup + HTTP API) | Rust Production (`egui` / `egui_node_graph`) |
 | :--- | :--- | :--- |

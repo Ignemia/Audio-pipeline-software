@@ -39,12 +39,10 @@ from src.config.storage import (
     LocalJsonSettingsRepository,
     SettingsPathResolver,
 )
-from src.dsp.aec import EchoCancellationNode
-from src.dsp.base import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
-from src.dsp.gate import NoiseGateNode
-from src.dsp.graph import AudioGraphService, GraphEdge
-from src.dsp.io_nodes import MicInputNode, VirtualOutputNode
-from src.dsp.pipeline import AudioPipelineService, PassthroughAudioNode
+from src.dsp_core import DspBaseConstants, NodeImplementationStatus, NodeRegistry, ServiceResult, StatusCode
+from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
+from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_graph import AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 
 
@@ -71,66 +69,14 @@ class LauncherConstants:
 
 
 class DefaultPipelineCatalog:
-    """Default node definitions and linear chain edges matching the browser workstation."""
-
-    DEFAULT_NODES: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "Mic Input"),
-        ("aec", "Echo Cancellation"),
-        ("gate", "Noise Gate"),
-        ("denoise", "AI Denoise"),
-        ("hpf", "High-Pass Filter"),
-        ("comp", "Compressor"),
-        ("eq", "Graphic EQ"),
-        ("limiter", "Peak Limiter"),
-        ("output", "Virtual Output"),
-    )
-    OPTIONAL_NODES: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("anc_input", "ANC Mic Input"),
-        ("anc_filter", "ANC Filter"),
-    )
-    IMPLEMENTATION_MATRIX: ClassVar[dict[str, NodeImplementationStatus]] = {
-        "input": NodeImplementationStatus.IMPLEMENTED,
-        "gate": NodeImplementationStatus.IMPLEMENTED,
-        "aec": NodeImplementationStatus.IMPLEMENTED,
-        "denoise": NodeImplementationStatus.PASSTHROUGH_STUB,
-        "hpf": NodeImplementationStatus.PASSTHROUGH_STUB,
-        "comp": NodeImplementationStatus.PASSTHROUGH_STUB,
-        "eq": NodeImplementationStatus.PASSTHROUGH_STUB,
-        "limiter": NodeImplementationStatus.PASSTHROUGH_STUB,
-        "output": NodeImplementationStatus.IMPLEMENTED,
-        "anc_input": NodeImplementationStatus.PASSTHROUGH_STUB,
-        "anc_filter": NodeImplementationStatus.PASSTHROUGH_STUB,
-    }
+    """Builds the default audio graph from the node registry and runtime environment policy."""
 
     @classmethod
-    def get_implementation_status(cls, node_id: str) -> NodeImplementationStatus:
-        """Return configured implementation status for a catalog node ID."""
-        return cls.IMPLEMENTATION_MATRIX.get(
-            node_id,
-            NodeImplementationStatus.PASSTHROUGH_STUB,
-        )
-
-    @classmethod
-    def create_node_for_id(
-        cls,
-        node_id: str,
-        display_name: str,
-        impl_status: NodeImplementationStatus,
-    ) -> AudioNode:
-        """Instantiate concrete DSP implementation class for implemented nodes, else stub."""
-        if node_id == "input":
-            return MicInputNode(node_id=node_id, name=display_name, implementation_status=impl_status)
-        if node_id == "output":
-            return VirtualOutputNode(node_id=node_id, name=display_name, implementation_status=impl_status)
-        if node_id == "gate":
-            return NoiseGateNode(node_id=node_id, name=display_name, implementation_status=impl_status)
-        if node_id == "aec":
-            return EchoCancellationNode(node_id=node_id, name=display_name, implementation_status=impl_status)
-        return PassthroughAudioNode(
-            node_id=node_id,
-            name=display_name,
-            implementation_status=impl_status,
-        )
+    def build_registry(cls) -> NodeRegistry:
+        """Create a registry populated with every default node kind."""
+        registry = NodeRegistry()
+        DefaultNodeCatalog.register_all(registry)
+        return registry
 
     @classmethod
     def build_graph(
@@ -139,35 +85,34 @@ class DefaultPipelineCatalog:
         env_policy: RuntimeEnvironmentPolicy | None = None,
     ) -> AudioGraphService:
         """Instantiate an AudioGraphService for full workstation or implemented-only testing."""
+        registry = cls.build_registry()
         graph = AudioGraphService()
         policy = env_policy if env_policy is not None else RuntimeEnvironmentPolicy(mode=env_mode)
         policy.clear_catalog_tracking()
 
-        all_specs = (*cls.DEFAULT_NODES, *cls.OPTIONAL_NODES)
+        all_meta = registry.list_meta()
+        chain = sorted((m for m in all_meta if m.default_order is not None), key=lambda m: m.default_order)
+        ordered = (*chain, *(m for m in all_meta if m.default_order is None))
         default_order_ids: list[str] = []
-        for node_id, display_name in all_specs:
-            impl_status = cls.get_implementation_status(node_id)
-            policy.register_catalog_node(node_id, display_name, impl_status)
+        for meta in ordered:
+            policy.register_catalog_node(meta.node_id, meta.display_name, meta.implementation_status)
             if (
                 env_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
-                and impl_status != NodeImplementationStatus.IMPLEMENTED
+                and meta.implementation_status != NodeImplementationStatus.IMPLEMENTED
             ):
                 continue
-            graph.register_node(cls.create_node_for_id(node_id, display_name, impl_status))
-            if any(nid == node_id for nid, _ in cls.DEFAULT_NODES):
-                default_order_ids.append(node_id)
+            graph.register_node(registry.create(meta.node_id, DspBaseConstants.DEFAULT_SAMPLE_RATE).get_data())
+            if meta.default_order is not None:
+                default_order_ids.append(meta.node_id)
 
         if env_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY:
             edges = policy.build_default_edges(
                 tuple(default_order_ids),
-                cls.DEFAULT_NODES[0][0],
-                cls.DEFAULT_NODES[-1][0],
+                chain[0].node_id,
+                chain[-1].node_id,
             )
         else:
-            edges = [
-                GraphEdge(cls.DEFAULT_NODES[i][0], cls.DEFAULT_NODES[i + 1][0])
-                for i in range(len(cls.DEFAULT_NODES) - 1)
-            ]
+            edges = [GraphEdge(chain[i].node_id, chain[i + 1].node_id) for i in range(len(chain) - 1)]
         graph.replace_edges(edges)
         return graph
 

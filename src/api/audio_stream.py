@@ -4,7 +4,7 @@ import threading
 import numpy as np
 
 from src.audio.ring_buffer import RingBufferMetrics, SpscRingBuffer
-from src.dsp.base import DspBaseConstants
+from src.dsp_core import DspBaseConstants
 
 
 class AudioStreamConstants:

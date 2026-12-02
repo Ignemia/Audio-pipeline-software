@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from typing import Protocol
 
-from src.dsp.base import ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode
 
 
 class IRecordingFileResolver(Protocol):

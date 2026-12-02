@@ -18,13 +18,14 @@ Hierarchy:
 - **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000, M09, M11 & M11.1 Implemented)`
 - **Active Milestone**: `M11.1 Implemented & Automated Verified (163 / 163 Passing) → Live Manual Hardware Re-Test (TC 14 / KD-001 / KD-002) → Next: Milestone 10 (High-Pass Filter)`
 - **Active Task**: `Task 11-002 M11.1 Live Hardware Verification (Pending User Open-Speaker Test) → Next: Task 10-001 Plan Review (High-Pass Filter)`
+- **Parallel Refactor Track (DSP Library Set)**: [`docs/plans/dsp_library_set_plan.html`](./docs/plans/dsp_library_set_plan.html) — plan approved; `S0` (golden vectors, `tests/golden/`), `S1` (`src/dsp_math/constants.py` `DspConstants`), `S1.1` (nodes moved to `src/dsp_nodes/<node>/` packages) and `S1.2` (`src/dsp_cli/` runner; every node package runs via `py <node>/__init__.py -i in.wav -o out.wav -p settings.json`) done, and `S2` (`src/dsp_math/` library: LevelMeter, OnePoleSmoother, FftEngine, WindowFactory, BiquadDesigner, SubWindowMinimum; primitives/resampler moved) done, and `S3` (`src/dsp_core/` contracts, `ICalibratable`/`ILoopbackConsumer`, `NodeRegistry` + `DefaultNodeCatalog`, `GraphEdgeParser`, `tests/architecture/` dependency guard; plan: [`docs/plans/s3_dsp_core_plan.html`](./docs/plans/s3_dsp_core_plan.html)) done, and `S4` (`src/dsp_output_controls/`, `src/dsp_graph/`, AEC and gate one-class-per-file module trees, single epsilon policy, `ScratchBuffer`, clone helper; plan: [`docs/plans/s4_library_split_plan.html`](./docs/plans/s4_library_split_plan.html)) done, `280 / 280` passing with golden vectors unchanged (unit + per-module smoke + integration smokes, `tests/smoke`, `tests/integration`; GitHub Actions `.github/workflows/tests.yml` runs them on every push). Rust migration is documentation only (see `RUST_MIGRATION_GUIDE.md` section 6; no Rust code is to be written). Next: live open-speaker test (TC 14 / KD-001 / KD-002) still pending.
 - **Next Subtask**: `Live Hardware Verification of M11.1 Fixes (KD-001 / KD-002 / Manual TC 14) → Task 10-001 Plan Review (docs/plans/phase3_plan.html#m10-highpass/overview)`
 - **Last Completed Subtask**: `Task 11-002A..D M11.1 Hardening (Voice-Band Gate Sidechain + Min-Stats Anti-Latch + Calibrate API, Valin Continuous AEC + Subtractive RES + MCRA Dereverb + DTD-Gated Howl Guard + Active-Tail Delay Lock Hysteresis, Canonical aec -> gate Order, Schema V3 Migration, Monitor Ring Tightening, Solo-Audition AEC Guard & Honest UI — 163 / 163 Passing, 0 Warnings)`
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; Test Case 14 + KD-001/KD-002 speaker re-test ready; `163 / 163` automated tests pass)
 - **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001` & `KD-002`: `In Progress` — M11.1 automated fixes implemented & verified cleanly; pending user live speaker verification)
 - **Reviewer Briefing**: [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md) (M09 intent, architecture, and stabilization rationale)
 
-> **Session Resume Rule**: **Milestone 09 (Tasks 9-001 – 9-003)** — shared zero-alloc primitives (`src/dsp/primitives.py` including `AudioHopFramer`), `MicInputNode` & `VirtualOutputNode` (`src/dsp/io_nodes.py` with atomic in-place `sync_from()`, `ParameterSmoother`, `outputCap`, Clip/Cap telemetry), pure-`ctypes` 7.1-aware WASAPI Loopback + consumer-trimmed SPSC single-pop `IReferenceAwareNode` transport (`src/audio/loopback.py` with thread-safe `update_sample_rate()` & `AudioEngineService` loopback re-arming), Dual-Filter PBFDAF Speaker AEC + constant-delay smoothed Wiener Shared-STFT Room Dereverb (`src/dsp/aec.py`), continuous 48 kHz `AudioWorklet` browser monitor (`MonitorRingProcessor`), and optional `+ Add Filter` `#node-aec` UI with Echo Test Burst + immediate segmented toggle previews — is **complete, code-reviewed, and verified (`127 / 127` automated tests + live hardware Test Cases 12–13 passing, `KD-001` logged)**. Next step is **Milestone 11 (`5-State Noise Gate`)** Plan Review in [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview) (prioritized ahead of M10 High-Pass Filter).
+> **Session Resume Rule**: **Milestone 09 (Tasks 9-001 – 9-003)** — shared zero-alloc primitives (`src/dsp_math/` including `AudioHopFramer`), `MicInputNode` & `VirtualOutputNode` (`src/dsp_nodes/{mic_input,virtual_output}/node.py` with atomic in-place `sync_from()`, `ParameterSmoother`, `outputCap`, Clip/Cap telemetry), pure-`ctypes` 7.1-aware WASAPI Loopback + consumer-trimmed SPSC single-pop `IReferenceAwareNode` transport (`src/audio/loopback.py` with thread-safe `update_sample_rate()` & `AudioEngineService` loopback re-arming), Dual-Filter PBFDAF Speaker AEC + constant-delay smoothed Wiener Shared-STFT Room Dereverb (`src/dsp_nodes/aec/node.py`), continuous 48 kHz `AudioWorklet` browser monitor (`MonitorRingProcessor`), and optional `+ Add Filter` `#node-aec` UI with Echo Test Burst + immediate segmented toggle previews — is **complete, code-reviewed, and verified (`127 / 127` automated tests + live hardware Test Cases 12–13 passing, `KD-001` logged)**. Next step is **Milestone 11 (`5-State Noise Gate`)** Plan Review in [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview) (prioritized ahead of M10 High-Pass Filter).
 
 ---
 
@@ -78,7 +79,7 @@ Detailed Markdown Specifications & Living Records:
 
 | Phase | # | Milestone | Focus | Status |
 | :--- | :- | :--- | :--- | :--- |
-| **Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge** | **01** | Project Scaffolding, Dev Toolchain & Base Contracts | Directories (`src/api`, `src/dsp`, etc.), `pytest`/`ruff`/`mypy`, `AudioNode` & `ServiceResult` | 🟢 Completed |
+| **Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge** | **01** | Project Scaffolding, Dev Toolchain & Base Contracts | Directories (`src/api`, `src/dsp_core`, `src/dsp_math`, `src/dsp_nodes`, `src/dsp_graph`, etc.), `pytest`/`ruff`/`mypy`, `AudioNode` & `ServiceResult` | 🟢 Completed |
 | **Phase 1** | **02** | Embedded HTTP API Server & Static Mockup Host | OOP HTTP server hosting `design/mockup/` + REST state & control endpoints | 🟢 Completed |
 | **Phase 1** | **03** | Local User Settings Storage, State Store & Mockup Sync *(Moved to Now)* | OS-local atomic `settings.json`, `PipelineStateStoreService`, runtime hydration & browser sync | 🟢 Completed (Automated Verified) |
 | **Phase 1** | **04** | Real-Time Telemetry & Spectrum Streaming Endpoint | SSE / fast-poll `/api/telemetry/stream` feeding live Python metrics to browser canvas | 🟡 Partial (`/api/telemetry/snapshot` live) |
@@ -124,7 +125,7 @@ Detailed Markdown Specifications & Living Records:
     - [x] Smoke tests
     - [x] Manual testing
 
-### Task 1-002: Base `AudioNode` & `ServiceResult` Contracts (`src/dsp/base.py`)
+### Task 1-002: Base `AudioNode` & `ServiceResult` Contracts (`src/dsp_core/`)
 - [x] Define `ServiceResult` status container and `AudioNode` abstract base class (`node_id`, `name`, `enabled`, `config_mode`, `process()`, `set_parameter()`, `get_parameters()`, `get_telemetry()`, `reset()`)
   - [x] Plan
   - [x] Plan review
@@ -289,7 +290,7 @@ Detailed Markdown Specifications & Living Records:
     - [x] Smoke tests
     - [x] Black box testing
 
-### Task 6-002: Streaming Resampler & Format Adapter (`src/dsp/resampler.py`)
+### Task 6-002: Streaming Resampler & Format Adapter (`src/dsp_math/streaming_resampler.py`)
 - [x] Convert hardware `int16`/`int24` buffers to `float32` and resample $16\text{ kHz} / 44.1\text{ kHz} \leftrightarrow 48\text{ kHz}$ with stateful filter continuity across chunk boundaries
   - [x] Plan
   - [x] Plan review
@@ -335,7 +336,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 08: Topological DAG Controller, Click-to-Audition & Dual-Track A/B Filter Review Recorder
 
-### Task 8-001: Directed Acyclic Graph (DAG) Controller (`src/dsp/graph.py`)
+### Task 8-001: Directed Acyclic Graph (DAG) Controller (`src/dsp_graph/`)
 - [x] Implement `AudioGraphService` managing nodes and directed edges synced from the mockup canvas (`graphEdges`), cycle detection, and Kahn's algorithm topological sort
   - [x] Plan ([`docs/plans/phase2_plan.html#m08-dag/overview`](./docs/plans/phase2_plan.html))
   - [x] Plan review
@@ -348,7 +349,7 @@ Detailed Markdown Specifications & Living Records:
     - [x] Black box testing
     - [ ] Manual testing (Disconnect and rewire nodes on the browser canvas and verify the Python execution order updates immediately)
 
-### Task 8-002: Interactive Audition & Solo Routing Engine (`src/dsp/pipeline.py`)
+### Task 8-002: Interactive Audition & Solo Routing Engine (`src/dsp_graph/audio_pipeline_service.py`)
 - [x] Route monitor audio dynamically based on mockup node selection (played via browser Web Audio monitor stream, with Master buffer remaining intact), applying a $5\text{ ms}$ cosine crossfade on transitions:
   - Click `Input` node $\rightarrow$ Raw Mic Monitor
   - Click `Output` node $\rightarrow$ Complete Graph Output
@@ -384,7 +385,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## Phase 3 Foundation: Implemented-Only Testing Environment, A/B Recording & Live UI
 
-### Task 9-000: Implemented-Only Testing Environment, Stateful Audition Isolation & Live A/B Testing UI (`src/config/environment.py`, `src/dsp/base.py`, `src/dsp/pipeline.py`, `main.py`, `src/api/controllers.py`, `design/mockup/`)
+### Task 9-000: Implemented-Only Testing Environment, Stateful Audition Isolation & Live A/B Testing UI (`src/config/environment.py`, `src/dsp_core/`, `src/dsp_graph/audio_pipeline_service.py`, `main.py`, `src/api/controllers.py`, `design/mockup/`)
 - [ ] Build the isolated `implemented_only` testing environment (`--test-env` / `--implemented-only`), protect stateful filters during Solo Audition & Dual-Track A/B Recording via `AuditionShadowPool`, add inline modal `⏺ Rec Solo A/B`, strict param validation + non-persisting `"preview": true` live slider dragging + Cancel rollback, and live Gate/Comp/Limiter popup telemetry *(Dual-Track A/B Recording & `/review.html` already built in M08 `Task 8-003`)*
   - [x] Plan ([`docs/plans/phase3_plan.html#p3-testing-ui/overview`](./docs/plans/phase3_plan.html))
   - [x] Plan review
@@ -401,7 +402,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 09: Mic Input, Virtual Output & Optional Speaker AEC / Dereverb
 
-### Task 9-001: Shared DSP Primitives, Mic Input Conditioning & Virtual Output Nodes (`src/dsp/primitives.py`, `src/dsp/io_nodes.py`, `main.py`)
+### Task 9-001: Shared DSP Primitives, Mic Input Conditioning & Virtual Output Nodes (`src/dsp_math/`, `src/dsp_nodes/{mic_input,virtual_output}/node.py`, `main.py`)
 - [x] Implement `DspUnitConverter`, `DspValueValidator`, `ParameterSmoother`, `CircularDelayLine`, `DcBlockerFilter`, `StftFrameProcessor`, `BiquadSosCascade`, `AudioHopFramer`, `MicInputNode` (`trim`, `dcBlock`, `phaseInvert`, `gainSmoothMs`), and `VirtualOutputNode` (`gain`, `outputCap`, `gainSmoothMs`, clip/cap telemetry) swapped into `DefaultPipelineCatalog.build_graph()`
   - [x] Plan ([`docs/plans/m09_io_and_aec_plan.html#m09-primitives/overview`](./docs/plans/m09_io_and_aec_plan.html#m09-primitives/overview))
   - [x] Plan review
@@ -414,7 +415,7 @@ Detailed Markdown Specifications & Living Records:
     - [x] Black box testing
     - [x] Manual testing (Manual Test Case 12: Mic Input & Virtual Output conditioning, `outputCap`, Clip/Cap LED — live verified)
 
-### Task 9-002: Pure-Python `ctypes` WASAPI Loopback, `IReferenceAwareNode` & Dual-Filter PBFDAF Speaker AEC + Shared-STFT Room Dereverb (`src/audio/loopback.py`, `src/dsp/base.py`, `src/dsp/pipeline.py`, `src/audio/engine.py`, `src/dsp/aec.py`)
+### Task 9-002: Pure-Python `ctypes` WASAPI Loopback, `IReferenceAwareNode` & Dual-Filter PBFDAF Speaker AEC + Shared-STFT Room Dereverb (`src/audio/loopback.py`, `src/dsp_core/`, `src/dsp_graph/audio_pipeline_service.py`, `src/audio/engine.py`, `src/dsp_nodes/aec/node.py`)
 - [x] Implement pure-`ctypes` Windows Core Audio loopback enumerator & stream capture (with ITU 6ch/8ch surround mono downmix), consumer-side drift-regulated `LoopbackReferenceService` (non-blocking silent zero fallback), single-pop reference injection across Master & Shadow clones, GCC-PHAT `BulkDelayEstimator`, 256 ms Geigel + Stage-2 coherence `DoubleTalkDetector`, Dual-Filter Shadow/Foreground MDF `PbfdafEchoCanceller` ($32\text{–}256\text{ ms}$) with per-frame orthogonal non-amplifying guard, `SpectralPostFilterService` (3-bin + temporal smoothed Wiener RES & voice-safe Room Dereverb), and `EchoCancellationNode` (`aec`)
   - [x] Plan ([`docs/plans/m09_io_and_aec_plan.html#m09-wasapi-loopback/overview`](./docs/plans/m09_io_and_aec_plan.html#m09-wasapi-loopback/overview))
   - [x] Plan review
@@ -444,7 +445,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 10: High-Pass Filter Node *(Deferred Behind M11 Noise Gate)*
 
-### Task 10-001: High-Pass Filter DSP Engine & Mockup Popup Binding (`src/dsp/highpass.py`)
+### Task 10-001: High-Pass Filter DSP Engine & Mockup Popup Binding (`src/dsp_nodes/highpass/node.py`)
 - [ ] Implement Butterworth/Biquad High-Pass Filter (`cutoff` $20\text{–}300\text{ Hz}$, `slope` $6 / 12 / 18 / 24\text{ dB/oct}$, `qFactor` $0.5\text{–}2.0$) with pre-allocated state arrays, wired to `PUT /api/nodes/hpf` and HPF presets (`close`, `far`, `heavy_desk`)
   - [x] Plan ([`docs/plans/phase3_plan.html#m10-highpass/overview`](./docs/plans/phase3_plan.html#m10-highpass/overview))
   - [ ] Plan review *(Scheduled after M11 Noise Gate)*
@@ -461,7 +462,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 11: Noise Gate Node *(Prioritized Next After M09 Review)*
 
-### Task 11-001: Basic & Advanced Hysteresis Noise Gate DSP Engine & Default `in → gate → aec → … → out` Optional Topology (`src/dsp/gate.py`, `main.py`, `src/config/schema.py`, `src/config/state_store.py`, `src/audio/engine.py`, `src/dsp/aec.py`, `design/mockup/`)
+### Task 11-001: Basic & Advanced Hysteresis Noise Gate DSP Engine & Default `in → gate → aec → … → out` Optional Topology (`src/dsp_nodes/gate/node.py`, `main.py`, `src/config/schema.py`, `src/config/state_store.py`, `src/audio/engine.py`, `src/dsp_nodes/aec/node.py`, `design/mockup/`)
 - [ ] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `floor`, `6.0 dB` auto-hysteresis, `RMS`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, `release`, and `detectMode` RMS/Peak), place both optional `gate` and `aec` on the default canvas in `input -> gate -> aec -> [other nodes] -> output` order (with generalized remove-bridge / rank-ordered re-add splice, schema `v1 -> v2` migration, lazy loopback arming, and `PbfdafEchoCanceller` upstream-gate weight preservation), wired to `PUT /api/nodes/gate` and streaming live gate state & dual-threshold input envelope to the browser popup bar *(breaks idle ambient floor feedback noted in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) `KD-001`)*
   - [x] Plan ([`docs/plans/m11_noise_gate_plan.html`](./docs/plans/m11_noise_gate_plan.html) & [`docs/plans/phase3_plan.html#m11-gate/overview`](./docs/plans/phase3_plan.html#m11-gate/overview))
   - [x] Plan review *(Approved & implemented)*
@@ -474,7 +475,7 @@ Detailed Markdown Specifications & Living Records:
     - [x] Black box testing
     - [ ] Manual testing (Manual Test Case 14: Open Noise Gate popup in browser, observe live input envelope vs. threshold markers, and test gate opening/closing while speaking)
 
-### Task 11-002: M11.1 Idle-Room Anti-Latch, `KD-001`/`KD-002` Hardening & Canonical `aec -> gate` Order (`src/dsp/gate.py`, `src/dsp/aec.py`, `src/config/schema.py`, `src/api/`, `design/mockup/`)
+### Task 11-002: M11.1 Idle-Room Anti-Latch, `KD-001`/`KD-002` Hardening & Canonical `aec -> gate` Order (`src/dsp_nodes/gate/node.py`, `src/dsp_nodes/aec/node.py`, `src/config/schema.py`, `src/api/`, `design/mockup/`)
 - [x] Research & implement `GateSidechainFilter` (4th-ord `250 Hz` HPF + 2nd-ord `4.5 kHz` LPF), `15 ms` RMS, `AmbientNoiseFloorTracker` (`12 × 200 ms` stationarity-gated Min-Stats anti-latch + non-blocking 1.5 s P95 room calibration via `POST /api/nodes/gate/calibrate`), Valin (2007) continuous per-bin step + WebRTC AEC3 subtractive RES + Cohen & Berdugo (2002) MCRA dereverb + DTD-gated howl notch suppressor + active-tail GCC-PHAT lock hysteresis (`BulkDelayEstimator`), Schema V3 (`input -> aec -> gate -> ... -> output`), Monitor Ring tightening (`256`-spl HTTP / `768–3072`-spl Worklet), Solo-Audition AEC Guard, and Honest AEC/Gate UI
   - [x] Research Dossiers ([`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.md), [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md))
   - [x] Plan ([`docs/plans/m11_1_idle_room_fix_plan.html`](./docs/plans/m11_1_idle_room_fix_plan.html))
@@ -492,7 +493,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 12: Dynamic Range Compressor & Peak Limiter Nodes
 
-### Task 12-001: Dynamic Range Compressor & Uniform Vocal Leveler (`src/dsp/compressor.py`)
+### Task 12-001: Dynamic Range Compressor & Uniform Vocal Leveler (`src/dsp_nodes/compressor/node.py`)
 - [ ] Implement `CompressorNode` supporting Basic Mode Uniform Vocal Leveler (`whisperBoost` upward makeup, `yellTame` downward ratio/threshold macro, `targetVol` LUFS/dB target) and Advanced Mode (`thresh`, `ratio`, `knee` quadratic soft-knee, `attack`, `release`, `lookahead`, `makeup`), wired to `PUT /api/nodes/comp` and streaming live input/output/gain-reduction telemetry to the browser's 2D compression curve plot
   - [x] Plan ([`docs/plans/phase3_plan.html#m12-compressor/overview`](./docs/plans/phase3_plan.html))
   - [ ] Plan review
@@ -505,7 +506,7 @@ Detailed Markdown Specifications & Living Records:
     - [ ] Black box testing
     - [ ] Manual testing (Open Compressor popup in browser, test "Boost Whispers & Cap Yells" preset, and watch the live bouncing ball track vocal dynamics on the transfer curve)
 
-### Task 12-002: Lookahead Brickwall Peak Limiter (`src/dsp/limiter.py`)
+### Task 12-002: Lookahead Brickwall Peak Limiter (`src/dsp_nodes/limiter/node.py`)
 - [ ] Implement `PeakLimiterNode` with pre-allocated lookahead circular buffer (`lookahead` $0.5\text{–}5.0\text{ ms}$), brickwall `ceiling` ($-6.0\text{ to }0.0\text{ dBFS}$), `release` ($10\text{–}250\text{ ms}$), `reactionMode` (`fast` / `smooth`), and `truePeak` guard, wired to `PUT /api/nodes/limiter`
   - [x] Plan ([`docs/plans/phase3_plan.html#m12-limiter/overview`](./docs/plans/phase3_plan.html))
   - [ ] Plan review
@@ -524,7 +525,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 13: Multi-Band Graphic EQ Node
 
-### Task 13-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp/eq.py`)
+### Task 13-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp_nodes/eq/node.py`)
 - [ ] Implement cascaded Direct Form II Transposed Biquad Peaking EQ bank supporting 7-band, 10-band, 15-band, and Custom band counts ($3\text{–}32$ bands), custom band center `frequencies`, `gains` ($-18\text{ dB}$ to $+18\text{ dB}$), `outGain`, curve interpolation evaluators (`bezier`, `bspline`, `polyline`, `catmull`), and analytical frequency response $|H_{\text{total}}(f)|$, wired to `PUT /api/nodes/eq`
   - [ ] Plan
   - [ ] Plan review
@@ -558,7 +559,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 15: Noise Profiler, RNNoise & DeepFilterNet AI Denoiser
 
-### Task 15-001: Fixed-Frame FIFO Chunking Adapter & Room Noise Profiler (`src/dsp/denoise_fifo.py`, `src/dsp/noise_profiler.py`)
+### Task 15-001: Fixed-Frame FIFO Chunking Adapter & Room Noise Profiler (`src/dsp_math/denoise_fifo.py`, `src/dsp_nodes/denoise/noise_profiler.py`)
 - [ ] Implement pre-allocated circular FIFO translating arbitrary engine buffer sizes ($64\text{–}1024$) into fixed $480$-sample ($10\text{ ms}$) frames, plus speech/silence VAD and ambient room noise sampler triggered by `POST /api/denoise/sample-noise` from the mockup's "Record Room Noise Sample" wizard
   - [ ] Plan
   - [ ] Plan review
@@ -570,7 +571,7 @@ Detailed Markdown Specifications & Living Records:
     - [ ] Smoke tests
     - [ ] Black box testing
 
-### Task 15-002: RNNoise, DeepFilterNet & Hardware Tier Policy Service (`src/dsp/denoise_rnnoise.py`, `src/dsp/denoise_deepfilter.py`, `src/dsp/denoise.py`, `src/hardware/profiler.py`)
+### Task 15-002: RNNoise, DeepFilterNet & Hardware Tier Policy Service (`src/dsp_nodes/denoise/rnnoise_engine.py`, `src/dsp_nodes/denoise/deepfilter_engine.py`, `src/dsp_nodes/denoise/node.py`, `src/hardware/profiler.py`)
 - [ ] Integrate hot-swappable `RNNoise` (low-CPU gaming) and `DeepFilterNet` ($48\text{ kHz}$ full-band studio) engines with configurable attenuation `limit` ($\text{dB}$), `vadThresh`, and `HardwareProfilerService` (`budget`, `mid`, `high` tier recommendations synced with the mockup's top ribbon simulator)
   - [ ] Plan
   - [ ] Plan review
@@ -587,7 +588,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 16: Dual-Mic Acoustic Noise Cancellation (ANC Input & ANC Filter)
 
-### Task 16-001: Auxiliary Reference Mic Capture & NLMS Adaptive Subtraction (`src/dsp/anc_input.py`, `src/dsp/anc_filter.py`)
+### Task 16-001: Auxiliary Reference Mic Capture & NLMS Adaptive Subtraction (`src/dsp_nodes/anc_input/node.py`, `src/dsp_nodes/anc_filter/node.py`)
 - [ ] Implement `AncMicInputNode` (secondary ambient microphone stream, `trim` dB, fractional/sample `delayComp` $0.0\text{–}20.0\text{ ms}$ distance compensation, `phaseInvert`) and 2-Input/1-Output `AncFilterNode` (NLMS adaptive phase cancellation, `strength`, `depthDb`, `phaseAlign`, `leakProtect` double-talk voice bleed guard, `filterBand`, `filterOrder`, `muStep`) wired to `PUT /api/nodes/anc_input` and `PUT /api/nodes/anc_filter`
   - [ ] Plan
   - [ ] Plan review
@@ -606,7 +607,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 17: Multi-Instance Custom Node Spawning & Pipeline Reordering
 
-### Task 17-001: Dynamic Node Factory & Custom Node Wizard Backend (`src/dsp/node_factory.py`)
+### Task 17-001: Dynamic Node Factory & Custom Node Wizard Backend (`src/dsp_nodes/default_node_catalog.py` (registry-based; no separate factory))
 - [ ] Implement `NodeFactoryService` supporting `POST /api/nodes/spawn` and `DELETE /api/nodes/<node_id>` to back the mockup's `+` Add Node drop-up menu and **"✨ Create Custom Node..."** wizard (cloning base DSP archetypes or multi-instance nodes with isolated filter states, custom names, badges, and default parameters)
   - [ ] Plan
   - [ ] Plan review
@@ -623,7 +624,7 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 18: Programmable Python Script Node Sandbox
 
-### Task 18-001: User Script Context API & Fault-Isolated Custom DSP Node (`src/scripting/api.py`, `src/dsp/custom_node.py`)
+### Task 18-001: User Script Context API & Fault-Isolated Custom DSP Node (`src/scripting/api.py`, `src/dsp_nodes/custom_node/node.py`)
 - [ ] Define `UserScriptContext` giving custom user Python scripts safe access to audio buffer processing (`process(samples, sample_rate)`), built-in DSP primitives (Biquad filters, envelope followers, delay lines, FFT), and declarative UI parameter registration (`add_slider`, `add_toggle`, `add_dropdown`) rendered dynamically in the browser node popup via `POST /api/scripts/reload`
   - [ ] Plan
   - [ ] Plan review
