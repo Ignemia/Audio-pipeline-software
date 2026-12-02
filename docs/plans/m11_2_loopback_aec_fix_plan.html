@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — M11.2 Fix Plan: 4-Step Live Feedback Hardening &amp; Step 1 WASAPI Loopback ASRC</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="m11_2_loopback_aec_fix_plan" data-deck-title="M11.2 Fix Plan: 4-Step Live Feedback Hardening &amp; Step 1 WASAPI Loopback ASRC">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="./m11_1_idle_room_fix_plan.html" title="M11.1 Fix Plan" style="text-decoration:none;">M11.1 Fix Plan</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>M11.2 · Loopback Sync &amp; AEC</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">M112-ROAD-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="M11.2 Fix Plan Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">M11.2 · Fix Plan</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: FIX-00 — 4-STEP LIVE FEEDBACK-LOOP FIX ROADMAP          -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m11-2-roadmap" data-code="FIX-00" data-label="4-Step Fix Roadmap" data-icon="shield" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M112-ROAD-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Live Hardware Forensics · test/dsp-refactor-cherrypick (f2a959d)</span>
+            <span class="status-pill review">Plan Review · Step 1 Deep Plan Ready</span>
+          </div>
+          <h1 class="view-title">M11.2 Live Open-Speaker Feedback-Loop Fix Roadmap (Steps 1–4)</h1>
+          <p class="view-lead">
+            Diagnosed via 8.0 s live mic-vs-output telemetry on <code>M-Audio M-Track (44.1 kHz)</code> + <code>Speakers Realtek USB2.0 (48 kHz)</code>. All DSP equations match pre-refactor <code>5b63956</code>; the runaway stems from asynchronous loopback slips, locked DTD delay freezes, DTD-gated howl shutdown, and <code>KD-003</code> shadow state drift. Research dossier: <code>docs/dsp_research/loopback_clock_sync.md</code>.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Live Clipping (8 s)</div><div class="kpi-val" style="color:var(--crimson);">+62,432 spl</div><div class="kpi-sub">587,772 → 650,204 · out RMS -1.4..-2.1 dBFS</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Loopback Dropouts</div><div class="kpi-val" style="color:var(--amber);">-120 dBFS</div><div class="kpi-sub">IDLE_NO_REF @ 2.8s &amp; 6.9s → div_rst 61 → 64</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Live ERLE / Howl</div><div class="kpi-val" style="color:var(--crimson);">0.0–1.9 dB</div><div class="kpi-sub">DOUBLE_TALK 33/40 frames · howl=0 (38/40)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Step 1 +200ppm Sim</div><div class="kpi-val" style="color:var(--emerald);">38.2 dB ERLE</div><div class="kpi-sub">vs 6.3 dB un-synced (+31.9 dB) · 0 underruns</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Step 1 (Active Plan · Chunks S1-WASAPI / ASRC / RING)</h3>
+              <ul class="airy-list">
+                <li><strong>Event-Driven WASAPI + Silent Render Keeper:</strong> <code>LOOPBACK | EVENTCALLBACK</code> (20 ms wait) + companion silent <code>IAudioRenderClient</code> keeps <code>480</code>-frame DMA ticks flowing during silence and captures hardware QPC + discontinuity flags.</li>
+                <li><strong>DLL + PI + Smith-Gossett ASRC:</strong> Move resampling to consumer pull (<code>read_aligned_block</code>) using Adriaensen <code>PacketTimingDll</code> + dual-bandwidth <code>ClockDriftController</code> + 256×16 <code>VariableRateResampler</code> in <code>src/dsp_math/</code>.</li>
+                <li><strong>Diagnostics:</strong> Expose <code>drift_ppm</code>, <code>fill_ms</code>, <code>underrun_count</code>, <code>hard_skip_count</code>, and <code>discontinuity_count</code> cleanly via <code>GET /api/state</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Steps 2–4 (Planned Follow-On Increments)</h3>
+              <ul class="airy-list">
+                <li><strong>Step 2 · Adaptive Delay Re-Unlock:</strong> Allow <code>BulkDelayEstimator</code> (<code>src/dsp_nodes/aec/bulk_delay_estimator.py</code>) to re-unlock and search when <code>erle_db</code> collapses or divergence resets climb under latched <code>DOUBLE_TALK</code>, while protecting converged in-tail weights.</li>
+                <li><strong>Step 3 · Emergency Howl Override &amp; RES Fallback:</strong> Add high-PNPR/PAPR narrowband feedback notch override in <code>ClosedLoopHowlSuppressor</code> even when <code>dtd_active</code> is True, plus loopback-energy RES fallback in <code>SpectralPostFilterService</code> after PBFDAF resets.</li>
+                <li><strong>Step 4 · Lifecycle, Schema &amp; Node Meters:</strong> Fix <code>KD-003</code> (<code>AudioPipelineService.reset_all_nodes()</code> resets <code>_shadow_pool</code>), convert <code>SettingsSchemaMigrator._upgrade_v2_to_v3()</code> to set-based checks, and populate per-node <code>peak_dbfs</code>/<code>rms_dbfs</code> in <code>AudioNode.process()</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M112-ROAD-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">4-Step Architecture Dependency Map</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">How Steps 1–4 Heal the Live Feedback Pipeline</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "step1_loopback",
+                "name": "Step 1: LoopbackReferenceService + ASRC",
+                "stereotype": "service",
+                "module": "src/audio/loopback.py + src/dsp_math/*",
+                "srp": "Eliminates -120 dBFS underrun zeros, +-11.6 ms hard skips, and crystal SRO skew via QPC DLL + PI + Smith-Gossett ASRC.",
+                "rustEquivalent": "struct LoopbackReferenceService",
+                "x": 20, "y": 140,
+                "attributes": [
+                  "Step 1 Focus (Chunks 2-4)",
+                  "Target ERLE lift @ +200ppm: 6.3 -> 38.2 dB"
+                ],
+                "methods": [
+                  "+ read_aligned_block(dst: ndarray, count: int) -> bool",
+                  "+ get_diagnostics() -> LoopbackDiagnostics"
+                ]
+              },
+              {
+                "id": "step2_delay",
+                "name": "Step 2: BulkDelayEstimator + PBFDAF",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/aec/bulk_delay_estimator.py",
+                "srp": "Breaks DOUBLE_TALK delay lockup when erle_db stays ~0 dB or divergence_resets climb; guards active-tail weights.",
+                "rustEquivalent": "struct BulkDelayEstimator",
+                "x": 360, "y": 40,
+                "attributes": [
+                  "Planned Follow-On Step 2",
+                  "Fixes frozen 6.0 ms lock during continuous DTD"
+                ],
+                "methods": [
+                  "+ push_and_align(ref_in: ndarray, mic_in: ndarray, aligned_out: ndarray, manual_ms: float, auto_mode: bool, current_erle_db: float, tail_samples: int, dtd_active: bool) -> int"
+                ]
+              },
+              {
+                "id": "step3_howl",
+                "name": "Step 3: HowlSuppressor + SpectralPostFilter",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/aec/{closed_loop_howl_suppressor,spectral_post_filter}.py",
+                "srp": "Prevents runaway howling when DTD is latched by +5 dB trim/runaway and maintains RES fallback during PBFDAF resets.",
+                "rustEquivalent": "struct ClosedLoopHowlSuppressor",
+                "x": 360, "y": 260,
+                "attributes": [
+                  "Planned Follow-On Step 3",
+                  "Emergency PNPR/PAPR override independent of DTD"
+                ],
+                "methods": [
+                  "+ compute_gain(psd_raw: ndarray, has_ref: bool, dtd_active: bool, gain_floor: float, out_gain: ndarray) -> int"
+                ]
+              },
+              {
+                "id": "step4_host",
+                "name": "Step 4: Pipeline Reset, Schema V3 & Node Meters",
+                "stereotype": "controller",
+                "module": "src/dsp_graph/audio_pipeline_service.py + src/config/schema.py + src/dsp_core/audio_node.py",
+                "srp": "Fixes KD-003 shadow pool reset, repairs set-based v2->v3 gate/aec ordering migration, and populates per-node peak/rms dBFS.",
+                "rustEquivalent": "struct AudioPipelineService",
+                "x": 710, "y": 140,
+                "attributes": [
+                  "Planned Follow-On Step 4",
+                  "KD-003 + Schema V3 + NodeTelemetry dBFS"
+                ],
+                "methods": [
+                  "+ reset_all_nodes() -> bool",
+                  "+ process(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "step1_loopback", "to": "step2_delay", "type": "flows", "label": "drift-free ref" },
+              { "from": "step1_loopback", "to": "step3_howl", "type": "uses", "label": "continuous has_ref" },
+              { "from": "step2_delay", "to": "step3_howl", "type": "flows", "label": "err + echo_est" },
+              { "from": "step3_howl", "to": "step4_host", "type": "flows", "label": "per-node telemetry" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M112-ROAD-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Live Feedback Autopsy vs. Healed Chain</span></div><h1 class="view-title">Closed-Loop Failure Cascade &amp; 4-Step Remediation Sequence</h1></header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node warn">1. 48k/44.1k Jitter → LB Underrun</span><span class="step-arrow">→</span>
+            <span class="step-node warn">2. +5.8/-11.6 ms Slip → ERLE=0 dB</span><span class="step-arrow">→</span>
+            <span class="step-node warn">3. +5 dB Trim → DTD=1 Freeze</span><span class="step-arrow">→</span>
+            <span class="step-node warn">4. Howl=0 &amp; RES=Off → 650k Clips</span>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">4-Step Fix Execution Sequence (Grounded Live Findings)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># STEP 1 (ACTIVE PLAN — Chunks S1-WASAPI, S1-ASRC, S1-RING):
+#   - Open WASAPI loopback with EVENTCALLBACK + companion Silent Render Keeper (480-spl ticks even in silence).
+#   - Capture QPC timestamp + DATA_DISCONTINUITY flags; push raw mono source samples into SpscRingBuffer.
+#   - On DSP worker consumer thread: filter timestamps with Adriaensen 2nd-order PacketTimingDll,
+#     compute sawtooth-free fill error via ClockDriftController (B=0.25 Hz init -> 0.05 Hz steady),
+#     and synthesize exact clock-matched blocks using Smith-Gossett VariableRateResampler (256x16).
+# STEP 2 (NEXT — BulkDelayEstimator):
+#   - Break frozen delay lock when ERLE collapses (~0 dB) or divergence_resets climb despite dtd_active.
+# STEP 3 (NEXT — HowlSuppressor + SpectralPostFilter):
+#   - Allow extreme-PNPR/PAPR feedback howl notching even under DTD, plus loopback-energy RES fallback.
+# STEP 4 (NEXT — KD-003, Schema V3 &amp; Telemetry):
+#   - Call self._shadow_pool.reset_all() inside AudioPipelineService.reset_all_nodes().
+#   - Fix set-based v2->v3 ordering check in SettingsSchemaMigrator; populate per-node peak/rms dBFS.</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M112-ROAD-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step Matrix &amp; Target Modules</span></div><h1 class="view-title">4-Step Scope, Affected Files &amp; Root-Cause Targets</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Step</th><th>Primary Defect Fixed</th><th>Target Files</th><th>Planning Status</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Step 1</strong></td><td>Loopback underruns (<code>-120 dBFS</code>), <code>skip()</code> jumps, 44.1k/48k crystal skew, wake sleep jitter</td><td><code>src/dsp_math/clock_drift_*.py</code>, <code>packet_timing_dll.py</code>, <code>variable_rate_resampler.py</code>, <code>src/audio/loopback.py</code></td><td><span class="status-pill review">Detailed Below (Chunks 2–4)</span></td></tr>
+              <tr><td><strong>Step 2</strong></td><td><code>BulkDelayEstimator</code> locked at stale lag during continuous <code>DOUBLE_TALK</code></td><td><code>src/dsp_nodes/aec/bulk_delay_estimator.py</code>, <code>constants.py</code></td><td><span class="status-pill planned">Follow-On M11.2 Plan</span></td></tr>
+              <tr><td><strong>Step 3</strong></td><td><code>ClosedLoopHowlSuppressor</code> disabled when <code>dtd_active=True</code>; RES off on PBFDAF reset</td><td><code>src/dsp_nodes/aec/closed_loop_howl_suppressor.py</code>, <code>spectral_post_filter.py</code></td><td><span class="status-pill planned">Follow-On M11.2 Plan</span></td></tr>
+              <tr><td><strong>Step 4</strong></td><td><code>KD-003</code> shadow reset omission; ordered tuple bug in Schema V3; missing per-node dBFS</td><td><code>src/dsp_graph/audio_pipeline_service.py</code>, <code>src/config/schema.py</code>, <code>src/dsp_core/audio_node.py</code></td><td><span class="status-pill planned">Follow-On M11.2 Plan</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M112-ROAD-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Prioritization &amp; Scope Guardrails</span></div><h1 class="view-title">Why Step 1 Lands First &amp; Architecture Guardrails</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Why Loopback Sync Comes Before AEC Tuning</h3>
+            <p style="margin:0;">Attempting to tune GCC-PHAT hysteresis (Step 2) or DTD/Howl thresholds (Step 3) while the far-end loopback buffer drops to zeros (`IDLE_NO_REF`) and jumps by `±11.6 ms` only masks a broken timebase. Fixing Step 1 ASRC alone lifted `+200 ppm` AEC ERLE from <code>6.3 dB</code> to <code>38.2 dB</code> in benchmark verification.</p>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3>Strict Refactor-Branch Architecture Compliance</h3>
+            <ul class="airy-list">
+              <li><code>tests/architecture/</code> enforces one-way dependencies (<code>dsp_core &lt;- dsp_math</code>) and strict one-class-per-file layout in <code>src/dsp_math/</code>.</li>
+              <li>Zero Rust files, Cargo configs, or FFI shims; Rust parity lives in UML metadata and documentation only.</li>
+              <li>Zero existing golden vectors modified; existing 280 tests stay green.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M112-ROAD-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Master Acceptance Criteria</span></div><h1 class="view-title">End-to-End Verification Gates Across Steps 1–4</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Step 1 Gate:</strong> 30 s simulated <code>±200/±500 ppm</code> + <code>±2.5 ms</code> jitter soak achieves <code>underrun_count == 0</code>, <code>hard_skip_count == 0</code>, AEC <code>true_ERLE &gt; 25 dB</code>, and live <code>--test-env</code> telemetry confirms zero <code>-120 dBFS</code> loopback dropouts during active speaker output.</li>
+            <li><strong>Step 2–4 Gate:</strong> Live open-speaker self-monitoring (`MONITOR: True`, `Speakers Realtek USB2.0` + `M-Audio M-Track`) stays convergence-locked without runaway clipping (`howl_bins &gt; 0` if feedback starts), all architecture tests pass, and `pytest -q` remains 100% green before cherry-picking `test/dsp-refactor-cherrypick` fixes onto `main`.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: S1-WASAPI — EVENT-DRIVEN WASAPI & SILENT RENDER KEEPER  -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s1-wasapi-capture" data-code="S1-WASAPI" data-label="Step 1A: WASAPI &amp; Keeper" data-icon="plug" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M112-WAS-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 1A · src/audio/loopback.py · Docs [LB-8, LB-9]</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Event-Driven WASAPI Loopback, QPC Timestamps &amp; Silent Render Keeper</h1>
+          <p class="view-lead">
+            Upgrades <code>WasapiLoopbackStream</code> to initialize with <code>AUDCLNT_STREAMFLAGS_LOOPBACK | AUDCLNT_STREAMFLAGS_EVENTCALLBACK</code>, inspect native <code>GetDevicePeriod</code>, emit typed <code>LoopbackPacket</code> metadata (hardware QPC + <code>DATA_DISCONTINUITY</code>), and pair optionally with <code>WasapiSilentRenderKeeper</code> so Windows audio engine ticks never stall during silence. Dossier: <code>docs/dsp_research/loopback_clock_sync.md</code> §2.2 &amp; §3.2.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Measured Period</div><div class="kpi-val" style="color:var(--cyan);">10.000 ms</div><div class="kpi-sub">Realtek USB2.0 · 480 frames/pkt · min 3.0 ms</div></div>
+            <div class="kpi-tile"><div class="kpi-label">QPC Cadence</div><div class="kpi-val" style="color:var(--emerald);">9.98–10.02 ms</div><div class="kpi-sub">Matches perf_counter_ns() within 4.20 us</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Wake Wait Cap</div><div class="kpi-val" style="color:var(--purple);">20 ms Timeout</div><div class="kpi-sub">WaitForSingleObject; polling fallback pre-1703</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Silent Keeper</div><div class="kpi-val" style="color:var(--emerald);">BUFFERFLAGS_SILENT</div><div class="kpi-sub">Continuous clock without writing sample data</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3><code>WasapiLoopbackStream</code> Upgrades</h3>
+              <ul class="airy-list">
+                <li>Probe <code>IAudioClient::GetDevicePeriod</code> (vtable slot 9) to capture exact default period in frames (`480` @ `48 kHz`) instead of hardcoding period assumptions.</li>
+                <li>Initialize with <code>LOOPBACK | EVENTCALLBACK</code> + Win32 auto-reset event + <code>SetEventHandle</code> (slot 13); cleanly fall back to <code>LOOPBACK</code>-only polling if an older driver/OS rejects event mode.</li>
+                <li>Expose <code>read_packet(max_frames) -&gt; LoopbackPacket</code> carrying decoded mono samples, <code>flags</code> (`DATA_DISCONTINUITY`, `SILENT`), <code>dev_pos</code>, and <code>qpc_ns</code> (`pu64QPCPosition * 100`).</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3><code>WasapiSilentRenderKeeper</code> (`[LB-8, LB-9]`)</h3>
+              <ul class="airy-list">
+                <li>Opens a lightweight shared-mode render stream (<code>IAudioClient</code> + <code>IAudioRenderClient</code>, slot 14) on the same render endpoint as loopback.</li>
+                <li>Feeds zero-cost silent buffers via <code>ReleaseBuffer(frames, AUDCLNT_BUFFERFLAGS_SILENT)</code> on a background keeper cadence so the Windows mixer never freezes packet delivery between sounds.</li>
+                <li>Non-fatal startup/runtime guard: if the endpoint denies shared keeper init, logs/tracks status and allows normal loopback operation to proceed.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M112-WAS-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Class Architecture · src/audio/loopback.py</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">WASAPI Event Capture, Silent Keeper &amp; Packet DTO</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "i_lb_stream",
+                "name": "ILoopbackStream",
+                "stereotype": "abstract",
+                "module": "src/audio/loopback.py",
+                "srp": "Abstract speaker loopback capture contract supporting legacy mocks and rich QPC/flag packets.",
+                "rustEquivalent": "trait LoopbackStream",
+                "x": 20, "y": 20,
+                "attributes": [],
+                "methods": [
+                  "+ start() -> bool",
+                  "+ stop() -> bool",
+                  "+ close() -> bool",
+                  "+ get_native_sample_rate() -> int",
+                  "+ read_packet_frames(max_frames: int) -> tuple[ndarray, bool]",
+                  "+ read_packet(max_frames: int) -> LoopbackPacket",
+                  "+ wait_for_packet(timeout_ms: int) -> bool",
+                  "+ get_device_period_frames() -> int",
+                  "+ is_event_driven() -> bool"
+                ]
+              },
+              {
+                "id": "wasapi_lb_stream",
+                "name": "WasapiLoopbackStream",
+                "stereotype": "service",
+                "module": "src/audio/loopback.py",
+                "srp": "Shared-mode ctypes COM loopback capture with event wakeups, GetDevicePeriod, QPC timestamps, and discontinuity tracking.",
+                "rustEquivalent": "struct WasapiLoopbackStream",
+                "x": 350, "y": 20,
+                "attributes": [
+                  "- _sample_rate: int",
+                  "- _period_frames: int",
+                  "- _event_handle: c_void_p | None",
+                  "- _event_driven: bool",
+                  "- _audio_client: c_void_p | None",
+                  "- _capture_client: c_void_p | None"
+                ],
+                "methods": [
+                  "+ open() -> ServiceResult[bool]",
+                  "+ start() -> bool",
+                  "+ stop() -> bool",
+                  "+ close() -> bool",
+                  "+ wait_for_packet(timeout_ms: int) -> bool",
+                  "+ get_device_period_frames() -> int",
+                  "+ is_event_driven() -> bool",
+                  "+ read_packet(max_frames: int) -> LoopbackPacket",
+                  "+ read_packet_frames(max_frames: int) -> tuple[ndarray, bool]"
+                ]
+              },
+              {
+                "id": "lb_packet",
+                "name": "LoopbackPacket",
+                "stereotype": "dto",
+                "module": "src/audio/loopback.py",
+                "srp": "Immutable captured packet payload holding decoded mono samples, silent/discontinuity flags, and QPC timing.",
+                "rustEquivalent": "struct LoopbackPacket",
+                "x": 700, "y": 20,
+                "attributes": [
+                  "+ samples: ndarray",
+                  "+ is_silent: bool",
+                  "+ is_discontinuity: bool",
+                  "+ dev_pos: int",
+                  "+ qpc_ns: int",
+                  "+ arrival_s: float"
+                ],
+                "methods": [
+                  "+ frame_count() -> int",
+                  "+ effective_timestamp_s() -> float"
+                ]
+              },
+              {
+                "id": "silent_keeper",
+                "name": "WasapiSilentRenderKeeper",
+                "stereotype": "service",
+                "module": "src/audio/loopback.py",
+                "srp": "Optional companion shared-mode IAudioRenderClient writing AUDCLNT_BUFFERFLAGS_SILENT frames so loopback ticks stay continuous.",
+                "rustEquivalent": "struct WasapiSilentRenderKeeper",
+                "x": 350, "y": 310,
+                "attributes": [
+                  "- _endpoint_id: str",
+                  "- _audio_client: c_void_p | None",
+                  "- _render_client: c_void_p | None",
+                  "- _active: bool"
+                ],
+                "methods": [
+                  "+ start() -> ServiceResult[bool]",
+                  "+ stop() -> bool",
+                  "+ is_active() -> bool"
+                ]
+              },
+              {
+                "id": "vtable_caller",
+                "name": "WasapiComVtableCaller",
+                "stereotype": "service",
+                "module": "src/audio/loopback.py",
+                "srp": "Direct ctypes COM vtable invoker inside WindowsComApartmentScope for device enumeration and client activation.",
+                "rustEquivalent": "mod windows_core_audio",
+                "x": 20, "y": 310,
+                "attributes": [],
+                "methods": [
+                  "+ call_hr(com_ptr: c_void_p, slot_index: int, argtypes: list, args: list) -> int",
+                  "+ release_com(com_ptr: c_void_p | None) -> bool"
+                ]
+              },
+              {
+                "id": "lb_constants",
+                "name": "WasapiLoopbackConstants",
+                "stereotype": "constants",
+                "module": "src/audio/loopback.py",
+                "srp": "Core Audio CLSIDs, IIDs, COM vtable slot indices, stream/buffer flags, and error/status strings.",
+                "rustEquivalent": "mod wasapi_constants",
+                "x": 700, "y": 290,
+                "attributes": [
+                  "+ IID_IAUDIO_RENDER_CLIENT: str",
+                  "+ AUDCLNT_STREAMFLAGS_EVENTCALLBACK: int = 0x40000",
+                  "+ AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY: int = 0x1",
+                  "+ EVENT_WAIT_TIMEOUT_MS: int = 20"
+                ],
+                "methods": []
+              }
+            ],
+            "edges": [
+              { "from": "wasapi_lb_stream", "to": "i_lb_stream", "type": "implements", "label": "implements" },
+              { "from": "wasapi_lb_stream", "to": "lb_packet", "type": "flows", "label": "emits packet" },
+              { "from": "wasapi_lb_stream", "to": "vtable_caller", "type": "uses", "label": "COM calls" },
+              { "from": "silent_keeper", "to": "vtable_caller", "type": "uses", "label": "COM render silent" },
+              { "from": "wasapi_lb_stream", "to": "lb_constants", "type": "uses", "label": "slots &amp; flags" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M112-WAS-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Event Initialization &amp; Packet Capture</span></div><h1 class="view-title">Event-Driven Loopback + Silent Keeper Initialization Flow</h1></header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">1. Activate IAudioClient + GetMixFormat</span><span class="step-arrow">→</span>
+            <span class="step-node accent">2. Try Initialize(LOOPBACK | EVENTCALLBACK)</span><span class="step-arrow">→</span>
+            <span class="step-node ok">3. Query GetDevicePeriod + SetEventHandle</span><span class="step-arrow">→</span>
+            <span class="step-node">4. Optional SilentRenderKeeper Start</span>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">WasapiLoopbackStream.open() &amp; read_packet(max_frames)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD WasapiLoopbackStream.open() -&gt; ServiceResult[bool]:
+  READ default_period_hns via SLOT_AC_GET_DEVICE_PERIOD (slot 9)
+  COMPUTE self._period_frames = max(MIN_PERIOD, round(default_period_hns * sr / 10_000_000))
+  TRY Initialize(SHARED, LOOPBACK | EVENTCALLBACK, BUFFER_DURATION_HNS, 0, fmt_ptr, None)
+  IF hr &gt;= 0:
+    CREATE auto-reset Win32 event via kernel32.CreateEventW
+    CALL SetEventHandle(event) (slot 13) -&gt; self._event_driven = True (else close event, fallback)
+  IF not self._event_driven:
+    RE-ACTIVATE fresh client and Initialize(SHARED, LOOPBACK, BUFFER_DURATION_HNS, 0, fmt_ptr, None)
+  BIND IAudioCaptureClient (slot 14); RETURN ServiceResult.ok(True)
+
+METHOD WasapiLoopbackStream.read_packet(max_frames: int) -&gt; LoopbackPacket:
+  LOOP while pkt_len &gt; 0 and collected &lt; max_frames:
+    CALL GetBuffer(data_ptr, n_frames, flags, dev_pos, qpc_pos)
+    CAPTURE first_qpc_ns = qpc_pos * 100 (first valid packet QPC in 100ns units)
+    SET is_discontinuity |= bool(flags &amp; AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)
+    IF flags &amp; AUDCLNT_BUFFERFLAGS_SILENT: append zeros(n_frames)
+    ELSE: decode PCM to mono float32; all_silent = False
+    CALL ReleaseBuffer(n_frames)
+  RETURN LoopbackPacket(samples=merged, is_silent=all_silent, is_discontinuity=is_discontinuity,
+                        dev_pos=first_dev_pos, qpc_ns=first_qpc_ns, arrival_s=perf_counter())</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M112-WAS-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">COM Vtable Slots, Flags &amp; Hardware Constants</span></div><h1 class="view-title">New WASAPI COM Constants &amp; Packet Metadata Spec</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant / Field</th><th>Value / Type</th><th>Source &amp; Rationale</th></tr></thead>
+            <tbody>
+              <tr><td><code>IID_IAUDIO_RENDER_CLIENT</code></td><td><code>{F294ACFC-3146-4483-A7BF-ADDCA7C260E2}</code></td><td>Windows SDK <code>audioclient.h</code>; powers <code>WasapiSilentRenderKeeper</code></td></tr>
+              <tr><td><code>SLOT_AC_GET_BUFFER_SIZE / PADDING / PERIOD / SET_EVENT</code></td><td><code>4 / 6 / 9 / 13</code></td><td>Verified on live COM probe (<code>hr=0</code>, 1056 buffer, 10.000 ms period, event OK)</td></tr>
+              <tr><td><code>SLOT_ARC_GET_BUFFER / RELEASE_BUFFER</code></td><td><code>3 / 4</code></td><td><code>IAudioRenderClient</code> slots passing <code>AUDCLNT_BUFFERFLAGS_SILENT (0x2)</code></td></tr>
+              <tr><td><code>AUDCLNT_STREAMFLAGS_EVENTCALLBACK</code></td><td><code>0x00040000</code></td><td>Microsoft Learn; native loopback events supported on Win 10 1703+</td></tr>
+              <tr><td><code>AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY</code></td><td><code>0x00000001</code></td><td>Signals glitch/gap on <code>GetBuffer</code> flags -&gt; triggers clean DLL phase resync</td></tr>
+              <tr><td><code>EVENT_WAIT_TIMEOUT_MS</code></td><td><code>20</code></td><td>Prevents thread hang if stream stops/mutes; allows clean <code>_stop_event</code> exit</td></tr>
+              <tr><td><code>QPC_TO_SEC_SCALE</code></td><td><code>1e-7</code> (`100 ns` units -&gt; `s`)</td><td>Confirmed QPC epoch matches <code>time.perf_counter_ns()</code> within `4.20 us`</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M112-WAS-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">OS Interop &amp; Compatibility Decisions</span></div><h1 class="view-title">Resilience, Legacy Fallback &amp; Mock-Safe Contracts</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Graceful Fallback Ladder</h3>
+            <ul class="airy-list">
+              <li>If <code>EVENTCALLBACK | LOOPBACK</code> initialization fails on an exotic virtual driver, <code>WasapiLoopbackStream.open()</code> transparently retries standard shared-mode polling.</li>
+              <li>If <code>WasapiSilentRenderKeeper</code> fails to open or render (e.g., strict exclusive-mode app on the speakers), loopback still starts normally with <code>silent_keeper_active = False</code>.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Backwards-Compatible <code>ILoopbackStream</code></h3>
+            <p style="margin:0;">Existing unit-test fakes only implement <code>read_packet_frames(max_frames)</code>. Giving <code>ILoopbackStream</code> concrete default implementations for <code>read_packet()</code>, <code>wait_for_packet()</code>, <code>get_device_period_frames()</code>, and <code>is_event_driven()</code> keeps all legacy test doubles working unchanged while production streams deliver full QPC metadata.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M112-WAS-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 1A Test Targets</span></div><h1 class="view-title">WASAPI Packet Flag, Period &amp; Live Event-Loop Tests</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Unit Tests (Mocked &amp; ctypes parsing):</strong> Verify <code>LoopbackPacket</code> extracts <code>is_discontinuity</code> (flag `0x1`), <code>is_silent</code> (flag `0x2`), `qpc_ns -&gt; seconds`, and backwards-compatible wrapper around <code>read_packet_frames()</code>.</li>
+            <li><strong>Mock Silent Keeper Lifecycle:</strong> Verify keeper failure is non-fatal, cleanly releases COM handles on <code>stop()</code>, and never blocks shutdown past <code>STOP_JOIN_TIMEOUT_S</code>.</li>
+            <li><strong>Windows Hardware Smoke Check:</strong> Verify on live `Speakers (Realtek USB2.0 Audio)` that `event_driven == True`, `silent_keeper_active == True`, and `period_frames == 480`.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: S1-ASRC — DLL, PI DRIFT CONTROLLER & SMITH-GOSSETT ASRC -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s1-dll-asrc" data-code="S1-ASRC" data-label="Step 1B: DLL, PI &amp; ASRC" data-icon="wave" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M112-ASRC-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 1B · src/dsp_math/ · Docs [LB-1..LB-7]</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Producer Timing DLL, Critically-Damped PI Controller &amp; Smith-Gossett ASRC</h1>
+          <p class="view-lead">
+            Adds four strictly single-class modules to <code>src/dsp_math/</code> implementing Fons Adriaensen's 2nd-order timing DLL (`2005`) + adaptive resampling PI loop (`2012`) paired with Smith &amp; Gossett's (`1984`) `256`-phase × `16`-tap Kaiser polyphase variable resampler (`86.4–90.9 dB` SNR across `1–12 kHz` in `25.0 us`/block).
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Timing DLL BW</div><div class="kpi-val" style="color:var(--cyan);">0.25 Hz</div><div class="kpi-sub">Filters +-2.5 ms wake jitter &lt; 0.1 ms</div></div>
+            <div class="kpi-tile"><div class="kpi-label">PI Loop BW</div><div class="kpi-val" style="color:var(--purple);">0.25 → 0.05 Hz</div><div class="kpi-sub">3 s fast pull-in → 0.05 Hz rock-steady</div></div>
+            <div class="kpi-tile"><div class="kpi-label">ASRC Kernel</div><div class="kpi-val" style="color:var(--emerald);">256 × 16 Kaiser</div><div class="kpi-sub">86.4–90.9 dB SNR (1–12 kHz) · beta=8.5</div></div>
+            <div class="kpi-tile"><div class="kpi-label">RT CPU Cost</div><div class="kpi-val" style="color:var(--emerald);">25.0 us</div><div class="kpi-sub">0.43% of 5.81 ms budget · 0 underruns @ +-500ppm</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3><code>PacketTimingDll</code> &amp; <code>ClockDriftController</code></h3>
+              <ul class="airy-list">
+                <li><strong><code>PacketTimingDll</code>:</strong> Runs at packet rate (`100 Hz` for 10 ms bursts) computing smoothed packet boundary `t0` and expected next arrival `t1` (`zeta = 0.707`, critical damping). Resets phase cleanly on `DATA_DISCONTINUITY`.</li>
+                <li><strong><code>ClockDriftController</code>:</strong> Eliminates packet sawtooth (`L_ring + frac_pkt * P_pkt + L_res`), tracks `z_int` in `[-5000, +5000] ppm`, and drives `ratio_corr = 1.0 + delta_r`.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3><code>VariableRateResampler</code> (`[LB-6]`)</h3>
+              <ul class="airy-list">
+                <li>Builds `(P+1, K) = (257, 16)` float32 polyphase sinc table (each row unity-DC normalized; guard row `P` enables branchless linear phase blend).</li>
+                <li>Predicts exact `needed_source_samples(out_count, ratio_corr)` before reading the SPSC ring and writes output directly via `synthesize_into(new_src, out_dst, out_count, ratio_corr)` using a `float64` phase accumulator.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M112-ASRC-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Strict One-Class-Per-File · src/dsp_math/</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">Clock-Drift Synchronization &amp; Variable-Rate Resampler Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "dsp_constants_ref",
+                "name": "DspConstants + ServiceResult",
+                "stereotype": "constants",
+                "module": "src/dsp_math/constants.py + src/dsp_core/service_result.py",
+                "srp": "Existing math/core contracts (ZERO, UNITY, MS_PER_SEC, ServiceResult) obeying dsp_core &lt;- dsp_math.",
+                "rustEquivalent": "crate::dsp_core",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "+ ZERO: float = 0.0",
+                  "+ UNITY: float = 1.0"
+                ],
+                "methods": []
+              },
+              {
+                "id": "cd_constants",
+                "name": "ClockDriftConstants",
+                "stereotype": "constants",
+                "module": "src/dsp_math/clock_drift_constants.py",
+                "srp": "Single constant catalog for DLL bandwidth, dual-stage PI gains/ppm bounds, jitter guard, and Smith-Gossett table geometry.",
+                "rustEquivalent": "mod clock_drift_constants",
+                "x": 360, "y": 20,
+                "attributes": [
+                  "+ PHASES: int = 256 | TAPS: int = 16",
+                  "+ KAISER_BETA: float = 8.5 | CUTOFF_RATIO: float = 0.90",
+                  "+ DLL_BANDWIDTH_HZ: float = 0.25",
+                  "+ PI_INIT_BANDWIDTH_HZ: float = 0.25",
+                  "+ PI_STEADY_BANDWIDTH_HZ: float = 0.05",
+                  "+ MAX_DRIFT_RATIO: float = 0.005"
+                ],
+                "methods": []
+              },
+              {
+                "id": "pkt_dll",
+                "name": "PacketTimingDll",
+                "stereotype": "service",
+                "module": "src/dsp_math/packet_timing_dll.py",
+                "srp": "Adriaensen (2005) 2nd-order critically-damped DLL smoothing packet arrival jitter and returning in-packet fractional progress.",
+                "rustEquivalent": "struct PacketTimingDll",
+                "x": 20, "y": 270,
+                "attributes": [
+                  "- _bandwidth_hz: float",
+                  "- _t0: float | _t1: float | _e2: float",
+                  "- _packet_frames: int",
+                  "- _sample_rate: int",
+                  "- _initialized: bool"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int, packet_frames: int, bandwidth_hz: float) -> bool",
+                  "+ update(timestamp_s: float, packet_frames: int, discontinuity: bool) -> float",
+                  "+ estimate_progress(now_s: float) -> float",
+                  "+ get_period_estimate_s() -> float",
+                  "+ get_packet_frames() -> int",
+                  "+ is_initialized() -> bool",
+                  "+ reset_phase(timestamp_s: float) -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "drift_ctrl",
+                "name": "ClockDriftController",
+                "stereotype": "controller",
+                "module": "src/dsp_math/clock_drift_controller.py",
+                "srp": "Adriaensen (2012) sawtooth-free fill estimator and dual-bandwidth critically-damped PI controller emitting ratio correction.",
+                "rustEquivalent": "struct ClockDriftController",
+                "x": 360, "y": 270,
+                "attributes": [
+                  "- _src_rate: int | _dst_rate: int",
+                  "- _unit_frames: int | _packet_frames: int",
+                  "- _target_fill_dst: float",
+                  "- _z_int: float | _delta_r: float",
+                  "- _last_fill_dst: float",
+                  "- _primed: bool | _primed_since_s: float"
+                ],
+                "methods": [
+                  "+ configure(src_rate: int, dst_rate: int, unit_frames: int, packet_frames: int) -> ServiceResult[bool]",
+                  "+ get_target_fill_dst() -> float",
+                  "+ get_prime_threshold_src() -> int",
+                  "+ is_primed() -> bool",
+                  "+ mark_primed(now_s: float) -> bool",
+                  "+ clear_primed() -> bool",
+                  "+ update(avail_src: int, resampler_queued_src: float, out_count: int, now_s: float, dll: PacketTimingDll) -> float",
+                  "+ get_drift_ppm() -> float",
+                  "+ get_fill_ms() -> float",
+                  "+ get_target_fill_ms() -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "var_resamp",
+                "name": "VariableRateResampler",
+                "stereotype": "service",
+                "module": "src/dsp_math/variable_rate_resampler.py",
+                "srp": "Smith &amp; Gossett (1984) 256-phase 16-tap Kaiser polyphase FIR resampler supporting dynamic continuous ratio changes.",
+                "rustEquivalent": "struct VariableRateResampler",
+                "x": 720, "y": 140,
+                "attributes": [
+                  "- _src_rate: int | _dst_rate: int",
+                  "- _phases: int | _taps: int",
+                  "- _poly_table: ndarray",
+                  "- _work_buf: ndarray",
+                  "- _work_len: int",
+                  "- _phase: float"
+                ],
+                "methods": [
+                  "+ configure(src_rate: int, dst_rate: int) -> ServiceResult[bool]",
+                  "+ get_queued_src_samples() -> float",
+                  "+ needed_source_samples(out_count: int, ratio_corr: float) -> int",
+                  "+ synthesize_into(new_src: ndarray, out_dst: ndarray, out_count: int, ratio_corr: float) -> int",
+                  "+ get_group_delay_src_samples() -> float",
+                  "+ reset() -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "pkt_dll", "to": "cd_constants", "type": "uses", "label": "DLL bounds" },
+              { "from": "drift_ctrl", "to": "cd_constants", "type": "uses", "label": "PI gains &amp; guards" },
+              { "from": "drift_ctrl", "to": "pkt_dll", "type": "uses", "label": "estimate_progress()" },
+              { "from": "var_resamp", "to": "cd_constants", "type": "uses", "label": "table geometry" },
+              { "from": "var_resamp", "to": "dsp_constants_ref", "type": "uses", "label": "ServiceResult / UNITY" },
+              { "from": "drift_ctrl", "to": "var_resamp", "type": "flows", "label": "1 + delta_r" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M112-ASRC-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Exact Equations &amp; Zero-Alloc Loops</span></div><h1 class="view-title">DLL Time Filter, PI Fill Control &amp; Smith-Gossett Interpolation</h1></header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">1. Second-Order DLL &amp; Continuous Fill (`[LB-4, LB-5]`)</div>
+              &omega;<sub>dll</sub> = 2&pi; B<sub>dll</sub> / F<sub>pkt</sub>, &nbsp; b = &radic;2 &omega;<sub>dll</sub>, &nbsp; c = &omega;<sub>dll</sub>&sup2;<br />
+              e<sub>t</sub> = t<sub>pkt</sub> - t<sub>1</sub>, &nbsp; t<sub>0</sub> &larr; t<sub>1</sub>, &nbsp; t<sub>1</sub> &larr; t<sub>1</sub> + b&middot;e<sub>t</sub> + e<sub>2</sub>, &nbsp; e<sub>2</sub> &larr; e<sub>2</sub> + c&middot;e<sub>t</sub><br />
+              L&#770;(t) = (L<sub>ring</sub> + f<sub>pkt</sub> P<sub>pkt</sub> + L<sub>res</sub>) &middot; (f<sub>dst</sub> / f<sub>src</sub>)
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">2. Type-II PI Control &amp; Polyphase Step (`[LB-5, LB-6]`)</div>
+              &omega;<sub>n</sub> = 2&pi; B<sub>loop</sub>, &nbsp; k<sub>p</sub> = &radic;2 &omega;<sub>n</sub> / f<sub>dst</sub>, &nbsp; k<sub>i</sub> = &omega;<sub>n</sub>&sup2; / f<sub>dst</sub><br />
+              z<sub>int</sub> &larr; clamp(z<sub>int</sub> + k<sub>i</sub> T<sub>b</sub> (L&#770; - &Delta;<sub>target</sub>), &plusmn;5000 ppm)<br />
+              step = (f<sub>src</sub> / f<sub>dst</sub>) &middot; clamp(1 + k<sub>p</sub> e + z<sub>int</sub>, 0.995, 1.005)
+            </div>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">VariableRateResampler.synthesize_into(new_src, out_dst, out_count, ratio_corr)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD synthesize_into(new_src: ndarray, out_dst: ndarray, out_count: int, ratio_corr: float) -&gt; int:
+  STEP 1: APPEND new_src into pre-allocated self._work_buf (only grows via ScratchBuffer on extreme spike)
+  STEP 2: COMPUTE step = (self._src_rate / self._dst_rate) * ratio_corr
+  STEP 3: WRITE out_pos[m] = self._phase + m * step  (float64 precision for multi-hour coherence)
+  STEP 4: idx = floor(out_pos); frac = out_pos - idx; pf = frac * P; p0 = floor(pf); alpha = pf - p0
+  STEP 5: win_x = work_buf[idx[:, None] + offsets[None, :]]   # (out_count, 16)
+  STEP 6: y0 = einsum('ij,ij-&gt;i', win_x, H[p0]); y1 = einsum('ij,ij-&gt;i', win_x, H[p0 + 1])
+  STEP 7: out_dst[:out_count] = y0 + alpha * (y1 - y0)
+  STEP 8: ADVANCE phase: next_phase = self._phase + out_count * step
+          drop = max(0, floor(next_phase) - (K // 2 - 1))
+          SHIFT remaining tail work_buf[drop:total] -&gt; work_buf[0:rem]; self._phase = next_phase - drop
+  RETURN out_count</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M112-ASRC-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">ClockDriftConstants Catalog</span></div><h1 class="view-title">Verified Constants, Bandwidths &amp; Literature Rationales</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant</th><th>Value</th><th>Unit</th><th>Literature / Benchmark Rationale</th></tr></thead>
+            <tbody>
+              <tr><td><code>PHASES / TAPS</code></td><td><code>256 / 16</code></td><td>phases / taps</td><td>Smith &amp; Gossett (1984); `86.4–90.9 dB` SNR (`1–12 kHz`) in `25.0 us`/block</td></tr>
+              <tr><td><code>KAISER_BETA / CUTOFF_RATIO</code></td><td><code>8.5 / 0.90</code></td><td>dim / frac Nyq</td><td>~90 dB sidelobe attenuation; linear interp between rows holds stopband flat</td></tr>
+              <tr><td><code>DLL_BANDWIDTH_HZ</code></td><td><code>0.25</code></td><td>Hz</td><td>Adriaensen (2005); attenuates `±2.5 ms` OS wake jitter down to `&lt; 0.1 ms`</td></tr>
+              <tr><td><code>PI_INIT_BANDWIDTH_HZ / DUR</code></td><td><code>0.25 / 3.0</code></td><td>Hz / s</td><td>Fast 2 s crystal ppm lock on startup / stall recovery without overshoot</td></tr>
+              <tr><td><code>PI_STEADY_BANDWIDTH_HZ</code></td><td><code>0.05</code></td><td>Hz</td><td>Adriaensen (2012) canonical steady-state BW; sub-ppm stability over time</td></tr>
+              <tr><td><code>MAX_DRIFT_RATIO</code></td><td><code>0.005</code></td><td>±5000 ppm</td><td>Generous safety ceiling (`0.5%`, 100× worst USB crystal tolerance)</td></tr>
+              <tr><td><code>JITTER_GUARD_MS</code></td><td><code>5.0</code></td><td>ms</td><td>240 spl @ 48 kHz; keeps min post-read margin `81–111 spl` under `±2.5 ms` jitter</td></tr>
+              <tr><td><code>EMERGENCY_HIGH_MULT / MIN</code></td><td><code>8 / 4096</code></td><td>pkts / spl</td><td>Failsafe ceiling (~85 ms) if consumer pauses abnormally long</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M112-ASRC-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Filter Kernel &amp; Control Trade-Offs</span></div><h1 class="view-title">Smith-Gossett vs. Farrow Benchmarks &amp; Architecture Choices</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Kernel Benchmark (+150 ppm, 48 kHz)</th><th>1 kHz SNR</th><th>4 kHz SNR</th><th>8 kHz SNR</th><th>12 kHz SNR</th><th>278-spl Med Latency</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Lagrange-4 Cubic Farrow</strong> (`[LB-7]`)</td><td><code>106.09 dB</code></td><td><code>58.15 dB</code></td><td><code>34.67 dB</code></td><td><code>21.58 dB</code></td><td><code>18.3 us</code></td></tr>
+                <tr><td><strong>Lagrange-6 5th-Ord Farrow</strong> (`[LB-7]`)</td><td><code>141.97 dB</code></td><td><code>83.23 dB</code></td><td><code>48.23 dB</code></td><td><code>28.97 dB</code></td><td><code>53.1 us</code></td></tr>
+                <tr><td><strong>Smith-Gossett (256 × 16)</strong> (`[LB-6]`)</td><td><strong><code>90.90 dB</code></strong></td><td><strong><code>87.48 dB</code></strong></td><td><strong><code>86.37 dB</code></strong></td><td><strong><code>86.86 dB</code></strong></td><td><strong><code>25.0 us</code> (Selected)</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-emerald">
+              <h3>Why <code>src/dsp_math/</code> (4 Single-Class Files)</h3>
+              <p style="margin:0;">Placing <code>ClockDriftConstants</code>, <code>PacketTimingDll</code>, <code>ClockDriftController</code>, and <code>VariableRateResampler</code> as separate one-class-per-file modules inside <code>src/dsp_math/</code> reuses <code>dsp_core</code> cleanly, avoids touching <code>ALLOWED_MULTI_CLASS</code> in <code>test_module_layout.py</code>, and mirrors Rust crate reuse.</p>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>Why <code>float64</code> Phase Accumulator</h3>
+              <p style="margin:0;">In float32, accumulating tiny fractional phase steps loses precision above `16.7M` samples (~5.8 min @ 48 kHz). Re-normalizing `self._phase` modulo dropped integer samples every block AND keeping `self._phase` in IEEE 754 `float64` guarantees zero phase quantization forever.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M112-ASRC-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 1B Automated Unit Tests</span></div><h1 class="view-title">DLL, PI Controller &amp; Smith-Gossett Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong><code>tests/test_dsp/test_clock_drift.py</code>:</strong> Verify <code>PacketTimingDll</code> attenuates `±2.5 ms` random wake jitter and recovers cleanly on <code>discontinuity=True</code>; verify <code>ClockDriftController</code> tracks <code>{0, ±50, ±200, ±500} ppm</code> over 30 s within `±5 ppm` with zero underruns/skips.</li>
+            <li><strong><code>tests/test_dsp/test_variable_rate_resampler.py</code>:</strong> Verify sine-sweep SNR <code>&gt; 80 dB</code> across <code>1–12 kHz</code> at `±200 ppm` and cross-rate `44.1 -&gt; 48 kHz`, zero <code>NaN/Inf</code> on empty/impulse inputs, and seamless chunk-boundary phase continuity vs monolithic offline run.</li>
+            <li><strong>Architecture Guard:</strong> <code>pytest tests/architecture/ -q</code> verifies one-class-per-file and `dsp_core &lt;- dsp_math` import rules remain 100% green.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: S1-RING — LOOPBACK SERVICE REFACTOR & DIAGNOSTICS       -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s1-loopback-service" data-code="S1-RING" data-label="Step 1C: Loopback Service" data-icon="ring" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M112-SVC-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 1C · src/audio/loopback.py + GET /api/state</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Consumer-Pull ASRC LoopbackReferenceService &amp; Live Diagnostics</h1>
+          <p class="view-lead">
+            Refactors <code>LoopbackReferenceService</code> so the capture thread writes raw source-rate mono packets + atomic timing snapshots into <code>SpscRingBuffer</code>, while the DSP worker thread (<code>read_aligned_block</code>) owns startup priming, DLL/PI drift control, and Smith-Gossett resampling with zero locks and live telemetry via <code>LoopbackDiagnostics</code>.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Mean Ring Latency</div><div class="kpi-val" style="color:var(--cyan);">10.0–12.9 ms</div><div class="kpi-sub">unit(279) + guard(240) + pkt/2(240) &lt; desktop tail</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Hard Skips / Zeros</div><div class="kpi-val" style="color:var(--emerald);">0 Nominal</div><div class="kpi-sub">Clean re-prime only on extreme sleep/stall</div></div>
+            <div class="kpi-tile"><div class="kpi-label">RT Mutexes</div><div class="kpi-val" style="color:var(--emerald);">Zero Locks</div><div class="kpi-sub">Strict SPSC thread ownership split</div></div>
+            <div class="kpi-tile"><div class="kpi-label">API Parity</div><div class="kpi-val" style="color:var(--purple);">100% Back-Compat</div><div class="kpi-sub">Adds 9 diagnostic keys to data.loopback</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Lock-Free Producer vs. Consumer Ownership</h3>
+              <ul class="airy-list">
+                <li><strong>Producer Thread (<code>_capture_loop</code>):</strong> Waits on Win32 event (`wait_for_packet(20)`), calls `read_packet()`, writes raw source-rate mono float32 directly into `_ring`, then swaps an immutable timing tuple `(_pkt_frames, qpc_s, disc_cnt)`. Zero resampling on producer!</li>
+                <li><strong>Consumer Thread (<code>read_aligned_block</code>):</strong> Exclusively owns `_timing_dll`, `_drift_ctrl`, `_var_resampler`, `_src_scratch`, so no mutex ever runs on the DSP worker loop.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Clean Prime &amp; Stall Recovery</h3>
+              <ul class="airy-list">
+                <li><strong>Startup Prime:</strong> Waits cleanly until `avail &gt;= get_prime_threshold_src()` (then trims only initial stale excess above `prime_threshold`), ensuring immediate phase-continuous output with zero initial burst skips.</li>
+                <li><strong>Stall / Underrun Guard:</strong> If OS sleep drains `_ring` below `needed_src`, outputs silence cleanly, increments `underrun_count`, clears `primed`, and re-primes before resuming instead of injecting micro-slips.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M112-SVC-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Service Collaboration &amp; Thread Boundaries · src/audio/loopback.py</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">LoopbackReferenceService Consumer-Pull &amp; Diagnostics UML</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "engine_svc",
+                "name": "AudioEngineService",
+                "stereotype": "service",
+                "module": "src/audio/engine.py",
+                "srp": "DSP worker loop pulls aligned 48 kHz far-end reference block matching mic buffer length before pipeline.process_block().",
+                "rustEquivalent": "struct AudioEngine",
+                "x": 20, "y": 20,
+                "attributes": [],
+                "methods": [
+                  "- _dsp_worker_loop() -> int"
+                ]
+              },
+              {
+                "id": "lb_ref_svc",
+                "name": "LoopbackReferenceService",
+                "stereotype": "service",
+                "module": "src/audio/loopback.py",
+                "srp": "Coordinates WASAPI event capture + keeper on producer thread and DLL/PI/ASRC pull + telemetry on DSP consumer thread.",
+                "rustEquivalent": "struct LoopbackReferenceService",
+                "x": 340, "y": 20,
+                "attributes": [
+                  "- _ring: SpscRingBuffer",
+                  "- _timing_dll: PacketTimingDll",
+                  "- _drift_ctrl: ClockDriftController",
+                  "- _var_resampler: VariableRateResampler",
+                  "- _src_scratch: ndarray",
+                  "- _latest_pkt_snap: tuple[int, float, int, int]",
+                  "- _diag: LoopbackDiagnostics"
+                ],
+                "methods": [
+                  "+ set_target_device(endpoint_id: str, enabled: bool) -> ServiceResult[bool]",
+                  "+ update_sample_rate(sample_rate: int, block_size: int) -> bool",
+                  "+ read_aligned_block(dst: ndarray, count: int) -> bool",
+                  "+ get_diagnostics() -> LoopbackDiagnostics",
+                  "+ get_status_dict() -> dict[str, object]",
+                  "+ stop() -> bool"
+                ]
+              },
+              {
+                "id": "lb_diag",
+                "name": "LoopbackDiagnostics",
+                "stereotype": "dto",
+                "module": "src/audio/loopback.py",
+                "srp": "Thread-readable snapshot holding drift_ppm, fill_ms, target_fill_ms, underrun/skip/discontinuity counts, and mode flags.",
+                "rustEquivalent": "struct LoopbackDiagnostics",
+                "x": 700, "y": 20,
+                "attributes": [
+                  "+ drift_ppm: float",
+                  "+ fill_ms: float",
+                  "+ target_fill_ms: float",
+                  "+ underrun_count: int",
+                  "+ hard_skip_count: int",
+                  "+ discontinuity_count: int",
+                  "+ event_driven: bool",
+                  "+ silent_keeper_active: bool",
+                  "+ primed: bool"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "ring_buf",
+                "name": "SpscRingBuffer",
+                "stereotype": "service",
+                "module": "src/audio/ring_buffer.py",
+                "srp": "Zero-allocation power-of-two raw-source float32 SPSC ring between capture producer and DSP worker consumer.",
+                "rustEquivalent": "rtrb::RingBuffer",
+                "x": 340, "y": 340,
+                "attributes": [
+                  "- _capacity: int = 16384"
+                ],
+                "methods": [
+                  "+ write(samples: ndarray) -> int",
+                  "+ read_into(out_buffer: ndarray) -> int",
+                  "+ skip(count: int) -> int",
+                  "+ available_read() -> int"
+                ]
+              },
+              {
+                "id": "asrc_deps",
+                "name": "PacketTimingDll + ClockDriftController + VariableRateResampler",
+                "stereotype": "service",
+                "module": "src/dsp_math/",
+                "srp": "Consumer-thread-only clock-drift estimation and Smith-Gossett ASRC kernel synthesis.",
+                "rustEquivalent": "mod dsp_math::clock_sync",
+                "x": 700, "y": 320,
+                "attributes": [],
+                "methods": [
+                  "+ update(...) -> float",
+                  "+ needed_source_samples(out_count: int, ratio_corr: float) -> int",
+                  "+ synthesize_into(new_src: ndarray, out_dst: ndarray, out_count: int, ratio_corr: float) -> int"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "engine_svc", "to": "lb_ref_svc", "type": "uses", "label": "read_aligned_block" },
+              { "from": "lb_ref_svc", "to": "lb_diag", "type": "composes", "label": "owns" },
+              { "from": "lb_ref_svc", "to": "ring_buf", "type": "composes", "label": "raw source SPSC" },
+              { "from": "lb_ref_svc", "to": "asrc_deps", "type": "composes", "label": "consumer-only ASRC" },
+              { "from": "engine_svc", "to": "lb_diag", "type": "flows", "label": "GET /api/state" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M112-SVC-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Producer-Consumer SPSC Sequence</span></div><h1 class="view-title">Capture Producer Loop vs. Consumer ASRC Pull</h1></header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">1. Producer: Wait Event (20 ms)</span><span class="step-arrow">→</span>
+            <span class="step-node">2. Write Raw Mono + Swap QPC Tuple</span><span class="step-arrow">→</span>
+            <span class="step-node accent">3. Consumer: Update DLL + PI</span><span class="step-arrow">→</span>
+            <span class="step-node ok">4. Pull needed_src → ASRC Synthesize</span>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">LoopbackReferenceService._capture_loop() &amp; read_aligned_block(dst, count)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD _capture_loop() -&gt; int:
+  WHILE not _stop_event.is_set():
+    IF _stream.is_event_driven(): _stream.wait_for_packet(20)
+    pkt = _stream.read_packet(MAX_PACKET_FRAMES)
+    IF pkt.frame_count() &gt; 0:
+      _ring.write(pkt.samples)
+      _pkt_seq += 1
+      _latest_pkt_snap = (_pkt_seq, pkt.frame_count(), pkt.effective_timestamp_s(),
+                          _discontinuity_count + (1 IF pkt.is_discontinuity ELSE 0))
+    ELSE IF not _stream.is_event_driven(): sleep(CAPTURE_POLL_SLEEP_S)
+
+METHOD read_aligned_block(dst: ndarray, count: int) -&gt; bool:
+  SYNC new producer packet timing snapshot into _timing_dll (if _pkt_seq advanced)
+  now_s = time.perf_counter()
+  avail = _ring.available_read()
+  IF not _drift_ctrl.is_primed():
+    IF not _timing_dll.is_initialized() or avail &lt; _drift_ctrl.get_prime_threshold_src():
+      dst[:count] = 0.0; RETURN False
+    excess = avail - _drift_ctrl.get_prime_threshold_src()
+    IF excess &gt; 0: _ring.skip(excess); avail -= excess
+    _drift_ctrl.mark_primed(now_s)
+
+  ratio_corr = _drift_ctrl.update(avail, _var_resampler.get_queued_src_samples(), count, now_s, _timing_dll)
+  need = _var_resampler.needed_source_samples(count, ratio_corr)
+  IF avail &lt; need:
+    _underrun_count += 1; _drift_ctrl.clear_primed()
+    dst[:count] = 0.0; RETURN False
+
+  ENSURE _src_scratch &gt;= need; _ring.read_into(_src_scratch[:need])
+  _var_resampler.synthesize_into(_src_scratch[:need], dst[:count], count, ratio_corr)
+  IF _ring.available_read() &gt; _emergency_max_src:
+    _ring.skip(_ring.available_read() - _drift_ctrl.get_prime_threshold_src())
+    _hard_skip_count += 1
+  RETURN LevelMeter.peak(dst[:count]) &gt; SIGNAL_PEAK_THRESHOLD</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M112-SVC-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">GET /api/state &rarr; data.loopback Schema</span></div><h1 class="view-title">Extended LoopbackDiagnostics Keys (100% Back-Compatible)</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>JSON Key</th><th>Type</th><th>Description &amp; Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>enabled / endpoint_id / name / has_signal / level_dbfs</code></td><td><code>bool/str/float</code></td><td>Unchanged existing keys preserved for all existing UI/API/test contracts</td></tr>
+              <tr><td><code>drift_ppm</code></td><td><code>float</code></td><td>Tracked speaker-vs-mic crystal frequency skew in parts per million</td></tr>
+              <tr><td><code>fill_ms / target_fill_ms</code></td><td><code>float</code></td><td>Current sawtooth-free continuous buffer level vs causal target in ms</td></tr>
+              <tr><td><code>underrun_count</code></td><td><code>int</code></td><td>Total consumer ring stalls requiring clean re-prime (target: `0` steady state)</td></tr>
+              <tr><td><code>hard_skip_count</code></td><td><code>int</code></td><td>Emergency overflow trims past `emergency_max` (target: `0`)</td></tr>
+              <tr><td><code>discontinuity_count</code></td><td><code>int</code></td><td>WASAPI `AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY` packet events</td></tr>
+              <tr><td><code>event_driven / silent_keeper_active / primed</code></td><td><code>bool</code></td><td>Active COM mode, silent render keeper health, and PI acquisition status</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M112-SVC-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Concurrency, Latency &amp; Compatibility</span></div><h1 class="view-title">Key Integration Decisions for Step 1C</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Edge Fix Applied During Planning</h3>
+            <p style="margin:0;">Note in the UML viewer schema that every connection uses only supported edge types (`inherits`, `implements`, `composes`, `uses`, `flows`). Notice that fixing `AudioEngineService -&gt; LoopbackReferenceService` cleanly as `uses` preserves exact arrow rendering.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>No AudioEngine Signature Breaking Changes</h3>
+            <p style="margin:0;"><code>AudioEngineService._dsp_worker_loop()</code> continues calling <code>self._loopback.read_aligned_block(ref_view, ref_len)</code> unchanged. All ASRC complexity stays neatly encapsulated behind <code>LoopbackReferenceService</code> and <code>StateController</code> automatically surfaces the extra diagnostic keys via <code>get_status_dict()</code>.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M112-SVC-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Integration, Soak &amp; Live Hardware Protocol</span></div><h1 class="view-title">Step 1C Verification &amp; Live Re-Test Gates</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Extended <code>tests/test_audio/test_loopback.py</code>:</strong> 30 s end-to-end <code>LoopbackReferenceService</code> soak under `±200 ppm` skew + `±2.5 ms` random packet jitter + simulated <code>EchoCancellationNode</code> verifying `underrun_count == 0`, `hard_skip_count == 0`, `ERLE &gt; 25 dB`, stall recovery, and <code>discontinuity_count</code> propagation.</li>
+            <li><strong>Regression Suite:</strong> Run <code>pytest tests/architecture/ -q</code> and full <code>pytest -q</code> (280+ existing + new tests green, golden vectors untouched).</li>
+            <li><strong>Live Hardware Check (<code>--test-env</code>):</strong> Re-run live 8 s monitor telemetry with <code>Speakers (Realtek USB2.0 Audio)</code> + <code>M-Audio M-Track (44.1 kHz)</code> confirming <code>underrun_count == 0</code>, zero <code>-120 dBFS</code> dropouts during active playback, and steady `drift_ppm`.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[M112-ROAD-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>
