@@ -241,12 +241,23 @@
 
       <article class="lens-view" data-lens="verification" data-view-id="M112-ROAD-QA">
         <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Master Acceptance Criteria</span></div><h1 class="view-title">End-to-End Verification Gates Across Steps 1–4</h1></header>
-        <div class="airy-card accent-emerald">
-          <ul class="airy-list">
-            <li><strong>Step 1 Gate (Done · 290/290):</strong> 30 s simulated <code>±200/±500 ppm</code> + <code>±2.5 ms</code> jitter soak achieved <code>underrun_count == 0</code>, <code>hard_skip_count == 0</code>, AEC <code>true_ERLE &gt; 25 dB</code>, and full suite merged cleanly to <code>main</code> (<code>511dcb8</code>).</li>
-            <li><strong>Step 2 Gate (Plan Review · Chunks S2-SUP / S2-DELAY):</strong> Recover cleanly from <code>CONT_DTD</code> (<code>37.1 dB ERLE</code>), <code>TAILEDGE</code> (<code>29.2 dB</code>), and <code>NONCAUSAL</code> (<code>36.7 dB</code>) shifts while holding <code>0</code> false unlocks on sustained <code>REAL_DT</code> (<code>corr = 0.9800</code>) and bit-exact <code>0.00e+00</code> golden parity.</li>
-            <li><strong>Step 3–4 Gate:</strong> Live open-speaker self-monitoring (<code>MONITOR: True</code>, <code>Speakers Realtek USB2.0</code> + <code>M-Audio M-Track</code>) stays convergence-locked without runaway clipping, all architecture tests pass, and <code>pytest -q</code> remains 100% green.</li>
-          </ul>
+        <div class="airy-stack">
+          <div class="airy-card accent-emerald">
+            <ul class="airy-list">
+              <li><strong>Step 1 Gate (Done · 290/290):</strong> 30 s simulated <code>±200/±500 ppm</code> + <code>±2.5 ms</code> jitter soak achieved <code>underrun_count == 0</code>, <code>hard_skip_count == 0</code>, AEC <code>true_ERLE &gt; 25 dB</code>, and full suite merged cleanly to <code>main</code> (<code>511dcb8</code>).</li>
+              <li><strong>Step 2 Gate (Plan Review · Chunks S2-SUP / S2-DELAY):</strong> Recover cleanly from <code>CONT_DTD</code> (<code>37.1 dB ERLE</code>), <code>TAILEDGE</code> (<code>29.2 dB</code>), and <code>NONCAUSAL</code> (<code>36.7 dB</code>) shifts while holding <code>0</code> false unlocks on sustained <code>REAL_DT</code> (<code>corr = 0.9800</code>) and bit-exact <code>0.00e+00</code> golden parity.</li>
+              <li><strong>Step 3–4 Gate:</strong> Live open-speaker self-monitoring (<code>MONITOR: True</code>, <code>Speakers Realtek USB2.0</code> + <code>M-Audio M-Track</code>) stays convergence-locked without runaway clipping, all architecture tests pass, and <code>pytest -q</code> remains 100% green.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Live Open-Speaker Input Gain Progression Metric (<code>MicInputNode</code> trim · see <code>KNOWN_DEFECTS.md</code>)</h3>
+            <ul class="airy-list">
+              <li><strong><code>-8.0 dB</code> (M09 Baseline):</strong> Initial pre-gate/pre-ASRC ceiling before ambient self-oscillation (<code>KD-001</code>).</li>
+              <li><strong><code>-6.0 dB</code> (Achieved Live · 2026-12-02):</strong> Echo handled cleanly on open speakers after M11.2 Step 1 (<code>511dcb8</code>).</li>
+              <li><strong><code>0.0 dB</code> (Primary Target · Steps 2–3):</strong> Stable unity-gain open-speaker echo cancellation via <code>DelayLockSupervisor</code> + DTD-independent howl/RES recovery.</li>
+              <li><strong><code>+10.0 dB</code> (Stretch Target):</strong> Future high-gain headroom target for heavily boosted mic trim over open speakers.</li>
+            </ul>
+          </div>
         </div>
       </article>
     </section>
