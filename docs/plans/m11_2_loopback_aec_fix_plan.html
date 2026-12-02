@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ResonantAudio — M11.2 Fix Plan: 4-Step Live Feedback Hardening &amp; Step 1 WASAPI Loopback ASRC</title>
+  <title>ResonantAudio — M11.2 Fix Plan: Step 1 Done (WASAPI ASRC) &amp; Step 2 Plan Review (Adaptive Delay Re-Unlock)</title>
   <link rel="stylesheet" href="./shared/deck.css" />
 </head>
-<body class="island-body" data-deck-id="m11_2_loopback_aec_fix_plan" data-deck-title="M11.2 Fix Plan: 4-Step Live Feedback Hardening &amp; Step 1 WASAPI Loopback ASRC">
+<body class="island-body" data-deck-id="m11_2_loopback_aec_fix_plan" data-deck-title="M11.2 Fix Plan: Step 1 Done &amp; Step 2 Plan Review (Delay Re-Unlock)">
 
   <!-- QUIET CORNER CONTROLS -->
   <div class="corner-top-left">
@@ -52,12 +52,12 @@
       <article class="lens-view" data-lens="overview" data-view-id="M112-ROAD-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Live Hardware Forensics · test/dsp-refactor-cherrypick (c3c06fe+)</span>
-            <span class="status-pill review">Step 1 Implemented · Steps 2–4 Review</span>
+            <span class="tag-pill">Live Hardware Forensics · main (511dcb8)</span>
+            <span class="status-pill review">Step 1 Merged · Step 2 Plan Review · Steps 3–4 Planned</span>
           </div>
           <h1 class="view-title">M11.2 Live Open-Speaker Feedback-Loop Fix Roadmap (Steps 1–4)</h1>
           <p class="view-lead">
-            Diagnosed via 8.0 s live mic-vs-output telemetry on <code>M-Audio M-Track (44.1 kHz)</code> + <code>Speakers Realtek USB2.0 (48 kHz)</code>. All DSP equations match pre-refactor <code>5b63956</code>; the runaway stems from asynchronous loopback slips, locked DTD delay freezes, DTD-gated howl shutdown, and <code>KD-003</code> shadow state drift. Research dossier: <code>docs/dsp_research/loopback_clock_sync.md</code>.
+            Diagnosed via 8.0 s live mic-vs-output telemetry on <code>M-Audio M-Track (44.1 kHz)</code> + <code>Speakers Realtek USB2.0 (48 kHz)</code>. <strong>Step 1</strong> (event-driven WASAPI + DLL/PI + Smith-Gossett ASRC) is merged on <code>main</code> (<code>511dcb8</code>, <code>290/290</code> tests passing). <strong>Step 2</strong> is now ready for Plan Review in Chunks <code>S2-SUP</code> &amp; <code>S2-DELAY</code> (research: <code>docs/dsp_research/aec_delay_estimation.md</code>).
           </p>
         </header>
 
@@ -79,9 +79,9 @@
               </ul>
             </div>
             <div class="airy-card accent-amber">
-              <h3>Steps 2–4 (Planned Follow-On Increments)</h3>
+              <h3>Step 2 (Active Plan Review · Chunks S2-SUP / S2-DELAY) &amp; Steps 3–4</h3>
               <ul class="airy-list">
-                <li><strong>Step 2 · Adaptive Delay Re-Unlock:</strong> Allow <code>BulkDelayEstimator</code> (<code>src/dsp_nodes/aec/bulk_delay_estimator.py</code>) to re-unlock and search when <code>erle_db</code> collapses or divergence resets climb under latched <code>DOUBLE_TALK</code>, while protecting converged in-tail weights.</li>
+                <li><strong>Step 2 · Adaptive Delay Re-Unlock &amp; Shift Recovery:</strong> Decouple <code>DelayLockSupervisor</code> into <code>BulkDelayEstimator</code> to cure continuous <code>DOUBLE_TALK</code> delay deadlock (<code>CONT_DTD: 0.0 → 37.1 dB ERLE</code>) and tail-edge starvation (<code>TAILEDGE: 4.8 → 29.2 dB</code>) with zero double-talk regressions (<code>REAL_DT: 0 jumps</code>) and bit-exact golden parity (<code>0.00e+00</code>).</li>
                 <li><strong>Step 3 · Emergency Howl Override &amp; RES Fallback:</strong> Add high-PNPR/PAPR narrowband feedback notch override in <code>ClosedLoopHowlSuppressor</code> even when <code>dtd_active</code> is True, plus loopback-energy RES fallback in <code>SpectralPostFilterService</code> after PBFDAF resets.</li>
                 <li><strong>Step 4 · Lifecycle, Schema &amp; Node Meters:</strong> Fix <code>KD-003</code> (<code>AudioPipelineService.reset_all_nodes()</code> resets <code>_shadow_pool</code>), convert <code>SettingsSchemaMigrator._upgrade_v2_to_v3()</code> to set-based checks, and populate per-node <code>peak_dbfs</code>/<code>rms_dbfs</code> in <code>AudioNode.process()</code>.</li>
               </ul>
@@ -121,18 +121,19 @@
               },
               {
                 "id": "step2_delay",
-                "name": "Step 2: BulkDelayEstimator + PBFDAF",
+                "name": "Step 2: DelayLockSupervisor + BulkDelayEstimator",
                 "stereotype": "service",
-                "module": "src/dsp_nodes/aec/bulk_delay_estimator.py",
-                "srp": "Breaks DOUBLE_TALK delay lockup when erle_db stays ~0 dB or divergence_resets climb; guards active-tail weights.",
-                "rustEquivalent": "struct BulkDelayEstimator",
+                "module": "src/dsp_nodes/aec/{delay_lock_supervisor,bulk_delay_estimator}.py",
+                "srp": "Breaks DOUBLE_TALK & tail-edge delay deadlock via 2-tier escalation while holding _applied_delay non-destructively.",
+                "rustEquivalent": "struct DelayLockSupervisor",
                 "x": 360, "y": 40,
                 "attributes": [
-                  "Planned Follow-On Step 2",
-                  "Fixes frozen 6.0 ms lock during continuous DTD"
+                  "In Plan Review (Chunks S2-SUP, S2-DELAY)",
+                  "CONT_DTD: 0->37.1 dB | REAL_DT: 0 jumps"
                 ],
                 "methods": [
-                  "+ push_and_align(ref_in: ndarray, mic_in: ndarray, aligned_out: ndarray, manual_ms: float, auto_mode: bool, current_erle_db: float, tail_samples: int, dtd_active: bool) -> int"
+                  "+ push_and_align(..., has_ref: bool = True, divergence_resets: int = 0) -> int",
+                  "+ observe(is_locked: bool, has_ref: bool, ref_energy: float, erle_db: float, divergence_resets: int) -> tuple[bool, bool]"
                 ]
               },
               {
@@ -191,14 +192,11 @@
           </div>
           <div class="pseudo-block">
             <div class="pseudo-header"><span class="pseudo-title">4-Step Fix Execution Sequence (Grounded Live Findings)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
-            <pre class="pseudo-code"># STEP 1 (ACTIVE PLAN — Chunks S1-WASAPI, S1-ASRC, S1-RING):
-#   - Open WASAPI loopback with EVENTCALLBACK + companion Silent Render Keeper (480-spl ticks even in silence).
-#   - Capture QPC timestamp + DATA_DISCONTINUITY flags; push raw mono source samples into SpscRingBuffer.
-#   - On DSP worker consumer thread: filter timestamps with Adriaensen 2nd-order PacketTimingDll,
-#     compute sawtooth-free fill error via ClockDriftController (B=0.25 Hz init -> 0.05 Hz steady),
-#     and synthesize exact clock-matched blocks using Smith-Gossett VariableRateResampler (256x16).
-# STEP 2 (NEXT — BulkDelayEstimator):
-#   - Break frozen delay lock when ERLE collapses (~0 dB) or divergence_resets climb despite dtd_active.
+            <pre class="pseudo-code"># STEP 1 (MERGED ON main 511dcb8 — Chunks S1-WASAPI, S1-ASRC, S1-RING):
+#   - Event-driven WASAPI loopback + Silent Render Keeper + QPC DLL/PI + Smith-Gossett ASRC.
+# STEP 2 (ACTIVE PLAN REVIEW — Chunks S2-SUP, S2-DELAY):
+#   - Add DelayLockSupervisor (300 ms / 1 div -> DTD probe; 850 ms / 2 div -> re-unlock w/ 512 ms cooldown).
+#   - Dual-regime in_tail guard (50% degraded headroom), non-destructive _applied_delay hold, has_ref gate.
 # STEP 3 (NEXT — HowlSuppressor + SpectralPostFilter):
 #   - Allow extreme-PNPR/PAPR feedback howl notching even under DTD, plus loopback-energy RES fallback.
 # STEP 4 (NEXT — KD-003, Schema V3 &amp; Telemetry):
@@ -214,8 +212,8 @@
           <table class="airy-table">
             <thead><tr><th>Step</th><th>Primary Defect Fixed</th><th>Target Files</th><th>Planning Status</th></tr></thead>
             <tbody>
-              <tr><td><strong>Step 1</strong></td><td>Loopback underruns (<code>-120 dBFS</code>), <code>skip()</code> jumps, 44.1k/48k crystal skew, wake sleep jitter</td><td><code>src/dsp_math/clock_drift_*.py</code>, <code>packet_timing_dll.py</code>, <code>variable_rate_resampler.py</code>, <code>src/audio/loopback.py</code></td><td><span class="status-pill review">Detailed Below (Chunks 2–4)</span></td></tr>
-              <tr><td><strong>Step 2</strong></td><td><code>BulkDelayEstimator</code> locked at stale lag during continuous <code>DOUBLE_TALK</code></td><td><code>src/dsp_nodes/aec/bulk_delay_estimator.py</code>, <code>constants.py</code></td><td><span class="status-pill planned">Follow-On M11.2 Plan</span></td></tr>
+              <tr><td><strong>Step 1</strong></td><td>Loopback underruns (<code>-120 dBFS</code>), <code>skip()</code> jumps, 44.1k/48k crystal skew, wake sleep jitter</td><td><code>src/dsp_math/clock_drift_*.py</code>, <code>packet_timing_dll.py</code>, <code>variable_rate_resampler.py</code>, <code>src/audio/loopback.py</code></td><td><span class="status-pill done">Merged on main (511dcb8)</span></td></tr>
+              <tr><td><strong>Step 2</strong></td><td><code>BulkDelayEstimator</code> locked during continuous <code>DOUBLE_TALK</code> &amp; clipped tail edge</td><td><code>src/dsp_nodes/aec/delay_lock_supervisor.py</code>, <code>bulk_delay_estimator.py</code>, <code>constants.py</code>, <code>node.py</code></td><td><span class="status-pill review">Detailed Below (Chunks 5–6)</span></td></tr>
               <tr><td><strong>Step 3</strong></td><td><code>ClosedLoopHowlSuppressor</code> disabled when <code>dtd_active=True</code>; RES off on PBFDAF reset</td><td><code>src/dsp_nodes/aec/closed_loop_howl_suppressor.py</code>, <code>spectral_post_filter.py</code></td><td><span class="status-pill planned">Follow-On M11.2 Plan</span></td></tr>
               <tr><td><strong>Step 4</strong></td><td><code>KD-003</code> shadow reset omission; ordered tuple bug in Schema V3; missing per-node dBFS</td><td><code>src/dsp_graph/audio_pipeline_service.py</code>, <code>src/config/schema.py</code>, <code>src/dsp_core/audio_node.py</code></td><td><span class="status-pill planned">Follow-On M11.2 Plan</span></td></tr>
             </tbody>
@@ -245,8 +243,9 @@
         <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Master Acceptance Criteria</span></div><h1 class="view-title">End-to-End Verification Gates Across Steps 1–4</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong>Step 1 Gate:</strong> 30 s simulated <code>±200/±500 ppm</code> + <code>±2.5 ms</code> jitter soak achieves <code>underrun_count == 0</code>, <code>hard_skip_count == 0</code>, AEC <code>true_ERLE &gt; 25 dB</code>, and live <code>--test-env</code> telemetry confirms zero <code>-120 dBFS</code> loopback dropouts during active speaker output.</li>
-            <li><strong>Step 2–4 Gate:</strong> Live open-speaker self-monitoring (`MONITOR: True`, `Speakers Realtek USB2.0` + `M-Audio M-Track`) stays convergence-locked without runaway clipping (`howl_bins &gt; 0` if feedback starts), all architecture tests pass, and `pytest -q` remains 100% green before cherry-picking `test/dsp-refactor-cherrypick` fixes onto `main`.</li>
+            <li><strong>Step 1 Gate (Done · 290/290):</strong> 30 s simulated <code>±200/±500 ppm</code> + <code>±2.5 ms</code> jitter soak achieved <code>underrun_count == 0</code>, <code>hard_skip_count == 0</code>, AEC <code>true_ERLE &gt; 25 dB</code>, and full suite merged cleanly to <code>main</code> (<code>511dcb8</code>).</li>
+            <li><strong>Step 2 Gate (Plan Review · Chunks S2-SUP / S2-DELAY):</strong> Recover cleanly from <code>CONT_DTD</code> (<code>37.1 dB ERLE</code>), <code>TAILEDGE</code> (<code>29.2 dB</code>), and <code>NONCAUSAL</code> (<code>36.7 dB</code>) shifts while holding <code>0</code> false unlocks on sustained <code>REAL_DT</code> (<code>corr = 0.9800</code>) and bit-exact <code>0.00e+00</code> golden parity.</li>
+            <li><strong>Step 3–4 Gate:</strong> Live open-speaker self-monitoring (<code>MONITOR: True</code>, <code>Speakers Realtek USB2.0</code> + <code>M-Audio M-Track</code>) stays convergence-locked without runaway clipping, all architecture tests pass, and <code>pytest -q</code> remains 100% green.</li>
           </ul>
         </div>
       </article>
@@ -1060,6 +1059,469 @@ METHOD read_aligned_block(dst: ndarray, count: int) -&gt; bool:
             <li><strong>Extended <code>tests/test_audio/test_loopback.py</code> (7 tests total; +2 Step 1):</strong> Verified <code>LoopbackPacket</code> QPC/discontinuity flags and periodic <code>±200 ppm</code> ASRC soak with simulated <code>EchoCancellationNode</code> achieving <code>underrun_count == 0</code>, <code>hard_skip_count == 0</code>, <code>ERLE &gt; 25 dB</code> (<code>35.3–38.2 dB</code> in +200 ppm simulations vs <code>6.3 dB</code> un-synced), and clean discontinuity propagation (<code>15/15</code> Step 1 tests green).</li>
             <li><strong>Regression Suite:</strong> Verified <code>pytest tests/architecture/ -q</code> (<code>7 passed</code>), <code>pytest -m smoke -q</code> (<code>14 passed</code>), and full <code>pytest -q</code> (<code>290 passed</code>, golden vectors untouched).</li>
             <li><strong>Live Hardware Probe vs. End-to-End Check:</strong> Verified 2.0 s live WASAPI capture probe on <code>Speakers (Realtek USB2.0 Audio)</code> (<code>event_driven=True</code>, <code>silent_keeper=True</code>, <code>fill_ms=21.21/20.81</code>, <code>underrun_count=0</code>, <code>hard_skip_count=0</code>, <code>discontinuity_count=0</code>); full <code>--test-env</code> live speaker re-test awaits restarting daemon to pick up Step 1 code and follow-on Step 2/3 verification.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 5: S2-SUP — DELAY LOCK SUPERVISOR & CONSTANTS              -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s2-lock-supervisor" data-code="S2-SUP" data-label="Step 2A: DelayLockSupervisor" data-icon="gauge" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M112-S2SUP-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 2A · src/dsp_nodes/aec/delay_lock_supervisor.py</span>
+            <span class="status-pill review">Plan Review · Tier-1/Tier-2 Escalation</span>
+          </div>
+          <h1 class="view-title">DelayLockSupervisor: Breaking Double-Talk &amp; Divergence Deadlocks</h1>
+          <p class="view-lead">
+            Separates lock-health monitoring from GCC-PHAT correlation into a sample-rate-invariant state machine grounded in Bershad &amp; Tourneret (2006) and WebRTC AEC3 (<code>docs/dsp_research/aec_delay_estimation.md</code>). Distinguishes brief human double-talk from sustained delay shifts cleanly.
+          </p>
+        </header>
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Tier 1: DTD Probe</div><div class="kpi-val" style="color:var(--cyan);">300 ms / 1 div</div><div class="kpi-sub">112–113 hops @ 48k · read-only search</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Tier 2: Re-Unlock</div><div class="kpi-val" style="color:var(--amber);">850 ms / 2 div</div><div class="kpi-sub">319 hops @ 48k · drops PSR 5.5→4.5</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Healthy Decay</div><div class="kpi-val" style="color:var(--emerald);">4× · 85 ms</div><div class="kpi-sub">ERLE &ge; 5.0 dB forgives div_anchor</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Cooldown Guard</div><div class="kpi-val" style="color:var(--purple);">512 ms</div><div class="kpi-sub">192 hops anti-thrash hysteresis</div></div>
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-rose">
+              <h3>Root Defects Fixed (Bug #1 &amp; Bug #2 Health)</h3>
+              <ul class="airy-list">
+                <li><strong>Bug #1 (<code>CONT_DTD</code> Deadlock):</strong> Gating off <code>_run_gcc_phat()</code> whenever <code>_is_locked and dtd_active</code> freezes a stale delay forever once delayed echo exceeds trimmed input gain (<code>ERLE = 0.0 dB</code>, latched <code>DOUBLE_TALK</code>).</li>
+                <li><strong>Bug #2 (Shadow Divergence Blindness):</strong> Ignoring <code>PbfdafEchoCanceller.get_divergence_resets()</code> lets shadow resets climb repeatedly when delay misses late room reflections.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>False-Unlock Immunity on Real Speech</h3>
+              <ul class="airy-list">
+                <li><strong>In-Tail Confirmation Reset:</strong> Whenever Tier 1 probing finds the GCC-PHAT peak still inside the safe front-half window, <code>on_in_tail_confirmed()</code> zeroes <code>_poor_erle_blocks</code> and refreshes <code>_div_anchor</code>.</li>
+                <li><strong>Deadband Protection:</strong> Low-ERLE trigger (<code>&lt; 2.5 dB</code>) vs healthy forgiveness (<code>&ge; 5.0 dB</code>) prevents limit-cycle switching near boundary levels.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M112-S2SUP-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Strict Single-Class Internal Module</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">DelayLockSupervisor &amp; AecConstants Class Structure</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "base_const_ref",
+                "name": "DspBaseConstants",
+                "stereotype": "constants",
+                "module": "src/dsp_core/dsp_base_constants.py",
+                "srp": "Canonical sample-rate floor and default bounds (MIN_SAMPLE_RATE, DEFAULT_SAMPLE_RATE).",
+                "rustEquivalent": "mod dsp_core::constants",
+                "x": 20, "y": 40,
+                "attributes": [
+                  "+ DEFAULT_SAMPLE_RATE: int = 48000",
+                  "+ MIN_SAMPLE_RATE: int = 8000"
+                ],
+                "methods": []
+              },
+              {
+                "id": "aec_consts_s2",
+                "name": "AecConstants",
+                "stereotype": "constants",
+                "module": "src/dsp_nodes/aec/constants.py",
+                "srp": "Declares 9 Step 2 millisecond/ERLE/headroom/divergence thresholds with zero inline magic numbers.",
+                "rustEquivalent": "mod aec::constants",
+                "x": 20, "y": 230,
+                "attributes": [
+                  "+ DELAY_UNLOCK_LOW_ERLE_DB: float = 2.5",
+                  "+ DELAY_DTD_PROBE_MS: float = 300.0",
+                  "+ DELAY_PROBE_DIV_RESETS: int = 1",
+                  "+ DELAY_UNLOCK_POOR_ERLE_MS: float = 850.0",
+                  "+ DELAY_UNLOCK_DIV_RESETS: int = 2",
+                  "+ DELAY_HEALTHY_CONFIRM_MS: float = 85.0",
+                  "+ DELAY_HEALTHY_DECAY_STEP: int = 4",
+                  "+ DELAY_UNLOCK_COOLDOWN_MS: float = 512.0",
+                  "+ DELAY_DEGRADED_HEADROOM_FRAC: float = 0.50"
+                ],
+                "methods": []
+              },
+              {
+                "id": "delay_sup",
+                "name": "DelayLockSupervisor",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/aec/delay_lock_supervisor.py",
+                "srp": "Monitors collapsed ERLE and post-lock divergence resets to coordinate Tier-1 DTD probing and Tier-2 delay unlock.",
+                "rustEquivalent": "struct DelayLockSupervisor",
+                "x": 450, "y": 70,
+                "attributes": [
+                  "- _sample_rate: int",
+                  "- _probe_hops: int | _unlock_hops: int",
+                  "- _healthy_confirm_hops: int | _cooldown_hops: int",
+                  "- _poor_erle_blocks: int | _healthy_erle_blocks: int",
+                  "- _div_anchor: int | _cooldown_blocks: int",
+                  "- _degraded: bool | _unlock_count: int"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int) -> bool",
+                  "+ reset() -> bool",
+                  "+ on_lock_acquired(divergence_resets: int) -> bool",
+                  "+ on_in_tail_confirmed(divergence_resets: int) -> bool",
+                  "+ observe(is_locked: bool, has_ref: bool, ref_energy: float, erle_db: float, divergence_resets: int) -> tuple[bool, bool]",
+                  "+ is_degraded() -> bool",
+                  "+ get_unlock_count() -> int"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "delay_sup", "to": "base_const_ref", "type": "uses", "label": "sample_rate bounds" },
+              { "from": "delay_sup", "to": "aec_consts_s2", "type": "uses", "label": "9 Step 2 constants" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M112-S2SUP-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Hop Scaling &amp; 2-Tier Escalation Math</span></div><h1 class="view-title">Sample-Rate Invariant Escalation &amp; Fast Healthy Recovery</h1></header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">1. Healthy Reset (&ge; 5 dB · 85 ms)</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node accent">2. Tier 1 Probe (300 ms | 1 div)</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node warn">3. Tier 2 Unlock (850 ms | 2 div)</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node ok">4. Cooldown (512 ms)</span>
+          </div>
+          <div class="airy-card accent-cyan" style="font-family:var(--font-mono);font-size:13px;">
+            H_N(T_ms) = max(1, round((T_ms / 1000.0) * f_s / PBFDAF_BLOCK_SIZE)) &nbsp;&nbsp;|&nbsp;&nbsp; &Delta;div = max(0, div_rst - _div_anchor)
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">DelayLockSupervisor.observe(...) &amp; on_in_tail_confirmed(...)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD observe(is_locked: bool, has_ref: bool, ref_energy: float, erle_db: float, div_rst: int) -&gt; tuple[bool, bool]:
+  IF _cooldown_blocks &gt; 0: _cooldown_blocks -= 1
+  IF not is_locked:
+    _degraded = True
+    RETURN (True, False)
+  IF not has_ref OR ref_energy &lt; CORR_MIN_REF_ENERGY:
+    RETURN (_degraded, False)
+
+  delta_div = max(0, div_rst - _div_anchor)
+  IF erle_db &lt; DELAY_UNLOCK_LOW_ERLE_DB:
+    _poor_erle_blocks += 1; _healthy_erle_blocks = 0
+  ELIF erle_db &gt;= DELAY_RESET_BYPASS_ERLE_DB:
+    _healthy_erle_blocks += 1
+    _poor_erle_blocks = max(0, _poor_erle_blocks - DELAY_HEALTHY_DECAY_STEP)
+    IF _healthy_erle_blocks &gt;= _healthy_confirm_hops:
+      _div_anchor = div_rst; delta_div = 0; _degraded = False
+
+  allow_dtd_probe = (
+    _poor_erle_blocks &gt;= _probe_hops
+    OR (delta_div &gt;= DELAY_PROBE_DIV_RESETS AND erle_db &lt; DELAY_RESET_BYPASS_ERLE_DB)
+  )
+  IF allow_dtd_probe: _degraded = True
+
+  trigger_unlock = (
+    _cooldown_blocks == 0 AND (
+      _poor_erle_blocks &gt;= _unlock_hops
+      OR (delta_div &gt;= DELAY_UNLOCK_DIV_RESETS AND erle_db &lt; DELAY_RESET_BYPASS_ERLE_DB)
+    )
+  )
+  IF trigger_unlock:
+    _unlock_count += 1; _poor_erle_blocks = 0; _healthy_erle_blocks = 0
+    _div_anchor = div_rst; _cooldown_blocks = _cooldown_hops; _degraded = True
+  RETURN (allow_dtd_probe, trigger_unlock)</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M112-S2SUP-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">AecConstants Additions &amp; Research Basis</span></div><h1 class="view-title">Step 2 Constants Matrix (Zero Inline Magic Numbers)</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant Name</th><th>Value</th><th>48 kHz / 128-hop</th><th>Research &amp; Engineering Rationale</th></tr></thead>
+            <tbody>
+              <tr><td><code>DELAY_UNLOCK_LOW_ERLE_DB</code></td><td><code>2.5</code> dB</td><td>—</td><td>Deadband <code>[2.5, 5.0)</code> dB below <code>DELAY_RESET_BYPASS_ERLE_DB</code> prevents chatter [ADE-10]</td></tr>
+              <tr><td><code>DELAY_DTD_PROBE_MS</code></td><td><code>300.0</code> ms</td><td><code>112–113</code> hops</td><td>Exceeds glottal double-talk pauses &amp; golden transient (~44 hops) before probing [ADE-4, ADE-10]</td></tr>
+              <tr><td><code>DELAY_PROBE_DIV_RESETS</code></td><td><code>1</code></td><td>1 reset</td><td>Immediate Tier-1 DTD probe on first post-lock shadow divergence while ERLE &lt; 5 dB [ADE-8, ADE-9]</td></tr>
+              <tr><td><code>DELAY_UNLOCK_POOR_ERLE_MS</code></td><td><code>850.0</code> ms</td><td><code>319</code> hops</td><td>Tier-2 unlock to faster initial sensitivity (<code>4.5 / 2</code>) after sustained ERLE loss [ADE-9]</td></tr>
+              <tr><td><code>DELAY_UNLOCK_DIV_RESETS</code></td><td><code>2</code></td><td>2 resets</td><td>Tier-2 divergence escalation isolating channel shift from single-glitch resets [ADE-4, ADE-8]</td></tr>
+              <tr><td><code>DELAY_HEALTHY_CONFIRM_MS</code></td><td><code>85.0</code> ms</td><td><code>32</code> hops</td><td>Sustained <code>ERLE &ge; 5.0 dB</code> confirms alignment &amp; refreshes <code>_div_anchor</code> [ADE-9]</td></tr>
+              <tr><td><code>DELAY_HEALTHY_DECAY_STEP</code></td><td><code>4</code></td><td>4 hops / hop</td><td>Asymmetric fast decay clears prior poor-ERLE accumulation between speech phrases [ADE-5, ADE-9]</td></tr>
+              <tr><td><code>DELAY_UNLOCK_COOLDOWN_MS</code></td><td><code>512.0</code> ms</td><td><code>192</code> hops</td><td>Anti-thrash cooldown spacing successive Tier-2 unlocks cleanly (~24&times; GCC interval) [ADE-9]</td></tr>
+              <tr><td><code>DELAY_DEGRADED_HEADROOM_FRAC</code></td><td><code>0.50</code></td><td><code>50%</code> of tail</td><td>Degraded front-half causal coverage bound ensures tail-room for reverberant reflections [ADE-7, ADE-9]</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M112-S2SUP-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">SOLID Architecture &amp; Layout Rules</span></div><h1 class="view-title">Key Design &amp; Module Boundary Decisions</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Strict SRP &amp; <code>tests/architecture/</code> Compliance</h3>
+            <p style="margin:0;"><code>DelayLockSupervisor</code> lives in its own single-class file <code>src/dsp_nodes/aec/delay_lock_supervisor.py</code> and is intentionally <strong>NOT</strong> exported in <code>src/dsp_nodes/aec/__init__.py</code> <code>__all__</code>, keeping <code>TestModuleLayout.test_aec_and_gate_public_names_unchanged</code> and one-class-per-file rules 100% green.</p>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3>Ms-Derived Hop Budgets vs Raw Magic Counts</h3>
+            <p style="margin:0;">Storing durations in milliseconds in <code>AecConstants</code> and converting once inside <code>configure(sample_rate)</code> avoids brittle sample-rate assumptions when nodes are instantiated at <code>16 / 44.1 / 48 / 96 kHz</code> and maps 1:1 to Rust config time constants.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M112-S2SUP-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Unit Test Plan · test_delay_lock_supervisor.py</span></div><h1 class="view-title">Step 2A Unit Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Sample-Rate Hop Invariance:</strong> Verify <code>configure()</code> scales <code>300 ms</code>, <code>850 ms</code>, <code>85 ms</code>, and <code>512 ms</code> proportionally at <code>16000 / 44100 / 48000 / 96000 Hz</code>.</li>
+            <li><strong>Two-Tier Escalation &amp; Cooldown:</strong> Verify Tier 1 fires before Tier 2 on collapsed ERLE or <code>delta_div == 1</code>, Tier 2 resets counters &amp; sets <code>512 ms</code> cooldown, and silent blocks (<code>has_ref=False</code> or low <code>ref_energy</code>) freeze counters.</li>
+            <li><strong>Healthy Decay &amp; In-Tail Confirmation:</strong> Verify <code>4&times;</code> decay + <code>85 ms</code> healthy confirmation resets <code>_div_anchor</code> and <code>on_in_tail_confirmed()</code> clears degraded/poor-ERLE state cleanly.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 6: S2-DELAY — BULK DELAY ESTIMATOR & NODE WIRING           -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s2-delay-integration" data-code="S2-DELAY" data-label="Step 2B: Estimator &amp; Node Wire" data-icon="wave" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M112-S2DLY-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Step 2B · bulk_delay_estimator.py + node.py</span>
+            <span class="status-pill review">Plan Review · Non-Destructive Hold &amp; Dual Tail Guard</span>
+          </div>
+          <h1 class="view-title">BulkDelayEstimator Re-Unlock Integration &amp; Dual-Regime Tail Guard</h1>
+          <p class="view-lead">
+            Wires <code>DelayLockSupervisor</code>, <code>has_ref</code>, and <code>divergence_resets</code> into <code>BulkDelayEstimator</code> and <code>EchoCancellationNode</code>, fixes Bug #3 (non-destructive delay hold on re-unlock), and tightens degraded in-tail coverage to the front <code>50%</code> of <code>tail_samples</code> while keeping telemetry keys and golden vectors untouched.
+          </p>
+        </header>
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">CONT_DTD Recovery</div><div class="kpi-val" style="color:var(--emerald);">37.1 dB</div><div class="kpi-sub">vs 0.0 dB deadlock (6→160ms @ 1.4×)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">TAILEDGE Shift</div><div class="kpi-val" style="color:var(--emerald);">29.2 dB</div><div class="kpi-sub">vs 4.8 dB stalled · applied 0→5152</div></div>
+            <div class="kpi-tile"><div class="kpi-label">REAL_DT Immunity</div><div class="kpi-val" style="color:var(--cyan);">0 unlocks</div><div class="kpi-sub">0 jumps · corr 0.9800 on 3s speech</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Golden Parity</div><div class="kpi-val" style="color:var(--emerald);">0.00e+00</div><div class="kpi-sub">Exact match vs baseline + frozen archive</div></div>
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Bug #2 &amp; #3 Fixes Inside <code>BulkDelayEstimator</code></h3>
+              <ul class="airy-list">
+                <li><strong>Non-Destructive Hold (Bug #3):</strong> Use <code>target_delay = self._applied_delay</code> in auto mode (starts at <code>0</code> cleanly; preserves current tap offset during Tier-2 re-unlock until a new lag confirms).</li>
+                <li><strong>Dual-Regime Tail Window (Bug #2):</strong> When <code>current_erle_db &ge; 5.0</code> or healthy-locked, preserve full causal window <code>[applied, applied + tail - 512)</code>; when degraded/unlocked at low ERLE, require front-half <code>0.50 &times; tail_samples</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3><code>EchoCancellationNode</code> &amp; Golden Guard</h3>
+              <ul class="airy-list">
+                <li>Pass <code>has_ref=self._ref_active</code> and <code>divergence_resets=self._pbfdaf.get_divergence_resets()</code> inside <code>_run_128_hop_pipeline()</code> cleanly.</li>
+                <li>Expose read-only getters (<code>get_unlock_count()</code>, <code>get_psr_score()</code>, <code>is_degraded()</code>) on <code>BulkDelayEstimator</code> without altering <code>AecTelemetryKeys</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M112-S2DLY-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">AEC Node Internal Collaboration</span>
+            <span class="status-pill review">Drag · Zoom · Inspect</span>
+          </div>
+          <h1 class="view-title">Step 2 Component Collaboration Inside EchoCancellationNode</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "aec_node_s2",
+                "name": "EchoCancellationNode",
+                "stereotype": "node",
+                "module": "src/dsp_nodes/aec/node.py",
+                "srp": "Orchestrates 128-hop delay estimation, PBFDAF adaptation/divergence tracking, DTD, and post-filter without mutating AecTelemetryKeys.",
+                "rustEquivalent": "struct EchoCancellationNode",
+                "x": 20, "y": 40,
+                "attributes": [
+                  "- _delay_est: BulkDelayEstimator",
+                  "- _pbfdaf: PbfdafEchoCanceller",
+                  "- _dtd: DoubleTalkDetector",
+                  "- _ref_active: bool"
+                ],
+                "methods": [
+                  "- _run_128_hop_pipeline(...) -> tuple[float, float]"
+                ]
+              },
+              {
+                "id": "pbfdaf_s2",
+                "name": "PbfdafEchoCanceller",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/aec/pbfdaf_echo_canceller.py",
+                "srp": "Supplies smoothed erle_db, active tail partitions, and cumulative divergence_resets count to guide delay lock supervision.",
+                "rustEquivalent": "struct PbfdafEchoCanceller",
+                "x": 20, "y": 280,
+                "attributes": [
+                  "- _erle_db: float",
+                  "- _divergence_resets: int"
+                ],
+                "methods": [
+                  "+ get_erle_db() -> float",
+                  "+ get_divergence_resets() -> int",
+                  "+ get_partitions() -> int"
+                ]
+              },
+              {
+                "id": "bulk_est_s2",
+                "name": "BulkDelayEstimator",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/aec/bulk_delay_estimator.py",
+                "srp": "Runs GCC-PHAT peak selection with dual-regime in-tail protection, non-destructive hold, and supervisor-gated DTD probing.",
+                "rustEquivalent": "struct BulkDelayEstimator",
+                "x": 400, "y": 30,
+                "attributes": [
+                  "- _lock_supervisor: DelayLockSupervisor",
+                  "- _delay_line: CircularDelayLine",
+                  "- _applied_delay: int | _estimated_lag: int",
+                  "- _is_locked: bool | _psr_score: float"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int) -> bool",
+                  "+ push_and_align(ref_in: ndarray, mic_in: ndarray, aligned_out: ndarray, manual_ms: float, auto_mode: bool, current_erle_db: float, tail_samples: int, dtd_active: bool, has_ref: bool, divergence_resets: int) -> int",
+                  "+ get_unlock_count() -> int",
+                  "+ get_psr_score() -> float",
+                  "+ is_degraded() -> bool"
+                ]
+              },
+              {
+                "id": "delay_sup_s2",
+                "name": "DelayLockSupervisor",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/aec/delay_lock_supervisor.py",
+                "srp": "Owned helper computing Tier-1 allow_dtd_probe and Tier-2 trigger_unlock decisions.",
+                "rustEquivalent": "struct DelayLockSupervisor",
+                "x": 400, "y": 310,
+                "attributes": [],
+                "methods": [
+                  "+ observe(...) -> tuple[bool, bool]",
+                  "+ on_lock_acquired(divergence_resets: int) -> bool",
+                  "+ on_in_tail_confirmed(divergence_resets: int) -> bool"
+                ]
+              },
+              {
+                "id": "delay_line_s2",
+                "name": "CircularDelayLine",
+                "stereotype": "primitive",
+                "module": "src/dsp_math/circular_delay_line.py",
+                "srp": "Zero-allocation circular buffer applying _applied_delay cleanly.",
+                "rustEquivalent": "struct CircularDelayLine",
+                "x": 760, "y": 140,
+                "attributes": [],
+                "methods": [
+                  "+ write_and_read(inp: ndarray, out: ndarray, delay_samples: int) -> int"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "aec_node_s2", "to": "bulk_est_s2", "type": "composes", "label": "push_and_align(has_ref, div_rst)" },
+              { "from": "aec_node_s2", "to": "pbfdaf_s2", "type": "composes", "label": "erle + div_rst" },
+              { "from": "pbfdaf_s2", "to": "aec_node_s2", "type": "flows", "label": "ERLE &amp; resets" },
+              { "from": "bulk_est_s2", "to": "delay_sup_s2", "type": "composes", "label": "owns supervisor" },
+              { "from": "bulk_est_s2", "to": "delay_line_s2", "type": "composes", "label": "target_delay = _applied_delay" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M112-S2DLY-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Step 2B Pseudocode &amp; Dual-Regime Tail Guard</span></div><h1 class="view-title">GCC-PHAT Probing, Unlocking &amp; Alignment Hold Flow</h1></header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">1. Update Histories &amp; Observe Health</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node warn">2. Tier-2 Unlock Holds _applied_delay</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node accent">3. has_ref &amp; DTD/Probe Gate GCC-PHAT</span><span class="step-arrow">&rarr;</span>
+            <span class="step-node ok">4. Dual-Regime in_tail Commit</span>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">BulkDelayEstimator.push_and_align(...) &amp; _run_gcc_phat(...)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD push_and_align(ref_in, mic_in, aligned_out, manual_ms, auto_mode,
+                      current_erle_db=0.0, tail_samples=0, dtd_active=False,
+                      has_ref=True, divergence_resets=0) -&gt; int:
+  UPDATE _ref_hist, _mic_hist ring histories
+  IF auto_mode:
+    blk_ref_e = mean(square(ref_in))
+    allow_dtd_probe, trigger_unlock = _lock_supervisor.observe(
+        _is_locked, has_ref, blk_ref_e, current_erle_db, divergence_resets)
+    IF trigger_unlock:
+      _is_locked = False; _prev_candidate_lag = -1; _cand_streak = 0
+    IF has_ref:
+      _block_counter += 1
+      IF (_block_counter % CORR_UPDATE_INTERVAL_BLOCKS) == 0
+         AND (not (_is_locked AND dtd_active) OR allow_dtd_probe):
+        _run_gcc_phat(current_erle_db, tail_samples, divergence_resets)
+    target_delay = _applied_delay    # non-destructive hold!
+  ELSE:
+    target_delay = clamped manual_samples; _lock_supervisor.on_lock_acquired(divergence_resets)
+  RETURN _delay_line.write_and_read(ref_in, aligned_out, delay_samples=target_delay)
+
+INSIDE _run_gcc_phat (when _cand_streak &gt;= req_streak):
+  healthy_tail = (tail_samples &gt; MARGIN AND _applied_delay &lt;= peak_idx &lt; _applied_delay + tail_samples - MARGIN)
+  degraded_tail_ok = (tail_samples &gt; MARGIN AND _applied_delay &lt;= peak_idx &lt; _applied_delay + round(0.50 * tail_samples))
+  in_tail = healthy_tail IF (current_erle_db &gt;= 5.0 OR (_is_locked AND not _lock_supervisor.is_degraded())) ELSE degraded_tail_ok
+  IF not in_tail:
+    IF abs(new_applied - _applied_delay) &gt; PBFDAF_BLOCK_SIZE: _delay_jumped = True
+    _applied_delay = new_applied; _estimated_lag = peak_idx
+    _lock_supervisor.on_lock_acquired(divergence_resets)
+  ELSE:
+    IF not _is_locked OR _lock_supervisor.is_degraded(): _estimated_lag = peak_idx
+    IF not _is_locked: _lock_supervisor.on_lock_acquired(divergence_resets)
+    ELIF degraded_tail_ok: _lock_supervisor.on_in_tail_confirmed(divergence_resets)</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M112-S2DLY-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Back-Compatible Signature &amp; Tail Windows</span></div><h1 class="view-title">Public Contracts &amp; Dual-Regime Boundary Table</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Contract / Regime</th><th>Definition</th><th>Compatibility &amp; Effect</th></tr></thead>
+            <tbody>
+              <tr><td><code>push_and_align(..., has_ref=True, divergence_resets=0)</code></td><td>Defaulted optional args</td><td>Existing unit-test callers without new args keep 100% identical behavior</td></tr>
+              <tr><td><code>get_unlock_count() / get_psr_score() / is_degraded()</code></td><td>Read-only diagnostics</td><td>Inspectable in tests without mutating <code>AecTelemetryKeys</code></td></tr>
+              <tr><td>Healthy <code>in_tail</code> Window</td><td><code>[applied, applied + tail - 512)</code></td><td>Preserves converged tail weights during brief normal speech / mild ERLE dips</td></tr>
+              <tr><td>Degraded <code>in_tail</code> Window</td><td><code>[applied, applied + round(0.50 * tail))</code></td><td>Forces re-alignment when shifted echo peaks sit in back half without enough tail margin</td></tr>
+              <tr><td>Telemetry / Golden Contract</td><td><code>AecTelemetryKeys</code> unchanged</td><td><code>tests/test_golden/test_golden_vectors.py</code> exact metric key set stays bit-exact</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M112-S2DLY-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Trade-Offs &amp; Safety Rationales</span></div><h1 class="view-title">Key Integration Decisions for Step 2B</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Why <code>target_delay = _applied_delay</code> Instead of <code>0</code></h3>
+            <p style="margin:0;">Snapping <code>target_delay</code> to <code>0</code> upon Tier-2 unlock throws away useful coarse delay alignment before the faster <code>4.5 / 2</code> GCC-PHAT matcher finishes 2 matches. Holding <code>_applied_delay</code> leaves cold start at <code>0</code> while preventing discontinuous glitches during re-acquisition.</p>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Why No New <code>AecTelemetryKeys</code> Metrics</h3>
+            <p style="margin:0;"><code>GoldenVectorSuite._telemetry_arrays()</code> exports all numeric telemetry custom metrics into <code>golden_vectors.npz</code> and asserts <code>set(fresh) == set(stored)</code>. Keeping Step 2 metrics behind <code>BulkDelayEstimator</code> getters protects the frozen golden archive completely.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M112-S2DLY-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">End-to-End Integration &amp; Regression Gates</span></div><h1 class="view-title">Step 2B Automated Test &amp; Parity Suite</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Extended <code>tests/test_dsp/test_aec.py</code>:</strong> Automated scenarios covering <code>CONT_DTD</code> (6&rarr;160 ms continuous broadband @ 1.4&times; gain &rarr; ERLE &ge; 25 dB), <code>TAILEDGE</code> (6&rarr;110 ms + 135 ms tail &rarr; re-aligns cleanly &ge; 20 dB), <code>NONCAUSAL</code> (110&rarr;20 ms jump &ge; 25 dB), <code>REVERB_SH</code>, and sustained 3 s <code>REAL_DT</code> (<code>0</code> unlocks, <code>0</code> jumps, voice corr &ge; 0.90).</li>
+            <li><strong>Architecture &amp; Golden Regression Gates:</strong> <code>pytest tests/architecture/ -q</code> (<code>7 passed</code>), <code>pytest tests/test_golden/ -q</code> (<code>0.00e+00</code> Step 2 diff vs baseline), <code>pytest -m smoke -q</code>, and full <code>pytest -q</code> must all remain 100% green before moving to Step 3.</li>
           </ul>
         </div>
       </article>

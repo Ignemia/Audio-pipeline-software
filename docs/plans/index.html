@@ -189,14 +189,13 @@
         <a class="hub-card" href="./m11_2_loopback_aec_fix_plan.html" style="border-top:3px solid var(--amber);">
           <div>
             <div class="view-eyebrow" style="margin-bottom:10px;">
-              <span class="mono-badge">3 Done · 1 Review</span>
-              <span class="status-pill done">Step 1 Implemented · Steps 2–4 Review</span>
+              <span class="mono-badge">3 Done · 3 Review</span>
+              <span class="status-pill review">Step 1 Done · Step 2 Plan Review</span>
             </div>
-            <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">M11.2 Fix Plan: Open-Speaker Loopback Sync &amp; AEC Hardening</h3>
+            <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">M11.2 Fix Plan: Loopback Sync &amp; Adaptive Delay Re-Unlock</h3>
             <p style="margin:0;color:var(--text-secondary);font-size:14.5px;">
-              4-step live feedback-loop fix roadmap and Step 1 deep plan (<code>docs/dsp_research/loopback_clock_sync.md</code>:
-              event-driven WASAPI loopback + silent render keeper, Adriaensen DLL/PI clock-drift controller, Smith-Gossett
-              256×16 ASRC, and consumer-pull loopback diagnostics).
+              Step 1 (<code>loopback_clock_sync.md</code>: event-driven WASAPI + silent keeper + DLL/PI + Smith-Gossett ASRC) merged on <code>main</code> (<code>511dcb8</code>).
+              Step 2 (<code>aec_delay_estimation.md</code>: <code>DelayLockSupervisor</code>, 2-tier DTD/tail-edge re-unlock &amp; shift recovery) ready for Plan Review.
             </p>
           </div>
           <div
