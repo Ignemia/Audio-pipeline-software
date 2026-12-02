@@ -4,8 +4,8 @@ import math
 import time
 import numpy as np
 
-from src.dsp.aec import EchoCancellationNode
-from src.dsp.base import NodeConfigMode, NodeImplementationStatus, StatusCode
+from src.dsp_nodes.aec import EchoCancellationNode
+from src.dsp_core import NodeConfigMode, NodeImplementationStatus, StatusCode
 
 
 class TestEchoCancellationNode:
@@ -164,7 +164,7 @@ class TestEchoCancellationNode:
         assert avg_ms < 1.5
 
     def test_arbitrary_44100_and_64_block_sizes_no_discontinuities(self) -> None:
-        from src.dsp.resampler import StreamingResampler
+        from src.dsp_math import StreamingResampler
 
         for mode_label, blk_pattern in [("resamp_44100", None), ("ultra_low_64", 64)]:
             aec = EchoCancellationNode(sample_rate=48000)
@@ -309,8 +309,9 @@ class TestEchoCancellationNode:
         """Closed-loop monitor feedback with +5 dB mic trim must be killed by Gate + AEC."""
         from pathlib import Path
         import wave
-        from src.dsp.gate import NoiseGateNode
-        from src.dsp.io_nodes import MicInputNode, VirtualOutputNode
+        from src.dsp_nodes.gate import NoiseGateNode
+        from src.dsp_nodes.mic_input import MicInputNode
+        from src.dsp_nodes.virtual_output import VirtualOutputNode
 
         sr = 48000
         sample_path = Path("tests/samples/real_vocal_raw_48k.wav")
@@ -384,7 +385,7 @@ class TestEchoCancellationNode:
 
     def test_double_talk_detector_tracks_high_gain_echo_without_false_freeze(self) -> None:
         """Correlated echo with > 1.0 power gain must not freeze DTD, while near-end voice still triggers."""
-        from src.dsp.aec import DoubleTalkDetector
+        from src.dsp_nodes.aec import DoubleTalkDetector
 
         dtd = DoubleTalkDetector(sensitivity=0.70)
         rng = np.random.default_rng(101)
@@ -410,8 +411,9 @@ class TestEchoCancellationNode:
         """Continuous real speech + idle room tail in 85 ms closed speaker loop preserves voice without divergence."""
         from pathlib import Path
         import wave
-        from src.dsp.gate import GateParamKeys, NoiseGateNode
-        from src.dsp.io_nodes import MicInputNode, VirtualOutputNode
+        from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+        from src.dsp_nodes.mic_input import MicInputNode
+        from src.dsp_nodes.virtual_output import VirtualOutputNode
 
         sr = 48000
         vocal_path = Path("tests/samples/real_vocal_raw_48k.wav")
@@ -549,7 +551,7 @@ class TestEchoCancellationNode:
 
     def test_howl_suppressor_notches_feedback_tone_and_preserves_dtd_speech(self) -> None:
         """ClosedLoopHowlSuppressor notches persistent narrowband howl but preserves speech when DTD active."""
-        from src.dsp.aec import ClosedLoopHowlSuppressor
+        from src.dsp_nodes.aec import ClosedLoopHowlSuppressor
 
         bins = 257
         howl = ClosedLoopHowlSuppressor(bins=bins)
@@ -572,7 +574,7 @@ class TestEchoCancellationNode:
 
     def test_aec_operating_state_telemetry_idle_vs_locked(self) -> None:
         """Telemetry reports IDLE_NO_REF without loopback signal and LOCKED once GCC-PHAT acquires delay."""
-        from src.dsp.aec import AecOperatingState, AecTelemetryKeys
+        from src.dsp_nodes.aec import AecOperatingState, AecTelemetryKeys
 
         aec = EchoCancellationNode(sample_rate=48000)
         rng = np.random.default_rng(9)

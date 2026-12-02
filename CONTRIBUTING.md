@@ -7,7 +7,7 @@ Thank you for contributing to ResonantAudio! Please follow these guidelines to e
 ## 🛠️ Development Setup
 
 ### 1. Prerequisites
-- **Python 3.10 or higher** (64-bit recommended)
+- **Python 3.12** (64-bit recommended; the POC and CI target 3.12)
 - **Git**
 - A working microphone and headphones (to prevent audio feedback loops during testing)
 - A virtual audio cable driver (e.g. VB-Audio Virtual Cable) installed on your system
@@ -48,8 +48,19 @@ pytest
 pytest --cov=src --cov-report=term-missing
 ```
 
+```bash
+pytest -m smoke          # fast per-module checks on the real vocal sample
+pytest -m integration    # multi-module end-to-end checks
+```
+
+CI (`.github/workflows/tests.yml`) runs ruff, the smoke tests and the full suite on every push (Python 3.12).
+
 ### Writing Tests
-- All DSP node tests should be placed in `tests/test_dsp/`.
+- Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, and node tests in `tests/test_dsp/`.
+- Every new node also needs: golden-vector cases in `tests/golden/golden_vectors.py` (record them before refactoring existing behaviour), a smoke test in `tests/smoke/`, and coverage in an integration test when it joins the default chain.
+- Do not re-record golden vectors to make a failing test pass; re-record only after an intentional, reviewed behaviour change.
+- Use `tests/support/sample_audio.py` for the real recording instead of reading the WAV directly.
+- Respect the architecture tests in `tests/architecture/` (library import rules, one class per file, no node-to-node imports).
 - Ensure tests verify edge cases:
   - Feeding completely silent input (`np.zeros`).
   - Feeding DC bias or full-scale impulse inputs.
@@ -85,6 +96,21 @@ mypy src/
 - **Explicit Types**: Always include type hints for function arguments and return values.
 - **Docstrings**: Provide clear Google-style or standard Sphinx docstrings for all classes and public methods.
 - **Zero Allocations in Loops**: Avoid allocating memory or creating new NumPy arrays inside real-time audio loops.
+
+---
+
+## 🧱 DSP Library Layout (where code goes)
+
+| You are adding | Put it in |
+| :--- | :--- |
+| A shared formula, filter, window, or conversion | `src/dsp_math/` (one class per file; never re-implement `log10`, FFT, window or filter design elsewhere: `tests/test_dsp_math/test_math_library.py` fails if you do) |
+| A gain, ceiling, or level-staging step | `src/dsp_output_controls/` |
+| A new node or filter | `src/dsp_nodes/<node>/` plus one `CatalogEntry` in `default_node_catalog.py` and a `NodeIds` constant; add the `__init__.py` CLI entry so it runs offline |
+| A new contract or capability interface | `src/dsp_core/` |
+| Graph or pipeline behaviour | `src/dsp_graph/` |
+| HTTP, device, settings, telemetry code | host packages; they must depend on capability interfaces, never on concrete node classes |
+
+Rust is documentation only for now: do not add Rust code or FFI; see `RUST_MIGRATION_GUIDE.md` section 6.
 
 ---
 

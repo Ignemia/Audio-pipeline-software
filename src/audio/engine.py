@@ -12,9 +12,9 @@ from src.audio.com_guard import WindowsComApartmentScope
 from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
 from src.audio.recorder import DualTrackRecorderService
 from src.audio.ring_buffer import RingBufferConstants, RingBufferMetrics, SpscRingBuffer
-from src.dsp.base import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp.pipeline import AudioPipelineService
-from src.dsp.resampler import AudioFormatAdapter, InputSampleType, StreamingResampler
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_graph import AudioPipelineService
+from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler
 from src.visualizer.telemetry import TelemetryCollectorService
 
 

@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — DSP Library Set Plan: dsp_math, dsp_core, dsp_output_controls, dsp_nodes, dsp_graph</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="dsp_library_set_plan" data-deck-title="DSP Library Set Plan: Python POC to Rust Libraries">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="./overarching_plan.html" title="Overarching Roadmap" style="text-decoration:none;">Roadmap</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>DSP Library Set · Refactor</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">DSPLIB-ARCH-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="DSP Library Refactor Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">DSP Libraries</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: LIB-00 — DUPLICATION AUDIT & TARGET LIBRARY ARCHITECTURE -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="dsplib-arch" data-code="LIB-00" data-label="Audit &amp; Library Map" data-icon="compass" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="DSPLIB-ARCH-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Refactor Plan · Python POC &rarr; Rust Library Set</span>
+            <span class="status-pill review">Approved · S0–S4 Implemented</span>
+          </div>
+          <h1 class="view-title">One Source of Truth for DSP Math: From Ad Hoc Filters to a Library Set</h1>
+          <p class="view-lead">
+            Today every node re-derives its own constants, dB conversions, smoothing, level metering and spectral plumbing.
+            A change to one formula touches 4-8 files. This plan extracts five DSP libraries plus a host-level <code>dsp_cli</code> runner with a strict one-way dependency rule
+            so each maps 1:1 to a Rust crate built as <code>rlib</code> (in-process) <em>and</em> <code>cdylib</code> (C ABI for the Python bridge).
+          </p>
+        </header>
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Libraries</div><div class="kpi-val" style="color:var(--cyan);">5</div><div class="kpi-sub">core · math · output_controls · nodes · graph</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Duplicate <code>UNITY</code> Constants</div><div class="kpi-val" style="color:var(--crimson);">5 copies</div><div class="kpi-sub">aec · gate · io_nodes · pipeline · primitives</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Epsilon Disagreement</div><div class="kpi-val" style="color:var(--amber);">1e-12 vs 1e-7</div><div class="kpi-sub">primitives.py vs visualizer/telemetry.py (-240 vs -140 dB floor)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Migration Stages</div><div class="kpi-val" style="color:var(--emerald);">S0 &ndash; S6</div><div class="kpi-sub">163 existing tests stay green at every stage</div></div>
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-crimson">
+              <h3>What Is Duplicated Today (grep audit)</h3>
+              <ul class="airy-list">
+                <li><strong>Constants:</strong> <code>UNITY</code> &times;5, <code>MS_PER_SEC</code> &times;4, <code>HALF</code> &times;3, <code>DB_POWER_MULT=10</code> in aec+gate, <code>DB_DIVISOR=20</code> in pipeline+primitives, <code>DB_MULTIPLIER=20</code> in telemetry.</li>
+                <li><strong>dB math bypassing <code>DspUnitConverter</code>:</strong> <code>aec.py:958,1399</code>, <code>gate.py:648,664</code>, <code>pipeline.py:292,317</code>, <code>recorder.py:507</code>, <code>telemetry.py:153,157</code>.</li>
+                <li><strong>RMS / level metering hand-rolled:</strong> <code>aec.py:1896</code>, <code>loopback.py:580,1048</code>, <code>telemetry.py:149</code>, plus the gate detector.</li>
+                <li><strong>EMA smoothing hand-rolled:</strong> <code>aec.py:571-573, 791-795, 855-857</code> instead of <code>ParameterSmoother</code>.</li>
+                <li><strong>Two noise trackers, one idea:</strong> Martin Min-Stats (<code>gate.py AmbientNoiseFloorTracker</code>) and MCRA (<code>aec.py StationaryPsdTracker</code>) each own a private sub-window minimum.</li>
+                <li><strong>Direct library calls:</strong> raw <code>np.fft</code> in <code>aec.py</code> (~11 sites) and <code>signal.butter</code> in <code>gate.py:303,309</code> sidestep <code>primitives.py</code>.</li>
+                <li><strong>Hard-wired composition:</strong> <code>main.py</code> <code>if node_id == ...</code> factory; <code>isinstance</code> on concrete nodes in <code>controllers.py:615,715,866</code> and <code>state_store.py:712</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Target Outcome</h3>
+              <ul class="airy-list">
+                <li><strong>Change a formula once:</strong> dB&harr;linear, ms&rarr;coefficient, RMS, window, biquad design live in exactly one class in <code>dsp_math</code>.</li>
+                <li><strong>Nodes become thin orchestrators:</strong> a node composes math + stage primitives and owns only its algorithm state machine.</li>
+                <li><strong>No node knows another node:</strong> enforced by an architecture test, not by convention.</li>
+                <li><strong>Backend swap behind an interface:</strong> Python reference and Rust DLL both satisfy the same abstract class; parity tests prove equality on golden vectors.</li>
+                <li><strong>New nodes by registration:</strong> <code>NodeRegistry</code> replaces the <code>main.py</code> if-chain (open/closed).</li>
+              </ul>
+            </div>
+          </div>
+          <div class="callout info">
+            <strong>Scope decision:</strong> the Rust migration is not started and will not be implemented as part of this work. Stages S5 and S6 below are out of scope; the Rust-facing material (crate mapping, numerics to reproduce, interface conventions, verification assets) lives in <code>RUST_MIGRATION_GUIDE.md</code> section 6 as documentation only.<br /><strong>Progress:</strong> plan approved. <code>S4</code> (dsp_output_controls, dsp_graph rename/split, AEC and gate module trees, epsilon/scratch/clone cleanups) is implemented, see the S4 deck; 240 tests. <code>S3</code> (dsp_core, capabilities, NodeRegistry, architecture test) is implemented, see the S3 deck; 219 tests. <code>S2</code> math consolidation is implemented in <code>src/dsp_math/</code> (see LIB-01 as-built notes). <code>S1.1</code> node packages (<code>src/dsp_nodes/{aec,gate,mic_input,virtual_output,io_common}/</code>) and <code>S1.2</code> <code>src/dsp_cli/</code> runner with directly runnable entry points are implemented (181 / 181 passing; as-built deviations noted in LIB-04). <code>S0</code> golden vectors (<code>tests/golden/golden_vectors.npz</code>, 36 cases, <code>tests/test_golden/</code>) and <code>S1</code> constants (<code>src/dsp/constants.py</code> <code>DspConstants</code>; guard <code>tests/test_dsp/test_constants_unique.py</code>) are implemented. 168 / 168 tests passing. Epsilon decision D1 is deferred so S1 stayed bit-identical.
+          </div>
+          <div class="callout info">
+            Counts come from grep and are re-verified in stage <code>S0</code> before any change. Audio device I/O (<code>ring_buffer</code>, <code>loopback</code>, <code>devices</code>), the HTTP API and the mockup stay in the host application and are <strong>not</strong> part of the DSP libraries.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="DSPLIB-ARCH-UML">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Library Dependency Graph</span><span class="status-pill review">Drag · Zoom · Inspect</span></div>
+          <h1 class="view-title">Five Libraries, One-Way Dependencies</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "lib_core", "name": "dsp_core", "stereotype": "phase", "module": "src/dsp_core/ → crate resonant-dsp-core",
+                "srp": "Contracts only: AudioNode, ServiceResult, NodeTelemetry, status enums, ParamSchema, BufferView, NodeRegistry. No DSP math.",
+                "rustEquivalent": "trait AudioNode · enum StatusCode · struct NodeTelemetry · struct NodeRegistry",
+                "x": 20, "y": 160,
+                "attributes": ["ABI_VERSION: u32", "depends on: nothing"],
+                "methods": ["+ abi_version() -> int", "+ register(node_id: str, factory: INodeFactory) -> ServiceResult[bool]"]
+              },
+              {
+                "id": "lib_math", "name": "dsp_math", "stereotype": "phase", "module": "src/dsp_math/ → crate resonant-dsp-math",
+                "srp": "Single source of truth for constants, unit conversion, metering, smoothing, windows, FFT, filters, noise-floor estimators.",
+                "rustEquivalent": "crate with pub structs; std + rustfft + realfft only",
+                "x": 340, "y": 20,
+                "attributes": ["depends on: nothing (std)", "stateless kernels + small stateful primitives"],
+                "methods": ["+ db_to_amp(db: float) -> float", "+ rms_block(x: ndarray, n: int) -> float"]
+              },
+              {
+                "id": "lib_out", "name": "dsp_output_controls", "stereotype": "phase", "module": "src/dsp_output_controls/ → crate resonant-dsp-output-controls",
+                "srp": "Level-staging stages shared by input and output nodes: gain/trim, polarity, ceiling cap, safety limiter, clip counter, headroom meter.",
+                "rustEquivalent": "crate with GainStage, CeilingCap, SafetyLimiter",
+                "x": 340, "y": 300,
+                "attributes": ["depends on: core, math"],
+                "methods": ["+ process_block(buf: ndarray, n: int) -> int"]
+              },
+              {
+                "id": "lib_nodes", "name": "dsp_nodes", "stereotype": "phase", "module": "src/dsp_nodes/ → crate resonant-dsp-nodes",
+                "srp": "AudioNode implementations: MicInput, VirtualOutput, EchoCancellation, NoiseGate, then HPF, Compressor, EQ, Denoise. Nodes never import each other.",
+                "rustEquivalent": "crate; one module per node; impl AudioNode",
+                "x": 700, "y": 160,
+                "attributes": ["depends on: core, math, output_controls"],
+                "methods": ["+ create(node_id: str, sample_rate: int) -> ServiceResult[AudioNode]"]
+              },
+              {
+                "id": "lib_graph", "name": "dsp_graph", "stereotype": "phase", "module": "src/dsp_graph/ → crate resonant-dsp-graph",
+                "srp": "DAG compile, pipeline execution, audition shadow pool, crossfade. Sees nodes only through the AudioNode trait.",
+                "rustEquivalent": "crate; Box<dyn AudioNode>",
+                "x": 1060, "y": 160,
+                "attributes": ["depends on: core ONLY"],
+                "methods": ["+ run_block(buf: ndarray) -> ServiceResult[ndarray]"]
+              },
+              {
+                "id": "host", "name": "Host: api / audio / mockup", "stereotype": "controller", "module": "src/api, src/audio, main.py",
+                "srp": "HTTP API, device I/O, ring buffers, WASAPI loopback. Composition root: wires registry + graph.",
+                "rustEquivalent": "binary crate (egui / cpal / rtrb)",
+                "x": 1060, "y": 400,
+                "attributes": ["depends on: graph, core, registry"],
+                "methods": ["+ build_graph(env: RuntimeEnvironmentMode) -> ServiceResult[AudioGraphService]"]
+              }
+            ],
+            "edges": [
+              { "from": "lib_math", "to": "lib_core", "type": "flows", "label": "uses StatusCode / ServiceResult" },
+              { "from": "lib_out", "to": "lib_math", "type": "flows", "label": "uses" },
+              { "from": "lib_nodes", "to": "lib_math", "type": "flows", "label": "uses" },
+              { "from": "lib_nodes", "to": "lib_out", "type": "flows", "label": "uses" },
+              { "from": "lib_nodes", "to": "lib_core", "type": "implements", "label": "implements AudioNode" },
+              { "from": "lib_graph", "to": "lib_core", "type": "flows", "label": "calls via trait" },
+              { "from": "host", "to": "lib_graph", "type": "flows", "label": "drives" },
+              { "from": "host", "to": "lib_nodes", "type": "flows", "label": "registers at startup" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="DSPLIB-ARCH-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Migration Flow</span><span class="status-pill review">Strangler Pattern</span></div><h1 class="view-title">Seven Stages, Each Independently Shippable and Test-Green</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Staged Migration (every stage ends with 163/163 + new tests passing)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># S0  BASELINE      Freeze behaviour. Record golden vectors (input.npy, output.npy, telemetry.json) for every
+#                   primitive and every implemented node on fixed seeds + tests/samples/real_vocal_raw_48k.wav.
+#                   Re-run the duplication grep; commit the verified list to docs/dsp_research/duplication_audit.md.
+# S1  CONSTANTS     Create DspConstants (one class). Delete the 5x UNITY, 4x MS_PER_SEC, 3x HALF, 2x DB_* copies.
+#                   Decide ONE epsilon policy (see DATA view). Output must be bit-identical on golden vectors.
+# S1.1 NODE PACKAGES  (added, LIB-04) git mv aec.py, gate.py, io_nodes.py into src/dsp_nodes/<node>/ packages; no logic change.
+# S1.2 NODE CLI        (added, LIB-04) dsp_cli + directly runnable <node>/__init__.py:  py aec/__init__.py -i in.wav -o out.wav -p settings.json
+# S2  MATH IN PY    Move primitives.py + resampler.py to src/dsp_math/ (one class per file). Replace ad hoc code:
+#                   dB -> UnitConverter, rms -> LevelMeter, EMA -> OnePoleSmoother, np.fft -> FftEngine,
+#                   signal.butter -> BiquadDesigner, MinStats+MCRA -> SubWindowMinimum + two thin trackers.
+# S3  CONTRACTS     Extract AudioNode/ServiceResult/NodeTelemetry to src/dsp_core/. Add NodeRegistry (replaces main.py
+#                   if-chain). Replace isinstance(NoiseGateNode) in controllers/state_store with capability
+#                   interfaces (ICalibratable, IEchoTestable, IReferenceAwareNode).
+# S4  SPLIT PACKAGES Move node classes to src/dsp_nodes/, level stages to src/dsp_output_controls/, DAG to src/dsp_graph/.
+#                   Add ArchitectureDependencyTest: import graph must match the DAG in the UML view; no node->node edge.
+# S5  (OUT OF SCOPE) Rust crates / C ABI: NOT being implemented. Documented only in RUST_MIGRATION_GUIDE.md section 6.
+#                   ctypes backend implements the SAME abstract classes as the Python reference.
+# S6  (OUT OF SCOPE) Cutover to a Rust backend: NOT being implemented. The Python POC stays the only implementation.
+#                   Python reference kept as the parity oracle until POC close.
+# GATE: a stage may start only when the previous stage's tests, golden-vector parity and plan sync are complete.</pre>
+          </div>
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Parity Tolerance Rule (S0 golden vectors; reused by any future port)</div>
+              |y_py[i] &minus; y_rs[i]| &le; 1e-6 &middot; max(1, |y_py[i]|) &nbsp; (float32 buffers)<br />
+              telemetry scalars: |&Delta;| &le; 1e-4 dB &nbsp;|&nbsp; state-machine states: exact match
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Dependency Rule (S4)</div>
+              edges(import_graph) &sube; { nodes&rarr;math, nodes&rarr;out, nodes&rarr;core, out&rarr;math, out&rarr;core, math&rarr;core, graph&rarr;core, host&rarr;*}<br />
+              any other edge &rArr; test fails
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="DSPLIB-ARCH-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Duplication Register</span></div><h1 class="view-title">What Gets Consolidated, and Into What</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Concern</th><th>Today (file:line)</th><th>Target class</th><th>Library</th></tr></thead>
+              <tbody>
+                <tr><td>Scalar constants</td><td><code>UNITY</code> aec:225 gate:129 io_nodes:39 pipeline:34 primitives:22; <code>MS_PER_SEC</code> aec:227 gate:130 pipeline:32 primitives:21; <code>HALF</code> gate:97 pipeline:33 primitives:25</td><td><code>DspConstants</code></td><td>dsp_math</td></tr>
+                <tr><td>dB &harr; linear</td><td>aec:958,1399; gate:648,664; pipeline:292,317; recorder:507; telemetry:153,157; <code>DB_POWER_MULT</code> aec:160 gate:124; <code>DB_DIVISOR</code> pipeline:55 primitives:14</td><td><code>UnitConverter</code></td><td>dsp_math</td></tr>
+                <tr><td>RMS / peak / dBFS</td><td>aec:1896; loopback:580,1048; telemetry:149; gate detector; io_nodes:488</td><td><code>LevelMeter</code></td><td>dsp_math</td></tr>
+                <tr><td>One-pole EMA</td><td>aec:571-573, 791-795, 855-857; <code>ParameterSmoother</code> primitives:136; gate attack/release</td><td><code>OnePoleSmoother</code> + <code>EnvelopeFollower</code></td><td>dsp_math</td></tr>
+                <tr><td>Noise-floor estimation</td><td>gate <code>AmbientNoiseFloorTracker</code> (scalar, dBFS) &middot; aec <code>StationaryPsdTracker</code> (per-bin, MCRA)</td><td><code>SubWindowMinimum</code> shared by <code>MinStatsFloorTracker</code> and <code>McraNoiseTracker</code></td><td>dsp_math</td></tr>
+                <tr><td>FFT / windows / STFT</td><td>aec raw <code>np.fft</code> ~11 sites; primitives:385 Hann; <code>StftFrameProcessor</code></td><td><code>FftEngine</code>, <code>WindowFactory</code>, <code>StftFrameProcessor</code></td><td>dsp_math</td></tr>
+                <tr><td>Filter design</td><td>gate:303,309 <code>signal.butter</code>; primitives <code>BiquadSosCascade</code> (run only)</td><td><code>BiquadDesigner</code> + <code>SosCascade</code></td><td>dsp_math</td></tr>
+                <tr><td>Gain / cap / clip / headroom</td><td>io_nodes MicInput trim + VirtualOutput gain/cap/clip/headroom; pipeline passthrough gain+cap (pipeline:292,317)</td><td><code>GainStage</code>, <code>CeilingCap</code>, <code>ClipCounter</code>, <code>HeadroomMeter</code></td><td>dsp_output_controls</td></tr>
+                <tr><td>Node construction</td><td><code>main.py</code> if-chain; <code>isinstance</code> in controllers:615,715,866, state_store:712</td><td><code>NodeRegistry</code> + capability interfaces</td><td>dsp_core</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="DSPLIB-ARCH-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Trade-offs</span></div><h1 class="view-title">Why These Boundaries</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Boundary Rationale</h3>
+            <ul class="airy-list">
+              <li><strong>core has no math:</strong> contracts change rarely; math changes often. Splitting them keeps the ABI stable while formulas evolve.</li>
+              <li><strong>output_controls separate from math:</strong> stages own state and telemetry (clip count, headroom); math kernels do not. Stateful policy vs pure formula (SRP).</li>
+              <li><strong>graph depends on core only:</strong> DIP. The graph never learns a concrete node, so adding HPF/Compressor/EQ edits no graph code.</li>
+              <li><strong>Node sub-engines stay private:</strong> DoubleTalkDetector, PBFDAF, NoiseGateStateMachine are algorithm-specific; promote to math only when a second consumer appears.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3>Rust Mapping &amp; Alternatives Rejected</h3>
+            <ul class="airy-list">
+              <li><strong>Chosen:</strong> one workspace, five crates, <code>rlib + cdylib</code>. The final Rust app links <code>rlib</code> statically; Python loads <code>cdylib</code>. Same source, no fork.</li>
+              <li><strong>Rejected: one monolithic DLL.</strong> Any node change would rebuild and re-validate math and graph.</li>
+              <li><strong>Rejected: PyO3 extension modules.</strong> Ties the library to Python; the goal is a neutral C ABI the Rust host also uses.</li>
+              <li><strong>Rejected: rewrite then compare.</strong> Parity needs the Python reference alive as an oracle (S5/S6).</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="DSPLIB-ARCH-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Tests That Make the Refactor Safe</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th><th>Stage</th></tr></thead>
+            <tbody>
+              <tr><td><code>GoldenVectorRecorder</code> / <code>GoldenVectorParityTest</code></td><td>Black-box</td><td>Every primitive and node reproduces frozen output within tolerance rule</td><td>S0 &rarr; S6</td></tr>
+              <tr><td><code>ArchitectureDependencyTest</code></td><td>Static</td><td>Import graph &sube; allowed edges; zero node&rarr;node imports</td><td>S4</td></tr>
+              <tr><td><code>DuplicateConstantsTest</code></td><td>Static</td><td>No module outside <code>dsp_math</code> defines <code>UNITY</code>, <code>HALF</code>, <code>MS_PER_SEC</code>, <code>DB_*</code>, <code>EPSILON</code></td><td>S1</td></tr>
+              <tr><td><code>NoRawMathAstTest</code></td><td>Static</td><td>No <code>math.log10</code>, <code>10 **</code>, <code>np.fft</code>, <code>signal.butter</code> outside <code>dsp_math</code></td><td>S2</td></tr>
+              <tr><td><code>ReturnTypeAstTest</code></td><td>Static</td><td>No <code>-&gt; None</code> except <code>__init__</code>; no module-level <code>def</code></td><td>S1+</td></tr>
+              <tr><td><code>NodeRegistryTest</code></td><td>Unit</td><td>Unknown id &rarr; <code>ServiceResult</code> error; no controller <code>isinstance</code> on concrete nodes</td><td>S3</td></tr>
+              <tr><td>Existing suite</td><td>Regression</td><td>163 / 163 passing, 0 warnings at the end of every stage</td><td>all</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: LIB-01 — dsp_math                                        -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="dsplib-math" data-code="LIB-01" data-label="dsp_math" data-icon="cpu" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="DSPLIB-MATH-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Library 1 · crate resonant-dsp-math</span><span class="status-pill review">S2 Implemented · Partial</span></div>
+          <h1 class="view-title">dsp_math: Every Formula Lives Exactly Once</h1>
+          <p class="view-lead">Pure kernels and small stateful primitives with zero knowledge of nodes. Pre-allocated, in-place, return a status code. This is the first library to cut over because every other library depends on it.</p>
+        </header>
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Classes</div><div class="kpi-val" style="color:var(--cyan);">~18</div><div class="kpi-sub">9 existing moved &middot; 9 new</div></div>
+            <div class="kpi-tile"><div class="kpi-label">New</div><div class="kpi-val" style="color:var(--amber);">9</div><div class="kpi-sub">LevelMeter, OnePoleSmoother, EnvelopeFollower, FftEngine, WindowFactory, BiquadDesigner, SubWindowMinimum, MinStats, MCRA</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Dependencies</div><div class="kpi-val" style="color:var(--emerald);">0</div><div class="kpi-sub">std + FFT backend only</div></div>
+          </div>
+          <div class="callout info">
+            <strong>As-built (S2, 195 tests passing):</strong> <code>primitives.py</code> and <code>resampler.py</code> were split one class per file into <code>src/dsp_math/</code> (class names unchanged; <code>DspUnitConverter</code> and <code>BiquadSosCascade</code> were <em>not</em> renamed). New: <code>LevelMeter</code>, <code>OnePoleSmoother.blend</code> (stateless; 16 AEC sites), <code>FftEngine</code>, <code>WindowFactory</code>, <code>BiquadDesigner</code>, <code>FilterKind</code>, <code>SubWindowMinimum</code>, plus converter helpers <code>linear_to_db_offset</code>, <code>power_ratio_to_db</code>, <code>amp_to_db_into</code>, <code>power_to_db_into</code>. Golden vectors unchanged at every step.<br />
+            <strong>Deviations from this plan:</strong> (1) the gate floor tracker was <em>not</em> merged with MCRA: the gate uses a stationarity-gated <em>median of sub-window means</em>, MCRA a two-buffer running minimum, so they share no algorithm. Only the MCRA minimum was extracted into <code>SubWindowMinimum</code>; <code>MinStatsFloorTracker</code>/<code>McraNoiseTracker</code> wrappers were dropped. (2) <code>OnePoleSmoother</code> is a stateless blend, not a stateful class, because the sites own their state. (3) <code>EnvelopeFollower</code> is deferred: the gate envelope is a per-sample Python loop and moving it behind a method call would slow it. (4) <code>np.dot</code> correlation and one noise-RMS in the delay estimator are not level metering and stay in the AEC. (5) Epsilon policy D1 still pending: telemetry keeps 1e-7 via <code>linear_to_db_offset</code>.
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Existing &rarr; Moved As-Is</h3>
+              <ul class="airy-list">
+                <li><code>DspUnitConverter</code> &rarr; <code>UnitConverter</code> (db/linear/ms/sanitize)</li>
+                <li><code>DspValueValidator</code>, <code>ParameterSmoother</code>, <code>CircularDelayLine</code>, <code>DcBlockerFilter</code></li>
+                <li><code>StftFrameProcessor</code>, <code>BiquadSosCascade</code> &rarr; <code>SosCascade</code>, <code>AudioHopFramer</code></li>
+                <li><code>AudioFormatAdapter</code>, <code>StreamingResampler</code></li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>New Shared Classes</h3>
+              <ul class="airy-list">
+                <li><code>LevelMeter</code>: one RMS / peak / dBFS implementation for gate, AEC, loopback, telemetry, recorder, output headroom.</li>
+                <li><code>OnePoleSmoother</code>: <code>y &larr; a&middot;y + (1&minus;a)&middot;x</code> replacing 6+ hand-rolled EMAs in AEC.</li>
+                <li><code>EnvelopeFollower</code>: attack/release smoothing used by gate gain and future compressor/limiter.</li>
+                <li><code>FftEngine</code> / <code>WindowFactory</code>: the only place that touches an FFT library.</li>
+                <li><code>BiquadDesigner</code>: Butterworth HP/LP to SOS, replacing direct <code>signal.butter</code>.</li>
+                <li><code>SubWindowMinimum</code>: the shared core of Min-Stats and MCRA.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="DSPLIB-MATH-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">dsp_math Class Graph</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Shared Primitives and Their Consumers</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "m_const", "name": "DspConstants", "stereotype": "constants", "module": "src/dsp_math/constants.py",
+                "srp": "Only home of UNITY, HALF, TWO_PI, MS_PER_SEC, DB_AMP_FACTOR, DB_POWER_FACTOR, EPSILON policy, SILENCE_DBFS.",
+                "rustEquivalent": "pub mod constants { pub const ... }",
+                "x": 20, "y": 20,
+                "attributes": ["UNITY: float = 1.0", "EPSILON_AMP: float", "SILENCE_DBFS: float = -120.0"],
+                "methods": []
+              },
+              {
+                "id": "m_unit", "name": "UnitConverter", "stereotype": "service", "module": "src/dsp_math/unit_converter.py",
+                "srp": "dB↔linear (amplitude and power), ms↔one-pole coefficient, sanitize NaN/Inf. No other module may compute these.",
+                "rustEquivalent": "struct UnitConverter (assoc. fns)",
+                "x": 20, "y": 200,
+                "attributes": [],
+                "methods": ["+ db_to_amp(db: float) -> float", "+ amp_to_db(amp: float, floor_db: float) -> float", "+ power_to_db(p: float, floor_db: float) -> float", "+ ms_to_coeff(ms: float, sr: int) -> float", "+ sanitize_into(src: ndarray, dst: ndarray) -> bool"]
+              },
+              {
+                "id": "m_meter", "name": "LevelMeter", "stereotype": "service", "module": "src/dsp_math/level_meter.py",
+                "srp": "Block RMS, mean-square, peak and dBFS over a pre-allocated buffer; optional windowed running mean.",
+                "rustEquivalent": "struct LevelMeter",
+                "x": 340, "y": 20,
+                "attributes": ["_window: ndarray", "_acc: float"],
+                "methods": ["+ rms(x: ndarray, n: int) -> float", "+ peak(x: ndarray, n: int) -> float", "+ rms_dbfs(x: ndarray, n: int) -> float", "+ update_running(x: ndarray, n: int) -> float"]
+              },
+              {
+                "id": "m_smooth", "name": "OnePoleSmoother", "stereotype": "service", "module": "src/dsp_math/one_pole_smoother.py",
+                "srp": "y &larr; a&middot;y + (1&minus;a)&middot;x for scalars and arrays. Replaces hand-rolled EMAs.",
+                "rustEquivalent": "struct OnePole",
+                "x": 340, "y": 200,
+                "attributes": ["_a: float", "_y: float"],
+                "methods": ["+ configure(ms: float, sr: int) -> bool", "+ step(x: float) -> float", "+ step_array_into(x: ndarray, y: ndarray) -> bool", "+ reset(value: float) -> bool"]
+              },
+              {
+                "id": "m_env", "name": "EnvelopeFollower", "stereotype": "service", "module": "src/dsp_math/envelope_follower.py",
+                "srp": "Attack/release smoothing of a target signal; two coefficients, one state.",
+                "rustEquivalent": "struct EnvelopeFollower",
+                "x": 340, "y": 380,
+                "attributes": ["_a_atk: float", "_a_rel: float", "_env: float"],
+                "methods": ["+ configure(atk_ms: float, rel_ms: float, sr: int) -> bool", "+ process_into(target: ndarray, out: ndarray, n: int) -> bool"]
+              },
+              {
+                "id": "m_fft", "name": "FftEngine + WindowFactory", "stereotype": "service", "module": "src/dsp_math/fft_engine.py",
+                "srp": "Only module touching an FFT library: cached plans, rfft/irfft into pre-allocated buffers; Hann / sqrt-Hann windows.",
+                "rustEquivalent": "struct FftEngine (realfft planner)",
+                "x": 660, "y": 20,
+                "attributes": ["_plans: dict[int, Plan]"],
+                "methods": ["+ rfft_into(x: ndarray, n_fft: int, out: ndarray) -> bool", "+ irfft_into(spec: ndarray, n_fft: int, out: ndarray) -> bool", "+ hann(n: int) -> ndarray"]
+              },
+              {
+                "id": "m_stft", "name": "StftFrameProcessor", "stereotype": "service", "module": "src/dsp_math/stft_frame_processor.py",
+                "srp": "Overlap-add STFT analysis/synthesis on top of FftEngine (moved, now delegates FFT).",
+                "rustEquivalent": "struct StftProcessor",
+                "x": 660, "y": 200,
+                "attributes": ["_fft: FftEngine"],
+                "methods": ["+ push_hop(x: ndarray, out_spec: ndarray) -> bool", "+ pop_hop(spec: ndarray, out: ndarray) -> bool"]
+              },
+              {
+                "id": "m_bq", "name": "BiquadDesigner + SosCascade", "stereotype": "service", "module": "src/dsp_math/biquad.py",
+                "srp": "Designs Butterworth HP/LP as SOS; SosCascade runs it with persistent state, float64 internally.",
+                "rustEquivalent": "struct BiquadDesigner · struct SosCascade",
+                "x": 660, "y": 380,
+                "attributes": ["_sos: ndarray", "_zi: ndarray"],
+                "methods": ["+ butter_sos(kind: FilterKind, order: int, fc_hz: float, sr: int) -> ndarray", "+ process_into(src: ndarray, dst: ndarray, n: int) -> bool"]
+              },
+              {
+                "id": "m_sub", "name": "SubWindowMinimum", "stereotype": "service", "module": "src/dsp_math/sub_window_minimum.py",
+                "srp": "Ring of K sub-window minima over a stream (scalar or per-bin). Shared core of Martin Min-Stats and MCRA.",
+                "rustEquivalent": "struct SubWindowMinimum<const BINS>",
+                "x": 980, "y": 100,
+                "attributes": ["_ring: ndarray", "_idx: int"],
+                "methods": ["+ push(x: ndarray) -> bool", "+ current_min_into(out: ndarray) -> bool"]
+              },
+              {
+                "id": "m_trk", "name": "MinStatsFloorTracker / McraNoiseTracker", "stereotype": "service", "module": "src/dsp_math/noise_trackers.py",
+                "srp": "Two thin estimators over SubWindowMinimum: scalar dBFS floor (gate) and per-bin PSD (AEC post-filter).",
+                "rustEquivalent": "struct MinStatsFloor · struct McraNoise",
+                "x": 980, "y": 300,
+                "attributes": ["_min: SubWindowMinimum"],
+                "methods": ["+ update_floor_dbfs(level_dbfs: float) -> float", "+ update_psd_into(psd: ndarray, out: ndarray) -> bool"]
+              }
+            ],
+            "edges": [
+              { "from": "m_unit", "to": "m_const", "type": "flows", "label": "uses" },
+              { "from": "m_meter", "to": "m_unit", "type": "flows", "label": "dBFS" },
+              { "from": "m_smooth", "to": "m_unit", "type": "flows", "label": "coeff" },
+              { "from": "m_env", "to": "m_smooth", "type": "composes", "label": "2x coeff" },
+              { "from": "m_stft", "to": "m_fft", "type": "composes", "label": "delegates FFT" },
+              { "from": "m_trk", "to": "m_sub", "type": "composes", "label": "owns" },
+              { "from": "m_trk", "to": "m_smooth", "type": "flows", "label": "smoothing" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="DSPLIB-MATH-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Formulas Owned by dsp_math</span></div><h1 class="view-title">Canonical Math, Written Once</h1></header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Unit conversion</div>
+              amp = 10<sup>dB/20</sup> &nbsp;|&nbsp; dB<sub>amp</sub> = 20&middot;log<sub>10</sub>(max(|x|, &epsilon;))<br />
+              dB<sub>pow</sub> = 10&middot;log<sub>10</sub>(max(p, &epsilon;<sup>2</sup>)) &nbsp;|&nbsp; a = exp(&minus;1 / (sr &middot; &tau;<sub>s</sub>))
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Metering and smoothing</div>
+              rms = &radic;( (1/N) &Sigma; x<sub>i</sub><sup>2</sup> ) &nbsp;|&nbsp; y<sub>n</sub> = a&middot;y<sub>n&minus;1</sub> + (1&minus;a)&middot;x<sub>n</sub><br />
+              env: a = (x &gt; env) ? a<sub>atk</sub> : a<sub>rel</sub>
+            </div>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SubWindowMinimum &mdash; shared by Min-Stats (scalar) and MCRA (per-bin)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># K sub-windows of L samples each; minimum over all K bounds the stationary floor (Martin 2001).
+push(x):                                   # x: scalar or array[bins], pre-allocated
+  cur_min = minimum(cur_min, x)            # running minimum of the current sub-window
+  count  += 1
+  if count == L:                           # sub-window complete
+     ring[idx] = cur_min ; idx = (idx+1) % K
+     cur_min = +inf ; count = 0
+current_min_into(out):
+  out = min over k of ring[k]              # O(K), no allocation
+# MinStatsFloorTracker : push(level_dbfs) then floor = current_min + bias   (gate)
+# McraNoiseTracker     : push(psd_smooth)  then noise_psd updated where speech-presence p &lt; threshold   (AEC)</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="DSPLIB-MATH-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Enums &amp; Constants</span></div><h1 class="view-title">One Constant Container, Explicit Epsilon Policy</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Member</th><th>Value</th><th>Unit</th><th>Rationale</th></tr></thead>
+              <tbody>
+                <tr><td><code>DspConstants.UNITY</code></td><td><code>1.0</code></td><td>ratio</td><td>Replaces 5 copies.</td></tr>
+                <tr><td><code>DspConstants.HALF</code></td><td><code>0.5</code></td><td>ratio</td><td>Replaces 3 copies.</td></tr>
+                <tr><td><code>DspConstants.MS_PER_SEC</code></td><td><code>1000.0</code></td><td>ms/s</td><td>Replaces 4 copies.</td></tr>
+                <tr><td><code>DspConstants.DB_AMP_FACTOR</code></td><td><code>20.0</code></td><td>dB/decade</td><td>Replaces <code>DB_DIVISOR</code> / <code>DB_MULTIPLIER</code> in pipeline, primitives, telemetry.</td></tr>
+                <tr><td><code>DspConstants.DB_POWER_FACTOR</code></td><td><code>10.0</code></td><td>dB/decade</td><td>Replaces <code>DB_POWER_MULT</code> in aec, gate.</td></tr>
+                <tr><td><code>DspConstants.EPSILON_AMP</code></td><td><code>1e-12</code> <strong>(proposed)</strong></td><td>linear amplitude</td><td>Today primitives uses 1e-12 (&minus;240 dB) and telemetry 1e-7 (&minus;140 dB). <strong>Review decision needed</strong>; see Decisions.</td></tr>
+                <tr><td><code>DspConstants.SILENCE_DBFS</code></td><td><code>-120.0</code></td><td>dBFS</td><td>Moved from <code>DspBaseConstants</code>; display floor, distinct from epsilon.</td></tr>
+                <tr><td><code>FilterKind</code> (Enum)</td><td><code>HIGHPASS, LOWPASS</code></td><td>-</td><td>Argument to <code>BiquadDesigner</code> instead of raw strings.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">Per-node tuning constants (gate thresholds, AEC step sizes) stay in the node's own constants class. Only values that are physics or unit definitions move to <code>dsp_math</code>.</div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="DSPLIB-MATH-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions Needing Your Call</span></div><h1 class="view-title">Epsilon, FFT Backend, Float Width</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>D1 · Epsilon policy</h3>
+            <ul class="airy-list">
+              <li><strong>Option A (recommended):</strong> one <code>EPSILON_AMP = 1e-12</code> for math; telemetry display clamps separately with <code>SILENCE_DBFS</code>. Meters stay comparable everywhere.</li>
+              <li><strong>Option B:</strong> keep two epsilons. Rejected: same signal reads different floors in different panels.</li>
+              <li>Effect: telemetry floor changes from &minus;140 to the display clamp. Golden vectors for telemetry are regenerated once, in S1, and reviewed.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>D2 · FFT backend &amp; D3 · float width</h3>
+            <ul class="airy-list">
+              <li><strong>FFT:</strong> <code>numpy.fft</code> behind <code>FftEngine</code> in Python; <code>realfft</code>/<code>rustfft</code> in Rust. Different rounding, so parity tolerance is 1e-6 relative, not bit-exact.</li>
+              <li><strong>Float width:</strong> float32 buffers in/out; float64 inside <code>SosCascade</code> (as today) and accumulators. Documented per class, identical in both backends.</li>
+              <li><strong>Moving constants changes nothing numerically:</strong> S1 must be bit-identical; only D1 intentionally changes output.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="DSPLIB-MATH-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Per-Class Unit Tests (<code>tests/test_dsp_math/</code>)</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Class</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td><code>UnitConverter</code></td><td>Round-trip dB&harr;amp within 1e-9; zero/NaN/Inf/&minus;&infin; input returns the floor, never NaN; <code>ms_to_coeff</code> bounds in (0,1).</td></tr>
+              <tr><td><code>LevelMeter</code></td><td>Full-scale sine = &minus;3.0103 dBFS RMS; silence = floor; peak exact; no allocation in <code>rms</code> (tracemalloc).</td></tr>
+              <tr><td><code>OnePoleSmoother</code></td><td>Step response reaches 63.2 % at &tau;; array and scalar paths identical; <code>reset</code> clears state.</td></tr>
+              <tr><td><code>EnvelopeFollower</code></td><td>Attack/release times within 1 sample of spec; equals current gate envelope on golden vector.</td></tr>
+              <tr><td><code>FftEngine</code> / <code>StftFrameProcessor</code></td><td>rfft&rarr;irfft identity; perfect reconstruction with sqrt-Hann 50 % overlap.</td></tr>
+              <tr><td><code>BiquadDesigner</code> / <code>SosCascade</code></td><td>&minus;3 dB at fc, slope matches order; equals current <code>signal.butter</code> output; streaming equals one-shot.</td></tr>
+              <tr><td><code>SubWindowMinimum</code> + trackers</td><td>Equals the existing gate and AEC trackers sample-for-sample on golden vectors.</td></tr>
+              <tr><td>All</td><td>Output shape, dtype, status code; no NaN/Inf on silence and on full-scale clipping.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: LIB-02 — dsp_core + dsp_nodes                            -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="dsplib-nodes" data-code="LIB-02" data-label="dsp_core &amp; dsp_nodes" data-icon="package" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="DSPLIB-NODES-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Libraries 2 &amp; 4 · core contracts + node implementations</span><span class="status-pill review">Plan Review</span></div>
+          <h1 class="view-title">Nodes as Thin Orchestrators Behind a Registry</h1>
+          <p class="view-lead">Each node keeps only its algorithm state machine and delegates every shared formula to <code>dsp_math</code>. Construction moves from a hard-coded if-chain to a registry; controllers talk to capability interfaces instead of concrete classes.</p>
+        </header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>What Each Node Keeps vs Delegates</h3>
+              <ul class="airy-list">
+                <li><strong><code>NoiseGateNode</code> keeps:</strong> 5-state machine, hysteresis/hold, calibration orchestration, presets. <strong>Delegates:</strong> sidechain filters (BiquadDesigner), level (LevelMeter), floor (MinStatsFloorTracker), envelope (EnvelopeFollower), dB (UnitConverter).</li>
+                <li><strong><code>EchoCancellationNode</code> keeps:</strong> PBFDAF, DoubleTalkDetector, delay estimator, howl guard, RES policy. <strong>Delegates:</strong> FFT (FftEngine), EMAs (OnePoleSmoother), noise PSD (McraNoiseTracker), STFT, dB, RMS.</li>
+                <li><strong><code>MicInputNode</code> / <code>VirtualOutputNode</code> keep:</strong> routing and telemetry shape. <strong>Delegate:</strong> gain, cap, clip, headroom, DC block to <code>dsp_output_controls</code> / <code>dsp_math</code>.</li>
+                <li><strong>Future HPF / Compressor / EQ / Denoise:</strong> start as thin compositions from day one; no new private math.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Coupling Removed</h3>
+              <ul class="airy-list">
+                <li><strong><code>NodeRegistry</code>:</strong> <code>register(node_id, factory)</code>; <code>main.py</code> if-chain deleted. New node = new registration, zero edits elsewhere.</li>
+                <li><strong>Capability interfaces</strong> replace <code>isinstance</code>: <code>ICalibratable</code> (gate calibrate API), <code>IEchoTestable</code> (AEC test burst), <code>IReferenceAwareNode</code> (already exists).</li>
+                <li><strong><code>graph.py</code> DOM-ID mapping</strong> (<code>node-gate</code> &rarr; <code>gate</code>) moves to the host; the graph library sees only node ids.</li>
+                <li><strong>Implementation status</strong> (stub vs implemented) moves out of <code>AudioNode</code> into registry metadata.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="callout info"><code>aec.py</code> (2070 lines) is split into one module per class during S4 (<code>aec/delay.py</code>, <code>aec/dtd.py</code>, <code>aec/pbfdaf.py</code>, <code>aec/post_filter.py</code>, <code>aec/node.py</code>), mirroring Rust modules. No behaviour change.</div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="DSPLIB-NODES-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Core Contracts &amp; Node Composition</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Registry, Capabilities, and Composed Nodes</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "c_node", "name": "AudioNode (abstract)", "stereotype": "abstract", "module": "src/dsp_core/audio_node.py",
+                "srp": "Lifecycle, parameters, enable/bypass, telemetry. Subclasses implement only _process_core.",
+                "rustEquivalent": "trait AudioNode",
+                "x": 20, "y": 20,
+                "attributes": ["_node_id: str", "_sample_rate: int", "_param_version: int"],
+                "methods": ["+ process(buf: ndarray) -> ndarray", "# _process_core(buf: ndarray) -> ndarray", "+ set_parameter(name: str, value: object) -> ServiceResult[bool]", "+ create_audition_clone() -> AudioNode", "+ sync_from(src: AudioNode) -> bool"]
+              },
+              {
+                "id": "c_reg", "name": "NodeRegistry", "stereotype": "service", "module": "src/dsp_core/node_registry.py",
+                "srp": "Maps node_id to INodeFactory plus metadata (display name, implementation status). Replaces main.py if-chain.",
+                "rustEquivalent": "struct NodeRegistry { HashMap<String, Box<dyn NodeFactory>> }",
+                "x": 20, "y": 320,
+                "attributes": ["_factories: dict[str, INodeFactory]"],
+                "methods": ["+ register(node_id: str, factory: INodeFactory, meta: NodeMeta) -> ServiceResult[bool]", "+ create(node_id: str, sr: int) -> ServiceResult[AudioNode]", "+ get_meta(node_id: str) -> ServiceResult[NodeMeta]"]
+              },
+              {
+                "id": "c_caps", "name": "ICalibratable · IEchoTestable · IReferenceAwareNode", "stereotype": "abstract", "module": "src/dsp_core/capabilities.py",
+                "srp": "Small capability interfaces (ISP). Controllers depend on these, never on concrete nodes.",
+                "rustEquivalent": "trait Calibratable · trait EchoTestable · trait ReferenceAware",
+                "x": 380, "y": 320,
+                "attributes": [],
+                "methods": ["+ calibrate(duration_ms: int) -> ServiceResult[CalibrationResult]", "+ run_echo_test() -> ServiceResult[EchoTestResult]", "+ set_reference_buffer(ref: ndarray, has_signal: bool) -> bool"]
+              },
+              {
+                "id": "n_gate", "name": "NoiseGateNode", "stereotype": "service", "module": "src/dsp_nodes/gate/node.py",
+                "srp": "5-state gate orchestration. Composes LevelMeter, MinStatsFloorTracker, EnvelopeFollower, SosCascade.",
+                "rustEquivalent": "struct NoiseGateNode : AudioNode + Calibratable",
+                "x": 380, "y": 20,
+                "attributes": ["_state_machine: NoiseGateStateMachine", "_floor: MinStatsFloorTracker", "_meter: LevelMeter", "_env: EnvelopeFollower"],
+                "methods": ["# _process_core(buf: ndarray) -> ndarray", "+ calibrate(duration_ms: int) -> ServiceResult[CalibrationResult]"]
+              },
+              {
+                "id": "n_aec", "name": "EchoCancellationNode", "stereotype": "service", "module": "src/dsp_nodes/aec/node.py",
+                "srp": "Speaker AEC orchestration. Composes FftEngine, OnePoleSmoother, McraNoiseTracker, StftFrameProcessor.",
+                "rustEquivalent": "struct EchoCancellationNode : AudioNode + ReferenceAware + EchoTestable",
+                "x": 740, "y": 20,
+                "attributes": ["_pbfdaf: PbfdafEchoCanceller", "_dtd: DoubleTalkDetector", "_post: SpectralPostFilterService"],
+                "methods": ["# _process_core(buf: ndarray) -> ndarray", "+ set_reference_buffer(ref: ndarray, has_signal: bool) -> bool"]
+              },
+              {
+                "id": "n_io", "name": "MicInputNode · VirtualOutputNode", "stereotype": "service", "module": "src/dsp_nodes/io/",
+                "srp": "Endpoint nodes. Compose GainStage, CeilingCap, ClipCounter, HeadroomMeter, DcBlocker from the shared libraries.",
+                "rustEquivalent": "struct MicInputNode · struct VirtualOutputNode",
+                "x": 740, "y": 320,
+                "attributes": ["_gain: GainStage", "_cap: CeilingCap", "_headroom: HeadroomMeter"],
+                "methods": ["# _process_core(buf: ndarray) -> ndarray"]
+              }
+            ],
+            "edges": [
+              { "from": "n_gate", "to": "c_node", "type": "inherits", "label": "implements" },
+              { "from": "n_aec", "to": "c_node", "type": "inherits", "label": "implements" },
+              { "from": "n_io", "to": "c_node", "type": "inherits", "label": "implements" },
+              { "from": "n_gate", "to": "c_caps", "type": "implements", "label": "ICalibratable" },
+              { "from": "n_aec", "to": "c_caps", "type": "implements", "label": "IEchoTestable, IReferenceAware" },
+              { "from": "c_reg", "to": "c_node", "type": "flows", "label": "creates" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="DSPLIB-NODES-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Node Construction &amp; Per-Node Migration</span></div><h1 class="view-title">Registry Startup and Refactor Recipe for One Node</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Composition root (host) and per-node refactor recipe</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># STARTUP (host, once)
+registry = NodeRegistry()
+for entry in NodeCatalog.entries():                  # data-driven list, no if-chain
+    registry.register(entry.node_id, entry.factory, entry.meta)
+graph = AudioGraphService(registry)                  # graph sees only AudioNode + registry
+
+# PER-NODE REFACTOR RECIPE (applied to gate, then aec, then io nodes)
+1. golden-vector test for the node passes on current code            # safety net
+2. list every formula in the node file; map each to a dsp_math class   # use the Data view register
+3. replace one formula at a time; re-run golden-vector test after each # bit-identical unless D1
+4. delete the now-unused private helper and its constants
+5. replace isinstance consumers with the capability interface
+6. move file into src/dsp_nodes/&lt;node&gt;/ ; add architecture test entry</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="DSPLIB-NODES-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Enums &amp; Schemas</span></div><h1 class="view-title">Registry Metadata and Capability Result Types</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Type</th><th>Members</th><th>Replaces</th></tr></thead>
+            <tbody>
+              <tr><td><code>NodeMeta</code> (dto)</td><td><code>node_id, display_name, implementation_status, config_modes</code></td><td><code>IMPLEMENTATION_MATRIX</code> in main.py; status field on <code>AudioNode</code></td></tr>
+              <tr><td><code>NodeImplementationStatus</code> (Enum)</td><td><code>IMPLEMENTED, PASSTHROUGH_STUB</code></td><td>unchanged, moved to <code>dsp_core</code></td></tr>
+              <tr><td><code>CalibrationResult</code> (dto)</td><td><code>floor_dbfs, peak_dbfs, duration_ms</code></td><td>untyped tuple from gate calibrate</td></tr>
+              <tr><td><code>EchoTestResult</code> (dto)</td><td><code>erle_db, delay_ms, converged</code></td><td>dict built in controllers</td></tr>
+              <tr><td><code>NodeCatalog</code> (constants)</td><td>ordered entries: input, aec, gate, output + stubs</td><td>main.py if-chain + id strings</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="DSPLIB-NODES-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Trade-offs</span></div><h1 class="view-title">Registry, Capabilities, File Split</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Why a Registry and Capabilities</h3>
+            <ul class="airy-list">
+              <li>Open/closed: adding HPF edits one catalog entry, not the factory, controllers or graph.</li>
+              <li>Capabilities keep the API layer independent of node classes, so the same controller works with a Rust-backed node proxy.</li>
+              <li>Rust: <code>trait</code> objects and a <code>HashMap</code> of factories translate directly.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Risks</h3>
+            <ul class="airy-list">
+              <li><strong>Gate and AEC were tuned together</strong> (KD-001/KD-002). Refactor must not alter state-machine timing; the golden vector covers the real-vocal sample and the loop scenarios.</li>
+              <li><strong>Live hardware test (TC 14) is still pending</strong>: do not start S2 on gate/AEC until the user's open-speaker verification result is in, or the baseline may move.</li>
+              <li>Splitting <code>aec.py</code> is mechanical but large: done as its own commit with zero logic edits.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="DSPLIB-NODES-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Node Regression and Contract Tests</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td><code>test_gate_golden</code>, <code>test_aec_golden</code>, <code>test_io_golden</code></td><td>Buffer, telemetry and state-machine trace equal frozen outputs after every replaced formula.</td></tr>
+              <tr><td><code>NodeRegistryTest</code></td><td>Register, duplicate id rejected, create unknown id returns error, metadata round-trip.</td></tr>
+              <tr><td><code>CapabilityContractTest</code></td><td>Every node implementing a capability satisfies its signature and returns non-None.</td></tr>
+              <tr><td><code>LiskovSubstitutionTest</code></td><td>Every registered node runs through the same generic process/reset/clone/sync_from battery.</td></tr>
+              <tr><td>Existing API tests</td><td><code>test_m11_gate_api</code>, <code>test_m09_io_and_aec_api</code> unchanged and green.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: LIB-03 — dsp_output_controls + FFI / RUST PARITY         -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="dsplib-out-ffi" data-code="LIB-03" data-label="Output Controls &amp; C ABI" data-icon="plug" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="DSPLIB-OUT-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Libraries 3 &amp; 5 · stages + C ABI bridge</span><span class="status-pill review">Plan Review</span></div>
+          <h1 class="view-title">dsp_output_controls and the Python&harr;Rust Bridge</h1>
+          <p class="view-lead">Level staging (gain, ceiling, safety limit, clip count, headroom) becomes shared stages, and the bridge design guarantees Python and Rust run the same contract.</p>
+        </header>
+        <div class="airy-stack">
+          <div class="callout info"><strong>Scope:</strong> <code>dsp_output_controls</code> is implemented (S4.1). Everything in this chunk about C ABI, <code>CtypesRustBackend</code>, <code>ParityHarness</code> and Rust crates is <strong>design intent only</strong>: no Rust or FFI code will be written in this work. The retained, still-useful parts are summarised in <code>RUST_MIGRATION_GUIDE.md</code> section 6.</div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-emerald">
+              <h3>dsp_output_controls</h3>
+              <ul class="airy-list">
+                <li><code>GainStage</code>: smoothed dB gain + polarity (mic trim and output gain use the same class).</li>
+                <li><code>CeilingCap</code>: smoothed hard ceiling with <code>SAFETY_LIMIT</code>.</li>
+                <li><code>SafetyLimiter</code>: reserved slot for the M12 brickwall limiter so output stage and limiter node share one implementation.</li>
+                <li><code>ClipCounter</code> and <code>HeadroomMeter</code>: telemetry sources built on <code>LevelMeter</code>.</li>
+                <li>Replaces the gain/cap code inside <code>io_nodes.py</code> and the passthrough gain in <code>pipeline.py:292,317</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>C ABI Principles</h3>
+              <ul class="airy-list">
+                <li><strong>Opaque handles</strong> per object; <code>create</code> / <code>process</code> / <code>reset</code> / <code>destroy</code>.</li>
+                <li><strong>Hot path uses numeric ids</strong>: <code>u32</code> param id + <code>f64</code> value. String keys exist only on the control plane (maps to ParamKeys enums).</li>
+                <li><strong>No allocation, no locks, no panics across FFI</strong> in <code>process</code>; errors are <code>i32</code> status codes mirroring <code>StatusCode</code>.</li>
+                <li><strong><code>#[repr(C)]</code> telemetry struct</strong> read by the host from a snapshot, never from the audio thread.</li>
+                <li><strong><code>dsp_abi_version()</code></strong> checked at load; mismatch refuses to start.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="DSPLIB-OUT-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Stages &amp; Backend Abstraction</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Level Stages and the Swappable Backend</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "o_stage", "name": "ILevelStage (abstract)", "stereotype": "abstract", "module": "src/dsp_output_controls/level_stage.py",
+                "srp": "Contract for an in-place level stage with explicit status.",
+                "rustEquivalent": "trait LevelStage",
+                "x": 20, "y": 20,
+                "attributes": [],
+                "methods": ["+ configure(sr: int) -> bool", "+ process_inplace(buf: ndarray, n: int) -> int", "+ reset() -> bool", "+ get_telemetry() -> StageTelemetry"]
+              },
+              {
+                "id": "o_gain", "name": "GainStage", "stereotype": "service", "module": "src/dsp_output_controls/gain_stage.py",
+                "srp": "Smoothed dB gain and polarity. Used by MicInput trim and VirtualOutput gain.",
+                "rustEquivalent": "struct GainStage : LevelStage",
+                "x": 20, "y": 300,
+                "attributes": ["_smoother: OnePoleSmoother", "_polarity: float"],
+                "methods": ["+ set_gain_db(db: float) -> bool", "+ set_invert(on: bool) -> bool"]
+              },
+              {
+                "id": "o_cap", "name": "CeilingCap + SafetyLimiter", "stereotype": "service", "module": "src/dsp_output_controls/ceiling_cap.py",
+                "srp": "Smoothed ceiling and hard safety limit; M12 limiter reuses it.",
+                "rustEquivalent": "struct CeilingCap · struct SafetyLimiter",
+                "x": 380, "y": 20,
+                "attributes": ["_cap_smoother: OnePoleSmoother"],
+                "methods": ["+ set_cap_db(db: float) -> bool"]
+              },
+              {
+                "id": "o_clip", "name": "ClipCounter + HeadroomMeter", "stereotype": "service", "module": "src/dsp_output_controls/headroom.py",
+                "srp": "Counts clipped/capped samples and reports headroom using LevelMeter.",
+                "rustEquivalent": "struct ClipCounter · struct HeadroomMeter",
+                "x": 380, "y": 300,
+                "attributes": ["_clips: int", "_cap_hits: int"],
+                "methods": ["+ headroom_db(peak: float) -> float"]
+              },
+              {
+                "id": "b_iface", "name": "IMathBackend / INodeBackend (abstract)", "stereotype": "abstract", "module": "src/dsp_core/backend.py",
+                "srp": "What a library backend must expose. Python reference and Rust DLL both implement it.",
+                "rustEquivalent": "same Rust trait objects; C ABI shim for ctypes",
+                "x": 740, "y": 20,
+                "attributes": ["ABI_VERSION: int"],
+                "methods": ["+ abi_version() -> int", "+ create_handle(kind: str, sr: int) -> ServiceResult[int]", "+ process(handle: int, buf: ndarray, n: int) -> int"]
+              },
+              {
+                "id": "b_py", "name": "PythonReferenceBackend", "stereotype": "service", "module": "src/dsp_*/ (pure Python)",
+                "srp": "Current implementation, kept as the parity oracle.",
+                "rustEquivalent": "n/a (oracle)",
+                "x": 740, "y": 300,
+                "attributes": [],
+                "methods": ["+ process(handle: int, buf: ndarray, n: int) -> int"]
+              },
+              {
+                "id": "b_rs", "name": "CtypesRustBackend", "stereotype": "service", "module": "src/dsp_ffi/ctypes_backend.py",
+                "srp": "Loads dsp_math.dll / dsp_output_controls.dll / dsp_nodes.dll; validates ABI version; calls extern \"C\" functions.",
+                "rustEquivalent": "extern \"C\" fn dsp_*_process(handle, in, out, n) -> i32",
+                "x": 1060, "y": 300,
+                "attributes": ["_lib: ctypes.CDLL"],
+                "methods": ["+ load(path: str) -> ServiceResult[bool]", "+ process(handle: int, buf: ndarray, n: int) -> int"]
+              },
+              {
+                "id": "b_par", "name": "ParityHarness", "stereotype": "service", "module": "tests/parity/parity_harness.py",
+                "srp": "Runs both backends on golden vectors and compares under the tolerance rule.",
+                "rustEquivalent": "cargo test + pytest bridge",
+                "x": 1060, "y": 20,
+                "attributes": ["_tol_rel: float = 1e-6"],
+                "methods": ["+ compare(kind: str, vector: GoldenVector) -> ParityReport"]
+              }
+            ],
+            "edges": [
+              { "from": "o_gain", "to": "o_stage", "type": "inherits", "label": "implements" },
+              { "from": "o_cap", "to": "o_stage", "type": "inherits", "label": "implements" },
+              { "from": "o_clip", "to": "o_stage", "type": "inherits", "label": "implements" },
+              { "from": "b_py", "to": "b_iface", "type": "inherits", "label": "implements" },
+              { "from": "b_rs", "to": "b_iface", "type": "inherits", "label": "implements" },
+              { "from": "b_par", "to": "b_py", "type": "flows", "label": "oracle" },
+              { "from": "b_par", "to": "b_rs", "type": "flows", "label": "candidate" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="DSPLIB-OUT-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Stage Chain &amp; FFI Calls</span></div><h1 class="view-title">Level Staging Math and the Process Call Contract</h1></header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Output stage (per block)</div>
+              g<sub>n</sub> = OnePole(10<sup>gain_dB/20</sup>) &middot; polarity<br />
+              y = clamp(g<sub>n</sub> &middot; x, &minus;cap<sub>n</sub>, +cap<sub>n</sub>) &nbsp;|&nbsp; cap<sub>n</sub> = min(SAFETY_LIMIT, OnePole(10<sup>cap_dB/20</sup>))<br />
+              headroom<sub>dB</sub> = &minus;20&middot;log<sub>10</sub>(max(peak, &epsilon;))
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Same math, both ends</div>
+              GainStage in a MicInput node and in a VirtualOutput node is the <em>same</em> class: trim and output gain differ only in configuration, not code.
+            </div>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">C ABI shape (illustrative, final signatures defined in S5)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">u32   dsp_abi_version(void);
+void* dsp_gate_create(u32 sample_rate, const GateParams* p);     // NULL on failure
+i32   dsp_gate_process(void* h, const f32* in, f32* out, u32 n); // 0 = OK, else StatusCode
+i32   dsp_gate_set_param(void* h, u32 param_id, f64 value);      // control plane only
+i32   dsp_gate_snapshot(void* h, GateTelemetry* out);            // #[repr(C)], copied under no lock
+void  dsp_gate_destroy(void* h);
+# Rules: no heap alloc in *_process; no panic unwinds across the boundary (catch_unwind -&gt; status);
+#        buffers owned by caller; handle never shared between threads without external sync.</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="DSPLIB-OUT-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Status Codes &amp; Artefacts</span></div><h1 class="view-title">ABI Status Codes and Build Outputs</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Item</th><th>Value</th><th>Note</th></tr></thead>
+              <tbody>
+                <tr><td><code>StatusCode</code> &rarr; <code>i32</code></td><td><code>OK=0, INVALID_PARAM, INVALID_STATE, BUFFER_TOO_SMALL, UNSUPPORTED_RATE, INTERNAL</code> (final list mirrors <code>base.py StatusCode</code>)</td><td>Same enum in Python and Rust, with an ABI test on the numeric values.</td></tr>
+                <tr><td>Artefact: <code>dsp_math</code></td><td><code>dsp_math.dll</code> / <code>.so</code> / <code>.dylib</code> + <code>dsp_math.h</code></td><td>cbindgen header committed.</td></tr>
+                <tr><td>Artefact: <code>dsp_output_controls</code></td><td><code>dsp_output_controls.dll</code></td><td>Depends on math at link time (rlib) or via its own embedded copy.</td></tr>
+                <tr><td>Artefact: <code>dsp_nodes</code></td><td><code>dsp_nodes.dll</code></td><td>One handle kind per node.</td></tr>
+                <tr><td>Param ids</td><td><code>u32</code> enums generated from <code>GateParamKeys</code>, <code>AecParamKeys</code>, ...</td><td>Single generator keeps string keys and ids in sync.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">Open item for review: whether each DLL statically embeds <code>dsp_math</code> (simple, larger) or all share one <code>dsp_math.dll</code> (single copy, more load-order care). Recommendation: static embed for the POC, shared DLL only if size matters.</div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="DSPLIB-OUT-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions Needing Your Call</span></div><h1 class="view-title">Naming, Embedding, Where the Oracle Lives</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>D4 · Name of the stage library</h3>
+            <ul class="airy-list">
+              <li>You proposed <code>dsp_output_controls</code>. Input trim is also level staging, so a more accurate name is <code>dsp_level_controls</code>.</li>
+              <li><strong>Recommendation:</strong> keep <code>dsp_output_controls</code> as the crate name you chose, and let input nodes reuse <code>GainStage</code> from it. Rename only if you prefer.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>D5 · Embedding &amp; D6 · Oracle</h3>
+            <ul class="airy-list">
+              <li><strong>D5:</strong> static embed of math in each DLL for the POC (see Data view).</li>
+              <li><strong>D6:</strong> keep the Python reference in-repo as the oracle until the POC closes, then freeze it as a test fixture generator.</li>
+              <li><strong>Real-time safety:</strong> the Rust <code>process</code> path is allocation-free by construction; the Python <code>tracemalloc</code> test remains for the reference.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="DSPLIB-OUT-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Stage Unit Tests and Cross-Language Parity</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td><code>GainStage</code>, <code>CeilingCap</code>, <code>ClipCounter</code>, <code>HeadroomMeter</code></td><td>Unit</td><td>Shape/dtype/status; silence and full-scale clip give no NaN/Inf; clip counts exact; same output as current <code>io_nodes.py</code> on golden vector.</td></tr>
+              <tr><td><code>AbiLayoutTest</code></td><td>Integration</td><td><code>sizeof</code>/offsets of every <code>#[repr(C)]</code> struct equal the ctypes mirror; <code>StatusCode</code> numeric values equal.</td></tr>
+              <tr><td><code>AbiVersionGuardTest</code></td><td>Integration</td><td>Mismatched version refuses to load with a clear error.</td></tr>
+              <tr><td><code>ParityHarness</code></td><td>Black-box</td><td>Every library kind: Python vs Rust within 1e-6 relative on all golden vectors.</td></tr>
+              <tr><td><code>NoAllocProcessTest</code></td><td>Smoke</td><td>Reference path allocates 0 bytes per block after warm-up; Rust path verified under an allocation-counting global allocator in <code>cargo test</code>.</td></tr>
+              <tr><td>Live check</td><td>Manual</td><td>Open-speaker TC 14 repeated on the Rust backend after S6 for gate+AEC.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 5: LIB-04 — PER-NODE CLI RUNNER (ADDED AFTER APPROVAL OF LIB-00..03) -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="dsplib-cli" data-code="LIB-04" data-label="Node CLI Runner" data-icon="api" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="DSPLIB-CLI-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Library 6 · dsp_cli · as-built</span><span class="status-pill done">Implemented · 13 Tests</span></div>
+          <h1 class="view-title">Every Node Runs Offline From Its Own <code>__init__.py</code></h1>
+          <p class="view-lead">
+            Anyone can test settings on a recording with one command and no audio device, GUI or server. Each implemented node gets a package folder whose
+            <code>__init__.py</code> is directly executable and delegates to one shared runner.
+          </p>
+        </header>
+        <div class="airy-stack">
+<pre class="pseudo-code" style="padding:16px;border-radius:12px;">py &lt;path&gt;/aec/__init__.py -i ~/recording-1.wav -o ~/recording-1_applied_aec.wav -p ~/aec_settings.json -r ~/speaker_loopback.wav</pre>
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Nodes Covered Now</div><div class="kpi-val" style="color:var(--cyan);">4</div><div class="kpi-sub">aec · gate · mic input · virtual output; every future node by checklist</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Shared Runner</div><div class="kpi-val" style="color:var(--emerald);">1</div><div class="kpi-sub">per-node file is a 5-line entry; no duplicated CLI code</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Rust Parity</div><div class="kpi-val" style="color:var(--amber);">same flags</div><div class="kpi-sub">future <code>resonant-dsp-cli --node aec ...</code> and Python runner share one contract</div></div>
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Things This Requirement Forces (found while planning)</h3>
+              <ul class="airy-list">
+                <li><strong>Folder per node:</strong> today nodes are single files (<code>src/dsp/aec.py</code>). A directly runnable <code>__init__.py</code> needs <code>src/dsp_nodes/aec/</code>. New stage <code>S1.1</code> moves nodes into packages, no logic change, protected by golden vectors.</li>
+                <li><strong>Running a file inside a package breaks imports:</strong> relative imports fail and <code>src</code> is not on <code>sys.path</code>. Each <code>__init__.py</code> needs a guarded bootstrap that locates the repo root, then uses absolute imports.</li>
+                <li><strong>AEC needs a second input:</strong> without the speaker loopback reference it can only pass audio through. Hence <code>-r / --reference</code>.</li>
+                <li><strong>Settings file:</strong> reuse the per-node object the app already saves under <code>settings.json</code> &rarr; <code>nodes.&lt;id&gt;</code>, so a user can paste exactly what the GUI stored.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Offline Rendering Rules</h3>
+              <ul class="airy-list">
+                <li><strong>Same block size as live (128):</strong> state machines and adaptive filters behave block-size dependently, so offline output matches what the app would do. Overridable with <code>--block</code>.</li>
+                <li><strong>Output length equals input length:</strong> last partial block is zero-padded then trimmed.</li>
+                <li><strong>Multi-channel:</strong> one independent node instance per channel (state must not mix).</li>
+                <li><strong>Sample rate:</strong> runs at the file rate when the node supports it (8-192 kHz); other rates exit with an audio I/O error. <em>As-built deviation:</em> resample-and-back was not implemented (no real use case, group-delay compensation adds risk).</li>
+                <li><strong>No device imports:</strong> the runner never imports <code>sounddevice</code> or the API server.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="DSPLIB-CLI-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">dsp_cli Class Graph</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Thin Node Entry Points, One Shared Runner</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "e_entry", "name": "Node entry point (aec/__init__.py, gate/__init__.py, ...)", "stereotype": "controller", "module": "src/dsp_nodes/<node>/__init__.py",
+                "srp": "Only when run as a script: bootstrap repo root onto sys.path, then call NodeCliRunner with this node class and its ParamKeys class. Exports the node class when imported normally.",
+                "rustEquivalent": "src/bin/<node>.rs calling cli::run(node_id)",
+                "x": 20, "y": 20,
+                "attributes": ["NODE_ID: str", "guard: __name__ == '__main__'"],
+                "methods": ["(guarded) sys.exit(NodeCliRunner.run(NodeClass, argv, ParamKeys)) -> int"]
+              },
+              {
+                "id": "e_runner", "name": "NodeCliRunner", "stereotype": "service", "module": "src/dsp_cli/runner.py",
+                "srp": "Orchestrates one offline run: parse, load settings, create node, read audio, render, write, report. Returns a process exit code.",
+                "rustEquivalent": "pub fn run(node_id, args) -> ExitCode",
+                "x": 380, "y": 20,
+                "attributes": ["(stateless classmethods)"],
+                "methods": ["+ run(node_class: type, argv: list[str], param_keys: type) -> int", "# _validate_settings(node_class: type, sample_rate: int, settings: NodeSettings) -> str | None"]
+              },
+              {
+                "id": "e_args", "name": "CliArgumentParser", "stereotype": "service", "module": "src/dsp_cli/arguments.py",
+                "srp": "Defines and validates flags; produces an immutable CliRequest or a typed error.",
+                "rustEquivalent": "clap derive struct",
+                "x": 740, "y": 20,
+                "attributes": [],
+                "methods": ["+ parse(prog: str, argv: list[str]) -> ServiceResult[CliRequest | None]"]
+              },
+              {
+                "id": "e_req", "name": "CliRequest", "stereotype": "dto", "module": "src/dsp_cli/request.py",
+                "srp": "Parsed run description: paths, block size, bit depth, flags.",
+                "rustEquivalent": "struct CliRequest",
+                "x": 1060, "y": 20,
+                "attributes": ["input_path: Path", "output_path: Path", "params_path: Path | None", "reference_path: Path | None", "block: int", "bit_depth: BitDepth", "report_path: Path | None", "overwrite: bool"],
+                "methods": []
+              },
+              {
+                "id": "e_set", "name": "NodeSettingsLoader", "stereotype": "service", "module": "src/dsp_cli/settings_loader.py",
+                "srp": "Reads the settings JSON, accepts a flat per-node object or a full app settings.json (selects nodes.<id>), validates every key through the node.",
+                "rustEquivalent": "fn load_settings(path, node_id) -> Result<NodeSettings>",
+                "x": 20, "y": 300,
+                "attributes": [],
+                "methods": ["+ load(path: Path | None, node_id: str) -> ServiceResult[NodeSettings]", "+ validate_keys(settings: NodeSettings, param_keys: type) -> ServiceResult[bool]", "+ apply(node: AudioNode, settings: NodeSettings) -> ServiceResult[bool]"]
+              },
+              {
+                "id": "e_wav", "name": "WavFileIo", "stereotype": "service", "module": "src/dsp_cli/wav_file_io.py",
+                "srp": "Reads PCM16/24/32 and float32 WAV into float32 [-1,1] channels; writes chosen bit depth. Only place that touches the file format.",
+                "rustEquivalent": "hound crate wrapper",
+                "x": 380, "y": 300,
+                "attributes": [],
+                "methods": ["+ read(path: Path) -> ServiceResult[AudioClip]", "+ write(path: Path, clip: AudioClip, depth: BitDepth) -> ServiceResult[bool]"]
+              },
+              {
+                "id": "e_rend", "name": "OfflineBlockRenderer", "stereotype": "service", "module": "src/dsp_cli/offline_block_renderer.py",
+                "srp": "Streams a clip through a node in fixed blocks, one instance per channel, feeding the reference block first for reference-aware nodes; handles resample and tail.",
+                "rustEquivalent": "struct OfflineRenderer",
+                "x": 740, "y": 300,
+                "attributes": ["_block: int"],
+                "methods": ["+ render(node_factory: Callable[[], AudioNode], clip: AudioClip, reference: AudioClip | None, block: int) -> ServiceResult[RenderResult]"]
+              },
+              {
+                "id": "e_rep", "name": "CliReportWriter", "stereotype": "service", "module": "src/dsp_cli/report_writer.py",
+                "srp": "Formats the stdout summary and optional JSON report (final telemetry, peak/RMS in and out, latency, settings used).",
+                "rustEquivalent": "fn write_report(...) -> Result<()>",
+                "x": 1060, "y": 300,
+                "attributes": [],
+                "methods": ["+ measure(clip: AudioClip) -> LevelSummary", "+ summarize(node_id: str, source: AudioClip, result: RenderResult, out_path: Path) -> str", "+ write_json(path: Path, node_id: str, source: AudioClip, result: RenderResult, settings: NodeSettings) -> ServiceResult[bool]"]
+              }
+            ],
+            "edges": [
+              { "from": "e_entry", "to": "e_runner", "type": "flows", "label": "delegates (lazy import)" },
+              { "from": "e_runner", "to": "e_args", "type": "composes", "label": "parses" },
+              { "from": "e_args", "to": "e_req", "type": "flows", "label": "builds" },
+              { "from": "e_runner", "to": "e_set", "type": "composes", "label": "settings" },
+              { "from": "e_runner", "to": "e_wav", "type": "composes", "label": "audio I/O" },
+              { "from": "e_runner", "to": "e_rend", "type": "composes", "label": "renders" },
+              { "from": "e_runner", "to": "e_rep", "type": "composes", "label": "reports" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="DSPLIB-CLI-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Run Flow &amp; Bootstrap</span></div><h1 class="view-title">From Command Line to Processed WAV</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">NodeCliRunner.run(node_id, argv) -&gt; int</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">req      = CliArgumentParser.parse(argv)                  # error -> EXIT_USAGE
+if req.list_params: print defaults + ranges from node ; return EXIT_OK
+clip     = WavFileIo.read(req.input)                      # error -> EXIT_AUDIO_IO
+ref      = WavFileIo.read(req.reference) if req.reference else None
+settings = NodeSettingsLoader.load(req.params, node_id)   # error -> EXIT_SETTINGS (lists valid keys)
+node_sr  = clip.sr if 8000 &lt;= clip.sr &lt;= 192000 else 48000   # resample in/out if different
+for ch in clip.channels:                                  # independent instance per channel
+    node = registry.create(node_id, node_sr)
+    NodeSettingsLoader.apply(node, settings)              # batch apply, atomic
+    if node is reference-aware and ref is None: warn "reference missing: node will pass through"
+    for blk in blocks(ch, req.block):                     # last block zero-padded
+        if reference-aware: node.set_reference_buffer(ref_blk(blk), has_signal=True)
+        out_blk = node.process(blk)                       # error -> EXIT_PROCESSING
+    trim output to len(ch)
+WavFileIo.write(req.output, out_clip, req.bit_depth)      # refuses overwrite unless --overwrite
+CliReportWriter.summarize(...) -&gt; stdout ; optional JSON report
+return EXIT_OK</pre>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Per-node entry file (the only code in each <code>__init__.py</code> besides exports)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># aec/__init__.py
+from src.dsp_nodes.aec.node import EchoCancellationNode      # normal import path (package use)
+# --- direct execution only ---
+if __name__ == "__main__":
+    # Sanctioned exception to the no-literals rule: nothing can be imported before sys.path is fixed.
+    root = first parent of this file containing "pyproject.toml"
+    sys.path.insert(0, root)
+    from src.dsp_cli.runner import NodeCliRunner              # lazy: no node-&gt;cli edge in the import graph
+    sys.exit(NodeCliRunner.run(EchoCancellationNode.NODE_ID, sys.argv[1:]))</pre>
+          </div>
+          <div class="formula-card">
+            <div class="formula-title">Alignment &amp; level report</div>
+            len(out) = len(in) &nbsp;|&nbsp; latency<sub>samples</sub> = argmax<sub>k</sub> xcorr(in<sub>probe</sub>, out<sub>probe</sub>) reported, not silently compensated<br />
+            peak<sub>dBFS</sub> = 20&middot;log<sub>10</sub>(max|x|) &nbsp;|&nbsp; rms<sub>dBFS</sub> from <code>LevelMeter</code> (one implementation, LIB-01)
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="DSPLIB-CLI-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Flags, Exit Codes, Settings Shapes</span></div><h1 class="view-title">The Command-Line Contract</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Flag</th><th>Meaning</th><th>Default</th></tr></thead>
+              <tbody>
+                <tr><td><code>-i / --input</code></td><td>Input WAV (required)</td><td>-</td></tr>
+                <tr><td><code>-o / --output</code></td><td>Output WAV (required); refuses to overwrite</td><td>-</td></tr>
+                <tr><td><code>-p / --params</code></td><td>Settings JSON (flat object or full app <code>settings.json</code>)</td><td>node defaults</td></tr>
+                <tr><td><code>-r / --reference</code></td><td>Reference WAV for reference-aware nodes (AEC loopback)</td><td>none (warn, pass-through)</td></tr>
+                <tr><td><code>--block</code></td><td>Block size in samples</td><td><code>128</code> (live value)</td></tr>
+                <tr><td><code>--bit-depth</code></td><td><code>16</code>, <code>24</code>, <code>32f</code></td><td><code>32f</code> (lossless)</td></tr>
+                <tr><td><code>--report</code></td><td>Write JSON report (telemetry, levels, settings used)</td><td>stdout summary only</td></tr>
+                <tr><td><code>--help</code></td><td>Usage text</td><td>-</td></tr>
+                <tr><td><code>--overwrite</code></td><td>Allow replacing the output file</td><td>off</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Exit code (Enum <code>CliExitCode</code>)</th><th>Cause</th></tr></thead>
+              <tbody>
+                <tr><td><code>0 OK</code></td><td>Rendered and written</td></tr>
+                <tr><td><code>2 USAGE</code></td><td>Missing/invalid flags, output exists without <code>--overwrite</code></td></tr>
+                <tr><td><code>3 SETTINGS</code></td><td>Unreadable JSON, unknown key (error lists the valid keys from the node's <code>ParamKeys</code> class), out-of-range value (node message)</td></tr>
+                <tr><td><code>4 AUDIO_IO</code></td><td>Cannot read/write WAV, unsupported encoding</td></tr>
+                <tr><td><code>5 PROCESSING</code></td><td>Node returned an error <code>StatusCode</code> or produced NaN/Inf</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">All flag names, defaults, messages and exit codes live in <code>CliConstants</code> / <code>CliExitCode</code> (no inline strings). Settings accepted: flat <code>{ "stepSize": 0.55, "resDepthDb": 18.0 }</code> (optionally with <code>"mode": "adv"</code>), or the per-node object stored under <code>settings.json &rarr; nodes.&lt;id&gt;</code> (as-built: <code>params</code> object wins, otherwise every non-meta key is a parameter; the runner deliberately does not import <code>src.config.schema</code> because that drags in <code>src.api</code>).</div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="DSPLIB-CLI-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions Needing Your Call</span></div><h1 class="view-title">Folder Names, Placement, Sequencing</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>D7 · Folder case: <code>AEC</code> or <code>aec</code></h3>
+            <ul class="airy-list">
+              <li>Your example uses <code>AEC/</code>. Python packages are lowercase by convention and Windows ignores case but Linux/macOS and Rust module names do not.</li>
+              <li><strong>Recommendation:</strong> lowercase <code>aec/</code>, <code>gate/</code>, <code>mic_input/</code>, <code>virtual_output/</code>. Your command works unchanged on Windows.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>D8 · Where the runner lives &amp; D9 · when</h3>
+            <ul class="airy-list">
+              <li><strong>D8:</strong> new host-level library <code>dsp_cli</code> (depends on core, math, nodes; nothing depends on it). Keeps file formats and argument parsing out of the DSP libraries. Becomes a standalone Rust binary later.</li>
+              <li><strong>D9:</strong> add stages <code>S1.1</code> (node packages, file moves only) and <code>S1.2</code> (<code>dsp_cli</code> + entry points) right after S1, before math consolidation. Reason: the CLI plus golden vectors give a second, user-facing safety net for S2 and later the Rust parity runs (same command on both backends).</li>
+              <li><strong>Import graph rule:</strong> the lazy import inside the <code>__main__</code> guard is exempt from the dependency test, otherwise nodes would appear to depend on <code>dsp_cli</code>.</li>
+              <li><strong>Rejected:</strong> a single <code>dsp_run.py --node aec</code> script. It is not what you asked for and gives no per-node discoverability.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="DSPLIB-CLI-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">CLI Tests (<code>tests/test_dsp_cli/</code>)</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td><code>test_entry_point_subprocess_all_nodes</code> (13 tests total in <code>tests/test_dsp_cli/test_node_cli.py</code>)</td><td>Smoke (real subprocess)</td><td><code>py &lt;node&gt;/__init__.py -i -o -p</code> from an unrelated cwd exits 0 and writes a WAV; proves bootstrap and absolute imports.</td></tr>
+              <tr><td><code>test_cli_output_equals_direct_node_run</code></td><td>Black-box</td><td>CLI output matches the S0 golden vector for the same input and settings (1e-6 rule).</td></tr>
+              <tr><td><code>CliArgumentParser</code>, <code>NodeSettingsLoader</code></td><td>Unit</td><td>All flags, defaults, exit code 2/3 paths; unknown key lists valid keys; both settings shapes accepted.</td></tr>
+              <tr><td><code>WavFileIo</code></td><td>Unit</td><td>PCM16/24/32 and float32 round-trip within quantization; stereo preserved; unsupported encoding returns <code>AUDIO_IO</code>.</td></tr>
+              <tr><td><code>OfflineBlockRenderer</code></td><td>Unit</td><td>Output length equals input length for non-multiple-of-block inputs; per-channel state isolation; resample path when rate unsupported; no NaN/Inf on silence and clipping.</td></tr>
+              <tr><td>AEC reference handling</td><td>Integration</td><td>With <code>-r</code> on synthetic echo: ERLE &ge; 15 dB (same bar as <code>test_aec.py</code>); without <code>-r</code>: warning and pass-through.</td></tr>
+              <tr><td><code>NoDeviceImportTest</code></td><td>Static</td><td>Runner import graph contains no <code>sounddevice</code> and no <code>src.api</code>.</td></tr>
+              <tr><td><code>ArchitectureDependencyTest</code> (extended)</td><td>Static</td><td><code>dsp_cli &rarr; core/math/nodes</code> allowed; nothing imports <code>dsp_cli</code> except guarded entry points.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[DSPLIB-ARCH-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>

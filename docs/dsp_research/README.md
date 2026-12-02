@@ -13,7 +13,7 @@ This folder is the **mandatory engineering reference library** for every DSP fil
 2. **Mathematical & Algorithmic Foundations**: Exact equations, filter orders, window/frame geometry, and state machines.
 3. **Failure Modes & Stability Guards**: Edge cases (crest ripple, hysteresis latch-up, double-talk divergence, stationary bias, howling, NaN/Inf).
 4. **Specialist-Recommended Default Settings Matrix**: Quantitative defaults across real-world environments (quiet studio, untreated desk/PC fans, far-field mic, noisy/construction, open speakers).
-5. **Direct Mapping to ResonantAudio Classes**: Exact class, constant, enum, and preset mappings in `src/dsp/` and `docs/plans/`.
+5. **Direct Mapping to ResonantAudio Classes**: Exact class, constant, enum, and preset mappings in `src/dsp_nodes/`, `src/dsp_math/` and `docs/plans/`.
 
 ---
 

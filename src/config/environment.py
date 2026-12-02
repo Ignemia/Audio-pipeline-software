@@ -2,8 +2,8 @@
 
 from enum import Enum
 
-from src.dsp.base import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
-from src.dsp.graph import AudioGraphService, GraphEdge
+from src.dsp_core import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
+from src.dsp_graph import AudioGraphService, GraphEdge
 
 
 class RuntimeEnvironmentMode(Enum):

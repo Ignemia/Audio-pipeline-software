@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — S3 Plan: dsp_core Contracts, Capabilities, Node Registry</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="s3_dsp_core_plan" data-deck-title="S3 Plan: dsp_core, Capabilities, Node Registry">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="./dsp_library_set_plan.html" title="DSP Library Set Plan" style="text-decoration:none;">Library Set Plan</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>S3 · dsp_core &amp; Registry</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">S3-CORE-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="S3 Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">S3 · Core</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: S3.1 — dsp_core EXTRACTION                               -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s3-core" data-code="S3.1" data-label="Extract dsp_core" data-icon="package" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S3-CORE-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Stage S3.1 · crate resonant-dsp-core</span><span class="status-pill done">Implemented</span></div>
+          <h1 class="view-title">dsp_core: The Contract Library Everything Else Depends On</h1>
+          <p class="view-lead">
+            <code>src/dsp/base.py</code> (415 lines, 9 classes) is the de facto contract, but it lives inside the graph package and 45 import lines in 45 files point at it.
+            S3.1 moves it into its own library, one class per file, with no behaviour change.
+          </p>
+        </header>
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Classes Moved</div><div class="kpi-val" style="color:var(--cyan);">9</div><div class="kpi-sub">StatusCode &middot; ServiceResult &middot; AudioNode &middot; ...</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Import Lines Rewritten</div><div class="kpi-val" style="color:var(--amber);">45</div><div class="kpi-sub">src + main (32 files) + tests (13 files)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Behaviour Change</div><div class="kpi-val" style="color:var(--emerald);">0</div><div class="kpi-sub">golden vectors + 195 tests must stay green</div></div>
+          </div>
+          <div class="callout info"><strong>As-built:</strong> <code>src/dsp_core/</code> holds the 9 classes plus the later additions (<code>ICalibratable</code>, <code>CalibrationResult</code>, <code>ILoopbackConsumer</code>, <code>NodeIds</code>, <code>NodeMeta</code>, <code>INodeFactory</code>, <code>NodeRegistry</code>). 45 import lines rewritten in 32 src/main files and 13 test files; <code>src/dsp/__init__.py</code> no longer re-exports contracts. Golden vectors unchanged; 195 tests stayed green.</div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>What Moves</h3>
+              <ul class="airy-list">
+                <li><code>StatusCode</code>, <code>NodeConfigMode</code>, <code>NodeImplementationStatus</code> (enums)</li>
+                <li><code>DspBaseConstants</code>, <code>TelemetryKeys</code> (constants)</li>
+                <li><code>ServiceResult[T]</code>, <code>NodeTelemetry</code> (value types)</li>
+                <li><code>AudioNode</code> (abstract node), <code>IReferenceAwareNode</code> (capability)</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>What Does Not Move (yet)</h3>
+              <ul class="airy-list">
+                <li><code>AudioGraphService</code>, <code>AudioPipeline*</code>, audition, crossfade: stay in <code>src/dsp/</code> until S4 renames it <code>dsp_graph</code>.</li>
+                <li><code>PassthroughAudioNode</code>: moves in S3.3 with the registry.</li>
+                <li>No compatibility shim: like S2, old import paths are rewritten, not re-exported.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S3-CORE-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">dsp_core Class Graph</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Contracts Only, Zero DSP Math, Zero Dependencies</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "k_status", "name": "StatusCode · NodeConfigMode · NodeImplementationStatus", "stereotype": "enum", "module": "src/dsp_core/status_code.py, node_config_mode.py, node_implementation_status.py",
+                "srp": "Cross-library enums. Numeric/string values are part of the future C ABI.",
+                "rustEquivalent": "#[repr(i32)] enum StatusCode · enum ConfigMode · enum ImplStatus",
+                "x": 20, "y": 20,
+                "attributes": ["OK, ERROR, WARNING, INVALID_PARAMETER, BYPASSED", "BASIC = 'basic', ADVANCED = 'adv'", "IMPLEMENTED, PASSTHROUGH_STUB"],
+                "methods": []
+              },
+              {
+                "id": "k_const", "name": "DspBaseConstants · TelemetryKeys", "stereotype": "constants", "module": "src/dsp_core/dsp_base_constants.py, telemetry_keys.py",
+                "srp": "Sample-rate bounds, default block size, silence floor; telemetry JSON keys.",
+                "rustEquivalent": "pub mod constants",
+                "x": 20, "y": 280,
+                "attributes": ["DEFAULT_SAMPLE_RATE = 48000", "MIN/MAX_SAMPLE_RATE = 8000/192000", "SILENCE_DBFS = -120.0"],
+                "methods": []
+              },
+              {
+                "id": "k_res", "name": "ServiceResult[T]", "stereotype": "dto", "module": "src/dsp_core/service_result.py",
+                "srp": "Typed success/error carrier replacing exceptions at every service boundary.",
+                "rustEquivalent": "Result<T, ServiceError { code, message }>",
+                "x": 380, "y": 20,
+                "attributes": ["_success: bool", "_code: StatusCode", "_message: str", "_data: T | None"],
+                "methods": ["+ ok(data: T, message: str) -> ServiceResult[T]", "+ err(message: str, code: StatusCode, data: T | None) -> ServiceResult[T]", "+ is_ok() -> bool", "+ get_data() -> T | None"]
+              },
+              {
+                "id": "k_tel", "name": "NodeTelemetry", "stereotype": "dto", "module": "src/dsp_core/node_telemetry.py",
+                "srp": "Per-node timing, peak/RMS, bypass flag and custom metrics, serialized to JSON.",
+                "rustEquivalent": "#[repr(C)] struct NodeTelemetry",
+                "x": 380, "y": 280,
+                "attributes": ["_execution_time_ns: int", "_custom_metrics: dict[str, float | str | bool]"],
+                "methods": ["+ update_timing(ns: int) -> bool", "+ set_custom_metric(key: str, value: object) -> bool", "+ to_dict() -> dict[str, object]"]
+              },
+              {
+                "id": "k_node", "name": "AudioNode (abstract)", "stereotype": "abstract", "module": "src/dsp_core/audio_node.py",
+                "srp": "Lifecycle, parameters, enable/bypass, telemetry, audition clone. Subclasses implement only _process_core.",
+                "rustEquivalent": "trait AudioNode",
+                "x": 740, "y": 20,
+                "attributes": ["_node_id: str", "_sample_rate: int", "_parameters: dict", "_telemetry: NodeTelemetry"],
+                "methods": ["+ process(buf: ndarray) -> ndarray", "# _process_core(buf: ndarray) -> ndarray", "+ set_parameter(name: str, value: object) -> ServiceResult[bool]", "+ create_audition_clone() -> AudioNode", "+ sync_from(src: AudioNode) -> bool"]
+              },
+              {
+                "id": "k_ref", "name": "IReferenceAwareNode (capability)", "stereotype": "abstract", "module": "src/dsp_core/reference_aware.py",
+                "srp": "Nodes consuming a far-end reference block (AEC). Already used by the pipeline via isinstance on the interface.",
+                "rustEquivalent": "trait ReferenceAware",
+                "x": 740, "y": 280,
+                "attributes": [],
+                "methods": ["+ set_reference_buffer(ref: ndarray, has_signal: bool) -> bool", "+ has_reference_signal() -> bool"]
+              }
+            ],
+            "edges": [
+              { "from": "k_res", "to": "k_status", "type": "flows", "label": "carries StatusCode" },
+              { "from": "k_node", "to": "k_tel", "type": "composes", "label": "owns" },
+              { "from": "k_node", "to": "k_res", "type": "flows", "label": "returns" },
+              { "from": "k_node", "to": "k_status", "type": "flows", "label": "status / mode" },
+              { "from": "k_tel", "to": "k_const", "type": "flows", "label": "keys / floor" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S3-CORE-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Mechanical Move</span></div><h1 class="view-title">Same Recipe as S2a, Same Safety Net</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">S3.1 steps</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">1. git mv src/dsp/base.py -&gt; split into src/dsp_core/&lt;one class per file&gt;.py ; __init__.py re-exports the 9 names
+2. rewrite every "from src.dsp.base import" -&gt; "from src.dsp_core import"   (45 lines, 32 src + 13 test files)
+3. move tests/test_dsp/test_base.py -&gt; tests/test_dsp_core/test_base.py
+4. ruff F821/F401 clean ; full suite + golden vectors unchanged
+5. add DependencyTest rule: src/dsp_core imports NO other src.* package (see S3.4)
+# Gate: nothing else starts until step 4 is green.</pre>
+          </div>
+          <div class="callout info">Import cycle check: today <code>dsp_math</code> imports <code>src.dsp.base</code> and <code>src/dsp/__init__.py</code> imports <code>base</code>. After the move, <code>dsp_math &rarr; dsp_core</code> is the only edge between them and <code>src/dsp/__init__.py</code> no longer re-exports contracts (callers import from <code>dsp_core</code>).</div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S3-CORE-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">File Map</span></div><h1 class="view-title">Where Each Class Lands</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Class</th><th>New file (<code>src/dsp_core/</code>)</th><th>Importers today</th></tr></thead>
+            <tbody>
+              <tr><td><code>StatusCode</code></td><td><code>status_code.py</code></td><td>nearly all</td></tr>
+              <tr><td><code>NodeConfigMode</code></td><td><code>node_config_mode.py</code></td><td>schema, state_store, nodes</td></tr>
+              <tr><td><code>NodeImplementationStatus</code></td><td><code>node_implementation_status.py</code></td><td>main, environment, nodes</td></tr>
+              <tr><td><code>DspBaseConstants</code></td><td><code>dsp_base_constants.py</code></td><td>dsp_math, nodes, audio, cli</td></tr>
+              <tr><td><code>TelemetryKeys</code></td><td><code>telemetry_keys.py</code></td><td>nodes, telemetry, tests</td></tr>
+              <tr><td><code>ServiceResult</code></td><td><code>service_result.py</code></td><td>nearly all</td></tr>
+              <tr><td><code>NodeTelemetry</code></td><td><code>node_telemetry.py</code></td><td>audio_node, tests</td></tr>
+              <tr><td><code>AudioNode</code></td><td><code>audio_node.py</code></td><td>graph, pipeline, nodes, cli</td></tr>
+              <tr><td><code>IReferenceAwareNode</code></td><td><code>reference_aware.py</code></td><td>pipeline, aec</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S3-CORE-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decision</span></div><h1 class="view-title">D15 · No Compatibility Shim</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Recommendation: rewrite, do not re-export</h3>
+            <ul class="airy-list">
+              <li>A <code>src/dsp/base.py</code> shim would keep the old dependency direction alive and hide missed edges from the architecture test.</li>
+              <li>S2 used the same approach (45-file rewrite, tests stayed green) with no regressions.</li>
+              <li>Rust: contracts become <code>resonant-dsp-core</code>; nothing re-exports across crates.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Risk</h3>
+            <ul class="airy-list">
+              <li>Large diff (80+ lines) in many files. Mitigation: one commit containing only the move + import rewrite, reviewable as pure renames.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S3-CORE-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Verification</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td>Existing 195 tests + golden vectors</td><td>Regression</td><td>All pass unchanged</td></tr>
+              <tr><td><code>tests/test_dsp_core/test_base.py</code> (moved)</td><td>Unit</td><td>Same assertions against new import path</td></tr>
+              <tr><td><code>StatusCodeAbiTest</code></td><td>Unit</td><td>Enum string values pinned (they become ABI constants in S5)</td></tr>
+              <tr><td><code>CoreIsolationTest</code></td><td>Static</td><td><code>src/dsp_core</code> imports nothing from other <code>src.*</code> packages</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: S3.2 — CAPABILITY INTERFACES                             -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s3-capabilities" data-code="S3.2" data-label="Capability Interfaces" data-icon="plug" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S3-CAP-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Stage S3.2 · ISP / DIP</span><span class="status-pill done">Implemented</span></div>
+          <h1 class="view-title">Controllers Stop Knowing Concrete Nodes</h1>
+          <p class="view-lead">Four <code>isinstance</code> checks on <code>EchoCancellationNode</code> / <code>NoiseGateNode</code> in the API and state store become two small capability interfaces. A duplicated loopback decision is collapsed into one service.</p>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Today</th><th>Where</th><th>Becomes</th></tr></thead>
+              <tbody>
+                <tr><td><code>isinstance(aec_node, EchoCancellationNode)</code> then <code>is_loopback_required()</code>, with a fallback branch for stubs</td><td><code>controllers.py:615</code> and <code>state_store.py:712</code> (same logic written twice)</td><td><code>ILoopbackConsumer</code> + one <code>LoopbackTargetResolver</code></td></tr>
+                <tr><td><code>isinstance(node, NoiseGateNode)</code> then <code>consume_pending_calibration()</code> returning a raw <code>(thresh, closeThresh)</code> tuple</td><td><code>controllers.py:715</code></td><td><code>ICalibratable.consume_calibration_result()</code> returning <code>CalibrationResult</code></td></tr>
+                <tr><td><code>isinstance(node, NoiseGateNode)</code> then <code>start_room_calibration(...)</code></td><td><code>controllers.py:866</code></td><td><code>ICalibratable.start_calibration(duration_ms)</code></td></tr>
+                <tr><td>Controllers import <code>GateParamKeys</code>, <code>AecParamKeys</code>, <code>AecConstants</code>, <code>GateConstants</code> (23 references)</td><td>controllers, state_store</td><td>Node-owned keys stay in nodes; controllers use <code>CalibrationResult.params</code> and <code>ILoopbackConsumer.get_reference_device()</code>; node ids from <code>NodeIds</code> (S3.3)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info"><strong>As-built:</strong> gate methods renamed (<code>start_calibration</code>, <code>consume_calibration_result</code>); <code>test_gate.py</code> updated. 7 tests in <code>tests/test_dsp_core/test_capabilities.py</code>. Controllers and state store still import constants/keys (<code>AecConstants</code>, <code>GateConstants</code>, <code>IoNodeParamKeys</code>) from <code>dsp_nodes</code> but no node classes, enforced by <code>TestNoConcreteNodeImports</code>.</div>
+          <div class="callout info">The reference-block capability <code>IReferenceAwareNode</code> already follows this pattern in <code>pipeline.py</code> and is the template for the new ones.</div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S3-CAP-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Capabilities &amp; Consumers</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Small Interfaces, Concrete Nodes Implement Them</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "c_cal", "name": "ICalibratable (abstract)", "stereotype": "abstract", "module": "src/dsp_core/calibratable.py",
+                "srp": "A node that can measure its environment and propose parameter values (room-noise calibration).",
+                "rustEquivalent": "trait Calibratable",
+                "x": 20, "y": 20,
+                "attributes": [],
+                "methods": ["+ start_calibration(duration_ms: float) -> ServiceResult[bool]", "+ consume_calibration_result() -> CalibrationResult | None"]
+              },
+              {
+                "id": "c_res", "name": "CalibrationResult", "stereotype": "dto", "module": "src/dsp_core/calibration_result.py",
+                "srp": "Node-agnostic calibration outcome: parameter name to proposed value. The node chooses its own keys.",
+                "rustEquivalent": "struct CalibrationResult { params: BTreeMap<String, f64> }",
+                "x": 20, "y": 280,
+                "attributes": ["params: dict[str, float]"],
+                "methods": ["+ get_params() -> dict[str, float]"]
+              },
+              {
+                "id": "c_loop", "name": "ILoopbackConsumer (abstract)", "stereotype": "abstract", "module": "src/dsp_core/loopback_consumer.py",
+                "srp": "A node that needs the system-audio loopback capture open (AEC).",
+                "rustEquivalent": "trait LoopbackConsumer",
+                "x": 380, "y": 20,
+                "attributes": [],
+                "methods": ["+ is_loopback_required() -> bool", "+ get_reference_device() -> str"]
+              },
+              {
+                "id": "c_res_svc", "name": "LoopbackTargetResolver", "stereotype": "service", "module": "src/audio/loopback_target_resolver.py",
+                "srp": "Single place deciding whether loopback should run and on which endpoint. Callers compute in_use (they differ: controller also counts audition selection). Replaces two copies.",
+                "rustEquivalent": "struct LoopbackTargetResolver",
+                "x": 380, "y": 280,
+                "attributes": [],
+                "methods": ["+ resolve(node: AudioNode | None, in_use: bool) -> LoopbackTarget"]
+              },
+              {
+                "id": "c_gate", "name": "NoiseGateNode", "stereotype": "service", "module": "src/dsp_nodes/gate/node.py",
+                "srp": "Implements ICalibratable; builds CalibrationResult from (thresh, closeThresh) using its own GateParamKeys.",
+                "rustEquivalent": "impl Calibratable for NoiseGateNode",
+                "x": 740, "y": 20,
+                "attributes": [],
+                "methods": ["+ start_calibration(duration_ms: float) -> ServiceResult[bool]", "+ consume_calibration_result() -> CalibrationResult | None"]
+              },
+              {
+                "id": "c_aec", "name": "EchoCancellationNode", "stereotype": "service", "module": "src/dsp_nodes/aec/node.py",
+                "srp": "Implements ILoopbackConsumer and IReferenceAwareNode.",
+                "rustEquivalent": "impl LoopbackConsumer + ReferenceAware for EchoCancellationNode",
+                "x": 740, "y": 280,
+                "attributes": [],
+                "methods": ["+ is_loopback_required() -> bool", "+ get_reference_device() -> str"]
+              },
+              {
+                "id": "c_ctl", "name": "NodeController · GateController · StateStore", "stereotype": "controller", "module": "src/api/controllers.py, src/config/state_store.py",
+                "srp": "Consumers. Depend on the capability interfaces and the resolver only.",
+                "rustEquivalent": "HTTP handlers",
+                "x": 1060, "y": 150,
+                "attributes": [],
+                "methods": []
+              }
+            ],
+            "edges": [
+              { "from": "c_gate", "to": "c_cal", "type": "implements", "label": "implements" },
+              { "from": "c_aec", "to": "c_loop", "type": "implements", "label": "implements" },
+              { "from": "c_cal", "to": "c_res", "type": "flows", "label": "returns" },
+              { "from": "c_res_svc", "to": "c_loop", "type": "flows", "label": "isinstance on interface" },
+              { "from": "c_ctl", "to": "c_cal", "type": "flows", "label": "uses" },
+              { "from": "c_ctl", "to": "c_res_svc", "type": "flows", "label": "uses" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S3-CAP-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Resolver Logic</span></div><h1 class="view-title">One Decision Table for Loopback</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">LoopbackTargetResolver.resolve(...) &rarr; LoopbackTarget(device, should_run)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># as-built: LoopbackTargetResolver.resolve(node, in_use)
+if node is None or node is not ILoopbackConsumer:  return LoopbackTarget(DEFAULT_ENDPOINT, False)
+return LoopbackTarget(node.get_reference_device(), in_use and node.is_loopback_required())
+# in_use is computed by each caller (controller: in plan OR in audition selection; state store: active nodes AND in plan).
+# Behaviour note: while loopback is off, the endpoint now stays the node's own device in both callers (the state store
+# previously reset it to the default endpoint). Tests unchanged and green.
+# The two current call sites differ only in how in_use is computed: that stays at the call site.
+# The stub fallback branch (params.cancelSpeakerLoop on a non-AEC node) is dead code today: AEC is implemented. It is removed.</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S3-CAP-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">DTOs &amp; Renames</span></div><h1 class="view-title">Interfaces, Result Types, and Method Renames</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Item</th><th>Definition</th><th>Replaces</th></tr></thead>
+            <tbody>
+              <tr><td><code>CalibrationResult</code></td><td><code>params: dict[str, float]</code></td><td>untyped tuple <code>(thresh, close_thresh)</code></td></tr>
+              <tr><td><code>LoopbackTarget</code></td><td><code>device: str, should_run: bool</code></td><td>two inline <code>if</code> blocks</td></tr>
+              <tr><td>Gate method rename</td><td><code>start_room_calibration</code> &rarr; <code>start_calibration</code>; <code>consume_pending_calibration</code> &rarr; <code>consume_calibration_result</code></td><td>tests <code>test_gate.py</code>, <code>test_m11_gate_api.py</code> updated mechanically</td></tr>
+              <tr><td><code>get_reference_device()</code></td><td>reads <code>refDevice</code> param with the AEC default</td><td><code>params.get(AecParamKeys.REF_DEVICE, ...)</code> in two controllers</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S3-CAP-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions</span></div><h1 class="view-title">D11 · Rename vs Alias, D16 · Route Shape</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>D11 · Rename gate methods (recommended)</h3>
+            <ul class="airy-list">
+              <li>Rename to the generic interface names and update the two test files. Aliases would leave two names for one thing.</li>
+              <li>The REST payload and route stay unchanged, so the browser mockup is unaffected.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>D16 · Keep the gate route (recommended)</h3>
+            <ul class="airy-list">
+              <li>Keep <code>/api/nodes/gate/calibrate</code>. The handler resolves the node by id and requires <code>ICalibratable</code>, so a future compressor calibration needs a route entry only, not new controller logic.</li>
+              <li>Generalizing to <code>/api/nodes/{id}/calibrate</code> is possible later; not needed now.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S3-CAP-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Verification</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td><code>CapabilityContractTest</code></td><td>Unit</td><td>Gate satisfies <code>ICalibratable</code>; AEC satisfies <code>ILoopbackConsumer</code> + <code>IReferenceAwareNode</code>; every method returns non-None</td></tr>
+              <tr><td><code>LoopbackTargetResolverTest</code></td><td>Unit</td><td>Table: AEC disabled, not in plan, selected only, cancelSpeakerLoop false, custom device, graph without AEC</td></tr>
+              <tr><td>Existing gate and AEC API tests</td><td>Integration</td><td>Unchanged payloads; calibrate persists <code>thresh</code>/<code>closeThresh</code> through the state store</td></tr>
+              <tr><td><code>NoConcreteNodeImportTest</code></td><td>Static</td><td><code>src/api</code> and <code>src/config</code> import no class from <code>src.dsp_nodes</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: S3.3 — NODE REGISTRY & CATALOG                           -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s3-registry" data-code="S3.3" data-label="Node Registry" data-icon="server" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S3-REG-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Stage S3.3 · Open/Closed</span><span class="status-pill done">Implemented</span></div>
+          <h1 class="view-title">Adding a Node Means One Catalog Entry</h1>
+          <p class="view-lead">The <code>main.py</code> <code>if node_id == ...</code> chain, the <code>IMPLEMENTATION_MATRIX</code>, the default node list and the string ids scattered across modules become one data-driven registry.</p>
+        </header>
+        <div class="airy-stack">
+          <div class="callout info"><strong>As-built:</strong> <code>main.py</code> <code>DefaultPipelineCatalog</code> keeps its public <code>build_graph</code>/<code>build_default_graph</code> (used by 7 test files) but now builds from <code>NodeRegistry</code> + <code>DefaultNodeCatalog</code>; the if-chain, <code>DEFAULT_NODES</code>, <code>OPTIONAL_NODES</code> and <code>IMPLEMENTATION_MATRIX</code> are gone. <code>PassthroughAudioNode</code> moved to <code>src/dsp_nodes/passthrough/</code> with its gain/cap constants in a new <code>PassthroughConstants</code> (removed from <code>AuditionConstants</code>). <code>AecConstants.NODE_ID</code>/<code>GateConstants.NODE_ID</code> deleted; <code>GraphConstants.INPUT_NODE_ID</code>/<code>OUTPUT_NODE_ID</code> and <code>SettingsSchemaConstants.GATE_NODE_ID</code> now reference <code>NodeIds</code>. Also added: <code>NodeRegistry.has()</code>, <code>CatalogEntry</code>. 9 tests in <code>test_registry.py</code>.</div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-crimson">
+              <h3>Today</h3>
+              <ul class="airy-list">
+                <li><code>main.py:92-133</code>: <code>DEFAULT_NODES</code>, <code>OPTIONAL_NODES</code>, <code>IMPLEMENTATION_MATRIX</code>, and a 4-branch <code>create_node_for_id</code>. Adding HPF edits three structures.</li>
+                <li>Node id strings repeated: <code>"aec"</code>, <code>"gate"</code> in <code>AecConstants.NODE_ID</code>, <code>GateConstants.NODE_ID</code>, <code>main.py</code>, <code>schema.py</code> defaults and the mockup.</li>
+                <li><code>PassthroughAudioNode</code> (a node stub) sits inside <code>pipeline.py</code>, in the graph library.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>After</h3>
+              <ul class="airy-list">
+                <li><code>NodeIds</code>: one constants class in <code>dsp_core</code>.</li>
+                <li><code>NodeMeta</code>: id, display name, implementation status, default-chain position, optional flag, <code>param_keys</code> class.</li>
+                <li><code>NodeRegistry</code>: <code>register</code>, <code>create</code>, <code>get_meta</code>, <code>list_meta</code>.</li>
+                <li><code>DefaultNodeCatalog.register_all(registry)</code> in <code>dsp_nodes</code>: the only list of nodes in the codebase.</li>
+                <li><code>PassthroughAudioNode</code> moves to <code>dsp_nodes/passthrough/</code>, registered for every stub id.</li>
+                <li><code>param_keys</code> in meta also lets the CLI offer <code>--list-params</code> and validate keys without per-node wiring.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S3-REG-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Registry Class Graph</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Registry in Core, Catalog in Nodes, Composition in Host</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "r_ids", "name": "NodeIds", "stereotype": "constants", "module": "src/dsp_core/node_ids.py",
+                "srp": "Only definition of node id strings. Replaces AecConstants.NODE_ID, GateConstants.NODE_ID and literals.",
+                "rustEquivalent": "pub mod node_ids { pub const AEC: &str }",
+                "x": 20, "y": 20,
+                "attributes": ["INPUT = 'input'", "AEC = 'aec'", "GATE = 'gate'", "OUTPUT = 'output'", "(+ denoise, hpf, comp, eq, limiter, anc_input, anc_filter)"],
+                "methods": []
+              },
+              {
+                "id": "r_meta", "name": "NodeMeta", "stereotype": "dto", "module": "src/dsp_core/node_meta.py",
+                "srp": "Static facts about a node kind.",
+                "rustEquivalent": "struct NodeMeta",
+                "x": 20, "y": 280,
+                "attributes": ["node_id: str", "display_name: str", "implementation_status: NodeImplementationStatus", "default_order: int | None", "optional: bool", "param_keys: type | None"],
+                "methods": []
+              },
+              {
+                "id": "r_fac", "name": "INodeFactory (abstract)", "stereotype": "abstract", "module": "src/dsp_core/node_factory.py",
+                "srp": "Builds one node instance from its metadata.",
+                "rustEquivalent": "trait NodeFactory",
+                "x": 380, "y": 20,
+                "attributes": [],
+                "methods": ["+ create(meta: NodeMeta, sample_rate: int) -> AudioNode"]
+              },
+              {
+                "id": "r_reg", "name": "NodeRegistry", "stereotype": "service", "module": "src/dsp_core/node_registry.py",
+                "srp": "Maps node id to (NodeMeta, INodeFactory). No knowledge of concrete nodes.",
+                "rustEquivalent": "struct NodeRegistry { HashMap<String, (NodeMeta, Box<dyn NodeFactory>)> }",
+                "x": 380, "y": 280,
+                "attributes": ["_entries: dict[str, tuple[NodeMeta, INodeFactory]]"],
+                "methods": ["+ register(meta: NodeMeta, factory: INodeFactory) -> ServiceResult[bool]", "+ create(node_id: str, sample_rate: int) -> ServiceResult[AudioNode]", "+ get_meta(node_id: str) -> ServiceResult[NodeMeta]", "+ list_meta() -> tuple[NodeMeta, ...]"]
+              },
+              {
+                "id": "r_cls", "name": "ClassNodeFactory", "stereotype": "service", "module": "src/dsp_nodes/class_node_factory.py",
+                "srp": "Generic factory wrapping a node class; passes id, display name, status and sample rate.",
+                "rustEquivalent": "struct ClassNodeFactory<T>",
+                "x": 740, "y": 20,
+                "attributes": ["_node_class: type[AudioNode]"],
+                "methods": ["+ create(meta: NodeMeta, sample_rate: int) -> AudioNode"]
+              },
+              {
+                "id": "r_cat", "name": "DefaultNodeCatalog", "stereotype": "service", "module": "src/dsp_nodes/default_node_catalog.py",
+                "srp": "The single list of nodes: 4 implemented classes plus 7 passthrough stubs. Data-driven.",
+                "rustEquivalent": "fn register_all(&mut NodeRegistry)",
+                "x": 740, "y": 280,
+                "attributes": ["ENTRIES: tuple[CatalogEntry, ...]"],
+                "methods": ["+ register_all(registry: NodeRegistry) -> ServiceResult[int]"]
+              },
+              {
+                "id": "r_pass", "name": "PassthroughAudioNode", "stereotype": "service", "module": "src/dsp_nodes/passthrough/node.py",
+                "srp": "Stub node with gain/cap passthrough (moved out of pipeline.py).",
+                "rustEquivalent": "struct PassthroughNode",
+                "x": 1060, "y": 20,
+                "attributes": [],
+                "methods": ["# _process_core(buf: ndarray) -> ndarray"]
+              },
+              {
+                "id": "r_host", "name": "PipelineGraphBuilder (main.py)", "stereotype": "controller", "module": "main.py",
+                "srp": "Composition root: builds the registry, then builds the graph from list_meta() and the environment policy. No node classes referenced.",
+                "rustEquivalent": "fn build_graph(registry, policy)",
+                "x": 1060, "y": 280,
+                "attributes": [],
+                "methods": ["+ build_graph(registry: NodeRegistry, env_mode: RuntimeEnvironmentMode, env_policy: RuntimeEnvironmentPolicy | None) -> AudioGraphService"]
+              }
+            ],
+            "edges": [
+              { "from": "r_reg", "to": "r_meta", "type": "composes", "label": "stores" },
+              { "from": "r_reg", "to": "r_fac", "type": "composes", "label": "stores" },
+              { "from": "r_cls", "to": "r_fac", "type": "implements", "label": "implements" },
+              { "from": "r_cat", "to": "r_reg", "type": "flows", "label": "registers into" },
+              { "from": "r_cat", "to": "r_cls", "type": "flows", "label": "creates" },
+              { "from": "r_cat", "to": "r_ids", "type": "flows", "label": "ids" },
+              { "from": "r_cls", "to": "r_pass", "type": "flows", "label": "wraps (stubs)" },
+              { "from": "r_host", "to": "r_cat", "type": "flows", "label": "calls register_all" },
+              { "from": "r_host", "to": "r_reg", "type": "flows", "label": "list_meta / create" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S3-REG-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Graph Build Flow</span></div><h1 class="view-title">build_graph From Registry Metadata</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">PipelineGraphBuilder.build_graph (same behaviour as today)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">registry = NodeRegistry() ; DefaultNodeCatalog.register_all(registry)
+policy.clear_catalog_tracking()
+default_order = sorted([m for m in registry.list_meta() if m.default_order is not None], key=default_order)
+for meta in registry.list_meta():                       # defaults first, then optional, as today
+    policy.register_catalog_node(meta.node_id, meta.display_name, meta.implementation_status)
+    if env_mode == IMPLEMENTED_ONLY and meta.implementation_status != IMPLEMENTED: continue
+    graph.register_node(registry.create(meta.node_id, sample_rate).get_data())
+edges = policy.build_default_edges(...) if IMPLEMENTED_ONLY else linear edges over default_order
+graph.replace_edges(edges)
+# Implementation status stays readable on the node (environment policy and graph JSON call node.is_implemented());
+# the registry only decides what value the factory passes in.</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S3-REG-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Catalog Entries</span></div><h1 class="view-title">The One Node List</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Id</th><th>Display name</th><th>Class</th><th>Status</th><th>Default order</th><th><code>param_keys</code></th></tr></thead>
+            <tbody>
+              <tr><td><code>input</code></td><td>Mic Input</td><td><code>MicInputNode</code></td><td>IMPLEMENTED</td><td>0</td><td><code>IoNodeParamKeys</code></td></tr>
+              <tr><td><code>aec</code></td><td>Echo Cancellation</td><td><code>EchoCancellationNode</code></td><td>IMPLEMENTED</td><td>1</td><td><code>AecParamKeys</code></td></tr>
+              <tr><td><code>gate</code></td><td>Noise Gate</td><td><code>NoiseGateNode</code></td><td>IMPLEMENTED</td><td>2</td><td><code>GateParamKeys</code></td></tr>
+              <tr><td><code>denoise</code>, <code>hpf</code>, <code>comp</code>, <code>eq</code>, <code>limiter</code></td><td>AI Denoise, High-Pass Filter, Compressor, Graphic EQ, Peak Limiter</td><td><code>PassthroughAudioNode</code></td><td>PASSTHROUGH_STUB</td><td>3 &ndash; 7</td><td>none</td></tr>
+              <tr><td><code>output</code></td><td>Virtual Output</td><td><code>VirtualOutputNode</code></td><td>IMPLEMENTED</td><td>8</td><td><code>IoNodeParamKeys</code></td></tr>
+              <tr><td><code>anc_input</code>, <code>anc_filter</code></td><td>ANC Mic Input, ANC Filter</td><td><code>PassthroughAudioNode</code></td><td>PASSTHROUGH_STUB</td><td>optional (no order)</td><td>none</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S3-REG-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions</span></div><h1 class="view-title">Where the Catalog Lives, Where Status Lives</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>D12 · Catalog in <code>dsp_nodes</code> (recommended)</h3>
+            <ul class="airy-list">
+              <li><code>dsp_core</code> must not know concrete nodes, so the list cannot live there. Putting it in <code>dsp_nodes</code> keeps it next to the classes; the host only calls <code>register_all</code>.</li>
+              <li>Alternative: catalog in <code>main.py</code>. Rejected: the CLI and future Rust host would each need their own copy.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>D10 · Status stays on <code>AudioNode</code></h3>
+            <ul class="airy-list">
+              <li>The earlier plan moved implementation status off the node into registry metadata. As-built analysis shows <code>environment.py</code>, <code>graph.py</code> and the controllers read it from node instances (<code>node.is_implemented()</code>) and audition clones copy it.</li>
+              <li><strong>Recommendation:</strong> keep it on the node; the registry is the single source of the value passed at creation. Revisit when graph and environment move.</li>
+              <li><strong>D13:</strong> <code>NodeIds</code> in <code>dsp_core</code>; <code>AecConstants.NODE_ID</code>/<code>GateConstants.NODE_ID</code> are deleted, not aliased.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S3-REG-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Verification</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td><code>NodeRegistryTest</code></td><td>Unit</td><td>Register, duplicate id rejected, unknown id returns error, metadata round-trip, <code>list_meta</code> ordering</td></tr>
+              <tr><td><code>DefaultNodeCatalogTest</code></td><td>Unit</td><td>11 entries; statuses equal the old <code>IMPLEMENTATION_MATRIX</code>; default order equals old <code>DEFAULT_NODES</code></td></tr>
+              <tr><td><code>LiskovSubstitutionTest</code></td><td>Unit</td><td>Every registered node runs one generic battery: create, set sample rate, process silence and clipping, reset, clone, <code>sync_from</code>, telemetry; non-None returns; no NaN/Inf</td></tr>
+              <tr><td>Graph topology snapshot</td><td>Regression</td><td><code>build_graph</code> in both environment modes yields the same node ids, edges and JSON as before the change</td></tr>
+              <tr><td>Existing API / pipeline / graph tests</td><td>Integration</td><td>Unchanged and green</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: S3.4 — GRAPH DECOUPLING & ARCHITECTURE TEST              -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s3-guard" data-code="S3.4" data-label="Graph Decoupling & Guard" data-icon="shield" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S3-GUARD-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Stage S3.4 · enforce the dependency rule</span><span class="status-pill done">Implemented</span></div>
+          <h1 class="view-title">Make the Library Boundaries Testable</h1>
+          <p class="view-lead">Remove the last UI-shaped code from the graph and add the architecture test that fails the build on any forbidden import.</p>
+        </header>
+        <div class="airy-stack">
+          <div class="callout info"><strong>As-built:</strong> <code>GraphEdgeParser</code>/<code>NodeIdNormalizer</code> in <code>src/api/graph_edge_parser.py</code>; mockup-only keys moved from <code>GraphJsonKeys</code> into <code>GraphEdgeParserConstants</code>. Call sites switched in <code>controllers.py</code>, <code>schema.py</code>, <code>state_store.py</code> (missed in the plan's list) and <code>test_graph.py</code>. Architecture test (<code>tests/architecture/</code>, 4 tests) passed on the final tree with no pre-existing violations; it scans 37 cross-library import edges across the five libraries. 4 parser tests in <code>test_graph_edge_parser.py</code>.</div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Graph Decoupling</h3>
+              <ul class="airy-list">
+                <li><code>GraphEdge.normalize_node_id</code> and <code>from_dict</code> parse mockup DOM ids (<code>node-anc-input</code> &rarr; <code>anc_input</code>) and mockup keys (<code>from_node</code>, <code>to_pin</code>). That is UI translation inside the graph library.</li>
+                <li>Move parsing to <code>src/api/graph_edge_parser.py</code> (<code>GraphEdgeParser.parse</code>, <code>NodeIdNormalizer</code>). <code>GraphEdge</code> keeps typed construction and <code>to_dict</code>.</li>
+                <li>Call sites switched: <code>GraphEdge.from_dict</code> at <code>controllers.py:567</code> and <code>schema.py:1021,1452</code>; <code>GraphEdge.normalize_node_id</code> at <code>controllers.py:650,707,745</code> and <code>schema.py:907,972,1063,1281</code>. Note <code>schema.py</code> (config) is a host consumer, so the parser module is imported by both <code>api</code> and <code>config</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Architecture Test (v1)</h3>
+              <ul class="airy-list">
+                <li>AST import scan of <code>src/dsp_core</code>, <code>src/dsp_math</code>, <code>src/dsp_nodes</code>, <code>src/dsp_cli</code>, <code>src/dsp</code> (graph/pipeline, future <code>dsp_graph</code>).</li>
+                <li>Rule table below; any other edge fails with a readable list.</li>
+                <li>Imports inside an <code>if __name__ == "__main__":</code> block are exempt (the CLI entry points).</li>
+                <li><code>io_common</code> may be imported only by <code>mic_input</code> and <code>virtual_output</code>; no other node-to-node edge.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S3-GUARD-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Guard Classes</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Dependency Rule as Data</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "g_rules", "name": "DependencyRules", "stereotype": "constants", "module": "tests/architecture/dependency_rules.py",
+                "srp": "Allowed-import table per library, plus the sibling rule for node packages.",
+                "rustEquivalent": "Cargo.toml [dependencies] per crate",
+                "x": 20, "y": 20,
+                "attributes": ["ALLOWED: dict[str, frozenset[str]]", "SHARED_NODE_PACKAGES: dict[str, tuple[str, ...]]", "LIBRARY_DIRS: dict[str, str]"],
+                "methods": []
+              },
+              {
+                "id": "g_scan", "name": "ImportGraphScanner", "stereotype": "service", "module": "tests/architecture/import_graph_scanner.py",
+                "srp": "Parses a source tree with ast and returns (importer, imported) package edges, skipping __main__-guarded imports.",
+                "rustEquivalent": "cargo-deny / cargo-modules in CI",
+                "x": 380, "y": 20,
+                "attributes": [],
+                "methods": ["+ scan(repo: Path, importer: str, rel_dir: str) -> list[ImportEdge]", "+ library_of(module: str) -> str", "# _is_main_guard(node: ast.AST) -> bool"]
+              },
+              {
+                "id": "g_test", "name": "TestArchitectureDependencies", "stereotype": "service", "module": "tests/architecture/test_dependencies.py",
+                "srp": "Fails with the full offender list when an edge is not in DependencyRules.",
+                "rustEquivalent": "CI check",
+                "x": 740, "y": 20,
+                "attributes": [],
+                "methods": ["+ test_all_edges_allowed() -> None", "+ test_no_node_to_node_imports() -> None", "+ test_core_has_no_dependencies() -> None", "+ test_scanner_reports_offenders_and_skips_main_guard(tmp_path: Path) -> None"]
+              },
+              {
+                "id": "g_edge", "name": "GraphEdgeParser · NodeIdNormalizer", "stereotype": "service", "module": "src/api/graph_edge_parser.py",
+                "srp": "Translate mockup/REST edge payloads and DOM ids into typed GraphEdge objects.",
+                "rustEquivalent": "serde Deserialize adapter",
+                "x": 380, "y": 280,
+                "attributes": [],
+                "methods": ["+ parse(data: dict[str, object]) -> ServiceResult[GraphEdge]", "+ normalize(raw_id: str) -> str"]
+              },
+              {
+                "id": "g_ge", "name": "GraphEdge", "stereotype": "dto", "module": "src/dsp/graph.py",
+                "srp": "Typed edge (source, target, port). No parsing of UI payloads.",
+                "rustEquivalent": "struct GraphEdge",
+                "x": 740, "y": 280,
+                "attributes": ["_source_id: str", "_target_id: str", "_target_port: InputPortRole"],
+                "methods": ["+ to_dict() -> dict[str, str]"]
+              }
+            ],
+            "edges": [
+              { "from": "g_test", "to": "g_scan", "type": "flows", "label": "uses" },
+              { "from": "g_test", "to": "g_rules", "type": "flows", "label": "reads" },
+              { "from": "g_edge", "to": "g_ge", "type": "flows", "label": "builds" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S3-GUARD-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Scanner Logic</span></div><h1 class="view-title">How an Edge Is Found and Judged</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">test_all_edges_allowed</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">for file in tree(src/&lt;library&gt;):
+    for stmt in ast.walk(parse(file)):
+        if stmt is Import/ImportFrom and not inside "if __name__ == '__main__'":
+            target = top two segments of module, e.g. "src.dsp_math"
+            if target is another library: edges.add((library_of(file), target))
+offenders = [e for e in edges if e.imported not in ALLOWED[e.importer]]
+assert offenders == []   # message lists "src/dsp_nodes/gate/node.py imports src.config"</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S3-GUARD-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Rule Table</span></div><h1 class="view-title">Allowed Imports Per Library (v1)</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Library (package)</th><th>May import</th><th>Known violations to fix first</th></tr></thead>
+            <tbody>
+              <tr><td><code>src.dsp_core</code></td><td>nothing in <code>src.*</code></td><td>none expected</td></tr>
+              <tr><td><code>src.dsp_math</code></td><td><code>dsp_core</code></td><td>none after S3.1</td></tr>
+              <tr><td><code>src.dsp_nodes</code></td><td><code>dsp_core</code>, <code>dsp_math</code></td><td>none expected (to be re-checked in S0 of this stage)</td></tr>
+              <tr><td><code>src.dsp</code> (graph/pipeline)</td><td><code>dsp_core</code>, <code>dsp_math</code></td><td><code>PassthroughAudioNode</code> still in <code>pipeline.py</code> until S3.3</td></tr>
+              <tr><td><code>src.dsp_cli</code></td><td><code>dsp_core</code>, <code>dsp_math</code>, <code>dsp_nodes</code></td><td>none</td></tr>
+              <tr><td>host: <code>src.api</code>, <code>src.audio</code>, <code>src.config</code>, <code>src.visualizer</code>, <code>main</code></td><td>anything except concrete node classes</td><td>controllers and state_store import <code>EchoCancellationNode</code>/<code>NoiseGateNode</code> until S3.2</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S3-GUARD-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions</span></div><h1 class="view-title">D14 · Parser Move Now or at S4</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Recommendation: move the parser in S3.4</h3>
+            <ul class="airy-list">
+              <li>Small, contained change; makes the graph library UI-free before the S4 package rename, so S4 stays a pure move.</li>
+              <li>The architecture test would otherwise need a temporary exception for graph.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Ordering</h3>
+            <ul class="airy-list">
+              <li>Implement in order S3.1 &rarr; S3.2 &rarr; S3.3 &rarr; S3.4. The architecture test is added last so each earlier step ships with a known violation list instead of a red build.</li>
+              <li>Hold: gate/AEC internals are not touched in S3, only their public interface methods and imports.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S3-GUARD-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Verification</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td><code>TestArchitectureDependencies</code></td><td>Static</td><td>All three methods pass on the final tree; a deliberately bad fixture proves the scanner reports offenders</td></tr>
+              <tr><td><code>GraphEdgeParserTest</code></td><td>Unit</td><td>DOM id normalization, mockup keys, ANC pin routing, missing ids return errors; results equal old <code>GraphEdge.from_dict</code></td></tr>
+              <tr><td>Existing graph, pipeline and topology API tests</td><td>Integration</td><td>Unchanged and green</td></tr>
+              <tr><td>Final S3 gate</td><td>Regression</td><td>Golden vectors unchanged; full suite green; plan deck, hub, POC pointer synced</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[S3-CORE-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>

@@ -22,9 +22,9 @@ from src.config.state_store import (
     StateStoreJsonKeys,
 )
 from src.config.storage import LocalJsonSettingsRepository, StorageOrigin
-from src.dsp.base import NodeConfigMode
-from src.dsp.graph import GraphEdge
-from src.dsp.pipeline import AuditionSelection, AudioPipelineService
+from src.dsp_core import NodeConfigMode
+from src.dsp_graph import GraphEdge
+from src.dsp_graph import AuditionSelection, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory

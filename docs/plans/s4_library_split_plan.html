@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — S4 Plan: Output Controls, dsp_graph, Module Splits, Remaining Debts</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="s4_library_split_plan" data-deck-title="S4 Plan: Output Controls, dsp_graph, Splits, Debts">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="./s3_dsp_core_plan.html" title="S3 Plan" style="text-decoration:none;">S3 Plan</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>S4 · Library Split</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">S4-CTRL-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="S4 Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">S4 · Libraries</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: S4.1 — dsp_output_controls                               -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s4-controls" data-code="S4.1" data-label="Output Controls" data-icon="gauge" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S4-CTRL-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Stage S4.1 · crate resonant-dsp-output-controls</span><span class="status-pill done">Implemented</span></div>
+          <h1 class="view-title">One Gain Stage, One Ceiling Cap, Used by Three Nodes</h1>
+          <p class="view-lead">
+            Level staging (smoothed gain, polarity, ceiling, clip counting, headroom) is written three times: in <code>MicInputNode</code>, <code>VirtualOutputNode</code>,
+            and <code>PassthroughAudioNode</code>. S4.1 extracts it into <code>src/dsp_output_controls/</code> with no output change.
+          </p>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Concern</th><th>MicInputNode</th><th>VirtualOutputNode</th><th>PassthroughAudioNode</th></tr></thead>
+              <tbody>
+                <tr><td>Gain (dB range check, alias keys)</td><td>smoothed, <code>trim</code></td><td>smoothed, <code>gain</code></td><td><strong>unsmoothed</strong>, <code>trim</code>/<code>gain</code></td></tr>
+                <tr><td>Polarity</td><td>folded into gain target</td><td>&mdash;</td><td>separate multiply by &minus;1</td></tr>
+                <tr><td>Ceiling cap</td><td>&mdash;</td><td>smoothed cap + safety limit, clip and cap-hit counts</td><td>fixed <code>np.clip</code></td></tr>
+                <tr><td>Headroom</td><td>&mdash;</td><td>peak to headroom dB</td><td>&mdash;</td></tr>
+                <tr><td>Smoothing-ms validation</td><td>copy</td><td>copy</td><td>&mdash;</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info"><strong>As-built (commit cba4c7b):</strong> <code>src/dsp_output_controls/</code> holds <code>ILevelStage</code>, <code>GainStage</code> (+ <code>GainStageConfig</code>: bounds, smoothing, messages), <code>CeilingCap</code>, <code>HeadroomMeter</code>, <code>LevelStageConstants</code>. <code>SafetyLimiter</code> is not built (name reserved for M12). Four golden cases were added before the refactor (mic invert, output capped, passthrough trim/invert, passthrough output cap; 48 cases total) and passed unchanged afterwards. Gain stage exposes <code>has_processed_block()</code> and <code>get_current_linear()</code> because <code>test_io_nodes.py</code> inspected the old private smoother. <code>MIN/MAX_CAP_DB</code>, <code>DEFAULT_CAP_DB</code>, <code>SAFETY_LIMIT</code>, <code>PHASE_*</code> deleted from <code>IoNodeConstants</code> and the passthrough duplicates removed. Passthrough keeps zero-copy when gain is identity and no cap; otherwise it copies into its own scratch before the in-place stages (the input buffer is never mutated). 10 new tests in <code>tests/test_dsp_output_controls/</code>.</div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-emerald">
+              <h3>New Classes</h3>
+              <ul class="airy-list">
+                <li><code>ILevelStage</code>: <code>configure</code>, <code>process_inplace</code>, <code>reset</code>.</li>
+                <li><code>GainStage</code>: smoothed dB gain + polarity; owns range validation and its error message.</li>
+                <li><code>CeilingCap</code>: smoothed ceiling, hard safety limit, clip and cap-hit counters.</li>
+                <li><code>HeadroomMeter</code>: headroom from block peak (uses <code>LevelMeter</code>).</li>
+                <li><code>SafetyLimiter</code>: reserved name for the M12 brickwall limiter; not built here.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Safeguards</h3>
+              <ul class="airy-list">
+                <li><strong>Passthrough has no golden case today.</strong> Step 0 records one from the current code before anything moves.</li>
+                <li>Passthrough keeps its instant gain by configuring <code>GainStage</code> with smoothing 0 ms, so its output stays identical (zipper-free smoothing there would be a behaviour change, not a refactor).</li>
+                <li>Mic input, virtual output, passthrough golden cases and all API tests must stay unchanged.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S4-CTRL-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">dsp_output_controls Class Graph</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Stages Composed by the Three Nodes</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "s_iface", "name": "ILevelStage (abstract)", "stereotype": "abstract", "module": "src/dsp_output_controls/level_stage.py",
+                "srp": "In-place level stage contract with explicit status returns.",
+                "rustEquivalent": "trait LevelStage",
+                "x": 20, "y": 20,
+                "attributes": [],
+                "methods": ["+ configure(sample_rate: int) -> bool", "+ process_inplace(buf: ndarray, n: int) -> bool", "+ reset() -> bool"]
+              },
+              {
+                "id": "s_gain", "name": "GainStage", "stereotype": "service", "module": "src/dsp_output_controls/gain_stage.py",
+                "srp": "Smoothed dB gain and polarity. Validates range; smoothing 0 ms means instant.",
+                "rustEquivalent": "struct GainStage : LevelStage",
+                "x": 20, "y": 300,
+                "attributes": ["_smoother: ParameterSmoother", "_gain_db: float", "_invert: bool", "_has_processed: bool"],
+                "methods": ["+ set_gain_db(value: object) -> ServiceResult[float]", "+ set_invert(flag: bool) -> bool", "+ set_smooth_ms(value: object) -> ServiceResult[float]", "+ restore_defaults() -> bool", "+ is_identity() -> bool", "+ get_gain_db() -> float"]
+              },
+              {
+                "id": "s_cap", "name": "CeilingCap", "stereotype": "service", "module": "src/dsp_output_controls/ceiling_cap.py",
+                "srp": "Smoothed ceiling clamped by the safety limit; counts samples over the limit and over the cap.",
+                "rustEquivalent": "struct CeilingCap : LevelStage",
+                "x": 380, "y": 20,
+                "attributes": ["_cap_smoother: ParameterSmoother", "_cap_db: float", "_clipped_total: int"],
+                "methods": ["+ set_cap_db(value: object) -> ServiceResult[float]", "+ set_smooth_ms(ms: float) -> bool", "+ restore_defaults() -> bool", "+ get_last_clip_hits() -> int", "+ get_last_cap_hits() -> int", "+ get_total_clipped() -> int"]
+              },
+              {
+                "id": "s_head", "name": "HeadroomMeter", "stereotype": "service", "module": "src/dsp_output_controls/headroom_meter.py",
+                "srp": "Headroom in dB from a block's peak.",
+                "rustEquivalent": "struct HeadroomMeter",
+                "x": 380, "y": 300,
+                "attributes": [],
+                "methods": ["+ headroom_db(buf: ndarray, n: int) -> float"]
+              },
+              {
+                "id": "s_mic", "name": "MicInputNode", "stereotype": "service", "module": "src/dsp_nodes/mic_input/node.py",
+                "srp": "Sanitize, DC block, then GainStage (trim + invert).",
+                "rustEquivalent": "struct MicInputNode",
+                "x": 740, "y": 20,
+                "attributes": ["_gain: GainStage", "_dc_filter: DcBlockerFilter"],
+                "methods": ["# _process_core(buf: ndarray) -> ndarray"]
+              },
+              {
+                "id": "s_out", "name": "VirtualOutputNode", "stereotype": "service", "module": "src/dsp_nodes/virtual_output/node.py",
+                "srp": "GainStage, then CeilingCap, then HeadroomMeter; publishes telemetry.",
+                "rustEquivalent": "struct VirtualOutputNode",
+                "x": 740, "y": 190,
+                "attributes": ["_gain: GainStage", "_cap: CeilingCap", "_headroom: HeadroomMeter"],
+                "methods": ["# _process_core(buf: ndarray) -> ndarray"]
+              },
+              {
+                "id": "s_pass", "name": "PassthroughAudioNode", "stereotype": "service", "module": "src/dsp_nodes/passthrough/node.py",
+                "srp": "GainStage (0 ms smoothing) and CeilingCap for the output id only.",
+                "rustEquivalent": "struct PassthroughNode",
+                "x": 740, "y": 360,
+                "attributes": ["_gain: GainStage", "_cap: CeilingCap | None"],
+                "methods": ["# _process_core(buf: ndarray) -> ndarray"]
+              }
+            ],
+            "edges": [
+              { "from": "s_gain", "to": "s_iface", "type": "inherits", "label": "implements" },
+              { "from": "s_cap", "to": "s_iface", "type": "inherits", "label": "implements" },
+              { "from": "s_mic", "to": "s_gain", "type": "composes", "label": "owns" },
+              { "from": "s_out", "to": "s_gain", "type": "composes", "label": "owns" },
+              { "from": "s_out", "to": "s_cap", "type": "composes", "label": "owns" },
+              { "from": "s_out", "to": "s_head", "type": "composes", "label": "owns" },
+              { "from": "s_pass", "to": "s_gain", "type": "composes", "label": "owns" },
+              { "from": "s_pass", "to": "s_cap", "type": "composes", "label": "owns" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S4-CTRL-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Stage Math</span></div><h1 class="view-title">Same Formulas, One Home</h1></header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Gain stage</div>
+              target = sign &middot; 10<sup>gain_dB/20</sup> &nbsp;(sign = &minus;1 when inverted)<br />
+              g<sub>n</sub> = OnePole ramp toward target (snap to target before the first block)<br />
+              y<sub>n</sub> = g<sub>n</sub> &middot; x<sub>n</sub>
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Ceiling cap and headroom</div>
+              cap<sub>n</sub> = min(SAFETY_LIMIT, OnePole ramp toward 10<sup>cap_dB/20</sup>)<br />
+              clip hits = #{ |y| &gt; SAFETY_LIMIT } &nbsp;|&nbsp; cap hits = #{ |y| &gt; cap<sub>n</sub> }<br />
+              y &larr; clip(y, &minus;cap<sub>n</sub>, +cap<sub>n</sub>) &nbsp;|&nbsp; headroom = &minus;20&middot;log<sub>10</sub>(max(peak, &epsilon;))
+            </div>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Per-node refactor recipe (unchanged from S3)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">0. golden case for passthrough recorded from current code (gain, invert, output-cap variants)
+1. build GainStage/CeilingCap/HeadroomMeter + unit tests (no node touched)
+2. VirtualOutputNode -&gt; stages ; golden + api tests green
+3. MicInputNode      -&gt; GainStage ; golden + api tests green
+4. PassthroughAudioNode -&gt; GainStage(0 ms) + CeilingCap ; golden + pipeline tests green
+5. delete duplicated validation constants/messages from IoNodeConstants and PassthroughConstants
+6. commit once per node</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S4-CTRL-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Constants Moving</span></div><h1 class="view-title">Bounds and Messages Defined Once</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Constant</th><th>Today</th><th>New home (<code>LevelStageConstants</code>)</th></tr></thead>
+            <tbody>
+              <tr><td>Gain range &plusmn;24 dB</td><td><code>IoNodeConstants.MIN/MAX_GAIN_DB</code>; passthrough uses &plusmn;48 dB (<code>PassthroughConstants</code>)</td><td>Stage takes <code>min_db</code>/<code>max_db</code> arguments; I/O nodes pass &plusmn;24, passthrough &plusmn;48 (existing ranges preserved)</td></tr>
+              <tr><td>Cap range &minus;36..0 dBFS</td><td><code>IoNodeConstants</code> and <code>PassthroughConstants</code> (duplicate)</td><td><code>MIN_CAP_DB</code>, <code>MAX_CAP_DB</code>, <code>DEFAULT_CAP_DB</code></td></tr>
+              <tr><td><code>SAFETY_LIMIT</code> (1.0)</td><td><code>IoNodeConstants</code></td><td><code>SAFETY_LIMIT</code></td></tr>
+              <tr><td>Smoothing 0..30 ms (I/O nodes)</td><td><code>IoNodeConstants.MIN/MAX_SMOOTH_MS</code> = 0..30; <code>DspPrimitiveConstants</code> allows 0..50</td><td>Stage takes <code>max_smooth_ms</code>; I/O nodes pass 30 so validation is unchanged (reusing the 50 ms primitive bound would silently widen it)</td></tr>
+              <tr><td>Invalid-gain / invalid-cap messages</td><td>two copies each (I/O vs passthrough text differs by range)</td><td>One format string with the range filled in; message text for I/O nodes unchanged</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S4-CTRL-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions</span></div><h1 class="view-title">Where Polarity Lives, What Passthrough Becomes</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>D17 · Polarity inside <code>GainStage</code> (recommended)</h3>
+            <ul class="airy-list">
+              <li>MicInput already folds the sign into the smoothed gain target; passthrough applies it separately. One class that does both removes a third copy.</li>
+              <li>Rust: <code>GainStage { gain_db, invert }</code>.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>D18 · Passthrough uses the stages with 0 ms smoothing (recommended)</h3>
+            <ul class="airy-list">
+              <li>Identical output, one implementation. Alternative: leave passthrough alone since it is a placeholder. Rejected: it is the third copy of the same code and every new stub node (HPF, compressor) would copy it again.</li>
+              <li>Name check: the library is still <code>dsp_output_controls</code> as you chose; input trim reuses <code>GainStage</code> from it (D4).</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S4-CTRL-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Verification</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td>New golden case <code>node_passthrough_*</code></td><td>Black-box</td><td>Recorded before the change; passes after</td></tr>
+              <tr><td><code>tests/test_dsp_output_controls/</code></td><td>Unit</td><td>Per class: shape/dtype/return status; silence and full-scale input stay finite; clip and cap-hit counts exact; headroom of 0.5 peak = 6.02 dB; smoothing 0 ms is instant; invert flips sign; range errors return <code>INVALID_PARAMETER</code></td></tr>
+              <tr><td>Existing mic/output/API/pipeline tests</td><td>Regression</td><td>Unchanged</td></tr>
+              <tr><td>Architecture rules</td><td>Static</td><td><code>dsp_output_controls</code> imports only core and math; nodes may import it</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: S4.2 — dsp_graph                                         -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s4-graph" data-code="S4.2" data-label="dsp_graph Library" data-icon="graph" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S4-GRAPH-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Stage S4.2 · crate resonant-dsp-graph</span><span class="status-pill done">Implemented</span></div>
+          <h1 class="view-title">Rename <code>src/dsp</code> to <code>dsp_graph</code> and Split One Class per File</h1>
+          <p class="view-lead"><code>src/dsp</code> now holds only the graph and the pipeline, but its name suggests all of DSP. It becomes <code>src/dsp_graph/</code>, matching the library plan and the Rust crate.</p>
+        </header>
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Classes To Split</div><div class="kpi-val" style="color:var(--cyan);">14</div><div class="kpi-sub">graph.py 6 &middot; pipeline.py 8</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Import Lines To Rewrite</div><div class="kpi-val" style="color:var(--amber);">32</div><div class="kpi-sub">pipeline 16 + graph 16 across host and tests</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Behaviour Change</div><div class="kpi-val" style="color:var(--emerald);">0</div><div class="kpi-sub">pure move; graph/pipeline tests unchanged</div></div>
+          </div>
+          <div class="callout info"><strong>As-built (commit 3d132d3):</strong> <code>src/dsp_graph/</code> exports 14 classes plus <code>DspPackageInfo</code> (package id <code>src.dsp_graph</code>). 32 import lines rewritten; dead first <code>reset_all_nodes</code> removed (it called a non-existent <code>graph.list_nodes()</code>); the surviving behaviour (crossfader + graph nodes, shadow clones untouched) is pinned by <code>tests/test_dsp_graph/</code> and logged as <code>KD-003</code> in <code>KNOWN_DEFECTS.md</code>. Architecture rule table updated (<code>src.dsp_graph</code>, new <code>src.dsp_output_controls</code> library; nodes may import it).</div>
+          <div class="airy-card accent-cyan">
+            <h3>Layout</h3>
+            <ul class="airy-list">
+              <li><strong>graph:</strong> <code>input_port_role.py</code>, <code>graph_constants.py</code> (+ <code>GraphJsonKeys</code>), <code>graph_edge.py</code>, <code>compiled_execution_plan.py</code>, <code>audio_graph_service.py</code>.</li>
+              <li><strong>pipeline:</strong> <code>audition_mode.py</code>, <code>audition_constants.py</code>, <code>audition_selection.py</code>, <code>crossfade_mixer.py</code>, <code>shadow_slot.py</code>, <code>audition_shadow_pool.py</code>, <code>pipeline_block_output.py</code>, <code>audio_pipeline_service.py</code>.</li>
+              <li><code>DspPackageInfo</code> and <code>tests/test_packages.py</code> follow the rename (<code>"src.dsp"</code> to <code>"src.dsp_graph"</code>).</li>
+              <li>Architecture rule table key <code>src.dsp</code> becomes <code>src.dsp_graph</code> (allowed: core, math).</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S4-GRAPH-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">dsp_graph Class Graph</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">Graph Compiles; Pipeline Executes</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "g_edge", "name": "GraphEdge · InputPortRole", "stereotype": "dto", "module": "src/dsp_graph/graph_edge.py, input_port_role.py",
+                "srp": "Typed edge with port role. UI parsing already lives in src/api (S3.4).",
+                "rustEquivalent": "struct GraphEdge · enum InputPortRole",
+                "x": 20, "y": 20,
+                "attributes": ["_source_id: str", "_target_id: str", "_target_port: InputPortRole"],
+                "methods": ["+ to_dict() -> dict[str, str]"]
+              },
+              {
+                "id": "g_plan", "name": "CompiledExecutionPlan", "stereotype": "dto", "module": "src/dsp_graph/compiled_execution_plan.py",
+                "srp": "Frozen topological plan safe for lock-free reads on the DSP worker.",
+                "rustEquivalent": "struct CompiledPlan (Arc)",
+                "x": 20, "y": 280,
+                "attributes": ["_ordered_nodes: tuple[AudioNode, ...]", "_version: int"],
+                "methods": ["+ get_ordered_ids() -> tuple[str, ...]", "+ get_subchain(ids: tuple[str, ...]) -> tuple[AudioNode, ...]"]
+              },
+              {
+                "id": "g_svc", "name": "AudioGraphService", "stereotype": "service", "module": "src/dsp_graph/audio_graph_service.py",
+                "srp": "Node and edge registry; Kahn sort; reachability; cycle rejection.",
+                "rustEquivalent": "struct AudioGraph",
+                "x": 380, "y": 20,
+                "attributes": ["_nodes: dict[str, AudioNode]", "_edges: list[GraphEdge]"],
+                "methods": ["+ register_node(node: AudioNode) -> ServiceResult[bool]", "+ replace_edges(edges: list[GraphEdge]) -> ServiceResult[CompiledExecutionPlan]", "+ compile_plan() -> ServiceResult[CompiledExecutionPlan]"]
+              },
+              {
+                "id": "g_aud", "name": "AuditionSelection · AuditionMode", "stereotype": "dto", "module": "src/dsp_graph/audition_selection.py, audition_mode.py",
+                "srp": "What the user is auditioning (output, input, solo, multi).",
+                "rustEquivalent": "struct AuditionSelection · enum AuditionMode",
+                "x": 380, "y": 280,
+                "attributes": [],
+                "methods": ["+ from_node_ids(mode: AuditionMode, ids: tuple[str, ...]) -> AuditionSelection"]
+              },
+              {
+                "id": "g_pipe", "name": "AudioPipelineService", "stereotype": "service", "module": "src/dsp_graph/audio_pipeline_service.py",
+                "srp": "Executes the plan per block, injects reference, renders audition selection with crossfade.",
+                "rustEquivalent": "struct AudioPipeline",
+                "x": 740, "y": 20,
+                "attributes": ["_graph: AudioGraphService", "_crossfader: CrossfadeMixer", "_shadow_pool: AuditionShadowPool"],
+                "methods": ["+ process_block(mic: ndarray, ref: ndarray | None, has_ref: bool) -> PipelineBlockOutput"]
+              },
+              {
+                "id": "g_helpers", "name": "CrossfadeMixer · AuditionShadowPool · ShadowSlot · PipelineBlockOutput", "stereotype": "service", "module": "src/dsp_graph/*.py",
+                "srp": "Pipeline collaborators, one class per file.",
+                "rustEquivalent": "structs in pipeline module",
+                "x": 740, "y": 280,
+                "attributes": [],
+                "methods": ["+ blend(a: ndarray, b: ndarray, out: ndarray) -> bool"]
+              }
+            ],
+            "edges": [
+              { "from": "g_svc", "to": "g_edge", "type": "composes", "label": "stores" },
+              { "from": "g_svc", "to": "g_plan", "type": "flows", "label": "compiles" },
+              { "from": "g_pipe", "to": "g_svc", "type": "composes", "label": "uses" },
+              { "from": "g_pipe", "to": "g_aud", "type": "flows", "label": "renders" },
+              { "from": "g_pipe", "to": "g_helpers", "type": "composes", "label": "owns" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S4-GRAPH-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Mechanical Move</span></div><h1 class="view-title">Same Recipe as S2a and S3.1</h1></header>
+        <div class="pseudo-block">
+          <div class="pseudo-header"><span class="pseudo-title">S4.2 steps</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+          <pre class="pseudo-code">1. git mv src/dsp -&gt; src/dsp_graph ; split graph.py and pipeline.py one class per file ; __init__ re-exports public names
+2. rewrite "from src.dsp.graph|pipeline import" -&gt; "from src.dsp_graph import"  (host + tests)
+3. rename package id in DspPackageInfo and test_packages
+4. update DependencyRules: src.dsp -&gt; src.dsp_graph
+5. ruff F821/F401 clean ; full suite + golden unchanged ; commit
+# Caution: the architecture scanner currently treats "src.dsp" as the graph library; step 4 must land in the same commit.</pre>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S4-GRAPH-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">File Map</span></div><h1 class="view-title">Where Each Class Lands (<code>src/dsp_graph/</code>)</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Class</th><th>File</th><th>From</th></tr></thead>
+            <tbody>
+              <tr><td><code>InputPortRole</code></td><td><code>input_port_role.py</code></td><td>graph.py</td></tr>
+              <tr><td><code>GraphConstants</code>, <code>GraphJsonKeys</code></td><td><code>graph_constants.py</code></td><td>graph.py</td></tr>
+              <tr><td><code>GraphEdge</code></td><td><code>graph_edge.py</code></td><td>graph.py</td></tr>
+              <tr><td><code>CompiledExecutionPlan</code></td><td><code>compiled_execution_plan.py</code></td><td>graph.py</td></tr>
+              <tr><td><code>AudioGraphService</code></td><td><code>audio_graph_service.py</code></td><td>graph.py</td></tr>
+              <tr><td><code>AuditionMode</code>, <code>AuditionConstants</code>, <code>AuditionSelection</code></td><td><code>audition_mode.py</code>, <code>audition_constants.py</code>, <code>audition_selection.py</code></td><td>pipeline.py</td></tr>
+              <tr><td><code>CrossfadeMixer</code>, <code>ShadowSlot</code>, <code>AuditionShadowPool</code>, <code>PipelineBlockOutput</code></td><td>one file each</td><td>pipeline.py</td></tr>
+              <tr><td><code>AudioPipelineService</code></td><td><code>audio_pipeline_service.py</code></td><td>pipeline.py</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S4-GRAPH-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decision</span></div><h1 class="view-title">D19 · Rename and Split Together</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Recommendation: both in one stage</h3>
+            <ul class="airy-list">
+              <li>Both rewrite the same import lines; doing them separately touches ~30 lines twice.</li>
+              <li>Alternative: rename only. Cheaper now but leaves two multi-class files that the Rust crate would split anyway.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Known leftover</h3>
+            <ul class="airy-list">
+              <li><code>AudioPipelineService</code> defines <code>reset_all_nodes</code> twice (ruff F811, pre-existing). Python keeps the second: it resets the crossfader and every node. The first (shadow-pool reset) is dead code and calls <code>self._graph.list_nodes()</code>, which does not exist on <code>AudioGraphService</code>. Behaviour to preserve: the surviving one. <strong>Question for you:</strong> should audition shadow clones also be reset there? Today they are not; that may be an unnoticed gap, so I will keep behaviour and log it in <code>KNOWN_DEFECTS.md</code> unless you say otherwise.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S4-GRAPH-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Verification</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td>Existing graph, pipeline, engine, API tests</td><td>Regression</td><td>Unchanged apart from import lines</td></tr>
+              <tr><td><code>PublicNamesSnapshotTest</code></td><td>Unit</td><td><code>src.dsp_graph</code> exports exactly the 14 class names listed in the file map</td></tr>
+              <tr><td><code>ResetAllNodesTest</code></td><td>Unit</td><td>Pins the surviving behaviour: crossfader and every graph node reset; shadow clones untouched (documents the gap)</td></tr>
+              <tr><td>Architecture test</td><td>Static</td><td>Updated rule table passes; no <code>src.dsp.</code> imports remain anywhere</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: S4.3 — NODE MODULE SPLITS                                -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s4-splits" data-code="S4.3" data-label="Split AEC & Gate" data-icon="wave" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S4-SPLIT-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Stage S4.3 · mirror Rust modules</span><span class="status-pill done">Implemented</span></div>
+          <h1 class="view-title">Two Giant Files Become Module Trees, Zero Logic Edits</h1>
+          <p class="view-lead"><code>aec/node.py</code> is 2049 lines with 13 classes; <code>gate/node.py</code> is 1460 lines with 11. Each class goes to its own file, matching the one-class-per-file layout of the other libraries and the Rust module structure.</p>
+        </header>
+        <div class="airy-stack">
+          <div class="callout info"><strong>As-built (commit bff85c6):</strong> <code>aec/node.py</code> 2049 &rarr; 613 lines, <code>gate/node.py</code> 1460 &rarr; 624 lines; 18 new module files. Package <code>__all__</code> identical before and after (13 aec, 11 gate names). <code>tests/architecture/test_module_layout.py</code> enforces one class per file with an explicit list of 16 files allowed to hold a few small related classes (enums, key bundles, config + class pairs); the deck's looser "bundle" rule was replaced by that list so new multi-class files fail the build. Direct CLI entry points still run (subprocess tests green).</div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3><code>src/dsp_nodes/aec/</code></h3>
+              <ul class="airy-list">
+                <li><code>constants.py</code> (AecConstants), <code>keys.py</code> (AecParamKeys, AecTelemetryKeys), <code>modes.py</code> (AecDelayMode, AecOperatingState), <code>presets.py</code></li>
+                <li><code>bulk_delay_estimator.py</code>, <code>double_talk_detector.py</code>, <code>pbfdaf_echo_canceller.py</code></li>
+                <li><code>stationary_psd_tracker.py</code>, <code>closed_loop_howl_suppressor.py</code>, <code>spectral_post_filter.py</code></li>
+                <li><code>node.py</code> (EchoCancellationNode only)</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3><code>src/dsp_nodes/gate/</code></h3>
+              <ul class="airy-list">
+                <li><code>modes.py</code> (GateState, GateDetectMode), <code>constants.py</code>, <code>keys.py</code>, <code>presets.py</code></li>
+                <li><code>gate_sidechain_filter.py</code>, <code>ambient_noise_floor_tracker.py</code>, <code>gate_level_detector.py</code>, <code>noise_gate_state_machine.py</code></li>
+                <li><code>node.py</code> (NoiseGateNode only)</li>
+              </ul>
+            </div>
+          </div>
+          <div class="callout info"><strong>Timing:</strong> last in S4. These moves cannot change behaviour, and the golden vectors, AEC/gate tests and the S3 architecture test guard them. Your open-speaker live test (KD-001/KD-002) is still pending; because only file locations change, it can run on either side of this stage.</div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S4-SPLIT-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Module Dependency Tree</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">AEC Modules and What Imports What</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "a_const", "name": "constants · keys · modes · presets", "stereotype": "constants", "module": "src/dsp_nodes/aec/{constants,keys,modes,presets}.py",
+                "srp": "Pure data, imported by every other AEC module.",
+                "rustEquivalent": "mod constants; mod keys; mod modes",
+                "x": 20, "y": 150,
+                "attributes": [],
+                "methods": []
+              },
+              {
+                "id": "a_delay", "name": "BulkDelayEstimator", "stereotype": "service", "module": "bulk_delay_estimator.py",
+                "srp": "GCC-PHAT bulk delay lock.",
+                "rustEquivalent": "mod bulk_delay_estimator",
+                "x": 380, "y": 20,
+                "attributes": [],
+                "methods": []
+              },
+              {
+                "id": "a_dtd", "name": "DoubleTalkDetector", "stereotype": "service", "module": "double_talk_detector.py",
+                "srp": "Adaptation scaling from near-end activity.",
+                "rustEquivalent": "mod double_talk_detector",
+                "x": 380, "y": 150,
+                "attributes": [],
+                "methods": []
+              },
+              {
+                "id": "a_pbf", "name": "PbfdafEchoCanceller", "stereotype": "service", "module": "pbfdaf_echo_canceller.py",
+                "srp": "Partitioned-block frequency-domain adaptive filter.",
+                "rustEquivalent": "mod pbfdaf",
+                "x": 380, "y": 280,
+                "attributes": [],
+                "methods": []
+              },
+              {
+                "id": "a_post", "name": "StationaryPsdTracker · ClosedLoopHowlSuppressor · SpectralPostFilter", "stereotype": "service", "module": "stationary_psd_tracker.py, closed_loop_howl_suppressor.py, spectral_post_filter.py",
+                "srp": "Post-filter chain pieces; the filter composes the other two.",
+                "rustEquivalent": "mod post_filter",
+                "x": 380, "y": 410,
+                "attributes": [],
+                "methods": []
+              },
+              {
+                "id": "a_node", "name": "EchoCancellationNode", "stereotype": "service", "module": "node.py",
+                "srp": "Orchestrates the four engines behind AudioNode, IReferenceAwareNode, ILoopbackConsumer.",
+                "rustEquivalent": "struct EchoCancellationNode",
+                "x": 740, "y": 215,
+                "attributes": [],
+                "methods": []
+              }
+            ],
+            "edges": [
+              { "from": "a_node", "to": "a_delay", "type": "composes", "label": "owns" },
+              { "from": "a_node", "to": "a_dtd", "type": "composes", "label": "owns" },
+              { "from": "a_node", "to": "a_pbf", "type": "composes", "label": "owns" },
+              { "from": "a_node", "to": "a_post", "type": "composes", "label": "owns" },
+              { "from": "a_delay", "to": "a_const", "type": "flows", "label": "imports" },
+              { "from": "a_dtd", "to": "a_const", "type": "flows", "label": "imports" },
+              { "from": "a_pbf", "to": "a_const", "type": "flows", "label": "imports" },
+              { "from": "a_post", "to": "a_const", "type": "flows", "label": "imports" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S4-SPLIT-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Method</span></div><h1 class="view-title">Split Without Editing Logic</h1></header>
+        <div class="pseudo-block">
+          <div class="pseudo-header"><span class="pseudo-title">S4.3 steps (per node)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+          <pre class="pseudo-code">1. snapshot: record sorted list of top-level class names and __all__ of the package
+2. generate one file per class from the existing source text (byte-for-byte class bodies); header imports computed from names used
+3. cross-references become "from src.dsp_nodes.aec.&lt;module&gt; import &lt;Class&gt;" ; constants modules first (no cycles)
+4. package __init__ re-exports the same __all__ (tests and host keep importing from the package)
+5. ruff F821/F401 ; run golden, aec/gate tests, architecture test
+6. compare snapshot: names identical ; git diff --stat shows only moved lines and import headers</pre>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S4-SPLIT-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Gate Map</span></div><h1 class="view-title">Gate Module Tree (<code>src/dsp_nodes/gate/</code>)</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Class</th><th>File</th><th>Lines today (approx.)</th></tr></thead>
+            <tbody>
+              <tr><td><code>GateState</code>, <code>GateDetectMode</code></td><td><code>modes.py</code></td><td>30</td></tr>
+              <tr><td><code>GateConstants</code></td><td><code>constants.py</code></td><td>85</td></tr>
+              <tr><td><code>GateParamKeys</code>, <code>GateTelemetryKeys</code></td><td><code>keys.py</code></td><td>35</td></tr>
+              <tr><td><code>GatePresetCatalog</code></td><td><code>presets.py</code></td><td>65</td></tr>
+              <tr><td><code>GateSidechainFilter</code></td><td><code>gate_sidechain_filter.py</code></td><td>85</td></tr>
+              <tr><td><code>AmbientNoiseFloorTracker</code></td><td><code>ambient_noise_floor_tracker.py</code></td><td>215</td></tr>
+              <tr><td><code>GateLevelDetector</code></td><td><code>gate_level_detector.py</code></td><td>110</td></tr>
+              <tr><td><code>NoiseGateStateMachine</code></td><td><code>noise_gate_state_machine.py</code></td><td>190</td></tr>
+              <tr><td><code>NoiseGateNode</code></td><td><code>node.py</code></td><td>610</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S4-SPLIT-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decision</span></div><h1 class="view-title">D20 · Split Now or After the Live Test</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Recommendation: split in S4, as the last chunk</h3>
+            <ul class="airy-list">
+              <li>The moves are verifiable as pure relocations (names snapshot, golden vectors, tests, architecture test).</li>
+              <li>Smaller files make the planned S5 Rust port reviewable crate-module by crate-module.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Alternative</h3>
+            <ul class="airy-list">
+              <li>Wait until your KD-001/KD-002 live test is done, so any AEC/gate fix lands in the familiar single file first. Cost: S5 is blocked on the split anyway.</li>
+              <li>Either order is safe because the branch is yours and the tests guard behaviour; say if you prefer to hold.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S4-SPLIT-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Verification</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td>Golden vectors + <code>test_aec.py</code> + <code>test_gate.py</code> + API tests</td><td>Regression</td><td>Unchanged</td></tr>
+              <tr><td><code>PublicNamesSnapshotTest</code> (aec, gate)</td><td>Unit</td><td>Package <code>__all__</code> equals the pre-split list</td></tr>
+              <tr><td><code>OneClassPerFileTest</code></td><td>Static</td><td>Every <code>src/dsp_*</code> module except <code>constants/keys/modes</code> bundles defines at most one top-level class</td></tr>
+              <tr><td>Architecture test</td><td>Static</td><td>No new cross-package edges; node packages still do not import siblings</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: S4.4 — REMAINING DEBTS                                   -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="s4-debts" data-code="S4.4" data-label="Remaining Debts" data-icon="spark" data-status="done">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S4-DEBT-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Stage S4.4 · small leftovers</span><span class="status-pill done">Implemented</span></div>
+          <h1 class="view-title">Epsilon Policy, Scratch Buffers, Clone Boilerplate</h1>
+          <p class="view-lead">Three leftovers from the audit that each touch several nodes. They are small and optional; each can be dropped without affecting the rest of S4.</p>
+        </header>
+        <div class="airy-stack">
+          <div class="callout info"><strong>As-built (commits for A and B/C):</strong> <strong>A (D1 adopted):</strong> telemetry and recorder now use <code>DspUnitConverter.linear_to_db(x, floor)</code>; <code>TelemetryConstants.EPSILON</code> and <code>linear_to_db_offset</code> deleted. Measured on <code>real_vocal_raw_48k.wav</code> (8 s of 512-sample blocks): max difference 0.0004 dB, mean 0.00006 dB. On synthetic quiet levels: 1e-3 &rarr; &minus;59.999 to &minus;60.000, 1e-5 &rarr; &minus;99.914 to &minus;100.000, 1e-6 &rarr; &minus;119.172 to &minus;120.000 (the largest change, 0.83 dB). <strong>B (deviation):</strong> <code>ScratchBuffer</code> is a stateless helper <code>ScratchBuffer.ensure(array, length, fill)</code> returning the same array when large enough, not a holder class; a holder would have forced ~40 attribute rewrites in the AEC and gate hot paths. Used at 9 sites (aec, gate &times;2, mic input, virtual output, passthrough, pipeline, gain stage, ceiling cap). <strong>C:</strong> <code>AudioNode._clone_by_construction()</code> replaces five identical overrides. New tests: <code>test_scratch_buffer.py</code> (3), <code>test_clone_helper.py</code> (2). Suite total: 240 passing.</div>
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Item</th><th>Evidence</th><th>Proposal</th></tr></thead>
+              <tbody>
+                <tr><td><strong>A. Epsilon policy (D1)</strong></td><td>Math uses <code>1e-12</code> (<code>DspPrimitiveConstants.EPSILON</code>); telemetry and recorder add <code>1e-7</code> before the log (<code>linear_to_db_offset</code>), then clamp at &minus;120 dBFS.</td><td>One policy: math epsilon everywhere; telemetry/recorder use <code>linear_to_db</code> with the display floor.</td></tr>
+                <tr><td><strong>B. Scratch-buffer growth</strong></td><td><code>_ensure_scratch_capacity</code> / <code>_ensure_capacity</code> reimplemented in aec, gate (twice), mic input, virtual output, pipeline.</td><td><code>ScratchBuffer</code> class in <code>dsp_math</code>: pre-allocated float32 arrays that grow only outside the audio path.</td></tr>
+                <tr><td><strong>C. Audition-clone boilerplate</strong></td><td>5 nodes override <code>create_audition_clone</code> with the same "construct with the same four arguments, then <code>sync_from</code>" body; the base class deep-copies.</td><td><code>AudioNode._clone_by_construction()</code> helper; each override becomes one line. Passthrough keeps its extra default argument.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-amber">
+              <h3>Explicitly Not In S4</h3>
+              <ul class="airy-list">
+                <li><strong><code>EnvelopeFollower</code>:</strong> still deferred. The gate envelope is a per-sample loop; vectorizing it is a Rust-port concern (S6) or a compressor/limiter (M12) need, not a refactor.</li>
+                <li><strong>Gate/AEC noise trackers merge:</strong> dropped in S2 (different algorithms).</li>
+                <li><strong>Rust crates:</strong> S5 starts after S4 and the live test.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>Order Inside S4</h3>
+              <ul class="airy-list">
+                <li>S4.1 output controls &rarr; S4.2 graph library &rarr; S4.4 debts (A, B, C as separate commits) &rarr; S4.3 module splits last, so the splits move the final code.</li>
+                <li>Every step: golden vectors + full suite green, one commit, deck sync at the end.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S4-DEBT-UML">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">New Shared Pieces</span><span class="status-pill review">Drag · Zoom · Inspect</span></div><h1 class="view-title">ScratchBuffer, Clone Helper, Epsilon Policy</h1></header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "d_scratch", "name": "ScratchBuffer", "stereotype": "service", "module": "src/dsp_math/scratch_buffer.py",
+                "srp": "Float32 working array that grows geometrically on demand; growth is called from prepare/reset or the first oversized block, never inside the steady-state loop.",
+                "rustEquivalent": "struct ScratchBuffer { Vec<f32> }",
+                "x": 20, "y": 20,
+                "attributes": [],
+                "methods": ["+ ensure(array: ndarray, length: int, fill: float) -> ndarray (classmethod, stateless)"]
+              },
+              {
+                "id": "d_node", "name": "AudioNode (_clone_by_construction)", "stereotype": "abstract", "module": "src/dsp_core/audio_node.py",
+                "srp": "Protected helper: construct type(self) with id, name, sample rate, status; then sync_from(self).",
+                "rustEquivalent": "default fn clone_node(&self) -> Box<dyn AudioNode>",
+                "x": 380, "y": 20,
+                "attributes": [],
+                "methods": ["# _clone_by_construction() -> AudioNode", "+ create_audition_clone() -> AudioNode"]
+              },
+              {
+                "id": "d_eps", "name": "DspConstants.EPSILON_AMP + UnitConverter.linear_to_db", "stereotype": "constants", "module": "src/dsp_math/constants.py, unit_converter.py",
+                "srp": "Single epsilon for amplitude math; display floor handled by the caller (SILENCE_DBFS).",
+                "rustEquivalent": "pub const EPSILON_AMP: f32",
+                "x": 740, "y": 20,
+                "attributes": ["EPSILON_AMP = 1e-12"],
+                "methods": ["+ linear_to_db(linear: float, floor_db: float) -> float"]
+              },
+              {
+                "id": "d_users", "name": "Nodes · TelemetryCollector · Recorder", "stereotype": "controller", "module": "dsp_nodes/*, src/visualizer, src/audio",
+                "srp": "Consumers: aec, gate, mic input, virtual output use ScratchBuffer; telemetry and recorder use the unified dB path.",
+                "rustEquivalent": "n/a",
+                "x": 380, "y": 280,
+                "attributes": [],
+                "methods": []
+              }
+            ],
+            "edges": [
+              { "from": "d_users", "to": "d_scratch", "type": "flows", "label": "uses" },
+              { "from": "d_users", "to": "d_node", "type": "flows", "label": "inherits helper" },
+              { "from": "d_users", "to": "d_eps", "type": "flows", "label": "uses" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S4-DEBT-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Behaviour of Each Change</span></div><h1 class="view-title">What Changes Numerically, If Anything</h1></header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">A. Epsilon policy: telemetry dBFS</div>
+              today: dB = max(&minus;120, 20&middot;log<sub>10</sub>(x + 10<sup>&minus;7</sup>))<br />
+              proposed: dB = max(&minus;120, 20&middot;log<sub>10</sub>(max(|x|, 10<sup>&minus;12</sup>)))<br />
+              difference = 20&middot;log<sub>10</sub>(1 + 10<sup>&minus;7</sup>/x): 0.0009 dB at x = 10<sup>&minus;3</sup>, 0.09 dB at 10<sup>&minus;5</sup>, 3 dB at 10<sup>&minus;7</sup>
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">B and C</div>
+              B: identical arrays and results; only the growth code is shared.<br />
+              C: identical clone state; <code>deepcopy</code> default still used by nodes without an override.
+            </div>
+          </div>
+          <div class="callout info">Only A can change output, and only for levels below about &minus;100 dBFS (meters, recorder peak/RMS fields, and anything asserting those values). The golden vectors do not cover telemetry dBFS from <code>TelemetryCollectorService</code>, so A includes a before/after comparison on the real vocal sample and a review of <code>test_telemetry.py</code> expectations before committing.</div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S4-DEBT-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Where Each Item Applies</span></div><h1 class="view-title">Call Sites</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Item</th><th>Sites</th></tr></thead>
+            <tbody>
+              <tr><td>A</td><td><code>src/visualizer/telemetry.py</code> (2 calls), <code>src/audio/recorder.py</code> (1), <code>TelemetryConstants.EPSILON</code> deleted; <code>DspUnitConverter.linear_to_db_offset</code> removed if unused</td></tr>
+              <tr><td>B</td><td>aec <code>_ensure_scratch_capacity</code>; gate <code>_ensure_capacity</code> + <code>_ensure_scratch_capacity</code>; mic input; virtual output; pipeline (after S4.1 the I/O ones shrink further)</td></tr>
+              <tr><td>C</td><td>aec, gate, mic input, virtual output (passthrough already special)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S4-DEBT-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Decisions</span></div><h1 class="view-title">D1 (Finally), D21, D22</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>D1 · Epsilon: adopt the single policy?</h3>
+            <ul class="airy-list">
+              <li><strong>Recommendation: yes.</strong> One epsilon means the same signal reads the same level in the telemetry panel, the recorder and the gate. The visible effect is limited to very quiet signals.</li>
+              <li>If you prefer zero risk to meters, drop item A and keep <code>linear_to_db_offset</code>; the rest of S4.4 is unaffected.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>D21 · Do B and C at all</h3>
+            <ul class="airy-list">
+              <li>Both remove copy-paste but neither is needed for the Rust port. <strong>Recommendation:</strong> do B (real-time safety rule lives in one place) and C (one line per node). Skip either if you want a shorter stage.</li>
+              <li><strong>D22:</strong> S4.4 runs before S4.3 so the module splits move final code. Alternative order is safe but doubles the diff churn.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S4-DEBT-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned Coverage</span></div><h1 class="view-title">Verification</h1></header>
+        <div class="table-wrap">
+          <table class="airy-table">
+            <thead><tr><th>Test</th><th>Type</th><th>Asserts</th></tr></thead>
+            <tbody>
+              <tr><td><code>ScratchBufferTest</code></td><td>Unit</td><td>Growth is geometric; <code>view</code> returns the requested length; contents preserved on growth; no allocation after warm-up (tracemalloc)</td></tr>
+              <tr><td><code>CloneByConstructionTest</code></td><td>Unit</td><td>Clone equals source parameters, status, mode, enabled; independent DSP state (processing the clone does not alter the source)</td></tr>
+              <tr><td><code>EpsilonPolicyTest</code></td><td>Unit</td><td>Silence reads the display floor in telemetry and recorder; 0.5 reads &minus;6.02 dBFS; before/after table on the real vocal sample recorded in the deck</td></tr>
+              <tr><td>Golden vectors + full suite</td><td>Regression</td><td>Unchanged after B and C; A reviewed explicitly</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[S4-CTRL-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>

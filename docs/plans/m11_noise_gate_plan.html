@@ -55,7 +55,7 @@
             <span class="tag-pill">Milestone 11 · Task 11-001A</span>
             <span class="status-pill done">Implemented</span>
           </div>
-          <h1 class="view-title">Zero-Allocation 5-State Hysteresis Noise Gate (<code>src/dsp/gate.py</code>)</h1>
+          <h1 class="view-title">Zero-Allocation 5-State Hysteresis Noise Gate (<code>src/dsp_nodes/gate/node.py</code>)</h1>
           <p class="view-lead">
             Silences mechanical keyboards, PC fans, breathing, and idle room ambient floor before speech reaches downstream AEC and vocal processing using a sample-accurate 5-state finite state machine (<code>CLOSED</code>, <code>ATTACK</code>, <code>OPEN</code>, <code>HOLD</code>, <code>RELEASE</code>) with dual-threshold hysteresis and C-speed RMS/Peak detection.
           </p>
@@ -63,7 +63,7 @@
 
         <div class="airy-stack">
           <div class="kpi-row">
-            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">gate.py</div><div class="kpi-sub">src/dsp/gate.py</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">gate.py</div><div class="kpi-sub">src/dsp_nodes/gate/node.py</div></div>
             <div class="kpi-tile"><div class="kpi-label">State Machine</div><div class="kpi-val" style="color:var(--purple);">5 States</div><div class="kpi-sub">6 dB Basic / Custom Adv hysteresis</div></div>
             <div class="kpi-tile"><div class="kpi-label">Block Budget</div><div class="kpi-val" style="color:var(--emerald);">&lt; 500 µs</div><div class="kpi-sub">128 smp · zero RT heap alloc</div></div>
           </div>
@@ -92,7 +92,7 @@
       <article class="lens-view wide-view" data-lens="uml" data-view-id="M11-DSP-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/gate.py</span>
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/gate/node.py</span>
             <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Noise Gate DSP Class Architecture</h1>
@@ -105,7 +105,7 @@
                 "id": "gate_enums",
                 "name": "GateState & GateDetectMode",
                 "stereotype": "enum",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Defines the 5-state hysteresis FSM enum and case-tolerant RMS/Peak detector mode enum.",
                 "rustEquivalent": "enum GateState + enum GateDetectMode",
                 "x": 20, "y": 20,
@@ -121,7 +121,7 @@
                 "id": "gate_consts",
                 "name": "GateConstants, Keys & Presets",
                 "stereotype": "constants",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Encapsulates dB/ms bounds, 5 ms RMS window, 6 dB Basic hysteresis, snap epsilons, param/telemetry keys, and 5 vocal presets.",
                 "rustEquivalent": "mod gate_constants",
                 "x": 20, "y": 260,
@@ -138,7 +138,7 @@
                 "id": "dsp_prims",
                 "name": "DspUnitConverter & DspValueValidator",
                 "stereotype": "service",
-                "module": "src/dsp/primitives.py",
+                "module": "src/dsp_math/",
                 "srp": "Shared dB/linear math, exponential time-constant conversion, NaN/Inf scrubbing, and strict numeric validation.",
                 "rustEquivalent": "mod dsp_primitives",
                 "x": 20, "y": 540,
@@ -154,7 +154,7 @@
                 "id": "level_detector",
                 "name": "GateLevelDetector",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Computes vectorized Peak |x[n]| or C-speed lfilter 5 ms exponential RMS power converted to clamped dBFS into pre-allocated scratch.",
                 "rustEquivalent": "struct GateLevelDetector",
                 "x": 420, "y": 20,
@@ -176,7 +176,7 @@
                 "id": "gate_fsm",
                 "name": "NoiseGateStateMachine",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Executes O(1) steady-state fast paths + sample-accurate 5-state hysteresis FSM, exact hold countdown, and exponential ballistics.",
                 "rustEquivalent": "struct NoiseGateFsm",
                 "x": 420, "y": 320,
@@ -202,7 +202,7 @@
                 "id": "audio_node_base",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp/base.py",
+                "module": "src/dsp_core/",
                 "srp": "Base DSP node template contract with timing instrumentation, bypass, atomic batching, and in-place sync_from.",
                 "rustEquivalent": "trait AudioNode: Send",
                 "x": 850, "y": 20,
@@ -216,7 +216,7 @@
                 "id": "gate_node",
                 "name": "NoiseGateNode",
                 "stereotype": "service",
-                "module": "src/dsp/gate.py",
+                "module": "src/dsp_nodes/gate/node.py",
                 "srp": "Orchestrates input sanitization, Basic/Advanced hysteresis, level detection, 5-state FSM gain multiplication, and telemetry emission.",
                 "rustEquivalent": "struct NoiseGateNode",
                 "x": 850, "y": 260,
@@ -526,7 +526,7 @@
                 "id": "pbfdaf",
                 "name": "PbfdafEchoCanceller",
                 "stereotype": "service",
-                "module": "src/dsp/aec.py",
+                "module": "src/dsp_nodes/aec/node.py",
                 "srp": "Dual-filter MDF echo canceller that freezes shadow adaptation & foreground decay when upstream NoiseGate silences e_mic.",
                 "rustEquivalent": "struct PbfdafEchoCanceller",
                 "x": 860, "y": 130,
@@ -571,7 +571,7 @@
 
           <div class="pseudo-block">
             <div class="pseudo-header"><span class="pseudo-title">PbfdafEchoCanceller Upstream-Gate Guard &amp; AudioEngineService.arm_loopback_target()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
-            <pre class="pseudo-code"># 1. src/dsp/aec.py — Freeze shadow adaptation &amp; FG decay when upstream gate silences mic
+            <pre class="pseudo-code"># 1. src/dsp_nodes/aec/node.py — Freeze shadow adaptation &amp; FG decay when upstream gate silences mic
 METHOD _fg_diverged(e_ref: float, e_err_fg: float, e_mic: float) -&gt; bool:
     RETURN (
         e_ref &gt; DTD_MIN_REF_ENERGY

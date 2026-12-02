@@ -3,7 +3,7 @@
 import math
 import numpy as np
 
-from src.dsp.resampler import AudioFormatAdapter, InputSampleType, StreamingResampler
+from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler
 
 
 class TestAudioFormatAdapter:

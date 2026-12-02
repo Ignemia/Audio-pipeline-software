@@ -9,9 +9,9 @@ from src.config.environment import (
     RuntimeEnvironmentMode,
     RuntimeEnvironmentPolicy,
 )
-from src.dsp.base import NodeImplementationStatus
-from src.dsp.graph import AudioGraphService, GraphEdge
-from src.dsp.pipeline import PassthroughAudioNode
+from src.dsp_core import NodeImplementationStatus
+from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_nodes.passthrough import PassthroughAudioNode
 
 
 class TestRuntimeEnvironmentPolicy:

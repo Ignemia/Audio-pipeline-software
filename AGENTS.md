@@ -34,7 +34,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
    - Cited research papers and specialist guides are **imperative to how we implement each filter**—they directly govern the mathematical equations, detector/sidechain topology, filter orders, time constants, attenuation range/floor behavior, stability guards, and scenario-specific default presets.
    - Never invent arbitrary magic numbers, window sizes, or presets without citing a documented engineering or academic rationale.
 3. **Mandatory Cross-Referencing**:
-   - Every HTML plan deck (`docs/plans/*.html` `Decisions` & `Data` lenses), `DSP_SPECIFICATION.md` section, and `src/dsp/*.py` module docstring MUST reference its corresponding `docs/dsp_research/<filter>.md` dossier.
+   - Every HTML plan deck (`docs/plans/*.html` `Decisions` & `Data` lenses), `DSP_SPECIFICATION.md` section, and `src/dsp_nodes/**/*.py` module docstring MUST reference its corresponding `docs/dsp_research/<filter>.md` dossier.
 
 ---
 
@@ -78,6 +78,17 @@ Plan files in `docs/plans/` are **living as-built architecture documents**, neve
 
 ---
 
+## 🧱 Library Set, Test Gates & Scope Rules
+
+- **Layout** (details in `ARCHITECTURE.md` section 10): `dsp_core` (contracts) <- `dsp_math` <- `dsp_output_controls` <- `dsp_nodes`; `dsp_graph` and `dsp_cli` on top; host code (`src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py`) uses nodes only through `NodeRegistry` and capability interfaces. `tests/architecture/` fails the build on any other import, on node-to-node imports, and on files with more than one class (except the listed bundles).
+- **One home per formula**: dB/linear, RMS/peak, one-pole smoothing, FFT, windows, Butterworth design, scratch growth live only in `src/dsp_math`. Never inline `math.log10`, `np.fft`, `np.hanning` or `signal.butter` in nodes.
+- **Adding a node**: `NodeIds` constant, `CatalogEntry` in `default_node_catalog.py`, package under `src/dsp_nodes/<node>/` with the guarded CLI entry in `__init__.py`, golden-vector cases, smoke test, unit tests. Run `pytest -q` (golden vectors must stay green) before committing.
+- **Golden vectors** (`tests/golden/`) are the refactor safety net: never re-record them to silence a failure; re-record only after an intentional, reviewed behaviour change and say so in the commit.
+- **CI** (`.github/workflows/tests.yml`, Python 3.12): ruff + smoke + full suite on every push. Keep it green; do not add other Python versions.
+- **Rust is documentation only.** The POC is being reworked so a later migration is easy, but no Rust code, Cargo files, FFI shims or Rust CI may be added. Rust-related material belongs in `RUST_MIGRATION_GUIDE.md` section 6.
+
+---
+
 ## 🧭 Core Audio & Engineering Principles
 
 1. **Audio Real-Time Safety**:
@@ -85,7 +96,7 @@ Plan files in `docs/plans/` are **living as-built architecture documents**, neve
    - Heavy computations (e.g. AI inference) must be decoupled from the primary audio stream or chunked predictably.
    - Never write to disk, make network calls, or log excessively within audio callback or DSP loops.
 2. **Modular DSP Node Architecture**:
-   - Every audio effect (Gate, Compressor, EQ, Denoise, Limiter, High-Pass, Custom Script) must adhere strictly to the `AudioNode` interface in `src/dsp/base.py`.
+   - Every audio effect (Gate, Compressor, EQ, Denoise, Limiter, High-Pass, Custom Script) must adhere strictly to the `AudioNode` interface in `src/dsp_core/`.
    - Never hardcode the pipeline order; the pipeline sequence is resolved dynamically via the DAG service.
 3. **Visual-First Priority**:
    - The RTA spectrum analyzer integrated into the Graphic EQ is a primary UX deliverable. When adjusting EQ or visualizer logic, ensure visual responsiveness is preserved with minimal UI latency.
@@ -96,7 +107,7 @@ Plan files in `docs/plans/` are **living as-built architecture documents**, neve
 
 ## 🛠️ Technology Stack & Dependencies
 
-- **Runtime**: Python 3.10+ (64-bit)
+- **Runtime**: Python 3.12 (64-bit)
 - **Audio I/O**: `sounddevice` (PortAudio wrapper) / WASAPI backend
 - **DSP & Array Processing**: `numpy`, `scipy`
 - **User Interface & Control Plane**: Embedded Python HTTP API Server (`src/api/`) serving and synchronizing with the interactive Web Mockup GUI (`design/mockup/index.html`, `mockup.js`, `style.css`)

@@ -15,8 +15,8 @@ from src.config.schema import (
     UiWindowSettings,
     UserSettingsDocument,
 )
-from src.dsp.base import NodeConfigMode, StatusCode
-from src.dsp.graph import GraphEdge
+from src.dsp_core import NodeConfigMode, StatusCode
+from src.dsp_graph import GraphEdge
 
 
 class TestSettingsSchema:

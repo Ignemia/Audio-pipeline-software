@@ -110,14 +110,14 @@ ResonantAudio was born out of frustration with the current state of consumer and
 ## 📚 Project Documentation
 
 - [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md): Comprehensive UI/UX guide, node graph canvas, geometric sockets, adaptive edge docking, cable routing, EQ visualizer, and hardware tier simulator.
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md): Concurrency model, ring buffers, DAG microservices, audition matrix, and ANC topology.
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md): Concurrency model, ring buffers, DAG microservices, audition matrix, ANC topology, and the DSP library set with its dependency rules.
 - [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md): Mathematical formulations, algorithms, and parameters for all audio nodes (including uniform vocal leveling and ANC subtraction).
 - [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md): Phased roadmap from milestone 1 (audio loopback) to full packaging.
 - [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md): Hardware manual verification steps (Test Cases 1–13) and `--test-env` testing guide.
-- [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md): Active defect log (`KD-001`) and deferred room-for-improvement items.
+- [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md): Active defect log (`KD-001`, `KD-002`, `KD-003`) and deferred room-for-improvement items.
 - [`docs/plans/index.html`](./docs/plans/index.html): Interactive 2-axis UML & pseudocode architecture presentations.
 - [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md): Tabula-rasa code review briefing for Milestone 09 & audio stabilization changes.
-- [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md): Architecture mappings, crate choices (`cpal`, `rtrb`, `ort`, `egui`), and zero-allocation patterns.
+- [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md): Migration blueprint (documentation only; the Rust port has not started): component mappings, library-to-crate table, numerics to reproduce, verification assets.
 - [`AGENTS.md`](./AGENTS.md): Operational instructions and guidelines for AI coding agents.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md): Code style, environment setup, and pull request workflows.
 
@@ -126,7 +126,7 @@ ResonantAudio was born out of frustration with the current state of consumer and
 ## 🚀 Quickstart (Python POC)
 
 ### Prerequisites
-- Python 3.10+ (64-bit)
+- Python 3.12 (64-bit)
 - Windows 10/11 (for initial POC)
 
 ### Installation
@@ -154,9 +154,31 @@ python main.py --http 8765 --no-gui
 # Launch isolated Implemented-Only Testing Environment (recommended during POC)
 .venv\Scripts\python.exe main.py -w 8765 -hl --test-env
 
-# Run full automated test suite (127 tests)
+# Run the full automated suite (unit, golden vectors, smoke, integration, architecture, API)
 .venv\Scripts\pytest.exe -q
+
+# Fast per-module checks on the real vocal sample / multi-module integration checks
+.venv\Scripts\pytest.exe -m smoke -q
+.venv\Scripts\pytest.exe -m integration -q
 ```
+
+### Offline Node Testing (no audio device, no GUI)
+
+Every implemented node can be run on a recording from its package `__init__.py`:
+
+```bash
+# Echo cancellation with the speaker loopback as reference
+python src/dsp_nodes/aec/__init__.py -i recording-1.wav -o recording-1_aec.wav -p aec_settings.json -r speaker_loopback.wav
+
+# Other nodes: gate, mic_input, virtual_output (settings file: flat parameters, a per-node object, or the app settings.json)
+python src/dsp_nodes/gate/__init__.py -i recording-1.wav -o recording-1_gate.wav -p gate_settings.json --report gate_report.json
+```
+
+Flags: `-i/--input`, `-o/--output`, `-p/--params`, `-r/--reference`, `--block` (default 128), `--bit-depth` (16, 24, 32f), `--report`, `--overwrite`. Exit codes: `0` OK, `2` usage, `3` settings, `4` audio I/O, `5` processing.
+
+### Continuous Integration
+
+`.github/workflows/tests.yml` runs on every push and pull request (Python 3.12): ruff checks, the smoke tests, then the full suite with coverage. Windows is the required job; Ubuntu is informational.
 
 ---
 
@@ -166,7 +188,7 @@ python main.py --http 8765 --no-gui
 | :--- | :--- | :--- | :--- |
 | **Phase 1** | Python HTTP API + Web Mockup GUI + NumPy | Windows POC | 🟡 In Progress |
 | **Phase 2** | Python + ONNX/DeepFilterNet | DSP Tuning & UX validation | ⚪ Planned |
-| **Phase 3** | Rust (`cpal` + `rtrb` + `egui`) | Native Windows MVP & Original Name / Rebrand | ⚪ Planned |
+| **Phase 3** | Rust (`cpal` + `rtrb` + `egui`) | Native Windows MVP & Original Name / Rebrand | ⚪ Planned (documentation only; not started) |
 | **Phase 4** | Rust Cross-Platform | Windows, macOS (CoreAudio), Linux (PipeWire) | ⚪ Planned |
 
 ---
