@@ -1309,14 +1309,18 @@ class SettingsController(BaseApiController):
             return ServiceResult.err(rep_res.get_message(), code=rep_res.get_code())
 
         hyd_res = self._hydrator.hydrate_runtime(doc, preserve_monitor=True)
-        return ServiceResult.ok(
-            {
-                ApiResponseKeys.SETTINGS: doc.to_dict(),
-                ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
-                ApiResponseKeys.HYDRATION: hyd_res.get_data(),
-            },
-            rep_res.get_message(),
-        )
+        replace_data: dict[str, object] = {
+            ApiResponseKeys.SETTINGS: doc.to_dict(),
+            ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
+            ApiResponseKeys.HYDRATION: hyd_res.get_data(),
+        }
+        if hyd_res.is_err():
+            return ServiceResult.err(
+                hyd_res.get_message(),
+                code=hyd_res.get_code(),
+                data=replace_data,
+            )
+        return ServiceResult.ok(replace_data, rep_res.get_message())
 
     def save_settings(
         self,
@@ -1346,14 +1350,18 @@ class SettingsController(BaseApiController):
             return ServiceResult.err(reset_res.get_message(), code=reset_res.get_code())
 
         hyd_res = self._hydrator.hydrate_runtime(fresh_doc, preserve_monitor=False)
-        return ServiceResult.ok(
-            {
-                ApiResponseKeys.SETTINGS: fresh_doc.to_dict(),
-                ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
-                ApiResponseKeys.HYDRATION: hyd_res.get_data(),
-            },
-            reset_res.get_message(),
-        )
+        reset_data: dict[str, object] = {
+            ApiResponseKeys.SETTINGS: fresh_doc.to_dict(),
+            ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
+            ApiResponseKeys.HYDRATION: hyd_res.get_data(),
+        }
+        if hyd_res.is_err():
+            return ServiceResult.err(
+                hyd_res.get_message(),
+                code=hyd_res.get_code(),
+                data=reset_data,
+            )
+        return ServiceResult.ok(reset_data, reset_res.get_message())
 
     def update_layout(
         self,
