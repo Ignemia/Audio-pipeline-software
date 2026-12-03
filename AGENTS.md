@@ -131,6 +131,9 @@ When developing or modifying features:
 6. **Session Resumability (`POC_DEVELOPMENT_PLAN.md`)**:
    - Work strictly step-by-step through the subtasks (`Plan` $\rightarrow$ `Plan review` $\rightarrow$ `Implement` $\rightarrow$ `Implementation code review` $\rightarrow$ `Write unit tests` $\rightarrow$ `Testing` $\rightarrow$ `Sync plan files`) in `POC_DEVELOPMENT_PLAN.md`.
    - Immediately mark completed subtasks with `[x]` (only after plan files are synced!) and update the **Current Session Pointer** at the top of `POC_DEVELOPMENT_PLAN.md` so work can pause and resume at any time without losing state.
+7. **Mandatory Pre-Commit SCA Gate (Ruff + Pyrefly = 0 Errors, 0 Warnings)**:
+   - Before every single commit, both **Ruff** (`ruff check .`) and **Pyrefly** (`pyrefly check --enabled-ignores pyre`) MUST pass with **0 errors and 0 warnings** (enforced by `.git/hooks/pre-commit`, `.gitlab-ci.yml`, and `docker compose run --rm sca`). Any findings must be fixed, never suppressed.
+   - Local containerized SCA writes findings to `reports/ruff_findings.txt` and `reports/pyrefly_findings.txt` via `docker compose run --rm sca`.
 
 ---
 
