@@ -6,6 +6,7 @@ from pathlib import Path
 import src.dsp_nodes.aec as aec_pkg
 import src.dsp_nodes.compressor as comp_pkg
 import src.dsp_nodes.gate as gate_pkg
+import src.dsp_nodes.limiter as limiter_pkg
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -34,6 +35,8 @@ class LayoutRules:
             "src/dsp_nodes/default_node_catalog.py",
             "src/dsp_nodes/gate/keys.py",
             "src/dsp_nodes/gate/modes.py",
+            "src/dsp_nodes/limiter/keys.py",
+            "src/dsp_nodes/limiter/modes.py",
             "src/dsp_nodes/io_common/constants.py",
             "src/dsp_nodes/passthrough/node.py",
             "src/dsp_output_controls/gain_stage.py",
@@ -92,6 +95,17 @@ class LayoutRules:
             "CompressorNode",
         }
     )
+    LIMITER_NAMES: frozenset = frozenset(
+        {
+            "LimiterReactionMode",
+            "LimiterPresetId",
+            "LimiterParamKeys",
+            "LimiterTelemetryKeys",
+            "LimiterConstants",
+            "LimiterPresetCatalog",
+            "PeakLimiterNode",
+        }
+    )
 
 
 class TestModuleLayout:
@@ -124,9 +138,12 @@ class TestModuleLayout:
         assert set(aec_pkg.__all__) == LayoutRules.AEC_NAMES
         assert set(gate_pkg.__all__) == LayoutRules.GATE_NAMES
         assert set(comp_pkg.__all__) == LayoutRules.COMP_NAMES
+        assert set(limiter_pkg.__all__) == LayoutRules.LIMITER_NAMES
         for name in LayoutRules.AEC_NAMES:
             assert hasattr(aec_pkg, name)
         for name in LayoutRules.GATE_NAMES:
             assert hasattr(gate_pkg, name)
         for name in LayoutRules.COMP_NAMES:
             assert hasattr(comp_pkg, name)
+        for name in LayoutRules.LIMITER_NAMES:
+            assert hasattr(limiter_pkg, name)

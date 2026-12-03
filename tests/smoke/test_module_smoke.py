@@ -39,6 +39,7 @@ from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode, CompressorTelemetryKeys
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.limiter import LimiterTelemetryKeys, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -311,6 +312,16 @@ class TestSmokeNodes:
         assert CompressorTelemetryKeys.MOMENTARY_LUFS in metrics
         assert CompressorTelemetryKeys.GAIN_REDUCTION_DB in metrics
         assert float(metrics[CompressorTelemetryKeys.GAIN_REDUCTION_DB]) <= 0.0
+
+    def test_limiter_clamps_boosted_vocal_true_peak(self) -> None:
+        clip = (
+            SmokeSignals.vocal().copy() * DspUnitConverter.db_to_linear(18.0)
+        ).astype(np.float32)
+        node = PeakLimiterNode(sample_rate=SmokeConstants.RATE)
+        out = _run_blocks(node, clip)
+        assert np.isfinite(out).all()
+        metrics = node.get_telemetry().to_dict()["custom_metrics"]
+        assert float(metrics[LimiterTelemetryKeys.OUTPUT_TRUE_PEAK_DBTP]) <= -1.0 + 0.05
 
 
 class TestSmokeCoreAndGraph:
