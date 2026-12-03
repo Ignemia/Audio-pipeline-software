@@ -3,8 +3,10 @@
 from src.dsp_core import NodeIds, NodeImplementationStatus, NodeMeta, NodeRegistry, ServiceResult
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
+from src.dsp_nodes.compressor import CompressorConstants, CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.io_common import IoNodeParamKeys
+from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -47,10 +49,28 @@ class DefaultNodeCatalog:
             CatalogEntry(
                 NodeMeta(NodeIds.HPF, "High-Pass Filter", cls.STUB, 4), PassthroughAudioNode
             ),
-            CatalogEntry(NodeMeta(NodeIds.COMP, "Compressor", cls.STUB, 5), PassthroughAudioNode),
+            CatalogEntry(
+                NodeMeta(
+                    NodeIds.COMP,
+                    CompressorConstants.DEFAULT_NAME,
+                    cls.IMPLEMENTED,
+                    5,
+                    False,
+                    CompressorParamKeys,
+                ),
+                CompressorNode,
+            ),
             CatalogEntry(NodeMeta(NodeIds.EQ, "Graphic EQ", cls.STUB, 6), PassthroughAudioNode),
             CatalogEntry(
-                NodeMeta(NodeIds.LIMITER, "Peak Limiter", cls.STUB, 7), PassthroughAudioNode
+                NodeMeta(
+                    NodeIds.LIMITER,
+                    LimiterConstants.DEFAULT_NAME,
+                    cls.IMPLEMENTED,
+                    7,
+                    False,
+                    LimiterParamKeys,
+                ),
+                PeakLimiterNode,
             ),
             CatalogEntry(
                 NodeMeta(

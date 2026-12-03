@@ -19,8 +19,10 @@ from src.dsp_core import NodeIds
 from src.dsp_graph import AudioPipelineService
 from src.dsp_math import LevelMeter
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
+from src.dsp_nodes.compressor import CompressorNode
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.io_common import IoNodeParamKeys
+from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.support.sample_audio import SampleAudio, SampleAudioConstants
@@ -121,6 +123,8 @@ class TestFullPipeline:
         chain = _run_node(MicInputNode(sample_rate=IntegrationConstants.RATE), mic)
         chain = _run_node(EchoCancellationNode(sample_rate=IntegrationConstants.RATE), chain, ref)
         chain = _run_node(NoiseGateNode(sample_rate=IntegrationConstants.RATE), chain)
+        chain = _run_node(CompressorNode(sample_rate=IntegrationConstants.RATE), chain)
+        chain = _run_node(PeakLimiterNode(sample_rate=IntegrationConstants.RATE), chain)
         chain = _run_node(VirtualOutputNode(sample_rate=IntegrationConstants.RATE), chain)
         np.testing.assert_allclose(pipeline_out, chain, atol=IntegrationConstants.CHAIN_ATOL)
 

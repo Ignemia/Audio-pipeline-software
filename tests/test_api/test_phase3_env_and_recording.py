@@ -183,12 +183,28 @@ class TestPhase3EnvAndRecordingApi:
                 else state["data"]["environment"]
             )  # type: ignore[index]
             assert env[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "aec", "gate", "output"]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
+                "input",
+                "aec",
+                "gate",
+                "comp",
+                "limiter",
+                "output",
+            ]
             assert "hpf" in env[EnvironmentJsonKeys.LOCKED_NODES]
+            assert "comp" not in env[EnvironmentJsonKeys.LOCKED_NODES]
+            assert "limiter" not in env[EnvironmentJsonKeys.LOCKED_NODES]
 
             code, graph_resp = h.request_json("GET", "/api/graph")
             assert code == 200
-            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
+            assert graph_resp["data"]["ordered_ids"] == [
+                "input",
+                "aec",
+                "gate",
+                "comp",
+                "limiter",
+                "output",
+            ]
 
             # Unimplemented node update, graph rewire, audition, and settings import must be blocked
             # (400)
@@ -207,8 +223,11 @@ class TestPhase3EnvAndRecordingApi:
             )
             assert code == 400
 
-            code, _ = h.request_json("POST", "/api/audition", {"selected_node_ids": ["comp"]})
+            code, _ = h.request_json("POST", "/api/audition", {"selected_node_ids": ["eq"]})
             assert code == 400
+
+            code, _ = h.request_json("PUT", "/api/nodes/comp", {"params": {"ratio": 3.0}})
+            assert code == 200
 
             code, cur_settings = h.request_json("GET", "/api/settings")
             assert code == 200
