@@ -59,15 +59,16 @@
           <p class="view-lead">
             Establishes one home per dynamics formula inside ResonantAudio's S3/S4 layered architecture, grounded strictly in
             <a href="../dsp_research/compressor_and_limiter.md" style="color:var(--cyan);"><code>docs/dsp_research/compressor_and_limiter.md</code></a>
-            (ITU-R BS.1770-4/5 Annex 2, EBU Tech 3341, Signalsmith 2021/2022, Giannoulis et al. 2012 JAES).
+            &amp; <a href="../dsp_research/dynamics_primitives.md" style="color:var(--cyan);"><code>dynamics_primitives.md</code></a>
+            (ITU-R BS.1770-4/5 Table 3, Brecht De Man 2018, Signalsmith 2021/2022, van Herk / Gil-Werman / Lemire).
           </p>
         </header>
 
         <div class="airy-stack">
           <div class="kpi-row">
-            <div class="kpi-tile"><div class="kpi-label">True-Peak FIR</div><div class="kpi-val" style="color:var(--crimson);">48-Tap 4×</div><div class="kpi-sub">BS.1770-4 + Tech 3341 DC norm</div></div>
+            <div class="kpi-tile"><div class="kpi-label">True-Peak FIR</div><div class="kpi-val" style="color:var(--crimson);">48-Tap 4×</div><div class="kpi-sub">BS.1770-4 Table 3 + |x[n-6]|</div></div>
             <div class="kpi-tile"><div class="kpi-label">FIR Gain Smoother</div><div class="kpi-val" style="color:var(--emerald);">int64 3-Box</div><div class="kpi-sub">Zero drift · -18 dB/oct S-curve</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Loudness Meter</div><div class="kpi-val" style="color:var(--cyan);">400 ms LUFS</div><div class="kpi-sub">BS.1770 K-Weighting cascade</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Loudness Meter</div><div class="kpi-val" style="color:var(--cyan);">400 ms LUFS</div><div class="kpi-sub">Multi-rate Bilinear K-Weight</div></div>
           </div>
 
           <div class="airy-grid-2">
@@ -75,10 +76,10 @@
               <h3><code>src/dsp_math/</code> Additions (Depends only on <code>dsp_core</code>)</h3>
               <ul class="airy-list">
                 <li><strong><code>DspUnitConverter.db_to_linear_into()</code>:</strong> Vectorized in-place $10^{\text{dB}/20}$ array conversion reusing <code>DspConstants</code>.</li>
-                <li><strong><code>SlidingWindowMin</code>:</strong> Pre-allocated $O(1)$ amortized monotonic increasing ring-deque (`int64` indices + `float64` values) for exact scalar lookahead minima — separate from STFT-bin <code>SubWindowMinimum</code>.</li>
+                <li><strong><code>SlidingWindowMin</code>:</strong> Hybrid van Herk-Gil-Werman (<code>minimum_filter1d</code>, `2.22 µs/blk`) block fast path + Lemire $O(1)$ monotonic ring-deque scalar path — separate from STFT-bin <code>SubWindowMinimum</code>.</li>
                 <li><strong><code>CascadedBoxSmoother</code>:</strong> Drift-free $K=3$ cascaded uniform box FIR ($C^2$ quadratic B-spline S-curve) via fixed-point <code>int64</code> quantization (`1 << 32`) + vectorized <code>np.cumsum</code>.</li>
-                <li><strong><code>TruePeakOversampler</code>:</strong> 4× 48-tap 4-phase polyphase FIR via 4 persistent <code>lfilter</code> states (`GROUP_DELAY_SAMPLES = 6`).</li>
-                <li><strong><code>KWeightingLoudnessMeter</code>:</strong> Two-stage BS.1770-4 K-weighting `BiquadSosCascade` + `400 ms` sliding MS window outputting Momentary LUFS ($L_K$).</li>
+                <li><strong><code>TruePeakOversampler</code>:</strong> Unmodified normative BS.1770-4 4× 48-tap 4-phase FIR (`lfilter`) + aligned `|x[n - 6]|` base sample guard (`GROUP_DELAY_SAMPLES = 6`).</li>
+                <li><strong><code>KWeightingLoudnessMeter</code>:</strong> Arbitrary-rate bilinear BS.1770-4 K-weighting `BiquadSosCascade` + `400 ms` `int64` sliding MS window outputting Momentary LUFS ($L_K$).</li>
               </ul>
             </div>
             <div class="airy-card accent-crimson">
@@ -122,13 +123,14 @@
                 "name": "SlidingWindowMin",
                 "stereotype": "service",
                 "module": "src/dsp_math/sliding_window_min.py",
-                "srp": "Pre-allocated O(1) monotonic increasing ring-deque (int64 + float64) for exact lookahead minima.",
+                "srp": "Hybrid van Herk-Gil-Werman (minimum_filter1d) block path + Lemire O(1) monotonic ring-deque scalar path.",
                 "rustEquivalent": "struct SlidingWindowMin",
                 "x": 20, "y": 190,
                 "attributes": [
+                  "- _hist: ndarray[f64] | _work: ndarray[f64]",
                   "- _idx: ndarray[i64] | _val: ndarray[f64]",
                   "- _head: int | _tail: int | _count: int | _step: int",
-                  "- _window_len: int | _capacity: int"
+                  "- _window_len: int"
                 ],
                 "methods": [
                   "+ configure(window_len: int) -> bool",
@@ -165,13 +167,14 @@
                 "name": "TruePeakOversampler",
                 "stereotype": "service",
                 "module": "src/dsp_math/true_peak_oversampler.py",
-                "srp": "Normative ITU-R BS.1770-4/5 Annex 2 48-tap 4-phase polyphase FIR with EBU Tech 3341 DC normalization.",
+                "srp": "Unmodified normative ITU-R BS.1770-4/5 Table 3 48-tap 4-phase FIR + aligned |x[n-6]| base sample guard.",
                 "rustEquivalent": "struct TruePeakOversampler",
                 "x": 400, "y": 20,
                 "attributes": [
                   "+ GROUP_DELAY_SAMPLES: int = 6",
                   "- _phases_f64: ndarray[(4, 12)]",
                   "- _zi: ndarray[(4, 11), f64]",
+                  "- _x_hist6: ndarray[6, f64]",
                   "- _phase_out: ndarray[f64]"
                 ],
                 "methods": [
@@ -283,7 +286,7 @@
             <span class="status-pill review">Plan Review</span>
           </div>
           <h1 class="view-title">Drift-Free Fixed-Point 3-Box Smoother &amp; BS.1770 Polyphase True-Peak</h1>
-          <p class="view-lead">Exact O(N) sliding box sums without float32 accumulation error, paired with EBU-normalized 4× oversampling.</p>
+          <p class="view-lead">Exact O(N) sliding box sums without float32 accumulation error, paired with unmodified BS.1770-4 Table 3 + |x[n-6]| guard.</p>
         </header>
 
         <div class="airy-stack">
@@ -293,11 +296,11 @@
               Span S = L_sm - 1 = round(lookahead_ms · f_s / 1000)<br />
               s₁ = S // 3,  s₂ = (S - s₁) // 2,  s₃ = S - s₁ - s₂<br />
               Lᵢ = sᵢ + 1   ⇒   ∑ᵢ (Lᵢ - 1) = S,   L_sm = 1 + S<br />
-              q[n] = int64(round(x[n] · 2³²))   ⇒   exact O(N) cumsum with zero drift!
+              q[n] = int64(round(x[n] · 2³²))   ⇒   `// L` rounds conservatively toward -∞ (q ≤ 0)
             </div>
             <div class="formula-card">
-              <div class="formula-title">True-Peak &amp; Zero-Overshoot Inequality (`[CL-10, CL-12]`)</div>
-              p_TP[n] = max_{p∈0..3} |(x * hₚ)[n]|   (hₚ normalized by ∑ hₚ)<br />
+              <div class="formula-title">True-Peak &amp; Zero-Overshoot Inequality (`[DP-1, DP-4]`)</div>
+              p_TP[n] = max(|x[n-6]|, max_{p∈0..3} |(x * hₚ)[n]|)   (raw BS.1770-4 Table 3)<br />
               N_hold_eff = max(N_hold, 4) if truePeak else N_hold<br />
               Δ_audio = S + 6 (truePeak)  or  S (sample peak)<br />
               y[n] = x[n - Δ_audio] · 10^(g̃_dB[n]/20)  ⇒  |y_TP[n]| ≤ C_lin ∀ n
@@ -355,7 +358,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Constants &amp; Normative Coefficients</span>
-            <span class="status-pill review">docs/dsp_research/compressor_and_limiter.md</span>
+            <span class="status-pill review">docs/dsp_research/dynamics_primitives.md</span>
           </div>
           <h1 class="view-title">M12 Shared Primitive Constants &amp; Filter Specifications</h1>
         </header>
@@ -364,11 +367,11 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
             <table class="airy-table">
               <thead><tr><th>Class / Module</th><th>Constant / Parameter</th><th>Value</th><th>Research Rationale</th></tr></thead>
               <tbody>
-                <tr><td><code>TruePeakOversampler</code></td><td>48-tap 4-phase FIR + DC norm</td><td>12 taps/phase (`48 kHz` → `192 kHz`)</td><td>ITU-R BS.1770-4/5 Table 3 + EBU Tech 3341 (`&lt; 0.02 dB` ripple). Delay = `6` base smp (`5.875`).</td></tr>
-                <tr><td><code>CascadedBoxSmoother</code></td><td><code>FIXED_SCALE</code> / <code>DEFAULT_STAGES</code></td><td><code>1 &lt;&lt; 32</code> (`int64`) / <code>3</code></td><td>3-box $C^2$ S-curve gives `-18 dB/oct` sideband rolloff; `int64` guarantees zero drift (`[CL-12]`).</td></tr>
-                <tr><td><code>SlidingWindowMin</code></td><td>Dual-buffer index/value ring</td><td><code>i64</code> + <code>f64</code>, capacity ≥ `L_min + 1`</td><td>Worst-case $O(1)$ amortized min without Python `deque` heap allocations.</td></tr>
-                <tr><td><code>KWeightingLoudnessMeter</code></td><td>BS.1770 Stage 1 + Stage 2 + <code>400 ms</code></td><td><code>1.5 kHz +4 dB</code> shelf + <code>38 Hz</code> RLB</td><td>Exact `48 kHz` coefficients from BS.1770-4 §1 (bilinear-warped if $f_s \neq 48\text{ kHz}$); offset `-0.691 dB`.</td></tr>
-                <tr><td><code>SafetyLimiter</code></td><td>Phase-bracket hold floor &amp; PDR charge</td><td><code>N_hold_eff = max(N_hold, 4)</code> (TP); <code>τ_charge = max(35 ms, 0.8·τ_R)</code></td><td>Covers all 4 fractional phases during peaks; keeps transient recovery fast (`[CL-7, CL-12]`).</td></tr>
+                <tr><td><code>TruePeakOversampler</code></td><td>Raw BS.1770-4 Table 3 + <code>|x[n-6]|</code></td><td>12 taps/phase (`48 kHz` → `192 kHz`)</td><td>Unmodified Table 3 passes EBU Tech 3341 (`[-0.265, +0.045] dBTP`); <code>|x[n-6]|</code> stops impulse leakage. Delay = `6` smp.</td></tr>
+                <tr><td><code>CascadedBoxSmoother</code></td><td><code>FIXED_SCALE</code> / <code>DEFAULT_STAGES</code></td><td><code>1 &lt;&lt; 32</code> (`int64`) / <code>3</code></td><td>3-box $C^2$ S-curve gives `-18 dB/oct` sideband rolloff; `// L` rounds conservatively toward $-\infty$ for $q \le 0$ (`[DP-4]`).</td></tr>
+                <tr><td><code>SlidingWindowMin</code></td><td><code>minimum_filter1d</code> + Lemire deque</td><td>`W//2 : W//2 + n` (`2.22 µs/blk`)</td><td>Bit-exact causal min in C for block path; $\le 3$ cmp/smp Lemire deque for scalar calls (`[DP-5, DP-6]`).</td></tr>
+                <tr><td><code>KWeightingLoudnessMeter</code></td><td>Bilinear Stage 1/2 + `400 ms` `int64` MS</td><td>`f0=1681.97/38.14 Hz`, `-0.691`</td><td>Matches `48k` tables within `1e-15`; `+0.691 dB` gain @ `997 Hz` yields exact `-3.01 LUFS` calibration (`[DP-1, DP-3]`).</td></tr>
+                <tr><td><code>SafetyLimiter</code></td><td>Phase-bracket hold floor &amp; PDR charge</td><td><code>N_hold_eff = max(N_hold, 4)</code> (TP); <code>τ_charge = max(35 ms, 0.8·τ_R)</code></td><td>Covers all 4 fractional phases during peaks; keeps transient recovery fast (`~110–147 µs/blk`, `[CL-7, DP-4]`).</td></tr>
               </tbody>
             </table>
           </div>
@@ -379,20 +382,20 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Why These Primitives Live in <code>dsp_math</code> &amp; <code>dsp_output_controls</code></h1></header>
         <div class="airy-grid-2">
           <div class="airy-card accent-cyan">
-            <h3><code>SlidingWindowMin</code> vs. <code>SubWindowMinimum</code></h3>
-            <p style="margin:0;"><code>SubWindowMinimum</code> tracks Cohen-Berdugo approximate per-STFT-bin spectral minima across long sub-windows (`100` hops). Lookahead limiting requires an exact per-sample scalar sliding minimum over `[n - L_min + 1 .. n]`. Keeping both in <code>src/dsp_math/</code> avoids distorting either algorithm.</p>
+            <h3><code>SlidingWindowMin</code> Hybrid Fast Path vs. Pure Python Deque</h3>
+            <p style="margin:0;"><code>scipy.ndimage.minimum_filter1d</code> runs van Herk-Gil-Werman in C (`2.22 µs/block` for `W=97, N=128`), bit-exact for any even/odd window when sliced at `[W//2 : W//2+n]`, while Lemire's deque powers `push_and_min()`.</p>
           </div>
           <div class="airy-card accent-crimson">
-            <h3>Zero Hard Clipper Inside <code>SafetyLimiter</code></h3>
-            <p style="margin:0;">As proven in <code>[CL-9, CL-12]</code>, hard clipping creates ultrasonic aliasing and regenerates inter-sample peaks above the ceiling. The <code>min(g_env)</code> sliding window + unity-sum non-negative 3-box smoother + log-domain Jensen's inequality guarantees $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ smoothly with no hard clipper.</p>
+            <h3>Raw BS.1770 Table 3 + <code>|x[n-6]|</code> (No Per-Phase Scaling)</h3>
+            <p style="margin:0;">Empirical testing (`dynamics_primitives.md`) showed per-phase DC normalization hits `+0.282 dBTP` at `12 kHz` (failing EBU Tech 3341 `+0.2 dBTP`), and dropping `|x[n-6]|` leaks `+0.245 dB` on single impulses. Keeping raw Table 3 + `|x[n-6]|` satisfies both strictly.</p>
           </div>
           <div class="airy-card accent-emerald">
             <h3>Why Fulfill <code>SafetyLimiter</code> in <code>dsp_output_controls</code></h3>
             <p style="margin:0;">Stage S4 explicitly reserved <code>SafetyLimiter</code> inside <code>src/dsp_output_controls/</code>. Building it there satisfies <code>ILevelStage</code>, allows <code>PeakLimiterNode</code> to wrap it cleanly, and obeys the architecture test (<code>dsp_nodes</code> $\to$ <code>dsp_output_controls</code> $\to$ <code>dsp_math</code> $\to$ <code>dsp_core</code>).</p>
           </div>
           <div class="airy-card accent-amber">
-            <h3>Fixed-Point `int64` `cumsum` Over `float32` Box Sum</h3>
-            <p style="margin:0;">Naive `sum += new - old` in floating point permanently accumulates rounding error over hours of streaming (`[CL-12]`). Integer fixed-point (`1 &lt;&lt; 32`) addition and subtraction in `int64` is bit-exact and maps 1:1 to Rust `i64` arithmetic.</p>
+            <h3>Conservative Fixed-Point `int64` `// L` Rounding</h3>
+            <p style="margin:0;">Integer fixed-point (`1 &lt;&lt; 32`) `cumsum` eliminates long-run drift, and because limiter targets satisfy `q &lt;= 0`, `// L` rounds slightly downward (extra `~2e-10 dB` attenuation), strictly preserving the zero-overshoot inequality.</p>
           </div>
         </div>
       </article>
@@ -401,11 +404,11 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill review">Planned Unit Tests</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong><code>SlidingWindowMin</code> Exactness:</strong> Matches brute-force `min(x[i-W+1:i+1])` bit-for-bit across random arrays, varying block sizes (`1`, `64`, `128`, `513`), and wrap-around boundaries.</li>
-            <li><strong><code>CascadedBoxSmoother</code> Zero Drift:</strong> Sum of impulse response equals `1.0` ($\pm 10^{-8}$), step response is monotonic $C^2$ S-curve reaching `1.0` after exactly $S$ samples, and 1,000,000-sample random run shows zero drift against fresh reset.</li>
-            <li><strong><code>TruePeakOversampler</code> `f_s/4` ISP Catch:</strong> `12 kHz` sine @ `48 kHz` sampled at $45^\circ$ (`0.7071` discrete peak = `-3.01 dBFS`) reports `~0.0 dBTP` (`0.98–1.02` linear), vs. `-2.0 dB` underestimation by naive sample peak.</li>
-            <li><strong><code>KWeightingLoudnessMeter</code> Calibration:</strong> `1 kHz` full-scale (`0 dBFS`) sine reports `-0.691 + 10·log₁₀(0.5) ≈ -3.70 LUFS` ($\pm 0.2\text{ LU}$), matching K-weighting's `0 dB` response at `1 kHz`.</li>
-            <li><strong><code>SafetyLimiter</code> Brickwall Proof:</strong> `12 kHz` $+12\text{ dBFS}$ burst &amp; `+6 dBFS` inter-sample bursts never exceed `ceiling_lin + 1e-4` when measured by an independent post-output 4× BS.1770 probe; block-split invariance (`64` vs `512`) holds identically.</li>
+            <li><strong><code>SlidingWindowMin</code> Exactness:</strong> Matches brute-force `min(x[i-W+1:i+1])` bit-for-bit across even/odd windows (`4, 5, 72, 73, 96, 97`), varying block sizes (`1, 64, 128, 513`), and scalar vs. block continuity.</li>
+            <li><strong><code>CascadedBoxSmoother</code> Zero Drift:</strong> Sum of impulse response equals `1.0` ($\pm 10^{-8}$), step response is monotonic $C^2$ S-curve reaching `1.0` after $S$ samples, and 1,000,000-sample random run shows zero drift against fresh reset.</li>
+            <li><strong><code>TruePeakOversampler</code> EBU Tech 3341 &amp; Impulse Catch:</strong> `0 Hz – 20 kHz` tones stay within `[-0.4, +0.2] dBTP`, `12 kHz` $45^\circ$ ISP (`-3.01 dBFS` discrete) reports `~0.0 dBTP`, and impulse peaks capture `|x[n-6]|`.</li>
+            <li><strong><code>KWeightingLoudnessMeter</code> Multi-Rate Calibration:</strong> `997 Hz` full-scale (`0 dBFS`) sine reports `-3.0103 LUFS` ($\pm 0.05\text{ LU}$) across `44.1 / 48 / 96 kHz` (Stage 1 `+0.691 dB` gain @ `997 Hz` cancels `-0.691` offset).</li>
+            <li><strong><code>SafetyLimiter</code> Brickwall Proof:</strong> Independent post-output BS.1770 probe confirms `+12 dBFS` impulse/Nyquist, `12 kHz` ISP, and `+18 dB` real vocal stay `<= ceiling_lin + 1e-4` for both `dBTP` and sample peak, with `0.00` block-split invariance (`64` vs `128`).</li>
           </ul>
         </div>
       </article>
