@@ -324,7 +324,7 @@ resonant-audio/
 │   │   ├── m11_noise_gate_plan.html # M11 Deep Plan (5-State Noise Gate)
 │   │   ├── m11_1_idle_room_fix_plan.html # M11.1 Idle-Room Anti-Latch & KD-001/KD-002 Fix Plan
 │   │   ├── m11_2_loopback_aec_fix_plan.html # M11.2 Loopback Clock Sync, Delay Lock & Howl/RES Plan
-│   │   ├── m12_compressor_and_limiter_plan.html # M12 Deep Plan (12-000–001 Done; 12-002+ Approved)
+│   │   ├── m12_compressor_and_limiter_plan.html # M12 Deep Plan (12-000–002 Done; 12-002B Approved)
 │   │   ├── settings_storage_plan.html
 │   │   └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
 │   └── reviews/                # Tabula-rasa code review handoff briefings & engineering rationale
@@ -372,6 +372,7 @@ resonant-audio/
     │   │                       #   gate_level_detector, noise_gate_state_machine, node (NoiseGateNode)
     │   ├── compressor/         # constants, keys, modes, presets, effective_profile, gain_computer, macro_mapper,
     │   │                       #   sidechain_hpf, level_detector, ballistics_smoother, node (CompressorNode)
+    │   ├── limiter/            # constants, keys, modes, presets, node (PeakLimiterNode wrapping SafetyLimiter)
     │   ├── mic_input/          # MicInputNode
     │   ├── virtual_output/     # VirtualOutputNode
     │   ├── io_common/          # Constants/keys/presets shared by the two I/O nodes

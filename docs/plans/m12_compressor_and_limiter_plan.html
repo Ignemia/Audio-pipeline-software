@@ -764,13 +764,13 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
     <!-- ================================================================ -->
     <!-- CHUNK 3: 12-002 — LOOKAHEAD TRUE-PEAK BRICKWALL LIMITER NODE      -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m12-limiter" data-code="12-002" data-label="True-Peak Limiter" data-icon="shield" data-status="review">
+    <section class="chunk-group" data-chunk-id="m12-limiter" data-code="12-002" data-label="True-Peak Limiter" data-icon="shield" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M12-LIM-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 12 · Task 12-002 · Layer 4</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · 5 New Tests</span>
           </div>
           <h1 class="view-title">Lookahead Brickwall True-Peak Limiter (<code>src/dsp_nodes/limiter/</code>)</h1>
           <p class="view-lead">
@@ -810,7 +810,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/dsp_nodes/limiter/</span>
-            <span class="status-pill review">Plan Review · One Class Per File</span>
+            <span class="status-pill done">As-Built · One Class Per File</span>
           </div>
           <h1 class="view-title"><code>PeakLimiterNode</code> Package &amp; Dependency Graph</h1>
         </header>
@@ -978,7 +978,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-LIM-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill review">Planned Verification</span></div><h1 class="view-title">Task 12-002 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill done">5 / 5 Passing · 330 Total</span></div><h1 class="view-title">Task 12-002 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>Zero Overshoot (`+12 dBFS` &amp; `f_s/4` ISP):</strong> All 5 presets hold `output_true_peak_dbtp &lt;= ceiling + 0.05 dB` with zero hard clipping and zero `NaN`/`Inf`.</li>
