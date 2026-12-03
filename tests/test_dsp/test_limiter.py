@@ -203,6 +203,19 @@ class TestPeakLimiterNode:
         assert node.get_latency_samples() == latency
         assert node.is_enabled() is True
 
+    def test_mode_change_with_invalid_sibling_key_is_atomic(self) -> None:
+        """A valid mode change must not leak its preset timing when another key is rejected."""
+        node = PeakLimiterNode(sample_rate=self.RATE)
+        before = node.get_all_parameters()
+        latency = node.get_latency_samples()
+        batch: dict[str, object] = {
+            LimiterParamKeys.REACTION_MODE: "smooth",
+            LimiterParamKeys.HOLD_MS: 99.0,
+        }
+        assert node.apply_parameter_batch(batch).is_err()
+        assert node.get_all_parameters() == before
+        assert node.get_latency_samples() == latency
+
     def test_immutability_validation_clone_and_cli_execution(self, tmp_path: Path) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
         assert node.set_parameter(LimiterParamKeys.CEILING, True).is_err()
