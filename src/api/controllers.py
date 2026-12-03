@@ -8,6 +8,7 @@ from src import AppMetadata
 from src.api.audio_stream import AudioStreamConstants, BrowserAudioStreamService
 from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
 from src.api.routes import ApiRoute, ApiRouteConstants, ApiRouter, HttpMethod
+from src.audio.command_executor import INodeCommandExecutor
 from src.audio.devices import AudioDeviceDirection, DeviceDiscoveryService
 from src.audio.engine import (
     AudioEngineConfig,
@@ -15,6 +16,7 @@ from src.audio.engine import (
     BufferSizePreset,
     MonitorOutputTarget,
 )
+from src.audio.inline_command_executor import InlineCommandExecutor
 from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.audio.recorder import DualTrackRecorderService, TrackKind
@@ -59,6 +61,8 @@ class ApiResponseKeys:
     UPTIME_SEC: str = "uptime_sec"
     ENGINE_STATUS: str = "engine_status"
     ENGINE_CONFIG: str = "engine_config"
+    DSP_ERRORS: str = "dsp_errors"
+    LAST_ERROR: str = "last_error"
     LOOPBACK: str = "loopback"
     PLAYBACK_OUTPUTS: str = "playback_outputs"
     DEVICE_ID: str = "device_id"
@@ -234,8 +238,12 @@ class EngineControlController(BaseApiController):
         browser_stream: BrowserAudioStreamService,
         state_store: PipelineStateStoreService | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
+        command_executor: INodeCommandExecutor | None = None,
     ) -> None:
         self._engine: AudioEngineService = engine
+        self._executor: INodeCommandExecutor = (
+            command_executor if command_executor is not None else engine.get_command_executor()
+        )
         self._discovery: DeviceDiscoveryService = discovery
         self._pipeline: AudioPipelineService = pipeline
         self._recorder: DualTrackRecorderService = recorder
@@ -270,6 +278,10 @@ class EngineControlController(BaseApiController):
         result: dict[str, object] = {
             ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
             ApiResponseKeys.ENGINE_CONFIG: self._engine.get_config().to_dict(),
+            ApiResponseKeys.DSP_ERRORS: {
+                ApiResponseKeys.COUNT: self._engine.get_dsp_error_count(),
+                ApiResponseKeys.LAST_ERROR: self._engine.get_last_dsp_error(),
+            },
             ApiResponseKeys.LOOPBACK: self._engine.get_loopback_service().get_status_dict(),
             ApiResponseKeys.MONITOR_STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
             ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: (
@@ -336,6 +348,23 @@ class EngineControlController(BaseApiController):
                 dev_name = raw_mic_name.strip()
 
         return (dev_idx, in_rate, dev_name, host_api)
+
+    def _apply_global_node_settings(
+        self,
+        dev_name: str | None,
+        target_mode: NodeConfigMode | None,
+    ) -> ServiceResult[bool]:
+        """Apply input device name and app mode onto live nodes (runs on the DSP worker)."""
+        graph = self._pipeline.get_graph()
+        if dev_name is not None:
+            in_res = graph.get_node(GraphConstants.INPUT_NODE_ID)
+            in_node = in_res.get_data()
+            if in_res.is_ok() and in_node is not None:
+                in_node.set_parameter(IoNodeParamKeys.DEV, dev_name)
+        if target_mode is not None:
+            for node in graph.get_all_nodes():
+                node.set_config_mode(target_mode)
+        return ServiceResult.ok(True)
 
     def update_global(
         self,
@@ -413,15 +442,12 @@ class EngineControlController(BaseApiController):
             if store_res.is_err():
                 return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
 
-        if dev_name is not None:
-            in_res = self._pipeline.get_graph().get_node(GraphConstants.INPUT_NODE_ID)
-            in_node = in_res.get_data()
-            if in_res.is_ok() and in_node is not None:
-                in_node.set_parameter(IoNodeParamKeys.DEV, dev_name)
-
-        if target_mode is not None:
-            for node in self._pipeline.get_graph().get_all_nodes():
-                node.set_config_mode(target_mode)
+        if dev_name is not None or target_mode is not None:
+            node_res = self._executor.execute(
+                lambda: self._apply_global_node_settings(dev_name, target_mode)
+            )
+            if node_res.is_err():
+                return ServiceResult.err(node_res.get_message(), code=node_res.get_code())
 
         response_data: dict[str, object] = {
             ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
@@ -509,6 +535,7 @@ class GraphController(BaseApiController):
         state_store: PipelineStateStoreService | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
         engine: AudioEngineService | None = None,
+        command_executor: INodeCommandExecutor | None = None,
     ) -> None:
         self._graph: AudioGraphService = graph
         self._pipeline: AudioPipelineService = pipeline
@@ -517,6 +544,20 @@ class GraphController(BaseApiController):
             env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
         )
         self._engine: AudioEngineService | None = engine
+        self._executor: INodeCommandExecutor = self._resolve_executor(command_executor, engine)
+
+    @classmethod
+    def _resolve_executor(
+        cls,
+        command_executor: INodeCommandExecutor | None,
+        engine: AudioEngineService | None,
+    ) -> INodeCommandExecutor:
+        """Prefer an explicit executor, else the engine's worker executor, else run inline."""
+        if command_executor is not None:
+            return command_executor
+        if engine is not None:
+            return engine.get_command_executor()
+        return InlineCommandExecutor()
 
     def register_routes(self, router: ApiRouter) -> bool:
         """Register graph topology, audition, and node parameter endpoints."""
@@ -702,6 +743,34 @@ class GraphController(BaseApiController):
         node.apply_parameter_batch(params, enabled=enabled, mode=mode)
         return True
 
+    def _apply_node_update(
+        self,
+        node: AudioNode,
+        enabled: bool | None,
+        mode: NodeConfigMode | None,
+        filtered_params: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Snapshot, apply, and on failure roll back one node update (runs on the DSP worker)."""
+        prev_enabled = node.is_enabled()
+        prev_mode = node.get_config_mode()
+        prev_params = node.get_all_parameters()
+        batch_res = node.apply_parameter_batch(filtered_params, enabled=enabled, mode=mode)
+        if batch_res.is_err():
+            self._restore_node_snapshot(node, prev_enabled, prev_mode, prev_params)
+            return ServiceResult.err(
+                batch_res.get_message(),
+                code=StatusCode.INVALID_PARAMETER,
+            )
+
+        node_params_now = node.get_all_parameters()
+        param_updates: dict[str, object] = {
+            key_str: node_params_now.get(key_str, val) for key_str, val in filtered_params.items()
+        }
+        for derived_key in node_params_now:
+            if derived_key not in param_updates:
+                param_updates[derived_key] = node_params_now[derived_key]
+        return ServiceResult.ok(param_updates)
+
     def get_node(
         self,
         params: dict[str, str],
@@ -756,10 +825,6 @@ class GraphController(BaseApiController):
                 code=StatusCode.INVALID_PARAMETER,
             )
 
-        prev_enabled = node.is_enabled()
-        prev_mode = node.get_config_mode()
-        prev_params = node.get_all_parameters()
-
         next_enabled: bool | None = None
         if SettingsJsonKeys.BYPASSED in payload and isinstance(
             payload[SettingsJsonKeys.BYPASSED], bool
@@ -773,7 +838,6 @@ class GraphController(BaseApiController):
         if SettingsJsonKeys.MODE in payload and isinstance(payload[SettingsJsonKeys.MODE], str):
             parsed_mode = GlobalSettingsModel.try_parse_mode(payload[SettingsJsonKeys.MODE])
             if parsed_mode is None:
-                self._restore_node_snapshot(node, prev_enabled, prev_mode, prev_params)
                 return ServiceResult.err(
                     SettingsSchemaConstants.MSG_INVALID_APP_MODE,
                     code=StatusCode.INVALID_PARAMETER,
@@ -792,25 +856,12 @@ class GraphController(BaseApiController):
         filtered_params: dict[str, object] = {
             str(key): val for key, val in source_map.items() if str(key) not in excluded_keys
         }
-        batch_res = node.apply_parameter_batch(
-            filtered_params,
-            enabled=next_enabled,
-            mode=parsed_mode,
+        apply_res = self._executor.execute(
+            lambda: self._apply_node_update(node, next_enabled, parsed_mode, filtered_params)
         )
-        if batch_res.is_err():
-            self._restore_node_snapshot(node, prev_enabled, prev_mode, prev_params)
-            return ServiceResult.err(
-                batch_res.get_message(),
-                code=StatusCode.INVALID_PARAMETER,
-            )
-
-        node_params_now = node.get_all_parameters()
-        param_updates: dict[str, object] = {
-            key_str: node_params_now.get(key_str, val) for key_str, val in filtered_params.items()
-        }
-        for derived_key in node_params_now:
-            if derived_key not in param_updates:
-                param_updates[derived_key] = node_params_now[derived_key]
+        param_updates = apply_res.get_data()
+        if apply_res.is_err() or param_updates is None:
+            return ServiceResult.err(apply_res.get_message(), code=apply_res.get_code())
 
         is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
         if self._state_store is not None and not is_preview:
