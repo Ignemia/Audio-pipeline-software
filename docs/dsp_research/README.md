@@ -17,7 +17,7 @@ This folder is the **mandatory engineering reference library** for every DSP fil
 
 ---
 
-## 11-Node Filter-to-Literature Coverage Registry
+## 12-Node Filter-to-Literature Coverage Registry
 
 | Milestone | Node ID(s) | Filter / Subsystem | Dossier File | Status | Canonical Authorities |
 | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -30,6 +30,7 @@ This folder is the **mandatory engineering reference library** for every DSP fil
 | **M10** | `hpf` | Butterworth High-Pass Filter | `high_pass_filter.md` *(Required before M10 Implement)* | ⚪ Pending | Butterworth (1930), RBJ Audio EQ Cookbook, Shure / DPA vocal proximity guides |
 | **M11 / M11.1** | `gate` | 5-State Hysteresis Noise Gate & Adaptive Floor | [`noise_gate.md`](./noise_gate.md) | 🟢 **Complete** | Giannoulis, Massberg & Reiss (2012 JAES), Zölzer *DAFX* (2011), Reiss & McPherson (2014), Martin (2001 Minimum Statistics), Cohen & Berdugo (2002 MCRA), ITU-T P.340, FabFilter Pro-G, iZotope, Shure, *Sound On Sound* |
 | **M12** | `comp`, `limiter` | Dynamic Range Compressor & Lookahead Peak Limiter | [`compressor_and_limiter.md`](./compressor_and_limiter.md) | 🟢 **Complete** | Giannoulis, Massberg & Reiss (2012/2013 JAES), McNally (1984 JAES), Abel & Berners (2003 JAES), THAT Corp (DN01A/114/115), Raffensperger (2012 DAFx), Nielsen & Lund (2000/2003 AES), ITU-R BS.1770-4/5, EBU R128 / AES TD1008, Signalsmith (2022), Zölzer *DAFX*, FabFilter Pro-C 2 / Pro-L 2, Shure / iZotope / *Sound On Sound* / Audible ACX |
-| **M13 / M14** | `eq`, `rta` | Multi-Band Graphic EQ & 2048-FFT Live RTA | `graphic_eq_and_rta.md` *(Required before M13 Implement)* | ⚪ Pending | RBJ Audio EQ Cookbook, ANSI S1.11 / IEC 61260, Welch (1967), Harris (1978) |
-| **M15** | `denoise` | RNNoise & DeepFilterNet AI Denoiser | `ai_denoise.md` *(Required before M15 Implement)* | ⚪ Pending | Valin (2018 RNNoise, `arXiv:1709.08243`), Schröter et al. (2022 DeepFilterNet, `arXiv:2110.05588`) |
-| **M16** | `anc_input`, `anc_filter` | Dual-Mic NLMS Acoustic Noise Cancellation | `dual_mic_anc.md` *(Required before M16 Implement)* | ⚪ Pending | Widrow et al. (1975, `DOI: 10.1109/PROC.1975.10036`), Haykin *Adaptive Filter Theory* |
+| **M13** | `vad_hook` | Voice Activity Detection & Multi-Client API Hook Broadcast | [`voice_activity_hook.md`](./voice_activity_hook.md) | 🟢 **Complete** | Benyassine et al. (1997 ITU-T G.729B), Sohn, Kim & Sung (1999 IEEE SPL), Moattar & Homayounpour (2009 EUSIPCO), Martin (2001 IEEE TSAP), Ramírez et al. (2004 Speech Comm.), ITU-T P.56 / P.340, WHATWG SSE |
+| **M14 / M15** | `eq`, `rta` | Multi-Band Graphic EQ & 2048-FFT Live RTA | `graphic_eq_and_rta.md` *(Required before M14 Implement)* | ⚪ Pending | RBJ Audio EQ Cookbook, ANSI S1.11 / IEC 61260, Welch (1967), Harris (1978) |
+| **M16** | `denoise` | RNNoise & DeepFilterNet AI Denoiser | `ai_denoise.md` *(Required before M16 Implement)* | ⚪ Pending | Valin (2018 RNNoise, `arXiv:1709.08243`), Schröter et al. (2022 DeepFilterNet, `arXiv:2110.05588`) |
+| **M17** | `anc_input`, `anc_filter` | Dual-Mic NLMS Acoustic Noise Cancellation | `dual_mic_anc.md` *(Required before M17 Implement)* | ⚪ Pending | Widrow et al. (1975, `DOI: 10.1109/PROC.1975.10036`), Haykin *Adaptive Filter Theory* |

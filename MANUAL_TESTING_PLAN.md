@@ -245,7 +245,7 @@ Run the DSP contract test suite:
 
 ### Expected Results:
 - Top bar displays the amber **Implemented-Only Test Env** badge; unimplemented cards/drop-up items show **`LOCKED`** and display an error toast if clicked.
-- Only currently implemented nodes (`input → output` at baseline; auto-unlocking as M09–M12 nodes ship) can be wired, opened, or auditioned, and takes are saved cleanly under `recordings/test_env/` with a `🧪 Test Env` badge on `/review.html`.
+- Only currently implemented nodes (`input → output` at baseline; auto-unlocking as M09–M13 nodes ship) can be wired, opened, or auditioned, and takes are saved cleanly under `recordings/test_env/` with a `🧪 Test Env` badge on `/review.html`.
 - Dragging a slider updates live DSP immediately (`preview: true`) without dirtying `settings.json`, while clicking **Cancel** restores the previous DSP state cleanly.
 - Inline **⏺ Rec Solo A/B** stays in Solo Audition throughout recording without closing the node modal.
 

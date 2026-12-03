@@ -28,17 +28,17 @@
         <div class="kpi-tile">
           <div class="kpi-label">Phasing Split</div>
           <div class="kpi-val">5 Phases</div>
-          <div class="kpi-sub">20 vertical-slice milestones</div>
+          <div class="kpi-sub">21 vertical-slice milestones</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">Implemented</div>
-          <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11, M11.1</div>
-          <div class="kpi-sub">163 / 163 automated tests passing</div>
+          <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11, M11.1–11.2, S0–S4</div>
+          <div class="kpi-sub">295 / 295 automated tests passing</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">In Progress</div>
-          <div class="kpi-val" style="color:var(--amber);">Phase 3 (M09–M12)</div>
-          <div class="kpi-sub">9-000, M09, M11 &amp; M11.1 Done · Pending Live TC · Next: M10 HPF</div>
+          <div class="kpi-val" style="color:var(--amber);">Phase 3 (M09–M13)</div>
+          <div class="kpi-sub">S0–S4 &amp; M11.2 Done · Plan Review: M12 Deep Plan &amp; M13 VAD Hook</div>
         </div>
       </div>
     </section>
@@ -262,16 +262,36 @@
             <span class="mini-btn active">Open →</span>
           </div>
         </a>
+        <a class="hub-card" href="./m12_compressor_and_limiter_plan.html" style="border-top:3px solid var(--crimson);">
+          <div>
+            <div class="view-eyebrow" style="margin-bottom:10px;">
+              <span class="mono-badge">4 Tasks · 4 UMLs</span>
+              <span class="status-pill review">In Plan Review</span>
+            </div>
+            <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">M12 Deep Plan: Compressor, Vocal Leveler &amp; Lookahead True-Peak Limiter</h3>
+            <p style="margin:0;color:var(--text-secondary);font-size:14.5px;">
+              Research-backed S3/S4 architecture (<code>compressor_and_limiter.md</code>): <code>SlidingWindowMin</code>,
+              drift-free <code>int64</code> 3-box <code>CascadedBoxSmoother</code>, 48-tap BS.1770 <code>TruePeakOversampler</code>,
+              <code>KWeightingLoudnessMeter</code>, reusable <code>SafetyLimiter</code>, soft-knee / slow-RMS upward <code>CompressorNode</code>,
+              <code>PeakLimiterNode</code>, Schema V4 &amp; UI sync.
+            </p>
+          </div>
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid var(--border);">
+            <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">m12_compressor_and_limiter_plan.html</span>
+            <span class="mini-btn active">Review →</span>
+          </div>
+        </a>
         <a class="hub-card" href="./phase3_plan.html" style="border-top:3px solid var(--amber);">
           <div>
             <div class="view-eyebrow" style="margin-bottom:10px;">
-              <span class="mono-badge">3 Done · 3 Review</span>
-              <span class="status-pill review">9-000, M09, M11 &amp; M11.1 Done · M10 &amp; M12 Review</span>
+              <span class="mono-badge">3 Done · 4 Review</span>
+              <span class="status-pill review">9-000, M09, M11 &amp; M11.1 Done · M10, M12 &amp; M13 Review</span>
             </div>
-            <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">Phase 3: Core Real-Time Vocal DSP</h3>
+            <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">Phase 3: Core Real-Time Vocal DSP (M09–M13)</h3>
             <p style="margin:0;color:var(--text-secondary);font-size:14.5px;">
               Implemented-Only Testing Environment, Stateful A/B Recording &amp; Live UI (first), plus Mic In/Out,
-              6–24 dB/oct Butterworth HPF, 5-state Noise Gate, Soft-Knee Leveler &amp; Brickwall Limiter.
+              6–24 dB/oct Butterworth HPF, 5-state Noise Gate, Soft-Knee Leveler, Brickwall Limiter &amp; M13 Voice Activity API Hook.
             </p>
           </div>
           <div
@@ -289,7 +309,7 @@
       <div class="airy-grid-2">
         <div class="hub-card upcoming" style="border-top:3px solid var(--amber);">
           <div>
-            <div class="view-eyebrow"><span class="mono-badge">M13 – M16</span><span
+            <div class="view-eyebrow"><span class="mono-badge">M14 – M17</span><span
                 class="status-pill planned">Upcoming</span></div>
             <h3 style="margin:0 0 8px;color:#fff;font-size:18px;">Phase 4: EQ, RTA &amp; AI/ANC</h3>
             <p style="margin:0;font-size:14px;color:var(--text-muted);">Multi-band Biquad EQ, 2048-FFT live vocal RTA,
@@ -298,7 +318,7 @@
         </div>
         <div class="hub-card upcoming" style="border-top:3px solid var(--crimson);">
           <div>
-            <div class="view-eyebrow"><span class="mono-badge">M17 – M20</span><span
+            <div class="view-eyebrow"><span class="mono-badge">M18 – M21</span><span
                 class="status-pill planned">Upcoming</span></div>
             <h3 style="margin:0 0 8px;color:#fff;font-size:18px;">Phase 5: Scripts, MCP, VB-Cable &amp; Ship</h3>
             <p style="margin:0;font-size:14px;color:var(--text-muted);">Multi-instance factory, Python DSP sandbox, MCP

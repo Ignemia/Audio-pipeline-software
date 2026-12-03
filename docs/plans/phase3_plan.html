@@ -6,7 +6,7 @@
   <title>ResonantAudio — Phase 3 Architecture Plan (Core Real-Time Vocal DSP Nodes)</title>
   <link rel="stylesheet" href="./shared/deck.css" />
 </head>
-<body class="island-body" data-deck-id="phase3_plan" data-deck-title="Phase 3: Core Real-Time Vocal DSP Nodes (M09–M12)">
+<body class="island-body" data-deck-id="phase3_plan" data-deck-title="Phase 3: Core Real-Time Vocal DSP Nodes (M09–M13)">
 
   <!-- QUIET CORNER CONTROLS -->
   <div class="corner-top-left">
@@ -69,7 +69,7 @@
           <div class="kpi-row">
             <div class="kpi-tile"><div class="kpi-label">Env Guard Module</div><div class="kpi-val" style="font-size:17px;">environment.py</div><div class="kpi-sub">src/config/environment.py</div></div>
             <div class="kpi-tile"><div class="kpi-label">CLI Activation</div><div class="kpi-val" style="color:var(--amber);">--test-env</div><div class="kpi-sub">Alias: --implemented-only</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Baseline Active Nodes</div><div class="kpi-val" style="color:var(--emerald);">input → output</div><div class="kpi-sub">Auto-unlocks M09–M12 on ship</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Baseline Active Nodes</div><div class="kpi-val" style="color:var(--emerald);">input → output</div><div class="kpi-sub">Auto-unlocks M09–M13 on ship</div></div>
           </div>
 
           <div class="airy-grid-2">
@@ -375,7 +375,7 @@
             <p style="margin:0;">Because closing <code>#node-modal</code> triggers <code>closeNodeModal()</code> and resets audition to <code>['output']</code> (Master), clicking top-bar <code>Rec A/B</code> while inspecting a single filter wasn't possible without losing Solo Audition. Putting <code>⏺ Rec Solo A/B</code> directly inside the modal header makes single-filter A/B testing effortless.</p>
           </div>
           <div class="airy-card accent-cyan">
-            <h3>Progressive Auto-Unlock Across M09–M12</h3>
+            <h3>Progressive Auto-Unlock Across M09–M13</h3>
             <p style="margin:0;">In <code>implemented_only</code> mode, <code>DefaultPipelineCatalog.build_graph()</code> inspects each node's <code>NodeImplementationStatus</code> rather than a hardcoded list. Today only <code>input</code> and <code>output</code> unlock; as M09 conditioning, M10 HPF, M11 Gate, and M12 Comp/Limiter ship, each node automatically unlocks in order!</p>
           </div>
         </div>
@@ -1331,32 +1331,32 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
           </div>
           <h1 class="view-title">Dynamic Range Compressor &amp; Uniform Vocal Leveler (<code>comp</code>)</h1>
           <p class="view-lead">
-            Delivers broadcast vocal consistency in <code>src/dsp/compressor.py</code>: Basic Mode implements the <strong>Uniform Vocal Leveler</strong> ("Boost Whispers &amp; Limit Yells" around a target volume), while Advanced Mode exposes full feed-forward soft-knee compression with sidechain lookahead delay.
+            Research-backed Log-Domain Feed-Forward compressor in <code>src/dsp_nodes/compressor/</code> (<a href="./m12_compressor_and_limiter_plan.html#m12-compressor/overview" style="color:var(--cyan);">Open M12 Deep Plan →</a>): Basic Mode delivers a decoupled <strong>Uniform Vocal Leveler</strong> with noise-safe slow-RMS Upward Compression, while Advanced Mode runs pure $C^1$ soft-knee downward compression with `100 Hz` SC-HPF and dual-stage PDR.
           </p>
         </header>
 
         <div class="airy-stack">
           <div class="kpi-row">
-            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">compressor.py</div><div class="kpi-sub">src/dsp/compressor.py</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Soft Knee</div><div class="kpi-val" style="color:var(--cyan);">C¹ Quadratic</div><div class="kpi-sub">0..20 dB smooth curve</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Lookahead</div><div class="kpi-val" style="color:var(--emerald);">0..5.0 ms</div><div class="kpi-sub">Pre-allocated ring delay</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Package (S3/S4)</div><div class="kpi-val" style="font-size:17px;">compressor/</div><div class="kpi-sub">src/dsp_nodes/compressor/</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Soft Knee &amp; SC-HPF</div><div class="kpi-val" style="color:var(--cyan);">C¹ · 100 Hz</div><div class="kpi-sub">10 ms down / 28 ms up RMS</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Lookahead &amp; LUFS</div><div class="kpi-val" style="color:var(--emerald);">0..5.0 ms</div><div class="kpi-sub">0.0 ms default · BS.1770 LUFS</div></div>
           </div>
 
           <div class="airy-grid-2">
             <div class="airy-card accent-amber">
-              <h3>Basic Mode: Uniform Vocal Leveler</h3>
+              <h3>Basic Mode: Decoupled Uniform Vocal Leveler</h3>
               <ul class="airy-list">
-                <li><strong>Boost Whispers (<code>0..12 dB</code>):</strong> Noise-safe upward expansion lifts quiet speech between <code>-50 dBFS</code> and <code>T_eff</code> while tapering cleanly to <code>0 dB</code> below <code>-60 dBFS</code> so dead silence never pumps.</li>
-                <li><strong>Limit Yells (<code>10..100%</code>):</strong> Scales compression ratio (<code>2:1..8:1</code>) and attack speed (<code>25..5 ms</code>) identically to <code>mockup.js</code>'s <code>applyCompSimpleMacros()</code>.</li>
-                <li><strong>Target Output Volume (<code>-12..+6 dB</code>):</strong> Centers normalized speech around Discord / Broadcast loudness targets.</li>
+                <li><strong>Boost Whispers (<code>0..12 dB</code>):</strong> Noise-safe Upward Compression driven by an independent **`28 ms` SC-HPF RMS** detector (`80 ms` in / `10 ms` out) with `-60` to `-50 dBFS` raised-cosine silence taper (eliminates zero-crossing THD and whisper inversion).</li>
+                <li><strong>Limit Yells (<code>0..100%</code>):</strong> Decoupled downward curve ($T_{\text{down}} = -16 - 0.06\,yt$, $R_{\text{down}} = 2..8$, $\tau_A = 22..4\text{ ms}$) in <code>CompressorMacroMapper</code>.</li>
+                <li><strong>Target Output Volume (<code>-12..+6 dB</code>):</strong> Offsets `-18 dBFS` nominal auto-makeup ($0.75\cdot \text{GR}(-18) + 1.5 + tv$).</li>
               </ul>
             </div>
             <div class="airy-card accent-indigo">
-              <h3>Advanced Mode: Feed-Forward Soft-Knee</h3>
+              <h3>Advanced Mode: Log-Domain Feed-Forward</h3>
               <ul class="airy-list">
-                <li><strong>Independent Controls:</strong> Threshold (<code>-60..0</code>), Ratio (<code>1..20</code>), Knee (<code>0..20 dB</code>), Attack (<code>1..100 ms</code>), Release (<code>20..1000 ms</code>), Lookahead (<code>0..5 ms</code>), and Makeup (<code>0..30 dB</code>).</li>
-                <li><strong>Sidechain Lookahead:</strong> Detects peaks on the un-delayed signal while applying smoothed gain to the <code>CircularDelayLine</code> output.</li>
-                <li><strong>Transfer Curve API:</strong> Exposes sampled <code>(input_dB, output_dB)</code> curve and live GR/whisper telemetry.</li>
+                <li><strong>Pure Downward Compression:</strong> Upward lift disabled (`0 dB`); exposes `thresh`, `ratio`, `knee`, `attack`, `release`, `lookahead`, `makeup`, `detectMode`, `rmsWindowMs`, `sidechainHpfHz`, and `autoRelease`.</li>
+                <li><strong>Smooth Decoupled + Dual-Stage PDR:</strong> Combines fast release $\tau_R$ with a slow-charging parallel-RC branch ($\tau_{\text{charge}} = \max(35\text{ ms}, 0.5\tau_R)$, $\tau_{R,\text{slow}} = 4.5\tau_R$).</li>
+                <li><strong>Deep Plan &amp; Research:</strong> <a href="./m12_compressor_and_limiter_plan.html" style="color:var(--cyan);"><code>m12_compressor_and_limiter_plan.html</code></a> · <a href="../dsp_research/compressor_and_limiter.md" style="color:var(--cyan);"><code>compressor_and_limiter.md</code></a>.</li>
               </ul>
             </div>
           </div>
@@ -1366,10 +1366,10 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
       <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M12-COMP-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/compressor.py</span>
-            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/compressor/</span>
+            <span class="status-pill review">Plan Review · S3/S4 One-Class-Per-File</span>
           </div>
-          <h1 class="view-title">Compressor &amp; Vocal Leveler Class Graph</h1>
+          <h1 class="view-title">Compressor &amp; Vocal Leveler Class Graph (<a href="./m12_compressor_and_limiter_plan.html#m12-compressor/uml" style="color:var(--cyan);">Full Detail →</a>)</h1>
         </header>
         <div class="uml-interactive-shell">
           <script type="application/json" class="uml-spec">
@@ -1377,76 +1377,76 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             "nodes": [
               {
                 "id": "comp_consts",
-                "name": "CompressorConstants & Presets",
+                "name": "CompressorConstants, Keys, Modes & Presets",
                 "stereotype": "constants",
-                "module": "src/dsp/compressor.py",
-                "srp": "Encapsulates all 10 parameter bounds, noise-safe whisper expansion bounds (-60..-50 dBFS), telemetry keys, and 6 presets.",
+                "module": "src/dsp_nodes/compressor/{constants,keys,modes,presets}.py",
+                "srp": "Encapsulates bounds, 14 parameter keys, 14 telemetry keys, detectMode/preset enums (using DspConstants), and 6 calibrated §7.3 presets.",
                 "rustEquivalent": "mod comp_constants",
                 "x": 20, "y": 30,
                 "attributes": [
-                  "THRESH: -60..0 | RATIO: 1..20 | KNEE: 0..20",
-                  "ATT: 1..100 ms | REL: 20..1000 ms | LA: 0..5 ms",
-                  "MAKEUP: 0..30 dB | WB: 0..12 | YT: 0..100%",
-                  "WHISPER_NOISE_CUT_DB = -60.0 | FLOOR = -50.0",
-                  "6 Presets: uniform, whispers, yells, balanced, broadcast, gentle"
+                  "DEFAULT_THRESH=-20.0 | RATIO=3.5 | KNEE=6.0 | ATT=12.0 | REL=100.0 | MK=+2.5 | LA=0.0",
+                  "SC_HPF=100 Hz | DOWN_RMS=10 ms | UP_RMS=28 ms | CUT/FLOOR=-60/-50 dBFS",
+                  "6 Presets: balanced, uniform, whispers, yells, broadcast, gentle"
                 ]
               },
               {
                 "id": "macro_mapper",
-                "name": "CompressorMacroMapper & Profile",
+                "name": "CompressorMacroMapper & EffectiveProfile",
                 "stereotype": "dto",
-                "module": "src/dsp/compressor.py",
-                "srp": "Maps Basic-mode macros (whisperBoost, yellTame, targetVol) into an EffectiveCompressorProfile matching mockup.js.",
+                "module": "src/dsp_nodes/compressor/{macro_mapper,effective_profile}.py",
+                "srp": "Maps decoupled Basic macros (whisperBoost, yellTame, targetVol) or pure Advanced params into EffectiveCompressorProfile.",
                 "rustEquivalent": "struct EffectiveCompressorProfile",
-                "x": 20, "y": 330,
+                "x": 20, "y": 310,
                 "attributes": [
-                  "thresh_db: float | ratio: float | attack_ms: float",
-                  "makeup_db: float | max_whisper_boost_db: float"
+                  "thresh_db | ratio | knee_db | attack_ms | release_ms | makeup_db | upward_max_db"
                 ],
                 "methods": [
-                  "+ resolve_basic_profile(wb: float, yt: float, tv: float) -> EffectiveCompressorProfile"
+                  "+ resolve_basic(...) -> EffectiveCompressorProfile",
+                  "+ resolve_advanced(...) -> EffectiveCompressorProfile"
+                ]
+              },
+              {
+                "id": "comp_engines",
+                "name": "SidechainFilter, LevelDetector & Ballistics",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/compressor/{sidechain_hpf,level_detector,ballistics_smoother}.py",
+                "srp": "100 Hz Butterworth SC-HPF, dual RMS (10 ms down / 28 ms up), Smooth Decoupled PDR, and 80/10 ms upward guard.",
+                "rustEquivalent": "mod compressor_engines",
+                "x": 420, "y": 30,
+                "methods": [
+                  "+ CompressorSidechainFilter.process_into(...) -> int",
+                  "+ CompressorLevelDetector.detect_downward_db_into(...) -> int",
+                  "+ CompressorBallisticsSmoother.smooth_into(...) -> bool"
                 ]
               },
               {
                 "id": "gain_computer",
                 "name": "SoftKneeGainComputer",
                 "stereotype": "service",
-                "module": "src/dsp/compressor.py",
-                "srp": "Pure mathematical evaluator for C¹ quadratic soft-knee compression, hard-knee fallback, bounded whisper lift, and 2D curve sampling.",
+                "module": "src/dsp_nodes/compressor/gain_computer.py",
+                "srp": "Vectorized C1 quadratic soft-knee downward GR, 3-zone raised-cosine upward lift, and 2D curve sampler.",
                 "rustEquivalent": "struct SoftKneeGainComputer",
-                "x": 420, "y": 30,
+                "x": 420, "y": 290,
                 "methods": [
-                  "+ compute_static_output_db(x_db: float, thresh: float, ratio: float, knee: float) -> float",
-                  "+ compute_downward_gr_db(x_db: float, thresh: float, ratio: float, knee: float) -> float",
-                  "+ compute_whisper_boost_db(x_db: float, max_boost_db: float, thresh: float) -> float",
-                  "+ sample_transfer_curve(thresh: float, ratio: float, knee: float, makeup: float) -> list[tuple[float, float]]"
+                  "+ compute_downward_gr_into(...) -> int",
+                  "+ compute_upward_boost_into(...) -> int",
+                  "+ sample_transfer_curve(...) -> list[list[float]]"
                 ]
               },
               {
-                "id": "delay_line",
-                "name": "CircularDelayLine",
+                "id": "math_refs",
+                "name": "CircularDelayLine & KWeightingLoudnessMeter",
                 "stereotype": "service",
                 "module": "src/dsp_math/",
-                "srp": "Pre-allocated float32 ring delay line (up to 5 ms @ 192 kHz = 960 smp) shared by Compressor and Peak Limiter.",
-                "rustEquivalent": "struct CircularDelayLine",
-                "x": 420, "y": 320,
-                "attributes": [
-                  "- _buf: ndarray[f32]",
-                  "- _write_idx: int",
-                  "- _delay_samples: int"
-                ],
-                "methods": [
-                  "+ set_delay_samples(delay: int) -> bool",
-                  "+ process_into(src: ndarray, dst: ndarray) -> int",
-                  "+ get_delay_samples() -> int",
-                  "+ reset() -> bool"
-                ]
+                "srp": "Shared lookahead ring delay and BS.1770-4 K-weighted 400 ms momentary LUFS meter.",
+                "rustEquivalent": "crate resonant-dsp-math",
+                "x": 420, "y": 510
               },
               {
                 "id": "audio_node_base",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp_core/",
+                "module": "src/dsp_core/audio_node.py",
                 "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
                 "rustEquivalent": "trait AudioNode: Send",
                 "x": 820, "y": 30
@@ -1455,23 +1455,13 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
                 "id": "comp_node",
                 "name": "CompressorNode",
                 "stereotype": "service",
-                "module": "src/dsp/compressor.py",
-                "srp": "Feed-forward Soft-Knee Compressor & Uniform Vocal Leveler with sidechain lookahead and asymmetric ballistics.",
+                "module": "src/dsp_nodes/compressor/node.py",
+                "srp": "Orchestrates feed-forward soft-knee + slow-RMS upward vocal leveling, SC-HPF, and BS.1770 LUFS telemetry.",
                 "rustEquivalent": "struct CompressorNode",
                 "x": 820, "y": 270,
-                "attributes": [
-                  "- _gain_computer: SoftKneeGainComputer",
-                  "- _delay_line: CircularDelayLine",
-                  "- _gr_smooth_db: float = 0.0",
-                  "- _whisper_smooth_db: float = 0.0",
-                  "- _thresh_db / _ratio / _knee_db / _attack_ms / _release_ms / _lookahead_ms / _makeup_db",
-                  "- _whisper_boost_db / _yell_tame_pct / _target_vol_db",
-                  "- _delayed_buf / _gain_db_buf / _out_buf: ndarray[f32]"
-                ],
                 "methods": [
                   "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
-                  "+ get_transfer_curve() -> list[tuple[float, float]]",
-                  "+ clear_parameters() -> bool",
+                  "+ get_transfer_curve() -> list[list[float]]",
                   "+ reset() -> bool",
                   "+ create_audition_clone() -> AudioNode",
                   "# _process_core(audio_buffer: ndarray) -> ndarray"
@@ -1480,11 +1470,11 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             ],
             "edges": [
               { "from": "comp_node", "to": "audio_node_base", "type": "inherits", "label": "extends" },
-              { "from": "comp_node", "to": "gain_computer", "type": "composes", "label": "soft-knee math" },
-              { "from": "comp_node", "to": "delay_line", "type": "composes", "label": "lookahead" },
-              { "from": "comp_node", "to": "macro_mapper", "type": "uses", "label": "Basic macros" },
-              { "from": "comp_node", "to": "comp_consts", "type": "uses", "label": "bounds & keys" },
-              { "from": "macro_mapper", "to": "comp_consts", "type": "uses", "label": "macro weights" }
+              { "from": "comp_node", "to": "comp_engines", "type": "composes", "label": "SC-HPF/det/PDR" },
+              { "from": "comp_node", "to": "gain_computer", "type": "uses", "label": "static curves" },
+              { "from": "comp_node", "to": "math_refs", "type": "composes", "label": "delay + LUFS" },
+              { "from": "comp_node", "to": "macro_mapper", "type": "uses", "label": "profile" },
+              { "from": "comp_node", "to": "comp_consts", "type": "uses", "label": "bounds & presets" }
             ]
           }
           </script>
@@ -1497,25 +1487,24 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             <span class="tag-pill">Algorithms &amp; Equations</span>
             <span class="status-pill review">Plan Review</span>
           </div>
-          <h1 class="view-title">Soft-Knee Curve &amp; Uniform Whisper/Yell Leveling Math</h1>
-          <p class="view-lead">Sidechain level detection runs on the un-delayed input while smoothed gain scales the lookahead-delayed audio path.</p>
+          <h1 class="view-title">Log-Domain Soft-Knee, Dual-Stage PDR &amp; Slow-RMS Upward Lift</h1>
+          <p class="view-lead">Full step-by-step pseudocode and equations live in <a href="./m12_compressor_and_limiter_plan.html#m12-compressor/algorithms" style="color:var(--cyan);"><code>M12-COMP-ALGO</code></a>.</p>
         </header>
 
         <div class="airy-stack">
           <div class="airy-grid-2">
             <div class="formula-card">
-              <div class="formula-title">Quadratic Soft Knee (C¹ Smooth Derivative)</div>
-              x_dB ≤ T - W/2:     y = x_dB   (GR = 0)<br />
-              |x_dB - T| &lt; W/2:   y = x_dB + ((1/R - 1)·(x_dB - T + W/2)²) / (2W)<br />
-              x_dB ≥ T + W/2:     y = T + (x_dB - T) / R<br />
-              GR_dB[n] = y_static[n] - x_dB[n]  (≤ 0.0 dB)
+              <div class="formula-title">Quadratic Soft Knee (`[CL-1]`) &amp; Raised-Cosine Upward</div>
+              2(x_G - T) &lt; -W: y = x_G;  2(x_G - T) &gt; W: y = T + (x_G - T)/R<br />
+              |x_G - T| ≤ W/2:  y = x_G + ((1/R - 1)·(x_G - T + W/2)²) / (2W)<br />
+              Upward (Basic, L_rms,28ms): G_raw = min(G_up,max, (1 - 1/R_up)(T_up - L))<br />
+              Taper w = 0.5·(1 - cos(π·(L - (-60))/10)) on [-60, -50 dBFS]
             </div>
             <div class="formula-card">
-              <div class="formula-title">Basic Mode Macros &amp; Noise-Safe Whisper Lift</div>
-              T_eff = -15 - (wb/12)·17   |   R_eff = 2.0 + (yt/100)·6.0<br />
-              att_eff = 25 - (yt/100)·20 ms   |   mk_eff = wb·0.55 + (yt/100)·2.5 + tv<br />
-              G_whisper(x_dB) = 0  for x_dB ≤ -60 or x_dB ≥ T_eff;<br />
-              ramped (0.45·wb)·fade·((T_eff - x_dB)/(T_eff + 50)) in (-60, T_eff)
+              <div class="formula-title">Decoupled Basic Macros (`§7.2`)</div>
+              T_down = -16 - 0.06·yt,  R_down = 2 + 2(yt/100) + 4(yt/100)²<br />
+              τ_A = 22 - 18(yt/100) ms,  G_up,max = wb,  R_up = 1 + 0.20·wb<br />
+              G_mk = clamp(0.75·GR(-18.0) + 1.5 + tv, 0.0, 18.0) dB
             </div>
           </div>
 
@@ -1525,24 +1514,27 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
     n = audio_buffer.shape[0]
     IF n == 0: RETURN audio_buffer
     CALL self._ensure_scratch(n)
-    CALL DspUnitConverter.sanitize_into(audio_buffer, self._scratch[:n])
-    CALL self._delay_line.process_into(self._scratch[:n], self._delayed_buf[:n])
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._sanitized_buf)
+    profile = self._resolve_active_profile()
 
-    profile = self._resolve_active_profile()   // Basic macros OR raw Advanced params
-    FOR i IN 0 .. n - 1:
-        x_db = DspUnitConverter.linear_to_db(abs(self._scratch[i]), -120.0)
-        gr_target = SoftKneeGainComputer.compute_downward_gr_db(x_db, profile.thresh, profile.ratio, self._knee_db)
-        alpha = self._att_alpha IF gr_target &lt; self._gr_smooth_db ELSE self._rel_alpha
-        self._gr_smooth_db = alpha * self._gr_smooth_db + (1.0 - alpha) * gr_target
+    CALL self._delay.write_and_read(self._sanitized_buf, self._delayed_buf, self.get_latency_samples())
+    CALL self._sc_filter.process_into(self._sanitized_buf, self._sc_buf, n)
+    CALL self._detector.detect_downward_db_into(self._sc_buf, self._down_db_buf, n)
+    CALL SoftKneeGainComputer.compute_downward_gr_into(self._down_db_buf, self._gr_target, n, profile)
 
-        wb_target = SoftKneeGainComputer.compute_whisper_boost_db(x_db, profile.max_whisper_db, profile.thresh)
-        wb_alpha = self._wb_att_alpha IF wb_target &gt; self._whisper_smooth_db ELSE self._wb_rel_alpha
-        self._whisper_smooth_db = wb_alpha * self._whisper_smooth_db + (1.0 - wb_alpha) * wb_target
+    IF profile.upward_max_db &gt; 0.0:
+        CALL self._detector.detect_upward_rms_db_into(self._sc_buf, self._up_db_buf, n)
+        CALL SoftKneeGainComputer.compute_upward_boost_into(self._up_db_buf, self._up_target, n, profile)
+    ELSE:
+        self._up_target[:n].fill(0.0)
 
-        total_gain_db = self._gr_smooth_db + self._whisper_smooth_db + profile.makeup_db
-        self._out_buf[i] = self._delayed_buf[i] * DspUnitConverter.db_to_linear(total_gain_db)
-
-    CALL self._publish_telemetry(self._scratch[:n], self._out_buf[:n], profile)
+    CALL self._ballistics.smooth_into(self._gr_target, self._up_target, self._gr_smooth, self._up_smooth, n)
+    CALL self._mk_smoother.fill_ramp(self._mk_buf, n)
+    self._total_db[:n] = -self._gr_smooth[:n] + self._up_smooth[:n] + self._mk_buf[:n]
+    CALL DspUnitConverter.db_to_linear_into(self._total_db[:n], self._gain_lin[:n])
+    self._out_buf[:n] = self._delayed_buf[:n] * self._gain_lin[:n]
+    lufs = self._lufs.process_block(self._out_buf, n)
+    CALL self._publish_telemetry(n, profile, lufs)
     RETURN self._out_buf[:n]</pre>
           </div>
         </div>
@@ -1551,40 +1543,38 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
       <article class="lens-view" data-lens="data" data-view-id="P3-M12-COMP-DATA">
         <header class="view-header">
           <div class="view-eyebrow"><span class="tag-pill">Parameters, Macros &amp; Presets</span></div>
-          <h1 class="view-title"><code>CompressorNode</code> Parameter &amp; Telemetry Contract</h1>
+          <h1 class="view-title"><code>CompressorNode</code> Calibrated Parameter &amp; Telemetry Contract</h1>
         </header>
         <div class="airy-stack">
           <div class="table-wrap">
             <table class="airy-table">
-              <thead><tr><th>Parameter</th><th>Default</th><th>Range</th><th>Mode Scope</th></tr></thead>
+              <thead><tr><th>Parameter</th><th>Default (`balanced`)</th><th>Range</th><th>Mode Scope</th></tr></thead>
               <tbody>
-                <tr><td><code>thresh</code></td><td><code>-20.0 dBFS</code></td><td><code>[-60.0, 0.0]</code></td><td>Advanced direct / Basic derived from <code>whisperBoost</code>.</td></tr>
-                <tr><td><code>ratio</code></td><td><code>3.5 : 1</code></td><td><code>[1.0, 20.0]</code></td><td>Advanced direct / Basic derived from <code>yellTame</code>.</td></tr>
-                <tr><td><code>knee</code></td><td><code>6.0 dB</code></td><td><code>[0.0, 20.0] dB</code></td><td>Quadratic soft-knee width (<code>0</code> = hard knee).</td></tr>
-                <tr><td><code>attack</code> / <code>release</code></td><td><code>12.0 / 100 ms</code></td><td><code>[1..100] / [20..1000] ms</code></td><td>Ballistic time constants for gain reduction smoothing.</td></tr>
-                <tr><td><code>lookahead</code></td><td><code>1.5 ms</code></td><td><code>[0.0, 5.0] ms</code></td><td>Lookahead audio delay (<code>72 smp @ 48 kHz</code>).</td></tr>
-                <tr><td><code>makeup</code></td><td><code>4.0 dB</code></td><td><code>[0.0, 30.0] dB</code></td><td>Advanced post-compression makeup gain.</td></tr>
-                <tr><td><code>whisperBoost</code></td><td><code>6.0 dB</code></td><td><code>[0.0, 12.0] dB</code></td><td>Basic upward quiet-speech lift.</td></tr>
-                <tr><td><code>yellTame</code> / <code>targetVol</code></td><td><code>50% / 0.0 dB</code></td><td><code>[0..100%] / [-12..+6 dB]</code></td><td>Basic scream clamping &amp; normalized loudness target.</td></tr>
+                <tr><td><code>thresh</code> / <code>ratio</code></td><td><code>-20.0 dBFS / 3.5:1</code></td><td><code>[-60..0] / [1..20]</code></td><td>Advanced direct / Basic derived from <code>yellTame</code>.</td></tr>
+                <tr><td><code>knee</code> / <code>makeup</code></td><td><code>6.0 / +2.5 dB</code></td><td><code>[0..20] / [0..30] dB</code></td><td>Calibrated to `-18 dBFS` normal speech anchor.</td></tr>
+                <tr><td><code>attack</code> / <code>release</code></td><td><code>12.0 / 100 ms</code></td><td><code>[1..100] / [20..1000] ms</code></td><td>Exponential $1 - 1/e$ $\tau$; dual-stage PDR (`autoRelease=True`).</td></tr>
+                <tr><td><code>lookahead</code></td><td><code>0.0 ms</code></td><td><code>[0.0, 5.0] ms</code></td><td>Defaults to `0.0 ms` when followed by `PeakLimiterNode`.</td></tr>
+                <tr><td><code>detectMode</code> / <code>rmsWindowMs</code></td><td><code>"RMS" / 10.0 ms</code></td><td><code>RMS|Peak / [2..30] ms</code></td><td>Downward detector + `100 Hz` `sidechainHpfHz` (`0..250 Hz`).</td></tr>
+                <tr><td><code>whisperBoost</code> / <code>yellTame</code> / <code>targetVol</code></td><td><code>+4.5 dB / 45% / 0.0 dB</code></td><td><code>[0..12] / [0..100] / [-12..+6]</code></td><td>Basic decoupled Upward + Downward + Auto-Makeup macros.</td></tr>
               </tbody>
             </table>
           </div>
           <div class="callout info">
-            <strong>Telemetry Keys (<code>custom_metrics</code>):</strong> <code>input_dbfs</code>, <code>output_dbfs</code>, <code>gain_reduction_db</code> (≤ 0), <code>whisper_boost_db</code> (≥ 0), <code>effective_thresh_db</code>, <code>effective_ratio</code>, <code>latency_samples</code>.
+            <strong>Telemetry Keys (`custom_metrics`):</strong> <code>input_dbfs</code>, <code>output_dbfs</code>, <code>gain_reduction_db</code> ($\le 0$), <code>whisper_boost_db</code> ($\ge 0$), <code>momentary_lufs</code>, <code>effective_thresh_db</code>, <code>effective_ratio</code>, <code>is_compressing</code>, <code>is_boosting_whispers</code>, <code>latency_samples</code>.
           </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="decisions" data-view-id="P3-M12-COMP-DEC">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Separating Basic Leveler Macros from Pure Studio Mode</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Fixing Pre-Research Whisper Inversion &amp; Zero-Crossing THD</h1></header>
         <div class="airy-grid-2">
           <div class="airy-card accent-amber">
-            <h3>Mode-Isolated DSP Profiles</h3>
-            <p style="margin:0;">In <code>BASIC</code> mode, <code>CompressorMacroMapper</code> computes threshold, ratio, attack, makeup, and bounded upward whisper lift cleanly from the 3 user-friendly sliders. In <code>ADVANCED</code> mode, upward whisper expansion turns off (<code>0 dB</code>) so the compressor obeys the exact textbook soft-knee transfer curve.</p>
+            <h3>Decoupled Basic Macros &amp; Pure Advanced Mode</h3>
+            <p style="margin:0;">Basic Mode decouples `whisperBoost` (upward lift below `-24 dBFS`) from `yellTame` (downward curve), eliminating the bug where `-35 dBFS` whispers ended up `4 dB` louder than normal speech. Advanced Mode sets `upward_max_db = 0.0`.</p>
           </div>
           <div class="airy-card accent-cyan">
-            <h3>Silence-Safe -60 → -50 dBFS Window</h3>
-            <p style="margin:0;">Naive upward expansion amplifies room hiss during silence. Tapering <code>G_whisper</code> linearly to <code>0.0</code> between <code>-50 dBFS</code> and <code>-60 dBFS</code> ensures whispered syllables get boosted while silent gaps remain quiet.</p>
+            <h3>`28 ms` SC-HPF Upward RMS + Raised-Cosine Taper</h3>
+            <p style="margin:0;">Reading slow `28 ms` RMS with `80 ms` boost-in / `10 ms` boost-out safety ballistics and `-60..-50 dBFS` raised-cosine taper eliminates zero-crossing distortion and keeps silent pauses clean.</p>
           </div>
         </div>
       </article>
@@ -1593,10 +1583,9 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M12-001 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong>Static Soft-Knee Accuracy:</strong> Below <code>T - W/2</code> matches 1:1 (<code>±0.05 dB</code>), above <code>T + W/2</code> matches <code>T + (x - T)/R</code>, and numerical derivative across <code>T ± W/2</code> is strictly continuous (<code>C¹</code>); <code>knee=0</code> handles hard knee without zero-division.</li>
-            <li><strong>Whisper Boost &amp; Silence Guard:</strong> In Basic mode, <code>-35 dBFS</code> quiet speech receives positive boost while <code>-75 dBFS</code> silence receives <code>0.0 dB</code> upward lift; <code>-2 dBFS</code> yell burst clamps downward.</li>
-            <li><strong>Lookahead Delay Alignment:</strong> Impulse arrives at exact sample index <code>round(lookahead_ms × f_s / 1000)</code> (<code>72</code> samples at <code>1.5 ms, 48 kHz</code>).</li>
-            <li><strong>Stability &amp; Speed:</strong> Zero <code>NaN</code>/<code>Inf</code> on clipping/silence; 128-sample block completes well under deadline.</li>
+            <li><strong>Static Soft-Knee &amp; Guards:</strong> Continuous $C^1$ slope across `T ± W/2`; `knee=0` and `ratio=1.0` work cleanly.</li>
+            <li><strong>Monotonicity &amp; Zero-Crossing THD:</strong> Whispers (`-36 dBFS`) lift without becoming louder than `-18 dBFS` speech; `-60 dBFS` silence gets zero lift; `150 Hz` vowel tone shows minimal THD vs. `|x|`.</li>
+            <li><strong>SC-HPF, PDR &amp; Lookahead:</strong> `40 Hz` rumble rejected on sidechain; slow PDR holds sustained bursts longer than `3 ms` clicks; CLI + golden vectors pass.</li>
           </ul>
         </div>
       </article>
@@ -1613,34 +1602,32 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             <span class="tag-pill">Milestone 12 · Task 12-002</span>
             <span class="status-pill review">Plan Review</span>
           </div>
-          <h1 class="view-title">Lookahead Brickwall Peak Limiter (<code>limiter</code>)</h1>
+          <h1 class="view-title">Lookahead Brickwall True-Peak Limiter (<code>limiter</code>)</h1>
           <p class="view-lead">
-            Guarantees zero digital overshoots on sudden screams, claps, or microphone bumps in <code>src/dsp/limiter.py</code> using an <code>O(1)</code> monotonic lookahead peak deque, 4× Catmull-Rom inter-sample true-peak detection, and Fast/Smooth release recovery.
+            Thin wrapper in <code>src/dsp_nodes/limiter/</code> composing <code>SafetyLimiter</code> (<code>src/dsp_output_controls/</code>) — combining ITU-R BS.1770-4 48-tap 4× polyphase true-peak detection with Signalsmith's 4-stage zero-overshoot smoother (<a href="./m12_compressor_and_limiter_plan.html#m12-limiter/overview" style="color:var(--cyan);">Open M12 Deep Plan →</a>).
           </p>
         </header>
 
         <div class="airy-stack">
           <div class="kpi-row">
-            <div class="kpi-tile"><div class="kpi-label">Module</div><div class="kpi-val" style="font-size:18px;">limiter.py</div><div class="kpi-sub">src/dsp/limiter.py</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Ceiling Range</div><div class="kpi-val" style="color:var(--crimson);">-12..0 dBFS</div><div class="kpi-sub">Default -1.0 dBFS</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Window Search</div><div class="kpi-val" style="color:var(--emerald);">O(1) Deque</div><div class="kpi-sub">Zero per-block allocs</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Package &amp; Engine</div><div class="kpi-val" style="font-size:17px;">limiter/</div><div class="kpi-sub">Composes SafetyLimiter</div></div>
+            <div class="kpi-tile"><div class="kpi-label">True-Peak Guard</div><div class="kpi-val" style="color:var(--crimson);">BS.1770-4 4×</div><div class="kpi-sub">Default -1.0 dBTP (EBU R128)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Gain Smoother</div><div class="kpi-val" style="color:var(--emerald);">int64 3-Box</div><div class="kpi-sub">O(1) min · zero hard clip</div></div>
           </div>
 
           <div class="airy-grid-2">
             <div class="airy-card accent-crimson">
-              <h3>Mathematical Zero-Overshoot Guarantee</h3>
+              <h3>Four-Stage Zero-Overshoot Architecture</h3>
               <ul class="airy-list">
-                <li><strong>Sliding Lookahead Window:</strong> <code>SlidingWindowMaxDetector</code> tracks the peak over <code>N_la + 1</code> samples in <code>O(1)</code> amortized time so gain reduces <em>before</em> the transient exits the delay line.</li>
-                <li><strong>4× True-Peak Guard:</strong> <code>TruePeakEstimator</code> evaluates Catmull-Rom cubic Hermite points at <code>t ∈ {0.25, 0.50, 0.75}</code> to catch inter-sample overshoots before Opus/DAC conversion.</li>
-                <li><strong>Final Brickwall Clamping Guard:</strong> Applies <code>min(g_env[n], C_lin / |x_del[n]|)</code> so even instantaneous <code>+12 dBFS</code> impulses never exceed <code>ceiling</code>.</li>
+                <li><strong>48-Tap BS.1770-4 True-Peak:</strong> Replaces Catmull-Rom cubic (`1–2 dBTP` error) with normative 4-phase polyphase FIR + EBU Tech 3341 DC normalization (`6`-sample alignment).</li>
+                <li><strong>O(1) Sliding Min + Pre-Smooth PDR + 3-Box S-Curve:</strong> Exact <code>SlidingWindowMin</code> ($L_{\min} = L_{\text{sm}} + \max(N_{\text{hold}}, 4)$), dual-stage PDR release, and drift-free `int64` `CascadedBoxSmoother` guarantee $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ with **zero hard clipper**.</li>
               </ul>
             </div>
             <div class="airy-card accent-indigo">
-              <h3>Basic &amp; Advanced Modes</h3>
+              <h3>Basic &amp; Advanced Modes (Compliant Ceilings)</h3>
               <ul class="airy-list">
-                <li><strong>Basic Mode:</strong> Maximum Scream Ceiling (<code>-6.0..0.0 dBFS</code>) + quick chips (<code>-2.5</code>, <code>-1.0</code>, <code>-0.5</code>, <code>0.0</code>) + Reaction Speed (<code>fast</code> 35 ms / 1.5 ms vs. <code>smooth</code> 75 ms / 2.0 ms).</li>
-                <li><strong>Advanced Mode:</strong> Independent <code>ceiling</code> (<code>-12..0 dBFS</code>), <code>release</code> (<code>10..500 ms</code>), <code>lookahead</code> (<code>0.5..5.0 ms</code>), and <code>truePeak</code> toggle.</li>
-                <li><strong>Live Scream Guard Telemetry:</strong> Streams <code>gain_reduction_db</code>, <code>is_limiting</code>, and <code>output_peak_dbfs</code>.</li>
+                <li><strong>Basic Mode:</strong> Maximum Scream Ceiling (`-6.0..0.0 dBTP`, chips `-3.0`, `-1.5`, `-1.0`, `-0.3`) + Reaction Speed (`fast` = `35 ms / 1.5 ms / 0.5 ms`, `smooth` = `75 ms / 3.0 ms / 1.0 ms`).</li>
+                <li><strong>Advanced Mode:</strong> Independent `ceiling` (`-12..0 dBTP`), `release` (`10..500 ms`), `lookahead` (`0.5..5.0 ms`), `holdMs` (`0..5.0 ms`), `truePeak`, and `autoRelease`.</li>
               </ul>
             </div>
           </div>
@@ -1650,130 +1637,82 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
       <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M12-LIM-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · src/dsp/limiter.py</span>
-            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/limiter/ &amp; dsp_output_controls</span>
+            <span class="status-pill review">Plan Review · S3/S4 Architecture</span>
           </div>
-          <h1 class="view-title">Lookahead Peak Limiter Class Graph</h1>
+          <h1 class="view-title">Lookahead Peak Limiter Class Graph (<a href="./m12_compressor_and_limiter_plan.html#m12-limiter/uml" style="color:var(--cyan);">Full Detail →</a>)</h1>
         </header>
         <div class="uml-interactive-shell">
           <script type="application/json" class="uml-spec">
           {
             "nodes": [
               {
-                "id": "lim_enums",
-                "name": "LimiterReactionMode & PresetId",
-                "stereotype": "enum",
-                "module": "src/dsp/limiter.py",
-                "srp": "Reaction speed enum (FAST = 35 ms/1.5 ms, SMOOTH = 75 ms/2.0 ms) and 4 limiter preset IDs.",
-                "rustEquivalent": "enum LimiterReactionMode",
-                "x": 20, "y": 30,
-                "attributes": [
-                  "LimiterReactionMode: FAST='fast', SMOOTH='smooth'",
-                  "LimiterPresetId: GAMER_SCREAM, HEADPHONE_SAFE, BROADCAST_MASTER, LOUD_MAX"
-                ]
-              },
-              {
-                "id": "lim_consts",
-                "name": "LimiterConstants & ParamKeys",
+                "id": "lim_meta",
+                "name": "LimiterConstants, Keys, Modes & Presets",
                 "stereotype": "constants",
-                "module": "src/dsp/limiter.py",
-                "srp": "Encapsulates ceiling/release/lookahead bounds, reaction timing presets, telemetry keys, and preset catalog.",
+                "module": "src/dsp_nodes/limiter/{constants,keys,modes,presets}.py",
+                "srp": "Defines LimiterReactionMode (fast/smooth), 5 calibrated §7.4 presets, 7 parameter keys, & 10 telemetry keys.",
                 "rustEquivalent": "mod limiter_constants",
-                "x": 20, "y": 300,
+                "x": 20, "y": 40,
                 "attributes": [
-                  "CEILING: -12.0..0.0 dBFS (default -1.0)",
-                  "RELEASE: 10.0..500.0 ms (default 40.0)",
-                  "LOOKAHEAD: 0.5..5.0 ms (default 1.5)",
-                  "FAST_REL=35 ms / SMOOTH_REL=75 ms"
+                  "DEFAULT: -1.0 dBTP | 35 ms rel | 1.5 ms LA | 0.5 ms hold | TP=True",
+                  "Presets: gamer_scream, opus_discord_safe, headphone_safe, broadcast_master, loud_max"
                 ]
               },
               {
-                "id": "true_peak",
-                "name": "TruePeakEstimator",
-                "stereotype": "service",
-                "module": "src/dsp/limiter.py",
-                "srp": "Zero-allocation 4× Catmull-Rom cubic Hermite inter-sample peak (ISP) estimator detecting overshoots between sample instants.",
-                "rustEquivalent": "struct TruePeakEstimator",
-                "x": 420, "y": 30,
-                "attributes": [
-                  "- _x0: float | _x1: float | _x2: float"
-                ],
-                "methods": [
-                  "+ estimate_sample_peak(sample: float, enabled: bool) -> float",
-                  "+ reset() -> bool"
-                ]
-              },
-              {
-                "id": "max_deque",
-                "name": "SlidingWindowMaxDetector",
-                "stereotype": "service",
-                "module": "src/dsp/limiter.py",
-                "srp": "Pre-allocated O(1) amortized monotonic decreasing ring-deque computing max over N_la + 1 samples.",
-                "rustEquivalent": "struct MonotonicMaxDeque",
-                "x": 420, "y": 270,
-                "attributes": [
-                  "- _dq_idx: ndarray[i64]",
-                  "- _dq_val: ndarray[f32]",
-                  "- _head: int | _tail: int | _step: int",
-                  "- _window_len: int"
-                ],
-                "methods": [
-                  "+ configure(window_len: int) -> bool",
-                  "+ push_and_max(value: float) -> float",
-                  "+ reset() -> bool"
-                ]
-              },
-              {
-                "id": "delay_line",
-                "name": "CircularDelayLine",
+                "id": "math_prim",
+                "name": "TruePeakOversampler, SlidingWindowMin, CascadedBoxSmoother",
                 "stereotype": "service",
                 "module": "src/dsp_math/",
-                "srp": "Pre-allocated float32 lookahead delay ring delaying audio by N_la = round(lookahead_ms × sr / 1000) samples.",
-                "rustEquivalent": "struct CircularDelayLine",
-                "x": 420, "y": 540
+                "srp": "BS.1770-4 48-tap 4-phase FIR, O(1) monotonic min deque, and drift-free int64 3-box FIR smoother.",
+                "rustEquivalent": "crate resonant-dsp-math",
+                "x": 20, "y": 290
+              },
+              {
+                "id": "safety_lim",
+                "name": "SafetyLimiter (ILevelStage)",
+                "stereotype": "service",
+                "module": "src/dsp_output_controls/safety_limiter.py",
+                "srp": "Signalsmith 4-stage zero-overshoot brickwall lookahead true-peak core with dual-stage PDR.",
+                "rustEquivalent": "struct SafetyLimiter : LevelStage",
+                "x": 420, "y": 140,
+                "methods": [
+                  "+ process_inplace(buf: ndarray, n: int) -> bool",
+                  "+ get_last_gain_reduction_db() -> float",
+                  "+ get_last_output_true_peak_dbtp() -> float",
+                  "+ get_latency_samples() -> int"
+                ]
               },
               {
                 "id": "audio_node_base",
                 "name": "AudioNode",
                 "stereotype": "abstract",
-                "module": "src/dsp_core/",
-                "srp": "Base DSP node template contract with timing instrumentation, bypass, and audition clone hooks.",
+                "module": "src/dsp_core/audio_node.py",
+                "srp": "Base DSP node template contract with timing, bypass, batch updates, & audition cloning.",
                 "rustEquivalent": "trait AudioNode: Send",
-                "x": 820, "y": 30
+                "x": 820, "y": 20
               },
               {
                 "id": "lim_node",
                 "name": "PeakLimiterNode",
                 "stereotype": "service",
-                "module": "src/dsp/limiter.py",
-                "srp": "Brickwall Lookahead Peak Limiter with zero-overshoot safety guard, 4× true-peak mode, and live scream-guard telemetry.",
-                "rustEquivalent": "struct PeakLimiterNode",
-                "x": 820, "y": 270,
-                "attributes": [
-                  "- _ceiling_db: float = -1.0 | _ceiling_lin: float",
-                  "- _release_ms: float = 40.0 | _lookahead_ms: float = 1.5",
-                  "- _reaction_mode: LimiterReactionMode = FAST",
-                  "- _true_peak: bool = True | _gain_env: float = 1.0",
-                  "- _delay_line: CircularDelayLine",
-                  "- _peak_window: SlidingWindowMaxDetector",
-                  "- _isp_estimator: TruePeakEstimator"
-                ],
+                "module": "src/dsp_nodes/limiter/node.py",
+                "srp": "Thin node adapter composing SafetyLimiter + HeadroomMeter and publishing scream-guard telemetry.",
+                "rustEquivalent": "struct PeakLimiterNode : AudioNode",
+                "x": 820, "y": 240,
                 "methods": [
+                  "+ apply_parameter_batch(...) -> ServiceResult[bool]",
                   "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
-                  "+ clear_parameters() -> bool",
                   "+ reset() -> bool",
-                  "+ create_audition_clone() -> AudioNode",
                   "# _process_core(audio_buffer: ndarray) -> ndarray"
                 ]
               }
             ],
             "edges": [
               { "from": "lim_node", "to": "audio_node_base", "type": "inherits", "label": "extends" },
-              { "from": "lim_node", "to": "true_peak", "type": "composes", "label": "ISP 4x" },
-              { "from": "lim_node", "to": "max_deque", "type": "composes", "label": "O(1) max" },
-              { "from": "lim_node", "to": "delay_line", "type": "composes", "label": "lookahead" },
-              { "from": "lim_node", "to": "lim_enums", "type": "uses", "label": "reaction/preset" },
-              { "from": "lim_node", "to": "lim_consts", "type": "uses", "label": "bounds & keys" }
+              { "from": "lim_node", "to": "safety_lim", "type": "composes", "label": "delegates DSP" },
+              { "from": "safety_lim", "to": "math_prim", "type": "composes", "label": "TP/min/3-box" },
+              { "from": "lim_node", "to": "lim_meta", "type": "uses", "label": "bounds & presets" }
             ]
           }
           </script>
@@ -1786,75 +1725,35 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             <span class="tag-pill">Algorithms &amp; Equations</span>
             <span class="status-pill review">Plan Review</span>
           </div>
-          <h1 class="view-title">4× True-Peak ISP + O(1) Lookahead Envelope</h1>
-          <p class="view-lead">Instant-attack gain anticipation paired with exponential release and a per-sample ceiling guard.</p>
+          <h1 class="view-title">BS.1770-4 True-Peak + Signalsmith Zero-Overshoot Smoother</h1>
+          <p class="view-lead">Details in <a href="./m12_compressor_and_limiter_plan.html#m12-math-algo" style="color:var(--cyan);"><code>M12-MATH-ALGO</code></a> &amp; <a href="./m12_compressor_and_limiter_plan.html#m12-limiter/algorithms" style="color:var(--cyan);"><code>M12-LIM-ALGO</code></a>.</p>
         </header>
 
         <div class="airy-stack">
           <div class="airy-grid-2">
             <div class="formula-card">
-              <div class="formula-title">4× Catmull-Rom Inter-Sample Peak &amp; Target Gain</div>
-              p(t) = 0.5·[2x₁ + (-x₀+x₂)t + (2x₀-5x₁+4x₂-x₃)t² + (-x₀+3x₁-3x₂+x₃)t³]<br />
-              p_peak[n] = max(|x[n]|, |p(0.25)|, |p(0.50)|, |p(0.75)|)<br />
-              g_target[n] = min(1.0, C_lin / max(max_{j∈[0..N_la]} p_peak[n-j], ε))
+              <div class="formula-title">4× Polyphase FIR &amp; Sliding Minimum (`[CL-10, CL-12]`)</div>
+              p_TP[n] = max_{p∈0..3} |(x * hₚ)[n]|   (BS.1770-4 48-tap, Δ_TP = 6 smp)<br />
+              g_req,dB[n] = min(0.0, C_dB - p_dB[n])<br />
+              m_dB[n] = min_{0 ≤ k &lt; L_sm + max(N_hold, 4)} g_req,dB[n - k]
             </div>
             <div class="formula-card">
-              <div class="formula-title">Release Smoothing &amp; Brickwall Invariant</div>
-              g_env[n] = g_target[n]  if g_target[n] &lt; g_env[n-1]<br />
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;else α_rel·g_env[n-1] + (1 - α_rel)·g_target[n]<br />
-              g_safe[n] = min(g_env[n], C_lin / max(|x_del[n]|, ε))<br />
-              ⇒ |y[n]| = |x_del[n] · g_safe[n]| ≤ C_lin  ∀ n
+              <div class="formula-title">Pre-Smooth PDR + int64 3-Box Smoother</div>
+              r_dB[n] = min(m_dB[n], min(r_fast[n], r_slow[n])) ≤ m_dB[n]<br />
+              g̃_dB[n] = CascadedBoxSmoother(K=3, span=S)(r_dB[n])<br />
+              y[n] = x[n - (S + 6)] · 10^(g̃_dB[n]/20)  ⇒  |y_TP[n]| ≤ C_lin
             </div>
           </div>
 
           <div class="pseudo-block">
-            <div class="pseudo-header"><span class="pseudo-title">SlidingWindowMaxDetector &amp; PeakLimiterNode._process_core()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
-            <pre class="pseudo-code">METHOD SlidingWindowMaxDetector.push_and_max(value: float) -&gt; float:
-    idx = self._step
-    self._step += 1
-    // Pop expired front element outside [idx - window_len + 1 .. idx]
-    IF self._count &gt; 0 AND self._dq_idx[self._head] &lt;= idx - self._window_len:
-        self._head = (self._head + 1) % self._capacity
-        self._count -= 1
-    // Maintain strictly decreasing deque values
-    WHILE self._count &gt; 0:
-        back = (self._tail - 1) % self._capacity
-        IF self._dq_val[back] &lt;= value:
-            self._tail = back
-            self._count -= 1
-        ELSE:
-            BREAK
-    self._dq_idx[self._tail] = idx
-    self._dq_val[self._tail] = value
-    self._tail = (self._tail + 1) % self._capacity
-    self._count += 1
-    RETURN self._dq_val[self._head]
-
-METHOD PeakLimiterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
+            <div class="pseudo-header"><span class="pseudo-title">PeakLimiterNode._process_core(audio_buffer)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD PeakLimiterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
     n = audio_buffer.shape[0]
     IF n == 0: RETURN audio_buffer
     CALL self._ensure_scratch(n)
-    CALL DspUnitConverter.sanitize_into(audio_buffer, self._scratch[:n])
-    CALL self._delay_line.process_into(self._scratch[:n], self._delayed_buf[:n])
-
-    min_gain = 1.0
-    FOR i IN 0 .. n - 1:
-        peak_val = self._isp_estimator.estimate_sample_peak(self._scratch[i], self._true_peak)
-        win_max = self._peak_window.push_and_max(peak_val)
-        g_target = min(1.0, self._ceiling_lin / max(win_max, 1e-9))
-        IF g_target &lt; self._gain_env:
-            self._gain_env = g_target
-        ELSE:
-            self._gain_env = self._rel_alpha * self._gain_env + (1.0 - self._rel_alpha) * g_target
-
-        del_sample = self._delayed_buf[i]
-        g_safe = min(self._gain_env, self._ceiling_lin / max(abs(del_sample), 1e-9))
-        self._out_buf[i] = del_sample * g_safe
-        min_gain = min(min_gain, g_safe)
-
-    CALL self._telemetry.set_custom_metric("gain_reduction_db", DspUnitConverter.linear_to_db(min_gain, -60.0))
-    CALL self._telemetry.set_custom_metric("is_limiting", min_gain &lt; 0.999)
-    CALL self._telemetry.set_custom_metric("ceiling_dbfs", self._ceiling_db)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._out_buf)
+    CALL self._safety_limiter.process_inplace(self._out_buf, n)
+    CALL self._publish_telemetry(n, HeadroomMeter.headroom_db(self._out_buf, n))
     RETURN self._out_buf[:n]</pre>
           </div>
         </div>
@@ -1862,38 +1761,37 @@ METHOD PeakLimiterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
 
       <article class="lens-view" data-lens="data" data-view-id="P3-M12-LIM-DATA">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Parameters, Modes &amp; Presets</span></div>
-          <h1 class="view-title"><code>PeakLimiterNode</code> Parameter &amp; Telemetry Contract</h1>
+          <div class="view-eyebrow"><span class="tag-pill">Parameters, Modes &amp; 5 Presets</span></div>
+          <h1 class="view-title"><code>PeakLimiterNode</code> Calibrated Contract</h1>
         </header>
         <div class="airy-stack">
           <div class="table-wrap">
             <table class="airy-table">
               <thead><tr><th>Parameter</th><th>Default</th><th>Range</th><th>Description</th></tr></thead>
               <tbody>
-                <tr><td><code>ceiling</code></td><td><code>-1.0 dBFS</code></td><td><code>[-12.0, 0.0] dBFS</code></td><td>Absolute brickwall output ceiling (Basic UI uses <code>-6.0..0.0</code>).</td></tr>
-                <tr><td><code>release</code></td><td><code>40 ms</code></td><td><code>[10, 500] ms</code></td><td>Exponential gain recovery time after peak passes.</td></tr>
-                <tr><td><code>lookahead</code></td><td><code>1.5 ms</code></td><td><code>[0.5, 5.0] ms</code></td><td>Circular delay buffer length (<code>72 smp @ 48 kHz</code>).</td></tr>
-                <tr><td><code>reactionMode</code></td><td><code>"fast"</code></td><td><code>"fast" | "smooth"</code></td><td><code>fast</code> → 35 ms / 1.5 ms; <code>smooth</code> → 75 ms / 2.0 ms.</td></tr>
-                <tr><td><code>truePeak</code></td><td><code>True</code></td><td><code>bool</code></td><td>Enables 4× Catmull-Rom inter-sample peak estimation.</td></tr>
+                <tr><td><code>ceiling</code></td><td><code>-1.0 dBTP</code></td><td><code>[-12.0, 0.0] dBTP</code></td><td>EBU R128 compliant default (Basic UI uses `-6.0..0.0`).</td></tr>
+                <tr><td><code>release</code> / <code>autoRelease</code></td><td><code>35.0 ms / True</code></td><td><code>[10..500] ms / bool</code></td><td>Fast recovery + optional slow dual-stage PDR branch.</td></tr>
+                <tr><td><code>lookahead</code> / <code>holdMs</code></td><td><code>1.5 ms / 0.5 ms</code></td><td><code>[0.5..5.0] / [0.0..5.0] ms</code></td><td>3-box smooth ramp (`72 smp`) + peak hold (`1.625 ms` total w/ TP).</td></tr>
+                <tr><td><code>reactionMode</code> / <code>truePeak</code></td><td><code>"fast" / True</code></td><td><code>"fast"|"smooth" / bool</code></td><td>`fast` → 35/1.5/0.5; `smooth` → 75/3.0/1.0; 48-tap BS.1770 TP.</td></tr>
               </tbody>
             </table>
           </div>
           <div class="callout info">
-            <strong>LimiterPresetCatalog:</strong> <code>gamer_scream</code> (<code>-1.0 / 35 ms / 1.5 ms / fast</code>), <code>headphone_safe</code> (<code>-2.5 / 45 ms / 2.0 ms / fast</code>), <code>broadcast_master</code> (<code>-0.5 / 75 ms / 1.5 ms / smooth</code>), <code>loud_max</code> (<code>0.0 / 40 ms / 1.0 ms / fast</code>).
+            <strong>5 Presets (§7.4):</strong> <code>gamer_scream</code> (`-1.0 / 35 / 1.5 / 0.5 / fast`), <code>opus_discord_safe</code> (`-1.5 / 40 / 1.5 / 0.75 / fast`), <code>headphone_safe</code> (`-3.0 / 50 / 2.0 / 1.0 / fast`), <code>broadcast_master</code> (`-1.0 / 75 / 3.0 / 1.0 / smooth`), <code>loud_max</code> (`-0.3 / 40 / 1.0 / 0.5 / fast`).
           </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="decisions" data-view-id="P3-M12-LIM-DEC">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">O(1) Deque &amp; 4× Catmull-Rom True-Peak</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">BS.1770-4 FIR &amp; Signalsmith Smoother Over Catmull-Rom &amp; Hard Clip</h1></header>
         <div class="airy-grid-2">
           <div class="airy-card accent-crimson">
-            <h3>O(1) Ring-Deque vs. Naive Per-Sample <code>np.max()</code></h3>
-            <p style="margin:0;">Scanning <code>N_la = 72–240</code> lookahead samples per sample costs <code>O(B × N_la)</code> (~30,000 ops/block). A fixed-capacity monotonic ring-deque computes the exact sliding window maximum in <code>O(1)</code> amortized time with zero Python object allocations.</p>
+            <h3>Normative BS.1770-4 4× True-Peak</h3>
+            <p style="margin:0;">Replaces Catmull-Rom (`1–2 dBTP` error) with EBU Tech 3341 DC-normalized 48-tap 4-phase FIR via C-speed `lfilter` and `6`-sample audio alignment.</p>
           </div>
           <div class="airy-card accent-emerald">
-            <h3>Lightweight 4× Catmull-Rom ISP Guard</h3>
-            <p style="margin:0;">Evaluating 3 cubic Hermite midpoint phases catches inter-sample peaks (like <code>f_s/4</code> 45°-shifted sines reaching <code>+2.1 dBTP</code>) without the 4× polyphase FIR CPU cost, keeping real-time headroom wide open for Phase 4 AI denoisers.</p>
+            <h3>Reusable <code>SafetyLimiter</code> Without Hard Clipping</h3>
+            <p style="margin:0;">Sliding minimum + pre-smooth PDR + `int64` 3-box FIR mathematically guarantees zero overshoot and zero aliasing hard clipping inside `src/dsp_output_controls/safety_limiter.py`.</p>
           </div>
         </div>
       </article>
@@ -1902,10 +1800,393 @@ METHOD PeakLimiterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M12-002 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong>Brickwall Ceiling Guarantee:</strong> A <code>+12 dBFS</code> (<code>3.981</code> linear) burst and step impulse NEVER exceeds <code>10^(ceiling/20) + 1e-6</code> at any output sample.</li>
-            <li><strong>Transparent Sub-Ceiling Passband:</strong> Signals peaking at <code>-12 dBFS</code> pass with exact <code>1.0</code> gain (zero distortion) after the <code>N_la</code> sample delay.</li>
-            <li><strong>Fast vs. Smooth Recovery &amp; True-Peak:</strong> <code>fast</code> (35 ms) recovers measurably faster than <code>smooth</code> (75 ms); <code>truePeak=True</code> clamps a <code>12 kHz</code> 45°-phase sine whose sample peaks sit at <code>-0.5 dBFS</code> while inter-sample peaks exceed ceiling.</li>
-            <li><strong>Performance &amp; Stability:</strong> Zero <code>NaN</code>/<code>Inf</code>; 128-sample block completes in <code>&lt; 500 µs</code>.</li>
+            <li><strong>True-Peak Brickwall Proof:</strong> Independent 4× BS.1770 probe confirms `output_true_peak_dbtp <= ceiling + 0.05 dB` on `+12 dBFS` bursts and `12 kHz` $45^\circ$-phase ISPs.</li>
+            <li><strong>PDR &amp; Preset Batch Parity:</strong> `fast` vs `smooth` + sustained vs impulse PDR recovery verified; `loud_max` retains `1.0 ms` lookahead.</li>
+            <li><strong>Full Suite Gates:</strong> `SafetyLimiter` (`test_dsp_output_controls`), CLI runner, golden vectors, and `tests/architecture/` pass cleanly.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 7: M13 · 13-001 — VOICE ACTIVITY API HOOK NODE             -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m13-vad-hook" data-code="M13 · 13-001" data-label="Voice Activity API Hook" data-icon="api" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="P3-M13-VAD-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 13 · Task 13-001</span>
+            <span class="status-pill review">Plan Review · Optional Observer Node</span>
+          </div>
+          <h1 class="view-title">Voice Activity Detection &amp; Multi-Client API Hook Node</h1>
+          <p class="view-lead">
+            A zero-alteration pass-through DAG node (<code>vad_hook</code>) that detects real human speech in real time and broadcasts live voice-activity transitions to every connected client over a low-latency HTTP Server-Sent Events hook (<code>GET /api/hooks/vad/stream</code>) — enabling external scripts and tools to trigger Push-to-Talk button presses in games or apps that lack native voice activation.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="callout info">
+            <strong>Research Grounding (<code>docs/dsp_research/voice_activity_hook.md</code>):</strong>
+            Derived from <strong>ITU-T G.729B</strong> (Benyassine et al., 1997), <strong>Sohn, Kim &amp; Sung</strong> (1999), <strong>Moattar &amp; Homayounpour</strong> (2009), <strong>Martin</strong> (2001 Minimum Statistics), <strong>Ramírez et al.</strong> (2004), and <strong>ITU-T P.56 / P.340</strong>. Reuses <code>src/dsp_math/</code> exclusively (<code>BiquadDesigner</code>, <code>FftEngine</code>, <code>WindowFactory</code>, <code>LevelMeter</code>, <code>SubWindowMinimum</code>).
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Audio Path Latency</div><div class="kpi-val" style="color:var(--emerald);">0 samples</div><div class="kpi-sub">Bit-exact unity pass-through</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Hook Push Latency</div><div class="kpi-val" style="color:var(--cyan);">&lt; 5 ms</div><div class="kpi-sub">SSE + TCP_NODELAY fan-out</div></div>
+            <div class="kpi-tile"><div class="kpi-label">PTT Safety FSM</div><div class="kpi-val" style="color:var(--purple);">4 States</div><div class="kpi-sub">Onset debounce + hangover + fail-safe</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Why a Graph Node (Not a Fixed Mic Tap)?</h3>
+              <ul class="airy-list">
+                <li><strong>Flexible DAG Placement:</strong> Wire <code>vad_hook</code> downstream of <code>aec → gate → hpf</code> so speaker bleed, PC fans, and desk thumps are already stripped before speech detection — or place it anywhere else in the graph.</li>
+                <li><strong>Multi-Feature Speech Discrimination:</strong> Combines <code>300–3400 Hz</code> speech-band adaptive SNR, speech-band energy ratio (SBR), spectral flatness (SFM), and zero-crossing rate (ZCR) so mechanical keyboard clicks and fan surges do not fire false key presses.</li>
+                <li><strong>Optional Canvas Node:</strong> Registered in <code>DefaultNodeCatalog</code> as optional (<code>+ Add Filter → Voice Activity Hook</code>) and unlocked in <code>--test-env</code> upon implementation.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Broadcast Hook &amp; Push-to-Talk Fail-Safe</h3>
+              <ul class="airy-list">
+                <li><strong>Multi-Client SSE Stream:</strong> Any number of local consumers (Python/AutoHotkey/Rust key-pressers, OBS overlays, Stream Deck, browser UI) connect to <code>GET /api/hooks/vad/stream</code> simultaneously.</li>
+                <li><strong>No Stuck PTT Keys:</strong> Bypassing/removing the node or stopping the audio engine immediately broadcasts <code>active: false</code> (<code>reason: "node_bypassed" | "engine_stopped"</code>), and periodic heartbeats let clients release held keys on disconnect.</li>
+                <li><strong>Solo-Audition Safe:</strong> Shadow clones in <code>AuditionShadowPool</code> run with <code>broadcast_enabled = False</code> so auditioning never double-fires external hooks.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="P3-M13-VAD-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp_core/ · src/dsp_nodes/vad_hook/ · src/api/</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Voice Activity API Hook Class &amp; DIP Broadcast Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "vad_core_contracts",
+                "name": "VoiceActivityEvent & IVoiceActivitySource",
+                "stereotype": "abstract",
+                "module": "src/dsp_core/voice_activity_source.py",
+                "srp": "DIP capability interface and immutable event DTO decoupling src/api and src/audio from concrete vad_hook node classes.",
+                "rustEquivalent": "trait VoiceActivitySource + struct VadEvent",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "VoiceActivityEvent: active: bool, state: str, confidence: float",
+                  "snr_db: float, level_dbfs: float, reason: str, seq: int, timestamp_ns: int"
+                ],
+                "methods": [
+                  "+ consume_vad_events() -> list[VoiceActivityEvent]",
+                  "+ get_vad_snapshot() -> VoiceActivityEvent",
+                  "+ set_broadcast_enabled(enabled: bool) -> bool"
+                ]
+              },
+              {
+                "id": "vad_enums_consts",
+                "name": "VadState, VadEventReason, VadPresetId & Constants",
+                "stereotype": "enum",
+                "module": "src/dsp_nodes/vad_hook/enums.py + constants.py",
+                "srp": "Encapsulates 4 FSM states, transition reason codes, 4 PTT presets, parameter bounds, and telemetry/JSON keys.",
+                "rustEquivalent": "enum VadState + mod vad_constants",
+                "x": 20, "y": 290,
+                "attributes": [
+                  "VadState: SILENT, ONSET_DEBOUNCE, ACTIVE, HANGOVER",
+                  "VadEventReason: SPEECH_START, SPEECH_END, HEARTBEAT, NODE_BYPASSED, ENGINE_STOPPED, TEST_PULSE",
+                  "VadPresetId: GAMING_PTT, NOISY_KEYBOARD, SENSITIVE_WHISPER, FAST_TRIGGER"
+                ]
+              },
+              {
+                "id": "vad_features",
+                "name": "VoiceActivityFeatureExtractor",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/vad_hook/feature_extractor.py",
+                "srp": "Zero-alloc speech-band (300-3400 Hz) SNR, SBR, 512-FFT spectral flatness, and ZCR extractor built strictly on src/dsp_math.",
+                "rustEquivalent": "struct VadFeatureExtractor",
+                "x": 430, "y": 20,
+                "attributes": [
+                  "- _band_sos: BiquadSosCascade",
+                  "- _fft: FftEngine | _window: ndarray[f32]",
+                  "- _noise_floor: SubWindowMinimum",
+                  "- _scratch_band: ScratchBuffer"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int) -> bool",
+                  "+ analyze_block(buf: ndarray) -> VadFrameFeatures",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "vad_fsm",
+                "name": "VoiceActivityStateMachine",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/vad_hook/state_machine.py",
+                "srp": "4-state hysteresis FSM enforcing onset click-rejection debounce, minimum hold duration, and PTT tail hangover.",
+                "rustEquivalent": "struct VadStateMachine",
+                "x": 430, "y": 280,
+                "attributes": [
+                  "- _state: VadState = SILENT",
+                  "- _onset_samples: int | _active_samples: int | _hangover_samples: int",
+                  "- _onset_limit: int | _min_hold_limit: int | _hangover_limit: int"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int, onset_ms: float, hangover_ms: float, min_hold_ms: float) -> bool",
+                  "+ step(is_speech: bool, is_keep_open: bool, n_samples: int) -> VadTransitionResult",
+                  "+ force_silent() -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "audio_node_base",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp_core/audio_node.py",
+                "srp": "Base DSP node template contract with timing, bypass, param versioning, and audition clone hooks.",
+                "rustEquivalent": "trait AudioNode: Send",
+                "x": 430, "y": 540
+              },
+              {
+                "id": "vad_node",
+                "name": "VoiceActivityHookNode",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/vad_hook/node.py",
+                "srp": "Unity pass-through AudioNode + IVoiceActivitySource publishing lock-free speech transitions from the audio thread.",
+                "rustEquivalent": "struct VoiceActivityHookNode",
+                "x": 840, "y": 140,
+                "attributes": [
+                  "- _extractor: VoiceActivityFeatureExtractor",
+                  "- _fsm: VoiceActivityStateMachine",
+                  "- _event_ring: deque[VoiceActivityEvent]",
+                  "- _latest_event: VoiceActivityEvent",
+                  "- _broadcast_enabled: bool = True"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ set_enabled(enabled: bool) -> bool",
+                  "+ consume_vad_events() -> list[VoiceActivityEvent]",
+                  "+ get_vad_snapshot() -> VoiceActivityEvent",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              },
+              {
+                "id": "vad_broadcaster",
+                "name": "VadHookBroadcasterService",
+                "stereotype": "service",
+                "module": "src/api/vad_hook_stream.py",
+                "srp": "Thread-safe multi-client SSE fan-out broadcaster with per-client bounded queues, heartbeat timer, and fail-safe force_inactive().",
+                "rustEquivalent": "tokio::sync::broadcast::Sender<VadEvent>",
+                "x": 840, "y": 460,
+                "attributes": [
+                  "- _subscribers: dict[int, Queue[VoiceActivityEvent]]",
+                  "- _latest_snapshot: VoiceActivityEvent",
+                  "- _lock: threading.Lock"
+                ],
+                "methods": [
+                  "+ subscribe() -> tuple[int, Queue[VoiceActivityEvent]]",
+                  "+ unsubscribe(client_id: int) -> bool",
+                  "+ publish_event(event: VoiceActivityEvent) -> int",
+                  "+ force_inactive(reason: str) -> int",
+                  "+ get_connected_client_count() -> int",
+                  "+ get_latest_snapshot() -> VoiceActivityEvent"
+                ]
+              },
+              {
+                "id": "vad_controller",
+                "name": "VadHookController & ResonantHttpRequestHandler",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py + src/api/server.py",
+                "srp": "Exposes GET /api/hooks/vad/stream (SSE + TCP_NODELAY), GET /api/hooks/vad/status, and POST /api/hooks/vad/test.",
+                "rustEquivalent": "axum Router + Sse<Event>",
+                "x": 1240, "y": 460,
+                "methods": [
+                  "+ get_status(params: dict, payload: dict) -> ServiceResult[dict[str, object]]",
+                  "+ trigger_test_pulse(params: dict, payload: dict) -> ServiceResult[dict[str, object]]",
+                  "+ _handle_vad_hook_stream() -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "vad_node", "to": "audio_node_base", "type": "inherits", "label": "extends" },
+              { "from": "vad_node", "to": "vad_core_contracts", "type": "implements", "label": "implements" },
+              { "from": "vad_node", "to": "vad_features", "type": "composes", "label": "extracts features" },
+              { "from": "vad_node", "to": "vad_fsm", "type": "composes", "label": "steps FSM" },
+              { "from": "vad_node", "to": "vad_enums_consts", "type": "uses", "label": "states & bounds" },
+              { "from": "vad_broadcaster", "to": "vad_core_contracts", "type": "uses", "label": "drains via DIP" },
+              { "from": "vad_controller", "to": "vad_broadcaster", "type": "uses", "label": "SSE & status" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="P3-M13-VAD-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Equations</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Multi-Feature Speech Detection, PTT FSM &amp; Lock-Free Fan-Out</h1>
+          <p class="view-lead">Combines speech-band adaptive SNR, energy ratio, and spectral flatness with a 4-state debounce/hangover FSM and non-blocking multi-client SSE broadcast.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Speech-Band SNR, SBR &amp; Spectral Flatness (300–3400 Hz)</div>
+              SNR_sb = L_sb - F̂_amb &nbsp;&nbsp;(F̂_amb via Martin 2001 SubWindowMinimum)<br />
+              SBR = E_sb / (E_full + ε) ∈ [0, 1]<br />
+              SFM = exp(mean(ln(P[k] + ε))) / (mean(P[k]) + ε) &nbsp;for k ∈ [300..3400 Hz]<br />
+              C_vad = clamp(0.50·σ_snr + 0.25·σ_sbr + 0.25·σ_sfm, 0, 1)
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">4-State PTT-Safe Hysteresis FSM</div>
+              SILENT → ONSET_DEBOUNCE &nbsp;when L_sb ≥ T_abs ∧ SNR_sb ≥ T_snr ∧ SBR ≥ T_sbr ∧ SFM ≤ T_sfm<br />
+              ONSET_DEBOUNCE → ACTIVE &nbsp;when onset_samples ≥ N_onset (emit active=True)<br />
+              ACTIVE → HANGOVER &nbsp;when L_sb &lt; T_abs - H ∨ SNR_sb &lt; T_snr - H<br />
+              HANGOVER → SILENT &nbsp;when hang_samples ≥ max(N_hang, N_minHold - active) (emit active=False)
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">VoiceActivityHookNode._process_core() &amp; VadHookBroadcasterService.publish_event()</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD VoiceActivityHookNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = audio_buffer.shape[0]
+    IF n == 0: RETURN audio_buffer
+
+    // 1. Analyze speech features on scratch buffers (never mutate audio_buffer)
+    feat = self._extractor.analyze_block(audio_buffer)
+    is_speech = (
+        feat.level_sb_dbfs &gt;= self._threshold_db
+        AND feat.snr_db &gt;= self._snr_threshold_db
+        AND feat.sbr &gt;= self._sbr_threshold
+        AND feat.sfm &lt;= self._sfm_threshold
+        AND feat.zcr &gt;= VadHookConstants.ZCR_MIN
+        AND feat.zcr &lt;= VadHookConstants.ZCR_MAX
+    )
+    is_keep_open = (
+        feat.level_sb_dbfs &gt;= (self._threshold_db - self._hysteresis_db)
+        AND feat.snr_db &gt;= (self._snr_threshold_db - self._hysteresis_db)
+    )
+
+    // 2. Advance 4-state PTT-safe hysteresis FSM
+    trans = self._fsm.step(is_speech, is_keep_open, n)
+    now_ns = time.perf_counter_ns()
+    IF trans.edge_changed AND self._broadcast_enabled AND self._hook_enabled:
+        self._seq += 1
+        evt = NEW VoiceActivityEvent(
+            active=trans.active, state=trans.state.value, confidence=feat.confidence,
+            snr_db=feat.snr_db, level_dbfs=feat.level_sb_dbfs,
+            reason=trans.reason.value, seq=self._seq, timestamp_ns=now_ns, node_id=self.node_id
+        )
+        self._latest_event = evt
+        self._event_ring.append(evt)  // bounded deque(maxlen=32), O(1), non-blocking
+
+    // 3. Update live node telemetry &amp; return untouched audio
+    CALL self._telemetry.set_custom_metric("vad_active", trans.active)
+    CALL self._telemetry.set_custom_metric("vad_state", trans.state.value)
+    CALL self._telemetry.set_custom_metric("vad_confidence", feat.confidence)
+    CALL self._telemetry.set_custom_metric("vad_snr_db", feat.snr_db)
+    RETURN audio_buffer
+
+METHOD VadHookBroadcasterService.publish_event(event: VoiceActivityEvent) -&gt; int:
+    // Called on non-RT dispatch / HTTP plane after draining IVoiceActivitySource
+    delivered = 0
+    LOCK self._lock:
+        self._latest_snapshot = event
+        FOR EACH q IN self._subscribers.values():
+            IF q.full(): CALL q.get_nowait()  // drop-oldest; slow client never stalls others
+            CALL q.put_nowait(event)
+            delivered += 1
+    RETURN delivered</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="P3-M13-VAD-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Parameters, Presets &amp; Hook Wire Schema</span></div>
+          <h1 class="view-title"><code>VoiceActivityHookNode</code> &amp; SSE Hook Contract</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Parameter</th><th>Default</th><th>Range</th><th>Description</th></tr></thead>
+              <tbody>
+                <tr><td><code>hookEnabled</code></td><td><code>True</code></td><td><code>bool</code></td><td>Master broadcast toggle; flipping to <code>False</code> while active emits fail-safe <code>active: false</code>.</td></tr>
+                <tr><td><code>thresholdDb</code></td><td><code>-44.0 dBFS</code></td><td><code>[-80.0, -10.0] dBFS</code></td><td>Minimum speech-band (300–3400 Hz) RMS level required to open.</td></tr>
+                <tr><td><code>snrThresholdDb</code></td><td><code>8.0 dB</code></td><td><code>[2.0, 30.0] dB</code></td><td>Required speech-band margin above adaptive Minimum Statistics noise floor.</td></tr>
+                <tr><td><code>hysteresisDb</code></td><td><code>4.0 dB</code></td><td><code>[1.0, 12.0] dB</code></td><td>Close margin below open threshold preventing syllable chattering.</td></tr>
+                <tr><td><code>onsetMs</code></td><td><code>40 ms</code></td><td><code>[0, 150] ms</code></td><td>Sustained speech duration required before firing <code>active: true</code> (rejects keyboard clicks).</td></tr>
+                <tr><td><code>hangoverMs</code></td><td><code>350 ms</code></td><td><code>[50, 1500] ms</code></td><td>Hold tail after speech stops so Push-to-Talk stays pressed across natural word pauses.</td></tr>
+                <tr><td><code>minHoldMs</code></td><td><code>200 ms</code></td><td><code>[0, 1000] ms</code></td><td>Minimum key-press hold duration once triggered so games never drop short callouts.</td></tr>
+                <tr><td><code>sfmThreshold</code></td><td><code>0.65</code></td><td><code>[0.20, 1.00]</code></td><td>Maximum spectral flatness (lower = stricter harmonic speech vs. broadband fan noise).</td></tr>
+                <tr><td><code>broadcastRateMs</code></td><td><code>1000 ms</code></td><td><code>[250, 5000] ms</code></td><td>Periodic <code>vad_heartbeat</code> interval for client disconnect/liveness detection.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="pseudo-block">
+              <div class="pseudo-header"><span class="pseudo-title">GET /api/hooks/vad/stream (SSE Wire Format)</span></div>
+              <pre class="pseudo-code">id: 42
+event: vad_state
+data: {"active":true,"state":"ACTIVE","confidence":0.91,"snr_db":16.4,"level_dbfs":-26.2,"reason":"speech_start","seq":42,"timestamp_ns":184920194400,"node_id":"vad_hook"}
+
+id: 43
+event: vad_heartbeat
+data: {"active":true,"state":"ACTIVE","confidence":0.88,"snr_db":15.1,"level_dbfs":-27.8,"reason":"heartbeat","seq":43,"timestamp_ns":185920201100,"node_id":"vad_hook"}</pre>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>REST Endpoints &amp; Presets</h3>
+              <ul class="airy-list">
+                <li><strong><code>GET /api/hooks/vad/stream</code>:</strong> Persistent <code>text/event-stream</code> push hook (<code>TCP_NODELAY</code>, sends immediate snapshot on connect).</li>
+                <li><strong><code>GET /api/hooks/vad/status</code>:</strong> Instant JSON snapshot + <code>connected_clients</code> count.</li>
+                <li><strong><code>POST /api/hooks/vad/test</code>:</strong> Emits a synthetic <code>500 ms</code> <code>test_pulse</code> (<code>active: true → false</code>) to verify external PTT scripts without speaking.</li>
+                <li><strong><code>VadPresetCatalog</code>:</strong> <code>gaming_ptt</code> (default), <code>noisy_keyboard</code>, <code>sensitive_whisper</code>, <code>fast_trigger</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="P3-M13-VAD-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions &amp; Rust Parity</span></div><h1 class="view-title">SSE + DIP Capability Interface + Stuck-Key Fail-Safe</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Why SSE (<code>text/event-stream</code>) Over WebSockets or Polling?</h3>
+            <p style="margin:0;">VAD status broadcast is strictly unidirectional (server → clients). SSE runs natively over Python's stdlib <code>ThreadingHTTPServer</code> with zero third-party dependencies, works out of the box with <code>curl -N</code>, browser <code>EventSource</code>, Python, Node.js, AutoHotkey, and Rust, and delivers <code>&lt; 5 ms</code> edge pushes with <code>TCP_NODELAY</code>. Unlike polling, it wastes zero CPU during silence.</p>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3>Strict DIP via <code>IVoiceActivitySource</code></h3>
+            <p style="margin:0;">Per the S3/S4 library dependency rules (<code>tests/architecture/</code>), <code>src/api/</code> and <code>src/audio/</code> cannot import <code>src/dsp_nodes/vad_hook/</code>. Placing <code>IVoiceActivitySource</code> and <code>VoiceActivityEvent</code> in <code>src/dsp_core/</code> lets the audio engine drain events from any registered VAD-capable node cleanly without concrete coupling.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Fail-Safe Key Release Guarantee</h3>
+            <p style="margin:0;">External PTT trigger scripts hold an OS key down while <code>active == true</code>. Guaranteeing an explicit <code>active: false</code> broadcast on node bypass, node removal, or engine stop — backed by periodic heartbeats — ensures a user's Push-to-Talk key never gets stuck pressed in-game.</p>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>1:1 Rust Migration Mapping</h3>
+            <p style="margin:0;"><code>IVoiceActivitySource</code> → <code>trait VoiceActivitySource</code>; bounded event ring → <code>rtrb::RingBuffer&lt;VadEvent&gt;</code>; <code>VadHookBroadcasterService</code> → <code>tokio::sync::broadcast::Sender&lt;VadEvent&gt;</code>; SSE handler → <code>axum::response::Sse</code>.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="P3-M13-VAD-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_vad_hook.py · tests/test_api/test_m13_vad_hook_api.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M13-001 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Bit-Exact Audio Pass-Through:</strong> Output array equals input array bit-for-bit across all buffer sizes (<code>64 / 128 / 256 / 512</code>) with zero <code>NaN</code>/<code>Inf</code>.</li>
+            <li><strong>Click Rejection &amp; Speech Detection:</strong> A <code>12 ms</code> high-amplitude impulsive click stays <code>SILENT</code> (zero <code>active: true</code> events); a <code>300 Hz–2 kHz</code> harmonic vocal tone sustained beyond <code>onsetMs</code> transitions <code>SILENT → ONSET_DEBOUNCE → ACTIVE</code> and holds through <code>hangoverMs</code> after speech stops.</li>
+            <li><strong>Broadband Noise Rejection:</strong> Steady white/pink fan noise adapts via <code>SubWindowMinimum</code> and fails <code>sfmThreshold</code> without false triggers.</li>
+            <li><strong>Multi-Client Fan-Out &amp; Fail-Safe:</strong> 3 concurrent SSE clients receive identical ordered <code>seq</code> events; slow client drop-oldest never blocks healthy clients; node bypass / engine stop immediately emits <code>active: false</code>; <code>POST /api/hooks/vad/test</code> emits a clean pulse.</li>
+            <li><strong>Shadow Clone Isolation &amp; RT Budget:</strong> <code>create_audition_clone()</code> sets <code>broadcast_enabled = False</code>; 128-sample block completes in <code>&lt; 500 µs</code> with zero architectural import violations.</li>
           </ul>
         </div>
       </article>

@@ -90,84 +90,103 @@ Provides deep-learning-based acoustic noise suppression. The user chooses betwee
 
 ---
 
-## 5. Peak Limiter
+## 5. Peak Limiter (`PeakLimiterNode` + `SafetyLimiter`)
 
-A brickwall peak limiter ensures that loud screams, laugh transients, or sudden microphone bumps never clip ($0\text{ dBFS}$) into the virtual device.
+> **Research Authority & Architecture Plan**: Grounded in [`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md) (§4, §7.4) and [`docs/plans/m12_compressor_and_limiter_plan.html`](./docs/plans/m12_compressor_and_limiter_plan.html) (`PeakLimiterNode` composing `SafetyLimiter(ILevelStage)` from `src/dsp_output_controls/`).
+
+A brickwall lookahead true-peak limiter ensures that sudden screams, laugh transients, or microphone bumps never exceed the target digital or inter-sample ceiling (`-1.0 dBTP` default for EBU R128 / Discord Opus headroom) without injecting hard-clipping aliasing or regenerating inter-sample peaks.
 
 ### Parameters
-- **Ceiling**: $-0.5\text{ dBFS}$ (prevents inter-sample peaks).
-- **Lookahead**: $1.0\text{ ms}$ to $3.0\text{ ms}$ (circular delay buffer).
-- **Release Time**: $50.0\text{ ms}$.
+- **Ceiling (`ceiling`)**: `[-12.0, 0.0] dBTP` (Default: `-1.0 dBTP` per EBU R128 / Apple Podcasts; presets down to `-3.0 dBTP` Audible ACX / IEM guard and up to `-0.3 dBTP` `loud_max`). Basic UI chips: `-3.0`, `-1.5`, `-1.0`, `-0.3 dBTP`.
+- **Lookahead Smooth (`lookahead`)**: `0.5–5.0 ms` (Default: `1.5 ms` = `72` samples @ `48 kHz` for `fast`; `3.0 ms` = `144` samples for `smooth`).
+- **Hold (`holdMs`)**: `0.0–5.0 ms` (Default: `0.5 ms` `fast`; `1.0 ms` `smooth`). Prevents pitch-cycle gain flutter; clamped to at least `4` samples internally when `truePeak=True` so all 4 reconstruction phases sit cleanly under the held gain minimum.
+- **Release Time (`release`)**: `10.0–500.0 ms` (Default: `35.0 ms` `fast` / `75.0 ms` `smooth`).
+- **Auto Program-Dependent Release (`autoRelease`)**: `bool` (Default: `True`).
+- **True-Peak 4× ISP Guard (`truePeak`)**: `bool` (Default: `True`).
+- **Reaction Mode (`reactionMode`)**: `"fast"` (`35 ms` / `1.5 ms` LA / `0.5 ms` hold) vs. `"smooth"` (`75 ms` / `3.0 ms` LA / `1.0 ms` hold).
 
-### Equation
-$$\text{Target Gain } g_{\text{lim}}[n] = \min\left(1.0, \frac{10^{\frac{\text{Ceiling}}{20}}}{\max_{k \in [0, N_{\text{lookahead}}]} |x[n+k]|}\right)$$
-The output is delayed by $N_{\text{lookahead}}$ samples and multiplied by the smoothed gain envelope.
+### Four-Stage Zero-Overshoot Architecture (BS.1770-4 + Signalsmith `[CL-10, CL-12]`)
+1. **4× Polyphase FIR True-Peak Detector (`TruePeakOversampler`)**:
+   Normative ITU-R BS.1770-4 / BS.1770-5 Annex 2 48-tap 4-phase polyphase interpolating FIR (12 taps per phase, EBU Tech 3341 per-phase DC unity normalization, `float64` `lfilter` state, group delay $\Delta_{\text{TP}} = 6$ base samples):
+   $$p_{\text{TP}}[n] = \max_{p \in \{0,1,2,3\}} \left|\sum_{k=0}^{11} h_p[k]\, x[n - k]\right|, \qquad g_{\text{req,dB}}[n] = \min\!\left(0.0, \; C_{\text{dB}} - 20\log_{10}\max(p_{\text{TP}}[n], \varepsilon)\right)$$
+2. **Exact Lookahead Sliding Minimum (`SlidingWindowMin`)**:
+   $O(1)$ monotonic ring-deque over length $L_{\min} = L_{\text{sm}} + N_{\text{hold,eff}}$ ($N_{\text{hold,eff}} = \max(N_{\text{hold}}, 4)$ when `truePeak=True`):
+   $$m_{\text{dB}}[n] = \min_{0 \le k < L_{\min}} g_{\text{req,dB}}[n - k]$$
+3. **Pre-Smooth Dual-Stage Program-Dependent Release ($\le m_{\text{dB}}[n]$)**:
+   Evaluating release *before* the FIR smoother rounds off release onset naturally. With fast branch ($\tau_{R,\text{fast}}$) and optional slow charging/discharging branch ($\tau_{\text{charge}} = \max(35\text{ ms}, 0.8\,\tau_{R,\text{fast}})$, $\tau_{R,\text{slow}} = \operatorname{clamp}(5\,\tau_{R,\text{fast}}, 100, 500\text{ ms})$):
+   $$r_{\text{dB}}[n] = \min\!\left(m_{\text{dB}}[n], \; \min(r_{\text{fast}}[n], r_{\text{slow}}[n])\right) \le m_{\text{dB}}[n]$$
+4. **Drift-Free $K=3$ Cascaded Box FIR Smoother (`CascadedBoxSmoother`) & Aligned Audio**:
+   Fixed-point `int64` (`1 << 32`) + vectorized `cumsum` over 3 box stages spanning $S = L_{\text{sm}} - 1$ samples ($C^2$ quadratic B-spline kernel $h[j] \ge 0$, $\sum h[j] = 1$, `-18 dB/oct` sideband rolloff):
+   $$\tilde{g}_{\text{dB}}[n] = \sum_{j=0}^{S} h[j]\, r_{\text{dB}}[n - j], \qquad y[n] = x\!\left[n - \Delta_{\text{audio}}\right] \cdot 10^{\tilde{g}_{\text{dB}}[n]/20}$$
+   where $\Delta_{\text{audio}} = S + 6$ when `truePeak=True` (total latency `78` samples = `1.625 ms` @ `48 kHz` for `1.5 ms` lookahead) or $\Delta_{\text{audio}} = S$ when `truePeak=False`. By non-negativity of $h[j]$ and Jensen's inequality in the log domain, $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ holds strictly with **zero hard clipper**.
 
 ---
 
-## 6. Compressor & Uniform Vocal Leveler
+## 6. Compressor & Uniform Vocal Leveler (`CompressorNode`)
 
-The dynamic range compressor controls vocal consistency, boosting quiet whispers and taming loud shouts into a uniform, broadcast-ready volume level.
+> **Research Authority & Architecture Plan**: Grounded in [`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md) (§2–§3, §7.2–§7.3) and [`docs/plans/m12_compressor_and_limiter_plan.html`](./docs/plans/m12_compressor_and_limiter_plan.html) (`src/dsp_nodes/compressor/`).
+
+The dynamic range compressor controls vocal consistency using a **Log-Domain Feed-Forward** topology: gentle soft-knee downward compression tames shouts while a noise-safe **three-zone Upward Compression** path lifts quiet whispers in Basic Mode without swelling silent room gaps or introducing zero-crossing distortion.
 
 ```
        Output (dB)
-          ▲
-          │              Linear (1:1)
-          │             /
-          │            /
-  Thresh  │-----------*
-          │          /  \
-          │         /     \ Compressed (Ratio: 1)
-          │        /        \
-          │       /           \
-          └──────┴─────────────┴─────► Input (dB)
-               Thresh
+          ▲                     / (T, T)
+          │                    /   Downward Soft Knee (R:1)
+          │           ========*-------
+          │         /   Soft Knee (W)
+          │    ---/     Upward Lift Band (R_up:1 below T_up)
+  -50 dB  │   /   Raised-Cosine Silence Taper [-60, -50 dBFS]
+          └──────┴──────┴─────┴───────────► Input RMS / Level (dBFS)
+               -60    -50    T_up / T
 ```
 
-### Modes & Parameters
+### Modes & Calibrated Parameters (Factory Default = `balanced` @ `-18 dBFS` Normal Speech Anchor)
 
-| Parameter | Unit | Range | Default (Basic) | Default (Advanced) |
+| Parameter (`CompressorParamKeys`) | Unit | Range | Default (`balanced`) | Notes & Mode Scope |
 | :--- | :--- | :--- | :--- | :--- |
-| **Threshold** | dBFS | $[-60, 0]$ | $-20.0\text{ dB}$ | $-20.0\text{ dB}$ |
-| **Ratio** | Ratio:1 | $[1.0, 20.0]$ | $3.5 : 1$ | $4.0 : 1$ |
-| **Attack Time** | ms | $[1.0, 100.0]$ | $15.0\text{ ms}$ | $10.0\text{ ms}$ |
-| **Release Time** | ms | $[20.0, 1000.0]$ | $100.0\text{ ms}$ | $120.0\text{ ms}$ |
-| **Makeup Gain** | dB | $[0.0, 30.0]$ | $+4.0\text{ dB}$ | $+4.0\text{ dB}$ |
-| **Knee Width** | dB | $[0.0, 20.0]$ | $0.0\text{ dB}$ (Hard) | $6.0\text{ dB}$ (Soft Knee) |
-| **Boost Whispers** | dB | $[0.0, 12.0]$ | $+5.0\text{ dB}$ | $+5.0\text{ dB}$ (Upward Expansion) |
-| **Limit Yells** | % | $[0, 100]$ | $60\%$ | $65\%$ (Soft-Knee Clamp Factor) |
-| **Target Output Loudness** | LUFS | $[-36, -6]$ | $-14.0\text{ LUFS}$ | $-14.0\text{ LUFS}$ |
+| **`thresh`** | dBFS | `[-60.0, 0.0]` | `-20.0 dBFS` | Advanced direct / Basic macro-derived |
+| **`ratio`** | Ratio:1 | `[1.0, 20.0]` | `3.5 : 1` | Advanced direct / Basic macro-derived |
+| **`knee`** | dB | `[0.0, 20.0]` | `6.0 dB` | $C^1$ quadratic soft-knee width (`0` = hard knee) |
+| **`attack`** | ms | `[1.0, 100.0]` | `12.0 ms` | Exponential $1 - 1/e$ $\tau_A$ (`[CL-1]`) |
+| **`release`** | ms | `[20.0, 1000.0]` | `100.0 ms` | Fast release $\tau_R$ (dual-stage PDR adds `4.5×` slow branch) |
+| **`lookahead`** | ms | `[0.0, 5.0]` | `0.0 ms` | Default `0.0 ms` when followed by `PeakLimiterNode` |
+| **`makeup`** | dB | `[0.0, 30.0]` | `+2.5 dB` | Calibrated to `-18 dBFS` nominal GR (`balanced`) |
+| **`detectMode`** | Enum | `RMS` \| `Peak` | `"RMS"` | Downward detector (`10 ms` IIR RMS vs. `\|x\|`) |
+| **`rmsWindowMs`** | ms | `[2.0, 30.0]` | `10.0 ms` | C-speed `lfilter` RMS integration window |
+| **`sidechainHpfHz`** | Hz | `[0.0, 250.0]` | `100.0 Hz` | 2nd-order Butterworth `SC-HPF` (`0` = bypass) |
+| **`autoRelease`** | bool | `True` \| `False` | `True` | Dual-stage parallel-RC program-dependent release |
+| **`whisperBoost`** | dB | `[0.0, 12.0]` | `+4.5 dB` | Basic upward compression ceiling (`0 dB` in Advanced mode) |
+| **`yellTame`** | % | `[0.0, 100.0]` | `45%` | Basic downward macro |
+| **`targetVol`** | dB | `[-12.0, +6.0]` | `0.0 dB` | Basic nominal loudness offset around `-16.5 dBFS` (`~-16 LUFS`) |
 
-### 6.1 Uniform Vocal Leveling Formulation ("Boost Whispers & Limit Yells")
-To ensure speech remains at a uniform target loudness regardless of whether the user speaks quietly or yells:
-
-1. **Upward Whisper Expansion**:
-   For low input levels above the noise gate floor ($x_{\text{in}} \in [\text{GateThresh}, \text{Thresh}]$), an upward expansion factor boosts quiet phonemes:
-   $$G_{\text{whisper}}[n] = \text{BoostWhispers} \cdot \left(1.0 - \frac{x_{\text{in}}[n] - \text{GateThresh}}{\text{Thresh} - \text{GateThresh}}\right)$$
-2. **Downward Yell Clamping**:
-   For loud vocal bursts ($x_{\text{in}} > \text{Thresh}$), the high-ratio soft-knee compressor operates in tandem with the lookahead peak limiter to clamp peaks transparently:
-   $$GR_{\text{yell}}[n] = \left(1 - \frac{1}{R}\right) \cdot (x_{\text{in}}[n] - \text{Thresh}) \cdot \left(\frac{\text{LimitYells}}{100}\right)$$
-3. **Composite Leveling Equation**:
-   $$GR_{\text{total}}[n] = G_{\text{whisper}}[n] - GR_{\text{yell}}[n] + \text{MakeupGain}$$
-
-### Characteristic Curve (Soft Knee Equation)
-Let $x_{\text{in}} = 20\log_{10}(|x|)$, $T = \text{Threshold}$, $R = \text{Ratio}$, $W = \text{Knee Width}$:
-
-$$y_{\text{static}} = \begin{cases} 
-x_{\text{in}} & \text{for } x_{\text{in}} \le T - \frac{W}{2} \\
-x_{\text{in}} + \frac{\left(\frac{1}{R} - 1\right)\left(x_{\text{in}} - T + \frac{W}{2}\right)^2}{2W} & \text{for } |x_{\text{in}} - T| \le \frac{W}{2} \\
-T + \frac{x_{\text{in}} - T}{R} & \text{for } x_{\text{in}} \ge T + \frac{W}{2}
-\end{cases}$$
-
-Gain reduction in dB:
-$$GR_{\text{dB}}[n] = y_{\text{static}}[n] - x_{\text{in}}[n]$$
-
-Smoothed via ballistics filter:
-$$GR_{\text{smooth}}[n] = \alpha \cdot GR_{\text{smooth}}[n-1] + (1 - \alpha) \cdot GR_{\text{dB}}[n]$$
-where $\alpha = \alpha_{\text{att}}$ if $GR_{\text{dB}} < GR_{\text{smooth}}$, else $\alpha_{\text{rel}}$.
-
-Output sample:
-$$y[n] = x[n] \cdot 10^{\frac{GR_{\text{smooth}}[n] + G_{\text{whisper}}[n] + \text{MakeupGain}}{20}}$$
+### 6.1 Log-Domain Feed-Forward Signal Flow & Decoupled Uniform Leveling
+1. **Sidechain High-Pass Filtering (`CompressorSidechainFilter`)**:
+   2nd-order Butterworth HPF (`-12 dB/oct`, default $f_c = 100\text{ Hz}$) strictly on the detector path $x_{\text{sc}}[n]$, blocking sub-`100 Hz` plosives/rumble and suppressing half-cycle fundamental ripple while keeping main audio full-bandwidth (`CircularDelayLine` applies optional lookahead).
+2. **Dual Level Detection (`CompressorLevelDetector`)**:
+   - **Downward path**: Causal `lfilter` exponential RMS ($\tau_{\text{rms}} = 10\text{ ms}$) or Peak ($20\log_{10}\max(|x_{\text{sc}}|, \varepsilon)$) yielding $x_{G,\text{down}}[n]$.
+   - **Upward path (Basic Mode only)**: Independent slow RMS ($\tau_{\text{rms,up}} = 28\text{ ms}$) yielding $L_{\text{rms,up}}[n]$, strictly eliminating the zero-crossing AM distortion inherent to instantaneous $|x[n]|$.
+3. **Downward $C^1$ Quadratic Soft-Knee Gain Computer (`SoftKneeGainComputer`)**:
+   $$y_G(x_G) = \begin{cases}
+   x_G, & 2(x_G - T) < -W \\
+   x_G + \dfrac{\left(\frac{1}{R} - 1\right)\left(x_G - T + \frac{W}{2}\right)^2}{2W}, & 2|x_G - T| \le W \\
+   T + \dfrac{x_G - T}{R}, & 2(x_G - T) > W
+   \end{cases}$$
+   with non-negative demand $x_L[n] = \max(0.0, \, x_G[n] - y_G(x_G[n]))$ and explicit $W = 0$ hard-knee / $R = 1$ bypass guards.
+4. **Noise-Safe Three-Zone Upward Compression (`SoftKneeGainComputer`, Basic Mode)**:
+   Acts *below* $T_{\text{up}}$ (e.g. `-24 dBFS`) in Basic Mode (turned off `0.0 dB` in Advanced Mode):
+   - $G_{\text{up,raw}}(L_{\text{rms}}) = \min\!\left(G_{\text{up,max}}, \; \left(1 - \frac{1}{R_{\text{up}}}\right)\max(0, \, T_{\text{up}} - L_{\text{rms}})\right)$ for $L_{\text{rms}} < T_{\text{up}}$,
+   - Raised-cosine silence taper across $L_{\text{rms}} \in [T_{\text{cut}}, T_{\text{floor}}] = [-60, -50]\text{ dBFS}$:
+     $w(L_{\text{rms}}) = \frac{1}{2}\!\left(1 - \cos\!\left(\pi \frac{L_{\text{rms}} - T_{\text{cut}}}{T_{\text{floor}} - T_{\text{cut}}}\right)\right)$, and $G_{\text{up,target}} = 0.0\text{ dB}$ for $L_{\text{rms}} \le -60\text{ dBFS}$.
+5. **Log-Domain Smooth Decoupled Ballistics + Dual-Stage PDR (`CompressorBallisticsSmoother`)**:
+   - **Downward**: Smooth Decoupled Peak Detector ($y_1[n] = \max(x_L[n], \alpha_R y_1[n-1] + (1 - \alpha_R) x_L[n])$ combined with optional slow charging/decay branch $\tau_{\text{charge}} = \max(35\text{ ms}, 0.5\tau_R)$, $\tau_{R,\text{slow}} = 4.5\tau_R$; followed by attack smoothing $y_L[n] = \alpha_A y_L[n-1] + (1 - \alpha_A) y_{\text{comb}}[n]$).
+   - **Upward safety ballistics**: Slow entry into boost ($\tau_{\text{up,in}} = 80.0\text{ ms}$) + fast exit out of boost ($\tau_{\text{up,out}} = 10.0\text{ ms}$) so sudden yells shed whisper boost immediately.
+6. **Decoupled Basic Mode Macros (`CompressorMacroMapper`)**:
+   - `yellTame` ($yt \in [0, 100]\%$) drives downward compression ($T_{\text{down}} = -16 - 0.06\,yt$, $R_{\text{down}} = 2 + 2(yt/100) + 4(yt/100)^2$, $\tau_A = 22 - 18(yt/100)\text{ ms}$).
+   - `whisperBoost` ($wb \in [0, 12]\text{ dB}$) drives pure upward compression ($G_{\text{up,max}} = wb$, $R_{\text{up}} = 1 + 0.20\,wb$, $T_{\text{up}} = -24\text{ dBFS}$).
+   - `targetVol` ($tv \in [-12, +6]\text{ dB}$) offsets `-18 dBFS` nominal auto-makeup: $G_{\text{makeup}} = \operatorname{clamp}(0.75\cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \, 0, \, 18)$.
+7. **Gain Application & ITU-R BS.1770-4 K-Weighted Metering (`KWeightingLoudnessMeter`)**:
+   $$G_{\text{total,dB}}[n] = -y_L[n] + G_{\text{up,smooth}}[n] + G_{\text{makeup}}[n], \qquad y[n] = x_{\text{del}}[n] \cdot 10^{G_{\text{total,dB}}[n]/20}$$
+   Streams `momentary_lufs` ($L_K$ over a `400 ms` K-weighted energy window), `gain_reduction_db` ($\le 0$), `whisper_boost_db` ($\ge 0$), and live transfer curve points.
 
 ---
 
@@ -339,19 +358,33 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 - `CeilingCap`: $\mathrm{cap}_n=\min(1.0,\ \text{ramp to }10^{dB_{cap}/20})$; counts samples with $|y|>1.0$ (clip hits) and $|y|>\mathrm{cap}_n$ (cap hits); output $y\leftarrow\mathrm{clip}(y,-\mathrm{cap}_n,+\mathrm{cap}_n)$.
 - `HeadroomMeter`: $-20\log_{10}(\max(\mathrm{peak},\varepsilon))$.
 - Mic Input, Virtual Output and the passthrough placeholder nodes are compositions of these stages.
+- `SafetyLimiter` *(Planned M12 in `src/dsp_output_controls/safety_limiter.py`)*: fulfills the reserved `SafetyLimiter(ILevelStage)` slot with the four-stage Signalsmith zero-overshoot lookahead brickwall engine (`TruePeakOversampler` $\to$ `SlidingWindowMin` $\to$ dual-stage PDR release $\to$ drift-free `CascadedBoxSmoother` + `CircularDelayLine`), powering `PeakLimiterNode` with zero hard clipping.
 
-**Spectral and filter design primitives**
+**Spectral, dynamics, and filter design primitives**
 
 - `FftEngine` (real FFT), `WindowFactory.hann_periodic`, `StftFrameProcessor` (periodic sqrt-Hann, COLA normalisation) feed the AEC.
 - `BiquadDesigner.butter_sos` designs the Butterworth sections used by the gate's voice-band sidechain; `BiquadSosCascade` runs them with persistent float64 state.
 - `SubWindowMinimum` is the Cohen–Berdugo two-buffer running minimum used by the AEC's MCRA noise tracker. The gate's floor tracker (stationarity-gated median of sub-window means) is a different algorithm and stays inside the gate.
+- *(Planned M12 extensions in `src/dsp_math/`)*: `DspUnitConverter.db_to_linear_into` (vectorized $10^{\text{dB}/20}$), `SlidingWindowMin` ($O(1)$ monotonic scalar lookahead ring-deque), `CascadedBoxSmoother` (drift-free `int64` `1 << 32` fixed-point + vectorized `cumsum` 3-box $C^2$ FIR smoother), `TruePeakOversampler` (normative ITU-R BS.1770-4/5 Annex 2 48-tap 4-phase polyphase FIR with EBU Tech 3341 DC normalization & `6`-sample delay), and `KWeightingLoudnessMeter` (BS.1770-4 2-stage K-weighting + `400 ms` momentary LUFS).
 
 ---
 
-## 13. Cross-Reference Documentation
+## 13. Voice Activity API Hook Node (`vad_hook`, Milestone 13 · Task 13-001 — Planned)
+
+> **Research Dossier**: [`docs/dsp_research/voice_activity_hook.md`](./docs/dsp_research/voice_activity_hook.md) (ITU-T G.729B, Sohn et al. 1999, Moattar & Homayounpour 2009, Martin 2001, Ramírez et al. 2004, ITU-T P.56 / P.340)
+
+- **Pass-Through Observer Invariant**: `VoiceActivityHookNode` passes audio through bit-exact ($y[n] = x[n]$, zero added audio latency) and can be wired anywhere in the DAG (recommended downstream of `aec → gate → hpf`).
+- **Multi-Feature Speech Detection**: Runs a `300–3400 Hz` speech-band sidechain (`BiquadDesigner` / `BiquadSosCascade`), adaptive Minimum Statistics noise floor (`SubWindowMinimum`), speech-band energy ratio ($\text{SBR} = E_{\text{sb}} / (E_{\text{full}} + \varepsilon)$), `512`-sample Hann `rfft` spectral flatness ($\text{SFM}$ via `FftEngine` & `WindowFactory`), and zero-crossing rate ($\text{ZCR}$) to discriminate human speech from mechanical keyboard clicks and stationary fan noise.
+- **4-State PTT-Safe FSM**: `SILENT → ONSET_DEBOUNCE` (`onsetMs`, default `40 ms` click rejection) `→ ACTIVE` (`minHoldMs`, default `200 ms`) `→ HANGOVER` (`hangoverMs`, default `350 ms` word-tail hold) `→ SILENT`.
+- **Multi-Client SSE Broadcast**: Exposed via `IVoiceActivitySource` (`src/dsp_core/`) to `VadHookBroadcasterService` (`src/api/vad_hook_stream.py`), pushing `vad_state` and `vad_heartbeat` events over `GET /api/hooks/vad/stream` (`TCP_NODELAY`, `< 5 ms` push latency) with guaranteed fail-safe `active: false` on node bypass, removal, or engine stop.
+
+---
+
+## 14. Cross-Reference Documentation
 
 - For interactive GUI controls, geometric pin sockets, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
-- For peer-reviewed DSP papers, specialist engineering references, and scenario default matrices: see [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) ([`noise_gate.md`](./docs/dsp_research/noise_gate.md), [`acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md)).
+- For peer-reviewed DSP papers, specialist engineering references, and scenario default matrices: see [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) ([`noise_gate.md`](./docs/dsp_research/noise_gate.md), [`acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md), [`compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md), [`voice_activity_hook.md`](./docs/dsp_research/voice_activity_hook.md)).
+- For M12 interactive architecture, UML graphs, and verification plans: see [`docs/plans/m12_compressor_and_limiter_plan.html`](./docs/plans/m12_compressor_and_limiter_plan.html).
 - For threading, lock-free ring buffers, and DAG execution architecture: see [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 - For milestone implementation schedule and testing: see [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md).
 - For known operational defects and deferred improvements: see [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
