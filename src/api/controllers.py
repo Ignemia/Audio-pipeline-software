@@ -865,7 +865,13 @@ class GraphController(BaseApiController):
                 code=StatusCode.INVALID_PARAMETER,
             )
 
-        raw_dur = float(str(payload.get(ApiResponseKeys.DURATION_MS, GateConstants.CAL_DEFAULT_MS)))
+        raw_value = payload.get(ApiResponseKeys.DURATION_MS, GateConstants.CAL_DEFAULT_MS)
+        if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+            return ServiceResult.err(
+                GateConstants.MSG_INVALID_CAL_DURATION,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        raw_dur = float(raw_value)
         start_res = node.start_calibration(duration_ms=raw_dur)
         if start_res.is_err():
             return ServiceResult.err(start_res.get_message(), code=start_res.get_code())
