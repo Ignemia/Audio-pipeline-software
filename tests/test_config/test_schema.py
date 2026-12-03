@@ -169,11 +169,13 @@ class TestSettingsSchema:
         )
         doc_te = UserSettingsDocument.from_dict(mig_te).get_data()
         assert doc_te is not None
-        assert doc_te.get_active_nodes() == ["input", "aec", "gate", "output"]
+        assert doc_te.get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
         assert [(e.get_source_id(), e.get_target_id()) for e in doc_te.get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
-            ("gate", "output"),
+            ("gate", "comp"),
+            ("comp", "limiter"),
+            ("limiter", "output"),
         ]
         assert doc_te.get_node_positions()["node-aec"].get_x() == 260.0
         assert doc_te.get_node_positions()["node-aec"].get_y() == 70.0
@@ -259,14 +261,19 @@ class TestSettingsSchema:
         assert res_def.is_ok()
         mig_def = res_def.get_data()
         assert mig_def is not None
-        assert mig_def[SettingsJsonKeys.SCHEMA_VERSION] == 3
+        assert (
+            mig_def[SettingsJsonKeys.SCHEMA_VERSION]
+            == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        )
         doc_def = UserSettingsDocument.from_dict(mig_def).get_data()
         assert doc_def is not None
-        assert doc_def.get_active_nodes() == ["input", "aec", "gate", "output"]
+        assert doc_def.get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
         assert [(e.get_source_id(), e.get_target_id()) for e in doc_def.get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
-            ("gate", "output"),
+            ("gate", "comp"),
+            ("comp", "limiter"),
+            ("limiter", "output"),
         ]
         assert doc_def.get_node_positions()["node-aec"].get_x() == 260.0
         assert doc_def.get_node_positions()["node-gate"].get_x() == 480.0
@@ -333,9 +340,11 @@ class TestSettingsSchema:
         assert res_perm.is_ok()
         doc_perm = UserSettingsDocument.from_dict(res_perm.get_data()).get_data()
         assert doc_perm is not None
-        assert doc_perm.get_active_nodes() == ["input", "aec", "gate", "output"]
+        assert doc_perm.get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
         assert [(e.get_source_id(), e.get_target_id()) for e in doc_perm.get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
-            ("gate", "output"),
+            ("gate", "comp"),
+            ("comp", "limiter"),
+            ("limiter", "output"),
         ]

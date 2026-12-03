@@ -5,6 +5,7 @@ from pathlib import Path
 
 from src.api.audio_stream import AudioStreamConstants
 from src.api.routes import ApiRouteConstants
+from src.config.schema import SettingsSchemaConstants
 
 
 class GuiContractConstants:
@@ -12,6 +13,9 @@ class GuiContractConstants:
 
     MOCKUP_DIR: Path = Path(__file__).resolve().parents[2] / "design" / "mockup"
     FILES: tuple = ("mockup.js", "review.js", "index.html", "review.html")
+    MOCKUP_JS: str = "mockup.js"
+    SCHEMA_FALLBACK_PATTERN: str = r"const SETTINGS_SCHEMA_FALLBACK_VERSION = (\d+);"
+    SCHEMA_LITERAL_PATTERN: str = r"schema_version:\s*\d+"
     PATH_PATTERN: str = r"""['"`](/api/[A-Za-z0-9_/\-]*)"""
     TEMPLATE_TAIL: str = "${"
     WILDCARD_OPEN: str = "<"
@@ -59,3 +63,12 @@ class TestGuiBackendContract:
 
     def test_gui_references_a_meaningful_number_of_endpoints(self) -> None:
         assert len(self._gui_paths()) >= 15
+
+    def test_gui_settings_schema_stamp_tracks_server_version(self) -> None:
+        source = (GuiContractConstants.MOCKUP_DIR / GuiContractConstants.MOCKUP_JS).read_text(
+            encoding="utf-8"
+        )
+        fallback = re.search(GuiContractConstants.SCHEMA_FALLBACK_PATTERN, source)
+        assert fallback is not None
+        assert int(fallback.group(1)) == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        assert re.search(GuiContractConstants.SCHEMA_LITERAL_PATTERN, source) is None

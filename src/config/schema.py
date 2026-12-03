@@ -16,11 +16,15 @@ from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 class SettingsSchemaConstants:
     """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 3
+    CURRENT_SCHEMA_VERSION: int = 4
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
     SCHEMA_V2: int = 2
+    SCHEMA_V3: int = 3
+    PARAM_MATCH_TOLERANCE: float = 1e-3
+    COMP_NODE_ID: str = NodeIds.COMP
+    LIMITER_NODE_ID: str = NodeIds.LIMITER
     GATE_NODE_ID: str = NodeIds.GATE
     GATE_DOM_ID: str = "node-gate"
     AEC_DOM_ID: str = "node-aec"
@@ -1222,12 +1226,16 @@ class DefaultSettingsFactory:
             "ratio": 3.5,
             "knee": 6.0,
             "attack": 12.0,
-            "release": 100,
-            "lookahead": 1.5,
-            "makeup": 4.0,
-            "whisperBoost": 6.0,
-            "yellTame": 50,
+            "release": 100.0,
+            "lookahead": 0.0,
+            "makeup": 2.5,
+            "whisperBoost": 4.5,
+            "yellTame": 45.0,
             "targetVol": 0.0,
+            "detectMode": "RMS",
+            "rmsWindowMs": 10.0,
+            "sidechainHpfHz": 100.0,
+            "autoRelease": True,
         },
         "eq": {
             "bandCount": 10,
@@ -1240,10 +1248,12 @@ class DefaultSettingsFactory:
         },
         "limiter": {
             "ceiling": -1.0,
-            "release": 40,
+            "release": 35.0,
             "lookahead": 1.5,
+            "holdMs": 0.5,
             "reactionMode": "fast",
             "truePeak": True,
+            "autoRelease": True,
         },
         "output": {
             "dest": "VB-Cable In",
@@ -1334,6 +1344,40 @@ class SettingsSchemaMigrator:
         ("aec", "gate"),
         ("gate", "output"),
     )
+    V4_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = (
+        "input",
+        "aec",
+        "gate",
+        "comp",
+        "limiter",
+        "output",
+    )
+    V4_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("input", "aec"),
+        ("aec", "gate"),
+        ("gate", "comp"),
+        ("comp", "limiter"),
+        ("limiter", "output"),
+    )
+    V3_LEGACY_COMP_PARAMS: ClassVar[dict[str, object]] = {
+        "thresh": -20.0,
+        "ratio": 3.5,
+        "knee": 6.0,
+        "attack": 12.0,
+        "release": 100.0,
+        "lookahead": 1.5,
+        "makeup": 4.0,
+        "whisperBoost": 6.0,
+        "yellTame": 50.0,
+        "targetVol": 0.0,
+    }
+    V3_LEGACY_LIMITER_PARAMS: ClassVar[dict[str, object]] = {
+        "ceiling": -1.0,
+        "release": 40.0,
+        "lookahead": 1.5,
+        "reactionMode": "fast",
+        "truePeak": True,
+    }
     V2_FULL_NODES: ClassVar[tuple[str, ...]] = (
         "input",
         "gate",
@@ -1663,6 +1707,107 @@ class SettingsSchemaMigrator:
         if isinstance(raw_nodes, dict):
             cls._upgrade_v2_gate_params(raw_nodes)
 
+        upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V3
+        return True
+
+    @classmethod
+    def _param_value_matches(cls, current: object, legacy: object) -> bool:
+        """Return True when a stored value equals a legacy factory value (strict on type)."""
+        if isinstance(legacy, bool):
+            return isinstance(current, bool) and current is legacy
+        if isinstance(legacy, str):
+            return isinstance(current, str) and current == legacy
+        if isinstance(current, bool) or not isinstance(current, (int, float)):
+            return False
+        legacy_num = NumericClampHelper.parse_float(legacy)
+        current_num = NumericClampHelper.parse_float(current)
+        if legacy_num is None or current_num is None:
+            return False
+        return abs(current_num - legacy_num) <= SettingsSchemaConstants.PARAM_MATCH_TOLERANCE
+
+    @classmethod
+    def _matches_legacy_params(
+        cls,
+        params: dict[str, object],
+        legacy: dict[str, object],
+    ) -> bool:
+        """Return True only when every legacy factory key is present with its legacy value."""
+        return all(
+            key in params and cls._param_value_matches(params[key], legacy_val)
+            for key, legacy_val in legacy.items()
+        )
+
+    @classmethod
+    def _find_node_params(
+        cls,
+        raw_nodes: dict[str, object],
+        node_id: str,
+    ) -> dict[str, object] | None:
+        """Return the live params dict of a node entry, matching canonical or DOM-style ids."""
+        for raw_id, entry in raw_nodes.items():
+            if NodeIdNormalizer.normalize(raw_id) != node_id or not isinstance(entry, dict):
+                continue
+            params = entry.get(SettingsJsonKeys.PARAMS)
+            if isinstance(params, dict):
+                return params
+        return None
+
+    @classmethod
+    def _upgrade_v3_node_params(
+        cls,
+        raw_nodes: dict[str, object],
+        node_id: str,
+        legacy: dict[str, object],
+    ) -> bool:
+        """Refresh untouched V3 factory params to V4 defaults and backfill new keys."""
+        params = cls._find_node_params(raw_nodes, node_id)
+        if params is None:
+            return False
+        v4_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[node_id]
+        if cls._matches_legacy_params(params, legacy):
+            for key in legacy:
+                params[key] = v4_defaults[key]
+        for key, default_val in v4_defaults.items():
+            params.setdefault(key, deepcopy(default_val))
+        return True
+
+    @classmethod
+    def _upgrade_v3_to_v4(cls, upgraded: dict[str, object]) -> bool:
+        """Chain comp/limiter into the untouched V3 test-env graph and refresh factory params."""
+        raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
+        if isinstance(raw_graph, dict):
+            raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
+            if isinstance(raw_active, list):
+                norm_active = tuple(
+                    NodeIdNormalizer.normalize(nid)
+                    for nid in raw_active
+                    if isinstance(nid, str) and nid.strip()
+                )
+                edge_pairs = cls._extract_edge_pairs(raw_graph.get(SettingsJsonKeys.EDGES))
+                if cls._matches_topology(
+                    norm_active,
+                    edge_pairs,
+                    cls.V3_TEST_ENV_NODES,
+                    cls.V3_TEST_ENV_EDGES,
+                ):
+                    raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V4_TEST_ENV_NODES)
+                    raw_graph[SettingsJsonKeys.EDGES] = [
+                        GraphEdge(src, dst).to_dict() for src, dst in cls.V4_TEST_ENV_EDGES
+                    ]
+
+        raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
+        if isinstance(raw_nodes, dict):
+            cls._upgrade_v3_node_params(
+                raw_nodes,
+                SettingsSchemaConstants.COMP_NODE_ID,
+                cls.V3_LEGACY_COMP_PARAMS,
+            )
+            cls._upgrade_v3_node_params(
+                raw_nodes,
+                SettingsSchemaConstants.LIMITER_NODE_ID,
+                cls.V3_LEGACY_LIMITER_PARAMS,
+            )
+
         upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         return True
 
@@ -1703,6 +1848,9 @@ class SettingsSchemaMigrator:
             current_ver = SettingsSchemaConstants.SCHEMA_V2
         if current_ver == SettingsSchemaConstants.SCHEMA_V2:
             cls._upgrade_v2_to_v3(upgraded)
+            current_ver = SettingsSchemaConstants.SCHEMA_V3
+        if current_ver == SettingsSchemaConstants.SCHEMA_V3:
+            cls._upgrade_v3_to_v4(upgraded)
             current_ver = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         upgraded[SettingsJsonKeys.SCHEMA_VERSION] = current_ver
 
