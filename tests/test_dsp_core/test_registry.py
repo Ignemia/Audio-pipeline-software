@@ -5,7 +5,7 @@ stage S3.3).
 import numpy as np
 
 from main import DefaultPipelineCatalog
-from src.config.environment import RuntimeEnvironmentMode
+from src.config.environment import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import (
     AudioNode,
     INodeFactory,
@@ -16,7 +16,9 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
+from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
+from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 
 
@@ -38,7 +40,9 @@ class RegistryTestConstants:
         "output",
     )
     OPTIONAL: tuple = ("anc_input", "anc_filter")
-    IMPLEMENTED: frozenset = frozenset({"input", "aec", "gate", "output"})
+    IMPLEMENTED: frozenset = frozenset(
+        {"input", "aec", "gate", "comp", "limiter", "output"}
+    )
     LOW_RATE: int = 16000
 
 
@@ -105,6 +109,27 @@ class TestDefaultNodeCatalog:
         registry = NodeRegistry()
         assert DefaultNodeCatalog.register_all(registry).is_ok()
         assert DefaultNodeCatalog.register_all(registry).is_err()
+
+    def test_comp_and_limiter_resolve_to_real_nodes_and_are_unlocked(self) -> None:
+        registry = DefaultPipelineCatalog.build_registry()
+        expected = (
+            (NodeIds.COMP, CompressorNode, CompressorParamKeys),
+            (NodeIds.LIMITER, PeakLimiterNode, LimiterParamKeys),
+        )
+        for node_id, node_class, param_keys in expected:
+            meta = registry.get_meta(node_id).get_data()
+            assert meta is not None
+            assert meta.implementation_status == NodeImplementationStatus.IMPLEMENTED
+            assert meta.param_keys is param_keys
+            node = registry.create(node_id, RegistryTestConstants.RATE).get_data()
+            assert isinstance(node, node_class) and node.is_implemented()
+
+        graph = DefaultPipelineCatalog.build_graph(env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+        policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+        for node_id in (NodeIds.COMP, NodeIds.LIMITER):
+            node_res = graph.get_node(node_id)
+            assert node_res.is_ok()
+            assert policy.validate_node_id(node_id, graph).is_ok()
 
     def test_node_ids_cover_catalog(self) -> None:
         ids = {v for k, v in vars(NodeIds).items() if not k.startswith("_")}

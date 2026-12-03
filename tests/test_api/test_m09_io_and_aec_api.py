@@ -297,8 +297,15 @@ class TestM09IoAndAecApi:
             _, st0 = h.request_json("GET", "/api/state")
             active0 = st0["data"]["settings"]["graph"]["active_nodes"]  # type: ignore[index]
             env = st0["data"][ApiResponseKeys.ENVIRONMENT]  # type: ignore[index]
-            assert active0 == ["input", "aec", "gate", "output"]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "aec", "gate", "output"]
+            assert active0 == ["input", "aec", "gate", "comp", "limiter", "output"]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
+                "input",
+                "aec",
+                "gate",
+                "comp",
+                "limiter",
+                "output",
+            ]
             assert h.engine.is_loopback_armed() is True
 
             # Remove AEC -> loopback stops
