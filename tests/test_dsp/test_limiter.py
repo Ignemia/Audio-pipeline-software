@@ -105,6 +105,104 @@ class TestPeakLimiterNode:
         assert smooth_params[LimiterParamKeys.RELEASE] == LimiterConstants.SMOOTH_RELEASE_MS
         assert node.get_latency_samples() == 150
 
+    @classmethod
+    def _timing(cls, node: PeakLimiterNode) -> tuple[object, object, object]:
+        params = node.get_all_parameters()
+        return (
+            params[LimiterParamKeys.RELEASE],
+            params[LimiterParamKeys.LOOKAHEAD],
+            params[LimiterParamKeys.HOLD_MS],
+        )
+
+    @classmethod
+    def _smooth_timing(cls) -> tuple[float, float, float]:
+        return (
+            LimiterConstants.SMOOTH_RELEASE_MS,
+            LimiterConstants.SMOOTH_LOOKAHEAD_MS,
+            LimiterConstants.SMOOTH_HOLD_MS,
+        )
+
+    @classmethod
+    def _fast_timing(cls) -> tuple[float, float, float]:
+        return (
+            LimiterConstants.FAST_RELEASE_MS,
+            LimiterConstants.FAST_LOOKAHEAD_MS,
+            LimiterConstants.FAST_HOLD_MS,
+        )
+
+    def test_mode_change_with_full_state_echo_applies_preset(self) -> None:
+        node = PeakLimiterNode(sample_rate=self.RATE)
+        echo = node.get_all_parameters()
+        echo[LimiterParamKeys.REACTION_MODE] = LimiterReactionMode.SMOOTH.value
+        assert node.apply_parameter_batch(echo).is_ok()
+        assert node.get_all_parameters()[LimiterParamKeys.REACTION_MODE] == "smooth"
+        assert self._timing(node) == self._smooth_timing()
+        assert node.get_latency_samples() == 150
+
+        back = node.get_all_parameters()
+        back[LimiterParamKeys.REACTION_MODE] = LimiterReactionMode.FAST.value
+        assert node.apply_parameter_batch(back).is_ok()
+        assert self._timing(node) == self._fast_timing()
+        assert node.get_latency_samples() == 78
+
+    def test_mode_change_with_explicit_changed_timing_wins_over_preset(self) -> None:
+        node = PeakLimiterNode(sample_rate=self.RATE)
+        # Explicit keys listed before the mode key must not be clobbered by the preset.
+        batch: dict[str, object] = {
+            LimiterParamKeys.RELEASE: 60.0,
+            LimiterParamKeys.REACTION_MODE: "smooth",
+        }
+        assert node.apply_parameter_batch(batch).is_ok()
+        release, lookahead, hold = self._timing(node)
+        assert release == 60.0
+        assert lookahead == LimiterConstants.SMOOTH_LOOKAHEAD_MS
+        assert hold == LimiterConstants.SMOOTH_HOLD_MS
+
+        # One changed value makes the whole explicit timing set authoritative (hydration/clone).
+        node2 = PeakLimiterNode(sample_rate=self.RATE)
+        batch2: dict[str, object] = {
+            LimiterParamKeys.REACTION_MODE: "smooth",
+            LimiterParamKeys.RELEASE: LimiterConstants.FAST_RELEASE_MS,
+            LimiterParamKeys.LOOKAHEAD: LimiterConstants.SMOOTH_LOOKAHEAD_MS,
+            LimiterParamKeys.HOLD_MS: LimiterConstants.FAST_HOLD_MS,
+        }
+        assert node2.apply_parameter_batch(batch2).is_ok()
+        assert self._timing(node2) == (
+            LimiterConstants.FAST_RELEASE_MS,
+            LimiterConstants.SMOOTH_LOOKAHEAD_MS,
+            LimiterConstants.FAST_HOLD_MS,
+        )
+
+    def test_unchanged_mode_does_not_touch_timing(self) -> None:
+        node = PeakLimiterNode(sample_rate=self.RATE)
+        assert node.apply_parameter_batch({LimiterParamKeys.RELEASE: 55.0}).is_ok()
+        assert node.apply_parameter_batch({LimiterParamKeys.REACTION_MODE: "fast"}).is_ok()
+        assert self._timing(node)[0] == 55.0
+        assert node.set_parameter(LimiterParamKeys.REACTION_MODE, "FAST").is_ok()
+        assert self._timing(node)[0] == 55.0
+        both: dict[str, object] = {
+            LimiterParamKeys.REACTION_MODE: "fast",
+            LimiterParamKeys.LOOKAHEAD: 2.5,
+        }
+        assert node.apply_parameter_batch(both).is_ok()
+        assert self._timing(node) == (55.0, 2.5, LimiterConstants.FAST_HOLD_MS)
+
+    def test_invalid_mode_in_batch_rejected_without_side_effects(self) -> None:
+        node = PeakLimiterNode(sample_rate=self.RATE)
+        before = node.get_all_parameters()
+        latency = node.get_latency_samples()
+        batch: dict[str, object] = {
+            LimiterParamKeys.CEILING: -3.0,
+            LimiterParamKeys.RELEASE: 90.0,
+            LimiterParamKeys.REACTION_MODE: "turbo",
+        }
+        res = node.apply_parameter_batch(batch, enabled=False)
+        assert res.is_err()
+        assert res.get_message() == LimiterConstants.MSG_INVALID_REACTION_MODE
+        assert node.get_all_parameters() == before
+        assert node.get_latency_samples() == latency
+        assert node.is_enabled() is True
+
     def test_immutability_validation_clone_and_cli_execution(self, tmp_path: Path) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
         assert node.set_parameter(LimiterParamKeys.CEILING, True).is_err()

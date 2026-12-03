@@ -41,7 +41,6 @@ class PeakLimiterNode(AudioNode):
             implementation_status=implementation_status,
         )
         self._reaction_mode: LimiterReactionMode = LimiterReactionMode.FAST
-        self._batch_preserves_timing: bool = False
         self._safety_limiter: SafetyLimiter = SafetyLimiter(
             sample_rate=sample_rate,
             ceiling_db=LimiterConstants.DEFAULT_CEILING_DB,
@@ -118,21 +117,43 @@ class PeakLimiterNode(AudioNode):
         enabled: bool | None = None,
         mode: NodeConfigMode | None = None,
     ) -> ServiceResult[bool]:
-        """Apply batch while preserving explicit timing keys sent alongside reactionMode."""
-        has_explicit_timing = any(
-            k in params
-            for k in (
-                LimiterParamKeys.RELEASE,
-                LimiterParamKeys.LOOKAHEAD,
-                LimiterParamKeys.HOLD_MS,
-            )
-        )
-        prev_flag = self._batch_preserves_timing
-        self._batch_preserves_timing = has_explicit_timing
-        try:
+        """Apply a batch treating reactionMode as a preset (precedence table: dossier §5).
+
+        An invalid mode is rejected before any state changes. A mode that differs from the current
+        one applies its timing defaults first; explicit timing keys then override them unless every
+        explicit timing key merely echoes the node's previous value (a full-state GUI echo).
+        """
+        if LimiterParamKeys.REACTION_MODE not in params:
             return super().apply_parameter_batch(params, enabled=enabled, mode=mode)
-        finally:
-            self._batch_preserves_timing = prev_flag
+        parsed_mode = LimiterReactionMode.try_from_str(params[LimiterParamKeys.REACTION_MODE])
+        if parsed_mode is None:
+            return ServiceResult.err(
+                LimiterConstants.MSG_INVALID_REACTION_MODE,
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+        forwarded = params
+        if parsed_mode != self._reaction_mode:
+            if self._is_timing_echo(params):
+                forwarded = {
+                    k: v for k, v in params.items() if k not in LimiterParamKeys.TIMING_KEYS
+                }
+            self._apply_reaction_mode_defaults(parsed_mode)
+            self._reaction_mode = parsed_mode
+        return super().apply_parameter_batch(forwarded, enabled=enabled, mode=mode)
+
+    def _is_timing_echo(self, params: dict[str, object]) -> bool:
+        """True when params carry timing keys and every one equals the node's current value."""
+        present = [k for k in LimiterParamKeys.TIMING_KEYS if k in params]
+        if not present:
+            return False
+        for key in present:
+            raw = params[key]
+            if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+                return False
+            if float(raw) != self._parameters[key]:
+                return False
+        return True
 
     def validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free validation mirroring set_parameter (same validators and messages)."""
@@ -198,9 +219,9 @@ class PeakLimiterNode(AudioNode):
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-            self._reaction_mode = parsed_mode
-            if not self._batch_preserves_timing:
+            if parsed_mode != self._reaction_mode:
                 self._apply_reaction_mode_defaults(parsed_mode)
+                self._reaction_mode = parsed_mode
             return super().set_parameter(LimiterParamKeys.REACTION_MODE, parsed_mode.value)
 
         if param_name == LimiterParamKeys.TRUE_PEAK:

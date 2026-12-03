@@ -12,6 +12,9 @@ class LimiterParamKeys:
     TRUE_PEAK: str = "truePeak"
     AUTO_RELEASE: str = "autoRelease"
 
+    # Keys owned by the reactionMode preset (timing triple); see limiter_node_validation.md §5.
+    TIMING_KEYS: tuple[str, ...] = (RELEASE, LOOKAHEAD, HOLD_MS)
+
 
 class LimiterTelemetryKeys:
     """Canonical telemetry custom_metrics keys emitted by PeakLimiterNode."""

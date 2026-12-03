@@ -70,3 +70,44 @@ Measured on the live HTTP stack (limiter `lookahead`/`holdMs`/`reactionMode` fli
 `SafetyLimiter._reconfigure_windows` clears the sliding-minimum and box-smoother history on a `lookahead`/`hold`/`truePeak` change while the delay line still holds audio. Measured with a continuous `+9.5 dBFS` tone and a `-1.0 dBTP` ceiling: `lookahead 1.5 -> 3.0 ms` gave `+4.74 dBTP`, `1.5 -> 0.5 ms` gave `+6.20 dBTP`, `reactionMode fast -> smooth` gave `+4.74 dBTP`; `holdMs`, `truePeak`, `release`, and `ceiling` changes stayed at `-1.00 .. -0.99 dBTP`.
 
 A reset without fades is not sufficient: the abrupt cut rings in the `4x` BS.1770 true-peak filter (worst of `12` change instants: `-0.85 dBTP` at `180 Hz`, `-0.40 dBTP` at `11 kHz`). A fade-in alone gave no improvement. A fade-out of at least `0.5 ms` before the reset plus a fade-in after it held every swept case (`180 Hz`, `3 kHz`, `11 kHz`; target lookahead `0.5` and `3.0 ms`) at exactly `-1.00 dBTP`. Part 3b implements this fade-out, reset, fade-in sequence inside `SafetyLimiter` on the worker thread and verifies it with an independent `4x` true-peak probe across a live geometry change.
+
+---
+
+## 5. `reactionMode` as a Preset: Precedence Rule (M12 review finding #8)
+
+> Supersedes §3 rule 2 (explicit timing keys were preserved whenever present, which blocked the preset for full-state GUI echoes).
+
+### 5.1 Defect
+
+`apply_parameter_batch` skipped the mode's timing defaults whenever the batch contained any of `release`, `lookahead`, `holdMs`. The GUI's node PUT sends the full node state, so clicking Smooth sent `{reactionMode:'smooth', release:35, lookahead:1.5, holdMs:0.5, ...}`: only the label changed (probe: `reactionMode='smooth'`, timing `35/1.5/0.5`, latency `78` samples instead of `150`).
+
+### 5.2 Sources
+
+| ID | Source | Rule taken |
+| :--- | :--- | :--- |
+| **[LV-9]** | G. Luff / Signalsmith Audio, *"Designing a straightforward limiter"* (`https://signalsmith-audio.co.uk/writing/2022/limiter/`, read 2026-12-03) | Attack = moving-minimum + smoothing length and equals the latency; hold lengthens only the moving minimum; release is applied before the smoothing, so the three values form one coupled tuning. A mode that selects lookahead/hold/release must therefore move all three together. |
+| **[LV-10]** | D. Giannoulis, M. Massberg, J. D. Reiss, *"Digital Dynamic Range Compressor Design - A Tutorial and Analysis"*, JAES 60(6), 399-408, 2012 (`https://www.aes.org/e-lib/browse.cfm?elib=16354`) | Attack/release are smoothing time constants of the gain detector and independent user controls on top of a topology; a macro that sets them is a convenience, not a separate algorithm. (Only the bibliographic record was verified online; the full text is paywalled.) |
+| **[LV-11]** | FabFilter Pro-L 2 manual (see [LV-5]) | Style/lookahead/release macros are starting points the user can then override per control. |
+| **[LV-12]** | IETF RFC 7396, *JSON Merge Patch* (`https://www.rfc-editor.org/rfc/rfc7396`) | Partial-update semantics: keys present in the patch are authoritative, absent keys untouched. A client that echoes the whole document sends keys that carry no intent; "preset + overrides" is not defined by the RFC, so the echo handling below is a project decision. |
+
+### 5.3 Rule
+
+`reactionMode` is a preset selector. Timing defaults are applied only on a mode transition, never on a re-statement of the current mode. Explicit timing keys in the same batch override the defaults unless they are a pure echo of the node's previous values.
+
+| Case (previous mode `fast`, timing `35/1.5/0.5`) | Batch | Result |
+| :--- | :--- | :--- |
+| Invalid mode | `{reactionMode:'turbo', ...}` | Error `INVALID_PARAMETER`, nothing applied (no timing, ceiling, enabled, or config-mode change) |
+| Mode unchanged | `{reactionMode:'fast'}` or `{reactionMode:'fast', lookahead:2.5}` | No defaults; explicit keys applied as sent; standalone `set_parameter(reactionMode, current)` is a no-op |
+| Mode changes, no timing keys | `{reactionMode:'smooth'}` | Smooth defaults `75/3.0/1.0` |
+| Mode changes, every present timing key equals the node's previous value (GUI full-state echo) | `{reactionMode:'smooth', release:35, lookahead:1.5, holdMs:0.5}` | Echo ignored; smooth defaults `75/3.0/1.0` |
+| Mode changes, at least one timing key differs from the previous value | `{reactionMode:'smooth', release:60}` | Defaults applied first, then every explicit timing key as sent: `60/3.0/1.0` |
+| Same, plus unchanged keys in the batch | `{reactionMode:'smooth', release:35, lookahead:3.0, holdMs:0.5}` | `35/3.0/0.5` (the batch is a manual timing edit; unchanged keys in it are authoritative, so persisted and cloned states round-trip) |
+
+The result is independent of dict key order (defaults are applied before any key is forwarded). Catalog presets (`LimiterPresetCatalog`) list timing values consistent with their mode, so they apply exactly as listed in every case.
+
+### 5.4 Rationale and known limits
+
+- The echo test is batch-wide, not per key: a per-key test would silently replace a customised value that happens to equal the previous mode's default when a persisted `smooth` state with `release=35` is re-hydrated or cloned (`sync_from` feeds the full parameter dict into a fresh `fast` node).
+- Residual ambiguity: a batch that changes mode and carries timing identical to the node's current timing is indistinguishable from an echo, so a deliberate "smooth label with exactly the previous timing" request resolves to the smooth preset. Clients wanting that state set the mode first, then the timing in a second request.
+- The controller rollback calls `clear_parameters()` (node returns to `fast` defaults) before re-applying the snapshot, so it is evaluated against fast defaults under the same table.
+- Implementation: `PeakLimiterNode.apply_parameter_batch`, `_is_timing_echo`, and the `REACTION_MODE` branch of `set_parameter`; keys in `LimiterParamKeys.TIMING_KEYS`. Tests: `tests/test_dsp/test_limiter.py` (`test_mode_change_with_full_state_echo_applies_preset`, `test_mode_change_with_explicit_changed_timing_wins_over_preset`, `test_unchanged_mode_does_not_touch_timing`, `test_invalid_mode_in_batch_rejected_without_side_effects`).
