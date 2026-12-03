@@ -189,19 +189,33 @@ class TestM11NoiseGateApi:
     """End-to-end HTTP integration coverage for Milestone 11 Noise Gate."""
 
     def test_fresh_test_env_boot_chain_and_gate_defaults(self, tmp_path: Path) -> None:
-        """Fresh --test-env boot produces input->aec->gate->output and returns NoiseGateNode
-        defaults.
+        """Fresh --test-env boot produces input->aec->gate->comp->limiter->output and returns
+        NoiseGateNode defaults.
         """
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_g, graph_resp = h.request_json("GET", "/api/graph")
             assert code_g == 200
-            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
+            assert graph_resp["data"]["ordered_ids"] == [
+                "input",
+                "aec",
+                "gate",
+                "comp",
+                "limiter",
+                "output",
+            ]
 
             code_s, state_resp = h.request_json("GET", "/api/state")
             assert code_s == 200
             env = state_resp["data"][ApiResponseKeys.ENVIRONMENT]  # type: ignore[index]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "aec", "gate", "output"]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
+                "input",
+                "aec",
+                "gate",
+                "comp",
+                "limiter",
+                "output",
+            ]
 
             code_n, node_resp = h.request_json("GET", "/api/nodes/gate")
             assert code_n == 200

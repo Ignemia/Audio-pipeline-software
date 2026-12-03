@@ -98,20 +98,31 @@ class TestRuntimeEnvironmentPolicy:
             env_policy=policy,
         )
         registered_ids = [n.get_node_id() for n in graph.get_all_nodes()]
-        assert registered_ids == ["input", "aec", "gate", "output"]
+        assert registered_ids == ["input", "aec", "gate", "comp", "limiter", "output"]
         assert [(e.get_source_id(), e.get_target_id()) for e in graph.get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
-            ("gate", "output"),
+            ("gate", "comp"),
+            ("comp", "limiter"),
+            ("limiter", "output"),
         ]
 
         payload = policy.to_dict(graph)
         assert payload[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
-        assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "aec", "gate", "output"]
+        assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
+            "input",
+            "aec",
+            "gate",
+            "comp",
+            "limiter",
+            "output",
+        ]
         locked = payload[EnvironmentJsonKeys.LOCKED_NODES]
         assert isinstance(locked, list)
         assert "hpf" in locked
-        assert "comp" in locked
+        assert "eq" in locked
+        assert "comp" not in locked
+        assert "limiter" not in locked
 
         for flag in (
             EnvironmentConstants.CLI_FLAG_TEST_ENV,
