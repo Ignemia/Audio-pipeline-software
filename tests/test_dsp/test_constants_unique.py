@@ -9,8 +9,18 @@ from src.dsp_math import DspConstants
 class ConstantsGuardConfig:
     """Names reserved to DspConstants and the folders scanned for redefinitions."""
 
-    RESERVED: tuple = ("UNITY", "HALF", "MS_PER_SEC", "TWO_PI", "DB_BASE", "DB_AMP_FACTOR", "DB_POWER_FACTOR",
-                       "DB_POWER_MULT", "DB_DIVISOR", "DB_MULTIPLIER")
+    RESERVED: tuple = (
+        "UNITY",
+        "HALF",
+        "MS_PER_SEC",
+        "TWO_PI",
+        "DB_BASE",
+        "DB_AMP_FACTOR",
+        "DB_POWER_FACTOR",
+        "DB_POWER_MULT",
+        "DB_DIVISOR",
+        "DB_MULTIPLIER",
+    )
     ZERO_ALIASES: tuple = ("ZERO",)
     SCAN_DIRS: tuple = ("src/dsp", "src/dsp_nodes", "src/dsp_math")
     OWNER_FILE: str = "constants.py"
@@ -41,7 +51,11 @@ class TestDspConstantsUnique:
 
     def test_no_redefinition_outside_owner(self) -> None:
         repo = Path(__file__).resolve().parents[2]
-        reserved = set(ConstantsGuardConfig.RESERVED) | set(ConstantsGuardConfig.ZERO_ALIASES) | {"ZERO_FLOAT"}
+        reserved = (
+            set(ConstantsGuardConfig.RESERVED)
+            | set(ConstantsGuardConfig.ZERO_ALIASES)
+            | {"ZERO_FLOAT"}
+        )
         owner = repo / "src" / "dsp_math" / ConstantsGuardConfig.OWNER_FILE
         offenders: list = []
         for scan_dir in ConstantsGuardConfig.SCAN_DIRS:

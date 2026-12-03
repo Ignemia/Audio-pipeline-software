@@ -1,4 +1,5 @@
-"""Partitioned-Block Frequency-Domain Speaker AEC, GCC-PHAT Delay Estimator & Shared-STFT Room Dereverb.
+"""Partitioned-Block Frequency-Domain Speaker AEC, GCC-PHAT Delay Estimator & Shared-STFT Room
+Dereverb.
 
 Grounded in docs/dsp_research/acoustic_echo_cancellation.md (Soo & Pang 1990, Ochiai et al. 1977,
 Valin 2007 continuous per-bin step, Knapp & Carter 1976 GCC-PHAT, WebRTC AEC3 subtractive RES,
@@ -154,7 +155,8 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         return self._ref_active
 
     def set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
-        """Propagate sample rate updates to GCC-PHAT delay estimator, PBFDAF, and STFT post-filter."""
+        """Propagate sample rate updates to GCC-PHAT delay estimator, PBFDAF, and STFT post-filter.
+        """
         res = super().set_sample_rate(sample_rate)
         if res.is_ok():
             self._delay_est.configure(self._sample_rate)
@@ -189,7 +191,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         """Return True when speaker cancellation is enabled and Basic strength > 0%."""
         if not self._cancel_speaker_loop:
             return False
-        return not (self._config_mode == NodeConfigMode.BASIC and self._aec_strength <= DspConstants.ZERO)
+        return not (
+            self._config_mode == NodeConfigMode.BASIC and self._aec_strength <= DspConstants.ZERO
+        )
 
     def is_dereverb_effective(self) -> bool:
         """Return True when Room Dereverb is enabled with non-zero strength."""
@@ -204,7 +208,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         return self.is_enabled() and self.is_aec_effective()
 
     def apply_basic_macros(self) -> bool:
-        """Derive effective stepSize, resDepthDb, and dtdSensitivity cleanly from Basic Mode strength."""
+        """Derive effective stepSize, resDepthDb, and dtdSensitivity cleanly from Basic Mode
+        strength.
+        """
         if self._config_mode != NodeConfigMode.BASIC:
             return False
         if self._aec_strength <= DspConstants.ZERO:
@@ -214,9 +220,13 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             self._parameters[AecParamKeys.RES_DEPTH_DB] = DspConstants.ZERO
         else:
             frac = self._aec_strength / AecConstants.PERCENT_DIVISOR
-            self._step_size = round(AecConstants.BASIC_MIN_STEP_SIZE + AecConstants.BASIC_SPAN_STEP_SIZE * frac, 4)
+            self._step_size = round(
+                AecConstants.BASIC_MIN_STEP_SIZE + AecConstants.BASIC_SPAN_STEP_SIZE * frac, 4
+            )
             self._res_depth_db = round(AecConstants.BASIC_MAX_RES_DEPTH_DB * frac, 2)
-            self._dtd_sensitivity = round(AecConstants.BASIC_MIN_DTD_SENS + AecConstants.BASIC_SPAN_DTD_SENS * frac, 4)
+            self._dtd_sensitivity = round(
+                AecConstants.BASIC_MIN_DTD_SENS + AecConstants.BASIC_SPAN_DTD_SENS * frac, 4
+            )
             self._parameters[AecParamKeys.STEP_SIZE] = self._step_size
             self._parameters[AecParamKeys.RES_DEPTH_DB] = self._res_depth_db
             self._parameters[AecParamKeys.DTD_SENSITIVITY] = self._dtd_sensitivity
@@ -237,14 +247,17 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         enabled: bool | None = None,
         mode: NodeConfigMode | None = None,
     ) -> ServiceResult[bool]:
-        """Atomically apply batch updates, letting Basic Mode aecStrength override stale Advanced keys."""
+        """Atomically apply batch updates, letting Basic Mode aecStrength override stale Advanced
+        keys.
+        """
         res = super().apply_parameter_batch(params, enabled=enabled, mode=mode)
         if res.is_ok() and self._config_mode == NodeConfigMode.BASIC:
             self.apply_basic_macros()
         return res
 
     def reset(self) -> bool:
-        """Reset delay lock, adaptive filter weights, DTD hold, framer FIFOs, and STFT post-filter."""
+        """Reset delay lock, adaptive filter weights, DTD hold, framer FIFOs, and STFT post-filter.
+        """
         self._delay_est.reset()
         self._dtd.reset()
         self._pbfdaf.reset()
@@ -286,7 +299,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             pct = parsed_s.get_data()
             if parsed_s.is_err() or pct is None:
-                return ServiceResult.err(parsed_s.get_message(), code=parsed_s.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_s.get_message(), code=parsed_s.get_code(), data=False
+                )
             self._aec_strength = pct
             if self._config_mode == NodeConfigMode.BASIC:
                 self.apply_basic_macros()
@@ -301,7 +316,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             tail = parsed_t.get_data()
             if parsed_t.is_err() or tail is None:
-                return ServiceResult.err(parsed_t.get_message(), code=parsed_t.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_t.get_message(), code=parsed_t.get_code(), data=False
+                )
             self._tail_ms = tail
             self._pbfdaf.configure(self._sample_rate, tail)
             return super().set_parameter(param_name, tail)
@@ -314,7 +331,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             mode_str = parsed_m.get_data()
             if parsed_m.is_err() or mode_str is None:
-                return ServiceResult.err(parsed_m.get_message(), code=parsed_m.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_m.get_message(), code=parsed_m.get_code(), data=False
+                )
             self._delay_mode = AecDelayMode(mode_str)
             return super().set_parameter(param_name, mode_str)
 
@@ -327,7 +346,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             d_ms = parsed_d.get_data()
             if parsed_d.is_err() or d_ms is None:
-                return ServiceResult.err(parsed_d.get_message(), code=parsed_d.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_d.get_message(), code=parsed_d.get_code(), data=False
+                )
             self._manual_delay_ms = d_ms
             return super().set_parameter(param_name, d_ms)
 
@@ -340,7 +361,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             mu = parsed_mu.get_data()
             if parsed_mu.is_err() or mu is None:
-                return ServiceResult.err(parsed_mu.get_message(), code=parsed_mu.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_mu.get_message(), code=parsed_mu.get_code(), data=False
+                )
             self._step_size = mu
             return super().set_parameter(param_name, mu)
 
@@ -353,7 +376,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             sens = parsed_dtd.get_data()
             if parsed_dtd.is_err() or sens is None:
-                return ServiceResult.err(parsed_dtd.get_message(), code=parsed_dtd.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_dtd.get_message(), code=parsed_dtd.get_code(), data=False
+                )
             self._dtd_sensitivity = sens
             self._dtd.set_sensitivity(sens)
             return super().set_parameter(param_name, sens)
@@ -367,7 +392,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             depth = parsed_res.get_data()
             if parsed_res.is_err() or depth is None:
-                return ServiceResult.err(parsed_res.get_message(), code=parsed_res.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_res.get_message(), code=parsed_res.get_code(), data=False
+                )
             self._res_depth_db = depth
             self._sync_post_filter()
             return super().set_parameter(param_name, depth)
@@ -381,7 +408,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             fl = parsed_fl.get_data()
             if parsed_fl.is_err() or fl is None:
-                return ServiceResult.err(parsed_fl.get_message(), code=parsed_fl.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_fl.get_message(), code=parsed_fl.get_code(), data=False
+                )
             self._gain_floor_db = fl
             self._sync_post_filter()
             return super().set_parameter(param_name, fl)
@@ -390,7 +419,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             parsed_de = DspValueValidator.parse_bool(value, AecConstants.MSG_INVALID_BOOL)
             de = parsed_de.get_data()
             if parsed_de.is_err() or de is None:
-                return ServiceResult.err(parsed_de.get_message(), code=parsed_de.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_de.get_message(), code=parsed_de.get_code(), data=False
+                )
             self._dereverb_enabled = de
             self._sync_post_filter()
             return super().set_parameter(param_name, de)
@@ -404,7 +435,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             ds = parsed_ds.get_data()
             if parsed_ds.is_err() or ds is None:
-                return ServiceResult.err(parsed_ds.get_message(), code=parsed_ds.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_ds.get_message(), code=parsed_ds.get_code(), data=False
+                )
             self._dereverb_strength = ds
             self._sync_post_filter()
             return super().set_parameter(param_name, ds)
@@ -418,7 +451,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             rt = parsed_rt.get_data()
             if parsed_rt.is_err() or rt is None:
-                return ServiceResult.err(parsed_rt.get_message(), code=parsed_rt.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_rt.get_message(), code=parsed_rt.get_code(), data=False
+                )
             self._room_rt60_ms = rt
             self._sync_post_filter()
             return super().set_parameter(param_name, rt)
@@ -432,7 +467,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             )
             er = parsed_er.get_data()
             if parsed_er.is_err() or er is None:
-                return ServiceResult.err(parsed_er.get_message(), code=parsed_er.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_er.get_message(), code=parsed_er.get_code(), data=False
+                )
             self._early_reflect_ms = er
             self._sync_post_filter()
             return super().set_parameter(param_name, er)
@@ -441,7 +478,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             parsed_dg = DspValueValidator.parse_bool(value, AecConstants.MSG_INVALID_BOOL)
             dg = parsed_dg.get_data()
             if parsed_dg.is_err() or dg is None:
-                return ServiceResult.err(parsed_dg.get_message(), code=parsed_dg.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_dg.get_message(), code=parsed_dg.get_code(), data=False
+                )
             self._divergence_guard = dg
             return super().set_parameter(param_name, dg)
 
@@ -496,7 +535,10 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         out_128: np.ndarray,
         aec_on: bool,
     ) -> tuple[float, float]:
-        """Run one aligned 128-sample hop through GCC-PHAT, DTD, Dual-Filter PBFDAF, and Wiener post-filter."""
+        """Run one aligned 128-sample hop through GCC-PHAT, DTD, Dual-Filter PBFDAF, and Wiener
+        post-
+        filter.
+        """
         erle_db = DspConstants.ZERO
         if aec_on:
             self._delay_est.push_and_align(
@@ -544,7 +586,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         return (erle_db, derev_db)
 
     def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Execute delay alignment + Dual-Filter PBFDAF + shared-STFT RES/Dereverb for any block size."""
+        """Execute delay alignment + Dual-Filter PBFDAF + shared-STFT RES/Dereverb for any block
+        size.
+        """
         n = int(audio_buffer.shape[0])
         if n <= 0:
             return audio_buffer
@@ -553,7 +597,9 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         if not aec_on and not derev_on:
             if self._was_active:
                 self.reset()
-            self._telemetry.set_custom_metric(AecTelemetryKeys.LOOPBACK_DBFS, DspBaseConstants.SILENCE_DBFS)
+            self._telemetry.set_custom_metric(
+                AecTelemetryKeys.LOOPBACK_DBFS, DspBaseConstants.SILENCE_DBFS
+            )
             self._telemetry.set_custom_metric(AecTelemetryKeys.LOOPBACK_ACTIVE, False)
             self._telemetry.set_custom_metric(AecTelemetryKeys.ERLE_DB, DspConstants.ZERO)
             self._telemetry.set_custom_metric(AecTelemetryKeys.DTD_ACTIVE, False)
@@ -595,7 +641,8 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             self._publish_telemetry(ref_slice, erle_db, derev_db)
             return self._out_buf[:hop]
 
-        # Arbitrary block sizes (64, 139, 140, 256, etc.) framed seamlessly in constant-latency 128-spl hops
+        # Arbitrary block sizes (64, 139, 140, 256, etc.) framed seamlessly in constant-latency
+        # 128-spl hops
         self._framer.push_pair(self._mic_clean, ref_slice, n)
         erle_db = self._pbfdaf.get_erle_db() if aec_on else DspConstants.ZERO
         derev_db = self._post.get_dereverb_reduction_db() if derev_on else DspConstants.ZERO

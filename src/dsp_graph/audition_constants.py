@@ -1,9 +1,6 @@
 """Audition constants."""
 
 
-
-
-
 class AuditionConstants:
     """Crossfade window duration, display labels, and JSON keys."""
 
@@ -18,4 +15,6 @@ class AuditionConstants:
     KEY_LABEL: str = "label"
     MIN_MULTI_NODES: int = 2
     MSG_AUDITION_UPDATED: str = "Audition selection updated"
-    MSG_INVALID_AUDITION_MODE: str = "Invalid audition mode; expected one of: output, input, solo, multi"
+    MSG_INVALID_AUDITION_MODE: str = (
+        "Invalid audition mode; expected one of: output, input, solo, multi"
+    )

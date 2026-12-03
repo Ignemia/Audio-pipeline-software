@@ -4,7 +4,9 @@ from src.dsp_core.node_implementation_status import NodeImplementationStatus
 
 
 class NodeMeta:
-    """Registry metadata: identity, display name, maturity, default chain position, and parameter keys."""
+    """Registry metadata: identity, display name, maturity, default chain position, and parameter
+    keys.
+    """
 
     def __init__(
         self,

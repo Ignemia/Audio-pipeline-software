@@ -1,4 +1,6 @@
-"""Unit tests for AudioGraphService, Kahn's topological sort, cycle rejection, and ANC 2-input fan-in."""
+"""Unit tests for AudioGraphService, Kahn's topological sort, cycle rejection, and ANC 2-input fan-
+in.
+"""
 
 from src.api.graph_edge_parser import GraphEdgeParser
 from src.dsp_graph import AudioGraphService, GraphEdge, InputPortRole
@@ -98,7 +100,9 @@ class TestAudioGraphService:
 
     def test_orphan_pruning_and_broken_path_detection(self) -> None:
         graph = self._build_graph_with_nodes(("input", "gate", "orphan_eq", "output"))
-        assert graph.replace_edges([GraphEdge("input", "gate"), GraphEdge("gate", "output")]).is_ok()
+        assert graph.replace_edges(
+            [GraphEdge("input", "gate"), GraphEdge("gate", "output")]
+        ).is_ok()
         plan = graph.get_active_plan()
         assert plan.has_complete_path() is True
         assert plan.is_reachable("orphan_eq") is False

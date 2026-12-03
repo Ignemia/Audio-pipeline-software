@@ -1,6 +1,5 @@
 """Hop-aligned dual-stream framing ring buffers."""
 
-
 import numpy as np
 
 from src.dsp_math.constants import DspConstants
@@ -8,7 +7,9 @@ from src.dsp_math.primitive_constants import DspPrimitiveConstants
 
 
 class AudioHopFramer:
-    """Zero-allocation dual-input/single-output circular FIFO framing arbitrary blocks to exact hops."""
+    """Zero-allocation dual-input/single-output circular FIFO framing arbitrary blocks to exact
+    hops.
+    """
 
     def __init__(
         self,
@@ -106,7 +107,9 @@ class AudioHopFramer:
         if to_write <= 0:
             return 0
         self._ring_write(self._in_a, self._mask, self._capacity, self._in_w, sig_a, to_write)
-        self._in_w = self._ring_write(self._in_b, self._mask, self._capacity, self._in_w, sig_b, to_write)
+        self._in_w = self._ring_write(
+            self._in_b, self._mask, self._capacity, self._in_w, sig_b, to_write
+        )
         return to_write
 
     def has_hop(self) -> bool:

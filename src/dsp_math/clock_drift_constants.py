@@ -4,7 +4,10 @@ import math
 
 
 class ClockDriftConstants:
-    """Verified constants from docs/dsp_research/loopback_clock_sync.md (Adriaensen 2005/2012, Smith-Gossett 1984)."""
+    """Verified constants from docs/dsp_research/loopback_clock_sync.md (Adriaensen 2005/2012,
+    Smith-
+    Gossett 1984).
+    """
 
     PHASES: int = 256
     TAPS: int = 16

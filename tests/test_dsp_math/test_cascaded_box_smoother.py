@@ -63,9 +63,7 @@ class TestCascadedBoxSmoother:
     def test_non_finite_and_extreme_values_clamped_without_int64_overflow(self) -> None:
         smoother = CascadedBoxSmoother(span_samples=24, stages=3, initial_value=0.0)
         assert smoother.reset(float("nan")) is True
-        dirty = np.array(
-            [np.nan, np.inf, -np.inf, -500.0, 500.0] + [0.0] * 123, dtype=np.float64
-        )
+        dirty = np.array([np.nan, np.inf, -np.inf, -500.0, 500.0] + [0.0] * 123, dtype=np.float64)
         out = np.zeros_like(dirty)
         assert smoother.process_block_into(dirty, out, dirty.shape[0]) == dirty.shape[0]
         assert np.isfinite(out).all()

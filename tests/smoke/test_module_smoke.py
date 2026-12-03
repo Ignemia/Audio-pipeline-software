@@ -1,4 +1,7 @@
-"""Per-module smoke tests on the real vocal sample: every library runs on real audio and stays finite and bounded."""
+"""Per-module smoke tests on the real vocal sample: every library runs on real audio and stays
+finite
+and bounded.
+"""
 
 import math
 from typing import Any
@@ -86,7 +89,9 @@ def _run_blocks(node: Any, signal: np.ndarray, ref: np.ndarray | None = None) ->
     for idx in range(0, signal.shape[0], SmokeConstants.BLOCK):
         if ref is not None:
             node.set_reference_buffer(ref[idx : idx + SmokeConstants.BLOCK].copy(), True)
-        out[idx : idx + SmokeConstants.BLOCK] = node.process(signal[idx : idx + SmokeConstants.BLOCK].copy())
+        out[idx : idx + SmokeConstants.BLOCK] = node.process(
+            signal[idx : idx + SmokeConstants.BLOCK].copy()
+        )
     return out
 
 
@@ -109,8 +114,14 @@ class TestSmokeDspMath:
 
     def test_unit_level_and_smoothing(self) -> None:
         clip = SmokeSignals.vocal()
-        assert math.isfinite(LevelMeter.rms_dbfs(clip)) and LevelMeter.peak(clip) <= SmokeConstants.PEAK_LIMIT
-        assert abs(DspUnitConverter.linear_to_db(DspUnitConverter.db_to_linear(-12.0)) - (-12.0)) < 1e-9
+        assert (
+            math.isfinite(LevelMeter.rms_dbfs(clip))
+            and LevelMeter.peak(clip) <= SmokeConstants.PEAK_LIMIT
+        )
+        assert (
+            abs(DspUnitConverter.linear_to_db(DspUnitConverter.db_to_linear(-12.0)) - (-12.0))
+            < 1e-9
+        )
         assert 0.0 < OnePoleSmoother.blend(0.0, 1.0, 0.9) < 1.0
         smoother = ParameterSmoother(1.0, SmokeConstants.RATE, SmokeConstants.SMOOTH_MS)
         smoother.set_target(0.5)
@@ -152,12 +163,25 @@ class TestSmokeDspMath:
         np.testing.assert_allclose(FftEngine.irfft(FftEngine.rfft(x, n=512), n=512), x, atol=1e-5)
         assert abs(float(WindowFactory.hann_periodic(512)[0])) < 1e-12
         down = StreamingResampler(SmokeConstants.RATE, SmokeConstants.LOW_RATE)
-        low = np.concatenate([down.process(clip[i : i + 480]) for i in range(0, clip.shape[0] - 480, 480)])
+        low = np.concatenate(
+            [down.process(clip[i : i + 480]) for i in range(0, clip.shape[0] - 480, 480)]
+        )
         expected = clip.shape[0] // 3
-        assert abs(low.shape[0] - expected) < SmokeConstants.RESAMPLE_RATIO_TOL * 100 and np.isfinite(low).all()
+        assert (
+            abs(low.shape[0] - expected) < SmokeConstants.RESAMPLE_RATIO_TOL * 100
+            and np.isfinite(low).all()
+        )
         up = StreamingResampler(SmokeConstants.LOW_RATE, SmokeConstants.RATE)
-        back = np.concatenate([up.process(low[i : i + 160]) for i in range(0, low.shape[0] - 160, 160)])
-        assert abs(_rms_db(back[SmokeConstants.RATE :]) - _rms_db(clip[SmokeConstants.RATE : back.shape[0]])) < 6.0
+        back = np.concatenate(
+            [up.process(low[i : i + 160]) for i in range(0, low.shape[0] - 160, 160)]
+        )
+        assert (
+            abs(
+                _rms_db(back[SmokeConstants.RATE :])
+                - _rms_db(clip[SmokeConstants.RATE : back.shape[0]])
+            )
+            < 6.0
+        )
         framer = AudioHopFramer(hop_size=SmokeConstants.STFT_HOP)
         framer.push_pair(clip[:512], clip[:512], 512)
         a = np.zeros(SmokeConstants.STFT_HOP, dtype=np.float32)
@@ -203,7 +227,14 @@ class TestSmokeOutputControls:
         clip = SmokeSignals.vocal().copy()
         gain = GainStage(
             SmokeConstants.RATE,
-            GainStageConfig(-24.0, 24.0, SmokeConstants.SMOOTH_MS, SmokeConstants.MAX_SMOOTH_MS, SmokeConstants.MESSAGE, SmokeConstants.MESSAGE),
+            GainStageConfig(
+                -24.0,
+                24.0,
+                SmokeConstants.SMOOTH_MS,
+                SmokeConstants.MAX_SMOOTH_MS,
+                SmokeConstants.MESSAGE,
+                SmokeConstants.MESSAGE,
+            ),
         )
         cap = CeilingCap(SmokeConstants.RATE, SmokeConstants.SMOOTH_MS, SmokeConstants.MESSAGE)
         gain.set_gain_db(SmokeConstants.GAIN_DB)
@@ -213,11 +244,16 @@ class TestSmokeOutputControls:
             gain.process_inplace(blk, blk.shape[0])
             cap.process_inplace(blk, blk.shape[0])
         assert np.isfinite(clip).all()
-        assert float(np.max(np.abs(clip))) <= DspUnitConverter.db_to_linear(SmokeConstants.CAP_DB) + 1e-3
+        assert (
+            float(np.max(np.abs(clip)))
+            <= DspUnitConverter.db_to_linear(SmokeConstants.CAP_DB) + 1e-3
+        )
         assert math.isfinite(HeadroomMeter.headroom_db(clip, clip.shape[0]))
 
     def test_safety_limiter_on_boosted_vocal(self) -> None:
-        clip = (SmokeSignals.vocal().copy() * DspUnitConverter.db_to_linear(18.0)).astype(np.float32)
+        clip = (SmokeSignals.vocal().copy() * DspUnitConverter.db_to_linear(18.0)).astype(
+            np.float32
+        )
         limiter = SafetyLimiter(sample_rate=SmokeConstants.RATE, ceiling_db=-1.0)
         for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
             blk = clip[idx : idx + SmokeConstants.BLOCK]
@@ -285,16 +321,23 @@ class TestSmokeCoreAndGraph:
 
     def test_pipeline_all_audition_modes(self) -> None:
         graph = DefaultPipelineCatalog.build_default_graph()
-        pipe = AudioPipelineService(graph_service=graph, sample_rate=SmokeConstants.RATE, buffer_size=SmokeConstants.BLOCK)
+        pipe = AudioPipelineService(
+            graph_service=graph, sample_rate=SmokeConstants.RATE, buffer_size=SmokeConstants.BLOCK
+        )
         clip = SmokeSignals.vocal()[: SmokeConstants.RATE]
         selections = (
             AuditionSelection(),
             AuditionSelection.from_node_ids((NodeIds.INPUT,)),
             AuditionSelection.from_node_ids((NodeIds.GATE,)),
-            AuditionSelection.from_node_ids((NodeIds.GATE, NodeIds.OUTPUT), AuditionMode.MULTI_SUBCHAIN),
+            AuditionSelection.from_node_ids(
+                (NodeIds.GATE, NodeIds.OUTPUT), AuditionMode.MULTI_SUBCHAIN
+            ),
         )
         for selection in selections:
             pipe.set_audition_selection(selection)
             for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
                 out = pipe.process_block(clip[idx : idx + SmokeConstants.BLOCK].copy())
-                assert np.isfinite(out.get_master_buffer()).all() and np.isfinite(out.get_monitor_buffer()).all()
+                assert (
+                    np.isfinite(out.get_master_buffer()).all()
+                    and np.isfinite(out.get_monitor_buffer()).all()
+                )

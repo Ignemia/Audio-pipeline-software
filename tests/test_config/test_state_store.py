@@ -156,7 +156,10 @@ class TestStateStoreAndHydrator:
         outcome = init_res.get_data()
         assert outcome is not None and outcome.was_migrated() is True
         on_disk = json.loads(repo.get_settings_path().read_text(encoding="utf-8"))
-        assert on_disk[SettingsJsonKeys.SCHEMA_VERSION] == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        assert (
+            on_disk[SettingsJsonKeys.SCHEMA_VERSION]
+            == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        )
 
         # Corrupt primary -> backup recovery heals primary so next boot loads DISK_PRIMARY
         assert store.update_global_settings({SettingsJsonKeys.BUFFER_SIZE: 256}).is_ok()

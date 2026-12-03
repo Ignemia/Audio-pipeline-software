@@ -1,7 +1,5 @@
 """Audition shadow pool."""
 
-
-
 from src.dsp_core import (
     AudioNode,
 )

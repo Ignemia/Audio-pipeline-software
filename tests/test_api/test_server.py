@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from main import AppLaunchOptions, CliArgumentParserService
+from main import CliArgumentParserService
 from src.api.server import (
     HttpControlServerService,
     HttpServerConstants,
@@ -27,10 +27,16 @@ class TestHttpServerStatusAndMime(unittest.TestCase):
 
     def test_mime_type_resolution(self) -> None:
         """Verify authoritative MIME mappings for web assets."""
-        self.assertEqual(MimeTypeCatalog.get_mime_for_extension(".html"), "text/html; charset=utf-8")
+        self.assertEqual(
+            MimeTypeCatalog.get_mime_for_extension(".html"), "text/html; charset=utf-8"
+        )
         self.assertEqual(MimeTypeCatalog.get_mime_for_extension(".css"), "text/css; charset=utf-8")
-        self.assertEqual(MimeTypeCatalog.get_mime_for_extension(".js"), "application/javascript; charset=utf-8")
-        self.assertEqual(MimeTypeCatalog.get_mime_for_extension(".json"), "application/json; charset=utf-8")
+        self.assertEqual(
+            MimeTypeCatalog.get_mime_for_extension(".js"), "application/javascript; charset=utf-8"
+        )
+        self.assertEqual(
+            MimeTypeCatalog.get_mime_for_extension(".json"), "application/json; charset=utf-8"
+        )
         self.assertEqual(MimeTypeCatalog.get_mime_for_extension(".svg"), "image/svg+xml")
         self.assertEqual(MimeTypeCatalog.get_mime_for_extension(".png"), "image/png")
         self.assertEqual(MimeTypeCatalog.get_mime_for_extension(".xyz"), "application/octet-stream")
@@ -103,7 +109,9 @@ class TestCliArgumentParserService(unittest.TestCase):
 
     def test_alternate_short_and_long_flags(self) -> None:
         """Verify -h (http port), --http-host, and --headless flags."""
-        res = CliArgumentParserService.parse_arguments(["-h", "8888", "--http-host", "127.0.0.2", "--headless"])
+        res = CliArgumentParserService.parse_arguments(
+            ["-h", "8888", "--http-host", "127.0.0.2", "--headless"]
+        )
         self.assertTrue(res.is_ok())
         options = res.get_data()
         assert options is not None

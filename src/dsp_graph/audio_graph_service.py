@@ -110,7 +110,9 @@ class AudioGraphService:
     ) -> ServiceResult[CompiledExecutionPlan]:
         """Remove matching edge and recompile topology."""
         with self._lock:
-            target_edge = GraphEdge(source_id=source_id, target_id=target_id, target_port=target_port)
+            target_edge = GraphEdge(
+                source_id=source_id, target_id=target_id, target_port=target_port
+            )
             candidate = [e for e in self._edges if e != target_edge]
             return self.replace_edges(candidate)
 
@@ -220,7 +222,8 @@ class AudioGraphService:
         if not has_complete:
             return (frozenset(), False)
 
-        # Backward reachability from output (includes auxiliary sources like anc_input feeding active nodes)
+        # Backward reachability from output (includes auxiliary sources like anc_input feeding
+        # active nodes)
         to_output: set[str] = set()
         rev_stack: list[str] = [GraphConstants.OUTPUT_NODE_ID]
         while rev_stack:

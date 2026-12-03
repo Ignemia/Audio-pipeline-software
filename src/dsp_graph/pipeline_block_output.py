@@ -1,6 +1,5 @@
 """Pipeline block output."""
 
-
 import numpy as np
 
 from src.dsp_core import (

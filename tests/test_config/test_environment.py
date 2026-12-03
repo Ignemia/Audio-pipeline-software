@@ -148,8 +148,7 @@ class TestRuntimeEnvironmentPolicy:
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
         )
         assert launcher.get_environment_policy().is_implemented_only() is True
-        assert (
-            EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
-            in str(launcher._recorder.get_storage_dir())
+        assert EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR in str(
+            launcher._recorder.get_storage_dir()
         )
         launcher.stop()

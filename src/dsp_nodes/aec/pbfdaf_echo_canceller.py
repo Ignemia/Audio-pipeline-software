@@ -30,12 +30,24 @@ class PbfdafEchoCanceller:
         self._tail_ms: float = tail_ms
         default_p = AecConstants.DEFAULT_PARTITIONS
         self._partitions: int = default_p
-        self._x_hist: np.ndarray = np.zeros((default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
-        self._weights: np.ndarray = np.zeros((default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
-        self._w_shadow: np.ndarray = np.zeros((default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
-        self._sxx: np.ndarray = np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.NLMS_REG_DELTA
-        self._see: np.ndarray = np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
-        self._syy: np.ndarray = np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
+        self._x_hist: np.ndarray = np.zeros(
+            (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
+        )
+        self._weights: np.ndarray = np.zeros(
+            (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
+        )
+        self._w_shadow: np.ndarray = np.zeros(
+            (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
+        )
+        self._sxx: np.ndarray = (
+            np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.NLMS_REG_DELTA
+        )
+        self._see: np.ndarray = (
+            np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
+        )
+        self._syy: np.ndarray = (
+            np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
+        )
         self._leak_est: float = AecConstants.VALIN_LEAK_INIT
         self._ref_overlap: np.ndarray = np.zeros(AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32)
         self._err_padded: np.ndarray = np.zeros(AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32)
@@ -189,14 +201,14 @@ class PbfdafEchoCanceller:
         else:
             self._divergence_streak = 0
 
-        if (
-            divergence_guard
-            and self._fg_diverged(e_ref, e_err_fg, e_mic)
-        ):
+        if divergence_guard and self._fg_diverged(e_ref, e_err_fg, e_mic):
             self._weights *= np.float32(AecConstants.FG_DIV_DECAY)
 
-        # Adapt strictly on shadow filter using Valin (2007) continuous per-bin error-normalized NLMS
-        inst_pow = np.sum(np.real(x_ordered * np.conj(x_ordered)), axis=0).astype(np.float32, copy=False)
+        # Adapt strictly on shadow filter using Valin (2007) continuous per-bin error-normalized
+        # NLMS
+        inst_pow = np.sum(np.real(x_ordered * np.conj(x_ordered)), axis=0).astype(
+            np.float32, copy=False
+        )
         self._sxx = (
             AecConstants.SXX_DECAY * self._sxx
             + (DspConstants.UNITY - AecConstants.SXX_DECAY) * inst_pow
@@ -259,9 +271,8 @@ class PbfdafEchoCanceller:
                 self._syy,
                 (inst_pow / float(p_count)) * (AecConstants.VALIN_COLD_PROXY_HALF * g_cold),
             )
-            res_echo_est = (
-                self._leak_est * echo_pow_proxy
-                + AecConstants.VALIN_COLD_FLOOR_SCALE * (self._sxx / float(p_count))
+            res_echo_est = self._leak_est * echo_pow_proxy + AecConstants.VALIN_COLD_FLOOR_SCALE * (
+                self._sxx / float(p_count)
             )
             mu_k = np.minimum(
                 mu_cap,
@@ -282,7 +293,9 @@ class PbfdafEchoCanceller:
             # Batched time-domain gradient constraint keeps all shadow partitions strictly linear
             w_time = FftEngine.irfft(self._w_shadow, n=n_fft, axis=1)
             w_time[:, blk:] = DspConstants.ZERO
-            self._w_shadow = FftEngine.rfft(w_time, n=n_fft, axis=1).astype(np.complex64, copy=False)
+            self._w_shadow = FftEngine.rfft(w_time, n=n_fft, axis=1).astype(
+                np.complex64, copy=False
+            )
 
         # Promote shadow weights to foreground only when consistently reducing error below raw mic
         if (
@@ -291,7 +304,8 @@ class PbfdafEchoCanceller:
             and e_err_bg < e_mic
             and self._bg_err_smooth < AecConstants.SHADOW_PROMOTE_MIC_RATIO * self._mic_energy_erle
             and self._bg_err_smooth
-            <= AecConstants.SHADOW_PROMOTE_RATIO * self._err_energy_erle + AecConstants.PROMOTE_ENERGY_EPS
+            <= AecConstants.SHADOW_PROMOTE_RATIO * self._err_energy_erle
+            + AecConstants.PROMOTE_ENERGY_EPS
         ):
             self._promote_streak += 1
             if self._promote_streak >= AecConstants.SHADOW_PROMOTE_STREAK:
@@ -304,7 +318,8 @@ class PbfdafEchoCanceller:
         else:
             self._promote_streak = 0
 
-        # Non-amplifying orthogonal projection guard: guarantee output energy <= input energy per frame
+        # Non-amplifying orthogonal projection guard: guarantee output energy <= input energy per
+        # frame
         if e_err_fg > e_mic:
             echo_pow = float(np.dot(echo_fg, echo_fg))
             if echo_pow > DspPrimitiveConstants.EPSILON:
@@ -326,7 +341,9 @@ class PbfdafEchoCanceller:
             np.copyto(echo_out[:blk], echo_fg, casting="unsafe")
 
         if e_ref > AecConstants.DTD_MIN_REF_ENERGY and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR:
-            ratio = self._mic_energy_erle / max(self._err_energy_erle, DspPrimitiveConstants.EPSILON)
+            ratio = self._mic_energy_erle / max(
+                self._err_energy_erle, DspPrimitiveConstants.EPSILON
+            )
             erle = DspUnitConverter.power_ratio_to_db(ratio, DspConstants.UNITY)
             self._erle_db = min(AecConstants.MAX_ERLE_DB, erle)
         else:

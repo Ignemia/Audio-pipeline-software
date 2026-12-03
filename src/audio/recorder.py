@@ -187,8 +187,12 @@ class RecordingManifest:
                 self._proc_peak_dbfs - self._raw_peak_dbfs, 2
             ),
             RecordingManifestKeys.RMS_DELTA_DB: round(self._proc_rms_dbfs - self._raw_rms_dbfs, 2),
-            RecordingManifestKeys.RAW_AUDIO_URL: f"/api/recordings/{self._recording_id}/audio/{TrackKind.RAW_INPUT.value}",
-            RecordingManifestKeys.PROC_AUDIO_URL: f"/api/recordings/{self._recording_id}/audio/{TrackKind.PROCESSED_MONITOR.value}",
+            RecordingManifestKeys.RAW_AUDIO_URL: (
+                f"/api/recordings/{self._recording_id}/audio/{TrackKind.RAW_INPUT.value}"
+            ),
+            RecordingManifestKeys.PROC_AUDIO_URL: (
+                f"/api/recordings/{self._recording_id}/audio/{TrackKind.PROCESSED_MONITOR.value}"
+            ),
             RecordingManifestKeys.ENVIRONMENT_MODE: self._environment_mode,
         }
         if self._aec_avg_erle_db is not None:
@@ -219,16 +223,30 @@ class RecordingManifest:
         return cls(
             recording_id=str(data.get(RecordingManifestKeys.RECORDING_ID, "")),
             created_iso=str(data.get(RecordingManifestKeys.CREATED_ISO, "")),
-            sample_rate=int(str(data.get(RecordingManifestKeys.SAMPLE_RATE, DspBaseConstants.DEFAULT_SAMPLE_RATE))),
+            sample_rate=int(
+                str(
+                    data.get(
+                        RecordingManifestKeys.SAMPLE_RATE, DspBaseConstants.DEFAULT_SAMPLE_RATE
+                    )
+                )
+            ),
             frame_count=int(str(data.get(RecordingManifestKeys.FRAME_COUNT, 0))),
             audition_mode=str(data.get(RecordingManifestKeys.AUDITION_MODE, "output")),
             audition_label=str(data.get(RecordingManifestKeys.AUDITION_LABEL, "Master Output")),
             selected_node_ids=sel_ids,
             node_params_snapshot=params_dict,
-            raw_peak_dbfs=float(str(data.get(RecordingManifestKeys.RAW_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS))),
-            raw_rms_dbfs=float(str(data.get(RecordingManifestKeys.RAW_RMS_DBFS, TelemetryConstants.FLOOR_DBFS))),
-            proc_peak_dbfs=float(str(data.get(RecordingManifestKeys.PROC_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS))),
-            proc_rms_dbfs=float(str(data.get(RecordingManifestKeys.PROC_RMS_DBFS, TelemetryConstants.FLOOR_DBFS))),
+            raw_peak_dbfs=float(
+                str(data.get(RecordingManifestKeys.RAW_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS))
+            ),
+            raw_rms_dbfs=float(
+                str(data.get(RecordingManifestKeys.RAW_RMS_DBFS, TelemetryConstants.FLOOR_DBFS))
+            ),
+            proc_peak_dbfs=float(
+                str(data.get(RecordingManifestKeys.PROC_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS))
+            ),
+            proc_rms_dbfs=float(
+                str(data.get(RecordingManifestKeys.PROC_RMS_DBFS, TelemetryConstants.FLOOR_DBFS))
+            ),
             environment_mode=str(
                 data.get(
                     RecordingManifestKeys.ENVIRONMENT_MODE,
@@ -259,12 +277,12 @@ class WavTrackWriter:
         """Create and initialize headers for both Raw and Processed WAV files."""
         try:
             raw_path.parent.mkdir(parents=True, exist_ok=True)
-            raw_w = wave.open(str(raw_path), "wb")
+            raw_w = wave.open(str(raw_path), "wb")  # noqa: SIM115
             raw_w.setnchannels(RecorderConstants.WAV_CHANNELS)
             raw_w.setsampwidth(RecorderConstants.WAV_SAMPLE_WIDTH_BYTES)
             raw_w.setframerate(sample_rate)
 
-            proc_w = wave.open(str(proc_path), "wb")
+            proc_w = wave.open(str(proc_path), "wb")  # noqa: SIM115
             proc_w.setnchannels(RecorderConstants.WAV_CHANNELS)
             proc_w.setsampwidth(RecorderConstants.WAV_SAMPLE_WIDTH_BYTES)
             proc_w.setframerate(sample_rate)
@@ -275,7 +293,9 @@ class WavTrackWriter:
             return ServiceResult.ok(True, "WAV pair opened")
         except OSError as exc:
             self.close_pair()
-            return ServiceResult.err(f"Failed to open WAV files: {exc}", code=StatusCode.ERROR, data=False)
+            return ServiceResult.err(
+                f"Failed to open WAV files: {exc}", code=StatusCode.ERROR, data=False
+            )
 
     @classmethod
     def _float32_to_pcm16_bytes(cls, samples: np.ndarray) -> bytes:
@@ -334,7 +354,9 @@ class DualTrackRecorderService:
         self._raw_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
         self._proc_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
         self._disk_raw: np.ndarray = np.zeros(RecorderConstants.DISK_CHUNK_FRAMES, dtype=np.float32)
-        self._disk_proc: np.ndarray = np.zeros(RecorderConstants.DISK_CHUNK_FRAMES, dtype=np.float32)
+        self._disk_proc: np.ndarray = np.zeros(
+            RecorderConstants.DISK_CHUNK_FRAMES, dtype=np.float32
+        )
         self._wav_writer: WavTrackWriter = WavTrackWriter()
         self._writer_thread: threading.Thread | None = None
         self._stop_event: threading.Event = threading.Event()
@@ -526,7 +548,7 @@ class DualTrackRecorderService:
             self._writer_thread = None
 
             close_res = self._wav_writer.close_pair()
-            total_frames = (close_res.get_data() or 0)
+            total_frames = close_res.get_data() or 0
 
             raw_rms_lin = (
                 math.sqrt(self._raw_sum_sq / float(self._stats_frames))

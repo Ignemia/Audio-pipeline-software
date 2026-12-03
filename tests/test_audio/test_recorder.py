@@ -12,7 +12,9 @@ from src.dsp_graph import AuditionSelection
 
 
 class TestDualTrackRecorderService:
-    """Validates synchronized Raw+Processed WAV files, quantitative dBFS deltas, and traversal guards."""
+    """Validates synchronized Raw+Processed WAV files, quantitative dBFS deltas, and traversal
+    guards.
+    """
 
     def test_sample_aligned_dual_wav_capture_and_metrics(self, tmp_path: Path) -> None:
         recorder = DualTrackRecorderService(storage_dir=tmp_path, sample_rate=48000)
@@ -52,7 +54,8 @@ class TestDualTrackRecorderService:
         assert abs(manifest.get_duration_sec() - 0.1) < 0.002
         assert abs(manifest.get_rms_delta_db() - (-6.02)) < 0.1
 
-        # Verify both WAV files exist, are valid 48kHz mono 16-bit PCM, and have IDENTICAL frame counts
+        # Verify both WAV files exist, are valid 48kHz mono 16-bit PCM, and have IDENTICAL frame
+        # counts
         raw_path = recorder.get_audio_file_path(rec_id, TrackKind.RAW_INPUT).get_data()
         proc_path = recorder.get_audio_file_path(rec_id, TrackKind.PROCESSED_MONITOR).get_data()
         assert raw_path is not None and raw_path.is_file()

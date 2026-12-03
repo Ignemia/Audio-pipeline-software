@@ -20,7 +20,9 @@ from src.dsp_nodes.aec.stationary_psd_tracker import StationaryPsdTracker
 
 
 class SpectralPostFilterService:
-    """Combines WebRTC subtractive Wiener RES, MCRA Habets Dereverb & Howl Guard in one 512/128 STFT."""
+    """Combines WebRTC subtractive Wiener RES, MCRA Habets Dereverb & Howl Guard in one 512/128
+    STFT.
+    """
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
         self._sample_rate: int = sample_rate
@@ -38,7 +40,9 @@ class SpectralPostFilterService:
         )
         bins = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1
         self._bins: int = bins
-        self._psd_ring: np.ndarray = np.zeros((AecConstants.POST_PSD_RING_FRAMES, bins), dtype=np.float32)
+        self._psd_ring: np.ndarray = np.zeros(
+            (AecConstants.POST_PSD_RING_FRAMES, bins), dtype=np.float32
+        )
         self._ring_head: int = 0
         self._reverb_psd: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_err_smooth: np.ndarray = np.zeros(bins, dtype=np.float32)
@@ -48,7 +52,9 @@ class SpectralPostFilterService:
         self._r_eff_buf: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_transient: np.ndarray = np.zeros(bins, dtype=np.float32)
         self._psd_tmp: np.ndarray = np.zeros(bins, dtype=np.float32)
-        self._sub_erle: np.ndarray = np.ones(bins, dtype=np.float32) * AecConstants.RES_SUB_ERLE_INIT
+        self._sub_erle: np.ndarray = (
+            np.ones(bins, dtype=np.float32) * AecConstants.RES_SUB_ERLE_INIT
+        )
         self._g_total: np.ndarray = np.ones(bins, dtype=np.float32)
         self._g_term: np.ndarray = np.ones(bins, dtype=np.float32)
         self._g_howl: np.ndarray = np.ones(bins, dtype=np.float32)
@@ -106,7 +112,8 @@ class SpectralPostFilterService:
         return True
 
     def reset(self) -> bool:
-        """Clear STFT analysis/synthesis histories, PSD smoothers, MCRA, howl & reverb estimators."""
+        """Clear STFT analysis/synthesis histories, PSD smoothers, MCRA, howl & reverb estimators.
+        """
         self._err_stft.reset()
         self._echo_stft.reset()
         self._ref_stft.reset()
@@ -152,7 +159,9 @@ class SpectralPostFilterService:
         aligned_ref: np.ndarray | None = None,
         linear_erle_db: float = DspConstants.ZERO,
     ) -> float:
-        """Run 512/128 STFT analysis, compute WebRTC subtractive/fallback RES * MCRA Dereverb * Howl guard, and OLA."""
+        """Run 512/128 STFT analysis, compute WebRTC subtractive/fallback RES * MCRA Dereverb * Howl
+        guard, and OLA.
+        """
         hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
         spec_err = self._err_stft.analyze_block(err_hop)
         psd_inst = np.real(spec_err * np.conj(spec_err)).astype(np.float32, copy=False)
@@ -236,7 +245,8 @@ class SpectralPostFilterService:
         if use_linear or use_fallback:
             beta_res = (
                 AecConstants.POST_RES_BETA_BASE
-                + (self._res_depth_db / AecConstants.MAX_RES_DEPTH_DB) * AecConstants.POST_RES_BETA_SPAN
+                + (self._res_depth_db / AecConstants.MAX_RES_DEPTH_DB)
+                * AecConstants.POST_RES_BETA_SPAN
             )
             res_floor = max(gain_floor, DspUnitConverter.db_to_linear(-self._res_depth_db))
             if use_linear:
@@ -262,7 +272,10 @@ class SpectralPostFilterService:
                     out=self._r_eff_buf,
                 )
                 eff_floor = (
-                    max(res_floor, DspUnitConverter.db_to_linear(AecConstants.RES_FALLBACK_DTD_GAIN_FLOOR_DB))
+                    max(
+                        res_floor,
+                        DspUnitConverter.db_to_linear(AecConstants.RES_FALLBACK_DTD_GAIN_FLOOR_DB),
+                    )
                     if dtd_active
                     else res_floor
                 )
@@ -287,9 +300,9 @@ class SpectralPostFilterService:
             self._ring_head = (self._ring_head + 1) % AecConstants.POST_PSD_RING_FRAMES
             np.copyto(self._psd_ring[self._ring_head], self._psd_transient, casting="unsafe")
 
-            hop_ms = (float(DspPrimitiveConstants.DEFAULT_STFT_HOP) * DspConstants.MS_PER_SEC) / float(
-                self._sample_rate
-            )
+            hop_ms = (
+                float(DspPrimitiveConstants.DEFAULT_STFT_HOP) * DspConstants.MS_PER_SEC
+            ) / float(self._sample_rate)
             d_early = max(
                 1,
                 min(
@@ -316,15 +329,26 @@ class SpectralPostFilterService:
                 DspConstants.UNITY - AecConstants.DEREVERB_FLOOR_SPAN * strength_scale,
             )
             rev_ratio = self._reverb_psd / (self._psd_err_smooth + DspPrimitiveConstants.EPSILON)
-            np.divide(DspConstants.UNITY, DspConstants.UNITY + strength_scale * rev_ratio, out=self._g_term)
+            np.divide(
+                DspConstants.UNITY,
+                DspConstants.UNITY + strength_scale * rev_ratio,
+                out=self._g_term,
+            )
             np.clip(self._g_term, derev_floor, DspConstants.UNITY, out=self._g_term)
             self._g_total *= self._g_term
 
             pre_pow = float(np.sum(self._psd_err_smooth)) + DspPrimitiveConstants.EPSILON
-            post_pow = float(np.sum(self._psd_err_smooth * np.square(self._g_term))) + DspPrimitiveConstants.EPSILON
-            inst_red = max(DspConstants.ZERO, DspUnitConverter.power_ratio_to_db(pre_pow / post_pow))
+            post_pow = (
+                float(np.sum(self._psd_err_smooth * np.square(self._g_term)))
+                + DspPrimitiveConstants.EPSILON
+            )
+            inst_red = max(
+                DspConstants.ZERO, DspUnitConverter.power_ratio_to_db(pre_pow / post_pow)
+            )
             t_s = AecConstants.DEREVERB_TELEM_SMOOTH
-            self._dereverb_reduction_db = OnePoleSmoother.blend(self._dereverb_reduction_db, inst_red, t_s)
+            self._dereverb_reduction_db = OnePoleSmoother.blend(
+                self._dereverb_reduction_db, inst_red, t_s
+            )
         else:
             self._dereverb_reduction_db = DspConstants.ZERO
 
@@ -359,12 +383,13 @@ class SpectralPostFilterService:
         aligned_ref: np.ndarray | None = None,
         linear_erle_db: float = DspConstants.ZERO,
     ) -> float:
-        """Apply single-STFT post-filter (or clean passthrough if neither RES nor Dereverb needs STFT)."""
+        """Apply single-STFT post-filter (or clean passthrough if neither RES nor Dereverb needs
+        STFT).
+        """
         n = int(err_blk.shape[0])
         res_enabled = (
-            (stft_required if stft_required is not None else aec_active)
-            and self._res_depth_db > DspConstants.ZERO
-        )
+            stft_required if stft_required is not None else aec_active
+        ) and self._res_depth_db > DspConstants.ZERO
         if not self._dereverb_enabled and not res_enabled:
             np.copyto(out_blk[:n], err_blk[:n], casting="unsafe")
             self._dereverb_reduction_db = DspConstants.ZERO

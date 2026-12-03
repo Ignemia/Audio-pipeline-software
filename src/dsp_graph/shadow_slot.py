@@ -1,7 +1,5 @@
 """Shadow slot."""
 
-
-
 from src.dsp_core import (
     AudioNode,
 )

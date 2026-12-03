@@ -35,7 +35,9 @@ class CliConstants:
     FLAG_OVERWRITE: str = "--overwrite"
     HELP_INPUT: str = "Input WAV file"
     HELP_OUTPUT: str = "Output WAV file (refuses to overwrite unless --overwrite)"
-    HELP_PARAMS: str = "Settings JSON: flat parameter object, per-node object, or full app settings.json"
+    HELP_PARAMS: str = (
+        "Settings JSON: flat parameter object, per-node object, or full app settings.json"
+    )
     HELP_REFERENCE: str = "Reference WAV for reference-aware nodes (e.g. AEC speaker loopback)"
     HELP_BLOCK: str = "Block size in samples (default matches live pipeline)"
     HELP_BIT_DEPTH: str = "Output encoding: 16, 24 or 32f"
@@ -83,9 +85,17 @@ class CliConstants:
     MSG_REF_RATE_MISMATCH: str = "Reference sample rate differs from input"
     MSG_NODE_FAILED: str = "Node rejected sample rate"
     MSG_NON_FINITE: str = "Node produced non-finite samples"
-    MSG_REF_MISSING_WARNING: str = "Node expects a reference signal (-r) but none was given; audio passes through unprocessed"
-    MSG_BYPASSED_WARNING: str = "Node is disabled in the settings file; audio passes through unchanged"
+    MSG_REF_MISSING_WARNING: str = (
+        "Node expects a reference signal (-r) but none was given; audio passes through unprocessed"
+    )
+    MSG_BYPASSED_WARNING: str = (
+        "Node is disabled in the settings file; audio passes through unchanged"
+    )
     MSG_REF_UNUSED_WARNING: str = "Reference ignored: node is not reference-aware"
-    SUMMARY_TEMPLATE: str = "{node}: {frames} frames x {channels} ch @ {rate} Hz | in peak {in_peak:.2f} dBFS rms {in_rms:.2f} dBFS | out peak {out_peak:.2f} dBFS rms {out_rms:.2f} dBFS -> {path}"
+    SUMMARY_TEMPLATE: str = (
+        "{node}: {frames} frames x {channels} ch @ {rate} Hz | "
+        "in peak {in_peak:.2f} dBFS rms {in_rms:.2f} dBFS | "
+        "out peak {out_peak:.2f} dBFS rms {out_rms:.2f} dBFS -> {path}"
+    )
     WARNING_PREFIX: str = "warning: "
     ERROR_PREFIX: str = "error: "

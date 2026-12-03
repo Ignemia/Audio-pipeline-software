@@ -37,7 +37,9 @@ class RingBufferMetrics:
         self._overrun_count: int = overrun_count
         self._underrun_count: int = underrun_count
         self._fill_ratio: float = (
-            float(unread_samples) / float(capacity) if capacity > 0 else RingBufferConstants.ZERO_FLOAT
+            float(unread_samples) / float(capacity)
+            if capacity > 0
+            else RingBufferConstants.ZERO_FLOAT
         )
 
     def get_capacity(self) -> int:
@@ -105,7 +107,8 @@ class SpscRingBuffer:
         return max(0, self._capacity - (self._write_pos - self._read_pos))
 
     def write(self, samples: np.ndarray) -> int:
-        """Write contiguous float32 samples without blocking or allocating; returns written count."""
+        """Write contiguous float32 samples without blocking or allocating; returns written count.
+        """
         n = int(samples.shape[0])
         if n == 0:
             return 0

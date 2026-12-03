@@ -1,7 +1,5 @@
 """Compiled execution plan."""
 
-
-
 from src.dsp_core import (
     AudioNode,
 )

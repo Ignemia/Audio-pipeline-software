@@ -347,24 +347,14 @@ class UiWindowSettings:
 
         parsed_w = NumericClampHelper.parse_int(raw_w)
         parsed_h = NumericClampHelper.parse_int(raw_h)
-        if (raw_w is not None and parsed_w is None) or (
-            raw_h is not None and parsed_h is None
-        ):
+        if (raw_w is not None and parsed_w is None) or (raw_h is not None and parsed_h is None):
             return ServiceResult.err(
                 SettingsSchemaConstants.MSG_INVALID_UI_DIMENSIONS,
                 code=StatusCode.INVALID_PARAMETER,
             )
 
-        width = (
-            parsed_w
-            if parsed_w is not None
-            else SettingsSchemaConstants.DEFAULT_WINDOW_WIDTH
-        )
-        height = (
-            parsed_h
-            if parsed_h is not None
-            else SettingsSchemaConstants.DEFAULT_WINDOW_HEIGHT
-        )
+        width = parsed_w if parsed_w is not None else SettingsSchemaConstants.DEFAULT_WINDOW_WIDTH
+        height = parsed_h if parsed_h is not None else SettingsSchemaConstants.DEFAULT_WINDOW_HEIGHT
         return ServiceResult.ok(cls(window_width=width, window_height=height))
 
 
@@ -532,8 +522,7 @@ class GlobalSettingsModel:
 
         next_buf = self._buffer_size
         has_buf_key = (
-            SettingsJsonKeys.BUFFER_SIZE in patch
-            or SettingsJsonKeys.BUFFER_ALIAS in patch
+            SettingsJsonKeys.BUFFER_SIZE in patch or SettingsJsonKeys.BUFFER_ALIAS in patch
         )
         if has_buf_key:
             raw_buf = (
@@ -754,9 +743,7 @@ class NodeSettingsModel:
 
         raw_params = data.get(SettingsJsonKeys.PARAMS)
         parsed_params: dict[str, object] | None = (
-            {str(k): v for k, v in raw_params.items()}
-            if isinstance(raw_params, dict)
-            else None
+            {str(k): v for k, v in raw_params.items()} if isinstance(raw_params, dict) else None
         )
         return ServiceResult.ok(
             seed.with_updates(
@@ -828,9 +815,7 @@ class UserSettingsDocument:
 
     def get_node_positions(self) -> dict[str, NodePosition2D]:
         """Return copy of 2D canvas positions keyed by DOM node ID."""
-        return {
-            k: NodePosition2D(v.get_x(), v.get_y()) for k, v in self._node_positions.items()
-        }
+        return {k: NodePosition2D(v.get_x(), v.get_y()) for k, v in self._node_positions.items()}
 
     def get_audition(self) -> AuditionSelection:
         """Return active audition selection."""
@@ -857,16 +842,12 @@ class UserSettingsDocument:
             app_version=self._app_version,
             saved_at_iso=saved_at_iso if saved_at_iso is not None else self._saved_at_iso,
             global_settings=(
-                global_settings
-                if global_settings is not None
-                else self._global_settings.clone()
+                global_settings if global_settings is not None else self._global_settings.clone()
             ),
             nodes=nodes if nodes is not None else self._nodes,
             active_nodes=active_nodes if active_nodes is not None else self._active_nodes,
             edges=edges if edges is not None else self._edges,
-            node_positions=(
-                node_positions if node_positions is not None else self._node_positions
-            ),
+            node_positions=(node_positions if node_positions is not None else self._node_positions),
             audition=audition if audition is not None else self._audition,
             ui=ui if ui is not None else self._ui,
         )
@@ -1018,7 +999,9 @@ class UserSettingsDocument:
                         parsed_edges: list[GraphEdge] = []
                         valid_edges = True
                         for item in raw_edges:
-                            edge_res = GraphEdgeParser.parse(item) if isinstance(item, dict) else None
+                            edge_res = (
+                                GraphEdgeParser.parse(item) if isinstance(item, dict) else None
+                            )
                             edge_obj = edge_res.get_data() if edge_res is not None else None
                             if edge_res is None or edge_res.is_err() or edge_obj is None:
                                 if strict:
@@ -1448,7 +1431,9 @@ class SettingsSchemaMigrator:
         expected_nodes: tuple[str, ...],
         expected_edges: tuple[tuple[str, str], ...],
     ) -> bool:
-        """Return True when active nodes and edges match expected sets regardless of serialization order."""
+        """Return True when active nodes and edges match expected sets regardless of serialization
+        order.
+        """
         if edge_pairs is None:
             return False
         return (
@@ -1600,7 +1585,9 @@ class SettingsSchemaMigrator:
         gate_params = gate_entry.get(SettingsJsonKeys.PARAMS)
         if not isinstance(gate_params, dict):
             return False
-        v3_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[SettingsSchemaConstants.GATE_NODE_ID]
+        v3_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[
+            SettingsSchemaConstants.GATE_NODE_ID
+        ]
         matches_v2_factory = True
         for key, legacy_val in cls.V2_LEGACY_GATE_PARAMS.items():
             cur_val = NumericClampHelper.parse_float(gate_params.get(key))
@@ -1616,7 +1603,9 @@ class SettingsSchemaMigrator:
 
     @classmethod
     def _upgrade_v2_to_v3(cls, upgraded: dict[str, object]) -> bool:
-        """Reorder untouched V2 gate->aec defaults to canonical aec->gate while keeping custom graphs."""
+        """Reorder untouched V2 gate->aec defaults to canonical aec->gate while keeping custom
+        graphs.
+        """
         raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
         if isinstance(raw_graph, dict):
             raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)

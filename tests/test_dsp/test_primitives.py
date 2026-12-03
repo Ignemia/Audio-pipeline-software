@@ -36,7 +36,10 @@ class TestDspPrimitives:
         np.testing.assert_allclose(dst, np.array([0.25, 0.0, 0.0, 0.0, -0.5], dtype=np.float32))
 
     def test_value_validator_rejects_bool_nan_inf_and_bad_choices(self) -> None:
-        assert DspValueValidator.parse_finite_float(True, -10.0, 10.0).get_code() == StatusCode.INVALID_PARAMETER
+        assert (
+            DspValueValidator.parse_finite_float(True, -10.0, 10.0).get_code()
+            == StatusCode.INVALID_PARAMETER
+        )
         assert DspValueValidator.parse_finite_float(float("nan"), -10.0, 10.0).is_err()
         assert DspValueValidator.parse_finite_float(float("inf"), -10.0, 10.0).is_err()
         assert DspValueValidator.parse_finite_float(12.0, -10.0, 10.0).is_err()
@@ -97,8 +100,7 @@ class TestDspPrimitives:
         stft = StftFrameProcessor(fft_size=512, hop_size=128)
         t = np.arange(4096, dtype=np.float32) / 48000.0
         sig = (
-            0.35 * np.sin(2.0 * math.pi * 330.0 * t)
-            + 0.2 * np.cos(2.0 * math.pi * 1240.0 * t)
+            0.35 * np.sin(2.0 * math.pi * 330.0 * t) + 0.2 * np.cos(2.0 * math.pi * 1240.0 * t)
         ).astype(np.float32)
         recon = np.zeros_like(sig)
         hop_out = np.zeros(128, dtype=np.float32)
@@ -111,7 +113,9 @@ class TestDspPrimitives:
         np.testing.assert_allclose(recon[1024:], sig[1024 - delay : len(sig) - delay], atol=1e-4)
 
     def test_biquad_sos_cascade_attenuates_dc(self) -> None:
-        sos_hp = np.asarray(signal.butter(2, 200.0 / 24000.0, btype="highpass", output="sos"), dtype=np.float64)
+        sos_hp = np.asarray(
+            signal.butter(2, 200.0 / 24000.0, btype="highpass", output="sos"), dtype=np.float64
+        )
         biquad = BiquadSosCascade()
         assert biquad.set_sos(sos_hp) is True
         buf = np.full(256, 0.5, dtype=np.float32)

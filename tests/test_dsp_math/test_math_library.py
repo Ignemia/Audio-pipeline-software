@@ -1,4 +1,6 @@
-"""Unit tests for the shared dsp_math library classes and the no-ad-hoc-math guard (refactor stage S2)."""
+"""Unit tests for the shared dsp_math library classes and the no-ad-hoc-math guard (refactor stage
+S2).
+"""
 
 import ast
 import math
@@ -33,7 +35,14 @@ class MathTestConstants:
     FFT_N: int = 512
     SUBWIN: int = 4
     BINS: int = 8
-    FORBIDDEN_CALLS: tuple = ("math.log10", "np.log10", "np.fft.rfft", "np.fft.irfft", "signal.butter", "np.hanning")
+    FORBIDDEN_CALLS: tuple = (
+        "math.log10",
+        "np.log10",
+        "np.fft.rfft",
+        "np.fft.irfft",
+        "signal.butter",
+        "np.hanning",
+    )
     GUARDED_DIRS: tuple = ("src/dsp_nodes", "src/dsp", "src/audio", "src/visualizer", "src/dsp_cli")
 
 
@@ -43,7 +52,9 @@ class TestUnitConverterAdditions:
     def test_linear_to_db_floor_and_epsilon_policy(self) -> None:
         assert abs(DspUnitConverter.linear_to_db(0.5, -120.0) - 20.0 * math.log10(0.5)) < 1e-12
         assert DspUnitConverter.linear_to_db(0.0, -120.0) == -120.0
-        assert DspUnitConverter.linear_to_db(-0.5, -120.0) == DspUnitConverter.linear_to_db(0.5, -120.0)
+        assert DspUnitConverter.linear_to_db(-0.5, -120.0) == DspUnitConverter.linear_to_db(
+            0.5, -120.0
+        )
 
     def test_power_ratio_to_db(self) -> None:
         assert abs(DspUnitConverter.power_ratio_to_db(100.0) - 20.0) < 1e-9
@@ -78,7 +89,10 @@ class TestLevelMeter:
     def test_full_scale_sine_is_minus_three_db(self) -> None:
         t = np.arange(MathTestConstants.N) / MathTestConstants.RATE
         sine = np.sin(2.0 * math.pi * 1000.0 * t).astype(np.float32)
-        assert abs(LevelMeter.rms_dbfs(sine) - MathTestConstants.HALF_POWER_DB) < MathTestConstants.DB_TOL
+        assert (
+            abs(LevelMeter.rms_dbfs(sine) - MathTestConstants.HALF_POWER_DB)
+            < MathTestConstants.DB_TOL
+        )
         assert abs(LevelMeter.peak(sine) - 1.0) < 1e-3
 
     def test_silence_and_per_channel(self) -> None:
@@ -132,10 +146,15 @@ class TestBiquadDesigner:
         nyq = MathTestConstants.RATE / 2.0
         wn = MathTestConstants.FC_HZ / nyq
         sos = BiquadDesigner.butter_sos(FilterKind.LOWPASS, MathTestConstants.ORDER, wn)
-        np.testing.assert_array_equal(sos, signal.butter(MathTestConstants.ORDER, wn, btype="lowpass", output="sos"))
+        np.testing.assert_array_equal(
+            sos, signal.butter(MathTestConstants.ORDER, wn, btype="lowpass", output="sos")
+        )
         _, h = signal.sosfreqz(sos, worN=[MathTestConstants.FC_HZ], fs=MathTestConstants.RATE)
         h_arr = np.asarray(h)
-        assert abs(20.0 * math.log10(abs(h_arr[0])) - MathTestConstants.HALF_POWER_DB) < MathTestConstants.DB_TOL
+        assert (
+            abs(20.0 * math.log10(abs(h_arr[0])) - MathTestConstants.HALF_POWER_DB)
+            < MathTestConstants.DB_TOL
+        )
 
     def test_highpass_blocks_dc_through_cascade(self) -> None:
         wn = MathTestConstants.FC_HZ / (MathTestConstants.RATE / 2.0)

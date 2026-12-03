@@ -1,4 +1,6 @@
-"""Loads node settings JSON in flat, per-node, or full app settings.json shape and applies it to a node."""
+"""Loads node settings JSON in flat, per-node, or full app settings.json shape and applies it to a
+node.
+"""
 
 import json
 from pathlib import Path
@@ -19,12 +21,19 @@ class NodeSettingsLoader:
         try:
             raw = json.loads(path.read_text(encoding=CliConstants.ENCODING))
         except (OSError, ValueError) as exc:
-            return ServiceResult.err(f"{CliConstants.MSG_SETTINGS_UNREADABLE}: {exc}", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"{CliConstants.MSG_SETTINGS_UNREADABLE}: {exc}", code=StatusCode.INVALID_PARAMETER
+            )
         if not isinstance(raw, dict):
-            return ServiceResult.err(CliConstants.MSG_SETTINGS_SHAPE, code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                CliConstants.MSG_SETTINGS_SHAPE, code=StatusCode.INVALID_PARAMETER
+            )
         node_obj = cls._select_node_object(raw, node_id)
         if node_obj is None:
-            return ServiceResult.err(f"{CliConstants.MSG_SETTINGS_NODE_MISSING}: {node_id}", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"{CliConstants.MSG_SETTINGS_NODE_MISSING}: {node_id}",
+                code=StatusCode.INVALID_PARAMETER,
+            )
         return cls._parse_node_object(node_obj)
 
     @classmethod
@@ -38,7 +47,9 @@ class NodeSettingsLoader:
 
     @classmethod
     def _parse_node_object(cls, obj: dict) -> ServiceResult:
-        """Split meta keys from parameters. A 'params' object wins; otherwise non-meta keys are parameters."""
+        """Split meta keys from parameters. A 'params' object wins; otherwise non-meta keys are
+        parameters.
+        """
         enabled = True
         if isinstance(obj.get(CliConstants.SETTINGS_ENABLED_KEY), bool):
             enabled = bool(obj[CliConstants.SETTINGS_ENABLED_KEY])
@@ -46,7 +57,9 @@ class NodeSettingsLoader:
             enabled = not bool(obj[CliConstants.SETTINGS_BYPASSED_KEY])
         mode = obj.get(CliConstants.SETTINGS_MODE_KEY)
         if mode is not None and mode not in (CliConstants.MODE_BASIC, CliConstants.MODE_ADVANCED):
-            return ServiceResult.err(CliConstants.MSG_SETTINGS_INVALID_MODE, code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                CliConstants.MSG_SETTINGS_INVALID_MODE, code=StatusCode.INVALID_PARAMETER
+            )
         nested = obj.get(CliConstants.SETTINGS_PARAMS_KEY)
         if isinstance(nested, dict):
             params = {str(k): v for k, v in nested.items()}

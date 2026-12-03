@@ -36,8 +36,7 @@ class TestSettingsSchema:
         assert doc.get_global_settings().get_buffer_size() == BufferSizePreset.BALANCED
         assert doc.get_global_settings().get_app_mode() == NodeConfigMode.BASIC
         assert (
-            doc.get_global_settings().get_active_overarching()
-            == OverarchingPresetId.CLOSE_BALANCED
+            doc.get_global_settings().get_active_overarching() == OverarchingPresetId.CLOSE_BALANCED
         )
         assert doc.get_global_settings().get_hardware_tier() == HardwareTier.HIGH
         assert doc.get_ui().get_width() == 1200
@@ -144,7 +143,8 @@ class TestSettingsSchema:
         assert cleared.get_active_preset() is None
 
     def test_v1_to_v2_to_v3_migration_upgrades_legacy_defaults_and_preserves_custom(self) -> None:
-        # 1) Uncustomized legacy M09 --test-env default upgrades V1 -> V2 -> V3: input->aec->gate->output
+        # 1) Uncustomized legacy M09 --test-env default upgrades V1 -> V2 -> V3:
+        # input->aec->gate->output
         v1_test_env: dict[str, object] = {
             SettingsJsonKeys.SCHEMA_VERSION: 1,
             SettingsJsonKeys.GRAPH: {
@@ -163,7 +163,10 @@ class TestSettingsSchema:
         assert res_te.is_ok()
         mig_te = res_te.get_data()
         assert mig_te is not None
-        assert mig_te[SettingsJsonKeys.SCHEMA_VERSION] == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        assert (
+            mig_te[SettingsJsonKeys.SCHEMA_VERSION]
+            == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+        )
         doc_te = UserSettingsDocument.from_dict(mig_te).get_data()
         assert doc_te is not None
         assert doc_te.get_active_nodes() == ["input", "aec", "gate", "output"]
@@ -183,7 +186,8 @@ class TestSettingsSchema:
             SettingsJsonKeys.GRAPH: {
                 SettingsJsonKeys.ACTIVE_NODES: list(SettingsSchemaMigrator.LEGACY_V1_FULL_NODES),
                 SettingsJsonKeys.EDGES: [
-                    GraphEdge(s, d).to_dict() for s, d in SettingsSchemaMigrator.LEGACY_V1_FULL_EDGES
+                    GraphEdge(s, d).to_dict()
+                    for s, d in SettingsSchemaMigrator.LEGACY_V1_FULL_EDGES
                 ],
             },
         }
@@ -221,7 +225,8 @@ class TestSettingsSchema:
         assert doc_custom.get_node_positions()["node-gate"].get_y() == 144.0
 
     def test_v2_to_v3_migration_upgrades_default_and_preserves_custom(self) -> None:
-        """V2 untouched defaults reorder gate->aec to aec->gate while custom wiring/params survive."""
+        """V2 untouched defaults reorder gate->aec to aec->gate while custom wiring/params survive.
+        """
         v2_default: dict[str, object] = {
             SettingsJsonKeys.SCHEMA_VERSION: 2,
             SettingsJsonKeys.GRAPH: {
@@ -311,7 +316,8 @@ class TestSettingsSchema:
         assert cust_gate["thresh"] == -39.0
         assert cust_gate["sidechainEnabled"] is True
 
-        # Permuted V2 active_nodes and out-of-order edges still upgrade cleanly to canonical V3 aec -> gate
+        # Permuted V2 active_nodes and out-of-order edges still upgrade cleanly to canonical V3 aec
+        # -> gate
         v2_permuted: dict[str, object] = {
             SettingsJsonKeys.SCHEMA_VERSION: 2,
             SettingsJsonKeys.GRAPH: {

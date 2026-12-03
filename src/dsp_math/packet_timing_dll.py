@@ -1,4 +1,6 @@
-"""Adriaensen (2005) 2nd-order critically-damped Delay-Locked Loop filtering packet arrival timestamps."""
+"""Adriaensen (2005) 2nd-order critically-damped Delay-Locked Loop filtering packet arrival
+timestamps.
+"""
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
@@ -6,7 +8,9 @@ from src.dsp_math.constants import DspConstants
 
 
 class PacketTimingDll:
-    """Smooths noisy packet arrival times into a clean local clock model for sawtooth-free fill estimation."""
+    """Smooths noisy packet arrival times into a clean local clock model for sawtooth-free fill
+    estimation.
+    """
 
     def __init__(
         self,
@@ -79,7 +83,8 @@ class PacketTimingDll:
         packet_frames: int,
         discontinuity: bool = False,
     ) -> float:
-        """Update DLL state on receipt of a packet and return filtered period estimate in seconds."""
+        """Update DLL state on receipt of a packet and return filtered period estimate in seconds.
+        """
         ts = float(timestamp_s)
         p_frames = max(1, packet_frames)
         if p_frames != self._packet_frames:

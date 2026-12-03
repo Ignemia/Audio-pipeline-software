@@ -1,7 +1,5 @@
 """Audition selection."""
 
-
-
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.audition_mode import AuditionMode
 from src.dsp_graph.graph_constants import GraphConstants
@@ -35,7 +33,10 @@ class AuditionSelection:
         node_ids: list[str] | tuple[str, ...],
         explicit_mode: AuditionMode | None = None,
     ) -> "AuditionSelection":
-        """Construct canonical AuditionSelection from single-popup, Shift-clicked, or strict multi node IDs."""
+        """Construct canonical AuditionSelection from single-popup, Shift-clicked, or strict multi
+        node
+        IDs.
+        """
         cleaned = tuple(dict.fromkeys(nid.strip() for nid in node_ids if nid and nid.strip()))
         if explicit_mode == AuditionMode.MULTI_SUBCHAIN:
             return cls(mode=AuditionMode.MULTI_SUBCHAIN, selected_node_ids=cleaned)

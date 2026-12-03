@@ -1,9 +1,6 @@
 """Default audio settings and conversion factors."""
 
 
-
-
-
 class DspBaseConstants:
     """Centralized repository of default DSP audio settings and conversion factors."""
 

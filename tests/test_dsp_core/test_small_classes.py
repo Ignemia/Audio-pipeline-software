@@ -33,7 +33,12 @@ class TestSmallClasses:
         assert meta.default_order is None and meta.optional is False and meta.param_keys is None
 
     def test_registry_messages_are_distinct(self) -> None:
-        messages = {NodeRegistryConstants.MSG_REGISTERED, NodeRegistryConstants.MSG_DUPLICATE, NodeRegistryConstants.MSG_UNKNOWN, NodeRegistryConstants.MSG_CREATE_FAILED}
+        messages = {
+            NodeRegistryConstants.MSG_REGISTERED,
+            NodeRegistryConstants.MSG_DUPLICATE,
+            NodeRegistryConstants.MSG_UNKNOWN,
+            NodeRegistryConstants.MSG_CREATE_FAILED,
+        }
         assert len(messages) == 4
 
     def test_io_presets_are_accepted_by_their_nodes(self) -> None:
@@ -47,7 +52,11 @@ class TestSmallClasses:
 
     def test_passthrough_param_names_and_ranges(self) -> None:
         node = PassthroughAudioNode("comp", "Comp", sample_rate=SmallClassConstants.RATE)
-        assert node.set_parameter(PassthroughConstants.PARAM_GAIN_DB, PassthroughConstants.MAX_GAIN_DB).is_ok()
-        assert node.set_parameter(PassthroughConstants.PARAM_GAIN_DB, PassthroughConstants.MAX_GAIN_DB + 1.0).is_err()
+        assert node.set_parameter(
+            PassthroughConstants.PARAM_GAIN_DB, PassthroughConstants.MAX_GAIN_DB
+        ).is_ok()
+        assert node.set_parameter(
+            PassthroughConstants.PARAM_GAIN_DB, PassthroughConstants.MAX_GAIN_DB + 1.0
+        ).is_err()
         assert node.set_parameter(PassthroughConstants.PARAM_PHASE_INVERT, "yes").is_err()
         assert node.set_parameter(PassthroughConstants.PARAM_OUTPUT_CAP_DB, 5.0).is_err()

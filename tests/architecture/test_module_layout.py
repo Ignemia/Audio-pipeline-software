@@ -12,7 +12,14 @@ REPO = Path(__file__).resolve().parents[2]
 class LayoutRules:
     """Libraries scanned and the explicit list of files allowed to hold several small classes."""
 
-    LIBRARIES: tuple = ("dsp_core", "dsp_math", "dsp_graph", "dsp_nodes", "dsp_output_controls", "dsp_cli")
+    LIBRARIES: tuple = (
+        "dsp_core",
+        "dsp_math",
+        "dsp_graph",
+        "dsp_nodes",
+        "dsp_output_controls",
+        "dsp_cli",
+    )
     ALLOWED_MULTI_CLASS: frozenset = frozenset(
         {
             "src/dsp_core/node_registry.py",
@@ -35,15 +42,34 @@ class LayoutRules:
     )
     AEC_NAMES: frozenset = frozenset(
         {
-            "AecDelayMode", "AecOperatingState", "AecConstants", "AecParamKeys", "AecTelemetryKeys", "AecPresetCatalog",
-            "BulkDelayEstimator", "DoubleTalkDetector", "PbfdafEchoCanceller", "StationaryPsdTracker",
-            "ClosedLoopHowlSuppressor", "SpectralPostFilterService", "EchoCancellationNode",
+            "AecDelayMode",
+            "AecOperatingState",
+            "AecConstants",
+            "AecParamKeys",
+            "AecTelemetryKeys",
+            "AecPresetCatalog",
+            "BulkDelayEstimator",
+            "DoubleTalkDetector",
+            "PbfdafEchoCanceller",
+            "StationaryPsdTracker",
+            "ClosedLoopHowlSuppressor",
+            "SpectralPostFilterService",
+            "EchoCancellationNode",
         }
     )
     GATE_NAMES: frozenset = frozenset(
         {
-            "GateState", "GateDetectMode", "GateConstants", "GateParamKeys", "GateTelemetryKeys", "GatePresetCatalog",
-            "GateSidechainFilter", "AmbientNoiseFloorTracker", "GateLevelDetector", "NoiseGateStateMachine", "NoiseGateNode",
+            "GateState",
+            "GateDetectMode",
+            "GateConstants",
+            "GateParamKeys",
+            "GateTelemetryKeys",
+            "GatePresetCatalog",
+            "GateSidechainFilter",
+            "AmbientNoiseFloorTracker",
+            "GateLevelDetector",
+            "NoiseGateStateMachine",
+            "NoiseGateNode",
         }
     )
 
@@ -56,14 +82,22 @@ class TestModuleLayout:
         for lib in LayoutRules.LIBRARIES:
             for path in sorted((REPO / "src" / lib).rglob("*.py")):
                 rel = path.relative_to(REPO).as_posix()
-                classes = [n.name for n in ast.parse(path.read_text(encoding="utf-8")).body if isinstance(n, ast.ClassDef)]
+                classes = [
+                    n.name
+                    for n in ast.parse(path.read_text(encoding="utf-8")).body
+                    if isinstance(n, ast.ClassDef)
+                ]
                 if len(classes) > 1 and rel not in LayoutRules.ALLOWED_MULTI_CLASS:
                     offenders.append(f"{rel}: {classes}")
         assert offenders == []
 
     def test_allowed_list_has_no_stale_entries(self) -> None:
         for rel in LayoutRules.ALLOWED_MULTI_CLASS:
-            classes = [n for n in ast.parse((REPO / rel).read_text(encoding="utf-8")).body if isinstance(n, ast.ClassDef)]
+            classes = [
+                n
+                for n in ast.parse((REPO / rel).read_text(encoding="utf-8")).body
+                if isinstance(n, ast.ClassDef)
+            ]
             assert len(classes) > 1, rel
 
     def test_aec_and_gate_public_names_unchanged(self) -> None:

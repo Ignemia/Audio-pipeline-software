@@ -1,4 +1,5 @@
-"""Real-time Noise Gate DSP node with voice-band sidechain & stationarity floor tracker (Tasks 11-001A & 11-002A).
+"""Real-time Noise Gate DSP node with voice-band sidechain & stationarity floor tracker (Tasks
+11-001A & 11-002A).
 
 Grounded in docs/dsp_research/noise_gate.md (Giannoulis/Massberg/Reiss 2012, Zölzer DAFX 2011,
 Reiss & McPherson 2014, Martin 2001 Minimum Statistics, ITU-T P.340, and FabFilter Pro-G).
@@ -33,7 +34,8 @@ from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
 
 
 class NoiseGateNode(AudioNode, ICalibratable):
-    """Real-time vocal Noise Gate with voice-band sidechain, stationarity floor guard & 5-state FSM."""
+    """Real-time vocal Noise Gate with voice-band sidechain, stationarity floor guard & 5-state FSM.
+    """
 
     def __init__(
         self,
@@ -194,7 +196,8 @@ class NoiseGateNode(AudioNode, ICalibratable):
         return ServiceResult.ok(True, GateConstants.MSG_CAL_STARTED)
 
     def consume_calibration_result(self) -> CalibrationResult | None:
-        """Return and clear newly calibrated thresholds, keyed by this node's own parameter names."""
+        """Return and clear newly calibrated thresholds, keyed by this node's own parameter names.
+        """
         res = self._pending_cal_persist
         if res is None:
             return None
@@ -270,10 +273,7 @@ class NoiseGateNode(AudioNode, ICalibratable):
             if parsed.is_err() or numeric is None:
                 return ServiceResult.err(parsed.get_message(), code=parsed.get_code(), data=False)
             self._thresh_db = numeric
-            if (
-                self._config_mode == NodeConfigMode.BASIC
-                and not self._batch_preserves_close_thresh
-            ):
+            if self._config_mode == NodeConfigMode.BASIC and not self._batch_preserves_close_thresh:
                 self._close_thresh_db = max(
                     GateConstants.MIN_THRESH_DB,
                     numeric - GateConstants.BASIC_HYSTERESIS_DB,
@@ -394,7 +394,9 @@ class NoiseGateNode(AudioNode, ICalibratable):
             parsed_b = DspValueValidator.parse_bool(value, GateConstants.MSG_INVALID_BOOL)
             flag = parsed_b.get_data()
             if parsed_b.is_err() or flag is None:
-                return ServiceResult.err(parsed_b.get_message(), code=parsed_b.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_b.get_message(), code=parsed_b.get_code(), data=False
+                )
             self._sidechain_enabled = flag
             self._sidechain_filter.configure(
                 sample_rate=self._sample_rate,
@@ -512,7 +514,9 @@ class NoiseGateNode(AudioNode, ICalibratable):
         return self._clone_by_construction()
 
     def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Sanitize input, filter sidechain, track floor, run 5-state hysteresis gate, and emit telemetry."""
+        """Sanitize input, filter sidechain, track floor, run 5-state hysteresis gate, and emit
+        telemetry.
+        """
         n = int(audio_buffer.shape[0])
         if n <= 0:
             return audio_buffer

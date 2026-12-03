@@ -66,19 +66,26 @@ class MockAudioStreamFactory(IAudioStreamFactory):
         block_size: int,
         callback: Callable[[np.ndarray, int, object, object], bool],
     ) -> ServiceResult[IManagedAudioStream]:
+        _ = (sample_rate, block_size)
         self.open_count += 1
         if device_index is not None and device_index in self.fail_device_indices:
-            return ServiceResult.err(f"Simulated mic open error for index {device_index}", StatusCode.ERROR)
+            return ServiceResult.err(
+                f"Simulated mic open error for index {device_index}", StatusCode.ERROR
+            )
         stream = MockManagedStream(callback)
         self.last_stream = stream
         return ServiceResult.ok(stream, "Mock stream opened")
 
 
 class TestAudioEngineService:
-    """Verifies engine start/stop/reconfigure rollback and exclusive monitor vs. A/B recording routing."""
+    """Verifies engine start/stop/reconfigure rollback and exclusive monitor vs. A/B recording
+    routing.
+    """
 
     @staticmethod
-    def _create_stack(tmp_path: Path) -> tuple[
+    def _create_stack(
+        tmp_path: Path,
+    ) -> tuple[
         AudioEngineService,
         MockAudioStreamFactory,
         BrowserAudioStreamService,
@@ -104,7 +111,9 @@ class TestAudioEngineService:
         )
         return (engine, factory, browser_stream, recorder, telemetry)
 
-    def test_start_stream_browser_monitor_and_exclusive_recording_diversion(self, tmp_path: Path) -> None:
+    def test_start_stream_browser_monitor_and_exclusive_recording_diversion(
+        self, tmp_path: Path
+    ) -> None:
         engine, factory, browser_stream, recorder, telemetry = self._create_stack(tmp_path)
 
         assert engine.start().is_ok()
@@ -124,7 +133,8 @@ class TestAudioEngineService:
         pcm = np.frombuffer(browser_stream.read_pcm_chunk(256), dtype="<f4")
         np.testing.assert_allclose(pcm, 0.25, atol=1e-5)
 
-        # 2. Activate A/B recording -> live browser stream muted & audio diverted exclusively to recorder
+        # 2. Activate A/B recording -> live browser stream muted & audio diverted exclusively to
+        # recorder
         browser_stream.set_recording_mute(True)
         assert recorder.start_recording(AuditionSelection()).is_ok()
         before_blocks = engine.get_blocks_processed()
@@ -161,7 +171,8 @@ class TestAudioEngineService:
         assert engine.is_running() is True
         assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
 
-        # Broken device index 99 -> fails and rolls back cleanly to working config (index 1, 64 samples)
+        # Broken device index 99 -> fails and rolls back cleanly to working config (index 1, 64
+        # samples)
         factory.fail_device_indices.add(99)
         bad_cfg = AudioEngineConfig(input_device_index=99, buffer_size=BufferSizePreset.STABLE)
         res = engine.reconfigure(bad_cfg)

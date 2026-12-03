@@ -1,4 +1,6 @@
-"""End-to-end HTTP integration tests for Implemented-Only Testing Env, Validation/Preview, and A/B Recording."""
+"""End-to-end HTTP integration tests for Implemented-Only Testing Env, Validation/Preview, and A/B
+Recording.
+"""
 
 import json
 import re
@@ -168,12 +170,18 @@ class ImplementedEnvApiHarness:
 class TestPhase3EnvAndRecordingApi:
     """Verifies implemented-only HTTP enforcement, live preview/rollback, and manifest tagging."""
 
-    def test_implemented_only_locks_unimplemented_nodes_across_rest_api(self, tmp_path: Path) -> None:
+    def test_implemented_only_locks_unimplemented_nodes_across_rest_api(
+        self, tmp_path: Path
+    ) -> None:
         h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, state = h.request_json("GET", "/api/state")
             assert code == 200
-            env = state["data"][EnvironmentJsonKeys.MODE] if EnvironmentJsonKeys.MODE in state["data"] else state["data"]["environment"]  # type: ignore[index]
+            env = (
+                state["data"][EnvironmentJsonKeys.MODE]
+                if EnvironmentJsonKeys.MODE in state["data"]
+                else state["data"]["environment"]
+            )  # type: ignore[index]
             assert env[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
             assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "aec", "gate", "output"]
             assert "hpf" in env[EnvironmentJsonKeys.LOCKED_NODES]
@@ -182,7 +190,8 @@ class TestPhase3EnvAndRecordingApi:
             assert code == 200
             assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
 
-            # Unimplemented node update, graph rewire, audition, and settings import must be blocked (400)
+            # Unimplemented node update, graph rewire, audition, and settings import must be blocked
+            # (400)
             code, _ = h.request_json("PUT", "/api/nodes/hpf", {"params": {"cutoff": 100.0}})
             assert code == 400
 
@@ -210,7 +219,9 @@ class TestPhase3EnvAndRecordingApi:
         finally:
             h.shutdown()
 
-    def test_live_preview_skips_disk_persist_and_invalid_param_rolls_back(self, tmp_path: Path) -> None:
+    def test_live_preview_skips_disk_persist_and_invalid_param_rolls_back(
+        self, tmp_path: Path
+    ) -> None:
         h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             # Flush initial baseline so save_count is known
@@ -258,12 +269,16 @@ class TestPhase3EnvAndRecordingApi:
         finally:
             h.shutdown()
 
-    def test_ab_recording_in_test_env_tags_manifest_and_preserves_wavs(self, tmp_path: Path) -> None:
+    def test_ab_recording_in_test_env_tags_manifest_and_preserves_wavs(
+        self, tmp_path: Path
+    ) -> None:
         h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.request_json("PUT", "/api/global", {"input_device_index": 2})[0] == 200
             assert h.request_json("PUT", "/api/nodes/output", {"params": {"trim": -6.0}})[0] == 200
-            assert h.request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0] == 200
+            assert (
+                h.request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0] == 200
+            )
             assert h.request_json("POST", "/api/recordings/start", {})[0] == 200
 
             # Push deterministic sine into mock input stream
@@ -285,15 +300,24 @@ class TestPhase3EnvAndRecordingApi:
             assert manifest["rms_delta_db"] < -5.0
             assert manifest["input_device_name"] == "Legacy Headset Mic"
             assert manifest["input_device_index"] == 2
-            assert manifest["node_params_snapshot"]["input"]["params"]["dev"] == "Legacy Headset Mic"
+            assert (
+                manifest["node_params_snapshot"]["input"]["params"]["dev"] == "Legacy Headset Mic"
+            )
         finally:
             h.shutdown()
 
-    def test_live_input_gain_output_cap_and_multi_order_audition_via_http(self, tmp_path: Path) -> None:
+    def test_live_input_gain_output_cap_and_multi_order_audition_via_http(
+        self, tmp_path: Path
+    ) -> None:
         h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             # Preview input trim = -12.04 dB (0.25x) while auditioning Mic Input directly
-            assert h.request_json("PUT", "/api/nodes/input", {"preview": True, "params": {"trim": -12.0412}})[0] == 200
+            assert (
+                h.request_json(
+                    "PUT", "/api/nodes/input", {"preview": True, "params": {"trim": -12.0412}}
+                )[0]
+                == 200
+            )
             code, aud_in = h.request_json("POST", "/api/audition", {"selected_node_ids": ["input"]})
             assert code == 200 and aud_in["data"]["mode"] == "input"
 
@@ -319,10 +343,20 @@ class TestPhase3EnvAndRecordingApi:
             assert aud_chain["data"]["mode"] == "multi"
             assert aud_chain["data"]["selected_node_ids"] == ["input", "output"]
 
-            # Switch to output with +18 dB boost and outputCap = -12.04 dBFS -> capped at ~0.25 (-12 dBFS)
-            assert h.request_json("PUT", "/api/nodes/input", {"params": {"trim": 12.0412}})[0] == 200
-            assert h.request_json("PUT", "/api/nodes/output", {"params": {"gain": 6.0, "outputCap": -12.0412}})[0] == 200
-            assert h.request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0] == 200
+            # Switch to output with +18 dB boost and outputCap = -12.04 dBFS -> capped at ~0.25 (-12
+            # dBFS)
+            assert (
+                h.request_json("PUT", "/api/nodes/input", {"params": {"trim": 12.0412}})[0] == 200
+            )
+            assert (
+                h.request_json(
+                    "PUT", "/api/nodes/output", {"params": {"gain": 6.0, "outputCap": -12.0412}}
+                )[0]
+                == 200
+            )
+            assert (
+                h.request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0] == 200
+            )
             before2 = h.engine.get_blocks_processed()
             h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.8, dtype=np.float32))
             deadline = time.monotonic() + 2.0
@@ -334,14 +368,23 @@ class TestPhase3EnvAndRecordingApi:
         finally:
             h.shutdown()
 
-    def test_strict_multi_mode_single_and_empty_audition_http_and_hydration(self, tmp_path: Path) -> None:
+    def test_strict_multi_mode_single_and_empty_audition_http_and_hydration(
+        self, tmp_path: Path
+    ) -> None:
         h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.stream_factory.last_stream is not None
             # Set large gain on input (+12 dB) and moderate outputCap (-12 dB -> ~0.25)
-            assert h.request_json("PUT", "/api/nodes/input", {"params": {"trim": 12.0412}})[0] == 200
-            assert h.request_json("PUT", "/api/nodes/output", {"params": {"gain": 0.0, "outputCap": -12.0412}})[0] == 200
+            assert (
+                h.request_json("PUT", "/api/nodes/input", {"params": {"trim": 12.0412}})[0] == 200
+            )
+            assert (
+                h.request_json(
+                    "PUT", "/api/nodes/output", {"params": {"gain": 0.0, "outputCap": -12.0412}}
+                )[0]
+                == 200
+            )
 
             # Toggle input OFF leaving strictly ["output"] with explicit mode="multi"
             code, aud_out = h.request_json(
@@ -356,7 +399,9 @@ class TestPhase3EnvAndRecordingApi:
             # Feed 0.1 amplitude across 4 blocks (512 samples > 240-sample crossfade)
             for _ in range(4):
                 before = h.engine.get_blocks_processed()
-                h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.1, dtype=np.float32))
+                h.stream_factory.last_stream.inject_samples(
+                    np.full((128, 1), 0.1, dtype=np.float32)
+                )
                 deadline = time.monotonic() + 2.0
                 while h.engine.get_blocks_processed() < before + 1 and time.monotonic() < deadline:
                     time.sleep(0.005)
@@ -377,7 +422,9 @@ class TestPhase3EnvAndRecordingApi:
 
             for _ in range(4):
                 before2 = h.engine.get_blocks_processed()
-                h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.6, dtype=np.float32))
+                h.stream_factory.last_stream.inject_samples(
+                    np.full((128, 1), 0.6, dtype=np.float32)
+                )
                 deadline = time.monotonic() + 2.0
                 while h.engine.get_blocks_processed() < before2 + 1 and time.monotonic() < deadline:
                     time.sleep(0.005)
@@ -394,8 +441,11 @@ class TestPhase3EnvAndRecordingApi:
             )
             assert code_bad == 400
 
-            # Persistence round-trip via UserSettingsDocument + SettingsRuntimeHydrator for 0-node and 1-node multi
-            doc_empty_res = UserSettingsDocument.from_dict(h.state_store.get_state_dict(), strict=True)
+            # Persistence round-trip via UserSettingsDocument + SettingsRuntimeHydrator for 0-node
+            # and 1-node multi
+            doc_empty_res = UserSettingsDocument.from_dict(
+                h.state_store.get_state_dict(), strict=True
+            )
             doc_empty = doc_empty_res.get_data()
             assert doc_empty_res.is_ok() and doc_empty is not None
             assert doc_empty.get_audition().get_mode() == AuditionMode.MULTI_SUBCHAIN
@@ -412,12 +462,17 @@ class TestPhase3EnvAndRecordingApi:
             assert h.pipeline.get_audition_selection().get_mode() == AuditionMode.MULTI_SUBCHAIN
             assert h.pipeline.get_audition_selection().get_selected_ids() == ()
 
-            assert h.request_json(
-                "POST",
-                "/api/audition",
-                {"selected_node_ids": ["output"], "mode": "multi"},
-            )[0] == 200
-            doc_out = UserSettingsDocument.from_dict(h.state_store.get_state_dict(), strict=True).get_data()
+            assert (
+                h.request_json(
+                    "POST",
+                    "/api/audition",
+                    {"selected_node_ids": ["output"], "mode": "multi"},
+                )[0]
+                == 200
+            )
+            doc_out = UserSettingsDocument.from_dict(
+                h.state_store.get_state_dict(), strict=True
+            ).get_data()
             assert doc_out is not None
             assert hydrator.hydrate_runtime(doc_out, preserve_monitor=True).is_ok()
             assert h.pipeline.get_audition_selection().get_mode() == AuditionMode.MULTI_SUBCHAIN
@@ -444,6 +499,8 @@ class TestPhase3EnvAndRecordingApi:
         for nid in expected_nodes:
             pattern = (
                 rf'class="node-monitor-btn"[^>]*data-node="{re.escape(nid)}"'
-                rf'[^>]*toggleNodeMonitor\(\'{re.escape(nid)}\'\)'
+                rf"[^>]*toggleNodeMonitor\(\'{re.escape(nid)}\'\)"
             )
-            assert re.search(pattern, html, re.DOTALL), f"Missing headphones toggle button for {nid}"
+            assert re.search(pattern, html, re.DOTALL), (
+                f"Missing headphones toggle button for {nid}"
+            )

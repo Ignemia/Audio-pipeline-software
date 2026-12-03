@@ -1,4 +1,6 @@
-"""Shared constants, parameter keys, telemetry keys, and presets for Mic Input and Virtual Output nodes."""
+"""Shared constants, parameter keys, telemetry keys, and presets for Mic Input and Virtual Output
+nodes.
+"""
 
 from typing import ClassVar
 
@@ -57,8 +59,16 @@ class IoPresetCatalog:
     """Pre-defined presets matching UI preset chips for Mic Input and Virtual Output."""
 
     INPUT_PRESETS: ClassVar[dict[str, dict[str, object]]] = {
-        "close": {IoNodeParamKeys.TRIM: 0.0, IoNodeParamKeys.DC_BLOCK: True, IoNodeParamKeys.PHASE_INVERT: False},
-        "far": {IoNodeParamKeys.TRIM: 5.0, IoNodeParamKeys.DC_BLOCK: True, IoNodeParamKeys.PHASE_INVERT: False},
+        "close": {
+            IoNodeParamKeys.TRIM: 0.0,
+            IoNodeParamKeys.DC_BLOCK: True,
+            IoNodeParamKeys.PHASE_INVERT: False,
+        },
+        "far": {
+            IoNodeParamKeys.TRIM: 5.0,
+            IoNodeParamKeys.DC_BLOCK: True,
+            IoNodeParamKeys.PHASE_INVERT: False,
+        },
     }
     OUTPUT_PRESETS: ClassVar[dict[str, dict[str, object]]] = {
         "standard": {IoNodeParamKeys.GAIN: 0.0, IoNodeParamKeys.OUTPUT_CAP: 0.0},

@@ -53,7 +53,9 @@ class GateSidechainFilter:
                 float(hpf_hz),
             ),
         )
-        lp_min = max(GateConstants.MIN_SIDECHAIN_LPF_HZ, hp + GateConstants.SIDECHAIN_MIN_BAND_GAP_HZ)
+        lp_min = max(
+            GateConstants.MIN_SIDECHAIN_LPF_HZ, hp + GateConstants.SIDECHAIN_MIN_BAND_GAP_HZ
+        )
         lp = max(
             lp_min,
             min(
@@ -66,8 +68,12 @@ class GateSidechainFilter:
         self._hpf_hz = hp
         self._lpf_hz = lp
 
-        sos_hp = BiquadDesigner.butter_sos(FilterKind.HIGHPASS, GateConstants.SIDECHAIN_HPF_ORDER, hp / nyq)
-        sos_lp = BiquadDesigner.butter_sos(FilterKind.LOWPASS, GateConstants.SIDECHAIN_LPF_ORDER, lp / nyq)
+        sos_hp = BiquadDesigner.butter_sos(
+            FilterKind.HIGHPASS, GateConstants.SIDECHAIN_HPF_ORDER, hp / nyq
+        )
+        sos_lp = BiquadDesigner.butter_sos(
+            FilterKind.LOWPASS, GateConstants.SIDECHAIN_LPF_ORDER, lp / nyq
+        )
         combined = np.vstack([sos_hp, sos_lp])
         return self._cascade.set_sos(combined)
 

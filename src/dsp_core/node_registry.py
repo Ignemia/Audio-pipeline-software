@@ -41,7 +41,9 @@ class NodeRegistry:
         """Return metadata for node_id or an error."""
         entry = self._entries.get(node_id)
         if entry is None:
-            return ServiceResult.err(f"{NodeRegistryConstants.MSG_UNKNOWN}: {node_id}", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"{NodeRegistryConstants.MSG_UNKNOWN}: {node_id}", code=StatusCode.INVALID_PARAMETER
+            )
         return ServiceResult.ok(entry[0])
 
     def list_meta(self) -> tuple:
@@ -52,10 +54,14 @@ class NodeRegistry:
         """Build a new node instance for node_id."""
         entry = self._entries.get(node_id)
         if entry is None:
-            return ServiceResult.err(f"{NodeRegistryConstants.MSG_UNKNOWN}: {node_id}", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"{NodeRegistryConstants.MSG_UNKNOWN}: {node_id}", code=StatusCode.INVALID_PARAMETER
+            )
         meta, factory = entry
         try:
             node = factory.create(meta, sample_rate)
         except (TypeError, ValueError) as exc:
-            return ServiceResult.err(f"{NodeRegistryConstants.MSG_CREATE_FAILED}: {exc}", code=StatusCode.ERROR)
+            return ServiceResult.err(
+                f"{NodeRegistryConstants.MSG_CREATE_FAILED}: {exc}", code=StatusCode.ERROR
+            )
         return ServiceResult.ok(node)

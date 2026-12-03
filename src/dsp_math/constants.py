@@ -4,7 +4,9 @@ import math
 
 
 class DspConstants:
-    """Scalar identities, time units, and decibel factors. Defined here once; never redefined elsewhere."""
+    """Scalar identities, time units, and decibel factors. Defined here once; never redefined
+    elsewhere.
+    """
 
     ZERO: float = 0.0
     UNITY: float = 1.0

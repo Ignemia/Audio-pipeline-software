@@ -165,7 +165,9 @@ class TestLoopbackReferenceService:
         assert svc.set_target_device("default", enabled=True).is_ok()
         # Push 10 excess blocks -> consumer read_aligned_block() trims backlog cleanly (SPSC-safe)
         for idx in range(10):
-            factory.stream.push_packet(np.full(128, 0.1 * (idx + 1), dtype=np.float32), is_silent=False)
+            factory.stream.push_packet(
+                np.full(128, 0.1 * (idx + 1), dtype=np.float32), is_silent=False
+            )
 
         deadline = time.monotonic() + 1.5
         while svc._ring.available_read() < 10 * 128 and time.monotonic() < deadline:
@@ -319,7 +321,8 @@ class PeriodicDriftMockFactory(ILoopbackStreamFactory):
 
 
 class TestPeriodicClockDriftLoopbackAndAec:
-    """Verifies consumer-pull ASRC LoopbackReferenceService with +200 ppm drift & AEC convergence."""
+    """Verifies consumer-pull ASRC LoopbackReferenceService with +200 ppm drift & AEC convergence.
+    """
 
     def test_periodic_asrc_200ppm_drift_eliminates_slips_and_restores_aec_erle(self) -> None:
         rng = np.random.default_rng(42)
@@ -343,10 +346,12 @@ class TestPeriodicClockDriftLoopbackAndAec:
         ir = np.zeros(ir_len, dtype=np.float64)
         ir[0] = 1.0
         ir += 0.25 * rng.standard_normal(ir_len) * np.exp(-t_ir / 0.010)
-        ir = (ir / np.sqrt(np.sum(ir ** 2)) * 0.6).astype(np.float32)
+        ir = (ir / np.sqrt(np.sum(ir**2)) * 0.6).astype(np.float32)
 
         idx_f = np.arange(n_mic, dtype=np.float64) * rate_ratio
-        spk_on_mic = np.interp(idx_f, np.arange(n_spk, dtype=np.float64), x_spk.astype(np.float64)).astype(np.float32)
+        spk_on_mic = np.interp(
+            idx_f, np.arange(n_spk, dtype=np.float64), x_spk.astype(np.float64)
+        ).astype(np.float32)
         ac_delay = 960  # 20 ms acoustic + DAC/ADC latency
         mic_echo = np.zeros(n_mic, dtype=np.float32)
         conv = np.convolve(spk_on_mic, ir, mode="full")[:n_mic]
@@ -428,7 +433,9 @@ class TestPeriodicClockDriftLoopbackAndAec:
         assert abs(diag.drift_ppm - ppm) < 25.0
         assert WasapiLoopbackConstants.KEY_DRIFT_PPM in status
         assert WasapiLoopbackConstants.KEY_UNDERRUN_COUNT in status
-        assert true_erle_db > 25.0, f"Expected >25 dB ERLE with Step 1 ASRC, got {true_erle_db:.1f} dB"
+        assert true_erle_db > 25.0, (
+            f"Expected >25 dB ERLE with Step 1 ASRC, got {true_erle_db:.1f} dB"
+        )
 
         # Verify discontinuity ingestion + stall recovery cleanly re-primes
         svc._pkt_seq += 1

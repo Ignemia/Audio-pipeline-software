@@ -49,12 +49,8 @@ class CascadedBoxSmoother:
         cap = max(count, self._capacity)
         self._work_i64 = ScratchBuffer.ensure(self._work_i64, cap, fill=0)
         self._f64_work = ScratchBuffer.ensure(self._f64_work, cap, fill=0.0)
-        self._combined_i64 = ScratchBuffer.ensure(
-            self._combined_i64, max_hist + cap, fill=0
-        )
-        self._prefix_i64 = ScratchBuffer.ensure(
-            self._prefix_i64, max_hist + cap, fill=0
-        )
+        self._combined_i64 = ScratchBuffer.ensure(self._combined_i64, max_hist + cap, fill=0)
+        self._prefix_i64 = ScratchBuffer.ensure(self._prefix_i64, max_hist + cap, fill=0)
         return True
 
     def configure(

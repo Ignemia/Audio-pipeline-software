@@ -11,7 +11,8 @@ from src.dsp_math import (
 
 
 class TestPacketTimingDll:
-    """Verifies Adriaensen (2005) 2nd-order timing DLL jitter rejection and discontinuity recovery."""
+    """Verifies Adriaensen (2005) 2nd-order timing DLL jitter rejection and discontinuity recovery.
+    """
 
     def test_constant_period_lock_and_progress_interpolation(self) -> None:
         dll = PacketTimingDll(sample_rate=48000, packet_frames=480)

@@ -343,9 +343,17 @@ class DeviceDiscoveryService:
             host_info = host_apis[target_api_idx]
             raw_host_in = host_info.get(DeviceJsonKeys.HOST_DEFAULT_INPUT_DEVICE)
             raw_host_out = host_info.get(DeviceJsonKeys.HOST_DEFAULT_OUTPUT_DEVICE)
-            if isinstance(raw_host_in, int) and not isinstance(raw_host_in, bool) and raw_host_in >= 0:
+            if (
+                isinstance(raw_host_in, int)
+                and not isinstance(raw_host_in, bool)
+                and raw_host_in >= 0
+            ):
                 def_in = raw_host_in
-            if isinstance(raw_host_out, int) and not isinstance(raw_host_out, bool) and raw_host_out >= 0:
+            if (
+                isinstance(raw_host_out, int)
+                and not isinstance(raw_host_out, bool)
+                and raw_host_out >= 0
+            ):
                 def_out = raw_host_out
 
         self._default_input_index = def_in
@@ -371,10 +379,12 @@ class DeviceDiscoveryService:
             direction = self._classify_direction(max_in, max_out)
             default_sr = int(
                 float(
-                    str(raw.get(
-                        DeviceJsonKeys.DEFAULT_SAMPLERATE,
-                        DeviceConstants.DEFAULT_SAMPLE_RATE_FALLBACK,
-                    ))
+                    str(
+                        raw.get(
+                            DeviceJsonKeys.DEFAULT_SAMPLERATE,
+                            DeviceConstants.DEFAULT_SAMPLE_RATE_FALLBACK,
+                        )
+                    )
                 )
             )
             rates = self._probe_supported_rates(idx, direction, default_sr)
@@ -393,7 +403,8 @@ class DeviceDiscoveryService:
                 )
             )
 
-        # Ensure default input index falls back to first WASAPI input when OS default is on another API
+        # Ensure default input index falls back to first WASAPI input when OS default is on another
+        # API
         in_devs = [d for d in discovered if d.is_input_capable()]
         if in_devs and not any(d.get_index() == self._default_input_index for d in in_devs):
             self._default_input_index = in_devs[0].get_index()

@@ -23,7 +23,11 @@ class TestGuiBackendContract:
 
     @classmethod
     def _served_patterns(cls) -> list:
-        routes = [v for k, v in vars(ApiRouteConstants).items() if k.startswith(GuiContractConstants.ROUTE_PREFIX) and isinstance(v, str)]
+        routes = [
+            v
+            for k, v in vars(ApiRouteConstants).items()
+            if k.startswith(GuiContractConstants.ROUTE_PREFIX) and isinstance(v, str)
+        ]
         routes.append(AudioStreamConstants.ROUTE_MONITOR_STREAM)
         return [re.compile("^" + re.sub(r"<[^>]+>", "[^/]+", r) + "$") for r in routes]
 
@@ -33,7 +37,9 @@ class TestGuiBackendContract:
         for name in GuiContractConstants.FILES:
             path = GuiContractConstants.MOCKUP_DIR / name
             if path.is_file():
-                found.update(re.findall(GuiContractConstants.PATH_PATTERN, path.read_text(encoding="utf-8")))
+                found.update(
+                    re.findall(GuiContractConstants.PATH_PATTERN, path.read_text(encoding="utf-8"))
+                )
         return found
 
     def test_every_gui_path_is_served(self) -> None:
@@ -41,8 +47,12 @@ class TestGuiBackendContract:
         unknown = []
         for gui_path in sorted(self._gui_paths()):
             candidate = gui_path.rstrip("/")
-            # prefix-style paths (e.g. '/api/nodes/' + id, '/api/recordings/' + id) match a parameterised route
-            if any(p.match(candidate) or p.match(candidate + "/x") or p.match(candidate + "/x/y") for p in served):
+            # prefix-style paths (e.g. '/api/nodes/' + id, '/api/recordings/' + id) match a
+            # parameterised route
+            if any(
+                p.match(candidate) or p.match(candidate + "/x") or p.match(candidate + "/x/y")
+                for p in served
+            ):
                 continue
             unknown.append(gui_path)
         assert unknown == []

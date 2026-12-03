@@ -9,7 +9,7 @@ from src.dsp_cli.models import CliRequest
 from src.dsp_core import ServiceResult, StatusCode
 
 
-class ArgparseExit(Exception):
+class ArgparseExitError(Exception):
     """Raised instead of SystemExit so parsing never terminates the process."""
 
     def __init__(self, status: int, message: str) -> None:
@@ -19,13 +19,13 @@ class ArgparseExit(Exception):
 
 
 class NonExitingArgumentParser(argparse.ArgumentParser):
-    """ArgumentParser whose exit() raises ArgparseExit."""
+    """ArgumentParser whose exit() raises ArgparseExitError."""
 
     def exit(self, status: int = 0, message: str | None = None) -> Never:
-        raise ArgparseExit(status, message or "")
+        raise ArgparseExitError(status, message or "")
 
     def error(self, message: str) -> Never:
-        raise ArgparseExit(2, message)
+        raise ArgparseExitError(2, message)
 
 
 class CliArgumentParser:
@@ -37,15 +37,24 @@ class CliArgumentParser:
         parser.add_argument(*CliConstants.FLAG_INPUT, required=True, help=CliConstants.HELP_INPUT)
         parser.add_argument(*CliConstants.FLAG_OUTPUT, required=True, help=CliConstants.HELP_OUTPUT)
         parser.add_argument(*CliConstants.FLAG_PARAMS, default=None, help=CliConstants.HELP_PARAMS)
-        parser.add_argument(*CliConstants.FLAG_REFERENCE, default=None, help=CliConstants.HELP_REFERENCE)
-        parser.add_argument(CliConstants.FLAG_BLOCK, type=int, default=CliConstants.DEFAULT_BLOCK, help=CliConstants.HELP_BLOCK)
+        parser.add_argument(
+            *CliConstants.FLAG_REFERENCE, default=None, help=CliConstants.HELP_REFERENCE
+        )
+        parser.add_argument(
+            CliConstants.FLAG_BLOCK,
+            type=int,
+            default=CliConstants.DEFAULT_BLOCK,
+            help=CliConstants.HELP_BLOCK,
+        )
         parser.add_argument(
             CliConstants.FLAG_BIT_DEPTH,
             default=CliConstants.DEFAULT_BIT_DEPTH,
             help=CliConstants.HELP_BIT_DEPTH,
         )
         parser.add_argument(CliConstants.FLAG_REPORT, default=None, help=CliConstants.HELP_REPORT)
-        parser.add_argument(CliConstants.FLAG_OVERWRITE, action="store_true", help=CliConstants.HELP_OVERWRITE)
+        parser.add_argument(
+            CliConstants.FLAG_OVERWRITE, action="store_true", help=CliConstants.HELP_OVERWRITE
+        )
         return parser
 
     @classmethod
@@ -54,7 +63,7 @@ class CliArgumentParser:
         parser = cls._build(prog)
         try:
             ns = parser.parse_args(argv)
-        except ArgparseExit as exc:
+        except ArgparseExitError as exc:
             if exc.status == 0:
                 return ServiceResult.ok(None, parser.format_help())
             return ServiceResult.err(exc.message, code=StatusCode.INVALID_PARAMETER)
@@ -65,17 +74,29 @@ class CliArgumentParser:
         input_path = Path(ns.input)
         output_path = Path(ns.output)
         if not input_path.is_file():
-            return ServiceResult.err(f"{CliConstants.MSG_INPUT_MISSING}: {input_path}", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"{CliConstants.MSG_INPUT_MISSING}: {input_path}", code=StatusCode.INVALID_PARAMETER
+            )
         if output_path.exists() and not ns.overwrite:
-            return ServiceResult.err(f"{CliConstants.MSG_OUTPUT_EXISTS}: {output_path}", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"{CliConstants.MSG_OUTPUT_EXISTS}: {output_path}",
+                code=StatusCode.INVALID_PARAMETER,
+            )
         if not output_path.resolve().parent.is_dir():
-            return ServiceResult.err(f"{CliConstants.MSG_OUTPUT_DIR_MISSING}: {output_path.parent}", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"{CliConstants.MSG_OUTPUT_DIR_MISSING}: {output_path.parent}",
+                code=StatusCode.INVALID_PARAMETER,
+            )
         ref_path = Path(ns.reference) if ns.reference else None
         if ref_path is not None and not ref_path.is_file():
-            return ServiceResult.err(f"{CliConstants.MSG_REFERENCE_MISSING}: {ref_path}", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"{CliConstants.MSG_REFERENCE_MISSING}: {ref_path}",
+                code=StatusCode.INVALID_PARAMETER,
+            )
         if not CliConstants.MIN_BLOCK <= ns.block <= CliConstants.MAX_BLOCK:
             return ServiceResult.err(
-                f"{CliConstants.MSG_BLOCK_RANGE} [{CliConstants.MIN_BLOCK}, {CliConstants.MAX_BLOCK}]",
+                f"{CliConstants.MSG_BLOCK_RANGE} "
+                f"[{CliConstants.MIN_BLOCK}, {CliConstants.MAX_BLOCK}]",
                 code=StatusCode.INVALID_PARAMETER,
             )
         try:

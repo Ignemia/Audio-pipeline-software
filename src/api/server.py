@@ -115,7 +115,8 @@ class StaticAssetService:
 
 
 class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
-    """HTTP request handler routing requests to static files, REST endpoints, and live PCM stream."""
+    """HTTP request handler routing requests to static files, REST endpoints, and live PCM stream.
+    """
 
     protocol_version = "HTTP/1.1"
 
@@ -234,7 +235,9 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         )
 
     def do_GET(self) -> bool:
-        """Handle HTTP GET requests across PCM audio stream, WAV recordings, REST API, and static GUI."""
+        """Handle HTTP GET requests across PCM audio stream, WAV recordings, REST API, and static
+        GUI.
+        """
         clean_path = self.path.split("?")[0].split("#")[0].rstrip("/") or "/"
 
         if clean_path == AudioStreamConstants.ROUTE_MONITOR_STREAM:
@@ -331,8 +334,9 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             data=json_bytes,
         )
 
-    def log_message(self, format: str, *args: Any) -> Any:
+    def log_message(self, format: str, *args: Any) -> Any:  # noqa: A002
         """Custom logger suppressing verbose stdout socket logging."""
+        _ = (format, args)
         return True
 
 
@@ -435,7 +439,8 @@ class HttpControlServerService:
             self._status = HttpServerStatus.RUNNING
             return ServiceResult.ok(
                 True,
-                f"HTTP Server successfully started at {self.get_server_url()} serving {self._mockup_dir}",
+                f"HTTP Server successfully started at {self.get_server_url()} "
+                f"serving {self._mockup_dir}",
             )
 
         except OSError as exc:
@@ -447,7 +452,8 @@ class HttpControlServerService:
             )
 
     def stop(self) -> ServiceResult[bool]:
-        """Gracefully shut down server, abort active audio streams, close sockets, and join thread."""
+        """Gracefully shut down server, abort active audio streams, close sockets, and join thread.
+        """
         if self._server is None or self._status != HttpServerStatus.RUNNING:
             self._status = HttpServerStatus.STOPPED
             return ServiceResult.ok(True, "Server is not running")

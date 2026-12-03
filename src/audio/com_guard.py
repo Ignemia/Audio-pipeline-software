@@ -17,7 +17,8 @@ class ComGuardConstants:
 
 
 class WindowsComApartmentScope:
-    """RAII context manager initializing COM MTA on Windows worker threads around PortAudio calls."""
+    """RAII context manager initializing COM MTA on Windows worker threads around PortAudio calls.
+    """
 
     def __init__(self) -> None:
         self._needs_uninit: bool = False
@@ -44,7 +45,8 @@ class WindowsComApartmentScope:
                 ComGuardConstants.HRESULT_RPC_E_CHANGED_MODE_SIGNED,
                 ComGuardConstants.HRESULT_RPC_E_CHANGED_MODE_UNSIGNED,
             ):
-                # Thread already initialized with an explicit COM apartment (e.g., STA); safe to continue.
+                # Thread already initialized with an explicit COM apartment (e.g., STA); safe to
+                # continue.
                 return True
             return True
         except Exception:
@@ -52,10 +54,7 @@ class WindowsComApartmentScope:
 
     def leave_apartment(self) -> bool:
         """Balance CoInitializeEx with CoUninitialize only if this scope initialized it."""
-        if (
-            self._needs_uninit
-            and sys.platform == ComGuardConstants.PLATFORM_WIN32
-        ):
+        if self._needs_uninit and sys.platform == ComGuardConstants.PLATFORM_WIN32:
             try:
                 ctypes.windll.ole32.CoUninitialize()
             except Exception:

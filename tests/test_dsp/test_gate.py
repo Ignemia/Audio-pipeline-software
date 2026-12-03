@@ -83,7 +83,8 @@ class TestNoiseGateCoreBehavior:
     def test_hysteresis_prevents_chatter_in_deadband(self) -> None:
         """Signal in [-48, -42] dBFS stays CLOSED if closed, and stays OPEN if already open."""
         node = NoiseGateNode()
-        # Isolate pure 0 Hz DC hysteresis state machine without 250 Hz sidechain HPF or auto-floor margin
+        # Isolate pure 0 Hz DC hysteresis state machine without 250 Hz sidechain HPF or auto-floor
+        # margin
         assert node.set_parameter(GateParamKeys.THRESH, -42.0).is_ok()
         assert node.set_parameter(GateParamKeys.SIDECHAIN_ENABLED, False).is_ok()
         assert node.set_parameter(GateParamKeys.AUTO_FLOOR_MARGIN, False).is_ok()
@@ -101,7 +102,8 @@ class TestNoiseGateCoreBehavior:
             node.process(loud[start : start + 128])
         assert node.get_gate_state() == GateState.OPEN
 
-        # Drop into [-48, -42] dBFS deadband long enough for 5 ms RMS detector to settle -> stays OPEN
+        # Drop into [-48, -42] dBFS deadband long enough for 5 ms RMS detector to settle -> stays
+        # OPEN
         deadband_long = TestGateSignalFactory.dc_dbfs(-45.0, 2048)
         for start in range(0, 2048, 128):
             node.process(deadband_long[start : start + 128])
@@ -134,7 +136,8 @@ class TestNoiseGateCoreBehavior:
         assert node.get_all_parameters()[GateParamKeys.CLOSE_THRESH] == -44.0
         assert node.get_effective_close_thresh_db() == -44.0
 
-        # In ADVANCED mode, explicit closeThresh > thresh is clamped by get_effective_close_thresh_db
+        # In ADVANCED mode, explicit closeThresh > thresh is clamped by
+        # get_effective_close_thresh_db
         node.set_config_mode(NodeConfigMode.ADVANCED)
         assert node.set_parameter(GateParamKeys.CLOSE_THRESH, -20.0).is_ok()
         assert node.get_effective_close_thresh_db() == -36.0
@@ -174,12 +177,16 @@ class TestNoiseGateCoreBehavior:
         half_hold = n_hold // 2
         half_env = np.full(half_hold, -70.0, dtype=np.float32)
         half_gain = np.zeros(half_hold, dtype=np.float32)
-        assert sm.compute_gain_envelope(half_env, -42.0, -48.0, half_gain, half_hold) == GateState.HOLD
+        assert (
+            sm.compute_gain_envelope(half_env, -42.0, -48.0, half_gain, half_hold) == GateState.HOLD
+        )
         assert sm.get_hold_remaining_samples() == n_hold - half_hold
 
         recover_env = np.full(16, -20.0, dtype=np.float32)
         recover_gain = np.zeros(16, dtype=np.float32)
-        assert sm.compute_gain_envelope(recover_env, -42.0, -48.0, recover_gain, 16) == GateState.OPEN
+        assert (
+            sm.compute_gain_envelope(recover_env, -42.0, -48.0, recover_gain, 16) == GateState.OPEN
+        )
         assert sm.get_hold_remaining_samples() == 0
         assert np.all(recover_gain == 1.0)
 
@@ -370,10 +377,14 @@ class TestNoiseGateContractsAndPerformance:
 
 
 class TestNoiseGateM111Upgrades:
-    """Verifies M11.1 voice-band sidechain, stationarity floor tracker, calibration & real-WAV muting."""
+    """Verifies M11.1 voice-band sidechain, stationarity floor tracker, calibration & real-WAV
+    muting.
+    """
 
     def test_sidechain_rejects_237hz_fan_hum_while_opening_on_speech(self) -> None:
-        """4th-order 250 Hz sidechain HPF blocks -48 dBFS 237 Hz fan hum but opens cleanly on 440 Hz speech."""
+        """4th-order 250 Hz sidechain HPF blocks -48 dBFS 237 Hz fan hum but opens cleanly on 440 Hz
+        speech.
+        """
         node = NoiseGateNode()
         assert node.set_parameter(GateParamKeys.THRESH, -48.0).is_ok()
         assert node.set_parameter(GateParamKeys.AUTO_FLOOR_MARGIN, False).is_ok()
@@ -388,12 +399,17 @@ class TestNoiseGateM111Upgrades:
 
         # Full-band speech (440 Hz @ -20 dBFS) opens cleanly to unity without vocal thinning
         speech = TestGateSignalFactory.sine_rms_dbfs(-20.0, 440.0, 4096)
-        out_sp = np.concatenate([node.process(speech[i : i + 128]).copy() for i in range(0, len(speech), 128)])
+        out_sp = np.concatenate(
+            [node.process(speech[i : i + 128]).copy() for i in range(0, len(speech), 128)]
+        )
         assert node.get_gate_state() == GateState.OPEN
         np.testing.assert_allclose(out_sp[-512:], speech[-512:], rtol=1e-4, atol=1e-5)
 
     def test_anti_latch_extreme_slider_on_stationary_room_noise(self) -> None:
-        """Even at extreme -54/-60 dB slider, stationarity floor guard keeps idle room noise >= 99.5% CLOSED."""
+        """Even at extreme -54/-60 dB slider, stationarity floor guard keeps idle room noise >=
+        99.5%
+        CLOSED.
+        """
         import wave
         from pathlib import Path
 
@@ -413,7 +429,11 @@ class TestNoiseGateM111Upgrades:
         else:
             rng = np.random.default_rng(7)
             t = np.arange(48000 * 5, dtype=np.float64) / 48000.0
-            fan = DspUnitConverter.db_to_linear(-50.0) * math.sqrt(2.0) * np.sin(2.0 * math.pi * 237.3 * t)
+            fan = (
+                DspUnitConverter.db_to_linear(-50.0)
+                * math.sqrt(2.0)
+                * np.sin(2.0 * math.pi * 237.3 * t)
+            )
             hiss = DspUnitConverter.db_to_linear(-54.0) * rng.standard_normal(len(t))
             raw = (fan + hiss).astype(np.float32)
 
@@ -458,7 +478,9 @@ class TestNoiseGateM111Upgrades:
             node.process(speech[idx : idx + 128])
         cm_after = node.get_telemetry().to_dict()[TelemetryKeys.CUSTOM_METRICS]
         floor_after = float(cm_after[GateTelemetryKeys.AMBIENT_FLOOR_DBFS])  # type: ignore[index]
-        assert abs(floor_after - floor_before) < 1.5, f"Floor drifted: {floor_before} -> {floor_after}"
+        assert abs(floor_after - floor_before) < 1.5, (
+            f"Floor drifted: {floor_before} -> {floor_after}"
+        )
         assert node.get_gate_state() in (GateState.OPEN, GateState.HOLD)
 
     def test_one_click_room_calibration_sets_p95_thresholds(self) -> None:
@@ -485,7 +507,9 @@ class TestNoiseGateM111Upgrades:
         assert abs(float(str(node.get_all_parameters()[GateParamKeys.THRESH])) - open_cal) < 1e-6
 
     def test_new_sidechain_rms_validation_and_real_vocal_wav(self) -> None:
-        """Strict bounds validation on sidechain/rms/autoFloor params and clean real-WAV speech pass."""
+        """Strict bounds validation on sidechain/rms/autoFloor params and clean real-WAV speech
+        pass.
+        """
         import wave
         from pathlib import Path
 
@@ -539,4 +563,3 @@ class TestNoiseGateM111Upgrades:
                 floor_db=-160.0,
             )
             assert tail_rms_db < -70.0
-

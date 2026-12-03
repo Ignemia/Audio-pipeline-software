@@ -1,4 +1,6 @@
-"""Shared DSP math library: constants, unit conversion, smoothing, delay, STFT, IIR filtering, resampling."""
+"""Shared DSP math library: constants, unit conversion, smoothing, delay, STFT, IIR filtering,
+resampling.
+"""
 
 from src.dsp_math.audio_format_adapter import AudioFormatAdapter
 from src.dsp_math.audio_hop_framer import AudioHopFramer

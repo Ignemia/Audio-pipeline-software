@@ -1,6 +1,5 @@
 """Zipper-free exponential parameter smoother."""
 
-
 import numpy as np
 from scipy import signal
 

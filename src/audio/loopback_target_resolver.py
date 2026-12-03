@@ -17,7 +17,9 @@ class LoopbackTargetResolver:
 
     @classmethod
     def resolve(cls, node: AudioNode | None, in_use: bool) -> LoopbackTarget:
-        """Return the target; non-consumers yield the idle default, consumers keep their own endpoint."""
+        """Return the target; non-consumers yield the idle default, consumers keep their own
+        endpoint.
+        """
         if node is None or not isinstance(node, ILoopbackConsumer):
             return LoopbackTarget(WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, False)
         return LoopbackTarget(node.get_reference_device(), (in_use and node.is_loopback_required()))

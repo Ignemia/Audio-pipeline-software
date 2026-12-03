@@ -279,11 +279,7 @@ class PipelineStateStoreService:
     def _on_debounce_timer(self, expected_gen: int) -> bool:
         """Flush pending changes only if generation matches and store is not shut down."""
         with self._lock:
-            if (
-                self._is_shutdown
-                or expected_gen != self._timer_generation
-                or not self._dirty
-            ):
+            if self._is_shutdown or expected_gen != self._timer_generation or not self._dirty:
                 return False
             return self.flush_now().is_ok()
 
@@ -310,10 +306,7 @@ class PipelineStateStoreService:
             nodes = self._document.get_nodes()
             if propagate_mode and SettingsJsonKeys.APP_MODE in patch:
                 target_mode = next_global.get_app_mode()
-                nodes = {
-                    nid: model.with_updates(mode=target_mode)
-                    for nid, model in nodes.items()
-                }
+                nodes = {nid: model.with_updates(mode=target_mode) for nid, model in nodes.items()}
 
             next_doc = self._document.with_updates(
                 global_settings=next_global,
@@ -367,11 +360,7 @@ class PipelineStateStoreService:
         with self._lock:
             next_active = self._document.get_active_nodes()
             if active_nodes is not None:
-                cleaned = [
-                    NodeIdNormalizer.normalize(nid)
-                    for nid in active_nodes
-                    if nid.strip()
-                ]
+                cleaned = [NodeIdNormalizer.normalize(nid) for nid in active_nodes if nid.strip()]
                 for required in (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID):
                     if required not in cleaned:
                         cleaned.append(required)
@@ -394,11 +383,7 @@ class PipelineStateStoreService:
     def update_active_nodes(self, active_nodes: list[str]) -> ServiceResult[list[str]]:
         """Update active node visibility set and schedule debounced persistence."""
         with self._lock:
-            cleaned = [
-                NodeIdNormalizer.normalize(nid)
-                for nid in active_nodes
-                if nid.strip()
-            ]
+            cleaned = [NodeIdNormalizer.normalize(nid) for nid in active_nodes if nid.strip()]
             for required in (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID):
                 if required not in cleaned:
                     cleaned.append(required)
@@ -664,10 +649,7 @@ class SettingsRuntimeHydrator:
             nid
             for nid in saved_audition.get_selected_ids()
             if self._graph.get_node(nid).is_ok()
-            and (
-                self._env_policy is None
-                or self._env_policy.is_node_id_usable(nid, self._graph)
-            )
+            and (self._env_policy is None or self._env_policy.is_node_id_usable(nid, self._graph))
         ]
         if saved_audition.get_mode() == AuditionMode.MULTI_SUBCHAIN:
             selection = AuditionSelection.from_node_ids(

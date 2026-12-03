@@ -10,7 +10,8 @@ from src.dsp_nodes.aec.constants import AecConstants
 
 
 class ClosedLoopHowlSuppressor:
-    """DTD-gated van Waterschoot & Moonen (2011) PNPR + PAPR + IPMP narrowband feedback suppressor."""
+    """DTD-gated van Waterschoot & Moonen (2011) PNPR + PAPR + IPMP narrowband feedback suppressor.
+    """
 
     def __init__(self, bins: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1) -> None:
         self._bins: int = max(3, bins)
@@ -75,7 +76,10 @@ class ClosedLoopHowlSuppressor:
         gain_floor: float,
         out_gain: np.ndarray,
     ) -> int:
-        """Compute per-bin howl notch gain via standard non-DTD detector and DTD-independent 5-criteria override."""
+        """Compute per-bin howl notch gain via standard non-DTD detector and DTD-independent
+        5-criteria
+        override.
+        """
         b = self._bins
         out_gain[:b].fill(DspConstants.UNITY)
         p_view = psd_raw[:b]
@@ -93,7 +97,9 @@ class ClosedLoopHowlSuppressor:
         nb_sum = (self._cs_buf[self._hi] - self._cs_buf[self._lo]) - (
             self._cs_buf[self._in_hi] - self._cs_buf[self._in_lo]
         )
-        nb_mean = (nb_sum / self._nb_cnt).astype(np.float32, copy=False) + DspPrimitiveConstants.EPSILON
+        nb_mean = (nb_sum / self._nb_cnt).astype(
+            np.float32, copy=False
+        ) + DspPrimitiveConstants.EPSILON
         pnpr = p_view / nb_mean
         papr = p_view / frame_avg
 
@@ -108,10 +114,13 @@ class ClosedLoopHowlSuppressor:
             self._streak = np.maximum(0, self._streak - 1)
 
         # DTD-independent 5-criteria emergency path: PNPR + PAPR + PHPR(2f0) + IMS + 18-hop IPMP
-        h2_peak = np.maximum(
-            p_view[self._h2_m1],
-            np.maximum(p_view[self._h2_k], p_view[self._h2_p1]),
-        ) + DspPrimitiveConstants.EPSILON
+        h2_peak = (
+            np.maximum(
+                p_view[self._h2_m1],
+                np.maximum(p_view[self._h2_k], p_view[self._h2_p1]),
+            )
+            + DspPrimitiveConstants.EPSILON
+        )
         phpr = p_view / h2_peak
         is_harmonic_speech = (
             self._h2_valid
@@ -141,7 +150,8 @@ class ClosedLoopHowlSuppressor:
         if count > 0:
             notch = np.maximum(
                 np.float32(gain_floor),
-                np.float32(DspConstants.UNITY) / np.sqrt(np.maximum(np.float32(DspConstants.UNITY), pnpr)),
+                np.float32(DspConstants.UNITY)
+                / np.sqrt(np.maximum(np.float32(DspConstants.UNITY), pnpr)),
             )
             np.copyto(out_gain[:b], notch, where=active)
         return count

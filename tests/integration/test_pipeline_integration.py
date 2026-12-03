@@ -1,4 +1,6 @@
-"""Multi-module integration smokes on the real vocal sample: pipeline, CLI chain equivalence, app settings, determinism."""
+"""Multi-module integration smokes on the real vocal sample: pipeline, CLI chain equivalence, app
+settings, determinism.
+"""
 
 import json
 from pathlib import Path
@@ -73,16 +75,26 @@ def _run_node(node: Any, signal: np.ndarray, ref: np.ndarray | None = None) -> n
     for idx in range(0, signal.shape[0], IntegrationConstants.BLOCK):
         if ref is not None:
             node.set_reference_buffer(ref[idx : idx + IntegrationConstants.BLOCK].copy(), True)
-        out[idx : idx + IntegrationConstants.BLOCK] = node.process(signal[idx : idx + IntegrationConstants.BLOCK].copy())
+        out[idx : idx + IntegrationConstants.BLOCK] = node.process(
+            signal[idx : idx + IntegrationConstants.BLOCK].copy()
+        )
     return out
 
 
 def _run_pipeline(mode: RuntimeEnvironmentMode, mic: np.ndarray, ref: np.ndarray) -> tuple:
     graph = DefaultPipelineCatalog.build_graph(env_mode=mode)
-    pipe = AudioPipelineService(graph_service=graph, sample_rate=IntegrationConstants.RATE, buffer_size=IntegrationConstants.BLOCK)
+    pipe = AudioPipelineService(
+        graph_service=graph,
+        sample_rate=IntegrationConstants.RATE,
+        buffer_size=IntegrationConstants.BLOCK,
+    )
     master = np.zeros_like(mic)
     for idx in range(0, mic.shape[0], IntegrationConstants.BLOCK):
-        out = pipe.process_block(mic[idx : idx + IntegrationConstants.BLOCK].copy(), ref[idx : idx + IntegrationConstants.BLOCK].copy(), True)
+        out = pipe.process_block(
+            mic[idx : idx + IntegrationConstants.BLOCK].copy(),
+            ref[idx : idx + IntegrationConstants.BLOCK].copy(),
+            True,
+        )
         master[idx : idx + IntegrationConstants.BLOCK] = out.get_master_buffer()
     return master, graph
 
@@ -94,7 +106,10 @@ class TestFullPipeline:
         mic, ref = Scenario.mic(), Scenario.reference()[: Scenario.mic().shape[0]]
         first, graph = _run_pipeline(RuntimeEnvironmentMode.FULL_WORKSTATION, mic, ref)
         second, _ = _run_pipeline(RuntimeEnvironmentMode.FULL_WORKSTATION, mic, ref)
-        assert np.isfinite(first).all() and float(np.max(np.abs(first))) <= IntegrationConstants.PEAK_LIMIT
+        assert (
+            np.isfinite(first).all()
+            and float(np.max(np.abs(first))) <= IntegrationConstants.PEAK_LIMIT
+        )
         np.testing.assert_array_equal(first, second)
         assert LevelMeter.rms(first, np.float64) > 0.0
         for node in graph.get_all_nodes():
@@ -117,7 +132,10 @@ class TestCliChainEquivalence:
         mic, ref = Scenario.mic(), Scenario.reference()[: Scenario.mic().shape[0]]
         params = {
             NodeIds.INPUT: {IoNodeParamKeys.TRIM: IntegrationConstants.MIC_TRIM_DB},
-            NodeIds.GATE: {GateParamKeys.THRESH: IntegrationConstants.GATE_THRESH, GateParamKeys.CLOSE_THRESH: IntegrationConstants.GATE_CLOSE},
+            NodeIds.GATE: {
+                GateParamKeys.THRESH: IntegrationConstants.GATE_THRESH,
+                GateParamKeys.CLOSE_THRESH: IntegrationConstants.GATE_CLOSE,
+            },
             NodeIds.OUTPUT: {IoNodeParamKeys.GAIN: IntegrationConstants.OUT_GAIN_DB},
         }
         # in process
@@ -129,13 +147,17 @@ class TestCliChainEquivalence:
         out_node = VirtualOutputNode(sample_rate=IntegrationConstants.RATE)
         out_node.set_parameter(IoNodeParamKeys.GAIN, IntegrationConstants.OUT_GAIN_DB)
         expected = _run_node(mic_node, mic)
-        expected = _run_node(EchoCancellationNode(sample_rate=IntegrationConstants.RATE), expected, ref)
+        expected = _run_node(
+            EchoCancellationNode(sample_rate=IntegrationConstants.RATE), expected, ref
+        )
         expected = _run_node(gate_node, expected)
         expected = _run_node(out_node, expected)
         # through the CLI, one node at a time
         ref_wav = SampleAudio.write_wav(tmp_path / "ref.wav", ref)
         current = SampleAudio.write_wav(tmp_path / "stage0.wav", mic)
-        for step, (node_id, node_class, keys) in enumerate(IntegrationConstants.NODE_FLAGS, start=1):
+        for step, (node_id, node_class, keys) in enumerate(
+            IntegrationConstants.NODE_FLAGS, start=1
+        ):
             out = tmp_path / f"stage{step}.wav"
             args = ["-i", str(current), "-o", str(out)]
             if node_id in params:
@@ -156,9 +178,20 @@ class TestAppSettingsAcceptedByCli:
     def test_default_app_settings_run_every_node(self, tmp_path: Path) -> None:
         nodes = DefaultSettingsFactory.create_default_nodes()
         app = tmp_path / "settings.json"
-        app.write_text(json.dumps({"schema_version": 3, "nodes": {nid: model.to_dict() for nid, model in nodes.items()}}))
-        wav = SampleAudio.write_wav(tmp_path / "in.wav", SampleAudio.seconds(0.5, IntegrationConstants.OFFSET_S))
-        ref = SampleAudio.write_wav(tmp_path / "ref.wav", SampleAudio.seconds(0.5, IntegrationConstants.REF_OFFSET_S))
+        app.write_text(
+            json.dumps(
+                {
+                    "schema_version": 3,
+                    "nodes": {nid: model.to_dict() for nid, model in nodes.items()},
+                }
+            )
+        )
+        wav = SampleAudio.write_wav(
+            tmp_path / "in.wav", SampleAudio.seconds(0.5, IntegrationConstants.OFFSET_S)
+        )
+        ref = SampleAudio.write_wav(
+            tmp_path / "ref.wav", SampleAudio.seconds(0.5, IntegrationConstants.REF_OFFSET_S)
+        )
         for node_id, node_class, keys in IntegrationConstants.NODE_FLAGS:
             out = tmp_path / f"{node_id}.wav"
             args = ["-i", str(wav), "-o", str(out), "-p", str(app)]

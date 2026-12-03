@@ -59,9 +59,7 @@ class LauncherConstants:
     HELP_CONFIG_DIR: str = "Custom directory path for local user settings.json persistence"
     FLAG_NO_PERSIST: str = "--no-persist"
     DEST_NO_PERSIST: str = "no_persist"
-    HELP_NO_PERSIST: str = (
-        "Run with ephemeral in-memory settings without reading or writing disk"
-    )
+    HELP_NO_PERSIST: str = "Run with ephemeral in-memory settings without reading or writing disk"
     FLAG_TEST_ENV: str = EnvironmentConstants.CLI_FLAG_TEST_ENV
     FLAG_IMPLEMENTED_ONLY: str = EnvironmentConstants.CLI_FLAG_IMPLEMENTED_ONLY
     DEST_TEST_ENV: str = "test_env"
@@ -96,11 +94,15 @@ class DefaultPipelineCatalog:
         policy.clear_catalog_tracking()
 
         all_meta = registry.list_meta()
-        chain = sorted((m for m in all_meta if m.default_order is not None), key=lambda m: m.default_order)
+        chain = sorted(
+            (m for m in all_meta if m.default_order is not None), key=lambda m: m.default_order
+        )
         ordered = (*chain, *(m for m in all_meta if m.default_order is None))
         default_order_ids: list[str] = []
         for meta in ordered:
-            policy.register_catalog_node(meta.node_id, meta.display_name, meta.implementation_status)
+            policy.register_catalog_node(
+                meta.node_id, meta.display_name, meta.implementation_status
+            )
             if (
                 env_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
                 and meta.implementation_status != NodeImplementationStatus.IMPLEMENTED
@@ -119,7 +121,9 @@ class DefaultPipelineCatalog:
                 chain[-1].node_id,
             )
         else:
-            edges = [GraphEdge(chain[i].node_id, chain[i + 1].node_id) for i in range(len(chain) - 1)]
+            edges = [
+                GraphEdge(chain[i].node_id, chain[i + 1].node_id) for i in range(len(chain) - 1)
+            ]
         graph.replace_edges(edges)
         return graph
 
@@ -210,7 +214,10 @@ class CliArgumentParserService:
             const=HttpServerConstants.DEFAULT_PORT,
             type=int,
             default=HttpServerConstants.DEFAULT_PORT,
-            help=f"Launch embedded HTTP Control API Server (default port: {HttpServerConstants.DEFAULT_PORT})",
+            help=(
+                "Launch embedded HTTP Control API Server "
+                f"(default port: {HttpServerConstants.DEFAULT_PORT})"
+            ),
         )
 
         parser.add_argument(
@@ -219,7 +226,10 @@ class CliArgumentParserService:
             dest="http_host",
             type=str,
             default=HttpServerConstants.DEFAULT_HOST,
-            help=f"Host network interface for HTTP Server (default: {HttpServerConstants.DEFAULT_HOST})",
+            help=(
+                "Host network interface for HTTP Server "
+                f"(default: {HttpServerConstants.DEFAULT_HOST})"
+            ),
         )
 
         parser.add_argument(
@@ -287,7 +297,8 @@ class CliArgumentParserService:
 
 
 class ApplicationLauncher:
-    """Application boot sequence manager, dependency composition root, and signal lifecycle handler."""
+    """Application boot sequence manager, dependency composition root, and signal lifecycle handler.
+    """
 
     _active_instance: ClassVar["ApplicationLauncher | None"] = None
 
@@ -312,7 +323,11 @@ class ApplicationLauncher:
         self._browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
         repo_root = Path(__file__).resolve().parent
         recordings_dir = (
-            (repo_root / RecorderConstants.RECORDINGS_REL_DIR / EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR)
+            (
+                repo_root
+                / RecorderConstants.RECORDINGS_REL_DIR
+                / EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
+            )
             if options.is_test_env()
             else (repo_root / RecorderConstants.RECORDINGS_REL_DIR)
         )
@@ -499,7 +514,8 @@ class ApplicationLauncher:
 
         if self._options.is_headless():
             print(
-                f"[{AppMetadata.NAME}] Running in headless daemon mode (--no-gui). Press Ctrl+C to terminate."
+                f"[{AppMetadata.NAME}] Running in headless daemon mode (--no-gui). "
+                "Press Ctrl+C to terminate."
             )
 
         try:

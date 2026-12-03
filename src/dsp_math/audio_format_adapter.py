@@ -1,6 +1,5 @@
 """Hardware sample-format normalization to mono float32."""
 
-
 import numpy as np
 
 from src.dsp_math.constants import DspConstants

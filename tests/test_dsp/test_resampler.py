@@ -18,7 +18,8 @@ class TestAudioFormatAdapter:
         np.testing.assert_allclose(mono, np.array([0.25, -1.0], dtype=np.float32), atol=1e-4)
 
     def test_int24_little_endian_decoding(self) -> None:
-        # +4194304 (+0.5) = 0x400000 -> b"\x00\x00\x40", -8388608 (-1.0) = 0x800000 -> b"\x00\x00\x80"
+        # +4194304 (+0.5) = 0x400000 -> b"\x00\x00\x40", -8388608 (-1.0) = 0x800000 ->
+        # b"\x00\x00\x80"
         raw = b"\x00\x00\x40\x00\x00\x80"
         decoded = AudioFormatAdapter.int24_bytes_to_float32(raw)
         assert decoded.dtype == np.float32
@@ -35,7 +36,8 @@ class TestAudioFormatAdapter:
 
 
 class TestStreamingResampler:
-    """Verifies identity bypass, rational polyphase resampling accuracy, and chunk seam continuity."""
+    """Verifies identity bypass, rational polyphase resampling accuracy, and chunk seam continuity.
+    """
 
     def test_identity_48k_to_48k_is_passthrough(self) -> None:
         rs = StreamingResampler(src_rate=48000, dst_rate=48000)
@@ -71,7 +73,8 @@ class TestStreamingResampler:
         assert np.all(np.isfinite(out))
         assert out.shape[0] == total_in * 3
 
-        # Steady-state region (skipping initial FIR transient) preserves 0.5 amplitude & 1 kHz spectral peak
+        # Steady-state region (skipping initial FIR transient) preserves 0.5 amplitude & 1 kHz
+        # spectral peak
         steady = out[300:-300]
         assert abs(float(np.max(np.abs(steady))) - 0.5) < 0.03
         fft_freqs = np.fft.rfftfreq(steady.size, d=1.0 / 48000.0)

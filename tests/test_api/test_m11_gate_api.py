@@ -53,7 +53,8 @@ from tests.test_audio.test_engine import MockAudioStreamFactory
 
 
 class M11GateApiHarness:
-    """In-process persistent HTTP server booted in IMPLEMENTED_ONLY mode with mock mic & loopback."""
+    """In-process persistent HTTP server booted in IMPLEMENTED_ONLY mode with mock mic & loopback.
+    """
 
     def __init__(self, cfg_dir: Path, rec_dir: Path) -> None:
         self.env_policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
@@ -188,7 +189,9 @@ class TestM11NoiseGateApi:
     """End-to-end HTTP integration coverage for Milestone 11 Noise Gate."""
 
     def test_fresh_test_env_boot_chain_and_gate_defaults(self, tmp_path: Path) -> None:
-        """Fresh --test-env boot produces input->aec->gate->output and returns NoiseGateNode defaults."""
+        """Fresh --test-env boot produces input->aec->gate->output and returns NoiseGateNode
+        defaults.
+        """
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_g, graph_resp = h.request_json("GET", "/api/graph")
@@ -211,7 +214,8 @@ class TestM11NoiseGateApi:
             h.shutdown()
 
     def test_gate_param_updates_presets_preview_and_atomic_rollback(self, tmp_path: Path) -> None:
-        """PUT /api/nodes/gate supports Basic/Advanced updates, presets, preview, and 400 rollback."""
+        """PUT /api/nodes/gate supports Basic/Advanced updates, presets, preview, and 400 rollback.
+        """
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.request_json("POST", "/api/settings/save", {})[0] == 200
@@ -265,7 +269,8 @@ class TestM11NoiseGateApi:
             assert adv_params[GateParamKeys.FLOOR] == -72.0
             assert adv_params[GateParamKeys.DETECT_MODE] == GateDetectMode.PEAK.value
 
-            # Invalid / bool / NaN payloads must return HTTP 400 and atomically preserve prior valid state
+            # Invalid / bool / NaN payloads must return HTTP 400 and atomically preserve prior valid
+            # state
             invalid_payloads: list[dict[str, object] | str] = [
                 {"params": {GateParamKeys.THRESH: 5.0}},
                 {"params": {GateParamKeys.THRESH: True}},
@@ -291,7 +296,9 @@ class TestM11NoiseGateApi:
         finally:
             h.shutdown()
 
-    def test_live_stream_idle_suppression_and_speech_passthrough_telemetry(self, tmp_path: Path) -> None:
+    def test_live_stream_idle_suppression_and_speech_passthrough_telemetry(
+        self, tmp_path: Path
+    ) -> None:
         """Live mock stream suppresses -70 dBFS idle noise (~ -80 dB) and passes -12 dBFS speech."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
@@ -301,7 +308,9 @@ class TestM11NoiseGateApi:
             # Phase 1: Inject -70 dBFS ambient noise block-by-block
             amp_noise = float(10.0 ** (-70.0 / 20.0))
             t = np.arange(128, dtype=np.float32) / 48000.0
-            noise_block = (amp_noise * np.sin(2.0 * np.pi * 300.0 * t)).astype(np.float32).reshape(128, 1)
+            noise_block = (
+                (amp_noise * np.sin(2.0 * np.pi * 300.0 * t)).astype(np.float32).reshape(128, 1)
+            )
             for _ in range(6):
                 before = h.engine.get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(noise_block)
@@ -323,12 +332,16 @@ class TestM11NoiseGateApi:
 
             # Phase 2: Inject -12 dBFS speech sine wave block-by-block (~42 ms to settle into OPEN)
             amp_speech = float(10.0 ** (-12.0 / 20.0))
-            speech_block = (amp_speech * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
+            speech_block = (
+                (amp_speech * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
+            )
             for _ in range(16):
                 before2 = h.engine.get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(speech_block)
                 deadline2 = time.monotonic() + 2.0
-                while h.engine.get_blocks_processed() < before2 + 1 and time.monotonic() < deadline2:
+                while (
+                    h.engine.get_blocks_processed() < before2 + 1 and time.monotonic() < deadline2
+                ):
                     time.sleep(0.005)
 
             code_tel2, tel2 = h.request_json("GET", "/api/telemetry/snapshot")
@@ -344,7 +357,8 @@ class TestM11NoiseGateApi:
             h.shutdown()
 
     def test_optionality_rewiring_and_settings_restart_hydration(self, tmp_path: Path) -> None:
-        """Remove gate, remove aec, remove both, re-add, and verify settings persist across restart."""
+        """Remove gate, remove aec, remove both, re-add, and verify settings persist across restart.
+        """
         cfg_dir = tmp_path / "cfg"
         rec_dir = tmp_path / "rec"
         h1 = M11GateApiHarness(cfg_dir, rec_dir)
@@ -447,7 +461,9 @@ class TestM11NoiseGateApi:
             h2.shutdown()
 
     def test_ui_static_contracts_for_m11_gate_and_chain_order(self) -> None:
-        """Verify mockup HTML & JS expose #node-aec before #node-gate, live badges, and canonical chain."""
+        """Verify mockup HTML & JS expose #node-aec before #node-gate, live badges, and canonical
+        chain.
+        """
         root = Path(__file__).resolve().parents[2]
         html = (root / "design" / "mockup" / "index.html").read_text(encoding="utf-8")
         js = (root / "design" / "mockup" / "mockup.js").read_text(encoding="utf-8")
@@ -460,7 +476,9 @@ class TestM11NoiseGateApi:
 
         aec_tag_match = re.search(r'<div[^>]*id="node-aec"[^>]*>', html)
         assert aec_tag_match is not None, "Could not locate #node-aec opening div tag"
-        assert "is-hidden" not in aec_tag_match.group(0), "#node-aec must not have is-hidden by default"
+        assert "is-hidden" not in aec_tag_match.group(0), (
+            "#node-aec must not have is-hidden by default"
+        )
 
         assert 'id="stat-gate-badge"' in html, "Missing #stat-gate-badge in index.html"
 
@@ -484,7 +502,10 @@ class TestM11NoiseGateApi:
             assert token in js, f"Missing JS token: {token}"
 
         assert 'id="btn-review-ab" href="review.html"' in html
-        assert 'id="popup-review-btn"\n                    href="review.html"' in html or 'id="popup-review-btn" href="review.html"' in html
+        assert (
+            'id="popup-review-btn"\n                    href="review.html"' in html
+            or 'id="popup-review-btn" href="review.html"' in html
+        )
         review_html = (root / "design" / "mockup" / "review.html").read_text(encoding="utf-8")
         review_js = (root / "design" / "mockup" / "review.js").read_text(encoding="utf-8")
         assert 'id="kpi-mic"' in review_html
@@ -494,16 +515,22 @@ class TestM11NoiseGateApi:
         self,
         tmp_path: Path,
     ) -> None:
-        """POST /api/nodes/gate/calibrate starts P95 calibration without blocking and persists new thresholds."""
+        """POST /api/nodes/gate/calibrate starts P95 calibration without blocking and persists new
+        thresholds.
+        """
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.stream_factory.last_stream is not None
 
             # Reject invalid calibration duration
-            code_bad, _ = h.request_json("POST", "/api/nodes/gate/calibrate", {"duration_ms": 100.0})
+            code_bad, _ = h.request_json(
+                "POST", "/api/nodes/gate/calibrate", {"duration_ms": 100.0}
+            )
             assert code_bad == 400
-            code_bool, _ = h.request_json("POST", "/api/nodes/gate/calibrate", {"duration_ms": True})
+            code_bool, _ = h.request_json(
+                "POST", "/api/nodes/gate/calibrate", {"duration_ms": True}
+            )
             assert code_bool == 400
 
             t0 = time.monotonic()
@@ -515,12 +542,16 @@ class TestM11NoiseGateApi:
             elapsed_ms = (time.monotonic() - t0) * 1000.0
             assert code_cal == 200
             assert cal_resp["data"]["calibrating"] is True
-            assert elapsed_ms < 200.0, f"Calibration endpoint blocked caller for {elapsed_ms:.1f} ms"
+            assert elapsed_ms < 200.0, (
+                f"Calibration endpoint blocked caller for {elapsed_ms:.1f} ms"
+            )
 
             # Feed 800 ms of steady -50 dBFS 500 Hz room noise in 256-sample blocks
             amp = float(10.0 ** (-50.0 / 20.0)) * math.sqrt(2.0)
             t_vec = np.arange(256, dtype=np.float32) / 48000.0
-            noise_blk = (amp * np.sin(2.0 * np.pi * 500.0 * t_vec)).astype(np.float32).reshape(256, 1)
+            noise_blk = (
+                (amp * np.sin(2.0 * np.pi * 500.0 * t_vec)).astype(np.float32).reshape(256, 1)
+            )
             for _ in range(160):
                 before = h.engine.get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(noise_blk)
@@ -542,7 +573,9 @@ class TestM11NoiseGateApi:
             h.shutdown()
 
     def test_gate_new_sidechain_and_auto_floor_params_via_api(self, tmp_path: Path) -> None:
-        """PUT /api/nodes/gate validates sidechain bandpass, RMS window, and autoFloorMargin cleanly."""
+        """PUT /api/nodes/gate validates sidechain bandpass, RMS window, and autoFloorMargin
+        cleanly.
+        """
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_ok, resp_ok = h.request_json(
@@ -574,7 +607,9 @@ class TestM11NoiseGateApi:
                 (GateParamKeys.RMS_WINDOW_MS, 100.0),
                 (GateParamKeys.AUTO_FLOOR_MARGIN, "yes"),
             ):
-                code_err, _ = h.request_json("PUT", "/api/nodes/gate", {"params": {bad_key: bad_val}})
+                code_err, _ = h.request_json(
+                    "PUT", "/api/nodes/gate", {"params": {bad_key: bad_val}}
+                )
                 assert code_err == 400, f"Expected 400 for {bad_key}={bad_val!r}"
         finally:
             h.shutdown()

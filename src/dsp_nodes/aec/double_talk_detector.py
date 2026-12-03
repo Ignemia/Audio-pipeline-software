@@ -13,7 +13,9 @@ from src.dsp_nodes.aec.constants import AecConstants
 
 
 class DoubleTalkDetector:
-    """Combines Geigel tail-max energy ratio and un-gated echo/ref coherence to protect speech cleanly."""
+    """Combines Geigel tail-max energy ratio and un-gated echo/ref coherence to protect speech
+    cleanly.
+    """
 
     def __init__(self, sensitivity: float = AecConstants.DEFAULT_DTD_SENS) -> None:
         self._sensitivity: float = float(sensitivity)
@@ -87,7 +89,9 @@ class DoubleTalkDetector:
         # Only during true cold-start (before foreground has any learned echo energy) allow
         # generous acoustic+trim gain headroom so +5..+10 dB mic trim never freezes shadow AEC.
         _ = erle_db
-        geigel_gain_cap = AecConstants.DTD_GEIGEL_BASE - AecConstants.DTD_GEIGEL_SLOPE * self._sensitivity
+        geigel_gain_cap = (
+            AecConstants.DTD_GEIGEL_BASE - AecConstants.DTD_GEIGEL_SLOPE * self._sensitivity
+        )
         has_learned_echo = self._echo_energy_smooth > AecConstants.DTD_MIN_ECHO_ENERGY
         effective_geigel_cap = geigel_gain_cap * self._path_gain_est
         if not has_learned_echo:
@@ -96,7 +100,10 @@ class DoubleTalkDetector:
 
         # Stage 2: Gain-invariant echo coherence + adaptive acoustic path gain tracking
         if has_learned_echo and e_mic > AecConstants.DTD_MIN_MIC_ENERGY:
-            denom = math.sqrt(e_mic * max(e_echo, DspPrimitiveConstants.EPSILON)) + DspPrimitiveConstants.EPSILON
+            denom = (
+                math.sqrt(e_mic * max(e_echo, DspPrimitiveConstants.EPSILON))
+                + DspPrimitiveConstants.EPSILON
+            )
             inst_corr = abs(float(np.dot(mic_blk, echo_est_blk))) / (denom * n_spl)
             c_smooth = AecConstants.DTD_CORR_SMOOTH
             self._corr_smooth = OnePoleSmoother.blend(

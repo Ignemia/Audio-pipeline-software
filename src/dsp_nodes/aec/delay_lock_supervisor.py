@@ -10,7 +10,8 @@ from src.dsp_nodes.aec.constants import AecConstants
 
 
 class DelayLockSupervisor:
-    """Monitors collapsed ERLE and post-lock divergence resets to gate DTD probing and delay unlock."""
+    """Monitors collapsed ERLE and post-lock divergence resets to gate DTD probing and delay unlock.
+    """
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
         self._sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
@@ -29,8 +30,10 @@ class DelayLockSupervisor:
     @classmethod
     def _ms_to_hops(cls, duration_ms: float, sample_rate: int) -> int:
         """Convert duration in milliseconds to PBFDAF_BLOCK_SIZE hop count cleanly."""
-        hops_f = (float(duration_ms) / DspConstants.MS_PER_SEC) * float(sample_rate) / float(
-            AecConstants.PBFDAF_BLOCK_SIZE
+        hops_f = (
+            (float(duration_ms) / DspConstants.MS_PER_SEC)
+            * float(sample_rate)
+            / float(AecConstants.PBFDAF_BLOCK_SIZE)
         )
         return max(1, round(hops_f))
 
@@ -64,7 +67,9 @@ class DelayLockSupervisor:
         return True
 
     def on_in_tail_confirmed(self, divergence_resets: int) -> bool:
-        """Confirm aligned echo peak sits in front causal tail, clearing false unlock risk during speech."""
+        """Confirm aligned echo peak sits in front causal tail, clearing false unlock risk during
+        speech.
+        """
         self._poor_erle_blocks = 0
         self._div_anchor = max(0, divergence_resets)
         self._degraded = False
@@ -78,7 +83,9 @@ class DelayLockSupervisor:
         erle_db: float,
         divergence_resets: int,
     ) -> tuple[bool, bool]:
-        """Return (allow_dtd_probe, trigger_unlock) from current lock, reference, ERLE, and reset telemetry."""
+        """Return (allow_dtd_probe, trigger_unlock) from current lock, reference, ERLE, and reset
+        telemetry.
+        """
         if self._cooldown_blocks > 0:
             self._cooldown_blocks -= 1
 
@@ -96,27 +103,26 @@ class DelayLockSupervisor:
             self._healthy_erle_blocks = 0
         elif erle_db >= AecConstants.DELAY_RESET_BYPASS_ERLE_DB:
             self._healthy_erle_blocks += 1
-            self._poor_erle_blocks = max(0, self._poor_erle_blocks - AecConstants.DELAY_HEALTHY_DECAY_STEP)
+            self._poor_erle_blocks = max(
+                0, self._poor_erle_blocks - AecConstants.DELAY_HEALTHY_DECAY_STEP
+            )
             if self._healthy_erle_blocks >= self._healthy_confirm_hops:
                 self._div_anchor = div_count
                 delta_div = 0
                 self._degraded = False
 
-        allow_dtd_probe = (
-            self._poor_erle_blocks >= self._probe_hops
-            or (delta_div >= AecConstants.DELAY_PROBE_DIV_RESETS and erle_db < AecConstants.DELAY_RESET_BYPASS_ERLE_DB)
+        allow_dtd_probe = self._poor_erle_blocks >= self._probe_hops or (
+            delta_div >= AecConstants.DELAY_PROBE_DIV_RESETS
+            and erle_db < AecConstants.DELAY_RESET_BYPASS_ERLE_DB
         )
         if allow_dtd_probe:
             self._degraded = True
 
-        trigger_unlock = (
-            self._cooldown_blocks == 0
-            and (
-                self._poor_erle_blocks >= self._unlock_hops
-                or (
-                    delta_div >= AecConstants.DELAY_UNLOCK_DIV_RESETS
-                    and erle_db < AecConstants.DELAY_RESET_BYPASS_ERLE_DB
-                )
+        trigger_unlock = self._cooldown_blocks == 0 and (
+            self._poor_erle_blocks >= self._unlock_hops
+            or (
+                delta_div >= AecConstants.DELAY_UNLOCK_DIV_RESETS
+                and erle_db < AecConstants.DELAY_RESET_BYPASS_ERLE_DB
             )
         )
         if trigger_unlock:
@@ -130,7 +136,9 @@ class DelayLockSupervisor:
         return (allow_dtd_probe, trigger_unlock)
 
     def is_degraded(self) -> bool:
-        """Return True while supervisor suspects stale alignment until confirmed healthy or re-locked."""
+        """Return True while supervisor suspects stale alignment until confirmed healthy or re-
+        locked.
+        """
         return self._degraded
 
     def get_unlock_count(self) -> int:
