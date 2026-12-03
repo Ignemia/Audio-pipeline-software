@@ -57,7 +57,7 @@
           </div>
           <h1 class="view-title">Shared Zero-Allocation DSP Primitives (<code>src/dsp_math/</code>)</h1>
           <p class="view-lead">
-            Builds the reusable math, smoothing, validation, delay, STFT, and `float64` IIR building blocks used by <code>MicInputNode</code>, <code>VirtualOutputNode</code>, and <code>EchoCancellationNode</code> now, and reused across M10 HPF, M13 EQ, and M15 AI Denoise later.
+            Builds the reusable math, smoothing, validation, delay, STFT, and `float64` IIR building blocks used by <code>MicInputNode</code>, <code>VirtualOutputNode</code>, and <code>EchoCancellationNode</code> now, and reused across M10 HPF, M13 VAD Hook, M14 EQ, and M16 AI Denoise later.
           </p>
         </header>
 
@@ -238,7 +238,7 @@
                 "name": "BiquadSosCascade",
                 "stereotype": "service",
                 "module": "src/dsp_math/",
-                "srp": "Float64 Direct Form II Transposed second-order section cascade shared by upcoming M10 HPF and M13 Graphic EQ.",
+                "srp": "Float64 Direct Form II Transposed second-order section cascade shared by upcoming M10 HPF, M13 VAD Hook, and M14 Graphic EQ.",
                 "rustEquivalent": "struct BiquadSosCascade",
                 "x": 400, "y": 580,
                 "attributes": [

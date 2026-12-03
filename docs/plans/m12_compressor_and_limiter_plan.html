@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — M12 Deep Plan: Compressor, Vocal Leveler &amp; Lookahead True-Peak Limiter</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="m12_compressor_and_limiter_plan" data-deck-title="M12 Deep Plan: Compressor, Vocal Leveler &amp; Lookahead True-Peak Limiter">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="./phase3_plan.html#m12-compressor/overview" title="Phase 3 Map" style="text-decoration:none;">Phase 3 Map</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>M12 · Comp &amp; Limiter</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">M12-MATH-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="M12 Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">M12 · Dynamics</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: 12-000 — SHARED DSP_MATH PRIMITIVES & SAFETY_LIMITER     -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m12-math-controls" data-code="12-000" data-label="Math &amp; SafetyLimiter" data-icon="cpu" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M12-MATH-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 12 · Task 12-000 · Layer 1 &amp; 2</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Shared Dynamics Math (<code>dsp_math</code>) &amp; <code>SafetyLimiter</code> (<code>dsp_output_controls</code>)</h1>
+          <p class="view-lead">
+            Establishes one home per dynamics formula inside ResonantAudio's S3/S4 layered architecture, grounded strictly in
+            <a href="../dsp_research/compressor_and_limiter.md" style="color:var(--cyan);"><code>docs/dsp_research/compressor_and_limiter.md</code></a>
+            (ITU-R BS.1770-4/5 Annex 2, EBU Tech 3341, Signalsmith 2021/2022, Giannoulis et al. 2012 JAES).
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">True-Peak FIR</div><div class="kpi-val" style="color:var(--crimson);">48-Tap 4×</div><div class="kpi-sub">BS.1770-4 + Tech 3341 DC norm</div></div>
+            <div class="kpi-tile"><div class="kpi-label">FIR Gain Smoother</div><div class="kpi-val" style="color:var(--emerald);">int64 3-Box</div><div class="kpi-sub">Zero drift · -18 dB/oct S-curve</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Loudness Meter</div><div class="kpi-val" style="color:var(--cyan);">400 ms LUFS</div><div class="kpi-sub">BS.1770 K-Weighting cascade</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3><code>src/dsp_math/</code> Additions (Depends only on <code>dsp_core</code>)</h3>
+              <ul class="airy-list">
+                <li><strong><code>DspUnitConverter.db_to_linear_into()</code>:</strong> Vectorized in-place $10^{\text{dB}/20}$ array conversion reusing <code>DspConstants</code>.</li>
+                <li><strong><code>SlidingWindowMin</code>:</strong> Pre-allocated $O(1)$ amortized monotonic increasing ring-deque (`int64` indices + `float64` values) for exact scalar lookahead minima — separate from STFT-bin <code>SubWindowMinimum</code>.</li>
+                <li><strong><code>CascadedBoxSmoother</code>:</strong> Drift-free $K=3$ cascaded uniform box FIR ($C^2$ quadratic B-spline S-curve) via fixed-point <code>int64</code> quantization (`1 << 32`) + vectorized <code>np.cumsum</code>.</li>
+                <li><strong><code>TruePeakOversampler</code>:</strong> 4× 48-tap 4-phase polyphase FIR via 4 persistent <code>lfilter</code> states (`GROUP_DELAY_SAMPLES = 6`).</li>
+                <li><strong><code>KWeightingLoudnessMeter</code>:</strong> Two-stage BS.1770-4 K-weighting `BiquadSosCascade` + `400 ms` sliding MS window outputting Momentary LUFS ($L_K$).</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-crimson">
+              <h3><code>src/dsp_output_controls/safety_limiter.py</code></h3>
+              <ul class="airy-list">
+                <li><strong>Fulfills Reserved Slot:</strong> Implements the <code>SafetyLimiter(ILevelStage)</code> slot reserved in S4 (`s4_library_split_plan.html`).</li>
+                <li><strong>4-Stage Zero-Overshoot Pipeline:</strong> True-Peak/Sample peak detector $\to$ exact <code>SlidingWindowMin</code> ($L_{\min} = L_{\text{sm}} + N_{\text{hold,eff}}$) $\to$ pre-smooth Dual-Stage PDR release ($\le m_{\text{dB}}[n]$) $\to$ drift-free <code>CascadedBoxSmoother</code> &amp; aligned <code>CircularDelayLine</code>.</li>
+                <li><strong>Strict Brickwall Proof Without Hard Clipping:</strong> Non-negative unity-sum kernel + Jensen's inequality in log domain guarantee $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ with zero aliasing hard clipper.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M12-MATH-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · dsp_math &amp; dsp_output_controls</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Shared M12 Primitives &amp; <code>SafetyLimiter</code> Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "unit_conv",
+                "name": "DspUnitConverter (extended)",
+                "stereotype": "service",
+                "module": "src/dsp_math/unit_converter.py",
+                "srp": "Adds vectorized db_to_linear_into() while keeping scalar/array log-lin math in one home.",
+                "rustEquivalent": "mod unit_converter",
+                "x": 20, "y": 20,
+                "methods": [
+                  "+ db_to_linear_into(db_buf: ndarray, out: ndarray) -> bool"
+                ]
+              },
+              {
+                "id": "sw_min",
+                "name": "SlidingWindowMin",
+                "stereotype": "service",
+                "module": "src/dsp_math/sliding_window_min.py",
+                "srp": "Pre-allocated O(1) monotonic increasing ring-deque (int64 + float64) for exact lookahead minima.",
+                "rustEquivalent": "struct SlidingWindowMin",
+                "x": 20, "y": 190,
+                "attributes": [
+                  "- _idx: ndarray[i64] | _val: ndarray[f64]",
+                  "- _head: int | _tail: int | _count: int | _step: int",
+                  "- _window_len: int | _capacity: int"
+                ],
+                "methods": [
+                  "+ configure(window_len: int) -> bool",
+                  "+ push_and_min(value: float) -> float",
+                  "+ process_block_into(src: ndarray, dst: ndarray, count: int) -> int",
+                  "+ get_window_len() -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "box_smooth",
+                "name": "CascadedBoxSmoother",
+                "stereotype": "service",
+                "module": "src/dsp_math/cascaded_box_smoother.py",
+                "srp": "Drift-free K=3 cascaded box FIR smoother (C2 B-spline S-curve) using fixed-point int64 + cumsum.",
+                "rustEquivalent": "struct CascadedBoxSmoother",
+                "x": 20, "y": 460,
+                "attributes": [
+                  "- FIXED_SCALE: int = 1 << 32",
+                  "- _stages: int = 3 | _span_samples: int",
+                  "- _box_lens: tuple[int, ...] | _histories_i64: list[ndarray[i64]]",
+                  "- _work_i64: ndarray[i64] | _prefix_i64: ndarray[i64]"
+                ],
+                "methods": [
+                  "+ configure(span_samples: int, stages: int = 3, initial_value: float = 0.0) -> bool",
+                  "+ process_block_into(src: ndarray, dst: ndarray, count: int) -> int",
+                  "+ get_span_samples() -> int",
+                  "+ get_kernel_length() -> int",
+                  "+ reset(initial_value: float = 0.0) -> bool"
+                ]
+              },
+              {
+                "id": "tp_os",
+                "name": "TruePeakOversampler",
+                "stereotype": "service",
+                "module": "src/dsp_math/true_peak_oversampler.py",
+                "srp": "Normative ITU-R BS.1770-4/5 Annex 2 48-tap 4-phase polyphase FIR with EBU Tech 3341 DC normalization.",
+                "rustEquivalent": "struct TruePeakOversampler",
+                "x": 400, "y": 20,
+                "attributes": [
+                  "+ GROUP_DELAY_SAMPLES: int = 6",
+                  "- _phases_f64: ndarray[(4, 12)]",
+                  "- _zi: ndarray[(4, 11), f64]",
+                  "- _phase_out: ndarray[f64]"
+                ],
+                "methods": [
+                  "+ detect_peaks_into(src: ndarray, out_peaks: ndarray, count: int) -> float",
+                  "+ get_group_delay_samples() -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "kw_lufs",
+                "name": "KWeightingLoudnessMeter",
+                "stereotype": "service",
+                "module": "src/dsp_math/k_weighting_loudness_meter.py",
+                "srp": "ITU-R BS.1770-4 two-stage K-weighting cascade + 400 ms sliding MS window emitting Momentary LUFS.",
+                "rustEquivalent": "struct KWeightingLoudnessMeter",
+                "x": 400, "y": 270,
+                "attributes": [
+                  "- _cascade: BiquadSosCascade",
+                  "- _kw_buf: ndarray[f32] | _ring_sq_i64: ndarray[i64]",
+                  "- _win_samples: int | _running_sum_i64: int",
+                  "- _momentary_lufs: float"
+                ],
+                "methods": [
+                  "+ configure(sample_rate: int) -> bool",
+                  "+ process_block(samples: ndarray, count: int) -> float",
+                  "+ get_momentary_lufs() -> float",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "delay_line",
+                "name": "CircularDelayLine",
+                "stereotype": "service",
+                "module": "src/dsp_math/circular_delay_line.py",
+                "srp": "Existing pre-allocated float32 ring delay line shared for lookahead & 6-smp BS.1770 alignment.",
+                "rustEquivalent": "struct CircularDelayLine",
+                "x": 400, "y": 510,
+                "methods": [
+                  "+ write_and_read(src: ndarray, dst: ndarray, delay_samples: int) -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "ilevel_stage",
+                "name": "ILevelStage (abstract)",
+                "stereotype": "abstract",
+                "module": "src/dsp_output_controls/level_stage.py",
+                "srp": "In-place pre-allocated level stage contract.",
+                "rustEquivalent": "trait LevelStage",
+                "x": 790, "y": 20,
+                "methods": [
+                  "+ configure(sample_rate: int) -> bool",
+                  "+ process_inplace(buf: ndarray, n: int) -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "safety_lim",
+                "name": "SafetyLimiter",
+                "stereotype": "service",
+                "module": "src/dsp_output_controls/safety_limiter.py",
+                "srp": "Zero-overshoot Signalsmith 4-stage lookahead true-peak brickwall limiter (no hard clipper).",
+                "rustEquivalent": "struct SafetyLimiter : LevelStage",
+                "x": 790, "y": 190,
+                "attributes": [
+                  "- _ceiling_db: float | _ceiling_smoother: ParameterSmoother",
+                  "- _release_ms: float | _lookahead_ms: float | _hold_ms: float",
+                  "- _true_peak: bool | _auto_release: bool",
+                  "- _rel_fast_db: float = 0.0 | _rel_slow_db: float = 0.0",
+                  "- _in_tp: TruePeakOversampler | _out_tp: TruePeakOversampler",
+                  "- _min_win: SlidingWindowMin | _box_smooth: CascadedBoxSmoother",
+                  "- _delay: CircularDelayLine"
+                ],
+                "methods": [
+                  "+ set_ceiling_db(value: object) -> ServiceResult[float]",
+                  "+ set_release_ms(value: object) -> ServiceResult[float]",
+                  "+ set_lookahead_ms(value: object) -> ServiceResult[float]",
+                  "+ set_hold_ms(value: object) -> ServiceResult[float]",
+                  "+ set_true_peak(flag: bool) -> bool",
+                  "+ set_auto_release(flag: bool) -> bool",
+                  "+ configure(sample_rate: int) -> bool",
+                  "+ process_inplace(buf: ndarray, n: int) -> bool",
+                  "+ get_latency_samples() -> int",
+                  "+ get_last_gain_reduction_db() -> float",
+                  "+ get_last_input_true_peak_dbtp() -> float",
+                  "+ get_last_output_true_peak_dbtp() -> float",
+                  "+ is_limiting() -> bool",
+                  "+ reset() -> bool"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "safety_lim", "to": "ilevel_stage", "type": "inherits", "label": "implements" },
+              { "from": "safety_lim", "to": "tp_os", "type": "composes", "label": "in + out TP" },
+              { "from": "safety_lim", "to": "sw_min", "type": "composes", "label": "O(1) min" },
+              { "from": "safety_lim", "to": "box_smooth", "type": "composes", "label": "3-box S-curve" },
+              { "from": "safety_lim", "to": "delay_line", "type": "composes", "label": "S + 6 alignment" },
+              { "from": "safety_lim", "to": "unit_conv", "type": "uses", "label": "dB <-> linear" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M12-MATH-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Equations</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Drift-Free Fixed-Point 3-Box Smoother &amp; BS.1770 Polyphase True-Peak</h1>
+          <p class="view-lead">Exact O(N) sliding box sums without float32 accumulation error, paired with EBU-normalized 4× oversampling.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">K = 3 Cascaded Box Split &amp; Fixed-Point Sum (`[CL-12]`)</div>
+              Span S = L_sm - 1 = round(lookahead_ms · f_s / 1000)<br />
+              s₁ = S // 3,  s₂ = (S - s₁) // 2,  s₃ = S - s₁ - s₂<br />
+              Lᵢ = sᵢ + 1   ⇒   ∑ᵢ (Lᵢ - 1) = S,   L_sm = 1 + S<br />
+              q[n] = int64(round(x[n] · 2³²))   ⇒   exact O(N) cumsum with zero drift!
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">True-Peak &amp; Zero-Overshoot Inequality (`[CL-10, CL-12]`)</div>
+              p_TP[n] = max_{p∈0..3} |(x * hₚ)[n]|   (hₚ normalized by ∑ hₚ)<br />
+              N_hold_eff = max(N_hold, 4) if truePeak else N_hold<br />
+              Δ_audio = S + 6 (truePeak)  or  S (sample peak)<br />
+              y[n] = x[n - Δ_audio] · 10^(g̃_dB[n]/20)  ⇒  |y_TP[n]| ≤ C_lin ∀ n
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SafetyLimiter.process_inplace(buf, n) &amp; CascadedBoxSmoother</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD CascadedBoxSmoother.process_block_into(src: ndarray, dst: ndarray, count: int) -&gt; int:
+    IF self._span_samples &lt;= 0:
+        COPY src[:count] INTO dst[:count]; RETURN count
+    work = round(src[:count] * FIXED_SCALE) AS int64
+    FOR stage_idx IN 0 .. self._stages - 1:
+        L = self._box_lens[stage_idx]
+        IF L &lt;= 1: CONTINUE
+        hist = self._histories_i64[stage_idx]        // length L - 1, carried across blocks
+        combined = CONCAT(hist, work[:count])        // pre-allocated buffer
+        prefix = CUMSUM(combined)                    // int64 prefix sums: zero error
+        work[:count] = (prefix[L-1 : L-1+count] - [0, prefix[0..count-2]]) // L
+        COPY combined[count : count+L-1] INTO hist
+    dst[:count] = (work[:count] / FIXED_SCALE) AS float64
+    RETURN count
+
+METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
+    IF self._true_peak:
+        in_peak = self._in_tp.detect_peaks_into(buf, self._peak_buf, n)
+    ELSE:
+        self._peak_buf[:n] = ABS(buf[:n]); in_peak = MAX(self._peak_buf[:n])
+    CALL DspUnitConverter.amp_to_db_into(self._peak_buf[:n], self._peak_db_buf[:n], eps, -120.0, +48.0)
+    CALL self._ceiling_smoother.fill_ramp(self._ceil_db_buf, n)  // linear smoothed ceiling -> dB
+    self._req_db_buf[:n] = MIN(0.0, self._ceil_db_buf[:n] - self._peak_db_buf[:n])
+    CALL self._min_win.process_block_into(self._req_db_buf, self._min_db_buf, n)
+    FOR i IN 0 .. n - 1:
+        m = self._min_db_buf[i]
+        rf = MIN(m, self._alpha_rel_fast * self._rel_fast_db)
+        self._rel_fast_db = rf
+        IF self._auto_release:
+            a_slow = self._alpha_charge IF rf &lt; self._rel_slow_db ELSE self._alpha_rel_slow
+            rs = MIN(m, a_slow * self._rel_slow_db + (1.0 - a_slow) * rf)
+            self._rel_slow_db = rs
+            r = MIN(rf, rs)
+        ELSE:
+            r = rf
+        self._rel_db_buf[i] = r
+    CALL self._box_smooth.process_block_into(self._rel_db_buf, self._gain_db_buf, n)
+    CALL DspUnitConverter.db_to_linear_into(self._gain_db_buf[:n], self._gain_lin_buf[:n])
+    CALL self._delay.write_and_read(buf[:n], self._delayed_buf[:n], self.get_latency_samples())
+    buf[:n] = self._delayed_buf[:n] * self._gain_lin_buf[:n]
+    RETURN True</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M12-MATH-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Constants &amp; Normative Coefficients</span>
+            <span class="status-pill review">docs/dsp_research/compressor_and_limiter.md</span>
+          </div>
+          <h1 class="view-title">M12 Shared Primitive Constants &amp; Filter Specifications</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Class / Module</th><th>Constant / Parameter</th><th>Value</th><th>Research Rationale</th></tr></thead>
+              <tbody>
+                <tr><td><code>TruePeakOversampler</code></td><td>48-tap 4-phase FIR + DC norm</td><td>12 taps/phase (`48 kHz` → `192 kHz`)</td><td>ITU-R BS.1770-4/5 Table 3 + EBU Tech 3341 (`&lt; 0.02 dB` ripple). Delay = `6` base smp (`5.875`).</td></tr>
+                <tr><td><code>CascadedBoxSmoother</code></td><td><code>FIXED_SCALE</code> / <code>DEFAULT_STAGES</code></td><td><code>1 &lt;&lt; 32</code> (`int64`) / <code>3</code></td><td>3-box $C^2$ S-curve gives `-18 dB/oct` sideband rolloff; `int64` guarantees zero drift (`[CL-12]`).</td></tr>
+                <tr><td><code>SlidingWindowMin</code></td><td>Dual-buffer index/value ring</td><td><code>i64</code> + <code>f64</code>, capacity ≥ `L_min + 1`</td><td>Worst-case $O(1)$ amortized min without Python `deque` heap allocations.</td></tr>
+                <tr><td><code>KWeightingLoudnessMeter</code></td><td>BS.1770 Stage 1 + Stage 2 + <code>400 ms</code></td><td><code>1.5 kHz +4 dB</code> shelf + <code>38 Hz</code> RLB</td><td>Exact `48 kHz` coefficients from BS.1770-4 §1 (bilinear-warped if $f_s \neq 48\text{ kHz}$); offset `-0.691 dB`.</td></tr>
+                <tr><td><code>SafetyLimiter</code></td><td>Phase-bracket hold floor &amp; PDR charge</td><td><code>N_hold_eff = max(N_hold, 4)</code> (TP); <code>τ_charge = max(35 ms, 0.8·τ_R)</code></td><td>Covers all 4 fractional phases during peaks; keeps transient recovery fast (`[CL-7, CL-12]`).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M12-MATH-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Why These Primitives Live in <code>dsp_math</code> &amp; <code>dsp_output_controls</code></h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3><code>SlidingWindowMin</code> vs. <code>SubWindowMinimum</code></h3>
+            <p style="margin:0;"><code>SubWindowMinimum</code> tracks Cohen-Berdugo approximate per-STFT-bin spectral minima across long sub-windows (`100` hops). Lookahead limiting requires an exact per-sample scalar sliding minimum over `[n - L_min + 1 .. n]`. Keeping both in <code>src/dsp_math/</code> avoids distorting either algorithm.</p>
+          </div>
+          <div class="airy-card accent-crimson">
+            <h3>Zero Hard Clipper Inside <code>SafetyLimiter</code></h3>
+            <p style="margin:0;">As proven in <code>[CL-9, CL-12]</code>, hard clipping creates ultrasonic aliasing and regenerates inter-sample peaks above the ceiling. The <code>min(g_env)</code> sliding window + unity-sum non-negative 3-box smoother + log-domain Jensen's inequality guarantees $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ smoothly with no hard clipper.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Why Fulfill <code>SafetyLimiter</code> in <code>dsp_output_controls</code></h3>
+            <p style="margin:0;">Stage S4 explicitly reserved <code>SafetyLimiter</code> inside <code>src/dsp_output_controls/</code>. Building it there satisfies <code>ILevelStage</code>, allows <code>PeakLimiterNode</code> to wrap it cleanly, and obeys the architecture test (<code>dsp_nodes</code> $\to$ <code>dsp_output_controls</code> $\to$ <code>dsp_math</code> $\to$ <code>dsp_core</code>).</p>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Fixed-Point `int64` `cumsum` Over `float32` Box Sum</h3>
+            <p style="margin:0;">Naive `sum += new - old` in floating point permanently accumulates rounding error over hours of streaming (`[CL-12]`). Integer fixed-point (`1 &lt;&lt; 32`) addition and subtraction in `int64` is bit-exact and maps 1:1 to Rust `i64` arithmetic.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M12-MATH-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill review">Planned Unit Tests</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong><code>SlidingWindowMin</code> Exactness:</strong> Matches brute-force `min(x[i-W+1:i+1])` bit-for-bit across random arrays, varying block sizes (`1`, `64`, `128`, `513`), and wrap-around boundaries.</li>
+            <li><strong><code>CascadedBoxSmoother</code> Zero Drift:</strong> Sum of impulse response equals `1.0` ($\pm 10^{-8}$), step response is monotonic $C^2$ S-curve reaching `1.0` after exactly $S$ samples, and 1,000,000-sample random run shows zero drift against fresh reset.</li>
+            <li><strong><code>TruePeakOversampler</code> `f_s/4` ISP Catch:</strong> `12 kHz` sine @ `48 kHz` sampled at $45^\circ$ (`0.7071` discrete peak = `-3.01 dBFS`) reports `~0.0 dBTP` (`0.98–1.02` linear), vs. `-2.0 dB` underestimation by naive sample peak.</li>
+            <li><strong><code>KWeightingLoudnessMeter</code> Calibration:</strong> `1 kHz` full-scale (`0 dBFS`) sine reports `-0.691 + 10·log₁₀(0.5) ≈ -3.70 LUFS` ($\pm 0.2\text{ LU}$), matching K-weighting's `0 dB` response at `1 kHz`.</li>
+            <li><strong><code>SafetyLimiter</code> Brickwall Proof:</strong> `12 kHz` $+12\text{ dBFS}$ burst &amp; `+6 dBFS` inter-sample bursts never exceed `ceiling_lin + 1e-4` when measured by an independent post-output 4× BS.1770 probe; block-split invariance (`64` vs `512`) holds identically.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: 12-001 — COMPRESSOR & UNIFORM VOCAL LEVELER NODE         -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m12-compressor" data-code="12-001" data-label="Compressor &amp; Leveler" data-icon="gauge" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M12-COMP-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 12 · Task 12-001 · Layer 3</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Dynamic Range Compressor &amp; Uniform Vocal Leveler (<code>src/dsp_nodes/compressor/</code>)</h1>
+          <p class="view-lead">
+            Research-grounded Log-Domain Feed-Forward vocal compressor (`[CL-1..CL-7, CL-13..CL-16]`): `100 Hz` 2nd-order Butterworth `SC-HPF`, `10 ms` causal `lfilter` RMS + `28 ms` slow-RMS noise-safe Upward Compression, $C^1$ quadratic soft knee, dual-stage PDR, and BS.1770 Momentary LUFS metering.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Package (S3/S4)</div><div class="kpi-val" style="font-size:17px;">compressor/</div><div class="kpi-sub">1 class/file + guarded CLI</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Sidechain &amp; RMS</div><div class="kpi-val" style="color:var(--cyan);">100 Hz HPF</div><div class="kpi-sub">10 ms down · 28 ms up RMS</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Gain Stage Anchor</div><div class="kpi-val" style="color:var(--emerald);">-18 dBFS</div><div class="kpi-sub">Balanced `-16 LUFS` · 6 presets</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-amber">
+              <h3>Fixes All 4 Pre-Research Compressor Flaws</h3>
+              <ul class="airy-list">
+                <li><strong>No Zero-Crossing Distortion:</strong> Upward whisper boost uses an independent **`28 ms` SC-HPF RMS** detector with inverted ballistics (`80 ms` boost-in, `10 ms` boost-out) instead of instantaneous `|x[n]|`.</li>
+                <li><strong>Decoupled Basic Macros (`CompressorMacroMapper`):</strong> `yellTame` drives downward threshold/ratio/attack; `whisperBoost` drives upward compression below `-24 dBFS`; `targetVol` offsets `-18 dBFS` nominal auto-makeup — eliminating the `-15.5 dBFS` whisper inversion bug.</li>
+                <li><strong>Pure Advanced Mode:</strong> `upward_max_db = 0.0` in `ADVANCED` mode so users hear only the textbook soft-knee downward curve shown on the sliders.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Broadcast Topology &amp; PDR Ballistics</h3>
+              <ul class="airy-list">
+                <li><strong>Smooth Decoupled Peak Detector (`[CL-1]`):</strong> Combines fast release $\tau_R$ with an optional slow parallel-RC branch ($\tau_{\text{charge}} = \max(35\text{ ms}, 0.5\tau_R)$, $\tau_{R,\text{slow}} = 4.5\tau_R$) before attack smoothing $\tau_A$.</li>
+                <li><strong>Raised-Cosine Silence Taper:</strong> Boost fades $C^1$-smoothly to `0.0 dB` between `-50` and `-60 dBFS` so room pauses never pump noise floor.</li>
+                <li><strong>0.0 ms Default Lookahead:</strong> Configurable `0–5 ms` when used standalone; defaults to `0.0 ms` when paired with `PeakLimiterNode`.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M12-COMP-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/compressor/</span>
+            <span class="status-pill review">Plan Review · One Class Per File</span>
+          </div>
+          <h1 class="view-title"><code>CompressorNode</code> Modular Package Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "comp_modes",
+                "name": "CompressorDetectMode & PresetId",
+                "stereotype": "enum",
+                "module": "src/dsp_nodes/compressor/modes.py",
+                "srp": "Detector mode (RMS/Peak) and 6 calibrated preset enum IDs (allow-listed bundle).",
+                "rustEquivalent": "enum CompressorDetectMode + enum CompressorPresetId",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "CompressorDetectMode: RMS='RMS', PEAK='Peak'",
+                  "CompressorPresetId: BALANCED, UNIFORM, WHISPERS, YELLS, BROADCAST, GENTLE"
+                ],
+                "methods": [
+                  "+ try_from_str(raw: object) -> CompressorDetectMode | None"
+                ]
+              },
+              {
+                "id": "comp_keys",
+                "name": "CompressorParamKeys & TelemetryKeys",
+                "stereotype": "constants",
+                "module": "src/dsp_nodes/compressor/keys.py",
+                "srp": "Single source of JSON parameter keys and telemetry keys (allow-listed bundle).",
+                "rustEquivalent": "mod comp_keys",
+                "x": 20, "y": 210,
+                "attributes": [
+                  "14 ParamKeys (thresh..autoRelease)",
+                  "14 TelemetryKeys (input_dbfs..momentary_lufs)"
+                ]
+              },
+              {
+                "id": "comp_consts",
+                "name": "CompressorConstants & PresetCatalog",
+                "stereotype": "constants",
+                "module": "src/dsp_nodes/compressor/constants.py + presets.py",
+                "srp": "Bounds & calibrated defaults (no DspConstants duplicates) + 6 §7.3 presets in PresetCatalog.",
+                "rustEquivalent": "mod comp_constants",
+                "x": 20, "y": 390,
+                "attributes": [
+                  "DEFAULT_THRESH=-20.0 | RATIO=3.5 | KNEE=6.0 | ATT=12.0 | REL=100.0 | MK=+2.5",
+                  "SC_HPF=100 Hz | RMS=10 ms | UP_RMS=28 ms | UP_CUT/FLOOR=-60/-50 dBFS"
+                ]
+              },
+              {
+                "id": "macro_map",
+                "name": "CompressorMacroMapper & Profile",
+                "stereotype": "dto",
+                "module": "src/dsp_nodes/compressor/macro_mapper.py + effective_profile.py",
+                "srp": "Maps decoupled Basic macros (wb/yt/tv) or pure Advanced params into EffectiveCompressorProfile.",
+                "rustEquivalent": "struct EffectiveCompressorProfile",
+                "x": 380, "y": 20,
+                "attributes": [
+                  "EffectiveCompressorProfile: thresh_db, ratio, knee_db, attack_ms, release_ms, makeup_db, upward_max_db, upward_ratio, upward_thresh_db"
+                ],
+                "methods": [
+                  "+ resolve_basic(...) -> EffectiveCompressorProfile",
+                  "+ resolve_advanced(...) -> EffectiveCompressorProfile"
+                ]
+              },
+              {
+                "id": "sc_hpf",
+                "name": "CompressorSidechainFilter",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/compressor/sidechain_hpf.py",
+                "srp": "2nd-order Butterworth SC-HPF (BiquadDesigner + BiquadSosCascade) blocking sub-100 Hz rumble on detector only.",
+                "rustEquivalent": "struct CompressorSidechainFilter",
+                "x": 380, "y": 230,
+                "attributes": ["- _cascade: BiquadSosCascade | _hpf_hz: float = 100.0"],
+                "methods": [
+                  "+ configure(sample_rate: int, hpf_hz: float) -> bool",
+                  "+ process_into(src: ndarray, dst: ndarray, count: int) -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "comp_det",
+                "name": "CompressorLevelDetector",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/compressor/level_detector.py",
+                "srp": "C-speed lfilter 10 ms RMS / Peak downward detector + independent 28 ms slow-RMS upward detector.",
+                "rustEquivalent": "struct CompressorLevelDetector",
+                "x": 380, "y": 410,
+                "attributes": ["- _b_down / _a_down / _zi_down | - _b_up / _a_up / _zi_up"],
+                "methods": [
+                  "+ configure(sample_rate: int, mode: CompressorDetectMode, rms_window_ms: float) -> bool",
+                  "+ detect_downward_db_into(sc: ndarray, out_db: ndarray, count: int) -> int",
+                  "+ detect_upward_rms_db_into(sc: ndarray, out_db: ndarray, count: int) -> int",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "gain_comp",
+                "name": "SoftKneeGainComputer",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/compressor/gain_computer.py",
+                "srp": "Vectorized C1 quadratic soft-knee downward GR, 3-zone raised-cosine upward lift, & 2D UI curve sampler.",
+                "rustEquivalent": "struct SoftKneeGainComputer",
+                "x": 760, "y": 20,
+                "methods": [
+                  "+ compute_downward_gr_into(x_db: ndarray, out_gr: ndarray, n: int, thresh: float, ratio: float, knee: float) -> int",
+                  "+ compute_upward_boost_into(rms_db: ndarray, out_up: ndarray, n: int, max_boost: float, ratio_up: float, thresh_up: float) -> int",
+                  "+ compute_nominal_gr_db(thresh: float, ratio: float, knee: float, ref_db: float = -18.0) -> float",
+                  "+ sample_transfer_curve(profile: EffectiveCompressorProfile) -> list[list[float]]"
+                ]
+              },
+              {
+                "id": "ballistics",
+                "name": "CompressorBallisticsSmoother",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/compressor/ballistics_smoother.py",
+                "srp": "Smooth Decoupled Peak Detector + optional dual-stage PDR for GR; slow-in/fast-out guard for upward boost.",
+                "rustEquivalent": "struct CompressorBallisticsSmoother",
+                "x": 760, "y": 230,
+                "attributes": ["- _y1_fast: float | _y1_slow: float | _y_l: float | _up_smooth: float"],
+                "methods": [
+                  "+ configure(sample_rate: int, attack_ms: float, release_ms: float, auto_release: bool) -> bool",
+                  "+ smooth_into(gr_target: ndarray, up_target: ndarray, out_gr: ndarray, out_up: ndarray, n: int) -> bool",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "comp_node",
+                "name": "CompressorNode",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/compressor/node.py",
+                "srp": "Orchestrates feed-forward vocal compression, SC-HPF, lookahead delay, smoothed makeup, & K-weighted LUFS telemetry.",
+                "rustEquivalent": "struct CompressorNode : AudioNode",
+                "x": 760, "y": 430,
+                "attributes": [
+                  "- _sc_filter: CompressorSidechainFilter | _detector: CompressorLevelDetector",
+                  "- _ballistics: CompressorBallisticsSmoother | _delay: CircularDelayLine",
+                  "- _mk_smoother: ParameterSmoother | _lufs: KWeightingLoudnessMeter"
+                ],
+                "methods": [
+                  "+ set_parameter(name: str, val: object) -> ServiceResult[bool]",
+                  "+ get_transfer_curve() -> list[list[float]]",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "comp_node", "to": "sc_hpf", "type": "composes", "label": "owns" },
+              { "from": "comp_node", "to": "comp_det", "type": "composes", "label": "owns" },
+              { "from": "comp_node", "to": "gain_comp", "type": "uses", "label": "computes" },
+              { "from": "comp_node", "to": "ballistics", "type": "composes", "label": "owns" },
+              { "from": "comp_node", "to": "macro_map", "type": "uses", "label": "resolves profile" },
+              { "from": "comp_node", "to": "comp_keys", "type": "uses", "label": "keys" },
+              { "from": "comp_node", "to": "comp_consts", "type": "uses", "label": "bounds & presets" },
+              { "from": "comp_node", "to": "comp_modes", "type": "uses", "label": "detectMode" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M12-COMP-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Equations</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Log-Domain Feed-Forward Curve, Dual-Stage PDR &amp; Noise-Safe Upward Lift</h1>
+          <p class="view-lead">Every downward equation derives from Giannoulis et al. `[CL-1]` and upward whisper lift prevents zero-crossing &amp; room-hiss artifacts.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">Decoupled Basic Macros &amp; Soft-Knee (`§3.4, §7.2`)</div>
+              T_down = -16.0 - 0.06·yt,   R_down = 2.0 + 2(yt/100) + 4(yt/100)²<br />
+              τ_A = 22.0 - 18.0·(yt/100) ms,   T_up = -24.0 dBFS,   G_up,max = wb<br />
+              R_up = 1.0 + 0.20·wb,   G_mk = clamp(0.75·GR(-18.0) + 1.5 + tv, 0, 18)<br />
+              x_L[n] = max(0, x_G[n] - y_G(x_G[n]))   (0 in W=0 &amp; R=1 guards)
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Three-Zone Upward Compression &amp; PDR (`§3.5, §3.6`)</div>
+              G_raw = min(G_up,max, (1 - 1/R_up)·max(0, T_up - L_rms,up))<br />
+              w = 0.5·(1 - cos(π·(L - T_cut)/(T_floor - T_cut))) in (-60, -50 dBFS)<br />
+              Upward ballistics: τ_in = 80 ms (grow),  τ_out = 10 ms (shed on yell)<br />
+              Downward PDR: y₁_comb = max(y₁_fast, y₁_slow) → α_A attack smooth
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">CompressorNode._process_core(audio_buffer)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD _process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = audio_buffer.shape[0]
+    IF n == 0: RETURN audio_buffer
+    CALL self._ensure_scratch(n)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._sanitized_buf)
+    profile = self._resolve_active_profile()
+
+    // 1. Main audio delayed for optional lookahead (0.0 ms default when paired with Limiter)
+    CALL self._delay.write_and_read(self._sanitized_buf, self._delayed_buf, self.get_latency_samples())
+
+    // 2. Sidechain 100 Hz Butterworth HPF + Downward (10 ms RMS or Peak) &amp; Upward (28 ms RMS)
+    CALL self._sc_filter.process_into(self._sanitized_buf, self._sc_buf, n)
+    CALL self._detector.detect_downward_db_into(self._sc_buf, self._down_db_buf, n)
+    CALL SoftKneeGainComputer.compute_downward_gr_into(
+        self._down_db_buf, self._gr_target_buf, n, profile.thresh_db, profile.ratio, profile.knee_db
+    )
+
+    IF profile.upward_max_db &gt; 0.0:
+        CALL self._detector.detect_upward_rms_db_into(self._sc_buf, self._up_db_buf, n)
+        CALL SoftKneeGainComputer.compute_upward_boost_into(
+            self._up_db_buf, self._up_target_buf, n,
+            profile.upward_max_db, profile.upward_ratio, profile.upward_thresh_db
+        )
+    ELSE:
+        self._up_target_buf[:n].fill(0.0)
+
+    // 3. Log-domain Smooth Decoupled + Dual-Stage PDR + Inverted Upward Safety Ballistics
+    CALL self._ballistics.smooth_into(
+        self._gr_target_buf, self._up_target_buf, self._gr_smooth_buf, self._up_smooth_buf, n
+    )
+    CALL self._mk_smoother.fill_ramp(self._mk_buf, n)
+
+    // 4. Composite log gain -> linear -> apply to delayed audio &amp; K-weighted LUFS telemetry
+    self._total_gain_db[:n] = -self._gr_smooth_buf[:n] + self._up_smooth_buf[:n] + self._mk_buf[:n]
+    CALL DspUnitConverter.db_to_linear_into(self._total_gain_db[:n], self._gain_lin_buf[:n])
+    self._out_buf[:n] = self._delayed_buf[:n] * self._gain_lin_buf[:n]
+    lufs = self._lufs.process_block(self._out_buf, n)
+    CALL self._publish_telemetry(n, profile, lufs)
+    RETURN self._out_buf[:n]</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M12-COMP-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Calibrated Parameters &amp; 6 Presets</span><span class="status-pill review">docs/dsp_research/compressor_and_limiter.md §7.3</span></div><h1 class="view-title"><code>CompressorNode</code> Schema, Defaults &amp; Telemetry</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Preset ID</th><th>T_down</th><th>Ratio</th><th>Knee / Att / Rel</th><th>Makeup</th><th>Upward (`wb`/`R_up`/`T_up`)</th><th>Basic (`wb`/`yt`/`tv`)</th></tr></thead>
+              <tbody>
+                <tr><td><code>balanced</code> *(Default)*</td><td><code>-20.0 dB</code></td><td><code>3.5:1</code></td><td><code>6 dB / 12 ms / 100 ms</code></td><td><code>+2.5 dB</code></td><td><code>+4.5 dB / 2.0:1 / -24</code></td><td><code>4.5 / 45% / 0.0</code></td></tr>
+                <tr><td><code>uniform</code></td><td><code>-24.0 dB</code></td><td><code>4.5:1</code></td><td><code>8 dB / 8 ms / 90 ms</code></td><td><code>+4.0 dB</code></td><td><code>+7.0 dB / 2.5:1 / -26</code></td><td><code>7.0 / 70% / 0.0</code></td></tr>
+                <tr><td><code>whispers</code></td><td><code>-26.0 dB</code></td><td><code>3.5:1</code></td><td><code>10 dB / 12 ms / 110 ms</code></td><td><code>+4.5 dB</code></td><td><code>+9.0 dB / 2.8:1 / -28</code></td><td><code>9.0 / 35% / 0.0</code></td></tr>
+                <tr><td><code>yells</code></td><td><code>-16.0 dB</code></td><td><code>7.0:1</code></td><td><code>4 dB / 4 ms / 65 ms</code></td><td><code>+1.5 dB</code></td><td><code>+1.5 dB / 1.3:1 / -24</code></td><td><code>1.5 / 90% / 0.0</code></td></tr>
+                <tr><td><code>broadcast</code></td><td><code>-21.0 dB</code></td><td><code>4.0:1</code></td><td><code>8 dB / 10 ms / 110 ms</code></td><td><code>+3.5 dB</code></td><td><code>+4.0 dB / 2.0:1 / -25</code></td><td><code>4.0 / 60% / 0.0</code></td></tr>
+                <tr><td><code>gentle</code></td><td><code>-15.0 dB</code></td><td><code>2.2:1</code></td><td><code>6 dB / 18 ms / 130 ms</code></td><td><code>+1.0 dB</code></td><td><code>0.0 dB (Off)</code></td><td><code>0.0 / 15% / 0.0</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout info">
+            <strong>New Research Keys (`CompressorParamKeys`):</strong> <code>detectMode</code> (<code>"RMS"</code> | <code>"Peak"</code>), <code>rmsWindowMs</code> (<code>2..30 ms</code>, default <code>10.0</code>), <code>sidechainHpfHz</code> (<code>0..250 Hz</code>, default <code>100.0</code>), <code>autoRelease</code> (<code>bool</code>, default <code>True</code>). Telemetry includes <code>momentary_lufs</code>, <code>gain_reduction_db</code> ($\le 0$), <code>whisper_boost_db</code> ($\ge 0$), <code>is_compressing</code>, and <code>is_boosting_whispers</code>.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M12-COMP-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">SOLID &amp; Acoustic Decisions</span></div><h1 class="view-title">Key Engineering Choices in <code>CompressorNode</code></h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-amber">
+            <h3>Separate `10 ms` Downward RMS vs. `28 ms` Upward RMS</h3>
+            <p style="margin:0;">Downward voice leveling needs fast `10 ms` syllabic tracking; upward lift needs `28 ms` (`UPWARD_RMS_WINDOW_MS`) so normal-speech waveforms never surge upward at `170–500+ Hz` zero-crossings (`[CL-1, CL-6]`).</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Dual-Stage PDR Uses Slow Charge $\tau_{\text{charge}}$</h3>
+            <p style="margin:0;">A naive $\max(y_{1,\text{fast}}, y_{1,\text{slow}})$ running off the same input peak charges immediately even on a single `3 ms` plosive. Charging $y_{1,\text{slow}}$ via $\tau_{\text{charge}} = \max(35\text{ ms}, 0.5\tau_R)$ reproduces the physical SSL G-Bus / LA-2A parallel capacitor behavior cleanly.</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3>`targetVol` Anchored to `-18 dBFS` Normal Speech</h3>
+            <p style="margin:0;">Pre-research formulas stacked static makeup on top of whisper lift. Now `CompressorMacroMapper` computes exact `-18 dBFS` soft-knee attenuation `GR(-18)` dynamically and compensates `0.75 · GR(-18) + 1.5 + targetVol`, keeping conversational speech steady near `-16.5 dBFS` (`~-16 LUFS`).</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Audition Shadow Sync Preserves Ballistic Memory</h3>
+            <p style="margin:0;"><code>create_audition_clone()</code> uses <code>AudioNode._clone_by_construction()</code> + <code>sync_from()</code> so parameter drags update coefficients smoothly without resetting ongoing gain-reduction or K-weighting state.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M12-COMP-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill review">Planned Verification</span></div><h1 class="view-title">Task 12-001 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>C¹ Soft-Knee &amp; Boundary Guards:</strong> Verifies exact curve below `T - W/2`, inside `T ± W/2` (continuous slope), above `T + W/2`, `knee=0` hard knee, and `ratio=1.0` unity bypass.</li>
+            <li><strong>Monotonicity Across `-60` to `+6 dBFS` (§7.6):</strong> Verifies for all `6` presets (`balanced`, `uniform`, `whispers`, etc.) that `-36 dBFS` whispers stay `7–12 dB` quieter than `-18 dBFS` normal speech (fixes the `4 dB` inversion bug) and `-60 dBFS` silence stays quiet.</li>
+            <li><strong>Zero-Crossing THD Suppression:</strong> Steady `-18 dBFS` `150 Hz` tone under `uniform` preset exhibits minimal harmonic distortion compared to instantaneous `|x|` upward expansion.</li>
+            <li><strong>Sidechain HPF Rejection:</strong> `40 Hz` `-6 dBFS` desk rumble produces near-zero downward GR while `1 kHz` `-6 dBFS` vocal tone compresses normally.</li>
+            <li><strong>Dual-Stage PDR &amp; Lookahead Latency:</strong> `3 ms` isolated click recovers briskly whereas sustained `500 ms` burst holds smoother slow decay; lookahead delay equals `round(ms * sr / 1000)`; zero `NaN`/`Inf` on silence and `+24 dBFS` clipping.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 3: 12-002 — LOOKAHEAD TRUE-PEAK BRICKWALL LIMITER NODE      -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m12-limiter" data-code="12-002" data-label="True-Peak Limiter" data-icon="shield" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M12-LIM-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 12 · Task 12-002 · Layer 4</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Lookahead Brickwall True-Peak Limiter (<code>src/dsp_nodes/limiter/</code>)</h1>
+          <p class="view-lead">
+            Thin S3/S4 node wrapper composing <code>SafetyLimiter</code> and <code>HeadroomMeter</code> from <code>src/dsp_output_controls/</code> — enforcing EBU R128 / Audible ACX true-peak compliance (`-1.0` to `-3.0 dBTP`) with zero hard-clipping artifacts.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Package (S3/S4)</div><div class="kpi-val" style="font-size:17px;">limiter/</div><div class="kpi-sub">Wraps SafetyLimiter</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Default Ceiling</div><div class="kpi-val" style="color:var(--crimson);">-1.0 dBTP</div><div class="kpi-sub">5 presets (`-3.0..-0.3 dBTP`)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Latency @ 48 kHz</div><div class="kpi-val" style="color:var(--emerald);">1.625 ms</div><div class="kpi-sub">72 + 6 = 78 smp (4× TP On)</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-crimson">
+              <h3>Thin Node Wrapper Over <code>SafetyLimiter</code></h3>
+              <ul class="airy-list">
+                <li><strong>Zero Duplicated Math:</strong> <code>PeakLimiterNode</code> validates node parameters (`ceiling`, `release`, `lookahead`, `holdMs`, `reactionMode`, `truePeak`, `autoRelease`), delegates DSP strictly to <code>SafetyLimiter</code>, and queries <code>HeadroomMeter</code>.</li>
+                <li><strong>Batch-Safe Presets:</strong> Like `NoiseGateNode`, `apply_parameter_batch()` preserves explicit preset values (`release`, `lookahead`, `holdMs`) when sent alongside `reactionMode`.</li>
+                <li><strong>Compliant Ceilings Only:</strong> Replaces old non-compliant `-0.5` / `0.0 dBFS` preset defaults with `-1.0 dBTP` (`gamer_scream`, `broadcast_master`), `-1.5 dBTP` (`opus_discord_safe`), `-3.0 dBTP` (`headphone_safe` ACX), and `-0.3 dBTP` (`loud_max`).</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Basic &amp; Advanced Modes</h3>
+              <ul class="airy-list">
+                <li><strong>Basic Mode:</strong> Maximum Scream Ceiling (`-6.0..0.0 dBTP`, chips `-3.0 / -1.5 / -1.0 / -0.3`) + Reaction Speed (`fast` = `35 ms / 1.5 ms / 0.5 ms` vs. `smooth` = `75 ms / 3.0 ms / 1.0 ms`), always running 4× BS.1770 True-Peak &amp; Auto-Release.</li>
+                <li><strong>Advanced Mode:</strong> Independent `ceiling` (`-12..0 dBTP`), `release` (`10..500 ms`), `lookahead` (`0.5..5.0 ms`), `holdMs` (`0.0..5.0 ms`), `truePeak`, and `autoRelease`.</li>
+                <li><strong>CLI Support:</strong> Directly runnable offline via `py src/dsp_nodes/limiter/__init__.py -i in.wav -o out.wav -p settings.json`.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M12-LIM-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/dsp_nodes/limiter/</span>
+            <span class="status-pill review">Plan Review · One Class Per File</span>
+          </div>
+          <h1 class="view-title"><code>PeakLimiterNode</code> Package &amp; Dependency Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "lim_modes",
+                "name": "LimiterReactionMode & PresetId",
+                "stereotype": "enum",
+                "module": "src/dsp_nodes/limiter/modes.py",
+                "srp": "Reaction mode enum (fast/smooth) and 5 preset identifiers (allow-listed bundle).",
+                "rustEquivalent": "enum LimiterReactionMode + enum LimiterPresetId",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "LimiterReactionMode: FAST='fast', SMOOTH='smooth'",
+                  "LimiterPresetId: GAMER_SCREAM, OPUS_DISCORD_SAFE, HEADPHONE_SAFE, BROADCAST_MASTER, LOUD_MAX"
+                ],
+                "methods": [
+                  "+ try_from_str(raw: object) -> LimiterReactionMode | None"
+                ]
+              },
+              {
+                "id": "lim_keys",
+                "name": "LimiterParamKeys & TelemetryKeys",
+                "stereotype": "constants",
+                "module": "src/dsp_nodes/limiter/keys.py",
+                "srp": "Single naming source for limiter JSON parameters and custom_metrics keys.",
+                "rustEquivalent": "mod limiter_keys",
+                "x": 20, "y": 230,
+                "attributes": [
+                  "7 ParamKeys (ceiling..autoRelease)",
+                  "10 TelemetryKeys (gain_reduction_db..auto_release)"
+                ]
+              },
+              {
+                "id": "lim_consts",
+                "name": "LimiterConstants & PresetCatalog",
+                "stereotype": "constants",
+                "module": "src/dsp_nodes/limiter/constants.py + presets.py",
+                "srp": "Bounds, FAST/SMOOTH macros, & 5 calibrated §7.4 presets (no DspConstants redefs).",
+                "rustEquivalent": "mod limiter_constants",
+                "x": 20, "y": 420,
+                "attributes": [
+                  "CEILING: -12..0 dBTP (def -1.0) | REL: 10..500 ms (def 35.0)",
+                  "LA: 0.5..5.0 ms (def 1.5) | HOLD: 0..5.0 ms (def 0.5)"
+                ]
+              },
+              {
+                "id": "safety_lim_ref",
+                "name": "SafetyLimiter & HeadroomMeter",
+                "stereotype": "service",
+                "module": "src/dsp_output_controls/",
+                "srp": "Reusable Signalsmith 4-stage zero-overshoot true-peak engine + headroom calculator.",
+                "rustEquivalent": "struct SafetyLimiter + struct HeadroomMeter",
+                "x": 420, "y": 20,
+                "methods": [
+                  "+ process_inplace(buf: ndarray, n: int) -> bool",
+                  "+ get_last_gain_reduction_db() -> float",
+                  "+ get_last_output_true_peak_dbtp() -> float",
+                  "+ headroom_db(buf: ndarray, n: int) -> float"
+                ]
+              },
+              {
+                "id": "audio_node",
+                "name": "AudioNode (abstract)",
+                "stereotype": "abstract",
+                "module": "src/dsp_core/audio_node.py",
+                "srp": "Template lifecycle contract with timing, bypass, batch updates, & audition cloning.",
+                "rustEquivalent": "trait AudioNode: Send",
+                "x": 420, "y": 270
+              },
+              {
+                "id": "lim_node",
+                "name": "PeakLimiterNode",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/limiter/node.py",
+                "srp": "Node adapter configuring SafetyLimiter, copying audio cleanly into _out_buf, and publishing scream-guard telemetry.",
+                "rustEquivalent": "struct PeakLimiterNode : AudioNode",
+                "x": 790, "y": 140,
+                "attributes": [
+                  "- _safety_limiter: SafetyLimiter",
+                  "- _reaction_mode: LimiterReactionMode = FAST",
+                  "- _sanitized_buf: ndarray[f32] | _out_buf: ndarray[f32]",
+                  "- _batch_preserves_timing: bool = False"
+                ],
+                "methods": [
+                  "+ apply_parameter_batch(params: dict, enabled: bool | None, mode: NodeConfigMode | None) -> ServiceResult[bool]",
+                  "+ set_parameter(name: str, value: object) -> ServiceResult[bool]",
+                  "+ clear_parameters() -> bool",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _process_core(audio_buffer: ndarray) -> ndarray"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "lim_node", "to": "audio_node", "type": "inherits", "label": "extends" },
+              { "from": "lim_node", "to": "safety_lim_ref", "type": "composes", "label": "delegates DSP" },
+              { "from": "lim_node", "to": "lim_modes", "type": "uses", "label": "reactionMode" },
+              { "from": "lim_node", "to": "lim_keys", "type": "uses", "label": "keys" },
+              { "from": "lim_node", "to": "lim_consts", "type": "uses", "label": "bounds & presets" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M12-LIM-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Node Execution &amp; Macro Mapping</span></div><h1 class="view-title"><code>PeakLimiterNode</code> Execution &amp; Mode Behavior</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">PeakLimiterNode._process_core(audio_buffer)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD _process_core(audio_buffer: ndarray) -&gt; ndarray:
+    n = audio_buffer.shape[0]
+    IF n == 0: RETURN audio_buffer
+    CALL self._ensure_scratch(n)
+    CALL DspUnitConverter.sanitize_into(audio_buffer, self._out_buf)
+    CALL self._safety_limiter.process_inplace(self._out_buf, n)
+
+    headroom = HeadroomMeter.headroom_db(self._out_buf, n)
+    CALL self._telemetry.set_custom_metric(GAIN_REDUCTION_DB, self._safety_limiter.get_last_gain_reduction_db())
+    CALL self._telemetry.set_custom_metric(IS_LIMITING, self._safety_limiter.is_limiting())
+    CALL self._telemetry.set_custom_metric(CEILING_DBFS, self._safety_limiter.get_ceiling_db())
+    CALL self._telemetry.set_custom_metric(INPUT_TRUE_PEAK_DBTP, self._safety_limiter.get_last_input_true_peak_dbtp())
+    CALL self._telemetry.set_custom_metric(OUTPUT_TRUE_PEAK_DBTP, self._safety_limiter.get_last_output_true_peak_dbtp())
+    CALL self._telemetry.set_custom_metric(HEADROOM_DB, headroom)
+    CALL self._telemetry.set_custom_metric(LATENCY_SAMPLES, self._safety_limiter.get_latency_samples())
+    RETURN self._out_buf[:n]</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M12-LIM-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Calibrated Limiter Presets (§7.4)</span></div><h1 class="view-title"><code>PeakLimiterNode</code> Parameter &amp; Preset Table</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Preset ID</th><th>Ceiling</th><th>Lookahead</th><th>Hold</th><th>Release</th><th>Mode</th><th>True-Peak &amp; Latency @ 48k</th></tr></thead>
+              <tbody>
+                <tr><td><code>gamer_scream</code> *(Default)*</td><td><code>-1.0 dBTP</code></td><td><code>1.5 ms</code></td><td><code>0.5 ms</code></td><td><code>35 ms</code></td><td><code>fast</code></td><td>On (`78 smp = 1.625 ms`)</td></tr>
+                <tr><td><code>opus_discord_safe</code></td><td><code>-1.5 dBTP</code></td><td><code>1.5 ms</code></td><td><code>0.75 ms</code></td><td><code>40 ms</code></td><td><code>fast</code></td><td>On (`78 smp = 1.625 ms`)</td></tr>
+                <tr><td><code>headphone_safe</code> *(ACX)*</td><td><code>-3.0 dBTP</code></td><td><code>2.0 ms</code></td><td><code>1.0 ms</code></td><td><code>50 ms</code></td><td><code>fast</code></td><td>On (`102 smp = 2.125 ms`)</td></tr>
+                <tr><td><code>broadcast_master</code></td><td><code>-1.0 dBTP</code></td><td><code>3.0 ms</code></td><td><code>1.0 ms</code></td><td><code>75 ms</code></td><td><code>smooth</code></td><td>On (`150 smp = 3.125 ms`)</td></tr>
+                <tr><td><code>loud_max</code></td><td><code>-0.3 dBTP</code></td><td><code>1.0 ms</code></td><td><code>0.5 ms</code></td><td><code>40 ms</code></td><td><code>fast</code></td><td>On (`54 smp = 1.125 ms`)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M12-LIM-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Design Decisions</span></div><h1 class="view-title">Why <code>PeakLimiterNode</code> Composes <code>SafetyLimiter</code></h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-crimson">
+            <h3>Separation Between Policy and Engine</h3>
+            <p style="margin:0;"><code>SafetyLimiter</code> holds zero UI preset names or `NodeConfigMode` knowledge; it is pure brickwall DSP. <code>PeakLimiterNode</code> owns Basic `reactionMode` mapping, presets, `AudioNode` lifecycle, and telemetry keys.</p>
+          </div>
+          <div class="airy-card accent-emerald">
+            <h3>Batch Preservation of Explicit Preset Timing</h3>
+            <p style="margin:0;">In `gamer_scream` vs `loud_max` (`reactionMode="fast"` with `1.0 ms` vs `1.5 ms` lookahead), setting `reactionMode` alone triggers `fast`/`smooth` defaults unless explicit timing keys accompany it inside `apply_parameter_batch()`.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M12-LIM-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill review">Planned Verification</span></div><h1 class="view-title">Task 12-002 Verification Matrix</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>Zero Overshoot (`+12 dBFS` &amp; `f_s/4` ISP):</strong> All 5 presets hold `output_true_peak_dbtp &lt;= ceiling + 0.05 dB` with zero hard clipping and zero `NaN`/`Inf`.</li>
+            <li><strong>Transparent Passband:</strong> `-12 dBFS` speech passes with `0.0 dB` gain reduction (`is_limiting == False`) after `get_latency_samples()` delay.</li>
+            <li><strong>Preset Batch Parity:</strong> Applying `loud_max` keeps `lookahead == 1.0 ms` and `release == 40 ms` rather than being overwritten by `fast` macro defaults.</li>
+            <li><strong>AudioBuffer Immutability:</strong> Input ndarray passed to `process()` is never mutated in place.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 4: 12-002B — CATALOG, SCHEMA V4, MOCKUP UI & TESTS         -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m12-integration-ui" data-code="12-002B" data-label="Catalog, V4 &amp; UI" data-icon="api" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M12-INT-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 12 · Task 12-002B · Layer 5 Host Integration</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Node Catalog Unlock, Schema V4 Migration, Calibrated Mockup UI &amp; Golden Tests</h1>
+          <p class="view-lead">
+            Wires <code>CompressorNode</code> and <code>PeakLimiterNode</code> into the workstation host without breaking existing V3 custom graphs, and synchronizes <code>design/mockup/</code> presets, Basic macro formulas, and live LUFS/True-Peak telemetry.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Catalog &amp; Schema V4 (`src/config/schema.py`)</h3>
+              <ul class="airy-list">
+                <li><strong><code>DefaultNodeCatalog</code>:</strong> Flips `NodeIds.COMP` (`CompressorNode`, `CompressorParamKeys`) and `NodeIds.LIMITER` (`PeakLimiterNode`, `LimiterParamKeys`) to `IMPLEMENTED`.</li>
+                <li><strong>Schema V3 $\to$ V4 Migration:</strong> Upgrades untouched `V3_TEST_ENV_NODES` (`input → aec → gate → output`) to `V4_TEST_ENV_NODES` (`input → aec → gate → comp → limiter → output`) and refreshes untouched legacy `comp`/`limiter` factory defaults (`-0.5` $\to$ `-1.0 dBTP`, `makeup 4.0` $\to$ `2.5 dB`, adds `detectMode`/`autoRelease`/`holdMs`) while preserving customized graphs/params.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Browser Mockup &amp; Telemetry Sync (`design/mockup/`)</h3>
+              <ul class="airy-list">
+                <li><strong>Decoupled JS Macros:</strong> Updates <code>applyCompSimpleMacros()</code> &amp; <code>deriveCompSimpleFromDsp()</code> in <code>mockup.js</code> to match <code>CompressorMacroMapper</code> 1:1 (fixing the whisper inversion bug in the browser too!).</li>
+                <li><strong>Calibrated Presets &amp; Chips:</strong> Updates all 6 comp presets, 5 limiter presets (adding <code>opus_discord_safe</code>), all 6 overarching pipeline presets (§7.5), and Basic limiter ceiling chips (`-3.0`, `-1.5`, `-1.0`, `-0.3 dBTP`).</li>
+                <li><strong>New Advanced UI + Live Telemetry:</strong> Exposes `detectMode`/`sidechainHpfHz`/`autoRelease` (comp), `holdMs`/`autoRelease` (limiter), `momentary_lufs` readout, and `output_true_peak_dbtp`.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M12-INT-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · Host Composition &amp; Config</span>
+            <span class="status-pill review">Plan Review · DIP Boundary</span>
+          </div>
+          <h1 class="view-title">Catalog, Schema V4 &amp; Live Browser Bridge Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "catalog",
+                "name": "DefaultNodeCatalog",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/default_node_catalog.py",
+                "srp": "Registers CompressorNode (comp) and PeakLimiterNode (limiter) as IMPLEMENTED.",
+                "rustEquivalent": "fn register_default_nodes()",
+                "x": 20, "y": 40,
+                "attributes": ["NodeIds.COMP -> CompressorNode", "NodeIds.LIMITER -> PeakLimiterNode"],
+                "methods": ["+ register_all(registry: NodeRegistry) -> ServiceResult[int]"]
+              },
+              {
+                "id": "env_pol",
+                "name": "RuntimeEnvironmentPolicy",
+                "stereotype": "service",
+                "module": "src/config/environment.py",
+                "srp": "Unlocks comp and limiter automatically in --test-env once marked IMPLEMENTED.",
+                "rustEquivalent": "struct RuntimeEnvironmentPolicy",
+                "x": 400, "y": 40
+              },
+              {
+                "id": "schema_v4",
+                "name": "DefaultSettingsFactory & Migrator (V4)",
+                "stereotype": "service",
+                "module": "src/config/schema.py",
+                "srp": "Stores calibrated V4 comp/limiter defaults & upgrades untouched V3 test_env topologies to include comp -> limiter.",
+                "rustEquivalent": "struct SettingsSchemaMigrator",
+                "x": 400, "y": 270,
+                "attributes": ["CURRENT_SCHEMA_VERSION = 4", "V4_TEST_ENV_NODES = (input, aec, gate, comp, limiter, output)"],
+                "methods": [
+                  "+ _upgrade_v3_to_v4(upgraded: dict) -> bool",
+                  "+ migrate(raw: dict) -> ServiceResult[dict]"
+                ]
+              },
+              {
+                "id": "mockup_ui",
+                "name": "Workstation UI (mockup.js + index.html)",
+                "stereotype": "controller",
+                "module": "design/mockup/",
+                "srp": "Applies calibrated §7.3-7.5 presets, decoupled Basic macros, Advanced controls, and live LUFS/True-Peak meters.",
+                "rustEquivalent": "egui WorkstationView",
+                "x": 790, "y": 140
+              },
+              {
+                "id": "arch_guard",
+                "name": "LayoutRules & GoldenVectorSuite",
+                "stereotype": "service",
+                "module": "tests/architecture/ + tests/golden/",
+                "srp": "Enforces one-class-per-file allow-list, COMP/LIMITER __all__ snapshots, & appends deterministic golden cases.",
+                "rustEquivalent": "cargo test --all",
+                "x": 20, "y": 270
+              }
+            ],
+            "edges": [
+              { "from": "catalog", "to": "env_pol", "type": "flows", "label": "status=IMPLEMENTED" },
+              { "from": "schema_v4", "to": "env_pol", "type": "uses", "label": "V4 topology" },
+              { "from": "mockup_ui", "to": "schema_v4", "type": "uses", "label": "identical defaults" },
+              { "from": "arch_guard", "to": "catalog", "type": "uses", "label": "verifies packages" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M12-INT-ALGO">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Migration &amp; Preset Sync Rules</span></div><h1 class="view-title">Schema V3 $\to$ V4 Safe Upgrade Algorithm</h1></header>
+        <div class="airy-stack">
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SettingsSchemaMigrator._upgrade_v3_to_v4(upgraded)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD _upgrade_v3_to_v4(upgraded: dict) -&gt; bool:
+    // 1. Preserve custom topologies: ONLY upgrade untouched V3_TEST_ENV_NODES
+    IF matches_topology(active_nodes, edges, V3_TEST_ENV_NODES, V3_TEST_ENV_EDGES):
+        SET active_nodes = V4_TEST_ENV_NODES   // (input, aec, gate, comp, limiter, output)
+        SET edges = V4_TEST_ENV_EDGES
+        IF matches_v3_positions(layout): reposition node-comp / node-limiter / node-output cleanly
+
+    // 2. Backfill new M12 keys on comp &amp; limiter without clobbering user custom params
+    IF comp_params matches V3_LEGACY_COMP_PARAMS:
+        upgrade comp_params to V4_DEFAULT_COMP_PARAMS   // balanced: -20 dB, 3.5:1, +2.5 mk, 0 ms LA
+    FOR k, v IN DEFAULT_COMP_PARAMS: comp_params.setdefault(k, v)
+
+    IF limiter_params matches V3_LEGACY_LIMITER_PARAMS:
+        upgrade limiter_params to V4_DEFAULT_LIMITER_PARAMS  // -1.0 dBTP, 35 ms, 1.5 ms, 0.5 ms hold
+    FOR k, v IN DEFAULT_LIMITER_PARAMS: limiter_params.setdefault(k, v)
+
+    upgraded["schema_version"] = 4
+    RETURN True</pre>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M12-INT-DATA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Overarching Pipeline Matrix (§7.5)</span></div><h1 class="view-title">Calibrated Overarching Presets (`comp` + `limiter` Sync)</h1></header>
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Profile</th><th><code>input.trim</code></th><th><code>comp</code> (`T` / `R` / `W` / `mk` / `wb`)</th><th><code>limiter</code> (`ceil` / `mode` / `LA` / `rel`)</th></tr></thead>
+              <tbody>
+                <tr><td><code>close_balanced</code></td><td><code>0.0 dB</code></td><td><code>-20.0 / 3.2:1 / 6 / +2.5 / +4.0 dB</code></td><td><code>-1.0 dBTP / fast / 1.5 ms / 35 ms</code></td></tr>
+                <tr><td><code>close_noisy</code></td><td><code>0.0 dB</code></td><td><code>-19.0 / 3.5:1 / 6 / +2.5 / +2.0 dB</code></td><td><code>-1.0 dBTP / fast / 1.5 ms / 35 ms</code></td></tr>
+                <tr><td><code>close_construction</code></td><td><code>0.0 dB</code></td><td><code>-18.0 / 4.0:1 / 5 / +2.5 / 0.0 dB</code></td><td><code>-1.5 dBTP / fast / 1.5 ms / 35 ms</code></td></tr>
+                <tr><td><code>far_quiet</code></td><td><code>+5.0 dB</code></td><td><code>-22.0 / 3.8:1 / 8 / +3.5 / +5.5 dB</code></td><td><code>-1.0 dBTP / smooth / 2.5 ms / 65 ms</code></td></tr>
+                <tr><td><code>far_noisy</code></td><td><code>+4.5 dB</code></td><td><code>-20.0 / 3.8:1 / 6 / +3.0 / +1.5 dB</code></td><td><code>-1.5 dBTP / smooth / 2.0 ms / 55 ms</code></td></tr>
+                <tr><td><code>broadcast_pro</code></td><td><code>0.0 dB</code></td><td><code>-21.0 / 4.0:1 / 8 / +3.5 / +4.0 dB</code></td><td><code>-1.0 dBTP / smooth / 3.0 ms / 75 ms</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M12-INT-DEC">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Host &amp; CI Integration Decisions</span></div><h1 class="view-title">Clean Migration Without Breaking Existing Tests or Custom Graphs</h1></header>
+        <div class="airy-grid-2">
+          <div class="airy-card accent-cyan">
+            <h3>Golden Vector Continuity (`--record` Policy)</h3>
+            <p style="margin:0;">All `48` existing golden cases in `tests/golden/golden_vectors.npz` stay untouched and green; new cases (`prim_sliding_window_min`, `prim_cascaded_box`, `prim_true_peak`, `prim_k_weighting`, `node_compressor`, `node_limiter`) are strictly additive.</p>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Architecture Guard Updates</h3>
+            <p style="margin:0;">Allow-list `compressor/{keys,modes}.py` and `limiter/{keys,modes}.py` in `LayoutRules.ALLOWED_MULTI_CLASS`, add `COMP_NAMES` &amp; `LIMITER_NAMES` public snapshots, and keep zero node-to-node imports.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M12-INT-QA">
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Full M12 Test Gates</span><span class="status-pill review">Planned Gates</span></div><h1 class="view-title">End-to-End Integration, Smoke &amp; Manual Checklist</h1></header>
+        <div class="airy-card accent-emerald">
+          <ul class="airy-list">
+            <li><strong>API &amp; GUI Contract (`tests/test_api/`):</strong> `PUT /api/nodes/comp` and `PUT /api/nodes/limiter` validate all new research keys (`400` on out-of-range), `test_gui_contract.py` &amp; `node --check design/mockup/mockup.js` pass.</li>
+            <li><strong>Schema V3 $\to$ V4 (`tests/test_config/test_schema.py`):</strong> Untouched V3 defaults upgrade cleanly to `comp`+`limiter`; custom V3 graphs and tuned params stay preserved.</li>
+            <li><strong>CLI Chain &amp; Smoke (`tests/smoke/`, `tests/integration/`):</strong> Both packages execute via `NodeCliRunner` on `real_vocal_raw_48k.wav` and match in-process pipeline output (`atol=1e-5`); `tests/architecture/` and `ruff check src tests main.py --select F821,F401,F811` pass cleanly.</li>
+            <li><strong>Manual Live Test (`--test-env`):</strong> Whispers lift naturally without pumping silence, shouts clamp safely beneath `-1.0 dBTP`, and LUFS + GR telemetry animate smoothly in the browser popups.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[M12-MATH-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>

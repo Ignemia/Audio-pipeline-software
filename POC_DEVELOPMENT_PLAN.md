@@ -1,12 +1,12 @@
-# ResonantAudio Proof of Concept (POC) — 20-Milestone Granular Development Plan
+# ResonantAudio Proof of Concept (POC) — 21-Milestone Granular Development Plan
 
 > **Note**: *ResonantAudio* is a temporary, AI-generated placeholder name used for prototyping—an original name will be chosen during the Rust migration. Because this codebase is mostly vibecoded with Google Gemini, this plan and the interactive UML/plan-review gates exist so the developer can review architecture and UML before implementation, keeping the project structured rather than letting it become spaghetti slop.
 
 This document is the single source of truth for tracking implementation progress across sessions.
-Work is structured into **5 Phases (20 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python that serves and reads input directly from the existing interactive HTML/JS mockup (`design/mockup/index.html`, `mockup.js`, `style.css`), turning the mockup into an impromptu live GUI backed by a functional real-time Python audio and DSP implementation.
+Work is structured into **5 Phases (21 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python that serves and reads input directly from the existing interactive HTML/JS mockup (`design/mockup/index.html`, `mockup.js`, `style.css`), turning the mockup into an impromptu live GUI backed by a functional real-time Python audio and DSP implementation.
 
 Hierarchy:
-1. **Phases (`Phase 1` – `Phase 5`) & Milestones (`Milestone 01` – `Milestone 20`)**: Incremental, testable product stages.
+1. **Phases (`Phase 1` – `Phase 5`) & Milestones (`Milestone 01` – `Milestone 21`)**: Incremental, testable product stages.
 2. **Tasks / User Stories (`Task M-00X`)**: Completable functional units within a milestone.
 3. **Deliverables (`- [ ] ...`)**: Concrete engineering items.
 4. **Execution Subtasks (`-- [ ] ...`)**: `Plan`, `Plan review`, `Implement`, `Implementation code review`, `Write unit tests`, and multi-layered `Testing` (`Integration`, `Smoke`, `Black box`, `Manual`).
@@ -15,12 +15,12 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000, M09, M11 & M11.1 Implemented)`
-- **Active Milestone**: `M11.1 Implemented & Automated Verified (163 / 163 Passing) → Live Manual Hardware Re-Test (TC 14 / KD-001 / KD-002) → Next: Milestone 10 (High-Pass Filter)`
-- **Active Task**: `Task 11-002 M11.1 Live Hardware Verification (Pending User Open-Speaker Test) → Next: Task 10-001 Plan Review (High-Pass Filter)`
-- **Parallel Refactor Track (DSP Library Set)**: [`docs/plans/dsp_library_set_plan.html`](./docs/plans/dsp_library_set_plan.html) — plan approved; `S0` (golden vectors, `tests/golden/`), `S1` (`src/dsp_math/constants.py` `DspConstants`), `S1.1` (nodes moved to `src/dsp_nodes/<node>/` packages) and `S1.2` (`src/dsp_cli/` runner; every node package runs via `py <node>/__init__.py -i in.wav -o out.wav -p settings.json`) done, and `S2` (`src/dsp_math/` library: LevelMeter, OnePoleSmoother, FftEngine, WindowFactory, BiquadDesigner, SubWindowMinimum; primitives/resampler moved) done, and `S3` (`src/dsp_core/` contracts, `ICalibratable`/`ILoopbackConsumer`, `NodeRegistry` + `DefaultNodeCatalog`, `GraphEdgeParser`, `tests/architecture/` dependency guard; plan: [`docs/plans/s3_dsp_core_plan.html`](./docs/plans/s3_dsp_core_plan.html)) done, and `S4` (`src/dsp_output_controls/`, `src/dsp_graph/`, AEC and gate one-class-per-file module trees, single epsilon policy, `ScratchBuffer`, clone helper; plan: [`docs/plans/s4_library_split_plan.html`](./docs/plans/s4_library_split_plan.html)) done, `280 / 280` passing with golden vectors unchanged (unit + per-module smoke + integration smokes, `tests/smoke`, `tests/integration`; GitHub Actions `.github/workflows/tests.yml` runs them on every push). Rust migration is documentation only (see `RUST_MIGRATION_GUIDE.md` section 6; no Rust code is to be written). Next: live open-speaker test (TC 14 / KD-001 / KD-002) still pending.
-- **Next Subtask**: `Live Hardware Verification of M11.1 Fixes (KD-001 / KD-002 / Manual TC 14) → Task 10-001 Plan Review (docs/plans/phase3_plan.html#m10-highpass/overview)`
-- **Last Completed Subtask**: `Task 11-002A..D M11.1 Hardening (Voice-Band Gate Sidechain + Min-Stats Anti-Latch + Calibrate API, Valin Continuous AEC + Subtractive RES + MCRA Dereverb + DTD-Gated Howl Guard + Active-Tail Delay Lock Hysteresis, Canonical aec -> gate Order, Schema V3 Migration, Monitor Ring Tightening, Solo-Audition AEC Guard & Honest UI — 163 / 163 Passing, 0 Warnings)`
+- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes — Task 9-000, M09, M11, M11.1–11.2 & S0–S4 Implemented)`
+- **Active Milestone**: `S0–S4 + M11.2 Steps 1–4 Implemented & Verified (295 / 295 Passing) → In Plan Review: M12 Compressor & Peak Limiter, M13 VAD Hook`
+- **Active Task**: `Task 12-000..12-002B Plan Review (Compressor & True-Peak Limiter) | Task 13-001 Plan Review (M13 VAD Hook) | Live 0 dB / +10 dB M11.2 Speaker Check`
+- **Parallel Refactor Track (DSP Library Set)**: [`docs/plans/dsp_library_set_plan.html`](./docs/plans/dsp_library_set_plan.html) — plan approved; `S0` (golden vectors, `tests/golden/`), `S1` (`src/dsp_math/constants.py` `DspConstants`), `S1.1` (nodes moved to `src/dsp_nodes/<node>/` packages) and `S1.2` (`src/dsp_cli/` runner; every node package runs via `py <node>/__init__.py -i in.wav -o out.wav -p settings.json`) done, and `S2` (`src/dsp_math/` library: LevelMeter, OnePoleSmoother, FftEngine, WindowFactory, BiquadDesigner, SubWindowMinimum; primitives/resampler moved) done, and `S3` (`src/dsp_core/` contracts, `ICalibratable`/`ILoopbackConsumer`, `NodeRegistry` + `DefaultNodeCatalog`, `GraphEdgeParser`, `tests/architecture/` dependency guard; plan: [`docs/plans/s3_dsp_core_plan.html`](./docs/plans/s3_dsp_core_plan.html)) done, and `S4` (`src/dsp_output_controls/`, `src/dsp_graph/`, AEC and gate one-class-per-file module trees, single epsilon policy, `ScratchBuffer`, clone helper; plan: [`docs/plans/s4_library_split_plan.html`](./docs/plans/s4_library_split_plan.html)) done, `295 / 295` passing with golden vectors unchanged (unit + per-module smoke + integration smokes, `tests/smoke`, `tests/integration`; GitHub Actions `.github/workflows/tests.yml` runs them on every push). Rust migration is documentation only (see `RUST_MIGRATION_GUIDE.md` section 6; no Rust code is to be written).
+- **Next Subtask**: `Task 12-000..12-002B Plan Review (docs/plans/m12_compressor_and_limiter_plan.html) · Live M11.2 0 dB / +10 dB Speaker Verification · Task 10-001 Plan Review (docs/plans/phase3_plan.html#m10-highpass/overview)`
+- **Last Completed Subtask**: `M11.2 Steps 1–4 Loopback Clock Sync, Delay Re-Unlock, DTD-Independent Howl Override / RES Fallback & Pipeline Lifecycle Refactor (295 / 295 Passing; committed e3d8326) + M12 Compressor & Limiter Architecture Plan`
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13 verified; Test Case 14 + KD-001/KD-002 speaker re-test ready; `163 / 163` automated tests pass)
 - **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001` & `KD-002`: `In Progress` — M11.1 automated fixes implemented & verified cleanly; pending user live speaker verification)
 - **Reviewer Briefing**: [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md) (M09 intent, architecture, and stabilization rationale)
@@ -55,18 +55,20 @@ Every deliverable follows a strict **SOLID OOP Microservices** design and an exp
 
 ---
 
-## 🗺️ 5-Phase / 20-Milestone Overview
+## 🗺️ 5-Phase / 21-Milestone Overview
 
 Interactive HTML Presentations (Stepwise Slide Decks):
 - **Presentation Hub**: [`docs/plans/index.html`](./docs/plans/index.html)
-- **Overarching 5-Phase / 20-Milestone Roadmap Deck**: [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html)
+- **Overarching 5-Phase / 21-Milestone Roadmap Deck**: [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html)
 - **Phase 1 Implemented Architecture & Active Plan Review (Task 2-002)**: [`docs/plans/phase1_implemented.html`](./docs/plans/phase1_implemented.html)
 - **Phase 2 Implemented Architecture (Milestones 05–08 — As-Built)**: [`docs/plans/phase2_plan.html`](./docs/plans/phase2_plan.html)
 - **Milestone 03 Implemented Architecture (Local User Settings Storage — As-Built)**: [`docs/plans/settings_storage_plan.html`](./docs/plans/settings_storage_plan.html)
-- **Phase 3 Blueprint (Milestones 09–12 — In Plan Review)**: [`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html)
+- **Phase 3 Blueprint (Milestones 09–13 — In Plan Review)**: [`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html)
 - **M09 Deep Plan: I/O Conditioning & Acoustic Echo Cancellation (`Tasks 9-001 – 9-003` — Implemented — As-Built)**: [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html)
 - **M11 Deep Plan: 5-State Noise Gate (`Task 11-001` — Implemented)**: [`docs/plans/m11_noise_gate_plan.html`](./docs/plans/m11_noise_gate_plan.html)
 - **M11.1 Hardening Plan: Idle Room Gate, `KD-001` & `KD-002` (`Tasks 11-002A – 11-002D` — Implemented — As-Built)**: [`docs/plans/m11_1_idle_room_fix_plan.html`](./docs/plans/m11_1_idle_room_fix_plan.html)
+- **M11.2 Fix Plan: Loopback Sync, Delay Re-Unlock, Howl/RES & Lifecycle (`Steps 1–4` — Implemented)**: [`docs/plans/m11_2_loopback_aec_fix_plan.html`](./docs/plans/m11_2_loopback_aec_fix_plan.html)
+- **M12 Deep Plan: Compressor, Vocal Leveler & Lookahead True-Peak Limiter (`Tasks 12-000 – 12-002B` — In Plan Review)**: [`docs/plans/m12_compressor_and_limiter_plan.html`](./docs/plans/m12_compressor_and_limiter_plan.html)
 
 Detailed Markdown Specifications & Living Records:
 - UI, Node Graph Canvas, Sockets, and Cable Routing: [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md)
@@ -91,14 +93,15 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 3** | **10** | High-Pass Filter Node *(Scheduled after M11)* | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | 🟡 Plan Review |
 | **Phase 3** | **11** | Noise Gate Node *(Prioritized Next)* | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter *(synergizes with `KD-001`)* | 🟢 Implemented (148 / 148 Automated; Manual TC 14 Ready) |
 | **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead brickwall limiter & stateful A/B wiring | 🟡 Plan Review |
-| **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **13** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
-| **Phase 4** | **14** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
-| **Phase 4** | **15** | Noise Profiler, RNNoise & DeepFilterNet AI Denoiser | $480$-sample FIFO, room noise profiler, RNNoise, DeepFilterNet & Hardware Tier policies | ⚪ Pending |
-| **Phase 4** | **16** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
-| **Phase 5: Extensibility, MCP Agent Control & Packaging** | **17** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
-| **Phase 5** | **18** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
-| **Phase 5** | **19** | Embedded MCP Server Connector for AI Agent Control | Live Model Context Protocol server exposing graph, node params, and vocal telemetry | ⚪ Pending |
-| **Phase 5** | **20** | Shareable Preset Libraries, Virtual Cable Provisioning, Packaging & Rust Blueprint | Shareable JSON preset import/export, VB-Cable silent installer, standalone launcher + app-mode window, finalized Rust guide | ⚪ Pending |
+| **Phase 3** | **13** | Voice Activity Detection & Multi-Client API Hook Node | Optional zero-alteration pass-through speech detector (`vad_hook`) broadcasting live status via multi-client SSE (`/api/hooks/vad/stream`) for external Push-to-Talk triggers | 🟡 Plan Review |
+| **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
+| **Phase 4** | **15** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
+| **Phase 4** | **16** | Noise Profiler, RNNoise & DeepFilterNet AI Denoiser | $480$-sample FIFO, room noise profiler, RNNoise, DeepFilterNet & Hardware Tier policies | ⚪ Pending |
+| **Phase 4** | **17** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
+| **Phase 5: Extensibility, MCP Agent Control & Packaging** | **18** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
+| **Phase 5** | **19** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
+| **Phase 5** | **20** | Embedded MCP Server Connector for AI Agent Control | Live Model Context Protocol server exposing graph, node params, and vocal telemetry | ⚪ Pending |
+| **Phase 5** | **21** | Shareable Preset Libraries, Virtual Cable Provisioning, Packaging & Rust Blueprint | Shareable JSON preset import/export, VB-Cable silent installer, standalone launcher + app-mode window, finalized Rust guide | ⚪ Pending |
 
 ---
 
@@ -493,39 +496,86 @@ Detailed Markdown Specifications & Living Records:
 
 ## MILESTONE 12: Dynamic Range Compressor & Peak Limiter Nodes
 
-### Task 12-001: Dynamic Range Compressor & Uniform Vocal Leveler (`src/dsp_nodes/compressor/node.py`)
-- [ ] Implement `CompressorNode` supporting Basic Mode Uniform Vocal Leveler (`whisperBoost` upward makeup, `yellTame` downward ratio/threshold macro, `targetVol` LUFS/dB target) and Advanced Mode (`thresh`, `ratio`, `knee` quadratic soft-knee, `attack`, `release`, `lookahead`, `makeup`), wired to `PUT /api/nodes/comp` and streaming live input/output/gain-reduction telemetry to the browser's 2D compression curve plot
-  - [x] Plan ([`docs/plans/phase3_plan.html#m12-compressor/overview`](./docs/plans/phase3_plan.html))
+### Task 12-000: Shared M12 `dsp_math` Primitives & `SafetyLimiter` (`src/dsp_math/`, `src/dsp_output_controls/safety_limiter.py`)
+- [ ] Extend `DspUnitConverter` (`db_to_linear_into`), add `SlidingWindowMin` ($O(1)$ monotonic scalar deque), `CascadedBoxSmoother` (drift-free `int64` `1 << 32` + vectorized `cumsum` $K=3$ box FIR), `TruePeakOversampler` (normative ITU-R BS.1770-4/5 Annex 2 48-tap 4-phase polyphase FIR with EBU Tech 3341 DC normalization & `6`-sample alignment), `KWeightingLoudnessMeter` (BS.1770-4 2-stage K-weighting + `400 ms` momentary LUFS) in `src/dsp_math/`, and implement the reserved `SafetyLimiter(ILevelStage)` (Signalsmith 4-stage zero-overshoot brickwall core with slow-charging dual-stage PDR and zero hard clipping) in `src/dsp_output_controls/safety_limiter.py`
+  - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md))
+  - [x] Plan ([`docs/plans/m12_compressor_and_limiter_plan.html#m12-math-controls/overview`](./docs/plans/m12_compressor_and_limiter_plan.html#m12-math-controls/overview))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Static transfer curve verification, smooth derivative across soft-knee region $T \pm W/2$, upward whisper boost, lookahead delay buffer, stability check)
+  - [ ] Write unit tests (`tests/test_dsp_math/`, `tests/test_dsp_output_controls/test_safety_limiter.py`: `SlidingWindowMin` brute-force parity, `CascadedBoxSmoother` `1M`-sample zero-drift & unity impulse sum, `12 kHz` $45^\circ$ `f_s/4` ISP catch, BS.1770 K-weighting `1 kHz` calibration, `SafetyLimiter` zero-overshoot & block-split invariance)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing (Open Compressor popup in browser, test "Boost Whispers & Cap Yells" preset, and watch the live bouncing ball track vocal dynamics on the transfer curve)
 
-### Task 12-002: Lookahead Brickwall Peak Limiter (`src/dsp_nodes/limiter/node.py`)
-- [ ] Implement `PeakLimiterNode` with pre-allocated lookahead circular buffer (`lookahead` $0.5\text{–}5.0\text{ ms}$), brickwall `ceiling` ($-6.0\text{ to }0.0\text{ dBFS}$), `release` ($10\text{–}250\text{ ms}$), `reactionMode` (`fast` / `smooth`), and `truePeak` guard, wired to `PUT /api/nodes/limiter`
-  - [x] Plan ([`docs/plans/phase3_plan.html#m12-limiter/overview`](./docs/plans/phase3_plan.html))
+### Task 12-001: Dynamic Range Compressor & Uniform Vocal Leveler (`src/dsp_nodes/compressor/`)
+- [ ] Implement one-class-per-file `src/dsp_nodes/compressor/` package (`CompressorNode`, `SoftKneeGainComputer`, `CompressorBallisticsSmoother`, `CompressorSidechainFilter`, `CompressorLevelDetector`, `CompressorMacroMapper`, `EffectiveCompressorProfile`, `CompressorConstants`, `CompressorPresetCatalog`, allow-listed `keys.py`/`modes.py`, and guarded CLI `__init__.py`) featuring `100 Hz` 2nd-order Butterworth SC-HPF, `10 ms` causal `lfilter` RMS / Peak downward detector, `28 ms` slow-RMS noise-safe three-zone Upward Compression (`-60..-50 dBFS` raised-cosine silence taper & `80/10 ms` safety ballistics in Basic Mode; `0 dB` in Advanced Mode), $C^1$ quadratic soft knee, dual-stage parallel-RC PDR, decoupled Basic macros, `6` calibrated presets (`balanced` default), and Momentary LUFS telemetry
+  - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md))
+  - [x] Plan ([`docs/plans/m12_compressor_and_limiter_plan.html#m12-compressor/overview`](./docs/plans/m12_compressor_and_limiter_plan.html#m12-compressor/overview) & [`docs/plans/phase3_plan.html#m12-compressor/overview`](./docs/plans/phase3_plan.html#m12-compressor/overview))
   - [ ] Plan review
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (Verify $+12\text{ dBFS}$ transient bursts never exceed ceiling; verify fast vs. smooth release recovery)
+  - [ ] Write unit tests (`tests/test_dsp/test_compressor.py`: $C^1$ soft-knee slope continuity & `W=0`/`R=1` guards, §7.6 monotonicity across `-60..+6 dBFS` fixing whisper inversion, zero-crossing THD suppression on `150 Hz` tones, `40 Hz` SC-HPF rejection, slow PDR vs. `3 ms` click decay, lookahead alignment, CLI execution, `NaN`/`Inf` safety)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing (Clap or shout into mic while solo-auditioning Limiter and verify brickwall ceiling protection)
+    - [ ] Manual testing (Open Compressor popup in browser, test `uniform`/`balanced`/`whispers`, and verify whisper lift + LUFS + GR telemetry without silence pumping)
+
+### Task 12-002: Lookahead Brickwall True-Peak Limiter (`src/dsp_nodes/limiter/`)
+- [ ] Implement one-class-per-file `src/dsp_nodes/limiter/` package (`PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, allow-listed `keys.py`/`modes.py`, and guarded CLI `__init__.py`) composing `SafetyLimiter` + `HeadroomMeter` from `src/dsp_output_controls/`, supporting compliant ceilings (`-12..0 dBTP`, `-1.0 dBTP` default), `5` calibrated presets (`gamer_scream`, `opus_discord_safe`, `headphone_safe`, `broadcast_master`, `loud_max`), batch-safe preset timing, and True-Peak/Headroom telemetry
+  - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md))
+  - [x] Plan ([`docs/plans/m12_compressor_and_limiter_plan.html#m12-limiter/overview`](./docs/plans/m12_compressor_and_limiter_plan.html#m12-limiter/overview) & [`docs/plans/phase3_plan.html#m12-limiter/overview`](./docs/plans/phase3_plan.html#m12-limiter/overview))
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (`tests/test_dsp/test_limiter.py`: independent 4× BS.1770 probe verifying $+12\text{ dBFS}$ bursts & `12 kHz` $45^\circ$-phase ISPs never exceed ceiling with zero hard clipping, transparent `-12 dBFS` passband, fast vs. smooth + PDR recovery, preset batch parity, CLI execution)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Clap or shout into mic while solo-auditioning Limiter and verify brickwall true-peak protection)
+
+### Task 12-002B: Catalog Unlock, Schema V4 Migration, Mockup UI Sync & Golden/Integration Tests (`src/dsp_nodes/default_node_catalog.py`, `src/config/schema.py`, `design/mockup/`, `tests/`)
+- [ ] Mark `NodeIds.COMP` and `NodeIds.LIMITER` as `IMPLEMENTED` in `DefaultNodeCatalog`, add safe Schema V3 $\to$ V4 migration (upgrading untouched `V3_TEST_ENV_NODES` to `V4_TEST_ENV_NODES` `input -> aec -> gate -> comp -> limiter -> output` and refreshing untouched legacy `comp`/`limiter` factory defaults), update `design/mockup/` presets/macros/chips/telemetry (`applyCompSimpleMacros()`, 6 comp presets, 5 limiter presets, 6 overarching presets, LUFS & True-Peak UI), update `LayoutRules`, and append golden vector / smoke / CLI-chain / API tests
+  - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md))
+  - [x] Plan ([`docs/plans/m12_compressor_and_limiter_plan.html#m12-integration-ui/overview`](./docs/plans/m12_compressor_and_limiter_plan.html#m12-integration-ui/overview))
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit & API tests (`tests/test_config/test_schema.py` V4 migration, `tests/test_api/test_m12_comp_and_limiter_api.py`, `tests/architecture/`, `tests/smoke/`, `tests/integration/`, additive `tests/golden/`)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Launch `--test-env`, verify `comp` + `limiter` unlock cleanly in graph, test presets/sliders and `/review.html` A/B recording)
+
+---
+
+## MILESTONE 13: Voice Activity Detection & Multi-Client API Hook Node
+
+### Task 13-001: Voice Activity Detection & Multi-Client API Hook Node (`src/dsp_core/voice_activity_source.py`, `src/dsp_nodes/vad_hook/`, `src/api/vad_hook_stream.py`, `src/api/controllers.py`, `src/api/server.py`, `design/mockup/`)
+- [ ] Implement optional unity pass-through `VoiceActivityHookNode` (`vad_hook`, `IVoiceActivitySource`) combining speech-band (`300–3400 Hz`) adaptive SNR, speech-band energy ratio (SBR), 512-FFT spectral flatness (SFM), zero-crossing rate (ZCR), and a 4-state PTT-safe FSM (`SILENT → ONSET_DEBOUNCE → ACTIVE → HANGOVER` with `onsetMs` click rejection, `minHoldMs`, and `hangoverMs`), wired via `VadHookBroadcasterService` to multi-client SSE (`GET /api/hooks/vad/stream` with `TCP_NODELAY`, periodic `vad_heartbeat`, and fail-safe `active: false` on bypass/stop), `GET /api/hooks/vad/status`, and `POST /api/hooks/vad/test` for external Push-to-Talk button-press triggering
+  - [x] Research Dossier ([`docs/dsp_research/voice_activity_hook.md`](./docs/dsp_research/voice_activity_hook.md))
+  - [x] Plan ([`docs/plans/phase3_plan.html#m13-vad-hook/overview`](./docs/plans/phase3_plan.html#m13-vad-hook/overview))
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (Bit-exact audio pass-through, 12 ms keyboard click rejection, speech onset/hangover timing, broadband noise SFM rejection, multi-client SSE fan-out, slow-client drop-oldest isolation, fail-safe `active: false` on bypass/stop, shadow-clone broadcast suppression)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Add Voice Activity Hook node in browser, connect `curl -N http://127.0.0.1:8765/api/hooks/vad/stream` or external PTT script, verify speech triggers `active: true` / `active: false` cleanly without keyboard-click false positives)
 
 ---
 
 # PHASE 4: Graphic EQ + Live RTA Spectrum & AI / Acoustic Noise Reduction
 
-## MILESTONE 13: Multi-Band Graphic EQ Node
+## MILESTONE 14: Multi-Band Graphic EQ Node
 
-### Task 13-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp_nodes/eq/node.py`)
+### Task 14-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp_nodes/eq/node.py`)
 - [ ] Implement cascaded Direct Form II Transposed Biquad Peaking EQ bank supporting 7-band, 10-band, 15-band, and Custom band counts ($3\text{–}32$ bands), custom band center `frequencies`, `gains` ($-18\text{ dB}$ to $+18\text{ dB}$), `outGain`, curve interpolation evaluators (`bezier`, `bspline`, `polyline`, `catmull`), and analytical frequency response $|H_{\text{total}}(f)|$, wired to `PUT /api/nodes/eq`
   - [ ] Plan
   - [ ] Plan review
@@ -540,9 +590,9 @@ Detailed Markdown Specifications & Living Records:
 
 ---
 
-## MILESTONE 14: Real-Time Vocal Spectrum (RTA) Engine
+## MILESTONE 15: Real-Time Vocal Spectrum (RTA) Engine
 
-### Task 14-001: 2048-FFT Real-Time Spectrum Analyzer & EQ Canvas Overlay (`src/visualizer/rta.py`)
+### Task 15-001: 2048-FFT Real-Time Spectrum Analyzer & EQ Canvas Overlay (`src/visualizer/rta.py`)
 - [ ] Implement 2048-sample sliding window Hann-windowed `rfft` engine computing Pre-EQ and Post-EQ vocal spectra in dBFS with exponential decay ballistics ($60\text{ dB/s}$), streaming logarithmic frequency bins via `TelemetryStreamService` directly into the browser mockup's interactive EQ RTA canvas
   - [ ] Plan
   - [ ] Plan review
@@ -557,9 +607,9 @@ Detailed Markdown Specifications & Living Records:
 
 ---
 
-## MILESTONE 15: Noise Profiler, RNNoise & DeepFilterNet AI Denoiser
+## MILESTONE 16: Noise Profiler, RNNoise & DeepFilterNet AI Denoiser
 
-### Task 15-001: Fixed-Frame FIFO Chunking Adapter & Room Noise Profiler (`src/dsp_math/denoise_fifo.py`, `src/dsp_nodes/denoise/noise_profiler.py`)
+### Task 16-001: Fixed-Frame FIFO Chunking Adapter & Room Noise Profiler (`src/dsp_math/denoise_fifo.py`, `src/dsp_nodes/denoise/noise_profiler.py`)
 - [ ] Implement pre-allocated circular FIFO translating arbitrary engine buffer sizes ($64\text{–}1024$) into fixed $480$-sample ($10\text{ ms}$) frames, plus speech/silence VAD and ambient room noise sampler triggered by `POST /api/denoise/sample-noise` from the mockup's "Record Room Noise Sample" wizard
   - [ ] Plan
   - [ ] Plan review
@@ -571,7 +621,7 @@ Detailed Markdown Specifications & Living Records:
     - [ ] Smoke tests
     - [ ] Black box testing
 
-### Task 15-002: RNNoise, DeepFilterNet & Hardware Tier Policy Service (`src/dsp_nodes/denoise/rnnoise_engine.py`, `src/dsp_nodes/denoise/deepfilter_engine.py`, `src/dsp_nodes/denoise/node.py`, `src/hardware/profiler.py`)
+### Task 16-002: RNNoise, DeepFilterNet & Hardware Tier Policy Service (`src/dsp_nodes/denoise/rnnoise_engine.py`, `src/dsp_nodes/denoise/deepfilter_engine.py`, `src/dsp_nodes/denoise/node.py`, `src/hardware/profiler.py`)
 - [ ] Integrate hot-swappable `RNNoise` (low-CPU gaming) and `DeepFilterNet` ($48\text{ kHz}$ full-band studio) engines with configurable attenuation `limit` ($\text{dB}$), `vadThresh`, and `HardwareProfilerService` (`budget`, `mid`, `high` tier recommendations synced with the mockup's top ribbon simulator)
   - [ ] Plan
   - [ ] Plan review
@@ -586,9 +636,9 @@ Detailed Markdown Specifications & Living Records:
 
 ---
 
-## MILESTONE 16: Dual-Mic Acoustic Noise Cancellation (ANC Input & ANC Filter)
+## MILESTONE 17: Dual-Mic Acoustic Noise Cancellation (ANC Input & ANC Filter)
 
-### Task 16-001: Auxiliary Reference Mic Capture & NLMS Adaptive Subtraction (`src/dsp_nodes/anc_input/node.py`, `src/dsp_nodes/anc_filter/node.py`)
+### Task 17-001: Auxiliary Reference Mic Capture & NLMS Adaptive Subtraction (`src/dsp_nodes/anc_input/node.py`, `src/dsp_nodes/anc_filter/node.py`)
 - [ ] Implement `AncMicInputNode` (secondary ambient microphone stream, `trim` dB, fractional/sample `delayComp` $0.0\text{–}20.0\text{ ms}$ distance compensation, `phaseInvert`) and 2-Input/1-Output `AncFilterNode` (NLMS adaptive phase cancellation, `strength`, `depthDb`, `phaseAlign`, `leakProtect` double-talk voice bleed guard, `filterBand`, `filterOrder`, `muStep`) wired to `PUT /api/nodes/anc_input` and `PUT /api/nodes/anc_filter`
   - [ ] Plan
   - [ ] Plan review
@@ -605,9 +655,9 @@ Detailed Markdown Specifications & Living Records:
 
 # PHASE 5: Extensibility, MCP Agent Control & Packaging
 
-## MILESTONE 17: Multi-Instance Custom Node Spawning & Pipeline Reordering
+## MILESTONE 18: Multi-Instance Custom Node Spawning & Pipeline Reordering
 
-### Task 17-001: Dynamic Node Factory & Custom Node Wizard Backend (`src/dsp_nodes/default_node_catalog.py` (registry-based; no separate factory))
+### Task 18-001: Dynamic Node Factory & Custom Node Wizard Backend (`src/dsp_nodes/default_node_catalog.py` (registry-based; no separate factory))
 - [ ] Implement `NodeFactoryService` supporting `POST /api/nodes/spawn` and `DELETE /api/nodes/<node_id>` to back the mockup's `+` Add Node drop-up menu and **"✨ Create Custom Node..."** wizard (cloning base DSP archetypes or multi-instance nodes with isolated filter states, custom names, badges, and default parameters)
   - [ ] Plan
   - [ ] Plan review
@@ -622,9 +672,9 @@ Detailed Markdown Specifications & Living Records:
 
 ---
 
-## MILESTONE 18: Programmable Python Script Node Sandbox
+## MILESTONE 19: Programmable Python Script Node Sandbox
 
-### Task 18-001: User Script Context API & Fault-Isolated Custom DSP Node (`src/scripting/api.py`, `src/dsp_nodes/custom_node/node.py`)
+### Task 19-001: User Script Context API & Fault-Isolated Custom DSP Node (`src/scripting/api.py`, `src/dsp_nodes/custom_node/node.py`)
 - [ ] Define `UserScriptContext` giving custom user Python scripts safe access to audio buffer processing (`process(samples, sample_rate)`), built-in DSP primitives (Biquad filters, envelope followers, delay lines, FFT), and declarative UI parameter registration (`add_slider`, `add_toggle`, `add_dropdown`) rendered dynamically in the browser node popup via `POST /api/scripts/reload`
   - [ ] Plan
   - [ ] Plan review
@@ -639,9 +689,9 @@ Detailed Markdown Specifications & Living Records:
 
 ---
 
-## MILESTONE 19: Embedded MCP Server Connector for AI Agent Control
+## MILESTONE 20: Embedded MCP Server Connector for AI Agent Control
 
-### Task 19-001: Model Context Protocol (MCP) Server Service (`src/mcp/server.py`)
+### Task 20-001: Model Context Protocol (MCP) Server Service (`src/mcp/server.py`)
 - [ ] Implement an embedded MCP server exposing ResonantAudio's live state and controls as MCP Tools & Resources (`get_graph_topology`, `spawn_node`, `remove_node`, `connect_nodes`, `get_node_parameters`, `set_node_parameter`, `get_live_telemetry`, `create_custom_script_node`), synchronized with both the `AudioGraph` and the browser mockup GUI
   - [ ] Plan
   - [ ] Plan review
@@ -656,9 +706,9 @@ Detailed Markdown Specifications & Living Records:
 
 ---
 
-## MILESTONE 20: Preset Persistence, Virtual Cable Provisioning, Standalone App Packaging & Rust Blueprint
+## MILESTONE 21: Preset Persistence, Virtual Cable Provisioning, Standalone App Packaging & Rust Blueprint
 
-### Task 20-001: Shareable Named Preset Libraries (`src/config/presets.py`)
+### Task 21-001: Shareable Named Preset Libraries (`src/config/presets.py`)
 - [ ] Serialize and deserialize shareable named workstation preset packs (`presets/*.json` with node instances, custom nodes, links, 2D canvas positions, parameters, and script paths) via `GET /api/presets` and `POST /api/presets/save` *(Note: automatic local user settings persistence `settings.json` was pulled forward into Milestone 03)*
   - [ ] Plan
   - [ ] Plan review
@@ -671,7 +721,7 @@ Detailed Markdown Specifications & Living Records:
     - [ ] Black box testing
     - [ ] Manual testing
 
-### Task 20-002: Bundled Virtual Cable Auto-Detection & Silent Installer (`installer/setup_virtual_cable.py`)
+### Task 21-002: Bundled Virtual Cable Auto-Detection & Silent Installer (`installer/setup_virtual_cable.py`)
 - [ ] Detect `CABLE Input (VB-Audio Virtual Cable)`, report driver status in the Global Settings badge, wire `POST /api/devices/install-virtual-cable` to launch `VBCABLE_Setup_x64.exe -i -h` with UAC elevation and refresh devices on completion, and route master output to the hardware Virtual Cable sink for Discord/OBS
   - [ ] Plan
   - [ ] Plan review
@@ -683,7 +733,7 @@ Detailed Markdown Specifications & Living Records:
     - [ ] Smoke tests
     - [ ] Manual testing
 
-### Task 20-003: Standalone Windows Bundle & App-Mode Launcher (`installer/build_package.py`)
+### Task 21-003: Standalone Windows Bundle & App-Mode Launcher (`installer/build_package.py`)
 - [ ] Package the Python HTTP server, DSP engine, ONNX models, `design/mockup/` GUI assets, and bundled Virtual Cable installer via PyInstaller, launching the mockup automatically in a borderless desktop app-mode window (`pywebview` / Edge `--app=http://127.0.0.1:<port>`)
   - [ ] Plan
   - [ ] Plan review
@@ -695,7 +745,7 @@ Detailed Markdown Specifications & Living Records:
     - [ ] Black box testing
     - [ ] Manual testing (End-to-end test with Discord and OBS Studio)
 
-### Task 20-004: Finalize `RUST_MIGRATION_GUIDE.md` Blueprint
+### Task 21-004: Finalize `RUST_MIGRATION_GUIDE.md` Blueprint
 - [ ] Document empirical POC latency findings, HTTP/IPC state synchronization lessons, multi-instance graph patterns, scripting ABI design, and MCP server architecture for the production Rust port
   - [ ] Plan
   - [ ] Plan review

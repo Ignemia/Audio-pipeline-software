@@ -54,7 +54,7 @@ Every phase/milestone HTML plan presentation MUST follow the **2-Axis Floating I
   6. **Verification & Tests** — Planned unit, integration, smoke, black-box, and manual test coverage.
 - **Airy Legible Format & View-Based Review**: Keep each view spacious, well-padded, and rapidly scannable with stable View IDs (`P2-M06-RB-UML`, etc.) integrated into the **Review Notes (`N`)** drawer so the user can flag and export view-level issues cleanly.
 
-Additionally, the overarching 5-Phase / 20-Milestone development plan MUST be kept synchronized with the interactive roadmap presentation at [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html).
+Additionally, the overarching 5-Phase / 21-Milestone development plan MUST be kept synchronized with the interactive roadmap presentation at [`docs/plans/overarching_plan.html`](./docs/plans/overarching_plan.html).
 
 **STOP at `Plan review`**:
 - Provide a direct link to the generated HTML plan presentation (and relevant View IDs) and wait for the user to step through and review the views.

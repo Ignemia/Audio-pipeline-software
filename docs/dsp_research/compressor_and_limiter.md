@@ -399,6 +399,29 @@ Evaluated with the exact Section 3.4 & 3.6 static equations followed by the pair
 
 ---
 
-## 8. Architecture & Code Mapping Status
+## 8. Direct Mapping to ResonantAudio S3/S4 Architecture
 
-Per user directive, this dossier strictly establishes the verified peer-reviewed literature, acoustic physics, analog circuit mechanics, and mathematical formulations. Class architecture, SOLID microservice boundaries, enums/constants, and interactive HTML UML plans (`docs/plans/`) are intentionally deferred to the next planning step after user review of these equations and mechanics.
+This section maps the peer-reviewed mathematics and preset audits in Sections 2–7 onto ResonantAudio's layered S3/S4 library architecture (see [`docs/plans/m12_compressor_and_limiter_plan.html`](../plans/m12_compressor_and_limiter_plan.html)):
+
+### 8.1 Implementation Refinements Derived From Equations & Standards
+
+1. **Slow-Capacitor Charge Constant ($\tau_{\text{charge}}$) in Dual-Stage PDR**:
+   - Real parallel-RC circuits (`[CL-7, CL-14]`) charge the slow capacitor during loud passages and discharge it during recovery. To distinguish isolated vocal plosives (`< 15 ms`) from sustained loud phrases without instant latch-up, the slow release branch tracks the fast branch with asymmetric charge/discharge ballistics:
+     - **Compressor**: $\tau_{\text{charge}} = \max(35\text{ ms}, \; 0.5 \cdot \tau_R)$ when $y_{1,\text{fast}}[n] > y_{1,\text{slow}}[n-1]$; $\tau_{R,\text{slow}} = 4.5 \cdot \tau_R$ during decay, taking $y_{\text{comb}}[n] = \max(y_{1,\text{fast}}[n], \; y_{1,\text{slow}}[n])$ prior to attack smoothing.
+     - **Limiter**: $\tau_{\text{charge}} = \max(35\text{ ms}, \; 0.8 \cdot \tau_{R,\text{fast}})$ when $r_{\text{fast}}[n] < r_{\text{slow}}[n-1]$; $\tau_{R,\text{slow}} = \operatorname{clamp}(5.0 \cdot \tau_{R,\text{fast}}, \; 100\text{ ms}, \; 500\text{ ms})$ during release, taking $r_{\text{dB}}[n] = \min(r_{\text{fast}}[n], \; r_{\text{slow}}[n]) \le m_{\text{dB}}[n]$ unconditionally before the FIR smoother.
+2. **Phase-Bracketed True-Peak Hold Floor (`N_hold_eff`)**:
+   - In `truePeak=True` mode, the 48-tap BS.1770-4 polyphase FIR (`6` base samples group delay) reconstructs 4 fractional phases between `[n-6]` and `[n-5]`. Setting $N_{\text{hold,eff}} = \max(N_{\text{hold}}, 4)$ when `truePeak=True` (zero extra audio latency, since lookahead span $S$ governs delay $\Delta_{\text{audio}} = S + 6$) guarantees the envelope stays flat below or equal to the required gain across all 4 fractional sinc phases simultaneously, mathematically preserving $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ with **no hard clipper**.
+
+### 8.2 Layer-by-Layer Architecture Mapping
+
+| Research Spec (§) | ResonantAudio Library / Package | Class / Component | Key Contract / Constraint |
+| :--- | :--- | :--- | :--- |
+| **§3.2 / §4.3** Log-lin arrays | `src/dsp_math/unit_converter.py` | `DspUnitConverter.db_to_linear_into()` | Single home for vectorized $10^{\text{dB}/20}$; uses `DspConstants` |
+| **§4.3** Lookahead min | `src/dsp_math/sliding_window_min.py` | `SlidingWindowMin` | $O(1)$ monotonic ring-deque (`int64` + `float64`), distinct from STFT `SubWindowMinimum` |
+| **§4.3 / §6** Drift-free 3-box FIR | `src/dsp_math/cascaded_box_smoother.py` | `CascadedBoxSmoother` | Fixed-point `int64` (`1 << 32`) + vectorized `cumsum`, $K=3$ box stages ($C^2$ S-curve) |
+| **§4.2** 4× BS.1770 True-Peak | `src/dsp_math/true_peak_oversampler.py` | `TruePeakOversampler` | 48-tap 4-phase polyphase FIR (`lfilter`), EBU Tech 3341 DC normalization, delay `6` smp |
+| **§3.7** BS.1770 K-Weighting | `src/dsp_math/k_weighting_loudness_meter.py` | `KWeightingLoudnessMeter` | 2-stage K-weighting `BiquadSosCascade` + `400 ms` sliding MS $\to$ Momentary LUFS |
+| **§4.1–4.3** Reusable brickwall core | `src/dsp_output_controls/safety_limiter.py` | `SafetyLimiter(ILevelStage)` | Fulfills reserved `SafetyLimiter` slot in `dsp_output_controls`; 4-stage Signalsmith zero-overshoot |
+| **§3.1–3.6 / §7.2–7.3** Compressor | `src/dsp_nodes/compressor/` | `CompressorNode`, `SoftKneeGainComputer`, `CompressorBallisticsSmoother`, `CompressorSidechainFilter`, `CompressorLevelDetector`, `CompressorMacroMapper`, `EffectiveCompressorProfile`, `CompressorConstants`, `CompressorPresetCatalog`, `keys.py`, `modes.py` | One class per file (`keys.py` & `modes.py` allow-listed); Basic decoupled macros vs. pure Advanced downward curve; `100 Hz` SC-HPF; `10 ms` / `28 ms` dual RMS; CLI `__init__.py` |
+| **§4.1–4.3 / §7.4** Limiter | `src/dsp_nodes/limiter/` | `PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, `keys.py`, `modes.py` | Composes `SafetyLimiter` + `HeadroomMeter` from `dsp_output_controls`; CLI `__init__.py` |
+| **§7.1–7.5** Registry, V4 & UI | `src/dsp_nodes/default_node_catalog.py`, `src/config/schema.py`, `design/mockup/` | `DefaultNodeCatalog`, `SettingsSchemaMigrator` (V4), `mockup.js`, `index.html` | Unlocks `comp` & `limiter` in `--test-env`; V3 $\to$ V4 topology & preset migration; decoupled Basic UI + live LUFS / True-Peak / GR telemetry |
