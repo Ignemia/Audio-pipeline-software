@@ -4,6 +4,7 @@ import ast
 from pathlib import Path
 
 import src.dsp_nodes.aec as aec_pkg
+import src.dsp_nodes.compressor as comp_pkg
 import src.dsp_nodes.gate as gate_pkg
 
 REPO = Path(__file__).resolve().parents[2]
@@ -28,6 +29,8 @@ class LayoutRules:
             "src/dsp_graph/graph_constants.py",
             "src/dsp_nodes/aec/keys.py",
             "src/dsp_nodes/aec/modes.py",
+            "src/dsp_nodes/compressor/keys.py",
+            "src/dsp_nodes/compressor/modes.py",
             "src/dsp_nodes/default_node_catalog.py",
             "src/dsp_nodes/gate/keys.py",
             "src/dsp_nodes/gate/modes.py",
@@ -72,6 +75,23 @@ class LayoutRules:
             "NoiseGateNode",
         }
     )
+    COMP_NAMES: frozenset = frozenset(
+        {
+            "CompressorDetectMode",
+            "CompressorPresetId",
+            "CompressorParamKeys",
+            "CompressorTelemetryKeys",
+            "CompressorConstants",
+            "CompressorPresetCatalog",
+            "EffectiveCompressorProfile",
+            "SoftKneeGainComputer",
+            "CompressorMacroMapper",
+            "CompressorSidechainFilter",
+            "CompressorLevelDetector",
+            "CompressorBallisticsSmoother",
+            "CompressorNode",
+        }
+    )
 
 
 class TestModuleLayout:
@@ -103,7 +123,10 @@ class TestModuleLayout:
     def test_aec_and_gate_public_names_unchanged(self) -> None:
         assert set(aec_pkg.__all__) == LayoutRules.AEC_NAMES
         assert set(gate_pkg.__all__) == LayoutRules.GATE_NAMES
+        assert set(comp_pkg.__all__) == LayoutRules.COMP_NAMES
         for name in LayoutRules.AEC_NAMES:
             assert hasattr(aec_pkg, name)
         for name in LayoutRules.GATE_NAMES:
             assert hasattr(gate_pkg, name)
+        for name in LayoutRules.COMP_NAMES:
+            assert hasattr(comp_pkg, name)

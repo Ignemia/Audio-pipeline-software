@@ -36,6 +36,7 @@ from src.dsp_math import (
     WindowFactory,
 )
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
+from src.dsp_nodes.compressor import CompressorNode, CompressorTelemetryKeys
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.mic_input import MicInputNode
@@ -300,6 +301,16 @@ class TestSmokeNodes:
         clip = SmokeSignals.vocal()
         out = _run_blocks(PassthroughAudioNode("eq", "eq", sample_rate=SmokeConstants.RATE), clip)
         np.testing.assert_array_equal(out, clip)
+
+    def test_compressor_levels_vocal_and_reports_lufs(self) -> None:
+        clip = SmokeSignals.vocal()
+        node = CompressorNode(sample_rate=SmokeConstants.RATE)
+        out = _run_blocks(node, clip)
+        assert np.isfinite(out).all()
+        metrics = node.get_telemetry().to_dict()["custom_metrics"]
+        assert CompressorTelemetryKeys.MOMENTARY_LUFS in metrics
+        assert CompressorTelemetryKeys.GAIN_REDUCTION_DB in metrics
+        assert float(metrics[CompressorTelemetryKeys.GAIN_REDUCTION_DB]) <= 0.0
 
 
 class TestSmokeCoreAndGraph:
