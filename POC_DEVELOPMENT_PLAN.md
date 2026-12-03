@@ -525,7 +525,7 @@ Detailed Markdown Specifications & Living Records:
 
 ### Task 12-002: Lookahead Brickwall True-Peak Limiter (`src/dsp_nodes/limiter/`)
 - [ ] Implement one-class-per-file `src/dsp_nodes/limiter/` package (`PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, allow-listed `keys.py`/`modes.py`, and guarded CLI `__init__.py`) composing `SafetyLimiter` + `HeadroomMeter` from `src/dsp_output_controls/`, supporting compliant ceilings (`-12..0 dBTP`, `-1.0 dBTP` default), `5` calibrated presets (`gamer_scream`, `opus_discord_safe`, `headphone_safe`, `broadcast_master`, `loud_max`), batch-safe preset timing, and True-Peak/Headroom telemetry
-  - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md))
+  - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md), online verification & preset benchmarks [`docs/dsp_research/limiter_node_validation.md`](./docs/dsp_research/limiter_node_validation.md))
   - [x] Plan ([`docs/plans/m12_compressor_and_limiter_plan.html#m12-limiter/overview`](./docs/plans/m12_compressor_and_limiter_plan.html#m12-limiter/overview) & [`docs/plans/phase3_plan.html#m12-limiter/overview`](./docs/plans/phase3_plan.html#m12-limiter/overview))
   - [x] Plan review *(Approved 2026-12-03)*
   - [ ] Implement
