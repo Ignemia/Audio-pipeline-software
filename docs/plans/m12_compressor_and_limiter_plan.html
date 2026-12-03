@@ -420,13 +420,13 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
     <!-- ================================================================ -->
     <!-- CHUNK 2: 12-001 — COMPRESSOR & UNIFORM VOCAL LEVELER NODE         -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m12-compressor" data-code="12-001" data-label="Compressor &amp; Leveler" data-icon="gauge" data-status="review">
+    <section class="chunk-group" data-chunk-id="m12-compressor" data-code="12-001" data-label="Compressor &amp; Leveler" data-icon="gauge" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M12-COMP-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 12 · Task 12-001 · Layer 3</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · 8 New Tests</span>
           </div>
           <h1 class="view-title">Dynamic Range Compressor &amp; Uniform Vocal Leveler (<code>src/dsp_nodes/compressor/</code>)</h1>
           <p class="view-lead">
@@ -466,7 +466,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/dsp_nodes/compressor/</span>
-            <span class="status-pill review">Plan Review · One Class Per File</span>
+            <span class="status-pill done">As-Built · One Class Per File</span>
           </div>
           <h1 class="view-title"><code>CompressorNode</code> Modular Package Class Graph</h1>
         </header>
@@ -738,7 +738,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
           </div>
           <div class="airy-card accent-indigo">
             <h3>`targetVol` Anchored to `-18 dBFS` Normal Speech</h3>
-            <p style="margin:0;">Pre-research formulas stacked static makeup on top of whisper lift. Now `CompressorMacroMapper` computes exact `-18 dBFS` soft-knee attenuation `GR(-18)` dynamically and compensates `0.75 · GR(-18) + 1.5 + targetVol`, keeping conversational speech steady near `-16.5 dBFS` (`~-16 LUFS`).</p>
+            <p style="margin:0;">Pre-research formulas stacked static makeup on top of whisper lift. Now `CompressorMacroMapper` computes exact `-18 dBFS` soft-knee attenuation `GR(-18)` dynamically and compensates `0.75 · GR(-18) + 1.5 + targetVol`, keeping conversational speech steady near `-16.7 dBFS` (`~-16 LUFS`).</p>
           </div>
           <div class="airy-card accent-emerald">
             <h3>Audition Shadow Sync Preserves Ballistic Memory</h3>
@@ -748,7 +748,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-COMP-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill review">Planned Verification</span></div><h1 class="view-title">Task 12-001 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill done">8 / 8 Passing · 325 Total</span></div><h1 class="view-title">Task 12-001 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>C¹ Soft-Knee &amp; Boundary Guards:</strong> Verifies exact curve below `T - W/2`, inside `T ± W/2` (continuous slope), above `T + W/2`, `knee=0` hard knee, and `ratio=1.0` unity bypass.</li>

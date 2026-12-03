@@ -145,6 +145,7 @@ T + \dfrac{x_G - T}{R}, & 2(x_G - T) > W
    $$y_{1,\text{slow}}[n] = \max\!\left(x_L[n], \; \alpha_{R,\text{slow}} y_{1,\text{slow}}[n-1] + (1 - \alpha_{R,\text{slow}}) x_L[n]\right)$$
    - Isolated transient spikes barely charge $y_{1,\text{slow}}$, so recovery tracks the fast branch without ducking the next word.
    - Sustained loud shouting drives $y_{1,\text{slow}}$ up, holding a smooth, pump-free decay.
+   - **Implementation correction (Task 12-001 validation)**: the `max(x_L, …)` slow-branch form above charges instantly and shows no program dependence when prototyped; implement the charge form of §8.1 item 1 instead. See [`compressor_node_validation.md`](./compressor_node_validation.md) §3.1.
 
 ### 3.6 Uniform Vocal Leveler ("Boost Whispers & Limit Yells") — Upward Compression Mechanics
 - **Critical Terminology Fix**: Boosting quiet signals **below** a threshold *reduces* dynamic range from the bottom up—this is **Upward Compression** (NOT "upward expansion", which acts *above* threshold to increase dynamic range, nor "downward expansion", which attenuates *below* threshold like a noise gate).
