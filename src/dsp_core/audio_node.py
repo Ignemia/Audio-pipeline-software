@@ -74,7 +74,14 @@ class AudioNode(ABC):
         enabled: bool | None = None,
         mode: NodeConfigMode | None = None,
     ) -> ServiceResult[bool]:
-        """Atomically apply enabled, mode, and params with a single final _param_version bump."""
+        """Atomically apply enabled, mode, and params with a single final _param_version bump.
+
+        The whole batch is validated first (validate-then-commit): a rejected batch returns the
+        first error in key order and leaves every parameter and all DSP state untouched.
+        """
+        validation = self.validate_parameter_batch(params)
+        if validation.is_err():
+            return validation
         self._batch_depth += 1
         try:
             if enabled is not None:
@@ -90,6 +97,54 @@ class AudioNode(ABC):
         if self._batch_depth == 0:
             self.bump_param_version()
         return ServiceResult.ok(True, "Parameter batch applied")
+
+    def validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Side-effect-free check that set_parameter would accept this value.
+
+        Nodes that can pre-validate override this with the exact validators and messages used by
+        set_parameter. The default accepts everything (no schema to check against).
+        """
+        return ServiceResult.ok(
+            True,
+            DspBaseConstants.MSG_NO_SCHEMA.format(name=param_name, kind=type(value).__name__),
+        )
+
+    def validate_parameter_batch(self, params: dict[str, object]) -> ServiceResult[bool]:
+        """Validate every key in order without mutating parameters or DSP state."""
+        for key, val in params.items():
+            res = self.validate_parameter(key, val)
+            if res.is_err():
+                return res
+        return ServiceResult.ok(True, DspBaseConstants.MSG_BATCH_VALIDATED)
+
+    def restore_parameter_snapshot(
+        self,
+        params: dict[str, object],
+        enabled: bool,
+        mode: NodeConfigMode,
+    ) -> ServiceResult[bool]:
+        """Restore parameter VALUES from a snapshot without clearing or resetting DSP state.
+
+        Only keys whose value differs from the snapshot are re-applied, so engines whose
+        parameters were never touched (delay lines, envelopes, adaptive filters) are not
+        reconfigured. If derived values still differ afterwards, the full snapshot is re-applied.
+        """
+        for obsolete_key in list(self._parameters.keys()):
+            if obsolete_key not in params:
+                self._parameters.pop(obsolete_key, None)
+        changed = {
+            key: val
+            for key, val in params.items()
+            if key not in self._parameters or self._parameters[key] != val
+        }
+        enabled_delta = None if enabled == self._enabled else enabled
+        mode_delta = None if mode == self._config_mode else mode
+        res = self.apply_parameter_batch(changed, enabled=enabled_delta, mode=mode_delta)
+        if res.is_ok() and self._parameters != params:
+            res = self.apply_parameter_batch(params)
+        if res.is_err():
+            return res
+        return ServiceResult.ok(True, DspBaseConstants.MSG_SNAPSHOT_RESTORED)
 
     def is_enabled(self) -> bool:
         """Return True if node is active in the signal path."""

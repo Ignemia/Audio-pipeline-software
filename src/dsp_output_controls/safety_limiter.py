@@ -153,14 +153,49 @@ class SafetyLimiter(ILevelStage):
             self._box_smooth.configure(span_samples=span, initial_value=DspConstants.ZERO)
         return True
 
-    def set_ceiling_db(self, value: object) -> ServiceResult[float]:
-        """Validate and set ceiling target in dB within [-12.0, 0.0]."""
-        parsed = DspValueValidator.parse_finite_float(
+    @classmethod
+    def parse_ceiling_db(cls, value: object) -> ServiceResult[float]:
+        """Side-effect-free ceiling range check shared by set_ceiling_db and batch validation."""
+        return DspValueValidator.parse_finite_float(
             value,
             LevelStageConstants.LIMITER_MIN_CEILING_DB,
             LevelStageConstants.LIMITER_MAX_CEILING_DB,
             LevelStageConstants.LIMITER_MSG_INVALID_CEILING,
         )
+
+    @classmethod
+    def parse_release_ms(cls, value: object) -> ServiceResult[float]:
+        """Side-effect-free release range check shared by set_release_ms and batch validation."""
+        return DspValueValidator.parse_finite_float(
+            value,
+            LevelStageConstants.LIMITER_MIN_RELEASE_MS,
+            LevelStageConstants.LIMITER_MAX_RELEASE_MS,
+            LevelStageConstants.LIMITER_MSG_INVALID_RELEASE,
+        )
+
+    @classmethod
+    def parse_lookahead_ms(cls, value: object) -> ServiceResult[float]:
+        """Side-effect-free lookahead range check shared by set_lookahead_ms and validation."""
+        return DspValueValidator.parse_finite_float(
+            value,
+            LevelStageConstants.LIMITER_MIN_LOOKAHEAD_MS,
+            LevelStageConstants.LIMITER_MAX_LOOKAHEAD_MS,
+            LevelStageConstants.LIMITER_MSG_INVALID_LOOKAHEAD,
+        )
+
+    @classmethod
+    def parse_hold_ms(cls, value: object) -> ServiceResult[float]:
+        """Side-effect-free hold range check shared by set_hold_ms and batch validation."""
+        return DspValueValidator.parse_finite_float(
+            value,
+            LevelStageConstants.LIMITER_MIN_HOLD_MS,
+            LevelStageConstants.LIMITER_MAX_HOLD_MS,
+            LevelStageConstants.LIMITER_MSG_INVALID_HOLD,
+        )
+
+    def set_ceiling_db(self, value: object) -> ServiceResult[float]:
+        """Validate and set ceiling target in dB within [-12.0, 0.0]."""
+        parsed = self.parse_ceiling_db(value)
         ceiling = parsed.get_data()
         if parsed.is_err() or ceiling is None:
             return ServiceResult.err(parsed.get_message(), code=parsed.get_code())
@@ -170,13 +205,8 @@ class SafetyLimiter(ILevelStage):
 
     def set_release_ms(self, value: object) -> ServiceResult[float]:
         """Validate and set primary release time constant in ms within [10.0, 500.0]."""
-        parsed = DspValueValidator.parse_finite_float(
-            value,
-            LevelStageConstants.LIMITER_MIN_RELEASE_MS,
-            LevelStageConstants.LIMITER_MAX_RELEASE_MS,
-            LevelStageConstants.LIMITER_MSG_INVALID_RELEASE,
-        )
-        release = parsed.get_data()
+        parsed = self.parse_release_ms(value)
+        release =parsed.get_data()
         if parsed.is_err() or release is None:
             return ServiceResult.err(parsed.get_message(), code=parsed.get_code())
         self._release_ms = release
@@ -185,13 +215,8 @@ class SafetyLimiter(ILevelStage):
 
     def set_lookahead_ms(self, value: object) -> ServiceResult[float]:
         """Validate and set lookahead span in ms within [0.5, 5.0]."""
-        parsed = DspValueValidator.parse_finite_float(
-            value,
-            LevelStageConstants.LIMITER_MIN_LOOKAHEAD_MS,
-            LevelStageConstants.LIMITER_MAX_LOOKAHEAD_MS,
-            LevelStageConstants.LIMITER_MSG_INVALID_LOOKAHEAD,
-        )
-        lookahead = parsed.get_data()
+        parsed = self.parse_lookahead_ms(value)
+        lookahead =parsed.get_data()
         if parsed.is_err() or lookahead is None:
             return ServiceResult.err(parsed.get_message(), code=parsed.get_code())
         self._lookahead_ms = lookahead
@@ -200,13 +225,8 @@ class SafetyLimiter(ILevelStage):
 
     def set_hold_ms(self, value: object) -> ServiceResult[float]:
         """Validate and set hold duration in ms within [0.0, 5.0]."""
-        parsed = DspValueValidator.parse_finite_float(
-            value,
-            LevelStageConstants.LIMITER_MIN_HOLD_MS,
-            LevelStageConstants.LIMITER_MAX_HOLD_MS,
-            LevelStageConstants.LIMITER_MSG_INVALID_HOLD,
-        )
-        hold = parsed.get_data()
+        parsed = self.parse_hold_ms(value)
+        hold =parsed.get_data()
         if parsed.is_err() or hold is None:
             return ServiceResult.err(parsed.get_message(), code=parsed.get_code())
         self._hold_ms = hold

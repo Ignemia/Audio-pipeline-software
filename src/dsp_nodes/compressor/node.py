@@ -234,9 +234,10 @@ class CompressorNode(AudioNode):
         self._refresh_active_engines(snap_makeup=True)
         return res
 
-    def set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        """Validate and apply a compressor parameter with immediate coefficient refresh."""
-        float_specs: dict[str, tuple[float, float, str, str]] = {
+    @classmethod
+    def _float_param_specs(cls) -> dict[str, tuple[float, float, str, str]]:
+        """Return (min, max, error message, attribute) for every bounded float parameter."""
+        return {
             CompressorParamKeys.THRESH: (
                 CompressorConstants.MIN_THRESH_DB,
                 CompressorConstants.MAX_THRESH_DB,
@@ -311,6 +312,32 @@ class CompressorNode(AudioNode):
             ),
         }
 
+    def validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Side-effect-free validation mirroring set_parameter (same validators and messages)."""
+        float_specs = self._float_param_specs()
+        if param_name in float_specs:
+            lo, hi, msg, _attr = float_specs[param_name]
+            parsed = DspValueValidator.parse_finite_float(value, lo, hi, msg)
+            if parsed.is_err() or parsed.get_data() is None:
+                return ServiceResult.err(parsed.get_message(), code=parsed.get_code(), data=False)
+        elif param_name == CompressorParamKeys.DETECT_MODE:
+            if CompressorDetectMode.try_from_str(value) is None:
+                return ServiceResult.err(
+                    CompressorConstants.MSG_INVALID_DETECT_MODE,
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+        elif param_name == CompressorParamKeys.AUTO_RELEASE:
+            parsed_b = DspValueValidator.parse_bool(value, CompressorConstants.MSG_INVALID_BOOL)
+            if parsed_b.is_err() or parsed_b.get_data() is None:
+                return ServiceResult.err(
+                    parsed_b.get_message(), code=parsed_b.get_code(), data=False
+                )
+        return super().validate_parameter(param_name, value)
+
+    def set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Validate and apply a compressor parameter with immediate coefficient refresh."""
+        float_specs = self._float_param_specs()
         if param_name in float_specs:
             lo, hi, msg, attr = float_specs[param_name]
             parsed = DspValueValidator.parse_finite_float(value, lo, hi, msg)

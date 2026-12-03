@@ -134,6 +134,32 @@ class PeakLimiterNode(AudioNode):
         finally:
             self._batch_preserves_timing = prev_flag
 
+    def validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Side-effect-free validation mirroring set_parameter (same validators and messages)."""
+        checked: ServiceResult[float] | ServiceResult[bool] | None = None
+        if param_name == LimiterParamKeys.CEILING:
+            checked = SafetyLimiter.parse_ceiling_db(value)
+        elif param_name == LimiterParamKeys.RELEASE:
+            checked = SafetyLimiter.parse_release_ms(value)
+        elif param_name == LimiterParamKeys.LOOKAHEAD:
+            checked = SafetyLimiter.parse_lookahead_ms(value)
+        elif param_name == LimiterParamKeys.HOLD_MS:
+            checked = SafetyLimiter.parse_hold_ms(value)
+        elif param_name in (LimiterParamKeys.TRUE_PEAK, LimiterParamKeys.AUTO_RELEASE):
+            checked = DspValueValidator.parse_bool(value, LimiterConstants.MSG_INVALID_BOOL)
+        elif (
+            param_name == LimiterParamKeys.REACTION_MODE
+            and LimiterReactionMode.try_from_str(value) is None
+        ):
+            return ServiceResult.err(
+                LimiterConstants.MSG_INVALID_REACTION_MODE,
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+        if checked is not None and (checked.is_err() or checked.get_data() is None):
+            return ServiceResult.err(checked.get_message(), code=checked.get_code(), data=False)
+        return super().validate_parameter(param_name, value)
+
     def set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and forward limiter parameter to SafetyLimiter."""
         if param_name == LimiterParamKeys.CEILING:
