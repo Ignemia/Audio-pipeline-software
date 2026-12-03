@@ -2,12 +2,14 @@
 
 import json
 import math
-from pathlib import Path
 import re
 import socket
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
+from typing import Any
+
 import numpy as np
 
 from main import DefaultPipelineCatalog
@@ -35,8 +37,8 @@ from src.config.environment import (
 )
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
 from src.config.storage import LocalJsonSettingsRepository
-from src.dsp_core import NodeIds
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import NodeConfigMode, NodeIds
+from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.gate import (
     GateConstants,
     GateDetectMode,
@@ -44,7 +46,6 @@ from src.dsp_nodes.gate import (
     GateState,
     GateTelemetryKeys,
 )
-from src.dsp_graph import AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 from tests.test_api.test_m09_io_and_aec_api import ApiMockLoopbackFactory
 from tests.test_audio.test_devices import MockAudioBackendProvider
@@ -154,7 +155,7 @@ class M11GateApiHarness:
         method: str,
         path: str,
         body: dict[str, object] | str | None = None,
-    ) -> tuple[int, dict[str, object]]:
+    ) -> tuple[int, dict[str, Any]]:
         """Issue JSON HTTP request against local harness server."""
         url = f"http://127.0.0.1:{self.port}{path}"
         raw_bytes: bytes | None = None
@@ -192,7 +193,7 @@ class TestM11NoiseGateApi:
         try:
             code_g, graph_resp = h.request_json("GET", "/api/graph")
             assert code_g == 200
-            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
+            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
 
             code_s, state_resp = h.request_json("GET", "/api/state")
             assert code_s == 200
@@ -229,11 +230,11 @@ class TestM11NoiseGateApi:
                 },
             )
             assert code == 200
-            assert resp["data"]["params"][GateParamKeys.THRESH] == -36.0  # type: ignore[index]
+            assert resp["data"]["params"][GateParamKeys.THRESH] == -36.0
             assert h.state_store.get_sync_status().is_dirty() is False
             time.sleep(0.08)
             _, st1 = h.request_json("GET", "/api/state")
-            assert st1["data"]["settings_status"]["save_count"] == save_count_before  # type: ignore[index]
+            assert st1["data"]["settings_status"]["save_count"] == save_count_before
 
             # Advanced mode persisted update
             code_adv, resp_adv = h.request_json(
@@ -361,7 +362,7 @@ class TestM11NoiseGateApi:
                 },
             )
             assert code == 200
-            assert resp["data"]["ordered_ids"] == ["input", "aec", "output"]  # type: ignore[index]
+            assert resp["data"]["ordered_ids"] == ["input", "aec", "output"]
 
             # 2. Remove aec (restore gate) -> [input, gate, output] and loopback disabled
             code, resp = h1.request_json(
@@ -376,7 +377,7 @@ class TestM11NoiseGateApi:
                 },
             )
             assert code == 200
-            assert resp["data"]["ordered_ids"] == ["input", "gate", "output"]  # type: ignore[index]
+            assert resp["data"]["ordered_ids"] == ["input", "gate", "output"]
             assert h1.loopback_service.is_enabled() is False
 
             # 3. Remove both -> [input, output]
@@ -391,7 +392,7 @@ class TestM11NoiseGateApi:
                 },
             )
             assert code == 200
-            assert resp["data"]["ordered_ids"] == ["input", "output"]  # type: ignore[index]
+            assert resp["data"]["ordered_ids"] == ["input", "output"]
 
             # 4. Re-add both -> [input, aec, gate, output] and customize gate params
             code, resp = h1.request_json(
@@ -407,7 +408,7 @@ class TestM11NoiseGateApi:
                 },
             )
             assert code == 200
-            assert resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
+            assert resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
             assert h1.loopback_service.is_enabled() is True
 
             assert (
@@ -434,7 +435,7 @@ class TestM11NoiseGateApi:
         try:
             code_g, graph_resp = h2.request_json("GET", "/api/graph")
             assert code_g == 200
-            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
+            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
 
             code_n, node_resp = h2.request_json("GET", "/api/nodes/gate")
             assert code_n == 200
@@ -513,7 +514,7 @@ class TestM11NoiseGateApi:
             )
             elapsed_ms = (time.monotonic() - t0) * 1000.0
             assert code_cal == 200
-            assert cal_resp["data"]["calibrating"] is True  # type: ignore[index]
+            assert cal_resp["data"]["calibrating"] is True
             assert elapsed_ms < 200.0, f"Calibration endpoint blocked caller for {elapsed_ms:.1f} ms"
 
             # Feed 800 ms of steady -50 dBFS 500 Hz room noise in 256-sample blocks

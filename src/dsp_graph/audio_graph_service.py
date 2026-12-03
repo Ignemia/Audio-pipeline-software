@@ -2,17 +2,15 @@
 
 import threading
 
-
 from src.dsp_core import (
     AudioNode,
     ServiceResult,
     StatusCode,
 )
-from src.dsp_graph.input_port_role import InputPortRole
-from src.dsp_graph.graph_constants import GraphConstants
-from src.dsp_graph.graph_constants import GraphJsonKeys
-from src.dsp_graph.graph_edge import GraphEdge
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
+from src.dsp_graph.graph_constants import GraphConstants, GraphJsonKeys
+from src.dsp_graph.graph_edge import GraphEdge
+from src.dsp_graph.input_port_role import InputPortRole
 
 
 class AudioGraphService:
@@ -164,7 +162,7 @@ class AudioGraphService:
 
     def _kahn_sort(self, edges: list[GraphEdge]) -> list[str] | None:
         """Execute deterministic Kahn's topological sort O(V + E); returns None on cycle."""
-        in_degree: dict[str, int] = {nid: 0 for nid in self._nodes}
+        in_degree: dict[str, int] = dict.fromkeys(self._nodes, 0)
         adjacency: dict[str, list[str]] = {nid: [] for nid in self._nodes}
 
         for edge in edges:

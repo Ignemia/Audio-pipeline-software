@@ -5,8 +5,8 @@ import numpy as np
 
 from src.dsp_math.constants import DspConstants
 from src.dsp_math.fft_engine import FftEngine
-from src.dsp_math.window_factory import WindowFactory
 from src.dsp_math.primitive_constants import DspPrimitiveConstants
+from src.dsp_math.window_factory import WindowFactory
 
 
 class StftFrameProcessor:
@@ -32,8 +32,8 @@ class StftFrameProcessor:
         hop_size: int = DspPrimitiveConstants.DEFAULT_STFT_HOP,
     ) -> bool:
         """Configure periodic sqrt-Hann window and exact COLA normalization factor."""
-        n_fft = max(DspPrimitiveConstants.MIN_STFT_SIZE, int(fft_size))
-        hop = max(1, min(n_fft // 2, int(hop_size)))
+        n_fft = max(DspPrimitiveConstants.MIN_STFT_SIZE, fft_size)
+        hop = max(1, min(n_fft // 2, hop_size))
         self._fft_size = n_fft
         self._hop_size = hop
         hann_periodic = WindowFactory.hann_periodic(n_fft)

@@ -1,8 +1,8 @@
 """GraphEdgeParser and NodeIdNormalizer (refactor stage S3.4)."""
 
 from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
-from src.dsp_graph import InputPortRole
 from src.dsp_core import StatusCode
+from src.dsp_graph import InputPortRole
 
 
 class TestNodeIdNormalizer:
@@ -20,12 +20,14 @@ class TestGraphEdgeParser:
     def test_canonical_keys(self) -> None:
         res = GraphEdgeParser.parse({"source_id": "input", "target_id": "aec", "target_port": "main"})
         edge = res.get_data()
-        assert res.is_ok() and edge.get_source_id() == "input" and edge.get_target_id() == "aec"
+        assert res.is_ok() and edge is not None
+        assert edge.get_source_id() == "input" and edge.get_target_id() == "aec"
         assert edge.get_target_port() == InputPortRole.MAIN
 
     def test_mockup_keys_and_anc_pin(self) -> None:
         res = GraphEdgeParser.parse({"fromNode": "node-anc-input", "toNode": "node-anc-filter", "toPin": "pin-in-anc"})
         edge = res.get_data()
+        assert edge is not None
         assert edge.get_source_id() == "anc_input" and edge.get_target_id() == "anc_filter"
         assert edge.get_target_port() == InputPortRole.ANC_REF
 

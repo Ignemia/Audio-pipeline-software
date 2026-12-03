@@ -3,8 +3,6 @@
 from enum import Enum
 
 
-
-
 class InputPortRole(Enum):
     """Named input terminal roles supporting single-input and 2-input ANC nodes."""
 

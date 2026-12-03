@@ -2,8 +2,10 @@
 
 import threading
 
+from src.api.graph_edge_parser import NodeIdNormalizer
 from src.audio.devices import AudioDeviceDirection, AudioDeviceInfo, DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService, MonitorOutputTarget
+from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.config.environment import RuntimeEnvironmentPolicy
 from src.config.schema import (
     DefaultSettingsFactory,
@@ -17,13 +19,16 @@ from src.config.schema import (
     UserSettingsDocument,
 )
 from src.config.storage import ISettingsRepository, SettingsLoadOutcome, StorageOrigin
-from src.audio.loopback_target_resolver import LoopbackTargetResolver
-from src.dsp_core import NodeIds
-from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
-from src.api.graph_edge_parser import NodeIdNormalizer
-from src.dsp_graph import AudioGraphService, GraphConstants, GraphEdge
+from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult, StatusCode
+from src.dsp_graph import (
+    AudioGraphService,
+    AudioPipelineService,
+    AuditionMode,
+    AuditionSelection,
+    GraphConstants,
+    GraphEdge,
+)
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_graph import AuditionMode, AuditionSelection, AudioPipelineService
 
 
 class StateStoreJsonKeys:
@@ -363,9 +368,9 @@ class PipelineStateStoreService:
             next_active = self._document.get_active_nodes()
             if active_nodes is not None:
                 cleaned = [
-                    NodeIdNormalizer.normalize(str(nid))
+                    NodeIdNormalizer.normalize(nid)
                     for nid in active_nodes
-                    if str(nid).strip()
+                    if nid.strip()
                 ]
                 for required in (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID):
                     if required not in cleaned:
@@ -390,9 +395,9 @@ class PipelineStateStoreService:
         """Update active node visibility set and schedule debounced persistence."""
         with self._lock:
             cleaned = [
-                NodeIdNormalizer.normalize(str(nid))
+                NodeIdNormalizer.normalize(nid)
                 for nid in active_nodes
-                if str(nid).strip()
+                if nid.strip()
             ]
             for required in (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID):
                 if required not in cleaned:
@@ -425,7 +430,7 @@ class PipelineStateStoreService:
                         pos_res.get_message(),
                         code=StatusCode.INVALID_PARAMETER,
                     )
-                dom_key = DefaultSettingsFactory.to_dom_node_id(str(raw_key))
+                dom_key = DefaultSettingsFactory.to_dom_node_id(raw_key)
                 merged[dom_key] = pos_obj
 
             next_doc = self._document.with_updates(node_positions=merged)

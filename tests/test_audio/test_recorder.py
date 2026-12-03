@@ -1,9 +1,10 @@
 """Unit tests for DualTrackRecorderService verifying sample-aligned WAV capture and security."""
 
 import math
-from pathlib import Path
 import time
 import wave
+from pathlib import Path
+
 import numpy as np
 
 from src.audio.recorder import DualTrackRecorderService, RecorderStatus, TrackKind

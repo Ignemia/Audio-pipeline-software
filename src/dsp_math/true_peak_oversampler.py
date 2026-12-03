@@ -53,7 +53,7 @@ class TruePeakOversampler:
     PHASE_3_TAPS: tuple[float, ...] = tuple(reversed(PHASE_0_TAPS))
 
     def __init__(self, capacity: int = DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY) -> None:
-        self._capacity: int = max(1, int(capacity))
+        self._capacity: int = max(1, capacity)
         self._phases_f64: np.ndarray = np.array(
             [self.PHASE_0_TAPS, self.PHASE_1_TAPS, self.PHASE_2_TAPS, self.PHASE_3_TAPS],
             dtype=np.float64,

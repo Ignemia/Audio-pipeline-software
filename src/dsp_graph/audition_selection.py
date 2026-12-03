@@ -2,9 +2,9 @@
 
 
 
-from src.dsp_graph.graph_constants import GraphConstants
-from src.dsp_graph.audition_mode import AuditionMode
 from src.dsp_graph.audition_constants import AuditionConstants
+from src.dsp_graph.audition_mode import AuditionMode
+from src.dsp_graph.graph_constants import GraphConstants
 
 
 class AuditionSelection:

@@ -11,17 +11,17 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())))
 
-from src.dsp_nodes.aec.modes import AecDelayMode, AecOperatingState
-from src.dsp_nodes.aec.constants import AecConstants
-from src.dsp_nodes.aec.keys import AecParamKeys, AecTelemetryKeys
-from src.dsp_nodes.aec.presets import AecPresetCatalog
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
-from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
-from src.dsp_nodes.aec.pbfdaf_echo_canceller import PbfdafEchoCanceller
-from src.dsp_nodes.aec.stationary_psd_tracker import StationaryPsdTracker
 from src.dsp_nodes.aec.closed_loop_howl_suppressor import ClosedLoopHowlSuppressor
-from src.dsp_nodes.aec.spectral_post_filter import SpectralPostFilterService
+from src.dsp_nodes.aec.constants import AecConstants
+from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
+from src.dsp_nodes.aec.keys import AecParamKeys, AecTelemetryKeys
+from src.dsp_nodes.aec.modes import AecDelayMode, AecOperatingState
 from src.dsp_nodes.aec.node import EchoCancellationNode
+from src.dsp_nodes.aec.pbfdaf_echo_canceller import PbfdafEchoCanceller
+from src.dsp_nodes.aec.presets import AecPresetCatalog
+from src.dsp_nodes.aec.spectral_post_filter import SpectralPostFilterService
+from src.dsp_nodes.aec.stationary_psd_tracker import StationaryPsdTracker
 
 __all__ = [
     "AecDelayMode",
@@ -41,7 +41,7 @@ __all__ = [
 
 
 if __name__ == "__main__":
-    from src.dsp_nodes.aec.node import AecParamKeys
     from src.dsp_cli.runner import NodeCliRunner
+    from src.dsp_nodes.aec.node import AecParamKeys
 
     sys.exit(NodeCliRunner.run(EchoCancellationNode, sys.argv[1:], AecParamKeys))

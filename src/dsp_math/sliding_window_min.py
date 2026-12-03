@@ -6,6 +6,8 @@ References:
 - ``docs/dsp_research/dynamics_primitives.md``
 """
 
+from typing import Literal
+
 import numpy as np
 from scipy import ndimage
 
@@ -17,7 +19,7 @@ class SlidingWindowMin:
     """Exact causal sliding minimum over W samples via C block path and O(1) monotonic deque."""
 
     MIN_WINDOW_LEN: int = 1
-    MODE_NEAREST: str = "nearest"
+    MODE_NEAREST: Literal["nearest"] = "nearest"
     HISTORY_FILL: float = float("inf")
 
     def __init__(
@@ -25,8 +27,8 @@ class SlidingWindowMin:
         window_len: int = MIN_WINDOW_LEN,
         capacity: int = DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
     ) -> None:
-        self._window_len: int = max(self.MIN_WINDOW_LEN, int(window_len))
-        self._capacity: int = max(1, int(capacity))
+        self._window_len: int = max(self.MIN_WINDOW_LEN, window_len)
+        self._capacity: int = max(1, capacity)
         self._hist: np.ndarray = np.empty(0, dtype=np.float64)
         self._work: np.ndarray = np.empty(0, dtype=np.float64)
         self._min_out: np.ndarray = np.empty(0, dtype=np.float64)
@@ -95,7 +97,7 @@ class SlidingWindowMin:
 
     def configure(self, window_len: int) -> bool:
         """Configure window length W >= 1, pre-allocate storage, and reset state."""
-        w = max(self.MIN_WINDOW_LEN, int(window_len))
+        w = max(self.MIN_WINDOW_LEN, window_len)
         self._window_len = w
         hist_len = max(0, w - 1)
         self._hist = np.full(hist_len, self.HISTORY_FILL, dtype=np.float64)

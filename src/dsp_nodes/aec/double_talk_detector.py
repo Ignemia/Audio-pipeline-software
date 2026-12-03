@@ -1,11 +1,13 @@
 """AEC double talk detector."""
 
 import math
+
 import numpy as np
 
-from src.dsp_math import DspConstants, OnePoleSmoother
 from src.dsp_math import (
+    DspConstants,
     DspPrimitiveConstants,
+    OnePoleSmoother,
 )
 from src.dsp_nodes.aec.constants import AecConstants
 

@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -67,7 +68,7 @@ class Scenario:
         return (0.5 * near[:n] + IntegrationConstants.ECHO_MIX * echo[:n]).astype(np.float32)
 
 
-def _run_node(node: object, signal: np.ndarray, ref: np.ndarray | None = None) -> np.ndarray:
+def _run_node(node: Any, signal: np.ndarray, ref: np.ndarray | None = None) -> np.ndarray:
     out = np.zeros_like(signal)
     for idx in range(0, signal.shape[0], IntegrationConstants.BLOCK):
         if ref is not None:

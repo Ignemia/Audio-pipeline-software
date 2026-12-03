@@ -74,3 +74,7 @@ warn_return_any = true
 warn_unused_ignores = true
 no_implicit_optional = true
 show_error_codes = true
+
+[tool.pyrefly]
+python-version = "3.12"
+search-path = ["."]

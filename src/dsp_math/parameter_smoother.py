@@ -39,7 +39,7 @@ class ParameterSmoother:
             DspPrimitiveConstants.MIN_SMOOTH_MS,
             min(DspPrimitiveConstants.MAX_SMOOTH_MS, float(smooth_ms)),
         )
-        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         self._smooth_ms = clamped_ms
         self._alpha = DspUnitConverter.time_ms_to_coeff(clamped_ms, self._sample_rate)
         one_minus_alpha = DspConstants.UNITY - self._alpha

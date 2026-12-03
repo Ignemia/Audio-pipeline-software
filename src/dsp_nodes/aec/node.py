@@ -7,29 +7,30 @@ Cohen & Berdugo 2002 MCRA + Habets et al. 2009 LRSV Dereverb, and van Waterschoo
 
 import numpy as np
 
-from src.dsp_math import DspConstants, LevelMeter, ScratchBuffer
-from src.dsp_core import ILoopbackConsumer, NodeIds
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    ILoopbackConsumer,
     IReferenceAwareNode,
     NodeConfigMode,
+    NodeIds,
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
 )
 from src.dsp_math import (
     AudioHopFramer,
+    DspConstants,
     DspUnitConverter,
     DspValueValidator,
+    LevelMeter,
+    ScratchBuffer,
 )
-from src.dsp_nodes.aec.modes import AecDelayMode
-from src.dsp_nodes.aec.modes import AecOperatingState
-from src.dsp_nodes.aec.constants import AecConstants
-from src.dsp_nodes.aec.keys import AecParamKeys
-from src.dsp_nodes.aec.keys import AecTelemetryKeys
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
+from src.dsp_nodes.aec.constants import AecConstants
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
+from src.dsp_nodes.aec.keys import AecParamKeys, AecTelemetryKeys
+from src.dsp_nodes.aec.modes import AecDelayMode, AecOperatingState
 from src.dsp_nodes.aec.pbfdaf_echo_canceller import PbfdafEchoCanceller
 from src.dsp_nodes.aec.spectral_post_filter import SpectralPostFilterService
 
@@ -145,7 +146,7 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         self._ensure_scratch_capacity(n)
         DspUnitConverter.sanitize_into(ref_buffer, self._ref_buf)
         self._ref_len = n
-        self._ref_active = bool(has_signal)
+        self._ref_active = has_signal
         return True
 
     def has_reference_signal(self) -> bool:
@@ -188,9 +189,7 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
         """Return True when speaker cancellation is enabled and Basic strength > 0%."""
         if not self._cancel_speaker_loop:
             return False
-        if self._config_mode == NodeConfigMode.BASIC and self._aec_strength <= DspConstants.ZERO:
-            return False
-        return True
+        return not (self._config_mode == NodeConfigMode.BASIC and self._aec_strength <= DspConstants.ZERO)
 
     def is_dereverb_effective(self) -> bool:
         """Return True when Room Dereverb is enabled with non-zero strength."""

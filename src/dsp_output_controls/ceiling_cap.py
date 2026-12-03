@@ -3,7 +3,13 @@
 import numpy as np
 
 from src.dsp_core import ServiceResult
-from src.dsp_math import DspConstants, DspUnitConverter, DspValueValidator, ParameterSmoother, ScratchBuffer
+from src.dsp_math import (
+    DspConstants,
+    DspUnitConverter,
+    DspValueValidator,
+    ParameterSmoother,
+    ScratchBuffer,
+)
 from src.dsp_output_controls.constants import LevelStageConstants
 from src.dsp_output_controls.level_stage import ILevelStage
 

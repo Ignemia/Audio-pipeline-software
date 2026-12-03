@@ -2,15 +2,15 @@
 
 import numpy as np
 
-from src.dsp_math import DspConstants
 from src.dsp_core import (
     DspBaseConstants,
 )
 from src.dsp_math import (
+    DspConstants,
     DspUnitConverter,
 )
-from src.dsp_nodes.gate.modes import GateState
 from src.dsp_nodes.gate.constants import GateConstants
+from src.dsp_nodes.gate.modes import GateState
 
 
 class NoiseGateStateMachine:
@@ -50,13 +50,13 @@ class NoiseGateStateMachine:
         floor_db: float,
     ) -> bool:
         """Update attack/release coefficients, hold sample count, and linear attenuation floor."""
-        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         self._sample_rate = sr
         self._alpha_atk = DspUnitConverter.time_ms_to_coeff(float(attack_ms), sr)
         self._alpha_rel = DspUnitConverter.time_ms_to_coeff(float(release_ms), sr)
         self._hold_samples = max(
             0,
-            int(round(float(hold_ms) * float(sr) / DspConstants.MS_PER_SEC)),
+            round(float(hold_ms) * float(sr) / DspConstants.MS_PER_SEC),
         )
         if float(floor_db) <= GateConstants.MUTE_SNAP_DB:
             self._floor_linear = DspConstants.ZERO

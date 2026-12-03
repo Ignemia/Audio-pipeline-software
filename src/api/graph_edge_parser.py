@@ -1,7 +1,7 @@
 """Translation of mockup/REST edge payloads and DOM node ids into typed GraphEdge objects."""
 
-from src.dsp_graph import GraphEdge, GraphJsonKeys, InputPortRole
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_graph import GraphEdge, GraphJsonKeys, InputPortRole
 
 
 class GraphEdgeParserConstants:

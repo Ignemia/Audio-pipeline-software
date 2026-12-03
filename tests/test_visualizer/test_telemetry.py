@@ -1,6 +1,7 @@
 """Unit tests for MeterBallisticsCalculator, TelemetrySpscQueue, and TelemetryCollectorService."""
 
 import math
+
 import numpy as np
 
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -104,4 +105,4 @@ class TestTelemetryQueueAndCollector:
         assert abs(float(snap[PipelineTelemetryKeys.TOTAL_DSP_US]) - 500.0) < 0.1  # type: ignore[arg-type]
         assert abs(float(snap[PipelineTelemetryKeys.HEADROOM_PCT]) - 81.25) < 0.1  # type: ignore[arg-type]
         assert snap[PipelineTelemetryKeys.AUDITION_LABEL] == "Solo (gate)"
-        assert "gate" in snap[PipelineTelemetryKeys.NODE_METRICS]  # type: ignore[operator]
+        assert "gate" in snap[PipelineTelemetryKeys.NODE_METRICS]

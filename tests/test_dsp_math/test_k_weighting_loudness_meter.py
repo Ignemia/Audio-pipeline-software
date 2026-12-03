@@ -17,7 +17,7 @@ class TestKWeightingLoudnessMeter:
     def test_calibration_997hz_0dbfs_sine_across_sample_rates(self) -> None:
         for sr in (44100, 48000, 96000):
             meter = KWeightingLoudnessMeter(sample_rate=sr)
-            n = int(round(1.2 * sr))
+            n = round(1.2 * sr)
             t = np.arange(n, dtype=np.float64) / float(sr)
             sine = np.sin(2.0 * math.pi * self.CAL_FREQ_HZ * t).astype(np.float32)
             for pos in range(0, n, 256):

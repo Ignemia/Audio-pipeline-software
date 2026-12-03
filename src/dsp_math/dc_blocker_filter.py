@@ -32,7 +32,7 @@ class DcBlockerFilter:
         cutoff_hz: float = DspPrimitiveConstants.DC_BLOCK_DEFAULT_HZ,
     ) -> bool:
         """Compute float64 Smith DC-blocker coefficients for sample_rate and cutoff_hz."""
-        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         fc = max(
             DspPrimitiveConstants.MIN_DC_HZ,
             min(DspPrimitiveConstants.MAX_DC_HZ, float(cutoff_hz)),

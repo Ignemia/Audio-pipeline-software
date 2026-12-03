@@ -6,8 +6,8 @@ from src.dsp_core import AudioNode, INodeFactory, NodeMeta
 class ClassNodeFactory(INodeFactory):
     """Builds nodes of one class, passing id, display name, status, and sample rate from metadata."""
 
-    def __init__(self, node_class: type) -> None:
-        self._node_class: type = node_class
+    def __init__(self, node_class: type[AudioNode]) -> None:
+        self._node_class: type[AudioNode] = node_class
 
     def create(self, meta: NodeMeta, sample_rate: int) -> AudioNode:
         """Instantiate the wrapped class from metadata."""

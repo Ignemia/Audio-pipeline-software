@@ -43,7 +43,8 @@ class TestSettingsSchema:
         assert doc.get_ui().get_width() == 1200
         assert doc.get_ui().get_height() == 800
         assert nodes["gate"].get_params()["thresh"] == -48.0
-        assert len(nodes["eq"].get_params()["gains"]) == 10  # type: ignore[arg-type]
+        gains = nodes["eq"].get_params()["gains"]
+        assert isinstance(gains, list) and len(gains) == 10
 
     def test_full_document_roundtrip_and_lenient_partial_global(self) -> None:
         doc = DefaultSettingsFactory.create_default_document()

@@ -2,9 +2,15 @@
 
 import numpy as np
 
-from src.dsp_core import AudioNode, DspBaseConstants, NodeIds, NodeImplementationStatus, ServiceResult, StatusCode
-from src.dsp_math import ScratchBuffer
-from src.dsp_math import DspConstants, DspValueValidator
+from src.dsp_core import (
+    AudioNode,
+    DspBaseConstants,
+    NodeIds,
+    NodeImplementationStatus,
+    ServiceResult,
+    StatusCode,
+)
+from src.dsp_math import DspConstants, DspValueValidator, ScratchBuffer
 from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, LevelStageConstants
 
 

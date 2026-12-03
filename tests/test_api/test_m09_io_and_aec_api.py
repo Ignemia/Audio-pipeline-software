@@ -1,11 +1,13 @@
 """End-to-end HTTP integration tests for M09 I/O Conditioning, WASAPI Loopback API, and AEC."""
 
 import json
-from pathlib import Path
 import socket
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
+from typing import Any
+
 import numpy as np
 
 from main import DefaultPipelineCatalog
@@ -40,12 +42,10 @@ from src.config.environment import (
 from src.config.schema import SettingsJsonKeys, UserSettingsDocument
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
 from src.config.storage import LocalJsonSettingsRepository
+from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult
+from src.dsp_graph import AudioPipelineService, AuditionMode, GraphConstants
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys, EchoCancellationNode
-from src.dsp_core import NodeIds
-from src.dsp_core import NodeConfigMode, ServiceResult
-from src.dsp_graph import GraphConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_graph import AuditionMode, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory
@@ -70,8 +70,9 @@ class ApiMockLoopbackStream(ILoopbackStream):
         """Return nominal 48 kHz sample rate."""
         return 48000
 
-    def read_packet_frames(self, _max_frames: int) -> tuple[np.ndarray, bool]:
+    def read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
         """Return empty packet to avoid blocking worker loop."""
+        _ = max_frames
         return (np.zeros(0, dtype=np.float32), True)
 
 
@@ -100,8 +101,9 @@ class ApiMockLoopbackFactory(ILoopbackStreamFactory):
             ),
         ]
 
-    def open_loopback(self, _endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+    def open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
         """Return deterministic mock loopback stream."""
+        _ = endpoint_id
         return ServiceResult.ok(self._stream, "Opened")
 
 
@@ -207,8 +209,8 @@ class M09ApiHarness:
         self,
         method: str,
         path: str,
-        body: dict[str, object] | None = None,
-    ) -> tuple[int, dict[str, object]]:
+        body: dict[str, Any] | None = None,
+    ) -> tuple[int, dict[str, Any]]:
         """Issue JSON HTTP request against local harness server."""
         url = f"http://127.0.0.1:{self.port}{path}"
         raw_bytes: bytes | None = None
@@ -250,7 +252,7 @@ class TestM09IoAndAecApi:
             code_st, st0 = h.request_json("GET", "/api/state")
             assert code_st == 200
             lb0 = st0["data"][ApiResponseKeys.LOOPBACK]  # type: ignore[index]
-            assert lb0[WasapiLoopbackConstants.KEY_ENABLED] is False  # type: ignore[index]
+            assert lb0[WasapiLoopbackConstants.KEY_ENABLED] is False
 
             # Enable specific playback endpoint
             code_lb, lb_resp = h.request_json(
@@ -259,8 +261,8 @@ class TestM09IoAndAecApi:
                 {ApiResponseKeys.DEVICE_ID: "{mock-render-usb}", SettingsJsonKeys.ENABLED: True},
             )
             assert code_lb == 200
-            assert lb_resp["data"][WasapiLoopbackConstants.KEY_ENABLED] is True  # type: ignore[index]
-            assert lb_resp["data"][WasapiLoopbackConstants.KEY_ID] == "{mock-render-usb}"  # type: ignore[index]
+            assert lb_resp["data"][WasapiLoopbackConstants.KEY_ENABLED] is True
+            assert lb_resp["data"][WasapiLoopbackConstants.KEY_ID] == "{mock-render-usb}"
 
             # Invalid device_id type returns HTTP 400
             code_bad, _ = h.request_json(
@@ -277,7 +279,7 @@ class TestM09IoAndAecApi:
                 {ApiResponseKeys.DEVICE_ID: "default", SettingsJsonKeys.ENABLED: False},
             )
             assert code_off == 200
-            assert off_resp["data"][WasapiLoopbackConstants.KEY_ENABLED] is False  # type: ignore[index]
+            assert off_resp["data"][WasapiLoopbackConstants.KEY_ENABLED] is False
         finally:
             h.shutdown()
 
@@ -308,7 +310,7 @@ class TestM09IoAndAecApi:
                 },
             )
             assert code_rem == 200
-            assert rem_resp["data"]["ordered_ids"] == ["input", "gate", "output"]  # type: ignore[index]
+            assert rem_resp["data"]["ordered_ids"] == ["input", "gate", "output"]
             assert h.loopback_service.is_enabled() is False
 
             # Re-splice AEC upstream of gate -> loopback automatically enabled
@@ -325,7 +327,7 @@ class TestM09IoAndAecApi:
                 },
             )
             assert code_wire == 200
-            assert wire_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
+            assert wire_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
 
             # Wiring AEC active automatically enables speaker loopback when cancelSpeakerLoop=True
             assert h.loopback_service.is_enabled() is True
@@ -337,9 +339,9 @@ class TestM09IoAndAecApi:
                 {"selected_node_ids": [NodeIds.AEC]},
             )
             assert code_aud == 200
-            assert aud_resp["data"]["mode"] == AuditionMode.SOLO_NODE.value  # type: ignore[index]
-            assert aud_resp["data"]["selected_node_ids"] == [NodeIds.AEC]  # type: ignore[index]
-            assert aud_resp["data"]["label"] == "Solo (input -> aec)"  # type: ignore[index]
+            assert aud_resp["data"]["mode"] == AuditionMode.SOLO_NODE.value
+            assert aud_resp["data"]["selected_node_ids"] == [NodeIds.AEC]
+            assert aud_resp["data"]["label"] == "Solo (input -> aec)"
 
             # Live preview + invalid rollback on AEC & I/O nodes
             code_ok, upd_aec = h.request_json(
@@ -357,7 +359,7 @@ class TestM09IoAndAecApi:
                 },
             )
             assert code_ok == 200
-            assert upd_aec["data"]["params"][AecParamKeys.AEC_STRENGTH] == 82.0  # type: ignore[index]
+            assert upd_aec["data"]["params"][AecParamKeys.AEC_STRENGTH] == 82.0
             assert h.state_store.get_sync_status().is_dirty() is False
 
             code_err, _ = h.request_json(
@@ -367,7 +369,7 @@ class TestM09IoAndAecApi:
             )
             assert code_err == 400
             _, cur_aec = h.request_json("GET", "/api/nodes/aec")
-            assert cur_aec["data"]["params"][AecParamKeys.AEC_STRENGTH] == 82.0  # type: ignore[index]
+            assert cur_aec["data"]["params"][AecParamKeys.AEC_STRENGTH] == 82.0
 
             # Output cap preview & invalid rollback
             assert (
@@ -387,7 +389,7 @@ class TestM09IoAndAecApi:
                 == 400
             )
             _, cur_out = h.request_json("GET", "/api/nodes/output")
-            assert cur_out["data"]["params"][IoNodeParamKeys.OUTPUT_CAP] == -12.0  # type: ignore[index]
+            assert cur_out["data"]["params"][IoNodeParamKeys.OUTPUT_CAP] == -12.0
         finally:
             h.shutdown()
 
@@ -554,7 +556,7 @@ class TestM09IoAndAecApi:
             assert isinstance(aec_node, EchoCancellationNode)
             assert aec_node.is_aec_effective() is False
             assert aec_node.is_loopback_required() is False
-            assert float(aec_node.get_all_parameters()[AecParamKeys.RES_DEPTH_DB]) == 0.0
+            assert float(str(aec_node.get_all_parameters()[AecParamKeys.RES_DEPTH_DB])) == 0.0
             assert h.loopback_service.is_enabled() is False
 
             t = np.arange(128, dtype=np.float32) / 48000.0
@@ -562,7 +564,7 @@ class TestM09IoAndAecApi:
             out = h.pipeline.process_block(sig, far_end_reference=sig, ref_has_signal=True)
             in_node = h.graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
             assert in_node is not None
-            np.testing.assert_allclose(out.get_master_buffer(), in_node._out_buf[:128], atol=1e-7)  # type: ignore[attr-defined]
+            np.testing.assert_allclose(out.get_master_buffer(), getattr(in_node, "_out_buf")[:128], atol=1e-7)
         finally:
             h.shutdown()
 

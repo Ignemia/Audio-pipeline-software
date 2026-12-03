@@ -1,14 +1,20 @@
 """Pure-Python ctypes Windows Core Audio (WASAPI) loopback capture and drift-regulated reference service."""
 
-from abc import ABC, abstractmethod
+import contextlib
 import ctypes
 import sys
 import threading
 import time
-from typing import ClassVar
 import uuid
+from abc import ABC, abstractmethod
+from collections.abc import Sequence
+from typing import Any, ClassVar
+
 import numpy as np
 
+from src.audio.com_guard import ComGuardConstants, WindowsComApartmentScope
+from src.audio.ring_buffer import SpscRingBuffer
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math import (
     ClockDriftConstants,
     ClockDriftController,
@@ -18,9 +24,6 @@ from src.dsp_math import (
     ScratchBuffer,
     VariableRateResampler,
 )
-from src.audio.com_guard import ComGuardConstants, WindowsComApartmentScope
-from src.audio.ring_buffer import SpscRingBuffer
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
 
 class WasapiLoopbackConstants:
@@ -226,9 +229,9 @@ class WasapiComVtableCaller:
         cls,
         com_ptr: ctypes.c_void_p,
         slot_index: int,
-        restype: object,
-        argtypes: list[object],
-    ) -> object:
+        restype: Any,
+        argtypes: Sequence[Any],
+    ) -> Any:
         """Resolve typed WINFUNCTYPE / CFUNCTYPE bound to com_ptr's vtable slot."""
         vtable_ptr = ctypes.cast(com_ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
         fn_addr = vtable_ptr[slot_index]
@@ -240,12 +243,12 @@ class WasapiComVtableCaller:
         cls,
         com_ptr: ctypes.c_void_p,
         slot_index: int,
-        argtypes: list[object],
+        argtypes: Sequence[Any],
         args: list[object],
     ) -> int:
         """Invoke COM slot returning HRESULT integer."""
         fn = cls.get_vtable_fn(com_ptr, slot_index, ctypes.c_long, argtypes)
-        return int(fn(com_ptr, *args))  # type: ignore[operator]
+        return int(fn(com_ptr, *args))
 
     @classmethod
     def release_com(cls, com_ptr: ctypes.c_void_p | None) -> bool:
@@ -254,7 +257,7 @@ class WasapiComVtableCaller:
             return False
         try:
             fn = cls.get_vtable_fn(com_ptr, WasapiLoopbackConstants.SLOT_RELEASE, ctypes.c_ulong, [])
-            fn(com_ptr)  # type: ignore[operator]
+            fn(com_ptr)
             return True
         except Exception:
             return False
@@ -342,10 +345,10 @@ class LoopbackPacket:
         arrival_s: float = DspConstants.ZERO,
     ) -> None:
         self.samples: np.ndarray = samples
-        self.is_silent: bool = bool(is_silent)
-        self.is_discontinuity: bool = bool(is_discontinuity)
-        self.dev_pos: int = int(dev_pos)
-        self.qpc_ns: int = int(qpc_ns)
+        self.is_silent: bool = is_silent
+        self.is_discontinuity: bool = is_discontinuity
+        self.dev_pos: int = dev_pos
+        self.qpc_ns: int = qpc_ns
         self.arrival_s: float = float(arrival_s)
 
     def frame_count(self) -> int:
@@ -379,12 +382,12 @@ class LoopbackDiagnostics:
         self.drift_ppm: float = float(drift_ppm)
         self.fill_ms: float = float(fill_ms)
         self.target_fill_ms: float = float(target_fill_ms)
-        self.underrun_count: int = int(underrun_count)
-        self.hard_skip_count: int = int(hard_skip_count)
-        self.discontinuity_count: int = int(discontinuity_count)
-        self.event_driven: bool = bool(event_driven)
-        self.silent_keeper_active: bool = bool(silent_keeper_active)
-        self.primed: bool = bool(primed)
+        self.underrun_count: int = underrun_count
+        self.hard_skip_count: int = hard_skip_count
+        self.discontinuity_count: int = discontinuity_count
+        self.event_driven: bool = event_driven
+        self.silent_keeper_active: bool = silent_keeper_active
+        self.primed: bool = primed
 
     def to_dict(self) -> dict[str, object]:
         """Serialize diagnostic metrics cleanly for GET /api/state."""
@@ -438,7 +441,7 @@ class ILoopbackStream(ABC):
             arrival_s=time.perf_counter(),
         )
 
-    def wait_for_packet(self, _timeout_ms: int) -> bool:
+    def wait_for_packet(self, timeout_ms: int) -> bool:
         """Wait up to timeout_ms for next event-driven packet (False for polling streams)."""
         return False
 
@@ -485,7 +488,7 @@ class WasapiLoopbackEnumerator:
         if hr < 0 or not str_ptr.value:
             return ""
         try:
-            return str(str_ptr.value)
+            return str_ptr.value
         finally:
             ctypes.windll.ole32.CoTaskMemFree(str_ptr)
 
@@ -515,13 +518,11 @@ class WasapiLoopbackEnumerator:
                 [ctypes.byref(key), ctypes.byref(pv)],
             )
             if hr_val >= 0 and pv.vt == WasapiLoopbackConstants.VT_LPWSTR and pv.ptrVal:
-                return str(ctypes.wstring_at(pv.ptrVal))
+                return ctypes.wstring_at(pv.ptrVal)
             return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
         finally:
-            try:
+            with contextlib.suppress(Exception):
                 ctypes.windll.ole32.PropVariantClear(ctypes.byref(pv))
-            except Exception:
-                pass
             WasapiComVtableCaller.release_com(prop_ptr)
 
     @classmethod
@@ -604,7 +605,7 @@ class WasapiLoopbackEnumerator:
                 )
 
                 devices: list[LoopbackDeviceInfo] = []
-                for idx in range(int(count.value)):
+                for idx in range(count.value):
                     item_ptr = ctypes.c_void_p()
                     hr_item = WasapiComVtableCaller.call_hr(
                         coll_ptr,
@@ -768,7 +769,7 @@ class WasapiSilentRenderKeeper:
 
                 self._audio_client = client_ptr
                 self._render_client = render_ptr
-                self._buffer_frames = int(buf_frames.value)
+                self._buffer_frames = buf_frames.value
                 self._active = True
                 self.pump_silence()
                 hr_start = WasapiComVtableCaller.call_hr(
@@ -804,7 +805,7 @@ class WasapiSilentRenderKeeper:
             )
             if hr_pad < 0:
                 return False
-            avail = self._buffer_frames - int(padding.value)
+            avail = self._buffer_frames - padding.value
             if avail <= 0:
                 return True
             data_ptr = ctypes.c_void_p()
@@ -959,7 +960,7 @@ class WasapiLoopbackStream(ILoopbackStream):
             if hr_p >= 0 and def_hns.value > 0
             else WasapiLoopbackConstants.DEFAULT_PERIOD_MS
         )
-        est = int(round((period_ms / DspConstants.MS_PER_SEC) * float(self._sample_rate)))
+        est = round((period_ms / DspConstants.MS_PER_SEC) * float(self._sample_rate))
         return max(WasapiLoopbackConstants.MIN_PERIOD_FRAMES, est)
 
     @classmethod
@@ -990,10 +991,8 @@ class WasapiLoopbackStream(ILoopbackStream):
     def _close_event_handle(self) -> bool:
         """Close owned Win32 event handle safely if allocated."""
         if self._event_handle is not None and getattr(self._event_handle, "value", None):
-            try:
+            with contextlib.suppress(Exception):
                 ctypes.windll.kernel32.CloseHandle(self._event_handle)
-            except Exception:
-                pass
         self._event_handle = None
         self._event_driven = False
         return True
@@ -1223,7 +1222,7 @@ class WasapiLoopbackStream(ILoopbackStream):
         wait_res = int(
             ctypes.windll.kernel32.WaitForSingleObject(
                 self._event_handle,
-                max(1, int(timeout_ms)),
+                max(1, timeout_ms),
             )
         )
         if self._silent_keeper is not None:
@@ -1290,13 +1289,13 @@ class WasapiLoopbackStream(ILoopbackStream):
                 )
                 if hr_get < 0:
                     break
-                n_frames = int(frames_read.value)
-                pkt_flags = int(flags.value)
+                n_frames = frames_read.value
+                pkt_flags = flags.value
                 try:
                     if n_frames > 0:
                         if not have_timing:
-                            first_dev_pos = int(dev_pos.value)
-                            first_qpc_ns = int(qpc_pos.value) * WasapiLoopbackConstants.HNS_TO_NS
+                            first_dev_pos = dev_pos.value
+                            first_qpc_ns = qpc_pos.value * WasapiLoopbackConstants.HNS_TO_NS
                             have_timing = True
                         if pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY:
                             any_discontinuity = True
@@ -1457,9 +1456,9 @@ class LoopbackReferenceService:
 
     def _reset_sync_state(self, src_rate: int, period_frames: int) -> bool:
         """Configure DLL, PI drift controller, and Smith-Gossett ASRC for (src_rate, period_frames)."""
-        self._src_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, int(src_rate))
+        self._src_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, src_rate)
         self._periodic_mode = period_frames > 0
-        self._packet_frames = int(period_frames) if period_frames > 0 else self._block_size
+        self._packet_frames = period_frames if period_frames > 0 else self._block_size
         self._drift_unit_frames = self._block_size
         self._pkt_seq = 0
         self._consumed_pkt_seq = 0
@@ -1489,8 +1488,8 @@ class LoopbackReferenceService:
     def update_sample_rate(self, sample_rate: int, block_size: int) -> bool:
         """Update DSP sample rate & block size safely without racing an active capture thread."""
         with self._lock:
-            self._target_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
-            self._block_size = max(WasapiLoopbackConstants.MIN_BLOCK_SIZE, int(block_size))
+            self._target_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            self._block_size = max(WasapiLoopbackConstants.MIN_BLOCK_SIZE, block_size)
             was_enabled = self._enabled
             active_endpoint = self._active_endpoint
             if was_enabled:
@@ -1603,7 +1602,7 @@ class LoopbackReferenceService:
                 self._ring.write(pkt.samples)
                 ts_s = self._resolve_producer_timestamp(pkt)
                 self._pkt_seq += 1
-                is_disc = bool(pkt.is_discontinuity and self._pkt_seq > 1)
+                is_disc = (pkt.is_discontinuity and self._pkt_seq > 1)
                 self._latest_pkt_snap = (self._pkt_seq, n_frames, ts_s, is_disc)
                 if pkt.is_silent:
                     self._has_signal = False
@@ -1654,11 +1653,9 @@ class LoopbackReferenceService:
                 if self._timing_dll.get_packet_frames() > 0
                 else self._packet_frames
             )
-            desired_avail = int(
-                round(
-                    (self._drift_ctrl.get_target_fill_dst() / rate_scale)
-                    - self._timing_dll.estimate_progress(now_s) * float(pkt_src)
-                )
+            desired_avail = round(
+                (self._drift_ctrl.get_target_fill_dst() / rate_scale)
+                - self._timing_dll.estimate_progress(now_s) * float(pkt_src)
             )
             max_start_avail = max(prime_thr, desired_avail + (pkt_src // 2))
             if avail > max_start_avail:

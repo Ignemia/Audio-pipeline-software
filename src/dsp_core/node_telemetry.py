@@ -2,6 +2,8 @@
 
 
 
+from typing import Any
+
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.telemetry_keys import TelemetryKeys
 
@@ -62,7 +64,7 @@ class NodeTelemetry:
         """Return RMS level in dBFS."""
         return self._rms_dbfs
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize telemetry metrics to a dictionary."""
         return {
             TelemetryKeys.NODE_ID: self._node_id,

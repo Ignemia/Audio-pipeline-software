@@ -2,10 +2,11 @@
 
 import math
 import time
+
 import numpy as np
 
-from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_core import NodeConfigMode, NodeImplementationStatus, StatusCode
+from src.dsp_nodes.aec import EchoCancellationNode
 
 
 class TestEchoCancellationNode:
@@ -265,7 +266,7 @@ class TestEchoCancellationNode:
         )
         assert res.is_ok()
         assert aec.is_aec_effective() is False
-        assert float(aec.get_all_parameters()["resDepthDb"]) == 0.0
+        assert float(str(aec.get_all_parameters()["resDepthDb"])) == 0.0
 
     def test_upstream_gated_silence_preserves_converged_weights_without_washout(self) -> None:
         aec = EchoCancellationNode(sample_rate=48000)
@@ -307,8 +308,9 @@ class TestEchoCancellationNode:
 
     def test_closed_loop_speaker_feedback_with_positive_trim_and_gate_silences(self) -> None:
         """Closed-loop monitor feedback with +5 dB mic trim must be killed by Gate + AEC."""
-        from pathlib import Path
         import wave
+        from pathlib import Path
+
         from src.dsp_nodes.gate import NoiseGateNode
         from src.dsp_nodes.mic_input import MicInputNode
         from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -409,8 +411,9 @@ class TestEchoCancellationNode:
 
     def test_kd002_continuous_speech_closed_loop_high_snr_and_zero_divergence(self) -> None:
         """Continuous real speech + idle room tail in 85 ms closed speaker loop preserves voice without divergence."""
-        from pathlib import Path
         import wave
+        from pathlib import Path
+
         from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
         from src.dsp_nodes.mic_input import MicInputNode
         from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -583,7 +586,7 @@ class TestEchoCancellationNode:
         aec.set_reference_buffer(zero_ref, has_signal=False)
         aec.process(idle_mic)
         cm_idle = aec.get_telemetry().to_dict()["custom_metrics"]
-        assert cm_idle[AecTelemetryKeys.AEC_STATE] == AecOperatingState.IDLE_NO_REF.value  # type: ignore[index]
+        assert cm_idle[AecTelemetryKeys.AEC_STATE] == AecOperatingState.IDLE_NO_REF.value
 
         ref = self._make_far_end_signal(48000 * 2, seed=29)
         echo = self._apply_sparse_rir(ref, delay_samples=2400)
@@ -591,8 +594,8 @@ class TestEchoCancellationNode:
             aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
             aec.process(echo[idx : idx + 128])
         cm_locked = aec.get_telemetry().to_dict()["custom_metrics"]
-        assert cm_locked[AecTelemetryKeys.AEC_STATE] == AecOperatingState.LOCKED.value  # type: ignore[index]
-        assert AecTelemetryKeys.HOWL_BINS_SUPPRESSED in cm_locked  # type: ignore[operator]
+        assert cm_locked[AecTelemetryKeys.AEC_STATE] == AecOperatingState.LOCKED.value
+        assert AecTelemetryKeys.HOWL_BINS_SUPPRESSED in cm_locked
 
     def test_step2_cont_dtd_tail_edge_noncausal_recovery_and_speech_immunity(self) -> None:
         """DelayLockSupervisor breaks continuous DOUBLE_TALK deadlock & tail-edge shifts with zero false unlocks on speech."""

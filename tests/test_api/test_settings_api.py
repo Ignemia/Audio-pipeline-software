@@ -1,10 +1,11 @@
 """End-to-end HTTP restart persistence, non-dropout updates, CLI flags, and Launcher tests."""
 
 import json
-from pathlib import Path
 import socket
 import urllib.error
 import urllib.request
+from pathlib import Path
+from typing import Any
 
 from main import (
     AppLaunchOptions,
@@ -116,7 +117,7 @@ class PersistentApiHarness:
         method: str,
         path: str,
         body: dict[str, object] | str | None = None,
-    ) -> tuple[int, dict[str, object]]:
+    ) -> tuple[int, dict[str, Any]]:
         url = f"http://127.0.0.1:{self.port}{path}"
         raw_bytes: bytes | None = None
         headers: dict[str, str] = {}
@@ -189,7 +190,7 @@ class TestSettingsPersistenceApi:
                 {"active_preset": "clarity", "params": {"outGain": 2.0}},
             )
             assert code == 200
-            assert "active_preset" not in eq_upd["data"]["params"]  # type: ignore[index]
+            assert "active_preset" not in eq_upd["data"]["params"]
             # Clear preset on eq explicitly
             code, _ = h1.request_json("PUT", "/api/nodes/eq", {"active_preset": None})
             assert code == 200
@@ -228,9 +229,9 @@ class TestSettingsPersistenceApi:
             code, state = h2.request_json("GET", "/api/state")
             assert code == 200
             data = state["data"]
-            assert data["engine_config"]["buffer_size"] == 256  # type: ignore[index]
-            assert data["engine_config"]["input_device_index"] == 2  # type: ignore[index]
-            assert data["audition"]["selected_node_ids"] == ["gate"]  # type: ignore[index]
+            assert data["engine_config"]["buffer_size"] == 256
+            assert data["engine_config"]["input_device_index"] == 2
+            assert data["audition"]["selected_node_ids"] == ["gate"]
             graph_sec = data["graph"]  # type: ignore[index]
             assert graph_sec["ordered_ids"] == ["input", "gate", "output"]
 
@@ -241,16 +242,16 @@ class TestSettingsPersistenceApi:
             nodes_sec = saved[SettingsJsonKeys.NODES]  # type: ignore[index]
             layout_sec = saved[SettingsJsonKeys.LAYOUT]  # type: ignore[index]
             ui_sec = saved[SettingsJsonKeys.UI]  # type: ignore[index]
-            assert glob_sec[SettingsJsonKeys.HARDWARE_TIER] == "budget"  # type: ignore[index]
-            assert nodes_sec["hpf"][SettingsJsonKeys.BYPASSED] is True  # type: ignore[index]
+            assert glob_sec[SettingsJsonKeys.HARDWARE_TIER] == "budget"
+            assert nodes_sec["hpf"][SettingsJsonKeys.BYPASSED] is True
             hpf_node = nodes_sec["hpf"]  # type: ignore[index]
             assert hpf_node[SettingsJsonKeys.ACTIVE_PRESET] == "heavy_desk"
             assert hpf_node[SettingsJsonKeys.PARAMS]["cutoff"] == 110
-            assert nodes_sec["eq"][SettingsJsonKeys.ACTIVE_PRESET] is None  # type: ignore[index]
+            assert nodes_sec["eq"][SettingsJsonKeys.ACTIVE_PRESET] is None
             node_positions = layout_sec[SettingsJsonKeys.NODE_POSITIONS]  # type: ignore[index]
             gate_pos = node_positions["node-gate"]
             assert gate_pos["x"] == 420.0
-            assert ui_sec[SettingsJsonKeys.WINDOW_WIDTH] == 1600  # type: ignore[index]
+            assert ui_sec[SettingsJsonKeys.WINDOW_WIDTH] == 1600
 
             # Valid PUT /api/settings replaces document and hydrates runtime cleanly
             full_doc = dict(saved)  # type: ignore[arg-type]
@@ -276,7 +277,7 @@ class TestSettingsPersistenceApi:
             reset_settings = reset_res["data"][ApiResponseKeys.SETTINGS]  # type: ignore[index]
             reset_glob = reset_settings[SettingsJsonKeys.GLOBAL]  # type: ignore[index]
             reset_graph = reset_settings[SettingsJsonKeys.GRAPH]  # type: ignore[index]
-            assert reset_glob[SettingsJsonKeys.BUFFER_SIZE] == 128  # type: ignore[index]
+            assert reset_glob[SettingsJsonKeys.BUFFER_SIZE] == 128
             assert len(reset_graph[SettingsJsonKeys.EDGES]) == 8  # type: ignore[index]
             eq_live = h2.graph.get_node("eq").get_data()
             assert eq_live is not None and "trim" not in eq_live.get_all_parameters()

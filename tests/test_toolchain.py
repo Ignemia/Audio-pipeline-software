@@ -1,8 +1,9 @@
 """Unit tests validating pyproject.toml configuration and toolchain setup."""
 
-from pathlib import Path
-import tomllib
 import unittest
+from pathlib import Path
+
+import tomllib
 
 from src import AppMetadata
 

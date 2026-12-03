@@ -1,6 +1,7 @@
 """Unit tests for Smith & Gossett (1984) VariableRateResampler SNR, phase continuity, and safety."""
 
 import math
+
 import numpy as np
 
 from src.dsp_math import VariableRateResampler

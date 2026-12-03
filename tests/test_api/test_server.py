@@ -1,10 +1,10 @@
 """Unit and integration tests for HTTP API server, static file host, and CLI argument parsing."""
 
-from pathlib import Path
 import socket
+import unittest
 import urllib.error
 import urllib.request
-import unittest
+from pathlib import Path
 
 from main import AppLaunchOptions, CliArgumentParserService
 from src.api.server import (
@@ -84,7 +84,8 @@ class TestCliArgumentParserService(unittest.TestCase):
         """Verify default launch options when no arguments are provided."""
         res = CliArgumentParserService.parse_arguments([])
         self.assertTrue(res.is_ok())
-        options: AppLaunchOptions = res.get_data()
+        options = res.get_data()
+        assert options is not None
         self.assertTrue(options.is_http_enabled())
         self.assertEqual(options.get_http_port(), HttpServerConstants.DEFAULT_PORT)
         self.assertEqual(options.get_http_host(), HttpServerConstants.DEFAULT_HOST)
@@ -95,6 +96,7 @@ class TestCliArgumentParserService(unittest.TestCase):
         res = CliArgumentParserService.parse_arguments(["-w", "9123", "-hh", "0.0.0.0", "-hl"])
         self.assertTrue(res.is_ok())
         options = res.get_data()
+        assert options is not None
         self.assertEqual(options.get_http_port(), 9123)
         self.assertEqual(options.get_http_host(), "0.0.0.0")
         self.assertTrue(options.is_headless())
@@ -104,6 +106,7 @@ class TestCliArgumentParserService(unittest.TestCase):
         res = CliArgumentParserService.parse_arguments(["-h", "8888", "--http-host", "127.0.0.2", "--headless"])
         self.assertTrue(res.is_ok())
         options = res.get_data()
+        assert options is not None
         self.assertEqual(options.get_http_port(), 8888)
         self.assertEqual(options.get_http_host(), "127.0.0.2")
         self.assertTrue(options.is_headless())
@@ -112,7 +115,9 @@ class TestCliArgumentParserService(unittest.TestCase):
         """Verify --no-gui alias."""
         res = CliArgumentParserService.parse_arguments(["--no-gui"])
         self.assertTrue(res.is_ok())
-        self.assertTrue(res.get_data().is_headless())
+        options = res.get_data()
+        assert options is not None
+        self.assertTrue(options.is_headless())
 
     def test_help_flag_returns_clean_exit(self) -> None:
         """Verify that --help returns a successful result with None payload for clean exit."""

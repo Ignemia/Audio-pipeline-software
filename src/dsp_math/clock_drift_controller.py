@@ -20,8 +20,8 @@ class ClockDriftController:
     ) -> None:
         self._src_rate: int = src_rate
         self._dst_rate: int = dst_rate
-        self._unit_frames: int = max(1, int(unit_frames))
-        self._packet_frames: int = max(1, int(packet_frames))
+        self._unit_frames: int = max(1, unit_frames)
+        self._packet_frames: int = max(1, packet_frames)
         self._jitter_guard_dst: float = DspConstants.ZERO
         self._target_fill_dst: float = float(self._unit_frames)
         self._prime_threshold_src: int = self._unit_frames
@@ -57,10 +57,10 @@ class ClockDriftController:
                 data=False,
             )
 
-        self._src_rate = int(src_rate)
-        self._dst_rate = int(dst_rate)
-        self._unit_frames = max(1, int(unit_frames))
-        self._packet_frames = max(1, int(packet_frames))
+        self._src_rate = src_rate
+        self._dst_rate = dst_rate
+        self._unit_frames = max(1, unit_frames)
+        self._packet_frames = max(1, packet_frames)
 
         rate_scale = float(self._dst_rate) / float(self._src_rate)
         pkt_dst = float(self._packet_frames) * rate_scale
@@ -73,7 +73,7 @@ class ClockDriftController:
             + self._jitter_guard_dst
             + ClockDriftConstants.HALF_FACTOR * pkt_dst
         )
-        self._prime_threshold_src = max(1, int(math.ceil(prime_dst / rate_scale)))
+        self._prime_threshold_src = max(1, math.ceil(prime_dst / rate_scale))
         self.reset()
         return ServiceResult.ok(True, ClockDriftConstants.MSG_CONFIGURED)
 
@@ -132,7 +132,7 @@ class ClockDriftController:
         wn = DspConstants.TWO_PI * bw
         kp = (ClockDriftConstants.SQRT_TWO * wn) / float(self._dst_rate)
         ki = (wn * wn) / float(self._dst_rate)
-        tb = float(max(1, int(out_count))) / float(self._dst_rate)
+        tb = float(max(1, out_count)) / float(self._dst_rate)
 
         max_d = ClockDriftConstants.MAX_DRIFT_RATIO
         self._z_int = max(-max_d, min(max_d, self._z_int + ki * tb * err_spl))

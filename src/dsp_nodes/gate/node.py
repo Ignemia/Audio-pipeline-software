@@ -6,30 +6,29 @@ Reiss & McPherson 2014, Martin 2001 Minimum Statistics, ITU-T P.340, and FabFilt
 
 import numpy as np
 
-from src.dsp_math import ScratchBuffer
-from src.dsp_math import DspConstants
-from src.dsp_core import NodeIds
-from src.dsp_core import CalibrationResult, ICalibratable
 from src.dsp_core import (
     AudioNode,
+    CalibrationResult,
     DspBaseConstants,
+    ICalibratable,
     NodeConfigMode,
+    NodeIds,
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
 )
 from src.dsp_math import (
+    DspConstants,
     DspUnitConverter,
     DspValueValidator,
+    ScratchBuffer,
 )
-from src.dsp_nodes.gate.modes import GateState
-from src.dsp_nodes.gate.modes import GateDetectMode
-from src.dsp_nodes.gate.constants import GateConstants
-from src.dsp_nodes.gate.keys import GateParamKeys
-from src.dsp_nodes.gate.keys import GateTelemetryKeys
-from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
+from src.dsp_nodes.gate.constants import GateConstants
 from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
+from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
+from src.dsp_nodes.gate.keys import GateParamKeys, GateTelemetryKeys
+from src.dsp_nodes.gate.modes import GateDetectMode, GateState
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
 
 

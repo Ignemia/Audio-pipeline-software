@@ -1,18 +1,16 @@
 """Versioned settings schema, defaults factory, clamping helpers, and migration."""
 
+import math
 from copy import deepcopy
 from datetime import datetime, timezone
 from enum import Enum
-import math
 from typing import ClassVar
 
 from src import AppMetadata
-from src.audio.engine import BufferSizePreset
-from src.dsp_core import NodeIds
-from src.dsp_core import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
 from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
-from src.dsp_graph import GraphConstants, GraphEdge
-from src.dsp_graph import AuditionSelection
+from src.audio.engine import BufferSizePreset
+from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds, ServiceResult, StatusCode
+from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 
 
 class SettingsSchemaConstants:
@@ -200,7 +198,7 @@ class NumericClampHelper:
         if isinstance(value, float):
             if not math.isfinite(value):
                 return None
-            return int(round(value))
+            return round(value)
         if isinstance(value, str):
             stripped = value.strip()
             if not stripped:
@@ -211,7 +209,7 @@ class NumericClampHelper:
                 return None
             if not math.isfinite(parsed):
                 return None
-            return int(round(parsed))
+            return round(parsed)
         return None
 
     @classmethod
@@ -692,9 +690,9 @@ class NodeSettingsModel:
         next_params = deepcopy(self._params)
         if params is not None:
             for k, v in params.items():
-                key_str = str(k)
+                key_str = k
                 if key_str == SettingsJsonKeys.ACTIVE_PRESET_LEGACY:
-                    next_preset = str(v) if isinstance(v, str) and v.strip() else None
+                    next_preset = v if isinstance(v, str) and v.strip() else None
                     continue
                 if key_str in (
                     SettingsJsonKeys.BYPASSED,
@@ -906,7 +904,7 @@ class UserSettingsDocument:
     def _normalize_active_nodes(cls, raw_active: list[object]) -> list[str]:
         """Normalize active node IDs and guarantee mandatory input/output endpoints."""
         cleaned = [
-            NodeIdNormalizer.normalize(str(item))
+            NodeIdNormalizer.normalize(item)
             for item in raw_active
             if isinstance(item, str) and item.strip()
         ]
@@ -1482,7 +1480,7 @@ class SettingsSchemaMigrator:
         if not raw_positions:
             return False
         for raw_key, pos_val in raw_positions.items():
-            dom_key = DefaultSettingsFactory.to_dom_node_id(str(raw_key))
+            dom_key = DefaultSettingsFactory.to_dom_node_id(raw_key)
             expected = cls.LEGACY_V1_NODE_POSITIONS.get(dom_key)
             if expected is None or not isinstance(pos_val, dict):
                 return False
@@ -1532,7 +1530,7 @@ class SettingsSchemaMigrator:
             raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
             if isinstance(raw_active, list):
                 norm_active = tuple(
-                    NodeIdNormalizer.normalize(str(nid))
+                    NodeIdNormalizer.normalize(nid)
                     for nid in raw_active
                     if isinstance(nid, str) and nid.strip()
                 )
@@ -1625,7 +1623,7 @@ class SettingsSchemaMigrator:
             raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
             if isinstance(raw_active, list):
                 norm_active = tuple(
-                    NodeIdNormalizer.normalize(str(nid))
+                    NodeIdNormalizer.normalize(nid)
                     for nid in raw_active
                     if isinstance(nid, str) and nid.strip()
                 )

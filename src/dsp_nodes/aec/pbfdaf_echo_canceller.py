@@ -1,15 +1,18 @@
 """AEC pbfdaf echo canceller."""
 
 import math
+
 import numpy as np
 
-from src.dsp_math import DspConstants, FftEngine, OnePoleSmoother
 from src.dsp_core import (
     DspBaseConstants,
 )
 from src.dsp_math import (
+    DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
+    FftEngine,
+    OnePoleSmoother,
 )
 from src.dsp_nodes.aec.constants import AecConstants
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
@@ -48,10 +51,10 @@ class PbfdafEchoCanceller:
 
     def configure(self, sample_rate: int, tail_ms: float) -> bool:
         """Compute partition count P for tail_ms cleanly and preserve compatible partitions."""
-        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         t_ms = max(AecConstants.MIN_TAIL_MS, min(AecConstants.MAX_TAIL_MS, float(tail_ms)))
         samples_per_ms = float(sr) / DspConstants.MS_PER_SEC
-        needed = int(math.ceil((t_ms * samples_per_ms) / float(AecConstants.PBFDAF_BLOCK_SIZE)))
+        needed = math.ceil((t_ms * samples_per_ms) / float(AecConstants.PBFDAF_BLOCK_SIZE))
         new_p = max(AecConstants.MIN_PARTITIONS, min(AecConstants.MAX_PARTITIONS, needed))
         self._sample_rate = sr
         self._tail_ms = t_ms

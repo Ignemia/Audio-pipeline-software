@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from src.audio.com_guard import WindowsComApartmentScope
 from src.dsp_core import ServiceResult, StatusCode
@@ -181,7 +181,7 @@ class IAudioBackendProvider(ABC):
 class SoundDeviceBackendProvider(IAudioBackendProvider):
     """Concrete PortAudio / WASAPI adapter backed by the sounddevice package."""
 
-    def _import_sounddevice(self) -> object | None:
+    def _import_sounddevice(self) -> Any | None:
         """Lazily import sounddevice so environments without PortAudio degrade cleanly."""
         try:
             import sounddevice as sd
@@ -353,12 +353,12 @@ class DeviceDiscoveryService:
 
         discovered: list[AudioDeviceInfo] = []
         for idx, raw in enumerate(raw_devices):
-            raw_api_idx = int(raw.get(DeviceJsonKeys.HOST_API_RAW, -1))
+            raw_api_idx = int(str(raw.get(DeviceJsonKeys.HOST_API_RAW, -1)))
             if target_api_idx is not None and raw_api_idx != target_api_idx:
                 continue
 
-            max_in = int(raw.get(DeviceJsonKeys.MAX_INPUT_CHANNELS, 0))
-            max_out = int(raw.get(DeviceJsonKeys.MAX_OUTPUT_CHANNELS, 0))
+            max_in = int(str(raw.get(DeviceJsonKeys.MAX_INPUT_CHANNELS, 0)))
+            max_out = int(str(raw.get(DeviceJsonKeys.MAX_OUTPUT_CHANNELS, 0)))
             if max_in <= 0 and max_out <= 0:
                 continue
 
@@ -371,10 +371,10 @@ class DeviceDiscoveryService:
             direction = self._classify_direction(max_in, max_out)
             default_sr = int(
                 float(
-                    raw.get(
+                    str(raw.get(
                         DeviceJsonKeys.DEFAULT_SAMPLERATE,
                         DeviceConstants.DEFAULT_SAMPLE_RATE_FALLBACK,
-                    )
+                    ))
                 )
             )
             rates = self._probe_supported_rates(idx, direction, default_sr)

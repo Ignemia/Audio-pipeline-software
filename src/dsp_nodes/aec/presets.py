@@ -2,8 +2,8 @@
 
 from typing import ClassVar
 
-from src.dsp_nodes.aec.modes import AecDelayMode
 from src.dsp_nodes.aec.keys import AecParamKeys
+from src.dsp_nodes.aec.modes import AecDelayMode
 
 
 class AecPresetCatalog:

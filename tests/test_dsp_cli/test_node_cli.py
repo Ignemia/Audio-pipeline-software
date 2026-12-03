@@ -1,9 +1,9 @@
 """Tests for the offline node CLI runner and the directly runnable node entry points."""
 
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 from scipy.io import wavfile
@@ -108,6 +108,7 @@ class TestSettingsAndArguments:
             res = NodeSettingsLoader.load(path, "gate")
             assert res.is_ok()
             settings = res.get_data()
+            assert settings is not None
             assert settings.mode == "adv"
             assert settings.params == {"thresh": -40.0}
 
@@ -151,7 +152,9 @@ class TestWavAndRenderer:
             assert WavFileIo.write(path, clip, depth).is_ok()
             back = WavFileIo.read(path)
             assert back.is_ok(), back.get_message()
-            np.testing.assert_allclose(back.get_data().channels[0], sig, atol=tol)
+            back_data = back.get_data()
+            assert back_data is not None
+            np.testing.assert_allclose(back_data.channels[0], sig, atol=tol)
 
     def test_length_preserved_and_stereo_independent(self, tmp_path: Path) -> None:
         left = GoldenSignalFactory.vocal_like(5000)

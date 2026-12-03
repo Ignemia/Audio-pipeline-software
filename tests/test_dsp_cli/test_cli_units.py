@@ -58,7 +58,9 @@ class TestOfflineBlockRenderer:
         clip = AudioClip(SampleAudioConstants.RATE, [SampleAudio.seconds(0.5)[: CliUnitConstants.ODD_FRAMES]])
         res = OfflineBlockRenderer.render(UnitFactory(PassthroughAudioNode), clip, None, CliUnitConstants.BLOCK)
         assert res.is_ok()
-        out = res.get_data().clip
+        res_data = res.get_data()
+        assert res_data is not None
+        out = res_data.clip
         assert out.get_frames() == CliUnitConstants.ODD_FRAMES and out.get_channel_count() == 1
         np.testing.assert_allclose(out.channels[0], clip.channels[0], atol=1e-7)
 
@@ -67,6 +69,7 @@ class TestOfflineBlockRenderer:
         right = np.zeros_like(left)
         res = OfflineBlockRenderer.render(UnitFactory(PassthroughAudioNode), AudioClip(SampleAudioConstants.RATE, [left, right]), None, CliUnitConstants.BLOCK)
         result = res.get_data()
+        assert result is not None
         assert len(result.telemetry) == 2
         assert float(np.max(np.abs(result.clip.channels[1]))) == 0.0
 
@@ -86,11 +89,14 @@ class TestOfflineBlockRenderer:
         clip = AudioClip(SampleAudioConstants.RATE, [SampleAudio.seconds(0.1)])
         ref = AudioClip(SampleAudioConstants.RATE, [SampleAudio.seconds(0.1)])
         missing = OfflineBlockRenderer.render(UnitFactory(EchoCancellationNode), clip, None, CliUnitConstants.BLOCK).get_data()
+        assert missing is not None
         assert CliConstants.MSG_REF_MISSING_WARNING in missing.warnings
         unused = OfflineBlockRenderer.render(UnitFactory(PassthroughAudioNode), clip, ref, CliUnitConstants.BLOCK).get_data()
+        assert unused is not None
         assert CliConstants.MSG_REF_UNUSED_WARNING in unused.warnings
         factory = ConfiguredNodeFactory(PassthroughAudioNode, SampleAudioConstants.RATE, NodeSettings(False, None, {}))
         bypassed = OfflineBlockRenderer.render(_NamedFactory(factory), clip, None, CliUnitConstants.BLOCK).get_data()
+        assert bypassed is not None
         assert CliConstants.MSG_BYPASSED_WARNING in bypassed.warnings
 
 
@@ -164,7 +170,9 @@ class TestArgumentParserInternals:
         assert CliArgumentParser.parse("gate", ["-i", str(wav), "-o", str(missing_dir)]).is_err()
         assert CliArgumentParser.parse("gate", ["-i", str(wav), "-o", str(tmp_path / "o.wav"), "-r", str(tmp_path / "ghost.wav")]).is_err()
         ok = CliArgumentParser.parse("gate", ["-i", str(wav), "-o", str(tmp_path / "o.wav"), "--bit-depth", "24"])
-        assert ok.get_data().bit_depth == BitDepth.PCM24
+        ok_data = ok.get_data()
+        assert ok_data is not None
+        assert ok_data.bit_depth == BitDepth.PCM24
 
 
 class TestSettingsLoaderErrors:
@@ -189,6 +197,7 @@ class TestSettingsLoaderErrors:
         p = tmp_path / "b.json"
         p.write_text(json.dumps({"bypassed": True, "params": {AecParamKeys.STEP_SIZE: 0.5}}))
         settings = NodeSettingsLoader.load(p, "aec").get_data()
+        assert settings is not None
         assert settings.enabled is False
         assert NodeSettingsLoader.validate_keys(settings, AecParamKeys).is_ok()
         settings.params["nope"] = 1

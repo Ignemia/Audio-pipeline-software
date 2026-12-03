@@ -1,6 +1,8 @@
 """Unit and black-box tests for AudioNode base class, ServiceResult, and NodeTelemetry."""
 
 import unittest
+from typing import Any
+
 import numpy as np
 
 from src.dsp_core import (
@@ -30,7 +32,7 @@ class DummyGainNode(AudioNode):
 
     def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         gain_res = self.get_parameter(self.PARAM_GAIN)
-        gain_val = float(gain_res.get_data() or 1.0)
+        gain_val = float(str(gain_res.get_data() or 1.0))
         return audio_buffer * gain_val
 
 
@@ -106,7 +108,8 @@ class TestAudioNodeContract(unittest.TestCase):
     def test_cannot_instantiate_abstract_base_directly(self) -> None:
         """Verify that AudioNode cannot be instantiated directly without _process_core."""
         with self.assertRaises(TypeError):
-            AudioNode("raw_id", "Raw Name")  # type: ignore[abstract]
+            cls_ref: Any = AudioNode
+            cls_ref("raw_id", "Raw Name")
 
     def test_concrete_node_lifecycle_and_getters(self) -> None:
         """Verify node identification, mode, and sample rate defaults."""

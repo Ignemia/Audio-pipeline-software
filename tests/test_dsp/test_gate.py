@@ -2,6 +2,7 @@
 
 import math
 import time
+
 import numpy as np
 
 from src.dsp_core import (
@@ -11,6 +12,7 @@ from src.dsp_core import (
     StatusCode,
     TelemetryKeys,
 )
+from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.gate import (
     GateConstants,
     GateDetectMode,
@@ -22,7 +24,6 @@ from src.dsp_nodes.gate import (
     NoiseGateNode,
     NoiseGateStateMachine,
 )
-from src.dsp_math import DspUnitConverter
 
 
 class TestGateSignalFactory:
@@ -142,7 +143,7 @@ class TestNoiseGateCoreBehavior:
         """Hold lasts exact N_hold = round(hold_ms * fs / 1000) samples and recovers to OPEN."""
         fs = 48000
         hold_ms = 10.0
-        n_hold = int(round(hold_ms * fs / 1000.0))
+        n_hold = round(hold_ms * fs / 1000.0)
         sm = NoiseGateStateMachine(
             sample_rate=fs,
             attack_ms=0.5,
@@ -393,8 +394,8 @@ class TestNoiseGateM111Upgrades:
 
     def test_anti_latch_extreme_slider_on_stationary_room_noise(self) -> None:
         """Even at extreme -54/-60 dB slider, stationarity floor guard keeps idle room noise >= 99.5% CLOSED."""
-        from pathlib import Path
         import wave
+        from pathlib import Path
 
         node = NoiseGateNode()
         assert node.set_parameter(GateParamKeys.THRESH, -54.0).is_ok()
@@ -464,7 +465,7 @@ class TestNoiseGateM111Upgrades:
         """start_calibration collects P95 non-blockingly and sets open/close thresholds."""
         node = NoiseGateNode()
         assert node.start_calibration(100.0).get_code() == StatusCode.INVALID_PARAMETER
-        assert node.start_calibration(True).get_code() == StatusCode.INVALID_PARAMETER  # type: ignore[arg-type]
+        assert node.start_calibration(True).get_code() == StatusCode.INVALID_PARAMETER
         assert node.start_calibration(9999.0).get_code() == StatusCode.INVALID_PARAMETER
 
         res = node.start_calibration(600.0)
@@ -474,19 +475,19 @@ class TestNoiseGateM111Upgrades:
             node.process(noise[idx : idx + 128])
 
         cm = node.get_telemetry().to_dict()[TelemetryKeys.CUSTOM_METRICS]
-        assert cm[GateTelemetryKeys.IS_CALIBRATING] is False  # type: ignore[index]
+        assert cm[GateTelemetryKeys.IS_CALIBRATING] is False
         cal = node.consume_calibration_result()
         assert cal is not None
         open_cal = cal.get_params()[GateParamKeys.THRESH]
         close_cal = cal.get_params()[GateParamKeys.CLOSE_THRESH]
         assert -47.0 <= open_cal <= -39.0
         assert close_cal < open_cal
-        assert abs(float(node.get_all_parameters()[GateParamKeys.THRESH]) - open_cal) < 1e-6
+        assert abs(float(str(node.get_all_parameters()[GateParamKeys.THRESH])) - open_cal) < 1e-6
 
     def test_new_sidechain_rms_validation_and_real_vocal_wav(self) -> None:
         """Strict bounds validation on sidechain/rms/autoFloor params and clean real-WAV speech pass."""
-        from pathlib import Path
         import wave
+        from pathlib import Path
 
         node = NoiseGateNode()
         bad_cases: list[tuple[str, object]] = [
@@ -516,7 +517,7 @@ class TestNoiseGateM111Upgrades:
             GateTelemetryKeys.IS_CALIBRATING,
             GateTelemetryKeys.SIDECHAIN_ENABLED,
         ):
-            assert k in custom  # type: ignore[operator]
+            assert k in custom
 
         vocal_path = Path("tests/samples/real_vocal_raw_48k.wav")
         if vocal_path.exists():

@@ -2,10 +2,11 @@
 
 import argparse
 from pathlib import Path
+from typing import Never
 
-from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_cli.constants import BitDepth, CliConstants
 from src.dsp_cli.models import CliRequest
+from src.dsp_core import ServiceResult, StatusCode
 
 
 class ArgparseExit(Exception):
@@ -20,10 +21,10 @@ class ArgparseExit(Exception):
 class NonExitingArgumentParser(argparse.ArgumentParser):
     """ArgumentParser whose exit() raises ArgparseExit."""
 
-    def exit(self, status: int = 0, message: str | None = None) -> int:
+    def exit(self, status: int = 0, message: str | None = None) -> Never:
         raise ArgparseExit(status, message or "")
 
-    def error(self, message: str) -> int:
+    def error(self, message: str) -> Never:
         raise ArgparseExit(2, message)
 
 

@@ -1,20 +1,21 @@
 """Dual-track lock-free A/B audio recorder capturing Raw Mic and Selected Monitor WAV files."""
 
-from datetime import datetime, timezone
-from enum import Enum
 import json
 import math
-from pathlib import Path
 import re
 import threading
 import time
 import wave
+from datetime import datetime, timezone
+from enum import Enum
+from pathlib import Path
+
 import numpy as np
 
-from src.dsp_math import DspUnitConverter
 from src.audio.ring_buffer import SpscRingBuffer
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
+from src.dsp_math import DspUnitConverter
 from src.visualizer.telemetry import TelemetryConstants
 
 
@@ -211,23 +212,23 @@ class RecordingManifest:
         parsed_erle = float(raw_erle) if isinstance(raw_erle, (int, float)) else None
         raw_dev_idx = data.get(RecordingManifestKeys.INPUT_DEVICE_INDEX)
         parsed_dev_idx = (
-            int(raw_dev_idx)
+            raw_dev_idx
             if isinstance(raw_dev_idx, int) and not isinstance(raw_dev_idx, bool)
             else None
         )
         return cls(
             recording_id=str(data.get(RecordingManifestKeys.RECORDING_ID, "")),
             created_iso=str(data.get(RecordingManifestKeys.CREATED_ISO, "")),
-            sample_rate=int(data.get(RecordingManifestKeys.SAMPLE_RATE, DspBaseConstants.DEFAULT_SAMPLE_RATE)),  # type: ignore[arg-type]
-            frame_count=int(data.get(RecordingManifestKeys.FRAME_COUNT, 0)),  # type: ignore[arg-type]
+            sample_rate=int(str(data.get(RecordingManifestKeys.SAMPLE_RATE, DspBaseConstants.DEFAULT_SAMPLE_RATE))),
+            frame_count=int(str(data.get(RecordingManifestKeys.FRAME_COUNT, 0))),
             audition_mode=str(data.get(RecordingManifestKeys.AUDITION_MODE, "output")),
             audition_label=str(data.get(RecordingManifestKeys.AUDITION_LABEL, "Master Output")),
             selected_node_ids=sel_ids,
             node_params_snapshot=params_dict,
-            raw_peak_dbfs=float(data.get(RecordingManifestKeys.RAW_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS)),  # type: ignore[arg-type]
-            raw_rms_dbfs=float(data.get(RecordingManifestKeys.RAW_RMS_DBFS, TelemetryConstants.FLOOR_DBFS)),  # type: ignore[arg-type]
-            proc_peak_dbfs=float(data.get(RecordingManifestKeys.PROC_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS)),  # type: ignore[arg-type]
-            proc_rms_dbfs=float(data.get(RecordingManifestKeys.PROC_RMS_DBFS, TelemetryConstants.FLOOR_DBFS)),  # type: ignore[arg-type]
+            raw_peak_dbfs=float(str(data.get(RecordingManifestKeys.RAW_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS))),
+            raw_rms_dbfs=float(str(data.get(RecordingManifestKeys.RAW_RMS_DBFS, TelemetryConstants.FLOOR_DBFS))),
+            proc_peak_dbfs=float(str(data.get(RecordingManifestKeys.PROC_PEAK_DBFS, TelemetryConstants.FLOOR_DBFS))),
+            proc_rms_dbfs=float(str(data.get(RecordingManifestKeys.PROC_RMS_DBFS, TelemetryConstants.FLOOR_DBFS))),
             environment_mode=str(
                 data.get(
                     RecordingManifestKeys.ENVIRONMENT_MODE,
@@ -525,7 +526,7 @@ class DualTrackRecorderService:
             self._writer_thread = None
 
             close_res = self._wav_writer.close_pair()
-            total_frames = int(close_res.get_data() or 0)
+            total_frames = (close_res.get_data() or 0)
 
             raw_rms_lin = (
                 math.sqrt(self._raw_sum_sq / float(self._stats_frames))

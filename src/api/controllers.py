@@ -1,11 +1,12 @@
 """SOLID REST API controllers connecting the browser workstation to Phase 2/M03 audio services."""
 
+import time
 from abc import ABC, abstractmethod
 from pathlib import Path
-import time
 
 from src import AppMetadata
 from src.api.audio_stream import AudioStreamConstants, BrowserAudioStreamService
+from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
 from src.api.routes import ApiRoute, ApiRouteConstants, ApiRouter, HttpMethod
 from src.audio.devices import AudioDeviceDirection, DeviceDiscoveryService
 from src.audio.engine import (
@@ -15,6 +16,7 @@ from src.audio.engine import (
     MonitorOutputTarget,
 )
 from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
+from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.audio.recorder import DualTrackRecorderService, TrackKind
 from src.config.environment import RuntimeEnvironmentPolicy
 from src.config.schema import (
@@ -24,23 +26,28 @@ from src.config.schema import (
     SettingsSchemaConstants,
 )
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
-from src.dsp_nodes.aec import AecTelemetryKeys
-from src.audio.loopback_target_resolver import LoopbackTargetResolver
-from src.dsp_core import NodeIds
-from src.dsp_core import ICalibratable
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    ICalibratable,
     NodeConfigMode,
+    NodeIds,
     ServiceResult,
     StatusCode,
     TelemetryKeys,
 )
+from src.dsp_graph import (
+    AudioGraphService,
+    AudioPipelineService,
+    AuditionConstants,
+    AuditionSelection,
+    GraphConstants,
+    GraphEdge,
+    GraphJsonKeys,
+)
+from src.dsp_nodes.aec import AecTelemetryKeys
 from src.dsp_nodes.gate import GateConstants
-from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
-from src.dsp_graph import AudioGraphService, GraphConstants, GraphEdge, GraphJsonKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_graph import AuditionConstants, AuditionSelection, AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 
 
@@ -758,10 +765,9 @@ class GraphController(BaseApiController):
             payload[SettingsJsonKeys.BYPASSED], bool
         ):
             next_enabled = not payload[SettingsJsonKeys.BYPASSED]
-        if SettingsJsonKeys.ENABLED in payload and isinstance(
-            payload[SettingsJsonKeys.ENABLED], bool
-        ):
-            next_enabled = payload[SettingsJsonKeys.ENABLED]
+        raw_enabled = payload.get(SettingsJsonKeys.ENABLED)
+        if isinstance(raw_enabled, bool):
+            next_enabled = raw_enabled
 
         parsed_mode: NodeConfigMode | None = None
         if SettingsJsonKeys.MODE in payload and isinstance(payload[SettingsJsonKeys.MODE], str):
@@ -863,8 +869,8 @@ class GraphController(BaseApiController):
                 code=StatusCode.INVALID_PARAMETER,
             )
 
-        raw_dur = payload.get(ApiResponseKeys.DURATION_MS, GateConstants.CAL_DEFAULT_MS)
-        start_res = node.start_calibration(duration_ms=raw_dur)  # type: ignore[arg-type]
+        raw_dur = float(str(payload.get(ApiResponseKeys.DURATION_MS, GateConstants.CAL_DEFAULT_MS)))
+        start_res = node.start_calibration(duration_ms=raw_dur)
         if start_res.is_err():
             return ServiceResult.err(start_res.get_message(), code=start_res.get_code())
 
@@ -872,7 +878,7 @@ class GraphController(BaseApiController):
             {
                 ApiResponseKeys.NODE_ID: NodeIds.GATE,
                 ApiResponseKeys.CALIBRATING: True,
-                ApiResponseKeys.DURATION_MS: float(raw_dur),  # type: ignore[arg-type]
+                ApiResponseKeys.DURATION_MS: raw_dur,
             },
             start_res.get_message(),
         )

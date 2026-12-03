@@ -1,14 +1,16 @@
 """dsp_graph public names and reset_all_nodes behaviour (refactor stage S4.2)."""
 
+from typing import Any
+
 import numpy as np
 
 import src.dsp_graph as dsp_graph
 from src.dsp_core import AudioNode
 from src.dsp_graph import (
-    AuditionMode,
-    AuditionSelection,
     AudioGraphService,
     AudioPipelineService,
+    AuditionMode,
+    AuditionSelection,
     GraphEdge,
 )
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -43,8 +45,8 @@ class GraphApiConstants:
 class ResetSpyNode(PassthroughAudioNode):
     """Passthrough node counting reset calls."""
 
-    def __init__(self, node_id: str, name: str, **kwargs: object) -> None:
-        super().__init__(node_id=node_id, name=name, **kwargs)  # type: ignore[arg-type]
+    def __init__(self, node_id: str, name: str, **kwargs: Any) -> None:
+        super().__init__(node_id=node_id, name=name, **kwargs)
         self.reset_calls: int = 0
 
     def reset(self) -> bool:
@@ -69,7 +71,7 @@ class TestResetAllNodes:
 
     def test_resets_every_graph_node_and_crossfader(self) -> None:
         graph = AudioGraphService()
-        nodes: list = [ResetSpyNode("input", "In"), ResetSpyNode("output", "Out")]
+        nodes: list[ResetSpyNode] = [ResetSpyNode("input", "In"), ResetSpyNode("output", "Out")]
         for node in nodes:
             graph.register_node(node)
         graph.replace_edges([GraphEdge("input", "output")])
@@ -84,12 +86,14 @@ class TestResetAllNodes:
 
         active_shadow = pipe.get_shadow_pool().resolve_shadow_node(nodes[1], is_previous=False)
         prev_shadow = pipe.get_shadow_pool().resolve_shadow_node(nodes[0], is_previous=True)
-        pre_active_resets = active_shadow.reset_calls  # type: ignore[attr-defined]
-        pre_prev_resets = prev_shadow.reset_calls  # type: ignore[attr-defined]
+        assert isinstance(active_shadow, ResetSpyNode)
+        assert isinstance(prev_shadow, ResetSpyNode)
+        pre_active_resets = active_shadow.reset_calls
+        pre_prev_resets = prev_shadow.reset_calls
 
         assert pipe.reset_all_nodes() is True
-        assert all(isinstance(n, AudioNode) and n.reset_calls >= 1 for n in nodes)
-        assert active_shadow.reset_calls == pre_active_resets + 1  # type: ignore[attr-defined]
-        assert prev_shadow.reset_calls == pre_prev_resets + 1  # type: ignore[attr-defined]
+        assert all(isinstance(n, ResetSpyNode) and n.reset_calls >= 1 for n in nodes)
+        assert active_shadow.reset_calls == pre_active_resets + 1
+        assert prev_shadow.reset_calls == pre_prev_resets + 1
         assert nodes[0].get_telemetry().get_peak_dbfs() == -120.0
         assert nodes[1].get_telemetry().get_rms_dbfs() == -120.0

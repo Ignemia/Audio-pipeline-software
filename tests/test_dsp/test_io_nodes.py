@@ -1,6 +1,7 @@
 """Unit tests for MicInputNode and VirtualOutputNode (Milestone 09, Task 9-001)."""
 
 import math
+
 import numpy as np
 
 from src.dsp_core import NodeImplementationStatus, StatusCode

@@ -1,12 +1,12 @@
 """Embedded HTTP API server, static mockup GUI host, and live browser PCM audio stream server."""
 
-from enum import Enum
 import http.server
 import json
-from pathlib import Path
 import threading
 import time
-from typing import ClassVar
+from enum import Enum
+from pathlib import Path
+from typing import Any, ClassVar
 
 from src.api.audio_stream import AudioStreamConstants, BrowserAudioStreamService
 from src.api.routes import (
@@ -331,7 +331,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             data=json_bytes,
         )
 
-    def log_message(self, format: str, *args: object) -> bool:
+    def log_message(self, format: str, *args: Any) -> Any:
         """Custom logger suppressing verbose stdout socket logging."""
         return True
 

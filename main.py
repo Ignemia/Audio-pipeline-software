@@ -1,10 +1,10 @@
 """ResonantAudio application entry point, CLI orchestrator, and Phase 2 composition root."""
 
 import argparse
-from pathlib import Path
 import signal
 import sys
 import time
+from pathlib import Path
 from typing import ClassVar
 
 from src import AppMetadata
@@ -39,10 +39,15 @@ from src.config.storage import (
     LocalJsonSettingsRepository,
     SettingsPathResolver,
 )
-from src.dsp_core import DspBaseConstants, NodeImplementationStatus, NodeRegistry, ServiceResult, StatusCode
+from src.dsp_core import (
+    DspBaseConstants,
+    NodeImplementationStatus,
+    NodeRegistry,
+    ServiceResult,
+    StatusCode,
+)
+from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
-from src.dsp_graph import AudioGraphService, GraphEdge
-from src.dsp_graph import AudioPipelineService
 from src.visualizer.telemetry import TelemetryCollectorService
 
 
@@ -101,7 +106,9 @@ class DefaultPipelineCatalog:
                 and meta.implementation_status != NodeImplementationStatus.IMPLEMENTED
             ):
                 continue
-            graph.register_node(registry.create(meta.node_id, DspBaseConstants.DEFAULT_SAMPLE_RATE).get_data())
+            node = registry.create(meta.node_id, DspBaseConstants.DEFAULT_SAMPLE_RATE).get_data()
+            if node is not None:
+                graph.register_node(node)
             if meta.default_order is not None:
                 default_order_ids.append(meta.node_id)
 

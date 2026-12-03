@@ -1,16 +1,12 @@
 """Deterministic golden-vector generation for DSP primitives and implemented nodes (refactor stage S0)."""
 
 import math
-from pathlib import Path
 import sys
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
-from src.dsp_nodes.aec import EchoCancellationNode
-from src.dsp_nodes.gate import NoiseGateNode
-from src.dsp_nodes.mic_input import MicInputNode
-from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.dsp_nodes.virtual_output import VirtualOutputNode
 from src.dsp_math import (
     BiquadSosCascade,
     CircularDelayLine,
@@ -19,6 +15,11 @@ from src.dsp_math import (
     ParameterSmoother,
     StftFrameProcessor,
 )
+from src.dsp_nodes.aec import EchoCancellationNode
+from src.dsp_nodes.gate import NoiseGateNode
+from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.passthrough import PassthroughAudioNode
+from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
 class GoldenConstants:
@@ -92,7 +93,7 @@ class GoldenVectorSuite:
     """Runs every golden case and returns a flat name -> ndarray mapping."""
 
     @classmethod
-    def _run_node_blocks(cls, node: object, signal: np.ndarray, ref: np.ndarray | None = None) -> np.ndarray:
+    def _run_node_blocks(cls, node: Any, signal: np.ndarray, ref: np.ndarray | None = None) -> np.ndarray:
         """Feed signal through node in fixed blocks, optionally supplying a reference block first."""
         out = np.zeros(len(signal), dtype=np.float32)
         blk = GoldenConstants.BLOCK
@@ -103,7 +104,7 @@ class GoldenVectorSuite:
         return out
 
     @classmethod
-    def _telemetry_arrays(cls, case: str, node: object) -> dict:
+    def _telemetry_arrays(cls, case: str, node: Any) -> dict:
         """Collect numeric, non-timing telemetry custom metrics as 1-element arrays."""
         metrics = node.get_telemetry().to_dict().get("custom_metrics", {})
         result: dict = {}

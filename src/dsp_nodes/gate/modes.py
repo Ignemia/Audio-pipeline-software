@@ -3,7 +3,6 @@
 from enum import Enum
 
 
-
 class GateState(Enum):
     """Five-state Noise Gate envelope state machine phases."""
 

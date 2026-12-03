@@ -45,10 +45,10 @@ class SafetyLimiter(ILevelStage):
         self._release_ms: float = LevelStageConstants.LIMITER_DEFAULT_RELEASE_MS
         self._lookahead_ms: float = LevelStageConstants.LIMITER_DEFAULT_LOOKAHEAD_MS
         self._hold_ms: float = LevelStageConstants.LIMITER_DEFAULT_HOLD_MS
-        self._true_peak: bool = bool(true_peak)
-        self._auto_release: bool = bool(auto_release)
+        self._true_peak: bool = true_peak
+        self._auto_release: bool = auto_release
         self._smooth_ms: float = max(DspConstants.ZERO, float(smooth_ms))
-        self._capacity: int = max(1, int(capacity))
+        self._capacity: int = max(1, capacity)
         self._has_processed: bool = False
         self._span_samples: int = 0
         self._min_window_len: int = 1
@@ -140,11 +140,11 @@ class SafetyLimiter(ILevelStage):
         sr_float = float(self._sample_rate)
         span = max(
             0,
-            int(round(self._lookahead_ms * sr_float / DspConstants.MS_PER_SEC)),
+            round(self._lookahead_ms * sr_float / DspConstants.MS_PER_SEC),
         )
         hold_raw = max(
             0,
-            int(round(self._hold_ms * sr_float / DspConstants.MS_PER_SEC)),
+            round(self._hold_ms * sr_float / DspConstants.MS_PER_SEC),
         )
         hold_floor = (
             LevelStageConstants.LIMITER_MIN_TP_HOLD_SAMPLES
@@ -257,9 +257,9 @@ class SafetyLimiter(ILevelStage):
         self._update_release_coeffs()
         sr_float = float(sample_rate)
         self._span_samples = max(
-            0, int(round(self._lookahead_ms * sr_float / DspConstants.MS_PER_SEC))
+            0, round(self._lookahead_ms * sr_float / DspConstants.MS_PER_SEC)
         )
-        hold_raw = max(0, int(round(self._hold_ms * sr_float / DspConstants.MS_PER_SEC)))
+        hold_raw = max(0, round(self._hold_ms * sr_float / DspConstants.MS_PER_SEC))
         hold_floor = (
             LevelStageConstants.LIMITER_MIN_TP_HOLD_SAMPLES
             if self._true_peak

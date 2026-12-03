@@ -96,6 +96,7 @@ class TestLiskovSubstitution:
         clipping = np.full(RegistryTestConstants.BLOCK, 1.0, dtype=np.float32)
         for meta in registry.list_meta():
             node = registry.create(meta.node_id, RegistryTestConstants.RATE).get_data()
+            assert node is not None
             assert node.get_node_id() == meta.node_id
             assert node.get_implementation_status() == meta.implementation_status
             for buf in (silence, clipping):

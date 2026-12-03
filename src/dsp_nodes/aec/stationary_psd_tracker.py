@@ -2,9 +2,11 @@
 
 import numpy as np
 
-from src.dsp_math import DspConstants, OnePoleSmoother, SubWindowMinimum
 from src.dsp_math import (
+    DspConstants,
     DspPrimitiveConstants,
+    OnePoleSmoother,
+    SubWindowMinimum,
 )
 from src.dsp_nodes.aec.constants import AecConstants
 
@@ -13,7 +15,7 @@ class StationaryPsdTracker:
     """Cohen & Berdugo (2002) MCRA stationary noise PSD tracker extracting transient reverb excess."""
 
     def __init__(self, bins: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1) -> None:
-        self._bins: int = max(3, int(bins))
+        self._bins: int = max(3, bins)
         self._min_tracker: SubWindowMinimum = SubWindowMinimum(self._bins)
         self._mcra_p: np.ndarray = np.zeros(self._bins, dtype=np.float32)
         self._noise_psd: np.ndarray = np.zeros(self._bins, dtype=np.float32)
@@ -22,7 +24,7 @@ class StationaryPsdTracker:
 
     def configure(self, bins: int) -> bool:
         """Resize MCRA spectral buffers cleanly for bin count."""
-        b = max(3, int(bins))
+        b = max(3, bins)
         if b != self._bins:
             self._bins = b
             self._min_tracker.configure(b)
