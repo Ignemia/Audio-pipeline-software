@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   lint:
-    name: lint (ruff)
+    name: lint (ruff + pyrefly)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -24,9 +24,14 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements-ci.txt
-      - run: python -m pip install ruff
-      # Undefined names, unused imports, redefinitions: the failures a refactor most often introduces.
-      - run: ruff check src tests main.py --select F821,F401,F811
+      - run: python -m pip install -r requirements-ci.txt
+      - name: Ruff check (0 errors / 0 warnings)
+        run: ruff check .
+      - name: Pyrefly check (0 errors / 0 warnings)
+        run: |
+          pyrefly check --python-interpreter-path "$(command -v python)" --enabled-ignores pyre --output-format min-text -o pyrefly_findings.txt .
+          cat pyrefly_findings.txt
+          if grep -qE "^(ERROR|WARN) " pyrefly_findings.txt; then exit 1; fi
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})

@@ -1,6 +1,7 @@
 # Usage:
 #   docker compose up --build app          # run the app (headless, HTTP API + web GUI on :8765)
 #   docker compose run --rm tests           # run the full pytest suite
+#   docker compose run --rm sca             # run Ruff + Pyrefly SCA and write reports/ findings files
 #   docker compose run --rm tests pytest tests/test_dsp -k gate   # custom pytest invocation
 #   docker compose up --build app-test-env  # app in implemented-only test environment (:8766)
 #
@@ -24,6 +25,34 @@ services:
       - ./main.py:/app/main.py:ro
       - ./pyproject.toml:/app/pyproject.toml:ro
     command: ["python", "-m", "pytest"]
+
+  sca:
+    build:
+      context: .
+      target: test
+    image: resonant-audio:test
+    profiles: ["sca", "test"]
+    environment:
+      PYTHONPATH: /app
+    volumes:
+      - ./src:/app/src:ro
+      - ./tests:/app/tests:ro
+      - ./main.py:/app/main.py:ro
+      - ./pyproject.toml:/app/pyproject.toml:ro
+      - ./reports:/app/reports
+    command:
+      - "sh"
+      - "-c"
+      - >-
+        mkdir -p /app/reports &&
+        ruff_rc=0;
+        ruff check . --output-format full > /app/reports/ruff_findings.txt 2>&1 || ruff_rc=$$?;
+        cat /app/reports/ruff_findings.txt;
+        pyrefly_rc=0;
+        pyrefly check --python-interpreter-path /opt/venv/bin/python --enabled-ignores pyre --output-format min-text -o /app/reports/pyrefly_findings.txt . || pyrefly_rc=$$?;
+        cat /app/reports/pyrefly_findings.txt;
+        if grep -qE "^(ERROR|WARN) " /app/reports/pyrefly_findings.txt; then pyrefly_rc=1; fi;
+        exit $$((ruff_rc || pyrefly_rc))
 
   app:
     build:
