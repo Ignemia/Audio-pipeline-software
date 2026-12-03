@@ -272,8 +272,8 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | Library | Responsibility | May import |
 | :--- | :--- | :--- |
 | `src/dsp_core` | Contracts (`AudioNode`, `ServiceResult`, `StatusCode`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
-| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer` *(Planned M12: `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`)* | `dsp_core` |
-| `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter` (`ILevelStage`) *(Planned M12: `SafetyLimiter`)* | `dsp_core`, `dsp_math` |
+| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter` | `dsp_core` |
+| `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `dsp_core`, `dsp_math` |
 | `src/dsp_nodes` | Node implementations and `DefaultNodeCatalog` (the single node list) | `dsp_core`, `dsp_math`, `dsp_output_controls` |
 | `src/dsp_graph` | DAG compilation and pipeline execution with audition | `dsp_core`, `dsp_math` |
 | `src/dsp_cli` | Offline runner: `py src/dsp_nodes/<node>/__init__.py -i in.wav -o out.wav -p settings.json [-r ref.wav]` | `dsp_core`, `dsp_math`, `dsp_nodes` |
@@ -324,7 +324,7 @@ resonant-audio/
 │   │   ├── m11_noise_gate_plan.html # M11 Deep Plan (5-State Noise Gate)
 │   │   ├── m11_1_idle_room_fix_plan.html # M11.1 Idle-Room Anti-Latch & KD-001/KD-002 Fix Plan
 │   │   ├── m11_2_loopback_aec_fix_plan.html # M11.2 Loopback Clock Sync, Delay Lock & Howl/RES Plan
-│   │   ├── m12_compressor_and_limiter_plan.html # M12 Deep Plan (Comp, SafetyLimiter & True-Peak Limiter — Review)
+│   │   ├── m12_compressor_and_limiter_plan.html # M12 Deep Plan (12-000 Done; 12-001+ Approved)
 │   │   ├── settings_storage_plan.html
 │   │   └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
 │   └── reviews/                # Tabula-rasa code review handoff briefings & engineering rationale
@@ -360,10 +360,10 @@ resonant-audio/
     │   └── (one class per file: audio_node.py, service_result.py, node_registry.py, calibratable.py, ...)
     ├── dsp_math/               # Single source of DSP math: constants, unit conversion, LevelMeter, one-pole blend,
     │   │                       #   ParameterSmoother, DC blocker, SOS cascade + Butterworth design, FFT/STFT, resampler,
-    │   │                       #   delay line, hop framer, SubWindowMinimum, ScratchBuffer (depends on dsp_core)
-    │   │                       #   (planned M12: sliding_window_min, cascaded_box_smoother, true_peak_oversampler, k_weighting_loudness_meter)
+    │   │                       #   delay line, hop framer, SubWindowMinimum, ScratchBuffer, SlidingWindowMin,
+    │   │                       #   CascadedBoxSmoother, TruePeakOversampler, KWeightingLoudnessMeter (depends on dsp_core)
     │   └── (one class per file)
-    ├── dsp_output_controls/    # Level stages: GainStage, CeilingCap, HeadroomMeter behind ILevelStage (planned M12: SafetyLimiter)
+    ├── dsp_output_controls/    # Level stages: GainStage, CeilingCap, HeadroomMeter, SafetyLimiter behind ILevelStage
     ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI)
     │   ├── aec/                # constants, keys, modes, presets, bulk_delay_estimator, double_talk_detector,
     │   │                       #   pbfdaf_echo_canceller, stationary_psd_tracker, closed_loop_howl_suppressor,

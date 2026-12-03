@@ -13,18 +13,22 @@ from src.dsp_math import (
     AudioHopFramer,
     BiquadDesigner,
     BiquadSosCascade,
+    CascadedBoxSmoother,
     CircularDelayLine,
     DcBlockerFilter,
     DspUnitConverter,
     FftEngine,
     FilterKind,
+    KWeightingLoudnessMeter,
     LevelMeter,
     OnePoleSmoother,
     ParameterSmoother,
     ScratchBuffer,
+    SlidingWindowMin,
     StftFrameProcessor,
     StreamingResampler,
     SubWindowMinimum,
+    TruePeakOversampler,
     WindowFactory,
 )
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
@@ -33,7 +37,13 @@ from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
-from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, HeadroomMeter
+from src.dsp_output_controls import (
+    CeilingCap,
+    GainStage,
+    GainStageConfig,
+    HeadroomMeter,
+    SafetyLimiter,
+)
 from tests.support.sample_audio import SampleAudio, SampleAudioConstants
 
 pytestmark = pytest.mark.smoke
@@ -165,6 +175,25 @@ class TestSmokeDspMath:
         arr = np.zeros(8, dtype=np.float32)
         assert ScratchBuffer.ensure(arr, 16).shape[0] == 16
 
+    def test_dynamics_primitives_on_vocal(self) -> None:
+        clip = SmokeSignals.vocal()
+        tp = TruePeakOversampler()
+        tp_peaks = np.zeros(SmokeConstants.BLOCK, dtype=np.float64)
+        sw = SlidingWindowMin(window_len=73)
+        min_out = np.zeros(SmokeConstants.BLOCK, dtype=np.float64)
+        box = CascadedBoxSmoother(span_samples=72)
+        box_out = np.zeros(SmokeConstants.BLOCK, dtype=np.float64)
+        lufs = KWeightingLoudnessMeter(sample_rate=SmokeConstants.RATE)
+        for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
+            cnt = min(SmokeConstants.BLOCK, clip.shape[0] - idx)
+            blk = clip[idx : idx + cnt]
+            assert math.isfinite(tp.detect_peaks_into(blk, tp_peaks[:cnt], cnt))
+            assert sw.process_block_into(tp_peaks[:cnt], min_out[:cnt], cnt) == cnt
+            assert box.process_block_into(min_out[:cnt], box_out[:cnt], cnt) == cnt
+            assert math.isfinite(lufs.process_block(blk, cnt))
+        assert np.isfinite(box_out).all()
+        assert -120.0 <= lufs.get_momentary_lufs() <= 24.0
+
 
 class TestSmokeOutputControls:
     """Level stages on real audio."""
@@ -185,6 +214,15 @@ class TestSmokeOutputControls:
         assert np.isfinite(clip).all()
         assert float(np.max(np.abs(clip))) <= DspUnitConverter.db_to_linear(SmokeConstants.CAP_DB) + 1e-3
         assert math.isfinite(HeadroomMeter.headroom_db(clip, clip.shape[0]))
+
+    def test_safety_limiter_on_boosted_vocal(self) -> None:
+        clip = (SmokeSignals.vocal().copy() * DspUnitConverter.db_to_linear(18.0)).astype(np.float32)
+        limiter = SafetyLimiter(sample_rate=SmokeConstants.RATE, ceiling_db=-1.0)
+        for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
+            blk = clip[idx : idx + SmokeConstants.BLOCK]
+            assert limiter.process_inplace(blk, blk.shape[0]) is True
+        assert np.isfinite(clip).all()
+        assert limiter.get_last_output_true_peak_dbtp() <= -1.0 + 0.05
 
 
 class TestSmokeNodes:

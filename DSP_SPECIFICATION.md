@@ -358,14 +358,14 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 - `CeilingCap`: $\mathrm{cap}_n=\min(1.0,\ \text{ramp to }10^{dB_{cap}/20})$; counts samples with $|y|>1.0$ (clip hits) and $|y|>\mathrm{cap}_n$ (cap hits); output $y\leftarrow\mathrm{clip}(y,-\mathrm{cap}_n,+\mathrm{cap}_n)$.
 - `HeadroomMeter`: $-20\log_{10}(\max(\mathrm{peak},\varepsilon))$.
 - Mic Input, Virtual Output and the passthrough placeholder nodes are compositions of these stages.
-- `SafetyLimiter` *(Planned M12 in `src/dsp_output_controls/safety_limiter.py`)*: fulfills the reserved `SafetyLimiter(ILevelStage)` slot with the four-stage Signalsmith zero-overshoot lookahead brickwall engine (`TruePeakOversampler` $\to$ `SlidingWindowMin` $\to$ dual-stage PDR release $\to$ drift-free `CascadedBoxSmoother` + `CircularDelayLine`), powering `PeakLimiterNode` with zero hard clipping.
+- `SafetyLimiter` *(Implemented M12 Task 12-000 in `src/dsp_output_controls/safety_limiter.py`)*: fulfills the reserved `SafetyLimiter(ILevelStage)` slot with the four-stage Signalsmith zero-overshoot lookahead brickwall engine (`TruePeakOversampler` $\to$ `SlidingWindowMin` $\to$ dual-stage PDR release $\to$ drift-free `CascadedBoxSmoother` + `CircularDelayLine`), powering `PeakLimiterNode` with zero hard clipping.
 
 **Spectral, dynamics, and filter design primitives**
 
 - `FftEngine` (real FFT), `WindowFactory.hann_periodic`, `StftFrameProcessor` (periodic sqrt-Hann, COLA normalisation) feed the AEC.
 - `BiquadDesigner.butter_sos` designs the Butterworth sections used by the gate's voice-band sidechain; `BiquadSosCascade` runs them with persistent float64 state.
 - `SubWindowMinimum` is the Cohen–Berdugo two-buffer running minimum used by the AEC's MCRA noise tracker. The gate's floor tracker (stationarity-gated median of sub-window means) is a different algorithm and stays inside the gate.
-- *(Planned M12 extensions in `src/dsp_math/`)*: `DspUnitConverter.db_to_linear_into` (vectorized $10^{\text{dB}/20}$), `SlidingWindowMin` (van Herk-Gil-Werman C-speed block min + Lemire $O(1)$ scalar ring-deque), `CascadedBoxSmoother` (drift-free `int64` `1 << 32` fixed-point + vectorized `cumsum` 3-box $C^2$ FIR smoother), `TruePeakOversampler` (unmodified normative ITU-R BS.1770-4/5 Table 3 48-tap 4-phase polyphase FIR + aligned `|x[n - 6]|` impulse guard), and `KWeightingLoudnessMeter` (BS.1770-4 / Brecht De Man bilinear 2-stage K-weighting + `400 ms` momentary LUFS).
+- *(Implemented M12 Task 12-000 additions in `src/dsp_math/`)*: `DspUnitConverter.db_to_linear_into` (vectorized $10^{\text{dB}/20}$), `SlidingWindowMin` (van Herk-Gil-Werman C-speed block min + Lemire $O(1)$ scalar ring-deque), `CascadedBoxSmoother` (drift-free `int64` `1 << 32` fixed-point + vectorized `cumsum` 3-box $C^2$ FIR smoother), `TruePeakOversampler` (unmodified normative ITU-R BS.1770-4/5 Table 3 48-tap 4-phase polyphase FIR + aligned `|x[n - 6]|` impulse guard), and `KWeightingLoudnessMeter` (BS.1770-4 / Brecht De Man bilinear 2-stage K-weighting + `400 ms` momentary LUFS).
 
 ---
 

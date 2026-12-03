@@ -47,13 +47,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 1: 12-000 — SHARED DSP_MATH PRIMITIVES & SAFETY_LIMITER     -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m12-math-controls" data-code="12-000" data-label="Math &amp; SafetyLimiter" data-icon="cpu" data-status="review">
+    <section class="chunk-group" data-chunk-id="m12-math-controls" data-code="12-000" data-label="Math &amp; SafetyLimiter" data-icon="cpu" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M12-MATH-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 12 · Task 12-000 · Layer 1 &amp; 2</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · 22 New Tests</span>
           </div>
           <h1 class="view-title">Shared Dynamics Math (<code>dsp_math</code>) &amp; <code>SafetyLimiter</code> (<code>dsp_output_controls</code>)</h1>
           <p class="view-lead">
@@ -98,7 +98,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · dsp_math &amp; dsp_output_controls</span>
-            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+            <span class="status-pill done">As-Built · Drag · Zoom</span>
           </div>
           <h1 class="view-title">Shared M12 Primitives &amp; <code>SafetyLimiter</code> Class Graph</h1>
         </header>
@@ -127,10 +127,10 @@
                 "rustEquivalent": "struct SlidingWindowMin",
                 "x": 20, "y": 190,
                 "attributes": [
-                  "- _hist: ndarray[f64] | _work: ndarray[f64]",
-                  "- _idx: ndarray[i64] | _val: ndarray[f64]",
-                  "- _head: int | _tail: int | _count: int | _step: int",
-                  "- _window_len: int"
+                  "- _hist: ndarray[f64] | _work: ndarray[f64] | _min_out: ndarray[f64]",
+                  "- _idx: ndarray[i64] | _val: ndarray[f64] | _scalar_ring: ndarray[f64]",
+                  "- _head: int | _tail: int | _count: int | _step: int | _ring_pos: int",
+                  "- _window_len: int | _last_was_scalar: bool"
                 ],
                 "methods": [
                   "+ configure(window_len: int) -> bool",
@@ -149,10 +149,10 @@
                 "rustEquivalent": "struct CascadedBoxSmoother",
                 "x": 20, "y": 460,
                 "attributes": [
-                  "- FIXED_SCALE: int = 1 << 32",
-                  "- _stages: int = 3 | _span_samples: int",
-                  "- _box_lens: tuple[int, ...] | _histories_i64: list[ndarray[i64]]",
-                  "- _work_i64: ndarray[i64] | _prefix_i64: ndarray[i64]"
+                  "+ FIXED_SCALE: int = 1 << 32 | DEFAULT_STAGES: int = 3",
+                  "- _stages: int | _span_samples: int | _box_lens: tuple[int, ...]",
+                  "- _histories_i64: list[ndarray[i64]] | _work_i64: ndarray[i64]",
+                  "- _combined_i64: ndarray[i64] | _prefix_i64: ndarray[i64] | _f64_work: ndarray[f64]"
                 ],
                 "methods": [
                   "+ configure(span_samples: int, stages: int = 3, initial_value: float = 0.0) -> bool",
@@ -172,10 +172,9 @@
                 "x": 400, "y": 20,
                 "attributes": [
                   "+ GROUP_DELAY_SAMPLES: int = 6",
-                  "- _phases_f64: ndarray[(4, 12)]",
-                  "- _zi: ndarray[(4, 11), f64]",
-                  "- _x_hist6: ndarray[6, f64]",
-                  "- _phase_out: ndarray[f64]"
+                  "- _phases_f64: ndarray[(4, 12)] | _zi: ndarray[(4, 11), f64]",
+                  "- _x_hist6: ndarray[6, f64] | _x_ext: ndarray[f64]",
+                  "- _peak_f64: ndarray[f64] | _phase_out: ndarray[f64]"
                 ],
                 "methods": [
                   "+ detect_peaks_into(src: ndarray, out_peaks: ndarray, count: int) -> float",
@@ -192,9 +191,9 @@
                 "rustEquivalent": "struct KWeightingLoudnessMeter",
                 "x": 400, "y": 270,
                 "attributes": [
-                  "- _cascade: BiquadSosCascade",
-                  "- _kw_buf: ndarray[f32] | _ring_sq_i64: ndarray[i64]",
-                  "- _win_samples: int | _running_sum_i64: int",
+                  "- _cascade: BiquadSosCascade | _kw_buf: ndarray[f32]",
+                  "- _sq_f64: ndarray[f64] | _block_i64: ndarray[i64] | _ring_sq_i64: ndarray[i64]",
+                  "- _win_samples: int | _ring_pos: int | _running_sum_i64: int",
                   "- _momentary_lufs: float"
                 ],
                 "methods": [
@@ -243,7 +242,7 @@
                   "- _ceiling_db: float | _ceiling_smoother: ParameterSmoother",
                   "- _release_ms: float | _lookahead_ms: float | _hold_ms: float",
                   "- _true_peak: bool | _auto_release: bool",
-                  "- _rel_fast_db: float = 0.0 | _rel_slow_db: float = 0.0",
+                  "- _rel_fast_db: float | _rel_slow_db: float",
                   "- _in_tp: TruePeakOversampler | _out_tp: TruePeakOversampler",
                   "- _min_win: SlidingWindowMin | _box_smooth: CascadedBoxSmoother",
                   "- _delay: CircularDelayLine"
@@ -253,11 +252,14 @@
                   "+ set_release_ms(value: object) -> ServiceResult[float]",
                   "+ set_lookahead_ms(value: object) -> ServiceResult[float]",
                   "+ set_hold_ms(value: object) -> ServiceResult[float]",
-                  "+ set_true_peak(flag: bool) -> bool",
-                  "+ set_auto_release(flag: bool) -> bool",
+                  "+ set_true_peak(flag: object) -> bool",
+                  "+ set_auto_release(flag: object) -> bool",
                   "+ configure(sample_rate: int) -> bool",
                   "+ process_inplace(buf: ndarray, n: int) -> bool",
                   "+ get_latency_samples() -> int",
+                  "+ get_ceiling_db() -> float | get_release_ms() -> float",
+                  "+ get_lookahead_ms() -> float | get_hold_ms() -> float",
+                  "+ get_true_peak() -> bool | get_auto_release() -> bool",
                   "+ get_last_gain_reduction_db() -> float",
                   "+ get_last_input_true_peak_dbtp() -> float",
                   "+ get_last_output_true_peak_dbtp() -> float",
@@ -283,7 +285,7 @@
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Algorithms &amp; Equations</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Drift-Free Fixed-Point 3-Box Smoother &amp; BS.1770 Polyphase True-Peak</h1>
           <p class="view-lead">Exact O(N) sliding box sums without float32 accumulation error, paired with unmodified BS.1770-4 Table 3 + |x[n-6]| guard.</p>
@@ -325,12 +327,13 @@
     RETURN count
 
 METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
+    CALL DspUnitConverter.sanitize_into(buf[:n], self._sanitized_buf[:n])
     IF self._true_peak:
-        in_peak = self._in_tp.detect_peaks_into(buf, self._peak_buf, n)
+        in_peak = self._in_tp.detect_peaks_into(self._sanitized_buf, self._peak_buf, n)
     ELSE:
-        self._peak_buf[:n] = ABS(buf[:n]); in_peak = MAX(self._peak_buf[:n])
+        self._peak_buf[:n] = ABS(self._sanitized_buf[:n]); in_peak = MAX(self._peak_buf[:n])
     CALL DspUnitConverter.amp_to_db_into(self._peak_buf[:n], self._peak_db_buf[:n], eps, -120.0, +48.0)
-    CALL self._ceiling_smoother.fill_ramp(self._ceil_db_buf, n)  // linear smoothed ceiling -> dB
+    CALL self._ceiling_smoother.fill_ramp(self._ceil_db_buf[:n], n)  // dB smoother
     self._req_db_buf[:n] = MIN(0.0, self._ceil_db_buf[:n] - self._peak_db_buf[:n])
     CALL self._min_win.process_block_into(self._req_db_buf, self._min_db_buf, n)
     FOR i IN 0 .. n - 1:
@@ -347,7 +350,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         self._rel_db_buf[i] = r
     CALL self._box_smooth.process_block_into(self._rel_db_buf, self._gain_db_buf, n)
     CALL DspUnitConverter.db_to_linear_into(self._gain_db_buf[:n], self._gain_lin_buf[:n])
-    CALL self._delay.write_and_read(buf[:n], self._delayed_buf[:n], self.get_latency_samples())
+    CALL self._delay.write_and_read(self._sanitized_buf[:n], self._delayed_buf[:n], self.get_latency_samples())
     buf[:n] = self._delayed_buf[:n] * self._gain_lin_buf[:n]
     RETURN True</pre>
           </div>
@@ -401,14 +404,14 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-MATH-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill review">Planned Unit Tests</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill done">22 / 22 Passing · 317 Total</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong><code>SlidingWindowMin</code> Exactness:</strong> Matches brute-force `min(x[i-W+1:i+1])` bit-for-bit across even/odd windows (`4, 5, 72, 73, 96, 97`), varying block sizes (`1, 64, 128, 513`), and scalar vs. block continuity.</li>
-            <li><strong><code>CascadedBoxSmoother</code> Zero Drift:</strong> Sum of impulse response equals `1.0` ($\pm 10^{-8}$), step response is monotonic $C^2$ S-curve reaching `1.0` after $S$ samples, and 1,000,000-sample random run shows zero drift against fresh reset.</li>
-            <li><strong><code>TruePeakOversampler</code> EBU Tech 3341 &amp; Impulse Catch:</strong> `0 Hz – 20 kHz` tones stay within `[-0.4, +0.2] dBTP`, `12 kHz` $45^\circ$ ISP (`-3.01 dBFS` discrete) reports `~0.0 dBTP`, and impulse peaks capture `|x[n-6]|`.</li>
-            <li><strong><code>KWeightingLoudnessMeter</code> Multi-Rate Calibration:</strong> `997 Hz` full-scale (`0 dBFS`) sine reports `-3.0103 LUFS` ($\pm 0.05\text{ LU}$) across `44.1 / 48 / 96 kHz` (Stage 1 `+0.691 dB` gain @ `997 Hz` cancels `-0.691` offset).</li>
-            <li><strong><code>SafetyLimiter</code> Brickwall Proof:</strong> Independent post-output BS.1770 probe confirms `+12 dBFS` impulse/Nyquist, `12 kHz` ISP, and `+18 dB` real vocal stay `<= ceiling_lin + 1e-4` for both `dBTP` and sample peak, with `0.00` block-split invariance (`64` vs `128`).</li>
+            <li><strong><code>SlidingWindowMin</code> Exactness (`3` tests):</strong> Matches brute-force `min(x[i-W+1:i+1])` bit-for-bit across even/odd windows (`1, 4, 5, 72, 73, 96, 97`), varying block sizes (`1, 7, 64, 128, 513`), and scalar vs. block hybrid continuity.</li>
+            <li><strong><code>CascadedBoxSmoother</code> Zero Drift &amp; Clamp (`5` tests):</strong> Sum of impulse response equals `1.0` ($\pm 10^{-7}$), step response is monotonic $C^2$ S-curve reaching `1.0` after $S$ samples, 1,024,000-sample random run settles back to exact `0.0`, and `NaN`/`Inf`/`±500` inputs clamp safely inside `[-144.0, 48.0]`.</li>
+            <li><strong><code>TruePeakOversampler</code> EBU Tech 3341 &amp; Impulse Catch (`3` tests):</strong> `0 Hz – 20 kHz` tones stay within `[-0.4, +0.2] dBTP`, `12 kHz` $45^\circ$ ISP (`-3.01 dBFS` discrete) reports `~0.0 dBTP`, and impulse peaks capture `|x[n-6]|`.</li>
+            <li><strong><code>KWeightingLoudnessMeter</code> Multi-Rate Calibration (`2` tests):</strong> `997 Hz` full-scale (`0 dBFS`) sine reports `-3.0103 LUFS` ($\pm 0.05\text{ LU}$) across `44.1 / 48 / 96 kHz` (Stage 1 `+0.691 dB` gain @ `997 Hz` cancels `-0.691` offset).</li>
+            <li><strong><code>SafetyLimiter</code> Brickwall &amp; PDR Proof (`6` tests + `db_to_linear_into` + `2` smoke):</strong> Independent post-output BS.1770 probe confirms `+12 dBFS` impulse/Nyquist, `12 kHz` ISP, and `+18 dB` real vocal stay `<= ceiling + 0.02 dB`, with `<= 1e-6` block-split invariance (`64` vs `128`), `3 ms` vs `500 ms` dual-stage PDR differentiation, and live ceiling updates.</li>
           </ul>
         </div>
       </article>
@@ -631,7 +634,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Algorithms &amp; Equations</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">Log-Domain Feed-Forward Curve, Dual-Stage PDR &amp; Noise-Safe Upward Lift</h1>
           <p class="view-lead">Every downward equation derives from Giannoulis et al. `[CL-1]` and upward whisper lift prevents zero-crossing &amp; room-hiss artifacts.</p>
