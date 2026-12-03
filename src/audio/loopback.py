@@ -2,7 +2,6 @@
 
 from abc import ABC, abstractmethod
 import ctypes
-import math
 import sys
 import threading
 import time
