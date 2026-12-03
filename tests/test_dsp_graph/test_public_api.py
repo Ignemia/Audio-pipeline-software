@@ -34,6 +34,7 @@ class GraphApiConstants:
             "ShadowSlot",
             "AuditionShadowPool",
             "PipelineBlockOutput",
+            "PipelineFaultSummary",
             "AudioPipelineService",
         }
     )

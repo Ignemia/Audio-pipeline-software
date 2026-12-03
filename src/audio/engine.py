@@ -19,8 +19,14 @@ from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
 from src.audio.recorder import DualTrackRecorderService
 from src.audio.ring_buffer import RingBufferConstants, RingBufferMetrics, SpscRingBuffer
 from src.audio.worker_command_executor import WorkerCommandExecutor
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp_graph import AudioPipelineService
+from src.dsp_core import (
+    DspBaseConstants,
+    DspErrorText,
+    NodeFaultConstants,
+    ServiceResult,
+    StatusCode,
+)
+from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler
 from src.visualizer.telemetry import TelemetryCollectorService
 
@@ -71,7 +77,12 @@ class AudioEngineConstants:
     WORKER_IDLE_SLEEP_S: float = 0.0005
     STOP_JOIN_TIMEOUT_S: float = 2.0
     WORKER_THREAD_NAME: str = "ResonantAudioDspWorkerThread"
-    MAX_DSP_ERROR_TEXT_CHARS: int = 200
+    MAX_DSP_ERROR_TEXT_CHARS: int = NodeFaultConstants.MAX_ERROR_TEXT_CHARS
+    KEY_DEGRADED: str = "degraded"
+    KEY_CONSECUTIVE: str = "consecutive_errors"
+    KEY_BYPASSED_NODES: str = "bypassed_nodes"
+    KEY_FAILING_NODES: str = "failing_nodes"
+    KEY_FAULTED_NODES: str = "faulted_nodes"
     US_PER_SEC: float = 1_000_000.0
     KEY_INPUT_RING: str = "input_ring"
     KEY_BROWSER_RING: str = "browser_monitor_ring"
@@ -399,7 +410,9 @@ class AudioEngineService:
         self._blocks_processed: int = 0
         self._command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
         self._dsp_error_count: int = 0
-        self._last_dsp_error: str = ""
+        self._dsp_consecutive_errors: int = 0
+        self._last_dsp_error: str = NodeFaultConstants.NO_ERROR_TEXT
+        self._last_dsp_error_ns: int = NodeFaultConstants.NEVER_NS
 
     def get_status(self) -> AudioEngineStatus:
         """Return current engine lifecycle status."""
@@ -422,12 +435,38 @@ class AudioEngineService:
         return self._command_executor
 
     def get_dsp_error_count(self) -> int:
-        """Return how many audio blocks were skipped because a node raised an exception."""
-        return self._dsp_error_count
+        """Return contained node failures plus whole blocks dropped by an uncontained exception."""
+        return self._dsp_error_count + self._pipeline.build_fault_summary().get_total_failures()
 
     def get_last_dsp_error(self) -> str:
-        """Return the most recent DSP worker error as one bounded line (empty if none)."""
+        """Return the most recent DSP error (node or worker) as one bounded line (empty if none)."""
+        return self._newest_error(self._pipeline.build_fault_summary())
+
+    def _newest_error(self, summary: PipelineFaultSummary) -> str:
+        """Pick the newer of the worker's own last error and the nodes' last error."""
+        if summary.get_last_error_ns() > self._last_dsp_error_ns:
+            return summary.get_last_error()
         return self._last_dsp_error
+
+    def get_dsp_health(self) -> dict[str, object]:
+        """Return the GET /api/state dsp_health payload: degraded flag and faulted node lists.
+
+        Degraded means audio is flowing with reduced processing (a node is failing or auto-
+        bypassed) or blocks are being dropped by an uncontained worker exception.
+        """
+        summary = self._pipeline.build_fault_summary()
+        degraded = (
+            self._dsp_consecutive_errors > 0
+            or len(summary.get_bypassed_ids()) > 0
+            or len(summary.get_failing_ids()) > 0
+        )
+        return {
+            AudioEngineConstants.KEY_DEGRADED: degraded,
+            AudioEngineConstants.KEY_CONSECUTIVE: self._dsp_consecutive_errors,
+            AudioEngineConstants.KEY_BYPASSED_NODES: list(summary.get_bypassed_ids()),
+            AudioEngineConstants.KEY_FAILING_NODES: list(summary.get_failing_ids()),
+            AudioEngineConstants.KEY_FAULTED_NODES: list(summary.get_faulted_nodes()),
+        }
 
     def get_loopback_service(self) -> LoopbackReferenceService:
         """Return associated LoopbackReferenceService instance."""
@@ -646,10 +685,11 @@ class AudioEngineService:
             return ServiceResult.ok(True, AudioEngineConstants.MSG_RECONFIGURED)
 
     def _record_dsp_error(self, exc: Exception) -> bool:
-        """Count a failed block and keep its message as a single bounded line (no logging)."""
+        """Count a block dropped by an exception no node contained (no logging)."""
         self._dsp_error_count += 1
-        text = f"{type(exc).__name__}: {exc}".replace("\n", " ")
-        self._last_dsp_error = text[: AudioEngineConstants.MAX_DSP_ERROR_TEXT_CHARS]
+        self._dsp_consecutive_errors += 1
+        self._last_dsp_error = DspErrorText.format(exc)
+        self._last_dsp_error_ns = time.monotonic_ns()
         return True
 
     def _process_one_block(self) -> bool:
@@ -696,7 +736,8 @@ class AudioEngineService:
     def _dsp_worker_loop(self) -> int:
         """Apply queued node commands between blocks, then pull and process mic blocks.
 
-        A node exception skips only the failing block; it is counted instead of ending audio.
+        Node exceptions are contained inside AudioNode.process (fail-over output + circuit
+        breaker); an exception that escapes the nodes drops only that block and is counted.
         """
         block_size = self._config.get_buffer_size_samples()
         this_worker = threading.current_thread()
@@ -710,6 +751,7 @@ class AudioEngineService:
                     continue
                 try:
                     self._process_one_block()
+                    self._dsp_consecutive_errors = 0
                 except Exception as exc:
                     self._record_dsp_error(exc)
                     time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)

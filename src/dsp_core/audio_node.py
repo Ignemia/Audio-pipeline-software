@@ -8,6 +8,7 @@ import numpy as np
 
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.node_config_mode import NodeConfigMode
+from src.dsp_core.node_fault_state import NodeFaultState
 from src.dsp_core.node_implementation_status import NodeImplementationStatus
 from src.dsp_core.node_telemetry import NodeTelemetry
 from src.dsp_core.service_result import ServiceResult
@@ -34,6 +35,7 @@ class AudioNode(ABC):
         self._batch_depth: int = 0
         self._parameters: dict[str, object] = {}
         self._telemetry: NodeTelemetry = NodeTelemetry(node_id=node_id)
+        self._fault: NodeFaultState = NodeFaultState()
 
     def get_node_id(self) -> str:
         """Return unique node instance identifier."""
@@ -258,8 +260,9 @@ class AudioNode(ABC):
     def reset(self) -> bool:
         """Reset internal filter states and histories (base implementation clears telemetry timing
         and
-        levels).
+        levels) and closes the fault circuit breaker.
         """
+        self._fault.clear()
         self._telemetry.update_timing(0)
         self._telemetry.update_levels(
             DspBaseConstants.SILENCE_DBFS,
@@ -275,13 +278,38 @@ class AudioNode(ABC):
             self._telemetry.update_timing(0)
             return audio_buffer
 
+        if self._fault.is_bypassing(self._param_version):
+            return self._contain_fault(audio_buffer)
+
         t_start: int = time.perf_counter_ns()
-        processed: np.ndarray = self._process_core(audio_buffer)
+        try:
+            processed: np.ndarray = self._process_core(audio_buffer)
+        except Exception as exc:
+            self._fault.record_failure(exc, self._param_version)
+            return self._contain_fault(audio_buffer)
         t_elapsed: int = time.perf_counter_ns() - t_start
 
+        self._fault.record_success()
         self._telemetry.set_bypassed(False)
         self._telemetry.update_timing(t_elapsed)
         return processed
+
+    def get_fault_state(self) -> NodeFaultState:
+        """Return the circuit-breaker state that contains this node's process exceptions."""
+        return self._fault
+
+    def _contain_fault(self, audio_buffer: np.ndarray) -> np.ndarray:
+        """Report a faulted block as bypassed and return the fail-over output for it."""
+        self._telemetry.set_bypassed(True)
+        self._telemetry.update_timing(0)
+        return self._fault_fallback(audio_buffer)
+
+    def _fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
+        """Output used when this node faults. Default is fail-open: pass the input through.
+
+        Protective nodes (e.g. the peak limiter) override this with a fail-safe output.
+        """
+        return audio_buffer
 
     @abstractmethod
     def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
