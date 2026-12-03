@@ -354,7 +354,14 @@ class CompressorNode(AudioNode):
         return res
 
     def reset(self) -> bool:
-        """Reset sidechain filter, level detectors, ballistics, delay, makeup ramp, and LUFS."""
+        """Reset base telemetry, sidechain filter, detectors, ballistics, delay, makeup, and LUFS.
+
+        Mirrors ``PeakLimiterNode.reset``: the base reset clears execution timing and the
+        peak/RMS level pair, then the published compressor meters are returned to idle so a
+        settings reset never shows pre-reset levels (docs/dsp_research/compressor_node_validation.md
+        section 5).
+        """
+        base_ok = super().reset()
         self._has_processed = False
         self._sc_filter.reset()
         self._detector.reset()
@@ -363,6 +370,29 @@ class CompressorNode(AudioNode):
         self._lufs.reset()
         profile = self._resolve_active_profile()
         self._mk_smoother.reset(profile.makeup_db)
+        idle_ok = self._publish_idle_telemetry(profile)
+        return base_ok and idle_ok
+
+    def _publish_idle_telemetry(self, profile: EffectiveCompressorProfile) -> bool:
+        """Publish the idle meter state: silent levels, no gain change, makeup at its rest value."""
+        silence = DspBaseConstants.SILENCE_DBFS
+        rest_makeup = round(profile.makeup_db, 2)
+        self._telemetry.set_custom_metric(CompressorTelemetryKeys.INPUT_DBFS, silence)
+        self._telemetry.set_custom_metric(CompressorTelemetryKeys.OUTPUT_DBFS, silence)
+        self._telemetry.set_custom_metric(
+            CompressorTelemetryKeys.GAIN_REDUCTION_DB, DspConstants.ZERO
+        )
+        self._telemetry.set_custom_metric(
+            CompressorTelemetryKeys.WHISPER_BOOST_DB, DspConstants.ZERO
+        )
+        self._telemetry.set_custom_metric(CompressorTelemetryKeys.MAKEUP_DB, rest_makeup)
+        self._telemetry.set_custom_metric(CompressorTelemetryKeys.TOTAL_GAIN_DB, rest_makeup)
+        self._telemetry.set_custom_metric(
+            CompressorTelemetryKeys.MOMENTARY_LUFS, self._lufs.get_momentary_lufs()
+        )
+        self._telemetry.set_custom_metric(CompressorTelemetryKeys.IS_COMPRESSING, False)
+        self._telemetry.set_custom_metric(CompressorTelemetryKeys.IS_BOOSTING_WHISPERS, False)
+        self._publish_descriptor_telemetry(profile)
         return True
 
     def create_audition_clone(self) -> AudioNode:
@@ -402,6 +432,10 @@ class CompressorNode(AudioNode):
             CompressorTelemetryKeys.IS_BOOSTING_WHISPERS,
             max_up_pos > CompressorConstants.ACTIVE_UPWARD_THRESHOLD_DB,
         )
+        self._publish_descriptor_telemetry(profile)
+        return True
+
+    def _publish_descriptor_telemetry(self, profile: EffectiveCompressorProfile) -> bool:
         self._telemetry.set_custom_metric(
             CompressorTelemetryKeys.DETECT_MODE, self._detect_mode.value
         )
@@ -441,8 +475,11 @@ class CompressorNode(AudioNode):
             profile.knee_db,
         )
 
+        # The 28 ms upward RMS detector tracks the sidechain on EVERY block, even while the
+        # boost is inactive, so toggling whisperBoost or Basic/Advanced resumes from the true
+        # recent energy instead of stale pre-toggle energy (compressor_node_validation.md s.5).
+        self._detector.detect_upward_rms_db_into(self._sc_buf, self._up_db_buf, n)
         if profile.upward_max_db > DspConstants.ZERO:
-            self._detector.detect_upward_rms_db_into(self._sc_buf, self._up_db_buf, n)
             SoftKneeGainComputer.compute_upward_boost_into(
                 self._up_db_buf,
                 self._up_target_buf,
