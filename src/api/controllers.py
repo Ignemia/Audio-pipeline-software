@@ -755,10 +755,8 @@ class GraphController(BaseApiController):
         mode: NodeConfigMode,
         params: dict[str, object],
     ) -> bool:
-        """Atomically restore prior node state after a rejected parameter mutation."""
-        node.clear_parameters()
-        node.apply_parameter_batch(params, enabled=enabled, mode=mode)
-        return True
+        """Restore prior parameter values after a rejected mutation without resetting DSP state."""
+        return node.restore_parameter_snapshot(params, enabled=enabled, mode=mode).is_ok()
 
     def _apply_node_update(
         self,
