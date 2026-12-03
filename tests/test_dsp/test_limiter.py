@@ -1,0 +1,147 @@
+"""Unit tests for PeakLimiterNode and src/dsp_nodes/limiter/ (Task 12-002)."""
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+from scipy.io import wavfile
+
+from src.dsp_cli.runner import NodeCliRunner
+from src.dsp_math import DspUnitConverter, TruePeakOversampler
+from src.dsp_nodes.limiter import (
+    LimiterConstants,
+    LimiterParamKeys,
+    LimiterPresetCatalog,
+    LimiterReactionMode,
+    LimiterTelemetryKeys,
+    PeakLimiterNode,
+)
+
+
+class TestPeakLimiterNode:
+    """Zero-overshoot preset compliance, passband transparency, batch parity, and CLI tests."""
+
+    RATE: int = 48000
+    BLOCK: int = 128
+
+    @classmethod
+    def _as_float(cls, val: object) -> float:
+        assert isinstance(val, (int, float)) and not isinstance(val, bool)
+        return float(val)
+
+    @classmethod
+    def _run_blocks(cls, node: PeakLimiterNode, sig: np.ndarray) -> np.ndarray:
+        out = np.zeros(sig.shape[0], dtype=np.float32)
+        for pos in range(0, sig.shape[0], cls.BLOCK):
+            cnt = min(cls.BLOCK, sig.shape[0] - pos)
+            out[pos : pos + cnt] = node.process(sig[pos : pos + cnt].copy())
+        return out
+
+    @classmethod
+    def _probe_true_peak_db(cls, sig: np.ndarray) -> float:
+        probe = TruePeakOversampler()
+        peaks = np.zeros(cls.BLOCK, dtype=np.float64)
+        mx = 0.0
+        for pos in range(0, sig.shape[0], cls.BLOCK):
+            cnt = min(cls.BLOCK, sig.shape[0] - pos)
+            mx = max(mx, probe.detect_peaks_into(sig[pos : pos + cnt], peaks[:cnt], cnt))
+        return DspUnitConverter.linear_to_db(mx, floor_db=-120.0)
+
+    def test_all_five_presets_zero_overshoot_on_impulse_and_isp(self) -> None:
+        assert len(LimiterPresetCatalog.list_preset_ids()) == 5
+        impulse = np.zeros(1024, dtype=np.float32)
+        impulse[200] = 4.0
+        idx = np.arange(4800, dtype=np.float64)
+        isp = (2.0 * np.sin(2.0 * math.pi * 0.25 * idx + math.pi / 4.0)).astype(np.float32)
+
+        for pid in LimiterPresetCatalog.list_preset_ids():
+            preset = LimiterPresetCatalog.get_preset(pid)
+            assert preset is not None
+            ceiling = self._as_float(preset[LimiterParamKeys.CEILING])
+
+            node_imp = PeakLimiterNode(sample_rate=self.RATE)
+            assert node_imp.apply_parameter_batch(preset).is_ok()
+            out_imp = self._run_blocks(node_imp, impulse)
+            assert np.isfinite(out_imp).all()
+            assert self._probe_true_peak_db(out_imp) <= ceiling + 0.05
+
+            node_isp = PeakLimiterNode(sample_rate=self.RATE)
+            assert node_isp.apply_parameter_batch(preset).is_ok()
+            out_isp = self._run_blocks(node_isp, isp)
+            assert self._probe_true_peak_db(out_isp) <= ceiling + 0.05
+            metrics = node_isp.get_telemetry().to_dict()["custom_metrics"]
+            assert metrics[LimiterTelemetryKeys.IS_LIMITING] is True
+
+    def test_transparent_passband_below_ceiling_after_latency(self) -> None:
+        node = PeakLimiterNode(sample_rate=self.RATE)
+        lat = node.get_latency_samples()
+        assert lat == 78
+        t = np.arange(4096, dtype=np.float64) / float(self.RATE)
+        quiet = (0.25 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
+        out = self._run_blocks(node, quiet)
+        np.testing.assert_allclose(out[lat:], quiet[:-lat], atol=1e-6)
+        metrics = node.get_telemetry().to_dict()["custom_metrics"]
+        assert metrics[LimiterTelemetryKeys.GAIN_REDUCTION_DB] == 0.0
+        assert metrics[LimiterTelemetryKeys.IS_LIMITING] is False
+
+    def test_batch_preserves_explicit_preset_timing_and_standalone_reaction_mode(self) -> None:
+        node = PeakLimiterNode(sample_rate=self.RATE)
+        loud_max = LimiterPresetCatalog.get_preset("loud_max")
+        assert loud_max is not None
+        assert node.apply_parameter_batch(loud_max).is_ok()
+        params = node.get_all_parameters()
+        assert params[LimiterParamKeys.LOOKAHEAD] == 1.0
+        assert params[LimiterParamKeys.RELEASE] == 40.0
+        assert node.get_latency_samples() == 54
+
+        # Standalone reactionMode="smooth" applies smooth timing profile
+        assert node.set_parameter(
+            LimiterParamKeys.REACTION_MODE, LimiterReactionMode.SMOOTH.value
+        ).is_ok()
+        smooth_params = node.get_all_parameters()
+        assert smooth_params[LimiterParamKeys.LOOKAHEAD] == LimiterConstants.SMOOTH_LOOKAHEAD_MS
+        assert smooth_params[LimiterParamKeys.HOLD_MS] == LimiterConstants.SMOOTH_HOLD_MS
+        assert smooth_params[LimiterParamKeys.RELEASE] == LimiterConstants.SMOOTH_RELEASE_MS
+        assert node.get_latency_samples() == 150
+
+    def test_immutability_validation_clone_and_cli_execution(self, tmp_path: Path) -> None:
+        node = PeakLimiterNode(sample_rate=self.RATE)
+        assert node.set_parameter(LimiterParamKeys.CEILING, True).is_err()
+        assert node.set_parameter(LimiterParamKeys.CEILING, -20.0).is_err()
+        assert node.set_parameter(LimiterParamKeys.REACTION_MODE, "turbo").is_err()
+        assert node.set_parameter(LimiterParamKeys.TRUE_PEAK, "yes").is_err()
+        assert node.set_parameter(LimiterParamKeys.AUTO_RELEASE, 1).is_err()
+
+        dirty = np.array(
+            [0.0, float("nan"), float("inf"), -float("inf"), 4.0] + [0.0] * 123,
+            dtype=np.float32,
+        )
+        orig = dirty.copy()
+        out = node.process(dirty)
+        assert np.isfinite(out).all()
+        np.testing.assert_array_equal(np.isnan(dirty), np.isnan(orig))
+
+        clone = node.create_audition_clone()
+        assert isinstance(clone, PeakLimiterNode)
+        assert clone.get_all_parameters() == node.get_all_parameters()
+        assert clone.clear_parameters() is True
+
+        # Offline CLI execution via NodeCliRunner
+        in_wav = tmp_path / "in.wav"
+        out_wav = tmp_path / "out.wav"
+        cfg_json = tmp_path / "settings.json"
+        t = np.arange(self.RATE // 4, dtype=np.float64) / float(self.RATE)
+        sig = (2.0 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
+        wavfile.write(str(in_wav), self.RATE, sig)
+        cfg_json.write_text(json.dumps({"ceiling": -1.5, "reactionMode": "fast"}), encoding="utf-8")
+        rc = NodeCliRunner.run(
+            PeakLimiterNode,
+            ["-i", str(in_wav), "-o", str(out_wav), "-p", str(cfg_json)],
+            LimiterParamKeys,
+        )
+        assert rc == 0
+        sr_out, rendered = wavfile.read(str(out_wav))
+        assert sr_out == self.RATE
+        assert np.isfinite(rendered).all()
+        assert self._probe_true_peak_db(rendered.astype(np.float32)) <= -1.5 + 0.05
