@@ -1,0 +1,66 @@
+"""Unit tests for SlidingWindowMin (van Herk block fast path & Lemire O(1) deque)."""
+
+import numpy as np
+
+from src.dsp_math import SlidingWindowMin
+
+
+class TestSlidingWindowMin:
+    """Exact causal sliding minimum verification across even/odd windows and chunkings."""
+
+    WINDOWS: tuple[int, ...] = (1, 4, 5, 72, 73, 96, 97)
+    BLOCK_SIZES: tuple[int, ...] = (1, 7, 64, 128, 513)
+
+    @classmethod
+    def _brute_causal_min(cls, x: np.ndarray, window_len: int) -> np.ndarray:
+        n = int(x.shape[0])
+        out = np.empty(n, dtype=np.float64)
+        for i in range(n):
+            start = max(0, i - window_len + 1)
+            out[i] = float(np.min(x[start : i + 1]))
+        return out
+
+    def test_block_matches_bruteforce_across_even_odd_windows(self) -> None:
+        rng = np.random.default_rng(42)
+        x = rng.uniform(-24.0, 6.0, size=600).astype(np.float64)
+        for win in self.WINDOWS:
+            expected = self._brute_causal_min(x, win)
+            for blk in self.BLOCK_SIZES:
+                sw = SlidingWindowMin(window_len=win)
+                got = np.zeros_like(x)
+                pos = 0
+                while pos < x.shape[0]:
+                    cnt = min(blk, x.shape[0] - pos)
+                    written = sw.process_block_into(x[pos : pos + cnt], got[pos : pos + cnt], cnt)
+                    assert written == cnt
+                    pos += cnt
+                np.testing.assert_array_equal(got, expected)
+
+    def test_scalar_deque_matches_bruteforce_and_hybrid_handoff(self) -> None:
+        rng = np.random.default_rng(7)
+        x = rng.normal(loc=-4.0, scale=5.0, size=320).astype(np.float64)
+        for win in (4, 5, 73, 96):
+            expected = self._brute_causal_min(x, win)
+            sw_scalar = SlidingWindowMin(window_len=win)
+            got_scalar = np.array([sw_scalar.push_and_min(float(v)) for v in x], dtype=np.float64)
+            np.testing.assert_array_equal(got_scalar, expected)
+
+            sw_hybrid = SlidingWindowMin(window_len=win)
+            got_hybrid = np.zeros_like(x)
+            for i in range(85):
+                got_hybrid[i] = sw_hybrid.push_and_min(float(x[i]))
+            assert sw_hybrid.process_block_into(x[85:213], got_hybrid[85:213], 128) == 128
+            for i in range(213, x.shape[0]):
+                got_hybrid[i] = sw_hybrid.push_and_min(float(x[i]))
+            np.testing.assert_array_equal(got_hybrid, expected)
+
+    def test_configure_reset_and_zero_count_edge_cases(self) -> None:
+        sw = SlidingWindowMin(window_len=12)
+        assert sw.get_window_len() == 12
+        assert sw.push_and_min(-10.0) == -10.0
+        assert sw.push_and_min(0.0) == -10.0
+        assert sw.reset() is True
+        assert sw.push_and_min(0.0) == 0.0
+        assert sw.configure(0) is True
+        assert sw.get_window_len() == 1
+        assert sw.process_block_into(np.zeros(4), np.zeros(4), 0) == 0

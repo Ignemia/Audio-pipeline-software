@@ -5,6 +5,7 @@ from src.dsp_output_controls.constants import LevelStageConstants
 from src.dsp_output_controls.gain_stage import GainStage, GainStageConfig
 from src.dsp_output_controls.headroom_meter import HeadroomMeter
 from src.dsp_output_controls.level_stage import ILevelStage
+from src.dsp_output_controls.safety_limiter import SafetyLimiter
 
 __all__ = [
     "CeilingCap",
@@ -13,4 +14,5 @@ __all__ = [
     "HeadroomMeter",
     "ILevelStage",
     "LevelStageConstants",
+    "SafetyLimiter",
 ]
