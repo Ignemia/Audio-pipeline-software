@@ -497,13 +497,13 @@ Detailed Markdown Specifications & Living Records:
 ## MILESTONE 12: Dynamic Range Compressor & Peak Limiter Nodes
 
 ### Task 12-000: Shared M12 `dsp_math` Primitives & `SafetyLimiter` (`src/dsp_math/`, `src/dsp_output_controls/safety_limiter.py`)
-- [ ] Extend `DspUnitConverter` (`db_to_linear_into`), add `SlidingWindowMin` ($O(1)$ monotonic scalar deque), `CascadedBoxSmoother` (drift-free `int64` `1 << 32` + vectorized `cumsum` $K=3$ box FIR), `TruePeakOversampler` (normative ITU-R BS.1770-4/5 Annex 2 48-tap 4-phase polyphase FIR with EBU Tech 3341 DC normalization & `6`-sample alignment), `KWeightingLoudnessMeter` (BS.1770-4 2-stage K-weighting + `400 ms` momentary LUFS) in `src/dsp_math/`, and implement the reserved `SafetyLimiter(ILevelStage)` (Signalsmith 4-stage zero-overshoot brickwall core with slow-charging dual-stage PDR and zero hard clipping) in `src/dsp_output_controls/safety_limiter.py`
-  - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md))
+- [ ] Extend `DspUnitConverter` (`db_to_linear_into`), add `SlidingWindowMin` (van Herk-Gil-Werman `minimum_filter1d` block fast path + Lemire $O(1)$ monotonic scalar deque), `CascadedBoxSmoother` (drift-free `int64` `1 << 32` + vectorized `cumsum` $K=3$ box FIR), `TruePeakOversampler` (unmodified normative ITU-R BS.1770-4/5 Table 3 48-tap 4-phase polyphase FIR + aligned `|x[n-6]|` impulse guard, `6`-sample alignment), `KWeightingLoudnessMeter` (BS.1770-4 / Brecht De Man arbitrary-rate bilinear 2-stage K-weighting + `400 ms` `int64` momentary LUFS) in `src/dsp_math/`, and implement the reserved `SafetyLimiter(ILevelStage)` (Signalsmith 4-stage zero-overshoot brickwall core with slow-charging dual-stage PDR and zero hard clipping) in `src/dsp_output_controls/safety_limiter.py`
+  - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md), [`docs/dsp_research/dynamics_primitives.md`](./docs/dsp_research/dynamics_primitives.md))
   - [x] Plan ([`docs/plans/m12_compressor_and_limiter_plan.html#m12-math-controls/overview`](./docs/plans/m12_compressor_and_limiter_plan.html#m12-math-controls/overview))
-  - [ ] Plan review
+  - [x] Plan review *(Approved 2026-12-03)*
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (`tests/test_dsp_math/`, `tests/test_dsp_output_controls/test_safety_limiter.py`: `SlidingWindowMin` brute-force parity, `CascadedBoxSmoother` `1M`-sample zero-drift & unity impulse sum, `12 kHz` $45^\circ$ `f_s/4` ISP catch, BS.1770 K-weighting `1 kHz` calibration, `SafetyLimiter` zero-overshoot & block-split invariance)
+  - [ ] Write unit tests (`tests/test_dsp_math/`, `tests/test_dsp_output_controls/test_safety_limiter.py`: `SlidingWindowMin` brute-force parity, `CascadedBoxSmoother` `1M`-sample zero-drift & unity impulse sum, `12 kHz` $45^\circ$ `f_s/4` ISP catch & single-impulse guard, BS.1770 / Brecht De Man K-weighting `997 Hz` multi-rate calibration, `SafetyLimiter` zero-overshoot & block-split invariance)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
@@ -513,7 +513,7 @@ Detailed Markdown Specifications & Living Records:
 - [ ] Implement one-class-per-file `src/dsp_nodes/compressor/` package (`CompressorNode`, `SoftKneeGainComputer`, `CompressorBallisticsSmoother`, `CompressorSidechainFilter`, `CompressorLevelDetector`, `CompressorMacroMapper`, `EffectiveCompressorProfile`, `CompressorConstants`, `CompressorPresetCatalog`, allow-listed `keys.py`/`modes.py`, and guarded CLI `__init__.py`) featuring `100 Hz` 2nd-order Butterworth SC-HPF, `10 ms` causal `lfilter` RMS / Peak downward detector, `28 ms` slow-RMS noise-safe three-zone Upward Compression (`-60..-50 dBFS` raised-cosine silence taper & `80/10 ms` safety ballistics in Basic Mode; `0 dB` in Advanced Mode), $C^1$ quadratic soft knee, dual-stage parallel-RC PDR, decoupled Basic macros, `6` calibrated presets (`balanced` default), and Momentary LUFS telemetry
   - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md))
   - [x] Plan ([`docs/plans/m12_compressor_and_limiter_plan.html#m12-compressor/overview`](./docs/plans/m12_compressor_and_limiter_plan.html#m12-compressor/overview) & [`docs/plans/phase3_plan.html#m12-compressor/overview`](./docs/plans/phase3_plan.html#m12-compressor/overview))
-  - [ ] Plan review
+  - [x] Plan review *(Approved 2026-12-03)*
   - [ ] Implement
   - [ ] Implementation code review
   - [ ] Write unit tests (`tests/test_dsp/test_compressor.py`: $C^1$ soft-knee slope continuity & `W=0`/`R=1` guards, §7.6 monotonicity across `-60..+6 dBFS` fixing whisper inversion, zero-crossing THD suppression on `150 Hz` tones, `40 Hz` SC-HPF rejection, slow PDR vs. `3 ms` click decay, lookahead alignment, CLI execution, `NaN`/`Inf` safety)
@@ -527,7 +527,7 @@ Detailed Markdown Specifications & Living Records:
 - [ ] Implement one-class-per-file `src/dsp_nodes/limiter/` package (`PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, allow-listed `keys.py`/`modes.py`, and guarded CLI `__init__.py`) composing `SafetyLimiter` + `HeadroomMeter` from `src/dsp_output_controls/`, supporting compliant ceilings (`-12..0 dBTP`, `-1.0 dBTP` default), `5` calibrated presets (`gamer_scream`, `opus_discord_safe`, `headphone_safe`, `broadcast_master`, `loud_max`), batch-safe preset timing, and True-Peak/Headroom telemetry
   - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md))
   - [x] Plan ([`docs/plans/m12_compressor_and_limiter_plan.html#m12-limiter/overview`](./docs/plans/m12_compressor_and_limiter_plan.html#m12-limiter/overview) & [`docs/plans/phase3_plan.html#m12-limiter/overview`](./docs/plans/phase3_plan.html#m12-limiter/overview))
-  - [ ] Plan review
+  - [x] Plan review *(Approved 2026-12-03)*
   - [ ] Implement
   - [ ] Implementation code review
   - [ ] Write unit tests (`tests/test_dsp/test_limiter.py`: independent 4× BS.1770 probe verifying $+12\text{ dBFS}$ bursts & `12 kHz` $45^\circ$-phase ISPs never exceed ceiling with zero hard clipping, transparent `-12 dBFS` passband, fast vs. smooth + PDR recovery, preset batch parity, CLI execution)
@@ -541,7 +541,7 @@ Detailed Markdown Specifications & Living Records:
 - [ ] Mark `NodeIds.COMP` and `NodeIds.LIMITER` as `IMPLEMENTED` in `DefaultNodeCatalog`, add safe Schema V3 $\to$ V4 migration (upgrading untouched `V3_TEST_ENV_NODES` to `V4_TEST_ENV_NODES` `input -> aec -> gate -> comp -> limiter -> output` and refreshing untouched legacy `comp`/`limiter` factory defaults), update `design/mockup/` presets/macros/chips/telemetry (`applyCompSimpleMacros()`, 6 comp presets, 5 limiter presets, 6 overarching presets, LUFS & True-Peak UI), update `LayoutRules`, and append golden vector / smoke / CLI-chain / API tests
   - [x] Research Dossier ([`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md))
   - [x] Plan ([`docs/plans/m12_compressor_and_limiter_plan.html#m12-integration-ui/overview`](./docs/plans/m12_compressor_and_limiter_plan.html#m12-integration-ui/overview))
-  - [ ] Plan review
+  - [x] Plan review *(Approved 2026-12-03)*
   - [ ] Implement
   - [ ] Implementation code review
   - [ ] Write unit & API tests (`tests/test_config/test_schema.py` V4 migration, `tests/test_api/test_m12_comp_and_limiter_api.py`, `tests/architecture/`, `tests/smoke/`, `tests/integration/`, additive `tests/golden/`)

@@ -1619,7 +1619,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             <div class="airy-card accent-crimson">
               <h3>Four-Stage Zero-Overshoot Architecture</h3>
               <ul class="airy-list">
-                <li><strong>48-Tap BS.1770-4 True-Peak:</strong> Replaces Catmull-Rom cubic (`1–2 dBTP` error) with normative 4-phase polyphase FIR + EBU Tech 3341 DC normalization (`6`-sample alignment).</li>
+                <li><strong>48-Tap BS.1770-4 True-Peak:</strong> Replaces Catmull-Rom cubic (`1–2 dBTP` error) with unmodified normative BS.1770-4 Table 3 4-phase FIR + aligned `|x[n-6]|` impulse guard (`dynamics_primitives.md`, `6`-sample alignment).</li>
                 <li><strong>O(1) Sliding Min + Pre-Smooth PDR + 3-Box S-Curve:</strong> Exact <code>SlidingWindowMin</code> ($L_{\min} = L_{\text{sm}} + \max(N_{\text{hold}}, 4)$), dual-stage PDR release, and drift-free `int64` `CascadedBoxSmoother` guarantee $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ with **zero hard clipper**.</li>
               </ul>
             </div>
@@ -1787,7 +1787,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <div class="airy-grid-2">
           <div class="airy-card accent-crimson">
             <h3>Normative BS.1770-4 4× True-Peak</h3>
-            <p style="margin:0;">Replaces Catmull-Rom (`1–2 dBTP` error) with EBU Tech 3341 DC-normalized 48-tap 4-phase FIR via C-speed `lfilter` and `6`-sample audio alignment.</p>
+            <p style="margin:0;">Replaces Catmull-Rom (`1–2 dBTP` error) with unmodified normative BS.1770-4 Table 3 48-tap 4-phase FIR via C-speed `lfilter` + `|x[n-6]|` impulse guard and `6`-sample audio alignment.</p>
           </div>
           <div class="airy-card accent-emerald">
             <h3>Reusable <code>SafetyLimiter</code> Without Hard Clipping</h3>
