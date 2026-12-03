@@ -62,6 +62,7 @@ class ApiResponseKeys:
     ENGINE_STATUS: str = "engine_status"
     ENGINE_CONFIG: str = "engine_config"
     DSP_ERRORS: str = "dsp_errors"
+    DSP_HEALTH: str = "dsp_health"
     LAST_ERROR: str = "last_error"
     LOOPBACK: str = "loopback"
     PLAYBACK_OUTPUTS: str = "playback_outputs"
@@ -282,6 +283,7 @@ class EngineControlController(BaseApiController):
                 ApiResponseKeys.COUNT: self._engine.get_dsp_error_count(),
                 ApiResponseKeys.LAST_ERROR: self._engine.get_last_dsp_error(),
             },
+            ApiResponseKeys.DSP_HEALTH: self._engine.get_dsp_health(),
             ApiResponseKeys.LOOPBACK: self._engine.get_loopback_service().get_status_dict(),
             ApiResponseKeys.MONITOR_STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
             ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: (
