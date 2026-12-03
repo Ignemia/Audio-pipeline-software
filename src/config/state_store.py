@@ -44,6 +44,7 @@ class StateStoreJsonKeys:
     WARNINGS: str = "warnings"
     RESOLVED_INPUT_INDEX: str = "resolved_input_device_index"
     INPUT_SAMPLE_RATE: str = "input_sample_rate"
+    NODES_APPLIED: str = "nodes_applied"
 
 
 class StateStoreConstants:
@@ -60,6 +61,15 @@ class StateStoreConstants:
     MSG_REPLACED: str = "Settings document replaced and persisted"
     MSG_RESET_OK: str = "Settings reset to factory defaults"
     MSG_NODE_PARAMS_NOT_APPLIED: str = "Node settings could not be applied on the DSP worker"
+    MSG_RUNTIME_NOT_APPLIED: str = (
+        "Settings were saved but could not be applied to the live audio runtime; retry the request"
+    )
+    # Bound for the whole-document node apply (clear + reset + batch of every node) handed to the
+    # DSP worker. Measured on the POC: worst block 4.2 ms (64/128/256-sample presets, 48 kHz, so
+    # 1.3-5.3 ms cadence; 16 ms at 16 kHz) and the full apply 3.6-5.8 ms. The worker only drains
+    # commands between blocks, so 2.0 s is ~300x the worst block + apply and 8x the 0.25 s default
+    # meant for single-node edits. Worst caller wait is this plus CLAIMED_GRACE_S (2.0 s).
+    NODE_APPLY_TIMEOUT_S: float = 2.0
     MSG_FLUSHED: str = "Settings flushed to storage"
     MSG_SHUTDOWN_OK: str = "Pipeline state store shut down cleanly"
     MSG_RUNTIME_HYDRATED: str = "Audio runtime hydrated from saved settings"
@@ -666,7 +676,11 @@ class SettingsRuntimeHydrator:
 
         doc_nodes = document.get_nodes()
         app_mode = document.get_global_settings().get_app_mode()
-        nodes_res = self._executor.execute(lambda: self._apply_node_settings(doc_nodes, app_mode))
+        nodes_res = self._executor.execute(
+            lambda: self._apply_node_settings(doc_nodes, app_mode),
+            timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+        )
+        nodes_applied = nodes_res.is_ok()
         if nodes_res.is_err():
             warnings.append(
                 f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: {nodes_res.get_message()}"
@@ -700,8 +714,12 @@ class SettingsRuntimeHydrator:
             resolved_dev = self._discovery.find_device_by_index(dev_idx).get_data()
             if resolved_dev is not None:
                 dev_name = resolved_dev.get_name()
-                dev_res = self._executor.execute(lambda: self._apply_input_device_name(dev_name))
+                dev_res = self._executor.execute(
+                    lambda: self._apply_input_device_name(dev_name),
+                    timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+                )
                 if dev_res.is_err():
+                    nodes_applied = False
                     warnings.append(
                         f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "
                         f"{dev_res.get_message()}"
@@ -733,14 +751,19 @@ class SettingsRuntimeHydrator:
         target = LoopbackTargetResolver.resolve(aec_node, aec_active)
         self._engine.arm_loopback_target(target.device, target.should_run)
 
-        return ServiceResult.ok(
-            {
-                StateStoreJsonKeys.RESOLVED_INPUT_INDEX: dev_idx,
-                StateStoreJsonKeys.INPUT_SAMPLE_RATE: in_rate,
-                StateStoreJsonKeys.WARNINGS: warnings,
-            },
-            StateStoreConstants.MSG_RUNTIME_HYDRATED,
-        )
+        hydration: dict[str, object] = {
+            StateStoreJsonKeys.RESOLVED_INPUT_INDEX: dev_idx,
+            StateStoreJsonKeys.INPUT_SAMPLE_RATE: in_rate,
+            StateStoreJsonKeys.NODES_APPLIED: nodes_applied,
+            StateStoreJsonKeys.WARNINGS: warnings,
+        }
+        if not nodes_applied:
+            return ServiceResult.err(
+                StateStoreConstants.MSG_RUNTIME_NOT_APPLIED,
+                code=StatusCode.ERROR,
+                data=hydration,
+            )
+        return ServiceResult.ok(hydration, StateStoreConstants.MSG_RUNTIME_HYDRATED)
 
 
 __all__ = [
