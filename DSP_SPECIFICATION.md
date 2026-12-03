@@ -107,10 +107,10 @@ A brickwall lookahead true-peak limiter ensures that sudden screams, laugh trans
 
 ### Four-Stage Zero-Overshoot Architecture (BS.1770-4 + Signalsmith `[CL-10, CL-12]`)
 1. **4× Polyphase FIR True-Peak Detector (`TruePeakOversampler`)**:
-   Normative ITU-R BS.1770-4 / BS.1770-5 Annex 2 48-tap 4-phase polyphase interpolating FIR (12 taps per phase, EBU Tech 3341 per-phase DC unity normalization, `float64` `lfilter` state, group delay $\Delta_{\text{TP}} = 6$ base samples):
-   $$p_{\text{TP}}[n] = \max_{p \in \{0,1,2,3\}} \left|\sum_{k=0}^{11} h_p[k]\, x[n - k]\right|, \qquad g_{\text{req,dB}}[n] = \min\!\left(0.0, \; C_{\text{dB}} - 20\log_{10}\max(p_{\text{TP}}[n], \varepsilon)\right)$$
+   Unmodified normative ITU-R BS.1770-4 / BS.1770-5 Annex 2 Table 3 48-tap 4-phase polyphase interpolating FIR (12 taps per phase, `float64` `lfilter` state, group delay $\Delta_{\text{TP}} = 6$ base samples — raw Table 3 keeps `0..20 kHz` strictly within EBU Tech 3341 `[-0.4, +0.2] dBTP`, whereas per-phase normalization fails at `12 kHz`) combined with the aligned `6`-sample base sample `|x[n - 6]|` impulse guard:
+   $$p_{\text{TP}}[n] = \max\!\left(|x[n - 6]|, \; \max_{p \in \{0,1,2,3\}} \left|\sum_{k=0}^{11} h_p[k]\, x[n - k]\right|\right), \qquad g_{\text{req,dB}}[n] = \min\!\left(0.0, \; C_{\text{dB}} - 20\log_{10}\max(p_{\text{TP}}[n], \varepsilon)\right)$$
 2. **Exact Lookahead Sliding Minimum (`SlidingWindowMin`)**:
-   $O(1)$ monotonic ring-deque over length $L_{\min} = L_{\text{sm}} + N_{\text{hold,eff}}$ ($N_{\text{hold,eff}} = \max(N_{\text{hold}}, 4)$ when `truePeak=True`):
+   Hybrid C-speed van Herk-Gil-Werman (`scipy.ndimage.minimum_filter1d` on carried history for blocks) + Lemire (2006) $O(1)$ monotonic ring-deque (scalar streaming) over length $L_{\min} = L_{\text{sm}} + N_{\text{hold,eff}}$ ($N_{\text{hold,eff}} = \max(N_{\text{hold}}, 4)$ when `truePeak=True`):
    $$m_{\text{dB}}[n] = \min_{0 \le k < L_{\min}} g_{\text{req,dB}}[n - k]$$
 3. **Pre-Smooth Dual-Stage Program-Dependent Release ($\le m_{\text{dB}}[n]$)**:
    Evaluating release *before* the FIR smoother rounds off release onset naturally. With fast branch ($\tau_{R,\text{fast}}$) and optional slow charging/discharging branch ($\tau_{\text{charge}} = \max(35\text{ ms}, 0.8\,\tau_{R,\text{fast}})$, $\tau_{R,\text{slow}} = \operatorname{clamp}(5\,\tau_{R,\text{fast}}, 100, 500\text{ ms})$):
@@ -365,7 +365,7 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 - `FftEngine` (real FFT), `WindowFactory.hann_periodic`, `StftFrameProcessor` (periodic sqrt-Hann, COLA normalisation) feed the AEC.
 - `BiquadDesigner.butter_sos` designs the Butterworth sections used by the gate's voice-band sidechain; `BiquadSosCascade` runs them with persistent float64 state.
 - `SubWindowMinimum` is the Cohen–Berdugo two-buffer running minimum used by the AEC's MCRA noise tracker. The gate's floor tracker (stationarity-gated median of sub-window means) is a different algorithm and stays inside the gate.
-- *(Planned M12 extensions in `src/dsp_math/`)*: `DspUnitConverter.db_to_linear_into` (vectorized $10^{\text{dB}/20}$), `SlidingWindowMin` ($O(1)$ monotonic scalar lookahead ring-deque), `CascadedBoxSmoother` (drift-free `int64` `1 << 32` fixed-point + vectorized `cumsum` 3-box $C^2$ FIR smoother), `TruePeakOversampler` (normative ITU-R BS.1770-4/5 Annex 2 48-tap 4-phase polyphase FIR with EBU Tech 3341 DC normalization & `6`-sample delay), and `KWeightingLoudnessMeter` (BS.1770-4 2-stage K-weighting + `400 ms` momentary LUFS).
+- *(Planned M12 extensions in `src/dsp_math/`)*: `DspUnitConverter.db_to_linear_into` (vectorized $10^{\text{dB}/20}$), `SlidingWindowMin` (van Herk-Gil-Werman C-speed block min + Lemire $O(1)$ scalar ring-deque), `CascadedBoxSmoother` (drift-free `int64` `1 << 32` fixed-point + vectorized `cumsum` 3-box $C^2$ FIR smoother), `TruePeakOversampler` (unmodified normative ITU-R BS.1770-4/5 Table 3 48-tap 4-phase polyphase FIR + aligned `|x[n - 6]|` impulse guard), and `KWeightingLoudnessMeter` (BS.1770-4 / Brecht De Man bilinear 2-stage K-weighting + `400 ms` momentary LUFS).
 
 ---
 
@@ -383,7 +383,7 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 ## 14. Cross-Reference Documentation
 
 - For interactive GUI controls, geometric pin sockets, and cable routing: see [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
-- For peer-reviewed DSP papers, specialist engineering references, and scenario default matrices: see [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) ([`noise_gate.md`](./docs/dsp_research/noise_gate.md), [`acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md), [`compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md), [`voice_activity_hook.md`](./docs/dsp_research/voice_activity_hook.md)).
+- For peer-reviewed DSP papers, specialist engineering references, and scenario default matrices: see [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) ([`noise_gate.md`](./docs/dsp_research/noise_gate.md), [`acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md), [`compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md), [`dynamics_primitives.md`](./docs/dsp_research/dynamics_primitives.md), [`voice_activity_hook.md`](./docs/dsp_research/voice_activity_hook.md)).
 - For M12 interactive architecture, UML graphs, and verification plans: see [`docs/plans/m12_compressor_and_limiter_plan.html`](./docs/plans/m12_compressor_and_limiter_plan.html).
 - For threading, lock-free ring buffers, and DAG execution architecture: see [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 - For milestone implementation schedule and testing: see [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md).
