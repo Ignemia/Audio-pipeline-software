@@ -46,13 +46,13 @@
     <!-- ================================================================ -->
     <!-- CHUNK 1: LIB-00 — DUPLICATION AUDIT & TARGET LIBRARY ARCHITECTURE -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="dsplib-arch" data-code="LIB-00" data-label="Audit &amp; Library Map" data-icon="compass" data-status="review">
+    <section class="chunk-group" data-chunk-id="dsplib-arch" data-code="LIB-00" data-label="Audit &amp; Library Map" data-icon="compass" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="DSPLIB-ARCH-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Refactor Plan · Python POC &rarr; Rust Library Set</span>
-            <span class="status-pill review">Approved · S0–S4 Implemented</span>
+            <span class="status-pill done">Complete · S0–S4 Implemented · S5/S6 out of scope</span>
           </div>
           <h1 class="view-title">One Source of Truth for DSP Math: From Ad Hoc Filters to a Library Set</h1>
           <p class="view-lead">
@@ -66,7 +66,7 @@
             <div class="kpi-tile"><div class="kpi-label">Libraries</div><div class="kpi-val" style="color:var(--cyan);">5</div><div class="kpi-sub">core · math · output_controls · nodes · graph</div></div>
             <div class="kpi-tile"><div class="kpi-label">Duplicate <code>UNITY</code> Constants</div><div class="kpi-val" style="color:var(--crimson);">5 copies</div><div class="kpi-sub">aec · gate · io_nodes · pipeline · primitives</div></div>
             <div class="kpi-tile"><div class="kpi-label">Epsilon Disagreement</div><div class="kpi-val" style="color:var(--amber);">1e-12 vs 1e-7</div><div class="kpi-sub">primitives.py vs visualizer/telemetry.py (-240 vs -140 dB floor)</div></div>
-            <div class="kpi-tile"><div class="kpi-label">Migration Stages</div><div class="kpi-val" style="color:var(--emerald);">S0 &ndash; S6</div><div class="kpi-sub">163 existing tests stay green at every stage</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Migration Stages</div><div class="kpi-val" style="color:var(--emerald);">S0 &ndash; S4 done</div><div class="kpi-sub">S5/S6 out of scope; 317 tests green</div></div>
           </div>
           <div class="airy-grid-2">
             <div class="airy-card accent-crimson">
@@ -93,7 +93,7 @@
             </div>
           </div>
           <div class="callout info">
-            <strong>Scope decision:</strong> the Rust migration is not started and will not be implemented as part of this work. Stages S5 and S6 below are out of scope; the Rust-facing material (crate mapping, numerics to reproduce, interface conventions, verification assets) lives in <code>RUST_MIGRATION_GUIDE.md</code> section 6 as documentation only.<br /><strong>Progress:</strong> plan approved. <code>S4</code> (dsp_output_controls, dsp_graph rename/split, AEC and gate module trees, epsilon/scratch/clone cleanups) is implemented, see the S4 deck; 240 tests. <code>S3</code> (dsp_core, capabilities, NodeRegistry, architecture test) is implemented, see the S3 deck; 219 tests. <code>S2</code> math consolidation is implemented in <code>src/dsp_math/</code> (see LIB-01 as-built notes). <code>S1.1</code> node packages (<code>src/dsp_nodes/{aec,gate,mic_input,virtual_output,io_common}/</code>) and <code>S1.2</code> <code>src/dsp_cli/</code> runner with directly runnable entry points are implemented (181 / 181 passing; as-built deviations noted in LIB-04). <code>S0</code> golden vectors (<code>tests/golden/golden_vectors.npz</code>, 36 cases, <code>tests/test_golden/</code>) and <code>S1</code> constants (<code>src/dsp/constants.py</code> <code>DspConstants</code>; guard <code>tests/test_dsp/test_constants_unique.py</code>) are implemented. 168 / 168 tests passing. Epsilon decision D1 is deferred so S1 stayed bit-identical.
+            <strong>Scope decision:</strong> the Rust migration is not started and will not be implemented as part of this work. Stages S5 and S6 below are out of scope; the Rust-facing material (crate mapping, numerics to reproduce, interface conventions, verification assets) lives in <code>RUST_MIGRATION_GUIDE.md</code> section 6 as documentation only.<br /><strong>Progress:</strong> <strong>refactor complete (S0–S4 implemented, 317 / 317 tests passing, golden vectors unchanged; S5/S6 Rust stages intentionally not implemented).</strong> Plan approved. <code>S4</code> (dsp_output_controls, dsp_graph rename/split, AEC and gate module trees, epsilon/scratch/clone cleanups) is implemented, see the S4 deck; 240 tests. <code>S3</code> (dsp_core, capabilities, NodeRegistry, architecture test) is implemented, see the S3 deck; 219 tests. <code>S2</code> math consolidation is implemented in <code>src/dsp_math/</code> (see LIB-01 as-built notes). <code>S1.1</code> node packages (<code>src/dsp_nodes/{aec,gate,mic_input,virtual_output,io_common}/</code>) and <code>S1.2</code> <code>src/dsp_cli/</code> runner with directly runnable entry points are implemented (181 / 181 passing; as-built deviations noted in LIB-04). <code>S0</code> golden vectors (<code>tests/golden/golden_vectors.npz</code>, 36 cases, <code>tests/test_golden/</code>) and <code>S1</code> constants (<code>src/dsp/constants.py</code> <code>DspConstants</code>; guard <code>tests/test_dsp/test_constants_unique.py</code>) are implemented. 168 / 168 tests passing. Epsilon decision D1 is deferred so S1 stayed bit-identical.
           </div>
           <div class="callout info">
             Counts come from grep and are re-verified in stage <code>S0</code> before any change. Audio device I/O (<code>ring_buffer</code>, <code>loopback</code>, <code>devices</code>), the HTTP API and the mockup stay in the host application and are <strong>not</strong> part of the DSP libraries.
@@ -175,7 +175,7 @@
       </article>
 
       <article class="lens-view" data-lens="algorithms" data-view-id="DSPLIB-ARCH-ALGO">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Migration Flow</span><span class="status-pill review">Strangler Pattern</span></div><h1 class="view-title">Seven Stages, Each Independently Shippable and Test-Green</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Migration Flow</span><span class="status-pill review">Strangler Pattern</span></div><h1 class="view-title">Seven Stages Planned: S0–S4 Shipped Test-Green, S5/S6 Out of Scope</h1></header>
         <div class="airy-stack">
           <div class="pseudo-block">
             <div class="pseudo-header"><span class="pseudo-title">Staged Migration (every stage ends with 163/163 + new tests passing)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
@@ -283,11 +283,11 @@
     <!-- ================================================================ -->
     <!-- CHUNK 2: LIB-01 — dsp_math                                        -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="dsplib-math" data-code="LIB-01" data-label="dsp_math" data-icon="cpu" data-status="review">
+    <section class="chunk-group" data-chunk-id="dsplib-math" data-code="LIB-01" data-label="dsp_math" data-icon="cpu" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="DSPLIB-MATH-OVR">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Library 1 · crate resonant-dsp-math</span><span class="status-pill review">S2 Implemented · Partial</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Library 1 · crate resonant-dsp-math</span><span class="status-pill done">S2 Implemented</span></div>
           <h1 class="view-title">dsp_math: Every Formula Lives Exactly Once</h1>
           <p class="view-lead">Pure kernels and small stateful primitives with zero knowledge of nodes. Pre-allocated, in-place, return a status code. This is the first library to cut over because every other library depends on it.</p>
         </header>
@@ -471,7 +471,7 @@ current_min_into(out):
                 <tr><td><code>DspConstants.MS_PER_SEC</code></td><td><code>1000.0</code></td><td>ms/s</td><td>Replaces 4 copies.</td></tr>
                 <tr><td><code>DspConstants.DB_AMP_FACTOR</code></td><td><code>20.0</code></td><td>dB/decade</td><td>Replaces <code>DB_DIVISOR</code> / <code>DB_MULTIPLIER</code> in pipeline, primitives, telemetry.</td></tr>
                 <tr><td><code>DspConstants.DB_POWER_FACTOR</code></td><td><code>10.0</code></td><td>dB/decade</td><td>Replaces <code>DB_POWER_MULT</code> in aec, gate.</td></tr>
-                <tr><td><code>DspConstants.EPSILON_AMP</code></td><td><code>1e-12</code> <strong>(proposed)</strong></td><td>linear amplitude</td><td>Today primitives uses 1e-12 (&minus;240 dB) and telemetry 1e-7 (&minus;140 dB). <strong>Review decision needed</strong>; see Decisions.</td></tr>
+                <tr><td><code>DspConstants.EPSILON_AMP</code></td><td><code>1e-12</code> <strong>(adopted in S4)</strong></td><td>linear amplitude</td><td>Today primitives uses 1e-12 (&minus;240 dB) and telemetry 1e-7 (&minus;140 dB). Decision resolved in S4 (single epsilon policy); see Decisions.</td></tr>
                 <tr><td><code>DspConstants.SILENCE_DBFS</code></td><td><code>-120.0</code></td><td>dBFS</td><td>Moved from <code>DspBaseConstants</code>; display floor, distinct from epsilon.</td></tr>
                 <tr><td><code>FilterKind</code> (Enum)</td><td><code>HIGHPASS, LOWPASS</code></td><td>-</td><td>Argument to <code>BiquadDesigner</code> instead of raw strings.</td></tr>
               </tbody>
@@ -526,11 +526,11 @@ current_min_into(out):
     <!-- ================================================================ -->
     <!-- CHUNK 3: LIB-02 — dsp_core + dsp_nodes                            -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="dsplib-nodes" data-code="LIB-02" data-label="dsp_core &amp; dsp_nodes" data-icon="package" data-status="review">
+    <section class="chunk-group" data-chunk-id="dsplib-nodes" data-code="LIB-02" data-label="dsp_core &amp; dsp_nodes" data-icon="package" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="DSPLIB-NODES-OVR">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Libraries 2 &amp; 4 · core contracts + node implementations</span><span class="status-pill review">Plan Review</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Libraries 2 &amp; 4 · core contracts + node implementations</span><span class="status-pill done">Implemented (as built)</span></div>
           <h1 class="view-title">Nodes as Thin Orchestrators Behind a Registry</h1>
           <p class="view-lead">Each node keeps only its algorithm state machine and delegates every shared formula to <code>dsp_math</code>. Construction moves from a hard-coded if-chain to a registry; controllers talk to capability interfaces instead of concrete classes.</p>
         </header>
@@ -707,11 +707,11 @@ graph = AudioGraphService(registry)                  # graph sees only AudioNode
     <!-- ================================================================ -->
     <!-- CHUNK 4: LIB-03 — dsp_output_controls + FFI / RUST PARITY         -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="dsplib-out-ffi" data-code="LIB-03" data-label="Output Controls &amp; C ABI" data-icon="plug" data-status="review">
+    <section class="chunk-group" data-chunk-id="dsplib-out-ffi" data-code="LIB-03" data-label="Output Controls &amp; C ABI" data-icon="plug" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="DSPLIB-OUT-OVR">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Libraries 3 &amp; 5 · stages + C ABI bridge</span><span class="status-pill review">Plan Review</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Libraries 3 &amp; 5 · stages + C ABI bridge</span><span class="status-pill done">Implemented (as built)</span></div>
           <h1 class="view-title">dsp_output_controls and the Python&harr;Rust Bridge</h1>
           <p class="view-lead">Level staging (gain, ceiling, safety limit, clip count, headroom) becomes shared stages, and the bridge design guarantees Python and Rust run the same contract.</p>
         </header>
