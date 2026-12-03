@@ -21,7 +21,7 @@ from src.dsp_math import DspUnitConverter, DspValueValidator, ScratchBuffer
 from src.dsp_nodes.limiter.constants import LimiterConstants
 from src.dsp_nodes.limiter.keys import LimiterParamKeys, LimiterTelemetryKeys
 from src.dsp_nodes.limiter.modes import LimiterReactionMode
-from src.dsp_output_controls import HeadroomMeter, SafetyLimiter
+from src.dsp_output_controls import HeadroomMeter, LevelStageConstants, SafetyLimiter
 
 
 class PeakLimiterNode(AudioNode):
@@ -264,6 +264,21 @@ class PeakLimiterNode(AudioNode):
     def create_audition_clone(self) -> AudioNode:
         """Create an isolated shadow copy sharing configuration via _clone_by_construction."""
         return self._clone_by_construction()
+
+    def _fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
+        """Fail-safe, not fail-open: a faulted limiter must never pass unprotected peaks.
+
+        Returns a finite copy hard-clamped to digital full scale (no lookahead, no gain smoothing).
+        """
+        safe = np.empty_like(audio_buffer)
+        DspUnitConverter.sanitize_into(audio_buffer, safe)
+        np.clip(
+            safe,
+            -LevelStageConstants.SAFETY_LIMIT,
+            LevelStageConstants.SAFETY_LIMIT,
+            out=safe,
+        )
+        return safe
 
     def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         n = int(audio_buffer.shape[0])

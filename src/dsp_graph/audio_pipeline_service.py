@@ -18,6 +18,7 @@ from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.crossfade_mixer import CrossfadeMixer
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
+from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
 from src.dsp_math import LevelMeter, ScratchBuffer
 
 
@@ -82,8 +83,13 @@ class AudioPipelineService:
         self._crossfader.reset()
         for node in self._graph.get_all_nodes():
             node.reset()
+            node.get_fault_state().clear()
         self._shadow_pool.reset_all()
         return True
+
+    def build_fault_summary(self) -> PipelineFaultSummary:
+        """Summarize contained node faults (counts, tripped nodes) for health reporting."""
+        return PipelineFaultSummary(self._graph.get_all_nodes())
 
     def _ensure_scratch_capacity(self, block_len: int) -> bool:
         """Resize pre-allocated scratch buffers only if block size grows."""
