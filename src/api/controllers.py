@@ -366,13 +366,21 @@ class EngineControlController(BaseApiController):
                 node.set_config_mode(target_mode)
         return ServiceResult.ok(True)
 
+    def _revert_engine_config(self, prev_cfg: AudioEngineConfig) -> bool:
+        """Compensate a reconfigure whose follow-up node apply failed; True when the revert took."""
+        return self._engine.reconfigure(prev_cfg).is_ok()
+
     def update_global(
         self,
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Update global settings and reconfigure audio engine only if stream settings changed."""
-        cur = self._engine.get_config()
+        """Update global settings and reconfigure audio engine only if stream settings changed.
+
+        Order: engine reconfigure, live node apply on the DSP worker, then persist. A failed node
+        apply reverts the reconfigure and leaves the persisted document untouched.
+        """
+        cur =self._engine.get_config()
         buffer_preset = cur.get_buffer_size_preset()
 
         has_buf = (
@@ -420,11 +428,23 @@ class EngineControlController(BaseApiController):
         )
 
         reconf_msg = ControllerConstants.MSG_GLOBAL_UPDATED
+        reconfigured = False
         if not new_cfg.equals_engine_settings(cur):
             reconf_res = self._engine.reconfigure(new_cfg)
             if reconf_res.is_err():
                 return ServiceResult.err(reconf_res.get_message(), code=reconf_res.get_code())
             reconf_msg = reconf_res.get_message()
+            reconfigured = True
+
+        # Apply-then-commit (as update_node): live nodes first, persist only once they accepted.
+        if dev_name is not None or target_mode is not None:
+            node_res = self._executor.execute(
+                lambda: self._apply_global_node_settings(dev_name, target_mode)
+            )
+            if node_res.is_err():
+                if reconfigured:
+                    self._revert_engine_config(cur)
+                return ServiceResult.err(node_res.get_message(), code=node_res.get_code())
 
         if self._state_store is not None:
             store_patch: dict[str, object] = dict(payload)
@@ -441,13 +461,6 @@ class EngineControlController(BaseApiController):
             )
             if store_res.is_err():
                 return ServiceResult.err(store_res.get_message(), code=store_res.get_code())
-
-        if dev_name is not None or target_mode is not None:
-            node_res = self._executor.execute(
-                lambda: self._apply_global_node_settings(dev_name, target_mode)
-            )
-            if node_res.is_err():
-                return ServiceResult.err(node_res.get_message(), code=node_res.get_code())
 
         response_data: dict[str, object] = {
             ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
