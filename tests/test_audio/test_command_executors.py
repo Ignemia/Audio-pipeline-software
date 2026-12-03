@@ -46,11 +46,20 @@ class DrainThread:
     def stop(self) -> bool:
         self._stop.set()
         self._thread.join(timeout=ExecutorTestConstants.JOIN_S)
-        self._executor.detach_worker()
+        self._executor.detach_worker(self._thread)
         return not self._thread.is_alive()
 
     def is_alive(self) -> bool:
         return self._thread.is_alive()
+
+    def halt(self) -> bool:
+        """Stop and join the thread without detaching it (the owner detaches separately)."""
+        self._stop.set()
+        self._thread.join(timeout=ExecutorTestConstants.JOIN_S)
+        return not self._thread.is_alive()
+
+    def get_thread(self) -> threading.Thread:
+        return self._thread
 
     def _run(self) -> bool:
         while not self._stop.is_set():
@@ -228,7 +237,8 @@ class TestWorkerCommandExecutor:
             while executor._queue.qsize() == 0 and time.monotonic() < deadline:
                 time.sleep(ExecutorTestConstants.POLL_S)
             assert executor._queue.qsize() == 1
-            assert executor.detach_worker() is True
+            worker.halt()
+            assert executor.detach_worker(worker.get_thread()) is True
             submitter.join(timeout=ExecutorTestConstants.JOIN_S)
         finally:
             worker.stop()
@@ -269,3 +279,126 @@ class TestWorkerCommandExecutor:
             assert inner_names == [ExecutorTestConstants.RESULT_THREAD_NAME]
         finally:
             worker.stop()
+
+
+class TestOwnershipAwareDetach:
+    """A stale worker can never detach its successor (KD-004 follow-up, M12 review finding 4)."""
+
+    def test_stale_worker_detach_is_a_no_op_and_the_new_worker_keeps_its_commands(self) -> None:
+        executor = WorkerCommandExecutor()
+        old = DrainThread(executor)
+        old.start()
+        old.halt()
+        assert executor.detach_worker(old.get_thread()) is True
+        new = DrainThread(executor)
+        new.start()
+        try:
+            assert executor.detach_worker(old.get_thread()) is False
+            assert executor.is_attached() is True
+            assert executor.is_attached_worker(new.get_thread()) is True
+            assert executor.is_attached_worker(old.get_thread()) is False
+            res = executor.execute(
+                lambda: ServiceResult.ok(threading.current_thread().name),
+                ExecutorTestConstants.LONG_TIMEOUT_S,
+            )
+            assert res.get_data() == ExecutorTestConstants.RESULT_THREAD_NAME
+        finally:
+            new.stop()
+        assert executor.is_attached() is False
+
+    def test_stale_detach_does_not_drain_commands_queued_for_the_new_worker(self) -> None:
+        executor = WorkerCommandExecutor()
+        old = DrainThread(executor)
+        old.start()
+        old.halt()
+        executor.detach_worker(old.get_thread())
+        new = DrainThread(executor, drain=False)
+        new.start()
+        names: list[str] = []
+        outcome: list[ServiceResult[bool]] = []
+
+        def command() -> ServiceResult[bool]:
+            names.append(threading.current_thread().name)
+            return ServiceResult.ok(True)
+
+        def submit() -> bool:
+            outcome.append(executor.execute(command, ExecutorTestConstants.LONG_TIMEOUT_S))
+            return True
+
+        submitter = threading.Thread(target=submit)
+        try:
+            submitter.start()
+            deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
+            while executor._queue.qsize() == 0 and time.monotonic() < deadline:
+                time.sleep(ExecutorTestConstants.POLL_S)
+            assert executor._queue.qsize() == 1
+            assert executor.detach_worker(old.get_thread()) is False
+            assert executor._queue.qsize() == 1
+            assert names == []
+            assert executor.is_attached() is True
+        finally:
+            new.stop()
+            submitter.join(timeout=ExecutorTestConstants.JOIN_S)
+        assert len(outcome) == 1 and outcome[0].is_ok()
+
+    def test_detaching_a_running_worker_from_another_thread_fails_queued_commands(self) -> None:
+        executor = WorkerCommandExecutor()
+        worker = DrainThread(executor, drain=False)
+        worker.start()
+        ran: list[bool] = []
+        outcome: list[ServiceResult[bool]] = []
+
+        def submit() -> bool:
+            outcome.append(
+                executor.execute(
+                    lambda: ServiceResult.ok(ran.append(True) is None),
+                    ExecutorTestConstants.LONG_TIMEOUT_S,
+                )
+            )
+            return True
+
+        submitter = threading.Thread(target=submit)
+        try:
+            submitter.start()
+            deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
+            while executor._queue.qsize() == 0 and time.monotonic() < deadline:
+                time.sleep(ExecutorTestConstants.POLL_S)
+            assert worker.is_alive()
+            assert executor.detach_worker(worker.get_thread()) is True
+            submitter.join(timeout=ExecutorTestConstants.JOIN_S)
+        finally:
+            worker.stop()
+        assert ran == []
+        assert len(outcome) == 1 and outcome[0].is_err()
+        assert outcome[0].get_message() == CommandExecutorConstants.MSG_DETACHED
+        assert executor.is_attached() is False
+
+    def test_detaching_from_the_worker_thread_itself_drains_inline(self) -> None:
+        executor = WorkerCommandExecutor()
+        names: list[str] = []
+        results: list[bool] = []
+
+        def run_as_worker() -> bool:
+            me = threading.current_thread()
+            executor.attach_worker(me)
+            pending: PendingCommand[bool] = PendingCommand(
+                lambda: ServiceResult.ok(names.append(threading.current_thread().name) is None)
+            )
+            executor._queue.put(pending)
+            results.append(executor.detach_worker(me))
+            results.append(pending.get_result().is_ok())
+            return True
+
+        thread = threading.Thread(
+            target=run_as_worker, name=ExecutorTestConstants.RESULT_THREAD_NAME
+        )
+        thread.start()
+        thread.join(timeout=ExecutorTestConstants.JOIN_S)
+        assert results == [True, True]
+        assert names == [ExecutorTestConstants.RESULT_THREAD_NAME]
+        assert executor.is_attached() is False
+
+    def test_detach_without_any_attached_worker_returns_false(self) -> None:
+        executor = WorkerCommandExecutor()
+        assert executor.detach_worker(threading.current_thread()) is False
+        assert executor.is_attached() is False
