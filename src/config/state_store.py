@@ -70,6 +70,7 @@ class StateStoreConstants:
     # commands between blocks, so 2.0 s is ~300x the worst block + apply and 8x the 0.25 s default
     # meant for single-node edits. Worst caller wait is this plus CLAIMED_GRACE_S (2.0 s).
     NODE_APPLY_TIMEOUT_S: float = 2.0
+    MSG_AUDITION_NOT_APPLIED: str = "Audition selection could not be applied on the DSP worker"
     MSG_FLUSHED: str = "Settings flushed to storage"
     MSG_SHUTDOWN_OK: str = "Pipeline state store shut down cleanly"
     MSG_RUNTIME_HYDRATED: str = "Audio runtime hydrated from saved settings"
@@ -645,6 +646,12 @@ class SettingsRuntimeHydrator:
         in_node.set_parameter(IoNodeParamKeys.DEV, device_name)
         return ServiceResult.ok(True)
 
+    def _apply_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
+        """Switch audition target and reset every shadow clone (runs on the DSP worker)."""
+        select_res = self._pipeline.set_audition_selection(selection)
+        reset_ok = self._pipeline.get_shadow_pool().reset_all()
+        return ServiceResult.ok(select_res.is_ok() and reset_ok)
+
     def hydrate_runtime(
         self,
         document: UserSettingsDocument,
@@ -653,7 +660,7 @@ class SettingsRuntimeHydrator:
         """Apply graph edges, node params/modes/bypass, audition, and engine config safely."""
         warnings: list[str] = []
 
-        edge_res = self._graph.replace_edges(document.get_edges())
+        edge_res = self._executor.execute(lambda: self._graph.replace_edges(document.get_edges()))
         if edge_res.is_err():
             warnings.append(
                 f"{StateStoreConstants.MSG_SAVED_GRAPH_REJECTED_PREFIX} "
@@ -672,7 +679,7 @@ class SettingsRuntimeHydrator:
                 )
             else:
                 fallback_edges = DefaultSettingsFactory.create_default_edges()
-            self._graph.replace_edges(fallback_edges)
+            self._executor.execute(lambda: self._graph.replace_edges(fallback_edges))
 
         doc_nodes = document.get_nodes()
         app_mode = document.get_global_settings().get_app_mode()
@@ -702,8 +709,11 @@ class SettingsRuntimeHydrator:
             selection = AuditionSelection.from_node_ids(valid_aud_ids)
         else:
             selection = AuditionSelection.from_node_ids([GraphConstants.OUTPUT_NODE_ID])
-        self._pipeline.set_audition_selection(selection)
-        self._pipeline.get_shadow_pool().reset_all()
+        audition_res = self._executor.execute(lambda: self._apply_audition_selection(selection))
+        if audition_res.is_err():
+            warnings.append(
+                f"{StateStoreConstants.MSG_AUDITION_NOT_APPLIED}: {audition_res.get_message()}"
+            )
 
         global_cfg = document.get_global_settings()
         dev_idx, in_rate, dev_warning = self._resolve_saved_input_device(global_cfg)
