@@ -1,8 +1,6 @@
 """GATE Parameter and telemetry keys.."""
 
 
-
-
 class GateParamKeys:
     """Canonical parameter keys matching mockup JSON state."""
 

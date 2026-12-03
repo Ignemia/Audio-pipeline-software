@@ -5,7 +5,6 @@ from typing import Any
 import numpy as np
 
 import src.dsp_graph as dsp_graph
-from src.dsp_core import AudioNode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -75,7 +74,11 @@ class TestResetAllNodes:
         for node in nodes:
             graph.register_node(node)
         graph.replace_edges([GraphEdge("input", "output")])
-        pipe = AudioPipelineService(graph_service=graph, sample_rate=GraphApiConstants.RATE, buffer_size=GraphApiConstants.BLOCK)
+        pipe = AudioPipelineService(
+            graph_service=graph,
+            sample_rate=GraphApiConstants.RATE,
+            buffer_size=GraphApiConstants.BLOCK,
+        )
         pipe.set_audition_selection(AuditionSelection(AuditionMode.RAW_INPUT))
         signal = np.full(GraphApiConstants.BLOCK, 0.5, dtype=np.float32)
         pipe.process_block(signal)

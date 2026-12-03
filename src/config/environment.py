@@ -27,7 +27,8 @@ class EnvironmentConstants:
     LABEL_IMPLEMENTED_ONLY: str = "Implemented-Only Test Env"
 
     MSG_NODE_LOCKED_PREFIX: str = (
-        "Node is not usable in implemented-only testing environment because it is not yet implemented"
+        "Node is not usable in implemented-only testing environment "
+        "because it is not yet implemented"
     )
     MSG_EDGE_LOCKED: str = (
         "Graph edge references a node that is locked in implemented-only testing environment"
@@ -86,7 +87,10 @@ class RuntimeEnvironmentPolicy:
         """Record a workstation catalog entry and mark it locked when omitted in test mode."""
         if node_id not in self._catalog_nodes:
             self._catalog_nodes.append(node_id)
-        if self.is_implemented_only() and implementation_status != NodeImplementationStatus.IMPLEMENTED:
+        if (
+            self.is_implemented_only()
+            and implementation_status != NodeImplementationStatus.IMPLEMENTED
+        ):
             self._locked_nodes[node_id] = {
                 EnvironmentJsonKeys.NODE_ID: node_id,
                 EnvironmentJsonKeys.NAME: name,
@@ -172,7 +176,11 @@ class RuntimeEnvironmentPolicy:
         if len(implemented_order) < EnvironmentConstants.MIN_CHAIN_NODES:
             return []
         chain = [nid for nid in implemented_order if nid != input_id and nid != output_id]
-        ordered = [input_id, *chain, output_id] if input_id in implemented_order and output_id in implemented_order else list(implemented_order)
+        ordered = (
+            [input_id, *chain, output_id]
+            if input_id in implemented_order and output_id in implemented_order
+            else list(implemented_order)
+        )
         edges: list[GraphEdge] = []
         for idx in range(len(ordered) - 1):
             edges.append(GraphEdge(ordered[idx], ordered[idx + 1]))

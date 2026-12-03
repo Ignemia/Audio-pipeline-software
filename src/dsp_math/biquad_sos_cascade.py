@@ -1,6 +1,5 @@
 """Streaming SOS biquad cascade with persistent state."""
 
-
 import numpy as np
 from scipy import signal
 

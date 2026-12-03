@@ -71,9 +71,7 @@ class TruePeakOversampler:
 
     def _ensure_scratch(self, count: int) -> bool:
         cap = max(count, self._capacity)
-        self._x_ext = ScratchBuffer.ensure(
-            self._x_ext, self.GROUP_DELAY_SAMPLES + cap, fill=0.0
-        )
+        self._x_ext = ScratchBuffer.ensure(self._x_ext, self.GROUP_DELAY_SAMPLES + cap, fill=0.0)
         self._peak_f64 = ScratchBuffer.ensure(self._peak_f64, cap, fill=0.0)
         self._phase_out = ScratchBuffer.ensure(self._phase_out, cap, fill=0.0)
         return True

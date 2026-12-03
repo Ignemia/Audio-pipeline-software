@@ -48,8 +48,12 @@ class TestCapabilityContracts:
         assert gate.consume_calibration_result() is None
         assert gate.start_calibration(CapabilityTestConstants.CAL_MS).is_ok()
         rng = np.random.default_rng(CapabilityTestConstants.CAL_SEED)
-        noise = (rng.normal(0.0, CapabilityTestConstants.CAL_NOISE_RMS, CapabilityTestConstants.RATE)).astype(np.float32)
-        for idx in range(0, noise.shape[0] - CapabilityTestConstants.BLOCK + 1, CapabilityTestConstants.BLOCK):
+        noise = (
+            rng.normal(0.0, CapabilityTestConstants.CAL_NOISE_RMS, CapabilityTestConstants.RATE)
+        ).astype(np.float32)
+        for idx in range(
+            0, noise.shape[0] - CapabilityTestConstants.BLOCK + 1, CapabilityTestConstants.BLOCK
+        ):
             gate.process(noise[idx : idx + CapabilityTestConstants.BLOCK].copy())
         result = gate.consume_calibration_result()
         assert isinstance(result, CalibrationResult)
@@ -97,7 +101,9 @@ class TestNoConcreteNodeImports:
             for path in sorted((repo / rel).rglob("*.py")):
                 tree = ast.parse(path.read_text(encoding="utf-8"))
                 for node in ast.walk(tree):
-                    if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(CapabilityTestConstants.NODE_PACKAGE):
+                    if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
+                        CapabilityTestConstants.NODE_PACKAGE
+                    ):
                         for alias in node.names:
                             if alias.name.endswith(CapabilityTestConstants.NODE_CLASS_SUFFIX):
                                 offenders.append(f"{path.relative_to(repo)}:{alias.name}")

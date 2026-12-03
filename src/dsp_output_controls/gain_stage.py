@@ -49,10 +49,14 @@ class GainStage(ILevelStage):
             sample_rate=sample_rate,
             smooth_ms=self._smooth_ms,
         )
-        self._ramp: np.ndarray = np.ones(LevelStageConstants.INITIAL_RAMP_CAPACITY, dtype=np.float32)
+        self._ramp: np.ndarray = np.ones(
+            LevelStageConstants.INITIAL_RAMP_CAPACITY, dtype=np.float32
+        )
 
     def _effective_target(self) -> float:
-        sign = LevelStageConstants.PHASE_INVERTED if self._invert else LevelStageConstants.PHASE_NORMAL
+        sign = (
+            LevelStageConstants.PHASE_INVERTED if self._invert else LevelStageConstants.PHASE_NORMAL
+        )
         return sign * DspUnitConverter.db_to_linear(self._gain_db)
 
     def configure(self, sample_rate: int) -> bool:

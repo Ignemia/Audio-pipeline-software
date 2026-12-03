@@ -86,7 +86,8 @@ class TestAudioPipelineService:
         np.testing.assert_allclose(out_master.get_master_buffer(), 0.2, atol=1e-5)
         np.testing.assert_allclose(out_master.get_monitor_buffer(), 0.2, atol=1e-5)
 
-        # 2. Switch to Raw Input -> monitor crossfades over 240 samples, settles to 0.8; master stays 0.2
+        # 2. Switch to Raw Input -> monitor crossfades over 240 samples, settles to 0.8; master
+        # stays 0.2
         sel_raw = AuditionSelection.from_node_ids(["input"])
         assert sel_raw.get_mode() == AuditionMode.RAW_INPUT
         pipe.set_audition_selection(sel_raw)
@@ -139,7 +140,11 @@ class StatefulAccumulatorProbeNode(AudioNode):
         self.set_parameter("scale", initial_scale)
 
     def set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        if param_name == "scale" and isinstance(value, (int, float)) and not isinstance(value, bool):
+        if (
+            param_name == "scale"
+            and isinstance(value, (int, float))
+            and not isinstance(value, bool)
+        ):
             self._scale = float(value)
         return super().set_parameter(param_name, value)
 
@@ -201,7 +206,10 @@ class TestAuditionShadowPoolAndValidation:
         out2 = pipe.process_block(raw)
         ref2 = ref_node.process(raw)
         np.testing.assert_allclose(out2.get_master_buffer(), ref2, atol=1e-6)
-        assert out2.get_audition_nodes()[-1].get_telemetry().to_dict()["custom_metrics"]["scale"] == 2.0
+        assert (
+            out2.get_audition_nodes()[-1].get_telemetry().to_dict()["custom_metrics"]["scale"]
+            == 2.0
+        )
 
         # Telemetry overlay prefers Solo shadow clone metrics when active
         telem = TelemetryCollectorService(sample_rate=48000, buffer_size=64)
@@ -218,7 +226,9 @@ class TestAuditionShadowPoolAndValidation:
         )
         pkt = telem.get_queue().peek_latest()
         assert pkt is not None
-        assert pkt.to_dict()["node_metrics"]["probe"]["custom_metrics"]["overlay_tag"] == "solo_shadow"
+        assert (
+            pkt.to_dict()["node_metrics"]["probe"]["custom_metrics"]["overlay_tag"] == "solo_shadow"
+        )
 
     def test_passthrough_node_rejects_invalid_gain_values(self) -> None:
         node = PassthroughAudioNode(
@@ -271,7 +281,8 @@ class TestAuditionShadowPoolAndValidation:
         pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=64)
         raw = np.full(64, 0.25, dtype=np.float32)
 
-        # 1. Input open (["input"]): live input gain (-12.04 dB ~= 0.25x -> 0.0625) applies on monitor!
+        # 1. Input open (["input"]): live input gain (-12.04 dB ~= 0.25x -> 0.0625) applies on
+        # monitor!
         assert in_node.set_parameter("trim", -12.0412).is_ok()
         pipe.set_audition_selection(AuditionSelection.from_node_ids(["input"]))
         for _ in range(5):
@@ -284,15 +295,21 @@ class TestAuditionShadowPoolAndValidation:
         np.testing.assert_allclose(out_inv.get_monitor_buffer(), -(0.25 * 0.25), atol=1e-4)
         assert in_node.set_parameter("phaseInvert", False).is_ok()
 
-        # 2. Solo non-output node (e.g. anc_filter): input -> anc_filter directly (skips mid_skip/output)
+        # 2. Solo non-output node (e.g. anc_filter): input -> anc_filter directly (skips
+        # mid_skip/output)
         assert in_node.set_parameter("trim", 6.0206).is_ok()  # 2x
-        assert out_node.set_parameter("gain", -6.0206).is_ok()  # 0.5x (should NOT apply in solo anc_filter)
+        assert out_node.set_parameter(
+            "gain", -6.0206
+        ).is_ok()  # 0.5x (should NOT apply in solo anc_filter)
         pipe.set_audition_selection(AuditionSelection.from_node_ids(["anc_filter"]))
         for _ in range(5):
             out_solo_echo = pipe.process_block(raw)
         # 0.25 * 2.0 (input) * 0.5 (anc_filter) = 0.25 (ignores mid_skip 0.25x & output 0.5x)
         np.testing.assert_allclose(out_solo_echo.get_monitor_buffer(), 0.25, atol=1e-4)
-        assert [n.get_node_id() for n in out_solo_echo.get_audition_nodes()] == ["input", "anc_filter"]
+        assert [n.get_node_id() for n in out_solo_echo.get_audition_nodes()] == [
+            "input",
+            "anc_filter",
+        ]
 
         # 3. Output open (["output"]): full Master DAG + output gain + outputCap ceiling
         assert in_node.set_parameter("trim", 12.0412).is_ok()  # 0.25 * 4 = 1.0
@@ -302,12 +319,14 @@ class TestAuditionShadowPoolAndValidation:
         for _ in range(5):
             out_master = pipe.process_block(raw)
         assert out_master.get_master_buffer().shape == (64,)
-        # Uncapped would be 0.25 * 4 * 0.5 * 0.25 * 2 = 0.25; boost gain to +12 dB to prove cap clamps!
+        # Uncapped would be 0.25 * 4 * 0.5 * 0.25 * 2 = 0.25; boost gain to +12 dB to prove cap
+        # clamps!
         assert out_node.set_parameter("gain", 12.0412).is_ok()
         out_capped = pipe.process_block(raw)
         np.testing.assert_allclose(out_capped.get_master_buffer(), 0.25, atol=1e-4)
 
-        # 4. Selective multi-node monitor in connection order skipping unselected nodes: ["output", "input"]
+        # 4. Selective multi-node monitor in connection order skipping unselected nodes: ["output",
+        # "input"]
         # Normalized in topological order -> ("input", "output"), skipping anc_filter & mid_skip!
         assert in_node.set_parameter("trim", 0.0).is_ok()
         assert out_node.set_parameter("gain", -6.0206).is_ok()  # 0.5x
@@ -317,11 +336,13 @@ class TestAuditionShadowPoolAndValidation:
         pipe.set_audition_selection(sel_io)
         for _ in range(5):
             out_io = pipe.process_block(raw)
-        # 0.25 * 1.0 (input) * 0.5 (output) = 0.125 (intermediate anc_filter 0.5 & mid_skip 0.25 skipped!)
+        # 0.25 * 1.0 (input) * 0.5 (output) = 0.125 (intermediate anc_filter 0.5 & mid_skip 0.25
+        # skipped!)
         np.testing.assert_allclose(out_io.get_monitor_buffer(), 0.125, atol=1e-4)
         assert [n.get_node_id() for n in out_io.get_audition_nodes()] == ["input", "output"]
 
-        # 5. Reverse-ordered multi-selection ["mid_skip", "anc_filter"] executes in graph order anc_filter -> mid_skip
+        # 5. Reverse-ordered multi-selection ["mid_skip", "anc_filter"] executes in graph order
+        # anc_filter -> mid_skip
         pipe.set_audition_selection(AuditionSelection.from_node_ids(["mid_skip", "anc_filter"]))
         for _ in range(5):
             out_sub = pipe.process_block(raw)
@@ -374,7 +395,9 @@ class TestAuditionShadowPoolAndValidation:
         raw = np.full(64, 0.4, dtype=np.float32)
 
         # Explicit multi with only ["output"] runs ONLY output (skips input 4x and anc_filter 0.5x)
-        sel_only_out = AuditionSelection.from_node_ids(["output"], explicit_mode=AuditionMode.MULTI_SUBCHAIN)
+        sel_only_out = AuditionSelection.from_node_ids(
+            ["output"], explicit_mode=AuditionMode.MULTI_SUBCHAIN
+        )
         assert sel_only_out.get_mode() == AuditionMode.MULTI_SUBCHAIN
         assert sel_only_out.get_selected_ids() == ("output",)
         pipe.set_audition_selection(sel_only_out)
@@ -383,8 +406,11 @@ class TestAuditionShadowPoolAndValidation:
         np.testing.assert_allclose(blk.get_monitor_buffer(), 0.2, atol=1e-4)
         assert [n.get_node_id() for n in blk.get_audition_nodes()] == ["output"]
 
-        # Explicit multi with single non-I/O node ["anc_filter"] runs ONLY anc_filter (no input prepend)
-        sel_only_anc = AuditionSelection.from_node_ids(["anc_filter"], explicit_mode=AuditionMode.MULTI_SUBCHAIN)
+        # Explicit multi with single non-I/O node ["anc_filter"] runs ONLY anc_filter (no input
+        # prepend)
+        sel_only_anc = AuditionSelection.from_node_ids(
+            ["anc_filter"], explicit_mode=AuditionMode.MULTI_SUBCHAIN
+        )
         assert sel_only_anc.get_mode() == AuditionMode.MULTI_SUBCHAIN
         pipe.set_audition_selection(sel_only_anc)
         for _ in range(5):

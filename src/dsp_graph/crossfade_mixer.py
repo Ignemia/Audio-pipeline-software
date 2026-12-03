@@ -68,7 +68,9 @@ class CrossfadeMixer:
         remaining = self._fade_len - self._cursor
         blend_n = n if n <= remaining else remaining
         w = self._weights[self._cursor : self._cursor + blend_n]
-        out_buffer[:blend_n] = (DspConstants.UNITY - w) * prev_buffer[:blend_n] + w * next_buffer[:blend_n]
+        out_buffer[:blend_n] = (DspConstants.UNITY - w) * prev_buffer[:blend_n] + w * next_buffer[
+            :blend_n
+        ]
 
         if blend_n < n:
             out_buffer[blend_n:n] = next_buffer[blend_n:n]

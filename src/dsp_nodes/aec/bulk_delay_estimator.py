@@ -105,7 +105,9 @@ class BulkDelayEstimator:
         tail_samples: int = 0,
         divergence_resets: int = 0,
     ) -> bool:
-        """Compute GCC-PHAT over sliding 16384-sample history with non-destructive re-lock hysteresis."""
+        """Compute GCC-PHAT over sliding 16384-sample history with non-destructive re-lock
+        hysteresis.
+        """
         ref_energy = float(np.mean(np.square(self._ref_hist, dtype=np.float32)))
         if ref_energy < AecConstants.CORR_MIN_REF_ENERGY:
             return False
@@ -115,7 +117,10 @@ class BulkDelayEstimator:
         r_ref = FftEngine.rfft(self._ref_hist, n=n_fft)
         cross = r_mic * np.conj(r_ref)
         mag = np.abs(cross)
-        floor = AecConstants.GCC_PHAT_MAG_FLOOR_FRAC * float(np.max(mag)) + DspPrimitiveConstants.EPSILON
+        floor = (
+            AecConstants.GCC_PHAT_MAG_FLOOR_FRAC * float(np.max(mag))
+            + DspPrimitiveConstants.EPSILON
+        )
         weighted = cross / np.maximum(mag, floor)
         cc = FftEngine.irfft(weighted, n=n_fft)
 
@@ -148,7 +153,9 @@ class BulkDelayEstimator:
             self._cand_streak = 1
         self._prev_candidate_lag = peak_idx
 
-        req_streak = AecConstants.CORR_RELOCK_STREAK if self._is_locked else AecConstants.CORR_INIT_STREAK
+        req_streak = (
+            AecConstants.CORR_RELOCK_STREAK if self._is_locked else AecConstants.CORR_INIT_STREAK
+        )
         if self._cand_streak >= req_streak:
             new_applied = (
                 0
@@ -232,9 +239,8 @@ class BulkDelayEstimator:
                 self._cand_streak = 0
             if has_ref:
                 self._block_counter += 1
-                if (
-                    (self._block_counter % AecConstants.CORR_UPDATE_INTERVAL_BLOCKS) == 0
-                    and (not (self._is_locked and dtd_active) or allow_dtd_probe)
+                if (self._block_counter % AecConstants.CORR_UPDATE_INTERVAL_BLOCKS) == 0 and (
+                    not (self._is_locked and dtd_active) or allow_dtd_probe
                 ):
                     self._run_gcc_phat(
                         current_erle_db=current_erle_db,

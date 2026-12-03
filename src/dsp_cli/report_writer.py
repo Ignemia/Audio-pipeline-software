@@ -23,7 +23,9 @@ class CliReportWriter:
         return LevelSummary(DspUnitConverter.linear_to_db(peak), DspUnitConverter.linear_to_db(rms))
 
     @classmethod
-    def summarize(cls, node_id: str, source: AudioClip, result: RenderResult, out_path: Path) -> str:
+    def summarize(
+        cls, node_id: str, source: AudioClip, result: RenderResult, out_path: Path
+    ) -> str:
         """One-line human summary."""
         lv_in = cls.measure(source)
         lv_out = cls.measure(result.clip)
@@ -56,12 +58,21 @@ class CliReportWriter:
             "channels": source.get_channel_count(),
             "input": cls.measure(source).to_dict(),
             "output": cls.measure(result.clip).to_dict(),
-            "settings": {"enabled": settings.enabled, "mode": settings.mode, "params": settings.params},
+            "settings": {
+                "enabled": settings.enabled,
+                "mode": settings.mode,
+                "params": settings.params,
+            },
             "telemetry": result.telemetry,
             "warnings": result.warnings,
         }
         try:
-            path.write_text(json.dumps(payload, indent=CliConstants.JSON_INDENT, default=str), encoding=CliConstants.ENCODING)
+            path.write_text(
+                json.dumps(payload, indent=CliConstants.JSON_INDENT, default=str),
+                encoding=CliConstants.ENCODING,
+            )
         except OSError as exc:
-            return ServiceResult.err(f"{CliConstants.MSG_WAV_WRITE}: {path} ({exc})", code=StatusCode.ERROR)
+            return ServiceResult.err(
+                f"{CliConstants.MSG_WAV_WRITE}: {path} ({exc})", code=StatusCode.ERROR
+            )
         return ServiceResult.ok(True)

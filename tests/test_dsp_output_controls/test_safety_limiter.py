@@ -104,7 +104,9 @@ class TestSafetyLimiter:
         assert limiter.set_auto_release(1) is False
         assert limiter.configure(0) is False
 
-        dirty = np.array([0.0, float("nan"), float("inf"), -float("inf"), 2.0] + [0.0] * 123, dtype=np.float32)
+        dirty = np.array(
+            [0.0, float("nan"), float("inf"), -float("inf"), 2.0] + [0.0] * 123, dtype=np.float32
+        )
         assert limiter.process_inplace(dirty, 128) is True
         assert np.isfinite(dirty).all()
         assert float(np.max(np.abs(dirty))) <= DspUnitConverter.db_to_linear(-1.0) + 1e-3
@@ -119,15 +121,21 @@ class TestSafetyLimiter:
             [np.full(24000, amp, dtype=np.float32), np.zeros(tail_samples, dtype=np.float32)]
         )
 
-        lim_short = SafetyLimiter(sample_rate=self.RATE, ceiling_db=-1.0, release_ms=35.0, auto_release=True)
+        lim_short = SafetyLimiter(
+            sample_rate=self.RATE, ceiling_db=-1.0, release_ms=35.0, auto_release=True
+        )
         self._run_blocks(lim_short, short_burst, block=128)
         gr_after_short = lim_short.get_last_gain_reduction_db()
 
-        lim_long = SafetyLimiter(sample_rate=self.RATE, ceiling_db=-1.0, release_ms=35.0, auto_release=True)
+        lim_long = SafetyLimiter(
+            sample_rate=self.RATE, ceiling_db=-1.0, release_ms=35.0, auto_release=True
+        )
         self._run_blocks(lim_long, sustained_burst, block=128)
         gr_after_sustained = lim_long.get_last_gain_reduction_db()
 
-        lim_fixed = SafetyLimiter(sample_rate=self.RATE, ceiling_db=-1.0, release_ms=35.0, auto_release=False)
+        lim_fixed = SafetyLimiter(
+            sample_rate=self.RATE, ceiling_db=-1.0, release_ms=35.0, auto_release=False
+        )
         self._run_blocks(lim_fixed, sustained_burst, block=128)
         gr_fixed_rel = lim_fixed.get_last_gain_reduction_db()
 

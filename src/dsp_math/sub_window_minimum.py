@@ -6,7 +6,9 @@ from src.dsp_math.constants import DspConstants
 
 
 class SubWindowMinimum:
-    """Tracks the minimum of a stream over a window of L sub-windows using a running and a temporary buffer."""
+    """Tracks the minimum of a stream over a window of L sub-windows using a running and a temporary
+    buffer.
+    """
 
     def __init__(self, bins: int) -> None:
         self._bins: int = bins
@@ -36,7 +38,8 @@ class SubWindowMinimum:
         return True
 
     def update(self, values: np.ndarray, sub_window_hops: int) -> bool:
-        """Advance one hop; at a sub-window boundary the temporary buffer becomes the new minimum."""
+        """Advance one hop; at a sub-window boundary the temporary buffer becomes the new minimum.
+        """
         self._count += 1
         if self._count >= sub_window_hops:
             np.minimum(self._stmp, values, out=self._smin)

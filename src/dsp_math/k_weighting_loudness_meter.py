@@ -150,9 +150,7 @@ class KWeightingLoudnessMeter:
             self._momentary_lufs = self.MIN_LUFS_DB
         else:
             raw_lufs = (
-                DspUnitConverter.power_ratio_to_db(
-                    mean_sq, min_ratio=DspPrimitiveConstants.EPSILON
-                )
+                DspUnitConverter.power_ratio_to_db(mean_sq, min_ratio=DspPrimitiveConstants.EPSILON)
                 + self.LUFS_OFFSET_DB
             )
             self._momentary_lufs = max(self.MIN_LUFS_DB, min(self.MAX_LUFS_DB, raw_lufs))

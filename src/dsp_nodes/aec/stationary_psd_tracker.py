@@ -12,7 +12,8 @@ from src.dsp_nodes.aec.constants import AecConstants
 
 
 class StationaryPsdTracker:
-    """Cohen & Berdugo (2002) MCRA stationary noise PSD tracker extracting transient reverb excess."""
+    """Cohen & Berdugo (2002) MCRA stationary noise PSD tracker extracting transient reverb excess.
+    """
 
     def __init__(self, bins: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1) -> None:
         self._bins: int = max(3, bins)
@@ -49,7 +50,8 @@ class StationaryPsdTracker:
         psd_smooth: np.ndarray,
         transient_out: np.ndarray,
     ) -> float:
-        """Update MCRA stationary noise floor and write Habets transient excess into transient_out."""
+        """Update MCRA stationary noise floor and write Habets transient excess into transient_out.
+        """
         b = self._bins
         psd_v = psd_smooth[:b]
         if not self._primed:
@@ -69,6 +71,10 @@ class StationaryPsdTracker:
             )
             self._noise_psd = OnePoleSmoother.blend(self._noise_psd, psd_v, alpha_d)
 
-        np.subtract(psd_v, np.float32(AecConstants.MCRA_EXCESS_GAMMA) * self._noise_psd, out=transient_out[:b])
+        np.subtract(
+            psd_v,
+            np.float32(AecConstants.MCRA_EXCESS_GAMMA) * self._noise_psd,
+            out=transient_out[:b],
+        )
         np.maximum(transient_out[:b], DspConstants.ZERO, out=transient_out[:b])
         return float(np.sum(transient_out[:b]))

@@ -1,11 +1,17 @@
-"""Direct unit tests for the CLI collaborators and error branches (OfflineBlockRenderer, report, loader, runner)."""
+"""Direct unit tests for the CLI collaborators and error branches (OfflineBlockRenderer, report,
+loader, runner).
+"""
 
 import json
 from pathlib import Path
 
 import numpy as np
 
-from src.dsp_cli.arguments import ArgparseExit, CliArgumentParser, NonExitingArgumentParser
+from src.dsp_cli.arguments import (
+    ArgparseExitError,
+    CliArgumentParser,
+    NonExitingArgumentParser,
+)
 from src.dsp_cli.constants import BitDepth, CliConstants, CliExitCode
 from src.dsp_cli.models import AudioClip, LevelSummary, NodeSettings, RenderResult
 from src.dsp_cli.offline_block_renderer import OfflineBlockRenderer
@@ -33,9 +39,19 @@ class CliUnitConstants:
 class NanNode(AudioNode):
     """Test node that emits NaN to exercise the renderer's non-finite guard."""
 
-    def __init__(self, node_id: str = "nan", name: str = "nan", sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-                 implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED) -> None:
-        super().__init__(node_id=node_id, name=name, sample_rate=sample_rate, implementation_status=implementation_status)
+    def __init__(
+        self,
+        node_id: str = "nan",
+        name: str = "nan",
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
+    ) -> None:
+        super().__init__(
+            node_id=node_id,
+            name=name,
+            sample_rate=sample_rate,
+            implementation_status=implementation_status,
+        )
 
     def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         return np.full_like(audio_buffer, np.nan)
@@ -48,15 +64,21 @@ class UnitFactory:
         self._node_class: type = node_class
 
     def __call__(self) -> AudioNode:
-        return self._node_class(node_id="probe", name="probe", sample_rate=SampleAudioConstants.RATE)
+        return self._node_class(
+            node_id="probe", name="probe", sample_rate=SampleAudioConstants.RATE
+        )
 
 
 class TestOfflineBlockRenderer:
     """Renderer behaviour independent of the command line."""
 
     def test_length_preserved_for_non_block_multiple(self) -> None:
-        clip = AudioClip(SampleAudioConstants.RATE, [SampleAudio.seconds(0.5)[: CliUnitConstants.ODD_FRAMES]])
-        res = OfflineBlockRenderer.render(UnitFactory(PassthroughAudioNode), clip, None, CliUnitConstants.BLOCK)
+        clip = AudioClip(
+            SampleAudioConstants.RATE, [SampleAudio.seconds(0.5)[: CliUnitConstants.ODD_FRAMES]]
+        )
+        res = OfflineBlockRenderer.render(
+            UnitFactory(PassthroughAudioNode), clip, None, CliUnitConstants.BLOCK
+        )
         assert res.is_ok()
         res_data = res.get_data()
         assert res_data is not None
@@ -67,7 +89,12 @@ class TestOfflineBlockRenderer:
     def test_channels_are_independent_node_instances(self) -> None:
         left = SampleAudio.seconds(CliUnitConstants.SECONDS)
         right = np.zeros_like(left)
-        res = OfflineBlockRenderer.render(UnitFactory(PassthroughAudioNode), AudioClip(SampleAudioConstants.RATE, [left, right]), None, CliUnitConstants.BLOCK)
+        res = OfflineBlockRenderer.render(
+            UnitFactory(PassthroughAudioNode),
+            AudioClip(SampleAudioConstants.RATE, [left, right]),
+            None,
+            CliUnitConstants.BLOCK,
+        )
         result = res.get_data()
         assert result is not None
         assert len(result.telemetry) == 2
@@ -76,9 +103,13 @@ class TestOfflineBlockRenderer:
     def test_reference_rate_mismatch_and_unsupported_rate_are_errors(self) -> None:
         clip = AudioClip(SampleAudioConstants.RATE, [SampleAudio.seconds(0.1)])
         bad_ref = AudioClip(CliUnitConstants.BAD_RATE_REF, [SampleAudio.seconds(0.1)])
-        assert OfflineBlockRenderer.render(UnitFactory(PassthroughAudioNode), clip, bad_ref, CliUnitConstants.BLOCK).is_err()
+        assert OfflineBlockRenderer.render(
+            UnitFactory(PassthroughAudioNode), clip, bad_ref, CliUnitConstants.BLOCK
+        ).is_err()
         low = AudioClip(CliUnitConstants.LOW_RATE, [SampleAudio.seconds(0.1)])
-        assert OfflineBlockRenderer.render(UnitFactory(PassthroughAudioNode), low, None, CliUnitConstants.BLOCK).is_err()
+        assert OfflineBlockRenderer.render(
+            UnitFactory(PassthroughAudioNode), low, None, CliUnitConstants.BLOCK
+        ).is_err()
 
     def test_non_finite_output_is_an_error(self) -> None:
         clip = AudioClip(SampleAudioConstants.RATE, [SampleAudio.seconds(0.1)])
@@ -88,14 +119,22 @@ class TestOfflineBlockRenderer:
     def test_warnings_for_missing_unused_reference_and_bypass(self) -> None:
         clip = AudioClip(SampleAudioConstants.RATE, [SampleAudio.seconds(0.1)])
         ref = AudioClip(SampleAudioConstants.RATE, [SampleAudio.seconds(0.1)])
-        missing = OfflineBlockRenderer.render(UnitFactory(EchoCancellationNode), clip, None, CliUnitConstants.BLOCK).get_data()
+        missing = OfflineBlockRenderer.render(
+            UnitFactory(EchoCancellationNode), clip, None, CliUnitConstants.BLOCK
+        ).get_data()
         assert missing is not None
         assert CliConstants.MSG_REF_MISSING_WARNING in missing.warnings
-        unused = OfflineBlockRenderer.render(UnitFactory(PassthroughAudioNode), clip, ref, CliUnitConstants.BLOCK).get_data()
+        unused = OfflineBlockRenderer.render(
+            UnitFactory(PassthroughAudioNode), clip, ref, CliUnitConstants.BLOCK
+        ).get_data()
         assert unused is not None
         assert CliConstants.MSG_REF_UNUSED_WARNING in unused.warnings
-        factory = ConfiguredNodeFactory(PassthroughAudioNode, SampleAudioConstants.RATE, NodeSettings(False, None, {}))
-        bypassed = OfflineBlockRenderer.render(_NamedFactory(factory), clip, None, CliUnitConstants.BLOCK).get_data()
+        factory = ConfiguredNodeFactory(
+            PassthroughAudioNode, SampleAudioConstants.RATE, NodeSettings(False, None, {})
+        )
+        bypassed = OfflineBlockRenderer.render(
+            _NamedFactory(factory), clip, None, CliUnitConstants.BLOCK
+        ).get_data()
         assert bypassed is not None
         assert CliConstants.MSG_BYPASSED_WARNING in bypassed.warnings
 
@@ -107,7 +146,9 @@ class _NamedFactory:
         self._inner: ConfiguredNodeFactory = inner
 
     def __call__(self) -> AudioNode:
-        node = PassthroughAudioNode(node_id="probe", name="probe", sample_rate=SampleAudioConstants.RATE)
+        node = PassthroughAudioNode(
+            node_id="probe", name="probe", sample_rate=SampleAudioConstants.RATE
+        )
         NodeSettingsLoader.apply(node, self._inner._settings)
         return node
 
@@ -134,7 +175,11 @@ class TestReportWriter:
     def test_measure_and_summary(self, tmp_path: Path) -> None:
         clip, result = self._result()
         level = CliReportWriter.measure(clip)
-        assert isinstance(level, LevelSummary) and level.peak_dbfs <= 0.0 and level.rms_dbfs <= level.peak_dbfs
+        assert (
+            isinstance(level, LevelSummary)
+            and level.peak_dbfs <= 0.0
+            and level.rms_dbfs <= level.peak_dbfs
+        )
         line = CliReportWriter.summarize("gate", clip, result, tmp_path / "out.wav")
         assert line.startswith("gate:") and "out.wav" in line and "48000 Hz" in line
 
@@ -144,7 +189,11 @@ class TestReportWriter:
         path = tmp_path / "report.json"
         assert CliReportWriter.write_json(path, "gate", clip, result, settings).is_ok()
         data = json.loads(path.read_text())
-        assert data["node"] == "gate" and data["warnings"] == ["a warning"] and data["settings"]["mode"] == "adv"
+        assert (
+            data["node"] == "gate"
+            and data["warnings"] == ["a warning"]
+            and data["settings"]["mode"] == "adv"
+        )
         assert {"input", "output", "telemetry", "frames", "channels"} <= set(data)
         assert CliReportWriter.write_json(tmp_path, "gate", clip, result, settings).is_err()
 
@@ -157,10 +206,10 @@ class TestArgumentParserInternals:
         parser.add_argument("--x", required=True)
         try:
             parser.parse_args([])
-        except ArgparseExit as exc:
+        except ArgparseExitError as exc:
             assert exc.status == CliExitCode.USAGE.value
         else:
-            raise AssertionError("expected ArgparseExit")
+            raise AssertionError("expected ArgparseExitError")
         assert CliArgumentParser.parse("gate", ["--help"]).get_data() is None
         assert CliArgumentParser.parse("gate", []).is_err()
 
@@ -168,8 +217,13 @@ class TestArgumentParserInternals:
         wav = SampleAudio.write_wav(tmp_path / "in.wav", SampleAudio.seconds(0.1))
         missing_dir = tmp_path / "nope" / "out.wav"
         assert CliArgumentParser.parse("gate", ["-i", str(wav), "-o", str(missing_dir)]).is_err()
-        assert CliArgumentParser.parse("gate", ["-i", str(wav), "-o", str(tmp_path / "o.wav"), "-r", str(tmp_path / "ghost.wav")]).is_err()
-        ok = CliArgumentParser.parse("gate", ["-i", str(wav), "-o", str(tmp_path / "o.wav"), "--bit-depth", "24"])
+        assert CliArgumentParser.parse(
+            "gate",
+            ["-i", str(wav), "-o", str(tmp_path / "o.wav"), "-r", str(tmp_path / "ghost.wav")],
+        ).is_err()
+        ok = CliArgumentParser.parse(
+            "gate", ["-i", str(wav), "-o", str(tmp_path / "o.wav"), "--bit-depth", "24"]
+        )
         ok_data = ok.get_data()
         assert ok_data is not None
         assert ok_data.bit_depth == BitDepth.PCM24
@@ -231,10 +285,20 @@ class TestRunnerErrorExitCodes:
     def test_codes(self, tmp_path: Path) -> None:
         bad_json = tmp_path / "s.json"
         bad_json.write_text("{")
-        assert NodeCliRunner.run(NoiseGateNode, self._args(tmp_path, ["-p", str(bad_json)]), GateParamKeys) == CliExitCode.SETTINGS.value
+        assert (
+            NodeCliRunner.run(
+                NoiseGateNode, self._args(tmp_path, ["-p", str(bad_json)]), GateParamKeys
+            )
+            == CliExitCode.SETTINGS.value
+        )
         bad_value = tmp_path / "v.json"
         bad_value.write_text(json.dumps({GateParamKeys.THRESH: 999.0}))
-        assert NodeCliRunner.run(NoiseGateNode, self._args(tmp_path, ["-p", str(bad_value)]), GateParamKeys) == CliExitCode.SETTINGS.value
+        assert (
+            NodeCliRunner.run(
+                NoiseGateNode, self._args(tmp_path, ["-p", str(bad_value)]), GateParamKeys
+            )
+            == CliExitCode.SETTINGS.value
+        )
         garbage = tmp_path / "garbage.wav"
         garbage.write_bytes(b"xx")
         args = ["-i", str(garbage), "-o", str(tmp_path / "o2.wav")]
@@ -242,9 +306,30 @@ class TestRunnerErrorExitCodes:
         ref = SampleAudio.write_wav(tmp_path / "ref.wav", SampleAudio.seconds(0.2))
         bad_ref = tmp_path / "badref.wav"
         bad_ref.write_bytes(b"xx")
-        assert NodeCliRunner.run(EchoCancellationNode, self._args(tmp_path, ["-r", str(bad_ref), "--overwrite"]), AecParamKeys) == CliExitCode.AUDIO_IO.value
+        assert (
+            NodeCliRunner.run(
+                EchoCancellationNode,
+                self._args(tmp_path, ["-r", str(bad_ref), "--overwrite"]),
+                AecParamKeys,
+            )
+            == CliExitCode.AUDIO_IO.value
+        )
         report_dir = tmp_path / "rdir"
         report_dir.mkdir()
-        assert NodeCliRunner.run(NoiseGateNode, self._args(tmp_path, ["--report", str(report_dir), "--overwrite"]), GateParamKeys) == CliExitCode.AUDIO_IO.value
-        assert NodeCliRunner.run(EchoCancellationNode, self._args(tmp_path, ["-r", str(ref), "--overwrite"]), AecParamKeys) == CliExitCode.OK.value
+        assert (
+            NodeCliRunner.run(
+                NoiseGateNode,
+                self._args(tmp_path, ["--report", str(report_dir), "--overwrite"]),
+                GateParamKeys,
+            )
+            == CliExitCode.AUDIO_IO.value
+        )
+        assert (
+            NodeCliRunner.run(
+                EchoCancellationNode,
+                self._args(tmp_path, ["-r", str(ref), "--overwrite"]),
+                AecParamKeys,
+            )
+            == CliExitCode.OK.value
+        )
         assert NodeCliRunner.run(NoiseGateNode, ["--help"], GateParamKeys) == CliExitCode.OK.value

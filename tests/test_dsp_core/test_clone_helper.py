@@ -46,4 +46,7 @@ class TestCloneByConstruction:
         assert clone.get_telemetry().to_dict()["custom_metrics"]["dc_offset_est"] != 0.0
         assert node.get_telemetry().to_dict()["custom_metrics"].get("dc_offset_est", 0.0) == 0.0
         clone.set_parameter(CloneTestConstants.PARAM_TRIM, 0.0)
-        assert node.get_all_parameters()[CloneTestConstants.PARAM_TRIM] == CloneTestConstants.TRIM_VALUE
+        assert (
+            node.get_all_parameters()[CloneTestConstants.PARAM_TRIM]
+            == CloneTestConstants.TRIM_VALUE
+        )

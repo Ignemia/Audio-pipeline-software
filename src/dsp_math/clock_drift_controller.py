@@ -1,4 +1,6 @@
-"""Adriaensen (2012) sawtooth-free fill estimator and critically-damped Type-II PI clock-drift controller."""
+"""Adriaensen (2012) sawtooth-free fill estimator and critically-damped Type-II PI clock-drift
+controller.
+"""
 
 import math
 
@@ -9,7 +11,9 @@ from src.dsp_math.packet_timing_dll import PacketTimingDll
 
 
 class ClockDriftController:
-    """Computes continuous resampling ratio correction keeping speaker loopback lock-free & zero-slip."""
+    """Computes continuous resampling ratio correction keeping speaker loopback lock-free & zero-
+    slip.
+    """
 
     def __init__(
         self,
@@ -110,15 +114,15 @@ class ClockDriftController:
         now_s: float,
         dll: PacketTimingDll,
     ) -> float:
-        """Update critically-damped PI loop and return multiplicative ratio correction (1.0 + delta_r)."""
+        """Update critically-damped PI loop and return multiplicative ratio correction (1.0 +
+        delta_r).
+        """
         now_val = float(now_s)
         rate_scale = float(self._dst_rate) / float(self._src_rate)
         frac_pkt = dll.estimate_progress(now_val)
         pkt_frames = dll.get_packet_frames() if dll.get_packet_frames() > 0 else self._packet_frames
         est_fill_dst = (
-            float(avail_src)
-            + frac_pkt * float(pkt_frames)
-            + float(resampler_queued_src)
+            float(avail_src) + frac_pkt * float(pkt_frames) + float(resampler_queued_src)
         ) * rate_scale
         self._last_fill_dst = est_fill_dst
 

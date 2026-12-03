@@ -1,4 +1,6 @@
-"""Pure-Python ctypes Windows Core Audio (WASAPI) loopback capture and drift-regulated reference service."""
+"""Pure-Python ctypes Windows Core Audio (WASAPI) loopback capture and drift-regulated reference
+service.
+"""
 
 import contextlib
 import ctypes
@@ -256,7 +258,9 @@ class WasapiComVtableCaller:
         if com_ptr is None or not getattr(com_ptr, "value", None):
             return False
         try:
-            fn = cls.get_vtable_fn(com_ptr, WasapiLoopbackConstants.SLOT_RELEASE, ctypes.c_ulong, [])
+            fn = cls.get_vtable_fn(
+                com_ptr, WasapiLoopbackConstants.SLOT_RELEASE, ctypes.c_ulong, []
+            )
             fn(com_ptr)
             return True
         except Exception:
@@ -266,7 +270,9 @@ class WasapiComVtableCaller:
     def create_device_enumerator(cls) -> ServiceResult[ctypes.c_void_p]:
         """CoCreateInstance(CLSID_MMDeviceEnumerator, IID_IMMDeviceEnumerator)."""
         if sys.platform != ComGuardConstants.PLATFORM_WIN32:
-            return ServiceResult.err(WasapiLoopbackConstants.MSG_WINDOWS_ONLY, code=StatusCode.ERROR)
+            return ServiceResult.err(
+                WasapiLoopbackConstants.MSG_WINDOWS_ONLY, code=StatusCode.ERROR
+            )
         clsid = WasapiGuidStruct.from_uuid_str(WasapiLoopbackConstants.CLSID_MM_DEVICE_ENUMERATOR)
         iid = WasapiGuidStruct.from_uuid_str(WasapiLoopbackConstants.IID_IMM_DEVICE_ENUMERATOR)
         out_ptr = ctypes.c_void_p()
@@ -443,10 +449,13 @@ class ILoopbackStream(ABC):
 
     def wait_for_packet(self, timeout_ms: int) -> bool:
         """Wait up to timeout_ms for next event-driven packet (False for polling streams)."""
+        _ = timeout_ms
         return False
 
     def get_device_period_frames(self) -> int:
-        """Return native engine period in source frames (>0 for periodic hardware, 0 for legacy mocks)."""
+        """Return native engine period in source frames (>0 for periodic hardware, 0 for legacy
+        mocks).
+        """
         return 0
 
     def is_event_driven(self) -> bool:
@@ -508,7 +517,9 @@ class WasapiLoopbackEnumerator:
         pv = WasapiPropVariantStruct()
         try:
             key = WasapiPropertyKeyStruct(
-                fmtid=WasapiGuidStruct.from_uuid_str(WasapiLoopbackConstants.PKEY_FRIENDLY_NAME_GUID),
+                fmtid=WasapiGuidStruct.from_uuid_str(
+                    WasapiLoopbackConstants.PKEY_FRIENDLY_NAME_GUID
+                ),
                 pid=WasapiLoopbackConstants.PKEY_FRIENDLY_NAME_PID,
             )
             hr_val = WasapiComVtableCaller.call_hr(
@@ -533,8 +544,18 @@ class WasapiLoopbackEnumerator:
         hr = WasapiComVtableCaller.call_hr(
             dev_ptr,
             WasapiLoopbackConstants.SLOT_DEV_ACTIVATE,
-            [ctypes.POINTER(WasapiGuidStruct), ctypes.c_uint32, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)],
-            [ctypes.byref(iid_ac), WasapiLoopbackConstants.CLSCTX_ALL, None, ctypes.byref(client_ptr)],
+            [
+                ctypes.POINTER(WasapiGuidStruct),
+                ctypes.c_uint32,
+                ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_void_p),
+            ],
+            [
+                ctypes.byref(iid_ac),
+                WasapiLoopbackConstants.CLSCTX_ALL,
+                None,
+                ctypes.byref(client_ptr),
+            ],
         )
         if hr < 0 or not client_ptr.value:
             return (DspBaseConstants.DEFAULT_SAMPLE_RATE, WasapiLoopbackConstants.FALLBACK_CHANNELS)
@@ -547,7 +568,10 @@ class WasapiLoopbackEnumerator:
                 [ctypes.byref(fmt_ptr)],
             )
             if hr_fmt < 0 or not fmt_ptr.value:
-                return (DspBaseConstants.DEFAULT_SAMPLE_RATE, WasapiLoopbackConstants.FALLBACK_CHANNELS)
+                return (
+                    DspBaseConstants.DEFAULT_SAMPLE_RATE,
+                    WasapiLoopbackConstants.FALLBACK_CHANNELS,
+                )
             wfx = ctypes.cast(fmt_ptr, ctypes.POINTER(WaveFormatExStruct)).contents
             return (int(wfx.nSamplesPerSec), int(wfx.nChannels))
         finally:
@@ -642,7 +666,9 @@ class WasapiLoopbackEnumerator:
 
 
 class WasapiSilentRenderKeeper:
-    """Companion shared-mode render stream submitting AUDCLNT_BUFFERFLAGS_SILENT so loopback never stalls."""
+    """Companion shared-mode render stream submitting AUDCLNT_BUFFERFLAGS_SILENT so loopback never
+    stalls.
+    """
 
     def __init__(self, endpoint_id: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID) -> None:
         self._endpoint_id: str = endpoint_id or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
@@ -666,7 +692,9 @@ class WasapiSilentRenderKeeper:
             enum_res = WasapiComVtableCaller.create_device_enumerator()
             enum_ptr = enum_res.get_data()
             if enum_res.is_err() or enum_ptr is None:
-                return ServiceResult.err(WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False)
+                return ServiceResult.err(
+                    WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                )
 
             dev_ptr = ctypes.c_void_p()
             fmt_ptr = ctypes.c_void_p()
@@ -692,7 +720,9 @@ class WasapiSilentRenderKeeper:
                         [self._endpoint_id, ctypes.byref(dev_ptr)],
                     )
                 if hr_dev < 0 or not dev_ptr.value:
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                    )
 
                 iid_ac = WasapiGuidStruct.from_uuid_str(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
                 hr_act = WasapiComVtableCaller.call_hr(
@@ -712,7 +742,9 @@ class WasapiSilentRenderKeeper:
                     ],
                 )
                 if hr_act < 0 or not client_ptr.value:
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                    )
 
                 hr_fmt = WasapiComVtableCaller.call_hr(
                     client_ptr,
@@ -722,7 +754,9 @@ class WasapiSilentRenderKeeper:
                 )
                 if hr_fmt < 0 or not fmt_ptr.value:
                     WasapiComVtableCaller.release_com(client_ptr)
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                    )
 
                 hr_init = WasapiComVtableCaller.call_hr(
                     client_ptr,
@@ -746,7 +780,9 @@ class WasapiSilentRenderKeeper:
                 )
                 if hr_init < 0:
                     WasapiComVtableCaller.release_com(client_ptr)
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                    )
 
                 buf_frames = ctypes.c_uint32(0)
                 hr_bs = WasapiComVtableCaller.call_hr(
@@ -755,7 +791,9 @@ class WasapiSilentRenderKeeper:
                     [ctypes.POINTER(ctypes.c_uint32)],
                     [ctypes.byref(buf_frames)],
                 )
-                iid_rc = WasapiGuidStruct.from_uuid_str(WasapiLoopbackConstants.IID_IAUDIO_RENDER_CLIENT)
+                iid_rc = WasapiGuidStruct.from_uuid_str(
+                    WasapiLoopbackConstants.IID_IAUDIO_RENDER_CLIENT
+                )
                 hr_rc = WasapiComVtableCaller.call_hr(
                     client_ptr,
                     WasapiLoopbackConstants.SLOT_AC_GET_SERVICE,
@@ -765,7 +803,9 @@ class WasapiSilentRenderKeeper:
                 if hr_bs < 0 or hr_rc < 0 or not render_ptr.value or buf_frames.value == 0:
                     WasapiComVtableCaller.release_com(render_ptr)
                     WasapiComVtableCaller.release_com(client_ptr)
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_GET_RENDER_SVC_FAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_GET_RENDER_SVC_FAIL, data=False
+                    )
 
                 self._audio_client = client_ptr
                 self._render_client = render_ptr
@@ -780,11 +820,15 @@ class WasapiSilentRenderKeeper:
                 )
                 if hr_start < 0:
                     self.stop()
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                    )
                 return ServiceResult.ok(True, WasapiLoopbackConstants.MSG_SILENT_KEEPER_STARTED)
             except Exception:
                 self.stop()
-                return ServiceResult.err(WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False)
+                return ServiceResult.err(
+                    WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                )
             finally:
                 if fmt_ptr.value:
                     ctypes.windll.ole32.CoTaskMemFree(fmt_ptr)
@@ -922,7 +966,9 @@ class WasapiLoopbackStream(ILoopbackStream):
                 WasapiLoopbackConstants.MAX_DOWNMIX_CLIP,
             ).astype(np.float32, copy=False)
         ch_rms = LevelMeter.rms_per_channel(shaped)
-        active_cnt = max(2, int(np.count_nonzero(ch_rms > WasapiLoopbackConstants.CHANNEL_ACTIVE_RMS)))
+        active_cnt = max(
+            2, int(np.count_nonzero(ch_rms > WasapiLoopbackConstants.CHANNEL_ACTIVE_RMS))
+        )
         return np.clip(
             np.sum(shaped, axis=1, dtype=np.float32) / np.float32(active_cnt),
             WasapiLoopbackConstants.MIN_DOWNMIX_CLIP,
@@ -931,7 +977,9 @@ class WasapiLoopbackStream(ILoopbackStream):
 
     @classmethod
     def _parse_wave_format(cls, fmt_ptr: ctypes.c_void_p) -> tuple[int, int, int, int, bool]:
-        """Extract (sample_rate, channels, bits_per_sample, block_align, is_float) from WAVEFORMATEX."""
+        """Extract (sample_rate, channels, bits_per_sample, block_align, is_float) from
+        WAVEFORMATEX.
+        """
         wfx = ctypes.cast(fmt_ptr, ctypes.POINTER(WaveFormatExStruct)).contents
         tag = int(wfx.wFormatTag)
         sr = int(wfx.nSamplesPerSec)
@@ -956,7 +1004,10 @@ class WasapiLoopbackStream(ILoopbackStream):
             [ctypes.byref(def_hns), ctypes.byref(min_hns)],
         )
         period_ms = (
-            float(def_hns.value) * WasapiLoopbackConstants.HNS_TO_NS * WasapiLoopbackConstants.NS_TO_SEC * DspConstants.MS_PER_SEC
+            float(def_hns.value)
+            * WasapiLoopbackConstants.HNS_TO_NS
+            * WasapiLoopbackConstants.NS_TO_SEC
+            * DspConstants.MS_PER_SEC
             if hr_p >= 0 and def_hns.value > 0
             else WasapiLoopbackConstants.DEFAULT_PERIOD_MS
         )
@@ -998,7 +1049,8 @@ class WasapiLoopbackStream(ILoopbackStream):
         return True
 
     def open(self) -> ServiceResult[bool]:
-        """Initialize shared-mode WASAPI loopback with event-driven fallback and QPC period probe."""
+        """Initialize shared-mode WASAPI loopback with event-driven fallback and QPC period probe.
+        """
         if sys.platform != ComGuardConstants.PLATFORM_WIN32:
             return ServiceResult.err(WasapiLoopbackConstants.MSG_LOOPBACK_NON_WIN, data=False)
 
@@ -1030,11 +1082,15 @@ class WasapiLoopbackStream(ILoopbackStream):
                         [self._endpoint_id, ctypes.byref(dev_ptr)],
                     )
                 if hr_dev < 0 or not dev_ptr.value:
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_OPEN_ENDPOINT_FAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_OPEN_ENDPOINT_FAIL, data=False
+                    )
 
                 client_ptr = self._activate_audio_client(dev_ptr)
                 if client_ptr is None:
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL, data=False
+                    )
 
                 hr_fmt = WasapiComVtableCaller.call_hr(
                     client_ptr,
@@ -1044,7 +1100,9 @@ class WasapiLoopbackStream(ILoopbackStream):
                 )
                 if hr_fmt < 0 or not fmt_ptr.value:
                     WasapiComVtableCaller.release_com(client_ptr)
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_READ_MIX_FMT_FAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_READ_MIX_FMT_FAIL, data=False
+                    )
 
                 (
                     self._sample_rate,
@@ -1100,7 +1158,9 @@ class WasapiLoopbackStream(ILoopbackStream):
                     WasapiComVtableCaller.release_com(client_ptr)
                     client_ptr = self._activate_audio_client(dev_ptr)
                     if client_ptr is None:
-                        return ServiceResult.err(WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL, data=False)
+                        return ServiceResult.err(
+                            WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL, data=False
+                        )
                     hr_init = WasapiComVtableCaller.call_hr(
                         client_ptr,
                         WasapiLoopbackConstants.SLOT_AC_INITIALIZE,
@@ -1117,7 +1177,8 @@ class WasapiLoopbackStream(ILoopbackStream):
                     if hr_init < 0:
                         WasapiComVtableCaller.release_com(client_ptr)
                         return ServiceResult.err(
-                            f"IAudioClient::Initialize loopback failed: 0x{hr_init & 0xFFFFFFFF:08X}",
+                            "IAudioClient::Initialize loopback failed: "
+                            f"0x{hr_init & 0xFFFFFFFF:08X}",
                             data=False,
                         )
 
@@ -1134,7 +1195,9 @@ class WasapiLoopbackStream(ILoopbackStream):
                 )
                 if hr_svc < 0 or not cap_ptr.value:
                     self.close()
-                    return ServiceResult.err(WasapiLoopbackConstants.MSG_GET_CAPTURE_SVC_FAIL, data=False)
+                    return ServiceResult.err(
+                        WasapiLoopbackConstants.MSG_GET_CAPTURE_SVC_FAIL, data=False
+                    )
                 self._capture_client = cap_ptr
                 return ServiceResult.ok(True, WasapiLoopbackConstants.MSG_LOOPBACK_OPENED)
             finally:
@@ -1206,10 +1269,13 @@ class WasapiLoopbackStream(ILoopbackStream):
         return self._event_driven
 
     def is_silent_keeper_active(self) -> bool:
-        """Return True while companion silent render keeper is actively feeding zero-cost buffers."""
+        """Return True while companion silent render keeper is actively feeding zero-cost buffers.
+        """
         return self._silent_keeper is not None and self._silent_keeper.is_active()
 
-    def wait_for_packet(self, timeout_ms: int = WasapiLoopbackConstants.EVENT_WAIT_TIMEOUT_MS) -> bool:
+    def wait_for_packet(
+        self, timeout_ms: int = WasapiLoopbackConstants.EVENT_WAIT_TIMEOUT_MS
+    ) -> bool:
         """Wait for next event-driven packet signal and keep silent render clock topped up."""
         if self._silent_keeper is not None:
             self._silent_keeper.pump_silence()
@@ -1230,7 +1296,8 @@ class WasapiLoopbackStream(ILoopbackStream):
         return wait_res == WasapiLoopbackConstants.WAIT_OBJECT_0
 
     def read_packet(self, max_frames: int) -> LoopbackPacket:
-        """Pull queued WASAPI loopback packets up to max_frames with QPC & discontinuity metadata."""
+        """Pull queued WASAPI loopback packets up to max_frames with QPC & discontinuity metadata.
+        """
         if self._silent_keeper is not None:
             self._silent_keeper.pump_silence()
         if self._capture_client is None or not self._started:
@@ -1297,7 +1364,10 @@ class WasapiLoopbackStream(ILoopbackStream):
                             first_dev_pos = dev_pos.value
                             first_qpc_ns = qpc_pos.value * WasapiLoopbackConstants.HNS_TO_NS
                             have_timing = True
-                        if pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY:
+                        if (
+                            pkt_flags
+                            & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY
+                        ):
                             any_discontinuity = True
                         if pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_SILENT:
                             chunks.append(np.zeros(n_frames, dtype=np.float32))
@@ -1376,7 +1446,9 @@ class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
 
 
 class LoopbackReferenceService:
-    """Manages event-driven WASAPI loopback capture and lock-free consumer-pull ASRC synchronization."""
+    """Manages event-driven WASAPI loopback capture and lock-free consumer-pull ASRC
+    synchronization.
+    """
 
     def __init__(
         self,
@@ -1455,7 +1527,8 @@ class LoopbackReferenceService:
         return self._has_signal
 
     def _reset_sync_state(self, src_rate: int, period_frames: int) -> bool:
-        """Configure DLL, PI drift controller, and Smith-Gossett ASRC for (src_rate, period_frames)."""
+        """Configure DLL, PI drift controller, and Smith-Gossett ASRC for (src_rate, period_frames).
+        """
         self._src_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, src_rate)
         self._periodic_mode = period_frames > 0
         self._packet_frames = period_frames if period_frames > 0 else self._block_size
@@ -1502,9 +1575,7 @@ class LoopbackReferenceService:
                 else self._target_sample_rate
             )
             period_frames = (
-                self._stream.get_device_period_frames()
-                if self._stream is not None
-                else 0
+                self._stream.get_device_period_frames() if self._stream is not None else 0
             )
             self._reset_sync_state(src_rate=src_rate, period_frames=period_frames)
             return True
@@ -1525,7 +1596,11 @@ class LoopbackReferenceService:
         enabled: bool = True,
     ) -> ServiceResult[bool]:
         """Start, retarget, or stop WASAPI loopback capture safely without disturbing mic audio."""
-        clean_id = endpoint_id.strip() if endpoint_id and endpoint_id.strip() else WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+        clean_id = (
+            endpoint_id.strip()
+            if endpoint_id and endpoint_id.strip()
+            else WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+        )
         with self._lock:
             if not enabled:
                 self.stop()
@@ -1586,7 +1661,9 @@ class LoopbackReferenceService:
         return pkt.effective_timestamp_s()
 
     def _capture_loop(self) -> int:
-        """Capture raw source-rate loopback packets and publish atomic timing snapshots to SPSC ring."""
+        """Capture raw source-rate loopback packets and publish atomic timing snapshots to SPSC
+        ring.
+        """
         packets_processed = 0
         while not self._stop_event.is_set():
             stream = self._stream
@@ -1602,7 +1679,7 @@ class LoopbackReferenceService:
                 self._ring.write(pkt.samples)
                 ts_s = self._resolve_producer_timestamp(pkt)
                 self._pkt_seq += 1
-                is_disc = (pkt.is_discontinuity and self._pkt_seq > 1)
+                is_disc = pkt.is_discontinuity and self._pkt_seq > 1
                 self._latest_pkt_snap = (self._pkt_seq, n_frames, ts_s, is_disc)
                 if pkt.is_silent:
                     self._has_signal = False
@@ -1630,7 +1707,8 @@ class LoopbackReferenceService:
         return 0
 
     def _read_periodic_asrc(self, dst: np.ndarray, count: int, now_s: float) -> bool:
-        """Pull clock-drift-compensated loopback block via Adriaensen DLL/PI + Smith-Gossett ASRC."""
+        """Pull clock-drift-compensated loopback block via Adriaensen DLL/PI + Smith-Gossett ASRC.
+        """
         avail = self._ring.available_read()
         if not self._drift_ctrl.is_primed():
             if count > self._drift_unit_frames:
@@ -1714,7 +1792,8 @@ class LoopbackReferenceService:
         return active
 
     def _read_unperiodic_compat(self, dst: np.ndarray, count: int) -> bool:
-        """Legacy immediate-read mode for unperiodic mock streams while supporting cross-rate ASRC."""
+        """Legacy immediate-read mode for unperiodic mock streams while supporting cross-rate ASRC.
+        """
         if self._var_resampler.is_unity_passthrough_ready(DspConstants.UNITY):
             avail = self._ring.available_read()
             if avail < count:
@@ -1805,12 +1884,15 @@ class LoopbackReferenceService:
             hard_skip_count=self._hard_skip_count,
             discontinuity_count=self._discontinuity_count,
             event_driven=(stream.is_event_driven() if stream is not None else False),
-            silent_keeper_active=(stream.is_silent_keeper_active() if stream is not None else False),
+            silent_keeper_active=(
+                stream.is_silent_keeper_active() if stream is not None else False
+            ),
             primed=self._drift_ctrl.is_primed(),
         )
 
     def get_status_dict(self) -> dict[str, object]:
-        """Serialize current loopback capture state and clock-sync diagnostics for GET /api/state."""
+        """Serialize current loopback capture state and clock-sync diagnostics for GET /api/state.
+        """
         status: dict[str, object] = {
             WasapiLoopbackConstants.KEY_ENABLED: self._enabled,
             WasapiLoopbackConstants.KEY_ID: self._active_endpoint,

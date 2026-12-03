@@ -1,4 +1,6 @@
-"""Deterministic golden-vector generation for DSP primitives and implemented nodes (refactor stage S0)."""
+"""Deterministic golden-vector generation for DSP primitives and implemented nodes (refactor stage
+S0).
+"""
 
 import math
 import sys
@@ -86,15 +88,20 @@ class GoldenSignalFactory:
         out = np.zeros_like(ref)
         d = GoldenConstants.ECHO_DELAY_SAMPLES
         out[d:] = GoldenConstants.ECHO_GAIN * ref[:-d]
-        return (out + 0.3 * cls.vocal_like(len(ref), seed=GoldenConstants.SEED + 2)).astype(np.float32)
+        return (out + 0.3 * cls.vocal_like(len(ref), seed=GoldenConstants.SEED + 2)).astype(
+            np.float32
+        )
 
 
 class GoldenVectorSuite:
     """Runs every golden case and returns a flat name -> ndarray mapping."""
 
     @classmethod
-    def _run_node_blocks(cls, node: Any, signal: np.ndarray, ref: np.ndarray | None = None) -> np.ndarray:
-        """Feed signal through node in fixed blocks, optionally supplying a reference block first."""
+    def _run_node_blocks(
+        cls, node: Any, signal: np.ndarray, ref: np.ndarray | None = None
+    ) -> np.ndarray:
+        """Feed signal through node in fixed blocks, optionally supplying a reference block first.
+        """
         out = np.zeros(len(signal), dtype=np.float32)
         blk = GoldenConstants.BLOCK
         for idx in range(0, len(signal) - blk + 1, blk):
@@ -115,7 +122,9 @@ class GoldenVectorSuite:
                 continue
             if any(tok in low for tok in GoldenConstants.SKIP_TELEMETRY_TOKENS):
                 continue
-            result[f"{GoldenConstants.TELEMETRY_PREFIX}{case}__{key}"] = np.array([float(val)], dtype=np.float64)
+            result[f"{GoldenConstants.TELEMETRY_PREFIX}{case}__{key}"] = np.array(
+                [float(val)], dtype=np.float64
+            )
         return result
 
     @classmethod
@@ -125,11 +134,20 @@ class GoldenVectorSuite:
         sr = GoldenConstants.SAMPLE_RATE
         cases: dict = {}
         db_grid = np.arange(-120.0, 24.5, 0.5)
-        cases["prim_db_to_linear"] = np.array([DspUnitConverter.db_to_linear(d) for d in db_grid], dtype=np.float64)
-        lin_grid = np.array([0.0, 1e-13, 1e-9, 1e-6, 1e-3, 0.1, 0.5, 1.0, 2.0, -0.25], dtype=np.float64)
-        cases["prim_linear_to_db"] = np.array([DspUnitConverter.linear_to_db(v) for v in lin_grid], dtype=np.float64)
+        cases["prim_db_to_linear"] = np.array(
+            [DspUnitConverter.db_to_linear(d) for d in db_grid], dtype=np.float64
+        )
+        lin_grid = np.array(
+            [0.0, 1e-13, 1e-9, 1e-6, 1e-3, 0.1, 0.5, 1.0, 2.0, -0.25], dtype=np.float64
+        )
+        cases["prim_linear_to_db"] = np.array(
+            [DspUnitConverter.linear_to_db(v) for v in lin_grid], dtype=np.float64
+        )
         cases["prim_ms_to_coeff"] = np.array(
-            [DspUnitConverter.time_ms_to_coeff(ms, sr) for ms in (0.5, 1.0, 5.0, 15.0, 60.0, 250.0)],
+            [
+                DspUnitConverter.time_ms_to_coeff(ms, sr)
+                for ms in (0.5, 1.0, 5.0, 15.0, 60.0, 250.0)
+            ],
             dtype=np.float64,
         )
         smoother = ParameterSmoother(initial_value=1.0, sample_rate=sr, smooth_ms=5.0)
@@ -151,7 +169,9 @@ class GoldenVectorSuite:
         sig = GoldenSignalFactory.vocal_like(n)
         acc: list = []
         for idx in range(0, n, GoldenConstants.BLOCK):
-            delay.write_and_read(sig[idx : idx + GoldenConstants.BLOCK], delay_out, GoldenConstants.DELAY_SAMPLES)
+            delay.write_and_read(
+                sig[idx : idx + GoldenConstants.BLOCK], delay_out, GoldenConstants.DELAY_SAMPLES
+            )
             acc.append(delay_out.copy())
         cases["prim_delay_line"] = np.concatenate(acc)
         stft = StftFrameProcessor()

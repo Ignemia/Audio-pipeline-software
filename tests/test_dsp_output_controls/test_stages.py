@@ -71,7 +71,9 @@ class TestGainStage:
         stage.set_gain_db(StageTestConstants.SIX_DB)
         buf = np.full(StageTestConstants.BLOCK, 0.25, dtype=np.float32)
         assert stage.process_inplace(buf, StageTestConstants.BLOCK) is True
-        np.testing.assert_allclose(buf, 0.25 * 10.0 ** (StageTestConstants.SIX_DB / 20.0), rtol=1e-5)
+        np.testing.assert_allclose(
+            buf, 0.25 * 10.0 ** (StageTestConstants.SIX_DB / 20.0), rtol=1e-5
+        )
         stage.set_invert(True)
         buf2 = np.full(StageTestConstants.BLOCK, 0.25, dtype=np.float32)
         stage.process_inplace(buf2, StageTestConstants.BLOCK)
@@ -94,7 +96,10 @@ class TestGainStage:
         assert not stage.is_identity()
         stage.restore_defaults()
         assert stage.is_identity() and not stage.has_processed_block()
-        for edge in (np.zeros(StageTestConstants.BLOCK, np.float32), np.full(StageTestConstants.BLOCK, 1.0, np.float32)):
+        for edge in (
+            np.zeros(StageTestConstants.BLOCK, np.float32),
+            np.full(StageTestConstants.BLOCK, 1.0, np.float32),
+        ):
             buf = edge.copy()
             stage.process_inplace(buf, StageTestConstants.BLOCK)
             assert buf.dtype == np.float32 and np.isfinite(buf).all()
@@ -103,7 +108,10 @@ class TestGainStage:
     def test_smooth_validation(self) -> None:
         stage = StageFactory.gain()
         assert stage.set_smooth_ms(StageTestConstants.MAX_SMOOTH_MS + 1.0).is_err()
-        assert stage.set_smooth_ms(StageTestConstants.MAX_SMOOTH_MS).get_data() == StageTestConstants.MAX_SMOOTH_MS
+        assert (
+            stage.set_smooth_ms(StageTestConstants.MAX_SMOOTH_MS).get_data()
+            == StageTestConstants.MAX_SMOOTH_MS
+        )
         assert stage.get_smooth_ms() == StageTestConstants.MAX_SMOOTH_MS
 
     def test_grows_ramp_for_large_blocks(self) -> None:
@@ -129,7 +137,9 @@ class TestCeilingCap:
         assert cap.get_last_cap_hits() == 30
         assert cap.get_total_clipped() == 10
         assert float(np.max(np.abs(buf))) <= 0.5 + 1e-4
-        cap.process_inplace(np.full(StageTestConstants.BLOCK, 3.0, np.float32), StageTestConstants.BLOCK)
+        cap.process_inplace(
+            np.full(StageTestConstants.BLOCK, 3.0, np.float32), StageTestConstants.BLOCK
+        )
         assert cap.get_total_clipped() == 10 + StageTestConstants.BLOCK
         assert cap.reset() is True and cap.get_total_clipped() == 0
 
@@ -152,7 +162,10 @@ class TestCeilingCap:
         ):
             buf = edge.copy()
             cap.process_inplace(buf, StageTestConstants.BLOCK)
-            assert np.isfinite(buf).all() and float(np.max(np.abs(buf))) <= LevelStageConstants.SAFETY_LIMIT
+            assert (
+                np.isfinite(buf).all()
+                and float(np.max(np.abs(buf))) <= LevelStageConstants.SAFETY_LIMIT
+            )
 
 
 class TestHeadroomMeter:
@@ -160,7 +173,13 @@ class TestHeadroomMeter:
 
     def test_headroom_values(self) -> None:
         half = np.full(StageTestConstants.BLOCK, 0.5, dtype=np.float32)
-        assert abs(HeadroomMeter.headroom_db(half, StageTestConstants.BLOCK) - StageTestConstants.HALF_PEAK_HEADROOM_DB) < 1e-3
+        assert (
+            abs(
+                HeadroomMeter.headroom_db(half, StageTestConstants.BLOCK)
+                - StageTestConstants.HALF_PEAK_HEADROOM_DB
+            )
+            < 1e-3
+        )
         full = np.ones(StageTestConstants.BLOCK, dtype=np.float32)
         assert abs(HeadroomMeter.headroom_db(full, StageTestConstants.BLOCK)) < 1e-9
         silence = np.zeros(StageTestConstants.BLOCK, dtype=np.float32)

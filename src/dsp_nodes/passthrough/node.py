@@ -66,7 +66,9 @@ class PassthroughAudioNode(AudioNode):
             PassthroughConstants.DEFAULT_SMOOTH_MS,
             PassthroughConstants.MSG_INVALID_OUTPUT_CAP,
         )
-        self._out_buf: np.ndarray = np.zeros(PassthroughConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32)
+        self._out_buf: np.ndarray = np.zeros(
+            PassthroughConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32
+        )
         gain_key = (
             PassthroughConstants.PARAM_GAIN_ALT
             if node_id == NodeIds.OUTPUT
@@ -97,7 +99,9 @@ class PassthroughAudioNode(AudioNode):
             gain_res = self._gain.set_gain_db(value)
             numeric = gain_res.get_data()
             if gain_res.is_err() or numeric is None:
-                return ServiceResult.err(gain_res.get_message(), code=StatusCode.INVALID_PARAMETER, data=False)
+                return ServiceResult.err(
+                    gain_res.get_message(), code=StatusCode.INVALID_PARAMETER, data=False
+                )
             # Keep only the active gain key so competing aliases cannot overwrite on sync_from
             for alias in gain_keys:
                 if alias != param_name:
@@ -108,7 +112,9 @@ class PassthroughAudioNode(AudioNode):
             cap_res = self._cap.set_cap_db(value)
             cap_db = cap_res.get_data()
             if cap_res.is_err() or cap_db is None:
-                return ServiceResult.err(cap_res.get_message(), code=StatusCode.INVALID_PARAMETER, data=False)
+                return ServiceResult.err(
+                    cap_res.get_message(), code=StatusCode.INVALID_PARAMETER, data=False
+                )
             self._cap_enabled = True
             return super().set_parameter(param_name, cap_db)
 
@@ -116,7 +122,9 @@ class PassthroughAudioNode(AudioNode):
             parsed = DspValueValidator.parse_bool(value, PassthroughConstants.MSG_INVALID_BOOL)
             flag = parsed.get_data()
             if parsed.is_err() or flag is None:
-                return ServiceResult.err(parsed.get_message(), code=StatusCode.INVALID_PARAMETER, data=False)
+                return ServiceResult.err(
+                    parsed.get_message(), code=StatusCode.INVALID_PARAMETER, data=False
+                )
             self._gain.set_invert(flag)
             return super().set_parameter(param_name, flag)
 

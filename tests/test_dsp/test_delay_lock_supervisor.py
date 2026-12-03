@@ -1,11 +1,15 @@
-"""Unit tests for M11.2 Step 2 DelayLockSupervisor hop budgets, escalation, cooldown & speech immunity."""
+"""Unit tests for M11.2 Step 2 DelayLockSupervisor hop budgets, escalation, cooldown & speech
+immunity.
+"""
 
 from src.dsp_nodes.aec.constants import AecConstants
 from src.dsp_nodes.aec.delay_lock_supervisor import DelayLockSupervisor
 
 
 class TestDelayLockSupervisor:
-    """Verifies two-tier escalation, rate invariance, silence/excitation gating, and false-unlock immunity."""
+    """Verifies two-tier escalation, rate invariance, silence/excitation gating, and false-unlock
+    immunity.
+    """
 
     def test_sample_rate_hop_invariance_and_reset(self) -> None:
         sup_48 = DelayLockSupervisor(sample_rate=48000)
@@ -141,7 +145,8 @@ class TestDelayLockSupervisor:
             )
             assert trig_s is False
 
-        # Healthy ERLE (>= 5 dB) decays poor blocks at 4x rate -> 26 healthy blocks clear 100 poor blocks
+        # Healthy ERLE (>= 5 dB) decays poor blocks at 4x rate -> 26 healthy blocks clear 100 poor
+        # blocks
         for _ in range(32):
             sup.observe(
                 is_locked=True,

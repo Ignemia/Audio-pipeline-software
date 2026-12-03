@@ -1,4 +1,6 @@
-"""Real-time audio engine orchestrating mic capture, SPSC transport, DSP worker, browser monitoring, and recording."""
+"""Real-time audio engine orchestrating mic capture, SPSC transport, DSP worker, browser monitoring,
+and recording.
+"""
 
 import contextlib
 import threading
@@ -93,7 +95,9 @@ class AudioEngineConfig:
     ) -> None:
         self._input_device_index: int | None = input_device_index
         self._sample_rate: int = sample_rate
-        self._input_sample_rate: int = input_sample_rate if input_sample_rate is not None else sample_rate
+        self._input_sample_rate: int = (
+            input_sample_rate if input_sample_rate is not None else sample_rate
+        )
         self._buffer_size: BufferSizePreset = buffer_size
         self._monitor_target: MonitorOutputTarget = monitor_target
         self._monitor_enabled: bool = monitor_enabled
@@ -128,7 +132,9 @@ class AudioEngineConfig:
 
     def get_deadline_us(self) -> float:
         """Return real-time buffer processing deadline in microseconds."""
-        return (float(self._buffer_size.value) / float(self._sample_rate)) * AudioEngineConstants.US_PER_SEC
+        return (
+            float(self._buffer_size.value) / float(self._sample_rate)
+        ) * AudioEngineConstants.US_PER_SEC
 
     def with_monitoring(self, enabled: bool) -> "AudioEngineConfig":
         """Return a new AudioEngineConfig with updated monitor_enabled flag."""
@@ -300,7 +306,10 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                 candidates.append((AudioEngineConstants.FALLBACK_STEREO_CHANNELS, block_size))
             if block_size != AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE:
                 candidates.append(
-                    (AudioEngineConstants.CHANNEL_COUNT, AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE)
+                    (
+                        AudioEngineConstants.CHANNEL_COUNT,
+                        AudioEngineConstants.FALLBACK_AUTO_BLOCKSIZE,
+                    )
                 )
                 if max_channels >= AudioEngineConstants.FALLBACK_STEREO_CHANNELS:
                     candidates.append(
@@ -332,7 +341,8 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
 
 
 class AudioEngineService:
-    """Real-time audio engine routing mic capture through DSP to browser monitor and A/B recorder."""
+    """Real-time audio engine routing mic capture through DSP to browser monitor and A/B recorder.
+    """
 
     def __init__(
         self,
@@ -365,7 +375,9 @@ class AudioEngineService:
         self._status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
         self._lifecycle_lock: threading.RLock = threading.RLock()
 
-        self._in_ring: SpscRingBuffer = SpscRingBuffer(capacity=RingBufferConstants.DEFAULT_CAPACITY)
+        self._in_ring: SpscRingBuffer = SpscRingBuffer(
+            capacity=RingBufferConstants.DEFAULT_CAPACITY
+        )
         self._resampler: StreamingResampler = StreamingResampler(
             src_rate=self._config.get_input_sample_rate(),
             dst_rate=self._config.get_sample_rate(),
@@ -460,7 +472,9 @@ class AudioEngineService:
         _time_info: object,
         _status: object,
     ) -> bool:
-        """Hard real-time audio callback: converts to mono float32 and writes lock-free to SPSC ring."""
+        """Hard real-time audio callback: converts to mono float32 and writes lock-free to SPSC
+        ring.
+        """
         mono = AudioFormatAdapter.to_float32_mono(indata, InputSampleType.FLOAT32)
         self._in_ring.write(mono)
         return True
@@ -606,7 +620,9 @@ class AudioEngineService:
             return ServiceResult.ok(True, AudioEngineConstants.MSG_RECONFIGURED)
 
     def _dsp_worker_loop(self) -> int:
-        """Pull mic blocks from SPSC ring, evaluate DAG + audition, route to monitor or A/B recorder."""
+        """Pull mic blocks from SPSC ring, evaluate DAG + audition, route to monitor or A/B
+        recorder.
+        """
         block_size = self._config.get_buffer_size_samples()
         while not self._stop_event.is_set():
             if self._in_ring.available_read() < block_size:

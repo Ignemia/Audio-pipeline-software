@@ -74,7 +74,10 @@ class TestToolchainConfiguration(unittest.TestCase):
         # 6. mypy
         self.assertIn("mypy", tool)
         self.assertTrue(tool["mypy"]["strict"])
-        self.assertEqual(tool["mypy"]["python_version"], f"{AppMetadata.MIN_PYTHON_MAJOR}.{AppMetadata.MIN_PYTHON_MINOR}")
+        self.assertEqual(
+            tool["mypy"]["python_version"],
+            f"{AppMetadata.MIN_PYTHON_MAJOR}.{AppMetadata.MIN_PYTHON_MINOR}",
+        )
 
     def test_python_requirement_matches_app_metadata(self) -> None:
         """Verify the Python requirement in pyproject.toml matches AppMetadata minimums."""
