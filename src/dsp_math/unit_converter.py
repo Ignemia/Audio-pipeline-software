@@ -68,6 +68,14 @@ class DspUnitConverter:
         return True
 
     @classmethod
+    def db_to_linear_into(cls, db_buf: np.ndarray, out: np.ndarray) -> bool:
+        """Out-of-place zero-alloc conversion: out = 10**(db_buf / 20.0)."""
+        scalar = out.dtype.type
+        np.divide(db_buf, scalar(DspConstants.DB_AMP_FACTOR), out=out, casting="unsafe")
+        np.power(scalar(DspConstants.DB_BASE), out, out=out)
+        return True
+
+    @classmethod
     def time_ms_to_coeff(cls, ms: float, sample_rate: int) -> float:
         """Compute one-pole exponential smoothing coefficient alpha for ms time constant."""
         if ms <= DspConstants.ZERO or sample_rate <= 0:

@@ -61,6 +61,16 @@ class TestUnitConverterAdditions:
         assert np.isfinite(power).all()
         assert power[0] == -120.0 and abs(power[1] - (-6.0206)) < 1e-3 and power[2] == 0.0
 
+    def test_db_to_linear_into_float32_and_float64(self) -> None:
+        db = np.array([-120.0, -20.0, -6.0205999, 0.0, 6.0205999], dtype=np.float64)
+        out32 = np.zeros(5, dtype=np.float32)
+        out64 = np.zeros(5, dtype=np.float64)
+        assert DspUnitConverter.db_to_linear_into(db, out32) is True
+        assert DspUnitConverter.db_to_linear_into(db, out64) is True
+        expected = np.array([1e-6, 0.1, 0.5, 1.0, 2.0], dtype=np.float64)
+        np.testing.assert_allclose(out32, expected, rtol=1e-5, atol=1e-6)
+        np.testing.assert_allclose(out64, expected, rtol=1e-6, atol=1e-7)
+
 
 class TestLevelMeter:
     """One RMS/peak implementation."""
