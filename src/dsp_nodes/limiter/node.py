@@ -132,6 +132,9 @@ class PeakLimiterNode(AudioNode):
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
+        validation = self.validate_parameter_batch(params)
+        if validation.is_err():
+            return validation
         forwarded = params
         if parsed_mode != self._reaction_mode:
             if self._is_timing_echo(params):
