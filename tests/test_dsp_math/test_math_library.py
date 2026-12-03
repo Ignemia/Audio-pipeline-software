@@ -134,7 +134,8 @@ class TestBiquadDesigner:
         sos = BiquadDesigner.butter_sos(FilterKind.LOWPASS, MathTestConstants.ORDER, wn)
         np.testing.assert_array_equal(sos, signal.butter(MathTestConstants.ORDER, wn, btype="lowpass", output="sos"))
         _, h = signal.sosfreqz(sos, worN=[MathTestConstants.FC_HZ], fs=MathTestConstants.RATE)
-        assert abs(20.0 * math.log10(abs(h[0])) - MathTestConstants.HALF_POWER_DB) < MathTestConstants.DB_TOL
+        h_arr = np.asarray(h)
+        assert abs(20.0 * math.log10(abs(h_arr[0])) - MathTestConstants.HALF_POWER_DB) < MathTestConstants.DB_TOL
 
     def test_highpass_blocks_dc_through_cascade(self) -> None:
         wn = MathTestConstants.FC_HZ / (MathTestConstants.RATE / 2.0)

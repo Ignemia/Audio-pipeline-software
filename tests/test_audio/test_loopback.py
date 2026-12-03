@@ -2,6 +2,7 @@
 
 import math
 import time
+
 import numpy as np
 
 from src.audio.loopback import (
@@ -20,11 +21,10 @@ from src.dsp_core import (
     NodeImplementationStatus,
     ServiceResult,
 )
-from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
-from src.dsp_graph import AuditionSelection, AudioPipelineService
 
 
 class MockLoopbackStream(ILoopbackStream):
@@ -85,7 +85,8 @@ class MockLoopbackFactory(ILoopbackStreamFactory):
             ),
         ]
 
-    def open_loopback(self, _endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+    def open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+        _ = endpoint_id
         return ServiceResult.ok(self.stream, "Mock loopback opened")
 
 
@@ -287,7 +288,8 @@ class PeriodicDriftMockStream(ILoopbackStream):
     def get_device_period_frames(self) -> int:
         return self._period_frames
 
-    def read_packet_frames(self, _max_frames: int) -> tuple[np.ndarray, bool]:
+    def read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
+        _ = max_frames
         return (np.zeros(0, dtype=np.float32), True)
 
 
@@ -311,7 +313,8 @@ class PeriodicDriftMockFactory(ILoopbackStreamFactory):
             )
         ]
 
-    def open_loopback(self, _endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+    def open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+        _ = endpoint_id
         return ServiceResult.ok(self.stream, "Opened periodic mock")
 
 
@@ -325,7 +328,7 @@ class TestPeriodicClockDriftLoopbackAndAec:
         rate_ratio = 1.0 + ppm * 1e-6
         dur_s = 12.0
         n_mic = int(dur_s * sr)
-        n_spk = int(math.ceil(n_mic * rate_ratio)) + 4096
+        n_spk = math.ceil(n_mic * rate_ratio) + 4096
 
         # Build realistic band-limited far-end playback signal at drifted speaker clock
         raw = rng.standard_normal(n_spk).astype(np.float64)
@@ -386,6 +389,7 @@ class TestPeriodicClockDriftLoopbackAndAec:
         in_pow_late = 0.0
         out_pow_late = 0.0
         ref_buf = np.zeros(512, dtype=np.float32)
+        blk_len = 256
 
         while mic_pos + 280 < n_mic:
             while next_wake <= t_cons and (pkt_idx + 1) * pkt_frames <= n_spk:

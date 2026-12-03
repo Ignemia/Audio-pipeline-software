@@ -1,17 +1,17 @@
 """Abstract AudioNode contract."""
 
-from abc import ABC, abstractmethod
 import copy
 import time
+from abc import ABC, abstractmethod
 
 import numpy as np
 
-from src.dsp_core.status_code import StatusCode
+from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.node_config_mode import NodeConfigMode
 from src.dsp_core.node_implementation_status import NodeImplementationStatus
-from src.dsp_core.dsp_base_constants import DspBaseConstants
-from src.dsp_core.service_result import ServiceResult
 from src.dsp_core.node_telemetry import NodeTelemetry
+from src.dsp_core.service_result import ServiceResult
+from src.dsp_core.status_code import StatusCode
 
 
 class AudioNode(ABC):
@@ -82,7 +82,7 @@ class AudioNode(ABC):
             if mode is not None:
                 self.set_config_mode(mode)
             for key, val in params.items():
-                res = self.set_parameter(str(key), val)
+                res = self.set_parameter(key, val)
                 if res.is_err():
                     return res
         finally:

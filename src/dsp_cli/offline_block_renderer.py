@@ -4,9 +4,9 @@ from collections.abc import Callable
 
 import numpy as np
 
-from src.dsp_core import AudioNode, DspBaseConstants, IReferenceAwareNode, ServiceResult, StatusCode
 from src.dsp_cli.constants import CliConstants
 from src.dsp_cli.models import AudioClip, RenderResult, SampleArrayFactory
+from src.dsp_core import AudioNode, DspBaseConstants, IReferenceAwareNode, ServiceResult, StatusCode
 
 
 class OfflineBlockRenderer:
@@ -76,10 +76,10 @@ class OfflineBlockRenderer:
             ref_src = SampleArrayFactory.zeros(padded_len)
             ref_src[:frames] = ref
         out = SampleArrayFactory.zeros(padded_len)
-        use_ref = ref_src is not None and isinstance(node, IReferenceAwareNode)
+        ref_node = node if isinstance(node, IReferenceAwareNode) else None
         for start in range(0, padded_len, block):
-            if use_ref:
-                node.set_reference_buffer(ref_src[start : start + block].copy(), True)
+            if ref_src is not None and ref_node is not None:
+                ref_node.set_reference_buffer(ref_src[start : start + block].copy(), True)
             out[start : start + block] = node.process(src[start : start + block].copy())
         if not np.all(np.isfinite(out)):
             return ServiceResult.err(CliConstants.MSG_NON_FINITE, code=StatusCode.ERROR)

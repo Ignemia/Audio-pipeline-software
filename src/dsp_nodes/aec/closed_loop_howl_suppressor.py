@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from src.dsp_math import DspConstants
 from src.dsp_math import (
+    DspConstants,
     DspPrimitiveConstants,
 )
 from src.dsp_nodes.aec.constants import AecConstants
@@ -13,7 +13,7 @@ class ClosedLoopHowlSuppressor:
     """DTD-gated van Waterschoot & Moonen (2011) PNPR + PAPR + IPMP narrowband feedback suppressor."""
 
     def __init__(self, bins: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1) -> None:
-        self._bins: int = max(3, int(bins))
+        self._bins: int = max(3, bins)
         self._streak: np.ndarray = np.zeros(self._bins, dtype=np.int32)
         self._emergency_streak: np.ndarray = np.zeros(self._bins, dtype=np.int32)
         self._prev_psd: np.ndarray = np.zeros(self._bins, dtype=np.float32)
@@ -32,7 +32,7 @@ class ClosedLoopHowlSuppressor:
 
     def configure(self, bins: int) -> bool:
         """Pre-allocate cumulative-sum, harmonic PHPR index bounds, and persistence arrays."""
-        b = max(3, int(bins))
+        b = max(3, bins)
         self._bins = b
         self._streak = np.zeros(b, dtype=np.int32)
         self._emergency_streak = np.zeros(b, dtype=np.int32)

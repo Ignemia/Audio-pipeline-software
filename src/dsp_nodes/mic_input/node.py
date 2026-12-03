@@ -2,27 +2,26 @@
 
 import numpy as np
 
-from src.dsp_math import ScratchBuffer
-from src.dsp_math import DspConstants
-from src.dsp_core import NodeIds
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    NodeIds,
     NodeImplementationStatus,
     ServiceResult,
 )
 from src.dsp_math import (
     DcBlockerFilter,
+    DspConstants,
     DspUnitConverter,
     DspValueValidator,
+    ScratchBuffer,
 )
-from src.dsp_output_controls import GainStage, GainStageConfig
-
 from src.dsp_nodes.io_common import (
     IoNodeConstants,
     IoNodeParamKeys,
     IoNodeTelemetryKeys,
 )
+from src.dsp_output_controls import GainStage, GainStageConfig
 
 
 class MicInputNode(AudioNode):

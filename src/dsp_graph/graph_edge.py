@@ -2,8 +2,8 @@
 
 
 
-from src.dsp_graph.input_port_role import InputPortRole
 from src.dsp_graph.graph_constants import GraphJsonKeys
+from src.dsp_graph.input_port_role import InputPortRole
 
 
 class GraphEdge:

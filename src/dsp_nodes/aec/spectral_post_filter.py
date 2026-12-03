@@ -1,20 +1,22 @@
 """AEC spectral post filter."""
 
 import math
+
 import numpy as np
 
-from src.dsp_math import DspConstants, OnePoleSmoother
 from src.dsp_core import (
     DspBaseConstants,
 )
 from src.dsp_math import (
+    DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
+    OnePoleSmoother,
     StftFrameProcessor,
 )
+from src.dsp_nodes.aec.closed_loop_howl_suppressor import ClosedLoopHowlSuppressor
 from src.dsp_nodes.aec.constants import AecConstants
 from src.dsp_nodes.aec.stationary_psd_tracker import StationaryPsdTracker
-from src.dsp_nodes.aec.closed_loop_howl_suppressor import ClosedLoopHowlSuppressor
 
 
 class SpectralPostFilterService:
@@ -68,7 +70,7 @@ class SpectralPostFilterService:
 
     def configure_sample_rate(self, sample_rate: int) -> bool:
         """Update sample rate used for RT60 and early-reflection frame delay math."""
-        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         self.reset()
         return True
 
@@ -84,7 +86,7 @@ class SpectralPostFilterService:
         """Update RES and Room Dereverberation spectral parameters cleanly."""
         self._res_depth_db = float(res_depth_db)
         self._gain_floor_db = float(gain_floor_db)
-        self._dereverb_enabled = bool(dereverb_enabled)
+        self._dereverb_enabled = dereverb_enabled
         self._dereverb_strength = float(dereverb_strength)
         self._room_rt60_ms = float(room_rt60_ms)
         self._early_reflect_ms = float(early_reflect_ms)
@@ -292,7 +294,7 @@ class SpectralPostFilterService:
                 1,
                 min(
                     AecConstants.POST_PSD_RING_FRAMES - 1,
-                    int(round(self._early_reflect_ms / hop_ms)),
+                    round(self._early_reflect_ms / hop_ms),
                 ),
             )
             delayed_idx = (self._ring_head - d_early) % AecConstants.POST_PSD_RING_FRAMES

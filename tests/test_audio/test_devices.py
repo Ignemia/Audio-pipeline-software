@@ -129,8 +129,9 @@ class TestDeviceDiscoveryService:
 
         found_sub = svc.find_device_by_name("scarlett", AudioDeviceDirection.INPUT)
         assert found_sub.is_ok()
-        assert found_sub.get_data() is not None
-        assert found_sub.get_data().get_index() == 4  # type: ignore[union-attr]
+        found_data = found_sub.get_data()
+        assert found_data is not None
+        assert found_data.get_index() == 4
 
         missing = svc.find_device_by_name("NonExistentMic", AudioDeviceDirection.INPUT)
         assert missing.is_err()

@@ -3,8 +3,6 @@
 from enum import Enum
 
 
-
-
 class StatusCode(Enum):
     """Operation status codes mirroring Rust's Result/Error semantics."""
 

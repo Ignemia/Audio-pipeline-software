@@ -43,7 +43,7 @@ class KWeightingLoudnessMeter:
         capacity: int = DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
     ) -> None:
         self._sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
-        self._capacity: int = max(1, int(capacity))
+        self._capacity: int = max(1, capacity)
         self._cascade: BiquadSosCascade = BiquadSosCascade()
         self._kw_buf: np.ndarray = np.zeros(self._capacity, dtype=np.float32)
         self._sq_f64: np.ndarray = np.zeros(self._capacity, dtype=np.float64)
@@ -106,7 +106,7 @@ class KWeightingLoudnessMeter:
         sos = self._build_k_weighting_sos(sample_rate)
         self._cascade.set_sos(sos)
         win_sec = self.MOMENTARY_WINDOW_MS / DspConstants.MS_PER_SEC
-        self._win_samples = max(1, int(round(win_sec * float(sample_rate))))
+        self._win_samples = max(1, round(win_sec * float(sample_rate)))
         self._ring_sq_i64 = np.zeros(self._win_samples, dtype=np.int64)
         self._ensure_scratch(self._capacity)
         return self.reset()

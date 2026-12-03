@@ -2,10 +2,10 @@
 
 import numpy as np
 
-from src.dsp_math import DspConstants
 from src.dsp_core import (
     DspBaseConstants,
 )
+from src.dsp_math import DspConstants
 from src.dsp_nodes.gate.constants import GateConstants
 
 
@@ -41,15 +41,15 @@ class AmbientNoiseFloorTracker:
 
     def configure(self, sample_rate: int) -> bool:
         """Update sub-window lengths and startup guard cleanly for sample_rate."""
-        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         self._sample_rate = sr
         self._sub_len = max(
             1,
-            int(round(GateConstants.FLOOR_SUBWIN_MS * float(sr) / DspConstants.MS_PER_SEC)),
+            round(GateConstants.FLOOR_SUBWIN_MS * float(sr) / DspConstants.MS_PER_SEC),
         )
         self._prime_samples = max(
             1,
-            int(round(GateConstants.FLOOR_STARTUP_PRIME_MS * float(sr) / DspConstants.MS_PER_SEC)),
+            round(GateConstants.FLOOR_STARTUP_PRIME_MS * float(sr) / DspConstants.MS_PER_SEC),
         )
         return True
 
@@ -77,7 +77,7 @@ class AmbientNoiseFloorTracker:
         dur = max(GateConstants.CAL_MIN_MS, min(GateConstants.CAL_MAX_MS, float(duration_ms)))
         self._cal_target_samples = max(
             1,
-            int(round((dur / DspConstants.MS_PER_SEC) * float(self._sample_rate))),
+            round((dur / DspConstants.MS_PER_SEC) * float(self._sample_rate)),
         )
         self._cal_samples_collected = 0
         self._cal_count = 0

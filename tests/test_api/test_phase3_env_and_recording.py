@@ -1,12 +1,14 @@
 """End-to-end HTTP integration tests for Implemented-Only Testing Env, Validation/Preview, and A/B Recording."""
 
 import json
-from pathlib import Path
 import re
 import socket
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
+from typing import Any
+
 import numpy as np
 
 from main import DefaultPipelineCatalog
@@ -34,7 +36,7 @@ from src.config.environment import (
 from src.config.schema import UserSettingsDocument
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
 from src.config.storage import LocalJsonSettingsRepository
-from src.dsp_graph import AuditionMode, AudioPipelineService
+from src.dsp_graph import AudioPipelineService, AuditionMode
 from src.visualizer.telemetry import TelemetryCollectorService
 from tests.test_api.test_m09_io_and_aec_api import ApiMockLoopbackFactory
 from tests.test_audio.test_devices import MockAudioBackendProvider
@@ -141,7 +143,7 @@ class ImplementedEnvApiHarness:
         method: str,
         path: str,
         body: dict[str, object] | None = None,
-    ) -> tuple[int, dict[str, object]]:
+    ) -> tuple[int, dict[str, Any]]:
         url = f"http://127.0.0.1:{self.port}{path}"
         raw_bytes: bytes | None = None
         headers: dict[str, str] = {}
@@ -178,7 +180,7 @@ class TestPhase3EnvAndRecordingApi:
 
             code, graph_resp = h.request_json("GET", "/api/graph")
             assert code == 200
-            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]  # type: ignore[index]
+            assert graph_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
 
             # Unimplemented node update, graph rewire, audition, and settings import must be blocked (400)
             code, _ = h.request_json("PUT", "/api/nodes/hpf", {"params": {"cutoff": 100.0}})
@@ -202,7 +204,7 @@ class TestPhase3EnvAndRecordingApi:
             code, cur_settings = h.request_json("GET", "/api/settings")
             assert code == 200
             bad_doc = dict(cur_settings["data"]["settings"])  # type: ignore[index]
-            bad_doc["graph"]["active_nodes"] = ["input", "hpf", "output"]  # type: ignore[index]
+            bad_doc["graph"]["active_nodes"] = ["input", "hpf", "output"]
             code, _ = h.request_json("PUT", "/api/settings", {"settings": bad_doc})
             assert code == 400
         finally:
@@ -224,11 +226,11 @@ class TestPhase3EnvAndRecordingApi:
                 {"preview": True, "params": {"trim": 6.0}},
             )
             assert code == 200
-            assert upd["data"]["params"]["trim"] == 6.0  # type: ignore[index]
+            assert upd["data"]["params"]["trim"] == 6.0
             assert h.state_store.get_sync_status().is_dirty() is False
             time.sleep(0.09)
             _, st1 = h.request_json("GET", "/api/state")
-            assert st1["data"]["settings_status"]["save_count"] == save_count_before  # type: ignore[index]
+            assert st1["data"]["settings_status"]["save_count"] == save_count_before
 
             # Invalid param must return HTTP 400 and atomically keep prior valid value (6.0)
             code, err_resp = h.request_json(
@@ -240,8 +242,8 @@ class TestPhase3EnvAndRecordingApi:
             assert err_resp["success"] is False
 
             _, cur_node = h.request_json("GET", "/api/nodes/input")
-            assert cur_node["data"]["enabled"] is True  # type: ignore[index]
-            assert cur_node["data"]["params"]["trim"] == 6.0  # type: ignore[index]
+            assert cur_node["data"]["enabled"] is True
+            assert cur_node["data"]["params"]["trim"] == 6.0
 
             # Final OK (preview omitted / false) marks dirty & persists
             code, _ = h.request_json(
@@ -252,7 +254,7 @@ class TestPhase3EnvAndRecordingApi:
             assert code == 200
             time.sleep(0.12)
             _, st2 = h.request_json("GET", "/api/state")
-            assert st2["data"]["settings_status"]["save_count"] > save_count_before  # type: ignore[index]
+            assert st2["data"]["settings_status"]["save_count"] > save_count_before
         finally:
             h.shutdown()
 
@@ -278,12 +280,12 @@ class TestPhase3EnvAndRecordingApi:
             code, stop_resp = h.request_json("POST", "/api/recordings/stop", {})
             assert code == 200
             manifest = stop_resp["data"]  # type: ignore[assignment]
-            assert manifest["environment_mode"] == "implemented_only"  # type: ignore[index]
-            assert manifest["frame_count"] > 0  # type: ignore[index]
-            assert manifest["rms_delta_db"] < -5.0  # type: ignore[index]
-            assert manifest["input_device_name"] == "Legacy Headset Mic"  # type: ignore[index]
-            assert manifest["input_device_index"] == 2  # type: ignore[index]
-            assert manifest["node_params_snapshot"]["input"]["params"]["dev"] == "Legacy Headset Mic"  # type: ignore[index]
+            assert manifest["environment_mode"] == "implemented_only"
+            assert manifest["frame_count"] > 0
+            assert manifest["rms_delta_db"] < -5.0
+            assert manifest["input_device_name"] == "Legacy Headset Mic"
+            assert manifest["input_device_index"] == 2
+            assert manifest["node_params_snapshot"]["input"]["params"]["dev"] == "Legacy Headset Mic"
         finally:
             h.shutdown()
 
@@ -293,7 +295,7 @@ class TestPhase3EnvAndRecordingApi:
             # Preview input trim = -12.04 dB (0.25x) while auditioning Mic Input directly
             assert h.request_json("PUT", "/api/nodes/input", {"preview": True, "params": {"trim": -12.0412}})[0] == 200
             code, aud_in = h.request_json("POST", "/api/audition", {"selected_node_ids": ["input"]})
-            assert code == 200 and aud_in["data"]["mode"] == "input"  # type: ignore[index]
+            assert code == 200 and aud_in["data"]["mode"] == "input"
 
             # Wait/process live block via mock stream to verify input node monitor scaling
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
@@ -305,7 +307,7 @@ class TestPhase3EnvAndRecordingApi:
                 time.sleep(0.005)
             snap = h.telemetry.get_snapshot_dict()
             # 0.8 * 0.25 = 0.2 -> -13.98 dBFS
-            assert snap["output_peak_dbfs"] < -12.0  # type: ignore[operator]
+            assert float(str(snap["output_peak_dbfs"])) < -12.0
 
             # Multi-select output + input out of order -> reordered to ["input", "output"] (Chain)
             code, aud_chain = h.request_json(
@@ -314,8 +316,8 @@ class TestPhase3EnvAndRecordingApi:
                 {"selected_node_ids": ["output", "input"]},
             )
             assert code == 200
-            assert aud_chain["data"]["mode"] == "multi"  # type: ignore[index]
-            assert aud_chain["data"]["selected_node_ids"] == ["input", "output"]  # type: ignore[index]
+            assert aud_chain["data"]["mode"] == "multi"
+            assert aud_chain["data"]["selected_node_ids"] == ["input", "output"]
 
             # Switch to output with +18 dB boost and outputCap = -12.04 dBFS -> capped at ~0.25 (-12 dBFS)
             assert h.request_json("PUT", "/api/nodes/input", {"params": {"trim": 12.0412}})[0] == 200
@@ -348,8 +350,8 @@ class TestPhase3EnvAndRecordingApi:
                 {"selected_node_ids": ["output"], "mode": "multi"},
             )
             assert code == 200
-            assert aud_out["data"]["mode"] == "multi"  # type: ignore[index]
-            assert aud_out["data"]["selected_node_ids"] == ["output"]  # type: ignore[index]
+            assert aud_out["data"]["mode"] == "multi"
+            assert aud_out["data"]["selected_node_ids"] == ["output"]
 
             # Feed 0.1 amplitude across 4 blocks (512 samples > 240-sample crossfade)
             for _ in range(4):
@@ -369,9 +371,9 @@ class TestPhase3EnvAndRecordingApi:
                 {"selected_node_ids": [], "mode": "multi"},
             )
             assert code_empty == 200
-            assert aud_empty["data"]["mode"] == "multi"  # type: ignore[index]
-            assert aud_empty["data"]["selected_node_ids"] == []  # type: ignore[index]
-            assert aud_empty["data"]["label"] == "Raw Bypass (No Nodes)"  # type: ignore[index]
+            assert aud_empty["data"]["mode"] == "multi"
+            assert aud_empty["data"]["selected_node_ids"] == []
+            assert aud_empty["data"]["label"] == "Raw Bypass (No Nodes)"
 
             for _ in range(4):
                 before2 = h.engine.get_blocks_processed()

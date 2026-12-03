@@ -1,6 +1,7 @@
 """Unit tests for AudioFormatAdapter and polyphase FIR StreamingResampler."""
 
 import math
+
 import numpy as np
 
 from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler

@@ -3,9 +3,6 @@
 from typing import ClassVar
 
 
-
-
-
 class IoNodeConstants:
     """Bounds, defaults, and validation error strings for MicInputNode and VirtualOutputNode."""
 

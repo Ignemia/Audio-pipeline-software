@@ -1,6 +1,7 @@
 """Per-module smoke tests on the real vocal sample: every library runs on real audio and stays finite and bounded."""
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -80,7 +81,7 @@ class SmokeSignals:
         return SampleAudio.seconds(SmokeConstants.SECONDS, SmokeConstants.OFFSET_S)
 
 
-def _run_blocks(node: object, signal: np.ndarray, ref: np.ndarray | None = None) -> np.ndarray:
+def _run_blocks(node: Any, signal: np.ndarray, ref: np.ndarray | None = None) -> np.ndarray:
     out = np.zeros_like(signal)
     for idx in range(0, signal.shape[0], SmokeConstants.BLOCK):
         if ref is not None:
