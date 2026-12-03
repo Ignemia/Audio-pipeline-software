@@ -69,3 +69,41 @@ With the canonical §7.2 Basic macro formula (`T_down = -16.0 - 0.06·yt`, `R_do
 3. THD of a `150 Hz`, `-30 dBFS` tone under `uniform` stays below `-50 dB` (prototype: `-58.3 dB`).
 4. PDR program dependence: GR@`+300 ms` (`500 ms` burst) `>` GR@`+300 ms` (`3 ms` burst).
 5. Basic macro `balanced` @ `yt=45` settles speech at `-17.4 ± 0.2 dBFS`.
+
+---
+
+## 5. Addendum (M12 review finding #9): Reset and Detector State Across Toggles
+
+> Added after code review. Scope: `CompressorNode.reset()` and the `28 ms` upward RMS detector in `CompressorLevelDetector`.
+
+### 5.1 Sources
+
+- `[CL-1]` Giannoulis, Massberg & Reiss (2012), JAES 60(6):399-408, [doi.org/10.17743/jaes.2012.0001](https://doi.org/10.17743/jaes.2012.0001) ([AES E-Library](https://www.aes.org/e-lib/browse.cfm?elib=16354)): the level detector and the gain-smoothing ballistics are recursive filters with memory. The paper does not prescribe reset or toggle behaviour, so the rule below is our engineering decision, not a quote from it.
+- Zölzer, *DAFX* (2nd ed., 2011), ch. 4 "Dynamic range control", and Reiss & McPherson, *Audio Effects: Theory, Implementation and Application* (CRC, 2014), ch. 6 "Dynamic range compression": the envelope follower is an IIR filter whose state is its signal history. A disabled gain stage does not stop the detector from being a function of the input signal. (Textbook context; not re-quoted here.)
+- Practice (informal, secondary): the open-source Rust `dhvani` compressor (docs.rs) stores bypass as a flag only, and `reset()` returns the envelope to its floor (`-120 dB`) with zero gain reduction. Hosts differ on whether a bypassed plugin keeps receiving audio (JUCE forum, "Current state of bypass management"), so a plugin cannot assume the detector was fed while bypassed.
+
+### 5.2 Measurements (48 kHz, 128-sample blocks, 150 Hz tone, Basic mode, `whisperBoost = 12`)
+
+Sub-issue (a), stale meters: after `-6 dBFS` audio then `reset()`, base execution time (`145300 ns`) and every compressor custom metric (`input_dbfs -8.25`, `output_dbfs -12.79`, `momentary_lufs -14.74`, `gain_reduction_db -6.67`, ...) stayed at pre-reset values because `CompressorNode.reset()` never called `AudioNode.reset()` and never republished the idle meters.
+
+Sub-issue (b), stale `_zi_up`: the detector ran only while `upward_max_db > 0`. Loud speech (`-12 dBFS`), boost disabled (`whisperBoost = 0` or Advanced mode) over `0.5-2 s` of silence, boost re-enabled with a `-40 dBFS` whisper: the detector resumed from the `-12 dBFS` energy. The `-24 dBFS` upward threshold was not crossed for about `100 ms`, so the published boost was:
+
+| t after re-enable | stale detector | tracking detector | deficit |
+|---|---|---|---|
+| 25 ms | 0.00 dB | 2.89 dB | -2.89 dB |
+| 50 ms | 0.00 dB | 5.25 dB | -5.25 dB |
+| 100 ms | 1.31 dB | 8.42 dB | -7.11 dB |
+| 200 ms | 7.75 dB | 10.99 dB | -3.24 dB |
+| 500 ms | 11.90 dB | 11.98 dB | -0.08 dB |
+
+The error is an **under-boost** (delayed onset, bounded, about `0.3 s`), not an over-boost: a stale loud state can only make the detector read louder than the signal. It occurs once per toggle and only when the signal level changed while boost was off. It is real and audible as a late lift of the first whisper after an A/B toggle, but minor and conservative.
+
+### 5.3 Decisions Derived
+
+1. `CompressorNode.reset()` calls `super().reset()` first (clears execution timing and the peak/RMS level pair, as `PeakLimiterNode.reset()` does), then republishes the idle meter state: `input_dbfs = output_dbfs = momentary_lufs = -120`, `gain_reduction_db = whisper_boost_db = 0`, `makeup_db = total_gain_db =` rest makeup, both activity flags `False`.
+2. The upward `28 ms` RMS detector is advanced on **every** block; only the boost gain computation is gated by `upward_max_db > 0`. The detector then always reflects the recent sidechain energy, so toggling `whisperBoost` or Basic/Advanced needs no warm-up or reset. Output is unchanged while boost is inactive (the detector output was unused then). Measured cost: about `+5 µs` per `128`-sample block while boost is inactive (about `3 %` of the node's `~170 µs`), well inside the `2.67 ms` block budget.
+3. Rejected alternative: zeroing the detector while inactive. It is free but makes the first `~28 ms` after re-enable read as silence (small over-boost on loud speech); continuous tracking is exact in both directions.
+
+### 5.4 Verification Targets
+
+`tests/test_dsp/test_compressor.py`: `test_reset_clears_base_and_published_telemetry`, `test_clear_parameters_also_clears_published_telemetry`, `test_upward_detector_tracks_signal_while_boost_inactive_whisper_toggle`, `test_upward_detector_tracks_signal_while_boost_inactive_mode_toggle` (all four fail on the pre-fix node).
