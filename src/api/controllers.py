@@ -641,7 +641,7 @@ class GraphController(BaseApiController):
         if env_res.is_err():
             return ServiceResult.err(env_res.get_message(), code=env_res.get_code())
 
-        replace_res = self._graph.replace_edges(parsed)
+        replace_res = self._executor.execute(lambda: self._graph.replace_edges(parsed))
         plan = replace_res.get_data()
         if replace_res.is_err() or plan is None:
             return ServiceResult.err(replace_res.get_message(), code=replace_res.get_code())
@@ -735,7 +735,11 @@ class GraphController(BaseApiController):
             canonical_ids = normalized
 
         selection = AuditionSelection.from_node_ids(canonical_ids, explicit_mode=parsed_mode)
-        self._pipeline.set_audition_selection(selection)
+        select_res = self._executor.execute(
+            lambda: self._pipeline.set_audition_selection(selection)
+        )
+        if select_res.is_err():
+            return ServiceResult.err(select_res.get_message(), code=select_res.get_code())
         self._sync_aec_loopback()
         if self._state_store is not None:
             store_res = self._state_store.update_audition_selection(selection)
@@ -936,7 +940,10 @@ class GraphController(BaseApiController):
                 code=StatusCode.INVALID_PARAMETER,
             )
         raw_dur = float(raw_value)
-        start_res = node.start_calibration(duration_ms=raw_dur)
+        calibratable: ICalibratable = node
+        start_res = self._executor.execute(
+            lambda: calibratable.start_calibration(duration_ms=raw_dur)
+        )
         if start_res.is_err():
             return ServiceResult.err(start_res.get_message(), code=start_res.get_code())
 
