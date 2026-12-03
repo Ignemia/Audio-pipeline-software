@@ -9,14 +9,13 @@ from src.dsp_math.primitive_constants import DspPrimitiveConstants
 
 
 class DspUnitConverter:
-    """Pure class-encapsulated dB/linear math, time-constant conversion, and zero-alloc sanitizing."""
+    """Pure class-encapsulated dB/linear math, time-constant conversion, and zero-alloc sanitizing.
+    """
 
     @classmethod
     def db_to_linear(cls, db: float) -> float:
         """Convert decibels to linear amplitude."""
-        return float(
-            DspConstants.DB_BASE ** (float(db) / DspConstants.DB_AMP_FACTOR)
-        )
+        return float(DspConstants.DB_BASE ** (float(db) / DspConstants.DB_AMP_FACTOR))
 
     @classmethod
     def linear_to_db(
@@ -30,7 +29,9 @@ class DspUnitConverter:
         return float(val if val > floor_db else floor_db)
 
     @classmethod
-    def power_ratio_to_db(cls, ratio: float, min_ratio: float = DspPrimitiveConstants.EPSILON) -> float:
+    def power_ratio_to_db(
+        cls, ratio: float, min_ratio: float = DspPrimitiveConstants.EPSILON
+    ) -> float:
         """Convert a power ratio to decibels: 10*log10(max(min_ratio, ratio))."""
         return float(DspConstants.DB_POWER_FACTOR * math.log10(max(min_ratio, float(ratio))))
 
@@ -43,7 +44,9 @@ class DspUnitConverter:
         floor_db: float,
         ceil_db: float,
     ) -> bool:
-        """In place: out = clip(20*log10(max(|work|, epsilon)), floor_db, ceil_db). work is overwritten."""
+        """In place: out = clip(20*log10(max(|work|, epsilon)), floor_db, ceil_db). work is
+        overwritten.
+        """
         scalar = work.dtype.type
         np.abs(work, out=work)
         np.maximum(work, scalar(epsilon), out=work)

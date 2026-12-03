@@ -97,25 +97,17 @@ class SafetyLimiter(ILevelStage):
         if n <= self._sanitized_buf.shape[0]:
             return True
         cap = max(n, self._capacity)
-        self._sanitized_buf = ScratchBuffer.ensure(
-            self._sanitized_buf, cap, fill=0.0
-        )
-        self._delayed_buf = ScratchBuffer.ensure(
-            self._delayed_buf, cap, fill=0.0
-        )
+        self._sanitized_buf = ScratchBuffer.ensure(self._sanitized_buf, cap, fill=0.0)
+        self._delayed_buf = ScratchBuffer.ensure(self._delayed_buf, cap, fill=0.0)
         self._peak_buf = ScratchBuffer.ensure(self._peak_buf, cap, fill=0.0)
-        self._out_peak_buf = ScratchBuffer.ensure(
-            self._out_peak_buf, cap, fill=0.0
-        )
+        self._out_peak_buf = ScratchBuffer.ensure(self._out_peak_buf, cap, fill=0.0)
         self._peak_db_buf = ScratchBuffer.ensure(self._peak_db_buf, cap, fill=0.0)
         self._ceil_db_buf = ScratchBuffer.ensure(self._ceil_db_buf, cap, fill=0.0)
         self._req_db_buf = ScratchBuffer.ensure(self._req_db_buf, cap, fill=0.0)
         self._min_db_buf = ScratchBuffer.ensure(self._min_db_buf, cap, fill=0.0)
         self._rel_db_buf = ScratchBuffer.ensure(self._rel_db_buf, cap, fill=0.0)
         self._gain_db_buf = ScratchBuffer.ensure(self._gain_db_buf, cap, fill=0.0)
-        self._gain_lin_buf = ScratchBuffer.ensure(
-            self._gain_lin_buf, cap, fill=DspConstants.UNITY
-        )
+        self._gain_lin_buf = ScratchBuffer.ensure(self._gain_lin_buf, cap, fill=DspConstants.UNITY)
         return True
 
     def _update_release_coeffs(self) -> bool:
@@ -256,9 +248,7 @@ class SafetyLimiter(ILevelStage):
         self._ceiling_smoother.configure(sample_rate=sample_rate, smooth_ms=self._smooth_ms)
         self._update_release_coeffs()
         sr_float = float(sample_rate)
-        self._span_samples = max(
-            0, round(self._lookahead_ms * sr_float / DspConstants.MS_PER_SEC)
-        )
+        self._span_samples = max(0, round(self._lookahead_ms * sr_float / DspConstants.MS_PER_SEC))
         hold_raw = max(0, round(self._hold_ms * sr_float / DspConstants.MS_PER_SEC))
         hold_floor = (
             LevelStageConstants.LIMITER_MIN_TP_HOLD_SAMPLES
@@ -267,9 +257,7 @@ class SafetyLimiter(ILevelStage):
         )
         self._min_window_len = self._span_samples + 1 + max(hold_floor, hold_raw)
         self._min_win.configure(self._min_window_len)
-        self._box_smooth.configure(
-            span_samples=self._span_samples, initial_value=DspConstants.ZERO
-        )
+        self._box_smooth.configure(span_samples=self._span_samples, initial_value=DspConstants.ZERO)
         self._delay.configure(
             max_delay_samples=max(
                 LevelStageConstants.LIMITER_MAX_DELAY_SAMPLES,

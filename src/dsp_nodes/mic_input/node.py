@@ -64,7 +64,9 @@ class MicInputNode(AudioNode):
     def _init_default_parameters(self) -> bool:
         """Populate canonical default dictionary values."""
         self._dc_block = True
-        self._dc_filter.configure(sample_rate=self._sample_rate, cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ)
+        self._dc_filter.configure(
+            sample_rate=self._sample_rate, cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ
+        )
         self._gain.restore_defaults()
         self._parameters[IoNodeParamKeys.DEV] = IoNodeConstants.DEFAULT_INPUT_DEV
         self._parameters[IoNodeParamKeys.TRIM] = self._gain.get_gain_db()
@@ -104,7 +106,9 @@ class MicInputNode(AudioNode):
             gain_res = self._gain.set_gain_db(value)
             numeric = gain_res.get_data()
             if gain_res.is_err() or numeric is None:
-                return ServiceResult.err(gain_res.get_message(), code=gain_res.get_code(), data=False)
+                return ServiceResult.err(
+                    gain_res.get_message(), code=gain_res.get_code(), data=False
+                )
             for alias in IoNodeParamKeys.INPUT_GAIN_ALIASES:
                 if alias != IoNodeParamKeys.TRIM:
                     self._parameters.pop(alias, None)
@@ -114,7 +118,9 @@ class MicInputNode(AudioNode):
             parsed_b = DspValueValidator.parse_bool(value, IoNodeConstants.MSG_INVALID_BOOL)
             flag = parsed_b.get_data()
             if parsed_b.is_err() or flag is None:
-                return ServiceResult.err(parsed_b.get_message(), code=parsed_b.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_b.get_message(), code=parsed_b.get_code(), data=False
+                )
             self._dc_block = flag
             return super().set_parameter(param_name, flag)
 
@@ -122,7 +128,9 @@ class MicInputNode(AudioNode):
             parsed_p = DspValueValidator.parse_bool(value, IoNodeConstants.MSG_INVALID_BOOL)
             inv = parsed_p.get_data()
             if parsed_p.is_err() or inv is None:
-                return ServiceResult.err(parsed_p.get_message(), code=parsed_p.get_code(), data=False)
+                return ServiceResult.err(
+                    parsed_p.get_message(), code=parsed_p.get_code(), data=False
+                )
             self._gain.set_invert(inv)
             return super().set_parameter(param_name, inv)
 
@@ -130,7 +138,9 @@ class MicInputNode(AudioNode):
             smooth_res = self._gain.set_smooth_ms(value)
             ms_val = smooth_res.get_data()
             if smooth_res.is_err() or ms_val is None:
-                return ServiceResult.err(smooth_res.get_message(), code=smooth_res.get_code(), data=False)
+                return ServiceResult.err(
+                    smooth_res.get_message(), code=smooth_res.get_code(), data=False
+                )
             return super().set_parameter(param_name, ms_val)
 
         return super().set_parameter(param_name, value)
@@ -162,7 +172,9 @@ class MicInputNode(AudioNode):
         self._telemetry.set_custom_metric(IoNodeTelemetryKeys.TRIM_DB, self._gain.get_gain_db())
         self._telemetry.set_custom_metric(IoNodeTelemetryKeys.DC_BLOCK, self._dc_block)
         self._telemetry.set_custom_metric(IoNodeTelemetryKeys.PHASE_INVERT, self._gain.get_invert())
-        self._telemetry.set_custom_metric(IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self._gain.get_smooth_ms())
+        self._telemetry.set_custom_metric(
+            IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self._gain.get_smooth_ms()
+        )
         self._telemetry.set_custom_metric(
             IoNodeTelemetryKeys.DC_OFFSET_EST,
             round(self._dc_filter.get_dc_estimate(), 6) if self._dc_block else DspConstants.ZERO,

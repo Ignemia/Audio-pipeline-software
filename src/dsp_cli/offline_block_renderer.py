@@ -23,11 +23,15 @@ class OfflineBlockRenderer:
         """Return ServiceResult[RenderResult]; output length equals input length."""
         rate = clip.sample_rate
         if not DspBaseConstants.MIN_SAMPLE_RATE <= rate <= DspBaseConstants.MAX_SAMPLE_RATE:
-            return ServiceResult.err(f"{CliConstants.MSG_RATE_UNSUPPORTED}: {rate} Hz", code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.err(
+                f"{CliConstants.MSG_RATE_UNSUPPORTED}: {rate} Hz", code=StatusCode.INVALID_PARAMETER
+            )
         ref_mono = None
         if reference is not None:
             if reference.sample_rate != rate:
-                return ServiceResult.err(CliConstants.MSG_REF_RATE_MISMATCH, code=StatusCode.INVALID_PARAMETER)
+                return ServiceResult.err(
+                    CliConstants.MSG_REF_RATE_MISMATCH, code=StatusCode.INVALID_PARAMETER
+                )
             ref_mono = cls._fit_reference(reference, clip.get_frames())
         warnings: list = []
         out_channels: list = []
@@ -65,7 +69,9 @@ class OfflineBlockRenderer:
         return fitted
 
     @classmethod
-    def _render_channel(cls, node: AudioNode, channel: np.ndarray, ref: np.ndarray | None, block: int) -> ServiceResult:
+    def _render_channel(
+        cls, node: AudioNode, channel: np.ndarray, ref: np.ndarray | None, block: int
+    ) -> ServiceResult:
         """Process one channel block by block; zero-pad the last block then trim."""
         frames = int(channel.shape[0])
         padded_len = ((frames + block - 1) // block) * block

@@ -1,9 +1,6 @@
 """Telemetry JSON keys."""
 
 
-
-
-
 class TelemetryKeys:
     """Encapsulated string identifiers for telemetry serialization."""
 

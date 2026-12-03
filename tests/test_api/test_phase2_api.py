@@ -1,4 +1,6 @@
-"""End-to-end live HTTP integration and black-box tests for Phase 2 REST API, PCM stream, and A/B Review."""
+"""End-to-end live HTTP integration and black-box tests for Phase 2 REST API, PCM stream, and A/B
+Review.
+"""
 
 import http.client
 import json
@@ -129,7 +131,9 @@ class TestPhase2LiveHttpApi:
             assert code == 200 and devs_ref["success"] is True
 
             # PUT /api/global valid (64 samples) and invalid (999 -> 400)
-            code, glob_ok = h.request_json("PUT", "/api/global", {"buffer": 64, "input_device_index": 1})
+            code, glob_ok = h.request_json(
+                "PUT", "/api/global", {"buffer": 64, "input_device_index": 1}
+            )
             assert code == 200
             assert glob_ok["data"]["engine_config"]["buffer_size"] == 64
 
@@ -145,7 +149,9 @@ class TestPhase2LiveHttpApi:
             assert code == 404
 
             # Static review.html and review.js served with 200 OK
-            with urllib.request.urlopen(f"http://127.0.0.1:{h.port}/review.html", timeout=5) as r_html:
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{h.port}/review.html", timeout=5
+            ) as r_html:
                 assert r_html.status == 200
                 assert b"Side-by-Side A/B Filter Review" in r_html.read()
             with urllib.request.urlopen(f"http://127.0.0.1:{h.port}/review.js", timeout=5) as r_js:
@@ -154,7 +160,9 @@ class TestPhase2LiveHttpApi:
         finally:
             h.shutdown()
 
-    def test_graph_rewire_cycle_guard_audition_nodes_and_monitor_stream(self, tmp_path: Path) -> None:
+    def test_graph_rewire_cycle_guard_audition_nodes_and_monitor_stream(
+        self, tmp_path: Path
+    ) -> None:
         h = LiveApiHarness(tmp_path)
         try:
             # Valid DAG rewire including optional ANC nodes
@@ -169,21 +177,28 @@ class TestPhase2LiveHttpApi:
             assert "anc_filter" in res["data"]["ordered_ids"]
 
             # Feedback cycle rejected with 400
-            bad_edges = anc_edges + [{"fromNode": "node-eq", "toNode": "node-anc-filter", "toPin": "pin-in-main"}]
+            bad_edges = anc_edges + [
+                {"fromNode": "node-eq", "toNode": "node-anc-filter", "toPin": "pin-in-main"}
+            ]
             code, cyc = h.request_json("POST", "/api/graph/edges", {"edges": bad_edges})
             assert code == 400 and cyc["success"] is False
 
             # Audition Solo EQ & unknown node 404
             code, aud = h.request_json("POST", "/api/audition", {"selected_node_ids": ["eq"]})
             assert code == 200 and aud["data"]["mode"] == "solo"
-            code, aud_bad = h.request_json("POST", "/api/audition", {"selected_node_ids": ["ghost_node"]})
+            code, aud_bad = h.request_json(
+                "POST", "/api/audition", {"selected_node_ids": ["ghost_node"]}
+            )
             assert code == 404
 
             # Update node parameter & verify
-            code, n_upd = h.request_json("PUT", "/api/nodes/eq", {"bypassed": False, "params": {"trim": -6.0}})
+            code, n_upd = h.request_json(
+                "PUT", "/api/nodes/eq", {"bypassed": False, "params": {"trim": -6.0}}
+            )
             assert code == 200 and n_upd["data"]["params"]["trim"] == -6.0
 
-            # Enable browser monitor & consume live f32le PCM bytes from GET /api/audio/monitor/stream
+            # Enable browser monitor & consume live f32le PCM bytes from GET
+            # /api/audio/monitor/stream
             code, mon = h.request_json("POST", "/api/monitor", {"enabled": True})
             assert code == 200 and mon["data"]["monitor_enabled"] is True
             assert h.stream_factory.last_stream is not None
@@ -195,7 +210,8 @@ class TestPhase2LiveHttpApi:
             assert resp.getheader(AudioStreamConstants.HEADER_SAMPLE_RATE) == "48000"
             assert resp.getheader(AudioStreamConstants.HEADER_FORMAT) == "f32le"
 
-            # Inject live 440 Hz vocal test sine frames (0.8 amplitude; EQ solo has -6.0 dB trim -> ~0.4009)
+            # Inject live 440 Hz vocal test sine frames (0.8 amplitude; EQ solo has -6.0 dB trim ->
+            # ~0.4009)
             for blk in range(4):
                 t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
                 tone = (0.8 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)

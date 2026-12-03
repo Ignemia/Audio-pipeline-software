@@ -1,6 +1,5 @@
 """Pre-allocated circular delay line."""
 
-
 import numpy as np
 
 from src.dsp_math.constants import DspConstants

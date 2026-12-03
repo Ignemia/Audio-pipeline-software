@@ -131,7 +131,8 @@ class PipelineTelemetryPacket:
 
 
 class MeterBallisticsCalculator:
-    """Computes instantaneous Peak/RMS dBFS and applies instant-attack / linear-dB decay smoothing."""
+    """Computes instantaneous Peak/RMS dBFS and applies instant-attack / linear-dB decay smoothing.
+    """
 
     def __init__(self, decay_db_per_sec: float = TelemetryConstants.DECAY_RATE_DB_PER_SEC) -> None:
         self._decay_db_per_sec: float = max(0.0, decay_db_per_sec)
@@ -145,7 +146,9 @@ class MeterBallisticsCalculator:
             return (TelemetryConstants.FLOOR_DBFS, TelemetryConstants.FLOOR_DBFS)
 
         peak_db = LevelMeter.peak_dbfs(samples, TelemetryConstants.FLOOR_DBFS)
-        rms_db = LevelMeter.rms_dbfs(samples, dtype=np.float64, floor_db=TelemetryConstants.FLOOR_DBFS)
+        rms_db = LevelMeter.rms_dbfs(
+            samples, dtype=np.float64, floor_db=TelemetryConstants.FLOOR_DBFS
+        )
         return (peak_db, rms_db)
 
     def update(self, samples: np.ndarray, dt_sec: float) -> tuple[float, float]:
@@ -270,7 +273,11 @@ class TelemetryCollectorService:
         out_peak, out_rms = self._out_meter.update(output_buffer, dt_sec)
 
         now_ns = time.perf_counter_ns()
-        if not force_emit and self._last_emit_ns != 0 and (now_ns - self._last_emit_ns) < self._emit_interval_ns:
+        if (
+            not force_emit
+            and self._last_emit_ns != 0
+            and (now_ns - self._last_emit_ns) < self._emit_interval_ns
+        ):
             return False
 
         self._last_emit_ns = now_ns
@@ -296,7 +303,8 @@ class TelemetryCollectorService:
         node_map: dict[str, dict[str, object]] = {}
         for node in executed_nodes:
             node_map[node.get_node_id()] = node.get_telemetry().to_dict()
-        # Overlay active Solo/Multi shadow node telemetry so popup meters track the auditioned signal
+        # Overlay active Solo/Multi shadow node telemetry so popup meters track the auditioned
+        # signal
         for node in audition_nodes:
             node_map[node.get_node_id()] = node.get_telemetry().to_dict()
 
@@ -331,7 +339,9 @@ class TelemetryCollectorService:
         if pkt is not None:
             return pkt.to_dict()
 
-        deadline_us = (float(self._buffer_size) / float(self._sample_rate)) * TelemetryConstants.US_PER_SEC
+        deadline_us = (
+            float(self._buffer_size) / float(self._sample_rate)
+        ) * TelemetryConstants.US_PER_SEC
         return PipelineTelemetryPacket(
             timestamp_ns=time.perf_counter_ns(),
             total_dsp_us=TelemetryConstants.ZERO_FLOAT,

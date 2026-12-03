@@ -1,7 +1,5 @@
 """Graph constants."""
 
-
-
 from src.dsp_core import (
     NodeIds,
 )

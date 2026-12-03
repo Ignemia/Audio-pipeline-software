@@ -29,17 +29,43 @@ class DefaultNodeCatalog:
     def entries(cls) -> tuple:
         """Return catalog entries in registration order (default chain first, then optional)."""
         return (
-            CatalogEntry(NodeMeta(NodeIds.INPUT, "Mic Input", cls.IMPLEMENTED, 0, False, IoNodeParamKeys), MicInputNode),
-            CatalogEntry(NodeMeta(NodeIds.AEC, "Echo Cancellation", cls.IMPLEMENTED, 1, False, AecParamKeys), EchoCancellationNode),
-            CatalogEntry(NodeMeta(NodeIds.GATE, "Noise Gate", cls.IMPLEMENTED, 2, False, GateParamKeys), NoiseGateNode),
-            CatalogEntry(NodeMeta(NodeIds.DENOISE, "AI Denoise", cls.STUB, 3), PassthroughAudioNode),
-            CatalogEntry(NodeMeta(NodeIds.HPF, "High-Pass Filter", cls.STUB, 4), PassthroughAudioNode),
+            CatalogEntry(
+                NodeMeta(NodeIds.INPUT, "Mic Input", cls.IMPLEMENTED, 0, False, IoNodeParamKeys),
+                MicInputNode,
+            ),
+            CatalogEntry(
+                NodeMeta(NodeIds.AEC, "Echo Cancellation", cls.IMPLEMENTED, 1, False, AecParamKeys),
+                EchoCancellationNode,
+            ),
+            CatalogEntry(
+                NodeMeta(NodeIds.GATE, "Noise Gate", cls.IMPLEMENTED, 2, False, GateParamKeys),
+                NoiseGateNode,
+            ),
+            CatalogEntry(
+                NodeMeta(NodeIds.DENOISE, "AI Denoise", cls.STUB, 3), PassthroughAudioNode
+            ),
+            CatalogEntry(
+                NodeMeta(NodeIds.HPF, "High-Pass Filter", cls.STUB, 4), PassthroughAudioNode
+            ),
             CatalogEntry(NodeMeta(NodeIds.COMP, "Compressor", cls.STUB, 5), PassthroughAudioNode),
             CatalogEntry(NodeMeta(NodeIds.EQ, "Graphic EQ", cls.STUB, 6), PassthroughAudioNode),
-            CatalogEntry(NodeMeta(NodeIds.LIMITER, "Peak Limiter", cls.STUB, 7), PassthroughAudioNode),
-            CatalogEntry(NodeMeta(NodeIds.OUTPUT, "Virtual Output", cls.IMPLEMENTED, 8, False, IoNodeParamKeys), VirtualOutputNode),
-            CatalogEntry(NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", cls.STUB, None, True), PassthroughAudioNode),
-            CatalogEntry(NodeMeta(NodeIds.ANC_FILTER, "ANC Filter", cls.STUB, None, True), PassthroughAudioNode),
+            CatalogEntry(
+                NodeMeta(NodeIds.LIMITER, "Peak Limiter", cls.STUB, 7), PassthroughAudioNode
+            ),
+            CatalogEntry(
+                NodeMeta(
+                    NodeIds.OUTPUT, "Virtual Output", cls.IMPLEMENTED, 8, False, IoNodeParamKeys
+                ),
+                VirtualOutputNode,
+            ),
+            CatalogEntry(
+                NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", cls.STUB, None, True),
+                PassthroughAudioNode,
+            ),
+            CatalogEntry(
+                NodeMeta(NodeIds.ANC_FILTER, "ANC Filter", cls.STUB, None, True),
+                PassthroughAudioNode,
+            ),
         )
 
     @classmethod

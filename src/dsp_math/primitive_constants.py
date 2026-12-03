@@ -1,7 +1,5 @@
 """Numerical epsilons, smoothing bounds, STFT geometry, and validation messages."""
 
-
-
 from src.dsp_core import DspBaseConstants
 
 

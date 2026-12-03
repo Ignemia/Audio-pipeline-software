@@ -1,4 +1,6 @@
-"""Golden-vector parity: current implementations must reproduce the S0 baseline (refactor safety net)."""
+"""Golden-vector parity: current implementations must reproduce the S0 baseline (refactor safety
+net).
+"""
 
 import numpy as np
 
@@ -6,7 +8,9 @@ from tests.golden.golden_vectors import GoldenConstants, GoldenVectorStore, Gold
 
 
 class TestGoldenVectorParity:
-    """Every primitive and implemented node reproduces its frozen output within the plan tolerance rule."""
+    """Every primitive and implemented node reproduces its frozen output within the plan tolerance
+    rule.
+    """
 
     @classmethod
     def _tol_for(cls, name: str) -> tuple:

@@ -1,7 +1,5 @@
 """Per-node timing and metric storage."""
 
-
-
 from typing import Any
 
 from src.dsp_core.dsp_base_constants import DspBaseConstants

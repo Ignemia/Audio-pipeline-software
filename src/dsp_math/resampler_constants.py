@@ -1,6 +1,5 @@
 """Input sample types and resampler constants."""
 
-
 from enum import Enum
 
 

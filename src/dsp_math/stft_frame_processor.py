@@ -1,6 +1,5 @@
 """sqrt-Hann STFT analysis and COLA synthesis."""
 
-
 import numpy as np
 
 from src.dsp_math.constants import DspConstants

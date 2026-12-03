@@ -167,7 +167,9 @@ class AudioNode(ABC):
         return clone
 
     def _clone_by_construction(self) -> "AudioNode":
-        """Build a fresh instance of this class with the same identity, then copy configuration from self."""
+        """Build a fresh instance of this class with the same identity, then copy configuration from
+        self.
+        """
         clone = type(self)(
             node_id=self._node_id,
             name=self._name,
@@ -199,7 +201,10 @@ class AudioNode(ABC):
         return self._telemetry
 
     def reset(self) -> bool:
-        """Reset internal filter states and histories (base implementation clears telemetry timing and levels)."""
+        """Reset internal filter states and histories (base implementation clears telemetry timing
+        and
+        levels).
+        """
         self._telemetry.update_timing(0)
         self._telemetry.update_levels(
             DspBaseConstants.SILENCE_DBFS,
@@ -208,7 +213,8 @@ class AudioNode(ABC):
         return True
 
     def process(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Template method for audio processing with timing benchmarks and zero-allocation bypass."""
+        """Template method for audio processing with timing benchmarks and zero-allocation bypass.
+        """
         if not self._enabled:
             self._telemetry.set_bypassed(True)
             self._telemetry.update_timing(0)

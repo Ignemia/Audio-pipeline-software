@@ -1,6 +1,5 @@
 """Single implementation of the one-pole exponential blend used by every smoothing site."""
 
-
 from typing import overload
 
 import numpy as np
@@ -9,7 +8,8 @@ from src.dsp_math.constants import DspConstants
 
 
 class OnePoleSmoother:
-    """Stateless one-pole blend: y = alpha * previous + (1 - alpha) * new, for scalars and arrays."""
+    """Stateless one-pole blend: y = alpha * previous + (1 - alpha) * new, for scalars and arrays.
+    """
 
     @overload
     @classmethod
@@ -31,5 +31,7 @@ class OnePoleSmoother:
         new: float | np.ndarray,
         alpha: float | np.ndarray,
     ) -> float | np.ndarray:
-        """Return alpha * previous + (1 - alpha) * new with the same operation order as the legacy inline code."""
+        """Return alpha * previous + (1 - alpha) * new with the same operation order as the legacy
+        inline code.
+        """
         return alpha * previous + (DspConstants.UNITY - alpha) * new

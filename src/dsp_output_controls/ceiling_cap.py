@@ -15,9 +15,13 @@ from src.dsp_output_controls.level_stage import ILevelStage
 
 
 class CeilingCap(ILevelStage):
-    """Clamps audio to a smoothed ceiling bounded by the safety limit; counts samples over each bound."""
+    """Clamps audio to a smoothed ceiling bounded by the safety limit; counts samples over each
+    bound.
+    """
 
-    def __init__(self, sample_rate: int, default_smooth_ms: float, invalid_cap_message: str) -> None:
+    def __init__(
+        self, sample_rate: int, default_smooth_ms: float, invalid_cap_message: str
+    ) -> None:
         self._sample_rate: int = sample_rate
         self._default_smooth_ms: float = default_smooth_ms
         self._smooth_ms: float = default_smooth_ms
@@ -115,7 +119,9 @@ class CeilingCap(ILevelStage):
             out=self._cap_ramp[:n],
         )
         np.abs(buf[:n], out=self._abs_scratch[:n])
-        self._last_clip_hits = int(np.count_nonzero(self._abs_scratch[:n] > LevelStageConstants.SAFETY_LIMIT))
+        self._last_clip_hits = int(
+            np.count_nonzero(self._abs_scratch[:n] > LevelStageConstants.SAFETY_LIMIT)
+        )
         self._last_cap_hits = int(np.count_nonzero(self._abs_scratch[:n] > self._cap_ramp[:n]))
         self._clipped_total += self._last_clip_hits
         np.clip(buf[:n], -self._cap_ramp[:n], self._cap_ramp[:n], out=buf[:n])

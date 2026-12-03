@@ -16,7 +16,9 @@ from src.dsp_core import AudioNode, DspBaseConstants
 class ConfiguredNodeFactory:
     """Callable that builds a fresh node at a sample rate and applies the loaded settings."""
 
-    def __init__(self, node_class: Callable[..., AudioNode], sample_rate: int, settings: NodeSettings) -> None:
+    def __init__(
+        self, node_class: Callable[..., AudioNode], sample_rate: int, settings: NodeSettings
+    ) -> None:
         self._node_class: Callable[..., AudioNode] = node_class
         self._sample_rate: int = sample_rate
         self._settings: NodeSettings = settings
@@ -88,7 +90,11 @@ class NodeCliRunner:
         render_res = OfflineBlockRenderer.render(factory, clip, reference, request.block)
         if render_res.is_err():
             cls._emit(CliConstants.ERROR_PREFIX, render_res.get_message())
-            rate_ok = DspBaseConstants.MIN_SAMPLE_RATE <= clip.sample_rate <= DspBaseConstants.MAX_SAMPLE_RATE
+            rate_ok = (
+                DspBaseConstants.MIN_SAMPLE_RATE
+                <= clip.sample_rate
+                <= DspBaseConstants.MAX_SAMPLE_RATE
+            )
             return CliExitCode.PROCESSING.value if rate_ok else CliExitCode.AUDIO_IO.value
         result = render_res.get_data()
         if result is None:
@@ -102,18 +108,24 @@ class NodeCliRunner:
             cls._emit(CliConstants.ERROR_PREFIX, write_res.get_message())
             return CliExitCode.AUDIO_IO.value
         if request.report_path is not None:
-            report_res = CliReportWriter.write_json(request.report_path, node_id, clip, result, settings)
+            report_res = CliReportWriter.write_json(
+                request.report_path, node_id, clip, result, settings
+            )
             if report_res.is_err():
                 cls._emit(CliConstants.ERROR_PREFIX, report_res.get_message())
                 return CliExitCode.AUDIO_IO.value
-        sys.stdout.write(CliReportWriter.summarize(node_id, clip, result, request.output_path) + "\n")
+        sys.stdout.write(
+            CliReportWriter.summarize(node_id, clip, result, request.output_path) + "\n"
+        )
         return CliExitCode.OK.value
 
     @classmethod
     def _validate_settings(
         cls, node_class: Callable[..., AudioNode], sample_rate: int, settings: NodeSettings
     ) -> str | None:
-        """Dry-run settings on a throwaway node so bad keys fail before heavy processing; None when valid."""
+        """Dry-run settings on a throwaway node so bad keys fail before heavy processing; None when
+        valid.
+        """
         if not DspBaseConstants.MIN_SAMPLE_RATE <= sample_rate <= DspBaseConstants.MAX_SAMPLE_RATE:
             return None
         res = NodeSettingsLoader.apply(node_class(sample_rate=sample_rate), settings)

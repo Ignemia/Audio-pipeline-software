@@ -1,4 +1,6 @@
-"""Node registry, default catalog, substitutability battery, and graph topology snapshot (refactor stage S3.3)."""
+"""Node registry, default catalog, substitutability battery, and graph topology snapshot (refactor
+stage S3.3).
+"""
 
 import numpy as np
 
@@ -24,7 +26,17 @@ class RegistryTestConstants:
     RATE: int = 48000
     BLOCK: int = 128
     EXPECTED_ENTRIES: int = 11
-    DEFAULT_CHAIN: tuple = ("input", "aec", "gate", "denoise", "hpf", "comp", "eq", "limiter", "output")
+    DEFAULT_CHAIN: tuple = (
+        "input",
+        "aec",
+        "gate",
+        "denoise",
+        "hpf",
+        "comp",
+        "eq",
+        "limiter",
+        "output",
+    )
     OPTIONAL: tuple = ("anc_input", "anc_filter")
     IMPLEMENTED: frozenset = frozenset({"input", "aec", "gate", "output"})
     LOW_RATE: int = 16000
@@ -59,7 +71,10 @@ class TestNodeRegistry:
     def test_list_meta_preserves_registration_order(self) -> None:
         registry = NodeRegistry()
         for node_id in ("b", "a", "c"):
-            registry.register(NodeMeta(node_id, node_id, NodeImplementationStatus.PASSTHROUGH_STUB), ClassNodeFactory(PassthroughAudioNode))
+            registry.register(
+                NodeMeta(node_id, node_id, NodeImplementationStatus.PASSTHROUGH_STUB),
+                ClassNodeFactory(PassthroughAudioNode),
+            )
         assert [m.node_id for m in registry.list_meta()] == ["b", "a", "c"]
 
 
@@ -71,10 +86,19 @@ class TestDefaultNodeCatalog:
         res = DefaultNodeCatalog.register_all(registry)
         assert res.is_ok() and res.get_data() == RegistryTestConstants.EXPECTED_ENTRIES
         metas = registry.list_meta()
-        chain = [m.node_id for m in sorted((m for m in metas if m.default_order is not None), key=lambda m: m.default_order)]
+        chain = [
+            m.node_id
+            for m in sorted(
+                (m for m in metas if m.default_order is not None), key=lambda m: m.default_order
+            )
+        ]
         assert tuple(chain) == RegistryTestConstants.DEFAULT_CHAIN
         assert tuple(m.node_id for m in metas if m.optional) == RegistryTestConstants.OPTIONAL
-        implemented = {m.node_id for m in metas if m.implementation_status == NodeImplementationStatus.IMPLEMENTED}
+        implemented = {
+            m.node_id
+            for m in metas
+            if m.implementation_status == NodeImplementationStatus.IMPLEMENTED
+        }
         assert implemented == RegistryTestConstants.IMPLEMENTED
 
     def test_register_all_twice_reports_duplicate(self) -> None:

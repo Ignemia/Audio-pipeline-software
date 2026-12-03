@@ -39,7 +39,9 @@ class VariableRateResampler:
         self.configure(src_rate=src_rate, dst_rate=dst_rate)
 
     def configure(self, src_rate: int, dst_rate: int) -> ServiceResult[bool]:
-        """Precompute normalized (phases + 1, taps) Kaiser-sinc polyphase table for src_rate -> dst_rate."""
+        """Precompute normalized (phases + 1, taps) Kaiser-sinc polyphase table for src_rate ->
+        dst_rate.
+        """
         if (
             src_rate < DspBaseConstants.MIN_SAMPLE_RATE
             or src_rate > DspBaseConstants.MAX_SAMPLE_RATE
@@ -64,16 +66,23 @@ class VariableRateResampler:
         ps = np.arange(self._phases + 1, dtype=np.float64) / float(self._phases)
         u = ks[None, :] - ps[:, None]
 
-        arg = np.clip(DspConstants.UNITY - np.square(u / float(self._half)), DspConstants.ZERO, DspConstants.UNITY)
+        arg = np.clip(
+            DspConstants.UNITY - np.square(u / float(self._half)),
+            DspConstants.ZERO,
+            DspConstants.UNITY,
+        )
         i0_beta = float(np.i0(ClockDriftConstants.KAISER_BETA))
         win = np.where(
             np.abs(u) <= float(self._half),
-            np.i0(ClockDriftConstants.KAISER_BETA * np.sqrt(arg)) / max(ClockDriftConstants.EPSILON_NORM, i0_beta),
+            np.i0(ClockDriftConstants.KAISER_BETA * np.sqrt(arg))
+            / max(ClockDriftConstants.EPSILON_NORM, i0_beta),
             DspConstants.ZERO,
         )
         table = cutoff * np.sinc(cutoff * u) * win
         row_sums = np.sum(table, axis=1, keepdims=True)
-        row_sums = np.where(np.abs(row_sums) > ClockDriftConstants.EPSILON_NORM, row_sums, DspConstants.UNITY)
+        row_sums = np.where(
+            np.abs(row_sums) > ClockDriftConstants.EPSILON_NORM, row_sums, DspConstants.UNITY
+        )
         table /= row_sums
         self._poly_table = table.astype(np.float32)
 
@@ -100,7 +109,8 @@ class VariableRateResampler:
         """Return True when integer-aligned unity rate allows exact zero-transient passthrough."""
         return (
             self._src_rate == self._dst_rate
-            and abs(float(ratio_corr) - DspConstants.UNITY) <= ClockDriftConstants.UNITY_RATIO_DEADBAND
+            and abs(float(ratio_corr) - DspConstants.UNITY)
+            <= ClockDriftConstants.UNITY_RATIO_DEADBAND
             and abs(self._phase - round(self._phase)) <= ClockDriftConstants.PHASE_ALIGN_TOLERANCE
         )
 
@@ -109,7 +119,9 @@ class VariableRateResampler:
         out_count: int,
         ratio_corr: float = DspConstants.UNITY,
     ) -> int:
-        """Return exact integer source samples required to synthesize out_count samples at ratio_corr."""
+        """Return exact integer source samples required to synthesize out_count samples at
+        ratio_corr.
+        """
         if out_count <= 0:
             return 0
         step = self._nominal_step * float(ratio_corr)
@@ -124,13 +136,17 @@ class VariableRateResampler:
             return self._work_len
         needed_cap = self._work_len + n_new
         if self._work_buf.shape[0] < needed_cap:
-            self._work_buf = ScratchBuffer.ensure(self._work_buf, max(needed_cap, self._work_buf.shape[0] * 2))
+            self._work_buf = ScratchBuffer.ensure(
+                self._work_buf, max(needed_cap, self._work_buf.shape[0] * 2)
+            )
         DspUnitConverter.sanitize_into(new_src, self._work_buf[self._work_len : needed_cap])
         self._work_len = needed_cap
         return self._work_len
 
     def passthrough_into(self, new_src: np.ndarray, out_dst: np.ndarray, out_count: int) -> int:
-        """Exact sample-for-sample passthrough for unperiodic unity streams while keeping history valid."""
+        """Exact sample-for-sample passthrough for unperiodic unity streams while keeping history
+        valid.
+        """
         req = min(out_count, int(new_src.shape[0]), int(out_dst.shape[0]))
         if req <= 0:
             return 0

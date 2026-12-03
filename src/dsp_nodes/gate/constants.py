@@ -1,8 +1,6 @@
 """GATE Constants.."""
 
 
-
-
 class GateConstants:
     """Bounds, defaults, numerical constants, and validation messages for NoiseGateNode."""
 

@@ -10,7 +10,8 @@ from src.dsp_nodes.gate.constants import GateConstants
 
 
 class AmbientNoiseFloorTracker:
-    """Stationarity-gated Minimum Statistics floor estimator (Martin 2001) & 1.5 s room calibrator."""
+    """Stationarity-gated Minimum Statistics floor estimator (Martin 2001) & 1.5 s room calibrator.
+    """
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
         self._sample_rate: int = sample_rate
@@ -127,7 +128,8 @@ class AmbientNoiseFloorTracker:
         return True
 
     def update_block(self, env_db: np.ndarray, count: int) -> float:
-        """Track stationary ambient noise floor and advance optional calibration without allocation."""
+        """Track stationary ambient noise floor and advance optional calibration without allocation.
+        """
         if count <= 0:
             return self._floor_dbfs
 
@@ -184,14 +186,14 @@ class AmbientNoiseFloorTracker:
                             if target < self._floor_dbfs
                             else GateConstants.FLOOR_UP_SMOOTH
                         )
-                        self._floor_dbfs = alpha * self._floor_dbfs + (
-                            DspConstants.UNITY - alpha
-                        ) * target
+                        self._floor_dbfs = (
+                            alpha * self._floor_dbfs + (DspConstants.UNITY - alpha) * target
+                        )
                     elif sub_mean < self._floor_dbfs:
                         alpha_v = GateConstants.FLOOR_VALLEY_SMOOTH
-                        self._floor_dbfs = alpha_v * self._floor_dbfs + (
-                            DspConstants.UNITY - alpha_v
-                        ) * sub_mean
+                        self._floor_dbfs = (
+                            alpha_v * self._floor_dbfs + (DspConstants.UNITY - alpha_v) * sub_mean
+                        )
 
                     self._sub_cnt = 0
                     self._cur_sub_min = DspConstants.ZERO

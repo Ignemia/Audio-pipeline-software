@@ -161,7 +161,9 @@ class HealthController(BaseApiController):
 
 
 class DeviceController(BaseApiController):
-    """Exposes GET /api/devices and POST /api/devices/refresh for hardware mic & speaker loopback discovery."""
+    """Exposes GET /api/devices and POST /api/devices/refresh for hardware mic & speaker loopback
+    discovery.
+    """
 
     def __init__(
         self,
@@ -281,9 +283,7 @@ class EngineControlController(BaseApiController):
         }
         if self._state_store is not None:
             result[ApiResponseKeys.SETTINGS] = self._state_store.get_state_dict()
-            result[ApiResponseKeys.SETTINGS_STATUS] = (
-                self._state_store.get_sync_status().to_dict()
-            )
+            result[ApiResponseKeys.SETTINGS_STATUS] = self._state_store.get_sync_status().to_dict()
         return ServiceResult.ok(result, ControllerConstants.MSG_STATE_RETRIEVED)
 
     def _resolve_input_device(
@@ -347,8 +347,7 @@ class EngineControlController(BaseApiController):
         buffer_preset = cur.get_buffer_size_preset()
 
         has_buf = (
-            SettingsJsonKeys.BUFFER_ALIAS in payload
-            or SettingsJsonKeys.BUFFER_SIZE in payload
+            SettingsJsonKeys.BUFFER_ALIAS in payload or SettingsJsonKeys.BUFFER_SIZE in payload
         )
         if has_buf:
             raw_buf = (
@@ -367,9 +366,7 @@ class EngineControlController(BaseApiController):
 
         target_mode: NodeConfigMode | None = None
         if SettingsJsonKeys.APP_MODE in payload:
-            target_mode = GlobalSettingsModel.try_parse_mode(
-                payload[SettingsJsonKeys.APP_MODE]
-            )
+            target_mode = GlobalSettingsModel.try_parse_mode(payload[SettingsJsonKeys.APP_MODE])
             if target_mode is None:
                 return ServiceResult.err(
                     SettingsSchemaConstants.MSG_INVALID_APP_MODE,
@@ -477,7 +474,9 @@ class EngineControlController(BaseApiController):
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Switch or toggle speaker loopback capture target via POST /api/audio/loopback."""
-        raw_dev = payload.get(ApiResponseKeys.DEVICE_ID, WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID)
+        raw_dev = payload.get(
+            ApiResponseKeys.DEVICE_ID, WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+        )
         if not isinstance(raw_dev, str):
             return ServiceResult.err(
                 ControllerConstants.MSG_DEVICE_ID_STR_REQ,
@@ -489,7 +488,9 @@ class EngineControlController(BaseApiController):
                 ControllerConstants.MSG_MONITOR_FLAG_REQ,
                 code=StatusCode.INVALID_PARAMETER,
             )
-        res = self._engine.set_loopback_target(raw_dev.strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, raw_enabled)
+        res = self._engine.set_loopback_target(
+            raw_dev.strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, raw_enabled
+        )
         if res.is_err():
             return ServiceResult.err(res.get_message(), code=res.get_code())
         return ServiceResult.ok(
@@ -534,9 +535,7 @@ class GraphController(BaseApiController):
         router.register_route(
             ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_GATE_CALIBRATE, self.calibrate_gate)
         )
-        router.register_route(
-            ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_NODE, self.get_node)
-        )
+        router.register_route(ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_NODE, self.get_node))
         router.register_route(
             ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_NODE, self.update_node)
         )
@@ -596,9 +595,7 @@ class GraphController(BaseApiController):
         if self._state_store is not None:
             raw_active = payload.get(SettingsJsonKeys.ACTIVE_NODES)
             active_list: list[str] | None = (
-                [str(nid) for nid in raw_active]
-                if isinstance(raw_active, list)
-                else None
+                [str(nid) for nid in raw_active] if isinstance(raw_active, list) else None
             )
             store_res = self._state_store.update_graph_topology(
                 parsed,
@@ -611,7 +608,10 @@ class GraphController(BaseApiController):
         return ServiceResult.ok(plan.to_dict(), replace_res.get_message())
 
     def _sync_aec_loopback(self) -> bool:
-        """Keep AudioEngineService loopback active iff 'aec' is wired/auditioned and effectively needs loopback."""
+        """Keep AudioEngineService loopback active iff 'aec' is wired/auditioned and effectively
+        needs
+        loopback.
+        """
         if self._engine is None:
             return False
         res = self._graph.get_node(NodeIds.AEC)
@@ -790,9 +790,7 @@ class GraphController(BaseApiController):
         raw_params = payload.get(SettingsJsonKeys.PARAMS)
         source_map = raw_params if isinstance(raw_params, dict) else payload
         filtered_params: dict[str, object] = {
-            str(key): val
-            for key, val in source_map.items()
-            if str(key) not in excluded_keys
+            str(key): val for key, val in source_map.items() if str(key) not in excluded_keys
         }
         batch_res = node.apply_parameter_batch(
             filtered_params,
@@ -808,8 +806,7 @@ class GraphController(BaseApiController):
 
         node_params_now = node.get_all_parameters()
         param_updates: dict[str, object] = {
-            key_str: node_params_now.get(key_str, val)
-            for key_str, val in filtered_params.items()
+            key_str: node_params_now.get(key_str, val) for key_str, val in filtered_params.items()
         }
         for derived_key in node_params_now:
             if derived_key not in param_updates:
@@ -826,8 +823,7 @@ class GraphController(BaseApiController):
                 else:
                     clear_preset = True
             elif (
-                isinstance(raw_params, dict)
-                and SettingsJsonKeys.ACTIVE_PRESET_LEGACY in raw_params
+                isinstance(raw_params, dict) and SettingsJsonKeys.ACTIVE_PRESET_LEGACY in raw_params
             ):
                 raw_lp = raw_params[SettingsJsonKeys.ACTIVE_PRESET_LEGACY]
                 if isinstance(raw_lp, str) and raw_lp.strip():
@@ -1037,7 +1033,9 @@ class RecordingController(BaseApiController):
         aec_node = aec_res.get_data()
         if aec_res.is_ok() and aec_node is not None and aec_node.is_enabled():
             custom = aec_node.get_telemetry().to_dict().get(TelemetryKeys.CUSTOM_METRICS)
-            if isinstance(custom, dict) and isinstance(custom.get(AecTelemetryKeys.ERLE_DB), (int, float)):
+            if isinstance(custom, dict) and isinstance(
+                custom.get(AecTelemetryKeys.ERLE_DB), (int, float)
+            ):
                 aec_erle = float(custom[AecTelemetryKeys.ERLE_DB])
             loopback_name = self._engine.get_loopback_service().get_active_device_name()
 
@@ -1145,9 +1143,7 @@ class SettingsController(BaseApiController):
         return ServiceResult.ok(
             {
                 ApiResponseKeys.SETTINGS: self._state_store.get_state_dict(),
-                ApiResponseKeys.SETTINGS_STATUS: (
-                    self._state_store.get_sync_status().to_dict()
-                ),
+                ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
             },
             ControllerConstants.MSG_SETTINGS_RETRIEVED,
         )
@@ -1246,9 +1242,7 @@ class SettingsController(BaseApiController):
         return ServiceResult.ok(
             {
                 ApiResponseKeys.SETTINGS: doc.to_dict(),
-                ApiResponseKeys.SETTINGS_STATUS: (
-                    self._state_store.get_sync_status().to_dict()
-                ),
+                ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
                 ApiResponseKeys.HYDRATION: hyd_res.get_data(),
             },
             rep_res.get_message(),
@@ -1265,9 +1259,7 @@ class SettingsController(BaseApiController):
             return ServiceResult.err(flush_res.get_message(), code=flush_res.get_code())
         return ServiceResult.ok(
             {
-                ApiResponseKeys.SETTINGS_STATUS: (
-                    self._state_store.get_sync_status().to_dict()
-                ),
+                ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
             },
             flush_res.get_message(),
         )
@@ -1287,9 +1279,7 @@ class SettingsController(BaseApiController):
         return ServiceResult.ok(
             {
                 ApiResponseKeys.SETTINGS: fresh_doc.to_dict(),
-                ApiResponseKeys.SETTINGS_STATUS: (
-                    self._state_store.get_sync_status().to_dict()
-                ),
+                ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
                 ApiResponseKeys.HYDRATION: hyd_res.get_data(),
             },
             reset_res.get_message(),
@@ -1336,12 +1326,10 @@ class SettingsController(BaseApiController):
                 )
             cur_ui = self._state_store.get_document_snapshot().get_ui()
             has_w = (
-                SettingsJsonKeys.WINDOW_WIDTH in raw_ui
-                or SettingsJsonKeys.WIDTH_ALIAS in raw_ui
+                SettingsJsonKeys.WINDOW_WIDTH in raw_ui or SettingsJsonKeys.WIDTH_ALIAS in raw_ui
             )
             has_h = (
-                SettingsJsonKeys.WINDOW_HEIGHT in raw_ui
-                or SettingsJsonKeys.HEIGHT_ALIAS in raw_ui
+                SettingsJsonKeys.WINDOW_HEIGHT in raw_ui or SettingsJsonKeys.HEIGHT_ALIAS in raw_ui
             )
             raw_w = (
                 raw_ui[SettingsJsonKeys.WINDOW_WIDTH]

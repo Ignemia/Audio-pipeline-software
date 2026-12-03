@@ -115,12 +115,15 @@ class BrowserAudioStreamService:
         return self._pcm_ring.write(samples)
 
     def has_chunk_ready(self, frame_count: int | None = None) -> bool:
-        """Return True when at least frame_count samples are queued (or recording mute is active)."""
+        """Return True when at least frame_count samples are queued (or recording mute is active).
+        """
         target = self._chunk_frames if frame_count is None else max(1, frame_count)
         return self._is_muted_for_recording or self._pcm_ring.available_read() >= target
 
     def read_pcm_chunk(self, frame_count: int | None = None) -> bytes:
-        """Pop frame_count little-endian float32 PCM bytes (returns silence while muted for recording)."""
+        """Pop frame_count little-endian float32 PCM bytes (returns silence while muted for
+        recording).
+        """
         target = self._chunk_frames if frame_count is None else max(1, frame_count)
         if self._is_muted_for_recording:
             if target == self._chunk_frames:

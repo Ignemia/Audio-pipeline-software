@@ -149,9 +149,7 @@ class SettingsPathResolver:
             base_path = (
                 Path(base_str)
                 if base_str
-                else Path.home()
-                / StorageConstants.WIN_DIR_APPDATA
-                / StorageConstants.WIN_DIR_LOCAL
+                else Path.home() / StorageConstants.WIN_DIR_APPDATA / StorageConstants.WIN_DIR_LOCAL
             )
             return (base_path / SettingsSchemaConstants.APP_DIR_NAME).resolve()
 

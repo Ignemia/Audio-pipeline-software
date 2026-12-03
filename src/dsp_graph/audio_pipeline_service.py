@@ -1,6 +1,5 @@
 """Audio pipeline service."""
 
-
 import numpy as np
 
 from src.dsp_core import (
@@ -114,7 +113,10 @@ class AudioPipelineService:
         raw_input: np.ndarray,
         nodes: tuple[AudioNode, ...],
     ) -> np.ndarray:
-        """Run an ordered tuple of AudioNodes sequentially starting from raw_input and record per-node dBFS."""
+        """Run an ordered tuple of AudioNodes sequentially starting from raw_input and record per-
+        node
+        dBFS.
+        """
         signal = raw_input
         for node in nodes:
             signal = node.process(signal)
@@ -129,7 +131,8 @@ class AudioPipelineService:
         plan: CompiledExecutionPlan,
         selected_ids: tuple[str, ...],
     ) -> tuple[AudioNode, ...]:
-        """Collect only selected nodes ordered by graph connections, appending off-path selections."""
+        """Collect only selected nodes ordered by graph connections, appending off-path selections.
+        """
         ordered_subchain = list(plan.get_subchain(selected_ids))
         seen_ids = {node.get_node_id() for node in ordered_subchain}
         for nid in selected_ids:
@@ -170,7 +173,8 @@ class AudioPipelineService:
 
         selected_ids = selection.get_selected_ids()
         if mode == AuditionMode.SOLO_NODE:
-            # Solo non-output node: evaluate direct input -> target node (skipping intermediate nodes)
+            # Solo non-output node: evaluate direct input -> target node (skipping intermediate
+            # nodes)
             targets = self._resolve_ordered_subchain(plan, selected_ids)
             chain_nodes: list[AudioNode] = []
             if GraphConstants.INPUT_NODE_ID not in selected_ids:

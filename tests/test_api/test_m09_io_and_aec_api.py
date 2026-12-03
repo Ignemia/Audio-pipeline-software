@@ -240,7 +240,8 @@ class TestM09IoAndAecApi:
     """Integration coverage for M09 loopback REST API, optional AEC wiring, and I/O conditioning."""
 
     def test_devices_and_loopback_endpoint_and_state(self, tmp_path: Path) -> None:
-        """GET /api/devices exposes playback_outputs; POST /api/audio/loopback switches/validates."""
+        """GET /api/devices exposes playback_outputs; POST /api/audio/loopback switches/validates.
+        """
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, devs = h.request_json("GET", "/api/devices")
@@ -287,7 +288,10 @@ class TestM09IoAndAecApi:
         self,
         tmp_path: Path,
     ) -> None:
-        """Fresh --test-env boot has input->aec->gate->output, supports removing/re-splicing AEC, solo, and preview."""
+        """Fresh --test-env boot has input->aec->gate->output, supports removing/re-splicing AEC,
+        solo,
+        and preview.
+        """
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             _, st0 = h.request_json("GET", "/api/state")
@@ -467,7 +471,7 @@ class TestM09IoAndAecApi:
             assert doc_res.is_ok() and doc is not None
             assert h.hydrator.hydrate_runtime(doc, preserve_monitor=True).is_ok()
 
-            in_node = h.graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
+            in_node: Any = h.graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
             out_node = h.graph.get_node(GraphConstants.OUTPUT_NODE_ID).get_data()
             aec_node = h.graph.get_node(NodeIds.AEC).get_data()
             assert in_node is not None and out_node is not None and aec_node is not None
@@ -485,7 +489,10 @@ class TestM09IoAndAecApi:
             assert aec_params[AecParamKeys.REF_DEVICE] == "{mock-render-usb}"
             assert aec_params[AecParamKeys.TAIL_MS] == 192.0
             assert aec_params[AecParamKeys.DEREVERB_ENABLED] is True
-            assert h.loopback_service.get_status_dict()[WasapiLoopbackConstants.KEY_ID] == "{mock-render-usb}"
+            assert (
+                h.loopback_service.get_status_dict()[WasapiLoopbackConstants.KEY_ID]
+                == "{mock-render-usb}"
+            )
             assert h.loopback_service.is_enabled() is True
             time.sleep(0.08)
         finally:
@@ -516,7 +523,9 @@ class TestM09IoAndAecApi:
     def test_basic_mode_zero_strength_overrides_stale_adv_keys_and_bypasses_cleanly(
         self, tmp_path: Path
     ) -> None:
-        """Basic mode aecStrength=0 must win over stale Advanced keys and stop loopback + pass audio clean."""
+        """Basic mode aecStrength=0 must win over stale Advanced keys and stop loopback + pass audio
+        clean.
+        """
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
@@ -562,14 +571,19 @@ class TestM09IoAndAecApi:
             t = np.arange(128, dtype=np.float32) / 48000.0
             sig = (0.3 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
             out = h.pipeline.process_block(sig, far_end_reference=sig, ref_has_signal=True)
-            in_node = h.graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
+            in_node: Any = h.graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
             assert in_node is not None
-            np.testing.assert_allclose(out.get_master_buffer(), getattr(in_node, "_out_buf")[:128], atol=1e-7)
+            np.testing.assert_allclose(
+                out.get_master_buffer(), in_node._out_buf[:128], atol=1e-7
+            )
         finally:
             h.shutdown()
 
     def test_engine_reconfigure_and_restart_preserves_armed_loopback(self, tmp_path: Path) -> None:
-        """Changing global buffer size or restarting engine must re-arm WASAPI loopback when AEC needs it."""
+        """Changing global buffer size or restarting engine must re-arm WASAPI loopback when AEC
+        needs
+        it.
+        """
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
@@ -607,7 +621,10 @@ class TestM09IoAndAecApi:
             h.shutdown()
 
     def test_aec_telemetry_exposes_idle_no_ref_state_and_howl_metric(self, tmp_path: Path) -> None:
-        """Telemetry snapshot reports IDLE_NO_REF and howl_bins_suppressed=0 when speaker loopback is silent."""
+        """Telemetry snapshot reports IDLE_NO_REF and howl_bins_suppressed=0 when speaker loopback
+        is
+        silent.
+        """
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200

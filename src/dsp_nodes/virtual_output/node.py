@@ -22,7 +22,8 @@ from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, Head
 
 
 class VirtualOutputNode(AudioNode):
-    """Post-chain master gain (+-24 dB) with smoothed outputCap [-36..0 dBFS] & hard [-1, +1] guard."""
+    """Post-chain master gain (+-24 dB) with smoothed outputCap [-36..0 dBFS] & hard [-1, +1] guard.
+    """
 
     def __init__(
         self,
@@ -53,7 +54,9 @@ class VirtualOutputNode(AudioNode):
             IoNodeConstants.DEFAULT_SMOOTH_MS,
             IoNodeConstants.MSG_INVALID_CAP,
         )
-        self._out_buf: np.ndarray = np.zeros(IoNodeConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32)
+        self._out_buf: np.ndarray = np.zeros(
+            IoNodeConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32
+        )
         self._init_default_parameters()
 
     def _init_default_parameters(self) -> bool:
@@ -96,7 +99,9 @@ class VirtualOutputNode(AudioNode):
             gain_res = self._gain.set_gain_db(value)
             numeric = gain_res.get_data()
             if gain_res.is_err() or numeric is None:
-                return ServiceResult.err(gain_res.get_message(), code=gain_res.get_code(), data=False)
+                return ServiceResult.err(
+                    gain_res.get_message(), code=gain_res.get_code(), data=False
+                )
             for alias in IoNodeParamKeys.OUTPUT_GAIN_ALIASES:
                 if alias != IoNodeParamKeys.GAIN:
                     self._parameters.pop(alias, None)
@@ -113,7 +118,9 @@ class VirtualOutputNode(AudioNode):
             smooth_res = self._gain.set_smooth_ms(value)
             ms_val = smooth_res.get_data()
             if smooth_res.is_err() or ms_val is None:
-                return ServiceResult.err(smooth_res.get_message(), code=smooth_res.get_code(), data=False)
+                return ServiceResult.err(
+                    smooth_res.get_message(), code=smooth_res.get_code(), data=False
+                )
             self._cap.set_smooth_ms(ms_val)
             return super().set_parameter(param_name, ms_val)
 
@@ -141,13 +148,21 @@ class VirtualOutputNode(AudioNode):
 
         headroom_db = HeadroomMeter.headroom_db(self._out_buf, n)
         self._telemetry.set_custom_metric(IoNodeTelemetryKeys.GAIN_DB, self._gain.get_gain_db())
-        self._telemetry.set_custom_metric(IoNodeTelemetryKeys.OUTPUT_CAP_DBFS, self._cap.get_cap_db())
-        self._telemetry.set_custom_metric(IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self._gain.get_smooth_ms())
+        self._telemetry.set_custom_metric(
+            IoNodeTelemetryKeys.OUTPUT_CAP_DBFS, self._cap.get_cap_db()
+        )
+        self._telemetry.set_custom_metric(
+            IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self._gain.get_smooth_ms()
+        )
         self._telemetry.set_custom_metric(
             IoNodeTelemetryKeys.CLIPPED_SAMPLES,
             float(self._cap.get_total_clipped()),
         )
-        self._telemetry.set_custom_metric(IoNodeTelemetryKeys.IS_CLIPPING, self._cap.get_last_clip_hits() > 0)
-        self._telemetry.set_custom_metric(IoNodeTelemetryKeys.CAP_ENGAGED, self._cap.get_last_cap_hits() > 0)
+        self._telemetry.set_custom_metric(
+            IoNodeTelemetryKeys.IS_CLIPPING, self._cap.get_last_clip_hits() > 0
+        )
+        self._telemetry.set_custom_metric(
+            IoNodeTelemetryKeys.CAP_ENGAGED, self._cap.get_last_cap_hits() > 0
+        )
         self._telemetry.set_custom_metric(IoNodeTelemetryKeys.HEADROOM_DB, round(headroom_db, 2))
         return self._out_buf[:n]

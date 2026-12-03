@@ -27,7 +27,9 @@ class NodeIdNormalizer:
         prefix = GraphEdgeParserConstants.NODE_DOM_PREFIX
         if cleaned.startswith(prefix):
             cleaned = cleaned[len(prefix) :]
-        return cleaned.replace(GraphEdgeParserConstants.DOM_SEPARATOR, GraphEdgeParserConstants.ID_SEPARATOR)
+        return cleaned.replace(
+            GraphEdgeParserConstants.DOM_SEPARATOR, GraphEdgeParserConstants.ID_SEPARATOR
+        )
 
 
 class GraphEdgeParser:
@@ -38,14 +40,22 @@ class GraphEdgeParser:
         """Return ServiceResult[GraphEdge]; empty or non-string endpoints are rejected."""
         raw_src = data.get(GraphJsonKeys.SOURCE_ID) or data.get(GraphEdgeParserConstants.FROM_NODE)
         raw_dst = data.get(GraphJsonKeys.TARGET_ID) or data.get(GraphEdgeParserConstants.TO_NODE)
-        if not isinstance(raw_src, str) or not isinstance(raw_dst, str) or not raw_src or not raw_dst:
-            return ServiceResult.err(GraphEdgeParserConstants.MSG_EDGE_IDS, code=StatusCode.INVALID_PARAMETER)
+        if (
+            not isinstance(raw_src, str)
+            or not isinstance(raw_dst, str)
+            or not raw_src
+            or not raw_dst
+        ):
+            return ServiceResult.err(
+                GraphEdgeParserConstants.MSG_EDGE_IDS, code=StatusCode.INVALID_PARAMETER
+            )
 
         raw_port = str(data.get(GraphJsonKeys.TARGET_PORT, "")).lower()
         raw_pin = str(data.get(GraphEdgeParserConstants.TO_PIN, "")).lower()
         port = (
             InputPortRole.ANC_REF
-            if raw_port == InputPortRole.ANC_REF.value or raw_pin == GraphEdgeParserConstants.PIN_ANC
+            if raw_port == InputPortRole.ANC_REF.value
+            or raw_pin == GraphEdgeParserConstants.PIN_ANC
             else InputPortRole.MAIN
         )
         return ServiceResult.ok(

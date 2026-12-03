@@ -33,6 +33,7 @@ class DspPackageInfo(PackageInfoBase):
         """Return the package lifecycle status."""
         return PackageStatus.READY
 
+
 __all__ = [
     "DspPackageInfo",
     "InputPortRole",

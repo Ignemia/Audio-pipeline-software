@@ -1,8 +1,6 @@
 """AEC Constants.."""
 
 
-
-
 class AecConstants:
     """Bounds, filter geometry, thresholds, presets, and messages for EchoCancellationNode."""
 

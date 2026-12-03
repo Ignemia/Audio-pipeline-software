@@ -37,11 +37,14 @@ class TestVariableRateResampler:
             rendered = np.concatenate(chunks)[:out_len].astype(np.float64)
             # Compare steady-state slice after initial history flush (sample 500 onwards)
             idx_out = np.arange(500, out_len, dtype=np.float64)
-            # Effective source coordinate for output k starts at (phase0 + k * ratio_corr) minus initial 16 zero-pad!
+            # Effective source coordinate for output k starts at (phase0 + k * ratio_corr) minus
+            # initial 16 zero-pad!
             src_coords = (phase0 + idx_out * ratio_corr) - 16.0
             expected = np.sin(2.0 * math.pi * freq_hz * (src_coords / float(sr)))
             err = rendered[500:] - expected
-            snr_db = 10.0 * math.log10(float(np.mean(expected ** 2)) / max(1e-18, float(np.mean(err ** 2))))
+            snr_db = 10.0 * math.log10(
+                float(np.mean(expected**2)) / max(1e-18, float(np.mean(err**2)))
+            )
             assert snr_db > 80.0, f"SNR at {freq_hz} Hz was only {snr_db:.2f} dB"
 
     def test_cross_rate_44100_to_48000_preserves_tone_cleanly(self) -> None:
@@ -67,7 +70,7 @@ class TestVariableRateResampler:
         src_coords = (resamp.get_group_delay_src_samples() + idx_out * step) - 16.0
         expected = np.sin(2.0 * math.pi * 1000.0 * (src_coords / float(src_sr)))
         err = rendered[500:] - expected
-        snr_db = 10.0 * math.log10(float(np.mean(expected ** 2)) / max(1e-18, float(np.mean(err ** 2))))
+        snr_db = 10.0 * math.log10(float(np.mean(expected**2)) / max(1e-18, float(np.mean(err**2))))
         assert snr_db > 78.0
 
     def test_unity_passthrough_and_non_finite_scrubbing(self) -> None:

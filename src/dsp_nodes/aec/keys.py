@@ -1,8 +1,6 @@
 """AEC Parameter and telemetry keys.."""
 
 
-
-
 class AecParamKeys:
     """Canonical parameter identifiers matching frontend mockup & REST payloads."""
 

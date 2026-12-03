@@ -78,6 +78,7 @@ class MockAudioBackendProvider(IAudioBackendProvider):
         sample_rate: int,
         is_input: bool,
     ) -> bool:
+        _ = (channels, is_input)
         return sample_rate in self.supported_map.get(device_index, set())
 
     def refresh_backend(self) -> bool:

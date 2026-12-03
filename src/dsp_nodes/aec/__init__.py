@@ -7,9 +7,13 @@ Directly runnable for offline testing:
 import sys
 from pathlib import Path
 
-# Direct execution cannot import src.* yet: put the repo root (folder holding pyproject.toml) on sys.path first.
+# Direct execution cannot import src.* yet: put the repo root (folder holding pyproject.toml) on
+# sys.path first.
 if __name__ == "__main__":
-    sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())))
+    sys.path.insert(
+        0,
+        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+    )
 
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.closed_loop_howl_suppressor import ClosedLoopHowlSuppressor

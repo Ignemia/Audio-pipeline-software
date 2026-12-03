@@ -9,7 +9,9 @@ from src.audio.ring_buffer import RingBufferKeys, SpscRingBuffer
 
 
 class TestSpscRingBuffer:
-    """Verifies power-of-two sizing, wrap-around bit-exactness, underrun/overrun, and SPSC concurrency."""
+    """Verifies power-of-two sizing, wrap-around bit-exactness, underrun/overrun, and SPSC
+    concurrency.
+    """
 
     def test_power_of_two_capacity_rounding(self) -> None:
         ring = SpscRingBuffer(capacity=500)

@@ -11,7 +11,8 @@ from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
 class TestIoNodes:
-    """Verifies DC removal, digital trim, smoothing, 180 deg phase invert, outputCap, and telemetry."""
+    """Verifies DC removal, digital trim, smoothing, 180 deg phase invert, outputCap, and telemetry.
+    """
 
     def test_mic_input_trim_dc_blocker_phase_invert_and_reset(self) -> None:
         mic = MicInputNode(sample_rate=48000)
