@@ -3,6 +3,7 @@
 import threading
 
 from src.api.graph_edge_parser import NodeIdNormalizer
+from src.audio.command_executor import INodeCommandExecutor
 from src.audio.devices import AudioDeviceDirection, AudioDeviceInfo, DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService, MonitorOutputTarget
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
@@ -58,6 +59,7 @@ class StateStoreConstants:
     MSG_AUDITION_UPDATED: str = "Audition selection persisted"
     MSG_REPLACED: str = "Settings document replaced and persisted"
     MSG_RESET_OK: str = "Settings reset to factory defaults"
+    MSG_NODE_PARAMS_NOT_APPLIED: str = "Node settings could not be applied on the DSP worker"
     MSG_FLUSHED: str = "Settings flushed to storage"
     MSG_SHUTDOWN_OK: str = "Pipeline state store shut down cleanly"
     MSG_RUNTIME_HYDRATED: str = "Audio runtime hydrated from saved settings"
@@ -532,12 +534,16 @@ class SettingsRuntimeHydrator:
         pipeline: AudioPipelineService,
         engine: AudioEngineService,
         env_policy: RuntimeEnvironmentPolicy | None = None,
+        command_executor: INodeCommandExecutor | None = None,
     ) -> None:
         self._discovery: DeviceDiscoveryService = discovery
         self._graph: AudioGraphService = graph
         self._pipeline: AudioPipelineService = pipeline
         self._engine: AudioEngineService = engine
         self._env_policy: RuntimeEnvironmentPolicy | None = env_policy
+        self._executor: INodeCommandExecutor = (
+            command_executor if command_executor is not None else engine.get_command_executor()
+        )
 
     def _pick_device_rate(self, device: AudioDeviceInfo, target_rate: int) -> int:
         """Select target_rate if device supports it, else device's first probed rate."""
@@ -599,6 +605,36 @@ class SettingsRuntimeHydrator:
             return (def_in.get_index(), self._pick_device_rate(def_in, target_rate), warning)
         return (None, target_rate, warning)
 
+    def _apply_node_settings(
+        self,
+        doc_nodes: dict[str, NodeSettingsModel],
+        app_mode: NodeConfigMode,
+    ) -> ServiceResult[bool]:
+        """Reset and re-apply every live node from the document (runs on the DSP worker)."""
+        for live_node in self._graph.get_all_nodes():
+            nid = live_node.get_node_id()
+            node_cfg = doc_nodes.get(nid)
+            live_node.clear_parameters()
+            live_node.reset()
+            if node_cfg is None:
+                live_node.set_enabled(True)
+                live_node.set_config_mode(app_mode)
+                continue
+            live_node.apply_parameter_batch(
+                dict(node_cfg.get_params()),
+                enabled=node_cfg.is_enabled(),
+                mode=node_cfg.get_mode(),
+            )
+        return ServiceResult.ok(True)
+
+    def _apply_input_device_name(self, device_name: str) -> ServiceResult[bool]:
+        """Store the resolved microphone name on the input node (runs on the DSP worker)."""
+        in_node = self._graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
+        if in_node is None:
+            return ServiceResult.ok(False)
+        in_node.set_parameter(IoNodeParamKeys.DEV, device_name)
+        return ServiceResult.ok(True)
+
     def hydrate_runtime(
         self,
         document: UserSettingsDocument,
@@ -629,19 +665,11 @@ class SettingsRuntimeHydrator:
             self._graph.replace_edges(fallback_edges)
 
         doc_nodes = document.get_nodes()
-        for live_node in self._graph.get_all_nodes():
-            nid = live_node.get_node_id()
-            node_cfg = doc_nodes.get(nid)
-            live_node.clear_parameters()
-            live_node.reset()
-            if node_cfg is None:
-                live_node.set_enabled(True)
-                live_node.set_config_mode(document.get_global_settings().get_app_mode())
-                continue
-            live_node.apply_parameter_batch(
-                dict(node_cfg.get_params()),
-                enabled=node_cfg.is_enabled(),
-                mode=node_cfg.get_mode(),
+        app_mode = document.get_global_settings().get_app_mode()
+        nodes_res = self._executor.execute(lambda: self._apply_node_settings(doc_nodes, app_mode))
+        if nodes_res.is_err():
+            warnings.append(
+                f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: {nodes_res.get_message()}"
             )
 
         saved_audition = document.get_audition()
@@ -670,9 +698,14 @@ class SettingsRuntimeHydrator:
 
         if dev_idx is not None:
             resolved_dev = self._discovery.find_device_by_index(dev_idx).get_data()
-            in_node = self._graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
-            if resolved_dev is not None and in_node is not None:
-                in_node.set_parameter(IoNodeParamKeys.DEV, resolved_dev.get_name())
+            if resolved_dev is not None:
+                dev_name = resolved_dev.get_name()
+                dev_res = self._executor.execute(lambda: self._apply_input_device_name(dev_name))
+                if dev_res.is_err():
+                    warnings.append(
+                        f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "
+                        f"{dev_res.get_message()}"
+                    )
 
         cur_engine_cfg = self._engine.get_config()
         target_monitor = cur_engine_cfg.is_monitor_enabled() if preserve_monitor else False

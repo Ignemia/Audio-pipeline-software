@@ -14,9 +14,11 @@ import numpy as np
 
 from src.api.audio_stream import BrowserAudioStreamService
 from src.audio.com_guard import WindowsComApartmentScope
+from src.audio.command_executor import INodeCommandExecutor
 from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
 from src.audio.recorder import DualTrackRecorderService
 from src.audio.ring_buffer import RingBufferConstants, RingBufferMetrics, SpscRingBuffer
+from src.audio.worker_command_executor import WorkerCommandExecutor
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
 from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler
@@ -69,6 +71,7 @@ class AudioEngineConstants:
     WORKER_IDLE_SLEEP_S: float = 0.0005
     STOP_JOIN_TIMEOUT_S: float = 2.0
     WORKER_THREAD_NAME: str = "ResonantAudioDspWorkerThread"
+    MAX_DSP_ERROR_TEXT_CHARS: int = 200
     US_PER_SEC: float = 1_000_000.0
     KEY_INPUT_RING: str = "input_ring"
     KEY_BROWSER_RING: str = "browser_monitor_ring"
@@ -394,6 +397,9 @@ class AudioEngineService:
         self._worker_thread: threading.Thread | None = None
         self._stop_event: threading.Event = threading.Event()
         self._blocks_processed: int = 0
+        self._command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
+        self._dsp_error_count: int = 0
+        self._last_dsp_error: str = ""
 
     def get_status(self) -> AudioEngineStatus:
         """Return current engine lifecycle status."""
@@ -410,6 +416,18 @@ class AudioEngineService:
     def get_blocks_processed(self) -> int:
         """Return cumulative number of audio blocks processed by the DSP worker."""
         return self._blocks_processed
+
+    def get_command_executor(self) -> INodeCommandExecutor:
+        """Return the executor that applies node mutations on the DSP worker between blocks."""
+        return self._command_executor
+
+    def get_dsp_error_count(self) -> int:
+        """Return how many audio blocks were skipped because a node raised an exception."""
+        return self._dsp_error_count
+
+    def get_last_dsp_error(self) -> str:
+        """Return the most recent DSP worker error as one bounded line (empty if none)."""
+        return self._last_dsp_error
 
     def get_loopback_service(self) -> LoopbackReferenceService:
         """Return associated LoopbackReferenceService instance."""
@@ -538,6 +556,7 @@ class AudioEngineService:
                     name=AudioEngineConstants.WORKER_THREAD_NAME,
                     daemon=True,
                 )
+                self._command_executor.attach_worker(self._worker_thread)
                 self._worker_thread.start()
                 self._input_stream.start()
                 if self._loopback_desired and not self._loopback.is_enabled():
@@ -549,6 +568,7 @@ class AudioEngineService:
                 return ServiceResult.ok(True, AudioEngineConstants.MSG_STARTED)
             except Exception as exc:
                 self._stop_event.set()
+                self._command_executor.detach_worker()
                 if self._input_stream is not None:
                     with contextlib.suppress(Exception):
                         self._input_stream.close()
@@ -580,6 +600,7 @@ class AudioEngineService:
             if self._worker_thread is not None and self._worker_thread.is_alive():
                 self._worker_thread.join(timeout=AudioEngineConstants.STOP_JOIN_TIMEOUT_S)
             self._worker_thread = None
+            self._command_executor.detach_worker()
 
             self._loopback.stop()
             self._status = AudioEngineStatus.STOPPED
@@ -619,54 +640,73 @@ class AudioEngineService:
 
             return ServiceResult.ok(True, AudioEngineConstants.MSG_RECONFIGURED)
 
+    def _record_dsp_error(self, exc: Exception) -> bool:
+        """Count a failed block and keep its message as a single bounded line (no logging)."""
+        self._dsp_error_count += 1
+        text = f"{type(exc).__name__}: {exc}".replace("\n", " ")
+        self._last_dsp_error = text[: AudioEngineConstants.MAX_DSP_ERROR_TEXT_CHARS]
+        return True
+
+    def _process_one_block(self) -> bool:
+        """Evaluate DAG + audition for one mic block and route it to monitor or A/B recorder."""
+        self._in_ring.read_into(self._scratch_in)
+        raw_norm = self._resampler.process(self._scratch_in)
+        ref_len = int(raw_norm.shape[0])
+        if self._scratch_ref.shape[0] < ref_len:
+            self._scratch_ref = np.zeros(ref_len, dtype=np.float32)
+        ref_view = self._scratch_ref[:ref_len]
+        ref_has_signal = self._loopback.read_aligned_block(ref_view, ref_len)
+
+        t_start = time.perf_counter_ns()
+        block_out = self._pipeline.process_block(
+            raw_norm,
+            far_end_reference=ref_view,
+            ref_has_signal=ref_has_signal,
+        )
+        total_ns = time.perf_counter_ns() - t_start
+
+        monitor_buf = block_out.get_monitor_buffer()
+
+        # Exclusive branch: Dual-track A/B recording suppresses live browser monitoring
+        if self._recorder is not None and self._recorder.is_recording():
+            self._recorder.push_aligned_pair(raw_norm, monitor_buf)
+        elif (
+            self._config.is_monitor_enabled()
+            and self._config.get_monitor_target() == MonitorOutputTarget.BROWSER_PAGE
+        ):
+            self._browser_stream.push_monitor_block(monitor_buf)
+
+        self._telemetry.collect_cycle(
+            input_buffer=raw_norm,
+            output_buffer=monitor_buf,
+            total_dsp_ns=total_ns,
+            executed_nodes=block_out.get_executed_nodes(),
+            ring_metrics=self.get_ring_metrics(),
+            audition_label=block_out.get_audition_label(),
+            audition_nodes=block_out.get_audition_nodes(),
+        )
+        self._blocks_processed += 1
+        return True
+
     def _dsp_worker_loop(self) -> int:
-        """Pull mic blocks from SPSC ring, evaluate DAG + audition, route to monitor or A/B
-        recorder.
+        """Apply queued node commands between blocks, then pull and process mic blocks.
+
+        A node exception skips only the failing block; it is counted instead of ending audio.
         """
         block_size = self._config.get_buffer_size_samples()
-        while not self._stop_event.is_set():
-            if self._in_ring.available_read() < block_size:
-                time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
-                continue
-
-            self._in_ring.read_into(self._scratch_in)
-            raw_norm = self._resampler.process(self._scratch_in)
-            ref_len = int(raw_norm.shape[0])
-            if self._scratch_ref.shape[0] < ref_len:
-                self._scratch_ref = np.zeros(ref_len, dtype=np.float32)
-            ref_view = self._scratch_ref[:ref_len]
-            ref_has_signal = self._loopback.read_aligned_block(ref_view, ref_len)
-
-            t_start = time.perf_counter_ns()
-            block_out = self._pipeline.process_block(
-                raw_norm,
-                far_end_reference=ref_view,
-                ref_has_signal=ref_has_signal,
-            )
-            total_ns = time.perf_counter_ns() - t_start
-
-            monitor_buf = block_out.get_monitor_buffer()
-
-            # Exclusive branch: Dual-track A/B recording suppresses live browser monitoring
-            if self._recorder is not None and self._recorder.is_recording():
-                self._recorder.push_aligned_pair(raw_norm, monitor_buf)
-            elif (
-                self._config.is_monitor_enabled()
-                and self._config.get_monitor_target() == MonitorOutputTarget.BROWSER_PAGE
-            ):
-                self._browser_stream.push_monitor_block(monitor_buf)
-
-            self._telemetry.collect_cycle(
-                input_buffer=raw_norm,
-                output_buffer=monitor_buf,
-                total_dsp_ns=total_ns,
-                executed_nodes=block_out.get_executed_nodes(),
-                ring_metrics=self.get_ring_metrics(),
-                audition_label=block_out.get_audition_label(),
-                audition_nodes=block_out.get_audition_nodes(),
-            )
-            self._blocks_processed += 1
-
+        try:
+            while not self._stop_event.is_set():
+                self._command_executor.drain()
+                if self._in_ring.available_read() < block_size:
+                    time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
+                    continue
+                try:
+                    self._process_one_block()
+                except Exception as exc:
+                    self._record_dsp_error(exc)
+                    time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
+        finally:
+            self._command_executor.detach_worker()
         return self._blocks_processed
 
 

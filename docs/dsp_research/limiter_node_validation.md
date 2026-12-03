@@ -42,3 +42,30 @@ Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimi
 2. **Batch-Safe `reactionMode` Mapping**: Setting `reactionMode` (`"fast"` or `"smooth"`) standalone updates `lookahead`, `hold`, and `release` to the mode's calibrated defaults. Inside `apply_parameter_batch()`, explicit timing keys supplied alongside `reactionMode` (e.g., `loud_max` with `reactionMode="fast"`, `lookahead=1.0`, `release=40.0`) MUST be preserved rather than overwritten by `fast`/`smooth` defaults.
 3. **Input Immutability & Non-Finite Safety**: `PeakLimiterNode._process_core()` copies & sanitizes `audio_buffer` into its pre-allocated `_out_buf` before calling `self._safety_limiter.process_inplace(self._out_buf, n)`, so the caller's input buffer is never mutated in place.
 4. **Offline CLI Parity**: `src/dsp_nodes/limiter/__init__.py` exposes the guarded `NodeCliRunner.run(PeakLimiterNode, sys.argv[1:], LimiterParamKeys)` entry point.
+
+---
+
+## 4. Live Parameter Changes: Thread Model and Geometry Changes (Task 12-002B Part 3)
+
+### 4.1 Sources
+
+| ID | Source | Rule that governs the implementation |
+| :--- | :--- | :--- |
+| **[LV-6]** | R. Bencina, *"Real-time audio programming 101: time waits for nothing"* (`http://www.rossbencina.com/code/real-time-audio-programming-101-time-waits-for-nothing`; read through a mirror on 2026-12-03 because the host refused the connection) | Do not lock a mutex in the audio path; use *"lock-free FIFO queues to communicate commands and data between real-time and non-real-time contexts"*; prefer *"non-shared, audio-callback-only data structures"* and pre-allocate off the real-time thread. |
+| **[LV-7]** | Python documentation, Library FAQ, *"What kinds of global value mutation are thread-safe?"* (`https://docs.python.org/3/faq/library.html`) | `x.field = y` and `x = y` are single atomic operations; `i = i+1` and `D[x] = D[x] + 1` are not. A single scalar or flag hand-off between threads is safe under the GIL; multi-step reconfiguration is not. |
+| **[LV-8]** | Steinberg VST3 Developer Portal FAQ, *Processing* (`https://steinbergmedia.github.io/vst3_dev_portal/pages/FAQ/Processing.html`) | Parameter changes are delivered as part of the data passed to `IAudioProcessor::process`, i.e. the processor applies them on its own thread. |
+
+### 4.2 Thread model (implemented, Part 3a)
+
+1. **Single writer for live DSP state.** `GraphController.update_node` (including rollback), `SettingsRuntimeHydrator.hydrate_runtime`, and the `PUT /api/global` mode and device propagation no longer call `set_parameter`, `apply_parameter_batch`, `clear_parameters`, `reset`, `set_enabled`, or `set_config_mode` from HTTP threads. They submit a command to an `INodeCommandExecutor` (`src/audio/command_executor.py`).
+2. **No lock on the worker.** `WorkerCommandExecutor` queues commands on a `queue.SimpleQueue`; the DSP worker drains it with `get_nowait` before every block and on every idle iteration. Ownership of a command is decided by a non-blocking one-shot claim token, so a submitter that times out can cancel an unstarted command without ever blocking the worker. Submitters wait on an event with a `250 ms` timeout.
+3. **Fallbacks.** With no worker attached (engine stopped or not yet started), or when called from the worker thread itself, commands run inline. On `detach_worker` the remaining queue is drained so no submitter is left waiting.
+4. **Exception guard.** The worker loop wraps each block in `try/except Exception`, counts the failure (`dsp_error_count`, bounded single-line `last_error`), and continues; no logging happens in the loop.
+
+Measured on the live HTTP stack (limiter `lookahead`/`holdMs`/`reactionMode` flips plus AEC `tailMs` flips with `preview: true` while audio flowed, about `800` PUTs per group): inline execution lost **5** (limiter) and **168** (AEC) blocks to `ValueError` in the worker; the worker executor lost **0**. Before the exception guard the same scenarios ended the worker thread entirely.
+
+### 4.3 Geometry changes (finding recorded here; implemented in Part 3b)
+
+`SafetyLimiter._reconfigure_windows` clears the sliding-minimum and box-smoother history on a `lookahead`/`hold`/`truePeak` change while the delay line still holds audio. Measured with a continuous `+9.5 dBFS` tone and a `-1.0 dBTP` ceiling: `lookahead 1.5 -> 3.0 ms` gave `+4.74 dBTP`, `1.5 -> 0.5 ms` gave `+6.20 dBTP`, `reactionMode fast -> smooth` gave `+4.74 dBTP`; `holdMs`, `truePeak`, `release`, and `ceiling` changes stayed at `-1.00 .. -0.99 dBTP`.
+
+A reset without fades is not sufficient: the abrupt cut rings in the `4x` BS.1770 true-peak filter (worst of `12` change instants: `-0.85 dBTP` at `180 Hz`, `-0.40 dBTP` at `11 kHz`). A fade-in alone gave no improvement. A fade-out of at least `0.5 ms` before the reset plus a fade-in after it held every swept case (`180 Hz`, `3 kHz`, `11 kHz`; target lookahead `0.5` and `3.0 ms`) at exactly `-1.00 dBTP`. Part 3b implements this fade-out, reset, fade-in sequence inside `SafetyLimiter` on the worker thread and verifies it with an independent `4x` true-peak probe across a live geometry change.

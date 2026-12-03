@@ -87,9 +87,9 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
 | Thread | Role | Latency Criticality | Typical Frequency |
 | :--- | :--- | :--- | :--- |
 | **Audio In Callback** | Pulls frames directly from hardware mic buffer. Writes to input ring buffer. | **CRITICAL** (Hard real-time) | Every buffer (~2.6ms @ 128 samples, 48kHz) |
-| **DSP Worker** | Pops frames from ring buffer, runs sequential DSP node chain, pushes to output ring buffer, pushes telemetry. | **CRITICAL** (Soft real-time) | Matches buffer cadence |
+| **DSP Worker** | Pops frames from ring buffer, runs sequential DSP node chain, pushes to output ring buffer, pushes telemetry. Drains the node command queue between blocks (single writer of live DSP state) and survives a failing block by counting it (`dsp_error_count`). | **CRITICAL** (Soft real-time) | Matches buffer cadence |
 | **Audio Out Callback**| Pops processed frames from output ring buffer, delivers to virtual audio cable sink. | **CRITICAL** (Hard real-time) | Matches buffer cadence |
-| **HTTP API & GUI Server Thread** | Serves `design/mockup/` as an impromptu live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and streams SSE telemetry (`/api/telemetry/stream`). | Non-critical | On-demand REST + 30–60 FPS telemetry stream |
+| **HTTP API & GUI Server Thread** | Serves `design/mockup/` as an impromptu live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and streams SSE telemetry (`/api/telemetry/stream`). It never mutates live nodes directly: it submits commands through `INodeCommandExecutor` (`src/audio/command_executor.py`), which the DSP worker applies between blocks (inline when the engine is stopped). | Non-critical | On-demand REST + 30–60 FPS telemetry stream |
 
 ---
 
@@ -350,6 +350,11 @@ resonant-audio/
     │   └── telemetry_stream.py # Real-time SSE / snapshot telemetry streaming
     ├── audio/
     │   ├── com_guard.py        # Windows COM MTA scope for worker-thread PortAudio WASAPI calls
+    │   ├── command_executor.py # INodeCommandExecutor contract (single-writer node mutation)
+    │   ├── worker_command_executor.py # Queue + non-blocking claim token drained by the DSP worker
+    │   ├── inline_command_executor.py # Runs commands in place when no worker owns DSP state
+    │   ├── pending_command.py  # One queued command: claim token, result slot, completion event
+    │   ├── command_executor_constants.py # Timeouts and messages for the executors
     │   ├── engine.py           # sounddevice/WASAPI stream management & browser monitor feed
     │   ├── loopback.py         # Pure-ctypes Windows WASAPI loopback capture & drift-regulated SPSC ref
     │   ├── ring_buffer.py      # SPSC ring buffer implementation
