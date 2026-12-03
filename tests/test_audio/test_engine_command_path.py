@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.api.audio_stream import BrowserAudioStreamService
 from src.audio.engine import AudioEngineConfig, AudioEngineConstants, AudioEngineService
@@ -35,6 +36,8 @@ class EngineCommandTestConstants:
     TONE_HZ: float = 180.0
     TONE_AMP: float = 0.3
     SAMPLE_RATE: int = 48000
+    SHORT_JOIN_S: float = 0.05
+    GATE_WAIT_S: float = 10.0
 
 
 class ProbeNode(PassthroughAudioNode):
@@ -48,10 +51,15 @@ class ProbeNode(PassthroughAudioNode):
         self.inside: bool = False
         self.fail_remaining: int = 0
         self.processed: int = 0
+        self.gate: threading.Event | None = None
+        self.entered: threading.Event = threading.Event()
 
     def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         self.inside = True
         try:
+            if self.gate is not None:
+                self.entered.set()
+                self.gate.wait(EngineCommandTestConstants.GATE_WAIT_S)
             if self.fail_remaining > 0:
                 self.fail_remaining -= 1
                 raise RuntimeError(EngineCommandTestConstants.ERROR_MESSAGE)
@@ -182,6 +190,76 @@ class TestEngineCommandPath:
         assert caller_thread() == AudioEngineConstants.WORKER_THREAD_NAME
         assert stack.engine.stop().is_ok()
         assert caller_thread() == me
+
+
+class TestEngineStaleWorkerHandoff:
+    """An old worker that outlives the stop() join cannot detach or race its successor."""
+
+    def test_stale_worker_exit_leaves_the_restarted_worker_attached(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            AudioEngineConstants, "STOP_JOIN_TIMEOUT_S", EngineCommandTestConstants.SHORT_JOIN_S
+        )
+        stack = EngineStack(tmp_path)
+        executor = stack.engine._command_executor
+        gate = threading.Event()
+        stack.probe.gate = gate
+        assert stack.engine.start().is_ok()
+        old_worker = stack.engine._worker_thread
+        assert old_worker is not None
+        try:
+            stack.stream().inject_samples(stack.block(0))
+            assert stack.probe.entered.wait(EngineCommandTestConstants.WAIT_S)
+
+            assert stack.engine.stop().is_ok()
+            assert old_worker.is_alive()
+            assert executor.is_attached() is False
+
+            assert stack.engine.start().is_ok()
+            new_worker = stack.engine._worker_thread
+            assert new_worker is not None and new_worker is not old_worker
+            assert executor.is_attached() is True
+
+            gate.set()
+            old_worker.join(timeout=EngineCommandTestConstants.WAIT_S)
+            assert not old_worker.is_alive()
+
+            assert executor.is_attached() is True
+            assert executor.is_attached_worker(new_worker) is True
+            res = executor.execute(
+                lambda: ServiceResult.ok(threading.current_thread().name),
+                EngineCommandTestConstants.COMMAND_TIMEOUT_S,
+            )
+            assert res.get_data() == AudioEngineConstants.WORKER_THREAD_NAME
+            assert threading.current_thread() is not new_worker
+        finally:
+            gate.set()
+            assert stack.engine.stop().is_ok()
+
+    def test_stale_worker_stops_even_though_the_restart_cleared_the_stop_event(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            AudioEngineConstants, "STOP_JOIN_TIMEOUT_S", EngineCommandTestConstants.SHORT_JOIN_S
+        )
+        stack = EngineStack(tmp_path)
+        gate = threading.Event()
+        stack.probe.gate = gate
+        assert stack.engine.start().is_ok()
+        old_worker = stack.engine._worker_thread
+        assert old_worker is not None
+        try:
+            stack.stream().inject_samples(stack.block(0))
+            assert stack.probe.entered.wait(EngineCommandTestConstants.WAIT_S)
+            assert stack.engine.stop().is_ok()
+            assert stack.engine.start().is_ok()
+            gate.set()
+            old_worker.join(timeout=EngineCommandTestConstants.WAIT_S)
+            assert not old_worker.is_alive()
+        finally:
+            gate.set()
+            assert stack.engine.stop().is_ok()
 
 
 class TestEngineDspExceptionGuard:

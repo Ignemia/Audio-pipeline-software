@@ -40,6 +40,12 @@ class PendingCommand(Generic[T]):
             self._done.set()
         return True
 
+    def fail_claimed(self, message: str) -> bool:
+        """Publish an error result without running the command (caller must own the claim)."""
+        self._result = ServiceResult.err(message, code=StatusCode.ERROR)
+        self._done.set()
+        return True
+
     def wait(self, timeout_s: float) -> bool:
         """Block the submitting thread until the command finished or the timeout elapsed."""
         return self._done.wait(timeout_s)

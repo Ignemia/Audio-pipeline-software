@@ -548,16 +548,18 @@ class AudioEngineService:
                     data=False,
                 )
 
+            new_worker: threading.Thread | None = None
             try:
                 self._input_stream = stream_handle
                 self._stop_event.clear()
-                self._worker_thread = threading.Thread(
+                new_worker = threading.Thread(
                     target=self._dsp_worker_loop,
                     name=AudioEngineConstants.WORKER_THREAD_NAME,
                     daemon=True,
                 )
-                self._command_executor.attach_worker(self._worker_thread)
-                self._worker_thread.start()
+                self._worker_thread = new_worker
+                self._command_executor.attach_worker(new_worker)
+                new_worker.start()
                 self._input_stream.start()
                 if self._loopback_desired and not self._loopback.is_enabled():
                     self._loopback.set_target_device(
@@ -568,7 +570,8 @@ class AudioEngineService:
                 return ServiceResult.ok(True, AudioEngineConstants.MSG_STARTED)
             except Exception as exc:
                 self._stop_event.set()
-                self._command_executor.detach_worker()
+                if new_worker is not None:
+                    self._command_executor.detach_worker(new_worker)
                 if self._input_stream is not None:
                     with contextlib.suppress(Exception):
                         self._input_stream.close()
@@ -597,10 +600,12 @@ class AudioEngineService:
                     self._input_stream.close()
                 self._input_stream = None
 
-            if self._worker_thread is not None and self._worker_thread.is_alive():
-                self._worker_thread.join(timeout=AudioEngineConstants.STOP_JOIN_TIMEOUT_S)
+            stopping_worker = self._worker_thread
+            if stopping_worker is not None and stopping_worker.is_alive():
+                stopping_worker.join(timeout=AudioEngineConstants.STOP_JOIN_TIMEOUT_S)
             self._worker_thread = None
-            self._command_executor.detach_worker()
+            if stopping_worker is not None:
+                self._command_executor.detach_worker(stopping_worker)
 
             self._loopback.stop()
             self._status = AudioEngineStatus.STOPPED
@@ -694,8 +699,11 @@ class AudioEngineService:
         A node exception skips only the failing block; it is counted instead of ending audio.
         """
         block_size = self._config.get_buffer_size_samples()
+        this_worker = threading.current_thread()
         try:
-            while not self._stop_event.is_set():
+            while not self._stop_event.is_set() and self._command_executor.is_attached_worker(
+                this_worker
+            ):
                 self._command_executor.drain()
                 if self._in_ring.available_read() < block_size:
                     time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
@@ -706,7 +714,7 @@ class AudioEngineService:
                     self._record_dsp_error(exc)
                     time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)
         finally:
-            self._command_executor.detach_worker()
+            self._command_executor.detach_worker(this_worker)
         return self._blocks_processed
 
 

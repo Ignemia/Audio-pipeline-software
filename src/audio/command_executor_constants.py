@@ -10,3 +10,4 @@ class CommandExecutorConstants:
     MSG_STILL_RUNNING: str = "Control command is still running on the DSP worker"
     MSG_COMMAND_FAILED: str = "Control command raised an exception"
     MSG_NO_RESULT: str = "Control command finished without producing a result"
+    MSG_DETACHED: str = "Control command cancelled: the DSP worker was detached"

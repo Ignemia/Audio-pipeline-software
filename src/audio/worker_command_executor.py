@@ -26,20 +26,39 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         self._queue: queue.SimpleQueue[PendingCommand[Any]] = queue.SimpleQueue()
         self._worker: threading.Thread | None = None
         self._active: bool = False
+        self._ownership_lock: threading.Lock = threading.Lock()
         self._default_timeout_s: float = default_timeout_s
 
     def attach_worker(self, worker: threading.Thread) -> bool:
         """Route commands to worker; call before the worker thread starts."""
-        self._worker = worker
-        self._active = True
+        with self._ownership_lock:
+            self._worker = worker
+            self._active = True
         return True
 
-    def detach_worker(self) -> bool:
-        """Stop queueing, then run anything still queued so no submitter is left waiting."""
-        self._active = False
-        self.drain()
-        self._worker = None
+    def detach_worker(self, worker: threading.Thread) -> bool:
+        """Detach worker if it still owns the executor; a stale worker is a no-op returning False.
+
+        Ownership is compared by thread identity, so an old worker that outlives a stop/restart
+        cannot detach its successor (epoch guard). Queued commands are then run only when no other
+        thread can still be mutating DSP state: by the worker itself, or after it has exited. When
+        another thread detaches a worker that is still running (join timeout), queued commands are
+        failed instead of run, so no submitter keeps waiting and no two threads touch the nodes.
+        """
+        with self._ownership_lock:
+            if worker is not self._worker:
+                return False
+            self._active = False
+            self._worker = None
+        if worker is threading.current_thread() or not worker.is_alive():
+            self.drain()
+        else:
+            self._cancel_queued()
         return True
+
+    def is_attached_worker(self, worker: threading.Thread) -> bool:
+        """Return True while worker is the thread that currently owns DSP state."""
+        return self._active and worker is self._worker
 
     def is_attached(self) -> bool:
         """Return True while commands are being routed to a DSP worker thread."""
@@ -56,6 +75,18 @@ class WorkerCommandExecutor(INodeCommandExecutor):
             if pending.try_claim():
                 pending.run_claimed()
                 executed += 1
+
+    def _cancel_queued(self) -> int:
+        """Fail every queued command that has not been claimed; returns how many were failed."""
+        cancelled = 0
+        while True:
+            try:
+                pending = self._queue.get_nowait()
+            except queue.Empty:
+                return cancelled
+            if pending.try_claim():
+                pending.fail_claimed(CommandExecutorConstants.MSG_DETACHED)
+                cancelled += 1
 
     def execute(
         self,
