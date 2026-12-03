@@ -1,6 +1,7 @@
 """Smith & Gossett (1984) polyphase Kaiser-windowed sinc variable-rate ASRC."""
 
 import math
+
 import numpy as np
 
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
@@ -22,8 +23,8 @@ class VariableRateResampler:
     ) -> None:
         self._src_rate: int = src_rate
         self._dst_rate: int = dst_rate
-        self._phases: int = max(16, int(phases))
-        t_even = max(4, int(taps))
+        self._phases: int = max(16, phases)
+        t_even = max(4, taps)
         if (t_even % 2) != 0:
             t_even += 1
         self._taps: int = t_even
@@ -51,8 +52,8 @@ class VariableRateResampler:
                 data=False,
             )
 
-        self._src_rate = int(src_rate)
-        self._dst_rate = int(dst_rate)
+        self._src_rate = src_rate
+        self._dst_rate = dst_rate
         self._nominal_step = float(self._src_rate) / float(self._dst_rate)
 
         cutoff = ClockDriftConstants.CUTOFF_RATIO * min(
@@ -113,7 +114,7 @@ class VariableRateResampler:
             return 0
         step = self._nominal_step * float(ratio_corr)
         last_pos = self._phase + float(out_count - 1) * step
-        max_idx = int(math.floor(last_pos)) + self._half
+        max_idx = math.floor(last_pos) + self._half
         return max(0, max_idx + 1 - self._work_len)
 
     def _append_sanitized_history(self, new_src: np.ndarray) -> int:
@@ -130,7 +131,7 @@ class VariableRateResampler:
 
     def passthrough_into(self, new_src: np.ndarray, out_dst: np.ndarray, out_count: int) -> int:
         """Exact sample-for-sample passthrough for unperiodic unity streams while keeping history valid."""
-        req = min(int(out_count), int(new_src.shape[0]), int(out_dst.shape[0]))
+        req = min(out_count, int(new_src.shape[0]), int(out_dst.shape[0]))
         if req <= 0:
             return 0
         DspUnitConverter.sanitize_into(new_src[:req], out_dst[:req])
@@ -150,7 +151,7 @@ class VariableRateResampler:
         ratio_corr: float = DspConstants.UNITY,
     ) -> int:
         """Synthesize out_count samples into out_dst[:out_count] at nominal_step * ratio_corr."""
-        req = min(int(out_count), int(out_dst.shape[0]))
+        req = min(out_count, int(out_dst.shape[0]))
         if req <= 0:
             return 0
 
@@ -175,7 +176,7 @@ class VariableRateResampler:
 
         next_phase = self._phase + float(req) * step
         max_drop = max(0, total_len - self._taps)
-        drop = max(0, min(max_drop, int(math.floor(next_phase)) - (self._half - 1)))
+        drop = max(0, min(max_drop, math.floor(next_phase) - (self._half - 1)))
         if drop > 0:
             rem = total_len - drop
             self._work_buf[:rem] = self._work_buf[drop:total_len]

@@ -3,17 +3,17 @@
 import numpy as np
 from scipy import signal
 
-from src.dsp_math import ScratchBuffer
-from src.dsp_math import DspConstants
 from src.dsp_core import (
     DspBaseConstants,
 )
 from src.dsp_math import (
+    DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
+    ScratchBuffer,
 )
-from src.dsp_nodes.gate.modes import GateDetectMode
 from src.dsp_nodes.gate.constants import GateConstants
+from src.dsp_nodes.gate.modes import GateDetectMode
 
 
 class GateLevelDetector:
@@ -58,7 +58,7 @@ class GateLevelDetector:
         rms_window_ms: float = GateConstants.RMS_WINDOW_MS,
     ) -> bool:
         """Configure sample rate, detector mode, and one-pole RMS averaging coefficients."""
-        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         win_ms = max(DspConstants.ZERO, float(rms_window_ms))
         self._sample_rate = sr
         self._mode = mode

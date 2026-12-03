@@ -1,10 +1,13 @@
 """Real-time audio engine orchestrating mic capture, SPSC transport, DSP worker, browser monitoring, and recording."""
 
+import contextlib
+import threading
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from enum import Enum
-import threading
-import time
+from typing import Any
+
 import numpy as np
 
 from src.api.audio_stream import BrowserAudioStreamService
@@ -227,7 +230,7 @@ class SoundDeviceManagedStream(IManagedAudioStream):
     """Concrete IManagedAudioStream wrapper around sounddevice.InputStream."""
 
     def __init__(self, stream: object) -> None:
-        self._stream: object = stream
+        self._stream: Any = stream
 
     def start(self) -> bool:
         """Start PortAudio stream inside a COM-initialized thread scope."""
@@ -257,7 +260,7 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     """Concrete sounddevice stream factory producing float32 PortAudio input streams."""
 
     @classmethod
-    def _query_max_input_channels(cls, sd_mod: object, device_index: int | None) -> int:
+    def _query_max_input_channels(cls, sd_mod: Any, device_index: int | None) -> int:
         """Query max input channel count cleanly inside an active COM scope."""
         try:
             target_idx = device_index
@@ -415,7 +418,7 @@ class AudioEngineService:
                 else WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
             )
             self._loopback_endpoint = clean_id
-            self._loopback_desired = bool(enabled)
+            self._loopback_desired = enabled
             if not enabled:
                 self._loopback.stop()
             return ServiceResult.ok(True, AudioEngineConstants.MSG_LOOPBACK_ARMED)
@@ -430,7 +433,7 @@ class AudioEngineService:
             )
             self._loopback_endpoint = clean_id
             res = self._loopback.set_target_device(endpoint_id=clean_id, enabled=enabled)
-            self._loopback_desired = bool(enabled) and res.is_ok()
+            self._loopback_desired = enabled and res.is_ok()
             return res
 
     def get_ring_metrics(self) -> dict[str, RingBufferMetrics]:
@@ -533,10 +536,8 @@ class AudioEngineService:
             except Exception as exc:
                 self._stop_event.set()
                 if self._input_stream is not None:
-                    try:
+                    with contextlib.suppress(Exception):
                         self._input_stream.close()
-                    except Exception:
-                        pass
                     self._input_stream = None
                 self._status = AudioEngineStatus.ERROR
                 return ServiceResult.err(

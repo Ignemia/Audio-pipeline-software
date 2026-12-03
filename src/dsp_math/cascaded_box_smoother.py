@@ -33,7 +33,7 @@ class CascadedBoxSmoother:
         initial_value: float = DspConstants.ZERO,
         capacity: int = DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
     ) -> None:
-        self._capacity: int = max(1, int(capacity))
+        self._capacity: int = max(1, capacity)
         self._span_samples: int = 0
         self._stages: int = self.DEFAULT_STAGES
         self._box_lens: tuple[int, ...] = (1, 1, 1)
@@ -64,8 +64,8 @@ class CascadedBoxSmoother:
         initial_value: float = DspConstants.ZERO,
     ) -> bool:
         """Partition span S across K box stages (L_i = s_i + 1) and reset history."""
-        span = max(0, int(span_samples))
-        k = max(self.MIN_STAGES, min(self.MAX_STAGES, int(stages)))
+        span = max(0, span_samples)
+        k = max(self.MIN_STAGES, min(self.MAX_STAGES, stages))
         self._span_samples = span
         self._stages = k
         rem = span
@@ -135,7 +135,7 @@ class CascadedBoxSmoother:
         if not math.isfinite(init_val):
             init_val = DspConstants.ZERO
         init_val = max(self.MIN_INPUT_VAL, min(self.MAX_INPUT_VAL, init_val))
-        q_init = int(round(init_val * float(self.FIXED_SCALE)))
+        q_init = round(init_val * float(self.FIXED_SCALE))
         for hist in self._histories_i64:
             if hist.shape[0] > 0:
                 hist.fill(q_init)

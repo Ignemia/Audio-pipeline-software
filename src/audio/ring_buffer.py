@@ -88,7 +88,7 @@ class SpscRingBuffer:
         """Clamp requested capacity and round up to the nearest power of two."""
         clamped = max(
             RingBufferConstants.MIN_CAPACITY,
-            min(RingBufferConstants.MAX_CAPACITY, int(requested)),
+            min(RingBufferConstants.MAX_CAPACITY, requested),
         )
         return 1 << (clamped - 1).bit_length()
 
@@ -163,7 +163,7 @@ class SpscRingBuffer:
     def skip(self, count: int) -> int:
         """Advance read cursor by up to available unread samples without allocation."""
         avail = max(0, self._write_pos - self._read_pos)
-        to_skip = max(0, min(int(count), avail))
+        to_skip = max(0, min(count, avail))
         self._read_pos += to_skip
         return to_skip
 

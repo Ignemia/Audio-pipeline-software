@@ -3,8 +3,6 @@
 from enum import Enum
 
 
-
-
 class NodeImplementationStatus(Enum):
     """Implementation maturity of a node used for test-environment gating."""
 

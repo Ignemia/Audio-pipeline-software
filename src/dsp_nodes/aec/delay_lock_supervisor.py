@@ -32,11 +32,11 @@ class DelayLockSupervisor:
         hops_f = (float(duration_ms) / DspConstants.MS_PER_SEC) * float(sample_rate) / float(
             AecConstants.PBFDAF_BLOCK_SIZE
         )
-        return max(1, int(round(hops_f)))
+        return max(1, round(hops_f))
 
     def configure(self, sample_rate: int) -> bool:
         """Scale millisecond escalation budgets cleanly for sample_rate and reset counters."""
-        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         self._sample_rate = sr
         self._probe_hops = self._ms_to_hops(AecConstants.DELAY_DTD_PROBE_MS, sr)
         self._unlock_hops = self._ms_to_hops(AecConstants.DELAY_UNLOCK_POOR_ERLE_MS, sr)
@@ -59,14 +59,14 @@ class DelayLockSupervisor:
         """Clear degraded state and re-anchor divergence counter when delay alignment locks."""
         self._poor_erle_blocks = 0
         self._healthy_erle_blocks = 0
-        self._div_anchor = max(0, int(divergence_resets))
+        self._div_anchor = max(0, divergence_resets)
         self._degraded = False
         return True
 
     def on_in_tail_confirmed(self, divergence_resets: int) -> bool:
         """Confirm aligned echo peak sits in front causal tail, clearing false unlock risk during speech."""
         self._poor_erle_blocks = 0
-        self._div_anchor = max(0, int(divergence_resets))
+        self._div_anchor = max(0, divergence_resets)
         self._degraded = False
         return True
 
@@ -89,7 +89,7 @@ class DelayLockSupervisor:
         if not has_ref or ref_energy < AecConstants.CORR_MIN_REF_ENERGY:
             return (self._degraded, False)
 
-        div_count = max(0, int(divergence_resets))
+        div_count = max(0, divergence_resets)
         delta_div = max(0, div_count - self._div_anchor)
         if erle_db < AecConstants.DELAY_UNLOCK_LOW_ERLE_DB:
             self._poor_erle_blocks += 1

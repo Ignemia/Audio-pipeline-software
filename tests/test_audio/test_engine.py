@@ -1,8 +1,9 @@
 """Unit tests for AudioEngineService with mock IAudioStreamFactory (hardware-free)."""
 
+import time
 from collections.abc import Callable
 from pathlib import Path
-import time
+
 import numpy as np
 
 from src.api.audio_stream import BrowserAudioStreamService
@@ -17,8 +18,7 @@ from src.audio.engine import (
 )
 from src.audio.recorder import DualTrackRecorderService
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService, GraphEdge
-from src.dsp_graph import AuditionSelection, AudioPipelineService
+from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer.telemetry import TelemetryCollectorService
 

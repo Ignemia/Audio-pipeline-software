@@ -1,14 +1,14 @@
 """WAV reading and writing for the offline node CLI runner."""
 
-from pathlib import Path
 import wave
+from pathlib import Path
 
 import numpy as np
 from scipy.io import wavfile
 
-from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_cli.constants import BitDepth, CliConstants
 from src.dsp_cli.models import AudioClip
+from src.dsp_core import ServiceResult, StatusCode
 
 
 class WavFileIo:
@@ -27,7 +27,7 @@ class WavFileIo:
         if norm.ndim == 1:
             norm = norm.reshape(-1, 1)
         channels = [np.ascontiguousarray(norm[:, i], dtype=np.float32) for i in range(norm.shape[1])]
-        return ServiceResult.ok(AudioClip(sample_rate=int(rate), channels=channels))
+        return ServiceResult.ok(AudioClip(sample_rate=rate, channels=channels))
 
     @classmethod
     def _to_float32(cls, data: np.ndarray) -> np.ndarray | None:

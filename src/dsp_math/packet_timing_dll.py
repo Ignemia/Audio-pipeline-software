@@ -14,8 +14,8 @@ class PacketTimingDll:
         packet_frames: int = DspBaseConstants.DEFAULT_BUFFER_SIZE,
         bandwidth_hz: float = ClockDriftConstants.DLL_BANDWIDTH_HZ,
     ) -> None:
-        self._sample_rate: int = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
-        self._packet_frames: int = max(1, int(packet_frames))
+        self._sample_rate: int = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+        self._packet_frames: int = max(1, packet_frames)
         self._bandwidth_hz: float = max(ClockDriftConstants.DLL_MIN_PERIOD_S, float(bandwidth_hz))
         self._nominal_period_s: float = float(self._packet_frames) / float(self._sample_rate)
         self._b: float = DspConstants.ZERO
@@ -48,8 +48,8 @@ class PacketTimingDll:
         bandwidth_hz: float = ClockDriftConstants.DLL_BANDWIDTH_HZ,
     ) -> bool:
         """Configure source sample rate, nominal packet size, and DLL bandwidth in Hz."""
-        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
-        self._packet_frames = max(1, int(packet_frames))
+        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+        self._packet_frames = max(1, packet_frames)
         self._bandwidth_hz = max(ClockDriftConstants.DLL_MIN_PERIOD_S, float(bandwidth_hz))
         self._recompute_loop_coefficients()
         self.reset()
@@ -81,7 +81,7 @@ class PacketTimingDll:
     ) -> float:
         """Update DLL state on receipt of a packet and return filtered period estimate in seconds."""
         ts = float(timestamp_s)
-        p_frames = max(1, int(packet_frames))
+        p_frames = max(1, packet_frames)
         if p_frames != self._packet_frames:
             self._packet_frames = p_frames
             self._recompute_loop_coefficients()

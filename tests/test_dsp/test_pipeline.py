@@ -3,8 +3,15 @@
 import numpy as np
 
 from src.dsp_core import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService, GraphEdge
-from src.dsp_graph import AuditionMode, AuditionSelection, AuditionShadowPool, AudioPipelineService, CrossfadeMixer
+from src.dsp_graph import (
+    AudioGraphService,
+    AudioPipelineService,
+    AuditionMode,
+    AuditionSelection,
+    AuditionShadowPool,
+    CrossfadeMixer,
+    GraphEdge,
+)
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer.telemetry import TelemetryCollectorService
 
@@ -85,7 +92,7 @@ class TestAudioPipelineService:
         pipe.set_audition_selection(sel_raw)
 
         b1 = pipe.process_block(raw)
-        b2 = pipe.process_block(raw)
+        pipe.process_block(raw)
         b3 = pipe.process_block(raw)
         np.testing.assert_allclose(b1.get_master_buffer(), 0.2, atol=1e-5)
         # First sample begins near previous target (0.2); block 3 settled at 0.8

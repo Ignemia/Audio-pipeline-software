@@ -1,12 +1,14 @@
 """Per-node nanosecond telemetry collector, dBFS meter ballistics, and drop-oldest SPSC queue."""
 
-from collections import deque
 import time
+from collections import deque
+from typing import Any
+
 import numpy as np
 
-from src.dsp_math import LevelMeter
 from src.audio.ring_buffer import RingBufferMetrics
 from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_math import LevelMeter
 
 
 class TelemetryConstants:
@@ -109,7 +111,7 @@ class PipelineTelemetryPacket:
         """Return smoothed output RMS level in dBFS."""
         return self._output_rms_dbfs
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize packet to a JSON-safe dictionary."""
         return {
             PipelineTelemetryKeys.TIMESTAMP_NS: self._timestamp_ns,
@@ -323,7 +325,7 @@ class TelemetryCollectorService:
             return ServiceResult.err(TelemetryConstants.MSG_NO_PACKET, code=StatusCode.WARNING)
         return ServiceResult.ok(pkt)
 
-    def get_snapshot_dict(self) -> dict[str, object]:
+    def get_snapshot_dict(self) -> dict[str, Any]:
         """Return JSON-ready snapshot dictionary (returns silence defaults if idle)."""
         pkt = self._queue.peek_latest() or self._latest_packet
         if pkt is not None:

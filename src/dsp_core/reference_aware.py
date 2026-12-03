@@ -5,7 +5,6 @@ from abc import ABC, abstractmethod
 import numpy as np
 
 
-
 class IReferenceAwareNode(ABC):
     """Abstract interface for DSP nodes consuming a non-blocking far-end speaker reference."""
 

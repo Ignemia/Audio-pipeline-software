@@ -22,7 +22,7 @@ class CircularDelayLine:
 
     def configure(self, max_delay_samples: int) -> bool:
         """Allocate circular storage covering max_delay_samples + block headroom."""
-        clamped = max(1, int(max_delay_samples))
+        clamped = max(1, max_delay_samples)
         self._max_delay = clamped
         self._capacity = clamped + DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY
         self._buf = np.zeros(self._capacity, dtype=np.float32)
@@ -64,7 +64,7 @@ class CircularDelayLine:
             self._buf[w_start:] = src[:first]
             self._buf[: n - first] = src[first:n]
 
-        d = max(0, min(self._max_delay, int(delay_samples)))
+        d = max(0, min(self._max_delay, delay_samples))
         r_start = (w_start - d) % self._capacity
         r_first = self._capacity - r_start
         if n <= r_first:

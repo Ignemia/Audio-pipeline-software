@@ -3,8 +3,6 @@
 from enum import Enum
 
 
-
-
 class AuditionMode(Enum):
     """Four interactive audition states matching canvas node selection."""
 

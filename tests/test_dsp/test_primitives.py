@@ -1,6 +1,7 @@
 """Unit tests for src/dsp/primitives.py shared real-time DSP primitives."""
 
 import math
+
 import numpy as np
 from scipy import signal
 
@@ -110,7 +111,7 @@ class TestDspPrimitives:
         np.testing.assert_allclose(recon[1024:], sig[1024 - delay : len(sig) - delay], atol=1e-4)
 
     def test_biquad_sos_cascade_attenuates_dc(self) -> None:
-        sos_hp = signal.butter(2, 200.0 / 24000.0, btype="highpass", output="sos")
+        sos_hp = np.asarray(signal.butter(2, 200.0 / 24000.0, btype="highpass", output="sos"), dtype=np.float64)
         biquad = BiquadSosCascade()
         assert biquad.set_sos(sos_hp) is True
         buf = np.full(256, 0.5, dtype=np.float32)

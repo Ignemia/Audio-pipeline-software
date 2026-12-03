@@ -1,6 +1,8 @@
 """Unit and smoke tests for package structure, metadata, and subsystem imports."""
 
 import unittest
+
+from installer import InstallerPackageInfo
 from src import AppMetadata, PackageInfoBase, PackageStatus
 from src.api import ApiPackageInfo
 from src.audio import AudioPackageInfo
@@ -10,7 +12,6 @@ from src.hardware import HardwarePackageInfo
 from src.mcp import McpPackageInfo
 from src.scripting import ScriptingPackageInfo
 from src.visualizer import VisualizerPackageInfo
-from installer import InstallerPackageInfo
 from tests import TestsPackageInfo
 
 

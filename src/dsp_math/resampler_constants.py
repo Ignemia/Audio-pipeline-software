@@ -4,7 +4,6 @@
 from enum import Enum
 
 
-
 class InputSampleType(Enum):
     """Supported hardware PCM input sample formats."""
 

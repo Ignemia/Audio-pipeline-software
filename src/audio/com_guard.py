@@ -2,6 +2,7 @@
 
 import ctypes
 import sys
+from typing import Literal
 
 
 class ComGuardConstants:
@@ -69,7 +70,7 @@ class WindowsComApartmentScope:
         self.enter_apartment()
         return self
 
-    def __exit__(self, _exc_type: object, _exc_val: object, _exc_tb: object) -> bool:
+    def __exit__(self, _exc_type: object, _exc_val: object, _exc_tb: object) -> Literal[False]:
         """Leave COM apartment scope cleanly without suppressing caller exceptions."""
         self.leave_apartment()
         return False

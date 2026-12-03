@@ -3,9 +3,9 @@
 import concurrent.futures
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -57,7 +57,9 @@ class TestLocalSettingsStorage:
 
         # Second save rotates valid doc1 into .bak and writes updated primary
         raw2 = doc1.to_dict()
-        raw2[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE] = 64  # type: ignore[index]
+        global2 = raw2[SettingsJsonKeys.GLOBAL]
+        assert isinstance(global2, dict)
+        global2[SettingsJsonKeys.BUFFER_SIZE] = 64
         parsed2 = UserSettingsDocument.from_dict(raw2).get_data()
         assert parsed2 is not None
         assert repo.save(parsed2).is_ok()
@@ -80,7 +82,9 @@ class TestLocalSettingsStorage:
         repo = LocalJsonSettingsRepository(config_dir=tmp_path)
         doc1 = DefaultSettingsFactory.create_default_document()
         raw1 = doc1.to_dict()
-        raw1[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE] = 256  # type: ignore[index]
+        global1 = raw1[SettingsJsonKeys.GLOBAL]
+        assert isinstance(global1, dict)
+        global1[SettingsJsonKeys.BUFFER_SIZE] = 256
         parsed1 = UserSettingsDocument.from_dict(raw1).get_data()
         assert parsed1 is not None
         assert repo.save(parsed1).is_ok()

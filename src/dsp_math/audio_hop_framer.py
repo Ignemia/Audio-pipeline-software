@@ -15,8 +15,8 @@ class AudioHopFramer:
         hop_size: int = DspPrimitiveConstants.DEFAULT_STFT_HOP,
         capacity: int = DspPrimitiveConstants.DEFAULT_FRAMER_CAPACITY,
     ) -> None:
-        self._hop_size: int = max(DspPrimitiveConstants.MIN_HOP_SIZE, int(hop_size))
-        min_cap = max(DspPrimitiveConstants.MIN_FRAMER_CAPACITY, self._hop_size * 4, int(capacity))
+        self._hop_size: int = max(DspPrimitiveConstants.MIN_HOP_SIZE, hop_size)
+        min_cap = max(DspPrimitiveConstants.MIN_FRAMER_CAPACITY, self._hop_size * 4, capacity)
         cap = 1 << (min_cap - 1).bit_length()
         self._capacity: int = cap
         self._mask: int = cap - 1
@@ -98,7 +98,7 @@ class AudioHopFramer:
 
     def push_pair(self, sig_a: np.ndarray, sig_b: np.ndarray, count: int) -> int:
         """Enqueue count paired samples into internal circular input FIFOs without allocation."""
-        n = min(int(count), int(sig_a.shape[0]), int(sig_b.shape[0]))
+        n = min(count, int(sig_a.shape[0]), int(sig_b.shape[0]))
         if n <= 0:
             return 0
         free = self._capacity - self.get_input_queued()
@@ -138,7 +138,7 @@ class AudioHopFramer:
 
     def pop_output(self, dst_out: np.ndarray, count: int) -> int:
         """Pop count continuous output samples into dst_out[:count], zero-padding any underrun."""
-        req = min(int(count), int(dst_out.shape[0]))
+        req = min(count, int(dst_out.shape[0]))
         if req <= 0:
             return 0
         avail = self.get_output_queued()

@@ -19,4 +19,7 @@ class BiquadDesigner:
     @classmethod
     def butter_sos(cls, kind: FilterKind, order: int, normalized_cutoff: float) -> np.ndarray:
         """Return SOS coefficients for a cutoff normalized to Nyquist (0..1)."""
-        return signal.butter(order, normalized_cutoff, btype=kind.value, output="sos")
+        return np.asarray(
+            signal.butter(order, normalized_cutoff, btype=kind.value, output="sos"),
+            dtype=np.float64,
+        )

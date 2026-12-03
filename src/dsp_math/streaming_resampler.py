@@ -6,9 +6,9 @@ import numpy as np
 from scipy.signal import firwin
 
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_math.audio_format_adapter import AudioFormatAdapter
 from src.dsp_math.constants import DspConstants
 from src.dsp_math.resampler_constants import ResamplerConstants
-from src.dsp_math.audio_format_adapter import AudioFormatAdapter
 
 
 class StreamingResampler:
@@ -66,7 +66,7 @@ class StreamingResampler:
 
         # Polyphase bank: L branches each with K taps
         max_factor = max(up, down)
-        taps_per_phase = max(4, int(math.ceil((2 * ResamplerConstants.FIR_HALF_LEN) / up)))
+        taps_per_phase = max(4, math.ceil((2 * ResamplerConstants.FIR_HALF_LEN) / up))
         # Ensure at least 2 * FIR_HALF_LEN total filter coverage at input rate
         if taps_per_phase < 16:
             taps_per_phase = 16
@@ -127,7 +127,7 @@ class StreamingResampler:
         padded = np.concatenate((self._history, sanitized))
 
         # Compute exact output coordinates vectorially
-        max_out = int(math.ceil((n * self._up_factor - self._phase) / self._down_factor)) + 2
+        max_out = math.ceil((n * self._up_factor - self._phase) / self._down_factor) + 2
         out = np.empty(max(0, max_out), dtype=np.float32)
         out_count = 0
         pos = 0

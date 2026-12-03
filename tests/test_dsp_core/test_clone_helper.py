@@ -23,6 +23,7 @@ class TestCloneByConstruction:
         registry = DefaultPipelineCatalog.build_registry()
         for meta in registry.list_meta():
             node = registry.create(meta.node_id, CloneTestConstants.RATE).get_data()
+            assert node is not None
             node.set_enabled(False)
             node.set_config_mode(NodeConfigMode.ADVANCED)
             clone = node.create_audition_clone()
@@ -37,6 +38,7 @@ class TestCloneByConstruction:
     def test_clone_state_is_independent(self) -> None:
         registry = DefaultPipelineCatalog.build_registry()
         node = registry.create("input", CloneTestConstants.RATE).get_data()
+        assert node is not None
         node.set_parameter(CloneTestConstants.PARAM_TRIM, CloneTestConstants.TRIM_VALUE)
         clone = node.create_audition_clone()
         tone = np.full(CloneTestConstants.BLOCK, CloneTestConstants.TONE, dtype=np.float32)

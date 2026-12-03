@@ -2,12 +2,14 @@
 
 import numpy as np
 
-from src.dsp_math import BiquadDesigner, DspConstants, FilterKind
 from src.dsp_core import (
     DspBaseConstants,
 )
 from src.dsp_math import (
+    BiquadDesigner,
     BiquadSosCascade,
+    DspConstants,
+    FilterKind,
 )
 from src.dsp_nodes.gate.constants import GateConstants
 
@@ -23,7 +25,7 @@ class GateSidechainFilter:
         lpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_LPF_HZ,
     ) -> None:
         self._sample_rate: int = sample_rate
-        self._enabled: bool = bool(enabled)
+        self._enabled: bool = enabled
         self._hpf_hz: float = float(hpf_hz)
         self._lpf_hz: float = float(lpf_hz)
         self._cascade: BiquadSosCascade = BiquadSosCascade()
@@ -42,7 +44,7 @@ class GateSidechainFilter:
         lpf_hz: float,
     ) -> bool:
         """Design float64 Butterworth SOS cascade for vocal sidechain detection."""
-        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         nyq = float(sr) * DspConstants.HALF
         hp = max(
             GateConstants.MIN_SIDECHAIN_HPF_HZ,
@@ -60,7 +62,7 @@ class GateSidechainFilter:
             ),
         )
         self._sample_rate = sr
-        self._enabled = bool(enabled)
+        self._enabled = enabled
         self._hpf_hz = hp
         self._lpf_hz = lp
 

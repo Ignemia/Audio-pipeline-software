@@ -3,9 +3,9 @@
 import json
 from pathlib import Path
 
-from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_cli.constants import CliConstants
 from src.dsp_cli.models import NodeSettings
+from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult, StatusCode
 
 
 class NodeSettingsLoader:

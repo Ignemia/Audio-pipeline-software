@@ -2,11 +2,13 @@
 
 import http.client
 import json
-from pathlib import Path
 import socket
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
+from typing import Any
+
 import numpy as np
 
 from main import DefaultPipelineCatalog
@@ -86,7 +88,7 @@ class LiveApiHarness:
         method: str,
         path: str,
         body: dict[str, object] | str | None = None,
-    ) -> tuple[int, dict[str, object]]:
+    ) -> tuple[int, dict[str, Any]]:
         url = f"http://127.0.0.1:{self.port}{path}"
         raw_bytes: bytes | None = None
         headers: dict[str, str] = {}
@@ -129,7 +131,7 @@ class TestPhase2LiveHttpApi:
             # PUT /api/global valid (64 samples) and invalid (999 -> 400)
             code, glob_ok = h.request_json("PUT", "/api/global", {"buffer": 64, "input_device_index": 1})
             assert code == 200
-            assert glob_ok["data"]["engine_config"]["buffer_size"] == 64  # type: ignore[index]
+            assert glob_ok["data"]["engine_config"]["buffer_size"] == 64
 
             code, glob_bad = h.request_json("PUT", "/api/global", {"buffer": 999})
             assert code == 400 and glob_bad["success"] is False
@@ -164,7 +166,7 @@ class TestPhase2LiveHttpApi:
             ]
             code, res = h.request_json("POST", "/api/graph/edges", {"edges": anc_edges})
             assert code == 200
-            assert "anc_filter" in res["data"]["ordered_ids"]  # type: ignore[index]
+            assert "anc_filter" in res["data"]["ordered_ids"]
 
             # Feedback cycle rejected with 400
             bad_edges = anc_edges + [{"fromNode": "node-eq", "toNode": "node-anc-filter", "toPin": "pin-in-main"}]
@@ -173,17 +175,17 @@ class TestPhase2LiveHttpApi:
 
             # Audition Solo EQ & unknown node 404
             code, aud = h.request_json("POST", "/api/audition", {"selected_node_ids": ["eq"]})
-            assert code == 200 and aud["data"]["mode"] == "solo"  # type: ignore[index]
+            assert code == 200 and aud["data"]["mode"] == "solo"
             code, aud_bad = h.request_json("POST", "/api/audition", {"selected_node_ids": ["ghost_node"]})
             assert code == 404
 
             # Update node parameter & verify
             code, n_upd = h.request_json("PUT", "/api/nodes/eq", {"bypassed": False, "params": {"trim": -6.0}})
-            assert code == 200 and n_upd["data"]["params"]["trim"] == -6.0  # type: ignore[index]
+            assert code == 200 and n_upd["data"]["params"]["trim"] == -6.0
 
             # Enable browser monitor & consume live f32le PCM bytes from GET /api/audio/monitor/stream
             code, mon = h.request_json("POST", "/api/monitor", {"enabled": True})
-            assert code == 200 and mon["data"]["monitor_enabled"] is True  # type: ignore[index]
+            assert code == 200 and mon["data"]["monitor_enabled"] is True
             assert h.stream_factory.last_stream is not None
 
             conn = http.client.HTTPConnection("127.0.0.1", h.port, timeout=5)
@@ -207,11 +209,11 @@ class TestPhase2LiveHttpApi:
 
             # Telemetry snapshot available
             code, tel = h.request_json("GET", "/api/telemetry/snapshot")
-            assert code == 200 and "output_peak_dbfs" in tel["data"]  # type: ignore[operator]
+            assert code == 200 and "output_peak_dbfs" in tel["data"]
 
             # Toggle Monitor OFF -> active stream listener terminates cleanly (active_clients == 0)
             code, mon_off = h.request_json("POST", "/api/monitor", {"enabled": False})
-            assert code == 200 and mon_off["data"]["monitor_enabled"] is False  # type: ignore[index]
+            assert code == 200 and mon_off["data"]["monitor_enabled"] is False
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             conn2 = http.client.HTTPConnection("127.0.0.1", h.port, timeout=5)
             conn2.request("GET", AudioStreamConstants.ROUTE_MONITOR_STREAM)
@@ -244,7 +246,7 @@ class TestPhase2LiveHttpApi:
             # Start recording -> automatically starts engine & mutes live browser monitor
             code, start = h.request_json("POST", "/api/recordings/start", {})
             assert code == 200
-            assert start["data"]["monitor_muted_for_recording"] is True  # type: ignore[index]
+            assert start["data"]["monitor_muted_for_recording"] is True
             assert h.browser_stream.is_muted_for_recording() is True
             assert h.stream_factory.last_stream is not None
 
@@ -264,12 +266,12 @@ class TestPhase2LiveHttpApi:
             assert h.browser_stream.is_muted_for_recording() is False
             manifest = stop["data"]
             rec_id = str(manifest["recording_id"])  # type: ignore[index]
-            assert manifest["frame_count"] == 2048  # type: ignore[index]
+            assert manifest["frame_count"] == 2048
             assert abs(float(manifest["rms_delta_db"]) - (-6.02)) < 0.15  # type: ignore[index]
 
             # List recordings
             code, listed = h.request_json("GET", "/api/recordings")
-            assert code == 200 and listed["data"]["count"] == 1  # type: ignore[index]
+            assert code == 200 and listed["data"]["count"] == 1
 
             # Fetch both raw & processed WAV tracks with valid RIFF header
             for track in ("raw", "processed"):
@@ -290,8 +292,8 @@ class TestPhase2LiveHttpApi:
 
             # Delete recording cleanly
             code, deleted = h.request_json("DELETE", f"/api/recordings/{rec_id}")
-            assert code == 200 and deleted["data"]["deleted_id"] == rec_id  # type: ignore[index]
+            assert code == 200 and deleted["data"]["deleted_id"] == rec_id
             code, listed2 = h.request_json("GET", "/api/recordings")
-            assert code == 200 and listed2["data"]["count"] == 0  # type: ignore[index]
+            assert code == 200 and listed2["data"]["count"] == 0
         finally:
             h.shutdown()

@@ -4,8 +4,7 @@
 import numpy as np
 
 from src.dsp_math.constants import DspConstants
-from src.dsp_math.resampler_constants import InputSampleType
-from src.dsp_math.resampler_constants import ResamplerConstants
+from src.dsp_math.resampler_constants import InputSampleType, ResamplerConstants
 
 
 class AudioFormatAdapter:

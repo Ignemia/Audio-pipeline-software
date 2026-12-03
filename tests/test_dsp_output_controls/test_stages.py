@@ -5,7 +5,14 @@ import math
 import numpy as np
 
 from src.dsp_core import StatusCode
-from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, HeadroomMeter, ILevelStage, LevelStageConstants
+from src.dsp_output_controls import (
+    CeilingCap,
+    GainStage,
+    GainStageConfig,
+    HeadroomMeter,
+    ILevelStage,
+    LevelStageConstants,
+)
 
 
 class StageTestConstants:

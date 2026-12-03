@@ -1,8 +1,8 @@
 """Unit and integration tests for PipelineStateStoreService and SettingsRuntimeHydrator."""
 
 import json
-from pathlib import Path
 import time
+from pathlib import Path
 
 from main import DefaultPipelineCatalog
 from src.api.audio_stream import BrowserAudioStreamService
@@ -23,8 +23,7 @@ from src.config.state_store import (
 )
 from src.config.storage import LocalJsonSettingsRepository, StorageOrigin
 from src.dsp_core import NodeConfigMode
-from src.dsp_graph import GraphEdge
-from src.dsp_graph import AuditionSelection, AudioPipelineService
+from src.dsp_graph import AudioPipelineService, AuditionSelection, GraphEdge
 from src.visualizer.telemetry import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory
@@ -223,7 +222,8 @@ class TestStateStoreAndHydrator:
         hyd_unplugged = hydrator.hydrate_runtime(unplugged_doc).get_data()
         assert hyd_unplugged is not None
         assert hyd_unplugged[StateStoreJsonKeys.RESOLVED_INPUT_INDEX] == 1
-        assert len(hyd_unplugged[StateStoreJsonKeys.WARNINGS]) == 1  # type: ignore[arg-type]
+        warnings_unplugged = hyd_unplugged[StateStoreJsonKeys.WARNINGS]
+        assert isinstance(warnings_unplugged, list) and len(warnings_unplugged) == 1
 
         # Extra stale parameter on live node must be cleared on re-hydration
         eq_node = graph.get_node("eq").get_data()
@@ -248,7 +248,8 @@ class TestStateStoreAndHydrator:
         )
         hyd_cyc = hydrator.hydrate_runtime(cyclic_doc).get_data()
         assert hyd_cyc is not None
-        assert len(hyd_cyc[StateStoreJsonKeys.WARNINGS]) >= 1  # type: ignore[arg-type]
+        warnings_cyc = hyd_cyc[StateStoreJsonKeys.WARNINGS]
+        assert isinstance(warnings_cyc, list) and len(warnings_cyc) >= 1
         assert graph.get_active_plan().has_complete_path() is True
 
     def test_offline_hydrate_arms_loopback_without_spawning_com_stream(

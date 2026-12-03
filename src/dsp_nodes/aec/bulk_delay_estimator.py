@@ -1,15 +1,17 @@
 """AEC bulk delay estimator."""
 
 import math
+
 import numpy as np
 
-from src.dsp_math import DspConstants, FftEngine
 from src.dsp_core import (
     DspBaseConstants,
 )
 from src.dsp_math import (
     CircularDelayLine,
+    DspConstants,
     DspPrimitiveConstants,
+    FftEngine,
 )
 from src.dsp_nodes.aec.constants import AecConstants
 from src.dsp_nodes.aec.delay_lock_supervisor import DelayLockSupervisor
@@ -39,11 +41,11 @@ class BulkDelayEstimator:
 
     def configure(self, sample_rate: int) -> bool:
         """Resize circular delay bounds cleanly for sample_rate."""
-        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, int(sample_rate))
+        sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         self._sample_rate = sr
         self._max_delay_samples = max(
             AecConstants.PBFDAF_BLOCK_SIZE,
-            int(round((AecConstants.MAX_DELAY_MS / DspConstants.MS_PER_SEC) * float(sr))),
+            round((AecConstants.MAX_DELAY_MS / DspConstants.MS_PER_SEC) * float(sr)),
         )
         self._delay_line.configure(max_delay_samples=self._max_delay_samples)
         self._lock_supervisor.configure(sample_rate=sr)
@@ -159,8 +161,8 @@ class BulkDelayEstimator:
                 <= peak_idx
                 < (self._applied_delay + tail_samples - AecConstants.DELAY_TAIL_GUARD_MARGIN)
             )
-            front_half_limit = self._applied_delay + int(
-                round(float(tail_samples) * AecConstants.DELAY_DEGRADED_HEADROOM_FRAC)
+            front_half_limit = self._applied_delay + round(
+                float(tail_samples) * AecConstants.DELAY_DEGRADED_HEADROOM_FRAC
             )
             degraded_tail_ok = (
                 tail_samples > AecConstants.DELAY_TAIL_GUARD_MARGIN
@@ -241,8 +243,8 @@ class BulkDelayEstimator:
                     )
             target_delay = self._applied_delay
         else:
-            manual_samples = int(
-                round((float(manual_ms) / DspConstants.MS_PER_SEC) * float(self._sample_rate))
+            manual_samples = round(
+                (float(manual_ms) / DspConstants.MS_PER_SEC) * float(self._sample_rate)
             )
             target_delay = max(0, min(self._max_delay_samples, manual_samples))
             self._applied_delay = target_delay

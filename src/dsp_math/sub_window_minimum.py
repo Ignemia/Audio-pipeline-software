@@ -9,15 +9,15 @@ class SubWindowMinimum:
     """Tracks the minimum of a stream over a window of L sub-windows using a running and a temporary buffer."""
 
     def __init__(self, bins: int) -> None:
-        self._bins: int = int(bins)
+        self._bins: int = bins
         self._smin: np.ndarray = np.zeros(self._bins, dtype=np.float32)
         self._stmp: np.ndarray = np.zeros(self._bins, dtype=np.float32)
         self._count: int = 0
 
     def configure(self, bins: int) -> bool:
         """Resize buffers when the bin count changes, then reset."""
-        if int(bins) != self._bins:
-            self._bins = int(bins)
+        if bins != self._bins:
+            self._bins = bins
             self._smin = np.zeros(self._bins, dtype=np.float32)
             self._stmp = np.zeros(self._bins, dtype=np.float32)
         return self.reset()

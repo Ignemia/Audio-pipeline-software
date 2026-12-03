@@ -2,10 +2,9 @@
 
 from typing import Generic, TypeVar
 
+from src.dsp_core.status_code import StatusCode
 
 T = TypeVar("T")
-
-from src.dsp_core.status_code import StatusCode
 
 
 class ServiceResult(Generic[T]):

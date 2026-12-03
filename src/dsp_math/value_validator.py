@@ -2,7 +2,6 @@
 
 import math
 
-
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math.primitive_constants import DspPrimitiveConstants
 

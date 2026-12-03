@@ -3,7 +3,6 @@
 from enum import Enum
 
 
-
 class AecDelayMode(Enum):
     """Acoustic delay alignment mode."""
 

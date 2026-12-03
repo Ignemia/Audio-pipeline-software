@@ -108,8 +108,10 @@ class TestRuntimeEnvironmentPolicy:
         payload = policy.to_dict(graph)
         assert payload[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
         assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == ["input", "aec", "gate", "output"]
-        assert "hpf" in payload[EnvironmentJsonKeys.LOCKED_NODES]  # type: ignore[operator]
-        assert "comp" in payload[EnvironmentJsonKeys.LOCKED_NODES]  # type: ignore[operator]
+        locked = payload[EnvironmentJsonKeys.LOCKED_NODES]
+        assert isinstance(locked, list)
+        assert "hpf" in locked
+        assert "comp" in locked
 
         for flag in (
             EnvironmentConstants.CLI_FLAG_TEST_ENV,
@@ -131,8 +133,8 @@ class TestRuntimeEnvironmentPolicy:
 
     def test_application_launcher_isolates_test_env_paths(self, tmp_path: Path) -> None:
         from main import AppLaunchOptions, ApplicationLauncher
-        from tests.test_audio.test_devices import MockAudioBackendProvider
         from src.audio.devices import DeviceDiscoveryService
+        from tests.test_audio.test_devices import MockAudioBackendProvider
 
         opts = AppLaunchOptions(
             enable_http=False,
