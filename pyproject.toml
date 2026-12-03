@@ -79,4 +79,5 @@ show_error_codes = true
 
 [tool.pyrefly]
 python-version = "3.12"
+python-platform = "win32"
 search-path = ["."]
