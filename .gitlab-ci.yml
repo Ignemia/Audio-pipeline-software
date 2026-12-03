@@ -18,8 +18,8 @@ sca:ruff-and-pyrefly:
     - pyrefly_rc=0
     - pyrefly check --python-interpreter-path "$(command -v python)" --enabled-ignores pyre --output-format min-text -o reports/pyrefly_findings.txt . || pyrefly_rc=$?
     - cat reports/pyrefly_findings.txt
-    - if grep -qE "^(ERROR|WARN) " reports/pyrefly_findings.txt; then pyrefly_rc=1; fi
-    - exit $((ruff_rc || pyrefly_rc))
+    - if [ -f reports/pyrefly_findings.txt ] && grep -qE "^(ERROR|WARN) " reports/pyrefly_findings.txt; then pyrefly_rc=1; fi
+    - if [ "$ruff_rc" -ne 0 ] || [ "$pyrefly_rc" -ne 0 ]; then exit 1; fi
   artifacts:
     when: always
     paths:
