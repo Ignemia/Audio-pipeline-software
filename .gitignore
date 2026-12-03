@@ -54,3 +54,4 @@ user_data/
 debug.log
 coverage.xml
 pyrefly_full_report.txt
+reports/
