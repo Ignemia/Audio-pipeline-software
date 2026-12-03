@@ -6148,6 +6148,10 @@ class AecEchoTestBurstPlayer {
   }
 }
 
+// Used only until the server reports its settings schema_version via GET /api/state.
+// Must equal SettingsSchemaConstants.CURRENT_SCHEMA_VERSION (enforced by tests/test_api/test_gui_contract.py).
+const SETTINGS_SCHEMA_FALLBACK_VERSION = 4;
+
 class Phase2WorkstationBridge {
   static TELEMETRY_POLL_MS = 160;
   static PREVIEW_DEBOUNCE_MS = 50;
@@ -6193,6 +6197,7 @@ class Phase2WorkstationBridge {
     this.modalPreviewBound = false;
     this.inputDevices = [];
     this.playbackOutputs = [];
+    this.settingsSchemaVersion = SETTINGS_SCHEMA_FALLBACK_VERSION;
     this.environment = {
       mode: 'full_workstation',
       label: 'Full Workstation',
@@ -6328,6 +6333,9 @@ class Phase2WorkstationBridge {
 
   _applyHydratedSettings(settings, status) {
     if (!settings || typeof settings !== 'object') return false;
+    if (Number.isInteger(settings.schema_version) && settings.schema_version > 0) {
+      this.settingsSchemaVersion = settings.schema_version;
+    }
     this.isHydrating = true;
     try {
       const g = settings.global || {};
@@ -6888,7 +6896,7 @@ class Phase2WorkstationBridge {
           target_port: e.toPin === 'pin-in-anc' ? 'anc' : 'main'
         }));
       const docPayload = {
-        schema_version: 2,
+        schema_version: this.settingsSchemaVersion,
         global: {
           app_mode: globalState.appMode,
           active_overarching: globalState.activeOverarching,
