@@ -660,7 +660,10 @@ class SettingsRuntimeHydrator:
         """Apply graph edges, node params/modes/bypass, audition, and engine config safely."""
         warnings: list[str] = []
 
-        edge_res = self._executor.execute(lambda: self._graph.replace_edges(document.get_edges()))
+        edge_res = self._executor.execute(
+            lambda: self._graph.replace_edges(document.get_edges()),
+            timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+        )
         if edge_res.is_err():
             warnings.append(
                 f"{StateStoreConstants.MSG_SAVED_GRAPH_REJECTED_PREFIX} "
@@ -679,7 +682,10 @@ class SettingsRuntimeHydrator:
                 )
             else:
                 fallback_edges = DefaultSettingsFactory.create_default_edges()
-            self._executor.execute(lambda: self._graph.replace_edges(fallback_edges))
+            self._executor.execute(
+                lambda: self._graph.replace_edges(fallback_edges),
+                timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+            )
 
         doc_nodes = document.get_nodes()
         app_mode = document.get_global_settings().get_app_mode()
@@ -709,8 +715,12 @@ class SettingsRuntimeHydrator:
             selection = AuditionSelection.from_node_ids(valid_aud_ids)
         else:
             selection = AuditionSelection.from_node_ids([GraphConstants.OUTPUT_NODE_ID])
-        audition_res = self._executor.execute(lambda: self._apply_audition_selection(selection))
+        audition_res = self._executor.execute(
+            lambda: self._apply_audition_selection(selection),
+            timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+        )
         if audition_res.is_err():
+            nodes_applied = False
             warnings.append(
                 f"{StateStoreConstants.MSG_AUDITION_NOT_APPLIED}: {audition_res.get_message()}"
             )
