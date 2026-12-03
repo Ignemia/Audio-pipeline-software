@@ -107,6 +107,46 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ---
 
+### `KD-004` — Live Parameter Changes From HTTP Threads Race the DSP Worker (Limiter `lookahead`/`holdMs`/`reactionMode`, AEC `tailMs`)
+
+- **Status**: `Resolved (M12 Task 12-002B Part 3a)`
+- **Severity**: `High` (the DSP worker thread died silently; the engine kept reporting `RUNNING` with no audio output)
+- **Component**: `AudioNode` parameter setters called from `GraphController.update_node` / `SettingsRuntimeHydrator.hydrate_runtime` against live nodes; `SafetyLimiter` (`src/dsp_output_controls/safety_limiter.py`), `SlidingWindowMin` (`src/dsp_math/sliding_window_min.py`), `PbfdafEchoCanceller` (`src/dsp_nodes/aec/pbfdaf_echo_canceller.py`), `AudioEngineService._dsp_worker_loop` (`src/audio/engine.py`)
+- **Reported During**: M12 Task 12-002B Part 3 research (2026-12-03), found by stress-probing the live HTTP API while audio flowed
+
+#### Observed Behavior
+- Dragging (or PUTting with `preview: true`) the limiter `lookahead`, `holdMs`, or `reactionMode`, or the AEC `tailMs`, while audio is flowing raised `ValueError: could not broadcast input array ...` inside the DSP worker thread within roughly `10–90` requests. The worker had no `try/except`, so the thread ended and audio stopped permanently while the engine status stayed `RUNNING`.
+- Compressor and Noise Gate parameters, and the other limiter parameters, were exercised the same way and did not fail.
+
+#### Technical Root-Cause Hypotheses
+- Setters executed on the HTTP thread resize window and partition arrays (`SlidingWindowMin.configure`, AEC partition buffers) while `process()` on the worker thread was mid-block, so array shapes diverged between two statements of the same block.
+
+#### Resolution
+- **Fixed in Part 3a**: node mutations now run through an `INodeCommandExecutor` (`src/audio/command_executor.py`). `WorkerCommandExecutor` hands each command to the DSP worker over a `queue.SimpleQueue`; the worker drains it before every block and on idle iterations, so live DSP state has a single writer and no lock is taken on the worker. `GraphController.update_node` (including rollback), `SettingsRuntimeHydrator.hydrate_runtime`, and the `PUT /api/global` mode/device propagation use it; stopped engines run commands inline.
+- The worker loop now catches exceptions per block (`dsp_error_count` / `last_error` in `GET /api/state` → `dsp_errors`), so a failing node costs one block instead of ending audio.
+- Verified by `tests/test_api/test_live_node_updates_api.py` (`0` lost blocks under live limiter/AEC changes; the same test fails with `70` lost blocks when the worker executor is replaced by inline execution), `tests/test_audio/test_command_executors.py`, and `tests/test_audio/test_engine_command_path.py`.
+
+---
+
+### `KD-005` — Live Limiter `lookahead`/`holdMs`/`reactionMode` Change Lets Peaks Through the Ceiling
+
+- **Status**: `Open (planned: M12 Task 12-002B Part 3b)`
+- **Severity**: `High` (output reached `+4.7 .. +6.2 dBTP` against a `-1.0 dBTP` ceiling, i.e. above digital full scale)
+- **Component**: `SafetyLimiter._reconfigure_windows` (`src/dsp_output_controls/safety_limiter.py`), `PeakLimiterNode` (`src/dsp_nodes/limiter/node.py`)
+- **Reported During**: M12 Task 12-002B Part 3 research (2026-12-03), measured single-threaded with no race
+
+#### Observed Behavior
+- With a continuous `+9.5 dBFS` tone, changing `lookahead` (`1.5 -> 3.0 ms` or `1.5 -> 0.5 ms`) or `reactionMode` (`fast -> smooth`) mid-stream raised the output true peak to `+4.74` / `+6.20` / `+4.74 dBTP` (ceiling `-1.0`). `holdMs`, `truePeak`, `release`, and `ceiling` changes did not overshoot in the same test.
+
+#### Technical Root-Cause Hypotheses
+- `_reconfigure_windows` clears the sliding-minimum and box-smoother history, but the delay line still holds loud audio that the new windows never analyzed, so those samples emerge unlimited.
+- A plain reset-and-resume fix is also insufficient: the abrupt cut from full-scale audio to silence rings in the `4x` true-peak filter and measured `-0.85 dBTP` (`180 Hz`) and `-0.40 dBTP` (`11 kHz`) against the `-1.00` ceiling. A fade-in alone gave no improvement; a `>= 0.5 ms` fade-out before the reset plus a fade-in after it held every swept case at `-1.00 dBTP`.
+
+#### Planned Resolution Path
+1. Part 3b: `SafetyLimiter` applies geometry changes on the worker between blocks as fade-out, reset, fade-in, with a limiter ceiling test across a live geometry change (see `docs/dsp_research/limiter_node_validation.md` §4).
+
+---
+
 ## Defect Log Template
 
 ```markdown
