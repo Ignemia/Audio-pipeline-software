@@ -404,7 +404,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-MATH-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill done">22 New at Landing (fe55b50) · 434 Total Suite</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill done">22 New at Landing (fe55b50) · 447 Total Suite</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong><code>SlidingWindowMin</code> Exactness (`3` tests):</strong> Matches brute-force `min(x[i-W+1:i+1])` bit-for-bit across even/odd windows (`1, 4, 5, 72, 73, 96, 97`), varying block sizes (`1, 7, 64, 128, 513`), and scalar vs. block hybrid continuity.</li>
@@ -748,7 +748,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-COMP-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill done">8 New at Landing (5d10170) · 11 Now in File · 434 Total Suite</span></div><h1 class="view-title">Task 12-001 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill done">8 New at Landing (5d10170) · 11 Now in File · 447 Total Suite</span></div><h1 class="view-title">Task 12-001 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>C¹ Soft-Knee &amp; Boundary Guards:</strong> Verifies exact curve below `T - W/2`, inside `T ± W/2` (continuous slope), above `T + W/2`, `knee=0` hard knee, and `ratio=1.0` unity bypass.</li>
@@ -978,7 +978,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-LIM-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill done">5 New at Landing (0d63b87) · 9 Now in File · 434 Total Suite</span></div><h1 class="view-title">Task 12-002 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill done">5 New at Landing (0d63b87) · 9 Now in File · 447 Total Suite</span></div><h1 class="view-title">Task 12-002 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>Zero Overshoot (`+12 dBFS` &amp; `f_s/4` ISP):</strong> All 5 presets hold `output_true_peak_dbtp &lt;= ceiling + 0.05 dB` with zero hard clipping and zero `NaN`/`Inf`.</li>
@@ -999,17 +999,17 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 12 · Task 12-002B · Layer 5 Host Integration</span>
-            <span class="status-pill review">Part 3a Implemented · 3b/B Pending</span>
+            <span class="status-pill review">Part 3a + UI Sync + Tests Implemented · Part 3b (KD-005) Open</span>
           </div>
           <h1 class="view-title">Node Catalog Unlock, Schema V4 Migration &amp; Single-Writer Command Path (As-Built)</h1>
           <p class="view-lead">
-            Wires <code>CompressorNode</code> and <code>PeakLimiterNode</code> into the workstation host without breaking existing V3 custom graphs. Plan approved <strong>2026-12-03</strong>; <strong>Part 3a</strong> landed (catalog unlock, Schema V4 migration, single-writer <code>INodeCommandExecutor</code>, DSP fault containment). <strong>Part 3b</strong> (<code>KD-005</code> limiter geometry fade-out/reset/fade-in) and <strong>Part B</strong> (browser mockup preset / macro / telemetry sync, including the <code>dsp_health</code> readout) remain open. The amber island dot means <em>partially implemented</em> — the deck framework only renders <code>done</code> / <code>review</code> / <code>planned</code> / <code>overview</code>, and this chunk is deliberately <strong>not</strong> <code>done</code>.
+            Wires <code>CompressorNode</code> and <code>PeakLimiterNode</code> into the workstation host without breaking existing V3 custom graphs. Plan approved <strong>2026-12-03</strong>. Landed: <strong>Part 3a</strong> (catalog unlock, Schema V4 migration, single-writer <code>INodeCommandExecutor</code>, DSP fault containment), <strong>Part B</strong> (browser mockup preset / macro / telemetry / <code>dsp_health</code> sync — <code>8433e63</code>) and the <strong>Part 3 test deliverables</strong> (golden vectors, CLI-chain parity, M12 API contract, V4 smoke — <code>62800a3</code>). Only <strong>Part 3b</strong> remains open: <code>KD-005</code>, the <code>SafetyLimiter</code> geometry fade-out/reset/fade-in, currently in progress on a separate branch. The amber island dot means <em>partially implemented</em> — the deck framework only renders <code>done</code> / <code>review</code> / <code>planned</code> / <code>overview</code>, and this chunk is deliberately <strong>not</strong> <code>done</code>.
           </p>
         </header>
 
         <div class="airy-stack">
           <div class="callout success">
-            <strong>As-Built 2026-12-04 (Part 3a):</strong> <code>DefaultNodeCatalog</code> registers <code>comp</code> and <code>limiter</code> as <code>IMPLEMENTED</code>; <code>SettingsSchemaConstants.CURRENT_SCHEMA_VERSION = 4</code> with <code>SettingsSchemaMigrator._upgrade_v3_to_v4()</code>; every live node mutation flows through <code>INodeCommandExecutor</code> so the DSP worker is the single writer of DSP state; <code>AudioNode.process()</code> contains node exceptions behind an 8-consecutive-failure circuit breaker with a limiter fail-over hard clamp; <code>GET /api/state</code> publishes <code>dsp_errors</code> and <code>dsp_health</code>. <code>KD-004</code> is <strong>Resolved</strong>. Full suite: <strong>434 passing</strong>.
+            <strong>As-Built 2026-12-04 (Part 3a + Part B + Tests):</strong> <code>DefaultNodeCatalog</code> registers <code>comp</code> and <code>limiter</code> as <code>IMPLEMENTED</code>; <code>SettingsSchemaConstants.CURRENT_SCHEMA_VERSION = 4</code> with <code>SettingsSchemaMigrator._upgrade_v3_to_v4()</code>; every live node mutation flows through <code>INodeCommandExecutor</code> so the DSP worker is the single writer of DSP state; <code>AudioNode.process()</code> contains node exceptions behind an 8-consecutive-failure circuit breaker with a limiter fail-over hard clamp; <code>GET /api/state</code> publishes <code>dsp_errors</code> and <code>dsp_health</code>. <code>KD-004</code> is <strong>Resolved</strong>. The browser mockup is synchronized to the backend catalogs (<code>8433e63</code>) and the golden-vector / CLI-chain / API / smoke gaps are closed (<code>62800a3</code>). Full suite: <strong>447 passing</strong>.
           </div>
 
           <div class="airy-grid-3">
@@ -1043,9 +1043,9 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
               <h3>Part 3b · <code>KD-005</code> Limiter Geometry Change — Open</h3>
               <p style="margin:0;">A live <code>lookahead</code> / <code>reactionMode</code> change still lets peaks through the ceiling: <code>SafetyLimiter._reconfigure_windows()</code> clears the sliding-minimum and box-smoother histories while the delay line still holds loud audio the new windows never analysed (measured <code>+4.74</code> / <code>+6.20 dBTP</code> against a <code>-1.0 dBTP</code> ceiling). Planned fix: apply geometry changes on the worker between blocks as <strong>fade-out → reset → fade-in</strong>; a <code>≥ 0.5 ms</code> fade-out is required because a fade-in alone does not help and a bare reset rings at <code>-0.85 dBTP</code> (180 Hz) / <code>-0.40 dBTP</code> (11 kHz).</p>
             </div>
-            <div class="airy-card accent-crimson">
-              <h3>Part B · Browser Mockup Sync — Not Started</h3>
-              <p style="margin:0;"><code>design/mockup/mockup.js</code> still carries the pre-research values audited in dossier §7.2. <code>applyCompSimpleMacros()</code> derives <code>thresh</code> from <code>whisperBoost</code> and <code>ratio</code> linearly, while <code>CompressorMacroMapper.resolve_basic()</code> derives <code>thresh</code> from <code>yellTame</code> and <code>ratio</code> quadratically — the two are <strong>not</strong> 1:1. The 6 comp presets and 4 limiter presets are uncalibrated (<code>opus_discord_safe</code> is missing although <code>LimiterPresetId</code> has it), the Basic ceiling chips read <code>-2.5 / -1.0 / -0.5 / 0.0</code> instead of the dossier's <code>-3.0 / -1.5 / -1.0 / -0.3 dBTP</code>, and there is no <code>holdMs</code> / <code>autoRelease</code> / <code>momentary_lufs</code> / <code>output_true_peak_dbtp</code> / <code>dsp_health</code> surface.</p>
+            <div class="airy-card accent-emerald">
+              <h3>Part B · Browser Mockup Sync — Implemented (<code>8433e63</code>)</h3>
+              <p style="margin:0;"><code>design/mockup/mockup.js</code> now mirrors the backend catalogs instead of the pre-research §7.2 values. <code>CompressorMacroUiMapper.resolveBasic()</code> reproduces <code>CompressorMacroMapper.resolve_basic()</code> exactly — <code>thresh = -16.0 - 0.06·yellTame</code> and the quadratic <code>ratio = 2.0 + 2.0·ytNorm + 4.0·ytNorm²</code> — plus <code>nominalGrDb()</code> as the mirror of <code>SoftKneeGainComputer.compute_nominal_gr_db()</code> and <code>yellTameFromRatio()</code> as its inverse for legacy states. <code>CompressorPresetUiCatalog</code> (6 presets) and <code>LimiterPresetUiCatalog</code> (5 presets, <code>opus_discord_safe</code> now present) are 1:1 with <code>CompressorPresetCatalog</code> / <code>LimiterPresetCatalog</code> in backend order; the Basic ceiling chips are the 4 distinct preset ceilings <code>-3.0 / -1.5 / -1.0 / -0.3 dBTP</code> over a <code>-12..0</code> slider. New controls: <code>holdMs</code> + <code>autoRelease</code> (limiter), <code>detectMode</code> / <code>rmsWindowMs</code> / <code>sidechainHpfHz</code> / <code>autoRelease</code> (compressor). Live readouts come from <code>NodeTelemetryReadoutPresenter</code> (<code>momentary_lufs</code>, <code>output_dbfs</code>, <code>input/output_true_peak_dbtp</code>, <code>headroom_db</code>), and <code>DspHealthPresenter</code> drives the <code>#dsp-health-pill</code> plus per-node <code>AUTO-BYPASS</code> / <code>FAULT</code> / <code>RECOVERED</code> badges from <code>dsp_health</code>.</p>
             </div>
           </div>
         </div>
@@ -1054,10 +1054,10 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       <article class="lens-view wide-view" data-lens="uml" data-view-id="M12-INT-UML">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Interactive UML · Host Composition &amp; Config</span>
-            <span class="status-pill review">As-Built Part 3a · DIP Boundary</span>
+            <span class="tag-pill">Interactive UML · Host Composition, Config &amp; Mockup UI</span>
+            <span class="status-pill review">As-Built Part 3a + Part B · DIP Boundary</span>
           </div>
-          <h1 class="view-title">Catalog, Schema V4, Single-Writer Executor &amp; Fault Containment Graph</h1>
+          <h1 class="view-title">Catalog, Schema V4, Single-Writer Executor, Fault Containment &amp; Mockup Presenter Graph</h1>
         </header>
         <div class="uml-interactive-shell">
           <script type="application/json" class="uml-spec">
@@ -1472,22 +1472,117 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
               },
               {
                 "id": "mockup_ui",
-                "name": "Workstation UI (mockup.js + index.html) — Part B PENDING",
+                "name": "Workstation UI (mockup.js + index.html) — Part B LANDED",
                 "stereotype": "controller",
                 "module": "design/mockup/",
-                "srp": "Not yet synchronized: still carries the pre-research §7.2 presets and macro math, has no opus_discord_safe preset, no holdMs / autoRelease controls, no momentary_lufs / output_true_peak_dbtp readout and no dsp_health display.",
+                "srp": "Browser control surface synchronized 1:1 with the backend catalogs: renders comp/limiter presets, Basic macros, the new holdMs / autoRelease / detectMode / rmsWindowMs / sidechainHpfHz controls, live telemetry readout cards and the dsp_health indicator.",
                 "rustEquivalent": "egui WorkstationView",
                 "x": 20, "y": 1540,
                 "attributes": [
-                  "applyCompSimpleMacros(s) — thresh from whisperBoost (Python derives it from yellTame)",
-                  "limiter presets: gamer_scream, headphone_safe, broadcast_master, loud_max (4 of 5)",
-                  "Basic ceiling chips: -2.5 / -1.0 / -0.5 / 0.0"
+                  "nodeStates.comp / nodeStates.limiter (V4 key set incl. holdMs, autoRelease)",
+                  "LimiterPresetUiCatalog.CEILING_CHIPS: 4 distinct preset ceilings",
+                  "Basic ceiling slider range -12.0 .. 0.0 dBTP",
+                  "index.html #dsp-health-pill / #dsp-health-dot / #dsp-health-label"
                 ],
                 "methods": [
-                  "+ deriveCompSimpleFromDsp(s) -> undefined",
-                  "+ applyCompSimpleMacros(s) -> undefined",
-                  "+ handleLimiterCeiling(val) -> undefined",
-                  "+ setLimiterCeilingPreset(val) -> undefined"
+                  "+ setLimiterCeilingPreset(val) -> boolean",
+                  "+ handleLimiterCeiling(val) -> boolean",
+                  "+ setLimiterReaction(mode) -> boolean",
+                  "+ applyPopupToggle(key, value, nextMode) -> boolean",
+                  "+ applyCompSimpleMacros(s) -> boolean"
+                ]
+              },
+              {
+                "id": "comp_preset_ui",
+                "name": "CompressorPresetUiCatalog",
+                "stereotype": "constant",
+                "module": "design/mockup/mockup.js",
+                "srp": "Read-only 1:1 mirror of CompressorPresetCatalog.PRESETS (6 presets, backend order) for browser-side preset chips.",
+                "rustEquivalent": "const COMPRESSOR_PRESETS",
+                "x": 420, "y": 1540,
+                "attributes": [
+                  "PRESETS.balanced: thresh -20.0 / ratio 3.5 / makeup 2.5 / wb 4.5 / yt 45",
+                  "PRESETS.uniform / whispers / yells / broadcast / gentle",
+                  "each carries detectMode, rmsWindowMs, sidechainHpfHz, autoRelease"
+                ],
+                "methods": []
+              },
+              {
+                "id": "lim_preset_ui",
+                "name": "LimiterPresetUiCatalog",
+                "stereotype": "constant",
+                "module": "design/mockup/mockup.js",
+                "srp": "Read-only 1:1 mirror of LimiterPresetCatalog.PRESETS (5 presets incl. opus_discord_safe) plus the derived ceiling-chip set.",
+                "rustEquivalent": "const LIMITER_PRESETS",
+                "x": 820, "y": 1540,
+                "attributes": [
+                  "PRESETS: gamer_scream, opus_discord_safe, headphone_safe, broadcast_master, loud_max",
+                  "each carries ceiling, lookahead, holdMs, release, reactionMode, truePeak, autoRelease",
+                  "CEILING_CHIPS: -3.0 / -1.5 / -1.0 / -0.3 dBTP"
+                ],
+                "methods": []
+              },
+              {
+                "id": "comp_macro_ui",
+                "name": "CompressorMacroUiMapper",
+                "stereotype": "utility",
+                "module": "design/mockup/mockup.js",
+                "srp": "Browser port of CompressorMacroMapper.resolve_basic() so the Basic sliders preview the exact DSP the backend will apply.",
+                "rustEquivalent": "impl CompressorMacroMapper",
+                "x": 1220, "y": 1540,
+                "attributes": [
+                  "BASIC_THRESH_BASE_DB = -16.0 / BASIC_THRESH_SLOPE_DB = 0.06",
+                  "BASIC_RATIO_BASE = 2.0 / BASIC_RATIO_LIN = 2.0 / BASIC_RATIO_QUAD = 4.0",
+                  "BASIC_ATTACK_BASE_MS = 22.0 / BASIC_ATTACK_SPAN_MS = 18.0",
+                  "NOMINAL_SPEECH_REF_DBFS = -18.0"
+                ],
+                "methods": [
+                  "+ resolveBasic(whisperBoostDb, yellTamePct, targetVolDb, kneeDb, releaseMs) -> object",
+                  "+ nominalGrDb(threshDb, ratio, kneeDb) -> number",
+                  "+ yellTameFromRatio(ratio) -> number",
+                  "+ clamp(value, min, max) -> number"
+                ]
+              },
+              {
+                "id": "readout_ui",
+                "name": "NodeTelemetryReadoutPresenter",
+                "stereotype": "presenter",
+                "module": "design/mockup/mockup.js",
+                "srp": "Maps /api/telemetry/snapshot custom_metrics onto the compressor and limiter popup readout cards (LUFS, dBFS, dBTP, headroom) with idle-safe fallbacks.",
+                "rustEquivalent": "fn apply_telemetry_view",
+                "x": 20, "y": 1840,
+                "attributes": [
+                  "COMP_LUFS_ID = 'comp-live-lufs' / COMP_BASIC_LUFS_ID = 'telem-comp-lufs'",
+                  "LIM_INPUT_TP_ID / LIM_OUTPUT_TP_ID / LIM_HEADROOM_ID",
+                  "LUFS_SILENCE_GATE = -70.0 -> 'Silence'"
+                ],
+                "methods": [
+                  "+ updateComp(custom) -> boolean",
+                  "+ updateLimiter(custom) -> boolean",
+                  "+ lufsText(value) -> string",
+                  "+ dbText(value, suffix) -> string"
+                ]
+              },
+              {
+                "id": "health_ui",
+                "name": "DspHealthPresenter",
+                "stereotype": "presenter",
+                "module": "design/mockup/mockup.js",
+                "srp": "Renders GET /api/state dsp_health + dsp_errors into the header pill and per-node AUTO-BYPASS / FAULT / RECOVERED badges; hides everything on a missing or malformed payload.",
+                "rustEquivalent": "fn render_dsp_health",
+                "x": 420, "y": 1840,
+                "attributes": [
+                  "FAULT_BADGE_SELECTOR = '.node-fault-badge' / NODE_HEADER_SELECTOR",
+                  "STATE_OK / STATE_RECOVERED / STATE_FAILING / STATE_BYPASSED",
+                  "BADGE_AUTO_BYPASS / BADGE_FAULT / BADGE_RECOVERED (DspHealthUiConstants)"
+                ],
+                "methods": [
+                  "+ summarize(health, errors) -> object|null",
+                  "+ faultMap(summary) -> Map<string, object>",
+                  "+ nodeState(summary, nodeId) -> string",
+                  "+ applyTopBar(summary) -> boolean",
+                  "+ applyNodeBadges(summary, nodeDomIds) -> boolean",
+                  "+ apply(summary, nodeDomIds) -> boolean"
                 ]
               }
             ],
@@ -1516,8 +1611,18 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
               { "from": "audio_node", "to": "fault_state", "type": "composes", "label": "_fault" },
               { "from": "fault_state", "to": "fault_const", "type": "uses", "label": "limit=8" },
               { "from": "fault_summary", "to": "audio_node", "type": "uses", "label": "get_fault_state()" },
-              { "from": "mockup_ui", "to": "engine_ctrl", "type": "uses", "label": "GET /api/state (dsp_health pending)" },
-              { "from": "mockup_ui", "to": "factory", "type": "uses", "label": "defaults drift (Part B)" }
+              { "from": "mockup_ui", "to": "engine_ctrl", "type": "uses", "label": "GET /api/state (dsp_health)" },
+              { "from": "mockup_ui", "to": "factory", "type": "uses", "label": "V4 DEFAULT_NODE_PARAMS parity" },
+              { "from": "mockup_ui", "to": "comp_preset_ui", "type": "composes", "label": "preset chips" },
+              { "from": "mockup_ui", "to": "lim_preset_ui", "type": "composes", "label": "preset chips + ceiling chips" },
+              { "from": "mockup_ui", "to": "comp_macro_ui", "type": "uses", "label": "applyCompSimpleMacros()" },
+              { "from": "mockup_ui", "to": "readout_ui", "type": "uses", "label": "/api/telemetry/snapshot" },
+              { "from": "mockup_ui", "to": "health_ui", "type": "uses", "label": "dsp_health + dsp_errors" },
+              { "from": "comp_preset_ui", "to": "factory", "type": "uses", "label": "1:1 with CompressorPresetCatalog" },
+              { "from": "lim_preset_ui", "to": "factory", "type": "uses", "label": "1:1 with LimiterPresetCatalog" },
+              { "from": "comp_macro_ui", "to": "comp_preset_ui", "type": "uses", "label": "knee / release feed" },
+              { "from": "readout_ui", "to": "engine_ctrl", "type": "uses", "label": "custom_metrics cards" },
+              { "from": "health_ui", "to": "engine_ctrl", "type": "uses", "label": "get_dsp_health()" }
             ]
           }
           </script>
@@ -1525,7 +1630,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="algorithms" data-view-id="M12-INT-ALGO">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Migration &amp; Single-Writer Rules</span><span class="status-pill review">Part 3a Implemented</span></div><h1 class="view-title">Schema V3 $\to$ V4 Safe Upgrade &amp; Worker-Owned Command Path</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Migration, Single-Writer &amp; Mockup Macro Rules</span><span class="status-pill review">Part 3a + Part B Implemented · Part 3b Pending</span></div><h1 class="view-title">Schema V3 $\to$ V4 Safe Upgrade, Worker-Owned Command Path &amp; Browser Macro Port</h1></header>
         <div class="airy-stack">
           <div class="pseudo-block">
             <div class="pseudo-header"><span class="pseudo-title">SettingsSchemaMigrator._upgrade_v3_to_v4 — src/config/schema.py (as built)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
@@ -1602,11 +1707,45 @@ METHOD AudioNode.process(audio_buffer: ndarray) -&gt; ndarray:              // f
     _fault.record_success(); RETURN processed
     // PeakLimiterNode._fault_fallback hard-clamps to full scale; every other node fails open</pre>
           </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">CompressorMacroUiMapper.resolveBasic — design/mockup/mockup.js (as built, Part B)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">FUNCTION resolveBasic(whisperBoostDb, yellTamePct, targetVolDb, kneeDb, releaseMs) -&gt; object:
+    yt     = clamp(yellTamePct, MIN_YELL_TAME_PCT, MAX_YELL_TAME_PCT)   // 0 .. 100
+    ytNorm = yt / BASIC_PCT_DIVISOR                                    // 100.0
+    wb     = clamp(whisperBoostDb, 0.0, 12.0)                          // preview only, not the thresh
+    tv     = clamp(targetVolDb, -12.0, 12.0)
+    // Exact port of CompressorMacroMapper.resolve_basic() (src/dsp_nodes/compressor/macro_mapper.py)
+    threshDb = BASIC_THRESH_BASE_DB - BASIC_THRESH_SLOPE_DB * yt                       // -16.0 - 0.06 * yt
+    ratio    = BASIC_RATIO_BASE + BASIC_RATIO_LIN * ytNorm + BASIC_RATIO_QUAD * ytNorm^2  // 2 + 2n + 4n^2
+    attackMs = BASIC_ATTACK_BASE_MS - BASIC_ATTACK_SPAN_MS * ytNorm                    // 22 - 18n
+    grRef    = nominalGrDb(threshDb, ratio, kneeDb)      // mirror of SoftKneeGainComputer.compute_nominal_gr_db()
+                                                       // at NOMINAL_SPEECH_REF_DBFS = -18.0 dBFS
+    makeup   = clamp(BASIC_MAKEUP_GR_WEIGHT * grRef + BASIC_MAKEUP_BIAS_DB + tv, 0.0, 18.0)
+    RETURN { thresh, ratio, attack, makeup, knee: kneeDb, release: releaseMs,
+             whisperBoost: wb, yellTame: yt, targetVol: tv }              // thresh/ratio/attack/makeup round1()
+
+FUNCTION applyCompSimpleMacros(s) -&gt; boolean:      // called by the whisperBoost / yellTame sliders
+    s.thresh = resolveBasic(...).thresh; s.ratio = ...; s.attack = ...; s.makeup = ...
+    RETURN true                                     // legacy states with DSP but no macros: yellTameFromRatio(ratio)</pre>
+          </div>
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">DspHealthPresenter.apply — design/mockup/mockup.js (as built, Part B)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">FUNCTION apply(summary, nodeDomIds) -&gt; boolean:
+    // summary = summarize(state.dsp_health, state.dsp_errors) -&gt; null when dsp_health is absent/malformed
+    applyTopBar(summary)        // summary null -&gt; #dsp-health-pill display:none + TOOLTIP_UNKNOWN, RETURN true
+                                // degraded   -&gt; is-degraded, 'DSP Degraded (n)'
+                                // errorCount &gt; 0 -&gt; is-warn, 'DSP Faults: n'
+                                // else       -&gt; is-ok, 'DSP Healthy'
+    applyNodeBadges(summary, nodeDomIds)  // per node-header badge: AUTO-BYPASS | FAULT | RECOVERED
+                                // nodeState(): bypassed -&gt; bypassed, failing -&gt; failing,
+                                //              faulted_nodes has id -&gt; recovered, else ok
+    RETURN topOk AND badgesOk</pre>
+          </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="data" data-view-id="M12-INT-DATA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built V4 Defaults, Command-Path Constants &amp; §7.5 Target Matrix</span><span class="status-pill review">Part 3a Implemented · Part B Pending</span></div><h1 class="view-title">Schema V4 Data, Executor Constants &amp; Overarching Preset Drift</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built V4 Defaults, Command-Path Constants &amp; §7.5 Target Matrix</span><span class="status-pill review">Part 3a + Part B Implemented · Part 3b Pending</span></div><h1 class="view-title">Schema V4 Data, Executor Constants &amp; Overarching Preset Drift</h1></header>
         <div class="airy-stack">
 
           <div class="table-wrap">
@@ -1637,8 +1776,27 @@ METHOD AudioNode.process(audio_buffer: ndarray) -&gt; ndarray:              // f
             </table>
           </div>
 
+          <div class="callout success">
+            <strong>Part B landed (<code>8433e63</code>):</strong> <code>CompressorPresetUiCatalog.PRESETS</code> (6) and <code>LimiterPresetUiCatalog.PRESETS</code> (5, including <code>opus_discord_safe</code>) are now 1:1 with <code>CompressorPresetCatalog</code> / <code>LimiterPresetCatalog</code> in backend order, and <code>CompressorMacroUiMapper.resolveBasic()</code> is an exact port of <code>CompressorMacroMapper.resolve_basic()</code>. The residual drift below is confined to <code>overarchingPresets</code> — the six scenario profiles in <code>design/mockup/mockup.js</code> that were outside the 12-002B brief — and is still listed against dossier §7.5 for a later pass.
+          </div>
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Mockup Constant / Catalog (as built)</th><th>Value</th><th>Backend Source of Truth</th></tr></thead>
+              <tbody>
+                <tr><td><code>LimiterUiConstants.MIN/MAX_CEILING_DB</code></td><td><code>-12.0 .. 0.0</code> dBTP</td><td><code>LevelStageConstants LIMITER_*</code> (<code>src/dsp_output_controls/</code>)</td></tr>
+                <tr><td><code>LimiterUiConstants.MIN/MAX_HOLD_MS</code></td><td><code>0.0 .. 5.0</code> ms (default <code>0.5</code>)</td><td><code>LimiterConstants</code> / <code>LimiterParamKeys.HOLD_MS</code></td></tr>
+                <tr><td><code>LimiterUiConstants.FAST_* / SMOOTH_*</code></td><td><code>35 / 1.5 / 0.5</code> and <code>75 / 3.0 / 1.0</code> ms (release / LA / hold)</td><td><code>LimiterConstants</code> reaction-mode timing triples</td></tr>
+                <tr><td><code>LimiterPresetUiCatalog.CEILING_CHIPS</code></td><td><code>-3.0 / -1.5 / -1.0 / -0.3</code> dBTP</td><td>distinct ceilings of <code>LimiterPresetCatalog.PRESETS</code>, deepest first</td></tr>
+                <tr><td><code>CompressorUiConstants.MIN/MAX_RMS_WINDOW_MS</code></td><td><code>2.0 .. 30.0</code> ms (default <code>10.0</code>)</td><td><code>CompressorConstants</code> / <code>CompressorParamKeys.RMS_WINDOW_MS</code></td></tr>
+                <tr><td><code>CompressorUiConstants.MIN/MAX_SIDECHAIN_HPF_HZ</code></td><td><code>0.0 .. 250.0</code> Hz (default <code>100.0</code>)</td><td><code>CompressorConstants</code> / <code>CompressorParamKeys.SIDECHAIN_HPF_HZ</code></td></tr>
+                <tr><td><code>CompressorUiConstants.DETECT_MODE_RMS / _PEAK</code></td><td><code>'RMS'</code> / <code>'Peak'</code></td><td><code>CompressorDetectMode</code> (<code>compressor/modes.py</code>)</td></tr>
+                <tr><td><code>CompressorMacroUiMapper.BASIC_*</code></td><td><code>T = -16.0 - 0.06·yt</code> · <code>R = 2.0 + 2.0·n + 4.0·n²</code> · <code>attack = 22.0 - 18.0·n</code> · <code>mk = 0.75·GR + 1.5 + tv</code> clamped <code>0..18</code></td><td><code>CompressorMacroMapper.resolve_basic()</code> + <code>CompressorConstants BASIC_*</code></td></tr>
+                <tr><td><code>CompressorUiConstants.LUFS_SILENCE_GATE</code></td><td><code>-70.0</code> LUFS → shows <code>Silence</code></td><td><code>DspBaseConstants.SILENCE_DBFS</code> gate on <code>KWeightingLoudnessMeter</code></td></tr>
+              </tbody>
+            </table>
+          </div>
           <div class="callout review">
-            <strong>Part B drift:</strong> the matrix below is the dossier §7.5 <em>target</em> (<code>docs/dsp_research/compressor_and_limiter.md</code>). <code>design/mockup/mockup.js</code> <code>overarchingPresets</code> has <strong>not</strong> been updated to it — the as-built column is what the browser applies today.
+            <strong>Residual scenario-profile drift:</strong> the matrix below is the dossier §7.5 <em>target</em> (<code>docs/dsp_research/compressor_and_limiter.md</code>) versus <code>overarchingPresets</code> in <code>design/mockup/mockup.js</code>, the only comp/limiter values still on the pre-research numbers.
           </div>
           <div class="table-wrap">
             <table class="airy-table">
@@ -1676,8 +1834,8 @@ METHOD AudioNode.process(audio_buffer: ndarray) -&gt; ndarray:              // f
             <p style="margin:0;"><code>PUT /api/global</code> reconfigures the engine, applies to live nodes on the worker, and only then persists; a failed node apply reverts the engine config and leaves the stored document untouched. <code>AudioNode.apply_parameter_batch()</code> calls <code>validate_parameter_batch()</code> first, and <code>CompressorNode</code> / <code>PeakLimiterNode</code> override <code>validate_parameter()</code> with the exact validators used by <code>set_parameter()</code>, so a rejected batch leaves every parameter and all DSP state unchanged. <em>Residual:</em> gate and AEC do not pre-validate, so a rejected batch briefly applies earlier keys before the value-only restore.</p>
           </div>
           <div class="airy-card accent-cyan">
-            <h3>Golden Vector Continuity (<code>--record</code> Policy)</h3>
-            <p style="margin:0;">All <code>48</code> arrays in <code>tests/golden/golden_vectors.npz</code> (9 <code>prim_*</code>, 8 <code>out__node_*</code>, 31 telemetry) are untouched by M12 and stay green — the archive's last change predates the milestone. <strong>Not done:</strong> the planned additive cases <code>prim_sliding_window_min</code>, <code>prim_cascaded_box</code>, <code>prim_true_peak</code>, <code>prim_k_weighting</code>, <code>node_compressor</code> and <code>node_limiter</code> are <em>absent</em> from <code>GoldenVectorSuite</code>; compressor/limiter determinism is currently covered by unit, smoke and integration tests instead.</p>
+            <h3>Golden Vector Continuity (<code>--record</code> / <code>--append</code> Policy)</h3>
+            <p style="margin:0;">The archive grew <code>48</code> → <code>84</code> arrays (<code>62800a3</code>) through <strong><code>GoldenVectorStore.append_missing()</code></strong> (<code>python -m tests.golden.golden_vectors --append</code>), which merges only the cases the archive lacks and copies every stored array through unchanged — so the pre-existing <code>9 prim_*</code>, <code>8 out__node_*</code> and <code>31 telemetry</code> baselines were never recomputed and no behaviour drift could be silently baked in. <code>--record</code> remains the full-regeneration escape hatch. New dynamics cases: <code>node_comp_basic</code>, <code>node_comp_advanced</code>, <code>node_limiter_fast</code>, <code>node_limiter_smooth</code> — 4 output arrays plus 32 per-case telemetry arrays (<code>gain_reduction_db</code>, <code>momentary_lufs</code>, <code>effective_thresh_db</code>, <code>effective_ratio</code>, <code>input_dbfs</code>, <code>output_dbfs</code>, <code>makeup_db</code>, <code>total_gain_db</code>, <code>whisper_boost_db</code>, <code>latency_samples</code> for comp; <code>input_true_peak_dbtp</code>, <code>output_true_peak_dbtp</code>, <code>headroom_db</code>, <code>ceiling_dbfs</code>, <code>gain_reduction_db</code>, <code>latency_samples</code> for limiter). Limiter cases pin an explicit timing triple so the frozen arrays never depend on the <code>reactionMode</code> preset table or a mid-stream reconfigure. <strong>Still absent:</strong> the four <code>prim_sliding_window_min</code> / <code>prim_cascaded_box</code> / <code>prim_true_peak</code> / <code>prim_k_weighting</code> primitive cases — those primitives stay under unit-test coverage in <code>tests/test_dsp_math/</code>.</p>
           </div>
           <div class="airy-card accent-cyan">
             <h3>Architecture Guard Updates — Implemented</h3>
@@ -1686,8 +1844,8 @@ METHOD AudioNode.process(audio_buffer: ndarray) -&gt; ndarray:              // f
           <div class="airy-card accent-crimson">
             <h3>Still Open / Not Audited</h3>
             <ul class="airy-list">
-              <li><strong>Part 3b (<code>KD-005</code>):</strong> limiter geometry fade-out/reset/fade-in plus a live-geometry ceiling test.</li>
-              <li><strong>Part B (mockup):</strong> preset/macro/telemetry sync and the <code>dsp_health</code> display.</li>
+              <li><strong>Part 3b (<code>KD-005</code>) — the only open deliverable:</strong> limiter geometry fade-out/reset/fade-in plus a live-geometry ceiling test. In progress on a separate branch; nothing has landed in <code>src/dsp_output_controls/safety_limiter.py</code> yet (it still has no fade path around <code>_reconfigure_windows()</code>).</li>
+              <li><strong>Residual UI parity gap:</strong> <code>overarchingPresets</code> (the six scenario profiles) still carries the pre-research comp/limiter numbers audited in dossier §7.5 — outside the 12-002B brief.</li>
               <li><strong>Not audited for the same race:</strong> <code>AudioEngineService.reconfigure</code>, <code>update_sample_rate</code>, <code>consume_calibration_result</code> and loopback arming; reads (<code>get_node</code>, telemetry) still run directly on HTTP threads.</li>
             </ul>
           </div>
@@ -1699,10 +1857,10 @@ METHOD AudioNode.process(audio_buffer: ndarray) -&gt; ndarray:              // f
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-INT-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Test Gates · counted 2026-12-04</span><span class="status-pill done">85 Test Functions · 434 Total Suite</span></div><h1 class="view-title">Task 12-002B Verification Matrix (Part 3a Implemented · 3b/B Pending)</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Test Gates · counted 2026-12-04</span><span class="status-pill done">98 Test Functions · 447 Total Suite</span></div><h1 class="view-title">Task 12-002B Verification Matrix (Part 3a + Part B + Tests Implemented · 3b Open)</h1></header>
         <div class="airy-stack">
           <div class="callout success">
-            <strong>Suite status:</strong> the full suite passes <strong>434 / 434</strong> (verified 2026-12-04). The 12 files below carry <strong>85</strong> <code>def test_</code> functions between them; <code>test_schema_v4_migration.py</code> collects <strong>21</strong> cases because <code>test_garbage_sections_do_not_crash</code> is parametrized over 7 mutations, so the collected total for this gate is <strong>91</strong>.
+            <strong>Suite status:</strong> the full suite passes <strong>447 / 447</strong> (<code>pytest -q</code>, observed 2026-12-04). The 14 files below carry <strong>98</strong> <code>def test_</code> functions between them (<strong>85</strong> from Part 3a + <strong>13</strong> added by <code>62800a3</code>); <code>test_schema_v4_migration.py</code> collects <strong>21</strong> cases because <code>test_garbage_sections_do_not_crash</code> is parametrized over 7 mutations, so the collected total for this gate is <strong>104</strong>.
           </div>
           <div class="table-wrap">
             <table class="airy-table">
@@ -1720,6 +1878,10 @@ METHOD AudioNode.process(audio_buffer: ndarray) -&gt; ndarray:              // f
                 <tr><td><code>tests/test_dsp/test_atomic_parameter_updates.py</code></td><td><code>10</code></td><td>Rejected limiter/compressor batches change nothing and never reset (delay-line and gain-envelope continuity preserved); invalid <code>reactionMode</code>/bool are pre-validated; a valid batch still applies in full; gate restores by value; snapshot restore removes stray keys; an HTTP-rejected limiter batch returns <code>400</code> without resetting DSP.</td></tr>
                 <tr><td><code>tests/test_config/test_schema_v4_migration.py</code></td><td><code>15</code><br><em>(21 collected)</em></td><td>Untouched and permuted V3 test-env docs upgrade topology and refresh params; customized topologies are preserved; the full-workstation V3 doc keeps topology but refreshes params; tuned params survive while new keys are backfilled; partial legacy params are backfilled but not refreshed; strict value-type matching; garbage sections do not crash; DOM-style ids are found; migration is idempotent; every legacy chain lands on V4 and a future version is rejected; factory defaults equal node defaults and the calibrated presets; migrated <em>and</em> factory params apply to real nodes without rejection; a V3 file on disk loads as V4 with a V3 backup.</td></tr>
                 <tr><td><code>tests/test_api/test_schema_v4_api.py</code></td><td><code>1</code></td><td>A current stamp keeps a user-trimmed chain while a legacy stamp upgrades it end-to-end through the API.</td></tr>
+                <tr><td><code>tests/test_golden/test_golden_vectors.py</code><br><em>(+4 in <code>62800a3</code>)</em></td><td><code>7</code></td><td>The 3 original parity gates plus the new <code>TestDynamicsGoldenCases</code>: the archive contains every dynamics case, dynamics generation is deterministic, both limiter cases <strong>hold their ceiling on full-scale bursts</strong>, and both compressor cases freeze the mode-dependent gain and latency.</td></tr>
+                <tr><td><code>tests/test_api/test_m12_comp_and_limiter_api.py</code><br><em>(new file)</em></td><td><code>6</code></td><td>The dedicated M12 HTTP contract: the <code>--test-env</code> graph exposes <code>comp</code> + <code>limiter</code> with factory defaults; a valid Advanced comp batch applies and an invalid payload rolls back; a rejected key leaves a valid sibling key unapplied; limiter <code>ceiling</code> / <code>lookahead</code> bounds are enforced; <code>reactionMode</code> applies as a preset against a full-state GUI echo; rejected batches never reset live DSP state or persist.</td></tr>
+                <tr><td><code>tests/test_dsp_cli/test_node_cli.py</code><br><em>(<code>TestDynamicsCliMatchesGolden</code>, +2)</em></td><td><code>15</code></td><td>CLI parity for the new nodes: <code>NodeCliRunner.run()</code> on <code>comp</code> (Basic + Advanced) and <code>limiter</code> (fast + smooth) reproduces the frozen golden arrays byte-for-byte.</td></tr>
+                <tr><td><code>tests/integration/test_pipeline_integration.py</code><br><em>(+1, <code>test_cli_chain_equals_in_process_chain</code>)</em></td><td><code>4</code></td><td><strong>CLI-chain parity:</strong> <code>IntegrationConstants.NODE_FLAGS</code> now spans the full V4 chain <code>input → aec → gate → comp → limiter → output</code>, so the CLI chain equals the in-process chain and every app setting the GUI can send is accepted by the CLI.</td></tr>
               </tbody>
             </table>
           </div>
@@ -1729,18 +1891,17 @@ METHOD AudioNode.process(audio_buffer: ndarray) -&gt; ndarray:              // f
               <ul class="airy-list">
                 <li><strong>Catalog unlock:</strong> <code>tests/test_dsp_core/test_registry.py</code> (<code>10</code> tests) — <code>test_comp_and_limiter_resolve_to_real_nodes_and_are_unlocked</code> asserts <code>IMPLEMENTED</code> status, the exact param-key classes, and that both nodes are present and usable in the <code>IMPLEMENTED_ONLY</code> graph.</li>
                 <li><strong>Node DSP:</strong> <code>tests/test_dsp/test_compressor.py</code> (<code>11</code>) and <code>tests/test_dsp/test_limiter.py</code> (<code>9</code>), each ending in an offline <code>NodeCliRunner.run()</code> parity check.</li>
-                <li><strong>Smoke &amp; integration:</strong> <code>tests/smoke/test_module_smoke.py</code> (<code>test_compressor_levels_vocal_and_reports_lufs</code>, <code>test_limiter_clamps_boosted_vocal_true_peak</code>) and <code>tests/integration/test_pipeline_integration.py::test_implemented_only_pipeline_matches_node_chain_in_process</code>, which runs the implemented-only graph — now including <code>CompressorNode</code> and <code>PeakLimiterNode</code> — against an in-process chain on <code>tests/samples/real_vocal_raw_48k.wav</code> at <code>atol = 1e-5</code>.</li>
+                <li><strong>Smoke &amp; integration:</strong> <code>tests/smoke/test_module_smoke.py</code> (<code>19</code>, incl. <code>test_compressor_levels_vocal_and_reports_lufs</code>, <code>test_limiter_clamps_boosted_vocal_true_peak</code> and the new <code>test_implemented_only_v4_chain_runs_real_audio</code>, which asserts <code>SmokeConstants.V4_CHAIN == input → aec → gate → comp → limiter → output</code> and that the chain stays bounded on real audio) and <code>tests/integration/test_pipeline_integration.py::test_implemented_only_pipeline_matches_node_chain_in_process</code>, which runs the implemented-only graph — now including <code>CompressorNode</code> and <code>PeakLimiterNode</code> — against an in-process chain on <code>tests/samples/real_vocal_raw_48k.wav</code> at <code>atol = 1e-5</code>.</li>
                 <li><strong>Architecture &amp; lint:</strong> <code>tests/architecture/</code> (one-class-per-file, no node-to-node imports) and <code>ruff check .</code> / <code>pyrefly check</code> at zero findings via the pre-commit hook.</li>
               </ul>
             </div>
             <div class="airy-card accent-amber">
-              <h3>Gates Still Outstanding (Part 3b / Part B)</h3>
+              <h3>Gates Still Outstanding (Part 3b / Residual)</h3>
               <ul class="airy-list">
-                <li><strong><code>KD-005</code> ceiling test (Part 3b):</strong> a limiter ceiling assertion across a <em>live</em> <code>lookahead</code>/<code>reactionMode</code> geometry change does not exist yet — today the overshoot is only documented in <code>KNOWN_DEFECTS.md</code>.</li>
-                <li><strong>Golden vectors (Part B):</strong> <code>node_compressor</code> / <code>node_limiter</code> and the four new <code>prim_*</code> cases are still absent from <code>GoldenVectorSuite</code>; the archive remains at <code>48</code> arrays.</li>
-                <li><strong>GUI contract (Part B):</strong> <code>tests/test_api/test_gui_contract.py</code> (<code>3</code> tests) only checks route coverage, endpoint references and the schema stamp — it does <em>not</em> validate the new comp/limiter research keys, and no test or CI job runs <code>node --check design/mockup/mockup.js</code>.</li>
-                <li><strong>CLI chain parity (Part B):</strong> <code>IntegrationConstants.NODE_FLAGS</code> still lists only <code>input</code>/<code>aec</code>/<code>gate</code>/<code>output</code>, so <code>TestCliChainEquivalence</code> and <code>TestAppSettingsAcceptedByCli</code> do not drive <code>comp</code>/<code>limiter</code> through <code>NodeCliRunner</code>; per-node CLI parity lives in <code>tests/test_dsp/</code> instead.</li>
-                <li><strong>Manual live test (<code>--test-env</code>):</strong> whispers lift without pumping silence, shouts clamp beneath <code>-1.0 dBTP</code>, and LUFS/GR telemetry animate in the browser — blocked on Part B for the mockup readouts.</li>
+                <li><strong><code>KD-005</code> ceiling test (Part 3b) — the open deliverable:</strong> a limiter ceiling assertion across a <em>live</em> <code>lookahead</code>/<code>reactionMode</code> geometry change does not exist yet; <code>test_limiter_cases_hold_their_ceiling_on_full_scale_bursts</code> only covers a <em>static</em> configuration. Until it lands, the overshoot stays documented in <code>KNOWN_DEFECTS.md</code> (<code>KD-005</code>, <code>Open (planned: M12 Task 12-002B Part 3b)</code>).</li>
+                <li><strong>GUI contract:</strong> <code>tests/test_api/test_gui_contract.py</code> (<code>3</code> tests) checks route coverage, endpoint references and the schema stamp — it does <em>not</em> validate the new comp/limiter preset / macro / telemetry keys against the backend catalogs, and no test or CI job runs <code>node --check design/mockup/mockup.js</code>. Mockup parity is currently verified by manual live inspection only.</li>
+                <li><strong>Overarching profile parity:</strong> <code>overarchingPresets</code> in <code>design/mockup/mockup.js</code> is still on the pre-research §7.5 numbers (see the drift table in the Data lens).</li>
+                <li><strong>Manual live test (<code>--test-env</code>):</strong> whispers lift without pumping silence, shouts clamp beneath <code>-1.0 dBTP</code>, and the LUFS / dBTP / headroom cards plus the <code>#dsp-health-pill</code> animate in the browser — now unblocked (Part B shipped), still to be signed off by the user.</li>
               </ul>
             </div>
           </div>
