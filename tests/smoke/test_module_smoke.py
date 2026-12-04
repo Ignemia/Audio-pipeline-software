@@ -11,6 +11,7 @@ import pytest
 
 from main import DefaultPipelineCatalog
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
+from src.config.environment import RuntimeEnvironmentMode
 from src.dsp_core import NodeIds, NodeRegistry
 from src.dsp_graph import AudioPipelineService, AuditionMode, AuditionSelection
 from src.dsp_math import (
@@ -76,6 +77,14 @@ class SmokeConstants:
     GATE_THRESH: float = -35.0
     GATE_CLOSE: float = -45.0
     MESSAGE: str = "x"
+    V4_CHAIN: tuple = (
+        NodeIds.INPUT,
+        NodeIds.AEC,
+        NodeIds.GATE,
+        NodeIds.COMP,
+        NodeIds.LIMITER,
+        NodeIds.OUTPUT,
+    )
 
 
 class SmokeSignals:
@@ -335,6 +344,23 @@ class TestSmokeCoreAndGraph:
             node = registry.create(meta.node_id, SmokeConstants.RATE).get_data()
             out = _run_blocks(node, clip)
             assert out.shape == clip.shape and np.isfinite(out).all(), meta.node_id
+
+    def test_implemented_only_v4_chain_runs_real_audio(self) -> None:
+        """The --test-env V4 chain input->aec->gate->comp->limiter->output stays bounded."""
+        graph = DefaultPipelineCatalog.build_graph(env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+        assert graph.get_active_plan().get_ordered_ids() == SmokeConstants.V4_CHAIN
+        for node_id in SmokeConstants.V4_CHAIN:
+            node = graph.get_node(node_id).get_data()
+            assert node is not None and node.is_implemented(), node_id
+        pipe = AudioPipelineService(
+            graph_service=graph, sample_rate=SmokeConstants.RATE, buffer_size=SmokeConstants.BLOCK
+        )
+        clip = SmokeSignals.vocal()[: SmokeConstants.RATE]
+        for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
+            master = pipe.process_block(clip[idx : idx + SmokeConstants.BLOCK].copy())
+            samples = master.get_master_buffer()
+            assert np.isfinite(samples).all()
+            assert float(np.max(np.abs(samples))) <= SmokeConstants.PEAK_LIMIT
 
     def test_loopback_resolver_on_real_node(self) -> None:
         aec = EchoCancellationNode(sample_rate=SmokeConstants.RATE)
