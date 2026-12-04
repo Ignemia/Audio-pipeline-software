@@ -6963,6 +6963,151 @@ class AecEchoTestBurstPlayer {
 // Must equal SettingsSchemaConstants.CURRENT_SCHEMA_VERSION (enforced by tests/test_api/test_gui_contract.py).
 const SETTINGS_SCHEMA_FALLBACK_VERSION = 4;
 
+/**
+ * Task 21-001A: endpoints, limits, ids and labels for manual settings export / import.
+ * Mirrors ApiRouteConstants, SettingsExportConstants and ImportAction on the server.
+ */
+class SettingsTransferConstants {
+  static EXPORT_ENDPOINT = '/api/settings/export';
+  static IMPORT_ENDPOINT = '/api/settings/import';
+  // ApiRouteConstants.MAX_BODY_BYTES: the server rejects a larger wire payload with 400.
+  static MAX_FILE_BYTES = 1048576;
+  static MIME_JSON = 'application/json';
+  static FALLBACK_FILENAME = 'resonantaudio-settings.json';
+  static DOWNLOAD_REVOCATION_MS = 1000;
+  static OFFLINE_HINT = 'Start the Python backend (python main.py) to export or import settings files.';
+  static ACTION_ORDER = ['applied', 'clamped', 'rejected', 'skipped'];
+  static ACTION_LABELS = {
+    applied: 'Applied',
+    clamped: 'Clamped',
+    rejected: 'Rejected',
+    skipped: 'Skipped'
+  };
+  static SECTION_LABELS = {
+    global: 'Global audio settings',
+    nodes: 'Node parameters',
+    graph: 'Graph wiring',
+    layout: 'Canvas layout',
+    ui: 'Window state',
+    live: 'Live runtime',
+    persist: 'Local storage',
+    '$': 'Settings file'
+  };
+  static IDS = {
+    exportButton: 'btn-export-settings',
+    importButton: 'btn-import-settings',
+    fileInput: 'settings-import-input',
+    modal: 'import-report-modal',
+    summary: 'import-report-summary',
+    notes: 'import-report-notes',
+    groups: 'import-report-groups'
+  };
+  static TOASTS = {
+    fileTooLarge: 'Import refused: the file is larger than 1 MiB.',
+    fileNotJson: 'Import refused: the file is not valid JSON.',
+    fileNotObject: 'Import refused: the file root must be a JSON object.',
+    fileUnreadable: 'Import failed: the selected file could not be read.',
+    exportFailed: 'Export failed: {reason}',
+    exported: '↓ Exported {filename}',
+    importFailed: 'Import refused: {reason}',
+    imported: '↑ Imported {applied} applied · {clamped} clamped · {rejected} rejected · {skipped} skipped',
+    refused: '↑ Import refused: this file was written by a newer settings version.',
+    reportEmpty: 'The file contained no importable settings field.'
+  };
+}
+
+/** Renders a tolerant-import report into the shared settings modal scaffold (no second dialog). */
+class SettingsImportReportPresenter {
+  static escape(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  static formatValue(value) {
+    if (value === null || value === undefined) return '—';
+    if (typeof value === 'object') return Array.isArray(value) ? 'array' : 'object';
+    return SettingsImportReportPresenter.escape(value);
+  }
+
+  static sectionOf(path) {
+    const head = String(path || '').split('.')[0];
+    return SettingsTransferConstants.SECTION_LABELS[head] || head || 'Settings file';
+  }
+
+  static groupKeyOf(path) {
+    const parts = String(path || '').split('.');
+    return parts.length > 1 ? parts.slice(0, 2).join('.') : parts[0];
+  }
+
+  static buildChips(summary) {
+    const counts = summary || {};
+    return SettingsTransferConstants.ACTION_ORDER.map((action) => (
+      `<span class="import-chip import-${action}">` +
+      `<span>${SettingsTransferConstants.ACTION_LABELS[action]}</span>` +
+      `<span class="import-chip-count">${Number(counts[action] || 0)}</span></span>`
+    )).join('');
+  }
+
+  static buildRow(entry) {
+    const action = String(entry && entry.action ? entry.action : 'skipped');
+    return (
+      `<div class="import-report-row">` +
+      `<span class="import-cell import-path">${SettingsImportReportPresenter.escape(entry.path)}</span>` +
+      `<span class="import-cell import-action import-${action}">${SettingsImportReportPresenter.escape(action)}</span>` +
+      `<span class="import-cell">${SettingsImportReportPresenter.formatValue(entry.from)}</span>` +
+      `<span class="import-cell">${SettingsImportReportPresenter.formatValue(entry.to)}</span>` +
+      `<span class="import-cell">${SettingsImportReportPresenter.escape(entry.reason)}</span>` +
+      `</div>`
+    );
+  }
+
+  static buildGroups(entries) {
+    const order = [];
+    const grouped = new Map();
+    (Array.isArray(entries) ? entries : []).forEach((entry) => {
+      const section = SettingsImportReportPresenter.sectionOf(entry.path);
+      const key = SettingsImportReportPresenter.groupKeyOf(entry.path);
+      const groupKey = `${section}::${key}`;
+      if (!grouped.has(groupKey)) {
+        grouped.set(groupKey, { title: key, section, rows: [] });
+        order.push(groupKey);
+      }
+      grouped.get(groupKey).rows.push(entry);
+    });
+    return order.map((groupKey) => {
+      const group = grouped.get(groupKey);
+      return (
+        `<div class="import-report-group">` +
+        `<div class="import-report-group-title"><span>${SettingsImportReportPresenter.escape(group.title)}</span>` +
+        `<span>${SettingsImportReportPresenter.escape(group.section)} · ${group.rows.length}</span></div>` +
+        `<div class="import-report-rows">${group.rows.map((entry) => SettingsImportReportPresenter.buildRow(entry)).join('')}</div>` +
+        `</div>`
+      );
+    }).join('');
+  }
+
+  static render(report) {
+    const summary = document.getElementById(SettingsTransferConstants.IDS.summary);
+    const notes = document.getElementById(SettingsTransferConstants.IDS.notes);
+    const groups = document.getElementById(SettingsTransferConstants.IDS.groups);
+    if (!summary || !notes || !groups) return false;
+    const payload = report && typeof report === 'object' ? report : {};
+    summary.innerHTML = SettingsImportReportPresenter.buildChips(payload.summary);
+    const noteList = Array.isArray(payload.notes) ? payload.notes : [];
+    notes.innerHTML = noteList.map((note) => (
+      `<div class="import-report-note">• ${SettingsImportReportPresenter.escape(note)}</div>`
+    )).join('');
+    const entries = Array.isArray(payload.entries) ? payload.entries : [];
+    groups.innerHTML = entries.length
+      ? SettingsImportReportPresenter.buildGroups(entries)
+      : `<div class="import-report-note">${SettingsTransferConstants.TOASTS.reportEmpty}</div>`;
+    return true;
+  }
+}
+
 class Phase2WorkstationBridge {
   static TELEMETRY_POLL_MS = 160;
   static DSP_HEALTH_POLL_MS = 5000;
@@ -7095,10 +7240,12 @@ class Phase2WorkstationBridge {
 
   async init() {
     this._bindPopupLivePreview();
+    this._bindSettingsImportInput();
     if (window.location.protocol === 'file:') {
       this._setOfflineBadge('Mockup Mode');
       this.applyDspHealth(null, null);
       this.refreshMonitorIndicators();
+      this._updateSettingsTransferAvailability();
       return false;
     }
     this.isHydrating = true;
@@ -7115,12 +7262,14 @@ class Phase2WorkstationBridge {
       this._startTelemetryPolling();
       this._startDspHealthPolling();
       this.refreshMonitorIndicators();
+      this._updateSettingsTransferAvailability();
       return true;
     } catch (_err) {
       this.online = false;
       this._setOfflineBadge('Offline');
       this.applyDspHealth(null, null);
       this.refreshMonitorIndicators();
+      this._updateSettingsTransferAvailability();
       return false;
     } finally {
       this.isHydrating = false;
@@ -7787,6 +7936,200 @@ class Phase2WorkstationBridge {
       this.showToast(`Reset failed: ${err.message}`, 'error');
       return false;
     }
+  }
+
+  _setSettingsTransferEnabled(enabled, hint) {
+    const ids = SettingsTransferConstants.IDS;
+    [ids.exportButton, ids.importButton].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.disabled = !enabled;
+      btn.title = enabled ? hint : SettingsTransferConstants.OFFLINE_HINT;
+    });
+    return true;
+  }
+
+  _updateSettingsTransferAvailability() {
+    if (!this.online) {
+      return this._setSettingsTransferEnabled(false, '');
+    }
+    return this._setSettingsTransferEnabled(
+      true,
+      'Saves the audio setup (global settings, node parameters, wiring, layout) as a JSON file'
+    );
+  }
+
+  _bindSettingsImportInput() {
+    const input = document.getElementById(SettingsTransferConstants.IDS.fileInput);
+    if (!input || input.dataset.settingsBound === '1') return false;
+    input.dataset.settingsBound = '1';
+    input.addEventListener('change', (event) => {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (file) {
+        this.importFile(file);
+      }
+    });
+    return true;
+  }
+
+  async exportSettings() {
+    if (!this.online) {
+      this.showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', 4200);
+      return false;
+    }
+    try {
+      const res = await fetch(SettingsTransferConstants.EXPORT_ENDPOINT, { cache: 'no-store' });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data || !json.data.document) {
+        this.showToast(
+          SettingsTransferConstants.TOASTS.exportFailed.replace(
+            '{reason}',
+            json && json.message ? json.message : 'server refused the export'
+          ),
+          'error',
+          4200
+        );
+        return false;
+      }
+      const filename = json.data.filename || SettingsTransferConstants.FALLBACK_FILENAME;
+      const written = this._triggerBrowserDownload(
+        JSON.stringify(json.data.document, null, 2),
+        filename,
+        SettingsTransferConstants.MIME_JSON
+      );
+      if (written) {
+        this.showToast(
+          SettingsTransferConstants.TOASTS.exported.replace('{filename}', filename),
+          'success',
+          3200
+        );
+      }
+      return written;
+    } catch (err) {
+      this.showToast(
+        SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', err.message),
+        'error',
+        4200
+      );
+      return false;
+    }
+  }
+
+  _triggerBrowserDownload(text, filename, mime) {
+    try {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      setTimeout(() => URL.revokeObjectURL(url), SettingsTransferConstants.DOWNLOAD_REVOCATION_MS);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  openUserSettingsImport() {
+    if (!this.online) {
+      this.showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', 4200);
+      return false;
+    }
+    const input = document.getElementById(SettingsTransferConstants.IDS.fileInput);
+    if (!input) return false;
+    input.value = '';
+    input.click();
+    return true;
+  }
+
+  async importFile(file) {
+    if (!this.online) {
+      this.showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', 4200);
+      return false;
+    }
+    if (!file) return false;
+    if (file.size > SettingsTransferConstants.MAX_FILE_BYTES) {
+      this.showToast(SettingsTransferConstants.TOASTS.fileTooLarge, 'error', 5000);
+      return false;
+    }
+    let parsed = null;
+    try {
+      const text = await file.text();
+      parsed = JSON.parse(text);
+    } catch (_err) {
+      this.showToast(SettingsTransferConstants.TOASTS.fileNotJson, 'error', 5000);
+      return false;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      this.showToast(SettingsTransferConstants.TOASTS.fileNotObject, 'error', 5000);
+      return false;
+    }
+    try {
+      const res = await fetch(SettingsTransferConstants.IMPORT_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': SettingsTransferConstants.MIME_JSON },
+        body: JSON.stringify(parsed)
+      });
+      const json = await res.json();
+      if (!json || !json.data) {
+        this.showToast(
+          SettingsTransferConstants.TOASTS.importFailed.replace(
+            '{reason}',
+            json && json.message ? json.message : 'no report returned'
+          ),
+          'error',
+          5200
+        );
+        return false;
+      }
+      this.showImportReport(json.data.report);
+      if (!res.ok || !json.success) {
+        const reason = json.message || 'the settings file was refused';
+        this.showToast(
+          reason.indexOf('newer ResonantAudio schema version') >= 0
+            ? SettingsTransferConstants.TOASTS.refused
+            : SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', reason),
+          'error',
+          5200
+        );
+        return false;
+      }
+      this._applyHydratedSettings(json.data.settings, json.data.settings_status || null);
+      this._announceImportSummary(json.data.report);
+      return true;
+    } catch (err) {
+      this.showToast(
+        SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', err.message),
+        'error',
+        5200
+      );
+      return false;
+    }
+  }
+
+  _announceImportSummary(report) {
+    const summary = (report && report.summary) || {};
+    this.showToast(
+      SettingsTransferConstants.TOASTS.imported
+        .replace('{applied}', Number(summary.applied || 0))
+        .replace('{clamped}', Number(summary.clamped || 0))
+        .replace('{rejected}', Number(summary.rejected || 0))
+        .replace('{skipped}', Number(summary.skipped || 0)),
+      'success',
+      4200
+    );
+    return true;
+  }
+
+  showImportReport(report) {
+    if (!SettingsImportReportPresenter.render(report)) return false;
+    const modal = document.getElementById(SettingsTransferConstants.IDS.modal);
+    if (!modal) return false;
+    modal.classList.add('open');
+    return true;
   }
 
   async syncGraphEdges(edges, previousEdges) {
@@ -8719,6 +9062,21 @@ function toggleNodeMonitor(nodeType) {
 
 function resetAllUserSettings() {
   return window.phase2Bridge.resetAllSettings();
+}
+
+function exportUserSettings() {
+  return window.phase2Bridge.exportSettings();
+}
+
+function openUserSettingsImport() {
+  return window.phase2Bridge.openUserSettingsImport();
+}
+
+function closeImportReport() {
+  const modal = document.getElementById(SettingsTransferConstants.IDS.modal);
+  if (!modal) return false;
+  modal.classList.remove('open');
+  return true;
 }
 
 document.addEventListener('DOMContentLoaded', () => {
