@@ -1,5 +1,8 @@
 """Deterministic golden-vector generation for DSP primitives and implemented nodes (refactor stage
-S0).
+S0), extended with the Task 12-002B compressor and peak limiter cases.
+
+Existing stored arrays are frozen: ``GoldenVectorStore.append_missing`` merges newly added cases
+into the archive and copies every already-stored array through untouched.
 """
 
 import math
@@ -9,6 +12,7 @@ from typing import Any
 
 import numpy as np
 
+from src.dsp_core import NodeConfigMode
 from src.dsp_math import (
     BiquadSosCascade,
     CircularDelayLine,
@@ -18,7 +22,9 @@ from src.dsp_math import (
     StftFrameProcessor,
 )
 from src.dsp_nodes.aec import EchoCancellationNode
+from src.dsp_nodes.compressor import CompressorDetectMode, CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import NoiseGateNode
+from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -56,11 +62,100 @@ class GoldenConstants:
     OUT_VARIANT_GAIN_DB: float = -3.0
     OUT_VARIANT_CAP_DB: float = -12.0
     ARG_RECORD: str = "--record"
+    ARG_APPEND: str = "--append"
+    USAGE: str = "usage: python -m tests.golden.golden_vectors [--record | --append]\n"
     MIC_TRIM_DB: float = 6.0
     OUT_GAIN_DB: float = 3.0
     DELAY_SAMPLES: int = 300
     DELAY_CAPACITY: int = 2048
     SOS_ROW: tuple = (0.2, 0.4, 0.2, 1.0, -0.3, 0.1)
+
+    # Task 12-002B: compressor & peak limiter case names
+    COMP_BASIC_CASE: str = "node_comp_basic"
+    COMP_ADV_CASE: str = "node_comp_advanced"
+    LIMITER_FAST_CASE: str = "node_limiter_fast"
+    LIMITER_SMOOTH_CASE: str = "node_limiter_smooth"
+
+    # Task 12-002B: deterministic loud/quiet burst excitation geometry
+    BURST_SEED_OFFSET: int = 4
+    BURST_TONE_HZ: float = 220.0
+    BURST_HARMONIC_WEIGHTS: tuple = (1.0, 0.5, 0.25)
+    BURST_SEGMENT_SAMPLES: int = 6000
+    BURST_QUIET_DBFS: float = -45.0
+    BURST_LOUD_DBFS: float = -6.0
+    BURST_TRANSIENT_DBFS: float = 0.0
+    BURST_TRANSIENT_SAMPLES: int = 96
+    BURST_NOISE_SIGMA: float = 0.002
+
+    # Task 12-002B: compressor case settings (all applied statically, before any block is processed)
+    COMP_BASIC_WHISPER_BOOST_DB: float = 8.0
+    COMP_BASIC_YELL_TAME_PCT: float = 70.0
+    COMP_BASIC_TARGET_VOL_DB: float = -3.0
+    COMP_BASIC_KNEE_DB: float = 9.0
+    COMP_BASIC_RELEASE_MS: float = 140.0
+    COMP_BASIC_SIDECHAIN_HPF_HZ: float = 120.0
+    COMP_ADV_THRESH_DB: float = -24.0
+    COMP_ADV_RATIO: float = 4.0
+    COMP_ADV_KNEE_DB: float = 8.0
+    COMP_ADV_ATTACK_MS: float = 8.0
+    COMP_ADV_RELEASE_MS: float = 120.0
+    COMP_ADV_LOOKAHEAD_MS: float = 1.5
+    COMP_ADV_MAKEUP_DB: float = 4.0
+    COMP_ADV_RMS_WINDOW_MS: float = 15.0
+    COMP_ADV_SIDECHAIN_HPF_HZ: float = 80.0
+
+    # Task 12-002B: limiter case settings (explicit timing triple, so the frozen arrays never
+    # depend on the reactionMode preset table or on a mid-stream reconfigure)
+    LIMITER_FAST_CEILING_DB: float = -1.0
+    LIMITER_FAST_RELEASE_MS: float = 35.0
+    LIMITER_FAST_LOOKAHEAD_MS: float = 1.5
+    LIMITER_FAST_HOLD_MS: float = 0.5
+    LIMITER_SMOOTH_CEILING_DB: float = -3.0
+    LIMITER_SMOOTH_RELEASE_MS: float = 90.0
+    LIMITER_SMOOTH_LOOKAHEAD_MS: float = 3.0
+    LIMITER_SMOOTH_HOLD_MS: float = 1.0
+
+    COMP_BASIC_PARAMS: dict = {
+        CompressorParamKeys.WHISPER_BOOST: COMP_BASIC_WHISPER_BOOST_DB,
+        CompressorParamKeys.YELL_TAME: COMP_BASIC_YELL_TAME_PCT,
+        CompressorParamKeys.TARGET_VOL: COMP_BASIC_TARGET_VOL_DB,
+        CompressorParamKeys.KNEE: COMP_BASIC_KNEE_DB,
+        CompressorParamKeys.RELEASE: COMP_BASIC_RELEASE_MS,
+        CompressorParamKeys.SIDECHAIN_HPF_HZ: COMP_BASIC_SIDECHAIN_HPF_HZ,
+        CompressorParamKeys.DETECT_MODE: CompressorDetectMode.RMS.value,
+        CompressorParamKeys.AUTO_RELEASE: True,
+    }
+    COMP_ADV_PARAMS: dict = {
+        CompressorParamKeys.THRESH: COMP_ADV_THRESH_DB,
+        CompressorParamKeys.RATIO: COMP_ADV_RATIO,
+        CompressorParamKeys.KNEE: COMP_ADV_KNEE_DB,
+        CompressorParamKeys.ATTACK: COMP_ADV_ATTACK_MS,
+        CompressorParamKeys.RELEASE: COMP_ADV_RELEASE_MS,
+        CompressorParamKeys.LOOKAHEAD: COMP_ADV_LOOKAHEAD_MS,
+        CompressorParamKeys.MAKEUP: COMP_ADV_MAKEUP_DB,
+        CompressorParamKeys.RMS_WINDOW_MS: COMP_ADV_RMS_WINDOW_MS,
+        CompressorParamKeys.SIDECHAIN_HPF_HZ: COMP_ADV_SIDECHAIN_HPF_HZ,
+        CompressorParamKeys.DETECT_MODE: CompressorDetectMode.PEAK.value,
+        CompressorParamKeys.AUTO_RELEASE: False,
+    }
+    LIMITER_FAST_PARAMS: dict = {
+        LimiterParamKeys.REACTION_MODE: LimiterReactionMode.FAST.value,
+        LimiterParamKeys.CEILING: LIMITER_FAST_CEILING_DB,
+        LimiterParamKeys.RELEASE: LIMITER_FAST_RELEASE_MS,
+        LimiterParamKeys.LOOKAHEAD: LIMITER_FAST_LOOKAHEAD_MS,
+        LimiterParamKeys.HOLD_MS: LIMITER_FAST_HOLD_MS,
+        LimiterParamKeys.TRUE_PEAK: True,
+        LimiterParamKeys.AUTO_RELEASE: True,
+    }
+    LIMITER_SMOOTH_PARAMS: dict = {
+        LimiterParamKeys.REACTION_MODE: LimiterReactionMode.SMOOTH.value,
+        LimiterParamKeys.CEILING: LIMITER_SMOOTH_CEILING_DB,
+        LimiterParamKeys.RELEASE: LIMITER_SMOOTH_RELEASE_MS,
+        LimiterParamKeys.LOOKAHEAD: LIMITER_SMOOTH_LOOKAHEAD_MS,
+        LimiterParamKeys.HOLD_MS: LIMITER_SMOOTH_HOLD_MS,
+        LimiterParamKeys.TRUE_PEAK: False,
+        LimiterParamKeys.AUTO_RELEASE: False,
+    }
 
 
 class GoldenSignalFactory:
@@ -81,6 +176,41 @@ class GoldenSignalFactory:
         """White noise with a DC offset, for DC-blocker and clip paths."""
         rng = np.random.default_rng(seed)
         return (0.05 + rng.normal(0.0, 0.3, size=length)).astype(np.float32)
+
+    @classmethod
+    def dynamics_bursts(
+        cls, length: int, seed: int = GoldenConstants.SEED + GoldenConstants.BURST_SEED_OFFSET
+    ) -> np.ndarray:
+        """Alternating loud/quiet harmonic bursts with full-scale transients.
+
+        Deterministic excitation for the dynamics cases: every loud segment opens with a short
+        digital-full-scale burst so the compressor's downward path and the limiter's brickwall
+        True-Peak path are both driven, while the quiet segments exercise the upward lift.
+        """
+        rng = np.random.default_rng(seed)
+        sr = float(GoldenConstants.SAMPLE_RATE)
+        t = np.arange(length, dtype=np.float64) / sr
+        weights = GoldenConstants.BURST_HARMONIC_WEIGHTS
+        tone = np.zeros(length, dtype=np.float64)
+        for index, weight in enumerate(weights):
+            tone += weight * np.sin(2.0 * math.pi * GoldenConstants.BURST_TONE_HZ * (index + 1) * t)
+        tone /= float(sum(weights))
+
+        segment = GoldenConstants.BURST_SEGMENT_SAMPLES
+        loud = np.zeros(length, dtype=np.float64)
+        for start in range(0, length, 2 * segment):
+            loud[start : min(start + segment, length)] = 1.0
+        loud_lin = DspUnitConverter.db_to_linear(GoldenConstants.BURST_LOUD_DBFS)
+        quiet_lin = DspUnitConverter.db_to_linear(GoldenConstants.BURST_QUIET_DBFS)
+        signal = tone * (loud * loud_lin + (1.0 - loud) * quiet_lin)
+        signal += rng.normal(0.0, GoldenConstants.BURST_NOISE_SIGMA, size=length)
+
+        transient = DspUnitConverter.db_to_linear(GoldenConstants.BURST_TRANSIENT_DBFS)
+        span = GoldenConstants.BURST_TRANSIENT_SAMPLES
+        for start in range(0, length, 2 * segment):
+            stop = min(start + span, length)
+            signal[start:stop] = transient * np.sign(tone[start:stop])
+        return signal.astype(np.float32)
 
     @classmethod
     def echo_of(cls, ref: np.ndarray) -> np.ndarray:
@@ -244,6 +374,59 @@ class GoldenVectorSuite:
         pass_out.set_parameter("gain", GoldenConstants.PASS_OUT_GAIN_DB)
         pass_out.set_parameter("outputCap", GoldenConstants.PASS_OUT_CAP_DB)
         cases[prefix + GoldenConstants.PASS_OUT_CASE] = cls._run_node_blocks(pass_out, noise)
+
+        cases.update(cls.dynamics_cases())
+        return cases
+
+    @classmethod
+    def _apply_static_params(cls, node: Any, params: dict) -> Any:
+        """Apply every case setting before the first block; raise on any rejected key."""
+        for key, value in params.items():
+            result = node.set_parameter(key, value)
+            if result.is_err():
+                raise ValueError(f"golden case rejected '{key}': {result.get_message()}")
+        return node
+
+    @classmethod
+    def _case_arrays(cls, name: str, node: Any, signal: np.ndarray) -> dict:
+        """Render one dynamics case and return its output plus telemetry arrays."""
+        arrays = {
+            GoldenConstants.OUT_PREFIX + name: cls._run_node_blocks(node, signal),
+        }
+        arrays.update(cls._telemetry_arrays(name, node))
+        return arrays
+
+    @classmethod
+    def dynamics_cases(cls) -> dict:
+        """Golden outputs and telemetry for CompressorNode and PeakLimiterNode (Task 12-002B).
+
+        All four cases configure the node completely up front and then stream one deterministic
+        burst signal, so the frozen arrays describe steady-state behaviour only (no mid-stream
+        reconfigure).
+        """
+        sr = GoldenConstants.SAMPLE_RATE
+        bursts = GoldenSignalFactory.dynamics_bursts(GoldenConstants.NODE_SAMPLES)
+        cases: dict = {}
+
+        comp_basic = cls._apply_static_params(
+            CompressorNode(sample_rate=sr), GoldenConstants.COMP_BASIC_PARAMS
+        )
+        cases.update(cls._case_arrays(GoldenConstants.COMP_BASIC_CASE, comp_basic, bursts))
+
+        comp_adv = CompressorNode(sample_rate=sr)
+        comp_adv.set_config_mode(NodeConfigMode.ADVANCED)
+        cls._apply_static_params(comp_adv, GoldenConstants.COMP_ADV_PARAMS)
+        cases.update(cls._case_arrays(GoldenConstants.COMP_ADV_CASE, comp_adv, bursts))
+
+        limiter_fast = cls._apply_static_params(
+            PeakLimiterNode(sample_rate=sr), GoldenConstants.LIMITER_FAST_PARAMS
+        )
+        cases.update(cls._case_arrays(GoldenConstants.LIMITER_FAST_CASE, limiter_fast, bursts))
+
+        limiter_smooth = cls._apply_static_params(
+            PeakLimiterNode(sample_rate=sr), GoldenConstants.LIMITER_SMOOTH_PARAMS
+        )
+        cases.update(cls._case_arrays(GoldenConstants.LIMITER_SMOOTH_CASE, limiter_smooth, bursts))
         return cases
 
     @classmethod
@@ -270,6 +453,23 @@ class GoldenVectorStore:
         return len(cases)
 
     @classmethod
+    def append_missing(cls) -> tuple[int, int]:
+        """Merge only cases the archive lacks, copying every stored array through unchanged.
+
+        Returns (number of newly appended arrays, total arrays now stored). This is the safe way
+        to grow the safety net: already frozen arrays are never recomputed, so a behaviour drift
+        in an existing node can never be silently baked into the baseline.
+        """
+        stored = cls.load()
+        fresh = GoldenVectorSuite.all_cases()
+        added = {key: array for key, array in fresh.items() if key not in stored}
+        if added:
+            merged = dict(stored)
+            merged.update(added)
+            np.savez_compressed(cls.path(), **merged)
+        return len(added), len(stored) + len(added)
+
+    @classmethod
     def load(cls) -> dict:
         """Load the archive into a plain dict."""
         with np.load(cls.path()) as data:
@@ -277,16 +477,23 @@ class GoldenVectorStore:
 
 
 class GoldenRecorderCli:
-    """Command-line entry: python -m tests.golden.golden_vectors --record."""
+    """Command-line entry: python -m tests.golden.golden_vectors [--record | --append]."""
 
     @classmethod
     def run(cls, argv: list) -> int:
-        """Record when asked; return process exit code."""
+        """Append or record when asked; return process exit code."""
+        if GoldenConstants.ARG_APPEND in argv:
+            added, total = GoldenVectorStore.append_missing()
+            sys.stdout.write(
+                f"appended {added} new golden cases ({total} stored) "
+                f"to {GoldenVectorStore.path()}\n"
+            )
+            return 0
         if GoldenConstants.ARG_RECORD in argv:
             count = GoldenVectorStore.record()
             sys.stdout.write(f"recorded {count} golden cases to {GoldenVectorStore.path()}\n")
             return 0
-        sys.stdout.write("usage: python -m tests.golden.golden_vectors --record\n")
+        sys.stdout.write(GoldenConstants.USAGE)
         return 1
 
 
