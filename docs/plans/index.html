@@ -126,6 +126,28 @@
             <span class="mini-btn active">Open →</span>
           </div>
         </a>
+        <a class="hub-card" href="./m04_telemetry_stream_plan.html" style="border-top:3px solid var(--amber);">
+          <div>
+            <div class="view-eyebrow" style="margin-bottom:10px;">
+              <span class="mono-badge">2 Tasks · 2 UMLs · 12 Views</span>
+              <span class="status-pill review">Plan Review · Awaiting Sign-Off</span>
+            </div>
+            <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">M04 Deep Plan: Real-Time Telemetry SSE Stream &amp; Mockup Consumer</h3>
+            <p style="margin:0;color:var(--text-secondary);font-size:14.5px;">
+              <code>TelemetryStreamService</code> on <code>GET /api/telemetry/stream</code> (<code>text/event-stream</code>) with a
+              per-client 30-packet drop-oldest deque fed by a dedicated publisher thread draining the existing
+              <code>TelemetrySpscQueue</code> — zero changes to the audio/DSP worker — plus
+              <code>TelemetryStreamClient</code> in <code>mockup.js</code> with exponential-backoff reconnect and automatic
+              fallback to the existing 160 ms <code>_pollTelemetry()</code> path. <code>rta</code> reserved <code>null</code> for M15.
+            </p>
+          </div>
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid var(--border);">
+            <span
+              style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">m04_telemetry_stream_plan.html</span>
+            <span class="mini-btn active">Review →</span>
+          </div>
+        </a>
         <a class="hub-card" href="./m09_io_and_aec_plan.html" style="border-top:3px solid var(--emerald);">
           <div>
             <div class="view-eyebrow" style="margin-bottom:10px;">
