@@ -60,6 +60,8 @@ class ApiRouteConstants:
     ROUTE_SETTINGS: str = "/api/settings"
     ROUTE_SETTINGS_SAVE: str = "/api/settings/save"
     ROUTE_SETTINGS_RESET: str = "/api/settings/reset"
+    ROUTE_SETTINGS_EXPORT: str = "/api/settings/export"
+    ROUTE_SETTINGS_IMPORT: str = "/api/settings/import"
     ROUTE_LAYOUT: str = "/api/layout"
     MSG_PAYLOAD_TOO_LARGE: str = "JSON payload exceeds maximum 1 MiB limit"
     MSG_JSON_OBJECT_REQUIRED: str = "JSON body root must be an object"

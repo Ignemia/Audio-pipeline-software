@@ -2,6 +2,7 @@
 
 import time
 from abc import ABC, abstractmethod
+from datetime import datetime, timezone
 from pathlib import Path
 
 from src import AppMetadata
@@ -21,11 +22,18 @@ from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.audio.recorder import DualTrackRecorderService, TrackKind
 from src.config.environment import RuntimeEnvironmentPolicy
+from src.config.export_service import (
+    SettingsExportConstants,
+    SettingsExportSections,
+    SettingsExportService,
+)
+from src.config.import_service import SettingsImportService, TolerantSettingsLoader
 from src.config.schema import (
     GlobalSettingsModel,
     NumericClampHelper,
     SettingsJsonKeys,
     SettingsSchemaConstants,
+    UserSettingsDocument,
 )
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
 from src.dsp_core import (
@@ -90,8 +98,24 @@ class ApiResponseKeys:
     COUNT: str = "count"
     DELETED_ID: str = "deleted_id"
     NOTE: str = "note"
+    DOCUMENT: str = "document"
+    FILENAME: str = "filename"
+    DOWNLOAD_HEADERS: str = "download_headers"
+    SECTIONS: str = "sections"
+    SCHEMA_VERSION: str = "schema_version"
+    REPORT: str = "report"
+    LIVE_APPLIED: str = "live_applied"
+    PERSISTED: str = "persisted"
     CALIBRATING: str = "calibrating"
     DURATION_MS: str = "duration_ms"
+    DOCUMENT: str = "document"
+    FILENAME: str = "filename"
+    DOWNLOAD_HEADERS: str = "download_headers"
+    SECTIONS: str = "sections"
+    SCHEMA_VERSION: str = "schema_version"
+    REPORT: str = "report"
+    LIVE_APPLIED: str = "live_applied"
+    PERSISTED: str = "persisted"
 
 
 class ControllerConstants:
@@ -1176,12 +1200,24 @@ class SettingsController(BaseApiController):
         hydrator: SettingsRuntimeHydrator,
         graph: AudioGraphService | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
+        exporter: SettingsExportService | None = None,
+        importer: SettingsImportService | None = None,
     ) -> None:
         self._state_store: PipelineStateStoreService = state_store
         self._hydrator: SettingsRuntimeHydrator = hydrator
         self._graph: AudioGraphService | None = graph
         self._env_policy: RuntimeEnvironmentPolicy = (
             env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
+        )
+        self._exporter: SettingsExportService = (
+            exporter if exporter is not None else SettingsExportService()
+        )
+        self._importer: SettingsImportService = (
+            importer
+            if importer is not None
+            else SettingsImportService(
+                TolerantSettingsLoader(graph=graph, env_policy=self._env_policy)
+            )
         )
 
     def register_routes(self, router: ApiRouter) -> bool:
@@ -1204,6 +1240,20 @@ class SettingsController(BaseApiController):
                 HttpMethod.POST,
                 ApiRouteConstants.ROUTE_SETTINGS_RESET,
                 self.reset_settings,
+            )
+        )
+        router.register_route(
+            ApiRoute(
+                HttpMethod.GET,
+                ApiRouteConstants.ROUTE_SETTINGS_EXPORT,
+                self.export_settings,
+            )
+        )
+        router.register_route(
+            ApiRoute(
+                HttpMethod.POST,
+                ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
+                self.import_settings,
             )
         )
         router.register_route(
@@ -1232,8 +1282,6 @@ class SettingsController(BaseApiController):
         """Validate graph edges (unknown nodes, self-loops, cycles) and audition targets."""
         if self._graph is None:
             return ServiceResult.ok(True)
-
-        from src.config.schema import UserSettingsDocument
 
         doc_res = UserSettingsDocument.from_dict(raw_doc, strict=True)
         doc = doc_res.get_data()
@@ -1369,6 +1417,95 @@ class SettingsController(BaseApiController):
                 data=reset_data,
             )
         return ServiceResult.ok(reset_data, reset_res.get_message())
+
+    def export_settings(
+        self,
+        _params: dict[str, str],
+        _payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Return the audio-only export document plus the server-built download filename.
+
+        ``ApiRouter.dispatch`` answers through ``send_json_response``, which emits a fixed header
+        set, so a controller cannot attach Content-Disposition today. The filename and the header
+        value are therefore returned as DATA and the browser performs the Blob download.
+        """
+        build_res = self._exporter.build_export_document(
+            self._state_store.get_document_snapshot(),
+            SettingsExportConstants.ALL_SECTIONS,
+        )
+        document = build_res.get_data()
+        if build_res.is_err() or document is None:
+            return ServiceResult.err(build_res.get_message(), code=build_res.get_code())
+        exported_at = datetime.now(timezone.utc)
+        return ServiceResult.ok(
+            {
+                ApiResponseKeys.DOCUMENT: document,
+                ApiResponseKeys.FILENAME: self._exporter.build_filename(exported_at),
+                ApiResponseKeys.DOWNLOAD_HEADERS: {
+                    SettingsExportConstants.HEADER_CONTENT_DISPOSITION: (
+                        self._exporter.build_content_disposition(exported_at)
+                    ),
+                },
+                ApiResponseKeys.SECTIONS: SettingsExportSections.get_names(
+                    SettingsExportConstants.ALL_SECTIONS
+                ),
+                ApiResponseKeys.SCHEMA_VERSION: SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
+            },
+            build_res.get_message(),
+        )
+
+    def import_settings(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Tolerantly merge an exported or hand-edited file onto the current settings document."""
+        return self._importer.import_payload(
+            payload,
+            self._state_store.get_document_snapshot(),
+            self.apply_imported_document,
+        )
+
+    def apply_imported_document(
+        self,
+        document: UserSettingsDocument,
+    ) -> ServiceResult[dict[str, object]]:
+        """Apply a merged document to the live runtime first, persist to disk second (KD-004-6)."""
+        hydration_res = self._hydrator.hydrate_runtime(document, preserve_monitor=True)
+        hydration = hydration_res.get_data()
+        if hydration_res.is_err():
+            return ServiceResult.err(
+                hydration_res.get_message(),
+                code=hydration_res.get_code(),
+                data={
+                    ApiResponseKeys.HYDRATION: hydration,
+                    ApiResponseKeys.LIVE_APPLIED: False,
+                    ApiResponseKeys.PERSISTED: False,
+                },
+            )
+        replace_res = self._state_store.replace_document(document.to_dict(), strict=True)
+        stored = replace_res.get_data()
+        if replace_res.is_err() or stored is None:
+            return ServiceResult.err(
+                replace_res.get_message(),
+                code=replace_res.get_code(),
+                data={
+                    ApiResponseKeys.SETTINGS: document.to_dict(),
+                    ApiResponseKeys.HYDRATION: hydration,
+                    ApiResponseKeys.LIVE_APPLIED: True,
+                    ApiResponseKeys.PERSISTED: False,
+                },
+            )
+        return ServiceResult.ok(
+            {
+                ApiResponseKeys.SETTINGS: stored.to_dict(),
+                ApiResponseKeys.SETTINGS_STATUS: self._state_store.get_sync_status().to_dict(),
+                ApiResponseKeys.HYDRATION: hydration,
+                ApiResponseKeys.LIVE_APPLIED: True,
+                ApiResponseKeys.PERSISTED: True,
+            },
+            replace_res.get_message(),
+        )
 
     def update_layout(
         self,
