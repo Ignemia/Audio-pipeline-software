@@ -1,0 +1,582 @@
+# Changelog
+
+All notable changes to ResonantAudio *(working title — Python POC)* are documented here.
+This entry is a **cumulative project baseline**, not an increment over a previous release: every milestone
+from the first commit (2026-11-03) through the end of Phase 3, what each one was supposed to prove, what it
+actually delivered, how it deviated from the original plan, and what the POC is expected to be capable of
+once Phase 3 is fully implemented.
+
+---
+
+# POC 0.1.0-RC · PRE-ALPHA — Phase 3 baseline (M01 → M13)
+
+| | |
+| :--- | :--- |
+| **Tag** | `v0.1.0-rc` — display **"POC - 0.1.0-RC - PRE-ALPHA"** |
+| **Date** | 2026-12-04 |
+| **Baseline** | `main` @ `1b7bae8` · package `resonant-audio` `0.1.0` · settings `schema_version` **4** |
+| **History** | 96 commits (84 non-merge) since `368fbe1` (2026-11-03) |
+| **Automated** | **470 / 470** tests · 19 smoke · 4 integration · 7 architecture guards · 84 golden arrays |
+| **Static** | Ruff `0` · Pyrefly `0 errors / 0 warnings` (pre-commit, GitLab CI, Docker) · `node --check mockup.js` clean |
+| **Manual** | `MANUAL_TESTING_PLAN.md` TC1–TC13 + TC16 live-verified on hardware; TC14/TC15 and the KD re-tests open |
+| **Audience** | Internal testers only — no installer, no packaging, no virtual cable, Windows only |
+
+**One-line identity:** a real-time Windows vocal-processing engine in Python — hardware microphone in,
+user-rewireable DSP node graph, processed audio out — driven and auditioned from a live browser workbench
+over an embedded HTTP control API, with **5 of the 6 core vocal effects implemented** (Input, AEC + Dereverb,
+Gate, Compressor, Limiter), every filter grounded in a cited research dossier, and the whole control plane
+hardened for concurrent live editing while audio is flowing.
+
+**Suite growth across the project** (a proxy for how the safety net was built up rather than bolted on):
+`127` at M09 close → `148` at M11 → `163` at M11.1 → `317` / `325` / `330` through M12 Tasks 12-000/001/002 →
+`434` after the 12-002B single-writer executor → `447` after the mockup UI sync + `dsp_health` →
+**`470`** after the M12 golden/CLI/API/smoke test deliverables, with the pre-existing 48 golden arrays
+byte-identical throughout.
+
+---
+
+## 1. Milestone-by-milestone capability baseline
+
+Each milestone below states (a) what it had to prove, (b) what is actually shipped and verifiable at this
+commit, (c) how it was verified, and (d) how it diverged from the original 2026-11-03 plan.
+
+### M01 — Project Scaffolding, Dev Toolchain & Base Contracts 🟢
+
+**Had to prove:** that the SOLID/return-type discipline could be enforced mechanically from day one, so that
+later AI-generated code could be reviewed by structure rather than by reading every line.
+
+**Shipped:**
+- Package tree `src/{api,audio,config,dsp,dsp_core,dsp_graph,dsp_math,dsp_nodes,dsp_output_controls,dsp_cli,hardware,mcp,scripting,visualizer}` plus `tests/`, `installer/`, `design/mockup/`.
+- `pyproject.toml` — project metadata, `requires-python >= 3.10` (3.12 is the enforced CI target), runtime deps (`sounddevice`, `numpy`, `scipy`, `onnxruntime`, `deepfilternet`, `psutil`), pytest markers (`smoke`, `integration`), Ruff rule set (`E,W,F,I,N,UP,B,A,C4,SIM,ARG`), Black and mypy configuration.
+- `src/dsp_core/` base contracts: `AudioNode` abstract class (`node_id`, `name`, `enabled`, `config_mode`, `process()`, `set_parameter()`, `get_parameters()`, `get_telemetry()`, `reset()`), `ServiceResult[T]` status container mirroring Rust's `Result<T, E>`, `StatusCode`, `NodeTelemetry`, `NodeMeta`, `NodeIds`, `NodeRegistry`.
+- Toolchain sanity tests (`tests/test_packages.py`, `tests/test_toolchain.py`).
+
+**Verified by:** package-import smoke tests, subclass-enforcement and bypass tests, black-box parameter tests.
+
+**Plan deviation:** the original M01 promised `pytest`/`ruff`/`mypy`; the enforced type gate later became
+**Ruff + Pyrefly** (`395e578`, `9c83524`), and the flat `src/dsp/` tree planned here was later dismantled into
+the layered library set (M12-era S0–S4 track). The original "M01" also carried no architecture-guard idea at
+all — those tests arrived with the refactor.
+
+**Unlocked capability:** nothing audible — but from here every subsequent class is reviewable under one rule set.
+
+### M02 — Embedded HTTP API Server & Static Mockup Host 🟢
+
+**Had to prove:** that a browser workbench can *be* the application's GUI, with no native toolkit in the loop.
+
+**Shipped:**
+- `HttpControlServerService` (`src/api/server.py`) — threaded HTTP server with `NOT_INITIATED` default status, clean start/stop lifecycle, serving `design/mockup/index.html`, `mockup.js`, `style.css` on `http://127.0.0.1:<port>`.
+- CLI contract in `main.py`: `-w`/`-h`/`--http` (port), `-hh`/`--http-host` (bind), `-hl`/`--headless`/`--no-gui`.
+- `ApiRouter` / `ApiRoute` / `HttpMethod(Enum)` regex dispatcher (`/api/nodes/<node_id>` → named groups), JSON serialization, CORS headers, typed controllers (`HealthController`, `StateController`, `NodeController`, `GraphController`, …) each returning `ServiceResult[dict]`.
+- Endpoints: `GET /api/health`, `GET /api/state`, `PUT /api/global`, `POST /api/monitor`, `GET /api/devices`, `PUT /api/nodes/<node_id>`, `POST /api/graph/edges`, `POST /api/audition`, `GET /api/telemetry/snapshot`, `/api/recordings/*`.
+- Static-asset path-traversal guard.
+
+**Verified by:** server startup/shutdown and MIME tests, malformed-JSON rejection, unknown-node 404s, CORS,
+manual TC2 (CLI help), TC3 (launch + browser render), TC5 (path traversal rejected).
+
+**Plan deviation:** this is where the project pivoted. Original M02 was *"Non-Functional Workstation GUI Shell
+& Dark DAW Theme"* built on **Dear PyGui** (`src/ui/app.py`, `theme.py`), with M03 = `dpg.add_node_editor`
+canvas and M04 = settings modal + inspector dock. All four of those native-GUI milestones were replaced by
+one web-bridge milestone; the HTML mockup that had been a design artifact became the real front-end
+(`d3ab51f` → `c66da4c`).
+
+**Unlocked capability:** open a browser and manipulate the pipeline that a Python process is running — the
+foundation for every live test in the rest of the plan.
+
+### M03 — Local User Settings Storage, State Store & Mockup Sync 🟢 *(pulled forward from original M20)*
+
+**Had to prove:** a hand-tuned pipeline survives a restart, a crash and a corrupt file.
+
+**Shipped:**
+- `src/config/schema.py` — `UserSettingsDocument`, `GlobalSettingsModel`, `NodeSettingsModel`, `NodePosition2D`, `UiWindowSettings`, `DefaultSettingsFactory` mirroring the mockup defaults, bounds clamping, `SettingsSchemaMigrator` with sequential **V0 → V4** upgrade and a hard refusal of any future version.
+- `src/config/storage.py` — `SettingsPathResolver` (`--config-dir` > `RESONANT_AUDIO_CONFIG_DIR` > OS Local AppData), `ISettingsRepository`, `LocalJsonSettingsRepository` (temp write + `fsync` + `.bak` rotation + `.corrupt.*` quarantine), `InMemorySettingsRepository`.
+- `src/config/state_store.py` — `PipelineStateStoreService` (global-vs-local Basic/Advanced mode propagation, 250 ms debounced layout saves, immediate flush on shutdown) and `SettingsRuntimeHydrator` (4-tier mic matching by name + host API, DAG/node restore, safe `monitor_enabled=False` boot).
+- `SettingsController` + `GET|PUT /api/settings`, `POST /api/settings/save|reset`, `GET|PUT /api/layout`, CLI `--config-dir` / `--no-persist`, hydration-first `Phase2WorkstationBridge.init()` in the browser.
+
+**Verified by:** roundtrip serialization, bounds clamping, migration and future-version guards, first-boot
+defaults, atomic `.bak` rotation, corrupt-primary recovery, path priority, concurrent writes, mode-propagation
+and debounce coalescing, unplugged-mic fallback, end-to-end HTTP restart persistence, reset-to-defaults, 400
+handling (TC4-001 suite; `tests/test_config` **42 tests**).
+
+**Plan deviation:** the original plan had *no* settings-persistence milestone — only "Graph Topology & Preset
+Save/Load" at M20 (`src/config/presets.py`). Losing a hand-built pipeline on every restart made this a
+day-one requirement, so it was extracted, expanded into a versioned schema + crash-safe store, and inserted as
+M03 (recorded in the plan as *"Moved to Now"*; the M20/M21 task still carries the note).
+
+**Unlocked capability:** settings, graph topology, node positions and device choice are durable state, not
+scratch — which is what makes long DSP tuning sessions possible.
+
+### M04 — Real-Time Telemetry & Spectrum Streaming 🟡 *(partial — snapshot only)*
+
+**Had to prove:** the browser can be fed live engine metrics without touching the audio thread.
+
+**Shipped so far:** `GET /api/telemetry/snapshot` returning input/output peak & RMS dBFS, per-node execution
+latency, gate state, compressor gain reduction and limiter true-peak/headroom, served entirely from the
+telemetry queue.
+
+**Not shipped:** `TelemetryStreamService` and the SSE endpoint `GET /api/telemetry/stream` (Task 4-001 is in
+Plan Review; deck `docs/plans/m04_telemetry_stream_plan.html` added 2026-12-04 `ae89d36`), and Task 4-002 —
+pointing the mockup visualizers at real packets instead of synthetic values at 30–60 FPS. The 2048-FFT RTA bin
+stream is coupled to M15 and is therefore absent.
+
+**Plan deviation:** originally this content lived inside M07 ("Live VU / Peak Meters & Per-Step Latency Bar" in
+the Dear PyGui dock). The web pivot split "measure" (M07, done) from "push" (M04, pending), so the same
+capability is now delivered in two steps with an SSE protocol in between.
+
+**Unlocked capability today:** on-demand metering accurate enough for tuning. **Unlocked when M04 completes:**
+smooth push-driven meters and, with M15, the RTA canvas.
+
+### M05 — Hardware Audio Device Enumeration Service 🟢
+
+**Had to prove:** real Windows devices can be discovered, characterised and selected at runtime.
+
+**Shipped:** PortAudio/WASAPI input+output enumeration, sample-rate probing (48 / 44.1 / 16 kHz) and bit-depth
+reporting, default-device selection, `GET /api/devices` (later extended with `playback_outputs` for AEC
+reference selection) and `POST /api/devices/refresh`, wiring the results into the mockup's `#cfg-mic` and
+output selectors.
+
+**Verified by:** mocked device-list filtering, default selection, `/api/devices` JSON-schema tests; **TC7**
+live device discovery + buffer switching (real-hardware dropdown confirmation still listed as pending).
+
+**Plan deviation:** original M05 bundled *"Bundled Virtual Audio Cable Auto-Detection & One-Click Silent
+Installer"* (`installer/setup_virtual_cable.py`, `VBCABLE_Setup_x64.exe -i -h`, UAC elevation, exit-code 0/3010
+handling) into the same milestone. That installer was deferred to **M21-002**; the plan now explicitly records
+the deferral on the M05 task line. Consequence for testers today: output goes to the browser monitor and the
+A/B recorder, **not** to a virtual cable that Discord/OBS can consume.
+
+### M06 — Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor 🟢
+
+**Had to prove:** the real-time boundary can be crossed without locks, allocation or drift.
+
+**Shipped:**
+- Pre-allocated `float32` circular ring with non-blocking `write()` / `read_into()` and overrun/underrun counters.
+- `StreamingResampler` + format adapter: `int16`/`int24` → `float32`, 16 kHz / 44.1 kHz ↔ 48 kHz with filter state continuous across chunk boundaries (identity fast path when rates match).
+- `AudioEngineService` (`src/audio/engine.py`) — mic callback → input ring → DSP worker → output ring, with `BrowserAudioStreamService` (`GET /api/audio/monitor/stream`, f32le PCM chunks) played inside the page by `BrowserAudioMonitorPlayer`, auto-suppressed while recording, and `PUT /api/global` binding device, monitoring toggle and buffer size (`64`/`128`/`256`) to a clean live stream reconfigure with rollback on failure.
+
+**Verified by:** wrap-around / full / empty stress tests, multithreaded producer-consumer, sine continuity across
+chunks, `NaN`/`Inf` absence, mock stream start/stop/restart lifecycle, recording-mute interlock; **TC8** live
+in-browser monitoring.
+
+**Plan deviation:** original M06-003 ended at *"Virtual Output & Monitor Headphones"* (engine → OS output
+device). As-built, the monitor path runs through the browser via Web Audio instead, because that is the only
+GUI that exists in the POC — which in turn made the 60–110 ms monitor round-trip a real DSP constraint
+(documented under `KD-002`).
+
+### M07 — Live Telemetry Collector & Meter Integration 🟢
+
+**Had to prove:** per-node cost can be measured in nanoseconds without perturbing the pipeline.
+
+**Shipped:** `TelemetryCollectorService` (`src/visualizer/telemetry.py`) — `time.perf_counter_ns()` per node,
+total pipeline time, buffer-deadline headroom, input/output peak & RMS dBFS with ballistic decay, published
+through a non-blocking drop-oldest SPSC telemetry queue to `/api/telemetry/snapshot` and the node popups.
+
+**Verified by:** timing-accuracy, dBFS ballistics and drop-oldest tests; live meters and latency readouts
+observed on hardware in TC3/TC12.
+
+**Plan deviation:** original M07-002 specified a 60 FPS native meter dock and a top-toolbar latency bar
+(`Input → … → Output | Total: X.XX ms / Budget: Y.YY ms`). Same information now renders in the browser; the
+"budget vs actual" deadline framing survived as headroom telemetry rather than a toolbar string.
+
+### M08 — Topological DAG, Solo Audition & Dual-Track A/B Recorder 🟢
+
+**Had to prove:** the pipeline order is user data, not code — and users can hear exactly one node in isolation.
+
+**Shipped:**
+- `AudioGraphService` (`src/dsp_graph/`) — nodes + directed edges synced from the canvas, cycle detection, Kahn topological sort, disconnected-branch handling, live re-sort on `PUT /api/graph/edges`.
+- `AudioPipelineService` audition matrix — click `input` → raw mic; click `output` → full graph; click one effect → raw input through only that node; shift-click several → raw input through the selection in topological order; every transition through a 5 ms cosine crossfade with the Master buffer left intact.
+- `DualTrackRecorderService` (`src/audio/recorder.py`) — dual lock-free rings, non-RT WAV writer, sample-aligned
+  `<id>_raw.wav` + `<id>_processed.wav` + `<id>_meta.json` parameter/audition manifest, monitor auto-mute while
+  recording, REST `POST /api/recordings/start|stop`, `GET /api/recordings`, `GET /api/recordings/<id>/audio/<track>`,
+  `DELETE /api/recordings/<id>`, and `/review.html` (`review.js`) with synchronized waveforms, gain-ramped instant
+  A/B toggle and peak/RMS deltas. Path traversal rejected on recording IDs.
+
+**Verified by:** linear/rewired sort, cycle rejection, all four selection states executing the exact expected
+node list, click-free crossfade, exact sample-count alignment, dB-delta accuracy, monitor-mute interlock;
+**TC9** live DAG rewiring, **TC10** A/B capture and review.
+
+**Plan deviation:** original M08 was only DAG + audition. The **dual-track A/B recorder and the side-by-side
+review page did not exist in the 20-milestone plan at all** — they were added here because audition tells you
+what a filter *sounds* like, but not what it *changed*, and the whole POC exists to judge that difference.
+
+### Phase 3 foundation — Task 9-000: Implemented-Only Testing Environment 🟢
+
+**Had to prove:** the app can be tested honestly while 5 of its planned nodes are still stubs.
+
+**Shipped:** `--test-env` / `--implemented-only` (`src/config/environment.py`) — a locked workstation mode that
+exposes only implemented nodes and their allowed edges/presets, isolates recordings under `test_env/`, plus
+`AuditionShadowPool` so solo-auditioning a stateful filter cannot corrupt the live pipeline's adaptive state,
+strict parameter validation with non-persisting `"preview": true` slider dragging and Cancel rollback, inline
+`⏺ Rec Solo A/B` inside node popups, and live gate/comp/limiter telemetry in popups.
+
+**Verified by:** environment node/edge/preset locking, path isolation, shadow-pool state isolation, preview
+non-persistence, 400-rollback tests; **TC11**.
+
+**Plan deviation:** absent from the original plan entirely. It is a direct consequence of building the app
+milestone-by-milestone: the POC needs a mode where "not implemented yet" is visible and non-destructive.
+
+### M09 — Mic Input, Virtual Output & Optional Speaker AEC / Dereverb 🟢 *(entirely new scope)*
+
+**Had to prove:** the app can clean a real voice in a real room with speakers playing, in Python, in real time.
+
+**Shipped:**
+- Shared primitives in `src/dsp_math/`: `DspUnitConverter`, `DspValueValidator`, `ParameterSmoother`, `CircularDelayLine`, `DcBlockerFilter`, `StftFrameProcessor`, `BiquadSosCascade`, `AudioHopFramer` (arbitrary engine block → fixed analysis hop).
+- `MicInputNode` — 5 Hz `float64` DC blocker, zipper-free smoothed ±24 dB `trim`, 180° polarity invert, atomic in-place `sync_from()`.
+- `VirtualOutputNode` — smoothed master gain, `outputCap` brickwall safety guard, Clip/Cap LED telemetry.
+- `src/audio/loopback.py` — pure-`ctypes` Windows Core Audio loopback enumerator + stream capture with ITU 6/8-channel mono downmix, `LoopbackReferenceService` with consumer-side drift regulation and non-blocking silent fallback, thread-safe `update_sample_rate()`, single-pop reference injection into the Master buffer and every shadow clone, `IReferenceAwareNode` contract.
+- `EchoCancellationNode` (`src/dsp_nodes/aec/`) — GCC-PHAT bulk-delay estimation, 256 ms Geigel + Stage-2 coherence double-talk detector, dual-filter shadow/foreground partitioned-block-frequency adaptive **PBFDAF** canceller (32–256 ms tail) with a per-frame orthogonal **non-amplifying guard** ($E_{out} \le E_{mic}$), 3-bin + temporally smoothed Wiener spectral post-filter (RES) and voice-safe room dereverb.
+- GUI/API — optional `aec` in `+ Add Filter` with auto-splice/unbridge, Basic *"Cancel Speakers Feedback Loop"* macro (with atomic 0 % override parity), full Advanced grid, live ERLE/delay/loopback/DTD diagnostics, `AecEchoTestBurstPlayer`, `POST /api/audio/loopback`, `playback_outputs`, continuous 48 kHz `MonitorRingProcessor` `AudioWorklet` monitor, per-node headphones toggle.
+
+**Verified by:** silent non-blocking read, multi-channel/7.1 mixdown, drift slip, synthetic-RIR **ERLE ≥ 20 dB**,
+DTD protection under louder speaker and self-loopback, arbitrary 44.1 kHz 139/140 and 64-sample block continuity,
+dereverb attenuation, divergence guard; **TC12** (I/O conditioning, `outputCap`, clip LED) and **TC13**
+(loopback capture, delay lock, live speaker cancellation) verified on hardware. `127 / 127` at close.
+
+**Plan deviation:** the largest one. **The original 20-milestone plan contains no echo cancellation, no speaker
+loopback, no dereverb, no Mic Input / Virtual Output conditioning milestone** — searching it for
+`echo|loopback|dereverb` returns nothing. Open-speaker monitoring is the product promise, so it became M09 and
+pushed everything else right. This single milestone also produced `KD-001`/`KD-002`, which in turn produced
+M11.1 and M11.2.
+
+### M10 — High-Pass Filter Node 🔴 *(planned; not implemented at this tag)*
+
+**Had to prove:** the cheapest perceptual win against rumble and plosives, without muddying the low mids.
+
+**Planned scope** (deck `docs/plans/phase3_plan.html#m10-highpass`, gated at Plan Review):
+`src/dsp_nodes/highpass/node.py` — Butterworth biquad cascade, `cutoff` 20–300 Hz, `slope` 6 / 12 / 18 /
+24 dB/oct, `qFactor` 0.5–2.0, pre-allocated state, `PUT /api/nodes/hpf`, presets `close` / `far` /
+`heavy_desk`, `-3 dB` accuracy at $f_c$, per-slope sub-bass attenuation, impulse stability, zero `NaN`/`Inf`,
+plus live solo-audition sweeping in the popup.
+
+**Current behaviour:** the `hpf` catalog row exists but is `PassthroughAudioNode`, so the node is visible in the
+graph and does nothing to the signal.
+
+**Plan deviation:** originally **M09** and the *first* DSP node built, with only 12/24 dB/oct and a 20–300 Hz
+slider in a native inspector tab. It was demoted twice: reordered behind the gate because `KD-001` idle-noise
+feedback was the live pain, and its slope set widened to 4 (6/12/18/24) when the research gate was applied.
+
+### M11 — Noise Gate Node 🟢 *(with M11.1 and M11.2 hardening)*
+
+**Had to prove:** silence the room without eating the voice, and do it while echo cancellation depends on what
+the gate sees.
+
+**Shipped (M11, `6d83217`):** `src/dsp_nodes/gate/` — Basic mode (`thresh`, `floor`, 6.0 dB auto-hysteresis,
+RMS detection) and Advanced 5-state machine (`CLOSED → ATTACK → OPEN → HOLD → RELEASE`, `closeThresh`,
+`attack`, `hold`, `release`, RMS/Peak `detectMode`), `PUT /api/nodes/gate`, live gate-state + dual-threshold
+envelope streaming into the popup bar, generalized remove-bridge / rank-ordered re-add splice, Schema **V1 → V2**
+migration, lazy loopback arming, and upstream-gate weight preservation inside the canceller.
+
+**Shipped (M11.1, `5b63956`):** `GateSidechainFilter` (4th-order 250 Hz HPF + 2nd-order 4.5 kHz LPF), 15 ms RMS
+smoothing, `AmbientNoiseFloorTracker` with `12 × 200 ms` stationarity-gated Min-Stats anti-latch margin,
+non-blocking P95 room calibration through `POST /api/nodes/gate/calibrate`, Valin (2007) continuous per-bin
+error-normalized NLMS step replacing the binary shadow freeze, WebRTC-AEC3-style subtractive RES upgrade,
+Cohen & Berdugo (2002) MCRA stationary-noise-transparent dereverb, DTD-gated narrowband howl suppressor,
+active-tail GCC-PHAT lock hysteresis, **Schema V3 reversing the chain to `input → aec → gate → … → output`**,
+monitor-ring tightening (512 → 256 HTTP frames, 2 ms poll; Worklet 1536/6144/2048 → 768/3072/1024),
+`keepAecOnMonitor` solo-audition guard, and honest AEC/gate UI. `163 / 163`.
+
+**Shipped (M11.2):** Step 1 (`511dcb8`, **live-verified at `-6.0 dB` trim**) — event-driven WASAPI capture +
+Silent Render Keeper + Adriaensen QPC DLL/PI clock controller + Smith-Gossett ASRC, lifting clean open-speaker
+echo handling from `-8.0 dB` to `-6.0 dB`. Steps 2–4 (`e3d8326`, automated-verified, live `0.0 dB` check open) —
+`DelayLockSupervisor` adaptive re-unlock under continuous double-talk, 5-criteria DTD-independent emergency howl
+override with render-envelope RES fallback, `KD-003` shadow reset, set-based Schema V3 topology matching, DIP-clean
+per-node `peak_dbfs`/`rms_dbfs`.
+
+**Verified by:** silence muting, speech opening, anti-chatter hysteresis, exact hold-sample duration, attack/release
+ballistics, plus the API/contract suites; **TC14 is authored and ready but the live gate run is still pending**.
+
+**Plan deviation:** originally **M12**, and originally planned with the gate **upstream** of the AEC
+(`input → gate → aec`). Both the ordering and the position in the roadmap were inverted after field testing:
+a gate ahead of a canceller non-linearly modulates the very echo the canceller must model. The gate also gained
+an entire calibration subsystem (sidechain band, ambient-floor tracker, HTTP calibration endpoint) that the
+original Basic/Advanced task never contemplated.
+
+### M12 — Dynamic Range Compressor & Peak Limiter 🟢
+
+**Had to prove:** one milestone can both lift whispers and clamp screams without introducing artifacts, and the
+app can stay stable while a human drags those controls live.
+
+**Shipped (Task 12-000, `fe55b50`):** `src/dsp_math/` dynamics primitives — `db_to_linear_into`,
+`SlidingWindowMin` (van Herk-Gil-Werman `minimum_filter1d` fast path + Lemire O(1) monotonic deque),
+`CascadedBoxSmoother` (drift-free `int64` `1 << 32` + vectorized `cumsum`, K=3 box FIR), `TruePeakOversampler`
+(unmodified normative **ITU-R BS.1770-4/5** Table 3 48-tap 4-phase polyphase FIR, aligned `|x[n-6]|` impulse
+guard, 6-sample alignment), `KWeightingLoudnessMeter` (BS.1770-4 / Brecht De Man bilinear 2-stage K-weighting at
+arbitrary rates, 400 ms momentary LUFS), and the reserved `SafetyLimiter` (`src/dsp_output_controls/`) —
+Signalsmith-style 4-stage zero-overshoot brickwall with slow-charging dual-stage PDR and no hard clipping.
+`317 / 317`.
+
+**Shipped (Task 12-001, `5d10170`):** `src/dsp_nodes/compressor/` one-class-per-file package —
+`CompressorNode`, `SoftKneeGainComputer` ($C^1$ quadratic knee), `CompressorBallisticsSmoother`,
+`CompressorSidechainFilter` (100 Hz 2nd-order Butterworth), `CompressorLevelDetector` (10 ms causal `lfilter`
+RMS/peak downward + 28 ms three-zone upward), `CompressorMacroMapper` ("Boost Whispers" / "Limit Yells" with
+target-volume pills), `EffectiveCompressorProfile`, `CompressorPresetCatalog` (6 presets, `balanced` default),
+allow-listed `keys.py`/`modes.py`, guarded CLI `__init__.py`; `-60…-50 dBFS` raised-cosine silence taper,
+`80/10 ms` Basic-mode safety ballistics, momentary LUFS telemetry. `325 / 325`.
+
+**Shipped (Task 12-002, `0d63b87`):** `src/dsp_nodes/limiter/` — `PeakLimiterNode` composing `SafetyLimiter` +
+`HeadroomMeter`, `-12…0 dBTP` ceilings (`-1.0` default), 5 calibrated presets (`gamer_scream`,
+`opus_discord_safe`, `headphone_safe`, `broadcast_master`, `loud_max`), batch-safe preset timing, true-peak +
+headroom telemetry. `330 / 330`.
+
+**Shipped (Task 12-002B, `6969ee7`/`e036961`/`5142766`/`8433e63`/`62800a3`/`6b12047`):** catalog unlock of
+`comp` + `limiter`, **Schema V3 → V4** migration to `input → aec → gate → comp → limiter → output` (idempotent,
+untouched-legacy param refresh, V3 backup kept), `LayoutRules` + `COMP_NAMES`/`LIMITER_NAMES` allow-lists,
+the single-writer `INodeCommandExecutor` family, per-block worker exception guard, fault containment + circuit
+breaker + `dsp_health`, the mockup UI sync (6 comp / 5 limiter preset mirrors, quadratic `resolve_basic()` port,
+`-12…0` ceiling sliders, `-3.0/-1.5/-1.0/-0.3` chips, the previously missing `holdMs`/`autoRelease`/`detectMode`/
+`rmsWindowMs`/`sidechainHpfHz` controls, live LUFS/true-peak/headroom readouts, `DspHealthPresenter` top-bar pill
+with `AUTO-BYPASS`/`FAULT`/`RECOVERED` badges), 36 appended golden arrays, CLI-chain ↔ in-process equivalence,
+`tests/test_api/test_m12_comp_and_limiter_api.py`, the V4-chain smoke test, and `GeometryFadeSequencer`
+(`KD-005`). **`470 / 470`, live-verified by the user on `--test-env` on 2026-12-04.**
+
+**Verified by:** `SlidingWindowMin` brute-force parity, 1M-sample zero-drift smoother, 12 kHz $45°$ $f_s/4$ ISP
+capture + single-impulse guard, multi-rate 997 Hz K-weighting calibration, zero-overshoot and block-split
+invariance, $C^1$ knee slope continuity and $W{=}0$/$R{=}1$ guards, §7.6 monotonicity across `-70…+6 dBFS`
+(fixing a whisper inversion), zero-crossing THD suppression on 150 Hz tones, 40 Hz sidechain rejection,
+charge-form slow PDR vs 3 ms click decay, lookahead alignment, independent 4× BS.1770 probe proving +12 dBFS
+bursts never exceed the ceiling with zero hard clipping, transparent −12 dBFS passband, fast-vs-smooth + PDR
+recovery, preset batch parity, offline CLI WAV round-trips; live TC16 popup pass.
+
+**Plan deviation:** the original plan had these as **two separate milestones (M10 Limiter, M11 Compressor)** with
+"lookahead 1–3 ms, ceiling −0.5 dBFS" and "Basic threshold/ratio/attack/release/makeup + Advanced soft knee +
+lookahead". As built they are one milestone sharing a primitives layer; the limiter is a true-**peak** (BS.1770
+oversampled) limiter with `-12…0 dBTP` ceilings and presets rather than a dBFS ceiling; the compressor gained an
+entire **upward-compression / vocal-leveling** half that the original never had; and the milestone became the
+vehicle for the concurrency and resilience architecture (executor, breaker, health, geometry fade) that no
+original milestone described.
+
+### M13 — Voice Activity Detection & Multi-Client API Hook Node 🔴 *(planned; not implemented)*
+
+**Had to prove:** the app can tell the outside world *when someone is speaking* without altering the audio.
+
+**Planned scope** (research dossier `docs/dsp_research/voice_activity_hook.md` + deck
+`docs/plans/phase3_plan.html#m13-vad-hook`, gated at Plan Review): `VoiceActivityHookNode` (`vad_hook`,
+`IVoiceActivitySource`) as a **unity-gain pass-through** combining speech-band (300–3400 Hz) adaptive SNR,
+speech-band energy ratio, 512-FFT spectral flatness and zero-crossing rate into a 4-state PTT-safe FSM
+(`SILENT → ONSET_DEBOUNCE → ACTIVE → HANGOVER`, with `onsetMs` click rejection, `minHoldMs`, `hangoverMs`),
+fan-out through `VadHookBroadcasterService` to multi-client SSE `GET /api/hooks/vad/stream` (`TCP_NODELAY`,
+periodic `vad_heartbeat`, fail-safe `active: false` on bypass/stop), `GET /api/hooks/vad/status`,
+`POST /api/hooks/vad/test`, plus the mockup node and panel.
+
+**Planned acceptance:** bit-exact audio pass-through, 12 ms keyboard-click rejection, speech onset/hangover
+timing, broadband-noise flatness rejection, multi-client SSE fan-out, slow-client drop-oldest isolation,
+fail-safe `active: false`, shadow-clone broadcast suppression. Manual check: `curl -N` the stream and trigger
+external Push-to-Talk cleanly.
+
+**Plan deviation:** **absent from the original 20-milestone plan entirely.** It is a new Phase 3 exit criterion:
+without it the app is an audio processor with no way for Discord/OBS/a script to learn *when* someone talks,
+and without the SSE fan-out pattern it forces external integrations to poll.
+
+### 1.14 Cross-cutting: the S0–S4 DSP library-set refactor 🟢
+
+Not a milestone in either plan, but it changed what "implemented" means. On `refactor/dsp-library-set`
+(`f2a959d`, closed out `ae572a7`): **S0** golden vectors (`tests/golden/`) recorded *before* touching code;
+**S1/S1.1/S1.2** `DspConstants`, one package per node under `src/dsp_nodes/<node>/`, the `src/dsp_cli/` runner;
+**S2** the `dsp_math` library (LevelMeter, OnePoleSmoother, FftEngine, WindowFactory, BiquadDesigner,
+SubWindowMinimum, primitives, resampler); **S3** `src/dsp_core/` contracts + `ICalibratable` / `ILoopbackConsumer`
+/ `IReferenceAwareNode` + `NodeRegistry`/`DefaultNodeCatalog` + `GraphEdgeParser` + the architecture dependency
+guard; **S4** `src/dsp_output_controls/`, `src/dsp_graph/`, AEC and gate one-class-per-file trees, a single
+epsilon policy, `ScratchBuffer`, clone helper. **S5/S6 (the Rust-FFI stages) were deliberately dropped.**
+The whole track was done with the 48 original golden arrays byte-identical, and they are still byte-identical
+today — which is the strongest available evidence that the Phase 3 DSP behaviour is not an accident of the
+refactor.
+
+---
+
+## 2. Expected capability when Phase 3 is fully implemented
+
+With M10 and M13 landed and M04 finished, the POC stops being "effects that work" and becomes the thing the
+project actually set out to prove — a **complete, safe, inspectable vocal chain** you can build, audition,
+measure and trigger from outside. Concretely, at Phase 3 completion a tester should be able to:
+
+1. **Run the full intended chain** `input → aec → gate → hpf → comp → limiter → output` (V4 graph extended by an HPF edge, plus a schema bump if the default topology changes) with
+   **all six** vocal nodes implemented — no passthrough placeholder left in the Phase 3 set — on real hardware
+   at 48 kHz with block sizes 64/128/256.
+2. **Shape a voice end to end**: remove rumble and plosives with a 20–300 Hz HPF at four slopes (6/12/18/24 dB/oct)
+   and `close`/`far`/`heavy_desk` presets; cancel speaker echo and room tail; gate the room floor with a
+   calibrated P95 noise profile; lift whispers and clamp screams with LUFS-referenced leveling; and hold a
+   measured `-1.0 dBTP` ceiling through live parameter changes — each of these currently true except the HPF.
+3. **Hear any subset instantly**: solo one node, chain a shift-selected subset in topological order, or compare
+   raw-vs-processed on `/review.html` for every node in the chain — with adaptive filter state protected by
+   shadow clones so auditioning cannot poison the running pipeline.
+4. **Rewire everything live and safely**: drag, splice and re-order nodes while audio flows, with every mutation
+   serialized onto the DSP worker, invalid batches rejected without state loss, a single bad node costing one
+   block instead of the stream, and the health pill showing `AUTO-BYPASS`/`FAULT`/`RECOVERED` rather than audio
+   silently stopping.
+5. **Drive the app from outside the app (new at M13)**: subscribe to `GET /api/hooks/vad/stream` and let an
+   external Push-to-Talk script, OBS macro or agent react to speech state with click-proof onset debounce and
+   hangover, or poll `/api/hooks/vad/status` — while `vad_hook` sits in the graph changing nothing about the audio.
+6. **Watch real metrics instead of simulated ones (new at M04 completion)**: SSE-push peak/RMS, per-node
+   microsecond cost, gate envelope, compressor gain reduction and limiter headroom to the browser at 30–60 FPS —
+   the last step before M15 can put a genuine vocal spectrum behind the EQ.
+7. **Reproduce and verify offline**: run any single node, or the whole chain, on a WAV file with the per-node CLI
+   and get bit-identical results to the in-process pipeline (the golden vectors plus CLI-chain parity tests
+   already guarantee this for the five shipped nodes; HPF and VAD join it at implementation time).
+8. **Trust the numbers**: `470+` automated tests green, golden baseline intact, Ruff + Pyrefly at zero, and a
+   documented manual harness where every open hardware question is named (TC14, KD-001/KD-002 at `0.0 dB`)
+   instead of assumed.
+
+**Explicitly still out of scope after Phase 3:** graphic EQ and RTA (Phase 4), AI denoise and dual-mic ANC
+(Phase 4), multi-instance nodes, script sandbox, MCP control, presets/export-import, virtual-cable provisioning
+and packaging (Phase 5). "Phase 3 complete" means *a complete, live, safe vocal DSP core* — not a shippable app.
+
+---
+
+## 3. What the application cannot do yet
+
+### 3.1 Inside Phase 3's own boundary
+- **M10 HPF**: no cutoff/slope/Q processing; `hpf` is a visible no-op in the graph.
+- **M13 VAD hook**: no `vad_hook` node, no `/api/hooks/vad/*`, no external speech-state integration.
+- **M04 telemetry streaming**: poll-only snapshots; no SSE publisher, no 30–60 FPS push, and the mockup
+  visualizers still fall back to synthetic values where no packet exists.
+- **No physical/virtual output leg**: processed audio reaches the browser monitor and the A/B recorder; routing
+  to a virtual cable that Discord/OBS can select is Phase 5 (M21-002).
+
+### 3.2 Phase 4 (not started)
+- **M14 Graphic EQ** — no biquad peaking bank, no 7/10/15/custom bands, no curve interpolation
+  (Bezier/B-spline/polyline/Catmull-Rom), no axis-locked 2D band manipulation.
+- **M15 RTA spectrum engine** — no 2048-FFT Hann windowed pre/post-EQ analyzer, so the project's stated
+  "visual-first" flagship — a filter-interactive vocal spectrum behind the EQ faders — is mockup theatre today.
+- **M16 AI denoise** — no 480-sample FIFO adapter, no room-noise profiler, no RNNoise, no DeepFilterNet, no
+  hardware-tier policy (`denoise` stub). `onnxruntime` and `deepfilternet` are installed as declared dependencies
+  but no node consumes them.
+- **M17 Dual-mic ANC** — no `anc_input` capture, no 2-in/1-out NLMS subtraction with double-talk leak protect.
+
+### 3.3 Phase 5 (not started)
+- **M18** multi-instance spawning (exactly one instance per node type today), **M19** programmable script-node
+  sandbox (`UserScriptContext`, auto-generated sliders), **M20** embedded MCP server (`get_graph_topology`,
+  `set_node_parameter`, …) — so no AI-agent control despite `AGENTS.md` and `src/mcp/` scaffolding.
+- **M21** shareable preset libraries (`/api/presets` does not exist), **Task 21-001A settings export/import**
+  (deck merged 2026-12-04, **zero code** — hand-built settings still cannot leave the machine as a file),
+  VB-Audio silent installer, standalone bundle + app-mode window, finalized Rust blueprint.
+- **No native window at all**: `--no-gui`/`-hl` only change logging and daemon behaviour; the app is always
+  HTTP server + browser.
+
+### 3.4 Platform & product maturity
+Windows 10/11 only (WASAPI + `ctypes` loopback paths), Python 3.12, single local user, no installer, no code
+signing, no updater, no crash reporting off-machine, no i18n, acknowledged placeholder name, and **Rust is
+documentation only** — no Rust source, Cargo manifest, FFI or Rust CI exists by explicit project rule.
+
+---
+
+## 4. Original plan → as-built (decision ledger)
+
+The 2026-11-03 plan (`368fbe1`) was **20 milestones for a native desktop app**. The as-built plan is
+**5 phases / 21 milestones around a web workbench**. The renumbering map:
+
+| Original | As-built | Nature of change |
+| :--- | :--- | :--- |
+| M01 scaffolding + base interfaces | **M01** | Same intent; type gate swapped, tree later dismantled |
+| M02 Dear PyGui shell + dark theme | **M02 HTTP server + mockup host** | **Replaced** — native GUI deleted |
+| M03 `dpg` node graph canvas | browser canvas (GUI_SPEC §2–3) + **M08** DAG | Re-hosted in the web front-end |
+| M04 settings modal + inspector dock | browser popups + **M03** settings storage | Re-hosted, plus real persistence added |
+| M05 device enumeration **+ VB-cable installer** | **M05** enumeration only; installer → **M21-002** | Split and deferred |
+| M06 lock-free engine + live passthrough | **M06** rings, resampler, in-browser monitor | Output leg re-targeted to the browser |
+| M07 meters + latency bar (native UI) | **M07** collector + **M04** stream/poll API | Split into measure vs push |
+| M08 DAG + audition | **M08** + **dual-track A/B recorder & review page** | Scope added |
+| — (nothing) | **M09 Mic Input / Virtual Output / AEC + dereverb** | **New scope** |
+| M09 High-Pass 12/24 dB/oct | **M10** High-Pass 6/12/18/24 dB/oct | Demoted, widened, unimplemented |
+| M12 Noise Gate | **M11** (+ **M11.1**, **M11.2**) | Promoted ahead of HPF; order reversed; calibration added |
+| M10 Limiter + M11 Compressor | **M12** merged comp + limiter | Merged; true-peak + upward leveling |
+| — (nothing) | **M13 VAD hook + SSE** | **New scope** |
+| M13/M14 RNNoise / DeepFilterNet | **M16** (merged) + **M17** ANC | Merged, deferred, ANC added |
+| M15 Graphic EQ 6/10/18 | **M14** 7/10/15/custom | Renumbered, band grid changed |
+| M16 RTA overlay | **M15** | Swapped with EQ |
+| M17 multi-instance | **M18** | Shifted |
+| M18 script sandbox | **M19** | Shifted |
+| M19 MCP | **M20** | Shifted |
+| M20 presets + installer + Rust | **M21** (+ settings persistence → **M03**) | Split and pulled forward |
+
+Other standing decisions:
+
+| Area | Originally | As built |
+| :--- | :--- | :--- |
+| **Code layout** | Flat `src/dsp/{base,graph,pipeline,highpass,limiter,compressor,gate,denoise*,eq,resampler,custom_node}.py` | Layered libraries `dsp_core ← dsp_math ← dsp_output_controls ← dsp_nodes/* ← dsp_graph, dsp_cli`, enforced by `tests/architecture/` (S0–S4) |
+| **Node instantiation** | `NodeFactoryService` with `POST /api/nodes/spawn` | `NodeRegistry` + one `CatalogEntry` per node; spawning deferred to M18 |
+| **Thread ownership** | Control threads mutate nodes directly (implied by the original diagrams) | Single-writer `INodeCommandExecutor`; HTTP threads submit closures and wait |
+| **Failure semantics** | Unspecified | Contained per-block faults, 8-failure breaker, `dsp_errors`/`dsp_health`, apply-then-persist, bounded hydration timeouts, atomic batch rollback |
+| **Default pipeline** | `resample → gate → denoise → limiter → compressor → highpass → EQ` | Topology is user data; canonical chain `input → aec → gate → comp → limiter → output` via Schema V2 → V3 → V4 |
+| **Design process** | Markdown specs only | Mandatory interactive 2-axis HTML plan decks with draggable UML + a **Plan review sign-off gate** + a **post-implementation plan-sync** rule + a **cited research dossier before any filter is planned** (`8c7b037`, `1c7eb55`, `bd54195`, `AGENTS.md`) |
+| **Quality gates** | mypy `--strict` + Black | Ruff + Pyrefly at 0/0 across pre-commit, GitLab CI and Docker; CI pinned to Python 3.12 only (3.10 entry removed, `834d406`) |
+| **Testing strategy** | Per-milestone unit + smoke | Golden-vector baseline (append-only), architecture guards, GUI↔API contract tests, offline CLI parity, a dedicated `MANUAL_TESTING_PLAN.md` hardware harness, `--test-env` |
+| **Rust** | Migration blueprint as a POC deliverable + Rust parity columns in every deck + refactor stages S5/S6 | **Documentation only**; writing Rust in the POC is prohibited; S5/S6 dropped |
+| **Name** | *ResonantAudio* assumed | Confirmed placeholder, rebrand at the Rust migration (`abc3c1a`) |
+| **Workflow** | Conventional human-authored project | Documented as AI-vibecoded (Gemini) with human UML/plan review as the control mechanism; parallel agent worktrees labelled `unverified agent: worktree <id>:` until reviewed |
+
+---
+
+## 5. Bugs found along the way
+
+### 5.1 Fixed
+
+| ID | Defect | Sev | Resolution & evidence |
+| :--- | :--- | :--- | :--- |
+| **KD-003** | `reset_all_nodes()` defined twice; the surviving copy never reset audition shadow clones (the dead copy called a non-existent `graph.list_nodes()`) | Low | Shadow-pool reset wired in; `AudioNode.reset()` clears `peak_dbfs`/`rms_dbfs`. `tests/test_dsp_graph/test_public_api.py::TestResetAllNodes` *(M11.2 Step 4)* |
+| **KD-004** | Live writes from HTTP threads raced the DSP worker: limiter `lookahead`/`holdMs`/`reactionMode` or AEC `tailMs` resizes window/partition arrays mid-block → `ValueError: could not broadcast input array`, worker dies, **engine still reports `RUNNING` with no audio** within 10–90 requests | **High** | `INodeCommandExecutor` + `WorkerCommandExecutor` (`queue.SimpleQueue`, `get_nowait`, non-blocking claim, `0.25 s` / `2.0 s` timeouts, ownership-keyed detach) + per-block worker try/except. Found by stress-probing the live API 2026-12-03. `test_live_node_updates_api.py` proves **0 lost blocks** where the inline path loses **70** |
+| **KD-005** | Changing limiter timing geometry mid-stream let `+4.74 / +6.20 dBTP` through a `-1.0 dBTP` ceiling (a naive reset *also* rang the 4× true-peak filter to `-0.85`/`-0.40 dBTP`; a fade-in alone did nothing) | **High** | `GeometryFadeSequencer`: 1.0 ms fade-out → rebuild at the null → refill hold → 1.0 ms fade-in; unchanged geometry never arms a transition, so steady state is bit-identical. 60-case sweep worst case `-0.996 dBTP`; holds at 8/44.1/96/192 kHz, blocks 32–1024, back-to-back changes 0–96 samples apart (`6b12047`) |
+| M12 review #5 / #8 | Rejected batches wiped live DSP state (`clear_parameters()` + `reset()`); `reactionMode` re-applied raw timing on every full-state PUT echo | High / Med | Whole-batch pre-validation with value-only rollback; `reactionMode` is a preset applied only on mode change |
+| M12 review #1 / #7 | `update_edges`, `set_audition`, `calibrate_gate` and hydration steps bypassed the executor; hydration failures were swallowed | High | All writers routed through the executor; `NODE_APPLY_TIMEOUT_S = 2.0` bounds every hydration call; HTTP 500 + `nodes_applied=false`, document preserved |
+| M12 review #6 | `PUT /api/global` persisted a document the engine may have refused | Med | Apply-then-persist with best-effort reconfigure revert |
+| M12 review #9 | `CompressorNode.reset()` left stale telemetry; the upward detector did not track the sidechain every block → whisper lift of up to **7.1 dB** arriving 100 ms late after a toggle | Med | Super-call reset + idle meter republish + per-block sidechain tracking |
+| M12 review #10 | A deterministically failing node dropped ~**950 blocks/s** while status stayed `RUNNING` | **High** | Fail-open containment, fail-safe limiter clamp, 8-failure circuit breaker, `dsp_errors`/`dsp_health` + UI badges |
+| M11.1 | Gate **latch-up** on an idle room (min-stats floor latched open), non-linear gate-before-AEC behaviour, narrowband howl risk | Med | Stationarity-gated 12 × 200 ms anti-latch margin, voice-band sidechain, canonical `aec → gate` order, DTD-gated howl suppressor |
+| M11.2 Step 1 | Sleep-jittered loopback polling drifted against the sound-card clock, collapsing cancellation at moderate gain | Med | Event-driven WASAPI + Silent Render Keeper + QPC DLL/PI + Smith-Gossett ASRC; live gain ceiling `-8.0 → -6.0 dB` |
+| `2aa4654` | **100 % false double-talk freeze** under positive mic trim (+5 dB) and a 128-sample DTD coherence lag → runaway full-scale howl | **High** | Zero-lag gain-adaptive DTD + Stage-2 coherence test |
+| `eff02e3` | Fragile loopback lifecycle, STFT delay gating gaps, Basic-macro parity gaps after the first M09 hardware pass | Med | Loopback lifecycle hardening + delay gating + macro fixes |
+| `a24bd55` | Non-numeric gate calibration duration returned HTTP **500** instead of 400 (regression introduced by the Pyrefly cleanup) | Low | Route-boundary validation restored |
+| `c5f909a` | No mic selector inside the Mic Input popup; broken `/review.html` navigation; recordings did not persist which mic produced them | Low/Med | UI + recorder metadata fixes; reference vocal sample added |
+| `72c4e8d` | PortAudio silently negotiated a hardware rate different from the request (observed on M-Audio M-Track Solo; octave-down artifact investigated in `docs/recording_analysis_20261204.md`), and the calibration feed outran the input ring | Med | Hard-fail on real stream-rate deviation (`PaStreamInfo.sampleRate`), observed-delivered-block-size diagnostics (`get_negotiated_input_block_size()`), paced calibration feed |
+| Toolchain | Ruff `E501`/lint debt, Pyrefly type errors and unused ignores, GitLab Linux runners mis-analysing Windows paths, 3.10 matrix noise | Low | Full cleanup to **0/0**; `python-platform` pinned to `win32`; 3.12-only CI |
+
+### 5.2 Not fixed yet
+
+| ID | Issue | Status | Tester guidance |
+| :--- | :--- | :--- | :--- |
+| **KD-001** | Ambient room noise self-oscillates over open speakers above the stable input-gain ceiling. Progress is benchmarked as max usable `trim`: `-8 dB` (M09) → **`-6 dB` live-verified** (M11.2 Step 1) → `0 dB` implemented, **live check open** → `+10 dB` stretch | `In Progress` · Med | Keep `trim ≤ -6.0 dB` on speakers; headphones otherwise |
+| **KD-002** | Live monitor + open speakers feeds the *cleaned* voice back into the mic (continuous double-talk after a ~60–110 ms browser round-trip). Monitoring is muted during A/B recording, so monitor and recording genuinely sound different | `In Progress` · Med | Headphones, or Monitor OFF + `⏺ Rec Solo A/B`; keep popups closed so audition stays on Master Output |
+| **KD-004 residual** | Not yet audited for the same race: `AudioEngineService.reconfigure`, `update_sample_rate`, `consume_calibration_result`, loopback arming (`_sync_aec_loopback`); reads (`get_node`, telemetry) still execute on HTTP threads | Open follow-up | Avoid hot-swapping device/sample rate *while* audio flows |
+| Batch atomicity residual | `gate` and `aec` do not pre-validate batches, so a rejected batch briefly applies earlier keys before the value-only restore | Open follow-up | Send complete valid batches; expect a brief transient, never state loss |
+| Limiter preset residual | A `reactionMode` change whose derived timing equals the current timing is treated as a full-state echo | Minor | — |
+| Review-process residual | The 2026-12-04 mockup UI sync (`8433e63`) and test deliverables (`62800a3`) cleared every mechanical gate but have not had their own line-by-line review pass | Process | — |
+| **Pending manual verification** | TC14 (live gate), TC15 (offline runner sweep), KD-001/KD-002 speaker re-test at `0.0 dB`, M03 restart persistence, M05 real device dropdown, M11.2 `0 dB`/`+10 dB`, `comp`/`limiter` Raw-vs-Filtered A/B on `/review.html`, `Scream Blocked` badge vs live peaks, `KD-005` geometry-change-under-flowing-audio re-test | Open | These are the RC's priority test list |
+| **Doc drift** | `ARCHITECTURE.md` §2 still states the mockup "does not render `dsp_health` yet (Part B pending)"; Part B shipped in `8433e63` and `GUI_SPECIFICATION.md` §5.5 records it as shipped | Trivial | Cosmetic; fix on the next doc-sync pass |
+| Unmeasured | No end-to-end CPU/latency budget figure published for the full V4 chain on a low-tier machine (per-node ns telemetry exists; the aggregate hardware-tier policy belongs to M16) | Open | Report observed deadline headroom when testing |
+
+---
+
+## 6. How to test this build
+
+```bash
+python -m venv .venv && .venv\Scripts\activate
+pip install -r requirements.txt
+
+# Live workbench (must use the project venv — system Python has no numpy)
+.venv\Scripts\python.exe main.py -w 8765 -hl --test-env     # → http://localhost:8765
+
+# Gates
+.venv\Scripts\pytest.exe -q                 # 470
+.venv\Scripts\pytest.exe -m smoke -q        # 19
+.venv\Scripts\pytest.exe -m integration -q  # 4
+.venv\Scripts\ruff.exe check . && .venv\Scripts\pyrefly.exe check --enabled-ignores pyre
+
+# Offline, no audio device required
+.venv\Scripts\python.exe src/dsp_nodes/limiter/__init__.py -i in.wav -o out.wav -p limiter_settings.json
+.venv\Scripts\python.exe src/dsp_nodes/aec/__init__.py -i in.wav -o out_aec.wav -p aec.json -r loopback.wav
+```
+
+`MANUAL_TESTING_PLAN.md` order of attack for a fresh tester: TC3 (server + render) → TC5 (security) →
+TC7 (devices/buffers) → TC8 (monitor) → TC9 (rewire) → TC12/TC13 (conditioning, AEC) → TC16 (comp/limiter,
+presets, `dsp_health`) → then the open items: **TC14**, the `0.0 dB` speaker re-test, and the `comp`/`limiter`
+A/B capture on `/review.html`.
+
+---
+
+## 7. Release identity notes
+
+- `pyproject.toml` declares `0.1.0`; a PEP 440-valid tag would be `v0.1.0rc1`. The human label
+  ("POC - 0.1.0-RC - PRE-ALPHA") can live in the release title either way.
+- **Phase 3 is functionally but not literally complete**: M10 and M13 sit in Plan Review with no code. Tagging
+  now captures a verified, live-tested baseline; if the tag must mean "Phase 3 done", land M10 + M13 (and
+  ideally M04), promote their rows in §1 and §2, drop them from §3.1, and bump the settings schema if the
+  graph changes.
+- Two commits on `main` (`1b7bae8`, `e9aac16` — the 21-001A export/import deck) were still unpushed when this
+  baseline was written.
