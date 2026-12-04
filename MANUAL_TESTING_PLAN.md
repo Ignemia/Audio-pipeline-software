@@ -1,7 +1,7 @@
 # ResonantAudio — Manual Testing Plan (Phase 1 & Phase 2)
 
 This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M02)** and **Phase 2 (M05–M08)**:
-1. Virtual environment and the full automated pytest suite (`447` tests as of 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
+1. Virtual environment and the full automated pytest suite (`470` tests as of 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
 3. Embedded HTTP server serving the live interactive web GUI (`design/mockup/`) and `/review.html`.
 4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and buffer preset switching (`64`/`128`/`256`).
@@ -22,7 +22,7 @@ This document provides step-by-step manual testing verification procedures cover
 
 ## 🧪 Test Case 1: Automated Test Suite Sanity Check
 
-**Objective**: Verify all `447` automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on `main` on 2026-12-04).
+**Objective**: Verify all `470` automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on `main` on 2026-12-04).
 
 ### Steps:
 ```powershell
@@ -30,7 +30,7 @@ This document provides step-by-step manual testing verification procedures cover
 ```
 
 ### Expected Results:
-- Output shows `447 passed`.
+- Output shows `470 passed`.
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
   - `tests/test_audio/test_devices.py`, `test_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
@@ -299,9 +299,9 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 14: Milestone 11 — 5-State Noise Gate & Default `input → gate → aec → output` Chain
+## 🧪 Test Case 14: Milestone 11 — 5-State Noise Gate & Default `input → aec → gate → output` Chain
 
-**Objective**: Verify `NoiseGateNode` (`src/dsp_nodes/gate/node.py`) in live hardware operation, its default optional placement upstream of `EchoCancellationNode` (`input → gate → aec → output`), dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
+**Objective**: Verify `NoiseGateNode` (`src/dsp_nodes/gate/node.py`) in live hardware operation, its default placement in the canonical `input → aec → gate → output` chain, dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
 
 ### Steps:
 1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
@@ -320,11 +320,11 @@ Run the DSP contract test suite:
    - Click `+ Add Filter` → **`+ Add`** on **Noise Gate**: confirm it re-splices cleanly back to `Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`.
    - Repeat `×` and `+ Add` on **`Echo Cancellation`** to confirm `Mic Input → Noise Gate → Virtual Cable` bridging and restoration.
 7. **`KD-001` Idle Ambient Feedback Check**:
-   - Click **`Virtual Cable`** (`output`) to monitor the full `input → gate → aec → output` chain over open speakers and gradually raise `Mic Input` trim above `-8.0 dB` while silent.
+   - Click **`Virtual Cable`** (`output`) to monitor the full `input → aec → gate → output` chain over open speakers and gradually raise `Mic Input` trim above `-8.0 dB` while silent.
    - Verify idle room noise stays clamped at `-80 dB` when `Noise Gate` is `CLOSED` without self-oscillating, and that speaking + speaker echo playback still cancels cleanly without AEC weight washout.
 
 ### Expected Results:
-- Default `--test-env` boots cleanly with `input → gate → aec → output`.
+- Default `--test-env` boots cleanly with `input → aec → gate → output`.
 - Live popup meter and `#stat-gate-badge` track `CLOSED / ATTACK / OPEN / HOLD / RELEASE` smoothly with zero audio clicks or UI stalls.
 - Removing and re-adding either `gate` or `aec` preserves unbroken wiring in canonical order.
 - Idle ambient feedback (`KD-001`) is broken while `Noise Gate` is closed; record live hardware outcome in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
@@ -378,6 +378,6 @@ Run the DSP contract test suite:
 
 ### Observed Verification Notes (`2026-12-04`)
 - **Live Result**: **Verified by the user on the running server** (`.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`) — `comp` / `limiter` unlocked and ran in the live graph, presets, sliders and ceiling chips matched the backend catalogs, the new `holdMs` / `autoRelease` / `detectMode` / `rmsWindowMs` / `sidechainHpfHz` controls responded, the LUFS and true-peak/headroom readouts updated live, the limiter reaction toggle switched modes, and the `dsp_health` pill displayed correctly. Reported outcome: *"working all perfectly"*.
-- **Automated Companion**: `447 / 447` pytest passing on `main` at the same commit, including the `6` black-box `tests/test_api/test_m12_comp_and_limiter_api.py` contract tests, the `84`-array golden archive (`tests/golden/golden_vectors.npz`), the full-V4-chain CLI parity test, and the `--test-env` V4 chain smoke test.
+- **Automated Companion**: `470 / 470` pytest passing on `main` at the same commit, including the `6` black-box `tests/test_api/test_m12_comp_and_limiter_api.py` contract tests, the `84`-array golden archive (`tests/golden/golden_vectors.npz`), the full-V4-chain CLI parity test, and the `--test-env` V4 chain smoke test.
 - **Not Yet Covered by This Pass**: the `comp` / `limiter` **Raw vs. Filtered A/B capture on `/review.html`** (Test Case 10 flow repeated with the M12 nodes in the chain), the `Scream Blocked` badge (`#scream-blocked-badge`) flipping against live peaks, and the **`KD-005`** timing-geometry-under-flowing-audio re-test (blocked until Task 12-002B Part 3b lands).
 
