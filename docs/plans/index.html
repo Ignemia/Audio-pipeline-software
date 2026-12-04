@@ -265,15 +265,18 @@
         <a class="hub-card" href="./m12_compressor_and_limiter_plan.html" style="border-top:3px solid var(--crimson);">
           <div>
             <div class="view-eyebrow" style="margin-bottom:10px;">
-              <span class="mono-badge">3 Done · 1 Approved</span>
-              <span class="status-pill done">Tasks 12-000–002 Implemented · 35 Tests</span>
+              <span class="mono-badge">3 Done · Part 3a Landed</span>
+              <span class="status-pill done">12-000–002 + Part 3a Implemented · 39 M12 DSP Tests · 434 Suite</span>
+              <span class="status-pill review">Part 3b (KD-005) + Part B Open</span>
             </div>
             <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">M12 Deep Plan: Compressor, Vocal Leveler &amp; Lookahead True-Peak Limiter</h3>
             <p style="margin:0;color:var(--text-secondary);font-size:14.5px;">
               Research-backed S3/S4 architecture (<code>compressor_and_limiter.md</code>): <code>SlidingWindowMin</code>,
               drift-free <code>int64</code> 3-box <code>CascadedBoxSmoother</code>, 48-tap BS.1770 <code>TruePeakOversampler</code>,
               <code>KWeightingLoudnessMeter</code>, reusable <code>SafetyLimiter</code>, soft-knee / slow-RMS upward <code>CompressorNode</code>,
-              <code>PeakLimiterNode</code>, Schema V4 &amp; UI sync.
+              <code>PeakLimiterNode</code>, Schema V4 &amp; UI sync. Task 12-002B Part 3a is live: <code>comp</code> / <code>limiter</code>
+              unlocked in the catalog, single-writer <code>INodeCommandExecutor</code> on the DSP worker (<code>KD-004</code> resolved),
+              node fault containment with a circuit breaker, and <code>dsp_errors</code> / <code>dsp_health</code> in <code>GET /api/state</code>.
             </p>
           </div>
           <div
