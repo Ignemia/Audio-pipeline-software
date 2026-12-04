@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — M04 Deep Plan: Real-Time Telemetry SSE Stream &amp; Mockup Consumer</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="m04_telemetry_stream_plan" data-deck-title="M04 Deep Plan: Real-Time Telemetry SSE Stream &amp; Mockup Consumer">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="./phase1_implemented.html#m02-rest/overview" title="Phase 1 Roadmap" style="text-decoration:none;">Phase 1 Map</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>M04 · Telemetry Stream</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">M04-SSE-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="M04 Telemetry Stream Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">M04 · Telemetry Stream</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 1: 4-001 — TELEMETRYSTREAMSERVICE / SSE PUBLISHER          -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m04-sse-publisher" data-code="04-001" data-label="Telemetry SSE Publisher" data-icon="server" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M04-SSE-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 04 · Task 4-001</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title"><code>TelemetryStreamService</code> — Server-Sent Events Telemetry Publisher (<code>src/api/telemetry_stream.py</code>)</h1>
+          <p class="view-lead">
+            Pushes the already-collected 60 Hz <code>PipelineTelemetryPacket</code> to the browser over one long-lived
+            <code>GET /api/telemetry/stream</code> connection instead of a 160 ms <code>fetch</code> poll, using a
+            <strong>per-client bounded drop-oldest queue</strong> so a slow or stalled tab can never block the producer,
+            grow memory, or touch the real-time audio path. <code>GET /api/telemetry/snapshot</code> stays exactly as it is
+            today as a fallback and as the test seam.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">New Route</div><div class="kpi-val" style="font-size:16px;">/api/telemetry/stream</div><div class="kpi-sub">text/event-stream · no-cache · CORS *</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Per-Client Buffer</div><div class="kpi-val" style="color:var(--purple);">30 packets</div><div class="kpi-sub">≈ 498 ms at the 16.6 ms emit rate</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Audio / DSP Worker Impact</div><div class="kpi-val" style="color:var(--emerald);">0 Lines</div><div class="kpi-sub"><code>src/audio/engine.py</code> untouched</div></div>
+          </div>
+
+          <div class="callout review">
+            <strong>Hard project rule honored:</strong> the SSE fan-out is <em>never</em> invoked from
+            <code>AudioEngineService._on_input_callback()</code> (the PortAudio hard-RT callback) and <em>never</em> from
+            <code>AudioEngineService._process_one_block()</code> / <code>_dsp_worker_loop()</code> (the DSP worker thread that
+            already calls <code>TelemetryCollectorService.collect_cycle()</code>). A dedicated publisher thread owned by
+            <code>TelemetryStreamService</code> drains the <strong>existing</strong> <code>TelemetrySpscQueue</code> and fans out.
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>What Already Exists (verified in code — reused verbatim)</h3>
+              <ul class="airy-list">
+                <li><strong><code>src/visualizer/telemetry.py</code>:</strong> <code>TelemetryCollectorService</code> (throttled 60 Hz emit via <code>TelemetryConstants.EMIT_INTERVAL_MS = 16.6</code>), <code>PipelineTelemetryPacket.to_dict()</code>, <code>PipelineTelemetryKeys</code>, and <code>TelemetrySpscQueue</code> — a <code>collections.deque(maxlen=…)</code> with <code>push_drop_oldest()</code>, <code>pop_oldest()</code>, <code>peek_latest()</code>, <code>get_dropped_count()</code>.</li>
+                <li><strong><code>src/audio/engine.py</code>:</strong> <code>_process_one_block()</code> calls <code>self._telemetry.collect_cycle(…)</code> from the DSP worker loop; <code>_on_input_callback()</code> only writes the lock-free SPSC ring.</li>
+                <li><strong><code>src/api/server.py</code>:</strong> <code>ResonantHttpRequestHandler</code> (<code>ThreadingHTTPServer</code>, <code>daemon_threads = True</code>) already streams <code>AudioStreamConstants.ROUTE_MONITOR_STREAM</code> via <code>_stream_browser_monitor_pcm()</code> using chunked transfer-encoding — the exact precedent this task copies.</li>
+                <li><strong><code>src/api/controllers.py</code>:</strong> <code>TelemetryController.register_routes()</code> binds <code>GET ApiRouteConstants.ROUTE_TELEMETRY_SNAPSHOT</code> → <code>get_snapshot()</code> → <code>TelemetryCollectorService.get_snapshot_dict()</code>.</li>
+                <li><strong><code>design/mockup/mockup.js</code>:</strong> <code>Phase2WorkstationBridge.TELEMETRY_POLL_MS = 160</code>, <code>_startTelemetryPolling()</code>, <code>async _pollTelemetry()</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>What Is New (planned — nothing below exists yet)</h3>
+              <ul class="airy-list">
+                <li><strong><code>TelemetryStreamService</code></strong> — lifecycle owner of one daemon publisher thread; registers / releases client channels; exposes stream statistics.</li>
+                <li><strong><code>SseClientRegistry</code> + <code>SseClientChannel</code></strong> — the client registry class: one bounded <code>deque(maxlen=30)</code> + <code>threading.Condition</code> slot per connected browser tab, capped at <code>MAX_CLIENTS = 8</code>.</li>
+                <li><strong><code>SsePacketSerializer</code></strong> — stamps <code>v</code> / <code>ts_ms</code>, projects <code>gate_state</code>, <code>comp_gain_reduction_db</code>, <code>limiter{…}</code>, <code>dsp_health{…}</code>, <code>rta: null</code>, and frames the payload as <code>event: telemetry\ndata: {…}\n\n</code>.</li>
+                <li><strong><code>TelemetryStreamConstants</code> + <code>TelemetryStreamPacketKeys</code></strong> — every new number and string, with the rationale tabulated in <span class="mono-badge">M04-SSE-DATA</span>.</li>
+                <li><strong><code>ITelemetryPacketSource</code></strong> — a <code>typing.Protocol</code> matched structurally by the existing collector (<code>get_queue()</code>, <code>get_snapshot_dict()</code>) so the service depends on an abstraction, never on <code>AudioEngineService</code>.</li>
+                <li><strong><code>ApiRouteConstants.ROUTE_TELEMETRY_STREAM</code></strong> — one new line in the existing constants class.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-emerald">
+              <h3>Packet v1 Contract (summary — full schema in <span class="mono-badge">M04-SSE-DATA</span>)</h3>
+              <p style="margin:0;">Versioned dict: <code>v</code>, <code>ts_ms</code>, the complete existing
+              <code>PipelineTelemetryPacket.to_dict()</code> payload (<code>input_peak_dbfs</code>, <code>input_rms_dbfs</code>,
+              <code>output_peak_dbfs</code>, <code>output_rms_dbfs</code>, <code>node_metrics</code>, <code>total_dsp_us</code>,
+              <code>deadline_us</code>, <code>headroom_pct</code>, <code>overrun_count</code>, <code>underrun_count</code>,
+              <code>audition_label</code>, <code>dropped_packets</code>), plus flat projections <code>gate_state</code>,
+              <code>comp_gain_reduction_db</code>, <code>limiter{gain_reduction_db, is_limiting, output_true_peak_dbtp}</code>,
+              <code>dsp_health{…}</code>, and <code>rta: null</code>.</p>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3><code>rta</code> Is Reserved <code>null</code> — Milestone 15 Owns It</h3>
+              <p style="margin:0;">The 2048-sample Hann-windowed <code>rfft</code> analyzer lives in
+              <code>src/visualizer/rta.py</code> under <strong>Milestone 15 · Task 15-001</strong>, together with its own
+              <code>docs/dsp_research/</code> dossier (window function, log-frequency bin mapping, and the
+              <code>60 dB/s</code> exponential decay ballistics already used by <code>MeterBallisticsCalculator</code>).
+              M04 reserves the JSON key and the transport bandwidth only; it computes <strong>no</strong> spectrum and cites
+              <strong>no</strong> DSP research of its own, because this milestone adds no filter, analyzer, or audio algorithm.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M04-SSE-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/api/telemetry_stream.py</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">SSE Publisher Class Architecture &amp; Threading Boundary</h1>
+          <p class="view-lead">Cards marked <code>[EXISTING]</code> are verified in the current tree and are reused unchanged;
+          cards marked <code>[NEW]</code> are planned. Every planned method carries an explicit non-<code>None</code> return type.</p>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "engine",
+                "name": "AudioEngineService [EXISTING]",
+                "stereotype": "service",
+                "module": "src/audio/engine.py",
+                "srp": "Owns the PortAudio hard-RT input callback and the Python DSP worker loop; _process_one_block() already calls telemetry.collect_cycle() once per block. NOT MODIFIED BY THIS TASK.",
+                "rustEquivalent": "struct AudioEngineService (cpal callback + worker)",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "- _telemetry: TelemetryCollectorService",
+                  "- _worker_thread: threading.Thread",
+                  "- _stop_event: threading.Event"
+                ],
+                "methods": [
+                  "+ get_dsp_health() -> dict[str, object]",
+                  "- _on_input_callback(indata, frames, time_info, status) -> bool",
+                  "- _process_one_block() -> bool",
+                  "- _dsp_worker_loop() -> int"
+                ]
+              },
+              {
+                "id": "collector",
+                "name": "TelemetryCollectorService [EXISTING]",
+                "stereotype": "service",
+                "module": "src/visualizer/telemetry.py",
+                "srp": "Aggregates per-node timings, dBFS ballistics and deadline headroom, then publishes a throttled packet at ~60 FPS into a bounded drop-oldest queue. Structurally satisfies ITelemetryPacketSource with ZERO edits.",
+                "rustEquivalent": "struct TelemetryCollector",
+                "x": 20, "y": 300,
+                "attributes": [
+                  "- _queue: TelemetrySpscQueue",
+                  "- _latest_packet: PipelineTelemetryPacket | None",
+                  "- _emit_interval_ns: int (16.6 ms)"
+                ],
+                "methods": [
+                  "+ collect_cycle(...) -> bool",
+                  "+ get_queue() -> TelemetrySpscQueue",
+                  "+ pop_latest() -> ServiceResult[PipelineTelemetryPacket]",
+                  "+ get_snapshot_dict() -> dict[str, Any]",
+                  "+ reset() -> bool"
+                ]
+              },
+              {
+                "id": "spsc_queue",
+                "name": "TelemetrySpscQueue [EXISTING]",
+                "stereotype": "dto",
+                "module": "src/visualizer/telemetry.py",
+                "srp": "Bounded non-blocking drop-oldest deque isolating the DSP worker from HTTP consumers. Today only peek_latest() is used; M04 makes the publisher thread the single pop_oldest() consumer.",
+                "rustEquivalent": "struct SpscDropOldestQueue (rtrb-style)",
+                "x": 20, "y": 580,
+                "attributes": [
+                  "- _deque: deque[PipelineTelemetryPacket] (maxlen=32)",
+                  "- _dropped_count: int"
+                ],
+                "methods": [
+                  "+ push_drop_oldest(packet) -> bool",
+                  "+ pop_oldest() -> PipelineTelemetryPacket | None",
+                  "+ peek_latest() -> PipelineTelemetryPacket | None",
+                  "+ get_dropped_count() -> int",
+                  "+ get_size() -> int",
+                  "+ clear() -> bool"
+                ]
+              },
+              {
+                "id": "packet",
+                "name": "PipelineTelemetryPacket [EXISTING]",
+                "stereotype": "dto",
+                "module": "src/visualizer/telemetry.py",
+                "srp": "Immutable one-frame snapshot of input/output dBFS, per-node metrics, DSP timing and ring over/underruns.",
+                "rustEquivalent": "struct PipelineTelemetryPacket",
+                "x": 380, "y": 580,
+                "methods": [
+                  "+ to_dict() -> dict[str, Any]",
+                  "+ get_timestamp_ns() -> int",
+                  "+ get_total_dsp_us() -> float",
+                  "+ get_headroom_pct() -> float",
+                  "+ get_input_peak_dbfs() -> float",
+                  "+ get_output_peak_dbfs() -> float"
+                ]
+              },
+              {
+                "id": "isource",
+                "name": "ITelemetryPacketSource [NEW]",
+                "stereotype": "abstract",
+                "module": "src/api/telemetry_stream.py",
+                "srp": "DIP/ISP seam: the two read-only methods the publisher needs. Declared as a typing.Protocol so the EXISTING TelemetryCollectorService satisfies it structurally without inheritance or edits.",
+                "rustEquivalent": "trait TelemetryPacketSource",
+                "x": 380, "y": 300,
+                "methods": [
+                  "+ get_queue() -> TelemetrySpscQueue",
+                  "+ get_snapshot_dict() -> dict[str, Any]"
+                ]
+              },
+              {
+                "id": "stream_service",
+                "name": "TelemetryStreamService [NEW]",
+                "stereotype": "service",
+                "module": "src/api/telemetry_stream.py",
+                "srp": "Single responsibility: own the publisher daemon thread that drains the collector queue, serialize each packet once, and fan the frame out to every registered client channel. Knows nothing about HTTP, sockets or the audio engine.",
+                "rustEquivalent": "struct TelemetryStreamService (tokio broadcast)",
+                "x": 380, "y": 20,
+                "attributes": [
+                  "- _source: ITelemetryPacketSource",
+                  "- _registry: SseClientRegistry",
+                  "- _serializer: SsePacketSerializer",
+                  "- _thread: threading.Thread | None",
+                  "- _stop_event: threading.Event",
+                  "- _status: TelemetryStreamStatus",
+                  "- _published_count: int"
+                ],
+                "methods": [
+                  "+ start() -> ServiceResult[bool]",
+                  "+ stop() -> ServiceResult[bool]",
+                  "+ is_running() -> bool",
+                  "+ get_status() -> TelemetryStreamStatus",
+                  "+ open_client_stream() -> SseClientChannel | None",
+                  "+ release_client(channel_id: int) -> bool",
+                  "+ get_active_client_count() -> int",
+                  "+ get_stats() -> dict[str, object]",
+                  "+ publish_now(packet: PipelineTelemetryPacket) -> int",
+                  "- _publisher_loop() -> int"
+                ]
+              },
+              {
+                "id": "registry",
+                "name": "SseClientRegistry [NEW]",
+                "stereotype": "service",
+                "module": "src/api/telemetry_stream.py",
+                "srp": "The client registry class: allocate, cap, iterate and release SseClientChannel slots under one short-lived lock. Mirrors BrowserAudioStreamService register_client/unregister_client semantics.",
+                "rustEquivalent": "struct SseClientRegistry (DashMap)",
+                "x": 740, "y": 20,
+                "attributes": [
+                  "- _channels: dict[int, SseClientChannel]",
+                  "- _lock: threading.Lock",
+                  "- _next_channel_id: int",
+                  "- _max_clients: int = 8",
+                  "- _rejected_count: int"
+                ],
+                "methods": [
+                  "+ create_channel() -> SseClientChannel | None",
+                  "+ remove_channel(channel_id: int) -> bool",
+                  "+ iter_channels() -> tuple[SseClientChannel, ...]",
+                  "+ broadcast_frame(frame: str) -> int",
+                  "+ get_count() -> int",
+                  "+ get_rejected_count() -> int",
+                  "+ clear() -> bool"
+                ]
+              },
+              {
+                "id": "channel",
+                "name": "SseClientChannel [NEW]",
+                "stereotype": "dto",
+                "module": "src/api/telemetry_stream.py",
+                "srp": "One connected browser tab: a bounded drop-oldest frame deque (maxlen=30) plus a Condition so the HTTP writer thread can wait with a timeout. A slow client overwrites its own oldest frames and can never block the publisher.",
+                "rustEquivalent": "struct SseClientChannel (bounded mpsc)",
+                "x": 740, "y": 300,
+                "attributes": [
+                  "- _channel_id: int",
+                  "- _frames: deque[str] (maxlen=30)",
+                  "- _cond: threading.Condition",
+                  "- _closed: bool",
+                  "- _dropped_count: int"
+                ],
+                "methods": [
+                  "+ get_channel_id() -> int",
+                  "+ offer(frame: str) -> bool",
+                  "+ next_frame(timeout_s: float) -> str | None",
+                  "+ get_queue_depth() -> int",
+                  "+ get_dropped_count() -> int",
+                  "+ is_closed() -> bool",
+                  "+ close() -> bool"
+                ]
+              },
+              {
+                "id": "serializer",
+                "name": "SsePacketSerializer [NEW]",
+                "stereotype": "service",
+                "module": "src/api/telemetry_stream.py",
+                "srp": "Pure, stateless, side-effect-free translation: PipelineTelemetryPacket -> versioned packet dict -> JSON -> SSE wire frame. Also builds the retry preamble and the keep-alive heartbeat comment.",
+                "rustEquivalent": "struct SsePacketSerializer (serde_json)",
+                "x": 740, "y": 580,
+                "methods": [
+                  "+ preamble() -> str",
+                  "+ build_packet(src: PipelineTelemetryPacket) -> dict[str, object]",
+                  "+ to_json(payload: dict[str, object]) -> str",
+                  "+ to_sse_frame(payload: dict[str, object]) -> str",
+                  "+ heartbeat_frame() -> str",
+                  "+ project_gate_state(node_metrics: dict) -> str",
+                  "+ project_comp_gain_reduction_db(node_metrics: dict) -> float",
+                  "+ project_limiter(node_metrics: dict) -> dict[str, object]",
+                  "+ project_dsp_health(src: PipelineTelemetryPacket) -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "stream_consts",
+                "name": "TelemetryStreamConstants [NEW]",
+                "stereotype": "constants",
+                "module": "src/api/telemetry_stream.py",
+                "srp": "Every new magic number and SSE framing literal in one place: queue depth, client cap, heartbeat, poll timeouts, retry hint, MIME type and header values (mirroring server.py exactly).",
+                "rustEquivalent": "mod telemetry_stream_constants",
+                "x": 1100, "y": 580,
+                "attributes": [
+                  "PROTOCOL_VERSION = 1",
+                  "CLIENT_QUEUE_MAX_PACKETS = 30",
+                  "MAX_CLIENTS = 8",
+                  "HEARTBEAT_INTERVAL_S = 5.0",
+                  "WRITER_POLL_TIMEOUT_S = 0.02",
+                  "PUBLISHER_IDLE_SLEEP_S = 0.002",
+                  "SSE_RETRY_HINT_MS = 1000",
+                  "TARGET_FPS = 60",
+                  "CONTENT_TYPE_SSE = 'text/event-stream; charset=utf-8'",
+                  "SSE_EVENT_NAME = 'telemetry'",
+                  "CHUNK_TERMINATOR = b'0\\r\\n\\r\\n'"
+                ]
+              },
+              {
+                "id": "packet_keys",
+                "name": "TelemetryStreamPacketKeys [NEW]",
+                "stereotype": "constants",
+                "module": "src/api/telemetry_stream.py",
+                "srp": "String catalog for the NEW packet fields only. Existing payload keys keep referencing PipelineTelemetryKeys / TelemetryKeys / GateTelemetryKeys / CompressorTelemetryKeys / LimiterTelemetryKeys so no string is duplicated.",
+                "rustEquivalent": "mod telemetry_packet_keys",
+                "x": 1100, "y": 300,
+                "attributes": [
+                  "VERSION = 'v' | TIMESTAMP_MS = 'ts_ms'",
+                  "GATE_STATE = 'gate_state'",
+                  "COMP_GAIN_REDUCTION_DB = 'comp_gain_reduction_db'",
+                  "LIMITER = 'limiter' | DSP_HEALTH = 'dsp_health'",
+                  "RTA = 'rta' (reserved null until M15)",
+                  "IS_LIMITING = 'is_limiting'",
+                  "OUTPUT_TRUE_PEAK_DBTP = 'output_true_peak_dbtp'",
+                  "DEGRADED = 'degraded' | CLIENTS = 'clients'"
+                ]
+              },
+              {
+                "id": "handler",
+                "name": "ResonantHttpRequestHandler [EXISTING +1 METHOD]",
+                "stereotype": "controller",
+                "module": "src/api/server.py",
+                "srp": "HTTP/1.1 request handler. Already intercepts ROUTE_MONITOR_STREAM in do_GET before the /api/ router dispatch and streams chunked bytes; M04 adds one sibling method for the SSE route plus one bound ClassVar.",
+                "rustEquivalent": "axum Router + Sse response",
+                "x": 1100, "y": 20,
+                "attributes": [
+                  "protocol_version = 'HTTP/1.1'",
+                  "telemetry_stream: ClassVar[TelemetryStreamService | None] (NEW)",
+                  "shutdown_flag: ClassVar[threading.Event | None]"
+                ],
+                "methods": [
+                  "+ do_GET() -> bool",
+                  "- _stream_browser_monitor_pcm() -> bool",
+                  "- _stream_telemetry_sse() -> bool   [NEW]",
+                  "+ send_json_response(status_code: int, payload: dict) -> bool"
+                ]
+              },
+              {
+                "id": "route_consts",
+                "name": "ApiRouteConstants [EXISTING +1 LINE]",
+                "stereotype": "constants",
+                "module": "src/api/routes.py",
+                "srp": "Canonical API route path and status-code catalog. M04 adds ROUTE_TELEMETRY_STREAM as a sibling of the existing ROUTE_TELEMETRY_SNAPSHOT.",
+                "rustEquivalent": "mod api_routes",
+                "x": 1460, "y": 20,
+                "attributes": [
+                  "ROUTE_TELEMETRY_SNAPSHOT = '/api/telemetry/snapshot'",
+                  "ROUTE_TELEMETRY_STREAM = '/api/telemetry/stream'   [NEW]",
+                  "HTTP_OK = 200 | HTTP_NOT_FOUND = 404"
+                ]
+              },
+              {
+                "id": "telem_controller",
+                "name": "TelemetryController [EXISTING · UNCHANGED]",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "Keeps serving GET /api/telemetry/snapshot through ApiRouter as the fallback endpoint and the deterministic test seam. Not modified by this milestone.",
+                "rustEquivalent": "struct TelemetryController",
+                "x": 1460, "y": 300,
+                "methods": [
+                  "+ register_routes(router: ApiRouter) -> bool",
+                  "+ get_snapshot(params: dict, payload: dict) -> ServiceResult[dict[str, object]]"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "engine", "to": "collector", "type": "flows", "label": "collect_cycle() · DSP worker thread" },
+              { "from": "collector", "to": "spsc_queue", "type": "composes", "label": "push_drop_oldest()" },
+              { "from": "collector", "to": "packet", "type": "uses", "label": "builds" },
+              { "from": "collector", "to": "isource", "type": "implements", "label": "structural Protocol" },
+              { "from": "stream_service", "to": "isource", "type": "uses", "label": "DIP · injected" },
+              { "from": "stream_service", "to": "spsc_queue", "type": "uses", "label": "pop_oldest() · publisher thread" },
+              { "from": "stream_service", "to": "registry", "type": "composes", "label": "fan-out" },
+              { "from": "stream_service", "to": "serializer", "type": "composes", "label": "serialize once" },
+              { "from": "registry", "to": "channel", "type": "composes", "label": "capped at MAX_CLIENTS" },
+              { "from": "channel", "to": "stream_consts", "type": "uses", "label": "maxlen=30 · 0.02 s wait" },
+              { "from": "serializer", "to": "packet", "type": "uses", "label": "to_dict()" },
+              { "from": "serializer", "to": "packet_keys", "type": "uses", "label": "new field names" },
+              { "from": "serializer", "to": "stream_consts", "type": "uses", "label": "framing + version" },
+              { "from": "handler", "to": "stream_service", "type": "uses", "label": "open_client_stream()" },
+              { "from": "handler", "to": "route_consts", "type": "uses", "label": "ROUTE_TELEMETRY_STREAM" },
+              { "from": "telem_controller", "to": "collector", "type": "uses", "label": "get_snapshot_dict()" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M04-SSE-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Pseudocode</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Publish Path, SSE Writer Loop &amp; Disconnect Cleanup</h1>
+          <p class="view-lead">Three loops, three threads, zero shared blocking: the DSP worker produces, the publisher
+          serializes-and-fans-out, and each HTTP handler thread writes its own socket. The only lock in the design is the
+          short <code>SseClientChannel</code> condition lock, held for an <code>append</code> or a <code>popleft</code> only.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">DSP worker · collect_cycle()</span><span class="step-arrow">→</span>
+            <span class="step-node accent">TelemetrySpscQueue (32, drop-oldest)</span><span class="step-arrow">→</span>
+            <span class="step-node ok">Publisher thread · serialize once</span><span class="step-arrow">→</span>
+            <span class="step-node warn">Per-client deque (30, drop-oldest)</span><span class="step-arrow">→</span>
+            <span class="step-node err">HTTP thread · chunked SSE write</span>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="formula-card">
+              <div class="formula-title">End-To-End Latency &amp; Memory Bounds</div>
+              Emit rate: f_emit = 1000 / EMIT_INTERVAL_MS = 1000 / 16.6 ≈ 60.2 Hz<br />
+              Client buffer span: T_buf = CLIENT_QUEUE_MAX_PACKETS × EMIT_INTERVAL_MS = 30 × 16.6 ms = 498 ms<br />
+              Worst-case retained bytes: B_max = MAX_CLIENTS × CLIENT_QUEUE_MAX_PACKETS × S_pkt ≈ 8 × 30 × 1.5 kB = 360 kB<br />
+              Steady-state lag: T_lag ≤ WRITER_POLL_TIMEOUT_S + T_write ≈ 20 ms + socket write
+            </div>
+            <div class="formula-card">
+              <div class="formula-title">Drop-Oldest Overwrite &amp; Reconnect Backoff (client side)</div>
+              On offer() with len(frames) = maxlen: dropped += 1, frames.popleft() implicit via deque(maxlen)<br />
+              Backoff: d_n = min(RECONNECT_MAX_MS, RECONNECT_BASE_MS × BACKOFF_MULTIPLIER<sup>n</sup>) = min(8000, 500 × 2<sup>n</sup>)<br />
+              Fallback after: Σ d_0..d_2 = 500 + 1000 + 2000 = 3500 ms of failed connects (FALLBACK_AFTER_FAILURES = 3)<br />
+              Stall detection: T_stall = 12000 ms ≈ 2 × HEARTBEAT_INTERVAL_S + 2 s slack
+            </div>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">1 · TelemetryStreamService._publisher_loop() — dedicated daemon thread (never the audio/DSP worker)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD _publisher_loop() -&gt; int:
+    queue = self._source.get_queue()          # EXISTING TelemetrySpscQueue, reused as-is
+    published = 0
+    WHILE NOT self._stop_event.is_set():
+        packet = queue.pop_oldest()           # single-consumer drain; returns None when empty
+        IF packet IS NONE:
+            self._stop_event.wait(TelemetryStreamConstants.PUBLISHER_IDLE_SLEEP_S)   # 0.002 s
+            CONTINUE
+        payload = self._serializer.build_packet(packet)     # version stamp + projections
+        frame = self._serializer.to_sse_frame(payload)      # "event: telemetry\ndata: {...}\n\n"
+        delivered = self._registry.broadcast_frame(frame)   # try-append into every client deque
+        published += 1
+        self._dropped_by_clients = self._registry.get_dropped_total()
+        IF delivered == 0 AND self._registry.get_count() == 0:
+            self._stop_event.wait(TelemetryStreamConstants.PUBLISHER_IDLE_SLEEP_S)
+    RETURN published
+
+# Fan-out primitive — O(clients), no socket I/O, no blocking, no allocation beyond the frame str
+METHOD SseClientRegistry.broadcast_frame(frame: str) -&gt; int:
+    delivered = 0
+    LOCK self._lock:
+        snapshot = tuple(self._channels.values())          # copy so offers run outside the registry lock
+    EACH channel IN snapshot:
+        IF channel.offer(frame):                           # deque(maxlen=30) overwrites oldest when full
+            delivered += 1
+    RETURN delivered</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">2 · SseClientChannel.offer() / next_frame() — bounded, drop-oldest, non-blocking producer</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD offer(frame: str) -&gt; bool:
+    LOCK self._cond:
+        IF self._closed:
+            RETURN FALSE                                   # producer never blocks, never raises
+        IF len(self._frames) &gt;= TelemetryStreamConstants.CLIENT_QUEUE_MAX_PACKETS:
+            self._dropped_count += 1                       # count before deque silently discards oldest
+        self._frames.append(frame)                         # deque(maxlen=30) == drop-oldest
+        self._cond.notify()
+    RETURN TRUE
+
+METHOD next_frame(timeout_s: float) -&gt; str | None:
+    LOCK self._cond:
+        IF len(self._frames) == 0:
+            self._cond.wait(timeout_s)                     # bounded wait: 0.02 s
+        IF len(self._frames) == 0:
+            RETURN NONE                                    # caller decides: heartbeat or shutdown check
+        RETURN self._frames.popleft()</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">3 · ResonantHttpRequestHandler._stream_telemetry_sse() — headers, writer loop, heartbeat, disconnect cleanup</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD _stream_telemetry_sse() -&gt; bool:
+    svc = self.telemetry_stream
+    IF svc IS NONE OR NOT svc.is_running():
+        RETURN self.send_json_response(HTTP_NOT_FOUND, ServiceResult.err(MSG_STREAM_UNAVAILABLE).to_dict())
+
+    channel = svc.open_client_stream()                     # None once MAX_CLIENTS = 8 is reached
+    IF channel IS NONE:
+        RETURN self.send_json_response(HTTP_503, ServiceResult.err(MSG_TOO_MANY_CLIENTS).to_dict())
+
+    TRY:
+        self.send_response(HTTP_OK)
+        self.send_header("Content-Type", TelemetryStreamConstants.CONTENT_TYPE_SSE)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("Cache-Control", TelemetryStreamConstants.HEADER_CACHE_CONTROL)
+        self.send_header("Access-Control-Allow-Origin", TelemetryStreamConstants.HEADER_CORS)
+        self.send_header("Connection", "close")
+        self.send_header("X-Accel-Buffering", "no")        # defeat nginx-style response buffering
+        self.end_headers()
+        self.close_connection = TRUE
+
+        write_chunk(self._serializer.preamble())           # "retry: 1000\n\n" + hello comment
+        last_beat = time.monotonic()
+
+        WHILE (self.shutdown_flag IS NONE OR NOT self.shutdown_flag.is_set()) AND NOT channel.is_closed():
+            frame = channel.next_frame(TelemetryStreamConstants.WRITER_POLL_TIMEOUT_S)
+            IF frame IS NONE:
+                IF time.monotonic() - last_beat &gt;= TelemetryStreamConstants.HEARTBEAT_INTERVAL_S:
+                    write_chunk(self._serializer.heartbeat_frame())    # ": keep-alive\n\n"
+                    last_beat = time.monotonic()
+                CONTINUE
+            write_chunk(frame)
+            last_beat = time.monotonic()
+
+        write_chunk(TelemetryStreamConstants.CHUNK_TERMINATOR)         # b"0\r\n\r\n"
+    CATCH (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+        RETURN TRUE                                         # client vanished mid-write: normal for SSE
+    FINALLY:
+        channel.close()                                     # wakes the writer, marks slot dead
+        svc.release_client(channel.get_channel_id())        # frees the registry slot + deque
+    RETURN TRUE
+
+# Chunked framing helper (mirrors the literal style already used by _stream_browser_monitor_pcm)
+FUNCTION write_chunk(text: str) -&gt; bool:
+    raw = text.encode("utf-8")
+    self.wfile.write(f"{len(raw):X}\r\n".encode("ascii") + raw + b"\r\n")
+    self.wfile.flush()
+    RETURN TRUE</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">4 · SsePacketSerializer — version stamp, flat projections, SSE framing</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD build_packet(src: PipelineTelemetryPacket) -&gt; dict:
+    payload = dict(src.to_dict())                          # EXISTING keys verbatim: input_peak_dbfs,
+                                                           # output_rms_dbfs, node_metrics, total_dsp_us, ...
+    payload[TelemetryStreamPacketKeys.VERSION] = TelemetryStreamConstants.PROTOCOL_VERSION
+    payload[TelemetryStreamPacketKeys.TIMESTAMP_MS] = src.get_timestamp_ns() // NS_PER_MS
+    metrics = payload[PipelineTelemetryKeys.NODE_METRICS]
+    payload[TelemetryStreamPacketKeys.GATE_STATE] = project_gate_state(metrics)
+    payload[TelemetryStreamPacketKeys.COMP_GAIN_REDUCTION_DB] = project_comp_gain_reduction_db(metrics)
+    payload[TelemetryStreamPacketKeys.LIMITER] = project_limiter(metrics)
+    payload[TelemetryStreamPacketKeys.DSP_HEALTH] = project_dsp_health(src)
+    payload[TelemetryStreamPacketKeys.RTA] = NONE          # RESERVED: populated by Milestone 15 rta.py
+    RETURN payload
+
+METHOD project_gate_state(metrics: dict) -&gt; str:
+    gate = metrics.get(NodeIds.GATE) or EMPTY_DICT          # NodeIds.GATE == "gate" (EXISTING)
+    custom = gate.get(TelemetryKeys.CUSTOM_METRICS) or EMPTY_DICT
+    state = custom.get(GateTelemetryKeys.GATE_STATE)        # "gate_state" (EXISTING)
+    RETURN str(state).upper() IF isinstance(state, str) ELSE GateStateFallback.CLOSED
+
+METHOD project_limiter(metrics: dict) -&gt; dict:
+    lim = (metrics.get(NodeIds.LIMITER) or EMPTY_DICT).get(TelemetryKeys.CUSTOM_METRICS) or EMPTY_DICT
+    RETURN {
+        LimiterTelemetryKeys.GAIN_REDUCTION_DB: float(lim.get(GAIN_REDUCTION_DB, 0.0)),
+        LimiterTelemetryKeys.IS_LIMITING: bool(lim.get(IS_LIMITING, FALSE)),
+        LimiterTelemetryKeys.OUTPUT_TRUE_PEAK_DBTP: float(lim.get(OUTPUT_TRUE_PEAK_DBTP, SILENCE_DBFS))
+    }
+
+METHOD project_dsp_health(src: PipelineTelemetryPacket) -&gt; dict:
+    d = src.to_dict()
+    RETURN {
+        TOTAL_DSP_US: d[PipelineTelemetryKeys.TOTAL_DSP_US],
+        DEADLINE_US: d[PipelineTelemetryKeys.DEADLINE_US],
+        HEADROOM_PCT: d[PipelineTelemetryKeys.HEADROOM_PCT],
+        OVERRUN_COUNT: d[PipelineTelemetryKeys.OVERRUN_COUNT],
+        UNDERRUN_COUNT: d[PipelineTelemetryKeys.UNDERRUN_COUNT],
+        DROPPED_PACKETS: d[PipelineTelemetryKeys.DROPPED_PACKETS],
+        TelemetryStreamPacketKeys.DEGRADED: d[HEADROOM_PCT] &lt; DSP_DEGRADED_HEADROOM_PCT
+    }
+
+METHOD to_sse_frame(payload: dict) -&gt; str:
+    body = json.dumps(payload, separators=(",", ":"), allow_nan=FALSE)
+    RETURN f"event: {SSE_EVENT_NAME}\ndata: {body}\n\n"
+
+METHOD heartbeat_frame() -&gt; str:
+    RETURN ": keep-alive\n\n"                               # SSE comment: ignored by EventSource
+
+METHOD preamble() -&gt; str:
+    RETURN f"retry: {SSE_RETRY_HINT_MS}\n\n: resonant-telemetry-v{PROTOCOL_VERSION}\n\n"</pre>
+          </div>
+
+          <div class="callout info">
+            <strong>Why the publisher drains instead of <code>collect_cycle()</code> pushing:</strong>
+            <code>AudioEngineService._process_one_block()</code> already calls <code>collect_cycle()</code> on the DSP worker
+            thread. Hooking fan-out into that call would put socket-adjacent work (registry iteration, frame strings, JSON)
+            inside the audio block budget. Draining the existing <code>TelemetrySpscQueue</code> from our own thread keeps
+            <code>src/audio/engine.py</code> byte-identical and moves 100 % of the new work off the audio path.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M04-SSE-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Data, Enums &amp; Constants</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Every New Constant With Value, Unit &amp; Rationale — Plus the Packet v1 JSON Schema</h1>
+          <p class="view-lead">Nothing below is invented: each value is derived from an existing constant in
+          <code>src/visualizer/telemetry.py</code>, <code>src/api/audio_stream.py</code> or <code>src/api/server.py</code>,
+          or from the SSE / EventSource wire contract.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Constant (<code>TelemetryStreamConstants</code> — NEW)</th><th>Value</th><th>Unit</th><th>Rationale / Derivation</th></tr></thead>
+              <tbody>
+                <tr><td><code>PROTOCOL_VERSION</code></td><td><code>1</code></td><td>—</td><td>Monotonic schema stamp so <code>mockup.js</code> can reject packets from a mismatched server instead of rendering <code>undefined</code> meters.</td></tr>
+                <tr><td><code>CLIENT_QUEUE_MAX_PACKETS</code></td><td><code>30</code></td><td>packets</td><td><code>30 × TelemetryConstants.EMIT_INTERVAL_MS (16.6 ms) = 498 ms</code> ≈ 0.5 s of catch-up. Kept <code>≤ TelemetryConstants.QUEUE_MAX_PACKETS = 32</code> so a client can never retain more history than the source ring holds.</td></tr>
+                <tr><td><code>MAX_CLIENTS</code></td><td><code>8</code></td><td>clients</td><td>Localhost single-operator POC: <code>index.html</code> + <code>review.html</code> + <code>curl -N</code> black-box + 2 integration sockets = 5 realistic peak; 8 caps thread &amp; socket growth with headroom. <code>ThreadingHTTPServer</code> spawns one thread per connection.</td></tr>
+                <tr><td><code>HEARTBEAT_INTERVAL_S</code></td><td><code>5.0</code></td><td>s</td><td>SSE comment <code>: keep-alive</code>. Below the 10–15 s idle timeout of common HTTP proxies and below Chromium's EventSource stall detection, at a cost of one 12-byte write per client per 5 s.</td></tr>
+                <tr><td><code>WRITER_POLL_TIMEOUT_S</code></td><td><code>0.02</code></td><td>s</td><td><code>Condition.wait()</code> granularity ≈ one emit interval (<code>16.6 ms</code>) rounded up, so the writer wakes at least once per packet and notices <code>close()</code> / shutdown / heartbeat deadline within roughly one frame.</td></tr>
+                <tr><td><code>PUBLISHER_IDLE_SLEEP_S</code></td><td><code>0.002</code></td><td>s</td><td>Identical to the existing <code>AudioStreamConstants.IDLE_POLL_SECONDS = 0.002</code>: a 500 Hz poll ceiling that keeps idle CPU negligible while adding ≤ 2 ms to first-byte latency.</td></tr>
+                <tr><td><code>SSE_RETRY_HINT_MS</code></td><td><code>1000</code></td><td>ms</td><td>Sent as the SSE <code>retry:</code> field. Below the ~3 s <code>EventSource</code> default (snappy recovery after a <code>main.py</code> restart) yet well above the legacy <code>TELEMETRY_POLL_MS = 160</code> so a dead server cannot cause a reconnect storm.</td></tr>
+                <tr><td><code>TARGET_FPS</code></td><td><code>60</code></td><td>Hz</td><td>Matches the collector emit rate (<code>1000 / 16.6 ≈ 60.2</code>) and the Task 4-002 manual acceptance target of 30–60 FPS in the browser.</td></tr>
+                <tr><td><code>DSP_DEGRADED_HEADROOM_PCT</code></td><td><code>10.0</code></td><td>%</td><td><code>dsp_health.degraded</code> flag threshold: <code>headroom_pct</code> is already clamped to <code>[0, 100]</code> by <code>collect_cycle()</code>; below 10 % the block is within 10 % of its real-time deadline and must be surfaced to the UI.</td></tr>
+                <tr><td><code>CONTENT_TYPE_SSE</code></td><td><code>"text/event-stream; charset=utf-8"</code></td><td>—</td><td>MIME type required by the SSE specification for <code>EventSource</code> to accept the response; charset stated explicitly like every entry in the existing <code>MimeTypeCatalog</code>.</td></tr>
+                <tr><td><code>HEADER_CACHE_CONTROL</code></td><td><code>"no-cache, no-store, must-revalidate"</code></td><td>—</td><td>Exact literal already emitted by <code>_stream_browser_monitor_pcm()</code> and <code>send_bytes_response()</code> in <code>src/api/server.py</code> — reused, not re-invented.</td></tr>
+                <tr><td><code>HEADER_CORS</code></td><td><code>"*"</code></td><td>—</td><td>Same <code>Access-Control-Allow-Origin</code> value every other route and stream in <code>src/api/server.py</code> sends, so the mockup works from <code>file://</code> and from a custom <code>--http-host</code>.</td></tr>
+                <tr><td><code>SSE_EVENT_NAME</code></td><td><code>"telemetry"</code></td><td>—</td><td>Named event lets the client bind <code>addEventListener('telemetry', …)</code> and silently ignore future event kinds (e.g. M15 <code>rta</code>) without a version bump.</td></tr>
+                <tr><td><code>SSE_DATA_PREFIX</code> / <code>SSE_LINE_END</code> / <code>SSE_EVENT_TERMINATOR</code></td><td><code>"data: "</code> / <code>"\n"</code> / <code>"\n\n"</code></td><td>—</td><td>SSE wire framing: a blank line dispatches the event. Constants rather than inline literals per the zero-magic-string rule.</td></tr>
+                <tr><td><code>CHUNK_TERMINATOR</code></td><td><code>b"0\r\n\r\n"</code></td><td>—</td><td>Byte-identical to <code>AudioStreamConstants.CHUNK_TERMINATOR</code>; the zero-length chunk that correctly ends an HTTP/1.1 <code>Transfer-Encoding: chunked</code> response.</td></tr>
+                <tr><td><code>PUBLISHER_THREAD_NAME</code></td><td><code>"ResonantTelemetryStreamThread"</code></td><td>—</td><td>Named daemon thread, matching the existing <code>HttpServerConstants.SERVER_THREAD_NAME</code> convention so thread dumps are self-describing.</td></tr>
+                <tr><td><code>MSG_STREAM_UNAVAILABLE</code> / <code>MSG_TOO_MANY_CLIENTS</code> / <code>MSG_STREAM_STOPPED</code></td><td>string catalog</td><td>—</td><td>All user-visible strings declared in the constants class; never inlined in a handler body.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Route / Enum</th><th>Value</th><th>Status</th><th>Where It Lives</th></tr></thead>
+              <tbody>
+                <tr><td><code>ROUTE_TELEMETRY_STREAM</code></td><td><code>"/api/telemetry/stream"</code></td><td><span class="status-pill review">NEW · 1 line</span></td><td>Added to the <strong>existing</strong> <code>ApiRouteConstants</code> in <code>src/api/routes.py</code>, directly under the existing <code>ROUTE_TELEMETRY_SNAPSHOT</code>.</td></tr>
+                <tr><td><code>ROUTE_TELEMETRY_SNAPSHOT</code></td><td><code>"/api/telemetry/snapshot"</code></td><td><span class="status-pill done">EXISTING · unchanged</span></td><td><code>ApiRouteConstants</code> → <code>TelemetryController.get_snapshot()</code> via <code>ApiRouter</code>.</td></tr>
+                <tr><td><code>ROUTE_MONITOR_STREAM</code></td><td><code>"/api/audio/monitor/stream"</code></td><td><span class="status-pill done">EXISTING · precedent</span></td><td><code>AudioStreamConstants</code>; intercepted in <code>do_GET</code> before the <code>/api/</code> router dispatch — the pattern M04 copies.</td></tr>
+                <tr><td><code>TelemetryStreamStatus</code> (NEW <code>Enum</code>)</td><td><code>STOPPED · STARTING · RUNNING · ERROR</code></td><td><span class="status-pill review">NEW</span></td><td><code>src/api/telemetry_stream.py</code>. Member names deliberately mirror the existing <code>HttpServerStatus</code> enum in <code>src/api/server.py</code>.</td></tr>
+                <tr><td><code>GateStateFallback</code> (NEW constant holder)</td><td><code>CLOSED = "CLOSED"</code></td><td><span class="status-pill review">NEW</span></td><td>Value returned by <code>project_gate_state()</code> when the gate node is absent from <code>node_metrics</code> (e.g. <code>--test-env</code> before the gate is added). Matches <code>GateState.CLOSED</code> in <code>src/dsp_nodes/gate/modes.py</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Packet v1 — one SSE event payload (JSON schema, field order as emitted)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">event: telemetry
+data: {
+  "v": 1,
+  "ts_ms": 1764835200123,
+  "timestamp_ns": 1764835200123456789,
+  "input_peak_dbfs": -18.42,
+  "input_rms_dbfs": -26.10,
+  "output_peak_dbfs": -6.03,
+  "output_rms_dbfs": -14.77,
+  "total_dsp_us": 412.86,
+  "deadline_us": 2666.67,
+  "headroom_pct": 84.52,
+  "overrun_count": 0,
+  "underrun_count": 0,
+  "audition_label": "Master Output",
+  "dropped_packets": 0,
+  "node_metrics": {
+    "input":   { "node_id": "input",   "execution_time_ns": 4210,  "peak_dbfs": -18.42, "rms_dbfs": -26.10, "is_bypassed": false, "custom_metrics": { "dc_offset_est": 0.000012, "headroom_db": 18.4 } },
+    "gate":    { "node_id": "gate",    "execution_time_ns": 61300, "peak_dbfs": -20.11, "rms_dbfs": -27.90, "is_bypassed": false, "custom_metrics": { "gate_state": "OPEN", "input_env_dbfs": -27.9, "gain_reduction_db": 0.0 } },
+    "comp":    { "node_id": "comp",    "execution_time_ns": 88450, "peak_dbfs": -12.30, "rms_dbfs": -19.05, "is_bypassed": false, "custom_metrics": { "gain_reduction_db": -3.4, "whisper_boost_db": 6.0, "output_dbfs": -19.05 } },
+    "limiter": { "node_id": "limiter", "execution_time_ns": 51220, "peak_dbfs": -6.03,  "rms_dbfs": -14.77, "is_bypassed": false, "custom_metrics": { "gain_reduction_db": -0.9, "is_limiting": true, "input_true_peak_dbtp": -5.1, "output_true_peak_dbtp": -6.0 } }
+  },
+  "gate_state": "OPEN",
+  "comp_gain_reduction_db": -3.4,
+  "limiter": { "gain_reduction_db": -0.9, "is_limiting": true, "output_true_peak_dbtp": -6.0 },
+  "dsp_health": { "total_dsp_us": 412.86, "deadline_us": 2666.67, "headroom_pct": 84.52, "overrun_count": 0, "underrun_count": 0, "dropped_packets": 0, "degraded": false },
+  "rta": null
+}</pre>
+          </div>
+
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Packet Field</th><th>Type / Range</th><th>Key Source</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td><code>v</code></td><td><code>int</code>, <code>= 1</code></td><td><code>TelemetryStreamPacketKeys.VERSION</code> (NEW)</td><td><span class="status-pill review">NEW</span></td></tr>
+                <tr><td><code>ts_ms</code></td><td><code>int</code>, epoch/monotonic ms</td><td><code>TelemetryStreamPacketKeys.TIMESTAMP_MS</code> (NEW), derived from <code>get_timestamp_ns()</code></td><td><span class="status-pill review">NEW</span></td></tr>
+                <tr><td><code>input_peak_dbfs</code> / <code>input_rms_dbfs</code></td><td><code>float</code>, <code>[-120.0, 0.0]</code> dBFS</td><td><code>PipelineTelemetryKeys.INPUT_PEAK_DBFS</code> / <code>INPUT_RMS_DBFS</code></td><td><span class="status-pill done">EXISTING</span></td></tr>
+                <tr><td><code>output_peak_dbfs</code> / <code>output_rms_dbfs</code></td><td><code>float</code>, <code>[-120.0, 0.0]</code> dBFS</td><td><code>PipelineTelemetryKeys.OUTPUT_PEAK_DBFS</code> / <code>OUTPUT_RMS_DBFS</code></td><td><span class="status-pill done">EXISTING</span></td></tr>
+                <tr><td><code>node_metrics</code></td><td><code>dict[str, dict]</code> keyed by <code>NodeIds</code></td><td><code>PipelineTelemetryKeys.NODE_METRICS</code>; inner keys from <code>TelemetryKeys</code></td><td><span class="status-pill done">EXISTING</span></td></tr>
+                <tr><td><code>node_metrics[id].execution_time_ns</code></td><td><code>int</code>, ns</td><td><code>TelemetryKeys.EXECUTION_TIME_NS</code></td><td><span class="status-pill done">EXISTING</span></td></tr>
+                <tr><td><code>node_metrics[id].peak_dbfs</code> / <code>rms_dbfs</code> / <code>is_bypassed</code> / <code>custom_metrics</code></td><td><code>float</code> / <code>bool</code> / <code>dict</code></td><td><code>TelemetryKeys.PEAK_DBFS</code>, <code>RMS_DBFS</code>, <code>IS_BYPASSED</code>, <code>CUSTOM_METRICS</code></td><td><span class="status-pill done">EXISTING</span></td></tr>
+                <tr><td><code>gate_state</code></td><td><code>str</code>: <code>CLOSED · ATTACK · OPEN · HOLD · RELEASE</code></td><td>Projection of <code>GateTelemetryKeys.GATE_STATE</code> under <code>NodeIds.GATE</code></td><td><span class="status-pill review">NEW projection</span></td></tr>
+                <tr><td><code>comp_gain_reduction_db</code></td><td><code>float</code>, <code>(-∞, 0.0]</code> dB</td><td>Projection of <code>CompressorTelemetryKeys.GAIN_REDUCTION_DB</code> under <code>NodeIds.COMP</code></td><td><span class="status-pill review">NEW projection</span></td></tr>
+                <tr><td><code>limiter</code></td><td><code>dict</code>: <code>gain_reduction_db</code> <code>float</code>, <code>is_limiting</code> <code>bool</code>, <code>output_true_peak_dbtp</code> <code>float</code> dBTP</td><td><code>LimiterTelemetryKeys.GAIN_REDUCTION_DB</code> / <code>IS_LIMITING</code> / <code>OUTPUT_TRUE_PEAK_DBTP</code></td><td><span class="status-pill review">NEW projection</span></td></tr>
+                <tr><td><code>dsp_health</code></td><td><code>dict</code>: timing µs, headroom %, over/underruns, dropped, <code>degraded</code> <code>bool</code></td><td><code>PipelineTelemetryKeys.TOTAL_DSP_US</code> / <code>DEADLINE_US</code> / <code>HEADROOM_PCT</code> / <code>OVERRUN_COUNT</code> / <code>UNDERRUN_COUNT</code> / <code>DROPPED_PACKETS</code></td><td><span class="status-pill review">NEW projection</span></td></tr>
+                <tr><td><code>rta</code></td><td><code>null</code> in M04 · <code>dict</code> of log-frequency bins in M15</td><td><code>TelemetryStreamPacketKeys.RTA</code> (NEW, reserved)</td><td><span class="status-pill planned">RESERVED · M15</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout review">
+            <strong>Plan-review decision · key-name reconciliation.</strong> The approved brief names the level fields
+            <code>in_peak_dbfs</code> / <code>out_peak_dbfs</code> and the per-node map <code>nodes{id:{latency_ns,…}}</code>.
+            The tree already defines <code>PipelineTelemetryKeys.INPUT_PEAK_DBFS = "input_peak_dbfs"</code>,
+            <code>OUTPUT_PEAK_DBFS = "output_peak_dbfs"</code>, <code>NODE_METRICS = "node_metrics"</code> and
+            <code>TelemetryKeys.EXECUTION_TIME_NS = "execution_time_ns"</code> — and <code>mockup.js</code> already reads those
+            exact strings in <code>_pollTelemetry()</code>, <code>_updatePopupNodeTelemetry()</code>, <code>startCompAnimation()</code>
+            and <code>startLimiterAnimation()</code>. This plan therefore keeps the existing names verbatim (one schema, no
+            duplicated string catalog, zero render-code churn) and adds only the genuinely new fields. Flag
+            <span class="mono-badge">M04-SSE-DATA</span> if you would rather have the short aliases emitted <em>in addition</em>.
+          </div>
+
+          <div class="callout review">
+            <strong>Plan-review decision · <code>dsp_health</code> naming.</strong> <code>ApiResponseKeys.DSP_HEALTH = "dsp_health"</code>
+            already exists and <code>AudioEngineService.get_dsp_health()</code> returns node-fault data
+            (<code>degraded</code>, <code>consecutive_errors</code>, <code>bypassed_nodes</code>, <code>failing_nodes</code>,
+            <code>faulted_nodes</code>) on <code>GET /api/state</code>. To avoid a second meaning for one key and to keep
+            <code>TelemetryStreamService</code> free of any engine dependency, the 60 Hz <code>dsp_health</code> object here carries
+            only <em>block-timing</em> health derived from the packet itself. Node-fault health stays on <code>/api/state</code>.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M04-SSE-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Decisions &amp; Technologies</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">SSE vs WebSocket vs Fast-Poll, Drop-Oldest vs Block, and the Threading / DIP Boundary</h1>
+        </header>
+
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Option</th><th>New Dependencies</th><th>Direction</th><th>Reconnect</th><th>Server Cost</th><th>Verdict</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><strong>Server-Sent Events</strong></td>
+                  <td>None — <code>http.server</code> + <code>globalThis.EventSource</code></td>
+                  <td>Unidirectional (server → browser) — exactly the telemetry shape</td>
+                  <td>Built into <code>EventSource</code>, honours our <code>retry:</code> hint</td>
+                  <td>1 thread per client on the already-used <code>ThreadingHTTPServer</code>; identical to the live PCM monitor stream</td>
+                  <td><span class="status-pill done">CHOSEN</span></td>
+                </tr>
+                <tr>
+                  <td>WebSocket</td>
+                  <td>Requires <code>websockets</code> / <code>aiohttp</code>, or a hand-rolled RFC 6455 framer + SHA-1 handshake on <code>BaseHTTPRequestHandler</code></td>
+                  <td>Bidirectional — we never send telemetry upstream (control already uses REST)</td>
+                  <td>Must be implemented manually</td>
+                  <td>Second server or async event loop alongside the existing sync one</td>
+                  <td><span class="status-pill review">REJECTED</span></td>
+                </tr>
+                <tr>
+                  <td>Faster poll (<code>TELEMETRY_POLL_MS</code> 160 → 16 ms)</td>
+                  <td>None</td>
+                  <td>Request/response</td>
+                  <td>Implicit</td>
+                  <td>60 full HTTP request parses + <code>json.dumps(indent=2)</code> per second per tab; head-of-line blocking against the single <code>ApiRouter</code> path</td>
+                  <td><span class="status-pill review">REJECTED</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Why SSE Wins Here</h3>
+              <p style="margin:0;">Telemetry is strictly push-only, so bidirectionality buys nothing while costing a new dependency and a second
+              concurrency model. <code>EventSource</code> gives automatic reconnect and <code>Last-Event-ID</code> for free, the transport is
+              plain HTTP/1.1 chunked encoding — which <code>_stream_browser_monitor_pcm()</code> already proves works through this exact
+              server — and the browser API is a single <code>addEventListener('telemetry', …)</code>. Zero new entries in
+              <code>requirements.txt</code>, zero new CI surface, and a 1:1 Rust mapping to an <code>axum::response::Sse</code> handler.</p>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Drop-Oldest, Not Block, Not Drop-Newest</h3>
+              <p style="margin:0;"><strong>Block</strong> would let one backgrounded tab (whose socket the OS stops draining) stall the publisher
+              and therefore every other client — and a blocking queue reachable from the audio path is a hard project-rule violation.
+              <strong>Drop-newest</strong> freezes the meters on the last good value, so a briefly stalled client would see a stale then
+              jumping meter. <strong>Drop-oldest</strong> keeps the newest 498 ms and always renders the freshest level, which is what a
+              meter needs; it is also the policy the existing <code>TelemetrySpscQueue.push_drop_oldest()</code> already implements, so both
+              hops of the pipeline behave identically and <code>dropped_packets</code> stays meaningful end to end.</p>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Why <code>/api/telemetry/snapshot</code> Stays</h3>
+              <p style="margin:0;">Three concrete reasons. (1) <strong>Fallback:</strong> Task 4-002 degrades to the existing
+              <code>_pollTelemetry()</code> path after 3 failed connects, so the poll endpoint is the safety net, not dead code.
+              (2) <strong>Tests:</strong> a single request/response is deterministic; the existing <code>tests/test_api/</code> suites and
+              <code>tests/test_visualizer/test_telemetry.py</code> keep working untouched. (3) <strong>Non-browser consumers:</strong>
+              <code>curl</code>, scripts and the future MCP server want one JSON document, not an event stream. It is served by the
+              unchanged <code>TelemetryController</code> and shares the same <code>PipelineTelemetryPacket</code>, so the two endpoints can
+              never disagree about the payload.</p>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Threading &amp; DIP Boundary (the load-bearing decision)</h3>
+              <p style="margin:0;"><code>TelemetryStreamService</code> depends on <code>ITelemetryPacketSource</code>, a
+              <code>typing.Protocol</code> declaring only <code>get_queue()</code> and <code>get_snapshot_dict()</code>. The existing
+              <code>TelemetryCollectorService</code> satisfies it structurally, so <strong>no audio, engine, pipeline or node import is
+              added to <code>src/api/</code></strong> and <code>src/audio/engine.py</code> is not touched. The fan-out runs on its own
+              daemon thread; each socket write runs on the <code>ThreadingHTTPServer</code> thread that already owns that connection.
+              Locks are held only around a <code>deque.append</code> / <code>popleft</code> and a registry snapshot copy — never around
+              I/O, never reachable from the audio callback.</p>
+            </div>
+            <div class="airy-card accent-crimson">
+              <h3>Forced Deviation · The SSE Route Cannot Go Through <code>ApiRouter</code></h3>
+              <p style="margin:0;"><code>ApiRouter.dispatch()</code> is typed <code>-&gt; tuple[int, dict[str, object]]</code> and
+              <code>ResonantHttpRequestHandler.send_json_response()</code> writes a complete body with a
+              <code>Content-Length</code> header. A streaming response cannot be expressed through that contract, and rewriting the
+              router would violate OCP for every other endpoint. The plan therefore follows the precedent the codebase already set for
+              <code>AudioStreamConstants.ROUTE_MONITOR_STREAM</code>: the path constant lives in <code>ApiRouteConstants</code>, but
+              <code>do_GET</code> intercepts it <em>before</em> the <code>API_PREFIX</code> dispatch and hands the socket to
+              <code>_stream_telemetry_sse()</code>. The service reaches the handler through a new bound <code>ClassVar</code> created in
+              <code>HttpControlServerService._create_bound_handler_class()</code>, exactly like <code>browser_audio_stream</code>.</p>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Composition-Root Wiring (<code>main.py</code>) &amp; Rust Parity</h3>
+              <p style="margin:0;"><code>ApplicationLauncher.__init__</code> constructs
+              <code>TelemetryStreamService(source=self._telemetry)</code> next to the existing
+              <code>TelemetryCollectorService()</code> / <code>BrowserAudioStreamService()</code>; <code>start()</code> passes it to
+              <code>HttpControlServerService(..., telemetry_stream=…)</code> and <code>stop()</code> calls
+              <code>telemetry_stream.stop()</code> before <code>http_server.stop()</code> so no writer thread outlives the socket.
+              Rust mapping: <code>TelemetryStreamService</code> → a <code>tokio::sync::broadcast</code> channel with
+              <code>Lagged</code> handled as drop-oldest, <code>SseClientChannel</code> → a bounded
+              <code>tokio::sync::mpsc</code>, <code>SsePacketSerializer</code> → <code>serde::Serialize</code> +
+              <code>axum::response::Sse</code>, <code>ITelemetryPacketSource</code> → a trait object.</p>
+            </div>
+          </div>
+
+          <div class="callout info">
+            <strong>No DSP research dossier is required for this milestone.</strong> The <code>docs/dsp_research/</code> gate applies to
+            filters, conditioning stages, analyzers and audio algorithms. M04 adds transport, serialization and threading only — it
+            computes no filter and no spectrum. The one analyzer-shaped field, <code>rta</code>, is emitted as <code>null</code> and is
+            owned by <strong>Milestone 15 · Task 15-001 (<code>src/visualizer/rta.py</code>)</strong>, which must land its own
+            source-cited dossier (2048-point Hann window, <code>rfft</code>, log-frequency bin mapping, <code>60 dB/s</code> decay)
+            before its plan can pass review.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M04-SSE-QA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">tests/test_api/test_telemetry_stream.py (NEW) + test_telemetry_stream_integration.py (NEW)</span>
+            <span class="status-pill review">Planned Unit · Integration · Smoke · Black Box · Manual</span>
+          </div>
+          <h1 class="view-title">Task 4-001 Verification Matrix</h1>
+          <p class="view-lead">Counts below are targets, not results: this deck is at <code>Plan review</code> and no test has been
+          written or run yet.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Unit — <code>tests/test_api/test_telemetry_stream.py</code> (planned, ~14 tests)</h3>
+              <ul class="airy-list">
+                <li><strong>Drop-oldest under flood:</strong> offer <code>CLIENT_QUEUE_MAX_PACKETS + 25</code> frames to one channel without draining; assert <code>get_queue_depth() == 30</code>, <code>get_dropped_count() == 25</code>, and that the retained frames are the <em>newest</em> 30 in order.</li>
+                <li><strong>Slow client never blocks the producer:</strong> <code>broadcast_frame()</code> with one full channel and one drained channel returns in bounded time and both stay registered; the drained channel receives every frame.</li>
+                <li><strong>Serialization shape &amp; version:</strong> <code>build_packet()</code> on a synthetic <code>PipelineTelemetryPacket</code> yields <code>v == 1</code>, an <code>int ts_ms</code>, all existing <code>PipelineTelemetryKeys</code> present and unmodified, <code>rta is None</code>, and a <code>limiter</code> dict with exactly the three documented keys.</li>
+                <li><strong>Projections:</strong> <code>gate_state</code> upper-cases <code>GateTelemetryKeys.GATE_STATE</code>, falls back to <code>"CLOSED"</code> when the gate node is absent; <code>comp_gain_reduction_db</code> reads <code>NodeIds.COMP</code>; <code>dsp_health.degraded</code> flips at <code>headroom_pct &lt; 10.0</code>.</li>
+                <li><strong>JSON safety:</strong> <code>to_json()</code> uses <code>allow_nan=False</code> and raises on <code>NaN</code>/<code>Inf</code>; a packet containing <code>-120.0</code> floor values serializes cleanly.</li>
+                <li><strong>SSE framing:</strong> <code>to_sse_frame()</code> produces exactly <code>event: telemetry\ndata: {…}\n\n</code>; <code>heartbeat_frame()</code> is <code>": keep-alive\n\n"</code>; <code>preamble()</code> carries <code>retry: 1000</code>.</li>
+                <li><strong>Heartbeat:</strong> a channel with no packets emits a heartbeat frame once <code>HEARTBEAT_INTERVAL_S</code> elapses (injected clock), and does not emit before.</li>
+                <li><strong>Disconnect cleanup:</strong> <code>close()</code> then <code>release_client(id)</code> drops <code>get_active_client_count()</code> by one, frees the deque, makes further <code>offer()</code> return <code>False</code>, and unblocks a waiting <code>next_frame()</code>.</li>
+                <li><strong>Client cap:</strong> the <code>MAX_CLIENTS + 1</code>-th <code>open_client_stream()</code> returns <code>None</code> and increments <code>get_rejected_count()</code>.</li>
+                <li><strong>Lifecycle &amp; return types:</strong> <code>start()</code> twice is idempotent; <code>stop()</code> joins the publisher thread within its timeout; every public method returns a non-<code>None</code> typed value.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Integration — <code>tests/test_api/test_telemetry_stream_integration.py</code> (planned, ~4 tests)</h3>
+              <ul class="airy-list">
+                <li><strong>Live SSE read:</strong> boot <code>HttpControlServerService</code> on an ephemeral port with a real <code>TelemetryCollectorService</code>, open <code>GET /api/telemetry/stream</code> with <code>http.client.HTTPConnection</code>, read raw bytes and assert <code>Content-Type: text/event-stream</code>, <code>Transfer-Encoding: chunked</code>, <code>Cache-Control: no-cache, no-store, must-revalidate</code>, <code>Access-Control-Allow-Origin: *</code>, then at least one decodable <code>event: telemetry</code> frame.</li>
+                <li><strong>Producer isolation:</strong> drive <code>collect_cycle()</code> from a test thread at ~60 Hz while a client is connected and assert the publisher delivers frames without the producer thread ever blocking (wall-clock bound per <code>collect_cycle</code> call).</li>
+                <li><strong>Snapshot parity:</strong> while the stream is live, <code>GET /api/telemetry/snapshot</code> still returns <code>success: true</code> with the same <code>PipelineTelemetryKeys</code> set, proving the drain does not starve the fallback (it falls back to <code>_latest_packet</code>).</li>
+                <li><strong>Two concurrent clients:</strong> both receive the same frame sequence; disconnecting one leaves the other streaming and <code>get_active_client_count()</code> decremented.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Smoke &amp; Regression (planned)</h3>
+              <ul class="airy-list">
+                <li><strong><code>tests/smoke/test_module_smoke.py</code>:</strong> add <code>src.api.telemetry_stream</code> to the import smoke pass so a syntax or circular-import regression fails fast in CI.</li>
+                <li><strong><code>tests/architecture/test_dependencies.py</code>:</strong> must stay green — <code>src/api/telemetry_stream.py</code> imports only <code>src.api.routes</code>, <code>src.dsp_core</code> (for <code>ServiceResult</code>/<code>StatusCode</code>), <code>src.dsp_nodes.gate|compressor|limiter</code> key catalogs, and stdlib. No <code>src.audio</code>, no <code>src.visualizer</code> concrete import beyond the <code>Protocol</code> typing.</li>
+                <li><strong><code>tests/test_api/test_server.py</code> &amp; <code>test_phase2_api.py</code>:</strong> existing routes and the PCM monitor stream must be bit-identical; unknown <code>/api/…</code> paths still 404 and wrong verbs still 405.</li>
+                <li><strong>SCA gate:</strong> <code>ruff check .</code> and <code>pyrefly check --enabled-ignores pyre</code> at 0 errors / 0 warnings.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Black Box &amp; Manual (planned)</h3>
+              <ul class="airy-list">
+                <li><strong>Black box · <code>curl -N</code>:</strong> <code>curl -N http://127.0.0.1:8765/api/telemetry/stream</code> prints a continuous <code>event: telemetry</code> / <code>data: {…}</code> cadence at ~60 Hz with no buffering, and a <code>: keep-alive</code> comment appears within 5 s when the engine is idle.</li>
+                <li><strong>Black box · Ctrl-C:</strong> killing <code>curl</code> mid-stream leaves the server healthy; <code>GET /api/telemetry/snapshot</code> and <code>GET /api/health</code> still answer, and <code>get_active_client_count()</code> returns to 0.</li>
+                <li><strong>Black box · fallback:</strong> <code>curl /api/telemetry/snapshot</code> output shape is unchanged from the pre-M04 build.</li>
+                <li><strong>Manual · <code>MANUAL_TESTING_PLAN.md</code> Test Case 16 (new):</strong> run <code>python main.py --test-env</code>, open the workstation, confirm the header readout <code>#live-telemetry-text</code> and the gate/compressor/limiter popups move smoothly at 30–60 FPS, confirm <code>#live-backend-dot</code> never flickers offline, then restart <code>main.py</code> and confirm the page recovers without a reload.</li>
+                <li><strong>Manual · resource check:</strong> leave the stream open for 10 minutes with a deliberately throttled client (browser tab backgrounded) and confirm the server process RSS is flat — evidence the drop-oldest bound holds.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="callout success">
+            <strong>Completion gate:</strong> Task 4-001 subtasks in <code>POC_DEVELOPMENT_PLAN.md</code> are checked off only after the
+            tests above pass, this deck's <span class="mono-badge">M04-SSE-QA</span> pill flips from
+            <em>Planned</em> to <em>Passed</em> with the real counts, and <code>overarching_plan.html</code> /
+            <code>index.html</code> are synced per the mandatory post-implementation plan-sync rule.
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 2: 4-002 — BROWSER MOCKUP TELEMETRY CONSUMER               -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m04-mockup-consumer" data-code="04-002" data-label="Mockup SSE Consumer" data-icon="wave" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M04-UI-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 04 · Task 4-002</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title"><code>TelemetryStreamClient</code> — <code>EventSource</code> Consumer With Backoff &amp; Poll Fallback (<code>design/mockup/mockup.js</code>)</h1>
+          <p class="view-lead">
+            One new class wraps <code>EventSource</code>, reconnects with binary exponential backoff, and degrades
+            automatically to the <strong>existing</strong> <code>_pollTelemetry()</code> path after repeated failures. It feeds the
+            <strong>same</strong> render functions the 160 ms poller uses today, so no meter, badge or popup gains a second
+            implementation.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">Transport</div><div class="kpi-val" style="font-size:16px;">EventSource</div><div class="kpi-sub">/api/telemetry/stream · ~60 Hz push</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Legacy Poll</div><div class="kpi-val" style="color:var(--amber);">160 ms</div><div class="kpi-sub">kept as automatic fallback</div></div>
+            <div class="kpi-tile"><div class="kpi-label">New Render Code</div><div class="kpi-val" style="color:var(--emerald);">0 Lines</div><div class="kpi-sub">reuses existing render path</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Existing Consumer Code Reused Verbatim (verified)</h3>
+              <ul class="airy-list">
+                <li><strong><code>Phase2WorkstationBridge.TELEMETRY_POLL_MS = 160</code></strong> — the legacy interval; reused as the fallback period, not duplicated.</li>
+                <li><strong><code>_startTelemetryPolling()</code></strong> — <code>setInterval(() =&gt; this._pollTelemetry(), …)</code>; becomes the fallback starter.</li>
+                <li><strong><code>async _pollTelemetry()</code></strong> — <code>fetch('/api/telemetry/snapshot', { cache: 'no-store' })</code>, sets <code>this.latestTelemetry = d</code>, paints <code>#live-backend-dot</code> + <code>#live-telemetry-text</code>, then calls the two popup renderers.</li>
+                <li><strong><code>_updatePopupGateTelemetry(d)</code></strong> — gate live bar, dB readout, GR, floor / effective-open / effective-close markers, 5-state badge.</li>
+                <li><strong><code>_updatePopupNodeTelemetry(d)</code></strong> — AEC ERLE stat, canvas gate badge, AEC diagnostics, and the <code>input</code>/<code>output</code> popup meters (<code>#io-live-peak</code>, <code>#io-live-rms</code>, <code>#io-live-bar</code>, <code>#io-live-status-led</code>, <code>#io-live-headroom</code>).</li>
+                <li><strong><code>startCompAnimation()</code> / <code>startLimiterAnimation()</code></strong> — <code>requestAnimationFrame</code> loops that already read <code>bridge.latestTelemetry</code> and already contain an offline synthetic demo branch when <code>bridge.online</code> is false.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>New In This Chunk (planned)</h3>
+              <ul class="airy-list">
+                <li><strong><code>class TelemetryStreamClient</code></strong> — owns the <code>EventSource</code>, the backoff state machine, the stall watchdog and the fallback hand-off. All methods return an explicit <code>boolean</code>/<code>number</code>, never <code>undefined</code>, matching the project return-type rule.</li>
+                <li><strong><code>class TelemetryStreamClientConstants</code></strong> — static config class for URL, event name, protocol version, backoff base/multiplier/max, fallback threshold, stall timeout and SSE re-probe interval.</li>
+                <li><strong><code>Phase2WorkstationBridge._applyTelemetryPacket(d)</code></strong> — the render body extracted verbatim out of today's inline <code>_pollTelemetry()</code> block, called by <em>both</em> the poller and the SSE client. This is a pure move, not a rewrite.</li>
+                <li><strong><code>Phase2WorkstationBridge.telemetryStream</code></strong> — the client instance, created where <code>_startTelemetryPolling()</code> is called today (on connect).</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-emerald">
+              <h3>Transport State Machine</h3>
+              <p style="margin:0;"><code>STREAMING</code> → (socket error / 12 s stall) → <code>BACKOFF</code> with
+              <code>d = min(8000, 500 × 2ⁿ)</code> → <code>CONNECTING</code> → success returns to <code>STREAMING</code> and resets
+              <code>n = 0</code>; three consecutive failures move to <code>POLL_FALLBACK</code> (legacy 160 ms
+              <code>setInterval</code>) and a 30 s re-probe timer keeps trying SSE in the background so a restarted server is picked
+              up without a page reload.</p>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>EQ RTA Bars Stay Synthetic Until M15 — Explicit Scope Call</h3>
+              <p style="margin:0;">Task 4-002 as written lists "EQ RTA spectrum bars" among the visualizers to connect. The M04 packet
+              reserves <code>rta: null</code> because the 2048-FFT analyzer is <strong>Milestone 15 · Task 15-001</strong>
+              (<code>src/visualizer/rta.py</code>). <code>startEqRtaAnimation()</code> and its procedural
+              <code>rtaEnergy</code> / <code>rtaPeaks</code> <code>Float32Array(80)</code> driver therefore keep running untouched in
+              M04, and <code>_applyTelemetryPacket()</code> gates on <code>pkt.rta !== null</code> so M15 can switch the bars to real
+              bins by filling that one field — no consumer refactor required later.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M04-UI-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · design/mockup/mockup.js</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Browser Telemetry Consumer &amp; Shared Render Path</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "eventsource",
+                "name": "EventSource [BROWSER API]",
+                "stereotype": "abstract",
+                "module": "globalThis.EventSource (WHATWG HTML)",
+                "srp": "Platform SSE client: parses text/event-stream, dispatches named events, auto-reconnects using the server retry hint. No dependency added.",
+                "rustEquivalent": "n/a (egui would use a tokio-tungstenite/eventsource client)",
+                "x": 20, "y": 20,
+                "attributes": [
+                  "readyState: CONNECTING | OPEN | CLOSED",
+                  "onopen / onerror / onmessage handlers",
+                  "addEventListener(type, handler) - platform API, not project code",
+                  "close() - platform API, not project code"
+                ]
+              },
+              {
+                "id": "ts_client_consts",
+                "name": "TelemetryStreamClientConstants [NEW]",
+                "stereotype": "constants",
+                "module": "design/mockup/mockup.js",
+                "srp": "Static config class holding every new client-side number and string: SSE URL, event name, protocol version, backoff base/multiplier/max, fallback threshold, stall timeout, re-probe interval.",
+                "rustEquivalent": "mod telemetry_client_constants",
+                "x": 20, "y": 300,
+                "attributes": [
+                  "SSE_URL = '/api/telemetry/stream'",
+                  "SNAPSHOT_URL = '/api/telemetry/snapshot'",
+                  "EVENT_NAME = 'telemetry'",
+                  "PROTOCOL_VERSION = 1",
+                  "RECONNECT_BASE_MS = 500",
+                  "BACKOFF_MULTIPLIER = 2",
+                  "RECONNECT_MAX_MS = 8000",
+                  "FALLBACK_AFTER_FAILURES = 3",
+                  "STALL_TIMEOUT_MS = 12000",
+                  "RETRY_PROBE_INTERVAL_MS = 30000"
+                ]
+              },
+              {
+                "id": "ts_client",
+                "name": "TelemetryStreamClient [NEW]",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "Single responsibility: manage one SSE subscription's lifecycle - connect, validate, hand packets to the bridge, back off exponentially, detect stalls, and degrade to legacy polling. Renders nothing itself.",
+                "rustEquivalent": "struct TelemetryStreamClient",
+                "x": 20, "y": 600,
+                "attributes": [
+                  "- _bridge: Phase2WorkstationBridge",
+                  "- _source: EventSource | null",
+                  "- _state: TelemetryTransportState",
+                  "- _failureCount: number = 0",
+                  "- _backoffAttempt: number = 0",
+                  "- _lastEventMs: number = 0",
+                  "- _stallTimerId / _backoffTimerId / _probeTimerId: number | null"
+                ],
+                "methods": [
+                  "+ start() -> boolean",
+                  "+ stop() -> boolean",
+                  "+ get_state() -> TelemetryTransportState",
+                  "+ get_failure_count() -> number",
+                  "+ get_backoff_delay_ms() -> number",
+                  "+ is_streaming() -> boolean",
+                  "- _connect() -> boolean",
+                  "- _on_open() -> boolean",
+                  "- _on_packet(event: MessageEvent) -> boolean",
+                  "- _on_error() -> boolean",
+                  "- _schedule_reconnect() -> number",
+                  "- _start_stall_watchdog() -> boolean",
+                  "- _enter_poll_fallback() -> boolean",
+                  "- _schedule_sse_reprobe() -> boolean"
+                ]
+              },
+              {
+                "id": "transport_state",
+                "name": "TelemetryTransportState [NEW]",
+                "stereotype": "enum",
+                "module": "design/mockup/mockup.js",
+                "srp": "Frozen string enum of the five transport states so no state literal is scattered through the client.",
+                "rustEquivalent": "enum TelemetryTransportState",
+                "x": 380, "y": 600,
+                "attributes": [
+                  "IDLE = 'IDLE'",
+                  "CONNECTING = 'CONNECTING'",
+                  "STREAMING = 'STREAMING'",
+                  "BACKOFF = 'BACKOFF'",
+                  "POLL_FALLBACK = 'POLL_FALLBACK'"
+                ]
+              },
+              {
+                "id": "bridge",
+                "name": "Phase2WorkstationBridge [EXISTING +2 MEMBERS]",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "Existing UI-to-server bridge. M04 adds the telemetryStream member and extracts the packet render body into _applyTelemetryPacket(); TELEMETRY_POLL_MS = 160 and _pollTelemetry() are preserved as the fallback.",
+                "rustEquivalent": "struct WorkstationBridge (egui App state)",
+                "x": 380, "y": 300,
+                "attributes": [
+                  "static TELEMETRY_POLL_MS = 160",
+                  "online: boolean | latestTelemetry: object | null",
+                  "telemetryTimerId: number | null",
+                  "telemetryStream: TelemetryStreamClient | null   [NEW]"
+                ],
+                "methods": [
+                  "+ _startTelemetryPolling() -> boolean",
+                  "+ async _pollTelemetry() -> boolean",
+                  "+ _applyTelemetryPacket(d: object) -> boolean   [NEW · extracted body]",
+                  "+ _stopTelemetryTransport() -> boolean   [NEW]"
+                ]
+              },
+              {
+                "id": "render_path",
+                "name": "Telemetry Render Path [EXISTING · UNCHANGED]",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "The only code that touches the DOM for telemetry. Fed identically by the poller and by SSE, so there is exactly one implementation of every meter, badge and readout.",
+                "rustEquivalent": "fn render_telemetry(egui::Ui, &Packet)",
+                "x": 740, "y": 300,
+                "attributes": [
+                  "header: #live-backend-dot · #live-telemetry-text",
+                  "gate popup: #gate-live-bar · #gate-live-db · #gate-live-gr · #gate-live-state-badge",
+                  "gate markers: #gate-live-floor-marker · #gate-live-eff-open-marker · #gate-live-eff-close-marker",
+                  "io popup: #io-live-peak · #io-live-rms · #io-live-bar · #io-live-status-led · #io-live-headroom",
+                  "canvas badges: #stat-gate-badge · #stat-aec-erle",
+                  "aec popup: #aec-diag-loopback · #aec-diag-delay · #aec-diag-erle · #aec-diag-dtd · #aec-diag-howl"
+                ],
+                "methods": [
+                  "+ _updatePopupGateTelemetry(telemData: object) -> boolean",
+                  "+ _updatePopupNodeTelemetry(telemData: object) -> boolean"
+                ]
+              },
+              {
+                "id": "raf_consumers",
+                "name": "rAF Visualizer Loops [EXISTING · UNCHANGED]",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "startCompAnimation() and startLimiterAnimation() already sample bridge.latestTelemetry once per animation frame and already branch to an offline synthetic demo curve when the bridge is not online. Because SSE only updates latestTelemetry faster, these need no edits.",
+                "rustEquivalent": "egui per-frame draw",
+                "x": 740, "y": 20,
+                "attributes": [
+                  "#norm-live-bar · #telem-whisper-val · #telem-scream-val · #norm-status-pill",
+                  "#scream-live-bar · #scream-blocked-badge"
+                ]
+              },
+              {
+                "id": "rta_synth",
+                "name": "startEqRtaAnimation [EXISTING · STAYS SYNTHETIC]",
+                "stereotype": "service",
+                "module": "design/mockup/mockup.js",
+                "srp": "Procedural 80-bar EQ RTA demo driven by Math.sin cadence plus attack/decay smoothing on rtaEnergy/rtaPeaks Float32Arrays. Keeps running in M04 because pkt.rta is reserved null; switches to real bins in M15.",
+                "rustEquivalent": "fn draw_rta(egui::Plot)",
+                "x": 740, "y": 600,
+                "attributes": [
+                  "RTA_BARS_PER_BAND = 8 · RTA_BAND_COUNT = 10",
+                  "TOTAL_RTA_BARS = 80",
+                  "rtaEnergy / rtaPeaks: Float32Array(80)",
+                  "startEqRtaAnimation() / stopEqRtaAnimation() - EXISTING module-level globals, unchanged by M04"
+                ]
+              },
+              {
+                "id": "m15_rta",
+                "name": "RtaAnalyzerService [PLANNED · MILESTONE 15]",
+                "stereotype": "service",
+                "module": "src/visualizer/rta.py (does not exist yet)",
+                "srp": "Milestone 15 Task 15-001: 2048-sample Hann-windowed rfft computing Pre/Post-EQ vocal spectra in dBFS with 60 dB/s decay ballistics, streamed through TelemetryStreamService. Owns its own docs/dsp_research/ dossier. Shown here only to mark the reserved rta field's producer.",
+                "rustEquivalent": "struct RtaAnalyzer",
+                "x": 1100, "y": 600,
+                "attributes": [
+                  "M15 scope - interface intentionally NOT specified in this deck",
+                  "M04 only reserves the pkt.rta transport field it will fill"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "ts_client", "to": "eventsource", "type": "uses", "label": "new EventSource(SSE_URL)" },
+              { "from": "ts_client", "to": "ts_client_consts", "type": "uses", "label": "backoff + thresholds" },
+              { "from": "ts_client", "to": "transport_state", "type": "uses", "label": "state enum" },
+              { "from": "ts_client", "to": "bridge", "type": "flows", "label": "_applyTelemetryPacket(pkt)" },
+              { "from": "bridge", "to": "ts_client", "type": "composes", "label": "telemetryStream" },
+              { "from": "bridge", "to": "render_path", "type": "uses", "label": "single render path" },
+              { "from": "ts_client", "to": "bridge", "type": "uses", "label": "_startTelemetryPolling() fallback" },
+              { "from": "render_path", "to": "raf_consumers", "type": "flows", "label": "bridge.latestTelemetry" },
+              { "from": "raf_consumers", "to": "rta_synth", "type": "uses", "label": "synthetic while rta === null" },
+              { "from": "m15_rta", "to": "rta_synth", "type": "flows", "label": "M15 fills pkt.rta bins" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M04-UI-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms &amp; Pseudocode</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Connect / Backoff / Stall / Fallback Flows &amp; The Shared Render Hand-Off</h1>
+        </header>
+
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node">IDLE</span><span class="step-arrow">→</span>
+            <span class="step-node accent">CONNECTING</span><span class="step-arrow">→</span>
+            <span class="step-node ok">STREAMING (~60 Hz)</span><span class="step-arrow">→</span>
+            <span class="step-node warn">BACKOFF 500·2ⁿ ≤ 8000 ms</span><span class="step-arrow">→</span>
+            <span class="step-node err">POLL_FALLBACK 160 ms + 30 s re-probe</span>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">1 · TelemetryStreamClient — connect, validate, backoff, stall watchdog</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD start() -&gt; boolean:
+    IF this._state !== IDLE AND this._state !== POLL_FALLBACK:
+        RETURN false
+    this._failureCount = 0
+    this._backoffAttempt = 0
+    RETURN this._connect()
+
+METHOD _connect() -&gt; boolean:
+    this._clearTimers()
+    IF typeof EventSource === 'undefined':          # older/embedded webview: no SSE support
+        RETURN this._enterPollFallback()
+    this._state = CONNECTING
+    this._source = new EventSource(TelemetryStreamClientConstants.SSE_URL)
+    this._source.addEventListener('open', () =&gt; this._on_open())
+    this._source.addEventListener(TelemetryStreamClientConstants.EVENT_NAME, (e) =&gt; this._on_packet(e))
+    this._source.addEventListener('error', () =&gt; this._on_error())
+    this._start_stall_watchdog()
+    RETURN true
+
+METHOD _on_open() -&gt; boolean:
+    this._state = STREAMING
+    this._failureCount = 0
+    this._backoffAttempt = 0
+    this._bridge.online = true
+    this._bridge.stopPollingTimer()                 # poller must NOT race the stream
+    this._bridge.paintTransportBadge(STREAMING)
+    RETURN true
+
+METHOD _on_packet(event: MessageEvent) -&gt; boolean:
+    this._lastEventMs = Date.now()
+    LET pkt = null
+    TRY:
+        pkt = JSON.parse(event.data)
+    CATCH (err):
+        RETURN false                                # malformed frame: drop it, keep the socket
+    IF pkt IS null OR pkt.v !== TelemetryStreamClientConstants.PROTOCOL_VERSION:
+        RETURN false                                # version mismatch: ignore, do not render
+    IF this._bridge.online === false:
+        this._bridge.online = true
+    RETURN this._bridge._applyTelemetryPacket(pkt)   # SAME path the poller uses
+
+METHOD _on_error() -&gt; boolean:
+    this._failureCount += 1
+    IF this._failureCount &gt;= TelemetryStreamClientConstants.FALLBACK_AFTER_FAILURES:
+        RETURN this._enter_poll_fallback()
+    RETURN this._schedule_reconnect() &gt; 0
+
+METHOD _schedule_reconnect() -&gt; number:
+    this._close_source()
+    this._state = BACKOFF
+    delay = this.get_backoff_delay_ms()
+    this._backoffAttempt += 1
+    this._backoffTimerId = setTimeout(() =&gt; this._connect(), delay)
+    RETURN delay
+
+METHOD get_backoff_delay_ms() -&gt; number:
+    C = TelemetryStreamClientConstants
+    RETURN Math.min(C.RECONNECT_MAX_MS, C.RECONNECT_BASE_MS * Math.pow(C.BACKOFF_MULTIPLIER, this._backoffAttempt))
+
+METHOD _start_stall_watchdog() -&gt; boolean:
+    this._stallTimerId = setInterval(() =&gt; {
+        IF this._state !== STREAMING:
+            RETURN
+        IF Date.now() - this._lastEventMs &gt; TelemetryStreamClientConstants.STALL_TIMEOUT_MS:
+            this._on_error()                        # half-open socket: server heartbeat never arrived
+    }, TelemetryStreamClientConstants.STALL_TIMEOUT_MS / 2)
+    RETURN true
+
+METHOD _enter_poll_fallback() -&gt; boolean:
+    this._close_source()
+    this._state = POLL_FALLBACK
+    this._bridge._startTelemetryPolling()           # EXISTING 160 ms setInterval path
+    this._bridge.paintTransportBadge(POLL_FALLBACK)
+    this._schedule_sse_reprobe()
+    RETURN true
+
+METHOD _schedule_sse_reprobe() -&gt; boolean:
+    this._probeTimerId = setInterval(() =&gt; {
+        IF this._state !== POLL_FALLBACK:
+            RETURN
+        this._failureCount = 0
+        this._backoffAttempt = 0
+        this._connect()                             # silent upgrade attempt; fallback keeps running on error
+    }, TelemetryStreamClientConstants.RETRY_PROBE_INTERVAL_MS)
+    RETURN true
+
+METHOD stop() -&gt; boolean:
+    this._clearTimers()
+    this._close_source()
+    this._state = IDLE
+    RETURN true</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">2 · Phase2WorkstationBridge — the extracted shared render body (no duplicate render code)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code"># NEW: body moved verbatim out of today's inline _pollTelemetry() success branch
+METHOD _applyTelemetryPacket(d: object) -&gt; boolean:
+    IF d IS null OR typeof d !== 'object':
+        RETURN false
+    this.latestTelemetry = d                        # feeds startCompAnimation() / startLimiterAnimation() rAF loops
+    dot = document.getElementById('live-backend-dot')
+    txt = document.getElementById('live-telemetry-text')
+    peakDb = typeof d.output_peak_dbfs === 'number' ? d.output_peak_dbfs.toFixed(1) : '-120.0'
+    dspUs  = typeof d.total_dsp_us === 'number' ? d.total_dsp_us : 0
+    dspText = dspUs &gt;= 1000 ? (dspUs / 1000).toFixed(2) + ' ms' : dspUs.toFixed(0) + ' µs'
+    IF dot:
+        dot.className = this.isRecording ? 'live-dot dot-recording'
+                      : (this.monitorEnabled ? 'live-dot dot-running' : 'live-dot dot-online')
+    IF txt:
+        txt.textContent = peakDb + ' dB · ' + dspText
+    IF d.rta !== null AND d.rta !== undefined:
+        this._applyRtaBins(d.rta)                   # M15 hook: no-op stub until bins exist
+    this._updatePopupGateTelemetry(d)               # EXISTING, unchanged
+    this._updatePopupNodeTelemetry(d)               # EXISTING, unchanged
+    RETURN true
+
+# EXISTING poller becomes a thin wrapper so both transports share one render path
+METHOD async _pollTelemetry() -&gt; boolean:
+    TRY:
+        res = await fetch(TelemetryStreamClientConstants.SNAPSHOT_URL, { cache: 'no-store' })
+        IF NOT res.ok:
+            RETURN false
+        json = await res.json()
+        IF NOT json OR NOT json.success OR NOT json.data:
+            RETURN false
+        RETURN this._applyTelemetryPacket(json.data)
+    CATCH (err):
+        RETURN false
+
+METHOD _stopTelemetryTransport() -&gt; boolean:
+    IF this.telemetryTimerId:
+        clearInterval(this.telemetryTimerId)
+        this.telemetryTimerId = null
+    IF this.telemetryStream:
+        this.telemetryStream.stop()
+    RETURN true</pre>
+          </div>
+
+          <div class="callout info">
+            <strong>Render throttling:</strong> SSE arrives at ~60 Hz while the DOM paint work in
+            <code>_updatePopupNodeTelemetry()</code> is unbounded by frame rate. <code>_applyTelemetryPacket()</code> is therefore
+            coalesced to one call per <code>requestAnimationFrame</code> via a pending-packet slot in
+            <code>TelemetryStreamClient</code>: the newest packet wins, older un-rendered packets are discarded. This mirrors the
+            drop-oldest policy on the server and keeps the 30–60 FPS manual target without touching any render function.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M04-UI-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Data, Enums &amp; Constants</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title"><code>TelemetryStreamClientConstants</code> &amp; <code>TelemetryTransportState</code></h1>
+        </header>
+
+        <div class="airy-stack">
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Constant (NEW)</th><th>Value</th><th>Unit</th><th>Rationale / Derivation</th></tr></thead>
+              <tbody>
+                <tr><td><code>SSE_URL</code></td><td><code>'/api/telemetry/stream'</code></td><td>—</td><td>Must equal the planned <code>ApiRouteConstants.ROUTE_TELEMETRY_STREAM</code>; asserted by the GUI contract test.</td></tr>
+                <tr><td><code>SNAPSHOT_URL</code></td><td><code>'/api/telemetry/snapshot'</code></td><td>—</td><td>Lifts the string literal currently hardcoded inside <code>_pollTelemetry()</code> into the constants class (zero-inline-string rule); equals the existing <code>ApiRouteConstants.ROUTE_TELEMETRY_SNAPSHOT</code>.</td></tr>
+                <tr><td><code>EVENT_NAME</code></td><td><code>'telemetry'</code></td><td>—</td><td>Must equal the planned <code>TelemetryStreamConstants.SSE_EVENT_NAME</code> so <code>addEventListener</code> binds to the named event.</td></tr>
+                <tr><td><code>PROTOCOL_VERSION</code></td><td><code>1</code></td><td>—</td><td>Must equal the planned <code>TelemetryStreamConstants.PROTOCOL_VERSION</code>; mismatched packets are dropped rather than rendered as <code>undefined</code>.</td></tr>
+                <tr><td><code>RECONNECT_BASE_MS</code></td><td><code>500</code></td><td>ms</td><td>Half of the server's <code>SSE_RETRY_HINT_MS × 0.5</code>… concretely: 500 ms is imperceptible to a user watching a meter, and it is above the 160 ms legacy poll period so a reconnect never out-paces the fallback it replaces.</td></tr>
+                <tr><td><code>BACKOFF_MULTIPLIER</code></td><td><code>2</code></td><td>—</td><td>Classic binary exponential backoff; doubles the gap each attempt so a stopped server is probed at 0.5 / 1 / 2 / 4 / 8 s rather than at a fixed rate.</td></tr>
+                <tr><td><code>RECONNECT_MAX_MS</code></td><td><code>8000</code></td><td>ms</td><td><code>RECONNECT_BASE_MS × BACKOFF_MULTIPLIER⁴ = 500 × 16 = 8000</code>, i.e. the ceiling is reached after exactly 4 doublings; 8 s keeps recovery after a <code>main.py</code> restart inside one user pause.</td></tr>
+                <tr><td><code>FALLBACK_AFTER_FAILURES</code></td><td><code>3</code></td><td>failures</td><td>Failures 1–3 span <code>500 + 1000 + 2000 = 3500 ms</code> — long enough to ride out a server restart, short enough that meters never sit dead for more than ~3.5 s before the 160 ms poller takes over.</td></tr>
+                <tr><td><code>STALL_TIMEOUT_MS</code></td><td><code>12000</code></td><td>ms</td><td><code>2 × HEARTBEAT_INTERVAL_S (5 s) + 2 s</code> network slack. Detects a half-open socket (TCP alive, no data) that <code>EventSource.onerror</code> alone does not report; the watchdog fires at half this interval (6 s).</td></tr>
+                <tr><td><code>RETRY_PROBE_INTERVAL_MS</code></td><td><code>30000</code></td><td>ms</td><td>While in <code>POLL_FALLBACK</code>, re-attempt SSE every 30 s so a restarted server is picked up without a page reload, at a rate low enough to be invisible next to the 160 ms poll.</td></tr>
+                <tr><td><code>FALLBACK_POLL_MS</code></td><td><code>160</code> (reference only)</td><td>ms</td><td>Not redeclared — the client reads the <strong>existing</strong> <code>Phase2WorkstationBridge.TELEMETRY_POLL_MS = 160</code> so there is exactly one definition of the poll period.</td></tr>
+                <tr><td><code>DOM_BADGE_STREAMING</code> / <code>DOM_BADGE_POLLING</code></td><td>string catalog</td><td>—</td><td>Transport indicator labels; declared here rather than inlined in <code>paintTransportBadge()</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-purple">
+              <h3><code>TelemetryTransportState</code> (NEW frozen enum)</h3>
+              <ul class="airy-list">
+                <li><code>IDLE</code> — client constructed, not started (offline demo / <code>file://</code> open).</li>
+                <li><code>CONNECTING</code> — <code>EventSource</code> created, no <code>open</code> event yet.</li>
+                <li><code>STREAMING</code> — packets flowing; legacy <code>setInterval</code> is stopped.</li>
+                <li><code>BACKOFF</code> — waiting <code>min(8000, 500 × 2ⁿ)</code> ms before the next attempt.</li>
+                <li><code>POLL_FALLBACK</code> — legacy 160 ms <code>_pollTelemetry()</code> active plus a 30 s SSE re-probe.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>DOM Targets Fed By The Shared Render Path (all existing)</h3>
+              <ul class="airy-list">
+                <li><strong>Header:</strong> <code>#live-backend-dot</code>, <code>#live-telemetry-text</code>.</li>
+                <li><strong>Gate popup:</strong> <code>#gate-live-bar</code>, <code>#gate-live-db</code>, <code>#gate-live-gr</code>, <code>#gate-live-state-badge</code>, <code>#gate-live-floor-db</code>, <code>#gate-live-floor-marker</code>, <code>#gate-live-eff-open-marker</code>, <code>#gate-live-eff-close-marker</code>.</li>
+                <li><strong>I/O popup:</strong> <code>#io-live-peak</code>, <code>#io-live-rms</code>, <code>#io-live-bar</code>, <code>#io-live-status-led</code>, <code>#io-live-dc</code>, <code>#io-live-headroom</code>.</li>
+                <li><strong>AEC popup &amp; canvas badges:</strong> <code>#aec-diag-loopback</code>, <code>#aec-diag-loop-led</code>, <code>#aec-diag-delay</code>, <code>#aec-diag-erle</code>, <code>#aec-diag-dtd</code>, <code>#aec-diag-howl</code>, <code>#aec-diag-dereverb</code>, <code>#stat-aec-erle</code>, <code>#stat-gate-badge</code>.</li>
+                <li><strong>rAF loops:</strong> <code>#norm-live-bar</code>, <code>#telem-whisper-val</code>, <code>#telem-scream-val</code>, <code>#norm-status-pill</code>, <code>#scream-live-bar</code>, <code>#scream-blocked-badge</code>, <code>#scream-blocked-icon</code>, <code>#scream-blocked-text</code>.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="callout info">
+            <strong>Packet fields consumed by the mockup in M04:</strong> <code>v</code>, <code>output_peak_dbfs</code>,
+            <code>total_dsp_us</code>, <code>node_metrics.gate.custom_metrics.*</code>,
+            <code>node_metrics.comp.custom_metrics.*</code>, <code>node_metrics.limiter.custom_metrics.*</code>,
+            <code>node_metrics.aec.custom_metrics.*</code>, <code>node_metrics.input|output.*</code>,
+            <code>input_peak_dbfs</code>, <code>input_rms_dbfs</code>, <code>output_rms_dbfs</code>, <code>rta</code> (null-checked
+            only). The flat <code>gate_state</code> / <code>comp_gain_reduction_db</code> / <code>limiter</code> /
+            <code>dsp_health</code> projections are emitted for future non-browser consumers and are <em>not</em> required by the
+            existing renderers — which is precisely why reusing the existing key names costs zero render changes.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M04-UI-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Decisions &amp; Technologies</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Why One Render Path, Why Keep The Poller, And Why The RTA Bars Wait For M15</h1>
+        </header>
+
+        <div class="airy-grid-2">
+          <div class="airy-card accent-emerald">
+            <h3>Single Render Path — Extract, Don't Duplicate</h3>
+            <p style="margin:0;">Today <code>_pollTelemetry()</code> inlines the header dot/text painting and then calls
+            <code>_updatePopupGateTelemetry()</code> and <code>_updatePopupNodeTelemetry()</code>. M04 moves that inline body into
+            <code>_applyTelemetryPacket(d)</code> and has <em>both</em> transports call it. Any second render implementation would
+            immediately drift (the M11 gate markers and the M09 I/O LEDs are already subtle), and it would double the DOM-query cost
+            per frame. The rAF loops <code>startCompAnimation()</code> / <code>startLimiterAnimation()</code> need no change at all:
+            they sample <code>bridge.latestTelemetry</code>, which SSE simply refreshes ~3.7× more often than the 160 ms poll.</p>
+          </div>
+          <div class="airy-card accent-amber">
+            <h3>Keep The Poller As A Real Fallback, Not Dead Code</h3>
+            <p style="margin:0;">Three situations still need it: an <code>EventSource</code>-less embedded webview, a server that
+            refuses or buffers the stream (misconfigured reverse proxy), and any regression in the new transport. Degrading to the
+            proven 160 ms path means the worst case is exactly today's behaviour rather than dead meters. The poller and the stream are
+            mutually exclusive at runtime — <code>_on_open()</code> clears <code>telemetryTimerId</code> and
+            <code>_enter_poll_fallback()</code> closes the socket — so the server never sees both from one tab.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Client-Side Backoff Even Though The Server Sends <code>retry:</code></h3>
+            <p style="margin:0;"><code>EventSource</code> reconnects on its own using the server's <code>retry: 1000</code> hint, but it
+            does so forever and silently, so the page can never conclude "SSE is unavailable, use polling". Owning the reconnect
+            explicitly (<code>close()</code> + <code>setTimeout</code> + exponential backoff) gives a deterministic failure count, which
+            is what <code>FALLBACK_AFTER_FAILURES = 3</code> needs. The server hint still helps: it governs reconnects during the
+            <code>CONNECTING</code>/<code>STREAMING</code> window before our handler takes over.</p>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3>RTA Bars Stay Synthetic In M04 (scope deviation, deliberate)</h3>
+            <p style="margin:0;">Task 4-002's text lists "EQ RTA spectrum bars" among the loops to connect, but the 2048-FFT analyzer is
+            <strong>Milestone 15 · Task 15-001 (<code>src/visualizer/rta.py</code>)</strong> and <code>pkt.rta</code> is
+            <code>null</code> until then. Wiring the bars to a null field would replace a working procedural demo with flat lines.
+            Instead <code>_applyTelemetryPacket()</code> null-checks <code>d.rta</code> and calls an
+            <code>_applyRtaBins()</code> stub, so M15 lights up the real 80 bars by filling one server field — no consumer refactor,
+            and <code>startEqRtaAnimation()</code> keeps the offline demo alive.</p>
+          </div>
+          <div class="airy-card accent-crimson">
+            <h3>Offline Demo Must Keep Working With No Server</h3>
+            <p style="margin:0;">Opening <code>design/mockup/index.html</code> directly from disk is a supported workflow — the existing
+            <code>startCompAnimation()</code> / <code>startLimiterAnimation()</code> already branch to a synthetic demo curve when
+            <code>bridge.online</code> is false. <code>TelemetryStreamClient</code> preserves this: a failed <code>EventSource</code>
+            leaves <code>online === false</code>, the 30 s re-probe is harmless against a non-existent origin, and every rAF loop keeps
+            its demo branch. No new network call is made that the page did not already make.</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3>Everything In Classes, Everything Returning A Value</h3>
+            <p style="margin:0;"><code>TelemetryStreamClient</code> and <code>TelemetryStreamClientConstants</code> are classes,
+            <code>TelemetryTransportState</code> is a frozen enum object, and every method returns <code>boolean</code> or
+            <code>number</code> — no bare <code>undefined</code> returns — matching the project's explicit-output rule and mapping 1:1
+            to Rust <code>bool</code> / <code>u64</code> returns. No numeric or string literal appears in a method body: URL, event
+            name, version, backoff curve, thresholds and badge labels all come from the constants class.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M04-UI-QA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">tests/test_api/test_gui_contract.py (EXTEND) + tests/test_api/test_telemetry_stream_client.py (NEW)</span>
+            <span class="status-pill review">Planned Unit · Integration · Smoke · Manual</span>
+          </div>
+          <h1 class="view-title">Task 4-002 Verification Matrix</h1>
+          <p class="view-lead">Targets only — nothing has been implemented or executed at this <code>Plan review</code> stage.</p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Static Contract &amp; Syntax (planned, ~7 tests)</h3>
+              <ul class="airy-list">
+                <li><strong><code>node --check design/mockup/mockup.js</code></strong> exits <code>0</code> — the same syntax gate the existing GUI contract suite already applies.</li>
+                <li><strong>Class presence:</strong> <code>mockup.js</code> declares <code>class TelemetryStreamClient</code>, <code>class TelemetryStreamClientConstants</code> and <code>TelemetryTransportState</code>; <code>Phase2WorkstationBridge</code> declares <code>_applyTelemetryPacket(</code> and <code>_stopTelemetryTransport(</code>.</li>
+                <li><strong>Route/version parity with the server:</strong> <code>SSE_URL</code> equals <code>ApiRouteConstants.ROUTE_TELEMETRY_STREAM</code>, <code>SNAPSHOT_URL</code> equals <code>ROUTE_TELEMETRY_SNAPSHOT</code>, <code>EVENT_NAME</code> equals <code>TelemetryStreamConstants.SSE_EVENT_NAME</code>, <code>PROTOCOL_VERSION</code> equals <code>TelemetryStreamConstants.PROTOCOL_VERSION</code> — parsed from both sources so the two can never silently diverge.</li>
+                <li><strong>No duplicated render path:</strong> <code>_pollTelemetry()</code> calls <code>_applyTelemetryPacket(</code>; the strings <code>live-backend-dot</code> and <code>live-telemetry-text</code> each appear in exactly one function body.</li>
+                <li><strong>No inline magic numbers:</strong> the backoff literals <code>500</code>, <code>8000</code>, <code>3</code>, <code>12000</code>, <code>30000</code> appear only inside <code>TelemetryStreamClientConstants</code>.</li>
+                <li><strong>Poll period not redeclared:</strong> <code>TELEMETRY_POLL_MS = 160</code> still exists exactly once and the client references it rather than copying <code>160</code>.</li>
+                <li><strong>RTA still synthetic in M04:</strong> <code>startEqRtaAnimation</code> / <code>TOTAL_RTA_BARS</code> remain present and <code>_applyRtaBins</code> exists as a null-guarded stub.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Behavioural — <code>tests/test_api/test_telemetry_stream_client.py</code> (planned, ~8 tests)</h3>
+              <ul class="airy-list">
+                <li><strong>Backoff curve:</strong> successive <code>get_backoff_delay_ms()</code> calls yield <code>500, 1000, 2000, 4000, 8000, 8000, …</code> and never exceed <code>RECONNECT_MAX_MS</code>; a successful <code>_on_open()</code> resets the attempt counter to 0.</li>
+                <li><strong>Fallback threshold:</strong> after exactly <code>FALLBACK_AFTER_FAILURES</code> errors the state is <code>POLL_FALLBACK</code> and <code>_startTelemetryPolling()</code> was invoked; before that threshold the state is <code>BACKOFF</code>.</li>
+                <li><strong>Version &amp; payload validation:</strong> a packet with <code>v: 2</code> is dropped and <code>latestTelemetry</code> is untouched; a malformed JSON frame does not throw and does not close the socket.</li>
+                <li><strong>Stall watchdog:</strong> with an injected clock, no event for <code>STALL_TIMEOUT_MS</code> while <code>STREAMING</code> triggers the error path; a heartbeat comment (which <code>EventSource</code> swallows) is not required to keep the socket alive because the server sends real packets at 60 Hz — asserted by feeding synthetic packets and confirming no stall fires.</li>
+                <li><strong>Mutual exclusion:</strong> entering <code>STREAMING</code> clears <code>telemetryTimerId</code>; entering <code>POLL_FALLBACK</code> closes the <code>EventSource</code>. Neither transport double-feeds <code>_applyTelemetryPacket()</code>.</li>
+                <li><strong>Server-less fallback:</strong> constructing and starting the client with <code>EventSource</code> stubbed to throw immediately lands in <code>POLL_FALLBACK</code> and the existing synthetic demo branches keep <code>online === false</code>.</li>
+                <li><strong>Re-probe upgrade:</strong> after <code>RETRY_PROBE_INTERVAL_MS</code> in fallback, a successful connect returns to <code>STREAMING</code> and stops the interval poller.</li>
+                <li><strong>Timer hygiene:</strong> <code>stop()</code> clears every timer id and closes the source; no timer handle survives.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Integration &amp; Offline Demo (planned)</h3>
+              <ul class="airy-list">
+                <li><strong>End-to-end against a live server:</strong> serve the real mockup directory through <code>HttpControlServerService</code>, drive a headless <code>EventSource</code>-capable client (or a raw <code>http.client</code> reader plus the JS contract tests), and assert that packets received on the stream carry the same <code>PipelineTelemetryKeys</code> payload as a concurrent <code>GET /api/telemetry/snapshot</code>.</li>
+                <li><strong>Offline demo still renders:</strong> loading <code>design/mockup/index.html</code> with no server reachable leaves the compressor and limiter rAF demo curves running, the RTA bars animating, and no uncaught exceptions in the console.</li>
+                <li><strong>Regression:</strong> <code>tests/test_api/test_gui_contract.py</code> and <code>tests/test_api/test_m11_gate_api.py</code> stay green — the gate popup markers and badges are the most likely casualties of a render-path refactor.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Manual (planned — <code>MANUAL_TESTING_PLAN.md</code> Test Case 16)</h3>
+              <ul class="airy-list">
+                <li><strong>Smoothness:</strong> <code>python main.py --test-env</code>, speak continuously, and confirm the header dB/µs readout, gate envelope bar, compressor bouncing bar and limiter badge all move smoothly at 30–60 FPS with no visible stepping (the pre-M04 160 ms poll shows a distinct 6-step-per-second cadence — that cadence must be gone).</li>
+                <li><strong>Transport indicator:</strong> the badge reads <code>STREAMING</code> on a healthy server and flips to <code>POLLING</code> within ~3.5 s of stopping the server.</li>
+                <li><strong>Restart recovery:</strong> kill and restart <code>main.py</code> without reloading the tab; the badge returns to <code>STREAMING</code> within one 30 s re-probe window and meters resume.</li>
+                <li><strong>Backgrounded tab:</strong> background the tab for 2 minutes, then foreground it — meters must show current levels within ~0.5 s (the drop-oldest bound), not replay a backlog.</li>
+                <li><strong>Offline demo:</strong> open <code>design/mockup/index.html</code> from the filesystem and confirm the demo curves and RTA animation still run.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="callout success">
+            <strong>Completion gate:</strong> Task 4-002 subtasks in <code>POC_DEVELOPMENT_PLAN.md</code> are checked off only after
+            <code>node --check</code> passes, the contract and behavioural tests above are green, this deck's
+            <span class="mono-badge">M04-UI-QA</span> pill flips to <em>Passed</em> with real counts, and
+            <code>overarching_plan.html</code> / <code>index.html</code> are synced.
+          </div>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[M04-SSE-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>
