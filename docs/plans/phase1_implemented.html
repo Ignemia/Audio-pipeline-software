@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ResonantAudio — Phase 1 Blueprint (Implemented + Task 2-002 Review)</title>
+  <title>ResonantAudio — Phase 1 Blueprint (M01–M02 Implemented As-Built)</title>
   <link rel="stylesheet" href="./shared/deck.css" />
 </head>
 <body class="island-body" data-deck-id="phase1_blueprint" data-deck-title="Phase 1 Blueprint (M01 + M02)">
@@ -608,15 +608,15 @@
     </section>
 
     <!-- ================================================================ -->
-    <!-- CHUNK 4: M02 / TASK 2-002 — REST JSON ENDPOINTS [PLAN REVIEW]    -->
+    <!-- CHUNK 4: M02 / TASK 2-002 — REST JSON ENDPOINTS [IMPLEMENTED]    -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m02-rest" data-code="M02 · 2-002" data-label="REST API [Review]" data-icon="api" data-status="review">
+    <section class="chunk-group" data-chunk-id="m02-rest" data-code="M02 · 2-002" data-label="REST API" data-icon="api" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P1-M02-API-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 02 · Task 2-002</span>
-            <span class="status-pill review">Active Plan Review Gate</span>
+            <span class="status-pill done">Implemented</span>
           </div>
           <h1 class="view-title">REST JSON Control Endpoints</h1>
           <p class="view-lead">
@@ -625,8 +625,8 @@
         </header>
 
         <div class="airy-stack">
-          <div class="callout review">
-            <strong>Awaiting Sign-Off:</strong> Inspect the Interactive UML, Endpoint Table, and <code>ApiRouter.dispatch()</code> pseudocode here, then approve or flag any adjustments in Review Notes (<code>N</code>).
+          <div class="callout success">
+            <strong>Implemented &amp; Verified:</strong> Task 2-002 shipped with the original 8-route / 5-controller contract documented below. The API surface was later extended by M05–M12 (Device, EngineControl, Telemetry, Recording &amp; Settings controllers; <code>/api/presets/apply</code> was superseded by client-side mockup presets) — see the Phase 2/3 and M09–M12 decks for that evolution. This view preserves the original Task 2-002 as-built scope.
           </div>
           <div class="kpi-row">
             <div class="kpi-tile"><div class="kpi-label">Endpoints</div><div class="kpi-val" style="color:var(--amber);">8 Routes</div><div class="kpi-sub">Under /api/* prefix</div></div>
@@ -638,7 +638,7 @@
 
       <article class="lens-view wide-view" data-lens="uml" data-view-id="P1-M02-API-UML">
         <header class="view-header">
-          <div class="view-eyebrow"><span class="tag-pill">Interactive UML · routes.py &amp; controllers.py</span><span class="status-pill review">Plan Review</span></div>
+          <div class="view-eyebrow"><span class="tag-pill">Interactive UML · routes.py &amp; controllers.py</span><span class="status-pill done">Implemented · Original 2-002 Scope</span></div>
           <h1 class="view-title">REST Router &amp; 5 Controllers Class Graph</h1>
         </header>
         <div class="uml-interactive-shell">
@@ -789,12 +789,12 @@
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P1-M02-API-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Planned: tests/test_api/test_routes.py</span></div><h1 class="view-title">Task 2-002 Test Plan</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_api/ · test_server.py + domain API suites</span><span class="status-pill done">Implemented</span></div><h1 class="view-title">Task 2-002 Verification (As-Built)</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li>Valid payloads across all 8 routes return <code>200</code> + CORS headers.</li>
-            <li>Malformed JSON and non-object JSON arrays return <code>400</code>.</li>
-            <li>Unknown <code>node_id</code> returns <code>404</code>; wrong HTTP verb returns <code>405</code>.</li>
+            <li>Server lifecycle, static serving, MIME types &amp; CLI flags: <code>tests/test_api/test_server.py</code> (11 tests).</li>
+            <li>Route dispatch, payloads &amp; error envelopes are exercised by the live domain API suites (<code>test_gui_contract.py</code>, <code>test_live_node_updates_api.py</code>, <code>test_phase2_api.py</code>, <code>test_settings_api.py</code>, …).</li>
+            <li>Full suite at last verification: <strong>434 / 434 passing</strong> (2026-12-04).</li>
           </ul>
         </div>
       </article>

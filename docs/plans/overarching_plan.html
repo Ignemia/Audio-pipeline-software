@@ -79,7 +79,7 @@
             <div class="kpi-tile">
               <div class="kpi-label">Completed</div>
               <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11, M11.1–11.2, S0–S4, 12-000–002</div>
-              <div class="kpi-sub">330 / 330 automated tests</div>
+              <div class="kpi-sub">434 / 434 automated tests</div>
             </div>
           </div>
           <div class="step-flow">
@@ -209,7 +209,7 @@
       <article class="lens-view" data-lens="overview" data-view-id="OV-P1-OVR">
         <header class="view-header">
           <div class="view-eyebrow"><span class="tag-pill">Phase 1 · Milestones 01–04</span><span
-              class="status-pill done">M01 + T2-001 Done</span></div>
+              class="status-pill done">M01–M03 Done · M04 Partial</span></div>
           <h1 class="view-title">Foundation, HTTP Control Server &amp; Live Mockup Bridge</h1>
           <p class="view-lead">Turns <code>design/mockup/</code> into an immediate live workstation backed by a strict
             SOLID Python control plane and real-time SSE telemetry.</p>
@@ -356,7 +356,7 @@
             <p style="margin:0;">Optional zero-alteration unity pass-through speech detector (<code>300–3400 Hz</code> adaptive SNR, SBR, SFM, ZCR + 4-state PTT-safe debounce/hangover FSM) broadcasting live status via multi-client SSE (<code>GET /api/hooks/vad/stream</code>, <code>TCP_NODELAY</code>, fail-safe <code>active: false</code>) for external Push-to-Talk button-press triggering.</p>
           </div>
           <div class="callout info">
-            <strong>Phase 3 M09, M11, M11.1–11.2, S0–S4 &amp; M12 Tasks 12-000–12-002 Complete (330 / 330 Tests):</strong> Shared <code>dsp_math</code> dynamics primitives (`SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`) &amp; <code>SafetyLimiter</code> joined <code>--test-env</code>, <code>dsp_core</code>/<code>dsp_math</code>/<code>dsp_output_controls</code>/<code>dsp_graph</code>/<code>dsp_nodes</code>/<code>dsp_cli</code>, WASAPI Loopback AEC, and <code>NoiseGateNode</code> — <strong>Next: M12 Tasks 12-001..12-002B · Plan Review: M13 VAD Hook &amp; M10 HPF</strong>.
+            <strong>Phase 3 M09, M11, M11.1–11.2, S0–S4 &amp; M12 Tasks 12-000–12-002 Complete (434 / 434 Tests):</strong> Shared <code>dsp_math</code> dynamics primitives (`SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`) &amp; <code>SafetyLimiter</code> joined <code>--test-env</code>, <code>dsp_core</code>/<code>dsp_math</code>/<code>dsp_output_controls</code>/<code>dsp_graph</code>/<code>dsp_nodes</code>/<code>dsp_cli</code>, WASAPI Loopback AEC, and <code>NoiseGateNode</code>. Task 12-002B Part 3a landed (catalog unlock, Schema V4, mockup UI, single-writer command executor; <code>KD-004</code> resolved) — <strong>Next: 12-002B Part 3b (<code>KD-005</code> limiter geometry fade) &amp; Part B (<code>dsp_health</code> UI) · Plan Review: M13 VAD Hook &amp; M10 HPF</strong>.
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <a class="glass-pill active" href="./m09_io_and_aec_plan.html">Open Deep M09 I/O + AEC Blueprint →</a>
