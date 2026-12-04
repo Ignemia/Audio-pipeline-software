@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — M21 · Task 21-001A: Manual Settings Export / Import (Tolerant)</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="settings_export_import_plan" data-deck-title="21-001A: Settings Export / Import">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>M21 Settings Transfer</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">S21A-EXP-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="Settings Transfer Tasks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">Settings Transfer</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================= -->
+    <!-- CHUNK 1: 21-001A.1 — SETTINGS EXPORT (AUDIO-ONLY DOCUMENT)         -->
+    <!-- ================================================================= -->
+    <section class="chunk-group" data-chunk-id="settings-export" data-code="21-001A.1" data-label="Settings Export" data-icon="api" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S21A-EXP-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 21 · Task 21-001A.1 · pulled forward from M21 preset libraries</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Export the Audio Setup as a Shareable JSON Document</h1>
+          <p class="view-lead">
+            One new microservice, <code>SettingsExportService</code> (<span class="mono-badge">src/config/export_service.py</span>), reads the authoritative
+            <code>PipelineStateStoreService</code> snapshot and emits an <strong>audio-only</strong> document: global audio settings, per-node
+            params + <code>enabled</code>/<code>mode</code>, graph edges &amp; active nodes, and 2D node positions — stamped with schema, app
+            version, export time and the section list it contains.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">New module</div><div class="kpi-val" style="font-size:17px;">export_service.py</div><div class="kpi-sub">src/config (host layer)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">New route</div><div class="kpi-val" style="color:var(--cyan);font-size:17px;">GET /api/settings/export</div><div class="kpi-sub">Registered on SettingsController</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Schema stamp</div><div class="kpi-val" style="color:var(--emerald);">v4</div><div class="kpi-sub">SettingsSchemaConstants.CURRENT_SCHEMA_VERSION</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Status</div><div class="kpi-val" style="color:var(--amber);font-size:17px;">Planned</div><div class="kpi-sub">Awaiting Plan-review sign-off</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>In the exported document (4 sections)</h3>
+              <ul class="airy-list">
+                <li><strong><code>global</code></strong> — verbatim <code>GlobalSettingsModel.to_dict()</code>: <code>app_mode</code>, <code>active_overarching</code>, <code>hardware_tier</code>, <code>input_device_name</code>, <code>input_device_host_api</code>, <code>input_device_index</code>, <code>monitor_device_name</code>, <code>buffer_size</code>, <code>sample_rate</code>.</li>
+                <li><strong><code>nodes</code></strong> — verbatim <code>NodeSettingsModel.to_dict()</code> per node: <code>enabled</code>, <code>bypassed</code>, <code>mode</code>, <code>active_preset</code>, <code>params</code>.</li>
+                <li><strong><code>graph</code></strong> — <code>active_nodes</code> + <code>edges</code> (<code>source_id</code> / <code>target_id</code> / <code>target_port</code>) from <code>GraphEdge.to_dict()</code>.</li>
+                <li><strong><code>layout</code></strong> — <code>node_positions</code> keyed by DOM id (<code>node-gate</code>) via <code>NodePosition2D.to_dict()</code>, rounded to <code>COORD_ROUND_DIGITS</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-crimson">
+              <h3>Deliberately excluded (binding user decision)</h3>
+              <ul class="airy-list">
+                <li><strong><code>ui</code></strong> — <code>UiWindowSettings</code> window geometry belongs to the desktop frame, not the audio setup. Excluded even though it lives in the same document.</li>
+                <li><strong><code>graph.audition</code></strong> — which node you are monitoring right now is transient session routing, not part of a shareable setup. Ignored on import and reported as <em>Skipped</em>.</li>
+                <li><strong><code>saved_at_iso</code></strong> — replaced by <code>exported_at_iso</code>; an export is not a persistence event and must never masquerade as the live <code>settings.json</code>.</li>
+                <li><strong>No browser state</strong> — no popup scroll, open modal, selected tab, device list, telemetry or recording history.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="airy-grid-3">
+            <div class="airy-card accent-indigo">
+              <h3>Built on the verified stack</h3>
+              <p style="margin:0;">Document shape and serialization are <strong>reused, not re-implemented</strong>: <code>UserSettingsDocument.to_dict()</code> already produces canonical section keys, so an export is that dict minus two keys plus an envelope. <code>json.dumps</code> keeps using <code>SettingsSchemaConstants.JSON_INDENT</code>.</p>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Read path unchanged</h3>
+              <p style="margin:0;"><code>GET /api/settings</code> and its <code>settings_status</code> payload stay exactly as they are. Export adds one sibling route on the same controller — no second document, no second read model.</p>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Why it matters now</h3>
+              <p style="margin:0;">The user hand-tuned the 6-node <code>--test-env</code> chain and wants to move it between machines / hand-edit it. Today the only writable surface is <code>PUT /api/settings</code>, which is strictly all-or-nothing and includes <code>ui</code>.</p>
+            </div>
+          </div>
+
+          <div class="callout review">
+            <strong>Plan-review scope note:</strong> this deck is the only file this change touches. Registering the deck in <code>docs/plans/index.html</code>, adding the
+            <code>21-001A</code> row to <code>POC_DEVELOPMENT_PLAN.md</code> and the <code>overarching_plan.html</code> M21 row are follow-up sync steps owned by the
+            session that lands the implementation — deliberately not done here.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S21A-EXP-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · src/config/export_service.py + existing settings stack</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Export Service Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "export_service",
+                "name": "SettingsExportService",
+                "stereotype": "service",
+                "module": "src/config/export_service.py (PLANNED)",
+                "srp": "PLANNED — builds the audio-only export document from the state-store snapshot and returns pretty JSON. No file I/O, no HTTP, no mutation.",
+                "rustEquivalent": "pub struct SettingsExportService { store: Arc<PipelineStateStore> }",
+                "x": 400, "y": 40,
+                "attributes": [
+                  "- _state_store: PipelineStateStoreService",
+                  "- _defaults: DefaultSettingsFactory"
+                ],
+                "methods": [
+                  "+ export_document(sections: frozenset[SettingsExportSections] = SettingsExportSections.ALL) -> ServiceResult[str]",
+                  "+ build_envelope(sections: frozenset[SettingsExportSections]) -> ServiceResult[SettingsExportEnvelope]",
+                  "+ serialize(envelope: SettingsExportEnvelope) -> ServiceResult[str]"
+                ]
+              },
+              {
+                "id": "export_envelope",
+                "name": "SettingsExportEnvelope",
+                "stereotype": "dto",
+                "module": "src/config/export_service.py (PLANNED)",
+                "srp": "PLANNED — immutable export document: schema/app/exported-at stamps, section list, and the selected canonical sections; also renders the download filename.",
+                "rustEquivalent": "pub struct SettingsExportEnvelope",
+                "x": 790, "y": 40,
+                "attributes": [
+                  "- _schema_version: int",
+                  "- _app_version: str",
+                  "- _exported_at_iso: str",
+                  "- _sections: tuple[SettingsExportSections, ...]",
+                  "- _sections_payload: dict[str, object]"
+                ],
+                "methods": [
+                  "+ build(doc: UserSettingsDocument, sections: frozenset[SettingsExportSections], app_version: str, exported_at_iso: str) -> ServiceResult[SettingsExportEnvelope]",
+                  "+ to_dict() -> dict[str, object]",
+                  "+ build_filename(now_utc: datetime) -> str",
+                  "+ build_content_disposition() -> str",
+                  "+ get_section_names() -> list[str]"
+                ]
+              },
+              {
+                "id": "export_sections",
+                "name": "SettingsExportSections",
+                "stereotype": "enum",
+                "module": "src/config/export_service.py (PLANNED)",
+                "srp": "PLANNED — the four selectable export sections; the filter that also lets M21 preset packs request a subset.",
+                "rustEquivalent": "pub enum SettingsExportSections",
+                "x": 790, "y": 380,
+                "attributes": [
+                  "GLOBAL = 'global'",
+                  "NODES = 'nodes'",
+                  "EDGES = 'edges'",
+                  "POSITIONS = 'positions'",
+                  "ALL: frozenset[SettingsExportSections]"
+                ],
+                "methods": [
+                  "+ get_selector(self) -> str",
+                  "+ get_payload_key(self) -> str",
+                  "+ try_from_selector(raw: object) -> SettingsExportSections | None",
+                  "+ resolve(raw: object) -> frozenset[SettingsExportSections]",
+                  "+ get_names(members: frozenset[SettingsExportSections]) -> list[str]"
+                ]
+              },
+              {
+                "id": "export_consts",
+                "name": "SettingsExportConstants",
+                "stereotype": "constants",
+                "module": "src/config/export_service.py (PLANNED)",
+                "srp": "PLANNED — envelope keys, document-kind marker, filename and header templates, and export diagnostics strings. Zero literals in method bodies.",
+                "rustEquivalent": "pub struct SettingsExportConstants",
+                "x": 400, "y": 400,
+                "attributes": [
+                  "DOCUMENT_KIND_VALUE = 'resonantaudio-settings'",
+                  "FILENAME_TEMPLATE = 'resonantaudio-settings-v{version}-{date}.json'",
+                  "EXPORT_DATE_FORMAT = '%Y%m%d'",
+                  "CONTENT_DISPOSITION_TEMPLATE = 'attachment; filename=\"{filename}\"'",
+                  "MAX_FILENAME_SUFFIX_CHARS = 12",
+                  "MSG_EXPORT_OK / MSG_EMPTY_SECTION / MSG_UNKNOWN_SECTION"
+                ]
+              },
+              {
+                "id": "state_store",
+                "name": "PipelineStateStoreService",
+                "stereotype": "service",
+                "module": "src/config/state_store.py (verified)",
+                "srp": "Thread-safe authoritative settings store; supplies the deep-cloned document snapshot the exporter reads.",
+                "rustEquivalent": "pub struct PipelineStateStore",
+                "x": 40, "y": 40,
+                "attributes": [
+                  "- _document: UserSettingsDocument",
+                  "- _lock: threading.RLock",
+                  "- _revision: int"
+                ],
+                "methods": [
+                  "+ get_document_snapshot() -> UserSettingsDocument",
+                  "+ get_state_dict() -> dict[str, object]",
+                  "+ get_sync_status() -> SettingsSyncStatus"
+                ]
+              },
+              {
+                "id": "doc_root",
+                "name": "UserSettingsDocument",
+                "stereotype": "dto",
+                "module": "src/config/schema.py (verified)",
+                "srp": "Aggregate root of workstation configuration; supplies canonical section dictionaries to the envelope.",
+                "rustEquivalent": "pub struct UserSettingsDocument",
+                "x": 40, "y": 330,
+                "attributes": [
+                  "- _schema_version: int = 4",
+                  "- _app_version: str",
+                  "- _global_settings / _nodes / _active_nodes / _edges / _node_positions",
+                  "- _audition: AuditionSelection   (excluded from export)",
+                  "- _ui: UiWindowSettings          (excluded from export)"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]",
+                  "+ get_nodes() -> dict[str, NodeSettingsModel]",
+                  "+ get_edges() -> list[GraphEdge]",
+                  "+ get_node_positions() -> dict[str, NodePosition2D]"
+                ]
+              },
+              {
+                "id": "global_model",
+                "name": "GlobalSettingsModel",
+                "stereotype": "dto",
+                "module": "src/config/schema.py (verified)",
+                "srp": "Validated global audio settings block serialized verbatim into the export's 'global' section.",
+                "rustEquivalent": "pub struct GlobalSettings",
+                "x": 400, "y": 640,
+                "attributes": [
+                  "- _buffer_size: BufferSizePreset",
+                  "- _sample_rate: int",
+                  "- _input_device_name / _host_api / _index"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "node_model",
+                "name": "NodeSettingsModel",
+                "stereotype": "dto",
+                "module": "src/config/schema.py (verified)",
+                "srp": "Per-node enabled/mode/active_preset/params block serialized verbatim into the export's 'nodes' section.",
+                "rustEquivalent": "pub struct NodeSettings",
+                "x": 620, "y": 640,
+                "attributes": [
+                  "- _node_id: str",
+                  "- _enabled: bool",
+                  "- _mode: NodeConfigMode",
+                  "- _params: dict[str, object]"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "graph_edge",
+                "name": "GraphEdge",
+                "stereotype": "dto",
+                "module": "src/dsp_graph (verified)",
+                "srp": "Directed wiring record serialized into the export's 'graph.edges' list.",
+                "rustEquivalent": "pub struct GraphEdge",
+                "x": 840, "y": 640,
+                "attributes": [
+                  "- source_id / target_id / target_port"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "position2d",
+                "name": "NodePosition2D",
+                "stereotype": "dto",
+                "module": "src/config/schema.py (verified)",
+                "srp": "Canvas coordinate, clamped 0..10000 on construction, rounded on serialization into 'layout.node_positions'.",
+                "rustEquivalent": "pub struct NodePosition2D",
+                "x": 1060, "y": 640,
+                "attributes": [
+                  "- _x / _y: float (clamped)"
+                ],
+                "methods": [
+                  "+ to_dict() -> dict[str, float]"
+                ]
+              },
+              {
+                "id": "settings_ctrl",
+                "name": "SettingsController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py (verified)",
+                "srp": "Owns /api/settings*; gains one injected exporter and one GET handler. Existing GET/PUT/POST/PUT-layout handlers untouched.",
+                "rustEquivalent": "pub struct SettingsController",
+                "x": 1290, "y": 40,
+                "attributes": [
+                  "- _state_store: PipelineStateStoreService",
+                  "- _hydrator: SettingsRuntimeHydrator",
+                  "- _graph / _env_policy",
+                  "- _exporter: SettingsExportService   (PLANNED)"
+                ],
+                "methods": [
+                  "+ register_routes(router: ApiRouter) -> bool",
+                  "+ get_settings(...) -> ServiceResult[dict[str, object]]   (verified)",
+                  "+ export_settings(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]   (PLANNED)"
+                ]
+              },
+              {
+                "id": "routes",
+                "name": "ApiRouteConstants / ApiRouter",
+                "stereotype": "constants",
+                "module": "src/api/routes.py (verified)",
+                "srp": "Route table, verb binding, 1 MiB body guard, JSON-object root guard and ServiceResult -> HTTP status mapping used by the new routes.",
+                "rustEquivalent": "enum Route + Router",
+                "x": 1290, "y": 380,
+                "attributes": [
+                  "ROUTE_SETTINGS = '/api/settings' (verified)",
+                  "ROUTE_SETTINGS_EXPORT = '/api/settings/export' (PLANNED)",
+                  "MAX_BODY_BYTES = 1_048_576 (verified)",
+                  "HTTP_OK = 200 / HTTP_BAD_REQUEST = 400 (verified)"
+                ],
+                "methods": [
+                  "+ dispatch(method: HttpMethod, raw_path: str, body_bytes: bytes) -> tuple[int, dict[str, object]]",
+                  "+ register_route(route: ApiRoute) -> bool"
+                ]
+              },
+              {
+                "id": "js_bridge",
+                "name": "Phase2WorkstationBridge",
+                "stereotype": "controller",
+                "module": "design/mockup/mockup.js (verified)",
+                "srp": "Browser bridge; gains exportSettings() which fetches the envelope and writes the file through the browser download path.",
+                "rustEquivalent": "egui file-save dialog / wgpu shell",
+                "x": 1290, "y": 640,
+                "attributes": [
+                  "this.online: bool",
+                  "this.settingsSchemaVersion: int"
+                ],
+                "methods": [
+                  "+ exportSettings() -> Promise<bool>   (PLANNED)",
+                  "+ _triggerBrowserDownload(text: str, filename: str, mime: str) -> bool   (PLANNED)",
+                  "+ showToast(message, kind, ms) -> bool   (verified)"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "export_service", "to": "state_store", "type": "uses", "label": "get_document_snapshot()" },
+              { "from": "export_service", "to": "export_envelope", "type": "composes", "label": "builds" },
+              { "from": "export_service", "to": "export_consts", "type": "uses", "label": "keys/messages" },
+              { "from": "export_service", "to": "export_sections", "type": "uses", "label": "section filter" },
+              { "from": "export_envelope", "to": "export_sections", "type": "uses", "label": "stamped list" },
+              { "from": "export_envelope", "to": "doc_root", "type": "uses", "label": "section extract" },
+              { "from": "doc_root", "to": "global_model", "type": "composes", "label": "global" },
+              { "from": "doc_root", "to": "node_model", "type": "composes", "label": "nodes" },
+              { "from": "doc_root", "to": "graph_edge", "type": "composes", "label": "edges" },
+              { "from": "doc_root", "to": "position2d", "type": "composes", "label": "positions" },
+              { "from": "settings_ctrl", "to": "export_service", "type": "composes", "label": "injected" },
+              { "from": "settings_ctrl", "to": "routes", "type": "uses", "label": "registers GET" },
+              { "from": "js_bridge", "to": "settings_ctrl", "type": "uses", "label": "REST JSON" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S21A-EXP-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms · planned pseudocode (no code written yet)</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Document Selection, Stamping &amp; Filename</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node accent">1. snapshot()</span><span class="step-arrow">→</span>
+            <span class="step-node">2. pick sections</span><span class="step-arrow">→</span>
+            <span class="step-node">3. stamp envelope</span><span class="step-arrow">→</span>
+            <span class="step-node">4. drop ui + audition</span><span class="step-arrow">→</span>
+            <span class="step-node ok">5. pretty JSON + filename</span>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SettingsExportService (PLANNED · src/config/export_service.py)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">CLASS SettingsExportService:
+    METHOD __init__(state_store: PipelineStateStoreService) -> None
+
+    METHOD export_document(
+        sections: frozenset[SettingsExportSections] = SettingsExportSections.ALL
+    ) -&gt; ServiceResult[str]:
+        doc = this._state_store.get_document_snapshot()      # VERIFIED deep clone, RLock-guarded
+        env_res = this.build_envelope(doc, sections)
+        envelope = env_res.get_data()
+        IF env_res.is_err() OR envelope IS None:
+            RETURN ServiceResult.err(env_res.get_message(), code=env_res.get_code())
+        RETURN this.serialize(envelope)
+
+    METHOD build_envelope(doc, sections) -&gt; ServiceResult[SettingsExportEnvelope]:
+        IF sections IS empty:
+            RETURN ServiceResult.err(SettingsExportConstants.MSG_EMPTY_SECTION,
+                                     code=StatusCode.INVALID_PARAMETER)
+        RETURN SettingsExportEnvelope.build(
+            doc            = doc,
+            sections       = sections,
+            app_version    = AppMetadata.VERSION,              # '0.1.0', verified
+            exported_at_iso = DefaultSettingsFactory.utc_now_iso())
+
+    METHOD serialize(envelope) -&gt; ServiceResult[str]:
+        text = json.dumps(envelope.to_dict(),
+                          indent=SettingsSchemaConstants.JSON_INDENT,   # 2, reused
+                          ensure_ascii=False)
+        RETURN ServiceResult.ok(text + StorageConstants.LINE_NEWLINE,     # '\n', reused
+                                SettingsExportConstants.MSG_EXPORT_OK)</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SettingsExportEnvelope.build / filename (PLANNED)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD build(doc, sections, app_version, exported_at_iso) -&gt; ServiceResult[SettingsExportEnvelope]:
+    full = doc.to_dict()                                  # VERIFIED canonical section keys
+    payload: dict[str, object] = {}
+    IF SettingsExportSections.GLOBAL IN sections:
+        payload[SettingsJsonKeys.GLOBAL] = full[SettingsJsonKeys.GLOBAL]
+    IF SettingsExportSections.NODES IN sections:
+        payload[SettingsJsonKeys.NODES]  = full[SettingsJsonKeys.NODES]
+    IF SettingsExportSections.EDGES IN sections:
+        graph = full[SettingsJsonKeys.GRAPH]
+        payload[SettingsJsonKeys.GRAPH] = {                 # 'audition' intentionally NOT copied
+            SettingsJsonKeys.ACTIVE_NODES: graph[SettingsJsonKeys.ACTIVE_NODES],
+            SettingsJsonKeys.EDGES:        graph[SettingsJsonKeys.EDGES] }
+    IF SettingsExportSections.POSITIONS IN sections:
+        layout = full[SettingsJsonKeys.LAYOUT]
+        payload[SettingsJsonKeys.LAYOUT] = {
+            SettingsJsonKeys.NODE_POSITIONS: layout[SettingsJsonKeys.NODE_POSITIONS] }
+    # 'ui' is never copied even when present in full  (binding user decision)
+    RETURN ServiceResult.ok(SettingsExportEnvelope(...))
+
+METHOD build_filename(now_utc: datetime) -&gt; str:
+    RETURN SettingsExportConstants.FILENAME_TEMPLATE.format(
+        version = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,   # 4  -&gt; no literal in body
+        date    = now_utc.strftime(SettingsExportConstants.EXPORT_DATE_FORMAT))
+    # 'resonantaudio-settings-v4-20261204.json'
+
+METHOD build_content_disposition() -&gt; str:
+    RETURN SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.format(
+        filename = this.build_filename(this._exported_at))</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SettingsController.export_settings (PLANNED handler)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD export_settings(params: dict[str, str], payload: dict[str, object])
+        -&gt; ServiceResult[dict[str, object]]:
+    # VERIFIED: ApiRouter.dispatch() strips '?query' and _decode_json_body() returns {} for GET,
+    # so no section filter is reachable over HTTP yet; the route always exports the full audio set.
+    # The 'sections' argument stays on the service for unit tests and M21 preset packs.
+    text_res = this._exporter.export_document(SettingsExportSections.ALL)
+    json_text = text_res.get_data()
+    IF text_res.is_err() OR json_text IS None:
+        RETURN ServiceResult.err(text_res.get_message(), code=text_res.get_code())
+    RETURN ServiceResult.ok({
+        ApiResponseKeys.DOCUMENT: json.loads(json_text),   # parsed section dict for the GUI
+        ApiResponseKeys.FILENAME: SettingsExportEnvelope.build_filename(now),
+        ApiResponseKeys.DOWNLOAD_HEADERS: {                # see S21A-EXP-DEC header decision
+            SettingsExportConstants.HEADER_CONTENT_DISPOSITION: content_disposition },
+        ApiResponseKeys.SECTIONS: SettingsExportSections.get_names(SettingsExportSections.ALL),
+        ApiResponseKeys.SCHEMA_VERSION: SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
+    }, text_res.get_message())   # never contains the token 'not found' — see S21A-IMP-DEC</pre>
+          </div>
+
+          <div class="callout info">
+            <strong>Zero-allocation / real-time note:</strong> export runs entirely on the HTTP handler thread against a deep clone. It never touches
+            <code>process()</code>, the DSP worker, or <code>INodeCommandExecutor</code>, and it never writes to disk — the file is produced by the browser
+            (see <span class="mono-badge">S21A-EXP-DEC</span>).
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S21A-EXP-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Enums · Constants · Wire schema</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Export Document Contract</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-purple">
+              <h3>Enum <code>SettingsExportSections</code> (PLANNED)</h3>
+              <div class="table-wrap">
+                <table class="airy-table">
+                  <thead><tr><th>Member</th><th>selector value</th><th>payload key written</th><th>Source (verified)</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>GLOBAL</code></td><td><code>global</code></td><td><code>global</code></td><td><code>GlobalSettingsModel.to_dict()</code></td></tr>
+                    <tr><td><code>NODES</code></td><td><code>nodes</code></td><td><code>nodes</code></td><td><code>NodeSettingsModel.to_dict()</code> × N</td></tr>
+                    <tr><td><code>EDGES</code></td><td><code>edges</code></td><td><code>graph</code></td><td><code>active_nodes</code> + <code>GraphEdge.to_dict()</code></td></tr>
+                    <tr><td><code>POSITIONS</code></td><td><code>positions</code></td><td><code>layout.node_positions</code></td><td><code>NodePosition2D.to_dict()</code></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p style="margin:8px 0 0;">Two vocabularies on purpose: the <code>sections</code> stamp lists <em>selectors</em> (what the caller asked for), while the body keeps the canonical document keys from <code>SettingsJsonKeys</code> so the existing parser reads it unchanged. <code>get_selector()</code> / <code>get_payload_key()</code> expose both — no string literals in method bodies.</p>
+              <p style="margin:8px 0 0;"><code>ALL</code> is a <code>frozenset</code> of the four; <code>resolve(raw)</code> maps a request list to members and reports unrecognized names with <code>MSG_UNKNOWN_SECTION</code> instead of failing. Values reuse the existing <code>SettingsJsonKeys</code> strings — no new section literals. <strong>21-001A exposes the filter at service level only</strong> (unit tests, M21 preset packs): <code>ApiRouter</code> discards query strings and GET bodies decode to <code>{}</code>, so <code>GET /api/settings/export</code> always exports <code>ALL</code>.</p>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Class <code>SettingsExportConstants</code> (PLANNED)</h3>
+              <ul class="airy-list">
+                <li><code>DOCUMENT_KIND_VALUE = "resonantaudio-settings"</code> — marker so a stray file is recognisable; unknown root keys are ignored by the existing parser, so it is harmless.</li>
+                <li><code>FILENAME_TEMPLATE = "resonantaudio-settings-v{version}-{date}.json"</code> → <code>resonantaudio-settings-v4-20261204.json</code>.</li>
+                <li><code>EXPORT_DATE_FORMAT = "%Y%m%d"</code> — mirrors the proven <code>StorageConstants.QUARANTINE_TIME_FMT</code> UTC-stamp idiom.</li>
+                <li><code>CONTENT_DISPOSITION_TEMPLATE = "attachment; filename=\"{filename}\""</code>, <code>HEADER_CONTENT_DISPOSITION = "Content-Disposition"</code>.</li>
+                <li><code>MAX_FILENAME_SUFFIX_CHARS = 12</code> — bounds the optional caller-supplied suffix (<code>…-v4-20261204-live.json</code>) so the header value cannot grow unbounded.</li>
+                <li>Messages: <code>MSG_EXPORT_OK = "Settings document exported"</code>, <code>MSG_EMPTY_SECTION</code>, <code>MSG_UNKNOWN_SECTION</code>. <em>Deliberately free of the token "not found" — see the status-mapping pitfall in <span class="mono-badge">S21A-IMP-DEC</span>.</em></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="formula-card">
+            <div class="formula-title">Exported document (excerpt — a real 6-node <code>--test-env</code> setup)</div>
+            <pre class="pseudo-code">{
+  "document_kind": "resonantaudio-settings",
+  "schema_version": 4,
+  "app_version": "0.1.0",
+  "exported_at_iso": "2026-12-04T09:12:44.518+00:00",
+  "sections": ["global", "nodes", "edges", "positions"],
+  "global": {
+    "app_mode": "adv", "active_overarching": "broadcast_pro", "hardware_tier": "high",
+    "input_device_name": "Shure MV7", "input_device_host_api": "Windows WASAPI",
+    "input_device_index": 3, "monitor_device_name": "VB-Cable In",
+    "buffer_size": 128, "sample_rate": 48000
+  },
+  "nodes": {
+    "gate": { "enabled": true, "bypassed": false, "mode": "adv", "active_preset": null,
+              "params": { "thresh": -46.5, "closeThresh": -52.0, "attack": 2.0, "hold": 150,
+                          "release": 200, "floor": -40, "detectMode": "RMS", "rmsWindowMs": 15.0,
+                          "sidechainEnabled": true, "sidechainHpfHz": 250.0,
+                          "sidechainLpfHz": 4500.0, "autoFloorMargin": true } },
+    "comp": { "enabled": false, "bypassed": true, "mode": "basic", "active_preset": "balanced",
+              "params": { "thresh": -18.0, "ratio": 4.0, "knee": 6.0, "attack": 12.0,
+                          "release": 100.0, "lookahead": 0.0, "makeup": 2.5 } }
+  },
+  "graph": {
+    "active_nodes": ["input", "aec", "gate", "comp", "limiter", "output"],
+    "edges": [ { "source_id": "input", "target_id": "aec", "target_port": "main" },
+               { "source_id": "aec", "target_id": "gate", "target_port": "main" } ]
+  },
+  "layout": { "node_positions": { "node-gate": { "x": 480.0, "y": 70.0 },
+                                  "node-comp": { "x": 40.0, "y": 380.0 } } }
+}</pre>
+          </div>
+
+          <div class="airy-card accent-indigo">
+            <h3>Response keys (added to the existing <code>ApiResponseKeys</code> catalog)</h3>
+            <ul class="airy-list">
+              <li><code>DOCUMENT = "document"</code>, <code>FILENAME = "filename"</code>, <code>DOWNLOAD_HEADERS = "download_headers"</code>, <code>SECTIONS = "sections"</code> and <code>SCHEMA_VERSION = "schema_version"</code> are <strong>PLANNED new members of <code>ApiResponseKeys</code></strong> (<span class="mono-badge">src/api/controllers.py</span>), which today carries <code>SETTINGS</code>, <code>SETTINGS_STATUS</code>, <code>HYDRATION</code>, <code>VERSION</code> and <code>NOTE</code> but none of these. No handler body may contain a raw string.</li>
+              <li>The export payload deliberately does <em>not</em> repeat <code>settings_status</code> — nothing changes on export, and the GUI can always re-read <code>GET /api/settings</code>.</li>
+              <li>Import reuses the existing <code>SETTINGS</code> / <code>SETTINGS_STATUS</code> / <code>HYDRATION</code> keys so its response feeds <code>_applyHydratedSettings()</code> with zero new plumbing, and adds <code>REPORT</code> / <code>LIVE_APPLIED</code> / <code>PERSISTED</code> (PLANNED).</li>
+            </ul>
+          </div>
+
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Envelope key</th><th>Owner class (single home)</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td><code>schema_version</code></td><td><code>SettingsSchemaConstants.CURRENT_SCHEMA_VERSION</code> = 4</td><td>Same key the migrator reads; an export is immediately importable.</td></tr>
+                <tr><td><code>app_version</code></td><td><code>AppMetadata.VERSION</code> = <code>"0.1.0"</code></td><td>Provenance only; never drives behaviour.</td></tr>
+                <tr><td><code>exported_at_iso</code></td><td><code>DefaultSettingsFactory.utc_now_iso()</code></td><td>UTC ISO-8601, reused helper — no new timestamp code.</td></tr>
+                <tr><td><code>sections</code></td><td><code>SettingsExportSections</code></td><td>Self-describing: a partial export says which sections it holds.</td></tr>
+                <tr><td><code>global</code> / <code>nodes</code> / <code>graph</code> / <code>layout</code></td><td><code>SettingsJsonKeys</code> (verified)</td><td>Canonical names, so <code>UserSettingsDocument.from_dict()</code> parses an export with no new parser.</td></tr>
+                <tr><td><code>ui</code>, <code>graph.audition</code>, <code>saved_at_iso</code></td><td>—</td><td><strong>Never emitted.</strong> Present in an import file → reported <em>Skipped</em>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S21A-EXP-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Trade-offs &amp; Rust mapping</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Export Design Decisions</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-emerald">
+              <h3>Server-side export, not a client snapshot</h3>
+              <p style="margin:0;">The browser can already assemble a document — <code>Phase2WorkstationBridge.syncFullSettingsSnapshot()</code> builds one from JS globals for <code>PUT /api/settings</code>. Reusing it for export was rejected: it is rebuilt from mutable state (<code>nodeStates</code>, <code>graphEdges</code>, <code>nodePositions</code>, <code>currentWinWidth</code>) that can lag or lead the store while <code>isHydrating</code> runs, it always embeds <code>ui</code> (excluded by decision), and it never contains values the server clamped. <code>PipelineStateStoreService.get_document_snapshot()</code> is the single validated, lock-guarded source of truth, so <code>export</code> and <code>GET /api/settings</code> can never disagree.</p>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>Why node positions are in scope</h3>
+              <p style="margin:0;">The canvas arrangement is how the user reads their chain (the <code>--test-env</code> layout is deliberately grouped), so a shareable setup without it would import as a tangle. It is also the cheapest section to trust: <code>NodePosition2D</code> already clamps to <code>MIN_NODE_POS_COORD</code>…<code>MAX_NODE_POS_COORD</code> (0…10000) on construction, so a foreign file cannot produce an off-screen or NaN card.</p>
+            </div>
+            <div class="airy-card accent-crimson">
+              <h3>Why UI / audition state is out (user decision)</h3>
+              <p style="margin:0;">Window geometry is a property of the machine and window manager; audition is which node you happen to be monitoring right now. Shipping them in a shareable file would resize a colleague's window and silently re-route their monitor. Both stay in <code>settings.json</code> (M03 automatic persistence) and are dropped — with a report entry — if someone imports a raw <code>settings.json</code>.</p>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Export reuses canonical section keys</h3>
+              <p style="margin:0;">A bespoke <code>"export_v1"</code> shape would need its own parser, its own migration and its own tests. Because <code>UserSettingsDocument.to_dict()</code> is already section-organised, the envelope is that dict filtered + stamped, so <code>SettingsSchemaMigrator.migrate()</code> and <code>UserSettingsDocument.from_dict()</code> work on the file unchanged. One home per formula.</p>
+            </div>
+          </div>
+
+          <div class="callout review">
+            <strong>⚠ Review question — <code>Content-Disposition</code> needs a router decision (verified constraint).</strong>
+            <code>ApiRouter.dispatch()</code> is typed <code>-&gt; tuple[int, dict[str, object]]</code> and
+            <code>ResonantHttpRequestHandler._handle_api_dispatch()</code> always answers through <code>send_json_response()</code>, which emits a fixed
+            header set (<code>Content-Type</code>, <code>Content-Length</code>, <code>Access-Control-Allow-Origin</code>, <code>Cache-Control</code>). A controller
+            therefore <em>cannot</em> add a response header today. The only endpoints that set custom headers (the PCM stream, the WAV download) do it by
+            bypassing <code>ApiRouter</code> entirely inside <code>do_GET</code> — which would duplicate path matching and lose 404/405 and
+            <code>get_route_count()</code> behaviour, so that precedent is rejected here.
+          </div>
+
+          <div class="airy-grid-3">
+            <div class="airy-card accent-emerald">
+              <h3>Option A — chosen for 21-001A</h3>
+              <p style="margin:0;">Export returns the standard <code>ServiceResult</code> envelope; the GUI writes the file itself from <code>data.document</code> with <code>data.filename</code> (<code>Blob</code> + anchor <code>download</code>). The filename is still generated <strong>server-side from the constants template</strong>, and <code>SettingsExportEnvelope.build_content_disposition()</code> is unit-tested so the exact header value exists as data (<code>data.download_headers</code>). Zero change to <code>routes.py</code> / <code>server.py</code>.</p>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Option B — deferred, needs 2 small edits</h3>
+              <p style="margin:0;">If <code>curl -OJ</code> must download a ready-to-share file, the router must carry headers: <code>dispatch()</code> returns a planned <code>ApiDispatchOutcome(status, payload, headers)</code> and <code>send_json_response()</code> gains <code>extra_headers</code>. Blast radius verified as small — <code>server.py:149</code> is the only consumer — but it changes an API contract used since Phase 1, so it is proposed for M21-001B rather than bundled here.</p>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Rust 1:1 mapping</h3>
+              <p style="margin:0;"><code>SettingsExportService</code> → struct with an injected <code>Arc&lt;StateStore&gt;</code>; <code>SettingsExportSections</code> → <code>enum</code> + <code>HashSet</code>; <code>ServiceResult&lt;str&gt;</code> → <code>Result&lt;String, ServiceError&gt;</code>; the envelope → <code>#[derive(Serialize)]</code> with <code>#[serde(skip_serializing_if)]</code> per section.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S21A-EXP-QA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Planned targets · tests/test_config · tests/test_api</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Export Verification Plan</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Unit — <code>tests/test_config/test_export_service.py</code></h3>
+              <ul class="airy-list">
+                <li><strong>Shape:</strong> <code>export_document()</code> returns <code>ServiceResult[str]</code> <code>is_ok()</code>, <code>json.loads</code> succeeds, root is an object, and the text ends with <code>StorageConstants.LINE_NEWLINE</code> and is 2-indented.</li>
+                <li><strong>Audio-only filter:</strong> assert <code>"ui"</code> is absent at root, <code>"audition"</code> is absent inside <code>graph</code>, and <code>saved_at_iso</code> is absent.</li>
+                <li><strong>Section filter:</strong> <code>{NODES}</code> emits <code>nodes</code> only; <code>ALL</code> emits exactly the four sections and the <code>sections</code> list matches them.</li>
+                <li><strong>Empty selection:</strong> <code>frozenset()</code> → <code>INVALID_PARAMETER</code> with <code>MSG_EMPTY_SECTION</code>; unknown section name → reported, never fatal.</li>
+                <li><strong>Fidelity:</strong> every serialized node in the export equals <code>doc.get_nodes()[nid].to_dict()</code> minus nothing; positions match <code>NodePosition2D.to_dict()</code> rounding.</li>
+                <li><strong>Filename / header:</strong> <code>build_filename()</code> matches <code>^resonantaudio-settings-v4-\d{8}\.json$</code>; <code>build_content_disposition()</code> equals the template rendered with that exact name.</li>
+                <li><strong>No mutation:</strong> export twice, assert <code>get_sync_status().get_revision()</code> and <code>get_save_count()</code> are unchanged (export must never dirty or flush the store).</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>API — <code>tests/test_api/test_settings_export_api.py</code></h3>
+              <ul class="airy-list">
+                <li><strong>Route wiring:</strong> <code>ApiRouter.get_route_count()</code> grows by exactly 1; <code>GET /api/settings/export</code> → <code>200</code> with <code>data.document</code>, <code>data.filename</code>, <code>data.sections</code>, <code>data.download_headers["Content-Disposition"]</code>.</li>
+                <li><strong>Verb guard:</strong> <code>POST /api/settings/export</code> → <code>405</code> via the existing <code>has_path()</code> branch; <code>GET /api/settings/export/extra</code> → <code>404</code>.</li>
+                <li><strong>GET /api/settings untouched:</strong> its payload keys and values are byte-identical before and after the export call.</li>
+                <li><strong>Roundtrip identity (depends on 21-001A.2):</strong> <code>export → import → export</code> yields identical documents once <code>exported_at_iso</code> is normalised, and the import report shows <code>clamped = 0</code>, <code>rejected = 0</code>.</li>
+                <li><strong>Partial-file roundtrip:</strong> export → strip <code>nodes.limiter</code> and <code>global.buffer_size</code> → import → those two keep current values, everything else from the file is applied.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="airy-card accent-emerald">
+            <h3>Black box &amp; manual (export half)</h3>
+            <ul class="airy-list">
+              <li><code>curl -s http://127.0.0.1:8765/api/settings/export | python -m json.tool</code> → inspect the four sections and the absence of <code>ui</code>/<code>audition</code>.</li>
+              <li>GUI: ⚙ Application Settings → <em>↓ Export Settings</em> → browser saves <code>resonantaudio-settings-v4-YYYYMMDD.json</code> without opening the audio runtime (no new blocks dropped, <code>GET /api/state</code> <code>dsp_errors</code> unchanged).</li>
+              <li>Offline mockup (<code>file://</code>): button is disabled with a tooltip; no exception, no console error, no fake file.</li>
+            </ul>
+          </div>
+
+          <div class="callout info">
+            <strong>Gates that stay green:</strong> <code>pytest -q</code> (golden vectors in <code>tests/golden/</code> must not move — export never processes audio),
+            <code>tests/architecture/</code> (one-class-per-file applies only to the six DSP libraries, so the new <code>src/config</code> module may bundle its
+            enum/constants/DTO classes exactly as <code>src/config/schema.py</code> already does), ruff + Pyrefly at 0/0.
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- CHUNK 2: 21-001A.2 — TOLERANT IMPORT (DEEP MERGE + CLAMP & REPORT) -->
+    <!-- ================================================================= -->
+    <section class="chunk-group" data-chunk-id="settings-import" data-code="21-001A.2" data-label="Tolerant Import" data-icon="shield" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="S21A-IMP-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Milestone 21 · Task 21-001A.2</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Import a Partial, Hand-Edited File: Merge, Clamp, Report</h1>
+          <p class="view-lead">
+            <code>TolerantSettingsLoader</code> deep-merges whatever the file contains <strong>onto the CURRENT document</strong> — nothing missing is reset — and every
+            value passes through the bounds the nodes and <code>GlobalSettingsModel</code> already enforce. <code>SettingsImportService</code> then applies
+            the merged result to the live runtime and persists <strong>only after the worker accepts it</strong>. The user always gets a per-field report;
+            the import never aborts as a whole.
+          </p>
+        </header>
+
+        <div class="airy-stack">
+          <div class="kpi-row">
+            <div class="kpi-tile"><div class="kpi-label">New modules</div><div class="kpi-val" style="font-size:16px;">import_loader.py<br />import_service.py</div><div class="kpi-sub">src/config (host layer)</div></div>
+            <div class="kpi-tile"><div class="kpi-label">New route</div><div class="kpi-val" style="color:var(--cyan);font-size:16px;">POST /api/settings/import</div><div class="kpi-sub">Body = the file JSON</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Report actions</div><div class="kpi-val" style="color:var(--emerald);">4</div><div class="kpi-sub">Applied · Clamped · Rejected · Skipped</div></div>
+            <div class="kpi-tile"><div class="kpi-label">Whole-file abort</div><div class="kpi-val" style="color:var(--amber);">1 only</div><div class="kpi-sub">schema_version &gt; current (4)</div></div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Loader: merge onto current</h3>
+              <ul class="airy-list">
+                <li><strong>Baseline is the live document,</strong> taken from <code>PipelineStateStoreService.get_document_snapshot()</code> — not factory defaults. A file with <code>{"nodes":{"gate":{"params":{"thresh":-46.5}}}}</code> changes exactly one number.</li>
+                <li><strong>Migration first:</strong> when <code>schema_version &lt; 4</code> the payload runs through the existing <code>SettingsSchemaMigrator.migrate()</code>, so v0–v3 files and legacy <code>mic</code>/<code>phones</code>/<code>buffer</code> aliases keep working.</li>
+                <li><strong>Missing / unparsable version:</strong> field-level best effort, plus a report note saying the stamp was absent. <strong><code>version &gt; 4</code>:</strong> the one refusal — the whole file is rejected with an explicit entry, because guessing forward is how configurations get corrupted.</li>
+                <li><strong>Unknown keys, unknown node ids, unknown sections:</strong> dropped and reported, never fatal.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Policy: clamp &amp; report</h3>
+              <ul class="airy-list">
+                <li><strong>Continuous numeric domains clamp</strong> into the same interval the owning node validates (<code>GateConstants.MIN_THRESH_DB</code>…<code>MAX_THRESH_DB</code>, <code>CompressorConstants.MIN_RATIO</code>…<code>MAX_RATIO</code>, sample rate 8000…192000, positions 0…10000) and are logged <code>applied → clamped</code> with <code>from</code>/<code>to</code>.</li>
+                <li><strong>Discrete domains reject instead:</strong> <code>buffer_size</code> (64/128/256), <code>app_mode</code>, <code>detectMode</code>, <code>hardware_tier</code>, <code>active_overarching</code> are enumerated — snapping "96" to 128 would silently change latency, so the current value is kept and the entry is <code>rejected</code>.</li>
+                <li><strong>Bad types</strong> (string "loud", object, <code>NaN</code>, bool-for-float, list where a dict is required) are <code>rejected</code> per field; a valid sibling key in the same object still applies.</li>
+                <li><strong>Report counts</strong> drive a summary chip; entries roll up per node so a 400-line file still reads in seconds.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="airy-grid-3">
+            <div class="airy-card accent-emerald">
+              <h3>Service: apply-then-persist</h3>
+              <p style="margin:0;">Live application goes through the existing <code>SettingsRuntimeHydrator.hydrate_runtime(merged, preserve_monitor=True)</code> — every mutation is executed by <code>INodeCommandExecutor</code> with <code>StateStoreConstants.NODE_APPLY_TIMEOUT_S</code> (2.0 s), the KD-004 single-writer rule. <code>repository.save()</code> runs only after the worker accepted it.</p>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Graph guarded before it lands</h3>
+              <p style="margin:0;">Edges are parsed with <code>GraphEdgeParser.parse()</code> and checked against <code>AudioGraphService</code> + <code>RuntimeEnvironmentPolicy</code>; an edge touching an unknown or (in <code>--test-env</code>) locked node is dropped with a report entry rather than letting <code>replace_edges()</code> silently restore the default chain.</p>
+            </div>
+            <div class="airy-card accent-purple">
+              <h3>Mockup: one render path</h3>
+              <p style="margin:0;">Two buttons in the existing “💾 Local Settings Storage” row of the ⚙ popup; import = hidden <code>&lt;input type="file" accept=".json"&gt;</code> → <code>FileReader</code> → POST → report dialog → re-render through the existing <code>_applyHydratedSettings()</code>. No new state model.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="S21A-IMP-UML">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Interactive UML · import pipeline + reused runtime stack</span>
+            <span class="status-pill review">Plan Review · Drag · Zoom</span>
+          </div>
+          <h1 class="view-title">Tolerant Import Class Graph</h1>
+        </header>
+        <div class="uml-interactive-shell">
+          <script type="application/json" class="uml-spec">
+          {
+            "nodes": [
+              {
+                "id": "import_service",
+                "name": "SettingsImportService",
+                "stereotype": "service",
+                "module": "src/config/import_service.py (PLANNED)",
+                "srp": "PLANNED — orchestrates load-merge, live apply, then persist; converts a merged document into a report + settings payload.",
+                "rustEquivalent": "pub struct SettingsImportService",
+                "x": 470, "y": 40,
+                "attributes": [
+                  "- _loader: TolerantSettingsLoader",
+                  "- _state_store: PipelineStateStoreService",
+                  "- _hydrator: SettingsRuntimeHydrator",
+                  "- _graph: AudioGraphService | None",
+                  "- _env_policy: RuntimeEnvironmentPolicy"
+                ],
+                "methods": [
+                  "+ import_payload(raw: dict[str, object]) -> ServiceResult[SettingsImportResult]",
+                  "+ apply_live(doc: UserSettingsDocument) -> ServiceResult[dict[str, object]]",
+                  "+ persist(doc: UserSettingsDocument) -> ServiceResult[UserSettingsDocument]",
+                  "+ validate_graph_section(raw: dict[str, object], report) -> tuple[list[GraphEdge], list[str]]"
+                ]
+              },
+              {
+                "id": "import_loader",
+                "name": "TolerantSettingsLoader",
+                "stereotype": "service",
+                "module": "src/config/import_loader.py (PLANNED)",
+                "srp": "PLANNED — side-effect-free: migrate, deep-merge onto a baseline document, clamp every field, and record one entry per field decision.",
+                "rustEquivalent": "pub struct TolerantSettingsLoader",
+                "x": 900, "y": 40,
+                "attributes": [
+                  "- _domains: SettingsValueDomainResolver",
+                  "- _migrator: SettingsSchemaMigrator"
+                ],
+                "methods": [
+                  "+ load(raw: dict[str, object], current: UserSettingsDocument) -> ServiceResult[SettingsImportResult]",
+                  "+ merge_global(section, base, report) -> ServiceResult[GlobalSettingsModel]",
+                  "+ merge_nodes(section, base, report) -> dict[str, NodeSettingsModel]",
+                  "+ merge_graph(section, base, report) -> tuple[list[str], list[GraphEdge]]",
+                  "+ merge_positions(section, base, report) -> dict[str, NodePosition2D]",
+                  "+ classify(expected: ImportFieldDomain, raw: object, report, path: str) -> object | None"
+                ]
+              },
+              {
+                "id": "domain_resolver",
+                "name": "SettingsValueDomainResolver",
+                "stereotype": "service",
+                "module": "src/config/import_loader.py (PLANNED)",
+                "srp": "PLANNED — maps a settings path to the bounds/enumeration ALREADY owned by a node or model, by symbolic reference only; no numeric literal lives here.",
+                "rustEquivalent": "pub struct ValueDomainResolver",
+                "x": 1320, "y": 40,
+                "attributes": [
+                  "NODE_FIELDS: dict[str, dict[str, ImportFieldDomain]]",
+                  "GLOBAL_FIELDS: dict[str, ImportFieldDomain]"
+                ],
+                "methods": [
+                  "+ resolve_node_field(node_id: str, key: str) -> ImportFieldDomain | None",
+                  "+ resolve_global_field(key: str) -> ImportFieldDomain | None",
+                  "+ get_covered_node_keys() -> frozenset[str]"
+                ]
+              },
+              {
+                "id": "field_domain",
+                "name": "ImportFieldDomain",
+                "stereotype": "dto",
+                "module": "src/config/import_loader.py (PLANNED)",
+                "srp": "PLANNED — one immutable description of an accepted value space: kind (float/int/bool/enum/string/list), optional bounds, optional member set.",
+                "rustEquivalent": "pub enum ValueDomain",
+                "x": 1320, "y": 350,
+                "attributes": [
+                  "- _kind: ImportFieldKind",
+                  "- _minimum: float | None",
+                  "- _maximum: float | None",
+                  "- _members: frozenset[str] | None",
+                  "- _out_of_range_msg: str"
+                ],
+                "methods": [
+                  "+ numeric_bounds(self) -> tuple[float, float] | None",
+                  "+ accepts(raw: object) -> bool",
+                  "+ clamp(raw: object) -> object | None"
+                ]
+              },
+              {
+                "id": "import_action",
+                "name": "ImportAction",
+                "stereotype": "enum",
+                "module": "src/config/import_loader.py (PLANNED)",
+                "srp": "PLANNED — the four report dispositions; the only vocabulary the GUI renders.",
+                "rustEquivalent": "pub enum ImportAction",
+                "x": 900, "y": 350,
+                "attributes": [
+                  "APPLIED = 'applied'",
+                  "CLAMPED = 'clamped'",
+                  "REJECTED = 'rejected'",
+                  "SKIPPED = 'skipped'"
+                ],
+                "methods": [
+                  "+ get_ui_class(self) -> str",
+                  "+ get_label(self) -> str"
+                ]
+              },
+              {
+                "id": "import_entry",
+                "name": "SettingsImportEntry",
+                "stereotype": "dto",
+                "module": "src/config/import_loader.py (PLANNED)",
+                "srp": "PLANNED — one field decision: dotted path, action, from, to, reason. Immutable, serializable.",
+                "rustEquivalent": "pub struct ImportEntry",
+                "x": 690, "y": 350,
+                "attributes": [
+                  "- _path: str",
+                  "- _action: ImportAction",
+                  "- _from_value: object",
+                  "- _to_value: object",
+                  "- _reason: str"
+                ],
+                "methods": [
+                  "+ to_dict(self) -> dict[str, object]",
+                  "+ get_path(self) -> str"
+                ]
+              },
+              {
+                "id": "import_report",
+                "name": "SettingsImportReport",
+                "stereotype": "dto",
+                "module": "src/config/import_loader.py (PLANNED)",
+                "srp": "PLANNED — ordered entries + counts + notes; truncates past MAX_REPORT_ENTRIES with a visible overflow note.",
+                "rustEquivalent": "pub struct ImportReport",
+                "x": 470, "y": 350,
+                "attributes": [
+                  "- _entries: list[SettingsImportEntry]",
+                  "- _notes: list[str]"
+                ],
+                "methods": [
+                  "+ record(path: str, action: ImportAction, raw: object, applied: object, reason: str) -> bool",
+                  "+ get_summary() -> dict[str, int]",
+                  "+ get_entries() -> list[SettingsImportEntry]",
+                  "+ to_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "import_result",
+                "name": "SettingsImportResult",
+                "stereotype": "dto",
+                "module": "src/config/import_service.py (PLANNED)",
+                "srp": "PLANNED — merged document + report + hydration metadata + persisted flag; the single object the controller turns into a response.",
+                "rustEquivalent": "pub struct ImportOutcome",
+                "x": 250, "y": 350,
+                "attributes": [
+                  "- _document: UserSettingsDocument",
+                  "- _report: SettingsImportReport",
+                  "- _hydration: dict[str, object]",
+                  "- _live_applied: bool",
+                  "- _persisted: bool"
+                ],
+                "methods": [
+                  "+ get_document(self) -> UserSettingsDocument",
+                  "+ get_report(self) -> SettingsImportReport",
+                  "+ with_document(doc: UserSettingsDocument) -> SettingsImportResult",
+                  "+ with_flags(live_applied: bool, persisted: bool) -> SettingsImportResult",
+                  "+ to_response_dict() -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "import_consts",
+                "name": "SettingsImportConstants",
+                "stereotype": "constants",
+                "module": "src/config/import_loader.py (PLANNED)",
+                "srp": "PLANNED — report keys, action labels, reason/note message catalog, report size bound. Zero inline strings in loader bodies.",
+                "rustEquivalent": "pub struct ImportConstants",
+                "x": 40, "y": 350,
+                "attributes": [
+                  "MAX_REPORT_ENTRIES = 200",
+                  "PATH_SEPARATOR = '.'",
+                  "MSG_VERSION_ABSENT / MSG_VERSION_FUTURE / MSG_MIGRATED",
+                  "MSG_CLAMPED / MSG_BAD_TYPE / MSG_UNKNOWN_KEY / MSG_ENUM_OUT_OF_DOMAIN",
+                  "MSG_NODE_UNRECOGNISED (avoids the 404 token)",
+                  "MSG_SKIPPED_UI_SECTION / MSG_SKIPPED_AUDITION"
+                ]
+              },
+              {
+                "id": "migrator",
+                "name": "SettingsSchemaMigrator",
+                "stereotype": "service",
+                "module": "src/config/schema.py (verified)",
+                "srp": "Existing v0→v4 sequential upgrader; reused verbatim as loader step 1, including its future-version refusal.",
+                "rustEquivalent": "pub fn migrate(raw) -> Result",
+                "x": 1120, "y": 620,
+                "attributes": [
+                  "CURRENT_SCHEMA_VERSION = 4",
+                  "MIN_SCHEMA_VERSION = 0"
+                ],
+                "methods": [
+                  "+ needs_migration(raw: dict[str, object]) -> bool",
+                  "+ migrate(raw: dict[str, object]) -> ServiceResult[dict[str, object]]"
+                ]
+              },
+              {
+                "id": "clamp_helper",
+                "name": "NumericClampHelper",
+                "stereotype": "constants",
+                "module": "src/config/schema.py (verified)",
+                "srp": "Existing single home for finite parsing and inclusive clamping; rejects bool/NaN/Inf, which is exactly the import guard for those cases.",
+                "rustEquivalent": "pub fn parse_finite / clamp",
+                "x": 900, "y": 620,
+                "attributes": ["parse_int / parse_float / clamp_int / clamp_float"],
+                "methods": [
+                  "+ parse_float(value: object) -> float | None",
+                  "+ clamp_float(value: float, minimum: float, maximum: float) -> float"
+                ]
+              },
+              {
+                "id": "global_model",
+                "name": "GlobalSettingsModel",
+                "stereotype": "dto",
+                "module": "src/config/schema.py (verified)",
+                "srp": "Existing per-field validator with_updates(patch) is the global-section merge engine; unknown enum text already returns INVALID_PARAMETER.",
+                "rustEquivalent": "pub struct GlobalSettings",
+                "x": 690, "y": 620,
+                "attributes": ["9 validated fields"],
+                "methods": [
+                  "+ with_updates(patch: dict[str, object]) -> ServiceResult[GlobalSettingsModel]",
+                  "+ from_dict_lenient(data: object) -> tuple[GlobalSettingsModel, list[str]]"
+                ]
+              },
+              {
+                "id": "node_model",
+                "name": "NodeSettingsModel",
+                "stereotype": "dto",
+                "module": "src/config/schema.py (verified)",
+                "srp": "Existing per-node container; from_dict(node_id, payload, base=) already merges one node over a base model without touching siblings.",
+                "rustEquivalent": "pub struct NodeSettings",
+                "x": 470, "y": 620,
+                "attributes": ["enabled / mode / active_preset / params"],
+                "methods": [
+                  "+ from_dict(node_id: str, data: object, base: NodeSettingsModel | None) -> ServiceResult[NodeSettingsModel]",
+                  "+ with_updates(...) -> NodeSettingsModel"
+                ]
+              },
+              {
+                "id": "position2d",
+                "name": "NodePosition2D",
+                "stereotype": "dto",
+                "module": "src/config/schema.py (verified)",
+                "srp": "Existing canvas coordinate; its 0..10000 constructor clamp IS the position bound, so import needs no separate layout rule.",
+                "rustEquivalent": "pub struct NodePosition2D",
+                "x": 250, "y": 620,
+                "attributes": ["MIN_NODE_POS_COORD = 0.0", "MAX_NODE_POS_COORD = 10000.0"],
+                "methods": [
+                  "+ from_dict(data: object) -> ServiceResult[NodePosition2D]"
+                ]
+              },
+              {
+                "id": "hydrator",
+                "name": "SettingsRuntimeHydrator",
+                "stereotype": "service",
+                "module": "src/config/state_store.py (verified)",
+                "srp": "Existing whole-document live applier (edges, node params/mode/bypass, audition, engine reconfigure) reused as the import application step.",
+                "rustEquivalent": "pub struct RuntimeHydrator",
+                "x": 40, "y": 620,
+                "attributes": ["- _executor: INodeCommandExecutor"],
+                "methods": [
+                  "+ hydrate_runtime(document: UserSettingsDocument, preserve_monitor: bool) -> ServiceResult[dict[str, object]]"
+                ]
+              },
+              {
+                "id": "executor",
+                "name": "INodeCommandExecutor",
+                "stereotype": "abstract",
+                "module": "src/audio/command_executor.py (verified)",
+                "srp": "Single-writer contract: live DSP mutation runs on the owning worker, bounded by NODE_APPLY_TIMEOUT_S = 2.0 s.",
+                "rustEquivalent": "trait NodeCommandExecutor",
+                "x": 40, "y": 880,
+                "attributes": ["WorkerCommandExecutor / InlineCommandExecutor"],
+                "methods": [
+                  "+ execute(command: Callable[[], ServiceResult[T]], timeout_s: float | None) -> ServiceResult[T]"
+                ]
+              },
+              {
+                "id": "graph_service",
+                "name": "AudioGraphService + GraphEdgeParser",
+                "stereotype": "service",
+                "module": "src/dsp_graph · src/api/graph_edge_parser.py (verified)",
+                "srp": "Existing edge authority: get_node(), has_cycle(), MAX_EDGES 128, self-loop refusal; the loader asks it before an edge can enter the merge.",
+                "rustEquivalent": "pub struct GraphService",
+                "x": 690, "y": 880,
+                "attributes": ["GraphConstants.MAX_EDGES = 128"],
+                "methods": [
+                  "+ get_node(node_id: str) -> ServiceResult[AudioNode]",
+                  "+ has_cycle(candidate_edges: list[GraphEdge]) -> bool",
+                  "+ GraphEdgeParser.parse(data: dict) -> ServiceResult[GraphEdge]"
+                ]
+              },
+              {
+                "id": "env_policy",
+                "name": "RuntimeEnvironmentPolicy",
+                "stereotype": "service",
+                "module": "src/config/environment.py (verified)",
+                "srp": "Existing --test-env gate; an edge or node id referencing a locked node is dropped with a report entry instead of failing the import.",
+                "rustEquivalent": "pub struct EnvPolicy",
+                "x": 900, "y": 880,
+                "attributes": ["locked_nodes: dict[str, dict[str, str]]"],
+                "methods": [
+                  "+ validate_node_id(node_id: str, graph) -> ServiceResult[bool]",
+                  "+ is_node_id_usable(node_id: str, graph) -> bool"
+                ]
+              },
+              {
+                "id": "state_store",
+                "name": "PipelineStateStoreService",
+                "stereotype": "service",
+                "module": "src/config/state_store.py (verified)",
+                "srp": "Supplies the CURRENT merge baseline and is the only writer of the merged document (replace_document → repository.save).",
+                "rustEquivalent": "pub struct PipelineStateStore",
+                "x": 250, "y": 880,
+                "attributes": ["- _document", "- _revision", "- _save_count"],
+                "methods": [
+                  "+ get_document_snapshot() -> UserSettingsDocument",
+                  "+ replace_document(raw: dict[str, object], strict: bool) -> ServiceResult[UserSettingsDocument]",
+                  "+ flush_now() -> ServiceResult[bool]"
+                ]
+              },
+              {
+                "id": "repository",
+                "name": "LocalJsonSettingsRepository",
+                "stereotype": "service",
+                "module": "src/config/storage.py (verified)",
+                "srp": "Existing atomic writer (.tmp + fsync + os.replace, .bak rotation, .corrupt quarantine); reused unchanged as the import persistence path.",
+                "rustEquivalent": "pub struct JsonSettingsRepo",
+                "x": 40, "y": 880,
+                "attributes": ["MAX_SETTINGS_FILE_BYTES = 2 MiB (disk read bound)"],
+                "methods": [
+                  "+ save(document: UserSettingsDocument) -> ServiceResult[Path | None]"
+                ]
+              },
+              {
+                "id": "settings_ctrl",
+                "name": "SettingsController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py (verified)",
+                "srp": "Gains an injected importer and POST /api/settings/import; GET /api/settings and PUT stay byte-for-byte as today.",
+                "rustEquivalent": "pub struct SettingsController",
+                "x": 1320, "y": 620,
+                "attributes": ["- _importer: SettingsImportService (PLANNED)"],
+                "methods": [
+                  "+ import_settings(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]] (PLANNED)",
+                  "+ get_settings(...) -> ServiceResult[dict[str, object]] (verified)"
+                ]
+              },
+              {
+                "id": "js_bridge",
+                "name": "Phase2WorkstationBridge + SettingsTransferUi",
+                "stereotype": "controller",
+                "module": "design/mockup/mockup.js · index.html (verified host, PLANNED additions)",
+                "srp": "PLANNED — export/import buttons in the storage row, hidden file input, report dialog grouped by section with node rollup, re-render via _applyHydratedSettings.",
+                "rustEquivalent": "egui file dialog + report table",
+                "x": 1120, "y": 880,
+                "attributes": [
+                  "this.online: bool  (offline demo disables both buttons)",
+                  "#settings-io-file-input (accept='.json', hidden)"
+                ],
+                "methods": [
+                  "+ exportSettings() -> Promise<bool> (PLANNED)",
+                  "+ openImportPicker() -> bool (PLANNED)",
+                  "+ importFile(file: File) -> Promise<bool> (PLANNED)",
+                  "+ showImportReport(report, settings, status) -> bool (PLANNED)",
+                  "+ _applyHydratedSettings(settings, status) -> bool (verified)"
+                ]
+              }
+            ],
+            "edges": [
+              { "from": "import_service", "to": "import_loader", "type": "composes", "label": "merge step" },
+              { "from": "import_service", "to": "state_store", "type": "uses", "label": "baseline + persist" },
+              { "from": "import_service", "to": "hydrator", "type": "uses", "label": "live apply" },
+              { "from": "import_service", "to": "graph_service", "type": "uses", "label": "edge guard" },
+              { "from": "import_service", "to": "env_policy", "type": "uses", "label": "locked nodes" },
+              { "from": "import_service", "to": "import_result", "type": "composes", "label": "returns" },
+              { "from": "hydrator", "to": "executor", "type": "uses", "label": "NODE_APPLY_TIMEOUT_S" },
+              { "from": "state_store", "to": "repository", "type": "uses", "label": "atomic save" },
+              { "from": "import_loader", "to": "domain_resolver", "type": "composes", "label": "bounds" },
+              { "from": "import_loader", "to": "migrator", "type": "uses", "label": "v0..v3 -> v4" },
+              { "from": "import_loader", "to": "clamp_helper", "type": "uses", "label": "parse + clamp" },
+              { "from": "import_loader", "to": "global_model", "type": "uses", "label": "merge global" },
+              { "from": "import_loader", "to": "node_model", "type": "uses", "label": "merge node" },
+              { "from": "import_loader", "to": "position2d", "type": "uses", "label": "merge positions" },
+              { "from": "import_loader", "to": "import_report", "type": "composes", "label": "records" },
+              { "from": "import_loader", "to": "import_consts", "type": "uses", "label": "messages" },
+              { "from": "domain_resolver", "to": "field_domain", "type": "composes", "label": "domains" },
+              { "from": "import_report", "to": "import_entry", "type": "composes", "label": "entries" },
+              { "from": "import_entry", "to": "import_action", "type": "uses", "label": "action" },
+              { "from": "import_result", "to": "import_report", "type": "composes", "label": "carries" },
+              { "from": "settings_ctrl", "to": "import_service", "type": "composes", "label": "injected" },
+              { "from": "js_bridge", "to": "settings_ctrl", "type": "uses", "label": "POST /api/settings/import" }
+            ]
+          }
+          </script>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="S21A-IMP-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Algorithms · merge matrix · UI sequence</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Tolerant Load → Live Apply → Persist</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="step-flow">
+            <span class="step-node accent">1. object root + 1 MiB (router)</span><span class="step-arrow">→</span>
+            <span class="step-node">2. migrate if v&nbsp;&lt;&nbsp;4</span><span class="step-arrow">→</span>
+            <span class="step-node">3. deep-merge onto CURRENT</span><span class="step-arrow">→</span>
+            <span class="step-node warn">4. clamp / reject + report</span><span class="step-arrow">→</span>
+            <span class="step-node">5. graph + position guard</span><span class="step-arrow">→</span>
+            <span class="step-node accent">6. hydrate live (2.0 s)</span><span class="step-arrow">→</span>
+            <span class="step-node ok">7. atomic persist</span><span class="step-arrow">→</span>
+            <span class="step-node ok">8. report + re-render</span>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">TolerantSettingsLoader.load (PLANNED)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD load(raw: dict[str, object], current: UserSettingsDocument)
+        -&gt; ServiceResult[SettingsImportResult]:
+    report = SettingsImportReport()
+    IF raw IS NOT a dict:                                       # defensive: router already enforces it
+        RETURN ServiceResult.err(SettingsSchemaConstants.MSG_INVALID_ROOT,
+                                 code=StatusCode.INVALID_PARAMETER)
+
+    ver = NumericClampHelper.parse_int(raw[SCHEMA_VERSION])      # absent -&gt; None
+    IF ver IS None:
+        report.add_note(SettingsImportConstants.MSG_VERSION_ABSENT)
+    ELIF ver &gt; SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:   # THE ONLY WHOLE-FILE REFUSAL
+        report.record(root, ImportAction.REJECTED, ver, None, MSG_VERSION_FUTURE)
+        RETURN ServiceResult.err(MSG_VERSION_FUTURE, code=StatusCode.INVALID_PARAMETER)
+    ELIF _migrator.needs_migration(raw):
+        mig = _migrator.migrate(raw)                             # VERIFIED v0..v3 chained upgrades
+        IF mig.is_err(): RETURN err -&gt; report entry, no abort of the caller
+        raw = mig.get_data(); report.add_note(MSG_MIGRATED.format(v=ver))
+
+    merged_global  = this.merge_global(raw[GLOBAL],   current.get_global_settings(), report)
+    merged_nodes   = this.merge_nodes (raw[NODES],    current.get_nodes(),           report)
+    active, edges  = this.merge_graph (raw[GRAPH],    current,                        report)
+    merged_pos     = this.merge_positions(raw[LAYOUT], current.get_node_positions(),  report)
+
+    IF raw[UI] IS present:
+        report.record('ui', ImportAction.SKIPPED, ..., MSG_SKIPPED_UI_SECTION)
+    IF raw[GRAPH][AUDITION] IS present:
+        report.record('graph.audition', ImportAction.SKIPPED, ..., MSG_SKIPPED_AUDITION)
+    FOR key IN raw WHERE key NOT IN known root keys:
+        report.record(key, ImportAction.SKIPPED, ..., MSG_UNKNOWN_KEY)
+
+    doc = UserSettingsDocument(schema_version = CURRENT_SCHEMA_VERSION, app_version = ...,
+                               saved_at_iso = current.get_saved_at_iso(), ... merged parts ...)
+    RETURN ServiceResult.ok(SettingsImportResult.pending(doc, report))
+
+
+METHOD classify(domain: ImportFieldDomain, raw: object, path: str, report) -&gt; object | None:
+    IF domain.is_numeric():
+        parsed = NumericClampHelper.parse_float(raw)              # rejects bool / NaN / Inf / str junk
+        IF parsed IS None:
+            report.record(path, REJECTED, raw, None, MSG_BAD_TYPE); RETURN None
+        low, high = domain.numeric_bounds()                       # bounds owned by the node constants
+        IF parsed &lt; low OR parsed &gt; high:
+            report.record(path, CLAMPED, raw, domain.clamp(parsed), MSG_CLAMPED)
+        ELSE:
+            report.record(path, APPLIED, raw, parsed, MSG_APPLIED)
+        RETURN domain.clamp(parsed)
+    IF domain.is_enumerated():                                    # buffer_size, app_mode, detectMode...
+        IF raw NOT IN domain.members():
+            report.record(path, REJECTED, raw, None, MSG_ENUM_OUT_OF_DOMAIN); RETURN None
+        report.record(path, APPLIED, raw, raw, MSG_APPLIED); RETURN raw
+    report.record(path, REJECTED, raw, None, MSG_UNSUPPORTED_KIND); RETURN None</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">merge_nodes — per node, per key, sibling-safe (PLANNED)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD merge_nodes(section, base_map: dict[str, NodeSettingsModel], report)
+        -&gt; dict[str, NodeSettingsModel]:
+    merged = { nid: model.clone() for nid, model in base_map.items() }   # VERIFIED clone()
+    IF section IS NOT a dict:
+        report.record('nodes', REJECTED, type(section), None, MSG_INVALID_NODES_SECTION)
+        RETURN merged
+    FOR raw_id, entry IN section:
+        nid = NodeIdNormalizer.normalize(raw_id)                          # 'node-gate' -&gt; 'gate'
+        anchor = merged.get(nid)
+        IF anchor IS None:                                                 # node not in this build
+            report.record('nodes.' + nid, SKIPPED, entry, None, MSG_NODE_UNRECOGNISED)
+            CONTINUE
+        IF entry IS NOT a dict:
+            report.record('nodes.' + nid, REJECTED, entry, None, MSG_INVALID_NODE_ENTRY)
+            CONTINUE
+        enabled = entry[ENABLED] else NOT entry[BYPASSED]  (bool only, else REJECTED)
+        mode    = GlobalSettingsModel.try_parse_mode(entry[MODE])           (None -&gt; REJECTED)
+        FOR key, value IN entry[PARAMS]:
+            domain = _domains.resolve_node_field(nid, key)
+            IF domain IS None:                                             # unknown param
+                report.record('nodes.'+nid+'.params.'+key, SKIPPED, value, None,
+                              MSG_UNKNOWN_KEY); CONTINUE
+            clean = classify(domain, value, 'nodes.'+nid+'.params.'+key, report)
+            IF clean IS NOT None: accepted[key] = clean
+        merged[nid] = anchor.with_updates(enabled=..., mode=..., params=accepted)  # VERIFIED merge
+    RETURN merged</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">SettingsImportService.import_payload (PLANNED · apply-then-persist)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD import_payload(raw: dict[str, object]) -&gt; ServiceResult[SettingsImportResult]:
+    current = this._state_store.get_document_snapshot()                  # merge baseline
+    load = this._loader.load(raw, current)
+    merged = load.get_data()
+    IF load.is_err():                                                    # future version etc.
+        RETURN ServiceResult.err(load.get_message(), code=load.get_code(), data=load.get_data())
+
+    edges, active = this.validate_graph_section(raw, load.get_data().get_report())
+    outcome = load.get_data()                                             # SettingsImportResult
+    merged_doc = outcome.get_document().with_updates(edges=edges, active_nodes=active)
+    outcome = outcome.with_document(merged_doc)
+
+    hyd = this.apply_live(merged_doc)                                     # hydrate_runtime, 2.0 s
+    IF hyd.is_err():                                                      # worker refused / timed out
+        outcome.get_report().record('live', SKIPPED, ..., MSG_LIVE_REJECTED)
+        RETURN ServiceResult.err(MSG_RUNTIME_NOT_APPLIED, code=StatusCode.ERROR,
+                                 data=outcome.to_response_dict(persisted=FALSE))
+    # nothing was written to disk, nothing was replaced in memory: retry-safe
+
+    saved = this._state_store.replace_document(merged_doc.to_dict(), strict=TRUE)
+    IF saved.is_err():
+        RETURN ServiceResult.err(saved.get_message(), code=saved.get_code())
+    RETURN ServiceResult.ok(outcome.with_flags(live_applied=TRUE, persisted=TRUE),
+                            MSG_IMPORT_OK)                               # never contains 'not found'
+
+METHOD validate_graph_section(raw, report) -&gt; tuple[list[GraphEdge], list[str]]:
+    FOR item IN raw[GRAPH][EDGES]:
+        e = GraphEdgeParser.parse(item)                                   # VERIFIED key aliasing
+        IF e.is_err(): report.record(path, REJECTED, item, None, e.message); CONTINUE
+        edge = e.get_data()
+        IF edge.source_id == edge.target_id:
+            report.record(path, REJECTED, ..., GraphConstants.MSG_SELF_LOOP); CONTINUE
+        IF graph.get_node(edge.source_id).is_err() OR graph.get_node(edge.target_id).is_err():
+            report.record(path, REJECTED, ..., MSG_EDGE_NODE_UNKNOWN); CONTINUE   # dropped, not fatal
+        IF _env_policy.is_implemented_only() AND NOT usable(endpoints):
+            report.record(path, REJECTED, ..., EnvironmentConstants.MSG_EDGE_LOCKED); CONTINUE
+        kept.append(edge)
+    IF _graph.has_cycle(kept): drop the cycle-forming tail with a report entry (never swap to defaults)
+    IF len(kept) &gt; GraphConstants.MAX_EDGES: keep the first MAX_EDGES, report the rest
+    RETURN kept, active_list</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">Mockup UI (PLANNED · reuses the existing hydration render path)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD async exportSettings() -&gt; bool:
+    IF NOT this.online: showToast(BRIDGE_LABELS.OFFLINE_HINT, 'error'); RETURN FALSE
+    res = await fetch('/api/settings/export', { cache: 'no-store' })
+    json = await res.json()
+    IF NOT res.ok OR NOT json.success: showToast(...); RETURN FALSE
+    RETURN this._triggerBrowserDownload(JSON.stringify(json.data.document, NULL, 2),
+                                        json.data.filename, 'application/json')
+
+METHOD async importFile(file: File) -&gt; bool:
+    text = await FileReader.readAsText(file)          # file never reaches the server as a path
+    res = await fetch('/api/settings/import', { method: 'POST',
+                headers: { 'Content-Type': 'application/json' }, body: text })
+    json = await res.json()
+    IF NOT json.data: showToast('Import refused: ' + json.message, 'error', 5000); RETURN FALSE
+    this.showImportReport(json.data.report)                              # grouped table + counts
+    IF json.success:
+        this._applyHydratedSettings(json.data.settings,                   # VERIFIED existing method
+                                    json.data.settings_status)
+        openGlobalPopup()                                                # same as resetAllSettings()
+    RETURN json.success
+
+METHOD showImportReport(report) -&gt; bool:
+    counts = report.summary                    # applied / clamped / rejected / skipped chips
+    rows = group(report.entries) BY first two dotted segments      # section, then node
+    render into the shared .modal-overlay / .modal-window scaffold # no second dialog framework
+    RETURN TRUE</pre>
+          </div>
+
+          <div class="callout review">
+            <strong>Reused, never re-implemented:</strong> migration (<code>SettingsSchemaMigrator</code>), parsing/clamping
+            (<code>NumericClampHelper</code>), per-field global validation (<code>GlobalSettingsModel.with_updates</code>), node merge
+            (<code>NodeSettingsModel.from_dict(base=)</code>), position bounds (<code>NodePosition2D</code>), edge semantics
+            (<code>GraphEdgeParser</code> + <code>AudioGraphService</code>), live application (<code>hydrate_runtime</code> over
+            <code>INodeCommandExecutor</code>) and atomic persistence (<code>LocalJsonSettingsRepository.save</code>).
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="S21A-IMP-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Enum · String catalog · Report schema · Domains</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Import Data Contract &amp; Value Domains</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-purple">
+              <h3>Enum <code>ImportAction</code> (PLANNED)</h3>
+              <div class="table-wrap">
+                <table class="airy-table">
+                  <thead><tr><th>Member</th><th>json</th><th>Meaning</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>APPLIED</code></td><td><code>applied</code></td><td>Key recognised, value in domain, written to the merged document.</td></tr>
+                    <tr><td><code>CLAMPED</code></td><td><code>clamped</code></td><td>Numeric value outside the owning node's interval; the nearest legal value was applied.</td></tr>
+                    <tr><td><code>REJECTED</code></td><td><code>rejected</code></td><td>Wrong type, bad enum member, self-loop/cyclic edge, future version — the current value is kept.</td></tr>
+                    <tr><td><code>SKIPPED</code></td><td><code>skipped</code></td><td>Unknown key/section/node, out-of-scope state (<code>ui</code>, <code>audition</code>) — nothing to do.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p style="margin:8px 0 0;">Each member exposes <code>get_label()</code> and <code>get_ui_class()</code> so the GUI renders from data, not from string comparisons.</p>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Class <code>SettingsImportConstants</code> (PLANNED)</h3>
+              <ul class="airy-list">
+                <li><strong>Keys:</strong> <code>PATH</code>, <code>ACTION</code>, <code>FROM</code>, <code>TO</code>, <code>REASON</code>, <code>ENTRIES</code>, <code>SUMMARY</code>, <code>NOTES</code>, <code>REPORT</code>, <code>LIVE_APPLIED</code>, <code>PERSISTED</code> (+ reuses <code>SettingsJsonKeys</code>, <code>ApiResponseKeys.SETTINGS</code> / <code>SETTINGS_STATUS</code> / <code>HYDRATION</code>, <code>StateStoreJsonKeys.NODES_APPLIED</code> / <code>WARNINGS</code>).</li>
+                <li><strong>Paths:</strong> <code>PATH_SEPARATOR = "."</code>, root pseudo-path <code>"$"</code>, per-section prefixes <code>SECTION_GLOBAL</code> / <code>SECTION_NODES</code> / <code>SECTION_GRAPH</code> / <code>SECTION_LAYOUT</code>.</li>
+                <li><strong>Bound:</strong> <code>MAX_REPORT_ENTRIES = 200</code> — bounded response size; overflow adds one note with the dropped counts per action.</li>
+                <li><strong>Reasons:</strong> <code>MSG_APPLIED</code>, <code>MSG_CLAMPED</code>, <code>MSG_BAD_TYPE</code>, <code>MSG_NON_FINITE</code>, <code>MSG_ENUM_OUT_OF_DOMAIN</code>, <code>MSG_UNKNOWN_KEY</code>, <code>MSG_NODE_UNRECOGNISED</code>, <code>MSG_VERSION_ABSENT</code>, <code>MSG_VERSION_FUTURE</code>, <code>MSG_MIGRATED</code>, <code>MSG_SKIPPED_UI_SECTION</code>, <code>MSG_SKIPPED_AUDITION</code>, <code>MSG_EDGE_NODE_UNKNOWN</code>, <code>MSG_LIVE_REJECTED</code>, <code>MSG_IMPORT_OK</code>. Naming is deliberate: the existing <code>SettingsSchemaConstants.MSG_NODE_NOT_FOUND</code> reads <em>“Settings node entry not found”</em>, and <code>HttpStatusMapper</code> turns any result message containing that token into <strong>404</strong> — so import declares its own wording instead of reusing it.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="formula-card">
+            <div class="formula-title">Response of <code>POST /api/settings/import</code> (report first, then the merged document)</div>
+            <pre class="pseudo-code">{
+  "success": true, "code": "OK", "message": "Settings document imported",
+  "data": {
+    "report": {
+      "summary": { "applied": 7, "clamped": 2, "rejected": 1, "skipped": 2 },
+      "notes": ["File has no schema_version: parsed at v4 with field-level best effort."],
+      "entries": [
+        { "path": "global.buffer_size",  "action": "clamped", "from": "128", "to": 128,
+          "reason": "Numeric string coerced to the supported block size" },
+        { "path": "nodes.gate.params.thresh", "action": "clamped", "from": -121.5, "to": -80.0,
+          "reason": "Value outside the Noise Gate threshold range" },
+        { "path": "nodes.comp.params.ratio",  "action": "rejected", "from": "loud", "to": null,
+          "reason": "Expected a finite number; kept the current value" },
+        { "path": "nodes.eq.params.bass",     "action": "skipped",  "from": 3, "to": null,
+          "reason": "Unknown parameter for this node" },
+        { "path": "graph.edges[3]",           "action": "rejected", "from": "denoise -&gt; hpf", "to": null,
+          "reason": "Node is locked in the implemented-only environment" },
+        { "path": "ui",                       "action": "skipped",  "from": { "window_width": 1200 }, "to": null,
+          "reason": "Exports are audio-only; window state is never imported" }
+      ]
+    },
+    "live_applied": true, "persisted": true,
+    "settings": { "schema_version": 4, "global": { }, "nodes": { }, "graph": { }, "layout": { }, "ui": { } },
+    "settings_status": { "origin": "disk_primary", "dirty": false, "revision": 41, "save_count": 12 },
+    "hydration": { "nodes_applied": true, "resolved_input_device_index": 3, "warnings": [] }
+  }
+}</pre>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-cyan">
+              <h3>Value domains (referenced, never re-typed)</h3>
+              <div class="table-wrap">
+                <table class="airy-table">
+                  <thead><tr><th>Path</th><th>Kind</th><th>Owner of the bound (verified)</th></tr></thead>
+                  <tbody>
+                    <tr><td><code>global.buffer_size</code></td><td>enum</td><td><code>BufferSizePreset</code> 64 / 128 / 256 → <code>MSG_INVALID_BUFFER</code></td></tr>
+                    <tr><td><code>global.sample_rate</code></td><td>int range</td><td><code>DspBaseConstants.MIN/MAX_SAMPLE_RATE</code> 8000…192000</td></tr>
+                    <tr><td><code>global.app_mode</code></td><td>enum</td><td><code>NodeConfigMode</code> via <code>GlobalSettingsModel.try_parse_mode</code></td></tr>
+                    <tr><td><code>global.hardware_tier</code> / <code>active_overarching</code></td><td>enum</td><td><code>HardwareTier</code> / <code>OverarchingPresetId</code></td></tr>
+                    <tr><td><code>global.input_device_index</code></td><td>int | null</td><td><code>NumericClampHelper.parse_int</code> (<code>MSG_INVALID_DEVICE_INDEX</code>)</td></tr>
+                    <tr><td><code>nodes.*.mode</code> / <code>enabled</code></td><td>enum / bool</td><td><code>NodeConfigMode</code> / strict <code>isinstance(bool)</code> as today</td></tr>
+                    <tr><td><code>nodes.gate.params.thresh</code></td><td>float range</td><td><code>GateConstants.MIN/MAX_THRESH_DB</code> (−80…0)</td></tr>
+                    <tr><td><code>nodes.gate.params.floor</code></td><td>float range</td><td><code>GateConstants.MIN/MAX_FLOOR_DB</code> (−96…0)</td></tr>
+                    <tr><td><code>nodes.comp.params.ratio</code></td><td>float range</td><td><code>CompressorConstants.MIN/MAX_RATIO</code> (1…20)</td></tr>
+                    <tr><td><code>nodes.limiter.params.ceiling</code></td><td>float range</td><td><code>LimiterConstants</code> ← <code>LevelStageConstants.LIMITER_*_CEILING_DB</code></td></tr>
+                    <tr><td><code>layout.node_positions.*.{x,y}</code></td><td>float range</td><td><code>NodePosition2D</code> (0…10000) via <code>from_dict</code></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Precedent that makes this legal</h3>
+              <p style="margin:0;"><code>src/dsp_nodes/limiter/constants.py</code> already declares
+              <code>MIN_CEILING_DB: float = LevelStageConstants.LIMITER_MIN_CEILING_DB</code> — a domain table that names the owning constant instead of
+              repeating the number. <code>SettingsValueDomainResolver</code> follows that exact idiom, so each bound keeps a single home.</p>
+              <p style="margin:8px 0 0;"><strong>Drift guard instead of a second source:</strong> a unit test asserts
+              <code>DEFAULT_NODE_PARAMS</code> keys ⊆ <code>get_covered_node_keys()</code>, so a new node parameter without a domain entry fails the build
+              rather than silently becoming an unclamped hole.</p>
+              <p style="margin:8px 0 0;"><strong>Enum-valued params</strong> (<code>gate.detectMode</code>, <code>limiter.reactionMode</code>,
+              <code>eq.curveType</code>, <code>hpf.slope</code>, <code>denoise.model</code> …) resolve membership through the owning node's enum
+              (<code>GateDetectMode.try_from_str</code> etc.) — no copied literal lists.</p>
+            </div>
+          </div>
+
+          <div class="airy-card accent-indigo">
+            <h3>Route &amp; payload facts (verified limits)</h3>
+            <ul class="airy-list">
+              <li><code>POST /api/settings/import</code> — new constant <code>ApiRouteConstants.ROUTE_SETTINGS_IMPORT</code> (PLANNED), registered beside the existing <code>ROUTE_SETTINGS</code> / <code>ROUTE_SETTINGS_SAVE</code> / <code>ROUTE_SETTINGS_RESET</code> on <code>SettingsController.register_routes()</code>. Body IS the file content (object root, UTF-8); size guard <code>ApiRouteConstants.MAX_BODY_BYTES = 1_048_576</code> already applied by <code>ApiRouter._decode_json_body()</code> → oversize or array/scalar root or <code>NaN</code>/<code>Infinity</code> → <code>400</code> before any controller code runs.</li>
+              <li>The <strong>2 MiB</strong> figure (<code>SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES</code>) is the disk-read guard in <code>LocalJsonSettingsRepository._try_parse_file()</code>, a different budget from the wire guard. This deck plans no third size limit.</li>
+              <li>Success is always <code>200</code> with a report; refusal (future schema version, malformed JSON) is <code>400</code>; live-application failure is <code>500</code> <em>with the report still in <code>data</code></em> — mirroring the KD-004 finding 7 behaviour.</li>
+              <li><code>GET /api/settings</code>, <code>PUT /api/settings</code>, <code>POST /api/settings/save</code>, <code>POST /api/settings/reset</code> and <code>PUT /api/layout</code> keep their exact current contracts.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="S21A-IMP-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Policy trade-offs · divergence notes · security</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Import Design Decisions</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="airy-grid-2">
+            <div class="airy-card accent-emerald">
+              <h3>Merge onto CURRENT, not onto a factory baseline</h3>
+              <p style="margin:0;">Importing a file that only mentions <code>gate</code> must not reset the compressor the user tuned yesterday. The baseline is <code>get_document_snapshot()</code>, so “absent” means “keep”, and <code>NodeSettingsModel.from_dict(node_id, payload, base=)</code> already implements exactly that per-node merge. The rejected alternative — merging onto <code>DefaultSettingsFactory.create_default_document()</code> — is what <code>PUT /api/settings</code> effectively does today and is why hand-edited files are dangerous now.</p>
+            </div>
+            <div class="airy-card accent-cyan">
+              <h3>Clamp &amp; report vs strict all-or-nothing</h3>
+              <p style="margin:0;">Chosen: apply what is valid, snap near-misses into the documented range, drop the rest, and tell the user field by field. The product goal is best-effort loading of human-authored files; strictness turns one typo into a lost afternoon. One exception is kept strict: a <code>schema_version</code> newer than 4 is refused outright, because forward-compatibility can only be guessed by the tool that wrote the file.</p>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>⚠ Verified divergence from <code>PUT /api/nodes/&lt;id&gt;</code></h3>
+              <p style="margin:0;">The existing node endpoint is strict and batch-atomic: <code>AudioNode.apply_parameter_batch()</code> pre-validates the whole dict and the controller answers <code>400</code> and rolls back on the first rejection. Import deliberately differs — a bulk file is 10&nbsp;nodes × 12&nbsp;params of human typing, and rejecting the payload because <code>ratio</code> was typed <code>"loud"</code> would discard 119 good fields. Per-key granularity is the feature. The live node still sees only a fully in-domain batch, so no node ever lands in a partial state.</p>
+            </div>
+            <div class="airy-card accent-crimson">
+              <h3>Import fixes a latent hazard it did not create</h3>
+              <p style="margin:0;">Today <code>UserSettingsDocument.from_dict()</code> stores node <code>params</code> verbatim (no range check), and <code>SettingsRuntimeHydrator._apply_node_settings()</code> calls <code>live_node.apply_parameter_batch(...)</code> <strong>without inspecting the result</strong>. An out-of-range value in a hand-written <code>settings.json</code> therefore lands in the document and, for gate/AEC — which per KD-004 finding 5 do not pre-validate — the batch can partially apply before the rollback. Clamping at the import boundary means the node never receives an illegal value.</p>
+            </div>
+          </div>
+
+          <div class="airy-grid-3">
+            <div class="airy-card accent-purple">
+              <h3>Where bounds live</h3>
+              <p style="margin:0;"><strong>Chosen:</strong> a host-layer <code>SettingsValueDomainResolver</code> referencing node constants. <strong>Rejected for now:</strong> an abstract <code>AudioNode.get_parameter_domain()</code> — architecturally purer, but it adds a class name to four node packages and <code>tests/architecture/test_module_layout.py::test_aec_and_gate_public_names_unchanged</code> asserts each package's exact <code>__all__</code>, plus the one-class-per-file rule forces four new files. Deferred to M21 when the full preset library needs the same introspection.</p>
+            </div>
+            <div class="airy-card accent-indigo">
+              <h3>Apply-then-persist order</h3>
+              <p style="margin:0;">KD-004 finding 6 made <code>PUT /api/global</code> apply-first, and finding 7 documented that <code>PUT /api/settings</code> keeps the document persisted when hydration fails. Import takes the stricter reading: the worker refused or timed out (<code>NODE_APPLY_TIMEOUT_S = 2.0</code>) ⇒ <strong>no persist, no in-memory replace</strong>, HTTP 500 + report. The on-disk file, the store and the live nodes then all still agree, and retry is safe.</p>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Report wording pitfall (verified)</h3>
+              <p style="margin:0;"><code>HttpStatusMapper.map_status()</code> sniffs the <em>result message</em> for the token <code>"not found"</code> and answers 404. So import/export result messages must never contain that substring; per-entry reasons live in <code>data</code>, which the mapper never inspects. Catalog strings are written as “unknown / unrecognized …” and a test asserts it.</p>
+            </div>
+          </div>
+
+          <div class="airy-card accent-cyan">
+            <h3>Security &amp; trust boundary</h3>
+            <ul class="airy-list">
+              <li><strong>Size:</strong> the existing 1 MiB router guard bounds both the read (<code>server._read_request_body()</code> caps at <code>MAX_BODY_BYTES + 1</code>) and the decode, so an import cannot balloon the heap.</li>
+              <li><strong>Shape:</strong> object root enforced by the router; every nested section re-checked with <code>isinstance</code> before iteration — unknown shapes become report entries, never exceptions escaping to the handler.</li>
+              <li><strong>Non-finite:</strong> <code>NaN</code> / <code>Infinity</code> are rejected twice — by <code>ApiRouter._reject_non_finite_constant</code> on the wire and by <code>NumericClampHelper.parse_float</code> per field (<code>MSG_NON_FINITE</code>).</li>
+              <li><strong>No path handling server-side:</strong> the file is read in the browser (<code>FileReader</code>) and posted as bytes; the server never sees a filename, never opens a path, never writes to a caller-supplied location. Persistence stays only through <code>LocalJsonSettingsRepository</code>'s own fixed path.</li>
+              <li><strong>Values are never trusted unclamped:</strong> the merged document reaches a node only through a domain-checked value; <code>active_nodes</code> and positions keep the existing normalisation (<code>NodeIdNormalizer</code>, <code>to_dom_node_id</code>, mandatory input/output endpoints).</li>
+              <li><strong>No new secrets surface:</strong> an export contains device names only — no recordings, no config path, no telemetry.</li>
+            </ul>
+          </div>
+
+          <div class="callout info">
+            <strong>Rust 1:1 parity:</strong> <code>TolerantSettingsLoader</code> → <code>fn load(raw: &amp;Value, current: &amp;SettingsDocument) -&gt; Result&lt;ImportOutcome&gt;</code>;
+            <code>ImportAction</code> → <code>#[serde(rename_all = "lowercase")] enum</code>; <code>ImportFieldDomain</code> →
+            <code>enum ValueDomain { Float{min,max}, Int{min,max}, Bool, Enum(&amp;'static [&amp;'static str]), String, FloatList{len} }</code>;
+            <code>SettingsImportResult</code> → <code>struct ImportOutcome { document, report, live_applied, persisted }</code>.
+          </div>
+        </div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="S21A-IMP-QA">
+        <header class="view-header">
+          <div class="view-eyebrow">
+            <span class="tag-pill">Planned targets · tests/test_config · tests/test_api · black box · manual</span>
+            <span class="status-pill review">Plan Review</span>
+          </div>
+          <h1 class="view-title">Import Verification Plan</h1>
+        </header>
+        <div class="airy-stack">
+          <div class="airy-card accent-cyan">
+            <h3>Unit — merge matrix (<code>tests/test_config/test_import_loader.py</code>)</h3>
+            <div class="table-wrap">
+              <table class="airy-table">
+                <thead><tr><th>Input case</th><th>Expected merged outcome</th><th>Expected report</th></tr></thead>
+                <tbody>
+                  <tr><td>Partial nodes: only <code>gate.params.thresh</code></td><td>All other nodes/params identical to the CURRENT baseline (identity compare, not defaults)</td><td><code>applied: 1</code></td></tr>
+                  <tr><td>Unknown key: <code>nodes.gate.params.bass</code>, root <code>"theme": "dark"</code></td><td>Both dropped, siblings still applied</td><td><code>skipped: 2</code>, reasons name the paths</td></tr>
+                  <tr><td>Out of range: <code>thresh = -121.5</code>, <code>ratio = 99</code>, <code>sample_rate = 441000</code>, <code>x = 9.9e5</code></td><td>−80.0, 20.0, 192000, 10000.0</td><td><code>clamped: 4</code> with <code>from</code>/<code>to</code></td></tr>
+                  <tr><td>Bad types: string params, dict where list expected, <code>enabled = "yes"</code></td><td>Current value retained for each field; valid siblings still applied</td><td><code>rejected: N</code>, <code>MSG_BAD_TYPE</code></td></tr>
+                  <tr><td>Bool-as-float: <code>thresh = true</code> (the classic hand-edit slip)</td><td>Rejected, not silently 1.0 — <code>parse_float</code> refuses bools</td><td><code>rejected: 1</code></td></tr>
+                  <tr><td><code>NaN</code> / <code>Infinity</code> reaching the loader directly (bypassing the router)</td><td>Field refused, document stays finite</td><td><code>rejected: 1</code>, <code>MSG_NON_FINITE</code></td></tr>
+                  <tr><td>Future version <code>schema_version = 5</code></td><td><strong>Nothing merged</strong>, baseline untouched</td><td>Single <code>rejected</code> root entry + <code>MSG_VERSION_FUTURE</code>, <code>INVALID_PARAMETER</code></td></tr>
+                  <tr><td>Missing / unparsable version</td><td>Field-level best effort at current v4</td><td><code>notes</code> carries <code>MSG_VERSION_ABSENT</code></td></tr>
+                  <tr><td>Legacy v2 / v3 file (pre-<code>closeThresh</code>, pre-v4 comp/limiter params)</td><td>Migrator output merged, new keys backfilled</td><td><code>notes</code> carries <code>MSG_MIGRATED</code></td></tr>
+                  <tr><td><code>ui</code> + <code>graph.audition</code> present (a raw <code>settings.json</code>)</td><td>Both ignored; window and monitoring untouched</td><td><code>skipped: 2</code></td></tr>
+                  <tr><td>Drift guard: every key in <code>DEFAULT_NODE_PARAMS</code></td><td>Domain exists (or is explicitly exempt)</td><td>Test fails the build if a new param has no domain</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-indigo">
+              <h3>API integration — <code>tests/test_api/test_settings_import_api.py</code></h3>
+              <ul class="airy-list">
+                <li><strong>Export → strip → import roundtrip:</strong> take a real export, delete <code>global.buffer_size</code> and <code>nodes.limiter</code>, import, then assert those two still hold their pre-import values while everything else from the file landed; a follow-up export matches the new document.</li>
+                <li><strong>3-of-6-node file:</strong> the user's real shape — <code>gate</code> + <code>comp</code> + <code>limiter</code> params only — leaves <code>input</code>, <code>aec</code>, <code>output</code> byte-identical in the persisted file.</li>
+                <li><strong>Oversized body</strong> (1 MiB + 1) → <code>400</code> with <code>MSG_PAYLOAD_TOO_LARGE</code>; array root → <code>400</code>; malformed JSON → <code>400</code>; no exception escapes the handler.</li>
+                <li><strong>Report schema:</strong> every entry has exactly <code>path/action/from/to/reason</code>, every <code>action</code> is an <code>ImportAction</code> value, counts equal the entry tally, and the payload survives <code>json.dumps</code> (no numpy scalars leaked).</li>
+                <li><strong>Live-failure path:</strong> with a stub executor that refuses, the endpoint returns 500, the report carries <code>live_applied=false</code>, and both the repository file and <code>get_sync_status().get_revision()</code> are unchanged.</li>
+                <li><strong>Locked-node edges in <code>--test-env</code>:</strong> a file wiring <code>denoise</code>/<code>hpf</code> into the 6-node chain drops those edges with reasons, imports the rest, and the live plan still compiles (<code>GET /api/graph</code> order contains input→output).</li>
+                <li><strong>Isolation:</strong> import runs on the HTTP thread only; a concurrent live engine keeps producing blocks (<code>dsp_errors</code> unchanged), mirroring <code>test_live_graph_commands_api.py</code>.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Black box (<code>curl</code>) &amp; manual (the user's scenario)</h3>
+              <ul class="airy-list">
+                <li><code>curl -s -X POST http://127.0.0.1:8765/api/settings/import -H "Content-Type: application/json" --data @hand-edited.json | python -m json.tool</code> → report + merged doc, exit code 0 on partial success.</li>
+                <li><code>curl -s -o /dev/null -w "%{http_code}" -X POST … --data @future-version.json</code> → <code>400</code>; unknown verb <code>-X PUT /api/settings/import</code> → <code>405</code>.</li>
+                <li><strong>Manual 1:</strong> tune the 6-node <code>--test-env</code> setup → ⚙ → <em>↓ Export Settings</em> → open the file, change <code>gate.thresh</code>, <code>gate.hold</code> and <code>comp.ratio</code>, delete the whole <code>nodes.aec</code> block, save.</li>
+                <li><strong>Manual 2:</strong> <em>↑ Import Settings</em> → pick the file → report dialog shows 3 applied (+ clamped if pushed out of range), AEC rows absent from the change list, summary counts add up.</li>
+                <li><strong>Manual 3:</strong> verify live audio immediately after import (gate opens/closes at the new threshold, compressor gain-reduction meter moves), then restart <code>main.py</code> and confirm the same values reload from <code>settings.json</code>.</li>
+                <li><strong>Manual 4:</strong> offline <code>file://</code> mockup → both buttons disabled with a tooltip; importing while a monitor session is running keeps monitoring alive (<code>preserve_monitor=True</code>).</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="callout success">
+            <strong>Definition of done for 21-001A:</strong> the four new classes per module bundle pass ruff + Pyrefly at 0/0, all golden vectors stay untouched and
+            green, <code>tests/architecture/</code> stays green, the export→import→export identity test is committed, and this deck is flipped to
+            <code>data-status="done"</code> with as-built UML before <code>21-001A.1/.2</code> is checked off in <code>POC_DEVELOPMENT_PLAN.md</code>.
+          </div>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[S21A-EXP-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>
