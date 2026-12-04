@@ -261,6 +261,64 @@ Implemented across M08–M09 to turn the interactive mockup into a live hardware
 
 ---
 
+### 9.1 Local Settings Storage Row — Export, Import & Import Report (M03 surface, Task 21-001A shipped)
+
+The **💾 Local Settings Storage** strip at the foot of the ⚙ Application Settings popup (`#global-modal`) carries
+the settings-file surface. It shows the resolved `settings.json` path in `#settings-storage-path`
+(`"Not connected (Mockup Mode)"` offline) and three buttons in a `.settings-io-actions` group:
+
+- **`↓ Export Settings`** (`#btn-export-settings`, `onclick="exportUserSettings()"`) — calls
+  `Phase2WorkstationBridge.exportSettings()`, which `fetch`es `GET /api/settings/export` (`cache: 'no-store'`) and
+  hands `data.document` to `_triggerBrowserDownload()` as a `Blob` named by the **server**
+  (`data.filename`, e.g. `resonantaudio-settings-v4-20261204.json`; `SettingsTransferConstants.FALLBACK_FILENAME`
+  only if the response omits it). Object URLs are revoked after `DOWNLOAD_REVOCATION_MS = 1000`. Success toast:
+  `TOASTS.exported` (`↓ Exported {filename}`). The downloaded file is **audio-only** — no `ui`, no
+  `graph.audition`, `exported_at_iso` instead of `saved_at_iso`.
+- **`↑ Import Settings`** (`#btn-import-settings`, `onclick="openUserSettingsImport()"`) — opens the hidden
+  `#settings-import-input` (`type="file" accept=".json,application/json"`, bound once by
+  `_bindSettingsImportInput()`), then `importFile(file)` applies the client guards that mirror the router
+  (`MAX_FILE_BYTES = 1048576`, parseable JSON, non-array object root — each with its own error toast), POSTs the
+  parsed file to `/api/settings/import`, **always** opens the report dialog when a `data.report` came back, and on
+  success re-renders through the existing `_applyHydratedSettings(data.settings, data.settings_status)` path —
+  the same one reset-to-defaults uses, so no second state model was introduced.
+- **`↺ Reset Defaults`** (`onclick="resetAllUserSettings()"`) — unchanged M03 behaviour
+  (`POST /api/settings/reset`).
+
+**Offline / unreachable backend:** `_updateSettingsTransferAvailability()` runs on init and on every state poll
+and calls `_setSettingsTransferEnabled(this.online, hint)`, which sets `disabled` and the
+`SettingsTransferConstants.OFFLINE_HINT` tooltip on **both** new buttons (Reset Defaults stays available, as
+before). The offline `file://` demo therefore never issues a doomed request and never fabricates a file.
+
+**Import report dialog** (`#import-report-modal`, rendered by the `SettingsImportReportPresenter` class into the
+shared `.modal-overlay` / `.modal-window` scaffold — there is no second dialog framework):
+
+- **Action chips** (`#import-report-summary`): `Applied` / `Clamped` / `Rejected` / `Skipped` with live counts,
+  styled by `.import-chip.import-<action>` (emerald / amber / crimson / cyan). Order and labels come from
+  `SettingsTransferConstants.ACTION_ORDER` / `ACTION_LABELS`, which mirror `ImportAction` on the backend.
+- **Notes** (`#import-report-notes`): file-level statements such as the schema upgrade
+  (`"File schema v3 was upgraded to v4 before merging"`), the absent/unparsable `schema_version` note, and the
+  truncation note when the report exceeded `ImportReportConstants.MAX_REPORT_ENTRIES`.
+- **Grouped rows** (`#import-report-groups`): entries roll up by the first two dotted path segments
+  (`nodes.gate`, `global`, `graph.edges`, `layout.node_positions`, …) under a heading carrying the group key, the
+  human section label from `SECTION_LABELS` and the row count. Each row is
+  `path · action · from · to · reason`; object/array values are collapsed to a shape word
+  (`ReportValueFormatter.describe_shape`), never dumped, and an empty report shows
+  `TOASTS.reportEmpty`.
+- **Closing**: `closeImportReport()` (header ✕, **Close**, or **Done** — there is deliberately no backdrop-click
+  dismissal, so a long report cannot vanish by accident) removes `.open`. After a successful
+  import the bridge also raises `TOASTS.imported` —
+  `↑ Imported {applied} applied · {clamped} clamped · {rejected} rejected · {skipped} skipped` — so the outcome is
+  visible without reopening the dialog.
+- **Refusals still report**: a `400` (future `schema_version`) or `500` (the live worker refused) response carries
+  the report in `data`, so the dialog opens *and* an error toast explains it (`TOASTS.refused` vs
+  `TOASTS.importFailed`). Nothing was applied or persisted in the `400` case; in the `500` case the store revision
+  is untouched, which is why the GUI does not re-render from it.
+
+Deck: [`docs/plans/settings_export_import_plan.html`](./docs/plans/settings_export_import_plan.html)
+(`S21A-EXP-*` / `S21A-IMP-*`); manual verification: `MANUAL_TESTING_PLAN.md` Test Case 17.
+
+---
+
 ## 10. GUI to Backend Contract
 
 The web mockup (`design/mockup/`) is a live GUI served by the embedded HTTP server and talks to the backend only through the REST/SSE paths below. The DSP library refactor (`src/dsp_core`, `src/dsp_math`, `src/dsp_output_controls`, `src/dsp_nodes`, `src/dsp_graph`) did **not** change any path, payload key or node id, so no GUI code change was required.
@@ -275,12 +333,13 @@ The web mockup (`design/mockup/`) is a live GUI served by the embedded HTTP serv
 | Meters and telemetry | `/api/telemetry/snapshot` |
 | Dual-track A/B recording and review page | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |
 | Persistence | `/api/settings`, `/api/settings/reset` |
+| Settings file transfer (Task 21-001A) | `/api/settings/export`, `/api/settings/import` |
 
 Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `eq`, `limiter`, `output`, `anc_input`, `anc_filter`) come from `NodeIds` in `src/dsp_core`; DOM ids such as `node-anc-input` are normalised by `NodeIdNormalizer` (`src/api/graph_edge_parser.py`). Node availability, order and the implemented/stub flag come from the backend node registry.
 
 **Health & fault-containment keys**: `GET /api/state` also carries `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}`. `Phase2WorkstationBridge.loadInitialState()` consumes `engine_config`, `environment`, `settings`, `settings_status`, `audition`, `is_recording` **and both health keys**, and `refreshDspHealth()` re-polls `/api/state` every `5 s` to keep them current — see §5.5 (**Part B shipped**). Live node telemetry for the dynamics readout cards (§5.2–§5.3) comes separately from `GET /api/telemetry/snapshot`, which `mockup.js` polls every `160 ms`.
 
-**Write path, latency & failure semantics**: no mutating call is applied on the HTTP thread. `PUT /api/nodes/<id>` (including non-persisting `"preview": true` slider drags), `POST /api/graph/edges`, `POST /api/audition`, `POST /api/nodes/gate/calibrate` and the node/global propagation of `PUT /api/global` are queued to the DSP worker through `INodeCommandExecutor` and applied between audio blocks, so a response returns only after the live pipeline accepted the change (submitter bound `0.25 s` by default, `2.0 s` per step while settings hydrate). A stopped engine runs the same commands inline, so GUI behaviour is identical before `Start`. A rejected parameter batch rolls the node back by value and answers HTTP `400`; an executor timeout answers HTTP `500`. `PUT /api/settings` and `POST /api/settings/reset` persist the document *first* and then hydrate, so an HTTP `500` there means "document saved, runtime not applied" (`hydration.nodes_applied = false` plus `hydration.warnings`) and the client should retry rather than discard its state.
+**Write path, latency & failure semantics**: no mutating call is applied on the HTTP thread. `PUT /api/nodes/<id>` (including non-persisting `"preview": true` slider drags), `POST /api/graph/edges`, `POST /api/audition`, `POST /api/nodes/gate/calibrate` and the node/global propagation of `PUT /api/global` are queued to the DSP worker through `INodeCommandExecutor` and applied between audio blocks, so a response returns only after the live pipeline accepted the change (submitter bound `0.25 s` by default, `2.0 s` per step while settings hydrate). A stopped engine runs the same commands inline, so GUI behaviour is identical before `Start`. A rejected parameter batch rolls the node back by value and answers HTTP `400`; an executor timeout answers HTTP `500`. `PUT /api/settings` and `POST /api/settings/reset` persist the document *first* and then hydrate, so an HTTP `500` there means "document saved, runtime not applied" (`hydration.nodes_applied = false` plus `hydration.warnings`) and the client should retry rather than discard its state. `POST /api/settings/import` takes the **stricter** order (§9.1): `hydrate_runtime()` first, `replace_document()` only if the worker accepted — so an HTTP `500` from an import means nothing was written to disk and the store revision is unchanged, and the response still carries the per-field report for the user to read.
 
 **Implemented-only environment (Settings Schema V4)**: `environment.implemented_only`, `environment.implemented_nodes` and `environment.locked_nodes` from `GET /api/state` drive the canvas locks (`applyEnvironmentState()` / `isNodeLocked()`). Under `--test-env` / `--implemented-only` the default chain is now `input -> aec -> gate -> comp -> limiter -> output` — `comp` and `limiter` joined it in **Schema V4** when M12 landed, so the dynamics popups of §5.2–§5.3 are reachable in the test environment; older V3 documents are migrated onto that chain only when their saved graph still matches the untouched V3 test-env topology.
 
