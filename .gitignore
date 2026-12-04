@@ -42,6 +42,9 @@ htmlcov/
 *.swo
 *~
 
+# Agent session scratch
+.qwen/
+
 # OS specific
 Thumbs.db
 ehthumbs.db

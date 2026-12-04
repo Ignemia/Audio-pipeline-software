@@ -344,6 +344,22 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                         dtype=AudioEngineConstants.FLOAT32_DTYPE,
                         callback=callback,
                     )
+                    # PaStreamInfo reports the rate PortAudio actually runs the hardware at
+                    # (sounddevice exposes it as stream.samplerate); a silent deviation from the
+                    # request means resampling or clock drift the pipeline must not absorb.
+                    actual_sr = int(stream.samplerate)
+                    if actual_sr != sample_rate:
+                        stream.close()
+                        return ServiceResult.err(
+                            f"Hardware sample-rate mismatch: requested {sample_rate} Hz, "
+                            f"negotiated {actual_sr} Hz on device index {device_index}. "
+                            "Set the Windows audio format to match the engine configuration.",
+                            code=StatusCode.ERROR,
+                        )
+                    # The callback block size is NOT verified here: sounddevice echoes the
+                    # requested value and PortAudio may deliver other sizes anyway. The engine
+                    # observes the delivered frame count in _on_input_callback instead; the SPSC
+                    # ring decouples it from the fixed-size DSP worker blocks.
                     return ServiceResult.ok(SoundDeviceManagedStream(stream), "Input stream opened")
                 except Exception as exc:
                     last_exc = exc
@@ -408,6 +424,7 @@ class AudioEngineService:
         self._worker_thread: threading.Thread | None = None
         self._stop_event: threading.Event = threading.Event()
         self._blocks_processed: int = 0
+        self._negotiated_input_block_size: int = 0
         self._command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
         self._dsp_error_count: int = 0
         self._dsp_consecutive_errors: int = 0
@@ -429,6 +446,13 @@ class AudioEngineService:
     def get_blocks_processed(self) -> int:
         """Return cumulative number of audio blocks processed by the DSP worker."""
         return self._blocks_processed
+
+    def get_negotiated_input_block_size(self) -> int:
+        """Return frames per block the hardware callback actually delivers (0 before first
+        callback). PortAudio may call back with sizes other than the configured preset (e.g. the
+        WASAPI host period); the SPSC ring absorbs the difference, so this is diagnostics only.
+        """
+        return self._negotiated_input_block_size
 
     def get_command_executor(self) -> INodeCommandExecutor:
         """Return the executor that applies node mutations on the DSP worker between blocks."""
@@ -532,6 +556,8 @@ class AudioEngineService:
         """Hard real-time audio callback: converts to mono float32 and writes lock-free to SPSC
         ring.
         """
+        if self._negotiated_input_block_size == 0:
+            self._negotiated_input_block_size = int(indata.shape[0])
         mono = AudioFormatAdapter.to_float32_mono(indata, InputSampleType.FLOAT32)
         self._in_ring.write(mono)
         return True
@@ -638,6 +664,7 @@ class AudioEngineService:
                 finally:
                     self._input_stream.close()
                 self._input_stream = None
+                self._negotiated_input_block_size = 0
 
             stopping_worker = self._worker_thread
             if stopping_worker is not None and stopping_worker.is_alive():

@@ -3,6 +3,7 @@
 import time
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -182,6 +183,73 @@ class TestAudioEngineService:
         assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
 
         assert engine.stop().is_ok()
+
+    def test_start_fails_on_negotiated_sample_rate_mismatch(self, tmp_path: Path) -> None:
+        """Engine refuses to start when PortAudio negotiates a different sample rate than
+        requested (e.g. hardware locked at 96 kHz while engine expects 48 kHz).
+        """
+        graph = AudioGraphService()
+        graph.register_node(PassthroughAudioNode("input", "Mic Input"))
+        graph.register_node(PassthroughAudioNode("output", "Virtual Output"))
+        graph.replace_edges([GraphEdge("input", "output")])
+        pipeline = AudioPipelineService(graph_service=graph)
+        telemetry = TelemetryCollectorService()
+        browser_stream = BrowserAudioStreamService(chunk_frames=256)
+        recorder = DualTrackRecorderService(storage_dir=tmp_path)
+
+        class _FakeInputStream:
+            def __init__(self, **kwargs: object) -> None:
+                self.samplerate = 96000  # Wrong: requested 48000
+                self.blocksize = kwargs.get("blocksize", 128)
+                self._callback = kwargs.get("callback")
+
+            def start(self) -> None:
+                pass
+
+            def stop(self) -> None:
+                pass
+
+            def close(self) -> None:
+                pass
+
+        with patch("sounddevice.InputStream", _FakeInputStream):
+            from src.audio.engine import SoundDeviceStreamFactory
+
+            factory = SoundDeviceStreamFactory()
+            engine = AudioEngineService(
+                pipeline=pipeline,
+                telemetry=telemetry,
+                browser_stream=browser_stream,
+                recorder=recorder,
+                stream_factory=factory,
+                config=AudioEngineConfig(input_device_index=1, monitor_enabled=True),
+            )
+            result = engine.start()
+            assert result.is_err()
+            assert "sample-rate mismatch" in result.get_message().lower()
+            assert "requested 48000" in result.get_message()
+            assert "negotiated 96000" in result.get_message()
+            assert engine.get_status() == AudioEngineStatus.ERROR
+
+    def test_observed_callback_block_size_differs_from_preset_without_failing(
+        self, tmp_path: Path
+    ) -> None:
+        """Hardware delivering larger blocks than the configured preset is diagnostics, not an
+        error: the engine records the delivered frame count and keeps running because the SPSC
+        ring decouples callback size from the fixed-size DSP worker blocks.
+        """
+        engine, factory, _, _, _ = self._create_stack(tmp_path)
+        assert engine.get_negotiated_input_block_size() == 0
+        assert engine.start().is_ok()
+
+        assert factory.last_stream is not None
+        oversized = np.zeros((1024, 1), dtype=np.float32)
+        assert factory.last_stream.inject_samples(oversized) is True
+        assert engine.get_negotiated_input_block_size() == 1024
+        assert engine.is_running() is True
+
+        assert engine.stop().is_ok()
+        assert engine.get_negotiated_input_block_size() == 0
 
     def test_com_apartment_scope_and_browser_stream_session_invalidation(self) -> None:
         with WindowsComApartmentScope() as scope:

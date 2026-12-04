@@ -560,18 +560,40 @@ class TestM11NoiseGateApi:
                 f"Calibration endpoint blocked caller for {elapsed_ms:.1f} ms"
             )
 
-            # Feed 800 ms of steady -50 dBFS 500 Hz room noise in 256-sample blocks
+            # Feed ~850 ms of steady -50 dBFS 500 Hz room noise in 256-sample injections. Each
+            # injection must be fully consumed before the next one: the input ring holds only
+            # 4096 samples, so waiting for a single 128-sample block per 256-sample injection
+            # lets a busy DSP worker build a backlog, overrun the ring and silently drop
+            # calibration samples (leaving the default -48 dB threshold in place).
             amp = float(10.0 ** (-50.0 / 20.0)) * math.sqrt(2.0)
+            engine_block = h.engine.get_config().get_buffer_size_samples()
             t_vec = np.arange(256, dtype=np.float32) / 48000.0
             noise_blk = (
                 (amp * np.sin(2.0 * np.pi * 500.0 * t_vec)).astype(np.float32).reshape(256, 1)
             )
-            for _ in range(160):
+            blocks_per_injection = max(1, noise_blk.shape[0] // engine_block)
+            start_blocks = h.engine.get_blocks_processed()
+            for idx in range(160):
                 before = h.engine.get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(noise_blk)
                 deadline = time.monotonic() + 2.0
-                while h.engine.get_blocks_processed() < before + 1 and time.monotonic() < deadline:
+                while (
+                    h.engine.get_blocks_processed() < before + blocks_per_injection
+                    and time.monotonic() < deadline
+                ):
                     time.sleep(0.002)
+                assert h.engine.get_blocks_processed() >= before + blocks_per_injection, (
+                    f"DSP worker did not consume calibration injection {idx + 1} before the "
+                    "deadline; ring overrun would invalidate the P95 result"
+                )
+
+            expected_blocks = start_blocks + 160 * blocks_per_injection
+            deadline = time.monotonic() + 5.0
+            while h.engine.get_blocks_processed() < expected_blocks and time.monotonic() < deadline:
+                time.sleep(0.002)
+            assert h.engine.get_blocks_processed() >= expected_blocks, (
+                "DSP worker left injected calibration samples unprocessed"
+            )
 
             code_g, node_resp = h.request_json("GET", "/api/nodes/gate")
             assert code_g == 200
