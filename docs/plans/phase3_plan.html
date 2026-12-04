@@ -376,7 +376,7 @@
           </div>
           <div class="airy-card accent-cyan">
             <h3>Progressive Auto-Unlock Across M09–M13</h3>
-            <p style="margin:0;">In <code>implemented_only</code> mode, <code>DefaultPipelineCatalog.build_graph()</code> inspects each node's <code>NodeImplementationStatus</code> rather than a hardcoded list. Today only <code>input</code> and <code>output</code> unlock; as M09 conditioning, M10 HPF, M11 Gate, and M12 Comp/Limiter ship, each node automatically unlocks in order!</p>
+            <p style="margin:0;">In <code>implemented_only</code> mode, <code>DefaultPipelineCatalog.build_graph()</code> inspects each node's <code>NodeImplementationStatus</code> rather than a hardcoded list. As-built, <code>input</code>, <code>aec</code>, <code>gate</code>, <code>comp</code>, <code>limiter</code> and <code>output</code> are <code>IMPLEMENTED</code> and unlock automatically (M12 Task 12-002B Part 3a flipped <code>comp</code> and <code>limiter</code> in <code>src/dsp_nodes/default_node_catalog.py</code>); <code>denoise</code>, <code>hpf</code> (M10), <code>eq</code> and the two ANC nodes stay <code>PASSTHROUGH_STUB</code>, so each still unlocks in order the moment its own milestone ships!</p>
           </div>
         </div>
       </article>
@@ -1321,13 +1321,13 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
     <!-- ================================================================ -->
     <!-- CHUNK 4: M12 / TASK 12-001 — COMPRESSOR & UNIFORM VOCAL LEVELER  -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m12-compressor" data-code="M12 · 12-001" data-label="Compressor &amp; Leveler" data-icon="gauge" data-status="review">
+    <section class="chunk-group" data-chunk-id="m12-compressor" data-code="M12 · 12-001" data-label="Compressor &amp; Leveler" data-icon="gauge" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="P3-M12-COMP-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 12 · Task 12-001</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · 11 Tests (434 / 434 Suite)</span>
           </div>
           <h1 class="view-title">Dynamic Range Compressor &amp; Uniform Vocal Leveler (<code>comp</code>)</h1>
           <p class="view-lead">
@@ -1340,6 +1340,10 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             <div class="kpi-tile"><div class="kpi-label">Package (S3/S4)</div><div class="kpi-val" style="font-size:17px;">compressor/</div><div class="kpi-sub">src/dsp_nodes/compressor/</div></div>
             <div class="kpi-tile"><div class="kpi-label">Soft Knee &amp; SC-HPF</div><div class="kpi-val" style="color:var(--cyan);">C¹ · 100 Hz</div><div class="kpi-sub">10 ms down / 28 ms up RMS</div></div>
             <div class="kpi-tile"><div class="kpi-label">Lookahead &amp; LUFS</div><div class="kpi-val" style="color:var(--emerald);">0..5.0 ms</div><div class="kpi-sub">0.0 ms default · BS.1770 LUFS</div></div>
+          </div>
+
+          <div class="callout success">
+            <strong>As-Built (Task 12-001 + 12-002B Part 3a):</strong> <code>src/dsp_nodes/compressor/</code> ships one class per file (<code>constants</code>, <code>keys</code>, <code>modes</code>, <code>presets</code>, <code>effective_profile</code>, <code>macro_mapper</code>, <code>gain_computer</code>, <code>sidechain_hpf</code>, <code>level_detector</code>, <code>ballistics_smoother</code>, <code>node</code>) with <code>CompressorNode</code> composing <code>KWeightingLoudnessMeter</code> for <code>momentary_lufs</code>. <code>comp</code> is now <code>NodeImplementationStatus.IMPLEMENTED</code> in <code>src/dsp_nodes/default_node_catalog.py</code>, the mockup comp popup carries the same six §7.3 preset ids plus the <code>whisperBoost</code> / <code>yellTame</code> / <code>targetVol</code> macro sliders (its stored preset and default values still differ from <code>CompressorPresetCatalog</code> / <code>CompressorConstants</code>, so value parity is open UI work), and live parameter batches reach a running node only through the DSP-worker <code>WorkerCommandExecutor</code> (<code>src/audio/worker_command_executor.py</code>, behind <code>INodeCommandExecutor</code> in <code>src/audio/command_executor.py</code>; a command runs inline only when no worker owns DSP state, e.g. a stopped engine) — <code>KD-004</code> resolved. Verified by <code>tests/test_dsp/test_compressor.py</code> — 11 passing test functions.
           </div>
 
           <div class="airy-grid-2">
@@ -1367,7 +1371,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/dsp_nodes/compressor/</span>
-            <span class="status-pill review">Plan Review · S3/S4 One-Class-Per-File</span>
+            <span class="status-pill done">As-Built · S3/S4 One-Class-Per-File</span>
           </div>
           <h1 class="view-title">Compressor &amp; Vocal Leveler Class Graph (<a href="./m12_compressor_and_limiter_plan.html#m12-compressor/uml" style="color:var(--cyan);">Full Detail →</a>)</h1>
         </header>
@@ -1485,7 +1489,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Algorithms &amp; Equations</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · Verified Against Source</span>
           </div>
           <h1 class="view-title">Log-Domain Soft-Knee, Dual-Stage PDR &amp; Slow-RMS Upward Lift</h1>
           <p class="view-lead">Full step-by-step pseudocode and equations live in <a href="./m12_compressor_and_limiter_plan.html#m12-compressor/algorithms" style="color:var(--cyan);"><code>M12-COMP-ALGO</code></a>.</p>
@@ -1511,30 +1515,34 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
           <div class="pseudo-block">
             <div class="pseudo-header"><span class="pseudo-title">CompressorNode._process_core(audio_buffer)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
             <pre class="pseudo-code">METHOD _process_core(audio_buffer: ndarray) -&gt; ndarray:
-    n = audio_buffer.shape[0]
+    n = int(audio_buffer.shape[0])
     IF n == 0: RETURN audio_buffer
     CALL self._ensure_scratch(n)
-    CALL DspUnitConverter.sanitize_into(audio_buffer, self._sanitized_buf)
+    sanitized = self._sanitized_buf[:n]
+    CALL DspUnitConverter.sanitize_into(audio_buffer, sanitized)
     profile = self._resolve_active_profile()
 
-    CALL self._delay.write_and_read(self._sanitized_buf, self._delayed_buf, self.get_latency_samples())
-    CALL self._sc_filter.process_into(self._sanitized_buf, self._sc_buf, n)
+    CALL self._delay.write_and_read(sanitized, self._delayed_buf[:n], self.get_latency_samples())
+    CALL self._sc_filter.process_into(sanitized, self._sc_buf, n)
     CALL self._detector.detect_downward_db_into(self._sc_buf, self._down_db_buf, n)
-    CALL SoftKneeGainComputer.compute_downward_gr_into(self._down_db_buf, self._gr_target, n, profile)
+    CALL SoftKneeGainComputer.compute_downward_gr_into(self._down_db_buf, self._gr_target_buf, n, profile.thresh_db, profile.ratio, profile.knee_db)
 
+    // As-built finding #9: the 28 ms upward detector tracks the sidechain on EVERY block, even
+    // while the boost is inactive, so a whisperBoost / Basic-Advanced toggle resumes from true
+    // recent energy instead of stale pre-toggle energy (compressor_node_validation.md §5).
+    CALL self._detector.detect_upward_rms_db_into(self._sc_buf, self._up_db_buf, n)
     IF profile.upward_max_db &gt; 0.0:
-        CALL self._detector.detect_upward_rms_db_into(self._sc_buf, self._up_db_buf, n)
-        CALL SoftKneeGainComputer.compute_upward_boost_into(self._up_db_buf, self._up_target, n, profile)
+        CALL SoftKneeGainComputer.compute_upward_boost_into(self._up_db_buf, self._up_target_buf, n, profile.upward_max_db, profile.upward_ratio, profile.upward_thresh_db, profile.upward_floor_db, profile.upward_cutoff_db)
     ELSE:
-        self._up_target[:n].fill(0.0)
+        self._up_target_buf[:n].fill(0.0)
 
-    CALL self._ballistics.smooth_into(self._gr_target, self._up_target, self._gr_smooth, self._up_smooth, n)
-    CALL self._mk_smoother.fill_ramp(self._mk_buf, n)
-    self._total_db[:n] = -self._gr_smooth[:n] + self._up_smooth[:n] + self._mk_buf[:n]
-    CALL DspUnitConverter.db_to_linear_into(self._total_db[:n], self._gain_lin[:n])
-    self._out_buf[:n] = self._delayed_buf[:n] * self._gain_lin[:n]
-    lufs = self._lufs.process_block(self._out_buf, n)
-    CALL self._publish_telemetry(n, profile, lufs)
+    CALL self._ballistics.smooth_into(self._gr_target_buf, self._up_target_buf, self._gr_smooth_buf, self._up_smooth_buf, n)
+    CALL self._mk_smoother.fill_ramp(self._mk_buf[:n], n)
+    tot = self._total_gain_db_buf[:n] = -self._gr_smooth_buf[:n] + self._up_smooth_buf[:n] + self._mk_buf[:n]
+    CALL DspUnitConverter.db_to_linear_into(tot, self._gain_lin_buf[:n])
+    self._out_buf[:n] = self._delayed_buf[:n] * self._gain_lin_buf[:n]
+    momentary_lufs = self._lufs.process_block(self._out_buf, n)
+    CALL self._publish_telemetry(n, profile, momentary_lufs)
     RETURN self._out_buf[:n]</pre>
           </div>
         </div>
@@ -1560,7 +1568,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             </table>
           </div>
           <div class="callout info">
-            <strong>Telemetry Keys (`custom_metrics`):</strong> <code>input_dbfs</code>, <code>output_dbfs</code>, <code>gain_reduction_db</code> ($\le 0$), <code>whisper_boost_db</code> ($\ge 0$), <code>momentary_lufs</code>, <code>effective_thresh_db</code>, <code>effective_ratio</code>, <code>is_compressing</code>, <code>is_boosting_whispers</code>, <code>latency_samples</code>.
+            <strong>Telemetry Keys (<code>custom_metrics</code>, 14 as built):</strong> <code>input_dbfs</code>, <code>output_dbfs</code>, <code>gain_reduction_db</code> ($\le 0$), <code>whisper_boost_db</code> ($\ge 0$), <code>makeup_db</code>, <code>total_gain_db</code>, <code>momentary_lufs</code>, <code>is_compressing</code>, <code>is_boosting_whispers</code>, <code>detect_mode</code>, <code>effective_thresh_db</code>, <code>effective_ratio</code>, <code>latency_samples</code>, <code>auto_release</code>.
           </div>
         </div>
       </article>
@@ -1580,12 +1588,15 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P3-M12-COMP-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M12-001 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill done">Passed · 11 / 11 Compressor Tests (434 / 434 Suite)</span></div><h1 class="view-title">M12-001 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>Static Soft-Knee &amp; Guards:</strong> Continuous $C^1$ slope across `T ± W/2`; `knee=0` and `ratio=1.0` work cleanly.</li>
             <li><strong>Monotonicity &amp; Zero-Crossing THD:</strong> Whispers (`-36 dBFS`) lift without becoming louder than `-18 dBFS` speech; `-60 dBFS` silence gets zero lift; `150 Hz` vowel tone shows minimal THD vs. `|x|`.</li>
-            <li><strong>SC-HPF, PDR &amp; Lookahead:</strong> `40 Hz` rumble rejected on sidechain; slow PDR holds sustained bursts longer than `3 ms` clicks; CLI + golden vectors pass.</li>
+            <li><strong>SC-HPF, PDR &amp; Lookahead:</strong> `40 Hz` rumble rejected on the sidechain while `1 kHz` compresses; charge-form PDR holds a `500 ms` burst longer than a `3 ms` spike; Basic macro anchor vs. pure Advanced downward and lookahead delay alignment verified.</li>
+            <li><strong>Validation, Non-Finite Stability, Clone &amp; CLI:</strong> Bad `thresh` / `ratio` / `detectMode` / `autoRelease` are rejected; `NaN` / `±Inf` / `16.0` input is scrubbed finite without mutating the caller's array; `create_audition_clone()` copies parameters; offline `NodeCliRunner.run(CompressorNode, ...)` returns `0` and writes a finite WAV.</li>
+            <li><strong>As-Built Review Finding #9:</strong> `reset()` republishes idle base + custom telemetry, `clear_parameters()` clears published telemetry, and the `28 ms` upward detector tracks the sidechain while the boost is inactive across both a `whisperBoost` and a Basic/Advanced mode toggle.</li>
+            <li><strong>Live Single-Writer Updates (12-002B Part 3a):</strong> Comp parameter batches are validated before commit so a rejected batch changes nothing (`tests/test_dsp/test_atomic_parameter_updates.py`), and every live mutation is dispatched onto the DSP worker (`tests/test_audio/test_command_executors.py`, `tests/test_api/test_live_node_updates_api.py`) — `KD-004` resolved.</li>
           </ul>
         </div>
       </article>
@@ -1599,8 +1610,9 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
       <article class="lens-view" data-lens="overview" data-view-id="P3-M12-LIM-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
-            <span class="tag-pill">Milestone 12 · Task 12-002</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="tag-pill">Milestone 12 · Tasks 12-000, 12-002 &amp; 12-002B</span>
+            <span class="status-pill done">12-000–002 Implemented · Part 3a Landed</span>
+            <span class="status-pill review">Part 3b (KD-005) + Part B Open</span>
           </div>
           <h1 class="view-title">Lookahead Brickwall True-Peak Limiter (<code>limiter</code>)</h1>
           <p class="view-lead">
@@ -1613,6 +1625,14 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
             <div class="kpi-tile"><div class="kpi-label">Package &amp; Engine</div><div class="kpi-val" style="font-size:17px;">limiter/</div><div class="kpi-sub">Composes SafetyLimiter</div></div>
             <div class="kpi-tile"><div class="kpi-label">True-Peak Guard</div><div class="kpi-val" style="color:var(--crimson);">BS.1770-4 4×</div><div class="kpi-sub">Default -1.0 dBTP (EBU R128)</div></div>
             <div class="kpi-tile"><div class="kpi-label">Gain Smoother</div><div class="kpi-val" style="color:var(--emerald);">int64 3-Box</div><div class="kpi-sub">O(1) min · zero hard clip</div></div>
+          </div>
+
+          <div class="callout success">
+            <strong>As-Built — Tasks 12-000 / 12-002 Implemented, 12-002B Part 3a Landed:</strong> <code>limiter</code> is <code>NodeImplementationStatus.IMPLEMENTED</code> in <code>src/dsp_nodes/default_node_catalog.py</code> and Settings sits at <code>CURRENT_SCHEMA_VERSION = 4</code> (<code>src/config/schema.py</code>). The mockup limiter popup carries the <code>reactionMode</code> / <code>truePeak</code> controls and live <code>gain_reduction_db</code> telemetry, but still ships four presets whose values differ from <code>LimiterPresetCatalog</code> (no <code>opus_discord_safe</code>, no <code>holdMs</code>, default <code>release</code> 40 vs `35.0 ms`), so preset/value parity is open UI work. Every live node mutation (node PUTs, edge/audition changes, hydration, <code>PUT /api/global</code>) now runs on the DSP worker through <code>INodeCommandExecutor</code> / <code>WorkerCommandExecutor</code> (<code>src/audio/command_executor.py</code>, <code>src/audio/worker_command_executor.py</code>; inline only when no worker owns DSP state), so <code>KD-004</code> is resolved. <code>AudioNode.process</code> contains node exceptions — <code>PeakLimiterNode._fault_fallback</code> hard-clamps to ±<code>SAFETY_LIMIT</code> (<code>1.0</code>) rather than failing open — with a per-node circuit breaker, and <code>GET /api/state</code> publishes <code>dsp_errors</code> + <code>dsp_health</code> (<code>src/api/controllers.py</code>, <code>AudioEngineService.get_dsp_health()</code>).
+          </div>
+
+          <div class="callout review">
+            <strong>Still Open (this chunk stays amber until both land):</strong> <strong>Part 3b</strong> — a live <code>lookahead</code> / <code>holdMs</code> / <code>reactionMode</code> change still lets peaks through because <code>SafetyLimiter._reconfigure_windows</code> clears the window history while the delay line holds un-analyzed audio; the fix is a worker-side fade-out → reset → fade-in between blocks (<code>KD-005</code>, measured <code>+4.7 .. +6.2 dBTP</code> against a <code>-1.0 dBTP</code> ceiling). <strong>Part B</strong> — the mockup does not display <code>dsp_health</code> yet.
           </div>
 
           <div class="airy-grid-2">
@@ -1638,7 +1658,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · src/dsp_nodes/limiter/ &amp; dsp_output_controls</span>
-            <span class="status-pill review">Plan Review · S3/S4 Architecture</span>
+            <span class="status-pill done">As-Built · S3/S4 Architecture</span>
           </div>
           <h1 class="view-title">Lookahead Peak Limiter Class Graph (<a href="./m12_compressor_and_limiter_plan.html#m12-limiter/uml" style="color:var(--cyan);">Full Detail →</a>)</h1>
         </header>
@@ -1723,7 +1743,7 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Algorithms &amp; Equations</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill done">Implemented · Part 3b Geometry Fade Pending</span>
           </div>
           <h1 class="view-title">BS.1770-4 True-Peak + Signalsmith Zero-Overshoot Smoother</h1>
           <p class="view-lead">Details in <a href="./m12_compressor_and_limiter_plan.html#m12-math-algo" style="color:var(--cyan);"><code>M12-MATH-ALGO</code></a> &amp; <a href="./m12_compressor_and_limiter_plan.html#m12-limiter/algorithms" style="color:var(--cyan);"><code>M12-LIM-ALGO</code></a>.</p>
@@ -1748,13 +1768,22 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
           <div class="pseudo-block">
             <div class="pseudo-header"><span class="pseudo-title">PeakLimiterNode._process_core(audio_buffer)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
             <pre class="pseudo-code">METHOD PeakLimiterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
-    n = audio_buffer.shape[0]
+    n = int(audio_buffer.shape[0])
     IF n == 0: RETURN audio_buffer
     CALL self._ensure_scratch(n)
-    CALL DspUnitConverter.sanitize_into(audio_buffer, self._out_buf)
-    CALL self._safety_limiter.process_inplace(self._out_buf, n)
-    CALL self._publish_telemetry(n, HeadroomMeter.headroom_db(self._out_buf, n))
-    RETURN self._out_buf[:n]</pre>
+    out_view = self._out_buf[:n]
+    CALL DspUnitConverter.sanitize_into(audio_buffer, out_view)
+    CALL self._safety_limiter.process_inplace(out_view, n)
+
+    // AudioNode.process wraps this call (12-002B Part 3a, finding #10): an exception is
+    // contained, counted by the per-node circuit breaker and routed to _fault_fallback,
+    // which hard-clamps to +/- SAFETY_LIMIT (1.0) so a faulted limiter never fails open.
+    headroom = HeadroomMeter.headroom_db(out_view, n)
+    CALL self._telemetry.set_custom_metric(GAIN_REDUCTION_DB, self._safety_limiter.get_last_gain_reduction_db())
+    CALL self._telemetry.set_custom_metric(IS_LIMITING, self._safety_limiter.is_limiting())
+    CALL self._telemetry.set_custom_metric(INPUT/OUTPUT_TRUE_PEAK_DBTP, CEILING_DBFS, HEADROOM_DB,
+                                           LATENCY_SAMPLES, REACTION_MODE, TRUE_PEAK, AUTO_RELEASE)
+    RETURN out_view</pre>
           </div>
         </div>
       </article>
@@ -1797,12 +1826,14 @@ METHOD HighPassFilterNode._process_core(audio_buffer: ndarray) -&gt; ndarray:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="P3-M12-LIM-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill review">Planned Unit &amp; Integration Tests</span></div><h1 class="view-title">M12-002 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py · tests/test_dsp_output_controls/test_safety_limiter.py · tests/test_dsp_math/</span><span class="status-pill done">Passed · 9 Limiter Node + 17 Limiter-Core Tests (434 / 434 Suite)</span><span class="status-pill review">Part 3b Ceiling Test Pending (KD-005)</span></div><h1 class="view-title">M12-002 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
-            <li><strong>True-Peak Brickwall Proof:</strong> Independent 4× BS.1770 probe confirms `output_true_peak_dbtp <= ceiling + 0.05 dB` on `+12 dBFS` bursts and `12 kHz` $45^\circ$-phase ISPs.</li>
-            <li><strong>PDR &amp; Preset Batch Parity:</strong> `fast` vs `smooth` + sustained vs impulse PDR recovery verified; `loud_max` retains `1.0 ms` lookahead.</li>
-            <li><strong>Full Suite Gates:</strong> `SafetyLimiter` (`test_dsp_output_controls`), CLI runner, golden vectors, and `tests/architecture/` pass cleanly.</li>
+            <li><strong>True-Peak Brickwall Proof:</strong> All five presets keep an independent 4× true-peak probe at <code>&lt;= ceiling + 0.05 dBTP</code> for a <code>+4.0</code> impulse and a `12 kHz` $45^\circ$-phase inter-sample peak, with <code>is_limiting == True</code>; a `1 kHz` passband below the ceiling comes through sample-accurate (<code>atol 1e-6</code>) after the measured `78`-sample latency with <code>gain_reduction_db == 0.0</code>. <code>SafetyLimiter</code> adds impulse / Nyquist / `12 kHz` ISP zero-overshoot, a real-vocal `+18 dB` boost case with block-split invariance, <code>samplePeak</code> mode validation with non-finite scrubbing, and dual-stage PDR recovering faster on a short spike than a sustained burst. Math layer: EBU Tech 3341 band flatness DC–`20 kHz` plus the `6`-sample group-delay impulse guard (<code>TruePeakOversampler</code>), brute-force-equal block/scalar minima (<code>SlidingWindowMin</code>), and unity-sum / monotonic / zero-drift / no-int64-overflow <code>CascadedBoxSmoother</code> cases.</li>
+            <li><strong>As-Built <code>reactionMode</code> Preset Semantics (findings #5 &amp; #8):</strong> A full-state echo still applies the preset timing triple, explicit changed timing wins over the preset, an unchanged mode never touches timing, an invalid mode in a batch is rejected with no side effects, and a mode change carrying an invalid sibling key is atomic.</li>
+            <li><strong>Validation, Clone &amp; Offline CLI:</strong> Invalid <code>ceiling</code> / <code>reactionMode</code> / <code>truePeak</code> / <code>autoRelease</code> values are rejected; <code>NaN</code> / <code>±Inf</code> / <code>4.0</code> input is scrubbed finite without rewriting the caller's array; <code>create_audition_clone()</code> copies parameters; and <code>NodeCliRunner.run(PeakLimiterNode, ...)</code> returns <code>rc == 0</code> with a finite WAV whose true-peak probe stays <code>&lt;= -1.5 + 0.05 dBTP</code>.</li>
+            <li><strong>Part 3a Live-Path Gates:</strong> <code>tests/test_audio/test_command_executors.py</code>, <code>test_engine_command_path.py</code> and <code>test_engine_fault_containment.py</code>; <code>tests/test_dsp_core/test_node_fault_containment.py</code>; <code>tests/test_dsp/test_atomic_parameter_updates.py</code>; <code>tests/test_api/test_live_node_updates_api.py</code> (zero lost DSP blocks while limiter geometry is hammered live), <code>test_live_graph_commands_api.py</code>, <code>test_global_update_consistency.py</code>, <code>test_settings_hydration_failure_api.py</code>, <code>test_dsp_health_api.py</code> and <code>test_schema_v4_api.py</code>.</li>
+            <li><strong>Open Gap (<code>KD-005</code>, Part 3b):</strong> No test yet proves <code>output_true_peak_dbtp &lt;= ceiling</code> across a live <code>lookahead</code> / <code>holdMs</code> / <code>reactionMode</code> change; that ceiling test lands together with the worker-side fade-out → reset → fade-in in <code>SafetyLimiter._reconfigure_windows</code>.</li>
           </ul>
         </div>
       </article>
