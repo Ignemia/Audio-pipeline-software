@@ -13,6 +13,17 @@ This document details the mathematical models, parameter ranges, operational equ
 - **Internal Sample Rate ($f_s$)**: $48{,}000\text{ Hz}$.
 - **Node Configuration Hierarchy**: Every node supports **Basic Mode** (safe, constrained macro-controls) and **Advanced Mode** (unrestricted low-level DSP parameters). Switching modes in the global Settings dialog propagates to all nodes in the pipeline; switching modes within an individual node popup applies exclusively to that specific node instance.
 
+### 1.1 Live Parameter Application, Atomic Batches & Fault Containment (All Nodes)
+
+Every node inherits the same parameter and fault contract from `AudioNode` (`src/dsp_core/audio_node.py`); it is what makes live slider drags safe while audio is flowing (M12 Task 12-002B Part 3a):
+
+- **Single writer**: node parameters are mutated only on the DSP worker thread, through `INodeCommandExecutor` (`src/audio/command_executor.py`) — see [`ARCHITECTURE.md`](./ARCHITECTURE.md) §2. Control-thread setters that resized detector windows or adaptive-filter partitions mid-block were the root cause of `KD-004`.
+- **Validate-then-commit batches**: `apply_parameter_batch(params, enabled=None, mode=None) -> ServiceResult[bool]` first runs `validate_parameter_batch()` (every key, in order, through the node's `validate_parameter()`) and only then mutates. A rejected batch returns the first error and leaves every parameter and all DSP state untouched. The batch shares a single final `_param_version` bump (guarded by `_batch_depth`), so audition shadow clones re-sync once per batch instead of once per key.
+- **Pre-validating nodes**: `CompressorNode` and `PeakLimiterNode` override `validate_parameter()` with the exact validators and messages used by `set_parameter()` (`CompressorConstants` / `LevelStageConstants` bounds). The base implementation accepts any key, so for the remaining nodes a rejected batch is undone *by value* with `restore_parameter_snapshot()`, which re-applies only the keys whose value actually differs and never calls `clear_parameters()` / `reset()` — delay lines, envelopes and adaptive filters keep their converged state. *Residual*: `gate` and `aec` do not pre-validate yet, so a rejected batch briefly applies its earlier keys before the value-only restore.
+- **Fault containment**: `process()` is a template method around the subclass `_process_core()`. An exception costs exactly one block: the node returns `_fault_fallback(buffer)` — pass-through (fail-open) for every node except `PeakLimiterNode`, which returns a sanitized hard clamp (fail-safe, §5) — and that block is reported as bypassed with $0$ execution time.
+- **Per-node circuit breaker (`NodeFaultState`)**: after `NodeFaultConstants.CONSECUTIVE_FAILURE_LIMIT = 8` consecutive failed blocks ($\approx 21\text{ ms}$ at $128$ samples / $48\text{ kHz}$) the node auto-bypasses. No timer re-arms it, because a deterministic fault only clears through a parameter change, an enable toggle or an explicit reset: a changed `_param_version` puts the breaker in half-open (`consecutive = limit - 1`, so one further failure re-trips) and `reset()` closes it while cumulative totals and the last bounded error line (`MAX_ERROR_TEXT_CHARS = 200`) are kept.
+- **Observability**: `GET /api/state` reports `dsp_errors = {count, last_error}` (contained node failures *plus* blocks dropped by an uncontained worker exception) and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}`.
+
 ---
 
 ## 2. Input Resampler & Format Adapter
@@ -68,7 +79,7 @@ Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.m
 - **C-Speed `lfilter` `15 ms` RMS & Peak Detector (`GateLevelDetector`)**: Computes vectorized Peak $|x[n]|$ or one-pole exponential `15.0 ms` RMS power (`rmsWindowMs` in `[2.0, 50.0] ms`, Reiss & McPherson 2014 ripple reduction) via `scipy.signal.lfilter` with persistent `float64` filter state (`zi`).
 - **Stationarity-Gated Min-Stats Anti-Latch & 1.5 s Calibrator (`AmbientNoiseFloorTracker`)**: Tracks a `12 × 200 ms` Minimum-Statistics ring buffer (Martin 2001) gated by sub-window stationarity (`spread < 9.0 dB` AND level `<= -30 dBFS`) and a `30 ms` startup guard, holding `autoFloorMargin` safety floors (`open >= floor + 6.5 dB`, `close >= floor + 2.5 dB`) so continuous speech cannot pull up the noise estimate while steady room hum cannot latch the gate open. Supports non-blocking `POST /api/nodes/gate/calibrate` P95 room-floor sampling.
 - **Basic-Mode Auto-Hysteresis (`6.0 dB`) & Research Defaults**: Default `thresh = -48.0 dB`, `closeThresh = -54.0 dB`, `hold = 150 ms`, `release = 200 ms`, and 3 specialist Muting Style floors (`Natural Broadcast -18 dB`, `Clean Room -40 dB` default, `Hard Mute -80 dB`; `-96.0 dB` snaps bit-exact `0.0`).
-- **Canonical `input -> aec -> gate -> ... -> output` Topology (Schema V3)**: `EchoCancellationNode` now sits upstream of `NoiseGateNode` by default so PBFDAF models a strictly linear echo path and `NoiseGateNode` cleanly closes on residual echo tails without gate-modulated nonlinearity.
+- **Canonical `input -> aec -> gate -> ... -> output` Topology (Schema V3)**: `EchoCancellationNode` now sits upstream of `NoiseGateNode` by default so PBFDAF models a strictly linear echo path and `NoiseGateNode` cleanly closes on residual echo tails without gate-modulated nonlinearity. The current settings schema is **V4**, which keeps that ordering and additionally chains the implemented dynamics nodes into the `--test-env` graph (`input -> aec -> gate -> comp -> limiter -> output`, `SettingsSchemaMigrator.V4_TEST_ENV_NODES`).
 
 ---
 
@@ -97,13 +108,13 @@ Provides deep-learning-based acoustic noise suppression. The user chooses betwee
 A brickwall lookahead true-peak limiter ensures that sudden screams, laugh transients, or microphone bumps never exceed the target digital or inter-sample ceiling (`-1.0 dBTP` default for EBU R128 / Discord Opus headroom) without injecting hard-clipping aliasing or regenerating inter-sample peaks.
 
 ### Parameters
-- **Ceiling (`ceiling`)**: `[-12.0, 0.0] dBTP` (Default: `-1.0 dBTP` per EBU R128 / Apple Podcasts; presets down to `-3.0 dBTP` Audible ACX / IEM guard and up to `-0.3 dBTP` `loud_max`). Basic UI chips: `-3.0`, `-1.5`, `-1.0`, `-0.3 dBTP`.
+- **Ceiling (`ceiling`)**: `[-12.0, 0.0] dBTP` (Default: `-1.0 dBTP` per EBU R128 / Apple Podcasts). `LimiterPresetCatalog` ceilings: `-1.0` `gamer_scream`, `-1.5` `opus_discord_safe`, `-3.0` `headphone_safe` (Audible ACX / IEM guard), `-1.0` `broadcast_master`, `-0.3 dBTP` `loud_max`. Basic-mode GUI chips (`design/mockup/mockup.js` `setLimiterCeilingPreset`, on a `-6.0 … 0.0 dBFS` slider): `-2.5` Headphones, `-1.0` Discord, `-0.5` Broadcast, `0.0` Max.
 - **Lookahead Smooth (`lookahead`)**: `0.5–5.0 ms` (Default: `1.5 ms` = `72` samples @ `48 kHz` for `fast`; `3.0 ms` = `144` samples for `smooth`).
 - **Hold (`holdMs`)**: `0.0–5.0 ms` (Default: `0.5 ms` `fast`; `1.0 ms` `smooth`). Prevents pitch-cycle gain flutter; clamped to at least `4` samples internally when `truePeak=True` so all 4 reconstruction phases sit cleanly under the held gain minimum.
 - **Release Time (`release`)**: `10.0–500.0 ms` (Default: `35.0 ms` `fast` / `75.0 ms` `smooth`).
 - **Auto Program-Dependent Release (`autoRelease`)**: `bool` (Default: `True`).
 - **True-Peak 4× ISP Guard (`truePeak`)**: `bool` (Default: `True`).
-- **Reaction Mode (`reactionMode`)**: `"fast"` (`35 ms` / `1.5 ms` LA / `0.5 ms` hold) vs. `"smooth"` (`75 ms` / `3.0 ms` LA / `1.0 ms` hold).
+- **Reaction Mode (`reactionMode`)**: `"fast"` (`35 ms` / `1.5 ms` LA / `0.5 ms` hold) vs. `"smooth"` (`75 ms` / `3.0 ms` LA / `1.0 ms` hold). `reactionMode` is a **preset selector, not a fourth timing parameter**: `PeakLimiterNode.apply_parameter_batch` applies the mode's timing triple (`LimiterParamKeys.TIMING_KEYS = (release, lookahead, holdMs)`) only when the mode actually changes, and explicit timing keys in the same batch then override those defaults — unless *every* timing key in the batch merely echoes the node's current value, which `_is_timing_echo()` recognises as a full-state GUI echo and drops so the mode change still takes effect. An invalid mode is rejected before any state changes. *Residual*: a mode change carrying timing identical to the current timing is treated as an echo.
 
 ### Four-Stage Zero-Overshoot Architecture (BS.1770-4 + Signalsmith `[CL-10, CL-12]`)
 1. **4× Polyphase FIR True-Peak Detector (`TruePeakOversampler`)**:
@@ -119,6 +130,14 @@ A brickwall lookahead true-peak limiter ensures that sudden screams, laugh trans
    Fixed-point `int64` (`1 << 32`) + vectorized `cumsum` over 3 box stages spanning $S = L_{\text{sm}} - 1$ samples ($C^2$ quadratic B-spline kernel $h[j] \ge 0$, $\sum h[j] = 1$, `-18 dB/oct` sideband rolloff):
    $$\tilde{g}_{\text{dB}}[n] = \sum_{j=0}^{S} h[j]\, r_{\text{dB}}[n - j], \qquad y[n] = x\!\left[n - \Delta_{\text{audio}}\right] \cdot 10^{\tilde{g}_{\text{dB}}[n]/20}$$
    where $\Delta_{\text{audio}} = S + 6$ when `truePeak=True` (total latency `78` samples = `1.625 ms` @ `48 kHz` for `1.5 ms` lookahead) or $\Delta_{\text{audio}} = S$ when `truePeak=False`. By non-negativity of $h[j]$ and Jensen's inequality in the log domain, $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ holds strictly with **zero hard clipper**.
+
+### Fail-Safe Fault Output (As-Built, M12 Task 12-002B Part 3a)
+
+`PeakLimiterNode` overrides the base `AudioNode._fault_fallback()`: when `_process_core()` raises, the block returns `DspUnitConverter.sanitize_into()` + `np.clip()` to $\pm$`LevelStageConstants.SAFETY_LIMIT` $= 1.0$ — a hard clamp at digital full scale with **no lookahead and no gain smoothing** — because the limiter is the last protective stage and must never fail open. Every other node keeps the fail-open pass-through (§1.1). After `8` consecutive failures the limiter's circuit breaker auto-bypasses it, leaving only `VirtualOutputNode`'s smoothed `outputCap` and $\pm 1.0$ hardware guard downstream; the condition is exposed by `GET /api/state` → `dsp_health.bypassed_nodes` / `failing_nodes`.
+
+### Open Defect `KD-005` — Live Geometry-Change Overshoot (Part 3b Pending)
+
+Changing `lookahead` (`1.5 -> 3.0 ms` or `1.5 -> 0.5 ms`) or `reactionMode` (`fast -> smooth`) **mid-stream still lets peaks through the ceiling**: measured `+4.74` / `+6.20` / `+4.74 dBTP` output against a `-1.0 dBTP` ceiling with a continuous `+9.5 dBFS` tone, measured single-threaded with no race involved. `SafetyLimiter._reconfigure_windows()` clears the sliding-minimum and box-smoother history while the circular delay line still holds loud audio the new windows never analysed, so those samples emerge unlimited. `holdMs`, `truePeak`, `release` and `ceiling` changes did not overshoot in the same test. A plain reset-and-resume is also insufficient — the abrupt cut from full-scale audio to silence rings in the $4\times$ true-peak filter (`-0.85 dBTP` @ `180 Hz`, `-0.40 dBTP` @ `11 kHz`), while a $\ge 0.5\text{ ms}$ fade-out before the reset plus a fade-in after it held every swept case at `-1.00 dBTP`. **Planned Part 3b**: `SafetyLimiter` applies geometry changes on the worker between blocks as fade-out $\rightarrow$ reset $\rightarrow$ fade-in. See [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) `KD-005` and [`docs/dsp_research/limiter_node_validation.md`](./docs/dsp_research/limiter_node_validation.md) §4.3.
 
 ---
 
@@ -187,6 +206,13 @@ The dynamic range compressor controls vocal consistency using a **Log-Domain Fee
 7. **Gain Application & ITU-R BS.1770-4 K-Weighted Metering (`KWeightingLoudnessMeter`)**:
    $$G_{\text{total,dB}}[n] = -y_L[n] + G_{\text{up,smooth}}[n] + G_{\text{makeup}}[n], \qquad y[n] = x_{\text{del}}[n] \cdot 10^{G_{\text{total,dB}}[n]/20}$$
    Streams `momentary_lufs` ($L_K$ over a `400 ms` K-weighted energy window), `gain_reduction_db` ($\le 0$), `whisper_boost_db` ($\ge 0$), and live transfer curve points.
+
+### 6.2 As-Built Reset, Mode Resolution & Upward-Detector Continuity (M12 Task 12-002B)
+
+- **Mode-scoped profile resolution (`_resolve_active_profile`)**: in `BASIC` mode the effective `thresh` / `ratio` / `attack` / `makeup` are re-derived **every block** by `CompressorMacroMapper.resolve_basic(whisperBoost, yellTame, targetVol, knee, release)` (§6.1 item 6); the stored `thresh` / `ratio` / `attack` / `makeup` parameters are used only in `ADVANCED` mode via `resolve_advanced(...)` (which forces `upward_max_db = 0.0`).
+- **Reset republishes idle meters (`CompressorNode.reset()`)**: the base reset clears execution timing, the peak/RMS level pair and the node's circuit breaker; the compressor then resets the sidechain filter, both detectors, the ballistics smoother, the lookahead delay and the K-weighting meter, snaps `_mk_smoother` to the active profile's rest makeup, and republishes the idle meter state — `input_dbfs` / `output_dbfs` $=$ `SILENCE_DBFS`, `gain_reduction_db` $= 0.0$, `whisper_boost_db` $= 0.0$, `makeup_db` $=$ `total_gain_db` $=$ rest makeup, `momentary_lufs` from the reset meter, `is_compressing` $=$ `is_boosting_whispers` $=$ `False` — so a settings reset never shows pre-reset levels.
+- **Upward detector tracks the sidechain on every block**: the `28 ms` upward RMS detector (`CompressorConstants.UPWARD_RMS_WINDOW_MS`) runs on the sidechain even while the boost is inactive (`profile.upward_max_db = 0.0`, upward target buffer filled with `0.0 dB`), so toggling `whisperBoost` or switching Basic $\leftrightarrow$ Advanced resumes from the true recent energy instead of stale pre-toggle energy and needs no warm-up. This removed a delayed boost onset that under-boosted the first whisper by up to `7.11 dB` at `100 ms` after a toggle (measured cost of the always-on detector: about `+5 µs` per `128`-sample block; dossier [`docs/dsp_research/compressor_node_validation.md`](./docs/dsp_research/compressor_node_validation.md) §5).
+- **Pre-validation**: `CompressorNode.validate_parameter()` mirrors `set_parameter()`'s range specs and messages, so a rejected `apply_parameter_batch()` leaves the compressor's parameters *and* DSP state untouched (§1.1). `clear_parameters()` restores the calibrated `balanced` defaults and resets DSP state before hydration.
 
 ---
 
