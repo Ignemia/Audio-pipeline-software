@@ -79,7 +79,7 @@
             <div class="kpi-tile">
               <div class="kpi-label">Completed</div>
               <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11, M11.1–11.2, S0–S4, 12-000–002, 12-002B 3a+B</div>
-              <div class="kpi-sub">447 / 447 automated tests</div>
+              <div class="kpi-sub">470 / 470 automated tests</div>
             </div>
           </div>
           <div class="step-flow">
@@ -348,7 +348,7 @@
               </p>
             </div>
             <div class="airy-card accent-crimson">
-              <h3>M12 · Leveler &amp; Limiter <span class="status-pill review" style="margin-left:6px;">12-000–002 + 12-002B 3a/B Done · Part 3b Open</span></h3>
+              <h3>M12 · Leveler &amp; Limiter <span class="status-pill review" style="margin-left:6px;">12-000–002 + 12-002B 3a/B/3b Done</span></h3>
               <p style="margin:0;">Shared <code>dsp_math</code> dynamics primitives, <code>SafetyLimiter</code>, <code>CompressorNode</code>, and <code>PeakLimiterNode</code> implemented (<code>39</code> node/controls tests in-file); Catalog Unlock, Schema V4, the single-writer <code>INodeCommandExecutor</code> (<code>KD-004</code> resolved) and the full browser mockup sync (<code>CompressorPresetUiCatalog</code> / <code>LimiterPresetUiCatalog</code> / <code>CompressorMacroUiMapper</code> / <code>NodeTelemetryReadoutPresenter</code> / <code>DspHealthPresenter</code>) have landed, plus golden vectors <code>48</code> → <code>84</code> arrays, full-V4 CLI-chain parity, the M12 API suite and the V4 smoke test (<code>98</code> gate test functions). Remaining: <code>KD-005</code> limiter geometry fade (Part 3b).</p>
             </div>
           </div>
@@ -357,7 +357,7 @@
             <p style="margin:0;">Optional zero-alteration unity pass-through speech detector (<code>300–3400 Hz</code> adaptive SNR, SBR, SFM, ZCR + 4-state PTT-safe debounce/hangover FSM) broadcasting live status via multi-client SSE (<code>GET /api/hooks/vad/stream</code>, <code>TCP_NODELAY</code>, fail-safe <code>active: false</code>) for external Push-to-Talk button-press triggering.</p>
           </div>
           <div class="callout info">
-            <strong>Phase 3 M09, M11, M11.1–11.2, S0–S4 &amp; M12 Tasks 12-000–12-002 + 12-002B Part 3a / Part B Complete (447 / 447 Tests):</strong> Shared <code>dsp_math</code> dynamics primitives (`SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`) &amp; <code>SafetyLimiter</code> joined <code>--test-env</code>, <code>dsp_core</code>/<code>dsp_math</code>/<code>dsp_output_controls</code>/<code>dsp_graph</code>/<code>dsp_nodes</code>/<code>dsp_cli</code>, WASAPI Loopback AEC, and <code>NoiseGateNode</code>. Task 12-002B <strong>Part 3a</strong> landed (catalog unlock, Schema V4, single-writer command executor; <code>KD-004</code> resolved), <strong>Part B</strong> landed (<code>8433e63</code> — mockup preset / macro / parameter / telemetry / <code>dsp_health</code> sync, live-verified 2026-12-04) and the <strong>Part 3 test deliverables</strong> landed (<code>62800a3</code> — golden vectors <code>48</code> → <code>84</code> arrays via <code>GoldenVectorStore.append_missing()</code>, full-V4 <code>NODE_FLAGS</code> CLI-chain parity, <code>tests/test_api/test_m12_comp_and_limiter_api.py</code>, V4 chain smoke test). <strong>Next: 12-002B Part 3b (<code>KD-005</code> limiter geometry fade-out/reset/fade-in, in progress) · Plan Review: M04 Telemetry SSE, M10 HPF &amp; M13 VAD Hook</strong>.
+            <strong>Phase 3 M09, M11, M11.1–11.2, S0–S4 &amp; M12 Tasks 12-000–12-002 + 12-002B Part 3a / Part B Complete (470 / 470 Tests):</strong> Shared <code>dsp_math</code> dynamics primitives (`SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`) &amp; <code>SafetyLimiter</code> joined <code>--test-env</code>, <code>dsp_core</code>/<code>dsp_math</code>/<code>dsp_output_controls</code>/<code>dsp_graph</code>/<code>dsp_nodes</code>/<code>dsp_cli</code>, WASAPI Loopback AEC, and <code>NoiseGateNode</code>. Task 12-002B <strong>Part 3a</strong> landed (catalog unlock, Schema V4, single-writer command executor; <code>KD-004</code> resolved), <strong>Part B</strong> landed (<code>8433e63</code> — mockup preset / macro / parameter / telemetry / <code>dsp_health</code> sync, live-verified 2026-12-04) and the <strong>Part 3 test deliverables</strong> landed (<code>62800a3</code> — golden vectors <code>48</code> → <code>84</code> arrays via <code>GoldenVectorStore.append_missing()</code>, full-V4 <code>NODE_FLAGS</code> CLI-chain parity, <code>tests/test_api/test_m12_comp_and_limiter_api.py</code>, V4 chain smoke test). <strong>Next: 12-002B Part 3b (<code>KD-005</code> limiter geometry fade-out/reset/fade-in, in progress) · Plan Review: M04 Telemetry SSE, M10 HPF &amp; M13 VAD Hook</strong>.
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <a class="glass-pill active" href="./m09_io_and_aec_plan.html">Open Deep M09 I/O + AEC Blueprint →</a>

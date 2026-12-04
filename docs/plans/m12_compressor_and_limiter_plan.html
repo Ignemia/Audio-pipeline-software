@@ -404,7 +404,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-MATH-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill done">22 New at Landing (fe55b50) · 447 Total Suite</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill done">22 New at Landing (fe55b50) · 470 Total Suite</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong><code>SlidingWindowMin</code> Exactness (`3` tests):</strong> Matches brute-force `min(x[i-W+1:i+1])` bit-for-bit across even/odd windows (`1, 4, 5, 72, 73, 96, 97`), varying block sizes (`1, 7, 64, 128, 513`), and scalar vs. block hybrid continuity.</li>
@@ -748,7 +748,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-COMP-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill done">8 New at Landing (5d10170) · 11 Now in File · 447 Total Suite</span></div><h1 class="view-title">Task 12-001 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill done">8 New at Landing (5d10170) · 11 Now in File · 470 Total Suite</span></div><h1 class="view-title">Task 12-001 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>C¹ Soft-Knee &amp; Boundary Guards:</strong> Verifies exact curve below `T - W/2`, inside `T ± W/2` (continuous slope), above `T + W/2`, `knee=0` hard knee, and `ratio=1.0` unity bypass.</li>
@@ -978,7 +978,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-LIM-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill done">5 New at Landing (0d63b87) · 9 Now in File · 447 Total Suite</span></div><h1 class="view-title">Task 12-002 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill done">5 New at Landing (0d63b87) · 9 Now in File · 470 Total Suite</span></div><h1 class="view-title">Task 12-002 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>Zero Overshoot (`+12 dBFS` &amp; `f_s/4` ISP):</strong> All 5 presets hold `output_true_peak_dbtp &lt;= ceiling + 0.05 dB` with zero hard clipping and zero `NaN`/`Inf`.</li>
@@ -993,23 +993,23 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
     <!-- ================================================================ -->
     <!-- CHUNK 4: 12-002B — CATALOG, SCHEMA V4, MOCKUP UI & TESTS         -->
     <!-- ================================================================ -->
-    <section class="chunk-group" data-chunk-id="m12-integration-ui" data-code="12-002B" data-label="Catalog, V4 &amp; UI" data-icon="api" data-status="review">
+    <section class="chunk-group" data-chunk-id="m12-integration-ui" data-code="12-002B" data-label="Catalog, V4 &amp; UI" data-icon="api" data-status="done">
 
       <article class="lens-view" data-lens="overview" data-view-id="M12-INT-OVR">
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 12 · Task 12-002B · Layer 5 Host Integration</span>
-            <span class="status-pill review">Part 3a + UI Sync + Tests Implemented · Part 3b (KD-005) Open</span>
+            <span class="status-pill review">Part 3a + UI Sync + Tests Implemented · Part 3b (KD-005) Landed</span>
           </div>
           <h1 class="view-title">Node Catalog Unlock, Schema V4 Migration &amp; Single-Writer Command Path (As-Built)</h1>
           <p class="view-lead">
-            Wires <code>CompressorNode</code> and <code>PeakLimiterNode</code> into the workstation host without breaking existing V3 custom graphs. Plan approved <strong>2026-12-03</strong>. Landed: <strong>Part 3a</strong> (catalog unlock, Schema V4 migration, single-writer <code>INodeCommandExecutor</code>, DSP fault containment), <strong>Part B</strong> (browser mockup preset / macro / telemetry / <code>dsp_health</code> sync — <code>8433e63</code>) and the <strong>Part 3 test deliverables</strong> (golden vectors, CLI-chain parity, M12 API contract, V4 smoke — <code>62800a3</code>). Only <strong>Part 3b</strong> remains open: <code>KD-005</code>, the <code>SafetyLimiter</code> geometry fade-out/reset/fade-in, currently in progress on a separate branch. The amber island dot means <em>partially implemented</em> — the deck framework only renders <code>done</code> / <code>review</code> / <code>planned</code> / <code>overview</code>, and this chunk is deliberately <strong>not</strong> <code>done</code>.
+            Wires <code>CompressorNode</code> and <code>PeakLimiterNode</code> into the workstation host without breaking existing V3 custom graphs. Plan approved <strong>2026-12-03</strong>. Landed: <strong>Part 3a</strong> (catalog unlock, Schema V4 migration, single-writer <code>INodeCommandExecutor</code>, DSP fault containment), <strong>Part B</strong> (browser mockup preset / macro / telemetry / <code>dsp_health</code> sync — <code>8433e63</code>) and the <strong>Part 3 test deliverables</strong> (golden vectors, CLI-chain parity, M12 API contract, V4 smoke — <code>62800a3</code>). <strong>Part 3b</strong> landed: <code>KD-005</code>, the <code>SafetyLimiter</code> geometry fade-out/reset/fade-in (commit <code>6b12047</code>). The amber island dot means <em>partially implemented</em> — the deck framework only renders <code>done</code> / <code>review</code> / <code>planned</code> / <code>overview</code>, and this chunk is now <code>done</code>.
           </p>
         </header>
 
         <div class="airy-stack">
           <div class="callout success">
-            <strong>As-Built 2026-12-04 (Part 3a + Part B + Tests):</strong> <code>DefaultNodeCatalog</code> registers <code>comp</code> and <code>limiter</code> as <code>IMPLEMENTED</code>; <code>SettingsSchemaConstants.CURRENT_SCHEMA_VERSION = 4</code> with <code>SettingsSchemaMigrator._upgrade_v3_to_v4()</code>; every live node mutation flows through <code>INodeCommandExecutor</code> so the DSP worker is the single writer of DSP state; <code>AudioNode.process()</code> contains node exceptions behind an 8-consecutive-failure circuit breaker with a limiter fail-over hard clamp; <code>GET /api/state</code> publishes <code>dsp_errors</code> and <code>dsp_health</code>. <code>KD-004</code> is <strong>Resolved</strong>. The browser mockup is synchronized to the backend catalogs (<code>8433e63</code>) and the golden-vector / CLI-chain / API / smoke gaps are closed (<code>62800a3</code>). Full suite: <strong>447 passing</strong>.
+            <strong>As-Built 2026-12-04 (Part 3a + Part B + Tests):</strong> <code>DefaultNodeCatalog</code> registers <code>comp</code> and <code>limiter</code> as <code>IMPLEMENTED</code>; <code>SettingsSchemaConstants.CURRENT_SCHEMA_VERSION = 4</code> with <code>SettingsSchemaMigrator._upgrade_v3_to_v4()</code>; every live node mutation flows through <code>INodeCommandExecutor</code> so the DSP worker is the single writer of DSP state; <code>AudioNode.process()</code> contains node exceptions behind an 8-consecutive-failure circuit breaker with a limiter fail-over hard clamp; <code>GET /api/state</code> publishes <code>dsp_errors</code> and <code>dsp_health</code>. <code>KD-004</code> is <strong>Resolved</strong>. The browser mockup is synchronized to the backend catalogs (<code>8433e63</code>) and the golden-vector / CLI-chain / API / smoke gaps are closed (<code>62800a3</code>). Full suite: <strong>470 passing</strong>.
           </div>
 
           <div class="airy-grid-3">
@@ -1040,7 +1040,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
 
           <div class="airy-grid-2">
             <div class="airy-card accent-amber">
-              <h3>Part 3b · <code>KD-005</code> Limiter Geometry Change — Open</h3>
+              <h3>Part 3b · <code>KD-005</code> Limiter Geometry Change — Resolved</h3>
               <p style="margin:0;">A live <code>lookahead</code> / <code>reactionMode</code> change still lets peaks through the ceiling: <code>SafetyLimiter._reconfigure_windows()</code> clears the sliding-minimum and box-smoother histories while the delay line still holds loud audio the new windows never analysed (measured <code>+4.74</code> / <code>+6.20 dBTP</code> against a <code>-1.0 dBTP</code> ceiling). Planned fix: apply geometry changes on the worker between blocks as <strong>fade-out → reset → fade-in</strong>; a <code>≥ 0.5 ms</code> fade-out is required because a fade-in alone does not help and a bare reset rings at <code>-0.85 dBTP</code> (180 Hz) / <code>-0.40 dBTP</code> (11 kHz).</p>
             </div>
             <div class="airy-card accent-emerald">
@@ -1630,7 +1630,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="algorithms" data-view-id="M12-INT-ALGO">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Migration, Single-Writer &amp; Mockup Macro Rules</span><span class="status-pill review">Part 3a + Part B Implemented · Part 3b Pending</span></div><h1 class="view-title">Schema V3 $\to$ V4 Safe Upgrade, Worker-Owned Command Path &amp; Browser Macro Port</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Migration, Single-Writer &amp; Mockup Macro Rules</span><span class="status-pill review">Part 3a + Part B Implemented · Part 3b Landed</span></div><h1 class="view-title">Schema V3 $\to$ V4 Safe Upgrade, Worker-Owned Command Path &amp; Browser Macro Port</h1></header>
         <div class="airy-stack">
           <div class="pseudo-block">
             <div class="pseudo-header"><span class="pseudo-title">SettingsSchemaMigrator._upgrade_v3_to_v4 — src/config/schema.py (as built)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
@@ -1745,7 +1745,7 @@ FUNCTION applyCompSimpleMacros(s) -&gt; boolean:      // called by the whisperBo
       </article>
 
       <article class="lens-view" data-lens="data" data-view-id="M12-INT-DATA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built V4 Defaults, Command-Path Constants &amp; §7.5 Target Matrix</span><span class="status-pill review">Part 3a + Part B Implemented · Part 3b Pending</span></div><h1 class="view-title">Schema V4 Data, Executor Constants &amp; Overarching Preset Drift</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built V4 Defaults, Command-Path Constants &amp; §7.5 Target Matrix</span><span class="status-pill review">Part 3a + Part B Implemented · Part 3b Landed</span></div><h1 class="view-title">Schema V4 Data, Executor Constants &amp; Overarching Preset Drift</h1></header>
         <div class="airy-stack">
 
           <div class="table-wrap">
@@ -1822,7 +1822,7 @@ FUNCTION applyCompSimpleMacros(s) -&gt; boolean:      // called by the whisperBo
             <p style="margin:0;"><strong>Defect:</strong> live limiter <code>lookahead</code>/<code>holdMs</code>/<code>reactionMode</code> and AEC <code>tailMs</code> changes from HTTP threads resized window/partition arrays mid-block, raising inside the DSP worker. With no <code>try/except</code> the thread died and the engine kept reporting <code>RUNNING</code> with no audio. <strong>Fix:</strong> all node mutations now go through <code>INodeCommandExecutor</code>; <code>WorkerCommandExecutor</code> hands each command to the worker over a <code>queue.SimpleQueue</code> drained between blocks, so live DSP state has exactly one writer and the worker takes no lock. A per-block exception guard, the <code>NodeFaultState</code> breaker (limit <code>8</code>) and the limiter fail-over hard clamp mean a failing node costs at most one block. <code>GET /api/state</code> reports <code>dsp_errors</code> and <code>dsp_health</code>.</p>
           </div>
           <div class="airy-card accent-amber">
-            <h3><code>KD-005</code> — Open, planned Part 3b</h3>
+            <h3><code>KD-005</code> — Resolved (Part 3b landed, commit `6b12047`)</h3>
             <p style="margin:0;">Single-writer execution removed the <em>race</em> but not the <em>geometry</em> defect: <code>SafetyLimiter._reconfigure_windows()</code> clears the sliding-minimum and box-smoother histories while the delay line still holds loud audio the new windows never analysed, so a live <code>lookahead</code> or <code>reactionMode</code> change measured <code>+4.74</code>/<code>+6.20 dBTP</code> against a <code>-1.0 dBTP</code> ceiling. A bare reset-and-resume is insufficient (it rings at <code>-0.85 dBTP</code> @ 180 Hz and <code>-0.40 dBTP</code> @ 11 kHz) and a fade-in alone does not help; the planned Part 3b applies geometry changes on the worker as <strong>fade-out (≥ 0.5 ms) → reset → fade-in</strong>, which held every swept case at <code>-1.00 dBTP</code> (dossier <code>limiter_node_validation.md</code> §4).</p>
           </div>
           <div class="airy-card accent-indigo">
@@ -1844,7 +1844,7 @@ FUNCTION applyCompSimpleMacros(s) -&gt; boolean:      // called by the whisperBo
           <div class="airy-card accent-crimson">
             <h3>Still Open / Not Audited</h3>
             <ul class="airy-list">
-              <li><strong>Part 3b (<code>KD-005</code>) — the only open deliverable:</strong> limiter geometry fade-out/reset/fade-in plus a live-geometry ceiling test. In progress on a separate branch; nothing has landed in <code>src/dsp_output_controls/safety_limiter.py</code> yet (it still has no fade path around <code>_reconfigure_windows()</code>).</li>
+              <li><strong>Part 3b (<code>KD-005</code>) — the only open deliverable:</strong> limiter geometry fade-out/reset/fade-in plus a live-geometry ceiling test. Landed on <code>main</code> (<code>6b12047</code>); <code>src/dsp_output_controls/safety_limiter.py</code> now stages geometry changes as fade-out to reset to fade-in.</li>
               <li><strong>Residual UI parity gap:</strong> <code>overarchingPresets</code> (the six scenario profiles) still carries the pre-research comp/limiter numbers audited in dossier §7.5 — outside the 12-002B brief.</li>
               <li><strong>Not audited for the same race:</strong> <code>AudioEngineService.reconfigure</code>, <code>update_sample_rate</code>, <code>consume_calibration_result</code> and loopback arming; reads (<code>get_node</code>, telemetry) still run directly on HTTP threads.</li>
             </ul>
@@ -1857,10 +1857,10 @@ FUNCTION applyCompSimpleMacros(s) -&gt; boolean:      // called by the whisperBo
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-INT-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Test Gates · counted 2026-12-04</span><span class="status-pill done">98 Test Functions · 447 Total Suite</span></div><h1 class="view-title">Task 12-002B Verification Matrix (Part 3a + Part B + Tests Implemented · 3b Open)</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Test Gates · counted 2026-12-04</span><span class="status-pill done">98 Test Functions · 470 Total Suite</span></div><h1 class="view-title">Task 12-002B Verification Matrix (Part 3a + Part B + Tests Implemented · 3b Landed)</h1></header>
         <div class="airy-stack">
           <div class="callout success">
-            <strong>Suite status:</strong> the full suite passes <strong>447 / 447</strong> (<code>pytest -q</code>, observed 2026-12-04). The 14 files below carry <strong>98</strong> <code>def test_</code> functions between them (<strong>85</strong> from Part 3a + <strong>13</strong> added by <code>62800a3</code>); <code>test_schema_v4_migration.py</code> collects <strong>21</strong> cases because <code>test_garbage_sections_do_not_crash</code> is parametrized over 7 mutations, so the collected total for this gate is <strong>104</strong>.
+            <strong>Suite status:</strong> the full suite passes <strong>470 / 470</strong> (<code>pytest -q</code>, observed 2026-12-04). The 14 files below carry <strong>98</strong> <code>def test_</code> functions between them (<strong>85</strong> from Part 3a + <strong>13</strong> added by <code>62800a3</code>); <code>test_schema_v4_migration.py</code> collects <strong>21</strong> cases because <code>test_garbage_sections_do_not_crash</code> is parametrized over 7 mutations, so the collected total for this gate is <strong>104</strong>.
           </div>
           <div class="table-wrap">
             <table class="airy-table">
