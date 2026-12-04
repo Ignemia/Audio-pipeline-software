@@ -404,7 +404,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-MATH-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill done">22 / 22 Passing · 317 Total</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp_math/ &amp; tests/test_dsp_output_controls/</span><span class="status-pill done">22 New at Landing (fe55b50) · 434 Total Suite</span></div><h1 class="view-title">Task 12-000 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong><code>SlidingWindowMin</code> Exactness (`3` tests):</strong> Matches brute-force `min(x[i-W+1:i+1])` bit-for-bit across even/odd windows (`1, 4, 5, 72, 73, 96, 97`), varying block sizes (`1, 7, 64, 128, 513`), and scalar vs. block hybrid continuity.</li>
@@ -748,7 +748,7 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-COMP-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill done">8 / 8 Passing · 325 Total</span></div><h1 class="view-title">Task 12-001 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_compressor.py</span><span class="status-pill done">8 New at Landing (5d10170) · 11 Now in File · 434 Total Suite</span></div><h1 class="view-title">Task 12-001 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>C¹ Soft-Knee &amp; Boundary Guards:</strong> Verifies exact curve below `T - W/2`, inside `T ± W/2` (continuous slope), above `T + W/2`, `knee=0` hard knee, and `ratio=1.0` unity bypass.</li>
@@ -972,13 +972,13 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
           </div>
           <div class="airy-card accent-emerald">
             <h3>Batch Preservation of Explicit Preset Timing</h3>
-            <p style="margin:0;">In `gamer_scream` vs `loud_max` (`reactionMode="fast"` with `1.0 ms` vs `1.5 ms` lookahead), setting `reactionMode` alone triggers `fast`/`smooth` defaults unless explicit timing keys accompany it inside `apply_parameter_batch()`.</p>
+            <p style="margin:0;">In `gamer_scream` vs `loud_max` (`reactionMode="fast"` with `1.5 ms` vs `1.0 ms` lookahead), setting `reactionMode` alone triggers `fast`/`smooth` defaults unless explicit timing keys accompany it inside `apply_parameter_batch()`.</p>
           </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-LIM-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill done">5 / 5 Passing · 330 Total</span></div><h1 class="view-title">Task 12-002 Verification Matrix</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">tests/test_dsp/test_limiter.py</span><span class="status-pill done">5 New at Landing (0d63b87) · 9 Now in File · 434 Total Suite</span></div><h1 class="view-title">Task 12-002 Verification Matrix</h1></header>
         <div class="airy-card accent-emerald">
           <ul class="airy-list">
             <li><strong>Zero Overshoot (`+12 dBFS` &amp; `f_s/4` ISP):</strong> All 5 presets hold `output_true_peak_dbtp &lt;= ceiling + 0.05 dB` with zero hard clipping and zero `NaN`/`Inf`.</li>
@@ -999,30 +999,53 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Milestone 12 · Task 12-002B · Layer 5 Host Integration</span>
-            <span class="status-pill review">Plan Review</span>
+            <span class="status-pill review">Part 3a Implemented · 3b/B Pending</span>
           </div>
-          <h1 class="view-title">Node Catalog Unlock, Schema V4 Migration, Calibrated Mockup UI &amp; Golden Tests</h1>
+          <h1 class="view-title">Node Catalog Unlock, Schema V4 Migration &amp; Single-Writer Command Path (As-Built)</h1>
           <p class="view-lead">
-            Wires <code>CompressorNode</code> and <code>PeakLimiterNode</code> into the workstation host without breaking existing V3 custom graphs, and synchronizes <code>design/mockup/</code> presets, Basic macro formulas, and live LUFS/True-Peak telemetry.
+            Wires <code>CompressorNode</code> and <code>PeakLimiterNode</code> into the workstation host without breaking existing V3 custom graphs. Plan approved <strong>2026-12-03</strong>; <strong>Part 3a</strong> landed (catalog unlock, Schema V4 migration, single-writer <code>INodeCommandExecutor</code>, DSP fault containment). <strong>Part 3b</strong> (<code>KD-005</code> limiter geometry fade-out/reset/fade-in) and <strong>Part B</strong> (browser mockup preset / macro / telemetry sync, including the <code>dsp_health</code> readout) remain open. The amber island dot means <em>partially implemented</em> — the deck framework only renders <code>done</code> / <code>review</code> / <code>planned</code> / <code>overview</code>, and this chunk is deliberately <strong>not</strong> <code>done</code>.
           </p>
         </header>
 
         <div class="airy-stack">
-          <div class="airy-grid-2">
-            <div class="airy-card accent-cyan">
-              <h3>Catalog &amp; Schema V4 (`src/config/schema.py`)</h3>
+          <div class="callout success">
+            <strong>As-Built 2026-12-04 (Part 3a):</strong> <code>DefaultNodeCatalog</code> registers <code>comp</code> and <code>limiter</code> as <code>IMPLEMENTED</code>; <code>SettingsSchemaConstants.CURRENT_SCHEMA_VERSION = 4</code> with <code>SettingsSchemaMigrator._upgrade_v3_to_v4()</code>; every live node mutation flows through <code>INodeCommandExecutor</code> so the DSP worker is the single writer of DSP state; <code>AudioNode.process()</code> contains node exceptions behind an 8-consecutive-failure circuit breaker with a limiter fail-over hard clamp; <code>GET /api/state</code> publishes <code>dsp_errors</code> and <code>dsp_health</code>. <code>KD-004</code> is <strong>Resolved</strong>. Full suite: <strong>434 passing</strong>.
+          </div>
+
+          <div class="airy-grid-3">
+            <div class="airy-card accent-emerald">
+              <h3>Part 1 · Catalog Unlock — Implemented</h3>
               <ul class="airy-list">
-                <li><strong><code>DefaultNodeCatalog</code>:</strong> Flips `NodeIds.COMP` (`CompressorNode`, `CompressorParamKeys`) and `NodeIds.LIMITER` (`PeakLimiterNode`, `LimiterParamKeys`) to `IMPLEMENTED`.</li>
-                <li><strong>Schema V3 $\to$ V4 Migration:</strong> Upgrades untouched `V3_TEST_ENV_NODES` (`input → aec → gate → output`) to `V4_TEST_ENV_NODES` (`input → aec → gate → comp → limiter → output`) and refreshes untouched legacy `comp`/`limiter` factory defaults (`-0.5` $\to$ `-1.0 dBTP`, `makeup 4.0` $\to$ `2.5 dB`, adds `detectMode`/`autoRelease`/`holdMs`) while preserving customized graphs/params.</li>
+                <li><strong><code>DefaultNodeCatalog.entries()</code></strong> (<code>src/dsp_nodes/default_node_catalog.py</code>): <code>NodeIds.COMP</code> → <code>CompressorNode</code> + <code>CompressorParamKeys</code> (<code>default_order=5</code>) and <code>NodeIds.LIMITER</code> → <code>PeakLimiterNode</code> + <code>LimiterParamKeys</code> (<code>default_order=7</code>), both <code>NodeImplementationStatus.IMPLEMENTED</code>.</li>
+                <li><strong><code>--test-env</code> auto-chain:</strong> <code>RuntimeEnvironmentPolicy.build_default_edges()</code> now yields <code>input → aec → gate → comp → limiter → output</code>, asserted by <code>tests/test_dsp_core/test_registry.py::test_comp_and_limiter_resolve_to_real_nodes_and_are_unlocked</code>.</li>
               </ul>
             </div>
-            <div class="airy-card accent-indigo">
-              <h3>Browser Mockup &amp; Telemetry Sync (`design/mockup/`)</h3>
+            <div class="airy-card accent-emerald">
+              <h3>Part 2 · Settings Schema V3 → V4 — Implemented</h3>
               <ul class="airy-list">
-                <li><strong>Decoupled JS Macros:</strong> Updates <code>applyCompSimpleMacros()</code> &amp; <code>deriveCompSimpleFromDsp()</code> in <code>mockup.js</code> to match <code>CompressorMacroMapper</code> 1:1 (fixing the whisper inversion bug in the browser too!).</li>
-                <li><strong>Calibrated Presets &amp; Chips:</strong> Updates all 6 comp presets, 5 limiter presets (adding <code>opus_discord_safe</code>), all 6 overarching pipeline presets (§7.5), and Basic limiter ceiling chips (`-3.0`, `-1.5`, `-1.0`, `-0.3 dBTP`).</li>
-                <li><strong>New Advanced UI + Live Telemetry:</strong> Exposes `detectMode`/`sidechainHpfHz`/`autoRelease` (comp), `holdMs`/`autoRelease` (limiter), `momentary_lufs` readout, and `output_true_peak_dbtp`.</li>
+                <li><strong>Topology upgrade:</strong> only a graph that exactly matches <code>V3_TEST_ENV_NODES</code> / <code>V3_TEST_ENV_EDGES</code> (order-insensitive <code>_matches_topology()</code>) is rewritten to <code>V4_TEST_ENV_NODES</code>; customized graphs are preserved.</li>
+                <li><strong>Param refresh:</strong> <code>_upgrade_v3_node_params()</code> overwrites a comp/limiter param set only when it equals the <code>V3_LEGACY_COMP_PARAMS</code> / <code>V3_LEGACY_LIMITER_PARAMS</code> fingerprint, then <code>setdefault()</code>-backfills the new V4 keys.</li>
+                <li><strong>Actual default deltas:</strong> comp <code>makeup 4.0 → 2.5 dB</code>, <code>whisperBoost 6.0 → 4.5 dB</code>, <code>yellTame 50 → 45 %</code>, <code>lookahead 1.5 → 0.0 ms</code>, adds <code>detectMode</code> / <code>rmsWindowMs</code> / <code>sidechainHpfHz</code> / <code>autoRelease</code>; limiter <code>release 40 → 35 ms</code>, adds <code>holdMs 0.5</code> / <code>autoRelease</code>. <code>ceiling</code> was <strong>already</strong> <code>-1.0 dBTP</code> in V3.</li>
               </ul>
+            </div>
+            <div class="airy-card accent-emerald">
+              <h3>Part 3a · Single-Writer Command Path — Implemented</h3>
+              <ul class="airy-list">
+                <li><strong><code>INodeCommandExecutor</code></strong> (<code>src/audio/command_executor.py</code>): <code>WorkerCommandExecutor</code> hands commands to the DSP worker over a <code>queue.SimpleQueue</code> guarded by a non-blocking one-shot <code>PendingCommand</code> claim token; <code>InlineCommandExecutor</code> runs them in place for stopped engines and tests.</li>
+                <li><strong>Fault containment:</strong> <code>NodeFaultState</code> trips at <code>NodeFaultConstants.CONSECUTIVE_FAILURE_LIMIT = 8</code> (≈21 ms at 128 smp / 48 kHz); <code>PeakLimiterNode._fault_fallback()</code> hard-clamps to full scale while other nodes fail open; <code>PipelineFaultSummary</code> feeds <code>AudioEngineService.get_dsp_health()</code>.</li>
+                <li><strong>Consistency guards:</strong> <code>AudioNode.apply_parameter_batch()</code> validate-then-commit, apply-then-persist <code>PUT /api/global</code>, and <code>StateStoreConstants.NODE_APPLY_TIMEOUT_S = 2.0</code> bounding every <code>SettingsRuntimeHydrator.hydrate_runtime()</code> command.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="airy-grid-2">
+            <div class="airy-card accent-amber">
+              <h3>Part 3b · <code>KD-005</code> Limiter Geometry Change — Open</h3>
+              <p style="margin:0;">A live <code>lookahead</code> / <code>reactionMode</code> change still lets peaks through the ceiling: <code>SafetyLimiter._reconfigure_windows()</code> clears the sliding-minimum and box-smoother histories while the delay line still holds loud audio the new windows never analysed (measured <code>+4.74</code> / <code>+6.20 dBTP</code> against a <code>-1.0 dBTP</code> ceiling). Planned fix: apply geometry changes on the worker between blocks as <strong>fade-out → reset → fade-in</strong>; a <code>≥ 0.5 ms</code> fade-out is required because a fade-in alone does not help and a bare reset rings at <code>-0.85 dBTP</code> (180 Hz) / <code>-0.40 dBTP</code> (11 kHz).</p>
+            </div>
+            <div class="airy-card accent-crimson">
+              <h3>Part B · Browser Mockup Sync — Not Started</h3>
+              <p style="margin:0;"><code>design/mockup/mockup.js</code> still carries the pre-research values audited in dossier §7.2. <code>applyCompSimpleMacros()</code> derives <code>thresh</code> from <code>whisperBoost</code> and <code>ratio</code> linearly, while <code>CompressorMacroMapper.resolve_basic()</code> derives <code>thresh</code> from <code>yellTame</code> and <code>ratio</code> quadratically — the two are <strong>not</strong> 1:1. The 6 comp presets and 4 limiter presets are uncalibrated (<code>opus_discord_safe</code> is missing although <code>LimiterPresetId</code> has it), the Basic ceiling chips read <code>-2.5 / -1.0 / -0.5 / 0.0</code> instead of the dossier's <code>-3.0 / -1.5 / -1.0 / -0.3 dBTP</code>, and there is no <code>holdMs</code> / <code>autoRelease</code> / <code>momentary_lufs</code> / <code>output_true_peak_dbtp</code> / <code>dsp_health</code> surface.</p>
             </div>
           </div>
         </div>
@@ -1032,9 +1055,9 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
         <header class="view-header">
           <div class="view-eyebrow">
             <span class="tag-pill">Interactive UML · Host Composition &amp; Config</span>
-            <span class="status-pill review">Plan Review · DIP Boundary</span>
+            <span class="status-pill review">As-Built Part 3a · DIP Boundary</span>
           </div>
-          <h1 class="view-title">Catalog, Schema V4 &amp; Live Browser Bridge Graph</h1>
+          <h1 class="view-title">Catalog, Schema V4, Single-Writer Executor &amp; Fault Containment Graph</h1>
         </header>
         <div class="uml-interactive-shell">
           <script type="application/json" class="uml-spec">
@@ -1045,59 +1068,456 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
                 "name": "DefaultNodeCatalog",
                 "stereotype": "service",
                 "module": "src/dsp_nodes/default_node_catalog.py",
-                "srp": "Registers CompressorNode (comp) and PeakLimiterNode (limiter) as IMPLEMENTED.",
+                "srp": "Data-driven list of every node kind; registers comp (CompressorNode) and limiter (PeakLimiterNode) as IMPLEMENTED.",
                 "rustEquivalent": "fn register_default_nodes()",
                 "x": 20, "y": 40,
-                "attributes": ["NodeIds.COMP -> CompressorNode", "NodeIds.LIMITER -> PeakLimiterNode"],
-                "methods": ["+ register_all(registry: NodeRegistry) -> ServiceResult[int]"]
+                "attributes": [
+                  "IMPLEMENTED: NodeImplementationStatus",
+                  "STUB: NodeImplementationStatus = PASSTHROUGH_STUB",
+                  "MSG_REGISTERED_ALL: str"
+                ],
+                "methods": [
+                  "+ entries(cls) -> tuple",
+                  "+ register_all(cls, registry: NodeRegistry) -> ServiceResult[int]"
+                ]
               },
               {
                 "id": "env_pol",
                 "name": "RuntimeEnvironmentPolicy",
                 "stereotype": "service",
                 "module": "src/config/environment.py",
-                "srp": "Unlocks comp and limiter automatically in --test-env once marked IMPLEMENTED.",
+                "srp": "Unlocks comp and limiter automatically in --test-env once marked IMPLEMENTED and wires the implemented-only chain.",
                 "rustEquivalent": "struct RuntimeEnvironmentPolicy",
-                "x": 400, "y": 40
-              },
-              {
-                "id": "schema_v4",
-                "name": "DefaultSettingsFactory & Migrator (V4)",
-                "stereotype": "service",
-                "module": "src/config/schema.py",
-                "srp": "Stores calibrated V4 comp/limiter defaults & upgrades untouched V3 test_env topologies to include comp -> limiter.",
-                "rustEquivalent": "struct SettingsSchemaMigrator",
-                "x": 400, "y": 270,
-                "attributes": ["CURRENT_SCHEMA_VERSION = 4", "V4_TEST_ENV_NODES = (input, aec, gate, comp, limiter, output)"],
+                "x": 420, "y": 40,
+                "attributes": ["_mode: RuntimeEnvironmentMode", "_locked_nodes: dict[str, str]"],
                 "methods": [
-                  "+ _upgrade_v3_to_v4(upgraded: dict) -> bool",
-                  "+ migrate(raw: dict) -> ServiceResult[dict]"
+                  "+ get_mode() -> RuntimeEnvironmentMode",
+                  "+ is_implemented_only() -> bool",
+                  "+ register_catalog_node(node_id, name, status) -> bool",
+                  "+ validate_node_id(node_id, graph) -> ServiceResult[bool]",
+                  "+ build_default_edges(implemented_order, input_id, output_id) -> list[GraphEdge]",
+                  "+ to_dict(graph: AudioGraphService) -> dict[str, object]"
                 ]
               },
               {
-                "id": "mockup_ui",
-                "name": "Workstation UI (mockup.js + index.html)",
-                "stereotype": "controller",
-                "module": "design/mockup/",
-                "srp": "Applies calibrated §7.3-7.5 presets, decoupled Basic macros, Advanced controls, and live LUFS/True-Peak meters.",
-                "rustEquivalent": "egui WorkstationView",
-                "x": 790, "y": 140
+                "id": "schema_const",
+                "name": "SettingsSchemaConstants",
+                "stereotype": "constants",
+                "module": "src/config/schema.py",
+                "srp": "Single home for schema versions, node ids, param-match tolerance and migration messages.",
+                "rustEquivalent": "struct SettingsSchemaConstants",
+                "x": 820, "y": 40,
+                "attributes": [
+                  "CURRENT_SCHEMA_VERSION: int = 4",
+                  "MIN_SCHEMA_VERSION: int = 0",
+                  "SCHEMA_V3: int = 3",
+                  "PARAM_MATCH_TOLERANCE: float = 1e-3",
+                  "COMP_NODE_ID: str = NodeIds.COMP",
+                  "LIMITER_NODE_ID: str = NodeIds.LIMITER",
+                  "MSG_MIGRATED_OK: str"
+                ],
+                "methods": []
               },
               {
                 "id": "arch_guard",
                 "name": "LayoutRules & GoldenVectorSuite",
                 "stereotype": "service",
-                "module": "tests/architecture/ + tests/golden/",
-                "srp": "Enforces one-class-per-file allow-list, COMP/LIMITER __all__ snapshots, & appends deterministic golden cases.",
+                "module": "tests/architecture/test_module_layout.py + tests/golden/golden_vectors.py",
+                "srp": "Enforces the one-class-per-file allow-list for compressor/{keys,modes}.py and limiter/{keys,modes}.py plus COMP_NAMES / LIMITER_NAMES __all__ snapshots; regenerates deterministic golden cases.",
                 "rustEquivalent": "cargo test --all",
-                "x": 20, "y": 270
+                "x": 1220, "y": 40,
+                "attributes": [
+                  "ALLOWED_MULTI_CLASS: frozenset",
+                  "COMP_NAMES: frozenset",
+                  "LIMITER_NAMES: frozenset"
+                ],
+                "methods": [
+                  "+ GoldenVectorSuite.primitive_cases(cls) -> dict",
+                  "+ GoldenVectorSuite.node_cases(cls) -> dict",
+                  "+ GoldenVectorSuite.all_cases(cls) -> dict"
+                ]
+              },
+              {
+                "id": "migrator",
+                "name": "SettingsSchemaMigrator",
+                "stereotype": "service",
+                "module": "src/config/schema.py",
+                "srp": "Upgrades older settings dictionaries to CURRENT_SCHEMA_VERSION sequentially; V3 to V4 chains comp -> limiter into an untouched test-env graph and refreshes factory params.",
+                "rustEquivalent": "struct SettingsSchemaMigrator",
+                "x": 20, "y": 340,
+                "attributes": [
+                  "V3_TEST_ENV_NODES = (input, aec, gate, output)",
+                  "V3_TEST_ENV_EDGES = ((input,aec),(aec,gate),(gate,output))",
+                  "V4_TEST_ENV_NODES = (input, aec, gate, comp, limiter, output)",
+                  "V4_TEST_ENV_EDGES = ((input,aec),(aec,gate),(gate,comp),(comp,limiter),(limiter,output))",
+                  "V3_LEGACY_COMP_PARAMS: ClassVar[dict]",
+                  "V3_LEGACY_LIMITER_PARAMS: ClassVar[dict]",
+                  "COORD_MATCH_TOLERANCE: ClassVar[float] = 1e-3"
+                ],
+                "methods": [
+                  "+ needs_migration(cls, raw: dict[str, object]) -> bool",
+                  "+ migrate(cls, raw: dict[str, object]) -> ServiceResult[dict[str, object]]",
+                  "- _matches_topology(cls, norm_active, edge_pairs, expected_nodes, expected_edges) -> bool",
+                  "- _find_node_params(cls, raw_nodes, node_id) -> dict[str, object] | None",
+                  "- _upgrade_v3_node_params(cls, raw_nodes, node_id, legacy) -> bool",
+                  "- _upgrade_v3_to_v4(cls, upgraded: dict[str, object]) -> bool"
+                ]
+              },
+              {
+                "id": "factory",
+                "name": "DefaultSettingsFactory",
+                "stereotype": "service",
+                "module": "src/config/schema.py",
+                "srp": "Holds the calibrated V4 factory defaults (DEFAULT_NODE_PARAMS) and builds the first-boot settings document.",
+                "rustEquivalent": "struct DefaultSettingsFactory",
+                "x": 420, "y": 340,
+                "attributes": [
+                  "DEFAULT_NODE_PARAMS[comp]: makeup 2.5, whisperBoost 4.5, yellTame 45.0, lookahead 0.0, detectMode RMS, rmsWindowMs 10.0, sidechainHpfHz 100.0, autoRelease True",
+                  "DEFAULT_NODE_PARAMS[limiter]: ceiling -1.0, release 35.0, lookahead 1.5, holdMs 0.5, reactionMode fast, truePeak True, autoRelease True"
+                ],
+                "methods": [
+                  "+ utc_now_iso(cls) -> str",
+                  "+ to_dom_node_id(cls, raw_id: str) -> str",
+                  "+ create_default_nodes(cls) -> dict[str, NodeSettingsModel]",
+                  "+ create_default_active_nodes(cls) -> list[str]",
+                  "+ create_default_edges(cls) -> list[GraphEdge]"
+                ]
+              },
+              {
+                "id": "hydrator",
+                "name": "SettingsRuntimeHydrator",
+                "stereotype": "service",
+                "module": "src/config/state_store.py",
+                "srp": "Applies persisted graph edges, node params/modes/bypass, audition and engine config on the DSP worker, surfacing failures instead of silently succeeding.",
+                "rustEquivalent": "struct SettingsRuntimeHydrator",
+                "x": 820, "y": 340,
+                "attributes": ["_executor: INodeCommandExecutor", "_env_policy: RuntimeEnvironmentPolicy | None"],
+                "methods": [
+                  "+ hydrate_runtime(document: UserSettingsDocument, preserve_monitor: bool = False) -> ServiceResult[dict[str, object]]",
+                  "- _apply_node_settings(doc_nodes, app_mode) -> ServiceResult[bool]",
+                  "- _resolve_saved_input_device(global_cfg) -> tuple[int | None, int, str | None]"
+                ]
+              },
+              {
+                "id": "state_const",
+                "name": "StateStoreConstants",
+                "stereotype": "constants",
+                "module": "src/config/state_store.py",
+                "srp": "Bounds every hydration executor call so a blocked worker fails loudly instead of hanging the HTTP thread.",
+                "rustEquivalent": "struct StateStoreConstants",
+                "x": 1220, "y": 340,
+                "attributes": ["NODE_APPLY_TIMEOUT_S: float = 2.0"],
+                "methods": []
+              },
+              {
+                "id": "iexec",
+                "name": "INodeCommandExecutor",
+                "stereotype": "abstract",
+                "module": "src/audio/command_executor.py",
+                "srp": "DIP boundary: runs a node-mutating control command so live DSP state is only ever written by the thread that owns it.",
+                "rustEquivalent": "trait NodeCommandExecutor",
+                "x": 20, "y": 640,
+                "attributes": ["T = TypeVar('T')"],
+                "methods": [
+                  "+ execute(command: Callable[[], ServiceResult[T]], timeout_s: float | None = None) -> ServiceResult[T]  (abstractmethod)"
+                ]
+              },
+              {
+                "id": "worker_exec",
+                "name": "WorkerCommandExecutor",
+                "stereotype": "service",
+                "module": "src/audio/worker_command_executor.py",
+                "srp": "Single-writer command path: submitters enqueue and wait on an event, the DSP worker drains lock-free between blocks; ownership-keyed detach prevents a stale worker from stealing its successor.",
+                "rustEquivalent": "struct WorkerCommandExecutor { queue: crossbeam_queue::ArrayQueue }",
+                "x": 420, "y": 640,
+                "attributes": [
+                  "_queue: queue.SimpleQueue[PendingCommand[Any]]",
+                  "_worker: threading.Thread | None",
+                  "_active: bool",
+                  "_ownership_lock: threading.Lock",
+                  "_default_timeout_s: float"
+                ],
+                "methods": [
+                  "+ attach_worker(worker: threading.Thread) -> bool",
+                  "+ detach_worker(worker: threading.Thread) -> bool",
+                  "+ is_attached_worker(worker: threading.Thread) -> bool",
+                  "+ is_attached() -> bool",
+                  "+ drain() -> int",
+                  "+ execute(command, timeout_s: float | None = None) -> ServiceResult[T]",
+                  "- _cancel_queued() -> int",
+                  "- _resolve_timeout(pending: PendingCommand[T]) -> ServiceResult[T]"
+                ]
+              },
+              {
+                "id": "inline_exec",
+                "name": "InlineCommandExecutor",
+                "stereotype": "service",
+                "module": "src/audio/inline_command_executor.py",
+                "srp": "Runs the command in place on the caller thread; safe whenever no DSP worker is processing audio (engine stopped, tests).",
+                "rustEquivalent": "struct InlineCommandExecutor",
+                "x": 820, "y": 640,
+                "attributes": [],
+                "methods": [
+                  "+ execute(command, timeout_s: float | None = None) -> ServiceResult[T]"
+                ]
+              },
+              {
+                "id": "pending",
+                "name": "PendingCommand",
+                "stereotype": "dto",
+                "module": "src/audio/pending_command.py",
+                "srp": "One queued control command with a non-blocking one-shot claim token and a result slot, so exactly one thread runs it and neither side blocks the worker.",
+                "rustEquivalent": "struct PendingCommand<T> (Generic[T])",
+                "x": 1220, "y": 640,
+                "attributes": [
+                  "_command: Callable[[], ServiceResult[T]]",
+                  "_claim: threading.Lock",
+                  "_done: threading.Event",
+                  "_result: ServiceResult[T] | None"
+                ],
+                "methods": [
+                  "+ try_claim() -> bool",
+                  "+ run_claimed() -> bool",
+                  "+ fail_claimed(message: str) -> bool",
+                  "+ wait(timeout_s: float) -> bool",
+                  "+ get_result() -> ServiceResult[T]"
+                ]
+              },
+              {
+                "id": "exec_const",
+                "name": "CommandExecutorConstants",
+                "stereotype": "constants",
+                "module": "src/audio/command_executor_constants.py",
+                "srp": "Wait bounds and diagnostic messages shared by every INodeCommandExecutor implementation.",
+                "rustEquivalent": "struct CommandExecutorConstants",
+                "x": 1220, "y": 940,
+                "attributes": [
+                  "DEFAULT_TIMEOUT_S: float = 0.25",
+                  "CLAIMED_GRACE_S: float = 2.0",
+                  "MSG_TIMEOUT / MSG_STILL_RUNNING / MSG_COMMAND_FAILED",
+                  "MSG_NO_RESULT / MSG_DETACHED"
+                ],
+                "methods": []
+              },
+              {
+                "id": "engine",
+                "name": "AudioEngineService",
+                "stereotype": "service",
+                "module": "src/audio/engine.py",
+                "srp": "Owns the DSP worker loop: drains queued node commands between blocks, guards each block with try/except, and publishes dsp_errors / dsp_health.",
+                "rustEquivalent": "struct AudioEngineService",
+                "x": 20, "y": 940,
+                "attributes": [
+                  "_command_executor: WorkerCommandExecutor",
+                  "_dsp_error_count: int",
+                  "_dsp_consecutive_errors: int",
+                  "_last_dsp_error: str",
+                  "_last_dsp_error_ns: int"
+                ],
+                "methods": [
+                  "+ get_command_executor() -> INodeCommandExecutor",
+                  "+ get_dsp_error_count() -> int",
+                  "+ get_last_dsp_error() -> str",
+                  "+ get_dsp_health() -> dict[str, object]",
+                  "- _newest_error(summary: PipelineFaultSummary) -> str",
+                  "- _dsp_worker_loop() -> int"
+                ]
+              },
+              {
+                "id": "graph_ctrl",
+                "name": "GraphController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "Exposes DAG rewiring, node parameter updates and audition; every live mutation is handed to the executor and rolled back by value on rejection.",
+                "rustEquivalent": "struct GraphController",
+                "x": 420, "y": 940,
+                "attributes": ["_executor: INodeCommandExecutor", "_engine: AudioEngineService | None"],
+                "methods": [
+                  "- _resolve_executor(cls, command_executor, engine) -> INodeCommandExecutor",
+                  "+ update_node(params, payload) -> ServiceResult[dict[str, object]]",
+                  "- _apply_node_update(node, enabled, mode, filtered_params) -> ServiceResult[dict[str, object]]",
+                  "- _restore_node_snapshot(node, enabled, mode, params) -> bool",
+                  "+ update_edges(params, payload) -> ServiceResult[dict[str, object]]",
+                  "+ calibrate_gate(params, payload) -> ServiceResult[dict[str, object]]"
+                ]
+              },
+              {
+                "id": "engine_ctrl",
+                "name": "EngineControlController",
+                "stereotype": "controller",
+                "module": "src/api/controllers.py",
+                "srp": "GET /api/state (dsp_errors + dsp_health) and apply-then-persist PUT /api/global: engine reconfigure, live node apply on the worker, then persist.",
+                "rustEquivalent": "struct EngineControlController",
+                "x": 820, "y": 940,
+                "attributes": ["_executor: INodeCommandExecutor", "_engine: AudioEngineService"],
+                "methods": [
+                  "+ get_state(params, payload) -> ServiceResult[dict[str, object]]",
+                  "+ update_global(params, payload) -> ServiceResult[dict[str, object]]",
+                  "- _apply_global_node_settings(...) -> ServiceResult[bool]",
+                  "- _revert_engine_config(prev_cfg: AudioEngineConfig) -> bool"
+                ]
+              },
+              {
+                "id": "audio_node",
+                "name": "AudioNode",
+                "stereotype": "abstract",
+                "module": "src/dsp_core/audio_node.py",
+                "srp": "Template method that contains every process-time exception behind a per-node circuit breaker and validates a parameter batch before committing it.",
+                "rustEquivalent": "trait AudioNode",
+                "x": 20, "y": 1240,
+                "attributes": ["_fault: NodeFaultState", "_param_version: int", "_batch_depth: int"],
+                "methods": [
+                  "+ process(audio_buffer: np.ndarray) -> np.ndarray",
+                  "+ apply_parameter_batch(params, enabled=None, mode=None) -> ServiceResult[bool]",
+                  "+ validate_parameter_batch(params: dict[str, object]) -> ServiceResult[bool]",
+                  "+ validate_parameter(param_name: str, value: object) -> ServiceResult[bool]",
+                  "+ get_fault_state() -> NodeFaultState",
+                  "+ get_param_version() -> int",
+                  "+ reset() -> bool",
+                  "# _contain_fault(audio_buffer: np.ndarray) -> np.ndarray",
+                  "# _fault_fallback(audio_buffer: np.ndarray) -> np.ndarray"
+                ]
+              },
+              {
+                "id": "limiter_node",
+                "name": "PeakLimiterNode",
+                "stereotype": "service",
+                "module": "src/dsp_nodes/limiter/node.py",
+                "srp": "Protective node: fails safe instead of open, hard-clamping a faulted block to digital full scale, and treats reactionMode as a preset inside apply_parameter_batch.",
+                "rustEquivalent": "struct PeakLimiterNode",
+                "x": 420, "y": 1240,
+                "attributes": ["_safety_limiter: SafetyLimiter", "_reaction_mode: LimiterReactionMode"],
+                "methods": [
+                  "+ apply_parameter_batch(params, enabled=None, mode=None) -> ServiceResult[bool]",
+                  "+ validate_parameter(param_name: str, value: object) -> ServiceResult[bool]",
+                  "+ get_latency_samples() -> int",
+                  "+ set_sample_rate(sample_rate: int) -> ServiceResult[bool]",
+                  "+ reset() -> bool",
+                  "+ create_audition_clone() -> AudioNode",
+                  "# _fault_fallback(audio_buffer: np.ndarray) -> np.ndarray",
+                  "- _is_timing_echo(params: dict[str, object]) -> bool"
+                ]
+              },
+              {
+                "id": "fault_state",
+                "name": "NodeFaultState",
+                "stereotype": "service",
+                "module": "src/dsp_core/node_fault_state.py",
+                "srp": "Counts consecutive process failures of one node and trips (auto-bypasses) it at the limit; closed / open / half-open with no timer, plain ints written by the worker and read lock-free by HTTP.",
+                "rustEquivalent": "struct NodeFaultState (AtomicU32 counters)",
+                "x": 820, "y": 1240,
+                "attributes": [
+                  "_limit: int",
+                  "_consecutive: int",
+                  "_total: int",
+                  "_tripped: bool",
+                  "_tripped_version: int",
+                  "_last_error: str",
+                  "_last_error_ns: int"
+                ],
+                "methods": [
+                  "+ is_bypassing(param_version: int) -> bool",
+                  "+ record_failure(exc: BaseException, param_version: int) -> bool",
+                  "+ record_success() -> bool",
+                  "+ clear() -> bool",
+                  "+ is_tripped() -> bool",
+                  "+ get_consecutive_failures() -> int",
+                  "+ get_total_failures() -> int",
+                  "+ get_last_error() -> str",
+                  "+ get_last_error_ns() -> int",
+                  "+ to_dict(node_id: str) -> dict[str, object]"
+                ]
+              },
+              {
+                "id": "fault_summary",
+                "name": "PipelineFaultSummary",
+                "stereotype": "dto",
+                "module": "src/dsp_graph/pipeline_fault_summary.py",
+                "srp": "Point-in-time aggregate of every node's NodeFaultState: totals, newest error, tripped and failing ids, backing the dsp_health payload.",
+                "rustEquivalent": "struct PipelineFaultSummary",
+                "x": 1220, "y": 1240,
+                "attributes": [
+                  "_total_failures: int",
+                  "_last_error: str",
+                  "_last_error_ns: int",
+                  "_bypassed_ids: list[str]",
+                  "_failing_ids: list[str]",
+                  "_faulted_nodes: list[dict[str, object]]"
+                ],
+                "methods": [
+                  "+ get_total_failures() -> int",
+                  "+ get_last_error() -> str",
+                  "+ get_last_error_ns() -> int",
+                  "+ get_bypassed_ids() -> tuple[str, ...]",
+                  "+ get_failing_ids() -> tuple[str, ...]",
+                  "+ get_faulted_nodes() -> tuple[dict[str, object], ...]"
+                ]
+              },
+              {
+                "id": "fault_const",
+                "name": "NodeFaultConstants",
+                "stereotype": "constants",
+                "module": "src/dsp_core/node_fault_constants.py",
+                "srp": "Single home for the circuit-breaker limit, bounded error-text size and serialized report keys.",
+                "rustEquivalent": "struct NodeFaultConstants",
+                "x": 420, "y": 1540,
+                "attributes": [
+                  "CONSECUTIVE_FAILURE_LIMIT: int = 8",
+                  "MAX_ERROR_TEXT_CHARS: int = 200",
+                  "NO_ERROR_TEXT: str",
+                  "NEVER_NS: int = 0",
+                  "KEY_NODE_ID / KEY_BYPASSED / KEY_CONSECUTIVE / KEY_TOTAL / KEY_LAST_ERROR"
+                ],
+                "methods": []
+              },
+              {
+                "id": "mockup_ui",
+                "name": "Workstation UI (mockup.js + index.html) — Part B PENDING",
+                "stereotype": "controller",
+                "module": "design/mockup/",
+                "srp": "Not yet synchronized: still carries the pre-research §7.2 presets and macro math, has no opus_discord_safe preset, no holdMs / autoRelease controls, no momentary_lufs / output_true_peak_dbtp readout and no dsp_health display.",
+                "rustEquivalent": "egui WorkstationView",
+                "x": 20, "y": 1540,
+                "attributes": [
+                  "applyCompSimpleMacros(s) — thresh from whisperBoost (Python derives it from yellTame)",
+                  "limiter presets: gamer_scream, headphone_safe, broadcast_master, loud_max (4 of 5)",
+                  "Basic ceiling chips: -2.5 / -1.0 / -0.5 / 0.0"
+                ],
+                "methods": [
+                  "+ deriveCompSimpleFromDsp(s) -> undefined",
+                  "+ applyCompSimpleMacros(s) -> undefined",
+                  "+ handleLimiterCeiling(val) -> undefined",
+                  "+ setLimiterCeilingPreset(val) -> undefined"
+                ]
               }
             ],
             "edges": [
               { "from": "catalog", "to": "env_pol", "type": "flows", "label": "status=IMPLEMENTED" },
-              { "from": "schema_v4", "to": "env_pol", "type": "uses", "label": "V4 topology" },
-              { "from": "mockup_ui", "to": "schema_v4", "type": "uses", "label": "identical defaults" },
-              { "from": "arch_guard", "to": "catalog", "type": "uses", "label": "verifies packages" }
+              { "from": "arch_guard", "to": "catalog", "type": "uses", "label": "verifies packages" },
+              { "from": "schema_const", "to": "migrator", "type": "uses", "label": "CURRENT_SCHEMA_VERSION=4" },
+              { "from": "migrator", "to": "factory", "type": "uses", "label": "DEFAULT_NODE_PARAMS" },
+              { "from": "factory", "to": "hydrator", "type": "uses", "label": "create_default_edges()" },
+              { "from": "state_const", "to": "hydrator", "type": "uses", "label": "timeout_s=2.0" },
+              { "from": "hydrator", "to": "iexec", "type": "uses", "label": "execute(command, timeout_s)" },
+              { "from": "graph_ctrl", "to": "iexec", "type": "uses", "label": "execute(command)" },
+              { "from": "engine_ctrl", "to": "iexec", "type": "composes", "label": "injected executor" },
+              { "from": "worker_exec", "to": "iexec", "type": "implements", "label": "" },
+              { "from": "inline_exec", "to": "iexec", "type": "implements", "label": "" },
+              { "from": "worker_exec", "to": "pending", "type": "composes", "label": "queue.SimpleQueue" },
+              { "from": "pending", "to": "exec_const", "type": "uses", "label": "messages" },
+              { "from": "worker_exec", "to": "exec_const", "type": "uses", "label": "DEFAULT_TIMEOUT_S=0.25" },
+              { "from": "engine", "to": "worker_exec", "type": "composes", "label": "_command_executor" },
+              { "from": "engine", "to": "iexec", "type": "flows", "label": "get_command_executor()" },
+              { "from": "graph_ctrl", "to": "engine", "type": "uses", "label": "_resolve_executor fallback" },
+              { "from": "engine", "to": "audio_node", "type": "flows", "label": "drain() then process per block" },
+              { "from": "engine_ctrl", "to": "engine", "type": "uses", "label": "get_dsp_health()" },
+              { "from": "engine", "to": "fault_summary", "type": "uses", "label": "pipeline.build_fault_summary()" },
+              { "from": "limiter_node", "to": "audio_node", "type": "inherits", "label": "" },
+              { "from": "audio_node", "to": "fault_state", "type": "composes", "label": "_fault" },
+              { "from": "fault_state", "to": "fault_const", "type": "uses", "label": "limit=8" },
+              { "from": "fault_summary", "to": "audio_node", "type": "uses", "label": "get_fault_state()" },
+              { "from": "mockup_ui", "to": "engine_ctrl", "type": "uses", "label": "GET /api/state (dsp_health pending)" },
+              { "from": "mockup_ui", "to": "factory", "type": "uses", "label": "defaults drift (Part B)" }
             ]
           }
           </script>
@@ -1105,45 +1525,131 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="algorithms" data-view-id="M12-INT-ALGO">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Migration &amp; Preset Sync Rules</span></div><h1 class="view-title">Schema V3 $\to$ V4 Safe Upgrade Algorithm</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Migration &amp; Single-Writer Rules</span><span class="status-pill review">Part 3a Implemented</span></div><h1 class="view-title">Schema V3 $\to$ V4 Safe Upgrade &amp; Worker-Owned Command Path</h1></header>
         <div class="airy-stack">
           <div class="pseudo-block">
-            <div class="pseudo-header"><span class="pseudo-title">SettingsSchemaMigrator._upgrade_v3_to_v4(upgraded)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
-            <pre class="pseudo-code">METHOD _upgrade_v3_to_v4(upgraded: dict) -&gt; bool:
-    // 1. Preserve custom topologies: ONLY upgrade untouched V3_TEST_ENV_NODES
-    IF matches_topology(active_nodes, edges, V3_TEST_ENV_NODES, V3_TEST_ENV_EDGES):
-        SET active_nodes = V4_TEST_ENV_NODES   // (input, aec, gate, comp, limiter, output)
-        SET edges = V4_TEST_ENV_EDGES
-        IF matches_v3_positions(layout): reposition node-comp / node-limiter / node-output cleanly
+            <div class="pseudo-header"><span class="pseudo-title">SettingsSchemaMigrator._upgrade_v3_to_v4 — src/config/schema.py (as built)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">CLASSMETHOD _upgrade_v3_to_v4(upgraded: dict[str, object]) -&gt; bool:
+    // 1. Preserve custom topologies: ONLY an untouched V3 test-env graph is rewritten
+    raw_graph = upgraded[SettingsJsonKeys.GRAPH]
+    IF isinstance(raw_graph, dict) AND isinstance(raw_graph[ACTIVE_NODES], list):
+        norm_active = tuple(NodeIdNormalizer.normalize(nid) FOR nid IN raw_graph[ACTIVE_NODES])
+        edge_pairs  = cls._extract_edge_pairs(raw_graph[EDGES])
+        IF cls._matches_topology(norm_active, edge_pairs, V3_TEST_ENV_NODES, V3_TEST_ENV_EDGES):
+            raw_graph[ACTIVE_NODES] = list(V4_TEST_ENV_NODES)   // (input, aec, gate, comp, limiter, output)
+            raw_graph[EDGES] = [GraphEdge(src, dst).to_dict() FOR src, dst IN V4_TEST_ENV_EDGES]
+    // NOTE: node_positions / layout are deliberately NOT touched by the V3 -&gt; V4 step
 
-    // 2. Backfill new M12 keys on comp &amp; limiter without clobbering user custom params
-    IF comp_params matches V3_LEGACY_COMP_PARAMS:
-        upgrade comp_params to V4_DEFAULT_COMP_PARAMS   // balanced: -20 dB, 3.5:1, +2.5 mk, 0 ms LA
-    FOR k, v IN DEFAULT_COMP_PARAMS: comp_params.setdefault(k, v)
+    // 2. Refresh untouched factory params, then backfill the new V4 keys
+    raw_nodes = upgraded[SettingsJsonKeys.NODES]
+    IF isinstance(raw_nodes, dict):
+        cls._upgrade_v3_node_params(raw_nodes, COMP_NODE_ID, V3_LEGACY_COMP_PARAMS)
+        cls._upgrade_v3_node_params(raw_nodes, LIMITER_NODE_ID, V3_LEGACY_LIMITER_PARAMS)
 
-    IF limiter_params matches V3_LEGACY_LIMITER_PARAMS:
-        upgrade limiter_params to V4_DEFAULT_LIMITER_PARAMS  // -1.0 dBTP, 35 ms, 1.5 ms, 0.5 ms hold
-    FOR k, v IN DEFAULT_LIMITER_PARAMS: limiter_params.setdefault(k, v)
+    upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION   // 4
+    RETURN True
 
-    upgraded["schema_version"] = 4
+CLASSMETHOD _upgrade_v3_node_params(raw_nodes, node_id, legacy) -&gt; bool:
+    params = cls._find_node_params(raw_nodes, node_id)    // matches canonical AND node-comp DOM ids
+    IF params IS NONE: RETURN False
+    v4_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[node_id]
+    IF cls._matches_legacy_params(params, legacy):        // exact fingerprint match, tol 1e-3
+        FOR key IN legacy: params[key] = v4_defaults[key]
+    FOR key, default_val IN v4_defaults.items(): params.setdefault(key, deepcopy(default_val))
     RETURN True</pre>
+          </div>
+
+          <div class="pseudo-block">
+            <div class="pseudo-header"><span class="pseudo-title">WorkerCommandExecutor + AudioEngineService._dsp_worker_loop — KD-004 single writer (as built)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div>
+            <pre class="pseudo-code">METHOD WorkerCommandExecutor.execute(command, timeout_s = NONE) -&gt; ServiceResult[T]:
+    pending = PendingCommand(command)
+    IF NOT self._active OR threading.current_thread() IS self._worker:
+        pending.try_claim(); pending.run_claimed(); RETURN pending.get_result()   // no worker owns DSP yet
+    self._queue.put(pending)                                       // queue.SimpleQueue: worker never locks
+    limit = self._default_timeout_s IF timeout_s IS NONE ELSE timeout_s   // 0.25 s default, 2.0 s hydration
+    IF pending.wait(limit): RETURN pending.get_result()
+    RETURN self._resolve_timeout(pending)
+
+METHOD WorkerCommandExecutor._resolve_timeout(pending) -&gt; ServiceResult[T]:
+    IF pending.try_claim():                                // worker never started it -&gt; cancel, never run late
+        IF NOT self._active: pending.run_claimed(); RETURN pending.get_result()
+        RETURN ServiceResult.err(MSG_TIMEOUT, code = StatusCode.ERROR)
+    IF pending.wait(CLAIMED_GRACE_S): RETURN pending.get_result()   // already running -&gt; wait it out (2.0 s)
+    RETURN ServiceResult.err(MSG_STILL_RUNNING, code = StatusCode.ERROR)
+
+METHOD AudioEngineService._dsp_worker_loop() -&gt; int:
+    this_worker = threading.current_thread()
+    TRY:
+        WHILE NOT _stop_event.is_set() AND _command_executor.is_attached_worker(this_worker):
+            _command_executor.drain()                      // apply queued mutations BETWEEN blocks
+            IF _in_ring.available_read() &lt; block_size:
+                SLEEP(WORKER_IDLE_SLEEP_S); CONTINUE       // 0.5 ms idle pace, still drains commands
+            TRY:
+                self._process_one_block(); _dsp_consecutive_errors = 0
+            CATCH exc:
+                self._record_dsp_error(exc); SLEEP(WORKER_IDLE_SLEEP_S)   // lose one block, not the thread
+    FINALLY:
+        _command_executor.detach_worker(this_worker)        // ownership-keyed: a stale worker is a no-op
+    RETURN self._blocks_processed
+
+METHOD AudioNode.process(audio_buffer: ndarray) -&gt; ndarray:              // fault containment
+    IF NOT _enabled: RETURN audio_buffer
+    IF _fault.is_bypassing(_param_version): RETURN self._contain_fault(audio_buffer)
+    TRY: processed = self._process_core(audio_buffer)
+    CATCH exc:
+        _fault.record_failure(exc, _param_version)          // trips at CONSECUTIVE_FAILURE_LIMIT = 8
+        RETURN self._contain_fault(audio_buffer)
+    _fault.record_success(); RETURN processed
+    // PeakLimiterNode._fault_fallback hard-clamps to full scale; every other node fails open</pre>
           </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="data" data-view-id="M12-INT-DATA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Overarching Pipeline Matrix (§7.5)</span></div><h1 class="view-title">Calibrated Overarching Presets (`comp` + `limiter` Sync)</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built V4 Defaults, Command-Path Constants &amp; §7.5 Target Matrix</span><span class="status-pill review">Part 3a Implemented · Part B Pending</span></div><h1 class="view-title">Schema V4 Data, Executor Constants &amp; Overarching Preset Drift</h1></header>
         <div class="airy-stack">
+
           <div class="table-wrap">
             <table class="airy-table">
-              <thead><tr><th>Profile</th><th><code>input.trim</code></th><th><code>comp</code> (`T` / `R` / `W` / `mk` / `wb`)</th><th><code>limiter</code> (`ceil` / `mode` / `LA` / `rel`)</th></tr></thead>
+              <thead><tr><th>As-Built V4 Factory Data (<code>src/config/schema.py</code>)</th><th><code>comp</code></th><th><code>limiter</code></th></tr></thead>
               <tbody>
-                <tr><td><code>close_balanced</code></td><td><code>0.0 dB</code></td><td><code>-20.0 / 3.2:1 / 6 / +2.5 / +4.0 dB</code></td><td><code>-1.0 dBTP / fast / 1.5 ms / 35 ms</code></td></tr>
-                <tr><td><code>close_noisy</code></td><td><code>0.0 dB</code></td><td><code>-19.0 / 3.5:1 / 6 / +2.5 / +2.0 dB</code></td><td><code>-1.0 dBTP / fast / 1.5 ms / 35 ms</code></td></tr>
-                <tr><td><code>close_construction</code></td><td><code>0.0 dB</code></td><td><code>-18.0 / 4.0:1 / 5 / +2.5 / 0.0 dB</code></td><td><code>-1.5 dBTP / fast / 1.5 ms / 35 ms</code></td></tr>
-                <tr><td><code>far_quiet</code></td><td><code>+5.0 dB</code></td><td><code>-22.0 / 3.8:1 / 8 / +3.5 / +5.5 dB</code></td><td><code>-1.0 dBTP / smooth / 2.5 ms / 65 ms</code></td></tr>
-                <tr><td><code>far_noisy</code></td><td><code>+4.5 dB</code></td><td><code>-20.0 / 3.8:1 / 6 / +3.0 / +1.5 dB</code></td><td><code>-1.5 dBTP / smooth / 2.0 ms / 55 ms</code></td></tr>
-                <tr><td><code>broadcast_pro</code></td><td><code>0.0 dB</code></td><td><code>-21.0 / 4.0:1 / 8 / +3.5 / +4.0 dB</code></td><td><code>-1.0 dBTP / smooth / 3.0 ms / 75 ms</code></td></tr>
+                <tr><td><code>DefaultSettingsFactory.DEFAULT_NODE_PARAMS</code> (V4)</td><td><code>thresh -20.0</code> · <code>ratio 3.5</code> · <code>knee 6.0</code> · <code>attack 12.0</code> · <code>release 100.0</code> · <code>lookahead 0.0</code> · <code>makeup 2.5</code> · <code>whisperBoost 4.5</code> · <code>yellTame 45.0</code> · <code>targetVol 0.0</code> · <code>detectMode "RMS"</code> · <code>rmsWindowMs 10.0</code> · <code>sidechainHpfHz 100.0</code> · <code>autoRelease True</code></td><td><code>ceiling -1.0</code> · <code>release 35.0</code> · <code>lookahead 1.5</code> · <code>holdMs 0.5</code> · <code>reactionMode "fast"</code> · <code>truePeak True</code> · <code>autoRelease True</code></td></tr>
+                <tr><td><code>SettingsSchemaMigrator.V3_LEGACY_*_PARAMS</code> (fingerprint)</td><td><code>lookahead 1.5</code> · <code>makeup 4.0</code> · <code>whisperBoost 6.0</code> · <code>yellTame 50.0</code> · <em>(no</em> <code>detectMode</code>/<code>rmsWindowMs</code>/<code>sidechainHpfHz</code>/<code>autoRelease</code><em>)</em></td><td><code>ceiling -1.0</code> · <code>release 40.0</code> · <em>(no</em> <code>holdMs</code>/<code>autoRelease</code><em>)</em></td></tr>
+                <tr><td><code>SettingsSchemaMigrator.V4_TEST_ENV_NODES</code> / <code>_EDGES</code></td><td colspan="2"><code>("input", "aec", "gate", "comp", "limiter", "output")</code> wired <code>input→aec→gate→comp→limiter→output</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Constant (as built)</th><th>Value</th><th>Unit</th><th>Rationale / Source</th></tr></thead>
+              <tbody>
+                <tr><td><code>SettingsSchemaConstants.CURRENT_SCHEMA_VERSION</code></td><td><code>4</code></td><td>—</td><td>V4 adds <code>comp</code>+<code>limiter</code> to the default test-env chain.</td></tr>
+                <tr><td><code>SettingsSchemaConstants.PARAM_MATCH_TOLERANCE</code></td><td><code>1e-3</code></td><td>—</td><td>Legacy-fingerprint comparison tolerance in <code>_matches_legacy_params()</code>.</td></tr>
+                <tr><td><code>CommandExecutorConstants.DEFAULT_TIMEOUT_S</code></td><td><code>0.25</code></td><td>s</td><td>Submitter wait for one node command on the DSP worker.</td></tr>
+                <tr><td><code>CommandExecutorConstants.CLAIMED_GRACE_S</code></td><td><code>2.0</code></td><td>s</td><td>Extra wait once the worker has already claimed the command.</td></tr>
+                <tr><td><code>StateStoreConstants.NODE_APPLY_TIMEOUT_S</code></td><td><code>2.0</code></td><td>s</td><td>Bounds every <code>hydrate_runtime()</code> executor call so a blocked worker fails loudly.</td></tr>
+                <tr><td><code>NodeFaultConstants.CONSECUTIVE_FAILURE_LIMIT</code></td><td><code>8</code></td><td>blocks</td><td>≈<code>21 ms</code> at 128 smp / 48 kHz — a persistent fault, not a glitch (Fowler / Nygard breaker).</td></tr>
+                <tr><td><code>NodeFaultConstants.MAX_ERROR_TEXT_CHARS</code></td><td><code>200</code></td><td>chars</td><td>Bounded one-line error text for <code>dsp_errors.last_error</code>.</td></tr>
+                <tr><td><code>AudioEngineConstants.WORKER_IDLE_SLEEP_S</code></td><td><code>0.0005</code></td><td>s</td><td>Idle pace that still drains queued commands when no audio arrives.</td></tr>
+                <tr><td><code>GET /api/state</code> payload keys</td><td colspan="3"><code>dsp_errors = { count, last_error }</code> · <code>dsp_health = { degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes }</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout review">
+            <strong>Part B drift:</strong> the matrix below is the dossier §7.5 <em>target</em> (<code>docs/dsp_research/compressor_and_limiter.md</code>). <code>design/mockup/mockup.js</code> <code>overarchingPresets</code> has <strong>not</strong> been updated to it — the as-built column is what the browser applies today.
+          </div>
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Profile</th><th>§7.5 Target <code>comp</code> (<code>T</code>/<code>R</code>/<code>mk</code>/<code>up</code>)</th><th>As-Built <code>mockup.js</code> <code>comp</code> (<code>T</code>/<code>R</code>/<code>mk</code>/<code>wb</code>)</th><th>§7.5 Target <code>limiter</code> (<code>ceil</code>/<code>mode</code>/<code>LA</code>/<code>rel</code>)</th><th>As-Built <code>mockup.js</code> <code>limiter</code> (<code>ceil</code>/<code>mode</code>/<code>rel</code>)</th></tr></thead>
+              <tbody>
+                <tr><td><code>close_balanced</code></td><td><code>-20.0 / 3.2:1 / +2.5 / +4.0 dB</code></td><td><code>-18.0 / 3.2:1 / +3.5 / +5.0 dB</code></td><td><code>-1.0 dBTP / fast / 1.5 ms / 35 ms</code></td><td><code>-1.0 / fast / 35 ms</code></td></tr>
+                <tr><td><code>close_noisy</code></td><td><code>-19.0 / 3.5:1 / +2.5 / +2.0 dB</code></td><td><code>-20.0 / 3.5:1 / +4.0 / +5.5 dB</code></td><td><code>-1.0 dBTP / fast / 1.5 ms / 35 ms</code></td><td><code>-1.0 / fast / 35 ms</code></td></tr>
+                <tr><td><code>close_construction</code></td><td><code>-18.0 / 4.0:1 / +2.5 / 0.0 dB</code></td><td><code>-19.0 / 3.8:1 / +4.0 / +6.0 dB</code></td><td><code>-1.5 dBTP / fast / 1.5 ms / 35 ms</code></td><td><code>-1.0 / fast / 35 ms</code></td></tr>
+                <tr><td><code>far_quiet</code></td><td><code>-22.0 / 3.8:1 / +3.5 / +5.5 dB</code></td><td><code>-26.0 / 4.5:1 / +6.5 / +8.0 dB</code></td><td><code>-1.0 dBTP / smooth / 2.5 ms / 65 ms</code></td><td><code>-0.5 / smooth / 50 ms</code></td></tr>
+                <tr><td><code>far_noisy</code></td><td><code>-20.0 / 3.8:1 / +3.0 / +1.5 dB</code></td><td><code>-24.0 / 4.0:1 / +5.5 / +7.5 dB</code></td><td><code>-1.5 dBTP / smooth / 2.0 ms / 55 ms</code></td><td><code>-0.5 / smooth / 50 ms</code></td></tr>
+                <tr><td><code>broadcast_pro</code></td><td><code>-21.0 / 4.0:1 / +3.5 / +4.0 dB</code></td><td><code>-22.0 / 4.0:1 / +5.0 / +6.5 dB</code></td><td><code>-1.0 dBTP / smooth / 3.0 ms / 75 ms</code></td><td><code>-0.5 / smooth / 75 ms</code></td></tr>
               </tbody>
             </table>
           </div>
@@ -1151,28 +1657,93 @@ METHOD SafetyLimiter.process_inplace(buf: ndarray, n: int) -&gt; bool:
       </article>
 
       <article class="lens-view" data-lens="decisions" data-view-id="M12-INT-DEC">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Host &amp; CI Integration Decisions</span></div><h1 class="view-title">Clean Migration Without Breaking Existing Tests or Custom Graphs</h1></header>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Host &amp; CI Integration Decisions</span><span class="status-pill review">KD-004 Resolved · KD-005 Open</span></div><h1 class="view-title">Single-Writer Command Path, Fault Containment &amp; Clean V3 → V4 Migration</h1></header>
         <div class="airy-grid-2">
-          <div class="airy-card accent-cyan">
-            <h3>Golden Vector Continuity (`--record` Policy)</h3>
-            <p style="margin:0;">All `48` existing golden cases in `tests/golden/golden_vectors.npz` stay untouched and green; new cases (`prim_sliding_window_min`, `prim_cascaded_box`, `prim_true_peak`, `prim_k_weighting`, `node_compressor`, `node_limiter`) are strictly additive.</p>
+          <div class="airy-card accent-emerald">
+            <h3><code>KD-004</code> — Resolved by Part 3a (single writer + fault containment)</h3>
+            <p style="margin:0;"><strong>Defect:</strong> live limiter <code>lookahead</code>/<code>holdMs</code>/<code>reactionMode</code> and AEC <code>tailMs</code> changes from HTTP threads resized window/partition arrays mid-block, raising inside the DSP worker. With no <code>try/except</code> the thread died and the engine kept reporting <code>RUNNING</code> with no audio. <strong>Fix:</strong> all node mutations now go through <code>INodeCommandExecutor</code>; <code>WorkerCommandExecutor</code> hands each command to the worker over a <code>queue.SimpleQueue</code> drained between blocks, so live DSP state has exactly one writer and the worker takes no lock. A per-block exception guard, the <code>NodeFaultState</code> breaker (limit <code>8</code>) and the limiter fail-over hard clamp mean a failing node costs at most one block. <code>GET /api/state</code> reports <code>dsp_errors</code> and <code>dsp_health</code>.</p>
           </div>
           <div class="airy-card accent-amber">
-            <h3>Architecture Guard Updates</h3>
-            <p style="margin:0;">Allow-list `compressor/{keys,modes}.py` and `limiter/{keys,modes}.py` in `LayoutRules.ALLOWED_MULTI_CLASS`, add `COMP_NAMES` &amp; `LIMITER_NAMES` public snapshots, and keep zero node-to-node imports.</p>
+            <h3><code>KD-005</code> — Open, planned Part 3b</h3>
+            <p style="margin:0;">Single-writer execution removed the <em>race</em> but not the <em>geometry</em> defect: <code>SafetyLimiter._reconfigure_windows()</code> clears the sliding-minimum and box-smoother histories while the delay line still holds loud audio the new windows never analysed, so a live <code>lookahead</code> or <code>reactionMode</code> change measured <code>+4.74</code>/<code>+6.20 dBTP</code> against a <code>-1.0 dBTP</code> ceiling. A bare reset-and-resume is insufficient (it rings at <code>-0.85 dBTP</code> @ 180 Hz and <code>-0.40 dBTP</code> @ 11 kHz) and a fade-in alone does not help; the planned Part 3b applies geometry changes on the worker as <strong>fade-out (≥ 0.5 ms) → reset → fade-in</strong>, which held every swept case at <code>-1.00 dBTP</code> (dossier <code>limiter_node_validation.md</code> §4).</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3>Why a Queue Instead of a Lock (DIP / RT-Safety)</h3>
+            <p style="margin:0;">Controllers, <code>SettingsRuntimeHydrator</code> and <code>PUT /api/global</code> all depend on the <code>INodeCommandExecutor</code> abstraction, never on <code>WorkerCommandExecutor</code> — so <code>GraphController._resolve_executor()</code> can substitute <code>InlineCommandExecutor</code> for a stopped engine or a test double without touching call sites (DIP + LSP). A mutex was rejected: the audio callback must stay lock-free, and a <code>PendingCommand</code> claim token acquired with <code>blocking=False</code> guarantees exactly one runner while letting a timed-out submitter cancel a command that never started, so it can never execute late.</p>
+          </div>
+          <div class="airy-card accent-indigo">
+            <h3>Apply-Then-Persist &amp; Validate-Then-Commit</h3>
+            <p style="margin:0;"><code>PUT /api/global</code> reconfigures the engine, applies to live nodes on the worker, and only then persists; a failed node apply reverts the engine config and leaves the stored document untouched. <code>AudioNode.apply_parameter_batch()</code> calls <code>validate_parameter_batch()</code> first, and <code>CompressorNode</code> / <code>PeakLimiterNode</code> override <code>validate_parameter()</code> with the exact validators used by <code>set_parameter()</code>, so a rejected batch leaves every parameter and all DSP state unchanged. <em>Residual:</em> gate and AEC do not pre-validate, so a rejected batch briefly applies earlier keys before the value-only restore.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Golden Vector Continuity (<code>--record</code> Policy)</h3>
+            <p style="margin:0;">All <code>48</code> arrays in <code>tests/golden/golden_vectors.npz</code> (9 <code>prim_*</code>, 8 <code>out__node_*</code>, 31 telemetry) are untouched by M12 and stay green — the archive's last change predates the milestone. <strong>Not done:</strong> the planned additive cases <code>prim_sliding_window_min</code>, <code>prim_cascaded_box</code>, <code>prim_true_peak</code>, <code>prim_k_weighting</code>, <code>node_compressor</code> and <code>node_limiter</code> are <em>absent</em> from <code>GoldenVectorSuite</code>; compressor/limiter determinism is currently covered by unit, smoke and integration tests instead.</p>
+          </div>
+          <div class="airy-card accent-cyan">
+            <h3>Architecture Guard Updates — Implemented</h3>
+            <p style="margin:0;"><code>LayoutRules.ALLOWED_MULTI_CLASS</code> (<code>tests/architecture/test_module_layout.py</code>) allow-lists <code>src/dsp_nodes/compressor/keys.py</code>, <code>compressor/modes.py</code>, <code>limiter/keys.py</code> and <code>limiter/modes.py</code>; <code>COMP_NAMES</code> and <code>LIMITER_NAMES</code> freeze each package's public <code>__all__</code>; node-to-node imports remain zero.</p>
+          </div>
+          <div class="airy-card accent-crimson">
+            <h3>Still Open / Not Audited</h3>
+            <ul class="airy-list">
+              <li><strong>Part 3b (<code>KD-005</code>):</strong> limiter geometry fade-out/reset/fade-in plus a live-geometry ceiling test.</li>
+              <li><strong>Part B (mockup):</strong> preset/macro/telemetry sync and the <code>dsp_health</code> display.</li>
+              <li><strong>Not audited for the same race:</strong> <code>AudioEngineService.reconfigure</code>, <code>update_sample_rate</code>, <code>consume_calibration_result</code> and loopback arming; reads (<code>get_node</code>, telemetry) still run directly on HTTP threads.</li>
+            </ul>
+          </div>
+          <div class="airy-card accent-purple">
+            <h3>Limiter <code>reactionMode</code> Is a Preset, Not a Plain Key</h3>
+            <p style="margin:0;"><code>PeakLimiterNode.apply_parameter_batch()</code> applies timing defaults only when the mode actually changes; <code>_is_timing_echo()</code> drops explicit timing keys that merely echo the current values so a full-state GUI echo cannot block the preset. <em>Residual:</em> a mode change carrying timing identical to the current timing is still treated as an echo (dossier <code>limiter_node_validation.md</code> §5).</p>
           </div>
         </div>
       </article>
 
       <article class="lens-view" data-lens="verification" data-view-id="M12-INT-QA">
-        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">Full M12 Test Gates</span><span class="status-pill review">Planned Gates</span></div><h1 class="view-title">End-to-End Integration, Smoke &amp; Manual Checklist</h1></header>
-        <div class="airy-card accent-emerald">
-          <ul class="airy-list">
-            <li><strong>API &amp; GUI Contract (`tests/test_api/`):</strong> `PUT /api/nodes/comp` and `PUT /api/nodes/limiter` validate all new research keys (`400` on out-of-range), `test_gui_contract.py` &amp; `node --check design/mockup/mockup.js` pass.</li>
-            <li><strong>Schema V3 $\to$ V4 (`tests/test_config/test_schema.py`):</strong> Untouched V3 defaults upgrade cleanly to `comp`+`limiter`; custom V3 graphs and tuned params stay preserved.</li>
-            <li><strong>CLI Chain &amp; Smoke (`tests/smoke/`, `tests/integration/`):</strong> Both packages execute via `NodeCliRunner` on `real_vocal_raw_48k.wav` and match in-process pipeline output (`atol=1e-5`); `tests/architecture/` and `ruff check src tests main.py --select F821,F401,F811` pass cleanly.</li>
-            <li><strong>Manual Live Test (`--test-env`):</strong> Whispers lift naturally without pumping silence, shouts clamp safely beneath `-1.0 dBTP`, and LUFS + GR telemetry animate smoothly in the browser popups.</li>
-          </ul>
+        <header class="view-header"><div class="view-eyebrow"><span class="tag-pill">As-Built Test Gates · counted 2026-12-04</span><span class="status-pill done">85 Test Functions · 434 Total Suite</span></div><h1 class="view-title">Task 12-002B Verification Matrix (Part 3a Implemented · 3b/B Pending)</h1></header>
+        <div class="airy-stack">
+          <div class="callout success">
+            <strong>Suite status:</strong> the full suite passes <strong>434 / 434</strong> (verified 2026-12-04). The 12 files below carry <strong>85</strong> <code>def test_</code> functions between them; <code>test_schema_v4_migration.py</code> collects <strong>21</strong> cases because <code>test_garbage_sections_do_not_crash</code> is parametrized over 7 mutations, so the collected total for this gate is <strong>91</strong>.
+          </div>
+          <div class="table-wrap">
+            <table class="airy-table">
+              <thead><tr><th>Test File (all verified present in-repo)</th><th>Tests</th><th>What It Locks Down</th></tr></thead>
+              <tbody>
+                <tr><td><code>tests/test_audio/test_command_executors.py</code></td><td><code>17</code></td><td><code>PendingCommand</code> claim semantics; FIFO worker execution; timeout cancels an unstarted command so it never runs late; a started command is waited for; ownership-keyed <code>detach_worker()</code> — a stale worker cannot steal or drain its successor's queue.</td></tr>
+                <tr><td><code>tests/test_audio/test_engine_command_path.py</code></td><td><code>7</code></td><td>Commands run on the worker and never overlap a block; they still run while no audio arrives; inline before <code>start()</code> and after <code>stop()</code>; a stale worker exits; failing blocks are counted and audio resumes.</td></tr>
+                <tr><td><code>tests/test_audio/test_engine_fault_containment.py</code></td><td><code>3</code></td><td>A failing node degrades but audio keeps flowing; a parameter update re-arms a recovered node; an uncontained worker exception reports degraded until a block succeeds.</td></tr>
+                <tr><td><code>tests/test_dsp_core/test_node_fault_containment.py</code></td><td><code>11</code></td><td>Breaker trips at <code>CONSECUTIVE_FAILURE_LIMIT = 8</code> and counts totals; half-open re-arm and re-trip; bounded one-line error text; <code>reset()</code> closes the breaker; a disabled node never reaches it; <strong>a faulted <code>PeakLimiterNode</code> stays finite and within full scale</strong>; a pipeline block survives a failing node and summarises it.</td></tr>
+                <tr><td><code>tests/test_api/test_live_node_updates_api.py</code></td><td><code>4</code></td><td>Structural limiter/AEC changes cost <code>0</code> DSP blocks (the same test loses <code>70</code> blocks with inline execution); rejected updates roll back; global mode and runtime hydration run on the worker; <code>GET /api/state</code> reports the <code>dsp_errors</code> counters.</td></tr>
+                <tr><td><code>tests/test_api/test_live_graph_commands_api.py</code></td><td><code>4</code></td><td><code>update_edges</code>, <code>set_audition</code>, <code>calibrate_gate</code> and hydration all run on the worker; a stopped engine runs the same commands inline; rejected cycles/unknown audition leave state unchanged; rewiring under load never costs a block.</td></tr>
+                <tr><td><code>tests/test_api/test_global_update_consistency.py</code></td><td><code>4</code></td><td>Apply-then-persist <code>PUT /api/global</code>: an executor failure leaves the persisted mode and device name unchanged, reverts the engine config, and the healthy path persists <em>and</em> applies to live nodes.</td></tr>
+                <tr><td><code>tests/test_api/test_settings_hydration_failure_api.py</code></td><td><code>7</code></td><td>Node apply uses <code>NODE_APPLY_TIMEOUT_S = 2.0</code> (larger than the <code>0.25 s</code> default); a blocked worker makes <code>hydrate_runtime()</code> fail instead of silently succeeding; <code>PUT /api/settings</code> and <code>POST /api/settings/reset</code> return <code>500</code> with payload on failure and <code>200</code> when healthy.</td></tr>
+                <tr><td><code>tests/test_api/test_dsp_health_api.py</code></td><td><code>2</code></td><td>A healthy state is not degraded and keeps the legacy error keys; a failing compressor is reported bypassed and recovers on a parameter update.</td></tr>
+                <tr><td><code>tests/test_dsp/test_atomic_parameter_updates.py</code></td><td><code>10</code></td><td>Rejected limiter/compressor batches change nothing and never reset (delay-line and gain-envelope continuity preserved); invalid <code>reactionMode</code>/bool are pre-validated; a valid batch still applies in full; gate restores by value; snapshot restore removes stray keys; an HTTP-rejected limiter batch returns <code>400</code> without resetting DSP.</td></tr>
+                <tr><td><code>tests/test_config/test_schema_v4_migration.py</code></td><td><code>15</code><br><em>(21 collected)</em></td><td>Untouched and permuted V3 test-env docs upgrade topology and refresh params; customized topologies are preserved; the full-workstation V3 doc keeps topology but refreshes params; tuned params survive while new keys are backfilled; partial legacy params are backfilled but not refreshed; strict value-type matching; garbage sections do not crash; DOM-style ids are found; migration is idempotent; every legacy chain lands on V4 and a future version is rejected; factory defaults equal node defaults and the calibrated presets; migrated <em>and</em> factory params apply to real nodes without rejection; a V3 file on disk loads as V4 with a V3 backup.</td></tr>
+                <tr><td><code>tests/test_api/test_schema_v4_api.py</code></td><td><code>1</code></td><td>A current stamp keeps a user-trimmed chain while a legacy stamp upgrades it end-to-end through the API.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="airy-grid-2">
+            <div class="airy-card accent-emerald">
+              <h3>Supporting Gates (also green)</h3>
+              <ul class="airy-list">
+                <li><strong>Catalog unlock:</strong> <code>tests/test_dsp_core/test_registry.py</code> (<code>10</code> tests) — <code>test_comp_and_limiter_resolve_to_real_nodes_and_are_unlocked</code> asserts <code>IMPLEMENTED</code> status, the exact param-key classes, and that both nodes are present and usable in the <code>IMPLEMENTED_ONLY</code> graph.</li>
+                <li><strong>Node DSP:</strong> <code>tests/test_dsp/test_compressor.py</code> (<code>11</code>) and <code>tests/test_dsp/test_limiter.py</code> (<code>9</code>), each ending in an offline <code>NodeCliRunner.run()</code> parity check.</li>
+                <li><strong>Smoke &amp; integration:</strong> <code>tests/smoke/test_module_smoke.py</code> (<code>test_compressor_levels_vocal_and_reports_lufs</code>, <code>test_limiter_clamps_boosted_vocal_true_peak</code>) and <code>tests/integration/test_pipeline_integration.py::test_implemented_only_pipeline_matches_node_chain_in_process</code>, which runs the implemented-only graph — now including <code>CompressorNode</code> and <code>PeakLimiterNode</code> — against an in-process chain on <code>tests/samples/real_vocal_raw_48k.wav</code> at <code>atol = 1e-5</code>.</li>
+                <li><strong>Architecture &amp; lint:</strong> <code>tests/architecture/</code> (one-class-per-file, no node-to-node imports) and <code>ruff check .</code> / <code>pyrefly check</code> at zero findings via the pre-commit hook.</li>
+              </ul>
+            </div>
+            <div class="airy-card accent-amber">
+              <h3>Gates Still Outstanding (Part 3b / Part B)</h3>
+              <ul class="airy-list">
+                <li><strong><code>KD-005</code> ceiling test (Part 3b):</strong> a limiter ceiling assertion across a <em>live</em> <code>lookahead</code>/<code>reactionMode</code> geometry change does not exist yet — today the overshoot is only documented in <code>KNOWN_DEFECTS.md</code>.</li>
+                <li><strong>Golden vectors (Part B):</strong> <code>node_compressor</code> / <code>node_limiter</code> and the four new <code>prim_*</code> cases are still absent from <code>GoldenVectorSuite</code>; the archive remains at <code>48</code> arrays.</li>
+                <li><strong>GUI contract (Part B):</strong> <code>tests/test_api/test_gui_contract.py</code> (<code>3</code> tests) only checks route coverage, endpoint references and the schema stamp — it does <em>not</em> validate the new comp/limiter research keys, and no test or CI job runs <code>node --check design/mockup/mockup.js</code>.</li>
+                <li><strong>CLI chain parity (Part B):</strong> <code>IntegrationConstants.NODE_FLAGS</code> still lists only <code>input</code>/<code>aec</code>/<code>gate</code>/<code>output</code>, so <code>TestCliChainEquivalence</code> and <code>TestAppSettingsAcceptedByCli</code> do not drive <code>comp</code>/<code>limiter</code> through <code>NodeCliRunner</code>; per-node CLI parity lives in <code>tests/test_dsp/</code> instead.</li>
+                <li><strong>Manual live test (<code>--test-env</code>):</strong> whispers lift without pumping silence, shouts clamp beneath <code>-1.0 dBTP</code>, and LUFS/GR telemetry animate in the browser — blocked on Part B for the mockup readouts.</li>
+              </ul>
+            </div>
+          </div>
         </div>
       </article>
     </section>
