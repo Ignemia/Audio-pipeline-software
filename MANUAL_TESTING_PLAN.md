@@ -1,12 +1,13 @@
 # ResonantAudio — Manual Testing Plan (Phase 1 & Phase 2)
 
 This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M02)** and **Phase 2 (M05–M08)**:
-1. Virtual environment and the full automated pytest suite (`470` tests as of 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
+1. Virtual environment and the full automated pytest suite (`522` tests as of 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
 3. Embedded HTTP server serving the live interactive web GUI (`design/mockup/`) and `/review.html`.
 4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and buffer preset switching (`64`/`128`/`256`).
 5. Dynamic DAG rewiring, cycle rejection, 4-mode Click-to-Audition (incl. Shift-Click multi-node).
 6. Dual-Track A/B Recording (auto-muting live monitoring) and side-by-side waveform review on `/review.html`.
+7. Manual settings **export / import** — an audio-only JSON document out of the workbench and a hand-edited partial file back in, with a per-field report (Task 21-001A, M21 scope pulled forward; Test Case 17).
 
 ---
 
@@ -22,7 +23,7 @@ This document provides step-by-step manual testing verification procedures cover
 
 ## 🧪 Test Case 1: Automated Test Suite Sanity Check
 
-**Objective**: Verify all `470` automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on `main` on 2026-12-04).
+**Objective**: Verify all `522` automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on `main` @ `7fdac30` on 2026-12-04).
 
 ### Steps:
 ```powershell
@@ -30,7 +31,7 @@ This document provides step-by-step manual testing verification procedures cover
 ```
 
 ### Expected Results:
-- Output shows `470 passed`.
+- Output shows `522 passed`.
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
   - `tests/test_audio/test_devices.py`, `test_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
@@ -379,5 +380,45 @@ Run the DSP contract test suite:
 ### Observed Verification Notes (`2026-12-04`)
 - **Live Result**: **Verified by the user on the running server** (`.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`) — `comp` / `limiter` unlocked and ran in the live graph, presets, sliders and ceiling chips matched the backend catalogs, the new `holdMs` / `autoRelease` / `detectMode` / `rmsWindowMs` / `sidechainHpfHz` controls responded, the LUFS and true-peak/headroom readouts updated live, the limiter reaction toggle switched modes, and the `dsp_health` pill displayed correctly. Reported outcome: *"working all perfectly"*.
 - **Automated Companion**: `470 / 470` pytest passing on `main` at the same commit, including the `6` black-box `tests/test_api/test_m12_comp_and_limiter_api.py` contract tests, the `84`-array golden archive (`tests/golden/golden_vectors.npz`), the full-V4-chain CLI parity test, and the `--test-env` V4 chain smoke test.
-- **Not Yet Covered by This Pass**: the `comp` / `limiter` **Raw vs. Filtered A/B capture on `/review.html`** (Test Case 10 flow repeated with the M12 nodes in the chain), the `Scream Blocked` badge (`#scream-blocked-badge`) flipping against live peaks, and the **`KD-005`** timing-geometry-under-flowing-audio re-test (blocked until Task 12-002B Part 3b lands).
+- **Not Yet Covered by This Pass**: the `comp` / `limiter` **Raw vs. Filtered A/B capture on `/review.html`** (Test Case 10 flow repeated with the M12 nodes in the chain), the `Scream Blocked` badge (`#scream-blocked-badge`) flipping against live peaks, and the **`KD-005`** timing-geometry-under-flowing-audio re-test (blocked until Task 12-002B Part 3b lands — now landed, `6b12047`).
+
+---
+
+## 🧪 Test Case 17: Task 21-001A — Settings Export / Import Roundtrip on Live Hardware (M21, pulled forward)
+
+**Objective**: Verify the manual settings transfer works against a running engine: `↓ Export Settings` downloads an **audio-only** JSON document named by the server, a hand-edited partial file imports **tolerantly** (only the fields the file mentions change; everything else keeps its current value), the import report states the disposition of every examined field, and a file written by a newer schema version is refused **whole** with nothing applied or persisted.
+
+### Steps:
+1. Launch the server and the workbench: `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`, open `http://localhost:8765`, hard-refresh with `Ctrl+Shift+R`, and tune a couple of values you can see — e.g. **Noise Gate** → `Threshold` in the `#node-gate` popup, and ⚙ → **Buffer Size** — so the stored document is visibly non-default.
+2. **Export**: open ⚙ **Application Settings** → confirm the **💾 Local Settings Storage** row now shows three buttons (`↓ Export Settings`, `↑ Import Settings`, `↺ Reset Defaults`) and that they are **enabled** (online). Click **↓ Export Settings** and note the success toast `↓ Exported resonantaudio-settings-v4-YYYYMMDD.json`.
+3. **Verify the file is audio-only**: open the downloaded file. It must contain `document_kind: "resonantaudio-settings"`, `schema_version: 4`, `app_version`, `exported_at_iso`, `sections: ["global","nodes","edges","positions"]`, and the four sections `global` / `nodes` / `graph` (`active_nodes` + `edges`) / `layout` (`node_positions`). It must contain **no `ui` key at all** and **no `graph.audition` key** — window geometry and which node you are monitoring are never exported.
+4. **Hand-edit to the minimal file**: replace the whole file content with only a gate threshold change, e.g.
+   ```json
+   { "nodes": { "gate": { "params": { "thresh": -46.5 } } } }
+   ```
+   (no `schema_version`, no other section). Save it.
+5. **Import**: click **↑ Import Settings**, pick the file. Read the **Settings Import Report** dialog: `Applied / Clamped / Rejected / Skipped` chips, the notes list, and rows grouped by path (`nodes.gate` group with the single `nodes.gate.params.thresh` row → `applied`). Confirm the toast reads `↑ Imported 1 applied · 0 clamped · 0 rejected · 0 skipped`.
+6. **Verify only the gate changed**: reopen ⚙ and the `Noise Gate` popup → `Threshold` is the file's value; reopen the other node popups and the global popup → **every other value is unchanged** from step 1 (this is the merge-onto-current guarantee, not a reset to defaults). Confirm the **live** audio behaves at the new threshold and that `GET /api/settings` (or `curl -s http://127.0.0.1:8765/api/settings`) reports the same merged document, i.e. it was persisted too.
+7. **Out-of-range and unknown fields**: edit the file to
+   ```json
+   { "nodes": { "gate": { "params": { "thresh": -121.5, "bass": 3 } },
+                "eq":   { "params": { "gain": 2 } } } }
+   ```
+   and import again. Expect `nodes.gate.params.thresh` → **clamped** to `-80.0` with the bound quoted in the reason, `nodes.gate.params.bass` → **rejected** (unrecognised key), `nodes.eq` → **rejected** (unrecognised node id for this build), and the gate's *other* parameters untouched.
+8. **Out-of-scope content is skipped, not applied**: import a copy of the raw `settings.json` (or re-add `"ui": { "window_width": 3000 }` and `"graph": { "audition": { "selected_ids": ["gate"] } }` to the file). Expect **skipped** rows for `ui` and `graph.audition` — and verify the browser window is *not* resized and your monitor/audition selection did **not** change.
+9. **Future schema refusal**: set `"schema_version": 5` in a file and import it. Expect an error toast (`↑ Import refused: this file was written by a newer settings version.`), HTTP `400`, the report showing a single `rejected` `schema_version` row, and — critically — **nothing else changed**: re-read `GET /api/settings` and confirm the document and the store revision (`revision` / `save_count`) are exactly what they were before the attempt.
+10. **Offline state**: close the server (or open `design/mockup/index.html` directly via `file://`) and reload ⚙. Both new buttons are **disabled** with the tooltip `Start the Python backend (python main.py) to export or import settings files.`; clicking does nothing, no exception, no fake download.
+
+### Expected Results:
+- The export is a shareable, **audio-only** document; a re-import of an unedited export reports `clamped: 0` and `rejected: 0` and leaves the document identical apart from `exported_at_iso`.
+- A partial file changes **exactly** the fields it names; absent sections and absent keys keep their current values (merge onto the live document, never onto factory defaults).
+- Continuous numeric values clamp into the interval the owning node publishes and are reported `clamped` with `from`/`to`; discrete domains (block size, modes, enums, booleans) are reported `rejected` rather than snapped, because rounding `96` up to `128` would silently change latency.
+- Unknown keys, unknown node ids and wrong types are **rejected** per field and never abort the file; one typo costs one field, not the import.
+- The only whole-file refusal is a `schema_version` newer than the running build, and it changes nothing — not the live nodes, not the store, not the disk file.
+- The report dialog's chip counts always equal the number of rows it can show, and closing it leaves the GUI consistent because the re-render uses the same hydration path as ⚙ → OK.
+
+### Observed Verification Notes (`2026-12-04`)
+- **Live Result**: **Verified by the user on the running server** (`.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`) — the real settings were exported, a hand-edited **partial** file was imported, and the report was correct: only the intended value changed, the rest of the tuned chain was left alone, and the merged document persisted and reloaded. Reported outcome: the feature works as designed.
+- **Automated Companion**: `522 / 522` pytest passing on `main` at the same commit, including the `14` live-HTTP `tests/test_api/test_settings_transfer_api.py` tests (export→import→export identity, verb/path guards, wire guards, live-rejection isolation), the `27` `tests/test_config/test_import_loader.py` merge-matrix/domain tests (with the `84`-key `DEFAULT_NODE_PARAMS` drift guard and the `not found`-token leak guard) and the `11` `tests/test_config/test_export_service.py` document/filename tests.
+- **Not Yet Covered by This Pass**: the **restart** leg (step 6's "persisted and reloaded" claim) was confirmed through `GET /api/settings` rather than a full process restart, and the offline `file://` disabled-button state (step 10) was verified against an unreachable backend rather than a true `file://` open. Curated **named preset libraries** (`/api/presets`) do not exist yet — that is the remaining half of M21-001.
 

@@ -32,13 +32,13 @@
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">Implemented</div>
-          <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11, M11.1–11.2, S0–S4, 12-000–002, 12-002B 3a+B</div>
-          <div class="kpi-sub">470 / 470 automated tests passing</div>
+          <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11, M11.1–11.2, S0–S4, 12-000–002, 12-002B 3a+B+3b, 21-001A</div>
+          <div class="kpi-sub">522 / 522 automated tests passing</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">In Progress</div>
           <div class="kpi-val" style="color:var(--amber);">Phase 3 (M09–M13)</div>
-          <div class="kpi-sub">12-002B Part 3a + Part B landed · Next: Part 3b (KD-005) · Plan Review: M04, M10, M13</div>
+          <div class="kpi-sub">12-002B Part 3b (KD-005) + 21-001A settings export/import landed · Plan Review: M04, M10, M13</div>
         </div>
       </div>
     </section>
@@ -126,6 +126,29 @@
             style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid var(--border);">
             <span
               style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">settings_storage_plan.html</span>
+            <span class="mini-btn active">Open →</span>
+          </div>
+        </a>
+        <a class="hub-card" href="./settings_export_import_plan.html" style="border-top:3px solid var(--emerald);">
+          <div>
+            <div class="view-eyebrow" style="margin-bottom:10px;">
+              <span class="mono-badge">2 Chunks · 2 UMLs · 12 Views</span>
+              <span class="status-pill done">Implemented · 52 New Tests</span>
+            </div>
+            <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">M21 Task 21-001A: Manual Settings Export / Import (Tolerant)</h3>
+            <p style="margin:0;color:var(--text-secondary);font-size:14.5px;">
+              Pulled forward from M21 preset libraries. <code>SettingsExportService</code> stamps an <strong>audio-only</strong> JSON document
+              (<code>global</code> / <code>nodes</code> / <code>graph</code> / <code>layout</code>, never <code>ui</code> or
+              <code>graph.audition</code>); <code>TolerantSettingsLoader</code> + <code>SettingsImportService</code> deep-merge a partial, hand-edited file
+              onto the <em>current</em> document, clamp numeric fields into bounds referenced symbolically from the owning node constants, and report every
+              field as Applied / Clamped / Rejected / Skipped. Apply-then-persist through <code>hydrate_runtime</code> (KD-004-6); three buttons and a report
+              dialog in the ⚙ Local Settings Storage row.
+            </p>
+          </div>
+          <div
+            style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid var(--border);">
+            <span
+              style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">settings_export_import_plan.html</span>
             <span class="mini-btn active">Open →</span>
           </div>
         </a>
@@ -291,7 +314,7 @@
           <div>
             <div class="view-eyebrow" style="margin-bottom:10px;">
               <span class="mono-badge">3 Done · 12-002B 3a + B + Tests Landed</span>
-              <span class="status-pill done">12-000–002 + 12-002B Implemented (incl. Part 3b) · 39 M12 DSP + 13 New Gate Tests · 470 Suite</span>
+              <span class="status-pill done">12-000–002 + 12-002B Implemented (incl. Part 3b) · 39 M12 DSP + 13 New Gate Tests · 470 at M12 close</span>
               <span class="status-pill review">Part 3b (KD-005) Landed · In Progress</span>
             </div>
             <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">M12 Deep Plan: Compressor, Vocal Leveler &amp; Lookahead True-Peak Limiter</h3>
@@ -354,7 +377,7 @@
                 class="status-pill planned">Upcoming</span></div>
             <h3 style="margin:0 0 8px;color:#fff;font-size:18px;">Phase 5: Scripts, MCP, VB-Cable &amp; Ship</h3>
             <p style="margin:0;font-size:14px;color:var(--text-muted);">Multi-instance factory, Python DSP sandbox, MCP
-              server, shareable JSON presets, bundled VB-Cable installer &amp; Rust guide.</p>
+              server, shareable JSON presets (settings export/import already landed as <strong>21-001A</strong>), bundled VB-Cable installer &amp; Rust guide.</p>
           </div>
         </div>
       </div>

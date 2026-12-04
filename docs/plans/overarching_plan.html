@@ -78,8 +78,8 @@
             </div>
             <div class="kpi-tile">
               <div class="kpi-label">Completed</div>
-              <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11, M11.1–11.2, S0–S4, 12-000–002, 12-002B 3a+B</div>
-              <div class="kpi-sub">470 / 470 automated tests</div>
+              <div class="kpi-val" style="color:var(--emerald);">M01–M03, P2, M09, M11, M11.1–11.2, S0–S4, 12-000–002, 12-002B 3a+B+3b, 21-001A</div>
+              <div class="kpi-sub">522 / 522 automated tests</div>
             </div>
           </div>
           <div class="step-flow">
@@ -457,6 +457,22 @@
             <p style="margin:0;">Live MCP server tools, shareable JSON preset import/export libraries, bundled VB-Cable auto-installer, PyInstaller
               app-mode bundle, and finalized Rust blueprint.</p>
           </div>
+        </div>
+        <div class="callout success">
+          <strong>Landed early — Task 21-001A, JSON settings export / import (2026-12-04):</strong> one slice of M21-001 was pulled forward and is now
+          implemented, tested and live-verified: <code>GET /api/settings/export</code> returns a stamped <strong>audio-only</strong> document
+          (<code>global</code> / <code>nodes</code> / <code>graph</code> / <code>layout</code>; never <code>ui</code>, <code>graph.audition</code> or
+          <code>saved_at_iso</code>), and <code>POST /api/settings/import</code> tolerantly merges a partial, hand-edited file onto the <em>current</em>
+          document — clamping numerics into bounds referenced symbolically from the owning node constants, rejecting unknown keys / node ids / bad types /
+          out-of-domain discrete values, and answering with a per-field report (Applied · Clamped · Rejected · Skipped) before it applies live through
+          <code>SettingsRuntimeHydrator.hydrate_runtime</code> and only then persists (KD-004 finding 6).
+          Modules: <code>src/config/export_service.py</code>, <code>import_report.py</code>, <code>import_domains.py</code>, <code>import_service.py</code>;
+          GUI: three buttons in the ⚙ Local Settings Storage row + an import report dialog.
+          <code>52</code> new tests (<code>470</code> → <strong>522 / 522</strong>). Deck:
+          <a class="glass-pill active" href="./settings_export_import_plan.html" style="margin-left:4px;">Open 21-001A Deck →</a>
+          <br /><strong>Remaining M21 scope is unchanged:</strong> shareable named preset <em>libraries</em> (<code>src/config/presets.py</code>,
+          <code>/api/presets</code>), the VB-Cable silent installer (21-002), the standalone bundle / app-mode launcher (21-003) and the finalized Rust
+          blueprint (21-004) are all still pending.
         </div>
       </article>
 
