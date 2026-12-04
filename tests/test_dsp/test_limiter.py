@@ -256,3 +256,58 @@ class TestPeakLimiterNode:
         assert sr_out == self.RATE
         assert np.isfinite(rendered).all()
         assert self._probe_true_peak_db(rendered.astype(np.float32)) <= -1.5 + 0.05
+
+    def test_live_reaction_mode_change_holds_the_ceiling(self) -> None:
+        """KD-005: a mid-stream mode preset must duck, rebuild, and restore without overshoot."""
+        tone_dbfs = 9.5
+        ceiling_db = LimiterConstants.DEFAULT_CEILING_DB
+        tolerance_db = 0.02
+        seconds = 0.6
+        change_at = 9600
+        count = int(self.RATE * seconds)
+        t = np.arange(count, dtype=np.float64) / float(self.RATE)
+        amp = DspUnitConverter.db_to_linear(tone_dbfs)
+        for freq_hz in (180.0, 3000.0, 11000.0):
+            node = PeakLimiterNode(sample_rate=self.RATE)
+            sig = (amp * np.sin(2.0 * math.pi * freq_hz * t)).astype(np.float32)
+            out = np.zeros(count, dtype=np.float32)
+            applied = False
+            for pos in range(0, count, self.BLOCK):
+                cnt = min(self.BLOCK, count - pos)
+                if not applied and pos >= change_at:
+                    # The GUI PUTs the whole node state, so the mode flip arrives as an echo.
+                    echo = node.get_all_parameters()
+                    echo[LimiterParamKeys.REACTION_MODE] = LimiterReactionMode.SMOOTH.value
+                    assert node.apply_parameter_batch(echo).is_ok()
+                    applied = True
+                out[pos : pos + cnt] = node.process(sig[pos : pos + cnt].copy())
+            assert applied is True
+            assert np.isfinite(out).all()
+            assert self._probe_true_peak_db(out) <= ceiling_db + tolerance_db
+            assert self._timing(node) == self._smooth_timing()
+            assert node.get_latency_samples() == 150
+
+    def test_live_lookahead_change_holds_the_ceiling(self) -> None:
+        """KD-005: a standalone live lookahead edit must not let the delay line through."""
+        tone_dbfs = 9.5
+        ceiling_db = LimiterConstants.DEFAULT_CEILING_DB
+        tolerance_db = 0.02
+        count = int(self.RATE * 0.6)
+        t = np.arange(count, dtype=np.float64) / float(self.RATE)
+        amp = DspUnitConverter.db_to_linear(tone_dbfs)
+        sig = (amp * np.sin(2.0 * math.pi * 3000.0 * t)).astype(np.float32)
+        for lookahead_ms in (0.5, 3.0, 5.0):
+            node = PeakLimiterNode(sample_rate=self.RATE)
+            out = np.zeros(count, dtype=np.float32)
+            applied = False
+            for pos in range(0, count, self.BLOCK):
+                cnt = min(self.BLOCK, count - pos)
+                if not applied and pos >= 9600:
+                    assert node.set_parameter(LimiterParamKeys.LOOKAHEAD, lookahead_ms).is_ok()
+                    applied = True
+                out[pos : pos + cnt] = node.process(sig[pos : pos + cnt].copy())
+            assert applied is True
+            assert self._probe_true_peak_db(out) <= ceiling_db + tolerance_db
+            assert self._as_float(node.get_all_parameters()[LimiterParamKeys.LOOKAHEAD]) == (
+                lookahead_ms
+            )
