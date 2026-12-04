@@ -647,13 +647,42 @@
                       style="color:var(--text-dim); font-family:monospace; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px;"
                       title="Local settings file path">Not connected (Mockup Mode)</div>
                   </div>
-                  <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:11px; flex-shrink:0;"
-                    onclick="resetAllUserSettings()">↺ Reset Defaults</button>
+                  <div class="settings-io-actions">
+                    <button type="button" id="btn-export-settings" class="btn-secondary"
+                      style="padding:4px 10px; font-size:11px; flex-shrink:0;"
+                      onclick="exportUserSettings()">↓ Export Settings</button>
+                    <button type="button" id="btn-import-settings" class="btn-secondary"
+                      style="padding:4px 10px; font-size:11px; flex-shrink:0;"
+                      onclick="openUserSettingsImport()">↑ Import Settings</button>
+                    <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:11px; flex-shrink:0;"
+                      onclick="resetAllUserSettings()">↺ Reset Defaults</button>
+                  </div>
                 </div>
+                <input type="file" id="settings-import-input" accept=".json,application/json" hidden>
               </div>
               <div class="modal-footer">
                 <button class="btn-secondary" onclick="cancelGlobalPopup()">Cancel</button>
                 <button class="btn-primary" onclick="applyGlobalPopup()">OK</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SETTINGS IMPORT REPORT POPUP (Task 21-001A tolerant import outcome) -->
+          <div class="modal-overlay" id="import-report-modal">
+            <div class="modal-window">
+              <div class="modal-header">
+                <div class="modal-title">📥 Settings Import Report</div>
+                <button class="btn-secondary" style="padding: 2px 8px; font-size: 13px;"
+                  onclick="closeImportReport()">✕</button>
+              </div>
+              <div class="modal-body">
+                <div id="import-report-summary" class="import-report-summary"></div>
+                <div id="import-report-notes" class="import-report-notes"></div>
+                <div id="import-report-groups" class="import-report-groups"></div>
+              </div>
+              <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeImportReport()">Close</button>
+                <button class="btn-primary" onclick="closeImportReport()">Done</button>
               </div>
             </div>
           </div>
