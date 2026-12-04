@@ -1,7 +1,7 @@
 # ResonantAudio — Manual Testing Plan (Phase 1 & Phase 2)
 
 This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M02)** and **Phase 2 (M05–M08)**:
-1. Virtual environment and the full automated pytest suite (280 tests: unit, golden vectors, smoke, integration, architecture, API).
+1. Virtual environment and the full automated pytest suite (`447` tests as of 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
 3. Embedded HTTP server serving the live interactive web GUI (`design/mockup/`) and `/review.html`.
 4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and buffer preset switching (`64`/`128`/`256`).
@@ -22,7 +22,7 @@ This document provides step-by-step manual testing verification procedures cover
 
 ## 🧪 Test Case 1: Automated Test Suite Sanity Check
 
-**Objective**: Verify all 280 automated unit, golden-vector, smoke, integration, architecture, concurrency, and black-box API tests pass cleanly with zero warnings.
+**Objective**: Verify all `447` automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on `main` on 2026-12-04).
 
 ### Steps:
 ```powershell
@@ -30,7 +30,7 @@ This document provides step-by-step manual testing verification procedures cover
 ```
 
 ### Expected Results:
-- Output shows `280 passed`.
+- Output shows `447 passed`.
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
   - `tests/test_audio/test_devices.py`, `test_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
@@ -353,4 +353,31 @@ Run the DSP contract test suite:
 - Unknown parameter exits `3` and lists the valid parameter names; existing output without `--overwrite` exits `2`.
 - AEC without `-r` prints a warning that audio passes through unprocessed and exits `0`.
 - Settings may be a flat parameter object, a per-node object (`enabled`, `mode`, `params`), or the full application `settings.json` (the entry for that node is used).
+
+---
+
+## 🧪 Test Case 16: Milestone 12 — Live `comp` / `limiter` Unlock, Preset Parity, New Controls & `dsp_health` UI
+
+**Objective**: Verify the Task 12-002B mockup sync on real running hardware: `CompressorNode` (`comp`) and `PeakLimiterNode` (`limiter`) unlock and run in the live `--test-env` V4 graph (`input → aec → gate → comp → limiter → output`), the browser preset catalogs match the backend `CompressorPresetCatalog` / `LimiterPresetCatalog` values, the previously missing popup controls (`holdMs` / `autoRelease` on the limiter, `detectMode` / `rmsWindowMs` / `sidechainHpfHz` / `autoRelease` on the compressor) drive the real DSP, the live LUFS / dBTP / headroom readouts track `GET /api/state` telemetry, and the `dsp_health` pill reflects engine health.
+
+### Steps:
+1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser with `Ctrl+Shift+R` so the updated `design/mockup/mockup.js` loads.
+2. Confirm the canvas boots with **6 active nodes / 5 edges** in exact order: **`Mic Input → Echo Cancellation → Noise Gate → Compressor → Peak Limiter → Virtual Cable`**.
+3. **Compressor Basic popup parity**: click **`Compressor`** (`#node-comp`) and verify the preset bar lists all **`6`** presets (`⚖️ Balanced Streamer`, `🎙️ Uniform Vocal`, `🌙 Boost Whispers`, `🛡️ Limit Yells`, `📻 Pro Broadcast Radio`, `🍃 Gentle Natural Voice`) with `balanced` as the default, then sweep **🌙 Boost Whispers (Quiet Speech)** and **🛡️ Limit Yells & Screams (Ear Saver)**, and click the **🔊 Target Output Volume** pills (`Soft (-6 dB)` / `Discord / Stream (0 dB)` / `YouTube Loud (+3 dB)` / `Max Broadcast (+6 dB)`) while speaking. Basic mode uses the ported quadratic `CompressorMacroUiMapper.resolveBasic()`, so the audible change must stay smooth and monotonic, and the **Whisper Lift** / **Scream Tamed** / **Target Vocal Level** telemetry pills must track the sliders.
+4. **Compressor Advanced controls**: switch to **Advanced** and toggle **Level Detector Mode** (`RMS Envelope (Vocal Smooth)` ↔ `Peak Detector (Transient Fast)`), drag **RMS Integration Window (`rmsWindowMs`)** and **Sidechain High-Pass (`sidechainHpfHz`)**, and flip **Adaptive Release (PDR)** (`On (Adaptive)` ↔ `Off (Fixed)`). Click **Cancel** on the last change to confirm the rollback.
+5. **Limiter popup parity**: click **`Peak Limiter`** (`#node-limiter`) and verify all **`5`** presets including **`💬 Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)`**, that the ceiling chips under **🛑 Maximum Scream Ceiling** read **`Headphones (-3.0)` / `Opus / Discord (-1.5)` / `Gamer / Broadcast (-1.0)` / `Loud Max (-0.3)`**, and that both ceiling sliders span **`-12..0 dBTP`**.
+6. **Limiter timing controls**: click **⚡ Yell Clamp Reaction & Recovery** (`⚡ Fast (Gaming / Screams)` ↔ `🎙️ Smooth (Radio / Podcast)`), then in **Advanced** drag **Release Time**, **Lookahead Buffer** and the newly surfaced **Peak Hold Time (`holdMs`)**, and flip **Adaptive Release (PDR)**. Keep `lookahead` / `holdMs` / reaction-mode changes **while audio is idle** — changing them under flowing audio is still `KD-005` (`Open`, planned Task 12-002B Part 3b).
+7. **Live telemetry readouts**: with **🎧 Monitor: ON**, speak normally and then go silent, watching **📈 Live Compressor Telemetry** (**Momentary Loudness (M)** in LUFS, **Gain Reduction**, **Detector Input**, **Node Output**, **Effective Curve**) and **📈 Live Limiter Telemetry** (**Input True Peak** / **Output True Peak** in dBTP, **Headroom to 0 dBFS**, **Gain Reduction**); push the input gain up and confirm output true-peak stays at the ceiling while headroom shrinks.
+8. **`dsp_health` UI**: confirm the top-bar `#dsp-health-pill` renders (green **`DSP Healthy`** state) while the engine runs, and that the `AUTO-BYPASS` / `FAULT` / `RECOVERED` badge markup on the node cards stays hidden while no node is degraded. There is **no** live fault-injection endpoint, so the degraded transitions themselves are verified only automatically (`tests/test_api/test_dsp_health_api.py` faulting `comp` and recovering it on the next parameter update, plus `tests/test_dsp_core/test_node_fault_containment.py` and `tests/test_audio/test_engine_fault_containment.py`).
+
+### Expected Results:
+- `comp` and `limiter` are absent from `locked_nodes` and present in `implemented_nodes`; the compiled graph order matches `V4_TEST_ENV_NODES`.
+- Every preset applies values identical to the backend catalog defaults (no drift between chips and the DSP), and macros/sliders update live audio through the single-writer command executor without clicks, stalls, or `settings.json` dirty-writes on preview.
+- LUFS, true-peak, and headroom readouts refresh live from telemetry and never render `NaN`/`undefined` on silence (`--` placeholder until the first telemetry frame).
+- The `dsp_health` pill follows `GET /api/state` `dsp_health` / `dsp_errors` exactly.
+
+### Observed Verification Notes (`2026-12-04`)
+- **Live Result**: **Verified by the user on the running server** (`.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`) — `comp` / `limiter` unlocked and ran in the live graph, presets, sliders and ceiling chips matched the backend catalogs, the new `holdMs` / `autoRelease` / `detectMode` / `rmsWindowMs` / `sidechainHpfHz` controls responded, the LUFS and true-peak/headroom readouts updated live, the limiter reaction toggle switched modes, and the `dsp_health` pill displayed correctly. Reported outcome: *"working all perfectly"*.
+- **Automated Companion**: `447 / 447` pytest passing on `main` at the same commit, including the `6` black-box `tests/test_api/test_m12_comp_and_limiter_api.py` contract tests, the `84`-array golden archive (`tests/golden/golden_vectors.npz`), the full-V4-chain CLI parity test, and the `--test-env` V4 chain smoke test.
+- **Not Yet Covered by This Pass**: the `comp` / `limiter` **Raw vs. Filtered A/B capture on `/review.html`** (Test Case 10 flow repeated with the M12 nodes in the chain), the `Scream Blocked` badge (`#scream-blocked-badge`) flipping against live peaks, and the **`KD-005`** timing-geometry-under-flowing-audio re-test (blocked until Task 12-002B Part 3b lands).
 
