@@ -19,10 +19,10 @@ from src.dsp_core import NodeIds
 from src.dsp_graph import AudioPipelineService
 from src.dsp_math import LevelMeter
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
-from src.dsp_nodes.compressor import CompressorNode
+from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_nodes.limiter import PeakLimiterNode
+from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.support.sample_audio import SampleAudio, SampleAudioConstants
@@ -45,10 +45,17 @@ class IntegrationConstants:
     OUT_GAIN_DB: float = 2.0
     GATE_THRESH: float = -38.0
     GATE_CLOSE: float = -48.0
+    COMP_WHISPER_BOOST_DB: float = 8.0
+    COMP_YELL_TAME_PCT: float = 70.0
+    COMP_TARGET_VOL_DB: float = -3.0
+    LIMITER_CEILING_DB: float = -2.0
+    LIMITER_RELEASE_MS: float = 60.0
     NODE_FLAGS: tuple = (
         (NodeIds.INPUT, MicInputNode, IoNodeParamKeys),
         (NodeIds.AEC, EchoCancellationNode, AecParamKeys),
         (NodeIds.GATE, NoiseGateNode, GateParamKeys),
+        (NodeIds.COMP, CompressorNode, CompressorParamKeys),
+        (NodeIds.LIMITER, PeakLimiterNode, LimiterParamKeys),
         (NodeIds.OUTPUT, VirtualOutputNode, IoNodeParamKeys),
     )
 
@@ -132,30 +139,47 @@ class TestFullPipeline:
 class TestCliChainEquivalence:
     """Running the nodes through the offline CLI equals running them in process."""
 
-    def test_cli_chain_equals_in_process_chain(self, tmp_path: Path) -> None:
-        mic, ref = Scenario.mic(), Scenario.reference()[: Scenario.mic().shape[0]]
-        params = {
+    @classmethod
+    def _chain_params(cls) -> dict:
+        """Per-node payloads shared by the CLI run and the in-process chain (single source)."""
+        return {
             NodeIds.INPUT: {IoNodeParamKeys.TRIM: IntegrationConstants.MIC_TRIM_DB},
             NodeIds.GATE: {
                 GateParamKeys.THRESH: IntegrationConstants.GATE_THRESH,
                 GateParamKeys.CLOSE_THRESH: IntegrationConstants.GATE_CLOSE,
             },
+            NodeIds.COMP: {
+                CompressorParamKeys.WHISPER_BOOST: IntegrationConstants.COMP_WHISPER_BOOST_DB,
+                CompressorParamKeys.YELL_TAME: IntegrationConstants.COMP_YELL_TAME_PCT,
+                CompressorParamKeys.TARGET_VOL: IntegrationConstants.COMP_TARGET_VOL_DB,
+            },
+            NodeIds.LIMITER: {
+                LimiterParamKeys.CEILING: IntegrationConstants.LIMITER_CEILING_DB,
+                LimiterParamKeys.RELEASE: IntegrationConstants.LIMITER_RELEASE_MS,
+            },
             NodeIds.OUTPUT: {IoNodeParamKeys.GAIN: IntegrationConstants.OUT_GAIN_DB},
         }
-        # in process
-        mic_node = MicInputNode(sample_rate=IntegrationConstants.RATE)
-        mic_node.set_parameter(IoNodeParamKeys.TRIM, IntegrationConstants.MIC_TRIM_DB)
-        gate_node = NoiseGateNode(sample_rate=IntegrationConstants.RATE)
-        gate_node.set_parameter(GateParamKeys.THRESH, IntegrationConstants.GATE_THRESH)
-        gate_node.set_parameter(GateParamKeys.CLOSE_THRESH, IntegrationConstants.GATE_CLOSE)
-        out_node = VirtualOutputNode(sample_rate=IntegrationConstants.RATE)
-        out_node.set_parameter(IoNodeParamKeys.GAIN, IntegrationConstants.OUT_GAIN_DB)
-        expected = _run_node(mic_node, mic)
+
+    @classmethod
+    def _configured(cls, node_class: type, params: dict) -> Any:
+        """Build one node and apply its settings in the same order the CLI applies them."""
+        node = node_class(sample_rate=IntegrationConstants.RATE)
+        for key, value in params.items():
+            assert node.set_parameter(key, value).is_ok(), key
+        return node
+
+    def test_cli_chain_equals_in_process_chain(self, tmp_path: Path) -> None:
+        mic, ref = Scenario.mic(), Scenario.reference()[: Scenario.mic().shape[0]]
+        params = self._chain_params()
+        # in process: the whole implemented-only chain including comp and limiter
+        expected = _run_node(self._configured(MicInputNode, params[NodeIds.INPUT]), mic)
         expected = _run_node(
             EchoCancellationNode(sample_rate=IntegrationConstants.RATE), expected, ref
         )
-        expected = _run_node(gate_node, expected)
-        expected = _run_node(out_node, expected)
+        expected = _run_node(self._configured(NoiseGateNode, params[NodeIds.GATE]), expected)
+        expected = _run_node(self._configured(CompressorNode, params[NodeIds.COMP]), expected)
+        expected = _run_node(self._configured(PeakLimiterNode, params[NodeIds.LIMITER]), expected)
+        expected = _run_node(self._configured(VirtualOutputNode, params[NodeIds.OUTPUT]), expected)
         # through the CLI, one node at a time
         ref_wav = SampleAudio.write_wav(tmp_path / "ref.wav", ref)
         current = SampleAudio.write_wav(tmp_path / "stage0.wav", mic)
