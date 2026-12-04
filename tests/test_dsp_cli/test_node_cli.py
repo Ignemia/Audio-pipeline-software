@@ -9,13 +9,16 @@ import numpy as np
 from scipy.io import wavfile
 
 from src.dsp_cli.arguments import CliArgumentParser
-from src.dsp_cli.constants import BitDepth, CliExitCode
+from src.dsp_cli.constants import BitDepth, CliConstants, CliExitCode
 from src.dsp_cli.models import AudioClip
 from src.dsp_cli.runner import NodeCliRunner
 from src.dsp_cli.settings_loader import NodeSettingsLoader
 from src.dsp_cli.wav_file_io import WavFileIo
+from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
+from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
 from tests.golden.golden_vectors import GoldenConstants, GoldenSignalFactory, GoldenVectorSuite
 
 
@@ -24,7 +27,14 @@ class CliTestConstants:
 
     RATE: int = 48000
     SAMPLES: int = 24000
-    NODE_PACKAGES: tuple = ("aec", "gate", "mic_input", "virtual_output")
+    NODE_PACKAGES: tuple = (
+        "aec",
+        "compressor",
+        "gate",
+        "limiter",
+        "mic_input",
+        "virtual_output",
+    )
     ROOT: Path = Path(__file__).resolve().parents[2]
     SUBPROCESS_TIMEOUT_S: int = 120
     ECHO_LEAD_DB: float = 3.0
@@ -111,6 +121,90 @@ class TestCliMatchesDirectRun:
             golden[:usable],
             rtol=GoldenConstants.REL_TOL,
             atol=GoldenConstants.ABS_TOL,
+        )
+
+
+class TestDynamicsCliMatchesGolden:
+    """comp/limiter CLI renders equal their frozen Task 12-002B golden arrays."""
+
+    @classmethod
+    def _cli_matches_golden(
+        cls,
+        tmp_path: Path,
+        golden: dict,
+        node_class: type,
+        param_keys: type,
+        case: str,
+        params: dict,
+        mode: str | None,
+    ) -> bool:
+        """Run one dynamics case through the offline CLI and compare it with its golden array."""
+        signal = GoldenSignalFactory.dynamics_bursts(GoldenConstants.NODE_SAMPLES)
+        in_wav = CliTestHelper.write_wav(tmp_path / f"{case}_in.wav", signal)
+        payload = dict(params)
+        if mode is not None:
+            payload = {CliConstants.SETTINGS_MODE_KEY: mode, **payload}
+        settings = tmp_path / f"{case}.json"
+        settings.write_text(json.dumps(payload))
+        out_wav = tmp_path / f"{case}_out.wav"
+        code = NodeCliRunner.run(
+            node_class,
+            ["-i", str(in_wav), "-o", str(out_wav), "-p", str(settings)],
+            param_keys,
+        )
+        assert code == CliExitCode.OK.value
+        _, cli_out = wavfile.read(str(out_wav))
+        expected = golden[GoldenConstants.OUT_PREFIX + case]
+        usable = (GoldenConstants.NODE_SAMPLES // GoldenConstants.BLOCK) * GoldenConstants.BLOCK
+        np.testing.assert_allclose(
+            cli_out[:usable],
+            expected[:usable],
+            rtol=GoldenConstants.REL_TOL,
+            atol=GoldenConstants.ABS_TOL,
+            err_msg=case,
+        )
+        return True
+
+    def test_compressor_basic_and_advanced_cli_equal_golden(self, tmp_path: Path) -> None:
+        golden = GoldenVectorSuite.dynamics_cases()
+        assert self._cli_matches_golden(
+            tmp_path,
+            golden,
+            CompressorNode,
+            CompressorParamKeys,
+            GoldenConstants.COMP_BASIC_CASE,
+            GoldenConstants.COMP_BASIC_PARAMS,
+            None,
+        )
+        assert self._cli_matches_golden(
+            tmp_path,
+            golden,
+            CompressorNode,
+            CompressorParamKeys,
+            GoldenConstants.COMP_ADV_CASE,
+            GoldenConstants.COMP_ADV_PARAMS,
+            NodeConfigMode.ADVANCED.value,
+        )
+
+    def test_limiter_fast_and_smooth_cli_equal_golden(self, tmp_path: Path) -> None:
+        golden = GoldenVectorSuite.dynamics_cases()
+        assert self._cli_matches_golden(
+            tmp_path,
+            golden,
+            PeakLimiterNode,
+            LimiterParamKeys,
+            GoldenConstants.LIMITER_FAST_CASE,
+            GoldenConstants.LIMITER_FAST_PARAMS,
+            None,
+        )
+        assert self._cli_matches_golden(
+            tmp_path,
+            golden,
+            PeakLimiterNode,
+            LimiterParamKeys,
+            GoldenConstants.LIMITER_SMOOTH_CASE,
+            GoldenConstants.LIMITER_SMOOTH_PARAMS,
+            None,
         )
 
 
