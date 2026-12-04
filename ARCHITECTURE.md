@@ -119,6 +119,32 @@ Persisted settings are only ever written **after** the live nodes accepted the c
 | `PUT /api/nodes/<id>` | Snapshot → `apply_parameter_batch()` on the worker → persist (skipped when `"preview": true`) → `_sync_aec_loopback()` | Value-only rollback via `restore_parameter_snapshot()` (no `clear_parameters()` / `reset()`, so filter and adaptive state survives); rejected batch → HTTP `400`, executor timeout → HTTP `500` |
 | `PUT /api/global` | Engine `reconfigure()` → live node apply on the worker → persist document | A failed node apply reverts the reconfigure best-effort (`_revert_engine_config`) and leaves the persisted document untouched |
 | `PUT /api/settings`, `POST /api/settings/reset` | Replace / reset document → `hydrate_runtime()` on the worker | Responds with `hydration.nodes_applied = false` + `warnings` and HTTP `500`; the document stays persisted so the client can retry |
+| `POST /api/settings/import` | Tolerant merge onto the current document → `hydrate_runtime()` on the worker → **then** `replace_document()` | **Stricter than `PUT /api/settings`:** if the worker refuses or times out, nothing is persisted and the store revision is untouched (HTTP `500` **with the per-field report still in `data`**), so retrying is safe. A `schema_version` newer than `SettingsSchemaConstants.CURRENT_SCHEMA_VERSION` is the only whole-file refusal (HTTP `400`, nothing applied or persisted). Plan: [`docs/plans/settings_export_import_plan.html`](./docs/plans/settings_export_import_plan.html) |
+| `GET /api/settings/export` | Read-only: `get_document_snapshot()` → `SettingsExportService.build_export_document()` | Never mutates, never dirties and never flushes the store (revision and save count are asserted unchanged). Answers `200` with the document *and* the server-built filename / `Content-Disposition` as **data**, because `ApiRouter` serializes through `send_json_response()` with a fixed header set |
+
+### Settings Transfer Microservices (Task 21-001A, `src/config/`)
+
+Manual portability of the audio setup, built on the M03 settings stack rather than beside it. Four host-layer
+modules, one responsibility each:
+
+| Class group | File | Responsibility (and what it deliberately does *not* do) |
+| :--- | :--- | :--- |
+| `SettingsExportService`, `SettingsExportSections`, `SettingsExportConstants` | `src/config/export_service.py` | Projects `UserSettingsDocument.to_dict()` into a stamped, **audio-only** document (`global`, `nodes`, `graph.active_nodes+edges`, `layout.node_positions`), and renders the download filename / `Content-Disposition`. Stateless, no file I/O, no HTTP. `ui`, `graph.audition` and `saved_at_iso` are **never** emitted. |
+| `ImportAction`, `SettingsImportEntry`, `SettingsImportReport`, `ReportValueFormatter`, `ImportReportConstants`, `ImportReportJsonKeys` | `src/config/import_report.py` | The report vocabulary the GUI renders: one entry per examined field (`path`/`action`/`from`/`to`/`reason`), per-action counts, notes, bounded to `MAX_REPORT_ENTRIES = 200` while still counting what it dropped. Performs no merge, clamp or persistence work of its own. |
+| `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver`, `ImportDomainMessages` | `src/config/import_domains.py` | Maps a settings path to the value space **already owned** by a node or model, naming the constant instead of repeating the number (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`, `LevelStageConstants.MIN_CAP_DB`). Passthrough stub nodes (`denoise`, `hpf`, `eq`, `anc_input`, `anc_filter`) publish no schema, so they get **type-only** domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`. Drift-guarded: all `84` `DEFAULT_NODE_PARAMS` keys must resolve. |
+| `TolerantSettingsLoader`, `SettingsImportService`, `SettingsImportConstants`, `ImportReportPaths`, `ImportClassification` | `src/config/import_service.py` | Migrate (`SettingsSchemaMigrator`) → deep-merge onto the **current** document → per-field clamp / reject → report → hand the merged document to an injected callback. The loader is side-effect-free; the service never imports the repository, the graph or the worker. |
+
+**The apply-then-persist boundary is a seam, not a dependency.** `SettingsImportService.import_payload(payload,
+current_doc, persist_and_apply)` receives `SettingsController.apply_imported_document` as its callback, so
+`hydrate_runtime()` runs first and `PipelineStateStoreService.replace_document()` second *inside the API layer* —
+`src/config` keeps zero knowledge of the DSP worker (DIP). The controller's handler chain is
+`export_settings` / `import_settings` / `apply_imported_document`, registered as
+`ApiRouteConstants.ROUTE_SETTINGS_EXPORT` and `ROUTE_SETTINGS_IMPORT` in `src/api/routes.py`.
+
+**Report wording is a safety property.** `HttpStatusMapper.map_status` sniffs the result **message** for the token
+`"not found"` (`ApiRouteConstants.NOT_FOUND_TOKEN`) and answers 404, so no export/import message may contain it —
+unknown things are "unrecognised". Per-entry reasons live in `data`, which the mapper never inspects. Two tests
+pin this: `test_reasons_never_leak_the_http_404_sniff_token` and `test_export_message_never_maps_to_http_404`.
 
 ### Node Fault Containment, Circuit Breaker & Degraded Health
 
@@ -364,7 +390,8 @@ resonant-audio/
 │   │   ├── m11_1_idle_room_fix_plan.html # M11.1 Idle-Room Anti-Latch & KD-001/KD-002 Fix Plan
 │   │   ├── m11_2_loopback_aec_fix_plan.html # M11.2 Loopback Clock Sync, Delay Lock & Howl/RES Plan
 │   │   ├── m12_compressor_and_limiter_plan.html # M12 Deep Plan (12-000–002 Done; 12-002B Approved)
-│   │   ├── settings_storage_plan.html
+│   │   ├── settings_storage_plan.html # M03: versioned settings.json, atomic store, hydration & browser sync
+│   │   ├── settings_export_import_plan.html # 21-001A: audio-only export + tolerant import (pulled forward)
 │   │   └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
 │   └── reviews/                # Tabula-rasa code review handoff briefings & engineering rationale
 │       └── m09_io_and_aec_review_notes.md
@@ -440,6 +467,10 @@ resonant-audio/
     │   ├── environment.py      # Implemented-only testing environment guard (--test-env)
     │   ├── storage.py          # OS-local atomic JSON repository & .bak crash recovery
     │   ├── state_store.py      # Centralized thread-safe pipeline state store & hydrator
+    │   ├── export_service.py   # Audio-only settings export document + filename (21-001A)
+    │   ├── import_report.py    # Import action/entry/report vocabulary, bounded (21-001A)
+    │   ├── import_domains.py   # Value domains referenced from owning node constants (21-001A)
+    │   ├── import_service.py   # Tolerant merge → clamp/reject → report → apply-then-persist (21-001A)
     │   └── presets.py          # Shareable named JSON preset libraries (Phase 5)
     └── visualizer/
         ├── rta.py              # FFT analysis & frequency smoothing

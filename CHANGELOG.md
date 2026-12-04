@@ -2,7 +2,8 @@
 
 All notable changes to ResonantAudio *(working title — Python POC)* are documented here.
 This entry is a **cumulative project baseline**, not an increment over a previous release: every milestone
-from the first commit (2026-11-03) through the end of Phase 3, what each one was supposed to prove, what it
+from the first commit (2026-11-03) through the end of Phase 3 — plus the one Phase 5 slice that was pulled
+forward and landed (§1.15, Task 21-001A) — what each one was supposed to prove, what it
 actually delivered, how it deviated from the original plan, and what the POC is expected to be capable of
 once Phase 3 is fully implemented.
 
@@ -14,11 +15,11 @@ once Phase 3 is fully implemented.
 | :--- | :--- |
 | **Tag** | `v0.1.0-rc` — display **"POC - 0.1.0-RC - PRE-ALPHA"** |
 | **Date** | 2026-12-04 |
-| **Baseline** | `main` @ `1b7bae8` · package `resonant-audio` `0.1.0` · settings `schema_version` **4** |
-| **History** | 96 commits (84 non-merge) since `368fbe1` (2026-11-03) |
-| **Automated** | **470 / 470** tests · 19 smoke · 4 integration · 7 architecture guards · 84 golden arrays |
+| **Baseline** | `main` @ `7fdac30` · package `resonant-audio` `0.1.0` · settings `schema_version` **4** |
+| **History** | 98 commits (85 non-merge) since `368fbe1` (2026-11-03) |
+| **Automated** | **522 / 522** tests · 19 smoke · 4 integration · 7 architecture guards · 84 golden arrays |
 | **Static** | Ruff `0` · Pyrefly `0 errors / 0 warnings` (pre-commit, GitLab CI, Docker) · `node --check mockup.js` clean |
-| **Manual** | `MANUAL_TESTING_PLAN.md` TC1–TC13 + TC16 live-verified on hardware; TC14/TC15 and the KD re-tests open |
+| **Manual** | `MANUAL_TESTING_PLAN.md` TC1–TC13 + TC16 + TC17 live-verified on hardware; TC14/TC15 and the KD re-tests open |
 | **Audience** | Internal testers only — no installer, no packaging, no virtual cable, Windows only |
 
 **One-line identity:** a real-time Windows vocal-processing engine in Python — hardware microphone in,
@@ -30,7 +31,8 @@ hardened for concurrent live editing while audio is flowing.
 **Suite growth across the project** (a proxy for how the safety net was built up rather than bolted on):
 `127` at M09 close → `148` at M11 → `163` at M11.1 → `317` / `325` / `330` through M12 Tasks 12-000/001/002 →
 `434` after the 12-002B single-writer executor → `447` after the mockup UI sync + `dsp_health` →
-**`470`** after the M12 golden/CLI/API/smoke test deliverables, with the pre-existing 48 golden arrays
+`470` after the M12 golden/CLI/API/smoke test deliverables →
+**`522`** after Task 21-001A settings export/import (`+52`, 2026-12-04), with the pre-existing 48 golden arrays
 byte-identical throughout.
 
 ---
@@ -92,11 +94,13 @@ foundation for every live test in the rest of the plan.
 - `src/config/storage.py` — `SettingsPathResolver` (`--config-dir` > `RESONANT_AUDIO_CONFIG_DIR` > OS Local AppData), `ISettingsRepository`, `LocalJsonSettingsRepository` (temp write + `fsync` + `.bak` rotation + `.corrupt.*` quarantine), `InMemorySettingsRepository`.
 - `src/config/state_store.py` — `PipelineStateStoreService` (global-vs-local Basic/Advanced mode propagation, 250 ms debounced layout saves, immediate flush on shutdown) and `SettingsRuntimeHydrator` (4-tier mic matching by name + host API, DAG/node restore, safe `monitor_enabled=False` boot).
 - `SettingsController` + `GET|PUT /api/settings`, `POST /api/settings/save|reset`, `GET|PUT /api/layout`, CLI `--config-dir` / `--no-persist`, hydration-first `Phase2WorkstationBridge.init()` in the browser.
+- **Added 2026-12-04 (Task 21-001A, pulled forward from M21 — see §1.15):** `GET /api/settings/export` and `POST /api/settings/import`, so a settings document can now leave the machine as a file and come back from one a human edited.
 
 **Verified by:** roundtrip serialization, bounds clamping, migration and future-version guards, first-boot
 defaults, atomic `.bak` rotation, corrupt-primary recovery, path priority, concurrent writes, mode-propagation
 and debounce coalescing, unplugged-mic fallback, end-to-end HTTP restart persistence, reset-to-defaults, 400
-handling (TC4-001 suite; `tests/test_config` **42 tests**).
+handling (TC4-001 suite; `tests/test_config` **80 tests** observed on `main` @ `7fdac30` — **42** at M03's close,
+plus the **38** config-side tests Task 21-001A added in §1.15).
 
 **Plan deviation:** the original plan had *no* settings-persistence milestone — only "Graph Topology & Preset
 Save/Load" at M20 (`src/config/presets.py`). Losing a hand-built pipeline on every restart made this a
@@ -380,6 +384,61 @@ The whole track was done with the 48 original golden arrays byte-identical, and 
 today — which is the strongest available evidence that the Phase 3 DSP behaviour is not an accident of the
 refactor.
 
+### 1.15 Pulled forward from M21 — Task 21-001A: Manual Settings Export / Import 🟢
+
+**Had to prove:** that the settings stack M03 built is not a private format. A hand-tuned `--test-env` chain had
+no way onto another machine except re-tuning it by hand, and the one writable surface — `PUT /api/settings` — is
+strictly all-or-nothing and carries desktop window state with it.
+
+**Shipped** (`7fdac30`, 2026-12-04) — four host-layer modules, two routes, and the GUI to drive them:
+- `src/config/export_service.py` — `SettingsExportService` (stateless), `SettingsExportSections`,
+  `SettingsExportConstants`: a stamped, **audio-only** projection of `UserSettingsDocument.to_dict()`
+  (`global` / `nodes` / `graph.active_nodes+edges` / `layout.node_positions`), with `ui`, `graph.audition` and
+  `saved_at_iso` never emitted and the filename (`resonantaudio-settings-v4-YYYYMMDD.json`) generated server-side.
+- `src/config/import_report.py` — `ImportAction` (applied · clamped · rejected · skipped), `SettingsImportEntry`,
+  `SettingsImportReport` (bounded to `MAX_REPORT_ENTRIES = 200` but still *counting* what it dropped),
+  `ReportValueFormatter`, `ImportReportConstants` / `ImportReportJsonKeys`. Pure vocabulary; no merge logic.
+- `src/config/import_domains.py` — `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`,
+  `SettingsValueDomainResolver`: every bound **names** the constant that already owns it
+  (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`,
+  `LevelStageConstants.MIN_CAP_DB` …), following the precedent `LimiterConstants.MIN_CEILING_DB` already set.
+  Passthrough stub nodes (`denoise`, `hpf`, `eq`, `anc_input`, `anc_filter`) publish no validation schema, so their
+  params get **type-only** domains derived from the factory default — wrong types still refused, no range claimed
+  that nobody published.
+- `src/config/import_service.py` — `TolerantSettingsLoader` + `SettingsImportService` + `SettingsImportConstants` +
+  `ImportClassification`: migrate (`SettingsSchemaMigrator`) → deep-merge onto the **current** document → clamp or
+  reject per field → report → apply → persist. The single whole-file refusal is a `schema_version` newer than 4.
+- `GET /api/settings/export` (200: `document` + `filename` + `download_headers` + `sections` + `schema_version`)
+  and `POST /api/settings/import` (200: `report` + `live_applied` + `persisted` + `settings` + `settings_status` +
+  `hydration`; 400 only for the future-version refusal; 500 **with the report in `data`** when the worker refuses,
+  leaving the store revision untouched). Reuses the router's existing 1 MiB / object-root / non-finite guards.
+- **GUI:** the ⚙ *Local Settings Storage* row became three buttons — **↓ Export Settings** (Blob download named by
+  the server), **↑ Import Settings** (hidden `.json` file input → client size/object guards → report dialog with
+  action chips, notes and rows grouped by path, then a re-render through the existing `_applyHydratedSettings()`
+  + toast) and **↺ Reset Defaults**. `SettingsTransferConstants` + `SettingsImportReportPresenter` hold the
+  strings and rendering; both new buttons are disabled with a tooltip when the backend is unreachable.
+
+**Verified by:** `52` new tests — `tests/test_config/test_import_loader.py` (27: merge matrix, domain resolver, the
+404-token leak guard, and a **drift guard** asserting all `84` `DEFAULT_NODE_PARAMS` keys resolve to a domain),
+`tests/test_api/test_settings_transfer_api.py` (14: live-HTTP export→import→export identity, verb/path guards,
+wire guards, live-rejection isolation), `tests/test_config/test_export_service.py` (11) — taking the suite to
+`522 / 522`, plus the user's live `--test-env` pass recorded as `MANUAL_TESTING_PLAN.md` **TC17**.
+
+**Plan deviation:** M21 was written as one task (`21-001 Shareable Named Preset Libraries`) that never promised raw
+settings transfer at all; the deck planned **skip** for unknown keys, unknown nodes and bad types. Implementation
+**rejects** those instead — so a typo can never look like a deliberate omission — and reserves *Skipped* for
+recognised-but-out-of-scope content (`ui`, `graph.audition`, the export envelope keys). The planned
+`import_loader.py` became three modules with one reason to change each; the planned `SettingsExportEnvelope` DTO
+and `SettingsImportResult` aggregate were dropped as unnecessary indirection; and apply-then-persist is expressed
+as an injected `persist_and_apply` callback owned by `SettingsController` so the config layer never imports the
+repository or the DSP worker. Deferred rather than skipped: `Content-Disposition` through the router (Option B,
+needs an `ApiDispatchOutcome`), and an abstract `AudioNode.get_parameter_domain()` (blocked by the frozen
+`aec`/`gate` `__all__` and the one-class-per-file rule).
+
+**Unlocked capability:** an audio setup is now a portable artifact — share it, back it up, hand-edit one number in
+Notepad, and bring it back without resetting anything else. The same transfer layer is what M21's named preset
+libraries will be built on.
+
 ---
 
 ## 2. Expected capability when Phase 3 is fully implemented
@@ -411,13 +470,18 @@ measure and trigger from outside. Concretely, at Phase 3 completion a tester sho
 7. **Reproduce and verify offline**: run any single node, or the whole chain, on a WAV file with the per-node CLI
    and get bit-identical results to the in-process pipeline (the golden vectors plus CLI-chain parity tests
    already guarantee this for the five shipped nodes; HPF and VAD join it at implementation time).
-8. **Trust the numbers**: `470+` automated tests green, golden baseline intact, Ruff + Pyrefly at zero, and a
+8. **Trust the numbers**: `522+` automated tests green, golden baseline intact, Ruff + Pyrefly at zero, and a
    documented manual harness where every open hardware question is named (TC14, KD-001/KD-002 at `0.0 dB`)
    instead of assumed.
+9. **Move the setup between machines (already true at this tag, not a Phase 3 completion item)**: export the
+   audio setup to `resonantaudio-settings-v4-YYYYMMDD.json`, hand-edit it, import it back, and read the per-field
+   report — Task 21-001A landed early (§1.15). What Phase 3 completion does *not* add is a named **preset
+   library**; sharing a whole setup as one file is the half that exists.
 
 **Explicitly still out of scope after Phase 3:** graphic EQ and RTA (Phase 4), AI denoise and dual-mic ANC
-(Phase 4), multi-instance nodes, script sandbox, MCP control, presets/export-import, virtual-cable provisioning
-and packaging (Phase 5). "Phase 3 complete" means *a complete, live, safe vocal DSP core* — not a shippable app.
+(Phase 4), multi-instance nodes, script sandbox, MCP control, named preset libraries, virtual-cable provisioning
+and packaging (Phase 5). Manual settings file transfer is **not** in that list — it shipped. "Phase 3 complete"
+means *a complete, live, safe vocal DSP core* — not a shippable app.
 
 ---
 
@@ -441,13 +505,15 @@ and packaging (Phase 5). "Phase 3 complete" means *a complete, live, safe vocal 
   but no node consumes them.
 - **M17 Dual-mic ANC** — no `anc_input` capture, no 2-in/1-out NLMS subtraction with double-talk leak protect.
 
-### 3.3 Phase 5 (not started)
+### 3.3 Phase 5 (not started — except the 21-001A settings transfer pulled forward, §1.15)
 - **M18** multi-instance spawning (exactly one instance per node type today), **M19** programmable script-node
   sandbox (`UserScriptContext`, auto-generated sliders), **M20** embedded MCP server (`get_graph_topology`,
   `set_node_parameter`, …) — so no AI-agent control despite `AGENTS.md` and `src/mcp/` scaffolding.
-- **M21** shareable preset libraries (`/api/presets` does not exist), **Task 21-001A settings export/import**
-  (deck merged 2026-12-04, **zero code** — hand-built settings still cannot leave the machine as a file),
-  VB-Audio silent installer, standalone bundle + app-mode window, finalized Rust blueprint.
+- **M21** shareable **named preset libraries** (`/api/presets` does not exist, and `src/config/presets.py` is still
+  the empty plan-level entry), VB-Audio silent installer, standalone bundle + app-mode window, finalized Rust
+  blueprint. *No longer missing:* manual settings **export/import** — Task 21-001A landed 2026-12-04 (§1.15), so a
+  hand-built setup can already leave the machine as a file and come back from a hand-edit. Curated, named,
+  browsable preset packs are still the open half of M21-001.
 - **No native window at all**: `--no-gui`/`-hl` only change logging and daemon behaviour; the app is always
   HTTP server + browser.
 
@@ -484,7 +550,7 @@ The 2026-11-03 plan (`368fbe1`) was **20 milestones for a native desktop app**. 
 | M17 multi-instance | **M18** | Shifted |
 | M18 script sandbox | **M19** | Shifted |
 | M19 MCP | **M20** | Shifted |
-| M20 presets + installer + Rust | **M21** (+ settings persistence → **M03**) | Split and pulled forward |
+| M20 presets + installer + Rust | **M21** (+ settings persistence → **M03**, + settings file transfer → **21-001A**) | Split and pulled forward |
 
 Other standing decisions:
 
@@ -497,7 +563,7 @@ Other standing decisions:
 | **Default pipeline** | `resample → gate → denoise → limiter → compressor → highpass → EQ` | Topology is user data; canonical chain `input → aec → gate → comp → limiter → output` via Schema V2 → V3 → V4 |
 | **Design process** | Markdown specs only | Mandatory interactive 2-axis HTML plan decks with draggable UML + a **Plan review sign-off gate** + a **post-implementation plan-sync** rule + a **cited research dossier before any filter is planned** (`8c7b037`, `1c7eb55`, `bd54195`, `AGENTS.md`) |
 | **Quality gates** | mypy `--strict` + Black | Ruff + Pyrefly at 0/0 across pre-commit, GitLab CI and Docker; CI pinned to Python 3.12 only (3.10 entry removed, `834d406`) |
-| **Testing strategy** | Per-milestone unit + smoke | Golden-vector baseline (append-only), architecture guards, GUI↔API contract tests, offline CLI parity, a dedicated `MANUAL_TESTING_PLAN.md` hardware harness, `--test-env` |
+| **Testing strategy** | Per-milestone unit + smoke | Golden-vector baseline (append-only), architecture guards, GUI↔API contract tests, offline CLI parity, a dedicated `MANUAL_TESTING_PLAN.md` hardware harness, `--test-env`; plus a **drift guard** on the import domain table (`21-001A`): a new node parameter with no value domain fails the build rather than becoming an unclamped hole |
 | **Rust** | Migration blueprint as a POC deliverable + Rust parity columns in every deck + refactor stages S5/S6 | **Documentation only**; writing Rust in the POC is prohibited; S5/S6 dropped |
 | **Name** | *ResonantAudio* assumed | Confirmed placeholder, rebrand at the Rust migration (`abc3c1a`) |
 | **Workflow** | Conventional human-authored project | Documented as AI-vibecoded (Gemini) with human UML/plan review as the control mechanism; parallel agent worktrees labelled `unverified agent: worktree <id>:` until reviewed |
@@ -553,7 +619,7 @@ pip install -r requirements.txt
 .venv\Scripts\python.exe main.py -w 8765 -hl --test-env     # → http://localhost:8765
 
 # Gates
-.venv\Scripts\pytest.exe -q                 # 470
+.venv\Scripts\pytest.exe -q                 # 522
 .venv\Scripts\pytest.exe -m smoke -q        # 19
 .venv\Scripts\pytest.exe -m integration -q  # 4
 .venv\Scripts\ruff.exe check . && .venv\Scripts\pyrefly.exe check --enabled-ignores pyre
@@ -565,8 +631,8 @@ pip install -r requirements.txt
 
 `MANUAL_TESTING_PLAN.md` order of attack for a fresh tester: TC3 (server + render) → TC5 (security) →
 TC7 (devices/buffers) → TC8 (monitor) → TC9 (rewire) → TC12/TC13 (conditioning, AEC) → TC16 (comp/limiter,
-presets, `dsp_health`) → then the open items: **TC14**, the `0.0 dB` speaker re-test, and the `comp`/`limiter`
-A/B capture on `/review.html`.
+presets, `dsp_health`) → TC17 (settings export → hand-edit → tolerant import report) → then the open items:
+**TC14**, the `0.0 dB` speaker re-test, and the `comp`/`limiter` A/B capture on `/review.html`.
 
 ---
 
@@ -578,5 +644,9 @@ A/B capture on `/review.html`.
   now captures a verified, live-tested baseline; if the tag must mean "Phase 3 done", land M10 + M13 (and
   ideally M04), promote their rows in §1 and §2, drop them from §3.1, and bump the settings schema if the
   graph changes.
-- Two commits on `main` (`1b7bae8`, `e9aac16` — the 21-001A export/import deck) were still unpushed when this
-  baseline was written.
+- This baseline was first written against `main` @ `1b7bae8`; it now points at `7fdac30`, which additionally
+  carries Task 21-001A (deck `e9aac16` → `7fdac30` *feat: add settings export/import with tolerant partial
+  loading*, pushed to `origin`) and the M12 `Part 3b` / `KD-005` fix (`6b12047`). `main` was linearised when
+  21-001A landed, so the earlier merge-shaped commits (`1b7bae8`, `f9c4445`, `2ac2e12`, `163afc3`) are no longer
+  ancestors of the baseline — the tree is the same, the history is not. Test counts, the §1 capability rows and
+  §3 were re-observed on `7fdac30` (`522 / 522`, `98` commits since `368fbe1`).
