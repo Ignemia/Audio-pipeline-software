@@ -7,6 +7,387 @@ let currentConfigMode = 'basic'; // 'basic' | 'adv'
 let activeSnapshot = null;       // Snapshot of state when popup opens
 let tempState = null;            // Live working copy while popup is open
 
+/* =========================================================================
+ * Backend-Aligned DSP Constants (GUI mirrors of the authoritative Python source)
+ *
+ * Every number below is a 1:1 mirror of the Python implementation and must never
+ * be tuned in the mockup. Sources:
+ *   Compressor : src/dsp_nodes/compressor/constants.py (CompressorConstants),
+ *                keys.py (CompressorParamKeys / CompressorTelemetryKeys),
+ *                modes.py (CompressorDetectMode / CompressorPresetId),
+ *                presets.py (CompressorPresetCatalog),
+ *                macro_mapper.py (CompressorMacroMapper.resolve_basic),
+ *                gain_computer.py (SoftKneeGainComputer.compute_nominal_gr_db)
+ *   Limiter    : src/dsp_nodes/limiter/constants.py (LimiterConstants),
+ *                src/dsp_output_controls/constants.py (LevelStageConstants),
+ *                keys.py (LimiterParamKeys / LimiterTelemetryKeys),
+ *                modes.py (LimiterReactionMode / LimiterPresetId),
+ *                presets.py (LimiterPresetCatalog)
+ *   Defaults   : src/config/schema.py DefaultSettingsFactory.DEFAULT_NODE_PARAMS
+ *   DSP health : src/audio/engine.py AudioEngineService.get_dsp_health(),
+ *                src/dsp_core/node_fault_state.py NodeFaultState.to_dict()
+ * ========================================================================= */
+class CompressorUiConstants {
+  // Parameter ranges (CompressorConstants MIN_*/MAX_*)
+  static MIN_THRESH_DB = -60.0;
+  static MAX_THRESH_DB = 0.0;
+  static MIN_RATIO = 1.0;
+  static MAX_RATIO = 20.0;
+  static MIN_KNEE_DB = 0.0;
+  static MAX_KNEE_DB = 20.0;
+  static MIN_ATTACK_MS = 0.5;
+  static MAX_ATTACK_MS = 100.0;
+  static MIN_RELEASE_MS = 10.0;
+  static MAX_RELEASE_MS = 1000.0;
+  static MIN_LOOKAHEAD_MS = 0.0;
+  static MAX_LOOKAHEAD_MS = 5.0;
+  static MIN_MAKEUP_DB = -12.0;
+  static MAX_MAKEUP_DB = 24.0;
+  static MIN_WHISPER_BOOST_DB = 0.0;
+  static MAX_WHISPER_BOOST_DB = 12.0;
+  static MIN_YELL_TAME_PCT = 0.0;
+  static MAX_YELL_TAME_PCT = 100.0;
+  static MIN_TARGET_VOL_DB = -12.0;
+  static MAX_TARGET_VOL_DB = 12.0;
+  static MIN_RMS_WINDOW_MS = 2.0;
+  static MAX_RMS_WINDOW_MS = 30.0;
+  static MIN_SIDECHAIN_HPF_HZ = 0.0;
+  static MAX_SIDECHAIN_HPF_HZ = 250.0;
+
+  // Calibrated factory defaults ("balanced" streamer preset)
+  static DEFAULT_THRESH_DB = -20.0;
+  static DEFAULT_RATIO = 3.5;
+  static DEFAULT_KNEE_DB = 6.0;
+  static DEFAULT_ATTACK_MS = 12.0;
+  static DEFAULT_RELEASE_MS = 100.0;
+  static DEFAULT_LOOKAHEAD_MS = 0.0;
+  static DEFAULT_MAKEUP_DB = 2.5;
+  static DEFAULT_WHISPER_BOOST_DB = 4.5;
+  static DEFAULT_YELL_TAME_PCT = 45.0;
+  static DEFAULT_TARGET_VOL_DB = 0.0;
+  static DEFAULT_RMS_WINDOW_MS = 10.0;
+  static DEFAULT_SIDECHAIN_HPF_HZ = 100.0;
+  static DEFAULT_AUTO_RELEASE = true;
+
+  // CompressorDetectMode members
+  static DETECT_MODE_RMS = 'RMS';
+  static DETECT_MODE_PEAK = 'Peak';
+
+  // CompressorTelemetryKeys consumed by the popup readouts
+  static TELEM_INPUT_DBFS = 'input_dbfs';
+  static TELEM_OUTPUT_DBFS = 'output_dbfs';
+  static TELEM_GAIN_REDUCTION_DB = 'gain_reduction_db';
+  static TELEM_MOMENTARY_LUFS = 'momentary_lufs';
+  static TELEM_IS_COMPRESSING = 'is_compressing';
+  static TELEM_IS_BOOSTING_WHISPERS = 'is_boosting_whispers';
+  static TELEM_EFFECTIVE_THRESH_DB = 'effective_thresh_db';
+  static TELEM_EFFECTIVE_RATIO = 'effective_ratio';
+
+  // KWeightingLoudnessMeter absolute gate (DspBaseConstants.SILENCE_DBFS floor)
+  static LUFS_SILENCE_GATE = -70.0;
+  static LUFS_NO_READING_TEXT = '-- LUFS';
+}
+
+class LimiterUiConstants {
+  // Parameter ranges (LevelStageConstants LIMITER_*)
+  static MIN_CEILING_DB = -12.0;
+  static MAX_CEILING_DB = 0.0;
+  static MIN_RELEASE_MS = 10.0;
+  static MAX_RELEASE_MS = 500.0;
+  static MIN_LOOKAHEAD_MS = 0.5;
+  static MAX_LOOKAHEAD_MS = 5.0;
+  static MIN_HOLD_MS = 0.0;
+  static MAX_HOLD_MS = 5.0;
+
+  // Calibrated factory defaults
+  static DEFAULT_CEILING_DB = -1.0;
+  static DEFAULT_RELEASE_MS = 35.0;
+  static DEFAULT_LOOKAHEAD_MS = 1.5;
+  static DEFAULT_HOLD_MS = 0.5;
+  static DEFAULT_TRUE_PEAK = true;
+  static DEFAULT_AUTO_RELEASE = true;
+
+  // LimiterReactionMode macro timing profiles (LimiterConstants FAST_*/SMOOTH_*)
+  static REACTION_FAST = 'fast';
+  static REACTION_SMOOTH = 'smooth';
+  static FAST_RELEASE_MS = 35.0;
+  static FAST_LOOKAHEAD_MS = 1.5;
+  static FAST_HOLD_MS = 0.5;
+  static SMOOTH_RELEASE_MS = 75.0;
+  static SMOOTH_LOOKAHEAD_MS = 3.0;
+  static SMOOTH_HOLD_MS = 1.0;
+
+  // LimiterTelemetryKeys consumed by the popup readouts
+  static TELEM_GAIN_REDUCTION_DB = 'gain_reduction_db';
+  static TELEM_IS_LIMITING = 'is_limiting';
+  static TELEM_INPUT_TRUE_PEAK_DBTP = 'input_true_peak_dbtp';
+  static TELEM_OUTPUT_TRUE_PEAK_DBTP = 'output_true_peak_dbtp';
+  static TELEM_HEADROOM_DB = 'headroom_db';
+
+  // Scream-Guard meter lane scale (shared by the live bar and the ceiling marker
+  // so the marker sits at the same dBFS position the bar is clipped to).
+  static METER_MIN_DB = -24.0;
+  static METER_MAX_DB = 0.0;
+  static METER_MIN_PCT = 2.0;
+  static METER_MAX_PCT = 99.0;
+  static NO_READING_DBTP_TEXT = '-- dBTP';
+  static NO_READING_DB_TEXT = '-- dB';
+
+  static dbToMeterPct(db) {
+    const span = LimiterUiConstants.METER_MAX_DB - LimiterUiConstants.METER_MIN_DB;
+    const raw = ((db - LimiterUiConstants.METER_MIN_DB) / span) * 100.0;
+    return Math.max(LimiterUiConstants.METER_MIN_PCT, Math.min(LimiterUiConstants.METER_MAX_PCT, raw));
+  }
+
+  static reactionTiming(mode) {
+    if (mode === LimiterUiConstants.REACTION_SMOOTH) {
+      return {
+        release: LimiterUiConstants.SMOOTH_RELEASE_MS,
+        lookahead: LimiterUiConstants.SMOOTH_LOOKAHEAD_MS,
+        holdMs: LimiterUiConstants.SMOOTH_HOLD_MS
+      };
+    }
+    return {
+      release: LimiterUiConstants.FAST_RELEASE_MS,
+      lookahead: LimiterUiConstants.FAST_LOOKAHEAD_MS,
+      holdMs: LimiterUiConstants.FAST_HOLD_MS
+    };
+  }
+}
+
+class CompressorMacroUiMapper {
+  // Decoupled Basic-mode macro mapping (CompressorConstants BASIC_*)
+  static BASIC_PCT_DIVISOR = 100.0;
+  static BASIC_THRESH_BASE_DB = -16.0;
+  static BASIC_THRESH_SLOPE_DB = 0.06;
+  static BASIC_RATIO_BASE = 2.0;
+  static BASIC_RATIO_LIN = 2.0;
+  static BASIC_RATIO_QUAD = 4.0;
+  static BASIC_ATTACK_BASE_MS = 22.0;
+  static BASIC_ATTACK_SPAN_MS = 18.0;
+  static BASIC_MAKEUP_GR_WEIGHT = 0.75;
+  static BASIC_MAKEUP_BIAS_DB = 1.5;
+  static BASIC_MAKEUP_MIN_DB = 0.0;
+  static BASIC_MAKEUP_MAX_DB = 18.0;
+  static NOMINAL_SPEECH_REF_DBFS = -18.0;
+  static DISPLAY_DECIMALS = 10.0;
+
+  static clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  static round1(value) {
+    return Math.round(value * CompressorMacroUiMapper.DISPLAY_DECIMALS) / CompressorMacroUiMapper.DISPLAY_DECIMALS;
+  }
+
+  // Mirror of SoftKneeGainComputer.compute_nominal_gr_db()
+  static nominalGrDb(threshDb, ratio, kneeDb) {
+    if (ratio <= 1.0) return 0.0;
+    const invSlope = 1.0 - (1.0 / ratio);
+    const delta = CompressorMacroUiMapper.NOMINAL_SPEECH_REF_DBFS - threshDb;
+    if (kneeDb <= 0.0) {
+      return delta > 0.0 ? Math.max(0.0, invSlope * delta) : 0.0;
+    }
+    const halfW = 0.5 * kneeDb;
+    if (delta < -halfW) return 0.0;
+    if (delta > halfW) return Math.max(0.0, invSlope * delta);
+    return Math.max(0.0, (invSlope * Math.pow(delta + halfW, 2)) / (2.0 * kneeDb));
+  }
+
+  // Mirror of CompressorMacroMapper.resolve_basic()
+  static resolveBasic(whisperBoostDb, yellTamePct, targetVolDb, kneeDb, releaseMs) {
+    const yt = CompressorMacroUiMapper.clamp(
+      yellTamePct,
+      CompressorUiConstants.MIN_YELL_TAME_PCT,
+      CompressorUiConstants.MAX_YELL_TAME_PCT
+    );
+    const ytNorm = yt / CompressorMacroUiMapper.BASIC_PCT_DIVISOR;
+    const wb = CompressorMacroUiMapper.clamp(
+      whisperBoostDb,
+      CompressorUiConstants.MIN_WHISPER_BOOST_DB,
+      CompressorUiConstants.MAX_WHISPER_BOOST_DB
+    );
+    const tv = CompressorMacroUiMapper.clamp(
+      targetVolDb,
+      CompressorUiConstants.MIN_TARGET_VOL_DB,
+      CompressorUiConstants.MAX_TARGET_VOL_DB
+    );
+    const threshDb = CompressorMacroUiMapper.BASIC_THRESH_BASE_DB
+      - (CompressorMacroUiMapper.BASIC_THRESH_SLOPE_DB * yt);
+    const ratio = CompressorMacroUiMapper.BASIC_RATIO_BASE
+      + (CompressorMacroUiMapper.BASIC_RATIO_LIN * ytNorm)
+      + (CompressorMacroUiMapper.BASIC_RATIO_QUAD * ytNorm * ytNorm);
+    const attackMs = CompressorMacroUiMapper.BASIC_ATTACK_BASE_MS
+      - (CompressorMacroUiMapper.BASIC_ATTACK_SPAN_MS * ytNorm);
+    const grRef = CompressorMacroUiMapper.nominalGrDb(threshDb, ratio, kneeDb);
+    const rawMakeup = (CompressorMacroUiMapper.BASIC_MAKEUP_GR_WEIGHT * grRef)
+      + CompressorMacroUiMapper.BASIC_MAKEUP_BIAS_DB + tv;
+    return {
+      thresh: CompressorMacroUiMapper.round1(threshDb),
+      ratio: CompressorMacroUiMapper.round1(ratio),
+      attack: CompressorMacroUiMapper.round1(attackMs),
+      makeup: CompressorMacroUiMapper.round1(
+        CompressorMacroUiMapper.clamp(
+          rawMakeup,
+          CompressorMacroUiMapper.BASIC_MAKEUP_MIN_DB,
+          CompressorMacroUiMapper.BASIC_MAKEUP_MAX_DB
+        )
+      ),
+      knee: kneeDb,
+      release: releaseMs,
+      whisperBoost: wb,
+      yellTame: yt,
+      targetVol: tv
+    };
+  }
+
+  // Inverse of the quadratic ratio macro, used only for legacy states that carry
+  // Advanced DSP params but no Basic macros.
+  static yellTameFromRatio(ratio) {
+    const discriminant = 1.0 + (4.0 * (ratio - CompressorMacroUiMapper.BASIC_RATIO_BASE));
+    if (discriminant <= 0.0) return CompressorUiConstants.MIN_YELL_TAME_PCT;
+    const ytNorm = (-1.0 + Math.sqrt(discriminant)) / 4.0;
+    const raw = ytNorm * CompressorMacroUiMapper.BASIC_PCT_DIVISOR;
+    return CompressorMacroUiMapper.clamp(Math.round(raw / 5.0) * 5.0,
+      CompressorUiConstants.MIN_YELL_TAME_PCT, CompressorUiConstants.MAX_YELL_TAME_PCT);
+  }
+}
+
+// 1:1 mirror of CompressorPresetCatalog.PRESETS (backend order preserved).
+class CompressorPresetUiCatalog {
+  static PRESETS = {
+    balanced: {
+      label: '⚖️ Balanced Streamer · Natural Speaking Dynamics',
+      values: {
+        thresh: -20.0, ratio: 3.5, knee: 6.0, attack: 12.0, release: 100.0, lookahead: 0.0,
+        makeup: 2.5, whisperBoost: 4.5, yellTame: 45.0, targetVol: 0.0,
+        detectMode: 'RMS', rmsWindowMs: 10.0, sidechainHpfHz: 100.0, autoRelease: true
+      }
+    },
+    uniform: {
+      label: '🎙️ Uniform Vocal · Boost Whispers & Cap Yells',
+      values: {
+        thresh: -24.0, ratio: 4.5, knee: 8.0, attack: 8.0, release: 90.0, lookahead: 0.0,
+        makeup: 4.0, whisperBoost: 7.0, yellTame: 70.0, targetVol: 0.0,
+        detectMode: 'RMS', rmsWindowMs: 10.0, sidechainHpfHz: 100.0, autoRelease: true
+      }
+    },
+    whispers: {
+      label: '🌙 Boost Whispers · Late Night & Quiet Speech',
+      values: {
+        thresh: -26.0, ratio: 3.5, knee: 10.0, attack: 12.0, release: 110.0, lookahead: 0.0,
+        makeup: 4.5, whisperBoost: 9.0, yellTame: 35.0, targetVol: 0.0,
+        detectMode: 'RMS', rmsWindowMs: 12.0, sidechainHpfHz: 100.0, autoRelease: true
+      }
+    },
+    yells: {
+      label: '🛡️ Limit Yells · Rage Screams & Laugh Tamer',
+      values: {
+        thresh: -16.0, ratio: 7.0, knee: 4.0, attack: 4.0, release: 65.0, lookahead: 0.0,
+        makeup: 1.5, whisperBoost: 1.5, yellTame: 90.0, targetVol: 0.0,
+        detectMode: 'RMS', rmsWindowMs: 5.0, sidechainHpfHz: 120.0, autoRelease: true
+      }
+    },
+    broadcast: {
+      label: '📻 Pro Broadcast Radio · Tight FM Presence',
+      values: {
+        thresh: -21.0, ratio: 4.0, knee: 8.0, attack: 10.0, release: 110.0, lookahead: 0.0,
+        makeup: 3.5, whisperBoost: 4.0, yellTame: 60.0, targetVol: 0.0,
+        detectMode: 'RMS', rmsWindowMs: 10.0, sidechainHpfHz: 90.0, autoRelease: true
+      }
+    },
+    gentle: {
+      label: '🍃 Gentle Natural Voice · Minimal Leveling',
+      values: {
+        thresh: -15.0, ratio: 2.2, knee: 6.0, attack: 18.0, release: 130.0, lookahead: 0.0,
+        makeup: 1.0, whisperBoost: 0.0, yellTame: 15.0, targetVol: 0.0,
+        detectMode: 'RMS', rmsWindowMs: 15.0, sidechainHpfHz: 80.0, autoRelease: true
+      }
+    }
+  };
+}
+
+// 1:1 mirror of LimiterPresetCatalog.PRESETS (backend order preserved).
+class LimiterPresetUiCatalog {
+  static PRESETS = {
+    gamer_scream: {
+      label: '🎮 Gamer Scream Shield (-1.0 dBTP · Fast 35 ms)',
+      values: {
+        ceiling: -1.0, lookahead: 1.5, holdMs: 0.5, release: 35.0,
+        reactionMode: 'fast', truePeak: true, autoRelease: true
+      }
+    },
+    opus_discord_safe: {
+      label: '💬 Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)',
+      values: {
+        ceiling: -1.5, lookahead: 1.5, holdMs: 0.75, release: 40.0,
+        reactionMode: 'fast', truePeak: true, autoRelease: true
+      }
+    },
+    headphone_safe: {
+      label: '🎧 Headphone / IEM Ear Guard (-3.0 dBTP · Ultra-Safe)',
+      values: {
+        ceiling: -3.0, lookahead: 2.0, holdMs: 1.0, release: 50.0,
+        reactionMode: 'fast', truePeak: true, autoRelease: true
+      }
+    },
+    broadcast_master: {
+      label: '📻 Uniform Broadcast Master (-1.0 dBTP · Smooth 75 ms)',
+      values: {
+        ceiling: -1.0, lookahead: 3.0, holdMs: 1.0, release: 75.0,
+        reactionMode: 'smooth', truePeak: true, autoRelease: true
+      }
+    },
+    loud_max: {
+      label: '⚡ Maximum Digital Loudness (-0.3 dBTP · True Peak)',
+      values: {
+        ceiling: -0.3, lookahead: 1.0, holdMs: 0.5, release: 40.0,
+        reactionMode: 'fast', truePeak: true, autoRelease: true
+      }
+    }
+  };
+
+  // Distinct ceilings of LimiterPresetCatalog.PRESETS, deepest first.
+  static CEILING_CHIPS = [
+    { db: -3.0, label: 'Headphones (-3.0)' },
+    { db: -1.5, label: 'Opus / Discord (-1.5)' },
+    { db: -1.0, label: 'Gamer / Broadcast (-1.0)' },
+    { db: -0.3, label: 'Loud Max (-0.3)' }
+  ];
+}
+
+// GET /api/state dsp_health + dsp_errors payload keys (AudioEngineService.get_dsp_health,
+// AudioEngineConstants KEY_*, ApiResponseKeys, NodeFaultConstants KEY_*).
+class DspHealthUiConstants {
+  static HEALTH_KEY = 'dsp_health';
+  static ERRORS_KEY = 'dsp_errors';
+  static KEY_DEGRADED = 'degraded';
+  static KEY_CONSECUTIVE = 'consecutive_errors';
+  static KEY_BYPASSED_NODES = 'bypassed_nodes';
+  static KEY_FAILING_NODES = 'failing_nodes';
+  static KEY_FAULTED_NODES = 'faulted_nodes';
+  static KEY_ERROR_COUNT = 'count';
+  static KEY_LAST_ERROR = 'last_error';
+  static KEY_NODE_ID = 'node_id';
+  static KEY_TOTAL_FAILURES = 'total_failures';
+
+  static PILL_ID = 'dsp-health-pill';
+  static DOT_ID = 'dsp-health-dot';
+  static LABEL_ID = 'dsp-health-label';
+  static BADGE_CLASS = 'node-fault-badge';
+  static NODE_FAULT_CLASS = 'node-faulted';
+  static NODE_BYPASSED_CLASS = 'node-fault-bypassed';
+
+  static LABEL_HEALTHY = 'DSP Healthy';
+  static LABEL_DEGRADED = 'DSP Degraded';
+  static LABEL_FAULTS = 'DSP Faults';
+  static BADGE_AUTO_BYPASS = 'AUTO-BYPASS';
+  static BADGE_FAULT = 'FAULT';
+  static BADGE_RECOVERED = 'RECOVERED';
+  static TOOLTIP_HEALTHY = 'All DSP nodes processed the last block without a contained failure.';
+  static TOOLTIP_UNKNOWN = 'DSP health unavailable (backend did not report dsp_health).';
+}
+
 // Single source of truth for node parameter states
 const nodeStates = {
   input: { dev: 'Shure MV7', trim: 0.0, bypassed: false, dcBlock: true, phaseInvert: false, gainSmoothMs: 5.0 },
@@ -77,9 +458,20 @@ const nodeStates = {
   },
   comp: {
     mode: 'basic',
-    thresh: -20.0, ratio: 3.5, knee: 6.0,
-    attack: 12.0, release: 100, lookahead: 1.5, makeup: 4.0,
-    whisperBoost: 6.0, yellTame: 50, targetVol: 0.0,
+    thresh: CompressorUiConstants.DEFAULT_THRESH_DB,
+    ratio: CompressorUiConstants.DEFAULT_RATIO,
+    knee: CompressorUiConstants.DEFAULT_KNEE_DB,
+    attack: CompressorUiConstants.DEFAULT_ATTACK_MS,
+    release: CompressorUiConstants.DEFAULT_RELEASE_MS,
+    lookahead: CompressorUiConstants.DEFAULT_LOOKAHEAD_MS,
+    makeup: CompressorUiConstants.DEFAULT_MAKEUP_DB,
+    whisperBoost: CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB,
+    yellTame: CompressorUiConstants.DEFAULT_YELL_TAME_PCT,
+    targetVol: CompressorUiConstants.DEFAULT_TARGET_VOL_DB,
+    detectMode: CompressorUiConstants.DETECT_MODE_RMS,
+    rmsWindowMs: CompressorUiConstants.DEFAULT_RMS_WINDOW_MS,
+    sidechainHpfHz: CompressorUiConstants.DEFAULT_SIDECHAIN_HPF_HZ,
+    autoRelease: CompressorUiConstants.DEFAULT_AUTO_RELEASE,
     bypassed: false
   },
   eq: {
@@ -95,7 +487,13 @@ const nodeStates = {
   },
   limiter: {
     mode: 'basic',
-    ceiling: -1.0, release: 40, lookahead: 1.5, reactionMode: 'fast', truePeak: true,
+    ceiling: LimiterUiConstants.DEFAULT_CEILING_DB,
+    release: LimiterUiConstants.DEFAULT_RELEASE_MS,
+    lookahead: LimiterUiConstants.DEFAULT_LOOKAHEAD_MS,
+    holdMs: LimiterUiConstants.DEFAULT_HOLD_MS,
+    reactionMode: LimiterUiConstants.REACTION_FAST,
+    truePeak: LimiterUiConstants.DEFAULT_TRUE_PEAK,
+    autoRelease: LimiterUiConstants.DEFAULT_AUTO_RELEASE,
     bypassed: false
   },
   output: { dest: 'VB-Cable In', gain: 0.0, outputCap: 0.0, gainSmoothMs: 5.0, bypassed: false }
@@ -149,32 +547,8 @@ const nodePresets = {
     far: { label: 'Mic Further from Face · Natural Body (65 Hz, 12 dB/oct)', values: { cutoff: 65, slope: '12 dB/oct' } },
     heavy_desk: { label: 'Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)', values: { cutoff: 110, slope: '24 dB/oct' } }
   },
-  comp: {
-    uniform: {
-      label: '🎙️ Uniform Vocal · Boost Whispers & Cap Yells',
-      values: { thresh: -28.0, ratio: 5.0, knee: 8.0, attack: 8.0, release: 90, makeup: 7.0, whisperBoost: 8.5, yellTame: 70, targetVol: 0.0 }
-    },
-    whispers: {
-      label: '🌙 Boost Whispers · Late Night & Quiet Speech',
-      values: { thresh: -32.0, ratio: 3.5, knee: 10.0, attack: 12.0, release: 110, makeup: 8.5, whisperBoost: 11.0, yellTame: 35, targetVol: 0.0 }
-    },
-    yells: {
-      label: '🛡️ Limit Yells · Rage Screams & Laugh Tamer',
-      values: { thresh: -16.0, ratio: 8.0, knee: 4.0, attack: 4.0, release: 65, makeup: 2.5, whisperBoost: 2.0, yellTame: 90, targetVol: 0.0 }
-    },
-    balanced: {
-      label: '⚖️ Balanced Streamer · Natural Speaking Dynamics',
-      values: { thresh: -20.0, ratio: 3.5, knee: 6.0, attack: 14.0, release: 100, makeup: 4.0, whisperBoost: 5.0, yellTame: 50, targetVol: 0.0 }
-    },
-    broadcast: {
-      label: '📻 Pro Broadcast Radio · Tight FM Presence',
-      values: { thresh: -22.0, ratio: 4.2, knee: 8.0, attack: 12.0, release: 105, makeup: 5.5, whisperBoost: 6.5, yellTame: 60, targetVol: 0.0 }
-    },
-    gentle: {
-      label: '🍃 Gentle Natural Voice · Minimal Leveling',
-      values: { thresh: -14.0, ratio: 2.2, knee: 6.0, attack: 22.0, release: 130, makeup: 1.5, whisperBoost: 2.0, yellTame: 20, targetVol: 0.0 }
-    }
-  },
+  // 1:1 mirror of CompressorPresetCatalog.PRESETS (src/dsp_nodes/compressor/presets.py)
+  comp: CompressorPresetUiCatalog.PRESETS,
   eq: {
     close: {
       label: 'Mic Closer to Face · De-Mud & Crisp Presence',
@@ -205,24 +579,8 @@ const nodePresets = {
       values: { gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
     }
   },
-  limiter: {
-    gamer_scream: {
-      label: '🎮 Gamer Scream Shield (-1.0 dBFS · Fast Lookahead)',
-      values: { ceiling: -1.0, release: 35, lookahead: 1.5, reactionMode: 'fast', truePeak: true }
-    },
-    headphone_safe: {
-      label: '🎧 Headphone / IEM Ear Guard (-2.5 dBFS · Ultra-Safe)',
-      values: { ceiling: -2.5, release: 45, lookahead: 2.0, reactionMode: 'fast', truePeak: true }
-    },
-    broadcast_master: {
-      label: '📻 Uniform Broadcast Master (-0.5 dBFS · Transparent)',
-      values: { ceiling: -0.5, release: 75, lookahead: 1.5, reactionMode: 'smooth', truePeak: true }
-    },
-    loud_max: {
-      label: '⚡ Maximum Digital Loudness (0.0 dBFS · True Peak)',
-      values: { ceiling: 0.0, release: 40, lookahead: 1.0, reactionMode: 'fast', truePeak: true }
-    }
-  },
+  // 1:1 mirror of LimiterPresetCatalog.PRESETS (src/dsp_nodes/limiter/presets.py)
+  limiter: LimiterPresetUiCatalog.PRESETS,
   input: {
     close: { label: 'Mic Closer (0.0 dB Normal Trim)', values: { trim: 0.0, dcBlock: true, phaseInvert: false } },
     far: { label: 'Mic Further (+5.0 dB Digital Boost)', values: { trim: 5.0, dcBlock: true, phaseInvert: false } }
@@ -292,7 +650,7 @@ const overarchingPresets = {
       nodeStates.eq.bandCount = 10;
       nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
       nodeStates.eq.gains = [-14.0, -8.0, -5.0, -6.0, -2.0, 1.0, 4.0, 6.0, 2.5, 0.0];
-      nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.release = 35; nodeStates.limiter.reactionMode = 'fast';
+      nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_FAST; nodeStates.limiter.release = LimiterUiConstants.FAST_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.FAST_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.FAST_HOLD_MS;
       nodeStates.input.trim = 0.0;
     }
   },
@@ -308,7 +666,7 @@ const overarchingPresets = {
       nodeStates.eq.bandCount = 10;
       nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
       nodeStates.eq.gains = [-14.0, -8.0, -5.5, -6.0, -3.0, 1.0, 4.5, 6.0, 1.5, -2.0];
-      nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.release = 35; nodeStates.limiter.reactionMode = 'fast';
+      nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_FAST; nodeStates.limiter.release = LimiterUiConstants.FAST_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.FAST_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.FAST_HOLD_MS;
       nodeStates.input.trim = 0.0;
     }
   },
@@ -324,7 +682,7 @@ const overarchingPresets = {
       nodeStates.eq.bandCount = 10;
       nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
       nodeStates.eq.gains = [-15.0, -10.0, -6.0, -5.5, -2.5, 0.5, 4.0, 6.0, 2.0, -3.0];
-      nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.release = 35; nodeStates.limiter.reactionMode = 'fast';
+      nodeStates.limiter.ceiling = -1.0; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_FAST; nodeStates.limiter.release = LimiterUiConstants.FAST_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.FAST_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.FAST_HOLD_MS;
       nodeStates.input.trim = 0.0;
     }
   },
@@ -341,7 +699,7 @@ const overarchingPresets = {
       nodeStates.eq.bandCount = 10;
       nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
       nodeStates.eq.gains = [-6.0, 0.0, 5.5, 4.0, -5.0, -2.0, 3.0, 6.0, 2.0, -3.0];
-      nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.release = 50; nodeStates.limiter.reactionMode = 'smooth';
+      nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_SMOOTH; nodeStates.limiter.release = LimiterUiConstants.SMOOTH_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.SMOOTH_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.SMOOTH_HOLD_MS;
     }
   },
   far_noisy: {
@@ -357,7 +715,7 @@ const overarchingPresets = {
       nodeStates.eq.bandCount = 10;
       nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
       nodeStates.eq.gains = [-8.0, -2.0, 5.0, 3.5, -5.5, -2.5, 3.5, 6.0, 1.5, -4.0];
-      nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.release = 50; nodeStates.limiter.reactionMode = 'smooth';
+      nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_SMOOTH; nodeStates.limiter.release = LimiterUiConstants.SMOOTH_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.SMOOTH_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.SMOOTH_HOLD_MS;
     }
   },
   broadcast_pro: {
@@ -372,7 +730,7 @@ const overarchingPresets = {
       nodeStates.eq.bandCount = 10;
       nodeStates.eq.frequencies = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
       nodeStates.eq.gains = [-12.0, -6.0, 4.5, -4.5, -2.5, 0.0, 3.5, 6.0, 3.0, -1.0];
-      nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.release = 75; nodeStates.limiter.reactionMode = 'smooth';
+      nodeStates.limiter.ceiling = -0.5; nodeStates.limiter.reactionMode = LimiterUiConstants.REACTION_SMOOTH; nodeStates.limiter.release = LimiterUiConstants.SMOOTH_RELEASE_MS; nodeStates.limiter.lookahead = LimiterUiConstants.SMOOTH_LOOKAHEAD_MS; nodeStates.limiter.holdMs = LimiterUiConstants.SMOOTH_HOLD_MS;
       nodeStates.input.trim = 0.0;
     }
   },
@@ -533,6 +891,34 @@ const paramClarifications = {
     lower: 'Comfortable softer listening volume (-3.0 to -6.0 dB) for intimate late-night chat.',
     suggestions: 'Discord / Twitch standard: 0.0 dB | YouTube / Broadcast loud: +3.0 dB'
   },
+  comp_detect_mode: {
+    title: 'Sidechain Level Detector Mode',
+    desc: 'Chooses how the compressor measures incoming loudness before deciding how much to turn down.',
+    higher: 'Peak detection reacts to the single loudest sample; clamps fast transients and plosives hard.',
+    lower: 'RMS averaging follows the perceived loudness of a whole syllable; smoother, more natural vocal leveling.',
+    suggestions: 'Vocal streaming / podcasting: RMS (Default) | Percussive or plosive-heavy sources: Peak'
+  },
+  comp_rms_window: {
+    title: 'RMS Integration Window',
+    desc: 'Length of the averaging window the RMS detector integrates over (2 – 30 ms).',
+    higher: 'Longer windows ignore short peaks; slower, calmer gain movement on sustained speech.',
+    lower: 'Shorter windows track syllable onsets closely; faster response but more audible gain riding.',
+    suggestions: 'Balanced speech: 10 ms (Default) | Fast scream capture: 5 ms | Very smooth: 12 – 15 ms'
+  },
+  comp_sc_hpf: {
+    title: 'Sidechain High-Pass Filter',
+    desc: '2nd-order Butterworth high-pass on the detector input only (the audio path is untouched).',
+    higher: 'Removes desk rumble and plosive energy from the detector so low bass no longer triggers compression.',
+    lower: '0 Hz (off) lets the full band drive the detector; bass-heavy sources will pump the vocal gain.',
+    suggestions: 'Vocal default: 100 Hz (Default) | Rumble-heavy desks: 120 Hz | Natural body: 80 – 90 Hz'
+  },
+  comp_auto_release: {
+    title: 'Adaptive (Program-Dependent) Release',
+    desc: 'Dual-stage charge-form release that shortens on fast peaks and lengthens on sustained loud speech.',
+    higher: 'On: recovery adapts to program material, reducing both distortion and audible pumping.',
+    lower: 'Off: the manual release slider value is used verbatim for a fixed, predictable recovery.',
+    suggestions: 'Leave On for live vocals (Default); turn Off only when replicating a fixed hardware behaviour'
+  },
 
   hpf_cutoff: {
     title: 'Cutoff Frequency',
@@ -626,6 +1012,27 @@ const paramClarifications = {
     higher: 'Guarantees zero transient clip distortion, but introduces an extra 2–3 ms of headphone monitoring latency.',
     lower: 'Minimum possible latency (1.0 ms), but ultra-fast transients might graze the ceiling.',
     suggestions: 'Balanced: 1.5 ms (Default)'
+  },
+  lim_hold: {
+    title: 'Peak Hold Time',
+    desc: 'Minimum time the limiter keeps its maximum attenuation before it is allowed to recover.',
+    higher: 'Longer hold (1.0 ms) keeps sustained screams firmly pinned under the ceiling with no ripple.',
+    lower: 'Short hold (0.5 ms) recovers immediately after the peak, keeping quiet words loud and natural.',
+    suggestions: 'Gaming / screams: 0.5 ms | Opus-Discord: 0.75 ms | Broadcast: 1.0 ms'
+  },
+  lim_true_peak: {
+    title: 'True-Peak (4× Inter-Sample) Guard',
+    desc: 'Measures the reconstructed analogue waveform via 4× oversampling instead of only the stored samples.',
+    higher: 'On: catches inter-sample peaks so lossy encoders (Opus/AAC) and DACs never overload.',
+    lower: 'Off: sample-peak only; slightly less attenuation but inter-sample overshoot can clip downstream.',
+    suggestions: 'Always leave On for streaming/Discord (Default: True-Peak On)'
+  },
+  lim_auto_release: {
+    title: 'Adaptive (Program-Dependent) Release',
+    desc: 'Charge-form release that slows down on sustained loud passages and speeds up on isolated peaks.',
+    higher: 'On: prevents both low-frequency distortion on long yells and slow recovery after single claps.',
+    lower: 'Off: uses the manual release slider value verbatim for a fixed, predictable recovery curve.',
+    suggestions: 'Leave On for live vocals (Default); turn Off only to replicate a fixed hardware limiter'
   },
 
   eq_faders: {
@@ -2859,36 +3266,41 @@ function clearPresetDropdownSelection() {
 }
 
 function deriveCompSimpleFromDsp(s) {
+  // Legacy states may only carry Advanced DSP params. whisperBoost is an independent
+  // upward-compression macro in the backend (it no longer derives from thresh), so it
+  // falls back to CompressorConstants.DEFAULT_WHISPER_BOOST_DB.
   if (s.whisperBoost === undefined) {
-    const rawWb = (-15 - (s.thresh !== undefined ? s.thresh : -20)) * (12 / 17);
-    s.whisperBoost = Math.max(0, Math.min(12, Math.round(rawWb * 2) / 2));
+    s.whisperBoost = CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB;
   }
   if (s.yellTame === undefined) {
-    const rawYt = (((s.ratio !== undefined ? s.ratio : 3.5) - 2.0) / 6.0) * 100;
-    s.yellTame = Math.max(10, Math.min(100, Math.round(rawYt / 5) * 5));
+    const ratio = (s.ratio !== undefined) ? s.ratio : CompressorUiConstants.DEFAULT_RATIO;
+    s.yellTame = CompressorMacroUiMapper.yellTameFromRatio(ratio);
   }
   if (s.targetVol === undefined) {
-    s.targetVol = 0.0;
+    s.targetVol = CompressorUiConstants.DEFAULT_TARGET_VOL_DB;
   }
+  return true;
 }
 
 function applyCompSimpleMacros(s) {
-  const wb = (s.whisperBoost !== undefined) ? s.whisperBoost : 6.0;
-  const yt = (s.yellTame !== undefined) ? s.yellTame : 50;
-  const tv = (s.targetVol !== undefined) ? s.targetVol : 0.0;
-
-  // Threshold: deeper threshold catches whispers
-  s.thresh = Math.round((-15 - (wb / 12) * 17) * 10) / 10;
-
-  // Ratio: higher ratio squashes yells
-  s.ratio = Math.round((2.0 + (yt / 100) * 6.0) * 10) / 10;
-
-  // Attack: faster clamp on yells
-  s.attack = Math.round((25 - (yt / 100) * 20) * 10) / 10;
-
-  // Makeup: lifts whispers up to uniform target volume
-  const baseMakeup = (wb * 0.55) + ((yt / 100) * 2.5);
-  s.makeup = Math.max(0, Math.min(24, Math.round((baseMakeup + tv) * 10) / 10));
+  // Exact mirror of CompressorMacroMapper.resolve_basic() (src/dsp_nodes/compressor/
+  // macro_mapper.py): threshold/ratio/attack come from yellTame (quadratic ratio),
+  // makeup from the nominal soft-knee GR at -18 dBFS plus targetVol. whisperBoost only
+  // drives the upward-compression engine, never the downward threshold.
+  const knee = (s.knee !== undefined) ? s.knee : CompressorUiConstants.DEFAULT_KNEE_DB;
+  const release = (s.release !== undefined) ? s.release : CompressorUiConstants.DEFAULT_RELEASE_MS;
+  const resolved = CompressorMacroUiMapper.resolveBasic(
+    (s.whisperBoost !== undefined) ? s.whisperBoost : CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB,
+    (s.yellTame !== undefined) ? s.yellTame : CompressorUiConstants.DEFAULT_YELL_TAME_PCT,
+    (s.targetVol !== undefined) ? s.targetVol : CompressorUiConstants.DEFAULT_TARGET_VOL_DB,
+    knee,
+    release
+  );
+  s.thresh = resolved.thresh;
+  s.ratio = resolved.ratio;
+  s.attack = resolved.attack;
+  s.makeup = resolved.makeup;
+  return true;
 }
 
 function handleCompWhisperBoost(val) {
@@ -2948,7 +3360,7 @@ function setCompTargetVolPreset(val) {
 }
 
 function handleLimiterCeiling(val) {
-  if (!tempState) return;
+  if (!tempState) return false;
   tempState.ceiling = parseFloat(val);
 
   const lbl = document.getElementById('val-lim-ceil');
@@ -2959,8 +3371,7 @@ function handleLimiterCeiling(val) {
 
   const marker = document.getElementById('scream-ceiling-marker');
   if (marker) {
-    const ceilPct = Math.max(10, Math.min(99, ((tempState.ceiling + 6) / 6) * 100));
-    marker.style.left = `${ceilPct}%`;
+    marker.style.left = `${LimiterUiConstants.dbToMeterPct(tempState.ceiling).toFixed(1)}%`;
     const tag = marker.querySelector('.scream-ceiling-tag');
     if (tag) tag.textContent = `${tempState.ceiling.toFixed(1)} dBFS`;
   }
@@ -2970,33 +3381,28 @@ function handleLimiterCeiling(val) {
   });
 
   clearPresetDropdownSelection();
+  return true;
 }
 
 function setLimiterCeilingPreset(val) {
   const slider = document.getElementById('slider-lim-ceil');
   if (slider) slider.value = val;
-  handleLimiterCeiling(val);
+  return handleLimiterCeiling(val);
 }
 
 function setLimiterReaction(mode) {
-  if (!tempState) return;
-  tempState.reactionMode = mode;
-  if (mode === 'fast') {
-    tempState.release = 35;
-    tempState.lookahead = 1.5;
-  } else {
-    tempState.release = 75;
-    tempState.lookahead = 2.0;
-  }
-
-  const lbl = document.getElementById('val-lim-reaction');
-  if (lbl) lbl.textContent = mode === 'fast' ? 'Instant (35 ms)' : 'Smooth (75 ms)';
-
-  document.querySelectorAll('.lim-reaction-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.mode === mode);
-  });
-
-  clearPresetDropdownSelection();
+  if (!tempState) return false;
+  // reactionMode owns the release/lookahead/holdMs timing triple on the backend
+  // (LimiterParamKeys.TIMING_KEYS), so all three are set from the macro profile.
+  const nextMode = (mode === LimiterUiConstants.REACTION_SMOOTH)
+    ? LimiterUiConstants.REACTION_SMOOTH
+    : LimiterUiConstants.REACTION_FAST;
+  const timing = LimiterUiConstants.reactionTiming(nextMode);
+  tempState.release = timing.release;
+  tempState.lookahead = timing.lookahead;
+  tempState.holdMs = timing.holdMs;
+  // Re-renders the popup from tempState (labels, chips, meter marker) and previews it.
+  return applyPopupToggle('reactionMode', nextMode, currentConfigMode);
 }
 
 function startCompAnimation() {
@@ -3037,8 +3443,8 @@ function startCompAnimation() {
         let rawVoiceLevel = 0.5 + 0.35 * cycle + 0.15 * subCycle;
         rawVoiceLevel = Math.max(0.08, Math.min(0.96, rawVoiceLevel));
 
-        const wb = tempState.whisperBoost !== undefined ? tempState.whisperBoost : 6.0;
-        const yt = tempState.yellTame !== undefined ? tempState.yellTame : 50;
+        const wb = tempState.whisperBoost !== undefined ? tempState.whisperBoost : CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB;
+        const yt = tempState.yellTame !== undefined ? tempState.yellTame : CompressorUiConstants.DEFAULT_YELL_TAME_PCT;
 
         let outputLevel = rawVoiceLevel;
         if (rawVoiceLevel < 0.35) {
@@ -3070,56 +3476,48 @@ function startLimiterAnimation() {
     const bar = document.getElementById('scream-live-bar');
     const badge = document.getElementById('scream-blocked-badge');
     if (bar && tempState) {
-      const ceil = tempState.ceiling !== undefined ? tempState.ceiling : -1.0;
-      const ceilPct = Math.max(10, Math.min(99, ((ceil + 6) / 6) * 100));
+      const ceil = tempState.ceiling !== undefined ? tempState.ceiling : LimiterUiConstants.DEFAULT_CEILING_DB;
+      const ceilPct = LimiterUiConstants.dbToMeterPct(ceil);
       const bridge = window.phase2Bridge;
+      let peakDb = LimiterUiConstants.METER_MIN_DB;
+      let grDb = 0.0;
+      let isLimiting = false;
 
       if (bridge && bridge.online && bridge.latestTelemetry) {
         const telem = bridge.latestTelemetry;
         const metricsMap = telem.node_metrics || {};
         const limMetrics = metricsMap.limiter && metricsMap.limiter.custom_metrics ? metricsMap.limiter.custom_metrics : null;
-        const peakDb = typeof telem.output_peak_dbfs === 'number' ? telem.output_peak_dbfs : -60.0;
-        const peakPct = Math.max(2, Math.min(ceilPct, ((peakDb + 60.0) / 60.0) * 100));
-        bar.style.width = `${peakPct}%`;
-
-        if (badge) {
-          const isLimiting = Boolean(limMetrics && limMetrics.is_limiting) || (peakDb >= ceil - 0.1);
-          const grDb = limMetrics && typeof limMetrics.gain_reduction_db === 'number'
-            ? Math.abs(limMetrics.gain_reduction_db)
-            : Math.max(0, peakDb - ceil);
-          badge.classList.toggle('active', isLimiting);
-          const icon = document.getElementById('scream-blocked-icon');
-          const txt = document.getElementById('scream-blocked-text');
-          if (isLimiting) {
-            if (icon) icon.textContent = '🛡️';
-            if (txt) txt.textContent = `Scream Blocked (-${grDb.toFixed(1)} dB)`;
-          } else {
-            if (icon) icon.textContent = '●';
-            if (txt) txt.textContent = 'Ceiling Protected';
-          }
+        if (limMetrics && typeof limMetrics[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP] === 'number') {
+          peakDb = limMetrics[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP];
+        } else if (typeof telem.output_peak_dbfs === 'number') {
+          peakDb = telem.output_peak_dbfs;
         }
+        isLimiting = Boolean(limMetrics && limMetrics[LimiterUiConstants.TELEM_IS_LIMITING]) || (peakDb >= ceil - 0.1);
+        grDb = (limMetrics && typeof limMetrics[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB] === 'number')
+          ? Math.abs(limMetrics[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB])
+          : Math.max(0, peakDb - ceil);
       } else {
-        // Offline standalone HTML preview demo curve
+        // Offline standalone HTML preview demo curve (linear peak mapped onto the dB lane)
         const spike = Math.pow(Math.max(0, Math.sin(limAnimTime * 2.2)), 4);
         const base = 0.45 + 0.25 * Math.sin(limAnimTime * 1.1);
         const speechPeak = Math.min(1.0, base + spike * 0.45);
-        const peakPct = speechPeak * 100;
+        peakDb = 20.0 * Math.log10(Math.max(0.0001, speechPeak));
+        isLimiting = speechPeak >= Math.pow(10, ceil / 20.0);
+        grDb = Math.max(0, peakDb - ceil);
+      }
 
-        bar.style.width = `${Math.min(ceilPct, peakPct)}%`;
+      bar.style.width = `${Math.min(ceilPct, LimiterUiConstants.dbToMeterPct(peakDb)).toFixed(1)}%`;
 
-        if (badge) {
-          const isCapping = peakPct >= ceilPct;
-          badge.classList.toggle('active', isCapping);
-          const icon = document.getElementById('scream-blocked-icon');
-          const txt = document.getElementById('scream-blocked-text');
-          if (isCapping) {
-            const cutDb = ((peakPct - ceilPct) / 100 * 8.5).toFixed(1);
-            if (icon) icon.textContent = '🛡️';
-            if (txt) txt.textContent = `Scream Blocked (-${cutDb} dB)`;
-          } else {
-            if (icon) icon.textContent = '●';
-            if (txt) txt.textContent = 'Ceiling Protected';
-          }
+      if (badge) {
+        badge.classList.toggle('active', isLimiting);
+        const icon = document.getElementById('scream-blocked-icon');
+        const txt = document.getElementById('scream-blocked-text');
+        if (isLimiting) {
+          if (icon) icon.textContent = '🛡️';
+          if (txt) txt.textContent = `Scream Blocked (-${grDb.toFixed(1)} dB)`;
+        } else {
+          if (icon) icon.textContent = '●';
+          if (txt) txt.textContent = 'Ceiling Protected';
         }
       }
     }
@@ -3132,6 +3530,338 @@ function stopLimiterAnimation() {
   if (limiterAnimId) {
     cancelAnimationFrame(limiterAnimId);
     limiterAnimId = null;
+  }
+}
+
+/* =========================================================================
+ * 6C. Live Node Telemetry Readout Cards (fed by /api/telemetry/snapshot polling)
+ * ========================================================================= */
+class NodeLiveReadoutBuilder {
+  static COMP_BASIC_LUFS_ID = 'telem-comp-lufs';
+  static COMP_LUFS_ID = 'comp-live-lufs';
+  static COMP_GR_ID = 'comp-live-gr';
+  static COMP_INPUT_ID = 'comp-live-in';
+  static COMP_OUTPUT_ID = 'comp-live-out';
+  static COMP_EFFECTIVE_ID = 'comp-live-eff';
+  static COMP_STATE_ID = 'comp-live-state';
+  static LIM_INPUT_TP_ID = 'lim-live-in-tp';
+  static LIM_OUTPUT_TP_ID = 'lim-live-out-tp';
+  static LIM_HEADROOM_ID = 'lim-live-headroom';
+  static LIM_GR_ID = 'lim-live-gr';
+  static LIM_STATE_ID = 'lim-live-state';
+  static IDLE_TEXT = '--';
+
+  static _pill(valueId, label, initialText) {
+    return `
+      <div class="dsp-live-pill">
+        <span class="dsp-live-pill-label"><span>${label}</span></span>
+        <span class="dsp-live-pill-val" id="${valueId}">${initialText}</span>
+      </div>`;
+  }
+
+  static compCard() {
+    return `
+      <div class="dsp-live-card">
+        <div class="dsp-live-header">
+          <span>📈 Live Compressor Telemetry</span>
+          <span class="diag-led" id="${NodeLiveReadoutBuilder.COMP_STATE_ID}">STANDBY</span>
+        </div>
+        <div class="dsp-live-grid">
+          ${NodeLiveReadoutBuilder._pill(NodeLiveReadoutBuilder.COMP_LUFS_ID, 'Momentary Loudness (M)', CompressorUiConstants.LUFS_NO_READING_TEXT)}
+          ${NodeLiveReadoutBuilder._pill(NodeLiveReadoutBuilder.COMP_GR_ID, 'Gain Reduction', NodeLiveReadoutBuilder.IDLE_TEXT + ' dB')}
+          ${NodeLiveReadoutBuilder._pill(NodeLiveReadoutBuilder.COMP_INPUT_ID, 'Detector Input', NodeLiveReadoutBuilder.IDLE_TEXT + ' dBFS')}
+          ${NodeLiveReadoutBuilder._pill(NodeLiveReadoutBuilder.COMP_OUTPUT_ID, 'Node Output', NodeLiveReadoutBuilder.IDLE_TEXT + ' dBFS')}
+          ${NodeLiveReadoutBuilder._pill(NodeLiveReadoutBuilder.COMP_EFFECTIVE_ID, 'Effective Curve', NodeLiveReadoutBuilder.IDLE_TEXT)}
+        </div>
+      </div>`;
+  }
+
+  static limiterCard() {
+    return `
+      <div class="dsp-live-card">
+        <div class="dsp-live-header">
+          <span>📈 Live Limiter Telemetry</span>
+          <span class="diag-led" id="${NodeLiveReadoutBuilder.LIM_STATE_ID}">STANDBY</span>
+        </div>
+        <div class="dsp-live-grid">
+          ${NodeLiveReadoutBuilder._pill(NodeLiveReadoutBuilder.LIM_INPUT_TP_ID, 'Input True Peak', LimiterUiConstants.NO_READING_DBTP_TEXT)}
+          ${NodeLiveReadoutBuilder._pill(NodeLiveReadoutBuilder.LIM_OUTPUT_TP_ID, 'Output True Peak', LimiterUiConstants.NO_READING_DBTP_TEXT)}
+          ${NodeLiveReadoutBuilder._pill(NodeLiveReadoutBuilder.LIM_HEADROOM_ID, 'Headroom to 0 dBFS', LimiterUiConstants.NO_READING_DB_TEXT)}
+          ${NodeLiveReadoutBuilder._pill(NodeLiveReadoutBuilder.LIM_GR_ID, 'Gain Reduction', LimiterUiConstants.NO_READING_DB_TEXT)}
+        </div>
+      </div>`;
+  }
+}
+
+// Pushes /api/telemetry/snapshot custom_metrics into the popup readout cards.
+class NodeTelemetryReadoutPresenter {
+  static setText(elementId, text) {
+    const el = document.getElementById(elementId);
+    if (!el) return false;
+    el.textContent = text;
+    return true;
+  }
+
+  static setLed(elementId, text, isActive, isWarn) {
+    const el = document.getElementById(elementId);
+    if (!el) return false;
+    el.textContent = text;
+    el.classList.toggle('is-active', Boolean(isActive));
+    el.classList.toggle('is-warn', Boolean(isWarn));
+    return true;
+  }
+
+  static dbText(value, suffix) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return `${NodeLiveReadoutBuilder.IDLE_TEXT} ${suffix}`;
+    }
+    return `${value.toFixed(1)} ${suffix}`;
+  }
+
+  static lufsText(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return CompressorUiConstants.LUFS_NO_READING_TEXT;
+    }
+    if (value <= CompressorUiConstants.LUFS_SILENCE_GATE) return 'Silence';
+    return `${value.toFixed(1)} LUFS`;
+  }
+
+  // CompressorTelemetryKeys (src/dsp_nodes/compressor/keys.py)
+  static updateComp(custom) {
+    const metrics = custom || {};
+    const lufs = NodeTelemetryReadoutPresenter.lufsText(metrics[CompressorUiConstants.TELEM_MOMENTARY_LUFS]);
+    NodeTelemetryReadoutPresenter.setText(NodeLiveReadoutBuilder.COMP_BASIC_LUFS_ID, lufs);
+    NodeTelemetryReadoutPresenter.setText(NodeLiveReadoutBuilder.COMP_LUFS_ID, lufs);
+    NodeTelemetryReadoutPresenter.setText(
+      NodeLiveReadoutBuilder.COMP_GR_ID,
+      NodeTelemetryReadoutPresenter.dbText(metrics[CompressorUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB')
+    );
+    NodeTelemetryReadoutPresenter.setText(
+      NodeLiveReadoutBuilder.COMP_INPUT_ID,
+      NodeTelemetryReadoutPresenter.dbText(metrics[CompressorUiConstants.TELEM_INPUT_DBFS], 'dBFS')
+    );
+    NodeTelemetryReadoutPresenter.setText(
+      NodeLiveReadoutBuilder.COMP_OUTPUT_ID,
+      NodeTelemetryReadoutPresenter.dbText(metrics[CompressorUiConstants.TELEM_OUTPUT_DBFS], 'dBFS')
+    );
+    const effThresh = metrics[CompressorUiConstants.TELEM_EFFECTIVE_THRESH_DB];
+    const effRatio = metrics[CompressorUiConstants.TELEM_EFFECTIVE_RATIO];
+    const effText = (typeof effThresh === 'number' && typeof effRatio === 'number')
+      ? `${effThresh.toFixed(1)} dB · ${effRatio.toFixed(2)}:1`
+      : NodeLiveReadoutBuilder.IDLE_TEXT;
+    NodeTelemetryReadoutPresenter.setText(NodeLiveReadoutBuilder.COMP_EFFECTIVE_ID, effText);
+
+    const isCompressing = Boolean(metrics[CompressorUiConstants.TELEM_IS_COMPRESSING]);
+    const isLifting = Boolean(metrics[CompressorUiConstants.TELEM_IS_BOOSTING_WHISPERS]);
+    if (isCompressing) {
+      NodeTelemetryReadoutPresenter.setLed(NodeLiveReadoutBuilder.COMP_STATE_ID, 'COMPRESSING', true, false);
+    } else if (isLifting) {
+      NodeTelemetryReadoutPresenter.setLed(NodeLiveReadoutBuilder.COMP_STATE_ID, 'WHISPER LIFT', false, true);
+    } else {
+      NodeTelemetryReadoutPresenter.setLed(NodeLiveReadoutBuilder.COMP_STATE_ID, 'TRACKING', true, false);
+    }
+    return true;
+  }
+
+  // LimiterTelemetryKeys (src/dsp_nodes/limiter/keys.py)
+  static updateLimiter(custom) {
+    const metrics = custom || {};
+    NodeTelemetryReadoutPresenter.setText(
+      NodeLiveReadoutBuilder.LIM_INPUT_TP_ID,
+      NodeTelemetryReadoutPresenter.dbText(metrics[LimiterUiConstants.TELEM_INPUT_TRUE_PEAK_DBTP], 'dBTP')
+    );
+    NodeTelemetryReadoutPresenter.setText(
+      NodeLiveReadoutBuilder.LIM_OUTPUT_TP_ID,
+      NodeTelemetryReadoutPresenter.dbText(metrics[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP], 'dBTP')
+    );
+    NodeTelemetryReadoutPresenter.setText(
+      NodeLiveReadoutBuilder.LIM_HEADROOM_ID,
+      NodeTelemetryReadoutPresenter.dbText(metrics[LimiterUiConstants.TELEM_HEADROOM_DB], 'dB')
+    );
+    NodeTelemetryReadoutPresenter.setText(
+      NodeLiveReadoutBuilder.LIM_GR_ID,
+      NodeTelemetryReadoutPresenter.dbText(metrics[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB], 'dB')
+    );
+    const isLimiting = Boolean(metrics[LimiterUiConstants.TELEM_IS_LIMITING]);
+    if (isLimiting) {
+      NodeTelemetryReadoutPresenter.setLed(NodeLiveReadoutBuilder.LIM_STATE_ID, 'LIMITING', false, true);
+    } else {
+      NodeTelemetryReadoutPresenter.setLed(NodeLiveReadoutBuilder.LIM_STATE_ID, 'TRANSPARENT', true, false);
+    }
+    return true;
+  }
+}
+
+/* =========================================================================
+ * 6D. DSP Fault-Containment Health Presenter (GET /api/state dsp_health)
+ *
+ * Payload contract: AudioEngineService.get_dsp_health() ->
+ *   { degraded, consecutive_errors, bypassed_nodes[], failing_nodes[],
+ *     faulted_nodes[{node_id, bypassed, consecutive_failures, total_failures,
+ *     last_error}] }
+ * plus ApiResponseKeys.DSP_ERRORS -> { count, last_error }.
+ * Everything is fail-safe: a missing or malformed payload hides the indicator
+ * and clears every node fault badge instead of guessing.
+ * ========================================================================= */
+class DspHealthPresenter {
+  static NODE_HEADER_SELECTOR = '.node-header';
+  static FAULT_BADGE_SELECTOR = '.node-fault-badge';
+  static STATE_OK = 'ok';
+  static STATE_RECOVERED = 'recovered';
+  static STATE_FAILING = 'failing';
+  static STATE_BYPASSED = 'bypassed';
+
+  static stringList(health, key) {
+    const raw = health ? health[key] : null;
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(entry => typeof entry === 'string' && entry.length > 0);
+  }
+
+  static summarize(health, errors) {
+    if (!health || typeof health !== 'object') return null;
+    const faultedRaw = Array.isArray(health[DspHealthUiConstants.KEY_FAULTED_NODES])
+      ? health[DspHealthUiConstants.KEY_FAULTED_NODES]
+      : [];
+    const faulted = faultedRaw.filter(entry => entry && typeof entry === 'object');
+    const errorCount = (errors && Number.isFinite(Number(errors[DspHealthUiConstants.KEY_ERROR_COUNT])))
+      ? Number(errors[DspHealthUiConstants.KEY_ERROR_COUNT])
+      : 0;
+    const lastError = (errors && typeof errors[DspHealthUiConstants.KEY_LAST_ERROR] === 'string')
+      ? errors[DspHealthUiConstants.KEY_LAST_ERROR]
+      : '';
+    return {
+      degraded: Boolean(health[DspHealthUiConstants.KEY_DEGRADED]),
+      consecutive: Number(health[DspHealthUiConstants.KEY_CONSECUTIVE]) || 0,
+      bypassed: DspHealthPresenter.stringList(health, DspHealthUiConstants.KEY_BYPASSED_NODES),
+      failing: DspHealthPresenter.stringList(health, DspHealthUiConstants.KEY_FAILING_NODES),
+      faulted,
+      errorCount,
+      lastError
+    };
+  }
+
+  static faultMap(summary) {
+    const map = new Map();
+    if (!summary) return map;
+    for (const entry of summary.faulted) {
+      const id = entry[DspHealthUiConstants.KEY_NODE_ID];
+      if (typeof id === 'string' && id) map.set(id, entry);
+    }
+    for (const id of summary.bypassed) {
+      if (!map.has(id)) map.set(id, {});
+    }
+    for (const id of summary.failing) {
+      if (!map.has(id)) map.set(id, {});
+    }
+    return map;
+  }
+
+  static nodeState(summary, nodeId) {
+    if (!summary) return DspHealthPresenter.STATE_OK;
+    if (summary.bypassed.includes(nodeId)) return DspHealthPresenter.STATE_BYPASSED;
+    if (summary.failing.includes(nodeId)) return DspHealthPresenter.STATE_FAILING;
+    if (DspHealthPresenter.faultMap(summary).has(nodeId)) return DspHealthPresenter.STATE_RECOVERED;
+    return DspHealthPresenter.STATE_OK;
+  }
+
+  static tooltipFor(summary, nodeId, entry) {
+    const total = Number(entry ? entry[DspHealthUiConstants.KEY_TOTAL_FAILURES] : 0) || 0;
+    const lastError = (entry && typeof entry[DspHealthUiConstants.KEY_LAST_ERROR] === 'string')
+      ? entry[DspHealthUiConstants.KEY_LAST_ERROR]
+      : (summary ? summary.lastError : '');
+    const state = DspHealthPresenter.nodeState(summary, nodeId);
+    const headline = {
+      ok: 'No contained DSP failures reported for this node.',
+      recovered: `Recovered — ${total} contained failure(s) since start.`,
+      failing: `Failing now — ${total} contained failure(s), breaker not yet tripped.`,
+      bypassed: `Circuit breaker OPEN — node auto-bypassed after ${total} contained failure(s).`
+    }[state];
+    return lastError ? `${headline}\nLast error: ${lastError}` : headline;
+  }
+
+  static applyTopBar(summary) {
+    const pill = document.getElementById(DspHealthUiConstants.PILL_ID);
+    const dot = document.getElementById(DspHealthUiConstants.DOT_ID);
+    const label = document.getElementById(DspHealthUiConstants.LABEL_ID);
+    if (!pill || !dot || !label) return false;
+
+    if (!summary) {
+      pill.style.display = 'none';
+      pill.className = 'dsp-health-pill';
+      pill.title = DspHealthUiConstants.TOOLTIP_UNKNOWN;
+      label.textContent = DspHealthUiConstants.LABEL_HEALTHY;
+      return true;
+    }
+
+    pill.style.display = 'inline-flex';
+    const affected = new Set([...summary.bypassed, ...summary.failing]);
+    if (summary.degraded) {
+      pill.className = 'dsp-health-pill is-degraded';
+      label.textContent = affected.size > 0
+        ? `${DspHealthUiConstants.LABEL_DEGRADED} (${affected.size})`
+        : DspHealthUiConstants.LABEL_DEGRADED;
+      const lines = [
+        'Audio is flowing with reduced processing.',
+        summary.bypassed.length > 0 ? `Auto-bypassed: ${summary.bypassed.join(', ')}` : '',
+        summary.failing.length > 0 ? `Failing now: ${summary.failing.join(', ')}` : '',
+        `Consecutive worker errors: ${summary.consecutive}`,
+        `Contained node failures: ${summary.errorCount}`,
+        summary.lastError ? `Last error: ${summary.lastError}` : ''
+      ];
+      pill.title = lines.filter(line => line.length > 0).join('\n');
+    } else if (summary.errorCount > 0) {
+      pill.className = 'dsp-health-pill is-warn';
+      label.textContent = `${DspHealthUiConstants.LABEL_FAULTS}: ${summary.errorCount}`;
+      pill.title = summary.lastError
+        ? `Contained ${summary.errorCount} node failure(s); all nodes recovered.\nLast error: ${summary.lastError}`
+        : `Contained ${summary.errorCount} node failure(s); all nodes recovered.`;
+    } else {
+      pill.className = 'dsp-health-pill is-ok';
+      label.textContent = DspHealthUiConstants.LABEL_HEALTHY;
+      pill.title = DspHealthUiConstants.TOOLTIP_HEALTHY;
+    }
+    return true;
+  }
+
+  static applyNodeBadges(summary, nodeDomIds) {
+    if (!Array.isArray(nodeDomIds)) return false;
+    const map = DspHealthPresenter.faultMap(summary);
+    for (const [nodeId, domId] of nodeDomIds) {
+      const nodeEl = document.getElementById(domId);
+      if (!nodeEl) continue;
+      const state = DspHealthPresenter.nodeState(summary, nodeId);
+      nodeEl.classList.toggle(DspHealthUiConstants.NODE_FAULT_CLASS, state !== DspHealthPresenter.STATE_OK);
+      nodeEl.classList.toggle(
+        DspHealthUiConstants.NODE_BYPASSED_CLASS,
+        state === DspHealthPresenter.STATE_BYPASSED
+      );
+      const header = nodeEl.querySelector(DspHealthPresenter.NODE_HEADER_SELECTOR);
+      if (!header) continue;
+      let badge = header.querySelector(DspHealthPresenter.FAULT_BADGE_SELECTOR);
+      if (state === DspHealthPresenter.STATE_OK) {
+        if (badge) badge.remove();
+        continue;
+      }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = DspHealthPresenter.FAULT_BADGE_SELECTOR.slice(1);
+        header.appendChild(badge);
+      }
+      badge.className = `${DspHealthPresenter.FAULT_BADGE_SELECTOR.slice(1)} is-${state}`;
+      badge.textContent = {
+        recovered: DspHealthUiConstants.BADGE_RECOVERED,
+        failing: DspHealthUiConstants.BADGE_FAULT,
+        bypassed: DspHealthUiConstants.BADGE_AUTO_BYPASS
+      }[state];
+      badge.title = DspHealthPresenter.tooltipFor(summary, nodeId, map.get(nodeId));
+    }
+    return true;
+  }
+
+  static apply(summary, nodeDomIds) {
+    const topOk = DspHealthPresenter.applyTopBar(summary);
+    const badgesOk = DspHealthPresenter.applyNodeBadges(summary, nodeDomIds);
+    return topOk && badgesOk;
   }
 }
 
@@ -3594,9 +4324,16 @@ function buildControlsHtml(type, s, mode) {
 
     case 'comp':
       deriveCompSimpleFromDsp(s);
-      const wb = s.whisperBoost !== undefined ? s.whisperBoost : 6.0;
-      const yt = s.yellTame !== undefined ? s.yellTame : 50;
-      const tv = s.targetVol !== undefined ? s.targetVol : 0.0;
+      const wb = s.whisperBoost !== undefined ? s.whisperBoost : CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB;
+      const yt = s.yellTame !== undefined ? s.yellTame : CompressorUiConstants.DEFAULT_YELL_TAME_PCT;
+      const tv = s.targetVol !== undefined ? s.targetVol : CompressorUiConstants.DEFAULT_TARGET_VOL_DB;
+      const compDetMode = (s.detectMode === CompressorUiConstants.DETECT_MODE_PEAK)
+        ? CompressorUiConstants.DETECT_MODE_PEAK
+        : CompressorUiConstants.DETECT_MODE_RMS;
+      const compRmsWinMs = (typeof s.rmsWindowMs === 'number') ? s.rmsWindowMs : CompressorUiConstants.DEFAULT_RMS_WINDOW_MS;
+      const compScHpfHz = (typeof s.sidechainHpfHz === 'number') ? s.sidechainHpfHz : CompressorUiConstants.DEFAULT_SIDECHAIN_HPF_HZ;
+      const compAutoRelOn = s.autoRelease !== false;
+      const compLookaheadMs = (typeof s.lookahead === 'number') ? s.lookahead : CompressorUiConstants.DEFAULT_LOOKAHEAD_MS;
       if (!isAdv) {
         return `
           ${presetBar}
@@ -3632,6 +4369,10 @@ function buildControlsHtml(type, s, mode) {
                   <span>Target Vocal Level:</span>
                   <strong id="telem-target-val">${tv > 0 ? '+' : ''}${tv.toFixed(1)} dB</strong>
                 </div>
+                <div class="telem-pill pill-lufs">
+                  <span>Momentary Loudness:</span>
+                  <strong id="${NodeLiveReadoutBuilder.COMP_BASIC_LUFS_ID}">${CompressorUiConstants.LUFS_NO_READING_TEXT}</strong>
+                </div>
               </div>
             </div>
 
@@ -3644,7 +4385,7 @@ function buildControlsHtml(type, s, mode) {
                 </span>
                 <span class="param-val" id="val-comp-wb">+${wb.toFixed(1)} dB (${wb >= 8 ? 'Heavy' : wb >= 4 ? 'Moderate' : 'Gentle'})</span>
               </div>
-              <input type="range" class="param-slider" min="0" max="12" step="0.5" value="${wb}"
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_WHISPER_BOOST_DB}" max="${CompressorUiConstants.MAX_WHISPER_BOOST_DB}" step="0.5" value="${wb}"
                 oninput="handleCompWhisperBoost(this.value)">
               <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
                 <span>Natural (0 dB)</span>
@@ -3662,7 +4403,7 @@ function buildControlsHtml(type, s, mode) {
                 </span>
                 <span class="param-val" id="val-comp-yt">${s.ratio.toFixed(1)}:1 (${yt >= 75 ? 'Iron Clamp' : yt >= 45 ? 'Heavy' : 'Balanced'})</span>
               </div>
-              <input type="range" class="param-slider" min="10" max="100" step="5" value="${yt}"
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_YELL_TAME_PCT}" max="${CompressorUiConstants.MAX_YELL_TAME_PCT}" step="5" value="${yt}"
                 oninput="handleCompYellTame(this.value)">
               <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
                 <span>Gentle (2:1)</span>
@@ -3680,7 +4421,7 @@ function buildControlsHtml(type, s, mode) {
                 </span>
                 <span class="param-val" id="val-comp-tv">${tv > 0 ? '+' : ''}${tv.toFixed(1)} dB</span>
               </div>
-              <input type="range" id="slider-comp-tv" class="param-slider" min="-12" max="6" step="0.5" value="${tv}"
+              <input type="range" id="slider-comp-tv" class="param-slider" min="${CompressorUiConstants.MIN_TARGET_VOL_DB}" max="${CompressorUiConstants.MAX_TARGET_VOL_DB}" step="0.5" value="${tv}"
                 oninput="handleCompTargetVol(this.value)">
               <div class="target-vol-pills">
                 <button type="button" class="target-vol-pill ${tv === -6 ? 'active' : ''}" data-val="-6" onclick="setCompTargetVolPreset(-6)">Soft (-6 dB)</button>
@@ -3694,61 +4435,102 @@ function buildControlsHtml(type, s, mode) {
         return `
           ${presetBar}
           <div class="param-grid">
+            ${NodeLiveReadoutBuilder.compCard()}
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Threshold</span>${renderHelpBtn('comp_thresh')}</span>
                 <span class="param-val" id="val-comp-thresh">${s.thresh.toFixed(1)} dB</span>
               </div>
-              <input type="range" class="param-slider" min="-60" max="0" step="0.5" value="${s.thresh}"
-                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-comp-thresh').innerText=this.value+' dB'">
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_THRESH_DB}" max="${CompressorUiConstants.MAX_THRESH_DB}" step="0.1" value="${s.thresh}"
+                oninput="tempState.thresh=parseFloat(this.value); document.getElementById('val-comp-thresh').innerText=parseFloat(this.value).toFixed(1)+' dB'">
             </div>
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Ratio</span>${renderHelpBtn('comp_ratio')}</span>
                 <span class="param-val" id="val-comp-ratio">${s.ratio.toFixed(1)} : 1</span>
               </div>
-              <input type="range" class="param-slider" min="1" max="20" step="0.5" value="${s.ratio}"
-                oninput="tempState.ratio=parseFloat(this.value); document.getElementById('val-comp-ratio').innerText=this.value+' : 1'">
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_RATIO}" max="${CompressorUiConstants.MAX_RATIO}" step="0.1" value="${s.ratio}"
+                oninput="tempState.ratio=parseFloat(this.value); document.getElementById('val-comp-ratio').innerText=parseFloat(this.value).toFixed(1)+' : 1'">
             </div>
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Soft Knee Width</span>${renderHelpBtn('comp_knee')}</span>
                 <span class="param-val" id="val-comp-knee">${s.knee.toFixed(1)} dB</span>
               </div>
-              <input type="range" class="param-slider" min="0" max="20" step="0.5" value="${s.knee}"
-                oninput="tempState.knee=parseFloat(this.value); document.getElementById('val-comp-knee').innerText=this.value+' dB'">
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_KNEE_DB}" max="${CompressorUiConstants.MAX_KNEE_DB}" step="0.5" value="${s.knee}"
+                oninput="tempState.knee=parseFloat(this.value); document.getElementById('val-comp-knee').innerText=parseFloat(this.value).toFixed(1)+' dB'">
             </div>
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Attack Time</span>${renderHelpBtn('comp_attack')}</span>
                 <span class="param-val" id="val-comp-att">${s.attack.toFixed(1)} ms</span>
               </div>
-              <input type="range" class="param-slider" min="1" max="100" step="0.5" value="${s.attack}"
-                oninput="tempState.attack=parseFloat(this.value); document.getElementById('val-comp-att').innerText=this.value+' ms'">
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_ATTACK_MS}" max="${CompressorUiConstants.MAX_ATTACK_MS}" step="0.5" value="${s.attack}"
+                oninput="tempState.attack=parseFloat(this.value); document.getElementById('val-comp-att').innerText=parseFloat(this.value).toFixed(1)+' ms'">
             </div>
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Release Time</span>${renderHelpBtn('comp_release')}</span>
                 <span class="param-val" id="val-comp-rel">${s.release} ms</span>
               </div>
-              <input type="range" class="param-slider" min="20" max="1000" step="10" value="${s.release}"
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_RELEASE_MS}" max="${CompressorUiConstants.MAX_RELEASE_MS}" step="5" value="${s.release}"
                 oninput="tempState.release=parseInt(this.value); document.getElementById('val-comp-rel').innerText=this.value+' ms'">
             </div>
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Makeup Gain</span>${renderHelpBtn('comp_makeup')}</span>
-                <span class="param-val" id="val-comp-mk">+${s.makeup.toFixed(1)} dB</span>
+                <span class="param-val" id="val-comp-mk">${s.makeup > 0 ? '+' : ''}${s.makeup.toFixed(1)} dB</span>
               </div>
-              <input type="range" class="param-slider" min="0" max="24" step="0.5" value="${s.makeup}"
-                oninput="tempState.makeup=parseFloat(this.value); document.getElementById('val-comp-mk').innerText='+'+this.value+' dB'">
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_MAKEUP_DB}" max="${CompressorUiConstants.MAX_MAKEUP_DB}" step="0.5" value="${s.makeup}"
+                oninput="tempState.makeup=parseFloat(this.value); document.getElementById('val-comp-mk').innerText=(parseFloat(this.value)>0?'+':'')+parseFloat(this.value).toFixed(1)+' dB'">
             </div>
-            <div class="param-card" style="grid-column: span 2;">
+            <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Lookahead Buffer</span></span>
-                <span class="param-val" id="val-comp-la">${(s.lookahead ?? 1.5).toFixed(1)} ms</span>
+                <span class="param-val" id="val-comp-la">${compLookaheadMs.toFixed(1)} ms</span>
               </div>
-              <input type="range" class="param-slider" min="0" max="5" step="0.5" value="${s.lookahead ?? 1.5}"
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_LOOKAHEAD_MS}" max="${CompressorUiConstants.MAX_LOOKAHEAD_MS}" step="0.5" value="${compLookaheadMs}"
                 oninput="tempState.lookahead=parseFloat(this.value); document.getElementById('val-comp-la').innerText=parseFloat(this.value).toFixed(1)+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Level Detector Mode</span>${renderHelpBtn('comp_detect_mode')}</span>
+                <span class="param-val">${compDetMode}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${compDetMode === CompressorUiConstants.DETECT_MODE_RMS ? 'active' : ''}"
+                  onclick="applyPopupToggle('detectMode', '${CompressorUiConstants.DETECT_MODE_RMS}', 'adv');">RMS Envelope (Vocal Smooth)</button>
+                <button class="seg-opt-btn ${compDetMode === CompressorUiConstants.DETECT_MODE_PEAK ? 'active' : ''}"
+                  onclick="applyPopupToggle('detectMode', '${CompressorUiConstants.DETECT_MODE_PEAK}', 'adv');">Peak Detector (Transient Fast)</button>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>RMS Integration Window</span>${renderHelpBtn('comp_rms_window')}</span>
+                <span class="param-val" id="val-comp-rms-win">${compRmsWinMs.toFixed(1)} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_RMS_WINDOW_MS}" max="${CompressorUiConstants.MAX_RMS_WINDOW_MS}" step="0.5" value="${compRmsWinMs}"
+                oninput="tempState.rmsWindowMs=parseFloat(this.value); document.getElementById('val-comp-rms-win').innerText=parseFloat(this.value).toFixed(1)+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Sidechain High-Pass</span>${renderHelpBtn('comp_sc_hpf')}</span>
+                <span class="param-val" id="val-comp-sc-hpf">${Math.round(compScHpfHz)} Hz</span>
+              </div>
+              <input type="range" class="param-slider" min="${CompressorUiConstants.MIN_SIDECHAIN_HPF_HZ}" max="${CompressorUiConstants.MAX_SIDECHAIN_HPF_HZ}" step="5" value="${compScHpfHz}"
+                oninput="tempState.sidechainHpfHz=parseFloat(this.value); document.getElementById('val-comp-sc-hpf').innerText=Math.round(parseFloat(this.value))+' Hz'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Adaptive Release (PDR)</span>${renderHelpBtn('comp_auto_release')}</span>
+                <span class="param-val">${compAutoRelOn ? 'On (Program-Dependent)' : 'Off (Manual)'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${compAutoRelOn ? 'active' : ''}"
+                  onclick="applyPopupToggle('autoRelease', true, 'adv');">On (Adaptive)</button>
+                <button class="seg-opt-btn ${!compAutoRelOn ? 'active' : ''}"
+                  onclick="applyPopupToggle('autoRelease', false, 'adv');">Off (Fixed)</button>
+              </div>
             </div>
           </div>`;
       }
@@ -4142,8 +4924,18 @@ function buildControlsHtml(type, s, mode) {
         </div>`;
 
     case 'limiter':
-      const ceil = s.ceiling !== undefined ? s.ceiling : -1.0;
-      const rMode = s.reactionMode || (s.release <= 40 ? 'fast' : 'smooth');
+      const ceil = s.ceiling !== undefined ? s.ceiling : LimiterUiConstants.DEFAULT_CEILING_DB;
+      const rMode = s.reactionMode || (s.release <= LimiterUiConstants.FAST_RELEASE_MS + 5 ? 'fast' : 'smooth');
+      const limRelease = typeof s.release === 'number' ? s.release : LimiterUiConstants.DEFAULT_RELEASE_MS;
+      const limLookahead = typeof s.lookahead === 'number' ? s.lookahead : LimiterUiConstants.DEFAULT_LOOKAHEAD_MS;
+      const limHoldMs = typeof s.holdMs === 'number' ? s.holdMs : LimiterUiConstants.DEFAULT_HOLD_MS;
+      const limTruePeak = s.truePeak !== false;
+      const limAutoRel = s.autoRelease !== false;
+      const limReactionLabel = rMode === LimiterUiConstants.REACTION_FAST
+        ? `Instant (${LimiterUiConstants.FAST_RELEASE_MS.toFixed(0)} ms)`
+        : `Smooth (${LimiterUiConstants.SMOOTH_RELEASE_MS.toFixed(0)} ms)`;
+      const limChipsHtml = LimiterPresetUiCatalog.CEILING_CHIPS.map(chip => `
+                <button type="button" class="target-vol-pill lim-chip-btn ${ceil === chip.db ? 'active' : ''}" data-val="${chip.db}" onclick="setLimiterCeilingPreset(${chip.db})">${chip.label}</button>`).join('');
       if (!isAdv) {
         return `
           ${presetBar}
@@ -4161,7 +4953,7 @@ function buildControlsHtml(type, s, mode) {
               </div>
               <div class="scream-meter-lane">
                 <div class="scream-live-bar" id="scream-live-bar"></div>
-                <div class="scream-ceiling-marker" id="scream-ceiling-marker" style="left: ${Math.max(10, Math.min(99, ((ceil + 6) / 6) * 100))}%;">
+                <div class="scream-ceiling-marker" id="scream-ceiling-marker" style="left: ${LimiterUiConstants.dbToMeterPct(ceil).toFixed(1)}%;">
                   <div class="scream-ceiling-tag">${ceil.toFixed(1)} dBFS</div>
                 </div>
               </div>
@@ -4172,7 +4964,7 @@ function buildControlsHtml(type, s, mode) {
                 </div>
                 <div class="telem-pill pill-whisper">
                   <span>Lookahead:</span>
-                  <strong>${s.lookahead ? s.lookahead.toFixed(1) : '1.5'} ms (Zero Clip)</strong>
+                  <strong id="telem-lim-la">${limLookahead.toFixed(1)} ms (Zero Clip)</strong>
                 </div>
                 <div class="telem-pill pill-scream">
                   <span>Ear Protection:</span>
@@ -4180,6 +4972,8 @@ function buildControlsHtml(type, s, mode) {
                 </div>
               </div>
             </div>
+
+            ${NodeLiveReadoutBuilder.limiterCard()}
 
             <!-- Maximum Scream Ceiling -->
             <div class="param-card">
@@ -4190,13 +4984,9 @@ function buildControlsHtml(type, s, mode) {
                 </span>
                 <span class="param-val" id="val-lim-ceil">${ceil.toFixed(1)} dBFS</span>
               </div>
-              <input type="range" id="slider-lim-ceil" class="param-slider" min="-6" max="0" step="0.1" value="${ceil}"
+              <input type="range" id="slider-lim-ceil" class="param-slider" min="${LimiterUiConstants.MIN_CEILING_DB}" max="${LimiterUiConstants.MAX_CEILING_DB}" step="0.1" value="${ceil}"
                 oninput="handleLimiterCeiling(this.value)">
-              <div class="target-vol-pills">
-                <button type="button" class="target-vol-pill lim-chip-btn ${ceil === -2.5 ? 'active' : ''}" data-val="-2.5" onclick="setLimiterCeilingPreset(-2.5)">Headphones (-2.5)</button>
-                <button type="button" class="target-vol-pill lim-chip-btn ${ceil === -1.0 ? 'active' : ''}" data-val="-1.0" onclick="setLimiterCeilingPreset(-1.0)">Discord (-1.0)</button>
-                <button type="button" class="target-vol-pill lim-chip-btn ${ceil === -0.5 ? 'active' : ''}" data-val="-0.5" onclick="setLimiterCeilingPreset(-0.5)">Broadcast (-0.5)</button>
-                <button type="button" class="target-vol-pill lim-chip-btn ${ceil === 0.0 ? 'active' : ''}" data-val="0.0" onclick="setLimiterCeilingPreset(0.0)">Max (0.0)</button>
+              <div class="target-vol-pills">${limChipsHtml}
               </div>
             </div>
 
@@ -4207,18 +4997,18 @@ function buildControlsHtml(type, s, mode) {
                   <span>⚡ Yell Clamp Reaction & Recovery</span>
                   ${renderHelpBtn('lim_reaction')}
                 </span>
-                <span class="param-val" id="val-lim-reaction">${rMode === 'fast' ? 'Instant (35 ms)' : 'Smooth (75 ms)'}</span>
+                <span class="param-val" id="val-lim-reaction">${limReactionLabel}</span>
               </div>
               <div class="lim-reaction-group">
-                <button type="button" class="lim-reaction-btn ${rMode === 'fast' ? 'active' : ''}" data-mode="fast" onclick="setLimiterReaction('fast')">
+                <button type="button" class="lim-reaction-btn ${rMode === LimiterUiConstants.REACTION_FAST ? 'active' : ''}" data-mode="${LimiterUiConstants.REACTION_FAST}" onclick="setLimiterReaction('${LimiterUiConstants.REACTION_FAST}')">
                   ⚡ Fast (Gaming / Screams)
                 </button>
-                <button type="button" class="lim-reaction-btn ${rMode === 'smooth' ? 'active' : ''}" data-mode="smooth" onclick="setLimiterReaction('smooth')">
+                <button type="button" class="lim-reaction-btn ${rMode === LimiterUiConstants.REACTION_SMOOTH ? 'active' : ''}" data-mode="${LimiterUiConstants.REACTION_SMOOTH}" onclick="setLimiterReaction('${LimiterUiConstants.REACTION_SMOOTH}')">
                   🎙️ Smooth (Radio / Podcast)
                 </button>
               </div>
               <div style="font-size:9.5px; color:var(--text-dim); margin-top:6px; line-height:1.4;">
-                ${rMode === 'fast' ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.'}
+                ${rMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.'}
               </div>
             </div>
           </div>`;
@@ -4226,40 +5016,61 @@ function buildControlsHtml(type, s, mode) {
         return `
           ${presetBar}
           <div class="param-grid">
+            ${NodeLiveReadoutBuilder.limiterCard()}
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Ceiling</span>${renderHelpBtn('lim_ceiling')}</span>
-                <span class="param-val" id="val-lim-ceil">${s.ceiling.toFixed(1)} dBFS</span>
+                <span class="param-val" id="val-lim-ceil">${ceil.toFixed(1)} dBFS</span>
               </div>
-              <input type="range" class="param-slider" min="-12" max="0" step="0.1" value="${s.ceiling}"
-                oninput="tempState.ceiling=parseFloat(this.value); document.getElementById('val-lim-ceil').innerText=this.value+' dBFS'">
+              <input type="range" class="param-slider" min="${LimiterUiConstants.MIN_CEILING_DB}" max="${LimiterUiConstants.MAX_CEILING_DB}" step="0.1" value="${ceil}"
+                oninput="tempState.ceiling=parseFloat(this.value); document.getElementById('val-lim-ceil').innerText=parseFloat(this.value).toFixed(1)+' dBFS'">
             </div>
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Release Time</span>${renderHelpBtn('lim_release')}</span>
-                <span class="param-val" id="val-lim-rel">${s.release} ms</span>
+                <span class="param-val" id="val-lim-rel">${limRelease} ms</span>
               </div>
-              <input type="range" class="param-slider" min="10" max="500" step="5" value="${s.release}"
-                oninput="tempState.release=parseInt(this.value); document.getElementById('val-lim-rel').innerText=this.value+' ms'">
+              <input type="range" class="param-slider" min="${LimiterUiConstants.MIN_RELEASE_MS}" max="${LimiterUiConstants.MAX_RELEASE_MS}" step="5" value="${limRelease}"
+                oninput="tempState.release=parseFloat(this.value); document.getElementById('val-lim-rel').innerText=parseFloat(this.value).toFixed(0)+' ms'">
             </div>
             <div class="param-card">
               <div class="param-label-row">
                 <span class="param-name-wrap"><span>Lookahead Buffer</span>${renderHelpBtn('lim_lookahead')}</span>
-                <span class="param-val" id="val-lim-la">${s.lookahead.toFixed(1)} ms</span>
+                <span class="param-val" id="val-lim-la">${limLookahead.toFixed(1)} ms</span>
               </div>
-              <input type="range" class="param-slider" min="0.5" max="3" step="0.1" value="${s.lookahead}"
-                oninput="tempState.lookahead=parseFloat(this.value); document.getElementById('val-lim-la').innerText=this.value+' ms'">
+              <input type="range" class="param-slider" min="${LimiterUiConstants.MIN_LOOKAHEAD_MS}" max="${LimiterUiConstants.MAX_LOOKAHEAD_MS}" step="0.1" value="${limLookahead}"
+                oninput="tempState.lookahead=parseFloat(this.value); document.getElementById('val-lim-la').innerText=parseFloat(this.value).toFixed(1)+' ms'">
             </div>
             <div class="param-card">
               <div class="param-label-row">
-                <span class="param-name-wrap"><span>True-Peak 4× ISP Guard</span></span>
-                <span class="param-val">${s.truePeak !== false ? 'Enabled' : 'Sample Only'}</span>
+                <span class="param-name-wrap"><span>Peak Hold Time</span>${renderHelpBtn('lim_hold')}</span>
+                <span class="param-val" id="val-lim-hold">${limHoldMs.toFixed(2)} ms</span>
+              </div>
+              <input type="range" class="param-slider" min="${LimiterUiConstants.MIN_HOLD_MS}" max="${LimiterUiConstants.MAX_HOLD_MS}" step="0.05" value="${limHoldMs}"
+                oninput="tempState.holdMs=parseFloat(this.value); document.getElementById('val-lim-hold').innerText=parseFloat(this.value).toFixed(2)+' ms'">
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>True-Peak 4× ISP Guard</span>${renderHelpBtn('lim_true_peak')}</span>
+                <span class="param-val">${limTruePeak ? 'Enabled' : 'Sample Only'}</span>
               </div>
               <div class="seg-options">
-                <button class="seg-opt-btn ${s.truePeak !== false ? 'active' : ''}"
+                <button class="seg-opt-btn ${limTruePeak ? 'active' : ''}"
                   onclick="applyPopupToggle('truePeak', true, 'adv');">True-Peak On</button>
-                <button class="seg-opt-btn ${s.truePeak === false ? 'active' : ''}"
+                <button class="seg-opt-btn ${!limTruePeak ? 'active' : ''}"
                   onclick="applyPopupToggle('truePeak', false, 'adv');">Off</button>
+              </div>
+            </div>
+            <div class="param-card">
+              <div class="param-label-row">
+                <span class="param-name-wrap"><span>Adaptive Release (PDR)</span>${renderHelpBtn('lim_auto_release')}</span>
+                <span class="param-val">${limAutoRel ? 'On (Program-Dependent)' : 'Off (Manual)'}</span>
+              </div>
+              <div class="seg-options">
+                <button class="seg-opt-btn ${limAutoRel ? 'active' : ''}"
+                  onclick="applyPopupToggle('autoRelease', true, 'adv');">On (Adaptive)</button>
+                <button class="seg-opt-btn ${!limAutoRel ? 'active' : ''}"
+                  onclick="applyPopupToggle('autoRelease', false, 'adv');">Off (Fixed)</button>
               </div>
             </div>
           </div>`;
@@ -6154,6 +6965,7 @@ const SETTINGS_SCHEMA_FALLBACK_VERSION = 4;
 
 class Phase2WorkstationBridge {
   static TELEMETRY_POLL_MS = 160;
+  static DSP_HEALTH_POLL_MS = 5000;
   static PREVIEW_DEBOUNCE_MS = 50;
   static ALL_CANVAS_NODES = [
     'input',
@@ -6190,6 +7002,9 @@ class Phase2WorkstationBridge {
     this.recStartEpochMs = 0;
     this.recTimerId = null;
     this.telemetryTimerId = null;
+    this.healthTimerId = null;
+    this.latestDspHealth = null;
+    this.latestDspErrors = null;
     this.toastTimerId = null;
     this.previewTimerId = null;
     this.latestRecordingId = null;
@@ -6282,6 +7097,7 @@ class Phase2WorkstationBridge {
     this._bindPopupLivePreview();
     if (window.location.protocol === 'file:') {
       this._setOfflineBadge('Mockup Mode');
+      this.applyDspHealth(null, null);
       this.refreshMonitorIndicators();
       return false;
     }
@@ -6297,11 +7113,13 @@ class Phase2WorkstationBridge {
       await this.loadInitialState();
       await this.refreshRecordingCount();
       this._startTelemetryPolling();
+      this._startDspHealthPolling();
       this.refreshMonitorIndicators();
       return true;
     } catch (_err) {
       this.online = false;
       this._setOfflineBadge('Offline');
+      this.applyDspHealth(null, null);
       this.refreshMonitorIndicators();
       return false;
     } finally {
@@ -6591,6 +7409,10 @@ class Phase2WorkstationBridge {
         this.applyEnvironmentState(json.data.environment);
       }
       this.isRecording = Boolean(json.data.is_recording);
+      this.applyDspHealth(
+        json.data[DspHealthUiConstants.HEALTH_KEY],
+        json.data[DspHealthUiConstants.ERRORS_KEY]
+      );
       this._updateTransportButtons();
       return true;
     } catch (_err) {
@@ -7549,6 +8371,42 @@ class Phase2WorkstationBridge {
     return true;
   }
 
+  _startDspHealthPolling() {
+    if (this.healthTimerId) clearInterval(this.healthTimerId);
+    this.healthTimerId = setInterval(
+      () => this.refreshDspHealth(),
+      Phase2WorkstationBridge.DSP_HEALTH_POLL_MS
+    );
+    return true;
+  }
+
+  _nodeDomIdPairs() {
+    return Phase2WorkstationBridge.ALL_CANVAS_NODES.map(nid => [nid, this._toDomNodeId(nid)]);
+  }
+
+  applyDspHealth(health, errors) {
+    this.latestDspHealth = (health && typeof health === 'object') ? health : null;
+    this.latestDspErrors = (errors && typeof errors === 'object') ? errors : null;
+    const summary = DspHealthPresenter.summarize(this.latestDspHealth, this.latestDspErrors);
+    return DspHealthPresenter.apply(summary, this._nodeDomIdPairs());
+  }
+
+  async refreshDspHealth() {
+    if (!this.online) return false;
+    try {
+      const res = await fetch('/api/state', { cache: 'no-store' });
+      if (!res.ok) return false;
+      const json = await res.json();
+      if (!json || !json.success || !json.data) return false;
+      return this.applyDspHealth(
+        json.data[DspHealthUiConstants.HEALTH_KEY],
+        json.data[DspHealthUiConstants.ERRORS_KEY]
+      );
+    } catch (_err) {
+      return false;
+    }
+  }
+
   _updatePopupGateTelemetry(telemData) {
     if (currentNodeType !== 'gate') return false;
     const modal = document.getElementById('node-modal');
@@ -7726,6 +8584,16 @@ class Phase2WorkstationBridge {
       }
       if (derevEl) derevEl.textContent = `-${derevDb.toFixed(1)} dB`;
       return true;
+    }
+
+    if (currentNodeType === 'comp') {
+      const compNode = metricsMap.comp || {};
+      return NodeTelemetryReadoutPresenter.updateComp(compNode.custom_metrics || {});
+    }
+
+    if (currentNodeType === 'limiter') {
+      const limiterNode = metricsMap.limiter || {};
+      return NodeTelemetryReadoutPresenter.updateLimiter(limiterNode.custom_metrics || {});
     }
 
     if (currentNodeType === 'input' || currentNodeType === 'output') {
