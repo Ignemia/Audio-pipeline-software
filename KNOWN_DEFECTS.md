@@ -141,7 +141,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-005` — Live Limiter `lookahead`/`holdMs`/`reactionMode` Change Lets Peaks Through the Ceiling
 
-- **Status**: `Open (planned: M12 Task 12-002B Part 3b)`
+- **Status**: `Resolved (M12 Task 12-002B Part 3b)`
 - **Severity**: `High` (output reached `+4.7 .. +6.2 dBTP` against a `-1.0 dBTP` ceiling, i.e. above digital full scale)
 - **Component**: `SafetyLimiter._reconfigure_windows` (`src/dsp_output_controls/safety_limiter.py`), `PeakLimiterNode` (`src/dsp_nodes/limiter/node.py`)
 - **Reported During**: M12 Task 12-002B Part 3 research (2026-12-03), measured single-threaded with no race
@@ -153,8 +153,13 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - `_reconfigure_windows` clears the sliding-minimum and box-smoother history, but the delay line still holds loud audio that the new windows never analyzed, so those samples emerge unlimited.
 - A plain reset-and-resume fix is also insufficient: the abrupt cut from full-scale audio to silence rings in the `4x` true-peak filter and measured `-0.85 dBTP` (`180 Hz`) and `-0.40 dBTP` (`11 kHz`) against the `-1.00` ceiling. A fade-in alone gave no improvement; a `>= 0.5 ms` fade-out before the reset plus a fade-in after it held every swept case at `-1.00 dBTP`.
 
-#### Planned Resolution Path
-1. Part 3b: `SafetyLimiter` applies geometry changes on the worker between blocks as fade-out, reset, fade-in, with a limiter ceiling test across a live geometry change (see `docs/dsp_research/limiter_node_validation.md` §4).
+#### Resolution
+- **Fixed in Part 3b**: `SafetyLimiter` now *stages* a window-geometry change (`lookahead`, `holdMs`, `truePeak`, and therefore the `reactionMode` preset that sets all three) and applies it as a transition driven by the new `GeometryFadeSequencer` (`src/dsp_output_controls/geometry_fade.py`, phases in `src/dsp_output_controls/geometry_fade_phase.py`): a `1.0 ms` linear output fade-out (research minimum `0.5 ms`; `LevelStageConstants.LIMITER_GEOMETRY_FADE_MS` / `LIMITER_MIN_GEOMETRY_FADE_MS`), the window, delay-line, release and true-peak rebuild at the exact null (`_apply_staged_geometry`), a silent hold for the new latency while the emptied delay line refills, and a `1.0 ms` fade-in on the re-emerging audio.
+- Setters still report the requested value immediately, while `get_latency_samples()` and the active true-peak detector (`get_active_true_peak()`) stay on the old alignment until the null, so no block is ever processed with mismatched windows and delay. Node mutations already arrive on the DSP worker single-writer path (`WorkerCommandExecutor` drains its queue before every block), so the transition is armed between blocks and runs sample-exact inside `process_inplace`; the ramp tables are built in `configure`, so nothing is allocated per block.
+- A request whose derived geometry is unchanged (the GUI's full-state echo, or `holdMs` inside the true-peak floor) never arms a transition, so steady-state processing is untouched: the pre-fix output vectors reproduce byte-for-byte.
+- The refill hold goes beyond the researched fade pair: a restore ramp spent on the silent refill left the first re-emerging sample at full gain, which measured `27x` the tone's own sample-to-sample step at `180 Hz` (an audible click). With the hold the largest step across the whole transition is `0.73x` the pre-change maximum.
+- Measured after the fix (`+9.5 dBFS` tone, `-1.0 dBTP` ceiling, independent `4x` probe): `lookahead 1.5 -> 3.0 ms`, `1.5 -> 0.5 ms` and `reactionMode fast -> smooth` at `180 Hz`, `3 kHz`, and `11 kHz` all hold `-1.00 dBTP` (this worktree's pre-fix reproduction measured `+4.71 .. +9.73 dBTP`). A `60`-case sweep (`5` frequencies x `3` target lookaheads x `4` change instants) has a worst case of `-0.996 dBTP` at `11 kHz`, where the restore ramp's own modulation adds `0.004 dB`. `8 / 44.1 / 96 / 192 kHz`, block sizes `32 .. 1024` (bit-identical outputs across block sizes), and back-to-back changes `0 .. 96` samples apart all hold `-1.00 dBTP`.
+- Verified by `tests/test_dsp_output_controls/test_geometry_fade.py` (`12` ramp shape, phase order, re-arm continuity, overrun and configuration cases), `tests/test_dsp_output_controls/test_safety_limiter.py::TestSafetyLimiterLiveGeometry` (`9` cases: ceiling across live `lookahead`/`holdMs`/mode-timing changes, staging and latency hand-over, no-op changes never ducking, sample-exact block-size invariance, `truePeak` staging, `reset()` applying staged geometry, and the recorded pre-fix steady-state vector), and `tests/test_dsp/test_limiter.py::test_live_reaction_mode_change_holds_the_ceiling` / `::test_live_lookahead_change_holds_the_ceiling`. Full suite `457 / 457`.
 
 ---
 

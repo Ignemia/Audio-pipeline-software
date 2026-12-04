@@ -35,6 +35,8 @@ class LevelStageConstants:
     LIMITER_ACTIVE_GR_THRESHOLD_DB: float = -0.05
     LIMITER_PEAK_CEIL_DB: float = 48.0
     LIMITER_MAX_DELAY_SAMPLES: int = 2048
+    LIMITER_GEOMETRY_FADE_MS: float = 1.0
+    LIMITER_MIN_GEOMETRY_FADE_MS: float = 0.5
     LIMITER_MSG_INVALID_CEILING: str = "ceiling_db must be finite within [-12.0, 0.0]"
     LIMITER_MSG_INVALID_RELEASE: str = "release_ms must be finite within [10.0, 500.0]"
     LIMITER_MSG_INVALID_LOOKAHEAD: str = "lookahead_ms must be finite within [0.5, 5.0]"
