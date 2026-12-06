@@ -15,8 +15,8 @@ from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import NoiseGateNode
 from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
 from tests.support.atomic_update_test_constants import AtomicUpdateTestConstants
+from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.reset_counter import ResetCounter
-from tests.test_api.test_m11_gate_api import M11GateApiHarness
 
 
 class TestAtomicParameterUpdates:
@@ -324,8 +324,8 @@ class TestAtomicParameterUpdates:
         """Verify HTTP PUT invalid batch returns 400 and leaves live node unreset."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            assert h.engine.m_start().m_is_ok()
-            node = h.graph.m_get_node(AtomicUpdateTestConstants.LIMITER_ID).m_get_data()
+            assert h.m_engine.m_start().m_is_ok()
+            node = h.m_graph.m_get_node(AtomicUpdateTestConstants.LIMITER_ID).m_get_data()
             assert isinstance(node, PeakLimiterNode)
             counter = ResetCounter()
             counter.m_wrap(node, "node.reset", "m_reset")
@@ -337,12 +337,12 @@ class TestAtomicParameterUpdates:
                 "m_reconfigure_windows",
             )
             path = f"/api/nodes/{AtomicUpdateTestConstants.LIMITER_ID}"
-            _, before = h.request_json("GET", path)
+            _, before = h.m_request_json("GET", path)
 
-            code, _ = h.request_json(
+            code, _ = h.m_request_json(
                 "PUT", path, {"params": dict(AtomicUpdateTestConstants.LIMITER_REJECTED)}
             )
-            _, after = h.request_json("GET", path)
+            _, after = h.m_request_json("GET", path)
 
             assert code == AtomicUpdateTestConstants.HTTP_BAD_REQUEST
             assert after["data"]["params"] == before["data"]["params"]
@@ -350,4 +350,4 @@ class TestAtomicParameterUpdates:
         except Exception:
             raise
         finally:
-            h.shutdown()
+            h.m_shutdown()
