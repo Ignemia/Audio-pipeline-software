@@ -290,7 +290,7 @@ class TestSchemaV4FactoryDefaults:
     def test_factory_defaults_equal_node_defaults_and_calibrated_presets(self) -> None:
         defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
         assert defaults["comp"] == CompressorNode().m_get_all_parameters()
-        assert defaults["comp"] == CompressorPresetCatalog.get_preset("balanced")
+        assert defaults["comp"] == CompressorPresetCatalog.s_GetPreset("balanced")
         assert defaults["limiter"] == PeakLimiterNode().m_get_all_parameters()
         assert defaults["limiter"] == LimiterPresetCatalog.s_GetPreset("gamer_scream")
 

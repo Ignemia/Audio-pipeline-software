@@ -59,7 +59,7 @@ class TestNoiseGateCoreBehavior:
 
         sig = TestGateSignalFactory.dc_dbfs(-60.0, 256)
         out = node.m_process(sig)
-        assert node.get_gate_state() == GateState.CLOSED
+        assert node.m_get_gate_state() == GateState.CLOSED
         expected_db = -60.0 + GateConstants.DEFAULT_FLOOR_DB
         actual_db = DspUnitConverter.s_LinearToDb(float(np.mean(np.abs(out))), floor_db=-200.0)
         assert abs(actual_db - expected_db) <= 0.1
@@ -77,7 +77,7 @@ class TestNoiseGateCoreBehavior:
         for start in range(0, speech.shape[0], 128):
             out[start : start + 128] = node.m_process(speech[start : start + 128])
 
-        assert node.get_gate_state() == GateState.OPEN
+        assert node.m_get_gate_state() == GateState.OPEN
         np.testing.assert_allclose(out[-256:], speech[-256:], rtol=1e-5, atol=1e-6)
 
     def test_hysteresis_prevents_chatter_in_deadband(self) -> None:
@@ -94,26 +94,26 @@ class TestNoiseGateCoreBehavior:
         # Starting CLOSED: -45 dBFS is below -42 dBFS open threshold -> remains CLOSED
         for start in range(0, 512, 128):
             node.m_process(deadband[start : start + 128])
-        assert node.get_gate_state() == GateState.CLOSED
+        assert node.m_get_gate_state() == GateState.CLOSED
 
         # Open gate with -18 dBFS speech
         loud = TestGateSignalFactory.dc_dbfs(-18.0, 1024)
         for start in range(0, 1024, 128):
             node.m_process(loud[start : start + 128])
-        assert node.get_gate_state() == GateState.OPEN
+        assert node.m_get_gate_state() == GateState.OPEN
 
         # Drop into [-48, -42] dBFS deadband long enough for 5 ms RMS detector to settle -> stays
         # OPEN
         deadband_long = TestGateSignalFactory.dc_dbfs(-45.0, 2048)
         for start in range(0, 2048, 128):
             node.m_process(deadband_long[start : start + 128])
-        assert node.get_gate_state() == GateState.OPEN
+        assert node.m_get_gate_state() == GateState.OPEN
 
         # Drop below -48 dBFS close threshold -> enters HOLD
         quiet = TestGateSignalFactory.dc_dbfs(-55.0, 1024)
         for start in range(0, 1024, 128):
             node.m_process(quiet[start : start + 128])
-        assert node.get_gate_state() == GateState.HOLD
+        assert node.m_get_gate_state() == GateState.HOLD
 
     def test_basic_auto_hysteresis_and_preset_preservation(self) -> None:
         """BASIC mode auto-tracks 6 dB hysteresis on thresh edits but preserves preset batches."""
@@ -122,25 +122,25 @@ class TestNoiseGateCoreBehavior:
 
         # Single thresh update in BASIC mode tracks closeThresh = max(-80, thresh - 6)
         assert node.m_set_parameter(GateParamKeys.THRESH, -30.0).m_is_ok()
-        assert node.get_effective_close_thresh_db() == -36.0
+        assert node.m_get_effective_close_thresh_db() == -36.0
         assert node.m_get_all_parameters()[GateParamKeys.CLOSE_THRESH] == -36.0
 
         # Clamps at -80.0 dB floor
         assert node.m_set_parameter(GateParamKeys.THRESH, -78.0).m_is_ok()
-        assert node.get_effective_close_thresh_db() == -80.0
+        assert node.m_get_effective_close_thresh_db() == -80.0
 
         # Preset batch with explicit closeThresh <= thresh (close_noisy: -36 / -44, 8 dB gap)
         preset = GatePresetCatalog.PRESETS["close_noisy"]
         assert node.m_apply_parameter_batch(preset).m_is_ok()
         assert node.m_get_all_parameters()[GateParamKeys.THRESH] == -36.0
         assert node.m_get_all_parameters()[GateParamKeys.CLOSE_THRESH] == -44.0
-        assert node.get_effective_close_thresh_db() == -44.0
+        assert node.m_get_effective_close_thresh_db() == -44.0
 
         # In ADVANCED mode, explicit closeThresh > thresh is clamped by
         # get_effective_close_thresh_db
         node.m_set_config_mode(NodeConfigMode.ADVANCED)
         assert node.m_set_parameter(GateParamKeys.CLOSE_THRESH, -20.0).m_is_ok()
-        assert node.get_effective_close_thresh_db() == -36.0
+        assert node.m_get_effective_close_thresh_db() == -36.0
 
     def test_exact_hold_countdown_and_mid_hold_recovery(self) -> None:
         """Hold lasts exact N_hold = round(hold_ms * fs / 1000) samples and recovers to OPEN."""
@@ -158,13 +158,13 @@ class TestNoiseGateCoreBehavior:
         # Open the state machine first
         open_env = np.full(512, -10.0, dtype=np.float32)
         gain_buf = np.zeros(512, dtype=np.float32)
-        assert sm.compute_gain_envelope(open_env, -42.0, -48.0, gain_buf, 512) == GateState.OPEN
+        assert sm.m_compute_gain_envelope(open_env, -42.0, -48.0, gain_buf, 512) == GateState.OPEN
 
         # Drop below close_db for exactly n_hold + 10 samples
         drop_len = n_hold + 10
         drop_env = np.full(drop_len, -70.0, dtype=np.float32)
         drop_gain = np.zeros(drop_len, dtype=np.float32)
-        end_state = sm.compute_gain_envelope(drop_env, -42.0, -48.0, drop_gain, drop_len)
+        end_state = sm.m_compute_gain_envelope(drop_env, -42.0, -48.0, drop_gain, drop_len)
 
         # First n_hold samples remain at unity gain (1.0), sample n_hold starts releasing (< 1.0)
         assert np.all(drop_gain[:n_hold] == 1.0)
@@ -172,22 +172,24 @@ class TestNoiseGateCoreBehavior:
         assert end_state == GateState.RELEASE
 
         # Test mid-hold recovery: OPEN -> HOLD (halfway) -> OPEN
-        sm.reset()
-        sm.compute_gain_envelope(open_env, -42.0, -48.0, gain_buf, 512)
+        sm.m_reset()
+        sm.m_compute_gain_envelope(open_env, -42.0, -48.0, gain_buf, 512)
         half_hold = n_hold // 2
         half_env = np.full(half_hold, -70.0, dtype=np.float32)
         half_gain = np.zeros(half_hold, dtype=np.float32)
         assert (
-            sm.compute_gain_envelope(half_env, -42.0, -48.0, half_gain, half_hold) == GateState.HOLD
+            sm.m_compute_gain_envelope(half_env, -42.0, -48.0, half_gain, half_hold)
+            == GateState.HOLD
         )
-        assert sm.get_hold_remaining_samples() == n_hold - half_hold
+        assert sm.m_get_hold_remaining_samples() == n_hold - half_hold
 
         recover_env = np.full(16, -20.0, dtype=np.float32)
         recover_gain = np.zeros(16, dtype=np.float32)
         assert (
-            sm.compute_gain_envelope(recover_env, -42.0, -48.0, recover_gain, 16) == GateState.OPEN
+            sm.m_compute_gain_envelope(recover_env, -42.0, -48.0, recover_gain, 16)
+            == GateState.OPEN
         )
-        assert sm.get_hold_remaining_samples() == 0
+        assert sm.m_get_hold_remaining_samples() == 0
         assert np.all(recover_gain == 1.0)
 
     def test_mid_release_smooth_attack_retrigger(self) -> None:
@@ -201,19 +203,19 @@ class TestNoiseGateCoreBehavior:
         )
         open_env = np.full(2048, -10.0, dtype=np.float32)
         g_open = np.zeros(2048, dtype=np.float32)
-        assert sm.compute_gain_envelope(open_env, -42.0, -48.0, g_open, 2048) == GateState.OPEN
+        assert sm.m_compute_gain_envelope(open_env, -42.0, -48.0, g_open, 2048) == GateState.OPEN
 
         # Release partway down
         rel_env = np.full(1500, -70.0, dtype=np.float32)
         g_rel = np.zeros(1500, dtype=np.float32)
-        assert sm.compute_gain_envelope(rel_env, -42.0, -48.0, g_rel, 1500) == GateState.RELEASE
-        mid_gain = sm.get_current_gain()
+        assert sm.m_compute_gain_envelope(rel_env, -42.0, -48.0, g_rel, 1500) == GateState.RELEASE
+        mid_gain = sm.m_get_current_gain()
         assert 0.1 < mid_gain < 0.9
 
         # Re-trigger speech during RELEASE
         retrig_env = np.full(64, -15.0, dtype=np.float32)
         g_retrig = np.zeros(64, dtype=np.float32)
-        state = sm.compute_gain_envelope(retrig_env, -42.0, -48.0, g_retrig, 64)
+        state = sm.m_compute_gain_envelope(retrig_env, -42.0, -48.0, g_retrig, 64)
         assert state in (GateState.ATTACK, GateState.OPEN)
         # First sample rises smoothly from mid_gain (no discontinuity)
         assert g_retrig[0] > mid_gain
@@ -232,14 +234,14 @@ class TestGateLevelDetector:
 
         det_ref = GateLevelDetector(sample_rate=48000, mode=GateDetectMode.RMS)
         out_ref = np.zeros(total, dtype=np.float32)
-        det_ref.detect_dbfs_into(signal_in, out_ref, total)
+        det_ref.m_detect_dbfs_into(signal_in, out_ref, total)
 
         det_chunked = GateLevelDetector(sample_rate=48000, mode=GateDetectMode.RMS)
         out_chunked = np.zeros(total, dtype=np.float32)
         block_sizes = [64, 128, 139, 140, 256, 297]
         pos = 0
         for bsize in block_sizes:
-            det_chunked.detect_dbfs_into(
+            det_chunked.m_detect_dbfs_into(
                 signal_in[pos : pos + bsize],
                 out_chunked[pos : pos + bsize],
                 bsize,
@@ -255,11 +257,11 @@ class TestGateLevelDetector:
 
         det_peak = GateLevelDetector(sample_rate=48000, mode=GateDetectMode.PEAK)
         out_peak = np.zeros(128, dtype=np.float32)
-        peak_max = det_peak.detect_dbfs_into(impulse, out_peak, 128)
+        peak_max = det_peak.m_detect_dbfs_into(impulse, out_peak, 128)
 
         det_rms = GateLevelDetector(sample_rate=48000, mode=GateDetectMode.RMS)
         out_rms = np.zeros(128, dtype=np.float32)
-        rms_max = det_rms.detect_dbfs_into(impulse, out_rms, 128)
+        rms_max = det_rms.m_detect_dbfs_into(impulse, out_rms, 128)
 
         assert abs(peak_max - (-6.02)) < 0.1
         assert rms_max < peak_max - 15.0
@@ -323,19 +325,19 @@ class TestNoiseGateContractsAndPerformance:
 
         clone = src.m_create_audition_clone()
         assert isinstance(clone, NoiseGateNode)
-        assert clone.get_gate_state() == GateState.CLOSED
+        assert clone.m_get_gate_state() == GateState.CLOSED
 
         # Open clone with speech
         loud = TestGateSignalFactory.dc_dbfs(-15.0, 1024)
         for start in range(0, 1024, 128):
             clone.m_process(loud[start : start + 128])
-        assert clone.get_gate_state() == GateState.OPEN
-        assert src.get_gate_state() == GateState.CLOSED
+        assert clone.m_get_gate_state() == GateState.OPEN
+        assert src.m_get_gate_state() == GateState.CLOSED
 
         # Mutate src parameter and sync_from into clone -> clone stays OPEN
         assert src.m_set_parameter(GateParamKeys.FLOOR, -90.0).m_is_ok()
         assert clone.m_sync_from(src)
-        assert clone.get_gate_state() == GateState.OPEN
+        assert clone.m_get_gate_state() == GateState.OPEN
         assert clone.m_get_all_parameters()[GateParamKeys.FLOOR] == -90.0
 
     def test_telemetry_keys_complete(self) -> None:
@@ -394,7 +396,7 @@ class TestNoiseGateM111Upgrades:
         outs_fan = [
             node.m_process(fan_hum[i : i + 128]).copy() for i in range(0, len(fan_hum), 128)
         ]
-        assert node.get_gate_state() == GateState.CLOSED
+        assert node.m_get_gate_state() == GateState.CLOSED
         tail_fan_rms = float(np.sqrt(np.mean(np.square(np.concatenate(outs_fan)[-12000:]))))
         tail_fan_db = DspUnitConverter.s_LinearToDb(tail_fan_rms, floor_db=-160.0)
         assert tail_fan_db < -80.0
@@ -404,7 +406,7 @@ class TestNoiseGateM111Upgrades:
         out_sp = np.concatenate(
             [node.m_process(speech[i : i + 128]).copy() for i in range(0, len(speech), 128)]
         )
-        assert node.get_gate_state() == GateState.OPEN
+        assert node.m_get_gate_state() == GateState.OPEN
         np.testing.assert_allclose(out_sp[-512:], speech[-512:], rtol=1e-4, atol=1e-5)
 
     def test_anti_latch_extreme_slider_on_stationary_room_noise(self) -> None:
@@ -446,7 +448,7 @@ class TestNoiseGateM111Upgrades:
             blk = raw[idx : idx + 256]
             outs.append(node.m_process(blk).copy())
             total_blocks += 1
-            if node.get_gate_state() == GateState.CLOSED:
+            if node.m_get_gate_state() == GateState.CLOSED:
                 closed_blocks += 1
 
         closed_frac = float(closed_blocks) / float(max(1, total_blocks))
@@ -483,7 +485,7 @@ class TestNoiseGateM111Upgrades:
         assert abs(floor_after - floor_before) < 1.5, (
             f"Floor drifted: {floor_before} -> {floor_after}"
         )
-        assert node.get_gate_state() in (GateState.OPEN, GateState.HOLD)
+        assert node.m_get_gate_state() in (GateState.OPEN, GateState.HOLD)
 
     def test_one_click_room_calibration_sets_p95_thresholds(self) -> None:
         """start_calibration collects P95 non-blockingly and sets open/close thresholds."""
