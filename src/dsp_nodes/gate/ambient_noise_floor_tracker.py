@@ -14,7 +14,7 @@ class AmbientNoiseFloorTracker:
     """
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._sub_len: int = 1
         self._prime_samples: int = 1
         self._sub_ring: np.ndarray = np.full(
@@ -43,7 +43,7 @@ class AmbientNoiseFloorTracker:
     def configure(self, sample_rate: int) -> bool:
         """Update sub-window lengths and startup guard cleanly for sample_rate."""
         sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-        self._sample_rate = sr
+        self.m_sample_rate = sr
         self._sub_len = max(
             1,
             round(GateConstants.FLOOR_SUBWIN_MS * float(sr) / DspConstants.MS_PER_SEC),
@@ -73,12 +73,12 @@ class AmbientNoiseFloorTracker:
         self._cal_result = None
         return True
 
-    def start_calibration(self, duration_ms: float = GateConstants.CAL_DEFAULT_MS) -> bool:
+    def m_start_calibration(self, duration_ms: float = GateConstants.CAL_DEFAULT_MS) -> bool:
         """Begin non-blocking room-floor P95 calibration over duration_ms on audio thread."""
         dur = max(GateConstants.CAL_MIN_MS, min(GateConstants.CAL_MAX_MS, float(duration_ms)))
         self._cal_target_samples = max(
             1,
-            round((dur / DspConstants.MS_PER_SEC) * float(self._sample_rate)),
+            round((dur / DspConstants.MS_PER_SEC) * float(self.m_sample_rate)),
         )
         self._cal_samples_collected = 0
         self._cal_count = 0

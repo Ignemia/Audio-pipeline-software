@@ -21,23 +21,23 @@ class TestScratchBuffer:
 
     def test_returns_same_object_when_large_enough(self) -> None:
         arr = np.zeros(ScratchTestConstants.BIG, dtype=np.float32)
-        assert ScratchBuffer.ensure(arr, ScratchTestConstants.SMALL) is arr
-        assert ScratchBuffer.ensure(arr, ScratchTestConstants.BIG) is arr
+        assert ScratchBuffer.s_Ensure(arr, ScratchTestConstants.SMALL) is arr
+        assert ScratchBuffer.s_Ensure(arr, ScratchTestConstants.BIG) is arr
 
     def test_grows_with_dtype_and_fill(self) -> None:
         arr = np.zeros(ScratchTestConstants.SMALL, dtype=np.float64)
-        grown = ScratchBuffer.ensure(arr, ScratchTestConstants.BIG, ScratchTestConstants.FILL)
+        grown = ScratchBuffer.s_Ensure(arr, ScratchTestConstants.BIG, ScratchTestConstants.FILL)
         assert grown.shape[0] == ScratchTestConstants.BIG and grown.dtype == np.float64
         assert np.all(grown == ScratchTestConstants.FILL)
-        assert ScratchBuffer.ensure(arr, ScratchTestConstants.BIG).sum() == 0.0
+        assert ScratchBuffer.s_Ensure(arr, ScratchTestConstants.BIG).sum() == 0.0
 
     def test_no_allocation_in_steady_state(self) -> None:
         arr = np.zeros(ScratchTestConstants.BIG, dtype=np.float32)
-        ScratchBuffer.ensure(arr, ScratchTestConstants.SMALL)
+        ScratchBuffer.s_Ensure(arr, ScratchTestConstants.SMALL)
         tracemalloc.start()
         before = tracemalloc.take_snapshot()
         for _ in range(100):
-            ScratchBuffer.ensure(arr, ScratchTestConstants.SMALL)
+            ScratchBuffer.s_Ensure(arr, ScratchTestConstants.SMALL)
         after = tracemalloc.take_snapshot()
         tracemalloc.stop()
         grown = sum(s.size_diff for s in after.compare_to(before, "filename") if s.size_diff > 0)

@@ -22,7 +22,7 @@ class CompressorBallisticsSmoother:
         release_ms: float = CompressorConstants.DEFAULT_RELEASE_MS,
         auto_release: bool = CompressorConstants.DEFAULT_AUTO_RELEASE,
     ) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._auto_release: bool = auto_release
         self._a_att: float = DspConstants.ZERO
         self._a_rel_fast: float = DspConstants.ZERO
@@ -51,7 +51,7 @@ class CompressorBallisticsSmoother:
         """Compute one-pole attack, fast/slow PDR, charge, and upward safety coefficients."""
         if sample_rate <= 0:
             return False
-        self._sample_rate = sample_rate
+        self.m_sample_rate = sample_rate
         self._auto_release = auto_release
         att = max(
             CompressorConstants.MIN_ATTACK_MS,
@@ -66,14 +66,14 @@ class CompressorBallisticsSmoother:
             CompressorConstants.PDR_CHARGE_RATIO * rel,
         )
         slow_ms = CompressorConstants.PDR_SLOW_RATIO * rel
-        self._a_att = DspUnitConverter.time_ms_to_coeff(att, sample_rate)
-        self._a_rel_fast = DspUnitConverter.time_ms_to_coeff(rel, sample_rate)
-        self._a_rel_slow = DspUnitConverter.time_ms_to_coeff(slow_ms, sample_rate)
-        self._a_charge = DspUnitConverter.time_ms_to_coeff(charge_ms, sample_rate)
-        self._a_up_in = DspUnitConverter.time_ms_to_coeff(
+        self._a_att = DspUnitConverter.s_TimeMsToCoeff(att, sample_rate)
+        self._a_rel_fast = DspUnitConverter.s_TimeMsToCoeff(rel, sample_rate)
+        self._a_rel_slow = DspUnitConverter.s_TimeMsToCoeff(slow_ms, sample_rate)
+        self._a_charge = DspUnitConverter.s_TimeMsToCoeff(charge_ms, sample_rate)
+        self._a_up_in = DspUnitConverter.s_TimeMsToCoeff(
             CompressorConstants.UPWARD_ATTACK_IN_MS, sample_rate
         )
-        self._a_up_out = DspUnitConverter.time_ms_to_coeff(
+        self._a_up_out = DspUnitConverter.s_TimeMsToCoeff(
             CompressorConstants.UPWARD_RELEASE_OUT_MS, sample_rate
         )
         return True

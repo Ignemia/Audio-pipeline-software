@@ -156,7 +156,7 @@ class TestLiveNodeUpdatesApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
         try:
-            assert h.engine.start().is_ok()
+            assert h.engine.start().m_is_ok()
             feeder.start()
             blocks_before = h.engine.get_blocks_processed()
 
@@ -192,7 +192,7 @@ class TestLiveNodeUpdatesApi:
         spy.install(monkeypatch, GraphController, "_apply_node_update")
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            assert h.engine.start().is_ok()
+            assert h.engine.start().m_is_ok()
             code, _ = h.request_json(
                 "PUT",
                 f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}",
@@ -231,7 +231,7 @@ class TestLiveNodeUpdatesApi:
         hydrate_spy.install(monkeypatch, SettingsRuntimeHydrator, "_apply_node_settings")
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            assert h.engine.start().is_ok()
+            assert h.engine.start().m_is_ok()
             hydrate_spy.thread_names.clear()
 
             code, _ = h.request_json(
@@ -247,7 +247,7 @@ class TestLiveNodeUpdatesApi:
             assert code == LiveUpdateTestConstants.HTTP_OK
             assert hydrate_spy.thread_names == [AudioEngineConstants.WORKER_THREAD_NAME]
             assert h.engine.get_dsp_error_count() == 0
-            assert h.graph.get_node(GraphConstants.OUTPUT_NODE_ID).is_ok()
+            assert h.graph.get_node(GraphConstants.OUTPUT_NODE_ID).m_is_ok()
         finally:
             h.shutdown()
 

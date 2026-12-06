@@ -14,7 +14,9 @@ class TestAudioGraphService:
     def _build_graph_with_nodes(ids: tuple[str, ...]) -> AudioGraphService:
         graph = AudioGraphService()
         for nid in ids:
-            assert graph.register_node(PassthroughAudioNode(node_id=nid, name=nid.upper())).is_ok()
+            assert graph.register_node(
+                PassthroughAudioNode(node_id=nid, name=nid.upper())
+            ).m_is_ok()
         return graph
 
     def test_linear_chain_and_dynamic_rewire(self) -> None:
@@ -26,8 +28,8 @@ class TestAudioGraphService:
             GraphEdge("comp", "output"),
         ]
         res = graph.replace_edges(edges)
-        assert res.is_ok()
-        plan = res.get_data()
+        assert res.m_is_ok()
+        plan = res.m_get_data()
         assert plan is not None
         assert plan.has_complete_path() is True
         assert plan.get_ordered_ids() == ("input", "gate", "eq", "comp", "output")
@@ -40,8 +42,8 @@ class TestAudioGraphService:
             GraphEdge("eq", "output"),
         ]
         res2 = graph.replace_edges(rewired)
-        assert res2.is_ok()
-        plan2 = res2.get_data()
+        assert res2.m_is_ok()
+        plan2 = res2.m_get_data()
         assert plan2 is not None
         assert plan2.get_ordered_ids() == ("input", "gate", "comp", "eq", "output")
         assert plan2.get_version() > plan.get_version()
@@ -53,17 +55,17 @@ class TestAudioGraphService:
             GraphEdge("gate", "eq"),
             GraphEdge("eq", "output"),
         ]
-        assert graph.replace_edges(valid_edges).is_ok()
+        assert graph.replace_edges(valid_edges).m_is_ok()
         before_version = graph.get_active_plan().get_version()
 
         # Self-loop rejected
-        assert graph.add_edge(GraphEdge("gate", "gate")).is_err()
+        assert graph.add_edge(GraphEdge("gate", "gate")).m_is_err()
         assert graph.get_active_plan().get_ordered_ids() == ("input", "gate", "eq", "output")
 
         # Feedback cycle eq -> gate rejected; previous plan stays untouched
         cyclic = valid_edges + [GraphEdge("eq", "gate")]
         cyc_res = graph.replace_edges(cyclic)
-        assert cyc_res.is_err()
+        assert cyc_res.m_is_err()
         assert graph.get_active_plan().get_version() == before_version
         assert graph.get_active_plan().get_ordered_ids() == ("input", "gate", "eq", "output")
 
@@ -79,8 +81,8 @@ class TestAudioGraphService:
         parsed: list[GraphEdge] = []
         for raw in raw_mockup_edges:
             e_res = GraphEdgeParser.parse(raw)
-            assert e_res.is_ok()
-            edge = e_res.get_data()
+            assert e_res.m_is_ok()
+            edge = e_res.m_get_data()
             assert edge is not None
             parsed.append(edge)
 
@@ -89,8 +91,8 @@ class TestAudioGraphService:
         assert parsed[1].get_target_port() == InputPortRole.ANC_REF
 
         res = graph.replace_edges(parsed)
-        assert res.is_ok()
-        plan = res.get_data()
+        assert res.m_is_ok()
+        plan = res.m_get_data()
         assert plan is not None
         order = plan.get_ordered_ids()
         assert plan.has_complete_path() is True
@@ -102,14 +104,14 @@ class TestAudioGraphService:
         graph = self._build_graph_with_nodes(("input", "gate", "orphan_eq", "output"))
         assert graph.replace_edges(
             [GraphEdge("input", "gate"), GraphEdge("gate", "output")]
-        ).is_ok()
+        ).m_is_ok()
         plan = graph.get_active_plan()
         assert plan.has_complete_path() is True
         assert plan.is_reachable("orphan_eq") is False
         assert "orphan_eq" not in plan.get_ordered_ids()
 
         # Break input -> output path
-        assert graph.replace_edges([GraphEdge("input", "gate")]).is_ok()
+        assert graph.replace_edges([GraphEdge("input", "gate")]).m_is_ok()
         broken = graph.get_active_plan()
         assert broken.has_complete_path() is False
         assert broken.get_ordered_ids() == ()

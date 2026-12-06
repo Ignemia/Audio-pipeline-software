@@ -99,15 +99,15 @@ def _run_blocks(node: Any, signal: np.ndarray, ref: np.ndarray | None = None) ->
     out = np.zeros_like(signal)
     for idx in range(0, signal.shape[0], SmokeConstants.BLOCK):
         if ref is not None:
-            node.set_reference_buffer(ref[idx : idx + SmokeConstants.BLOCK].copy(), True)
-        out[idx : idx + SmokeConstants.BLOCK] = node.process(
+            node.m_set_reference_buffer(ref[idx : idx + SmokeConstants.BLOCK].copy(), True)
+        out[idx : idx + SmokeConstants.BLOCK] = node.m_process(
             signal[idx : idx + SmokeConstants.BLOCK].copy()
         )
     return out
 
 
 def _rms_db(x: np.ndarray) -> float:
-    return LevelMeter.rms_dbfs(x, np.float64)
+    return LevelMeter.s_RmsDbfs(x, np.float64)
 
 
 class TestSmokeSample:
@@ -126,56 +126,58 @@ class TestSmokeDspMath:
     def test_unit_level_and_smoothing(self) -> None:
         clip = SmokeSignals.vocal()
         assert (
-            math.isfinite(LevelMeter.rms_dbfs(clip))
-            and LevelMeter.peak(clip) <= SmokeConstants.PEAK_LIMIT
+            math.isfinite(LevelMeter.s_RmsDbfs(clip))
+            and LevelMeter.s_Peak(clip) <= SmokeConstants.PEAK_LIMIT
         )
         assert (
-            abs(DspUnitConverter.linear_to_db(DspUnitConverter.db_to_linear(-12.0)) - (-12.0))
+            abs(DspUnitConverter.s_LinearToDb(DspUnitConverter.s_DbToLinear(-12.0)) - (-12.0))
             < 1e-9
         )
-        assert 0.0 < OnePoleSmoother.blend(0.0, 1.0, 0.9) < 1.0
+        assert 0.0 < OnePoleSmoother.s_Blend(0.0, 1.0, 0.9) < 1.0
         smoother = ParameterSmoother(1.0, SmokeConstants.RATE, SmokeConstants.SMOOTH_MS)
-        smoother.set_target(0.5)
+        smoother.m_set_target(0.5)
         ramp = np.ones(SmokeConstants.BLOCK, dtype=np.float32)
-        assert smoother.fill_ramp(ramp, SmokeConstants.BLOCK) is True and np.isfinite(ramp).all()
+        assert smoother.m_fill_ramp(ramp, SmokeConstants.BLOCK) is True and np.isfinite(ramp).all()
 
     def test_filters_dc_and_delay(self) -> None:
         clip = SmokeSignals.vocal()
         dc_in = SampleAudio.with_dc(clip)
         out = np.zeros_like(dc_in)
-        DcBlockerFilter(sample_rate=SmokeConstants.RATE).process_into(dc_in, out)
+        DcBlockerFilter(sample_rate=SmokeConstants.RATE).m_process_into(dc_in, out)
         assert abs(float(np.mean(out[SmokeConstants.RATE :]))) < abs(float(np.mean(dc_in)))
         cascade = BiquadSosCascade()
         wn = 4000.0 / (SmokeConstants.RATE / 2.0)
-        cascade.set_sos(BiquadDesigner.butter_sos(FilterKind.LOWPASS, 4, wn))
+        cascade.m_set_sos(BiquadDesigner.s_ButterSos(FilterKind.LOWPASS, 4, wn))
         low = np.zeros_like(clip)
-        cascade.process_into(clip, low)
+        cascade.m_process_into(clip, low)
         assert np.isfinite(low).all() and _rms_db(low) <= _rms_db(clip) + 0.1
         delay = CircularDelayLine(max_delay_samples=2048)
         dst = np.zeros(SmokeConstants.BLOCK, dtype=np.float32)
         for idx in range(0, SmokeConstants.BLOCK * 20, SmokeConstants.BLOCK):
-            delay.write_and_read(clip[idx : idx + SmokeConstants.BLOCK], dst, 300)
+            delay.m_write_and_read(clip[idx : idx + SmokeConstants.BLOCK], dst, 300)
         assert np.isfinite(dst).all()
 
     def test_stft_roundtrip_fft_window_resampler_framer(self) -> None:
         clip = SmokeSignals.vocal()
         stft = StftFrameProcessor()
-        hop = stft.get_hop_size()
+        hop = stft.m_get_hop_size()
         recon = np.zeros(hop, dtype=np.float32)
         energy_in = energy_out = 0.0
         for idx in range(0, hop * 200, hop):
-            spec = stft.analyze_block(clip[idx : idx + hop])
-            stft.synthesize_block(spec, recon)
+            spec = stft.m_analyze_block(clip[idx : idx + hop])
+            stft.m_synthesize_block(spec, recon)
             if idx >= hop * SmokeConstants.STFT_SKIP_BLOCKS:
                 energy_in += float(np.sum(np.square(clip[idx : idx + hop])))
                 energy_out += float(np.sum(np.square(recon)))
         assert energy_in > 0 and abs(energy_out / energy_in - 1.0) < 0.5
         x = clip[:512]
-        np.testing.assert_allclose(FftEngine.irfft(FftEngine.rfft(x, n=512), n=512), x, atol=1e-5)
-        assert abs(float(WindowFactory.hann_periodic(512)[0])) < 1e-12
+        np.testing.assert_allclose(
+            FftEngine.s_Irfft(FftEngine.s_Rfft(x, n=512), n=512), x, atol=1e-5
+        )
+        assert abs(float(WindowFactory.s_HannPeriodic(512)[0])) < 1e-12
         down = StreamingResampler(SmokeConstants.RATE, SmokeConstants.LOW_RATE)
         low = np.concatenate(
-            [down.process(clip[i : i + 480]) for i in range(0, clip.shape[0] - 480, 480)]
+            [down.m_process(clip[i : i + 480]) for i in range(0, clip.shape[0] - 480, 480)]
         )
         expected = clip.shape[0] // 3
         assert (
@@ -184,7 +186,7 @@ class TestSmokeDspMath:
         )
         up = StreamingResampler(SmokeConstants.LOW_RATE, SmokeConstants.RATE)
         back = np.concatenate(
-            [up.process(low[i : i + 160]) for i in range(0, low.shape[0] - 160, 160)]
+            [up.m_process(low[i : i + 160]) for i in range(0, low.shape[0] - 160, 160)]
         )
         assert (
             abs(
@@ -194,22 +196,24 @@ class TestSmokeDspMath:
             < 6.0
         )
         framer = AudioHopFramer(hop_size=SmokeConstants.STFT_HOP)
-        framer.push_pair(clip[:512], clip[:512], 512)
+        framer.m_push_pair(clip[:512], clip[:512], 512)
         a = np.zeros(SmokeConstants.STFT_HOP, dtype=np.float32)
         b = np.zeros(SmokeConstants.STFT_HOP, dtype=np.float32)
-        assert framer.has_hop() and framer.pop_hop_pair(a, b)
+        assert framer.m_has_hop() and framer.m_pop_hop_pair(a, b)
 
     def test_min_stats_and_scratch(self) -> None:
         clip = SmokeSignals.vocal()
         tracker = SubWindowMinimum(257)
-        spec = np.abs(FftEngine.rfft(clip[:512], n=512)).astype(np.float32) ** 2
-        tracker.prime(spec[:257])
+        spec = np.abs(FftEngine.s_Rfft(clip[:512], n=512)).astype(np.float32) ** 2
+        tracker.m_prime(spec[:257])
         for idx in range(64):
             frame = clip[idx * 128 : idx * 128 + 512]
-            tracker.update((np.abs(FftEngine.rfft(frame, n=512)) ** 2).astype(np.float32)[:257], 8)
-        assert np.all(np.isfinite(tracker.get_minimum())) and np.all(tracker.get_minimum() >= 0)
+            tracker.m_update(
+                (np.abs(FftEngine.s_Rfft(frame, n=512)) ** 2).astype(np.float32)[:257], 8
+            )
+        assert np.all(np.isfinite(tracker.m_get_minimum())) and np.all(tracker.m_get_minimum() >= 0)
         arr = np.zeros(8, dtype=np.float32)
-        assert ScratchBuffer.ensure(arr, 16).shape[0] == 16
+        assert ScratchBuffer.s_Ensure(arr, 16).shape[0] == 16
 
     def test_dynamics_primitives_on_vocal(self) -> None:
         clip = SmokeSignals.vocal()
@@ -223,12 +227,12 @@ class TestSmokeDspMath:
         for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
             cnt = min(SmokeConstants.BLOCK, clip.shape[0] - idx)
             blk = clip[idx : idx + cnt]
-            assert math.isfinite(tp.detect_peaks_into(blk, tp_peaks[:cnt], cnt))
-            assert sw.process_block_into(tp_peaks[:cnt], min_out[:cnt], cnt) == cnt
-            assert box.process_block_into(min_out[:cnt], box_out[:cnt], cnt) == cnt
-            assert math.isfinite(lufs.process_block(blk, cnt))
+            assert math.isfinite(tp.m_detect_peaks_into(blk, tp_peaks[:cnt], cnt))
+            assert sw.m_process_block_into(tp_peaks[:cnt], min_out[:cnt], cnt) == cnt
+            assert box.m_process_block_into(min_out[:cnt], box_out[:cnt], cnt) == cnt
+            assert math.isfinite(lufs.m_process_block(blk, cnt))
         assert np.isfinite(box_out).all()
-        assert -120.0 <= lufs.get_momentary_lufs() <= 24.0
+        assert -120.0 <= lufs.m_get_momentary_lufs() <= 24.0
 
 
 class TestSmokeOutputControls:
@@ -248,29 +252,29 @@ class TestSmokeOutputControls:
             ),
         )
         cap = CeilingCap(SmokeConstants.RATE, SmokeConstants.SMOOTH_MS, SmokeConstants.MESSAGE)
-        gain.set_gain_db(SmokeConstants.GAIN_DB)
-        cap.set_cap_db(SmokeConstants.CAP_DB)
+        gain.m_set_gain_db(SmokeConstants.GAIN_DB)
+        cap.m_set_cap_db(SmokeConstants.CAP_DB)
         for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
             blk = clip[idx : idx + SmokeConstants.BLOCK]
-            gain.process_inplace(blk, blk.shape[0])
-            cap.process_inplace(blk, blk.shape[0])
+            gain.m_process_inplace(blk, blk.shape[0])
+            cap.m_process_inplace(blk, blk.shape[0])
         assert np.isfinite(clip).all()
         assert (
             float(np.max(np.abs(clip)))
-            <= DspUnitConverter.db_to_linear(SmokeConstants.CAP_DB) + 1e-3
+            <= DspUnitConverter.s_DbToLinear(SmokeConstants.CAP_DB) + 1e-3
         )
-        assert math.isfinite(HeadroomMeter.headroom_db(clip, clip.shape[0]))
+        assert math.isfinite(HeadroomMeter.s_HeadroomDb(clip, clip.shape[0]))
 
     def test_safety_limiter_on_boosted_vocal(self) -> None:
-        clip = (SmokeSignals.vocal().copy() * DspUnitConverter.db_to_linear(18.0)).astype(
+        clip = (SmokeSignals.vocal().copy() * DspUnitConverter.s_DbToLinear(18.0)).astype(
             np.float32
         )
         limiter = SafetyLimiter(sample_rate=SmokeConstants.RATE, ceiling_db=-1.0)
         for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
             blk = clip[idx : idx + SmokeConstants.BLOCK]
-            assert limiter.process_inplace(blk, blk.shape[0]) is True
+            assert limiter.m_process_inplace(blk, blk.shape[0]) is True
         assert np.isfinite(clip).all()
-        assert limiter.get_last_output_true_peak_dbtp() <= -1.0 + 0.05
+        assert limiter.m_get_last_output_true_peak_dbtp() <= -1.0 + 0.05
 
 
 class TestSmokeNodes:
@@ -284,19 +288,19 @@ class TestSmokeNodes:
 
     def test_virtual_output_bounded_with_boost(self) -> None:
         node = VirtualOutputNode(sample_rate=SmokeConstants.RATE)
-        node.set_parameter("gain", 12.0)
+        node.m_set_parameter("gain", 12.0)
         out = _run_blocks(node, SmokeSignals.vocal())
         assert np.isfinite(out).all() and float(np.max(np.abs(out))) <= SmokeConstants.PEAK_LIMIT
         assert node.get_clipped_samples() >= 0
 
     def test_gate_attenuates_and_reports(self) -> None:
         node = NoiseGateNode(sample_rate=SmokeConstants.RATE)
-        node.set_parameter(GateParamKeys.THRESH, SmokeConstants.GATE_THRESH)
-        node.set_parameter(GateParamKeys.CLOSE_THRESH, SmokeConstants.GATE_CLOSE)
+        node.m_set_parameter(GateParamKeys.THRESH, SmokeConstants.GATE_THRESH)
+        node.m_set_parameter(GateParamKeys.CLOSE_THRESH, SmokeConstants.GATE_CLOSE)
         clip = SmokeSignals.vocal()
         out = _run_blocks(node, clip)
         assert np.isfinite(out).all() and _rms_db(out) <= _rms_db(clip) + 0.01
-        assert "gain_linear" in node.get_telemetry().to_dict()["custom_metrics"]
+        assert "gain_linear" in node.m_get_telemetry().m_to_dict()["custom_metrics"]
 
     def test_aec_with_reference_reduces_echo(self) -> None:
         ref = SampleAudio.seconds(6.0, 1.0)
@@ -317,19 +321,19 @@ class TestSmokeNodes:
         node = CompressorNode(sample_rate=SmokeConstants.RATE)
         out = _run_blocks(node, clip)
         assert np.isfinite(out).all()
-        metrics = node.get_telemetry().to_dict()["custom_metrics"]
+        metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert CompressorTelemetryKeys.MOMENTARY_LUFS in metrics
         assert CompressorTelemetryKeys.GAIN_REDUCTION_DB in metrics
         assert float(metrics[CompressorTelemetryKeys.GAIN_REDUCTION_DB]) <= 0.0
 
     def test_limiter_clamps_boosted_vocal_true_peak(self) -> None:
-        clip = (
-            SmokeSignals.vocal().copy() * DspUnitConverter.db_to_linear(18.0)
-        ).astype(np.float32)
+        clip = (SmokeSignals.vocal().copy() * DspUnitConverter.s_DbToLinear(18.0)).astype(
+            np.float32
+        )
         node = PeakLimiterNode(sample_rate=SmokeConstants.RATE)
         out = _run_blocks(node, clip)
         assert np.isfinite(out).all()
-        metrics = node.get_telemetry().to_dict()["custom_metrics"]
+        metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert float(metrics[LimiterTelemetryKeys.OUTPUT_TRUE_PEAK_DBTP]) <= -1.0 + 0.05
 
 
@@ -338,20 +342,20 @@ class TestSmokeCoreAndGraph:
 
     def test_registry_creates_and_runs_every_node(self) -> None:
         registry = NodeRegistry()
-        assert DefaultNodeCatalog.register_all(registry).is_ok()
+        assert DefaultNodeCatalog.register_all(registry).m_is_ok()
         clip = SmokeSignals.vocal()[: SmokeConstants.RATE]
-        for meta in registry.list_meta():
-            node = registry.create(meta.node_id, SmokeConstants.RATE).get_data()
+        for meta in registry.m_list_meta():
+            node = registry.m_create(meta.m_node_id, SmokeConstants.RATE).m_get_data()
             out = _run_blocks(node, clip)
-            assert out.shape == clip.shape and np.isfinite(out).all(), meta.node_id
+            assert out.shape == clip.shape and np.isfinite(out).all(), meta.m_node_id
 
     def test_implemented_only_v4_chain_runs_real_audio(self) -> None:
         """The --test-env V4 chain input->aec->gate->comp->limiter->output stays bounded."""
         graph = DefaultPipelineCatalog.build_graph(env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
         assert graph.get_active_plan().get_ordered_ids() == SmokeConstants.V4_CHAIN
         for node_id in SmokeConstants.V4_CHAIN:
-            node = graph.get_node(node_id).get_data()
-            assert node is not None and node.is_implemented(), node_id
+            node = graph.get_node(node_id).m_get_data()
+            assert node is not None and node.m_is_implemented(), node_id
         pipe = AudioPipelineService(
             graph_service=graph, sample_rate=SmokeConstants.RATE, buffer_size=SmokeConstants.BLOCK
         )
@@ -364,7 +368,7 @@ class TestSmokeCoreAndGraph:
 
     def test_loopback_resolver_on_real_node(self) -> None:
         aec = EchoCancellationNode(sample_rate=SmokeConstants.RATE)
-        aec.set_parameter(AecParamKeys.CANCEL_SPEAKER_LOOP, True)
+        aec.m_set_parameter(AecParamKeys.CANCEL_SPEAKER_LOOP, True)
         assert LoopbackTargetResolver.resolve(aec, True).should_run is True
 
     def test_pipeline_all_audition_modes(self) -> None:

@@ -35,16 +35,16 @@ class TestSettingsExportService:
     def setup_method(self) -> None:
         self.service = SettingsExportService()
         self.store = PipelineStateStoreService(repository=InMemorySettingsRepository())
-        assert self.store.initialize().is_ok()
+        assert self.store.initialize().m_is_ok()
 
     def _document(self) -> UserSettingsDocument:
         return self.store.get_document_snapshot()
 
     def test_export_document_is_a_stamped_object_root(self) -> None:
         result = self.service.build_export_document(self._document())
-        assert result.is_ok()
-        assert result.get_code() == StatusCode.OK
-        document = result.get_data()
+        assert result.m_is_ok()
+        assert result.m_get_code() == StatusCode.OK
+        document = result.m_get_data()
         assert isinstance(document, dict)
         assert json.loads(json.dumps(document)) == document
         assert document[SettingsJsonKeys.SCHEMA_VERSION] == (
@@ -59,7 +59,7 @@ class TestSettingsExportService:
         )
 
     def test_export_is_audio_only(self) -> None:
-        document = self.service.build_export_document(self._document()).get_data()
+        document = self.service.build_export_document(self._document()).m_get_data()
         assert document is not None
         assert SettingsJsonKeys.UI not in document
         assert SettingsJsonKeys.SAVED_AT_ISO not in document
@@ -77,8 +77,8 @@ class TestSettingsExportService:
             self._document(),
             frozenset({SettingsExportSections.NODES}),
         )
-        assert nodes_only.is_ok()
-        payload = nodes_only.get_data()
+        assert nodes_only.m_is_ok()
+        payload = nodes_only.m_get_data()
         assert payload is not None
         assert list(payload.keys()).count(SettingsJsonKeys.NODES) == 1
         assert SettingsJsonKeys.GLOBAL not in payload
@@ -86,9 +86,9 @@ class TestSettingsExportService:
 
     def test_empty_section_selection_is_invalid(self) -> None:
         result = self.service.build_export_document(self._document(), frozenset())
-        assert result.is_err()
-        assert result.get_code() == StatusCode.INVALID_PARAMETER
-        assert result.get_message() == SettingsExportConstants.MSG_EMPTY_SECTION
+        assert result.m_is_err()
+        assert result.m_get_code() == StatusCode.INVALID_PARAMETER
+        assert result.m_get_message() == SettingsExportConstants.MSG_EMPTY_SECTION
 
     def test_unrecognised_section_selector_is_reported_not_fatal(self) -> None:
         resolved, unknown = SettingsExportSections.resolve(["nodes", "bogus"])
@@ -100,7 +100,7 @@ class TestSettingsExportService:
 
     def test_exported_nodes_match_the_document_models(self) -> None:
         document = self._document()
-        payload = self.service.build_export_document(document).get_data()
+        payload = self.service.build_export_document(document).m_get_data()
         assert payload is not None
         exported_nodes = payload[SettingsJsonKeys.NODES]
         assert isinstance(exported_nodes, dict)
@@ -109,7 +109,7 @@ class TestSettingsExportService:
 
     def test_exported_positions_match_the_document_coordinates(self) -> None:
         document = self._document()
-        payload = self.service.build_export_document(document).get_data()
+        payload = self.service.build_export_document(document).m_get_data()
         assert payload is not None
         layout = payload[SettingsJsonKeys.LAYOUT]
         assert isinstance(layout, dict)
@@ -139,8 +139,8 @@ class TestSettingsExportService:
 
     def test_export_never_dirty_or_flush_the_store(self) -> None:
         before = self.store.get_sync_status()
-        assert self.service.build_export_document(self._document()).is_ok()
-        assert self.service.build_export_document(self._document()).is_ok()
+        assert self.service.build_export_document(self._document()).m_is_ok()
+        assert self.service.build_export_document(self._document()).m_is_ok()
         after = self.store.get_sync_status()
         assert after.get_revision() == before.get_revision()
         assert after.get_save_count() == before.get_save_count()
@@ -150,7 +150,7 @@ class TestSettingsExportService:
         result = self.service.build_export_document(self._document())
         assert HttpStatusMapper.map_status(result) != ExportProbeConstants.MISSING_PATH_STATUS
         for message in (
-            result.get_message(),
+            result.m_get_message(),
             SettingsExportConstants.MSG_MISSING_SECTION,
             SettingsExportConstants.MSG_EMPTY_SECTION,
             SettingsExportConstants.MSG_UNKNOWN_SECTION,

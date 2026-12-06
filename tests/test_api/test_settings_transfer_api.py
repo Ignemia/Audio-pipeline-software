@@ -252,9 +252,9 @@ class TestSettingsTransferApi:
             assert merged[SettingsJsonKeys.UI] == current[SettingsJsonKeys.UI]
             report = body["data"][ApiResponseKeys.REPORT]
             assert TransferApiProbe.count(report, ImportAction.APPLIED) == 1
-            live_gate = harness.graph.get_node(NodeIds.GATE).get_data()
+            live_gate = harness.graph.get_node(NodeIds.GATE).m_get_data()
             assert live_gate is not None
-            assert live_gate.get_parameter(TransferApiConstants.GATE_PARAM_KEY).get_data() == (
+            assert live_gate.m_get_parameter(TransferApiConstants.GATE_PARAM_KEY).m_get_data() == (
                 TransferApiConstants.TUNED_GATE_THRESH
             )
         finally:
@@ -327,9 +327,9 @@ class TestSettingsTransferApi:
                 NodeIds.GATE
             ][SettingsJsonKeys.PARAMS][TransferApiConstants.GATE_PARAM_KEY]
             assert merged_thresh == GateConstants.MIN_THRESH_DB
-            live_gate = harness.graph.get_node(NodeIds.GATE).get_data()
+            live_gate = harness.graph.get_node(NodeIds.GATE).m_get_data()
             assert live_gate is not None
-            assert live_gate.get_parameter(TransferApiConstants.GATE_PARAM_KEY).get_data() == (
+            assert live_gate.m_get_parameter(TransferApiConstants.GATE_PARAM_KEY).m_get_data() == (
                 GateConstants.MIN_THRESH_DB
             )
         finally:

@@ -1,0 +1,143 @@
+"""Typed success/error result carrier."""
+
+from typing import Generic, TypeVar
+
+from src.dsp_core.enums import StatusCode
+
+T = TypeVar("T")
+
+
+class ServiceResult(Generic[T]):
+    """Encapsulates operation outcome, payload, message, and status code."""
+
+    def __init__(
+        self,
+        success: bool,
+        code: StatusCode,
+        message: str,
+        data: T | None = None,
+    ) -> None:
+        """Initialize ServiceResult container."""
+        try:
+            self.__m_success: bool = success
+            self.__m_code: StatusCode = code
+            self.__m_message: str = message
+            self.__m_data: T | None = data
+        except Exception as exc:
+            raise ValueError("Failed to initialize ServiceResult") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Ok(data: T, message: str = "") -> "ServiceResult[T]":
+        """Factory for successful service operations."""
+        result: ServiceResult[T]
+        try:
+            result = ServiceResult(
+                success=True,
+                code=StatusCode.OK,
+                message=message,
+                data=data,
+            )
+            return result
+        except Exception as exc:
+            raise RuntimeError("Failed to construct OK ServiceResult") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Err(
+        message: str,
+        code: StatusCode = StatusCode.ERROR,
+        data: T | None = None,
+    ) -> "ServiceResult[T]":
+        """Factory for failed service operations."""
+        result: ServiceResult[T]
+        try:
+            result = ServiceResult(
+                success=False,
+                code=code,
+                message=message,
+                data=data,
+            )
+            return result
+        except Exception as exc:
+            raise RuntimeError("Failed to construct ERR ServiceResult") from exc
+        finally:
+            pass
+
+    def m_is_ok(self) -> bool:
+        """Return True if operation succeeded."""
+        status: bool = False
+        try:
+            status = self.__m_success
+            return status
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_err(self) -> bool:
+        """Return True if operation failed."""
+        status: bool = True
+        try:
+            status = not self.__m_success
+            return status
+        except Exception:
+            return True
+        finally:
+            pass
+
+    def m_get_data(self) -> T | None:
+        """Return encapsulated payload or None."""
+        payload: T | None = None
+        try:
+            payload = self.__m_data
+            return payload
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_get_message(self) -> str:
+        """Return result message or error description."""
+        msg: str = ""
+        try:
+            msg = self.__m_message
+            return msg
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def m_get_code(self) -> StatusCode:
+        """Return status code enum."""
+        code: StatusCode = StatusCode.ERROR
+        try:
+            code = self.__m_code
+            return code
+        except Exception:
+            return StatusCode.ERROR
+        finally:
+            pass
+
+    def m_to_dict(self) -> dict[str, object]:
+        """Serialize result to a dictionary."""
+        out: dict[str, object] = {}
+        try:
+            out = {
+                "success": self.__m_success,
+                "code": self.__m_code.value,
+                "message": self.__m_message,
+                "data": self.__m_data,
+            }
+            return out
+        except Exception:
+            return {
+                "success": False,
+                "code": StatusCode.ERROR.value,
+                "message": "Serialization failed",
+                "data": None,
+            }
+        finally:
+            pass

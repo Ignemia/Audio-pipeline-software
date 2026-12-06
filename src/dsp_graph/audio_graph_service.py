@@ -33,28 +33,28 @@ class AudioGraphService:
     def register_node(self, node: AudioNode) -> ServiceResult[bool]:
         """Register a unique AudioNode instance in the graph."""
         with self._lock:
-            node_id = node.get_node_id()
+            node_id = node.m_get_node_id()
             if node_id in self._nodes:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"{GraphConstants.MSG_NODE_EXISTS}: '{node_id}'",
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
             if len(self._nodes) >= GraphConstants.MAX_NODES:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     GraphConstants.MSG_MAX_NODES,
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
             self._nodes[node_id] = node
             self._compile_locked(self._edges)
-            return ServiceResult.ok(True, GraphConstants.MSG_NODE_REGISTERED)
+            return ServiceResult.s_Ok(True, GraphConstants.MSG_NODE_REGISTERED)
 
     def remove_node(self, node_id: str) -> ServiceResult[bool]:
         """Remove a node and any edges attached to it, recompiling the active plan."""
         with self._lock:
             if node_id not in self._nodes:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{node_id}'",
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
@@ -67,18 +67,18 @@ class AudioGraphService:
             ]
             self._edges = remaining
             self._compile_locked(self._edges)
-            return ServiceResult.ok(True, GraphConstants.MSG_NODE_REMOVED)
+            return ServiceResult.s_Ok(True, GraphConstants.MSG_NODE_REMOVED)
 
     def get_node(self, node_id: str) -> ServiceResult[AudioNode]:
         """Look up a registered AudioNode by ID."""
         with self._lock:
             node = self._nodes.get(node_id)
             if node is None:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{node_id}'",
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            return ServiceResult.ok(node)
+            return ServiceResult.s_Ok(node)
 
     def get_all_nodes(self) -> list[AudioNode]:
         """Return shallow list of all registered AudioNode instances."""
@@ -123,7 +123,7 @@ class AudioGraphService:
         """Validate endpoints, reject cycles via Kahn's sort, and atomically swap active plan."""
         with self._lock:
             if len(candidate_edges) > GraphConstants.MAX_EDGES:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     GraphConstants.MSG_MAX_EDGES,
                     code=StatusCode.INVALID_PARAMETER,
                 )
@@ -134,18 +134,18 @@ class AudioGraphService:
                 src = edge.get_source_id()
                 dst = edge.get_target_id()
                 if src not in self._nodes or dst not in self._nodes:
-                    return ServiceResult.err(
+                    return ServiceResult.s_Err(
                         f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{src}' -> '{dst}'",
                         code=StatusCode.INVALID_PARAMETER,
                     )
                 if src == dst:
-                    return ServiceResult.err(
+                    return ServiceResult.s_Err(
                         f"{GraphConstants.MSG_SELF_LOOP}: '{src}'",
                         code=StatusCode.INVALID_PARAMETER,
                     )
 
             compile_res = self._compile_locked(unique_edges)
-            if compile_res.is_err():
+            if compile_res.m_is_err():
                 return compile_res
 
             self._edges = unique_edges
@@ -239,7 +239,7 @@ class AudioGraphService:
         """Run Kahn's sort + active path pruning and atomically publish new plan snapshot."""
         ordered_all = self._kahn_sort(edges)
         if ordered_all is None:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 GraphConstants.MSG_CYCLE_DETECTED,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -265,7 +265,7 @@ class AudioGraphService:
         )
         # Atomic reference swap visible lock-free to DSP worker
         self._compiled_plan = plan
-        return ServiceResult.ok(plan, GraphConstants.MSG_PLAN_COMPILED)
+        return ServiceResult.s_Ok(plan, GraphConstants.MSG_PLAN_COMPILED)
 
     def to_topology_dict(self) -> dict[str, object]:
         """Serialize full graph nodes, edges, and compiled order for REST inspection."""
@@ -274,13 +274,13 @@ class AudioGraphService:
                 GraphJsonKeys.VERSION: self._compiled_plan.get_version(),
                 GraphJsonKeys.NODES: [
                     {
-                        "node_id": n.get_node_id(),
-                        "name": n.get_name(),
-                        "enabled": n.is_enabled(),
-                        "mode": n.get_config_mode().value,
-                        GraphJsonKeys.IMPLEMENTATION_STATUS: n.get_implementation_status().value,
-                        GraphJsonKeys.IS_IMPLEMENTED: n.is_implemented(),
-                        "params": n.get_all_parameters(),
+                        "node_id": n.m_get_node_id(),
+                        "name": n.m_get_name(),
+                        "enabled": n.m_is_enabled(),
+                        "mode": n.m_get_config_mode().value,
+                        GraphJsonKeys.IMPLEMENTATION_STATUS: n.m_get_implementation_status().value,
+                        GraphJsonKeys.IS_IMPLEMENTED: n.m_is_implemented(),
+                        "params": n.m_get_all_parameters(),
                     }
                     for n in self._nodes.values()
                 ],

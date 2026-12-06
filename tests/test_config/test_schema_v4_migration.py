@@ -91,8 +91,8 @@ class V4MigrationTestData:
     @classmethod
     def migrate_ok(cls, raw: dict[str, object]) -> dict[str, object]:
         res = SettingsSchemaMigrator.migrate(raw)
-        assert res.is_ok()
-        data = res.get_data()
+        assert res.m_is_ok()
+        data = res.m_get_data()
         assert data is not None
         return data
 
@@ -108,7 +108,7 @@ class V4MigrationTestData:
 
     @classmethod
     def edge_pairs(cls, migrated: dict[str, object]) -> list[tuple[str, str]]:
-        doc = UserSettingsDocument.from_dict(migrated).get_data()
+        doc = UserSettingsDocument.from_dict(migrated).m_get_data()
         assert doc is not None
         return [(e.get_source_id(), e.get_target_id()) for e in doc.get_edges()]
 
@@ -281,7 +281,7 @@ class TestSchemaV3ToV4Migration:
         future = SettingsSchemaMigrator.migrate(
             {SettingsJsonKeys.SCHEMA_VERSION: V4MigrationTestData.FUTURE_VERSION}
         )
-        assert future.is_err() and future.get_code() == StatusCode.INVALID_PARAMETER
+        assert future.m_is_err() and future.m_get_code() == StatusCode.INVALID_PARAMETER
 
 
 class TestSchemaV4FactoryDefaults:
@@ -289,9 +289,9 @@ class TestSchemaV4FactoryDefaults:
 
     def test_factory_defaults_equal_node_defaults_and_calibrated_presets(self) -> None:
         defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
-        assert defaults["comp"] == CompressorNode().get_all_parameters()
+        assert defaults["comp"] == CompressorNode().m_get_all_parameters()
         assert defaults["comp"] == CompressorPresetCatalog.get_preset("balanced")
-        assert defaults["limiter"] == PeakLimiterNode().get_all_parameters()
+        assert defaults["limiter"] == PeakLimiterNode().m_get_all_parameters()
         assert defaults["limiter"] == LimiterPresetCatalog.get_preset("gamer_scream")
 
     def test_legacy_fingerprints_are_subsets_of_v4_key_sets(self) -> None:
@@ -312,12 +312,12 @@ class TestSchemaV4FactoryDefaults:
             ({}, {}),
         ):
             migrated = data.migrate_ok(data.v3_doc(comp=comp or None, limiter=limiter or None))
-            doc = UserSettingsDocument.from_dict(migrated).get_data()
+            doc = UserSettingsDocument.from_dict(migrated).m_get_data()
             assert doc is not None
             comp_params = doc.get_nodes()["comp"].get_params()
             limiter_params = doc.get_nodes()["limiter"].get_params()
-            assert CompressorNode().apply_parameter_batch(comp_params).is_ok()
-            assert PeakLimiterNode().apply_parameter_batch(limiter_params).is_ok()
+            assert CompressorNode().m_apply_parameter_batch(comp_params).m_is_ok()
+            assert PeakLimiterNode().m_apply_parameter_batch(limiter_params).m_is_ok()
 
 
 class TestSchemaV4Persistence:
@@ -332,13 +332,13 @@ class TestSchemaV4Persistence:
         raw = data.v3_doc(comp=data.LEGACY_COMP, limiter=data.LEGACY_LIMITER)
         repo.get_settings_path().write_text(json.dumps(raw), encoding="utf-8")
 
-        outcome = repo.load().get_data()
+        outcome = repo.load().m_get_data()
         assert outcome is not None
         assert outcome.was_migrated() is True
         assert outcome.get_document().get_active_nodes() == data.V4_TEST_ENV_NODES
 
         store = PipelineStateStoreService(repository=repo)
-        assert store.initialize().is_ok()
+        assert store.initialize().m_is_ok()
         on_disk = json.loads(repo.get_settings_path().read_text(encoding="utf-8"))
         assert (
             on_disk[SettingsJsonKeys.SCHEMA_VERSION]
@@ -352,4 +352,4 @@ class TestSchemaV4Persistence:
 
         backup = json.loads(repo.get_backup_path().read_text(encoding="utf-8"))
         assert backup[SettingsJsonKeys.SCHEMA_VERSION] == SettingsSchemaConstants.SCHEMA_V3
-        assert store.shutdown().is_ok()
+        assert store.shutdown().m_is_ok()

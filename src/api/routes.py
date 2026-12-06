@@ -78,12 +78,12 @@ class HttpStatusMapper:
     @classmethod
     def map_status(cls, result: ServiceResult[dict[str, object]]) -> int:
         """Translate a ServiceResult into 200, 400, 404, or 500."""
-        if result.is_ok():
+        if result.m_is_ok():
             return ApiRouteConstants.HTTP_OK
-        msg_lower = result.get_message().lower()
+        msg_lower = result.m_get_message().lower()
         if ApiRouteConstants.NOT_FOUND_TOKEN in msg_lower:
             return ApiRouteConstants.HTTP_NOT_FOUND
-        if result.get_code() == StatusCode.INVALID_PARAMETER:
+        if result.m_get_code() == StatusCode.INVALID_PARAMETER:
             return ApiRouteConstants.HTTP_BAD_REQUEST
         return ApiRouteConstants.HTTP_INTERNAL_ERROR
 
@@ -178,9 +178,9 @@ class ApiRouter:
     ) -> ServiceResult[dict[str, object]]:
         """Safely decode JSON object payloads for write methods."""
         if method not in (HttpMethod.POST, HttpMethod.PUT) or len(body_bytes) == 0:
-            return ServiceResult.ok({})
+            return ServiceResult.s_Ok({})
         if len(body_bytes) > ApiRouteConstants.MAX_BODY_BYTES:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 ApiRouteConstants.MSG_PAYLOAD_TOO_LARGE,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -190,16 +190,16 @@ class ApiRouter:
                 parse_constant=self._reject_non_finite_constant,
             )
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 ApiRouteConstants.MSG_MALFORMED_JSON,
                 code=StatusCode.INVALID_PARAMETER,
             )
         if not isinstance(decoded, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 ApiRouteConstants.MSG_JSON_OBJECT_REQUIRED,
                 code=StatusCode.INVALID_PARAMETER,
             )
-        return ServiceResult.ok(decoded)
+        return ServiceResult.s_Ok(decoded)
 
     def dispatch(
         self,
@@ -211,9 +211,9 @@ class ApiRouter:
         clean_path = raw_path.split("?")[0].split("#")[0].rstrip("/") or "/"
 
         decode_res = self._decode_json_body(method, body_bytes)
-        payload = decode_res.get_data()
-        if decode_res.is_err() or payload is None:
-            return (ApiRouteConstants.HTTP_BAD_REQUEST, decode_res.to_dict())
+        payload = decode_res.m_get_data()
+        if decode_res.m_is_err() or payload is None:
+            return (ApiRouteConstants.HTTP_BAD_REQUEST, decode_res.m_to_dict())
 
         for route in self._routes:
             params = route.match(method, clean_path)
@@ -221,26 +221,26 @@ class ApiRouter:
                 try:
                     res = route.invoke(params, payload)
                 except Exception as exc:
-                    err_res: ServiceResult[dict[str, object]] = ServiceResult.err(
+                    err_res: ServiceResult[dict[str, object]] = ServiceResult.s_Err(
                         f"Unhandled API controller error: {exc}",
                         code=StatusCode.ERROR,
                     )
-                    return (ApiRouteConstants.HTTP_INTERNAL_ERROR, err_res.to_dict())
+                    return (ApiRouteConstants.HTTP_INTERNAL_ERROR, err_res.m_to_dict())
                 status_code = HttpStatusMapper.map_status(res)
-                return (status_code, res.to_dict())
+                return (status_code, res.m_to_dict())
 
         if self.has_path(clean_path):
-            err_405: ServiceResult[dict[str, object]] = ServiceResult.err(
+            err_405: ServiceResult[dict[str, object]] = ServiceResult.s_Err(
                 ApiRouteConstants.MSG_METHOD_NOT_ALLOWED,
                 code=StatusCode.ERROR,
             )
-            return (ApiRouteConstants.HTTP_METHOD_NOT_ALLOWED, err_405.to_dict())
+            return (ApiRouteConstants.HTTP_METHOD_NOT_ALLOWED, err_405.m_to_dict())
 
-        err_404: ServiceResult[dict[str, object]] = ServiceResult.err(
+        err_404: ServiceResult[dict[str, object]] = ServiceResult.s_Err(
             f"{ApiRouteConstants.MSG_ENDPOINT_NOT_FOUND}: {clean_path}",
             code=StatusCode.ERROR,
         )
-        return (ApiRouteConstants.HTTP_NOT_FOUND, err_404.to_dict())
+        return (ApiRouteConstants.HTTP_NOT_FOUND, err_404.m_to_dict())
 
 
 __all__ = [

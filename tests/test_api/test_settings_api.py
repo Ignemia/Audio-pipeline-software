@@ -60,11 +60,11 @@ class PersistentApiHarness:
         )
         self.repo = LocalJsonSettingsRepository(config_dir=config_dir)
         self.state_store = PipelineStateStoreService(repository=self.repo, debounce_sec=0.05)
-        assert self.state_store.initialize().is_ok()
+        assert self.state_store.initialize().m_is_ok()
         self.hydrator = SettingsRuntimeHydrator(
             self.discovery, self.graph, self.pipeline, self.engine
         )
-        assert self.hydrator.hydrate_runtime(self.state_store.get_document_snapshot()).is_ok()
+        assert self.hydrator.hydrate_runtime(self.state_store.get_document_snapshot()).m_is_ok()
 
         self.router = ApiRouter()
         self.recording_ctrl = RecordingController(
@@ -104,7 +104,7 @@ class PersistentApiHarness:
             browser_audio_stream=self.browser_stream,
             recording_controller=self.recording_ctrl,
         )
-        assert self.server.start().is_ok()
+        assert self.server.start().m_is_ok()
 
     @staticmethod
     def _free_port() -> int:
@@ -264,8 +264,8 @@ class TestSettingsPersistenceApi:
             full_doc[SettingsJsonKeys.NODES] = full_doc_nodes
             code, put_res = h2.request_json("PUT", "/api/settings", {"settings": full_doc})
             assert code == 200
-            gate_node = h2.graph.get_node("gate").get_data()
-            assert gate_node is not None and gate_node.get_all_parameters()["thresh"] == -31.0
+            gate_node = h2.graph.get_node("gate").m_get_data()
+            assert gate_node is not None and gate_node.m_get_all_parameters()["thresh"] == -31.0
 
             # Explicit save & reset endpoints (reset clears custom extra node params too)
             h2.request_json("PUT", "/api/nodes/eq", {"params": {"trim": -5.0}})
@@ -279,8 +279,8 @@ class TestSettingsPersistenceApi:
             reset_graph = reset_settings[SettingsJsonKeys.GRAPH]  # type: ignore[index]
             assert reset_glob[SettingsJsonKeys.BUFFER_SIZE] == 128
             assert len(reset_graph[SettingsJsonKeys.EDGES]) == 8  # type: ignore[index]
-            eq_live = h2.graph.get_node("eq").get_data()
-            assert eq_live is not None and "trim" not in eq_live.get_all_parameters()
+            eq_live = h2.graph.get_node("eq").m_get_data()
+            assert eq_live is not None and "trim" not in eq_live.m_get_all_parameters()
 
             # Validation guards return 400
             assert h2.request_json("PUT", "/api/global", {"buffer": 0})[0] == 400
@@ -320,8 +320,8 @@ class TestSettingsPersistenceApi:
         parsed = CliArgumentParserService.parse_arguments(
             ["--config-dir", str(cfg_dir), "--no-persist", "-hl"]
         )
-        assert parsed.is_ok()
-        opts = parsed.get_data()
+        assert parsed.m_is_ok()
+        opts = parsed.m_get_data()
         assert opts is not None
         assert opts.get_config_dir() == cfg_dir
         assert opts.is_no_persist() is True
@@ -341,8 +341,8 @@ class TestSettingsPersistenceApi:
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
         )
         try:
-            assert launcher.start().is_ok()
-            assert launcher.get_state_store().update_ui_window(720, 480).is_ok()
+            assert launcher.start().m_is_ok()
+            assert launcher.get_state_store().update_ui_window(720, 480).m_is_ok()
         finally:
-            assert launcher.stop().is_ok()
+            assert launcher.stop().m_is_ok()
         assert (cfg_dir / "settings.json").exists() is False

@@ -19,8 +19,8 @@ class CliReportWriter:
         """Peak and RMS across all channels in dBFS."""
         stacked = np.stack(clip.channels, axis=0).astype(np.float64)
         peak = float(np.max(np.abs(stacked))) if stacked.size else 0.0
-        rms = LevelMeter.rms(stacked, dtype=np.float64) if stacked.size else 0.0
-        return LevelSummary(DspUnitConverter.linear_to_db(peak), DspUnitConverter.linear_to_db(rms))
+        rms = LevelMeter.s_Rms(stacked, dtype=np.float64) if stacked.size else 0.0
+        return LevelSummary(DspUnitConverter.s_LinearToDb(peak), DspUnitConverter.s_LinearToDb(rms))
 
     @classmethod
     def summarize(
@@ -72,7 +72,7 @@ class CliReportWriter:
                 encoding=CliConstants.ENCODING,
             )
         except OSError as exc:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_WAV_WRITE}: {path} ({exc})", code=StatusCode.ERROR
             )
-        return ServiceResult.ok(True)
+        return ServiceResult.s_Ok(True)

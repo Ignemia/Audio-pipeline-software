@@ -31,7 +31,7 @@ class TestSlidingWindowMin:
                 pos = 0
                 while pos < x.shape[0]:
                     cnt = min(blk, x.shape[0] - pos)
-                    written = sw.process_block_into(x[pos : pos + cnt], got[pos : pos + cnt], cnt)
+                    written = sw.m_process_block_into(x[pos : pos + cnt], got[pos : pos + cnt], cnt)
                     assert written == cnt
                     pos += cnt
                 np.testing.assert_array_equal(got, expected)
@@ -42,25 +42,25 @@ class TestSlidingWindowMin:
         for win in (4, 5, 73, 96):
             expected = self._brute_causal_min(x, win)
             sw_scalar = SlidingWindowMin(window_len=win)
-            got_scalar = np.array([sw_scalar.push_and_min(float(v)) for v in x], dtype=np.float64)
+            got_scalar = np.array([sw_scalar.m_push_and_min(float(v)) for v in x], dtype=np.float64)
             np.testing.assert_array_equal(got_scalar, expected)
 
             sw_hybrid = SlidingWindowMin(window_len=win)
             got_hybrid = np.zeros_like(x)
             for i in range(85):
-                got_hybrid[i] = sw_hybrid.push_and_min(float(x[i]))
-            assert sw_hybrid.process_block_into(x[85:213], got_hybrid[85:213], 128) == 128
+                got_hybrid[i] = sw_hybrid.m_push_and_min(float(x[i]))
+            assert sw_hybrid.m_process_block_into(x[85:213], got_hybrid[85:213], 128) == 128
             for i in range(213, x.shape[0]):
-                got_hybrid[i] = sw_hybrid.push_and_min(float(x[i]))
+                got_hybrid[i] = sw_hybrid.m_push_and_min(float(x[i]))
             np.testing.assert_array_equal(got_hybrid, expected)
 
     def test_configure_reset_and_zero_count_edge_cases(self) -> None:
         sw = SlidingWindowMin(window_len=12)
-        assert sw.get_window_len() == 12
-        assert sw.push_and_min(-10.0) == -10.0
-        assert sw.push_and_min(0.0) == -10.0
-        assert sw.reset() is True
-        assert sw.push_and_min(0.0) == 0.0
-        assert sw.configure(0) is True
-        assert sw.get_window_len() == 1
-        assert sw.process_block_into(np.zeros(4), np.zeros(4), 0) == 0
+        assert sw.m_get_window_len() == 12
+        assert sw.m_push_and_min(-10.0) == -10.0
+        assert sw.m_push_and_min(0.0) == -10.0
+        assert sw.m_reset() is True
+        assert sw.m_push_and_min(0.0) == 0.0
+        assert sw.m_configure(0) is True
+        assert sw.m_get_window_len() == 1
+        assert sw.m_process_block_into(np.zeros(4), np.zeros(4), 0) == 0

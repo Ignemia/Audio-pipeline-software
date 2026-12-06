@@ -31,7 +31,7 @@ class MockLoopbackStream(ILoopbackStream):
     """Deterministic speaker packet source for loopback thread & drift tests."""
 
     def __init__(self, sample_rate: int = 48000) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._packets: list[tuple[np.ndarray, bool]] = []
         self._started: bool = False
 
@@ -52,7 +52,7 @@ class MockLoopbackStream(ILoopbackStream):
         return True
 
     def get_native_sample_rate(self) -> int:
-        return self._sample_rate
+        return self.m_sample_rate
 
     def read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
         if not self._packets:
@@ -87,7 +87,7 @@ class MockLoopbackFactory(ILoopbackStreamFactory):
 
     def open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
         _ = endpoint_id
-        return ServiceResult.ok(self.stream, "Mock loopback opened")
+        return ServiceResult.s_Ok(self.stream, "Mock loopback opened")
 
 
 class ReferenceEchoProbeNode(AudioNode, IReferenceAwareNode):
@@ -104,22 +104,22 @@ class ReferenceEchoProbeNode(AudioNode, IReferenceAwareNode):
         self._ref: np.ndarray = np.zeros(0, dtype=np.float32)
         self._has_sig: bool = False
 
-    def set_reference_buffer(self, ref_buffer: np.ndarray, has_signal: bool) -> bool:
+    def m_set_reference_buffer(self, ref_buffer: np.ndarray, has_signal: bool) -> bool:
         self._ref = ref_buffer.copy()
         self._has_sig = has_signal
         self.seen_refs.append(self._ref)
         self.seen_sig.append(has_signal)
         return True
 
-    def has_reference_signal(self) -> bool:
+    def m_has_reference_signal(self) -> bool:
         return self._has_sig
 
-    def create_audition_clone(self) -> AudioNode:
-        clone = ReferenceEchoProbeNode(node_id=self._node_id)
-        clone.sync_from(self)
+    def m_create_audition_clone(self) -> AudioNode:
+        clone = ReferenceEchoProbeNode(node_id=self.m_node_id)
+        clone.m_sync_from(self)
         return clone
 
-    def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
+    def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         if self._ref.shape[0] == audio_buffer.shape[0]:
             return (audio_buffer - self._ref).astype(np.float32)
         return audio_buffer
@@ -162,7 +162,7 @@ class TestLoopbackReferenceService:
         assert svc.read_aligned_block(dst, 128) is False
         np.testing.assert_allclose(dst, 0.0)
 
-        assert svc.set_target_device("default", enabled=True).is_ok()
+        assert svc.set_target_device("default", enabled=True).m_is_ok()
         # Push 10 excess blocks -> consumer read_aligned_block() trims backlog cleanly (SPSC-safe)
         for idx in range(10):
             factory.stream.push_packet(
@@ -183,7 +183,7 @@ class TestLoopbackReferenceService:
     def test_single_pop_reference_shared_between_master_and_shadow_clones(self) -> None:
         graph = AudioGraphService()
         in_node = MicInputNode()
-        in_node.set_parameter("dcBlock", False)
+        in_node.m_set_parameter("dcBlock", False)
         aec_node = ReferenceEchoProbeNode("aec")
         out_node = VirtualOutputNode()
         graph.register_node(in_node)
@@ -225,7 +225,7 @@ class TestLoopbackReferenceService:
     def test_update_sample_rate_while_running_restarts_safely(self) -> None:
         factory = MockLoopbackFactory(sample_rate=48000)
         svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
-        assert svc.set_target_device("{mock-spk-1}", enabled=True).is_ok()
+        assert svc.set_target_device("{mock-spk-1}", enabled=True).m_is_ok()
         assert svc.is_enabled() is True
 
         assert svc.update_sample_rate(sample_rate=48000, block_size=256) is True
@@ -268,7 +268,7 @@ class PeriodicDriftMockStream(ILoopbackStream):
     """Periodic 480-frame hardware-like mock exposing native device period and event flags."""
 
     def __init__(self, sample_rate: int = 48000, period_frames: int = 480) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._period_frames: int = period_frames
         self._started: bool = False
 
@@ -285,7 +285,7 @@ class PeriodicDriftMockStream(ILoopbackStream):
         return True
 
     def get_native_sample_rate(self) -> int:
-        return self._sample_rate
+        return self.m_sample_rate
 
     def get_device_period_frames(self) -> int:
         return self._period_frames
@@ -317,7 +317,7 @@ class PeriodicDriftMockFactory(ILoopbackStreamFactory):
 
     def open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
         _ = endpoint_id
-        return ServiceResult.ok(self.stream, "Opened periodic mock")
+        return ServiceResult.s_Ok(self.stream, "Opened periodic mock")
 
 
 class TestPeriodicClockDriftLoopbackAndAec:
@@ -360,7 +360,7 @@ class TestPeriodicClockDriftLoopbackAndAec:
 
         factory = PeriodicDriftMockFactory(sample_rate=sr, period_frames=480)
         svc = LoopbackReferenceService(factory=factory, sample_rate=sr, block_size=256)
-        assert svc.set_target_device("{mock-periodic}", enabled=True).is_ok()
+        assert svc.set_target_device("{mock-periodic}", enabled=True).m_is_ok()
         # Stop background thread so test drives deterministic virtual timestamps cleanly
         svc._stop_event.set()
         if svc._thread is not None:
@@ -368,7 +368,7 @@ class TestPeriodicClockDriftLoopbackAndAec:
             svc._thread = None
 
         aec = EchoCancellationNode()
-        aec.apply_parameter_batch(
+        aec.m_apply_parameter_batch(
             {
                 "cancelSpeakerLoop": True,
                 "aecStrength": 75.0,
@@ -416,8 +416,8 @@ class TestPeriodicClockDriftLoopbackAndAec:
 
             ref_view = ref_buf[:blk_len]
             has_ref = svc.read_aligned_block(ref_view, blk_len, now_s=t_cons)
-            aec.set_reference_buffer(ref_view, has_ref)
-            y = aec.process(m_blk)
+            aec.m_set_reference_buffer(ref_view, has_ref)
+            y = aec.m_process(m_blk)
 
             if t_cons >= 7.0:
                 in_pow_late += float(np.sum(m_blk.astype(np.float64) ** 2))

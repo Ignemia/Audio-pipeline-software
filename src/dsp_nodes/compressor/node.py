@@ -125,7 +125,7 @@ class CompressorNode(AudioNode):
         self._rms_window_ms = CompressorConstants.DEFAULT_RMS_WINDOW_MS
         self._sidechain_hpf_hz = CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ
         self._auto_release = CompressorConstants.DEFAULT_AUTO_RELEASE
-        self._parameters = {
+        self.m_parameters = {
             CompressorParamKeys.THRESH: self._thresh_db,
             CompressorParamKeys.RATIO: self._ratio,
             CompressorParamKeys.KNEE: self._knee_db,
@@ -145,7 +145,7 @@ class CompressorNode(AudioNode):
         return True
 
     def _resolve_active_profile(self) -> EffectiveCompressorProfile:
-        if self._config_mode == NodeConfigMode.BASIC:
+        if self.m_config_mode == NodeConfigMode.BASIC:
             return CompressorMacroMapper.resolve_basic(
                 whisper_boost_db=self._whisper_boost_db,
                 yell_tame_pct=self._yell_tame_pct,
@@ -164,15 +164,15 @@ class CompressorNode(AudioNode):
 
     def _refresh_active_engines(self, snap_makeup: bool = False) -> bool:
         profile = self._resolve_active_profile()
-        self._sc_filter.configure(self._sample_rate, self._sidechain_hpf_hz)
-        self._detector.configure(self._sample_rate, self._detect_mode, self._rms_window_ms)
+        self._sc_filter.configure(self.m_sample_rate, self._sidechain_hpf_hz)
+        self._detector.configure(self.m_sample_rate, self._detect_mode, self._rms_window_ms)
         self._ballistics.configure(
-            sample_rate=self._sample_rate,
+            sample_rate=self.m_sample_rate,
             attack_ms=profile.attack_ms,
             release_ms=profile.release_ms,
             auto_release=self._auto_release,
         )
-        self._mk_smoother.set_target(
+        self._mk_smoother.m_set_target(
             profile.makeup_db,
             immediate=snap_makeup or (not self._has_processed),
         )
@@ -182,51 +182,51 @@ class CompressorNode(AudioNode):
         if n <= self._sanitized_buf.shape[0]:
             return True
         cap = max(n, CompressorConstants.INITIAL_SCRATCH_CAPACITY)
-        self._sanitized_buf = ScratchBuffer.ensure(self._sanitized_buf, cap, fill=0.0)
-        self._delayed_buf = ScratchBuffer.ensure(self._delayed_buf, cap, fill=0.0)
-        self._sc_buf = ScratchBuffer.ensure(self._sc_buf, cap, fill=0.0)
-        self._down_db_buf = ScratchBuffer.ensure(self._down_db_buf, cap, fill=0.0)
-        self._up_db_buf = ScratchBuffer.ensure(self._up_db_buf, cap, fill=0.0)
-        self._gr_target_buf = ScratchBuffer.ensure(self._gr_target_buf, cap, fill=0.0)
-        self._up_target_buf = ScratchBuffer.ensure(self._up_target_buf, cap, fill=0.0)
-        self._gr_smooth_buf = ScratchBuffer.ensure(self._gr_smooth_buf, cap, fill=0.0)
-        self._up_smooth_buf = ScratchBuffer.ensure(self._up_smooth_buf, cap, fill=0.0)
-        self._mk_buf = ScratchBuffer.ensure(self._mk_buf, cap, fill=0.0)
-        self._total_gain_db_buf = ScratchBuffer.ensure(self._total_gain_db_buf, cap, fill=0.0)
-        self._gain_lin_buf = ScratchBuffer.ensure(
+        self._sanitized_buf = ScratchBuffer.s_Ensure(self._sanitized_buf, cap, fill=0.0)
+        self._delayed_buf = ScratchBuffer.s_Ensure(self._delayed_buf, cap, fill=0.0)
+        self._sc_buf = ScratchBuffer.s_Ensure(self._sc_buf, cap, fill=0.0)
+        self._down_db_buf = ScratchBuffer.s_Ensure(self._down_db_buf, cap, fill=0.0)
+        self._up_db_buf = ScratchBuffer.s_Ensure(self._up_db_buf, cap, fill=0.0)
+        self._gr_target_buf = ScratchBuffer.s_Ensure(self._gr_target_buf, cap, fill=0.0)
+        self._up_target_buf = ScratchBuffer.s_Ensure(self._up_target_buf, cap, fill=0.0)
+        self._gr_smooth_buf = ScratchBuffer.s_Ensure(self._gr_smooth_buf, cap, fill=0.0)
+        self._up_smooth_buf = ScratchBuffer.s_Ensure(self._up_smooth_buf, cap, fill=0.0)
+        self._mk_buf = ScratchBuffer.s_Ensure(self._mk_buf, cap, fill=0.0)
+        self._total_gain_db_buf = ScratchBuffer.s_Ensure(self._total_gain_db_buf, cap, fill=0.0)
+        self._gain_lin_buf = ScratchBuffer.s_Ensure(
             self._gain_lin_buf, cap, fill=DspConstants.UNITY
         )
-        self._out_buf = ScratchBuffer.ensure(self._out_buf, cap, fill=0.0)
+        self._out_buf = ScratchBuffer.s_Ensure(self._out_buf, cap, fill=0.0)
         return True
 
     def get_latency_samples(self) -> int:
         """Return integer lookahead delay latency in samples (0 at default 0.0 ms)."""
         return max(
             0,
-            round(self._lookahead_ms * float(self._sample_rate) / DspConstants.MS_PER_SEC),
+            round(self._lookahead_ms * float(self.m_sample_rate) / DspConstants.MS_PER_SEC),
         )
 
     def get_transfer_curve(self) -> list[list[float]]:
         """Return static [input_dbfs, output_dbfs] transfer curve for active mode."""
         return SoftKneeGainComputer.sample_transfer_curve(self._resolve_active_profile())
 
-    def set_config_mode(self, mode: NodeConfigMode) -> bool:
+    def m_set_config_mode(self, mode: NodeConfigMode) -> bool:
         """Switch between BASIC (decoupled macros + upward lift) and ADVANCED (pure downward)."""
-        res = super().set_config_mode(mode)
+        res = super().m_set_config_mode(mode)
         self._refresh_active_engines(snap_makeup=not self._has_processed)
         return res
 
-    def set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
+    def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Update sample rate across sidechain, detector, ballistics, makeup smoother, and LUFS."""
-        res = super().set_sample_rate(sample_rate)
-        if res.is_err():
+        res = super().m_set_sample_rate(sample_rate)
+        if res.m_is_err():
             return res
-        self._mk_smoother.configure(
-            sample_rate=self._sample_rate,
+        self._mk_smoother.m_configure(
+            sample_rate=self.m_sample_rate,
             smooth_ms=CompressorConstants.MAKEUP_SMOOTH_MS,
         )
-        self._lufs.configure(self._sample_rate)
-        self._delay.configure(
+        self._lufs.m_configure(self.m_sample_rate)
+        self._delay.m_configure(
             max_delay_samples=max(
                 CompressorConstants.MAX_DELAY_SAMPLES, self.get_latency_samples() + 1
             )
@@ -312,75 +312,79 @@ class CompressorNode(AudioNode):
             ),
         }
 
-    def validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+    def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free validation mirroring set_parameter (same validators and messages)."""
         float_specs = self._float_param_specs()
         if param_name in float_specs:
             lo, hi, msg, _attr = float_specs[param_name]
-            parsed = DspValueValidator.parse_finite_float(value, lo, hi, msg)
-            if parsed.is_err() or parsed.get_data() is None:
-                return ServiceResult.err(parsed.get_message(), code=parsed.get_code(), data=False)
+            parsed = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, msg)
+            if parsed.m_is_err() or parsed.m_get_data() is None:
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
+                )
         elif param_name == CompressorParamKeys.DETECT_MODE:
             if CompressorDetectMode.try_from_str(value) is None:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     CompressorConstants.MSG_INVALID_DETECT_MODE,
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
         elif param_name == CompressorParamKeys.AUTO_RELEASE:
-            parsed_b = DspValueValidator.parse_bool(value, CompressorConstants.MSG_INVALID_BOOL)
-            if parsed_b.is_err() or parsed_b.get_data() is None:
-                return ServiceResult.err(
-                    parsed_b.get_message(), code=parsed_b.get_code(), data=False
+            parsed_b = DspValueValidator.s_ParseBool(value, CompressorConstants.MSG_INVALID_BOOL)
+            if parsed_b.m_is_err() or parsed_b.m_get_data() is None:
+                return ServiceResult.s_Err(
+                    parsed_b.m_get_message(), code=parsed_b.m_get_code(), data=False
                 )
-        return super().validate_parameter(param_name, value)
+        return super().m_validate_parameter(param_name, value)
 
-    def set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+    def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and apply a compressor parameter with immediate coefficient refresh."""
         float_specs = self._float_param_specs()
         if param_name in float_specs:
             lo, hi, msg, attr = float_specs[param_name]
-            parsed = DspValueValidator.parse_finite_float(value, lo, hi, msg)
-            num = parsed.get_data()
-            if parsed.is_err() or num is None:
-                return ServiceResult.err(parsed.get_message(), code=parsed.get_code(), data=False)
+            parsed = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, msg)
+            num = parsed.m_get_data()
+            if parsed.m_is_err() or num is None:
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
+                )
             setattr(self, attr, num)
             self._refresh_active_engines()
-            return super().set_parameter(param_name, num)
+            return super().m_set_parameter(param_name, num)
 
         if param_name == CompressorParamKeys.DETECT_MODE:
             mode = CompressorDetectMode.try_from_str(value)
             if mode is None:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     CompressorConstants.MSG_INVALID_DETECT_MODE,
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
             self._detect_mode = mode
             self._refresh_active_engines()
-            return super().set_parameter(param_name, mode.value)
+            return super().m_set_parameter(param_name, mode.value)
 
         if param_name == CompressorParamKeys.AUTO_RELEASE:
-            parsed_b = DspValueValidator.parse_bool(value, CompressorConstants.MSG_INVALID_BOOL)
-            flag = parsed_b.get_data()
-            if parsed_b.is_err() or flag is None:
-                return ServiceResult.err(
-                    parsed_b.get_message(), code=parsed_b.get_code(), data=False
+            parsed_b = DspValueValidator.s_ParseBool(value, CompressorConstants.MSG_INVALID_BOOL)
+            flag = parsed_b.m_get_data()
+            if parsed_b.m_is_err() or flag is None:
+                return ServiceResult.s_Err(
+                    parsed_b.m_get_message(), code=parsed_b.m_get_code(), data=False
                 )
             self._auto_release = flag
             self._refresh_active_engines()
-            return super().set_parameter(param_name, flag)
+            return super().m_set_parameter(param_name, flag)
 
-        return super().set_parameter(param_name, value)
+        return super().m_set_parameter(param_name, value)
 
-    def clear_parameters(self) -> bool:
+    def m_clear_parameters(self) -> bool:
         """Restore calibrated default parameters and clear DSP state before hydration."""
-        res = super().clear_parameters()
+        res = super().m_clear_parameters()
         self._init_default_parameters()
-        self.reset()
+        self.m_reset()
         return res
 
-    def reset(self) -> bool:
+    def m_reset(self) -> bool:
         """Reset base telemetry, sidechain filter, detectors, ballistics, delay, makeup, and LUFS.
 
         Mirrors ``PeakLimiterNode.reset``: the base reset clears execution timing and the
@@ -388,15 +392,15 @@ class CompressorNode(AudioNode):
         settings reset never shows pre-reset levels (docs/dsp_research/compressor_node_validation.md
         section 5).
         """
-        base_ok = super().reset()
+        base_ok = super().m_reset()
         self._has_processed = False
         self._sc_filter.reset()
         self._detector.reset()
         self._ballistics.reset()
-        self._delay.reset()
-        self._lufs.reset()
+        self._delay.m_reset()
+        self._lufs.m_reset()
         profile = self._resolve_active_profile()
-        self._mk_smoother.reset(profile.makeup_db)
+        self._mk_smoother.m_reset(profile.makeup_db)
         idle_ok = self._publish_idle_telemetry(profile)
         return base_ok and idle_ok
 
@@ -404,27 +408,27 @@ class CompressorNode(AudioNode):
         """Publish the idle meter state: silent levels, no gain change, makeup at its rest value."""
         silence = DspBaseConstants.SILENCE_DBFS
         rest_makeup = round(profile.makeup_db, 2)
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.INPUT_DBFS, silence)
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.OUTPUT_DBFS, silence)
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(CompressorTelemetryKeys.INPUT_DBFS, silence)
+        self.m_telemetry.m_set_custom_metric(CompressorTelemetryKeys.OUTPUT_DBFS, silence)
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.GAIN_REDUCTION_DB, DspConstants.ZERO
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.WHISPER_BOOST_DB, DspConstants.ZERO
         )
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.MAKEUP_DB, rest_makeup)
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.TOTAL_GAIN_DB, rest_makeup)
-        self._telemetry.set_custom_metric(
-            CompressorTelemetryKeys.MOMENTARY_LUFS, self._lufs.get_momentary_lufs()
+        self.m_telemetry.m_set_custom_metric(CompressorTelemetryKeys.MAKEUP_DB, rest_makeup)
+        self.m_telemetry.m_set_custom_metric(CompressorTelemetryKeys.TOTAL_GAIN_DB, rest_makeup)
+        self.m_telemetry.m_set_custom_metric(
+            CompressorTelemetryKeys.MOMENTARY_LUFS, self._lufs.m_get_momentary_lufs()
         )
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.IS_COMPRESSING, False)
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.IS_BOOSTING_WHISPERS, False)
+        self.m_telemetry.m_set_custom_metric(CompressorTelemetryKeys.IS_COMPRESSING, False)
+        self.m_telemetry.m_set_custom_metric(CompressorTelemetryKeys.IS_BOOSTING_WHISPERS, False)
         self._publish_descriptor_telemetry(profile)
         return True
 
-    def create_audition_clone(self) -> AudioNode:
+    def m_create_audition_clone(self) -> AudioNode:
         """Build an isolated audition clone sharing config via _clone_by_construction."""
-        return self._clone_by_construction()
+        return self.m_clone_by_construction()
 
     def _publish_telemetry(
         self,
@@ -432,30 +436,34 @@ class CompressorNode(AudioNode):
         profile: EffectiveCompressorProfile,
         momentary_lufs: float,
     ) -> bool:
-        in_dbfs = LevelMeter.rms_dbfs(self._sanitized_buf[:n])
-        out_dbfs = LevelMeter.rms_dbfs(self._out_buf[:n])
+        in_dbfs = LevelMeter.s_RmsDbfs(self._sanitized_buf[:n])
+        out_dbfs = LevelMeter.s_RmsDbfs(self._out_buf[:n])
         max_gr_pos = float(np.max(self._gr_smooth_buf[:n]))
         max_up_pos = float(np.max(self._up_smooth_buf[:n]))
         end_mk = float(self._mk_buf[n - 1])
         end_tot = float(self._total_gain_db_buf[n - 1])
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.INPUT_DBFS, round(in_dbfs, 2))
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.OUTPUT_DBFS, round(out_dbfs, 2))
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(CompressorTelemetryKeys.INPUT_DBFS, round(in_dbfs, 2))
+        self.m_telemetry.m_set_custom_metric(
+            CompressorTelemetryKeys.OUTPUT_DBFS, round(out_dbfs, 2)
+        )
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.GAIN_REDUCTION_DB, round(-max_gr_pos, 2)
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.WHISPER_BOOST_DB, round(max_up_pos, 2)
         )
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.MAKEUP_DB, round(end_mk, 2))
-        self._telemetry.set_custom_metric(CompressorTelemetryKeys.TOTAL_GAIN_DB, round(end_tot, 2))
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(CompressorTelemetryKeys.MAKEUP_DB, round(end_mk, 2))
+        self.m_telemetry.m_set_custom_metric(
+            CompressorTelemetryKeys.TOTAL_GAIN_DB, round(end_tot, 2)
+        )
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.MOMENTARY_LUFS, round(momentary_lufs, 2)
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.IS_COMPRESSING,
             max_gr_pos > CompressorConstants.ACTIVE_GR_THRESHOLD_DB,
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.IS_BOOSTING_WHISPERS,
             max_up_pos > CompressorConstants.ACTIVE_UPWARD_THRESHOLD_DB,
         )
@@ -463,33 +471,33 @@ class CompressorNode(AudioNode):
         return True
 
     def _publish_descriptor_telemetry(self, profile: EffectiveCompressorProfile) -> bool:
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.DETECT_MODE, self._detect_mode.value
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.EFFECTIVE_THRESH_DB, round(profile.thresh_db, 2)
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.EFFECTIVE_RATIO, round(profile.ratio, 2)
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.LATENCY_SAMPLES, self.get_latency_samples()
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             CompressorTelemetryKeys.AUTO_RELEASE, self._auto_release
         )
         return True
 
-    def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
+    def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         n = int(audio_buffer.shape[0])
         if n == 0:
             return audio_buffer
         self._ensure_scratch(n)
         sanitized = self._sanitized_buf[:n]
-        DspUnitConverter.sanitize_into(audio_buffer, sanitized)
+        DspUnitConverter.s_SanitizeInto(audio_buffer, sanitized)
         profile = self._resolve_active_profile()
 
-        self._delay.write_and_read(sanitized, self._delayed_buf[:n], self.get_latency_samples())
+        self._delay.m_write_and_read(sanitized, self._delayed_buf[:n], self.get_latency_samples())
 
         self._sc_filter.process_into(sanitized, self._sc_buf, n)
         self._detector.detect_downward_db_into(self._sc_buf, self._down_db_buf, n)
@@ -527,16 +535,16 @@ class CompressorNode(AudioNode):
             self._up_smooth_buf,
             n,
         )
-        self._mk_smoother.fill_ramp(self._mk_buf[:n], n)
+        self._mk_smoother.m_fill_ramp(self._mk_buf[:n], n)
 
         tot = self._total_gain_db_buf[:n]
         np.negative(self._gr_smooth_buf[:n], out=tot)
         np.add(tot, self._up_smooth_buf[:n], out=tot)
         np.add(tot, self._mk_buf[:n], out=tot)
-        DspUnitConverter.db_to_linear_into(tot, self._gain_lin_buf[:n])
+        DspUnitConverter.s_DbToLinearInto(tot, self._gain_lin_buf[:n])
         np.multiply(self._delayed_buf[:n], self._gain_lin_buf[:n], out=self._out_buf[:n])
 
-        momentary_lufs = self._lufs.process_block(self._out_buf, n)
+        momentary_lufs = self._lufs.m_process_block(self._out_buf, n)
         self._has_processed = True
         self._publish_telemetry(n, profile, momentary_lufs)
         return self._out_buf[:n]

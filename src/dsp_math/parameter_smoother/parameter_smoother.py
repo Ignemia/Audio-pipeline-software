@@ -1,0 +1,141 @@
+"""Zipper-free exponential parameter smoother."""
+
+import numpy as np
+from scipy import signal
+
+from src.dsp_core import DspBaseConstants
+from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
+from src.dsp_math.dsp_unit_converter import DspUnitConverter
+
+
+class ParameterSmoother:
+    """Zipper-free per-sample exponential smoother using vectorized C-level lfilter."""
+
+    def __init__(
+        self,
+        initial_value: float = DspConstants.UNITY,
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        smooth_ms: float = DspPrimitiveConstants.DEFAULT_SMOOTH_MS,
+    ) -> None:
+        """Initialize parameter smoother coefficients and scratch array."""
+        try:
+            self.__m_sample_rate: int = sample_rate
+            self.__m_smooth_ms: float = float(smooth_ms)
+            self.__m_current: float = float(initial_value)
+            self.__m_target: float = float(initial_value)
+            self.__m_alpha: float = DspConstants.ZERO
+            self.__m_b: np.ndarray = np.array([DspConstants.UNITY], dtype=np.float64)
+            self.__m_a: np.ndarray = np.array(
+                [DspConstants.UNITY, DspConstants.ZERO], dtype=np.float64
+            )
+            self.__m_zi: np.ndarray = np.zeros(1, dtype=np.float64)
+            self.__m_ones_scratch: np.ndarray = np.ones(
+                DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
+                dtype=np.float64,
+            )
+            self.m_configure(sample_rate=sample_rate, smooth_ms=smooth_ms)
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize ParameterSmoother") from exc
+        finally:
+            pass
+
+    def m_configure(self, sample_rate: int, smooth_ms: float) -> bool:
+        """Update sample rate and smoothing time constant cleanly."""
+        try:
+            clamped_ms = max(
+                DspPrimitiveConstants.MIN_SMOOTH_MS,
+                min(DspPrimitiveConstants.MAX_SMOOTH_MS, float(smooth_ms)),
+            )
+            self.__m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            self.__m_smooth_ms = clamped_ms
+            self.__m_alpha = DspUnitConverter.s_TimeMsToCoeff(clamped_ms, self.__m_sample_rate)
+            one_minus_alpha = DspConstants.UNITY - self.__m_alpha
+            self.__m_b[0] = one_minus_alpha
+            self.__m_a[0] = DspConstants.UNITY
+            self.__m_a[1] = -self.__m_alpha
+            self.__m_zi[0] = self.__m_alpha * self.__m_current
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_target(self, target: float, immediate: bool = False) -> bool:
+        """Set target scalar value, optionally snapping current state immediately."""
+        try:
+            self.__m_target = float(target)
+            if immediate or self.__m_smooth_ms <= DspConstants.ZERO:
+                self.__m_current = self.__m_target
+                self.__m_zi[0] = self.__m_alpha * self.__m_current
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_current(self) -> float:
+        """Return most recent smoothed output sample value."""
+        try:
+            return self.__m_current
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass
+
+    def m_get_target(self) -> float:
+        """Return target scalar value."""
+        try:
+            return self.__m_target
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass
+
+    def m_get_smooth_ms(self) -> float:
+        """Return configured smoothing time constant in milliseconds."""
+        try:
+            return self.__m_smooth_ms
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass
+
+    def m_reset(self, value: float = DspConstants.UNITY) -> bool:
+        """Reset current and target state immediately to value."""
+        try:
+            self.__m_current = float(value)
+            self.__m_target = float(value)
+            self.__m_zi[0] = self.__m_alpha * self.__m_current
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_fill_ramp(self, dst: np.ndarray, count: int) -> bool:
+        """Populate dst[:count] with smoothed per-sample gain/ceiling trajectory."""
+        try:
+            if dst is None or count <= 0:
+                return count <= 0
+            if (
+                self.__m_smooth_ms <= DspConstants.ZERO
+                or abs(self.__m_current - self.__m_target) <= DspPrimitiveConstants.SNAP_EPSILON
+            ):
+                self.__m_current = self.__m_target
+                self.__m_zi[0] = self.__m_alpha * self.__m_current
+                dst[:count] = np.float32(self.__m_target)
+                return True
+            if self.__m_ones_scratch.shape[0] < count:
+                self.__m_ones_scratch = np.ones(count, dtype=np.float64)
+            step_in = self.__m_ones_scratch[:count] * self.__m_target
+            self.__m_zi[0] = self.__m_alpha * self.__m_current
+            ramp, zf = signal.lfilter(self.__m_b, self.__m_a, step_in, zi=self.__m_zi)
+            self.__m_zi[0] = float(zf[0])
+            self.__m_current = float(ramp[count - 1])
+            np.copyto(dst[:count], ramp, casting="unsafe")
+            return True
+        except Exception:
+            return False
+        finally:
+            pass

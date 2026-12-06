@@ -77,7 +77,7 @@ class AudioDeviceInfo:
         is_default: bool = False,
     ) -> None:
         self._index: int = index
-        self._name: str = name
+        self.m_name: str = name
         self._host_api: HostApiType = host_api
         self._direction: AudioDeviceDirection = direction
         self._max_in_channels: int = max_in_channels
@@ -91,7 +91,7 @@ class AudioDeviceInfo:
 
     def get_name(self) -> str:
         """Return human-readable endpoint name."""
-        return self._name
+        return self.m_name
 
     def get_host_api(self) -> HostApiType:
         """Return normalized host API enum."""
@@ -133,7 +133,7 @@ class AudioDeviceInfo:
         """Serialize device metadata to a JSON-safe dictionary."""
         return {
             DeviceJsonKeys.INDEX: self._index,
-            DeviceJsonKeys.NAME: self._name,
+            DeviceJsonKeys.NAME: self.m_name,
             DeviceJsonKeys.HOST_API: self._host_api.value,
             DeviceJsonKeys.DIRECTION: self._direction.value,
             DeviceJsonKeys.MAX_INPUT_CHANNELS: self._max_in_channels,
@@ -410,7 +410,7 @@ class DeviceDiscoveryService:
             self._default_input_index = in_devs[0].get_index()
 
         self._cached_devices = discovered
-        return ServiceResult.ok(list(discovered), DeviceConstants.MSG_SCAN_OK)
+        return ServiceResult.s_Ok(list(discovered), DeviceConstants.MSG_SCAN_OK)
 
     def get_cached_devices(self) -> list[AudioDeviceInfo]:
         """Return shallow copy of all cached hardware endpoints."""
@@ -428,8 +428,8 @@ class DeviceDiscoveryService:
         """Look up a cached device by its backend index."""
         for dev in self._cached_devices:
             if dev.get_index() == device_index:
-                return ServiceResult.ok(dev)
-        return ServiceResult.err(
+                return ServiceResult.s_Ok(dev)
+        return ServiceResult.s_Err(
             f"{DeviceConstants.MSG_NOT_FOUND}: index {device_index}",
             code=StatusCode.INVALID_PARAMETER,
         )
@@ -448,11 +448,11 @@ class DeviceDiscoveryService:
         target = name.strip().lower()
         for dev in candidates:
             if dev.get_name().lower() == target:
-                return ServiceResult.ok(dev)
+                return ServiceResult.s_Ok(dev)
         for dev in candidates:
             if target and target in dev.get_name().lower():
-                return ServiceResult.ok(dev)
-        return ServiceResult.err(
+                return ServiceResult.s_Ok(dev)
+        return ServiceResult.s_Err(
             f"{DeviceConstants.MSG_NOT_FOUND}: '{name}'",
             code=StatusCode.INVALID_PARAMETER,
         )
@@ -462,10 +462,10 @@ class DeviceDiscoveryService:
         in_devs = self.get_input_devices()
         for dev in in_devs:
             if dev.get_index() == self._default_input_index or dev.is_default():
-                return ServiceResult.ok(dev)
+                return ServiceResult.s_Ok(dev)
         if in_devs:
-            return ServiceResult.ok(in_devs[0])
-        return ServiceResult.err(DeviceConstants.MSG_NO_DEFAULT_INPUT, code=StatusCode.WARNING)
+            return ServiceResult.s_Ok(in_devs[0])
+        return ServiceResult.s_Err(DeviceConstants.MSG_NO_DEFAULT_INPUT, code=StatusCode.WARNING)
 
     def build_api_payload(self) -> dict[str, object]:
         """Serialize input/output hardware endpoints for GET /api/devices."""

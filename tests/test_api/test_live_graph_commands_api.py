@@ -101,7 +101,7 @@ class TestLiveGraphAndAuditionCommandsApi:
             LiveGraphSpyKeys.EDGES: (AudioGraphService, "replace_edges"),
             LiveGraphSpyKeys.AUDITION: (AudioPipelineService, "set_audition_selection"),
             LiveGraphSpyKeys.SHADOW_RESET: (AuditionShadowPool, "reset_all"),
-            LiveGraphSpyKeys.CALIBRATION: (NoiseGateNode, "start_calibration"),
+            LiveGraphSpyKeys.CALIBRATION: (NoiseGateNode, "m_start_calibration"),
         }
         spies: dict[str, ThreadSpy] = {}
         for key, (owner, attr) in targets.items():
@@ -143,7 +143,7 @@ class TestLiveGraphAndAuditionCommandsApi:
         spies = self._install_spies(monkeypatch)
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            assert h.engine.start().is_ok()
+            assert h.engine.start().m_is_ok()
             for spy in spies.values():
                 spy.thread_names.clear()
 
@@ -190,7 +190,7 @@ class TestLiveGraphAndAuditionCommandsApi:
     ) -> None:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            assert h.engine.start().is_ok()
+            assert h.engine.start().m_is_ok()
             code, _ = h.request_json(
                 "POST", LiveUpdateTestConstants.GRAPH_EDGES_PATH, LiveTopologyPayloads.aec_chain()
             )
@@ -221,7 +221,7 @@ class TestLiveGraphAndAuditionCommandsApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
         try:
-            assert h.engine.start().is_ok()
+            assert h.engine.start().m_is_ok()
             feeder.start()
             blocks_before = h.engine.get_blocks_processed()
             _, resp = h.request_json("GET", LiveUpdateTestConstants.SETTINGS_PATH)

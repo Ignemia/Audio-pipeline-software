@@ -24,8 +24,8 @@ class GateSidechainFilter:
         hpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_HPF_HZ,
         lpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_LPF_HZ,
     ) -> None:
-        self._sample_rate: int = sample_rate
-        self._enabled: bool = enabled
+        self.m_sample_rate: int = sample_rate
+        self.m_enabled: bool = enabled
         self._hpf_hz: float = float(hpf_hz)
         self._lpf_hz: float = float(lpf_hz)
         self._cascade: BiquadSosCascade = BiquadSosCascade()
@@ -63,23 +63,23 @@ class GateSidechainFilter:
                 float(lpf_hz),
             ),
         )
-        self._sample_rate = sr
-        self._enabled = enabled
+        self.m_sample_rate = sr
+        self.m_enabled = enabled
         self._hpf_hz = hp
         self._lpf_hz = lp
 
-        sos_hp = BiquadDesigner.butter_sos(
+        sos_hp = BiquadDesigner.s_ButterSos(
             FilterKind.HIGHPASS, GateConstants.SIDECHAIN_HPF_ORDER, hp / nyq
         )
-        sos_lp = BiquadDesigner.butter_sos(
+        sos_lp = BiquadDesigner.s_ButterSos(
             FilterKind.LOWPASS, GateConstants.SIDECHAIN_LPF_ORDER, lp / nyq
         )
         combined = np.vstack([sos_hp, sos_lp])
-        return self._cascade.set_sos(combined)
+        return self._cascade.m_set_sos(combined)
 
     def is_enabled(self) -> bool:
         """Return True when vocal-band sidechain filtering is active."""
-        return self._enabled
+        return self.m_enabled
 
     def get_hpf_hz(self) -> float:
         """Return configured sidechain high-pass corner frequency in Hz."""
@@ -91,13 +91,13 @@ class GateSidechainFilter:
 
     def reset(self) -> bool:
         """Zero out internal DF2T biquad delay registers cleanly."""
-        return self._cascade.reset()
+        return self._cascade.m_reset()
 
     def process_into(self, src: np.ndarray, dst: np.ndarray, count: int) -> int:
         """Filter src[:count] into dst[:count] for detection (or pass raw when disabled)."""
         if count <= 0:
             return 0
-        if not self._enabled:
+        if not self.m_enabled:
             np.copyto(dst[:count], src[:count], casting="unsafe")
             return count
-        return self._cascade.process_into(src[:count], dst[:count])
+        return self._cascade.m_process_into(src[:count], dst[:count])

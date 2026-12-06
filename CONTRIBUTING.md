@@ -70,31 +70,28 @@ CI (`.github/workflows/tests.yml`) runs ruff, the smoke tests and the full suite
 
 ## 🎨 Code Style & Quality Standards
 
-We use `ruff` and `black` for formatting and linting, and `mypy` for static type checking:
+We use `ruff`, `pyrefly`, and our custom AST standards suite (`tests/architecture/`), plus `vite`, `vue-tsc`, and Stylus checks for the frontend:
 
 ```bash
-# Format code
-black src/ tests/
+# Run Python linting & type checking (0 errors / 0 warnings)
+ruff check .
+pyrefly check --enabled-ignores pyre .
 
-# Check linting rules
-ruff check src/ tests/
+# Run architecture & coding standards guards
+pytest tests/architecture/ -q
 
-# Run static type checking
-mypy src/
+# Run frontend standards, typecheck, and build
+npm --prefix frontend run check:standards
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
 ```
 
 ### Conventions
-- **Strict SOLID OOP & Microservices**:
-  - **Everything is a Class**: No standalone module-level functions are allowed. Every service, node, validator, formula, string catalog, and constant container must be a class or `Enum`.
-  - **Single Responsibility**: Each class must have one well-defined responsibility. Split classes whenever responsibilities diverge.
-- **Every Method Must Return an Output**:
-  - No `-> None` return annotations (except `__init__`). Every method must return an explicit typed value (at minimum `-> bool` indicating success/failure, or a structured result object).
-- **Zero Magic Numbers or Raw Strings**:
-  - All numbers, thresholds, frequencies, UI strings, and identifiers must be declared in dedicated `Enum` or Constant classes.
-- **Plan Review Gate**:
-  - Before implementing any subtask in `POC_DEVELOPMENT_PLAN.md`, present all proposed class interfaces, enums, strings, magic numbers, and formulas during the `Plan` step and wait for explicit approval in `Plan review`.
-- **Explicit Types**: Always include type hints for function arguments and return values.
-- **Docstrings**: Provide clear Google-style or standard Sphinx docstrings for all classes and public methods.
+- **One Class Per Directory & File**: Every class lives in `<subsystem>/<class_snake_case>/<class_snake_case>.py` (1 class, no more, no less) with `__init__.py` (re-export/docs, plus CLI entry for DSP modules) and optional supporting `utils.py`, `connector.py`, `api.py`, `dsp.py`, `constants.py`, or `enums.py` (related `Enum`s only).
+- **Line Limits**: Python and JS/TS/Vue files must stay <= **500 lines** (soft target **250**); Stylus `.styl` files must stay <= **750 lines** (soft target **300**).
+- **Extended Hungarian Notation**: `s_UpperCamelCase` (reusable `@staticmethod`), `c_UpperCamelCase` (internal `@staticmethod`/`@classmethod`), `m_snake_case` (public instance method/attribute), `__m_snake_case` (private instance method/attribute), `Capital_Snake_Case` (module-level utils with domain namespace).
+- **Explicit Return Types & Safe `try...except...finally`**: Every non-`__init__` method/function declares an explicit non-`None` return type, starts with a docstring, wraps its body in `try...except...finally` (guard `if`s + early returns in `try:`, fail-state return or contextual `raise` in `except:`, cleanup only in `finally:`).
+- **Webapp & Docs Deck**: Vue 3 + Vite + TypeScript + Stylus (`.ra-*` BEM classes, `#ra-*` landmark-only IDs), strictly using `vue`, `lodash-es`, `three`, and `axios`.
 - **Zero Allocations in Loops**: Avoid allocating memory or creating new NumPy arrays inside real-time audio loops.
 
 ---

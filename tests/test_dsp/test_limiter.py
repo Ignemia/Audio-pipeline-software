@@ -35,7 +35,7 @@ class TestPeakLimiterNode:
         out = np.zeros(sig.shape[0], dtype=np.float32)
         for pos in range(0, sig.shape[0], cls.BLOCK):
             cnt = min(cls.BLOCK, sig.shape[0] - pos)
-            out[pos : pos + cnt] = node.process(sig[pos : pos + cnt].copy())
+            out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
         return out
 
     @classmethod
@@ -45,8 +45,8 @@ class TestPeakLimiterNode:
         mx = 0.0
         for pos in range(0, sig.shape[0], cls.BLOCK):
             cnt = min(cls.BLOCK, sig.shape[0] - pos)
-            mx = max(mx, probe.detect_peaks_into(sig[pos : pos + cnt], peaks[:cnt], cnt))
-        return DspUnitConverter.linear_to_db(mx, floor_db=-120.0)
+            mx = max(mx, probe.m_detect_peaks_into(sig[pos : pos + cnt], peaks[:cnt], cnt))
+        return DspUnitConverter.s_LinearToDb(mx, floor_db=-120.0)
 
     def test_all_five_presets_zero_overshoot_on_impulse_and_isp(self) -> None:
         assert len(LimiterPresetCatalog.list_preset_ids()) == 5
@@ -61,16 +61,16 @@ class TestPeakLimiterNode:
             ceiling = self._as_float(preset[LimiterParamKeys.CEILING])
 
             node_imp = PeakLimiterNode(sample_rate=self.RATE)
-            assert node_imp.apply_parameter_batch(preset).is_ok()
+            assert node_imp.m_apply_parameter_batch(preset).m_is_ok()
             out_imp = self._run_blocks(node_imp, impulse)
             assert np.isfinite(out_imp).all()
             assert self._probe_true_peak_db(out_imp) <= ceiling + 0.05
 
             node_isp = PeakLimiterNode(sample_rate=self.RATE)
-            assert node_isp.apply_parameter_batch(preset).is_ok()
+            assert node_isp.m_apply_parameter_batch(preset).m_is_ok()
             out_isp = self._run_blocks(node_isp, isp)
             assert self._probe_true_peak_db(out_isp) <= ceiling + 0.05
-            metrics = node_isp.get_telemetry().to_dict()["custom_metrics"]
+            metrics = node_isp.m_get_telemetry().m_to_dict()["custom_metrics"]
             assert metrics[LimiterTelemetryKeys.IS_LIMITING] is True
 
     def test_transparent_passband_below_ceiling_after_latency(self) -> None:
@@ -81,7 +81,7 @@ class TestPeakLimiterNode:
         quiet = (0.25 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
         out = self._run_blocks(node, quiet)
         np.testing.assert_allclose(out[lat:], quiet[:-lat], atol=1e-6)
-        metrics = node.get_telemetry().to_dict()["custom_metrics"]
+        metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert metrics[LimiterTelemetryKeys.GAIN_REDUCTION_DB] == 0.0
         assert metrics[LimiterTelemetryKeys.IS_LIMITING] is False
 
@@ -89,17 +89,17 @@ class TestPeakLimiterNode:
         node = PeakLimiterNode(sample_rate=self.RATE)
         loud_max = LimiterPresetCatalog.get_preset("loud_max")
         assert loud_max is not None
-        assert node.apply_parameter_batch(loud_max).is_ok()
-        params = node.get_all_parameters()
+        assert node.m_apply_parameter_batch(loud_max).m_is_ok()
+        params = node.m_get_all_parameters()
         assert params[LimiterParamKeys.LOOKAHEAD] == 1.0
         assert params[LimiterParamKeys.RELEASE] == 40.0
         assert node.get_latency_samples() == 54
 
         # Standalone reactionMode="smooth" applies smooth timing profile
-        assert node.set_parameter(
+        assert node.m_set_parameter(
             LimiterParamKeys.REACTION_MODE, LimiterReactionMode.SMOOTH.value
-        ).is_ok()
-        smooth_params = node.get_all_parameters()
+        ).m_is_ok()
+        smooth_params = node.m_get_all_parameters()
         assert smooth_params[LimiterParamKeys.LOOKAHEAD] == LimiterConstants.SMOOTH_LOOKAHEAD_MS
         assert smooth_params[LimiterParamKeys.HOLD_MS] == LimiterConstants.SMOOTH_HOLD_MS
         assert smooth_params[LimiterParamKeys.RELEASE] == LimiterConstants.SMOOTH_RELEASE_MS
@@ -107,7 +107,7 @@ class TestPeakLimiterNode:
 
     @classmethod
     def _timing(cls, node: PeakLimiterNode) -> tuple[object, object, object]:
-        params = node.get_all_parameters()
+        params = node.m_get_all_parameters()
         return (
             params[LimiterParamKeys.RELEASE],
             params[LimiterParamKeys.LOOKAHEAD],
@@ -132,16 +132,16 @@ class TestPeakLimiterNode:
 
     def test_mode_change_with_full_state_echo_applies_preset(self) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
-        echo = node.get_all_parameters()
+        echo = node.m_get_all_parameters()
         echo[LimiterParamKeys.REACTION_MODE] = LimiterReactionMode.SMOOTH.value
-        assert node.apply_parameter_batch(echo).is_ok()
-        assert node.get_all_parameters()[LimiterParamKeys.REACTION_MODE] == "smooth"
+        assert node.m_apply_parameter_batch(echo).m_is_ok()
+        assert node.m_get_all_parameters()[LimiterParamKeys.REACTION_MODE] == "smooth"
         assert self._timing(node) == self._smooth_timing()
         assert node.get_latency_samples() == 150
 
-        back = node.get_all_parameters()
+        back = node.m_get_all_parameters()
         back[LimiterParamKeys.REACTION_MODE] = LimiterReactionMode.FAST.value
-        assert node.apply_parameter_batch(back).is_ok()
+        assert node.m_apply_parameter_batch(back).m_is_ok()
         assert self._timing(node) == self._fast_timing()
         assert node.get_latency_samples() == 78
 
@@ -152,7 +152,7 @@ class TestPeakLimiterNode:
             LimiterParamKeys.RELEASE: 60.0,
             LimiterParamKeys.REACTION_MODE: "smooth",
         }
-        assert node.apply_parameter_batch(batch).is_ok()
+        assert node.m_apply_parameter_batch(batch).m_is_ok()
         release, lookahead, hold = self._timing(node)
         assert release == 60.0
         assert lookahead == LimiterConstants.SMOOTH_LOOKAHEAD_MS
@@ -166,7 +166,7 @@ class TestPeakLimiterNode:
             LimiterParamKeys.LOOKAHEAD: LimiterConstants.SMOOTH_LOOKAHEAD_MS,
             LimiterParamKeys.HOLD_MS: LimiterConstants.FAST_HOLD_MS,
         }
-        assert node2.apply_parameter_batch(batch2).is_ok()
+        assert node2.m_apply_parameter_batch(batch2).m_is_ok()
         assert self._timing(node2) == (
             LimiterConstants.FAST_RELEASE_MS,
             LimiterConstants.SMOOTH_LOOKAHEAD_MS,
@@ -175,68 +175,68 @@ class TestPeakLimiterNode:
 
     def test_unchanged_mode_does_not_touch_timing(self) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
-        assert node.apply_parameter_batch({LimiterParamKeys.RELEASE: 55.0}).is_ok()
-        assert node.apply_parameter_batch({LimiterParamKeys.REACTION_MODE: "fast"}).is_ok()
+        assert node.m_apply_parameter_batch({LimiterParamKeys.RELEASE: 55.0}).m_is_ok()
+        assert node.m_apply_parameter_batch({LimiterParamKeys.REACTION_MODE: "fast"}).m_is_ok()
         assert self._timing(node)[0] == 55.0
-        assert node.set_parameter(LimiterParamKeys.REACTION_MODE, "FAST").is_ok()
+        assert node.m_set_parameter(LimiterParamKeys.REACTION_MODE, "FAST").m_is_ok()
         assert self._timing(node)[0] == 55.0
         both: dict[str, object] = {
             LimiterParamKeys.REACTION_MODE: "fast",
             LimiterParamKeys.LOOKAHEAD: 2.5,
         }
-        assert node.apply_parameter_batch(both).is_ok()
+        assert node.m_apply_parameter_batch(both).m_is_ok()
         assert self._timing(node) == (55.0, 2.5, LimiterConstants.FAST_HOLD_MS)
 
     def test_invalid_mode_in_batch_rejected_without_side_effects(self) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
-        before = node.get_all_parameters()
+        before = node.m_get_all_parameters()
         latency = node.get_latency_samples()
         batch: dict[str, object] = {
             LimiterParamKeys.CEILING: -3.0,
             LimiterParamKeys.RELEASE: 90.0,
             LimiterParamKeys.REACTION_MODE: "turbo",
         }
-        res = node.apply_parameter_batch(batch, enabled=False)
-        assert res.is_err()
-        assert res.get_message() == LimiterConstants.MSG_INVALID_REACTION_MODE
-        assert node.get_all_parameters() == before
+        res = node.m_apply_parameter_batch(batch, enabled=False)
+        assert res.m_is_err()
+        assert res.m_get_message() == LimiterConstants.MSG_INVALID_REACTION_MODE
+        assert node.m_get_all_parameters() == before
         assert node.get_latency_samples() == latency
-        assert node.is_enabled() is True
+        assert node.m_is_enabled() is True
 
     def test_mode_change_with_invalid_sibling_key_is_atomic(self) -> None:
         """A valid mode change must not leak its preset timing when another key is rejected."""
         node = PeakLimiterNode(sample_rate=self.RATE)
-        before = node.get_all_parameters()
+        before = node.m_get_all_parameters()
         latency = node.get_latency_samples()
         batch: dict[str, object] = {
             LimiterParamKeys.REACTION_MODE: "smooth",
             LimiterParamKeys.HOLD_MS: 99.0,
         }
-        assert node.apply_parameter_batch(batch).is_err()
-        assert node.get_all_parameters() == before
+        assert node.m_apply_parameter_batch(batch).m_is_err()
+        assert node.m_get_all_parameters() == before
         assert node.get_latency_samples() == latency
 
     def test_immutability_validation_clone_and_cli_execution(self, tmp_path: Path) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
-        assert node.set_parameter(LimiterParamKeys.CEILING, True).is_err()
-        assert node.set_parameter(LimiterParamKeys.CEILING, -20.0).is_err()
-        assert node.set_parameter(LimiterParamKeys.REACTION_MODE, "turbo").is_err()
-        assert node.set_parameter(LimiterParamKeys.TRUE_PEAK, "yes").is_err()
-        assert node.set_parameter(LimiterParamKeys.AUTO_RELEASE, 1).is_err()
+        assert node.m_set_parameter(LimiterParamKeys.CEILING, True).m_is_err()
+        assert node.m_set_parameter(LimiterParamKeys.CEILING, -20.0).m_is_err()
+        assert node.m_set_parameter(LimiterParamKeys.REACTION_MODE, "turbo").m_is_err()
+        assert node.m_set_parameter(LimiterParamKeys.TRUE_PEAK, "yes").m_is_err()
+        assert node.m_set_parameter(LimiterParamKeys.AUTO_RELEASE, 1).m_is_err()
 
         dirty = np.array(
             [0.0, float("nan"), float("inf"), -float("inf"), 4.0] + [0.0] * 123,
             dtype=np.float32,
         )
         orig = dirty.copy()
-        out = node.process(dirty)
+        out = node.m_process(dirty)
         assert np.isfinite(out).all()
         np.testing.assert_array_equal(np.isnan(dirty), np.isnan(orig))
 
-        clone = node.create_audition_clone()
+        clone = node.m_create_audition_clone()
         assert isinstance(clone, PeakLimiterNode)
-        assert clone.get_all_parameters() == node.get_all_parameters()
-        assert clone.clear_parameters() is True
+        assert clone.m_get_all_parameters() == node.m_get_all_parameters()
+        assert clone.m_clear_parameters() is True
 
         # Offline CLI execution via NodeCliRunner
         in_wav = tmp_path / "in.wav"
@@ -266,7 +266,7 @@ class TestPeakLimiterNode:
         change_at = 9600
         count = int(self.RATE * seconds)
         t = np.arange(count, dtype=np.float64) / float(self.RATE)
-        amp = DspUnitConverter.db_to_linear(tone_dbfs)
+        amp = DspUnitConverter.s_DbToLinear(tone_dbfs)
         for freq_hz in (180.0, 3000.0, 11000.0):
             node = PeakLimiterNode(sample_rate=self.RATE)
             sig = (amp * np.sin(2.0 * math.pi * freq_hz * t)).astype(np.float32)
@@ -276,11 +276,11 @@ class TestPeakLimiterNode:
                 cnt = min(self.BLOCK, count - pos)
                 if not applied and pos >= change_at:
                     # The GUI PUTs the whole node state, so the mode flip arrives as an echo.
-                    echo = node.get_all_parameters()
+                    echo = node.m_get_all_parameters()
                     echo[LimiterParamKeys.REACTION_MODE] = LimiterReactionMode.SMOOTH.value
-                    assert node.apply_parameter_batch(echo).is_ok()
+                    assert node.m_apply_parameter_batch(echo).m_is_ok()
                     applied = True
-                out[pos : pos + cnt] = node.process(sig[pos : pos + cnt].copy())
+                out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
             assert applied is True
             assert np.isfinite(out).all()
             assert self._probe_true_peak_db(out) <= ceiling_db + tolerance_db
@@ -294,7 +294,7 @@ class TestPeakLimiterNode:
         tolerance_db = 0.02
         count = int(self.RATE * 0.6)
         t = np.arange(count, dtype=np.float64) / float(self.RATE)
-        amp = DspUnitConverter.db_to_linear(tone_dbfs)
+        amp = DspUnitConverter.s_DbToLinear(tone_dbfs)
         sig = (amp * np.sin(2.0 * math.pi * 3000.0 * t)).astype(np.float32)
         for lookahead_ms in (0.5, 3.0, 5.0):
             node = PeakLimiterNode(sample_rate=self.RATE)
@@ -303,11 +303,11 @@ class TestPeakLimiterNode:
             for pos in range(0, count, self.BLOCK):
                 cnt = min(self.BLOCK, count - pos)
                 if not applied and pos >= 9600:
-                    assert node.set_parameter(LimiterParamKeys.LOOKAHEAD, lookahead_ms).is_ok()
+                    assert node.m_set_parameter(LimiterParamKeys.LOOKAHEAD, lookahead_ms).m_is_ok()
                     applied = True
-                out[pos : pos + cnt] = node.process(sig[pos : pos + cnt].copy())
+                out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
             assert applied is True
             assert self._probe_true_peak_db(out) <= ceiling_db + tolerance_db
-            assert self._as_float(node.get_all_parameters()[LimiterParamKeys.LOOKAHEAD]) == (
+            assert self._as_float(node.m_get_all_parameters()[LimiterParamKeys.LOOKAHEAD]) == (
                 lookahead_ms
             )

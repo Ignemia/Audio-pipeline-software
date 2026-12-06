@@ -21,8 +21,8 @@ class TestGraphEdgeParser:
         res = GraphEdgeParser.parse(
             {"source_id": "input", "target_id": "aec", "target_port": "main"}
         )
-        edge = res.get_data()
-        assert res.is_ok() and edge is not None
+        edge = res.m_get_data()
+        assert res.m_is_ok() and edge is not None
         assert edge.get_source_id() == "input" and edge.get_target_id() == "aec"
         assert edge.get_target_port() == InputPortRole.MAIN
 
@@ -30,7 +30,7 @@ class TestGraphEdgeParser:
         res = GraphEdgeParser.parse(
             {"fromNode": "node-anc-input", "toNode": "node-anc-filter", "toPin": "pin-in-anc"}
         )
-        edge = res.get_data()
+        edge = res.m_get_data()
         assert edge is not None
         assert edge.get_source_id() == "anc_input" and edge.get_target_id() == "anc_filter"
         assert edge.get_target_port() == InputPortRole.ANC_REF
@@ -43,4 +43,4 @@ class TestGraphEdgeParser:
             {"fromNode": "", "toNode": "x"},
         ):
             res = GraphEdgeParser.parse(payload)
-            assert res.is_err() and res.get_code() == StatusCode.INVALID_PARAMETER
+            assert res.m_is_err() and res.m_get_code() == StatusCode.INVALID_PARAMETER

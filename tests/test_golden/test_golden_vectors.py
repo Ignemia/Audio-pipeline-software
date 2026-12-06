@@ -115,7 +115,7 @@ class TestDynamicsGoldenCases:
         for case, ceiling_db in pairs:
             peak = float(np.max(np.abs(self._output(stored, case))))
             limit = ceiling_db + DynamicsGoldenConstants.CEILING_TOL_DB
-            assert DspUnitConverter.linear_to_db(peak) <= limit, case
+            assert DspUnitConverter.s_LinearToDb(peak) <= limit, case
             assert peak < input_peak, case
             assert self._metric(stored, case, DynamicsGoldenConstants.REDUCTION_KEY) <= 0.0
 

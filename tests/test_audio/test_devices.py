@@ -94,25 +94,25 @@ class TestDeviceDiscoveryService:
         svc = DeviceDiscoveryService(backend=backend)
         res = svc.scan_devices(force_refresh=False)
 
-        assert res.is_ok()
-        devices = res.get_data()
+        assert res.m_is_ok()
+        devices = res.m_get_data()
         assert devices is not None
         # MME duplicate at index 0 must be excluded
         assert len(devices) == 4
         assert all(d.get_host_api() == HostApiType.WASAPI for d in devices)
 
-        mv7 = svc.find_device_by_index(1).get_data()
+        mv7 = svc.find_device_by_index(1).m_get_data()
         assert mv7 is not None
         assert mv7.get_supported_rates() == (48000, 44100)
         assert mv7.is_default() is True
 
         # Device 2 fails all probes -> falls back to default_samplerate 16000
-        legacy = svc.find_device_by_index(2).get_data()
+        legacy = svc.find_device_by_index(2).m_get_data()
         assert legacy is not None
         assert legacy.get_supported_rates() == (16000,)
 
         # Duplex device appears in both inputs and outputs
-        duplex = svc.find_device_by_index(4).get_data()
+        duplex = svc.find_device_by_index(4).m_get_data()
         assert duplex is not None
         assert duplex.get_direction() == AudioDeviceDirection.DUPLEX
         assert len(svc.get_input_devices()) == 3
@@ -124,18 +124,18 @@ class TestDeviceDiscoveryService:
         svc.scan_devices(force_refresh=True)
         assert backend.refresh_calls == 1
 
-        def_in = svc.get_default_input().get_data()
+        def_in = svc.get_default_input().m_get_data()
         assert def_in is not None
         assert def_in.get_index() == 1
 
         found_sub = svc.find_device_by_name("scarlett", AudioDeviceDirection.INPUT)
-        assert found_sub.is_ok()
-        found_data = found_sub.get_data()
+        assert found_sub.m_is_ok()
+        found_data = found_sub.m_get_data()
         assert found_data is not None
         assert found_data.get_index() == 4
 
         missing = svc.find_device_by_name("NonExistentMic", AudioDeviceDirection.INPUT)
-        assert missing.is_err()
+        assert missing.m_is_err()
 
     def test_build_api_payload_structure(self) -> None:
         svc = DeviceDiscoveryService(backend=MockAudioBackendProvider())
@@ -161,9 +161,9 @@ class TestDeviceDiscoveryService:
 
         svc = DeviceDiscoveryService(backend=backend)
         res = svc.scan_devices(force_refresh=False)
-        assert res.is_ok()
+        assert res.m_is_ok()
 
-        def_in = svc.get_default_input().get_data()
+        def_in = svc.get_default_input().m_get_data()
         assert def_in is not None
         assert def_in.get_index() == 2
         assert def_in.is_default() is True

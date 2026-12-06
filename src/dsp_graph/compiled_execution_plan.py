@@ -53,7 +53,7 @@ class CompiledExecutionPlan:
     def get_subchain(self, selected_ids: tuple[str, ...]) -> tuple[AudioNode, ...]:
         """Return selected nodes filtered in canonical topological graph order."""
         selected_set = set(selected_ids)
-        return tuple(n for n in self._ordered_nodes if n.get_node_id() in selected_set)
+        return tuple(n for n in self._ordered_nodes if n.m_get_node_id() in selected_set)
 
     def to_dict(self) -> dict[str, object]:
         """Serialize active execution order metadata."""

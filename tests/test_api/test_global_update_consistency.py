@@ -35,7 +35,7 @@ class FailingCommandExecutor(INodeCommandExecutor):
     ) -> ServiceResult[T]:
         _ = (command, timeout_s)
         self.calls += 1
-        return ServiceResult.err(CommandExecutorConstants.MSG_TIMEOUT, code=StatusCode.ERROR)
+        return ServiceResult.s_Err(CommandExecutorConstants.MSG_TIMEOUT, code=StatusCode.ERROR)
 
 
 class GlobalConsistencyHarness:
@@ -66,12 +66,12 @@ class GlobalConsistencyHarness:
         )
 
     def live_modes(self) -> set[NodeConfigMode]:
-        return {node.get_config_mode() for node in self.h.graph.get_all_nodes()}
+        return {node.m_get_config_mode() for node in self.h.graph.get_all_nodes()}
 
     def live_input_device(self) -> dict[str, object]:
-        node = self.h.graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
+        node = self.h.graph.get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
         assert node is not None
-        return node.get_all_parameters()
+        return node.m_get_all_parameters()
 
 
 class TestGlobalUpdateConsistency:
@@ -89,8 +89,8 @@ class TestGlobalUpdateConsistency:
 
             res = g.put_global({SettingsJsonKeys.APP_MODE: GlobalConsistencyConstants.NEW_MODE})
 
-            assert res.is_err()
-            assert res.get_message() == CommandExecutorConstants.MSG_TIMEOUT
+            assert res.m_is_err()
+            assert res.m_get_message() == CommandExecutorConstants.MSG_TIMEOUT
             assert failing.calls == GlobalConsistencyConstants.EXPECTED_APPLY_CALLS
             assert g.persisted_mode() == mode_before
             assert g.live_modes() == live_before
@@ -108,7 +108,7 @@ class TestGlobalUpdateConsistency:
                 {SettingsJsonKeys.INPUT_DEVICE_NAME: GlobalConsistencyConstants.NEW_DEVICE_NAME}
             )
 
-            assert res.is_err()
+            assert res.m_is_err()
             assert g.persisted_device_name() == name_before
             assert g.live_input_device() == params_before
         finally:
@@ -130,7 +130,7 @@ class TestGlobalUpdateConsistency:
                 }
             )
 
-            assert res.is_err()
+            assert res.m_is_err()
             assert g.h.engine.get_config().get_buffer_size_preset() == buffer_before
             assert g.persisted_mode() == mode_before
         finally:
@@ -146,7 +146,7 @@ class TestGlobalUpdateConsistency:
                 }
             )
 
-            assert res.is_ok()
+            assert res.m_is_ok()
             assert g.persisted_mode() == NodeConfigMode.ADVANCED
             assert g.persisted_device_name() == GlobalConsistencyConstants.NEW_DEVICE_NAME
             assert g.live_modes() == {NodeConfigMode.ADVANCED}

@@ -24,7 +24,7 @@ class NoiseGateStateMachine:
         release_ms: float = GateConstants.DEFAULT_RELEASE_MS,
         floor_db: float = GateConstants.DEFAULT_FLOOR_DB,
     ) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._alpha_atk: float = DspConstants.ZERO
         self._alpha_rel: float = DspConstants.ZERO
         self._hold_samples: int = 0
@@ -51,9 +51,9 @@ class NoiseGateStateMachine:
     ) -> bool:
         """Update attack/release coefficients, hold sample count, and linear attenuation floor."""
         sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-        self._sample_rate = sr
-        self._alpha_atk = DspUnitConverter.time_ms_to_coeff(float(attack_ms), sr)
-        self._alpha_rel = DspUnitConverter.time_ms_to_coeff(float(release_ms), sr)
+        self.m_sample_rate = sr
+        self._alpha_atk = DspUnitConverter.s_TimeMsToCoeff(float(attack_ms), sr)
+        self._alpha_rel = DspUnitConverter.s_TimeMsToCoeff(float(release_ms), sr)
         self._hold_samples = max(
             0,
             round(float(hold_ms) * float(sr) / DspConstants.MS_PER_SEC),
@@ -61,7 +61,7 @@ class NoiseGateStateMachine:
         if float(floor_db) <= GateConstants.MUTE_SNAP_DB:
             self._floor_linear = DspConstants.ZERO
         else:
-            self._floor_linear = DspUnitConverter.db_to_linear(float(floor_db))
+            self._floor_linear = DspUnitConverter.s_DbToLinear(float(floor_db))
         if self._state == GateState.CLOSED:
             self._gain = self._floor_linear
         return True

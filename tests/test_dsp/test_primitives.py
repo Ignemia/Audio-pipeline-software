@@ -22,42 +22,42 @@ class TestDspPrimitives:
     """Verifies unit conversion, validation, smoothing, delay, DC blocker, STFT, and SOS."""
 
     def test_unit_converter_and_sanitize(self) -> None:
-        assert abs(DspUnitConverter.db_to_linear(6.0206) - 2.0) < 1e-4
-        assert abs(DspUnitConverter.db_to_linear(-6.0206) - 0.5) < 1e-4
-        assert abs(DspUnitConverter.linear_to_db(0.5) - (-6.0206)) < 1e-3
-        assert DspUnitConverter.linear_to_db(0.0, floor_db=-120.0) == -120.0
-        assert DspUnitConverter.time_ms_to_coeff(0.0, 48000) == 0.0
-        assert 0.0 < DspUnitConverter.time_ms_to_coeff(5.0, 48000) < 1.0
+        assert abs(DspUnitConverter.s_DbToLinear(6.0206) - 2.0) < 1e-4
+        assert abs(DspUnitConverter.s_DbToLinear(-6.0206) - 0.5) < 1e-4
+        assert abs(DspUnitConverter.s_LinearToDb(0.5) - (-6.0206)) < 1e-3
+        assert DspUnitConverter.s_LinearToDb(0.0, floor_db=-120.0) == -120.0
+        assert DspUnitConverter.s_TimeMsToCoeff(0.0, 48000) == 0.0
+        assert 0.0 < DspUnitConverter.s_TimeMsToCoeff(5.0, 48000) < 1.0
 
         src = np.array([0.25, float("nan"), float("inf"), -float("inf"), -0.5], dtype=np.float32)
         dst = np.zeros_like(src)
-        scrubbed = DspUnitConverter.sanitize_into(src, dst)
+        scrubbed = DspUnitConverter.s_SanitizeInto(src, dst)
         assert scrubbed == 3
         np.testing.assert_allclose(dst, np.array([0.25, 0.0, 0.0, 0.0, -0.5], dtype=np.float32))
 
     def test_value_validator_rejects_bool_nan_inf_and_bad_choices(self) -> None:
         assert (
-            DspValueValidator.parse_finite_float(True, -10.0, 10.0).get_code()
+            DspValueValidator.s_ParseFiniteFloat(True, -10.0, 10.0).m_get_code()
             == StatusCode.INVALID_PARAMETER
         )
-        assert DspValueValidator.parse_finite_float(float("nan"), -10.0, 10.0).is_err()
-        assert DspValueValidator.parse_finite_float(float("inf"), -10.0, 10.0).is_err()
-        assert DspValueValidator.parse_finite_float(12.0, -10.0, 10.0).is_err()
-        ok = DspValueValidator.parse_finite_float(-3.5, -10.0, 10.0)
-        assert ok.is_ok() and ok.get_data() == -3.5
+        assert DspValueValidator.s_ParseFiniteFloat(float("nan"), -10.0, 10.0).m_is_err()
+        assert DspValueValidator.s_ParseFiniteFloat(float("inf"), -10.0, 10.0).m_is_err()
+        assert DspValueValidator.s_ParseFiniteFloat(12.0, -10.0, 10.0).m_is_err()
+        ok = DspValueValidator.s_ParseFiniteFloat(-3.5, -10.0, 10.0)
+        assert ok.m_is_ok() and ok.m_get_data() == -3.5
 
-        assert DspValueValidator.parse_bool("yes").is_err()
-        assert DspValueValidator.parse_bool(1).is_err()
-        assert DspValueValidator.parse_bool(False).get_data() is False
+        assert DspValueValidator.s_ParseBool("yes").m_is_err()
+        assert DspValueValidator.s_ParseBool(1).m_is_err()
+        assert DspValueValidator.s_ParseBool(False).m_get_data() is False
 
-        assert DspValueValidator.parse_str_choice("fast", ("fast", "smooth")).get_data() == "fast"
-        assert DspValueValidator.parse_str_choice("turbo", ("fast", "smooth")).is_err()
+        assert DspValueValidator.s_ParseStrChoice("fast", ("fast", "smooth")).m_get_data() == "fast"
+        assert DspValueValidator.s_ParseStrChoice("turbo", ("fast", "smooth")).m_is_err()
 
     def test_parameter_smoother_zipper_free_ramp_and_instant_mode(self) -> None:
         sm = ParameterSmoother(initial_value=1.0, sample_rate=48000, smooth_ms=5.0)
-        sm.set_target(2.0, immediate=False)
+        sm.m_set_target(2.0, immediate=False)
         out = np.zeros(128, dtype=np.float32)
-        assert sm.fill_ramp(out, 128) is True
+        assert sm.m_fill_ramp(out, 128) is True
         # Monotonically increasing without sudden step discontinuity
         diffs = np.diff(out)
         assert np.all(diffs >= 0.0)
@@ -65,9 +65,9 @@ class TestDspPrimitives:
         assert 1.3 < float(out[-1]) < 2.0
 
         # Zero ms jumps immediately
-        sm.configure(48000, 0.0)
-        sm.set_target(0.25, immediate=False)
-        assert sm.fill_ramp(out, 128) is True
+        sm.m_configure(48000, 0.0)
+        sm.m_set_target(0.25, immediate=False)
+        assert sm.m_fill_ramp(out, 128) is True
         np.testing.assert_allclose(out, 0.25, atol=1e-6)
 
     def test_circular_delay_line_alignment_across_wraparound(self) -> None:
@@ -75,10 +75,10 @@ class TestDspPrimitives:
         out = np.zeros(64, dtype=np.float32)
         imp = np.zeros(64, dtype=np.float32)
         imp[10] = 0.75
-        dl.write_and_read(imp, out, delay_samples=64)
+        dl.m_write_and_read(imp, out, delay_samples=64)
         np.testing.assert_allclose(out, 0.0, atol=1e-6)
         zeros = np.zeros(64, dtype=np.float32)
-        dl.write_and_read(zeros, out, delay_samples=64)
+        dl.m_write_and_read(zeros, out, delay_samples=64)
         assert abs(float(out[10]) - 0.75) < 1e-6
 
     def test_dc_blocker_removes_dc_and_preserves_1khz_sine(self) -> None:
@@ -89,7 +89,7 @@ class TestDspPrimitives:
         tail_blocks = []
         for idx in range(0, len(tone), 128):
             blk = tone[idx : idx + 128]
-            dc.process_into(blk, out[: len(blk)])
+            dc.m_process_into(blk, out[: len(blk)])
             if idx >= 18000:
                 tail_blocks.append(out[: len(blk)].copy())
         tail = np.concatenate(tail_blocks)
@@ -105,8 +105,8 @@ class TestDspPrimitives:
         recon = np.zeros_like(sig)
         hop_out = np.zeros(128, dtype=np.float32)
         for pos in range(0, len(sig), 128):
-            spec = stft.analyze_block(sig[pos : pos + 128])
-            stft.synthesize_block(spec, hop_out)
+            spec = stft.m_analyze_block(sig[pos : pos + 128])
+            stft.m_synthesize_block(spec, hop_out)
             recon[pos : pos + 128] = hop_out
         # After 512-sample latency (OLA delay = fft_size - hop_size = 384 samples)
         delay = 512 - 128
@@ -117,16 +117,16 @@ class TestDspPrimitives:
             signal.butter(2, 200.0 / 24000.0, btype="highpass", output="sos"), dtype=np.float64
         )
         biquad = BiquadSosCascade()
-        assert biquad.set_sos(sos_hp) is True
+        assert biquad.m_set_sos(sos_hp) is True
         buf = np.full(256, 0.5, dtype=np.float32)
         out = np.zeros_like(buf)
         for _ in range(10):
-            biquad.process_into(buf, out)
+            biquad.m_process_into(buf, out)
         assert abs(float(out[-1])) < 0.01
 
     def test_audio_hop_framer_seamless_arbitrary_blocks(self) -> None:
         framer = AudioHopFramer(hop_size=128)
-        hop = framer.get_hop_size()
+        hop = framer.m_get_hop_size()
         t = np.arange(6400, dtype=np.float32) / 48000.0
         sig_a = (0.3 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
         sig_b = (-0.2 * np.cos(2.0 * math.pi * 220.0 * t)).astype(np.float32)
@@ -140,13 +140,13 @@ class TestDspPrimitives:
         while pos < len(sig_a):
             blk_len = min(pattern[step_idx % len(pattern)], len(sig_a) - pos)
             step_idx += 1
-            framer.push_pair(sig_a[pos : pos + blk_len], sig_b[pos : pos + blk_len], blk_len)
-            while framer.has_hop():
-                assert framer.pop_hop_pair(hop_a, hop_b) is True
+            framer.m_push_pair(sig_a[pos : pos + blk_len], sig_b[pos : pos + blk_len], blk_len)
+            while framer.m_has_hop():
+                assert framer.m_pop_hop_pair(hop_a, hop_b) is True
                 mixed = (hop_a + hop_b).astype(np.float32)
-                framer.push_output_hop(mixed)
+                framer.m_push_output_hop(mixed)
             out_blk = np.zeros(blk_len, dtype=np.float32)
-            framer.pop_output(out_blk, blk_len)
+            framer.m_pop_output(out_blk, blk_len)
             out_chunks.append(out_blk)
             pos += blk_len
 

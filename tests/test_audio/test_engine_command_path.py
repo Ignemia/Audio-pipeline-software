@@ -54,7 +54,7 @@ class ProbeNode(PassthroughAudioNode):
         self.gate: threading.Event | None = None
         self.entered: threading.Event = threading.Event()
 
-    def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
+    def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         self.inside = True
         try:
             if self.gate is not None:
@@ -64,7 +64,7 @@ class ProbeNode(PassthroughAudioNode):
                 self.fail_remaining -= 1
                 raise RuntimeError(EngineCommandTestConstants.ERROR_MESSAGE)
             self.processed += 1
-            return super()._process_core(audio_buffer)
+            return super().m_process_core(audio_buffer)
         finally:
             self.inside = False
 
@@ -125,7 +125,7 @@ class TestEngineCommandPath:
         self, tmp_path: Path
     ) -> None:
         stack = EngineStack(tmp_path)
-        assert stack.engine.start().is_ok()
+        assert stack.engine.start().m_is_ok()
         stop = threading.Event()
 
         def feeder() -> bool:
@@ -144,19 +144,19 @@ class TestEngineCommandPath:
             before = stack.engine.get_blocks_processed()
             for _ in range(EngineCommandTestConstants.COMMANDS):
                 res = stack.engine.get_command_executor().execute(
-                    lambda: ServiceResult.ok(
+                    lambda: ServiceResult.s_Ok(
                         (threading.current_thread().name, stack.probe.inside)
                     ),
                     EngineCommandTestConstants.COMMAND_TIMEOUT_S,
                 )
-                data = res.get_data()
-                assert res.is_ok() and data is not None
+                data = res.m_get_data()
+                assert res.m_is_ok() and data is not None
                 observed.append(data)
             assert stack.engine.get_blocks_processed() > before
         finally:
             stop.set()
             feed_thread.join(timeout=EngineCommandTestConstants.WAIT_S)
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()
 
         assert len(observed) == EngineCommandTestConstants.COMMANDS
         assert {name for name, _ in observed} == {AudioEngineConstants.WORKER_THREAD_NAME}
@@ -164,31 +164,31 @@ class TestEngineCommandPath:
 
     def test_commands_run_while_no_audio_arrives(self, tmp_path: Path) -> None:
         stack = EngineStack(tmp_path)
-        assert stack.engine.start().is_ok()
+        assert stack.engine.start().m_is_ok()
         try:
             res = stack.engine.get_command_executor().execute(
-                lambda: ServiceResult.ok(threading.current_thread().name),
+                lambda: ServiceResult.s_Ok(threading.current_thread().name),
                 EngineCommandTestConstants.COMMAND_TIMEOUT_S,
             )
-            assert res.get_data() == AudioEngineConstants.WORKER_THREAD_NAME
+            assert res.m_get_data() == AudioEngineConstants.WORKER_THREAD_NAME
         finally:
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()
 
     def test_commands_run_inline_before_start_and_after_stop(self, tmp_path: Path) -> None:
         stack = EngineStack(tmp_path)
         executor = stack.engine.get_command_executor()
 
         def caller_thread() -> str:
-            res = executor.execute(lambda: ServiceResult.ok(threading.current_thread().name))
-            data = res.get_data()
+            res = executor.execute(lambda: ServiceResult.s_Ok(threading.current_thread().name))
+            data = res.m_get_data()
             assert data is not None
             return data
 
         me = threading.current_thread().name
         assert caller_thread() == me
-        assert stack.engine.start().is_ok()
+        assert stack.engine.start().m_is_ok()
         assert caller_thread() == AudioEngineConstants.WORKER_THREAD_NAME
-        assert stack.engine.stop().is_ok()
+        assert stack.engine.stop().m_is_ok()
         assert caller_thread() == me
 
 
@@ -205,18 +205,18 @@ class TestEngineStaleWorkerHandoff:
         executor = stack.engine._command_executor
         gate = threading.Event()
         stack.probe.gate = gate
-        assert stack.engine.start().is_ok()
+        assert stack.engine.start().m_is_ok()
         old_worker = stack.engine._worker_thread
         assert old_worker is not None
         try:
             stack.stream().inject_samples(stack.block(0))
             assert stack.probe.entered.wait(EngineCommandTestConstants.WAIT_S)
 
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()
             assert old_worker.is_alive()
             assert executor.is_attached() is False
 
-            assert stack.engine.start().is_ok()
+            assert stack.engine.start().m_is_ok()
             new_worker = stack.engine._worker_thread
             assert new_worker is not None and new_worker is not old_worker
             assert executor.is_attached() is True
@@ -228,14 +228,14 @@ class TestEngineStaleWorkerHandoff:
             assert executor.is_attached() is True
             assert executor.is_attached_worker(new_worker) is True
             res = executor.execute(
-                lambda: ServiceResult.ok(threading.current_thread().name),
+                lambda: ServiceResult.s_Ok(threading.current_thread().name),
                 EngineCommandTestConstants.COMMAND_TIMEOUT_S,
             )
-            assert res.get_data() == AudioEngineConstants.WORKER_THREAD_NAME
+            assert res.m_get_data() == AudioEngineConstants.WORKER_THREAD_NAME
             assert threading.current_thread() is not new_worker
         finally:
             gate.set()
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()
 
     def test_stale_worker_stops_even_though_the_restart_cleared_the_stop_event(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -246,20 +246,20 @@ class TestEngineStaleWorkerHandoff:
         stack = EngineStack(tmp_path)
         gate = threading.Event()
         stack.probe.gate = gate
-        assert stack.engine.start().is_ok()
+        assert stack.engine.start().m_is_ok()
         old_worker = stack.engine._worker_thread
         assert old_worker is not None
         try:
             stack.stream().inject_samples(stack.block(0))
             assert stack.probe.entered.wait(EngineCommandTestConstants.WAIT_S)
-            assert stack.engine.stop().is_ok()
-            assert stack.engine.start().is_ok()
+            assert stack.engine.stop().m_is_ok()
+            assert stack.engine.start().m_is_ok()
             gate.set()
             old_worker.join(timeout=EngineCommandTestConstants.WAIT_S)
             assert not old_worker.is_alive()
         finally:
             gate.set()
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()
 
 
 class TestEngineDspExceptionGuard:
@@ -268,7 +268,7 @@ class TestEngineDspExceptionGuard:
     def test_failing_blocks_are_counted_and_audio_resumes(self, tmp_path: Path) -> None:
         stack = EngineStack(tmp_path)
         stack.probe.fail_remaining = EngineCommandTestConstants.FAILING_BLOCKS
-        assert stack.engine.start().is_ok()
+        assert stack.engine.start().m_is_ok()
         try:
             for idx in range(EngineCommandTestConstants.INJECT_BLOCKS):
                 stack.stream().inject_samples(stack.block(idx))
@@ -289,11 +289,11 @@ class TestEngineDspExceptionGuard:
             stack.stream().inject_samples(stack.block(EngineCommandTestConstants.INJECT_BLOCKS))
             assert stack.wait_until(lambda: stack.probe.processed > before)
         finally:
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()
 
     def test_healthy_engine_reports_no_errors(self, tmp_path: Path) -> None:
         stack = EngineStack(tmp_path)
-        assert stack.engine.start().is_ok()
+        assert stack.engine.start().m_is_ok()
         try:
             for idx in range(EngineCommandTestConstants.INJECT_BLOCKS):
                 stack.stream().inject_samples(stack.block(idx))
@@ -301,4 +301,4 @@ class TestEngineDspExceptionGuard:
             assert stack.engine.get_dsp_error_count() == 0
             assert stack.engine.get_last_dsp_error() == ""
         finally:
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()

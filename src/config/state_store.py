@@ -188,10 +188,10 @@ class PipelineStateStoreService:
             return base_doc
 
         usable_ids = tuple(
-            n.get_node_id()
+            n.m_get_node_id()
             for n in self._graph.get_all_nodes()
             if self._env_policy.is_node_usable(n)
-            and n.get_node_id() in DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS
+            and n.m_get_node_id() in DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS
         )
         edges = self._env_policy.build_default_edges(
             usable_ids,
@@ -203,7 +203,7 @@ class PipelineStateStoreService:
         if isinstance(raw_graph, dict):
             raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(usable_ids)
             raw_graph[SettingsJsonKeys.EDGES] = [e.to_dict() for e in edges]
-        parsed = UserSettingsDocument.from_dict(raw).get_data()
+        parsed = UserSettingsDocument.from_dict(raw).m_get_data()
         return parsed if parsed is not None else base_doc
 
     def initialize(self) -> ServiceResult[SettingsLoadOutcome]:
@@ -211,9 +211,9 @@ class PipelineStateStoreService:
         with self._lock:
             self._is_shutdown = False
             load_res = self._repository.load()
-            outcome = load_res.get_data()
-            if load_res.is_err() or outcome is None:
-                return ServiceResult.err(load_res.get_message(), code=load_res.get_code())
+            outcome = load_res.m_get_data()
+            if load_res.m_is_err() or outcome is None:
+                return ServiceResult.s_Err(load_res.m_get_message(), code=load_res.m_get_code())
 
             if (
                 outcome.get_origin() == StorageOrigin.FACTORY_DEFAULTS
@@ -231,7 +231,7 @@ class PipelineStateStoreService:
             if outcome.was_migrated() or outcome.get_origin() == StorageOrigin.DISK_BACKUP:
                 self.flush_now()
 
-            return ServiceResult.ok(outcome, StateStoreConstants.MSG_INITIALIZED)
+            return ServiceResult.s_Ok(outcome, StateStoreConstants.MSG_INITIALIZED)
 
     def add_warning(self, message: str) -> bool:
         """Append a non-fatal startup warning if not already recorded."""
@@ -294,7 +294,7 @@ class PipelineStateStoreService:
         with self._lock:
             if self._is_shutdown or expected_gen != self._timer_generation or not self._dirty:
                 return False
-            return self.flush_now().is_ok()
+            return self.flush_now().m_is_ok()
 
     def _replace_internal_locked(self, next_doc: UserSettingsDocument) -> bool:
         """Update in-memory document snapshot, mark dirty, and bump monotonic revision."""
@@ -312,9 +312,9 @@ class PipelineStateStoreService:
         with self._lock:
             cur_global = self._document.get_global_settings()
             upd_res = cur_global.with_updates(patch)
-            next_global = upd_res.get_data()
-            if upd_res.is_err() or next_global is None:
-                return ServiceResult.err(upd_res.get_message(), code=upd_res.get_code())
+            next_global = upd_res.m_get_data()
+            if upd_res.m_is_err() or next_global is None:
+                return ServiceResult.s_Err(upd_res.m_get_message(), code=upd_res.m_get_code())
 
             nodes = self._document.get_nodes()
             if propagate_mode and SettingsJsonKeys.APP_MODE in patch:
@@ -327,9 +327,9 @@ class PipelineStateStoreService:
             )
             self._replace_internal_locked(next_doc)
             flush_res = self.flush_now()
-            if flush_res.is_err():
-                return ServiceResult.err(flush_res.get_message(), code=flush_res.get_code())
-            return ServiceResult.ok(next_global.clone(), StateStoreConstants.MSG_GLOBAL_UPDATED)
+            if flush_res.m_is_err():
+                return ServiceResult.s_Err(flush_res.m_get_message(), code=flush_res.m_get_code())
+            return ServiceResult.s_Ok(next_global.clone(), StateStoreConstants.MSG_GLOBAL_UPDATED)
 
     def update_node_settings(
         self,
@@ -360,9 +360,9 @@ class PipelineStateStoreService:
             next_doc = self._document.with_updates(nodes=nodes)
             self._replace_internal_locked(next_doc)
             flush_res = self.flush_now()
-            if flush_res.is_err():
-                return ServiceResult.err(flush_res.get_message(), code=flush_res.get_code())
-            return ServiceResult.ok(updated.clone(), StateStoreConstants.MSG_NODE_UPDATED)
+            if flush_res.m_is_err():
+                return ServiceResult.s_Err(flush_res.m_get_message(), code=flush_res.m_get_code())
+            return ServiceResult.s_Ok(updated.clone(), StateStoreConstants.MSG_NODE_UPDATED)
 
     def update_graph_topology(
         self,
@@ -385,13 +385,13 @@ class PipelineStateStoreService:
             )
             self._replace_internal_locked(next_doc)
             flush_res = self.flush_now()
-            if flush_res.is_err():
-                return ServiceResult.err(
-                    flush_res.get_message(),
-                    code=flush_res.get_code(),
+            if flush_res.m_is_err():
+                return ServiceResult.s_Err(
+                    flush_res.m_get_message(),
+                    code=flush_res.m_get_code(),
                     data=False,
                 )
-            return ServiceResult.ok(True, StateStoreConstants.MSG_GRAPH_UPDATED)
+            return ServiceResult.s_Ok(True, StateStoreConstants.MSG_GRAPH_UPDATED)
 
     def update_active_nodes(self, active_nodes: list[str]) -> ServiceResult[list[str]]:
         """Update active node visibility set and schedule debounced persistence."""
@@ -405,7 +405,7 @@ class PipelineStateStoreService:
             next_doc = self._document.with_updates(active_nodes=deduped)
             self._replace_internal_locked(next_doc)
             self._schedule_debounced_flush_locked()
-            return ServiceResult.ok(deduped, StateStoreConstants.MSG_LAYOUT_UPDATED)
+            return ServiceResult.s_Ok(deduped, StateStoreConstants.MSG_LAYOUT_UPDATED)
 
     def update_node_positions(
         self,
@@ -413,7 +413,7 @@ class PipelineStateStoreService:
     ) -> ServiceResult[dict[str, dict[str, float]]]:
         """Validate/clamp 2D canvas positions and schedule debounced persistence."""
         if not isinstance(positions, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 StateStoreConstants.MSG_INVALID_POSITIONS,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -422,10 +422,10 @@ class PipelineStateStoreService:
             merged = self._document.get_node_positions()
             for raw_key, raw_pos in positions.items():
                 pos_res = NodePosition2D.from_dict(raw_pos)
-                pos_obj = pos_res.get_data()
-                if pos_res.is_err() or pos_obj is None:
-                    return ServiceResult.err(
-                        pos_res.get_message(),
+                pos_obj = pos_res.m_get_data()
+                if pos_res.m_is_err() or pos_obj is None:
+                    return ServiceResult.s_Err(
+                        pos_res.m_get_message(),
                         code=StatusCode.INVALID_PARAMETER,
                     )
                 dom_key = DefaultSettingsFactory.to_dom_node_id(raw_key)
@@ -434,7 +434,7 @@ class PipelineStateStoreService:
             next_doc = self._document.with_updates(node_positions=merged)
             self._replace_internal_locked(next_doc)
             self._schedule_debounced_flush_locked()
-            return ServiceResult.ok(
+            return ServiceResult.s_Ok(
                 {k: v.to_dict() for k, v in merged.items()},
                 StateStoreConstants.MSG_LAYOUT_UPDATED,
             )
@@ -445,13 +445,13 @@ class PipelineStateStoreService:
             next_doc = self._document.with_updates(audition=selection)
             self._replace_internal_locked(next_doc)
             flush_res = self.flush_now()
-            if flush_res.is_err():
-                return ServiceResult.err(
-                    flush_res.get_message(),
-                    code=flush_res.get_code(),
+            if flush_res.m_is_err():
+                return ServiceResult.s_Err(
+                    flush_res.m_get_message(),
+                    code=flush_res.m_get_code(),
                     data=False,
                 )
-            return ServiceResult.ok(True, StateStoreConstants.MSG_AUDITION_UPDATED)
+            return ServiceResult.s_Ok(True, StateStoreConstants.MSG_AUDITION_UPDATED)
 
     def update_ui_window(self, width: int, height: int) -> ServiceResult[UiWindowSettings]:
         """Clamp UI window bounds and schedule debounced persistence."""
@@ -460,7 +460,7 @@ class PipelineStateStoreService:
             next_doc = self._document.with_updates(ui=ui_cfg)
             self._replace_internal_locked(next_doc)
             self._schedule_debounced_flush_locked()
-            return ServiceResult.ok(ui_cfg, StateStoreConstants.MSG_LAYOUT_UPDATED)
+            return ServiceResult.s_Ok(ui_cfg, StateStoreConstants.MSG_LAYOUT_UPDATED)
 
     def replace_document(
         self,
@@ -469,27 +469,27 @@ class PipelineStateStoreService:
     ) -> ServiceResult[UserSettingsDocument]:
         """Migrate, strictly validate, and persist a full replacement settings payload."""
         if not isinstance(raw_data, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_ROOT,
                 code=StatusCode.INVALID_PARAMETER,
             )
 
         mig_res = SettingsSchemaMigrator.migrate(raw_data)
-        mig_data = mig_res.get_data()
-        if mig_res.is_err() or mig_data is None:
-            return ServiceResult.err(mig_res.get_message(), code=mig_res.get_code())
+        mig_data = mig_res.m_get_data()
+        if mig_res.m_is_err() or mig_data is None:
+            return ServiceResult.s_Err(mig_res.m_get_message(), code=mig_res.m_get_code())
 
         doc_res = UserSettingsDocument.from_dict(mig_data, strict=strict)
-        parsed_doc = doc_res.get_data()
-        if doc_res.is_err() or parsed_doc is None:
-            return ServiceResult.err(doc_res.get_message(), code=doc_res.get_code())
+        parsed_doc = doc_res.m_get_data()
+        if doc_res.m_is_err() or parsed_doc is None:
+            return ServiceResult.s_Err(doc_res.m_get_message(), code=doc_res.m_get_code())
 
         with self._lock:
             self._replace_internal_locked(parsed_doc)
             flush_res = self.flush_now()
-            if flush_res.is_err():
-                return ServiceResult.err(flush_res.get_message(), code=flush_res.get_code())
-            return ServiceResult.ok(self._document.clone(), StateStoreConstants.MSG_REPLACED)
+            if flush_res.m_is_err():
+                return ServiceResult.s_Err(flush_res.m_get_message(), code=flush_res.m_get_code())
+            return ServiceResult.s_Ok(self._document.clone(), StateStoreConstants.MSG_REPLACED)
 
     def reset_to_defaults(self, persist: bool = True) -> ServiceResult[UserSettingsDocument]:
         """Restore factory defaults across all settings and optionally persist immediately."""
@@ -500,11 +500,13 @@ class PipelineStateStoreService:
             self._warnings.clear()
             if persist:
                 flush_res = self.flush_now()
-                if flush_res.is_err():
-                    return ServiceResult.err(flush_res.get_message(), code=flush_res.get_code())
+                if flush_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        flush_res.m_get_message(), code=flush_res.m_get_code()
+                    )
             else:
                 self._dirty = False
-            return ServiceResult.ok(self._document.clone(), StateStoreConstants.MSG_RESET_OK)
+            return ServiceResult.s_Ok(self._document.clone(), StateStoreConstants.MSG_RESET_OK)
 
     def flush_now(self) -> ServiceResult[bool]:
         """Cancel any pending debounce timer, stamp timestamp, and save via repository."""
@@ -513,17 +515,17 @@ class PipelineStateStoreService:
             now_iso = DefaultSettingsFactory.utc_now_iso()
             stamped = self._document.with_saved_timestamp(now_iso)
             save_res = self._repository.save(stamped)
-            if save_res.is_err():
-                return ServiceResult.err(
-                    save_res.get_message(),
-                    code=save_res.get_code(),
+            if save_res.m_is_err():
+                return ServiceResult.s_Err(
+                    save_res.m_get_message(),
+                    code=save_res.m_get_code(),
                     data=False,
                 )
             self._document = stamped
             self._dirty = False
             self._save_count += 1
             self._last_saved_iso = now_iso
-            return ServiceResult.ok(True, StateStoreConstants.MSG_FLUSHED)
+            return ServiceResult.s_Ok(True, StateStoreConstants.MSG_FLUSHED)
 
     def shutdown(self) -> ServiceResult[bool]:
         """Mark store shut down, cancel pending timers, and flush dirty changes synchronously."""
@@ -532,7 +534,7 @@ class PipelineStateStoreService:
             self._cancel_timer_locked()
             if self._dirty:
                 return self.flush_now()
-            return ServiceResult.ok(True, StateStoreConstants.MSG_SHUTDOWN_OK)
+            return ServiceResult.s_Ok(True, StateStoreConstants.MSG_SHUTDOWN_OK)
 
 
 class SettingsRuntimeHydrator:
@@ -588,7 +590,7 @@ class SettingsRuntimeHydrator:
             by_name = self._discovery.find_device_by_name(
                 saved_name,
                 AudioDeviceDirection.INPUT,
-            ).get_data()
+            ).m_get_data()
             if by_name is not None:
                 return (
                     by_name.get_index(),
@@ -596,7 +598,7 @@ class SettingsRuntimeHydrator:
                     None,
                 )
         elif saved_idx is not None:
-            by_idx = self._discovery.find_device_by_index(saved_idx).get_data()
+            by_idx = self._discovery.find_device_by_index(saved_idx).m_get_data()
             if by_idx is not None and by_idx.is_input_capable():
                 return (
                     by_idx.get_index(),
@@ -611,7 +613,7 @@ class SettingsRuntimeHydrator:
                 f"{StateStoreConstants.MSG_SAVED_MIC_FALLBACK_SUFFIX}"
             )
 
-        def_in = self._discovery.get_default_input().get_data()
+        def_in = self._discovery.get_default_input().m_get_data()
         if def_in is not None:
             return (def_in.get_index(), self._pick_device_rate(def_in, target_rate), warning)
         return (None, target_rate, warning)
@@ -623,34 +625,34 @@ class SettingsRuntimeHydrator:
     ) -> ServiceResult[bool]:
         """Reset and re-apply every live node from the document (runs on the DSP worker)."""
         for live_node in self._graph.get_all_nodes():
-            nid = live_node.get_node_id()
+            nid = live_node.m_get_node_id()
             node_cfg = doc_nodes.get(nid)
-            live_node.clear_parameters()
-            live_node.reset()
+            live_node.m_clear_parameters()
+            live_node.m_reset()
             if node_cfg is None:
-                live_node.set_enabled(True)
-                live_node.set_config_mode(app_mode)
+                live_node.m_set_enabled(True)
+                live_node.m_set_config_mode(app_mode)
                 continue
-            live_node.apply_parameter_batch(
+            live_node.m_apply_parameter_batch(
                 dict(node_cfg.get_params()),
                 enabled=node_cfg.is_enabled(),
                 mode=node_cfg.get_mode(),
             )
-        return ServiceResult.ok(True)
+        return ServiceResult.s_Ok(True)
 
     def _apply_input_device_name(self, device_name: str) -> ServiceResult[bool]:
         """Store the resolved microphone name on the input node (runs on the DSP worker)."""
-        in_node = self._graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
+        in_node = self._graph.get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
         if in_node is None:
-            return ServiceResult.ok(False)
-        in_node.set_parameter(IoNodeParamKeys.DEV, device_name)
-        return ServiceResult.ok(True)
+            return ServiceResult.s_Ok(False)
+        in_node.m_set_parameter(IoNodeParamKeys.DEV, device_name)
+        return ServiceResult.s_Ok(True)
 
     def _apply_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
         """Switch audition target and reset every shadow clone (runs on the DSP worker)."""
         select_res = self._pipeline.set_audition_selection(selection)
         reset_ok = self._pipeline.get_shadow_pool().reset_all()
-        return ServiceResult.ok(select_res.is_ok() and reset_ok)
+        return ServiceResult.s_Ok(select_res.m_is_ok() and reset_ok)
 
     def hydrate_runtime(
         self,
@@ -664,14 +666,15 @@ class SettingsRuntimeHydrator:
             lambda: self._graph.replace_edges(document.get_edges()),
             timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
         )
-        if edge_res.is_err():
+        if edge_res.m_is_err():
             warnings.append(
                 f"{StateStoreConstants.MSG_SAVED_GRAPH_REJECTED_PREFIX} "
-                f"({edge_res.get_message()}); {StateStoreConstants.MSG_SAVED_GRAPH_RESTORED_SUFFIX}"
+                f"({edge_res.m_get_message()}); "
+                f"{StateStoreConstants.MSG_SAVED_GRAPH_RESTORED_SUFFIX}"
             )
             if self._env_policy is not None and self._env_policy.is_implemented_only():
                 usable_ids = tuple(
-                    n.get_node_id()
+                    n.m_get_node_id()
                     for n in self._graph.get_all_nodes()
                     if self._env_policy.is_node_usable(n)
                 )
@@ -693,17 +696,17 @@ class SettingsRuntimeHydrator:
             lambda: self._apply_node_settings(doc_nodes, app_mode),
             timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
         )
-        nodes_applied = nodes_res.is_ok()
-        if nodes_res.is_err():
+        nodes_applied = nodes_res.m_is_ok()
+        if nodes_res.m_is_err():
             warnings.append(
-                f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: {nodes_res.get_message()}"
+                f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: {nodes_res.m_get_message()}"
             )
 
         saved_audition = document.get_audition()
         valid_aud_ids = [
             nid
             for nid in saved_audition.get_selected_ids()
-            if self._graph.get_node(nid).is_ok()
+            if self._graph.get_node(nid).m_is_ok()
             and (self._env_policy is None or self._env_policy.is_node_id_usable(nid, self._graph))
         ]
         if saved_audition.get_mode() == AuditionMode.MULTI_SUBCHAIN:
@@ -719,10 +722,10 @@ class SettingsRuntimeHydrator:
             lambda: self._apply_audition_selection(selection),
             timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
         )
-        if audition_res.is_err():
+        if audition_res.m_is_err():
             nodes_applied = False
             warnings.append(
-                f"{StateStoreConstants.MSG_AUDITION_NOT_APPLIED}: {audition_res.get_message()}"
+                f"{StateStoreConstants.MSG_AUDITION_NOT_APPLIED}: {audition_res.m_get_message()}"
             )
 
         global_cfg = document.get_global_settings()
@@ -731,18 +734,18 @@ class SettingsRuntimeHydrator:
             warnings.append(dev_warning)
 
         if dev_idx is not None:
-            resolved_dev = self._discovery.find_device_by_index(dev_idx).get_data()
+            resolved_dev = self._discovery.find_device_by_index(dev_idx).m_get_data()
             if resolved_dev is not None:
                 dev_name = resolved_dev.get_name()
                 dev_res = self._executor.execute(
                     lambda: self._apply_input_device_name(dev_name),
                     timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
                 )
-                if dev_res.is_err():
+                if dev_res.m_is_err():
                     nodes_applied = False
                     warnings.append(
                         f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "
-                        f"{dev_res.get_message()}"
+                        f"{dev_res.m_get_message()}"
                     )
 
         cur_engine_cfg = self._engine.get_config()
@@ -757,17 +760,17 @@ class SettingsRuntimeHydrator:
         )
         if not engine_cfg.equals_engine_settings(cur_engine_cfg):
             reconf_res = self._engine.reconfigure(engine_cfg)
-            if reconf_res.is_err():
+            if reconf_res.m_is_err():
                 warnings.append(
                     f"{StateStoreConstants.MSG_ENGINE_RECONF_WARN_PREFIX}: "
-                    f"{reconf_res.get_message()}"
+                    f"{reconf_res.m_get_message()}"
                 )
 
         aec_active = (
             NodeIds.AEC in document.get_active_nodes()
             and NodeIds.AEC in self._graph.get_active_plan().get_ordered_ids()
         )
-        aec_node = self._graph.get_node(NodeIds.AEC).get_data()
+        aec_node = self._graph.get_node(NodeIds.AEC).m_get_data()
         target = LoopbackTargetResolver.resolve(aec_node, aec_active)
         self._engine.arm_loopback_target(target.device, target.should_run)
 
@@ -778,12 +781,12 @@ class SettingsRuntimeHydrator:
             StateStoreJsonKeys.WARNINGS: warnings,
         }
         if not nodes_applied:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 StateStoreConstants.MSG_RUNTIME_NOT_APPLIED,
                 code=StatusCode.ERROR,
                 data=hydration,
             )
-        return ServiceResult.ok(hydration, StateStoreConstants.MSG_RUNTIME_HYDRATED)
+        return ServiceResult.s_Ok(hydration, StateStoreConstants.MSG_RUNTIME_HYDRATED)
 
 
 __all__ = [

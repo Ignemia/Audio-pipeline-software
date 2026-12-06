@@ -46,7 +46,7 @@ class GraphEdgeParser:
             or not raw_src
             or not raw_dst
         ):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 GraphEdgeParserConstants.MSG_EDGE_IDS, code=StatusCode.INVALID_PARAMETER
             )
 
@@ -58,7 +58,7 @@ class GraphEdgeParser:
             or raw_pin == GraphEdgeParserConstants.PIN_ANC
             else InputPortRole.MAIN
         )
-        return ServiceResult.ok(
+        return ServiceResult.s_Ok(
             GraphEdge(
                 source_id=NodeIdNormalizer.normalize(raw_src),
                 target_id=NodeIdNormalizer.normalize(raw_dst),

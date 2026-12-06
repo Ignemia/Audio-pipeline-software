@@ -89,7 +89,7 @@ class TestTelemetryQueueAndCollector:
         collector = TelemetryCollectorService(sample_rate=48000, buffer_size=128)
         node = PassthroughAudioNode(node_id="gate", name="Noise Gate")
         buf = np.full(128, 0.5, dtype=np.float32)
-        node.process(buf)
+        node.m_process(buf)
 
         # 128 @ 48 kHz -> deadline = 2666.67 us; 500_000 ns = 500 us -> ~81.25% headroom
         emitted = collector.collect_cycle(

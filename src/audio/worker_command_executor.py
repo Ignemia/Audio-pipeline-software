@@ -112,13 +112,13 @@ class WorkerCommandExecutor(INodeCommandExecutor):
             if not self._active:
                 pending.run_claimed()
                 return pending.get_result()
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 CommandExecutorConstants.MSG_TIMEOUT,
                 code=StatusCode.ERROR,
             )
         if pending.wait(CommandExecutorConstants.CLAIMED_GRACE_S):
             return pending.get_result()
-        return ServiceResult.err(
+        return ServiceResult.s_Err(
             CommandExecutorConstants.MSG_STILL_RUNNING,
             code=StatusCode.ERROR,
         )

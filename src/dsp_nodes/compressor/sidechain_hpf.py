@@ -15,7 +15,7 @@ class CompressorSidechainFilter:
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         hpf_hz: float = CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ,
     ) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._hpf_hz: float = hpf_hz
         self._active: bool = False
         self._cascade: BiquadSosCascade = BiquadSosCascade()
@@ -25,22 +25,22 @@ class CompressorSidechainFilter:
         """Design 2nd-order Butterworth HPF SOS or bypass when hpf_hz < 5 Hz."""
         if sample_rate <= 0:
             return False
-        self._sample_rate = sample_rate
+        self.m_sample_rate = sample_rate
         self._hpf_hz = max(
             CompressorConstants.MIN_SIDECHAIN_HPF_HZ,
             min(CompressorConstants.MAX_SIDECHAIN_HPF_HZ, float(hpf_hz)),
         )
         if self._hpf_hz < CompressorConstants.SC_HPF_MIN_ACTIVE_HZ:
             self._active = False
-            self._cascade.reset()
+            self._cascade.m_reset()
             return True
         nyquist = DspConstants.HALF * float(sample_rate)
         clamped_hz = min(self._hpf_hz, nyquist * CompressorConstants.NYQUIST_GUARD_RATIO)
         wn = clamped_hz / nyquist
-        sos = BiquadDesigner.butter_sos(
+        sos = BiquadDesigner.s_ButterSos(
             FilterKind.HIGHPASS, CompressorConstants.SC_HPF_ORDER, wn
         )
-        self._cascade.set_sos(sos)
+        self._cascade.m_set_sos(sos)
         self._active = True
         return True
 
@@ -51,8 +51,8 @@ class CompressorSidechainFilter:
         if not self._active:
             np.copyto(dst[:count], src[:count], casting="unsafe")
             return count
-        return self._cascade.process_into(src[:count], dst[:count])
+        return self._cascade.m_process_into(src[:count], dst[:count])
 
     def reset(self) -> bool:
         """Clear persistent DF2T filter states."""
-        return self._cascade.reset()
+        return self._cascade.m_reset()

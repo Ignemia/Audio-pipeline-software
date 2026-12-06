@@ -181,9 +181,9 @@ class SettingsPathResolver:
         """Create configuration directory tree if missing."""
         try:
             config_dir.mkdir(parents=True, exist_ok=True)
-            return ServiceResult.ok(config_dir, StorageConstants.MSG_DIR_CREATED)
+            return ServiceResult.s_Ok(config_dir, StorageConstants.MSG_DIR_CREATED)
         except OSError as exc:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_DIR_CREATE_ERR} '{config_dir}': {exc}",
                 code=StatusCode.ERROR,
             )
@@ -277,13 +277,13 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         try:
             file_size = file_path.stat().st_size
             if file_size > SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"{StorageConstants.MSG_FILE_TOO_LARGE}: {file_size}",
                     code=StatusCode.INVALID_PARAMETER,
                 )
             raw_text = file_path.read_text(encoding=StorageConstants.UTF8_ENCODING)
         except OSError as exc:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",
                 code=StatusCode.ERROR,
             )
@@ -294,29 +294,29 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 parse_constant=self._reject_non_finite_constant,
             )
         except (json.JSONDecodeError, ValueError, OverflowError) as exc:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_INVALID_JSON}: {exc}",
                 code=StatusCode.INVALID_PARAMETER,
             )
 
         if not isinstance(decoded, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_ROOT,
                 code=StatusCode.INVALID_PARAMETER,
             )
 
         migrated = self._migrator.needs_migration(decoded)
         mig_res = self._migrator.migrate(decoded)
-        mig_data = mig_res.get_data()
-        if mig_res.is_err() or mig_data is None:
-            return ServiceResult.err(mig_res.get_message(), code=mig_res.get_code())
+        mig_data = mig_res.m_get_data()
+        if mig_res.m_is_err() or mig_data is None:
+            return ServiceResult.s_Err(mig_res.m_get_message(), code=mig_res.m_get_code())
 
         doc_res = UserSettingsDocument.from_dict(mig_data, strict=False)
-        doc = doc_res.get_data()
-        if doc_res.is_err() or doc is None:
-            return ServiceResult.err(doc_res.get_message(), code=doc_res.get_code())
+        doc = doc_res.m_get_data()
+        if doc_res.m_is_err() or doc is None:
+            return ServiceResult.s_Err(doc_res.m_get_message(), code=doc_res.m_get_code())
 
-        return ServiceResult.ok((doc, migrated, raw_text))
+        return ServiceResult.s_Ok((doc, migrated, raw_text))
 
     def _quarantine_corrupt_primary(self) -> str | None:
         """Rename corrupted primary settings.json to settings.json.corrupt.<utc>."""
@@ -385,10 +385,10 @@ class LocalJsonSettingsRepository(ISettingsRepository):
 
             if self._settings_path.is_file():
                 primary_res = self._try_parse_file(self._settings_path)
-                primary_data = primary_res.get_data()
-                if primary_res.is_ok() and primary_data is not None:
+                primary_data = primary_res.m_get_data()
+                if primary_res.m_is_ok() and primary_data is not None:
                     doc, migrated, _raw = primary_data
-                    return ServiceResult.ok(
+                    return ServiceResult.s_Ok(
                         SettingsLoadOutcome(
                             document=doc,
                             origin=StorageOrigin.DISK_PRIMARY,
@@ -401,7 +401,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
 
                 primary_was_corrupt = True
                 warnings.append(
-                    f"{StorageConstants.PREFIX_PRIMARY_REJECTED}: {primary_res.get_message()}"
+                    f"{StorageConstants.PREFIX_PRIMARY_REJECTED}: {primary_res.m_get_message()}"
                 )
                 quarantined = self._quarantine_corrupt_primary()
                 if quarantined is not None:
@@ -409,8 +409,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
 
             if self._backup_path.is_file():
                 bak_res = self._try_parse_file(self._backup_path)
-                bak_data = bak_res.get_data()
-                if bak_res.is_ok() and bak_data is not None:
+                bak_data = bak_res.m_get_data()
+                if bak_res.m_is_ok() and bak_data is not None:
                     doc, migrated, _raw = bak_data
                     recovery_msg = (
                         StorageConstants.MSG_LOADED_BACKUP_AFTER_CORRUPT
@@ -418,7 +418,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         else StorageConstants.MSG_LOADED_BACKUP_PRIMARY_MISSING
                     )
                     warnings.append(recovery_msg)
-                    return ServiceResult.ok(
+                    return ServiceResult.s_Ok(
                         SettingsLoadOutcome(
                             document=doc,
                             origin=StorageOrigin.DISK_BACKUP,
@@ -429,11 +429,11 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         recovery_msg,
                     )
                 warnings.append(
-                    f"{StorageConstants.PREFIX_BACKUP_REJECTED}: {bak_res.get_message()}"
+                    f"{StorageConstants.PREFIX_BACKUP_REJECTED}: {bak_res.m_get_message()}"
                 )
 
             default_doc = self._defaults.create_default_document()
-            return ServiceResult.ok(
+            return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
                     document=default_doc,
                     origin=StorageOrigin.FACTORY_DEFAULTS,
@@ -448,8 +448,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         """Atomically persist document to settings.json while rotating valid prior to .bak."""
         with self._io_lock:
             dir_res = SettingsPathResolver.ensure_directory_exists(self._settings_path.parent)
-            if dir_res.is_err():
-                return ServiceResult.err(dir_res.get_message(), code=dir_res.get_code())
+            if dir_res.m_is_err():
+                return ServiceResult.s_Err(dir_res.m_get_message(), code=dir_res.m_get_code())
 
             serialized = (
                 json.dumps(document.to_dict(), indent=SettingsSchemaConstants.JSON_INDENT)
@@ -459,8 +459,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             try:
                 if self._settings_path.is_file():
                     existing_res = self._try_parse_file(self._settings_path)
-                    existing_data = existing_res.get_data()
-                    if existing_res.is_ok() and existing_data is not None:
+                    existing_data = existing_res.m_get_data()
+                    if existing_res.m_is_ok() and existing_data is not None:
                         _doc, _migrated, existing_text = existing_data
                         self._write_atomic_text(
                             self._backup_temp_path,
@@ -469,9 +469,9 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         )
 
                 self._write_atomic_text(self._temp_path, self._settings_path, serialized)
-                return ServiceResult.ok(self._settings_path, StorageConstants.MSG_SAVED_OK)
+                return ServiceResult.s_Ok(self._settings_path, StorageConstants.MSG_SAVED_OK)
             except OSError as exc:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"{StorageConstants.MSG_SAVE_FAILED}: {exc}",
                     code=StatusCode.ERROR,
                 )
@@ -488,9 +488,9 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 ):
                     if target.exists():
                         target.unlink()
-                return ServiceResult.ok(True, StorageConstants.MSG_DELETED_OK)
+                return ServiceResult.s_Ok(True, StorageConstants.MSG_DELETED_OK)
             except OSError as exc:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"{StorageConstants.MSG_DELETE_ERR}: {exc}",
                     code=StatusCode.ERROR,
                     data=False,
@@ -511,7 +511,7 @@ class InMemorySettingsRepository(ISettingsRepository):
         """Return saved in-memory clone or factory defaults."""
         with self._lock:
             if self._document is None:
-                return ServiceResult.ok(
+                return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
                         document=self._defaults.create_default_document(),
                         origin=StorageOrigin.FACTORY_DEFAULTS,
@@ -521,7 +521,7 @@ class InMemorySettingsRepository(ISettingsRepository):
                     ),
                     StorageConstants.MSG_LOADED_DEFAULTS,
                 )
-            return ServiceResult.ok(
+            return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
                     document=self._document.clone(),
                     origin=StorageOrigin.MEMORY,
@@ -536,7 +536,7 @@ class InMemorySettingsRepository(ISettingsRepository):
         """Store a cloned snapshot in memory."""
         with self._lock:
             self._document = document.clone()
-            return ServiceResult.ok(None, StorageConstants.MSG_SAVED_OK)
+            return ServiceResult.s_Ok(None, StorageConstants.MSG_SAVED_OK)
 
     def exists(self) -> bool:
         """Return True if an in-memory settings snapshot has been saved."""
@@ -547,7 +547,7 @@ class InMemorySettingsRepository(ISettingsRepository):
         """Clear saved in-memory snapshot."""
         with self._lock:
             self._document = None
-            return ServiceResult.ok(True, StorageConstants.MSG_DELETED_OK)
+            return ServiceResult.s_Ok(True, StorageConstants.MSG_DELETED_OK)
 
     def get_location_descriptor(self) -> str:
         """Return memory URI descriptor."""

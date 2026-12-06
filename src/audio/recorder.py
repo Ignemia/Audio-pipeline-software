@@ -116,7 +116,7 @@ class RecordingManifest:
     ) -> None:
         self._recording_id: str = recording_id
         self._created_iso: str = created_iso
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._frame_count: int = frame_count
         self._duration_sec: float = (
             float(frame_count) / float(sample_rate) if sample_rate > 0 else 0.0
@@ -172,7 +172,7 @@ class RecordingManifest:
         payload: dict[str, object] = {
             RecordingManifestKeys.RECORDING_ID: self._recording_id,
             RecordingManifestKeys.CREATED_ISO: self._created_iso,
-            RecordingManifestKeys.SAMPLE_RATE: self._sample_rate,
+            RecordingManifestKeys.SAMPLE_RATE: self.m_sample_rate,
             RecordingManifestKeys.FRAME_COUNT: self._frame_count,
             RecordingManifestKeys.DURATION_SEC: round(self._duration_sec, 3),
             RecordingManifestKeys.AUDITION_MODE: self._audition_mode,
@@ -290,10 +290,10 @@ class WavTrackWriter:
             self._raw_wav = raw_w
             self._proc_wav = proc_w
             self._frames_written = 0
-            return ServiceResult.ok(True, "WAV pair opened")
+            return ServiceResult.s_Ok(True, "WAV pair opened")
         except OSError as exc:
             self.close_pair()
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"Failed to open WAV files: {exc}", code=StatusCode.ERROR, data=False
             )
 
@@ -329,7 +329,7 @@ class WavTrackWriter:
         if self._proc_wav is not None:
             self._proc_wav.close()
             self._proc_wav = None
-        return ServiceResult.ok(written, "WAV pair closed")
+        return ServiceResult.s_Ok(written, "WAV pair closed")
 
 
 class DualTrackRecorderService:
@@ -348,7 +348,7 @@ class DualTrackRecorderService:
         else:
             self._storage_dir = storage_dir.resolve()
 
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._environment_mode: str = environment_mode
         self._status: RecorderStatus = RecorderStatus.IDLE
         self._raw_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
@@ -399,7 +399,7 @@ class DualTrackRecorderService:
 
     def set_sample_rate(self, sample_rate: int) -> bool:
         """Update sample rate used for future recordings."""
-        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+        self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         return True
 
     def _generate_recording_id(self, audition: AuditionSelection) -> str:
@@ -420,7 +420,7 @@ class DualTrackRecorderService:
         """Open dual WAV files and start background writer thread; returns recording_id."""
         with self._lifecycle_lock:
             if self._status == RecorderStatus.RECORDING:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     RecorderConstants.MSG_ALREADY_RECORDING,
                     code=StatusCode.INVALID_PARAMETER,
                 )
@@ -433,11 +433,11 @@ class DualTrackRecorderService:
             open_res = self._wav_writer.open_pair(
                 raw_path=raw_path,
                 proc_path=proc_path,
-                sample_rate=self._sample_rate,
+                sample_rate=self.m_sample_rate,
             )
-            if open_res.is_err():
+            if open_res.m_is_err():
                 self._status = RecorderStatus.ERROR
-                return ServiceResult.err(open_res.get_message(), code=StatusCode.ERROR)
+                return ServiceResult.s_Err(open_res.m_get_message(), code=StatusCode.ERROR)
 
             self._raw_ring.reset()
             self._proc_ring.reset()
@@ -462,7 +462,7 @@ class DualTrackRecorderService:
                 daemon=True,
             )
             self._writer_thread.start()
-            return ServiceResult.ok(rec_id, RecorderConstants.MSG_STARTED)
+            return ServiceResult.s_Ok(rec_id, RecorderConstants.MSG_STARTED)
 
     def push_aligned_pair(
         self,
@@ -501,7 +501,7 @@ class DualTrackRecorderService:
 
     def _writer_loop(self) -> int:
         """Drain dual SPSC rings continuously to WAV files until stopped and emptied."""
-        max_frames = int(RecorderConstants.MAX_DURATION_SEC * float(self._sample_rate))
+        max_frames = int(RecorderConstants.MAX_DURATION_SEC * float(self.m_sample_rate))
         while True:
             avail = min(
                 self._raw_ring.available_read(),
@@ -526,7 +526,7 @@ class DualTrackRecorderService:
     @classmethod
     def _linear_to_dbfs(cls, value: float) -> float:
         """Convert non-negative linear amplitude to clamped dBFS."""
-        return DspUnitConverter.linear_to_db(value, TelemetryConstants.FLOOR_DBFS)
+        return DspUnitConverter.s_LinearToDb(value, TelemetryConstants.FLOOR_DBFS)
 
     def stop_recording(
         self,
@@ -536,7 +536,7 @@ class DualTrackRecorderService:
         """Flush rings, finalize WAV headers, write manifest JSON, and return RecordingManifest."""
         with self._lifecycle_lock:
             if self._status != RecorderStatus.RECORDING:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     RecorderConstants.MSG_NOT_RECORDING,
                     code=StatusCode.INVALID_PARAMETER,
                 )
@@ -548,7 +548,7 @@ class DualTrackRecorderService:
             self._writer_thread = None
 
             close_res = self._wav_writer.close_pair()
-            total_frames = close_res.get_data() or 0
+            total_frames = close_res.m_get_data() or 0
 
             raw_rms_lin = (
                 math.sqrt(self._raw_sum_sq / float(self._stats_frames))
@@ -564,7 +564,7 @@ class DualTrackRecorderService:
             manifest = RecordingManifest(
                 recording_id=self._active_id,
                 created_iso=self._active_created_iso,
-                sample_rate=self._sample_rate,
+                sample_rate=self.m_sample_rate,
                 frame_count=total_frames,
                 audition_mode=self._active_audition.get_mode().value,
                 audition_label=self._active_audition.get_display_label(),
@@ -585,7 +585,7 @@ class DualTrackRecorderService:
             meta_path.write_text(json.dumps(manifest.to_dict(), indent=2), encoding="utf-8")
 
             self._status = RecorderStatus.IDLE
-            return ServiceResult.ok(manifest, RecorderConstants.MSG_STOPPED)
+            return ServiceResult.s_Ok(manifest, RecorderConstants.MSG_STOPPED)
 
     def _is_valid_recording_id(self, recording_id: str) -> bool:
         """Validate recording_id strictly against safe character pattern (blocks traversal)."""
@@ -598,7 +598,7 @@ class DualTrackRecorderService:
     ) -> ServiceResult[Path]:
         """Resolve a recording's WAV path with strict storage_dir confinement."""
         if not self._is_valid_recording_id(recording_id):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 RecorderConstants.MSG_INVALID_ID,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -609,11 +609,11 @@ class DualTrackRecorderService:
         )
         candidate = (self._storage_dir / f"{recording_id}{suffix}").resolve()
         if not candidate.is_relative_to(self._storage_dir) or not candidate.is_file():
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{RecorderConstants.MSG_NOT_FOUND}: {recording_id}/{track.value}",
                 code=StatusCode.INVALID_PARAMETER,
             )
-        return ServiceResult.ok(candidate)
+        return ServiceResult.s_Ok(candidate)
 
     def list_recordings(self) -> list[RecordingManifest]:
         """Load and return all saved RecordingManifests sorted newest-first."""
@@ -633,7 +633,7 @@ class DualTrackRecorderService:
     def delete_recording(self, recording_id: str) -> ServiceResult[bool]:
         """Delete WAV track pair and manifest JSON for recording_id safely."""
         if not self._is_valid_recording_id(recording_id):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 RecorderConstants.MSG_INVALID_ID,
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
@@ -649,12 +649,12 @@ class DualTrackRecorderService:
                 target.unlink()
                 removed_any = True
         if not removed_any:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{RecorderConstants.MSG_NOT_FOUND}: {recording_id}",
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
-        return ServiceResult.ok(True, RecorderConstants.MSG_DELETED)
+        return ServiceResult.s_Ok(True, RecorderConstants.MSG_DELETED)
 
 
 __all__ = [

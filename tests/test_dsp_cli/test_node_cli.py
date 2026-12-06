@@ -227,8 +227,8 @@ class TestSettingsAndArguments:
         )
         for path in (flat, nested, app):
             res = NodeSettingsLoader.load(path, "gate")
-            assert res.is_ok()
-            settings = res.get_data()
+            assert res.m_is_ok()
+            settings = res.m_get_data()
             assert settings is not None
             assert settings.mode == "adv"
             assert settings.params == {"thresh": -40.0}
@@ -275,11 +275,11 @@ class TestSettingsAndArguments:
         res = CliArgumentParser.parse(
             "gate", ["-i", str(in_wav), "-o", str(tmp_path / "o.wav"), "--block", "1"]
         )
-        assert res.is_err()
+        assert res.m_is_err()
         res = CliArgumentParser.parse(
             "gate", ["-i", str(in_wav), "-o", str(tmp_path / "o.wav"), "--bit-depth", "8"]
         )
-        assert res.is_err()
+        assert res.m_is_err()
 
     def test_unsupported_sample_rate_exits_audio_io(self, tmp_path: Path) -> None:
         in_wav = CliTestHelper.write_wav(
@@ -304,10 +304,10 @@ class TestWavAndRenderer:
         }
         for depth, tol in tolerances.items():
             path = tmp_path / f"rt_{depth.value}.wav"
-            assert WavFileIo.write(path, clip, depth).is_ok()
+            assert WavFileIo.write(path, clip, depth).m_is_ok()
             back = WavFileIo.read(path)
-            assert back.is_ok(), back.get_message()
-            back_data = back.get_data()
+            assert back.m_is_ok(), back.m_get_message()
+            back_data = back.m_get_data()
             assert back_data is not None
             np.testing.assert_allclose(back_data.channels[0], sig, atol=tol)
 

@@ -39,7 +39,9 @@ class RecordingFailingExecutor(INodeCommandExecutor):
     ) -> ServiceResult[T]:
         _ = command
         self.timeouts.append(timeout_s)
-        return ServiceResult.err(HydrationFailureTestConstants.STUB_FAILURE, code=StatusCode.ERROR)
+        return ServiceResult.s_Err(
+            HydrationFailureTestConstants.STUB_FAILURE, code=StatusCode.ERROR
+        )
 
 
 class TimeoutSpyExecutor(INodeCommandExecutor):
@@ -81,8 +83,8 @@ class TestSettingsHydrationFailure:
             spy = TimeoutSpyExecutor(h.hydrator._executor)
             h.hydrator._executor = spy
             res = h.hydrator.hydrate_runtime(h.state_store.get_document_snapshot())
-            data = res.get_data()
-            assert res.is_ok()
+            data = res.m_get_data()
+            assert res.m_is_ok()
             assert data is not None
             assert data[StateStoreJsonKeys.NODES_APPLIED] is True
             assert spy.timeouts
@@ -98,9 +100,9 @@ class TestSettingsHydrationFailure:
             stub = RecordingFailingExecutor()
             h.hydrator._executor = stub
             res = h.hydrator.hydrate_runtime(h.state_store.get_document_snapshot())
-            data = res.get_data()
-            assert res.is_err()
-            assert res.get_message() == StateStoreConstants.MSG_RUNTIME_NOT_APPLIED
+            data = res.m_get_data()
+            assert res.m_is_err()
+            assert res.m_get_message() == StateStoreConstants.MSG_RUNTIME_NOT_APPLIED
             assert data is not None
             assert data[StateStoreJsonKeys.NODES_APPLIED] is False
             assert StateStoreJsonKeys.RESOLVED_INPUT_INDEX in data
@@ -134,8 +136,8 @@ class TestSettingsHydrationFailure:
             executor.attach_worker(blocker)  # attached but never drains: a stalled DSP worker
             h.hydrator._executor = executor
             res = h.hydrator.hydrate_runtime(h.state_store.get_document_snapshot())
-            data = res.get_data()
-            assert res.is_err()
+            data = res.m_get_data()
+            assert res.m_is_err()
             assert data is not None
             assert data[StateStoreJsonKeys.NODES_APPLIED] is False
             warnings = data[StateStoreJsonKeys.WARNINGS]

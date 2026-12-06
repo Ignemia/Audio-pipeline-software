@@ -25,7 +25,7 @@ class GateLevelDetector:
         mode: GateDetectMode = GateDetectMode.RMS,
         rms_window_ms: float = GateConstants.RMS_WINDOW_MS,
     ) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._mode: GateDetectMode = mode
         self._rms_window_ms: float = float(rms_window_ms)
         self._last_mean_dbfs: float = DspBaseConstants.SILENCE_DBFS
@@ -47,8 +47,8 @@ class GateLevelDetector:
 
     def _ensure_capacity(self, count: int) -> bool:
         """Grow pre-allocated scratch buffers only when block size exceeds capacity."""
-        self._sq_scratch = ScratchBuffer.ensure(self._sq_scratch, count)
-        self._work_f32 = ScratchBuffer.ensure(self._work_f32, count)
+        self._sq_scratch = ScratchBuffer.s_Ensure(self._sq_scratch, count)
+        self._work_f32 = ScratchBuffer.s_Ensure(self._work_f32, count)
         return True
 
     def configure(
@@ -60,10 +60,10 @@ class GateLevelDetector:
         """Configure sample rate, detector mode, and one-pole RMS averaging coefficients."""
         sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         win_ms = max(DspConstants.ZERO, float(rms_window_ms))
-        self._sample_rate = sr
+        self.m_sample_rate = sr
         self._mode = mode
         self._rms_window_ms = win_ms
-        alpha = DspUnitConverter.time_ms_to_coeff(win_ms, sr)
+        alpha = DspUnitConverter.s_TimeMsToCoeff(win_ms, sr)
         self._b[0] = DspConstants.UNITY - alpha
         self._a[0] = DspConstants.UNITY
         self._a[1] = -alpha
@@ -101,7 +101,7 @@ class GateLevelDetector:
         if self._mode == GateDetectMode.PEAK:
             work = self._work_f32[:count]
             np.copyto(work, src_view, casting="unsafe")
-            DspUnitConverter.amp_to_db_into(
+            DspUnitConverter.s_AmpToDbInto(
                 work,
                 out_view,
                 DspPrimitiveConstants.EPSILON,
@@ -115,7 +115,7 @@ class GateLevelDetector:
         np.multiply(src_view, src_view, out=sq_view, casting="unsafe")
         power, zf = signal.lfilter(self._b, self._a, sq_view, zi=self._zi)
         self._zi[0] = float(zf[0])
-        DspUnitConverter.power_to_db_into(
+        DspUnitConverter.s_PowerToDbInto(
             power,
             GateConstants.POWER_EPSILON,
             DspBaseConstants.SILENCE_DBFS,

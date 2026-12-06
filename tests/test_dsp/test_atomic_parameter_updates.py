@@ -50,7 +50,7 @@ class AtomicUpdateTestConstants:
 
 
 class ResetCounter:
-    """Counts reset()/clear_parameters() calls on a node and on named internal engines."""
+    """Counts reset()/m_clear_parameters() calls on a node and on named internal engines."""
 
     def __init__(self) -> None:
         self.calls: list[str] = []
@@ -96,8 +96,8 @@ class TestAtomicParameterUpdates:
         for idx, block in enumerate(blocks):
             if idx == AtomicUpdateTestConstants.WARMUP_BLOCKS:
                 event(test_node)
-            ref_out.append(ref_node.process(block.copy()).copy())
-            test_out.append(test_node.process(block.copy()).copy())
+            ref_out.append(ref_node.m_process(block.copy()).copy())
+            test_out.append(test_node.m_process(block.copy()).copy())
         return ref_out, test_out
 
     @classmethod
@@ -112,34 +112,40 @@ class TestAtomicParameterUpdates:
     def test_limiter_rejected_batch_changes_nothing_and_never_resets(self) -> None:
         node = PeakLimiterNode()
         counter = ResetCounter()
-        counter.wrap(node, "node.reset", "reset")
-        counter.wrap(node, "node.clear_parameters", "clear_parameters")
-        counter.wrap(node._safety_limiter, "limiter.reset", "reset")
-        counter.wrap(node._safety_limiter, "limiter.configure", "configure")
-        counter.wrap(node._safety_limiter, "limiter.windows", "_reconfigure_windows")
-        before = node.get_all_parameters()
-        version = node.get_param_version()
+        counter.wrap(node, "node.reset", "m_reset")
+        counter.wrap(node, "node.clear_parameters", "m_clear_parameters")
+        counter.wrap(node._safety_limiter, "limiter.reset", "m_reset")
+        counter.wrap(node._safety_limiter, "limiter.configure", "m_configure")
+        counter.wrap(
+            node._safety_limiter.m_get_geometry_coordinator(),
+            "limiter.windows",
+            "m_reconfigure_windows",
+        )
+        before = node.m_get_all_parameters()
+        version = node.m_get_param_version()
 
-        res = node.apply_parameter_batch(
+        res = node.m_apply_parameter_batch(
             AtomicUpdateTestConstants.LIMITER_REJECTED, enabled=False, mode=NodeConfigMode.ADVANCED
         )
 
-        assert res.is_err()
-        single = PeakLimiterNode().set_parameter(
+        assert res.m_is_err()
+        single = PeakLimiterNode().m_set_parameter(
             LimiterParamKeys.HOLD_MS, AtomicUpdateTestConstants.BAD_HOLD_MS
         )
-        assert res.get_message() == single.get_message()
-        assert node.get_all_parameters() == before
-        assert node.get_param_version() == version
-        assert node.is_enabled() is True
-        assert node.get_config_mode() == NodeConfigMode.BASIC
+        assert res.m_get_message() == single.m_get_message()
+        assert node.m_get_all_parameters() == before
+        assert node.m_get_param_version() == version
+        assert node.m_is_enabled() is True
+        assert node.m_get_config_mode() == NodeConfigMode.BASIC
         assert counter.calls == []
 
     def test_limiter_rejected_batch_keeps_delay_line_continuity(self) -> None:
         def reject(node: AudioNode) -> bool:
-            assert node.apply_parameter_batch(AtomicUpdateTestConstants.LIMITER_REJECTED).is_err()
+            assert node.m_apply_parameter_batch(
+                AtomicUpdateTestConstants.LIMITER_REJECTED
+            ).m_is_err()
             assert GraphController._restore_node_snapshot(
-                node, True, node.get_config_mode(), node.get_all_parameters()
+                node, True, node.m_get_config_mode(), node.m_get_all_parameters()
             )
             return True
 
@@ -148,7 +154,7 @@ class TestAtomicParameterUpdates:
 
     def test_limiter_invalid_reaction_mode_and_bool_are_prevalidated(self) -> None:
         node = PeakLimiterNode()
-        before = node.get_all_parameters()
+        before = node.m_get_all_parameters()
         bad_batches: list[dict[str, object]] = [
             {
                 LimiterParamKeys.RELEASE: AtomicUpdateTestConstants.GOOD_RELEASE_MS,
@@ -160,38 +166,38 @@ class TestAtomicParameterUpdates:
             },
         ]
         for bad in bad_batches:
-            assert node.apply_parameter_batch(bad).is_err()
-            assert node.get_all_parameters() == before
+            assert node.m_apply_parameter_batch(bad).m_is_err()
+            assert node.m_get_all_parameters() == before
 
     def test_compressor_rejected_batch_changes_nothing_and_never_resets(self) -> None:
         node = CompressorNode()
         counter = ResetCounter()
-        counter.wrap(node, "node.reset", "reset")
-        counter.wrap(node, "node.clear_parameters", "clear_parameters")
+        counter.wrap(node, "node.reset", "m_reset")
+        counter.wrap(node, "node.clear_parameters", "m_clear_parameters")
         counter.wrap(node._ballistics, "ballistics.reset", "reset")
         counter.wrap(node._detector, "detector.reset", "reset")
-        counter.wrap(node._delay, "delay.reset", "reset")
+        counter.wrap(node._delay, "delay.reset", "m_reset")
         counter.wrap(node._ballistics, "ballistics.configure", "configure")
-        before = node.get_all_parameters()
-        version = node.get_param_version()
+        before = node.m_get_all_parameters()
+        version = node.m_get_param_version()
 
-        res = node.apply_parameter_batch(
+        res = node.m_apply_parameter_batch(
             AtomicUpdateTestConstants.COMPRESSOR_REJECTED, mode=NodeConfigMode.ADVANCED
         )
 
-        assert res.is_err()
-        assert node.get_all_parameters() == before
-        assert node.get_param_version() == version
-        assert node.get_config_mode() == NodeConfigMode.BASIC
+        assert res.m_is_err()
+        assert node.m_get_all_parameters() == before
+        assert node.m_get_param_version() == version
+        assert node.m_get_config_mode() == NodeConfigMode.BASIC
         assert counter.calls == []
 
     def test_compressor_rejected_batch_keeps_gain_envelope_continuity(self) -> None:
         def reject(node: AudioNode) -> bool:
-            assert node.apply_parameter_batch(
+            assert node.m_apply_parameter_batch(
                 AtomicUpdateTestConstants.COMPRESSOR_REJECTED
-            ).is_err()
+            ).m_is_err()
             assert GraphController._restore_node_snapshot(
-                node, True, node.get_config_mode(), node.get_all_parameters()
+                node, True, node.m_get_config_mode(), node.m_get_all_parameters()
             )
             return True
 
@@ -200,14 +206,14 @@ class TestAtomicParameterUpdates:
 
     def test_valid_batch_still_applies_in_full(self) -> None:
         node = CompressorNode()
-        res = node.apply_parameter_batch(
+        res = node.m_apply_parameter_batch(
             {
                 CompressorParamKeys.RATIO: AtomicUpdateTestConstants.GOOD_RATIO,
                 CompressorParamKeys.RELEASE: AtomicUpdateTestConstants.GOOD_RELEASE_MS,
             }
         )
-        assert res.is_ok()
-        params = node.get_all_parameters()
+        assert res.m_is_ok()
+        params = node.m_get_all_parameters()
         assert params[CompressorParamKeys.RATIO] == AtomicUpdateTestConstants.GOOD_RATIO
         assert params[CompressorParamKeys.RELEASE] == AtomicUpdateTestConstants.GOOD_RELEASE_MS
 
@@ -216,30 +222,30 @@ class TestAtomicParameterUpdates:
     def test_gate_rejected_batch_restores_values_without_reset(self) -> None:
         node = NoiseGateNode()
         counter = ResetCounter()
-        counter.wrap(node, "node.reset", "reset")
-        counter.wrap(node, "node.clear_parameters", "clear_parameters")
+        counter.wrap(node, "node.reset", "m_reset")
+        counter.wrap(node, "node.clear_parameters", "m_clear_parameters")
         counter.wrap(node._state_machine, "state_machine.reset", "reset")
         counter.wrap(node._detector, "detector.reset", "reset")
         counter.wrap(node._floor_tracker, "floor_tracker.reset", "reset")
         counter.wrap(node._sidechain_filter, "sidechain.reset", "reset")
-        prev_enabled = node.is_enabled()
-        prev_mode = node.get_config_mode()
-        prev_params = node.get_all_parameters()
+        prev_enabled = node.m_is_enabled()
+        prev_mode = node.m_get_config_mode()
+        prev_params = node.m_get_all_parameters()
 
-        res = node.apply_parameter_batch(AtomicUpdateTestConstants.GATE_REJECTED)
-        assert res.is_err()
+        res = node.m_apply_parameter_batch(AtomicUpdateTestConstants.GATE_REJECTED)
+        assert res.m_is_err()
         assert GraphController._restore_node_snapshot(node, prev_enabled, prev_mode, prev_params)
 
-        assert node.get_all_parameters() == prev_params
-        assert node.is_enabled() == prev_enabled
-        assert node.get_config_mode() == prev_mode
+        assert node.m_get_all_parameters() == prev_params
+        assert node.m_is_enabled() == prev_enabled
+        assert node.m_get_config_mode() == prev_mode
         assert counter.calls == []
 
     def test_gate_rejected_batch_keeps_state_machine_continuity(self) -> None:
         def reject(node: AudioNode) -> bool:
-            prev_params = node.get_all_parameters()
-            prev_mode = node.get_config_mode()
-            assert node.apply_parameter_batch(AtomicUpdateTestConstants.GATE_REJECTED).is_err()
+            prev_params = node.m_get_all_parameters()
+            prev_mode = node.m_get_config_mode()
+            assert node.m_apply_parameter_batch(AtomicUpdateTestConstants.GATE_REJECTED).m_is_err()
             assert GraphController._restore_node_snapshot(node, True, prev_mode, prev_params)
             return True
 
@@ -248,18 +254,18 @@ class TestAtomicParameterUpdates:
 
     def test_restore_snapshot_removes_stray_keys_and_restores_enabled_and_mode(self) -> None:
         node = PeakLimiterNode()
-        prev_params = node.get_all_parameters()
-        node.set_enabled(False)
-        node.set_config_mode(NodeConfigMode.ADVANCED)
-        node.set_parameter(LimiterParamKeys.CEILING, -3.0)
-        node.set_parameter("strayKey", 1)
+        prev_params = node.m_get_all_parameters()
+        node.m_set_enabled(False)
+        node.m_set_config_mode(NodeConfigMode.ADVANCED)
+        node.m_set_parameter(LimiterParamKeys.CEILING, -3.0)
+        node.m_set_parameter("strayKey", 1)
 
-        res = node.restore_parameter_snapshot(prev_params, True, NodeConfigMode.BASIC)
+        res = node.m_restore_parameter_snapshot(prev_params, True, NodeConfigMode.BASIC)
 
-        assert res.is_ok()
-        assert node.get_all_parameters() == prev_params
-        assert node.is_enabled() is True
-        assert node.get_config_mode() == NodeConfigMode.BASIC
+        assert res.m_is_ok()
+        assert node.m_get_all_parameters() == prev_params
+        assert node.m_is_enabled() is True
+        assert node.m_get_config_mode() == NodeConfigMode.BASIC
 
     # ------------------------------------------------------------------------- HTTP end to end
 
@@ -268,14 +274,18 @@ class TestAtomicParameterUpdates:
     ) -> None:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            assert h.engine.start().is_ok()
-            node = h.graph.get_node(AtomicUpdateTestConstants.LIMITER_ID).get_data()
+            assert h.engine.start().m_is_ok()
+            node = h.graph.get_node(AtomicUpdateTestConstants.LIMITER_ID).m_get_data()
             assert isinstance(node, PeakLimiterNode)
             counter = ResetCounter()
-            counter.wrap(node, "node.reset", "reset")
-            counter.wrap(node, "node.clear_parameters", "clear_parameters")
-            counter.wrap(node._safety_limiter, "limiter.reset", "reset")
-            counter.wrap(node._safety_limiter, "limiter.windows", "_reconfigure_windows")
+            counter.wrap(node, "node.reset", "m_reset")
+            counter.wrap(node, "node.clear_parameters", "m_clear_parameters")
+            counter.wrap(node._safety_limiter, "limiter.reset", "m_reset")
+            counter.wrap(
+                node._safety_limiter.m_get_geometry_coordinator(),
+                "limiter.windows",
+                "m_reconfigure_windows",
+            )
             path = f"/api/nodes/{AtomicUpdateTestConstants.LIMITER_ID}"
             _, before = h.request_json("GET", path)
 
