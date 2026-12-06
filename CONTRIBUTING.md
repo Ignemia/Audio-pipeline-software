@@ -111,6 +111,91 @@ Rust is documentation only for now: do not add Rust code or FFI; see `RUST_MIGRA
 
 ---
 
+## ✍️ Git Identity, Attribution & Commit Signing
+
+**GitHub links a commit to your account solely by matching its author email against the
+verified emails on that account.** Signing is an unrelated axis: an unsigned commit whose
+email is verified still attributes to you and counts toward the contribution graph, while a
+signed commit whose email is not verified still shows up as an anonymous author. A typo in
+`user.email` therefore silently breaks attribution for every commit made with it — GitHub
+reports no error, it simply cannot find the account.
+
+### Required identity
+
+Set the identity to the account's name and one of its **verified** email addresses (list them
+at **GitHub → Settings → Emails**). Do not paste a personal address or key material into a
+tracked file — this repository is public, and both are routinely scraped.
+
+```bash
+git config --global user.name  "<GitHub login>"
+git config --global user.email "<verified email on that account>"
+```
+
+Check it before your first commit of a session — an agent or a fresh clone inherits the
+machine-wide value, which is where the wrong address originally came from:
+
+```bash
+git config user.email                               # must be a verified address
+git log -3 --pretty=format:"%h | %an <%ae> | %G?"   # %G? : N=unsigned G=good signature
+```
+
+Two failure modes this project actually hit, both invisible at commit time: a mistyped variant
+of the real address differing by a single dropped character, which matches no GitHub account at
+all, and a former employer address that was never added to the account. GitHub's ID-scoped
+noreply address (`<userID>+<login>@users.noreply.github.com`) is a usable fallback if the
+primary address is ever unavailable, and it always maps to the owning account.
+
+### Commit signing (SSH)
+
+Signing is enabled with an existing `~/.ssh/id_ed25519` key — Git 2.34+ supports SSH-signed
+commits without GPG:
+
+```bash
+git config --global gpg.format ssh
+git config --global user.signingkey "$HOME/.ssh/id_ed25519.pub"
+git config --global commit.gpgsign true
+git config --global gpg.ssh.allowedSignersFile "$HOME/.ssh/allowed_signers"
+```
+
+Then register the public key at **GitHub → Settings → SSH and GPG keys → New SSH key** and
+select **Key usage: Signing**. An *Authentication*-usage key will not produce a Verified badge.
+Read the key from `~/.ssh/id_ed25519.pub` on the signing machine; never commit it here.
+
+`allowed_signers` must contain one line per signing principal so `git verify-commit` can check
+signatures locally. Build it from the local key instead of transcribing it, and keep the
+`namespaces="git"` extension — without it git reports `No principal matched` and `git log`
+shows `%G?` = `U` instead of `G`:
+
+```bash
+printf '%s %s namespaces="git"\n' "$(git config user.name)" \
+    "$(cut -d' ' -f1,2 ~/.ssh/id_ed25519.pub)" > ~/.ssh/allowed_signers
+```
+
+Write that file from a POSIX shell or an editor rather than `cmd.exe echo`, which wraps the
+line in literal double quotes and makes it unparseable. Confirm with:
+
+```bash
+git verify-commit -v HEAD   # expect: Good "git" signature for <login> with ED25519 key ...
+```
+
+Commits made before 2026-12-06 were never signed and were not retro-signed, so they show no
+Verified badge; attribution for them is fixed by email alone. Everything committed from now on
+is signed automatically.
+
+### If you are working alongside a history rewrite
+
+On 2026-12-06 the full history of `main` was rewritten identity-only (identical trees,
+messages, authors' dates — new hashes for every commit, including already-correct ones,
+because a commit hash covers its parents). Never `git pull` across that boundary; re-align
+deliberately instead:
+
+```bash
+git fetch origin
+git reset --hard origin/main   # discards local commits — cherry-pick anything you need first
+```
+
+---
+
 ## 🔀 Git Workflow & Pull Requests
 
 1. **Branch Naming**:
