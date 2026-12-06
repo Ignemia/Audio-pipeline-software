@@ -21,7 +21,7 @@ export function getPinAnchorCoords(
   toPin?: string
 ): { x: number; y: number } {
   const pos = positions[nodeId] ?? { x: 40, y: 40 };
-  const w = 178;
+  const w = 190;
   const h = nodeId === 'anc_filter' ? 112 : 96;
   const yOffset = toPin === 'pin-in-anc' ? h * 0.72 : h * 0.5;
   if (side === 'left') return { x: pos.x, y: pos.y + yOffset };

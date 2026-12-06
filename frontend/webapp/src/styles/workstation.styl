@@ -1,101 +1,391 @@
 @import '../../../shared/src/styles/base.styl'
 
 .ra-workstation
-  height 100vh
   width 100vw
+  height 100vh
   display flex
   flex-direction column
+  background-color #06080d
+  background-image radial-gradient(circle at 50% 30%, rgba(94, 114, 228, 0.08) 0%, transparent 60%), linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px)
+  background-size 100% 100%, 32px 32px, 32px 32px
   overflow hidden
-  background var(--ra-bg-canvas)
+  user-select none
 
 .ra-ribbon
-  ra-glass-bar()
-  height 34px
-  padding 0 16px
-  ra-flex-row(12px)
+  height 42px
+  background #0d1017
+  border-bottom 1px solid #1c2333
+  display flex
+  align-items center
   justify-content space-between
-  font-size 11px
-  color var(--ra-text-muted)
+  padding 0 16px
   flex-shrink 0
+  z-index 50
+  box-shadow 0 2px 10px rgba(0, 0, 0, 0.5)
+
+.ra-ribbon__left
+  display flex
+  align-items center
+  gap 8px
+
+.ra-ribbon__title
+  font-weight 700
+  font-size 12.5px
+  color #ffffff
+  letter-spacing 0.3px
 
 .ra-ribbon__group
-  ra-flex-row(6px)
+  display flex
+  align-items center
+  gap 8px
 
-.ra-header
-  ra-glass-bar()
-  height 52px
-  padding 0 18px
-  ra-flex-row(12px)
+.ra-ribbon__label
+  font-size 11px
+  color var(--ra-text-muted)
+  font-weight 600
+
+.ra-ribbon__btn
+  background #161c28
+  border 1px solid var(--ra-border)
+  border-radius 5px
+  color var(--ra-text-main)
+  font-size 11px
+  font-weight 600
+  padding 4px 10px
+  cursor pointer
+  transition all 0.15s
+  &:hover
+    border-color var(--ra-accent)
+    color #ffffff
+    background #1c2436
+  &.is-active
+    background var(--ra-accent)
+    border-color var(--ra-accent)
+    color #ffffff
+    box-shadow 0 0 10px rgba(94, 114, 228, 0.4)
+
+.ra-ribbon__dim-badge
+  font-family var(--ra-font-mono)
+  font-size 11px
+  font-weight 700
+  color var(--ra-success)
+  background rgba(45, 206, 137, 0.12)
+  border 1px solid rgba(45, 206, 137, 0.3)
+  padding 3px 8px
+  border-radius 4px
+  letter-spacing 0.5px
+
+.ra-ribbon__hint
+  font-size 11px
+  color var(--ra-text-dim)
+
+.ra-desktop-viewport
+  flex 1
+  display flex
+  align-items center
+  justify-content center
+  overflow auto
+  position relative
+  padding 24px
+
+.ra-app-window
+  position relative
+  display flex
+  flex-direction column
+  background var(--ra-bg-app)
+  border-radius 8px
+  box-shadow 0 25px 80px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.1)
+  min-width 720px
+  max-width 1600px
+  min-height 480px
+  max-height 900px
+  overflow visible
+  transition box-shadow 0.2s ease
+  &.is-resizing
+    box-shadow 0 25px 90px rgba(0, 0, 0, 0.95), 0 0 0 1px var(--ra-accent), 0 0 16px rgba(94, 114, 228, 0.3)
+
+.ra-window-titlebar
+  height 34px
+  background #11151f
+  border-bottom 1px solid var(--ra-border)
+  display flex
+  align-items center
   justify-content space-between
+  padding 0 12px
+  border-top-left-radius 8px
+  border-top-right-radius 8px
   flex-shrink 0
 
-.ra-header__brand
-  ra-flex-row(10px)
-  font-size 14px
-  font-weight 800
-  letter-spacing 0.2px
+.ra-win-title-left
+  display flex
+  align-items center
+  gap 8px
 
-.ra-header__logo-dot
-  width 11px
-  height 11px
-  border-radius 3px
+.ra-win-app-dot
+  width 8px
+  height 8px
+  border-radius 2px
   background linear-gradient(135deg, #5e72e4, #11cdef)
 
-.ra-header__controls
-  ra-flex-row(8px)
-  flex-wrap wrap
+.ra-win-app-title
+  font-size 11.5px
+  font-weight 700
+  color #ffffff
+  letter-spacing 0.3px
 
-.ra-canvas-viewport
-  position relative
+.ra-win-dim-pill
+  font-family var(--ra-font-mono)
+  font-size 10px
+  font-weight 600
+  color var(--ra-text-muted)
+  background rgba(255, 255, 255, 0.06)
+  padding 2px 6px
+  border-radius 4px
+  margin-left 4px
+
+.ra-win-controls
+  display flex
+  align-items center
+  gap 4px
+
+.ra-win-btn
+  width 24px
+  height 24px
+  border-radius 4px
+  border none
+  background transparent
+  color var(--ra-text-muted)
+  display flex
+  align-items center
+  justify-content center
+  font-size 11px
+  cursor pointer
+  transition all 0.12s
+  &:hover
+    background rgba(255, 255, 255, 0.1)
+    color #ffffff
+  &.ra-win-btn--close:hover
+    background var(--ra-danger)
+    color #ffffff
+
+.ra-app-inner-frame
   flex 1
-  overflow auto
-  background radial-gradient(circle at 20% 20%, rgba(94, 114, 228, 0.08), transparent 45%), var(--ra-bg-app)
+  position relative
+  overflow hidden
+  display flex
+  flex-direction column
+  border-bottom-left-radius 8px
+  border-bottom-right-radius 8px
+
+.ra-resize-handle
+  position absolute
+  z-index 1000
+  &.ra-rh-t
+    top -4px
+    left 10px
+    right 10px
+    height 8px
+    cursor ns-resize
+    &:hover
+      background rgba(94, 114, 228, 0.35)
+  &.ra-rh-b
+    bottom -4px
+    left 10px
+    right 10px
+    height 8px
+    cursor ns-resize
+    &:hover
+      background rgba(94, 114, 228, 0.35)
+  &.ra-rh-l
+    left -4px
+    top 10px
+    bottom 10px
+    width 8px
+    cursor ew-resize
+    &:hover
+      background rgba(94, 114, 228, 0.35)
+  &.ra-rh-r
+    right -4px
+    top 10px
+    bottom 10px
+    width 8px
+    cursor ew-resize
+    &:hover
+      background rgba(94, 114, 228, 0.35)
+  &.ra-rh-tl
+    top -4px
+    left -4px
+    width 14px
+    height 14px
+    cursor nwse-resize
+  &.ra-rh-tr
+    top -4px
+    right -4px
+    width 14px
+    height 14px
+    cursor nesw-resize
+  &.ra-rh-bl
+    bottom -4px
+    left -4px
+    width 14px
+    height 14px
+    cursor nesw-resize
+  &.ra-rh-br
+    bottom -2px
+    right -2px
+    width 18px
+    height 18px
+    cursor nwse-resize
+    display flex
+    align-items flex-end
+    justify-content flex-end
+    padding 2px
+
+.ra-mini-top-bar
+  position absolute
+  top 14px
+  left 18px
+  right 18px
+  display flex
+  justify-content space-between
+  align-items center
+  pointer-events none
+  z-index 10
+  gap 10px
+
+.ra-brand-label
+  font-weight 800
+  font-size 14px
+  letter-spacing 0.5px
+  color #ffffff
+  pointer-events auto
+  display flex
+  align-items center
+  gap 8px
+  flex-shrink 0
+
+.ra-brand-square
+  display inline-block
+  width 10px
+  height 10px
+  background linear-gradient(135deg, #5e72e4, #11cdef)
+  border-radius 3px
+
+.ra-top-status-group
+  display flex
+  align-items center
+  gap 8px
+  pointer-events auto
+  flex-wrap wrap
+  justify-content flex-end
+
+.ra-top-pill
+  background rgba(22, 27, 36, 0.92)
+  backdrop-filter blur(8px)
+  border 1px solid var(--ra-border)
+  padding 5px 11px
+  border-radius 20px
+  font-size 11px
+  font-weight 600
+  color var(--ra-text-main)
+  cursor pointer
+  display inline-flex
+  align-items center
+  gap 6px
+  text-decoration none
+  transition all 0.15s ease
+  &:hover
+    border-color var(--ra-accent)
+    color #ffffff
+    background rgba(34, 42, 58, 0.95)
+  &.is-active
+    background rgba(17, 205, 239, 0.16)
+    border-color #11cdef
+    color #e0faff
+    box-shadow 0 0 12px rgba(17, 205, 239, 0.35)
+  &.is-recording
+    background rgba(245, 54, 92, 0.22)
+    border-color #f5365c
+    color #ffe4e9
+    box-shadow 0 0 14px rgba(245, 54, 92, 0.45)
+
+.ra-top-dot
+  width 7px
+  height 7px
+  border-radius 50%
+  flex-shrink 0
+  background #64748b
+  &.is-online
+    background #38bdf8
+    box-shadow 0 0 6px rgba(56, 189, 248, 0.7)
+  &.is-ok
+    background #2dce89
+    box-shadow 0 0 7px rgba(45, 206, 137, 0.8)
+  &.is-warn
+    background #fb6340
+  &.is-danger
+    background #f5365c
+    box-shadow 0 0 8px rgba(245, 54, 92, 0.9)
+
+.ra-rec-count
+  font-family var(--ra-font-mono)
+  font-size 10px
+  padding 1px 6px
+  border-radius 999px
+  background rgba(255, 255, 255, 0.1)
 
 .ra-canvas-bg
-  position relative
-  min-width 1280px
-  min-height 560px
-  width 100%
-  height 100%
-  background-image radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px)
-  background-size 24px 24px
-
-.ra-canvas-three
   position absolute
   inset 0
-  width 100%
-  height 100%
-  pointer-events none
-  z-index 0
+  background-color #0b0d13
+  background-image radial-gradient(circle, #212735 1px, transparent 1px)
+  background-size 24px 24px
+  overflow auto
+  display block
+  padding 0
 
 .ra-wires-svg
   position absolute
-  inset 0
+  top 0
+  left 0
   width 100%
   height 100%
+  min-width 1140px
+  min-height 560px
   pointer-events none
   z-index 1
 
 .ra-wire-path
   fill none
   stroke var(--ra-accent)
-  stroke-width 2.4
+  stroke-width 2.5
   stroke-linecap round
-  opacity 0.78
   pointer-events stroke
   cursor pointer
+  filter drop-shadow(0 0 4px rgba(94, 114, 228, 0.4))
+  transition stroke 0.15s, stroke-width 0.15s
   &:hover
-    stroke var(--ra-danger)
-    stroke-width 3.2
+    stroke #ef4444
+    stroke-width 3.5
+    filter drop-shadow(0 0 8px rgba(239, 68, 68, 0.6))
   &.is-anc
-    stroke var(--ra-cyan)
+    stroke #f59e0b
     stroke-dasharray 5 3
 
+.ra-nodes-flow
+  position relative
+  z-index 2
+  width 100%
+  height 100%
+  min-width 1140px
+  min-height 560px
+  padding 20px
+
 .ra-add-node-bar
-  position fixed
-  left 22px
-  bottom 18px
-  z-index 35
+  position absolute
+  left 16px
+  bottom 16px
+  z-index 100
 
 .ra-dropup-menu
   position absolute
@@ -121,3 +411,42 @@
   text-align left
   &:hover
     background var(--ra-bg-input)
+
+.ra-btn-cogwheel
+  position absolute
+  bottom 16px
+  right 16px
+  width 44px
+  height 44px
+  border-radius 50%
+  background var(--ra-bg-panel)
+  border 1px solid var(--ra-border)
+  color var(--ra-text-muted)
+  display flex
+  align-items center
+  justify-content center
+  cursor pointer
+  box-shadow 0 4px 16px rgba(0, 0, 0, 0.4)
+  transition all 0.2s
+  z-index 100
+  font-size 19px
+  &:hover
+    color #ffffff
+    border-color var(--ra-accent)
+    transform rotate(30deg) scale(1.06)
+
+.ra-app-window.is-compact .ra-mini-top-bar
+  top 8px
+  left 10px
+  right 10px
+
+.ra-app-window.is-compact .ra-top-pill
+  padding 3px 8px
+  font-size 10px
+
+.ra-app-window.is-compact .ra-btn-cogwheel
+  width 36px
+  height 36px
+  font-size 16px
+  bottom 12px
+  right 12px
