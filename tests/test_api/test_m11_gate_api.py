@@ -51,9 +51,9 @@ from src.dsp_nodes.gate import (
     GateTelemetryKeys,
 )
 from src.visualizer import TelemetryCollectorService
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.test_api.test_m09_io_and_aec_api import ApiMockLoopbackFactory
-from tests.test_audio.test_devices import MockAudioBackendProvider
-from tests.test_audio.test_engine import MockAudioStreamFactory
 
 
 class M11GateApiHarness:
@@ -321,7 +321,7 @@ class TestM11NoiseGateApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
-            assert h.stream_factory.last_stream is not None
+            assert h.stream_factory.m_last_stream is not None
 
             # Phase 1: Inject -70 dBFS ambient noise block-by-block
             amp_noise = float(10.0 ** (-70.0 / 20.0))
@@ -331,7 +331,7 @@ class TestM11NoiseGateApi:
             )
             for _ in range(6):
                 before = h.engine.m_get_blocks_processed()
-                h.stream_factory.last_stream.inject_samples(noise_block)
+                h.stream_factory.m_last_stream.m_inject_samples(noise_block)
                 deadline = time.monotonic() + 2.0
                 while (
                     h.engine.m_get_blocks_processed() < before + 1 and time.monotonic() < deadline
@@ -357,7 +357,7 @@ class TestM11NoiseGateApi:
             )
             for _ in range(16):
                 before2 = h.engine.m_get_blocks_processed()
-                h.stream_factory.last_stream.inject_samples(speech_block)
+                h.stream_factory.m_last_stream.m_inject_samples(speech_block)
                 deadline2 = time.monotonic() + 2.0
                 while (
                     h.engine.m_get_blocks_processed() < before2 + 1
@@ -542,7 +542,7 @@ class TestM11NoiseGateApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
-            assert h.stream_factory.last_stream is not None
+            assert h.stream_factory.m_last_stream is not None
 
             # Reject invalid calibration duration
             code_bad, _ = h.request_json(
@@ -582,7 +582,7 @@ class TestM11NoiseGateApi:
             start_blocks = h.engine.m_get_blocks_processed()
             for idx in range(160):
                 before = h.engine.m_get_blocks_processed()
-                h.stream_factory.last_stream.inject_samples(noise_blk)
+                h.stream_factory.m_last_stream.m_inject_samples(noise_blk)
                 deadline = time.monotonic() + 2.0
                 while (
                     h.engine.m_get_blocks_processed() < before + blocks_per_injection

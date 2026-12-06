@@ -34,8 +34,8 @@ from src.audio import (
 )
 from src.dsp_graph import AudioPipelineService
 from src.visualizer import TelemetryCollectorService
-from tests.test_audio.test_devices import MockAudioBackendProvider
-from tests.test_audio.test_engine import MockAudioStreamFactory
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
 
 class LiveApiHarness:
@@ -205,7 +205,7 @@ class TestPhase2LiveHttpApi:
             # /api/audio/monitor/stream
             code, mon = h.request_json("POST", "/api/monitor", {"enabled": True})
             assert code == 200 and mon["data"]["monitor_enabled"] is True
-            assert h.stream_factory.last_stream is not None
+            assert h.stream_factory.m_last_stream is not None
 
             conn = http.client.HTTPConnection("127.0.0.1", h.port, timeout=5)
             conn.request("GET", AudioStreamConstants.ROUTE_MONITOR_STREAM)
@@ -219,7 +219,7 @@ class TestPhase2LiveHttpApi:
             for blk in range(4):
                 t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
                 tone = (0.8 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
-                h.stream_factory.last_stream.inject_samples(tone)
+                h.stream_factory.m_last_stream.m_inject_samples(tone)
 
             raw_chunk = resp.read(256 * 4)
             conn.close()
@@ -242,7 +242,7 @@ class TestPhase2LiveHttpApi:
             for blk in range(4):
                 t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
                 tone = (0.5 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
-                h.stream_factory.last_stream.inject_samples(tone)
+                h.stream_factory.m_last_stream.m_inject_samples(tone)
             raw2 = resp2.read(256 * 4)
             assert len(raw2) == 256 * 4
             assert float(np.max(np.abs(np.frombuffer(raw2, dtype="<f4")))) > 0.2
@@ -268,13 +268,13 @@ class TestPhase2LiveHttpApi:
             assert code == 200
             assert start["data"]["monitor_muted_for_recording"] is True
             assert h.browser_stream.m_is_muted_for_recording() is True
-            assert h.stream_factory.last_stream is not None
+            assert h.stream_factory.m_last_stream is not None
 
             # Inject 16 blocks (2048 samples) of 440 Hz AC sine wave
             for blk in range(16):
                 t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0
                 tone = (0.6 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
-                h.stream_factory.last_stream.inject_samples(tone)
+                h.stream_factory.m_last_stream.m_inject_samples(tone)
             deadline = time.monotonic() + 2.0
             while h.engine.m_get_blocks_processed() < 16 and time.monotonic() < deadline:
                 time.sleep(0.005)

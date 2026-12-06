@@ -50,8 +50,8 @@ from src.dsp_graph import AudioPipelineService, AuditionMode, GraphConstants
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.visualizer import TelemetryCollectorService
-from tests.test_audio.test_devices import MockAudioBackendProvider
-from tests.test_audio.test_engine import MockAudioStreamFactory
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
 
 class ApiMockLoopbackStream(ILoopbackStream):
@@ -640,12 +640,12 @@ class TestM09IoAndAecApi:
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
-            assert h.stream_factory.last_stream is not None
+            assert h.stream_factory.m_last_stream is not None
 
             blk = np.zeros((128, 1), dtype=np.float32)
             for _ in range(4):
                 before = h.engine.m_get_blocks_processed()
-                h.stream_factory.last_stream.inject_samples(blk)
+                h.stream_factory.m_last_stream.m_inject_samples(blk)
                 deadline = time.monotonic() + 2.0
                 while (
                     h.engine.m_get_blocks_processed() < before + 1 and time.monotonic() < deadline

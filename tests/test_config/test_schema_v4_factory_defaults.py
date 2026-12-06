@@ -1,0 +1,68 @@
+"""Factory-default parity tests for V4 settings schema."""
+
+from src.config import (
+    DefaultSettingsFactory,
+    SettingsSchemaMigrator,
+    UserSettingsDocument,
+)
+from src.dsp_nodes.compressor import CompressorNode, CompressorPresetCatalog
+from src.dsp_nodes.limiter import LimiterPresetCatalog, PeakLimiterNode
+from tests.support.v4_migration_test_data import V4MigrationTestData
+
+
+class TestSchemaV4FactoryDefaults:
+    """Config-layer literals must mirror the real nodes (config cannot import node packages)."""
+
+    def test_factory_defaults_equal_node_defaults_and_calibrated_presets(self) -> None:
+        """Verify config defaults exactly match CompressorNode and PeakLimiterNode defaults."""
+        try:
+            defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
+            assert defaults["comp"] == CompressorNode().m_get_all_parameters()
+            assert defaults["comp"] == CompressorPresetCatalog.s_GetPreset("balanced")
+            assert defaults["limiter"] == PeakLimiterNode().m_get_all_parameters()
+            assert defaults["limiter"] == LimiterPresetCatalog.s_GetPreset("gamer_scream")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_legacy_fingerprints_are_subsets_of_v4_key_sets(self) -> None:
+        """Verify V3 legacy fingerprint key sets remain strict subsets of V4 keys."""
+        try:
+            defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
+            assert set(SettingsSchemaMigrator.V3_LEGACY_COMP_PARAMS) <= set(defaults["comp"])
+            assert set(SettingsSchemaMigrator.V3_LEGACY_LIMITER_PARAMS) <= set(
+                defaults["limiter"]
+            )
+            legacy_keys = SettingsSchemaMigrator.V3_LEGACY_COMP_PARAMS
+            v4_values = {key: defaults["comp"][key] for key in legacy_keys}
+            assert v4_values != legacy_keys
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_migrated_and_factory_params_apply_to_real_nodes_without_rejection(self) -> None:
+        """Verify migrated compressor and limiter dicts apply cleanly to real DSP nodes."""
+        try:
+            data = V4MigrationTestData
+            tuned_comp = {**data.LEGACY_COMP, "thresh": -18.0}
+            tuned_limiter = {**data.LEGACY_LIMITER, "ceiling": -3.0}
+            for comp, limiter in (
+                (data.LEGACY_COMP, data.LEGACY_LIMITER),
+                (tuned_comp, tuned_limiter),
+                ({}, {}),
+            ):
+                migrated = data.c_MigrateOk(
+                    data.c_V3Doc(comp=comp or None, limiter=limiter or None)
+                )
+                doc = UserSettingsDocument.s_FromDict(migrated).m_get_data()
+                assert doc is not None
+                comp_params = doc.m_get_nodes()["comp"].m_get_params()
+                limiter_params = doc.m_get_nodes()["limiter"].m_get_params()
+                assert CompressorNode().m_apply_parameter_batch(comp_params).m_is_ok()
+                assert PeakLimiterNode().m_apply_parameter_batch(limiter_params).m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass

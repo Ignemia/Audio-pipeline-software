@@ -1,406 +1,290 @@
-"""Single-writer node command executors (Task 12-002B Part 3a): routing, timeout, cancel, drain."""
+"""WorkerCommandExecutor queue, claim, timeout, cancel, and detach tests."""
 
 import threading
 import time
 
-from src.audio import (
-    CommandExecutorConstants,
-    InlineCommandExecutor,
-    PendingCommand,
-    WorkerCommandExecutor,
-)
+from src.audio import CommandExecutorConstants, PendingCommand, WorkerCommandExecutor
 from src.dsp_core import ServiceResult, StatusCode
-
-
-class ExecutorTestConstants:
-    """Timings and counts; waits are generous so the tests stay stable on slow CI runners."""
-
-    SHORT_TIMEOUT_S: float = 0.1
-    LONG_TIMEOUT_S: float = 3.0
-    SLOW_COMMAND_S: float = 0.4
-    JOIN_S: float = 3.0
-    POLL_S: float = 0.002
-    PRODUCERS: int = 4
-    PER_PRODUCER: int = 25
-    RESULT_OK: str = "done"
-    RESULT_THREAD_NAME: str = "ResonantAudioTestDrainThread"
-    MSG_BOOM: str = "boom"
-
-
-class DrainThread:
-    """Stand-in for the DSP worker: drains the executor until stopped (or never, if disabled)."""
-
-    def __init__(self, executor: WorkerCommandExecutor, drain: bool = True) -> None:
-        self._executor: WorkerCommandExecutor = executor
-        self._drain: bool = drain
-        self._stop: threading.Event = threading.Event()
-        self._thread: threading.Thread = threading.Thread(
-            target=self._run,
-            name=ExecutorTestConstants.RESULT_THREAD_NAME,
-            daemon=True,
-        )
-
-    def start(self) -> bool:
-        self._executor.m_attach_worker(self._thread)
-        self._thread.start()
-        return True
-
-    def stop(self) -> bool:
-        self._stop.set()
-        self._thread.join(timeout=ExecutorTestConstants.JOIN_S)
-        self._executor.m_detach_worker(self._thread)
-        return not self._thread.is_alive()
-
-    def is_alive(self) -> bool:
-        return self._thread.is_alive()
-
-    def halt(self) -> bool:
-        """Stop and join the thread without detaching it (the owner detaches separately)."""
-        self._stop.set()
-        self._thread.join(timeout=ExecutorTestConstants.JOIN_S)
-        return not self._thread.is_alive()
-
-    def get_thread(self) -> threading.Thread:
-        return self._thread
-
-    def _run(self) -> bool:
-        while not self._stop.is_set():
-            if self._drain:
-                self._executor.m_drain()
-            time.sleep(ExecutorTestConstants.POLL_S)
-        return True
-
-
-class TestInlineCommandExecutor:
-    """Inline execution is the safe default whenever no DSP worker is processing audio."""
-
-    def test_runs_on_caller_thread_and_returns_the_command_result(self) -> None:
-        names: list[str] = []
-
-        def command() -> ServiceResult[str]:
-            names.append(threading.current_thread().name)
-            return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
-
-        res = InlineCommandExecutor().m_execute(command)
-        assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
-        assert names == [threading.current_thread().name]
-
-    def test_exception_becomes_error_result(self) -> None:
-        def command() -> ServiceResult[str]:
-            raise RuntimeError(ExecutorTestConstants.MSG_BOOM)
-
-        res = InlineCommandExecutor().m_execute(command)
-        assert res.m_is_err() and res.m_get_code() == StatusCode.ERROR
-        assert CommandExecutorConstants.MSG_COMMAND_FAILED in res.m_get_message()
-        assert ExecutorTestConstants.MSG_BOOM in res.m_get_message()
-
-
-class TestPendingCommand:
-    """The claim token lets exactly one side own a command without ever blocking."""
-
-    def test_only_the_first_claim_wins(self) -> None:
-        pending: PendingCommand[str] = PendingCommand(
-            lambda: ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
-        )
-        assert pending.m_try_claim() is True
-        assert pending.m_try_claim() is False
-
-    def test_unrun_command_reports_no_result(self) -> None:
-        pending: PendingCommand[str] = PendingCommand(
-            lambda: ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
-        )
-        res = pending.m_get_result()
-        assert res.m_is_err() and res.m_get_message() == CommandExecutorConstants.MSG_NO_RESULT
+from tests.support.drain_thread import DrainThread
+from tests.support.executor_test_constants import ExecutorTestConstants
 
 
 class TestWorkerCommandExecutor:
     """Queue, claim, timeout, cancel, drain-on-detach, and re-entrancy behavior."""
 
     def test_unattached_executor_runs_inline(self) -> None:
-        executor = WorkerCommandExecutor()
-        names: list[str] = []
+        """Verify unattached WorkerCommandExecutor executes commands inline."""
+        try:
+            executor = WorkerCommandExecutor()
+            names: list[str] = []
 
-        def command() -> ServiceResult[bool]:
-            names.append(threading.current_thread().name)
-            return ServiceResult.s_Ok(True)
+            def command() -> ServiceResult[bool]:
+                """Record caller thread name."""
+                try:
+                    names.append(threading.current_thread().name)
+                    return ServiceResult.s_Ok(True)
+                except Exception:
+                    raise
+                finally:
+                    pass
 
-        assert executor.m_is_attached() is False
-        assert executor.m_execute(command).m_is_ok()
-        assert names == [threading.current_thread().name]
+            assert executor.m_is_attached() is False
+            assert executor.m_execute(command).m_is_ok()
+            assert names == [threading.current_thread().name]
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_commands_run_on_the_worker_thread_in_fifo_order_per_producer(self) -> None:
-        executor = WorkerCommandExecutor()
-        worker = DrainThread(executor)
-        worker.start()
-        executed: list[tuple[int, int, str]] = []
-        failures: list[str] = []
-
-        def producer(pid: int) -> bool:
-            for seq in range(ExecutorTestConstants.PER_PRODUCER):
-
-                def command(pid: int = pid, seq: int = seq) -> ServiceResult[bool]:
-                    executed.append((pid, seq, threading.current_thread().name))
-                    return ServiceResult.s_Ok(True)
-
-                res = executor.m_execute(command, ExecutorTestConstants.LONG_TIMEOUT_S)
-                if res.m_is_err():
-                    failures.append(res.m_get_message())
-            return True
-
-        threads = [
-            threading.Thread(target=producer, args=(pid,))
-            for pid in range(ExecutorTestConstants.PRODUCERS)
-        ]
+        """Verify concurrent multi-producer commands preserve per-producer FIFO ordering."""
         try:
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join(timeout=ExecutorTestConstants.JOIN_S * 3)
-        finally:
-            worker.stop()
+            executor = WorkerCommandExecutor()
+            worker = DrainThread(executor)
+            worker.m_start()
+            executed: list[tuple[int, int, str]] = []
+            failures: list[str] = []
 
-        assert failures == []
-        assert len(executed) == ExecutorTestConstants.PRODUCERS * ExecutorTestConstants.PER_PRODUCER
-        assert {name for _, _, name in executed} == {ExecutorTestConstants.RESULT_THREAD_NAME}
-        for pid in range(ExecutorTestConstants.PRODUCERS):
-            seqs = [seq for p, seq, _ in executed if p == pid]
-            assert seqs == list(range(ExecutorTestConstants.PER_PRODUCER))
+            def producer(pid: int) -> bool:
+                """Submit PER_PRODUCER indexed commands from producer thread ``pid``."""
+                try:
+                    for seq in range(ExecutorTestConstants.PER_PRODUCER):
+
+                        def command(pid: int = pid, seq: int = seq) -> ServiceResult[bool]:
+                            """Append producer sequence tuple on worker thread."""
+                            try:
+                                executed.append((pid, seq, threading.current_thread().name))
+                                return ServiceResult.s_Ok(True)
+                            except Exception:
+                                raise
+                            finally:
+                                pass
+
+                        res = executor.m_execute(command, ExecutorTestConstants.LONG_TIMEOUT_S)
+                        if res.m_is_err():
+                            failures.append(res.m_get_message())
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            threads = [
+                threading.Thread(target=producer, args=(pid,))
+                for pid in range(ExecutorTestConstants.PRODUCERS)
+            ]
+            try:
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join(timeout=ExecutorTestConstants.JOIN_S * 3)
+            finally:
+                worker.m_stop()
+
+            assert failures == []
+            assert (
+                len(executed)
+                == ExecutorTestConstants.PRODUCERS * ExecutorTestConstants.PER_PRODUCER
+            )
+            assert {name for _, _, name in executed} == {ExecutorTestConstants.RESULT_THREAD_NAME}
+            for pid in range(ExecutorTestConstants.PRODUCERS):
+                seqs = [seq for p, seq, _ in executed if p == pid]
+                assert seqs == list(range(ExecutorTestConstants.PER_PRODUCER))
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_command_exception_is_an_error_result_and_the_worker_survives(self) -> None:
-        executor = WorkerCommandExecutor()
-        worker = DrainThread(executor)
-        worker.start()
+        """Verify command exceptions return ERROR results without crashing worker thread."""
         try:
+            executor = WorkerCommandExecutor()
+            worker = DrainThread(executor)
+            worker.m_start()
+            try:
 
-            def failing() -> ServiceResult[bool]:
-                raise ValueError(ExecutorTestConstants.MSG_BOOM)
+                def failing() -> ServiceResult[bool]:
+                    """Raise deterministic test ValueError."""
+                    try:
+                        raise ValueError(ExecutorTestConstants.MSG_BOOM)
+                    finally:
+                        pass
 
-            bad = executor.m_execute(failing, ExecutorTestConstants.LONG_TIMEOUT_S)
-            good = executor.m_execute(
-                lambda: ServiceResult.s_Ok(True), ExecutorTestConstants.LONG_TIMEOUT_S
-            )
-            assert bad.m_is_err() and ExecutorTestConstants.MSG_BOOM in bad.m_get_message()
-            assert good.m_is_ok()
-            assert worker.is_alive()
+                bad = executor.m_execute(failing, ExecutorTestConstants.LONG_TIMEOUT_S)
+                good = executor.m_execute(
+                    lambda: ServiceResult.s_Ok(True), ExecutorTestConstants.LONG_TIMEOUT_S
+                )
+                assert bad.m_is_err() and ExecutorTestConstants.MSG_BOOM in bad.m_get_message()
+                assert good.m_is_ok()
+                assert worker.m_is_alive()
+            finally:
+                worker.m_stop()
+        except Exception:
+            raise
         finally:
-            worker.stop()
+            pass
 
     def test_timeout_cancels_an_unstarted_command_so_it_never_runs_late(self) -> None:
-        executor = WorkerCommandExecutor()
-        worker = DrainThread(executor, drain=False)
-        worker.start()
-        ran: list[bool] = []
+        """Verify timed-out unstarted commands cannot execute during subsequent drains."""
         try:
-            res = executor.m_execute(
-                lambda: ServiceResult.s_Ok(ran.append(True) is None),
-                ExecutorTestConstants.SHORT_TIMEOUT_S,
-            )
-            assert res.m_is_err() and res.m_get_code() == StatusCode.ERROR
-            assert res.m_get_message() == CommandExecutorConstants.MSG_TIMEOUT
-            assert executor.m_drain() == 0
-            assert ran == []
+            executor = WorkerCommandExecutor()
+            worker = DrainThread(executor, drain=False)
+            worker.m_start()
+            ran: list[bool] = []
+            try:
+                res = executor.m_execute(
+                    lambda: ServiceResult.s_Ok(ran.append(True) is None),
+                    ExecutorTestConstants.SHORT_TIMEOUT_S,
+                )
+                assert res.m_is_err() and res.m_get_code() == StatusCode.ERROR
+                assert res.m_get_message() == CommandExecutorConstants.MSG_TIMEOUT
+                assert executor.m_drain() == 0
+                assert ran == []
+            finally:
+                worker.m_stop()
+        except Exception:
+            raise
         finally:
-            worker.stop()
+            pass
 
     def test_a_command_already_started_is_waited_for_after_the_timeout(self) -> None:
-        executor = WorkerCommandExecutor()
-        worker = DrainThread(executor)
-        worker.start()
+        """Verify in-flight claimed commands finish execution cleanly even past timeout."""
         try:
+            executor = WorkerCommandExecutor()
+            worker = DrainThread(executor)
+            worker.m_start()
+            try:
 
-            def slow() -> ServiceResult[str]:
-                time.sleep(ExecutorTestConstants.SLOW_COMMAND_S)
-                return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
+                def slow() -> ServiceResult[str]:
+                    """Sleep briefly to outlast initial caller wait."""
+                    try:
+                        time.sleep(ExecutorTestConstants.SLOW_COMMAND_S)
+                        return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
+                    except Exception:
+                        raise
+                    finally:
+                        pass
 
-            res = executor.m_execute(slow, ExecutorTestConstants.SHORT_TIMEOUT_S)
-            assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
+                res = executor.m_execute(slow, ExecutorTestConstants.SHORT_TIMEOUT_S)
+                assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
+            finally:
+                worker.m_stop()
+        except Exception:
+            raise
         finally:
-            worker.stop()
+            pass
 
     def test_detach_drains_pending_commands_and_switches_to_inline(self) -> None:
-        executor = WorkerCommandExecutor()
-        worker = DrainThread(executor, drain=False)
-        worker.start()
-        names: list[str] = []
-        outcome: list[ServiceResult[bool]] = []
-
-        def command() -> ServiceResult[bool]:
-            names.append(threading.current_thread().name)
-            return ServiceResult.s_Ok(True)
-
-        def submit() -> bool:
-            outcome.append(executor.m_execute(command, ExecutorTestConstants.LONG_TIMEOUT_S))
-            return True
-
-        submitter = threading.Thread(target=submit)
+        """Verify m_detach_worker drains queued commands inline on detach caller."""
         try:
-            submitter.start()
-            deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
-            while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
-                time.sleep(ExecutorTestConstants.POLL_S)
-            assert executor.m_queue.qsize() == 1
-            worker.halt()
-            assert executor.m_detach_worker(worker.get_thread()) is True
-            submitter.join(timeout=ExecutorTestConstants.JOIN_S)
-        finally:
-            worker.stop()
+            executor = WorkerCommandExecutor()
+            worker = DrainThread(executor, drain=False)
+            worker.m_start()
+            names: list[str] = []
+            outcome: list[ServiceResult[bool]] = []
 
-        assert len(outcome) == 1 and outcome[0].m_is_ok()
-        assert names == [threading.current_thread().name]
-        assert executor.m_is_attached() is False
+            def command() -> ServiceResult[bool]:
+                """Record executing thread name."""
+                try:
+                    names.append(threading.current_thread().name)
+                    return ServiceResult.s_Ok(True)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            def submit() -> bool:
+                """Submit command from background thread and record outcome."""
+                try:
+                    outcome.append(
+                        executor.m_execute(command, ExecutorTestConstants.LONG_TIMEOUT_S)
+                    )
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            submitter = threading.Thread(target=submit)
+            try:
+                submitter.start()
+                deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
+                while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
+                    time.sleep(ExecutorTestConstants.POLL_S)
+                assert executor.m_queue.qsize() == 1
+                worker.m_halt()
+                assert executor.m_detach_worker(worker.m_get_thread()) is True
+                submitter.join(timeout=ExecutorTestConstants.JOIN_S)
+            finally:
+                worker.m_stop()
+
+            assert len(outcome) == 1 and outcome[0].m_is_ok()
+            assert names == [threading.current_thread().name]
+            assert executor.m_is_attached() is False
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_timeout_after_the_worker_detached_runs_the_command_inline(self) -> None:
-        executor = WorkerCommandExecutor()
-        ran: list[str] = []
+        """Verify m_resolve_timeout executes command inline when no worker is attached."""
+        try:
+            executor = WorkerCommandExecutor()
+            ran: list[str] = []
 
-        def command() -> ServiceResult[str]:
-            ran.append(threading.current_thread().name)
-            return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
+            def command() -> ServiceResult[str]:
+                """Record caller thread name."""
+                try:
+                    ran.append(threading.current_thread().name)
+                    return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
+                except Exception:
+                    raise
+                finally:
+                    pass
 
-        pending: PendingCommand[str] = PendingCommand(command)
-        res = executor.m_resolve_timeout(pending)
-        assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
-        assert ran == [threading.current_thread().name]
+            pending: PendingCommand[str] = PendingCommand(command)
+            res = executor.m_resolve_timeout(pending)
+            assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
+            assert ran == [threading.current_thread().name]
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_call_from_the_worker_thread_runs_inline_without_deadlock(self) -> None:
-        executor = WorkerCommandExecutor()
-        worker = DrainThread(executor)
-        worker.start()
+        """Verify re-entrant m_execute from the worker thread runs inline immediately."""
         try:
-            inner_names: list[str] = []
+            executor = WorkerCommandExecutor()
+            worker = DrainThread(executor)
+            worker.m_start()
+            try:
+                inner_names: list[str] = []
 
-            def inner() -> ServiceResult[bool]:
-                inner_names.append(threading.current_thread().name)
-                return ServiceResult.s_Ok(True)
+                def inner() -> ServiceResult[bool]:
+                    """Record thread name inside re-entrant command."""
+                    try:
+                        inner_names.append(threading.current_thread().name)
+                        return ServiceResult.s_Ok(True)
+                    except Exception:
+                        raise
+                    finally:
+                        pass
 
-            def outer() -> ServiceResult[bool]:
-                return executor.m_execute(inner, ExecutorTestConstants.SHORT_TIMEOUT_S)
+                def outer() -> ServiceResult[bool]:
+                    """Invoke inner command from within worker drain."""
+                    try:
+                        return executor.m_execute(inner, ExecutorTestConstants.SHORT_TIMEOUT_S)
+                    except Exception:
+                        raise
+                    finally:
+                        pass
 
-            res = executor.m_execute(outer, ExecutorTestConstants.LONG_TIMEOUT_S)
-            assert res.m_is_ok()
-            assert inner_names == [ExecutorTestConstants.RESULT_THREAD_NAME]
+                res = executor.m_execute(outer, ExecutorTestConstants.LONG_TIMEOUT_S)
+                assert res.m_is_ok()
+                assert inner_names == [ExecutorTestConstants.RESULT_THREAD_NAME]
+            finally:
+                worker.m_stop()
+        except Exception:
+            raise
         finally:
-            worker.stop()
-
-
-class TestOwnershipAwareDetach:
-    """A stale worker can never detach its successor (KD-004 follow-up, M12 review finding 4)."""
-
-    def test_stale_worker_detach_is_a_no_op_and_the_new_worker_keeps_its_commands(self) -> None:
-        executor = WorkerCommandExecutor()
-        old = DrainThread(executor)
-        old.start()
-        old.halt()
-        assert executor.m_detach_worker(old.get_thread()) is True
-        new = DrainThread(executor)
-        new.start()
-        try:
-            assert executor.m_detach_worker(old.get_thread()) is False
-            assert executor.m_is_attached() is True
-            assert executor.m_is_attached_worker(new.get_thread()) is True
-            assert executor.m_is_attached_worker(old.get_thread()) is False
-            res = executor.m_execute(
-                lambda: ServiceResult.s_Ok(threading.current_thread().name),
-                ExecutorTestConstants.LONG_TIMEOUT_S,
-            )
-            assert res.m_get_data() == ExecutorTestConstants.RESULT_THREAD_NAME
-        finally:
-            new.stop()
-        assert executor.m_is_attached() is False
-
-    def test_stale_detach_does_not_drain_commands_queued_for_the_new_worker(self) -> None:
-        executor = WorkerCommandExecutor()
-        old = DrainThread(executor)
-        old.start()
-        old.halt()
-        executor.m_detach_worker(old.get_thread())
-        new = DrainThread(executor, drain=False)
-        new.start()
-        names: list[str] = []
-        outcome: list[ServiceResult[bool]] = []
-
-        def command() -> ServiceResult[bool]:
-            names.append(threading.current_thread().name)
-            return ServiceResult.s_Ok(True)
-
-        def submit() -> bool:
-            outcome.append(executor.m_execute(command, ExecutorTestConstants.LONG_TIMEOUT_S))
-            return True
-
-        submitter = threading.Thread(target=submit)
-        try:
-            submitter.start()
-            deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
-            while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
-                time.sleep(ExecutorTestConstants.POLL_S)
-            assert executor.m_queue.qsize() == 1
-            assert executor.m_detach_worker(old.get_thread()) is False
-            assert executor.m_queue.qsize() == 1
-            assert names == []
-            assert executor.m_is_attached() is True
-        finally:
-            new.stop()
-            submitter.join(timeout=ExecutorTestConstants.JOIN_S)
-        assert len(outcome) == 1 and outcome[0].m_is_ok()
-
-    def test_detaching_a_running_worker_from_another_thread_fails_queued_commands(self) -> None:
-        executor = WorkerCommandExecutor()
-        worker = DrainThread(executor, drain=False)
-        worker.start()
-        ran: list[bool] = []
-        outcome: list[ServiceResult[bool]] = []
-
-        def submit() -> bool:
-            outcome.append(
-                executor.m_execute(
-                    lambda: ServiceResult.s_Ok(ran.append(True) is None),
-                    ExecutorTestConstants.LONG_TIMEOUT_S,
-                )
-            )
-            return True
-
-        submitter = threading.Thread(target=submit)
-        try:
-            submitter.start()
-            deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
-            while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
-                time.sleep(ExecutorTestConstants.POLL_S)
-            assert worker.is_alive()
-            assert executor.m_detach_worker(worker.get_thread()) is True
-            submitter.join(timeout=ExecutorTestConstants.JOIN_S)
-        finally:
-            worker.stop()
-        assert ran == []
-        assert len(outcome) == 1 and outcome[0].m_is_err()
-        assert outcome[0].m_get_message() == CommandExecutorConstants.MSG_DETACHED
-        assert executor.m_is_attached() is False
-
-    def test_detaching_from_the_worker_thread_itself_drains_inline(self) -> None:
-        executor = WorkerCommandExecutor()
-        names: list[str] = []
-        results: list[bool] = []
-
-        def run_as_worker() -> bool:
-            me = threading.current_thread()
-            executor.m_attach_worker(me)
-            pending: PendingCommand[bool] = PendingCommand(
-                lambda: ServiceResult.s_Ok(names.append(threading.current_thread().name) is None)
-            )
-            executor.m_queue.put(pending)
-            results.append(executor.m_detach_worker(me))
-            results.append(pending.m_get_result().m_is_ok())
-            return True
-
-        thread = threading.Thread(
-            target=run_as_worker, name=ExecutorTestConstants.RESULT_THREAD_NAME
-        )
-        thread.start()
-        thread.join(timeout=ExecutorTestConstants.JOIN_S)
-        assert results == [True, True]
-        assert names == [ExecutorTestConstants.RESULT_THREAD_NAME]
-        assert executor.m_is_attached() is False
-
-    def test_detach_without_any_attached_worker_returns_false(self) -> None:
-        executor = WorkerCommandExecutor()
-        assert executor.m_detach_worker(threading.current_thread()) is False
-        assert executor.m_is_attached() is False
+            pass
