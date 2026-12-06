@@ -1,0 +1,207 @@
+"""Helper functions for SettingsSchemaMigrator version-by-version upgrades."""
+
+from copy import deepcopy
+
+from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
+from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.numeric_clamp_helper import NumericClampHelper
+from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_schema_constants import SettingsSchemaConstants
+
+
+def Config_Matches_Topology(
+    norm_active: tuple[str, ...],
+    edge_pairs: tuple[tuple[str, str], ...] | None,
+    expected_nodes: tuple[str, ...],
+    expected_edges: tuple[tuple[str, str], ...],
+) -> bool:
+    """Return True when active nodes and edges match expected sets regardless of order."""
+    try:
+        if edge_pairs is None:
+            return False
+        return (
+            len(norm_active) == len(expected_nodes)
+            and frozenset(norm_active) == frozenset(expected_nodes)
+            and len(edge_pairs) == len(expected_edges)
+            and frozenset(edge_pairs) == frozenset(expected_edges)
+        )
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Extract_Edge_Pairs(raw_edges: object) -> tuple[tuple[str, str], ...] | None:
+    """Normalize raw JSON edge list into canonical (src, dst) tuples."""
+    try:
+        if not isinstance(raw_edges, list):
+            return None
+        pairs: list[tuple[str, str]] = []
+        for item in raw_edges:
+            if not isinstance(item, dict):
+                return None
+            edge_res = GraphEdgeParser.parse(item)
+            edge_obj = edge_res.m_get_data()
+            if edge_res.m_is_err() or edge_obj is None:
+                return None
+            pairs.append((edge_obj.m_get_source_id(), edge_obj.m_get_target_id()))
+        return tuple(pairs)
+    except Exception:
+        return None
+    finally:
+        pass
+
+
+def Config_Matches_Legacy_V1_Positions(
+    raw_positions: dict[str, object],
+    expected_positions: dict[str, tuple[float, float]],
+    tolerance: float,
+) -> bool:
+    """Return True if every stored coordinate matches untouched legacy v1 defaults."""
+    try:
+        if not raw_positions:
+            return False
+        for raw_key, pos_val in raw_positions.items():
+            dom_key = DefaultSettingsFactory.s_ToDomNodeId(raw_key)
+            expected = expected_positions.get(dom_key)
+            if expected is None or not isinstance(pos_val, dict):
+                return False
+            px = NumericClampHelper.s_ParseFloat(pos_val.get(SettingsJsonKeys.X))
+            py = NumericClampHelper.s_ParseFloat(pos_val.get(SettingsJsonKeys.Y))
+            if px is None or py is None:
+                return False
+            if abs(px - expected[0]) > tolerance or abs(py - expected[1]) > tolerance:
+                return False
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Matches_V2_Gate_Aec_Coords(
+    raw_positions: dict[str, object],
+    tolerance: float,
+) -> bool:
+    """Return True when node-gate and node-aec still sit at untouched V2 coordinates."""
+    try:
+        pos_gate = raw_positions.get(SettingsSchemaConstants.GATE_DOM_ID)
+        pos_aec = raw_positions.get(SettingsSchemaConstants.AEC_DOM_ID)
+        if not isinstance(pos_gate, dict) or not isinstance(pos_aec, dict):
+            return False
+        gx = NumericClampHelper.s_ParseFloat(pos_gate.get(SettingsJsonKeys.X))
+        gy = NumericClampHelper.s_ParseFloat(pos_gate.get(SettingsJsonKeys.Y))
+        ax = NumericClampHelper.s_ParseFloat(pos_aec.get(SettingsJsonKeys.X))
+        ay = NumericClampHelper.s_ParseFloat(pos_aec.get(SettingsJsonKeys.Y))
+        if gx is None or gy is None or ax is None or ay is None:
+            return False
+        return (
+            abs(gx - SettingsSchemaConstants.V2_GATE_DEFAULT_X) <= tolerance
+            and abs(gy - SettingsSchemaConstants.V2_GATE_DEFAULT_Y) <= tolerance
+            and abs(ax - SettingsSchemaConstants.V2_AEC_DEFAULT_X) <= tolerance
+            and abs(ay - SettingsSchemaConstants.V2_AEC_DEFAULT_Y) <= tolerance
+        )
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Upgrade_V2_Gate_Params(
+    raw_nodes: dict[str, object],
+    legacy_gate_params: dict[str, float],
+    tolerance: float,
+) -> bool:
+    """Backfill V3 gate keys and upgrade untouched V2 factory gate defaults."""
+    try:
+        gate_entry = raw_nodes.get(SettingsSchemaConstants.GATE_NODE_ID)
+        if not isinstance(gate_entry, dict):
+            return False
+        gate_params = gate_entry.get(SettingsJsonKeys.PARAMS)
+        if not isinstance(gate_params, dict):
+            return False
+        v3_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[
+            SettingsSchemaConstants.GATE_NODE_ID
+        ]
+        matches_v2_factory = True
+        for key, legacy_val in legacy_gate_params.items():
+            cur_val = NumericClampHelper.s_ParseFloat(gate_params.get(key))
+            if cur_val is None or abs(cur_val - legacy_val) > tolerance:
+                matches_v2_factory = False
+                break
+        if matches_v2_factory:
+            for key in legacy_gate_params:
+                gate_params[key] = v3_defaults[key]
+        for key, default_val in v3_defaults.items():
+            gate_params.setdefault(key, default_val)
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Param_Value_Matches(current: object, legacy: object) -> bool:
+    """Return True when a stored value equals a legacy factory value (strict on type)."""
+    try:
+        if isinstance(legacy, bool):
+            return isinstance(current, bool) and current is legacy
+        if isinstance(legacy, str):
+            return isinstance(current, str) and current == legacy
+        if isinstance(current, bool) or not isinstance(current, (int, float)):
+            return False
+        legacy_num = NumericClampHelper.s_ParseFloat(legacy)
+        current_num = NumericClampHelper.s_ParseFloat(current)
+        if legacy_num is None or current_num is None:
+            return False
+        return abs(current_num - legacy_num) <= SettingsSchemaConstants.PARAM_MATCH_TOLERANCE
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Config_Find_Node_Params(
+    raw_nodes: dict[str, object],
+    node_id: str,
+) -> dict[str, object] | None:
+    """Return the live params dict of a node entry, matching canonical or DOM-style ids."""
+    try:
+        for raw_id, entry in raw_nodes.items():
+            if NodeIdNormalizer.normalize(raw_id) != node_id or not isinstance(entry, dict):
+                continue
+            params = entry.get(SettingsJsonKeys.PARAMS)
+            if isinstance(params, dict):
+                return params
+        return None
+    except Exception:
+        return None
+    finally:
+        pass
+
+
+def Config_Upgrade_V3_Node_Params(
+    raw_nodes: dict[str, object],
+    node_id: str,
+    legacy: dict[str, object],
+) -> bool:
+    """Refresh untouched V3 factory params to V4 defaults and backfill new keys."""
+    try:
+        params = Config_Find_Node_Params(raw_nodes, node_id)
+        if params is None:
+            return False
+        v4_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[node_id]
+        matches = all(
+            key in params and Config_Param_Value_Matches(params[key], legacy_val)
+            for key, legacy_val in legacy.items()
+        )
+        if matches:
+            for key in legacy:
+                params[key] = v4_defaults[key]
+        for key, default_val in v4_defaults.items():
+            params.setdefault(key, deepcopy(default_val))
+        return True
+    except Exception:
+        return False
+    finally:
+        pass

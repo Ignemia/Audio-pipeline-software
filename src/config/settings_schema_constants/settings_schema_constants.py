@@ -1,0 +1,79 @@
+"""Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
+
+from src.dsp_core import NodeIds
+
+
+class SettingsSchemaConstants:
+    """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
+
+    CURRENT_SCHEMA_VERSION: int = 4
+    MIN_SCHEMA_VERSION: int = 0
+    SCHEMA_V0: int = 0
+    SCHEMA_V1: int = 1
+    SCHEMA_V2: int = 2
+    SCHEMA_V3: int = 3
+    PARAM_MATCH_TOLERANCE: float = 1e-3
+    COMP_NODE_ID: str = NodeIds.COMP
+    LIMITER_NODE_ID: str = NodeIds.LIMITER
+    GATE_NODE_ID: str = NodeIds.GATE
+    GATE_DOM_ID: str = "node-gate"
+    AEC_DOM_ID: str = "node-aec"
+    V2_GATE_DEFAULT_X: float = 260.0
+    V2_GATE_DEFAULT_Y: float = 70.0
+    V2_AEC_DEFAULT_X: float = 480.0
+    V2_AEC_DEFAULT_Y: float = 70.0
+    COORD_ROUND_DIGITS: int = 2
+    APP_DIR_NAME: str = "ResonantAudio"
+    SETTINGS_FILENAME: str = "settings.json"
+    BACKUP_SUFFIX: str = ".bak"
+    TEMP_SUFFIX: str = ".tmp"
+    CORRUPT_SUFFIX_PREFIX: str = ".corrupt."
+    ENV_CONFIG_DIR: str = "RESONANT_AUDIO_CONFIG_DIR"
+    MAX_SETTINGS_FILE_BYTES: int = 2_097_152
+    JSON_INDENT: int = 2
+    AUTOSAVE_DEBOUNCE_SEC: float = 0.25
+
+    MIN_WINDOW_WIDTH: int = 720
+    MAX_WINDOW_WIDTH: int = 1600
+    DEFAULT_WINDOW_WIDTH: int = 1200
+    MIN_WINDOW_HEIGHT: int = 480
+    MAX_WINDOW_HEIGHT: int = 900
+    DEFAULT_WINDOW_HEIGHT: int = 800
+
+    MIN_NODE_POS_COORD: float = 0.0
+    MAX_NODE_POS_COORD: float = 10000.0
+
+    DEFAULT_INPUT_DEVICE_NAME: str = ""
+    DEFAULT_INPUT_HOST_API: str = "Windows WASAPI"
+    DEFAULT_MONITOR_DEVICE_NAME: str = "Browser Page Output (OS Default)"
+
+    DOM_PREFIX: str = "node-"
+    ANCHOR_UNDERSCORE: str = "_"
+    ANCHOR_HYPHEN: str = "-"
+
+    MSG_INVALID_SCHEMA_VERSION: str = "Invalid settings schema_version"
+    MSG_FUTURE_SCHEMA_VERSION: str = (
+        "Settings file was created by a newer ResonantAudio schema version"
+    )
+    MSG_INVALID_ROOT: str = "Settings payload root must be a JSON object"
+    MSG_INVALID_BUFFER: str = "Unsupported buffer size; expected 64, 128, or 256"
+    MSG_INVALID_SAMPLE_RATE: str = "Sample rate outside supported DSP bounds"
+    MSG_INVALID_APP_MODE: str = "Unsupported app_mode; expected 'basic' or 'adv'"
+    MSG_INVALID_HARDWARE_TIER: str = "Unsupported hardware_tier; expected budget, mid, or high"
+    MSG_INVALID_OVERARCHING: str = "Unsupported active_overarching preset identifier"
+    MSG_INVALID_DEVICE_INDEX: str = "Invalid 'input_device_index'"
+    MSG_INVALID_POSITION_ENTRY: str = "Node position entry must be an object"
+    MSG_INVALID_POSITION_COORDS: str = "Node position requires finite numeric 'x' and 'y' values"
+    MSG_INVALID_UI_PAYLOAD: str = "UI window payload must be an object"
+    MSG_INVALID_UI_DIMENSIONS: str = "UI window width/height must be finite integers"
+    MSG_INVALID_GLOBAL_SECTION: str = "Global settings section must be an object"
+    MSG_INVALID_NODES_SECTION: str = "Nodes settings section must be an object"
+    MSG_INVALID_GRAPH_SECTION: str = "Graph settings section must be an object"
+    MSG_INVALID_LAYOUT_SECTION: str = "Layout settings section must be an object"
+    MSG_INVALID_NODE_ENTRY: str = "Node settings entry must be an object"
+    MSG_INVALID_ACTIVE_NODES: str = "Field 'active_nodes' must be a list of node IDs"
+    MSG_INVALID_EDGES_LIST: str = "Field 'edges' must be a list of edge objects"
+    MSG_INVALID_AUDITION_SECTION: str = "Field 'audition' must be an object"
+    MSG_NODE_NOT_FOUND: str = "Settings node entry not found"
+    MSG_MIGRATED_OK: str = "Settings schema migrated cleanly"
+    MSG_DOCUMENT_PARSED: str = "Settings document parsed cleanly"

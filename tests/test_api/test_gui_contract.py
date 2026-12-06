@@ -5,7 +5,7 @@ from pathlib import Path
 
 from src.api.audio_stream import AudioStreamConstants
 from src.api.routes import ApiRouteConstants
-from src.config.schema import SettingsSchemaConstants
+from src.config import SettingsSchemaConstants
 
 
 class GuiContractConstants:

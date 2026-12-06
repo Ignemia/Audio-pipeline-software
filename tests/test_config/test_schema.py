@@ -1,7 +1,7 @@
 """Unit tests for versioned settings schema, bounds clamping, defaults parity, and migration."""
 
 from src.audio.engine import BufferSizePreset
-from src.config.schema import (
+from src.config import (
     DefaultSettingsFactory,
     GlobalSettingsModel,
     HardwareTier,
@@ -23,38 +23,39 @@ class TestSettingsSchema:
     """Validates DTO serialization, bounds clamping, NaN/bool guards, and schema migration."""
 
     def test_default_factory_parity_with_mockup(self) -> None:
-        doc = DefaultSettingsFactory.create_default_document()
-        nodes = doc.get_nodes()
-        active = doc.get_active_nodes()
+        doc = DefaultSettingsFactory.s_CreateDefaultDocument()
+        nodes = doc.m_get_nodes()
+        active = doc.m_get_active_nodes()
         assert len(nodes) == 11
         assert len(active) == 9
         assert "aec" in active
         assert active.index("aec") < active.index("gate")
         assert "anc_input" not in active
         assert "anc_filter" not in active
-        assert len(doc.get_edges()) == 8
-        assert doc.get_global_settings().get_buffer_size() == BufferSizePreset.BALANCED
-        assert doc.get_global_settings().get_app_mode() == NodeConfigMode.BASIC
+        assert len(doc.m_get_edges()) == 8
+        assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.BALANCED
+        assert doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.BASIC
         assert (
-            doc.get_global_settings().get_active_overarching() == OverarchingPresetId.CLOSE_BALANCED
+            doc.m_get_global_settings().m_get_active_overarching()
+            == OverarchingPresetId.CLOSE_BALANCED
         )
-        assert doc.get_global_settings().get_hardware_tier() == HardwareTier.HIGH
-        assert doc.get_ui().get_width() == 1200
-        assert doc.get_ui().get_height() == 800
-        assert nodes["gate"].get_params()["thresh"] == -48.0
-        gains = nodes["eq"].get_params()["gains"]
+        assert doc.m_get_global_settings().m_get_hardware_tier() == HardwareTier.HIGH
+        assert doc.m_get_ui().m_get_width() == 1200
+        assert doc.m_get_ui().m_get_height() == 800
+        assert nodes["gate"].m_get_params()["thresh"] == -48.0
+        gains = nodes["eq"].m_get_params()["gains"]
         assert isinstance(gains, list) and len(gains) == 10
 
     def test_full_document_roundtrip_and_lenient_partial_global(self) -> None:
-        doc = DefaultSettingsFactory.create_default_document()
-        raw = doc.to_dict()
-        parsed_res = UserSettingsDocument.from_dict(raw, strict=True)
+        doc = DefaultSettingsFactory.s_CreateDefaultDocument()
+        raw = doc.m_to_dict()
+        parsed_res = UserSettingsDocument.s_FromDict(raw, strict=True)
         assert parsed_res.m_is_ok()
         parsed = parsed_res.m_get_data()
         assert parsed is not None
-        assert parsed.to_dict()[SettingsJsonKeys.GLOBAL] == raw[SettingsJsonKeys.GLOBAL]
-        assert parsed.to_dict()[SettingsJsonKeys.GRAPH] == raw[SettingsJsonKeys.GRAPH]
-        assert parsed.to_dict()[SettingsJsonKeys.UI] == raw[SettingsJsonKeys.UI]
+        assert parsed.m_to_dict()[SettingsJsonKeys.GLOBAL] == raw[SettingsJsonKeys.GLOBAL]
+        assert parsed.m_to_dict()[SettingsJsonKeys.GRAPH] == raw[SettingsJsonKeys.GRAPH]
+        assert parsed.m_to_dict()[SettingsJsonKeys.UI] == raw[SettingsJsonKeys.UI]
 
         # Lenient disk load preserves valid global fields even if one field is bad
         partial_bad = {
@@ -64,42 +65,42 @@ class TestSettingsSchema:
                 SettingsJsonKeys.BUFFER_SIZE: 999,
             }
         }
-        lenient_res = UserSettingsDocument.from_dict(partial_bad, strict=False)
+        lenient_res = UserSettingsDocument.s_FromDict(partial_bad, strict=False)
         assert lenient_res.m_is_ok()
         lenient_doc = lenient_res.m_get_data()
         assert lenient_doc is not None
-        assert lenient_doc.get_global_settings().get_app_mode() == NodeConfigMode.ADVANCED
-        assert lenient_doc.get_global_settings().get_hardware_tier() == HardwareTier.BUDGET
-        assert lenient_doc.get_global_settings().get_buffer_size() == BufferSizePreset.BALANCED
+        assert lenient_doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.ADVANCED
+        assert lenient_doc.m_get_global_settings().m_get_hardware_tier() == HardwareTier.BUDGET
+        assert lenient_doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.BALANCED
 
         # Strict mode rejects invalid global field
-        strict_res = UserSettingsDocument.from_dict(partial_bad, strict=True)
+        strict_res = UserSettingsDocument.s_FromDict(partial_bad, strict=True)
         assert strict_res.m_is_err()
 
     def test_bounds_clamping_nan_and_bool_rejection(self) -> None:
         pos = NodePosition2D(x=-50.0, y=99999.0)
-        assert pos.get_x() == 0.0
-        assert pos.get_y() == 10000.0
-        assert NodePosition2D.from_dict({"x": float("nan"), "y": 10}).m_is_err()
-        assert NodePosition2D.from_dict({"x": "Infinity", "y": 10}).m_is_err()
-        assert NumericClampHelper.clamp_float(float("nan"), 0.0, 100.0) == 0.0
+        assert pos.m_get_x() == 0.0
+        assert pos.m_get_y() == 10000.0
+        assert NodePosition2D.s_FromDict({"x": float("nan"), "y": 10}).m_is_err()
+        assert NodePosition2D.s_FromDict({"x": "Infinity", "y": 10}).m_is_err()
+        assert NumericClampHelper.s_ClampFloat(float("nan"), 0.0, 100.0) == 0.0
 
         ui = UiWindowSettings(window_width=100, window_height=5000)
-        assert ui.get_width() == 720
-        assert ui.get_height() == 900
+        assert ui.m_get_width() == 720
+        assert ui.m_get_height() == 900
 
         # Python bool is a subclass of int; NaN/Inf and bools must be rejected
-        assert NumericClampHelper.parse_int(True) is None
-        assert NumericClampHelper.parse_float(False) is None
-        assert NumericClampHelper.parse_int(float("nan")) is None
-        assert NumericClampHelper.parse_int(float("inf")) is None
-        assert NumericClampHelper.parse_int("128.6") == 129
+        assert NumericClampHelper.s_ParseInt(True) is None
+        assert NumericClampHelper.s_ParseFloat(False) is None
+        assert NumericClampHelper.s_ParseInt(float("nan")) is None
+        assert NumericClampHelper.s_ParseInt(float("inf")) is None
+        assert NumericClampHelper.s_ParseInt("128.6") == 129
 
-        bad_global = GlobalSettingsModel().with_updates({SettingsJsonKeys.BUFFER_SIZE: True})
+        bad_global = GlobalSettingsModel().m_with_updates({SettingsJsonKeys.BUFFER_SIZE: True})
         assert bad_global.m_is_err()
         assert bad_global.m_get_code() == StatusCode.INVALID_PARAMETER
 
-        bad_rate = GlobalSettingsModel().with_updates({SettingsJsonKeys.SAMPLE_RATE: 1000})
+        bad_rate = GlobalSettingsModel().m_with_updates({SettingsJsonKeys.SAMPLE_RATE: 1000})
         assert bad_rate.m_is_err()
 
     def test_schema_migration_preset_cleanup_and_future_version_guard(self) -> None:
@@ -108,8 +109,8 @@ class TestSettingsSchema:
             SettingsJsonKeys.APP_MODE: "adv",
             SettingsJsonKeys.BUFFER_SIZE: 256,
         }
-        assert SettingsSchemaMigrator.needs_migration(legacy_v0) is True
-        mig_res = SettingsSchemaMigrator.migrate(legacy_v0)
+        assert SettingsSchemaMigrator.s_NeedsMigration(legacy_v0) is True
+        mig_res = SettingsSchemaMigrator.s_Migrate(legacy_v0)
         assert mig_res.m_is_ok()
         mig_data = mig_res.m_get_data()
         assert mig_data is not None
@@ -118,29 +119,29 @@ class TestSettingsSchema:
             == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         )
 
-        doc_res = UserSettingsDocument.from_dict(mig_data, strict=False)
+        doc_res = UserSettingsDocument.s_FromDict(mig_data, strict=False)
         assert doc_res.m_is_ok()
         doc = doc_res.m_get_data()
         assert doc is not None
-        assert doc.get_global_settings().get_app_mode() == NodeConfigMode.ADVANCED
-        assert doc.get_global_settings().get_buffer_size() == BufferSizePreset.STABLE
+        assert doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.ADVANCED
+        assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.STABLE
 
         # Reject future version
-        future_res = SettingsSchemaMigrator.migrate({SettingsJsonKeys.SCHEMA_VERSION: 99})
+        future_res = SettingsSchemaMigrator.s_Migrate({SettingsJsonKeys.SCHEMA_VERSION: 99})
         assert future_res.m_is_err()
         assert future_res.m_get_code() == StatusCode.INVALID_PARAMETER
 
         # NodeSettingsModel handles both active_preset and legacy _activePreset cleanup
-        node = NodeSettingsModel(node_id="eq").with_updates(
+        node = NodeSettingsModel(node_id="eq").m_with_updates(
             params={"_activePreset": "clarity", "active_preset": "ignored", "outGain": 1.5}
         )
-        assert node.get_active_preset() == "clarity"
-        assert "_activePreset" not in node.get_params()
-        assert SettingsJsonKeys.ACTIVE_PRESET not in node.get_params()
-        assert node.get_params()["outGain"] == 1.5
+        assert node.m_get_active_preset() == "clarity"
+        assert "_activePreset" not in node.m_get_params()
+        assert SettingsJsonKeys.ACTIVE_PRESET not in node.m_get_params()
+        assert node.m_get_params()["outGain"] == 1.5
 
-        cleared = node.with_updates(clear_active_preset=True)
-        assert cleared.get_active_preset() is None
+        cleared = node.m_with_updates(clear_active_preset=True)
+        assert cleared.m_get_active_preset() is None
 
     def test_v1_to_v2_to_v3_migration_upgrades_legacy_defaults_and_preserves_custom(self) -> None:
         # 1) Uncustomized legacy M09 --test-env default upgrades V1 -> V2 -> V3:
@@ -158,8 +159,8 @@ class TestSettingsSchema:
                 }
             },
         }
-        assert SettingsSchemaMigrator.needs_migration(v1_test_env) is True
-        res_te = SettingsSchemaMigrator.migrate(v1_test_env)
+        assert SettingsSchemaMigrator.s_NeedsMigration(v1_test_env) is True
+        res_te = SettingsSchemaMigrator.s_Migrate(v1_test_env)
         assert res_te.m_is_ok()
         mig_te = res_te.m_get_data()
         assert mig_te is not None
@@ -167,20 +168,20 @@ class TestSettingsSchema:
             mig_te[SettingsJsonKeys.SCHEMA_VERSION]
             == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         )
-        doc_te = UserSettingsDocument.from_dict(mig_te).m_get_data()
+        doc_te = UserSettingsDocument.s_FromDict(mig_te).m_get_data()
         assert doc_te is not None
-        assert doc_te.get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
-        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_te.get_edges()] == [
+        assert doc_te.m_get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_te.m_get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
             ("gate", "comp"),
             ("comp", "limiter"),
             ("limiter", "output"),
         ]
-        assert doc_te.get_node_positions()["node-aec"].get_x() == 260.0
-        assert doc_te.get_node_positions()["node-aec"].get_y() == 70.0
-        assert doc_te.get_node_positions()["node-gate"].get_x() == 480.0
-        assert doc_te.get_node_positions()["node-gate"].get_y() == 70.0
+        assert doc_te.m_get_node_positions()["node-aec"].m_get_x() == 260.0
+        assert doc_te.m_get_node_positions()["node-aec"].m_get_y() == 70.0
+        assert doc_te.m_get_node_positions()["node-gate"].m_get_x() == 480.0
+        assert doc_te.m_get_node_positions()["node-gate"].m_get_y() == 70.0
 
         # 2) Uncustomized legacy 8-node full chain upgrades to 9-node / 8-edge defaults
         v1_full: dict[str, object] = {
@@ -193,13 +194,13 @@ class TestSettingsSchema:
                 ],
             },
         }
-        res_full = SettingsSchemaMigrator.migrate(v1_full)
+        res_full = SettingsSchemaMigrator.s_Migrate(v1_full)
         assert res_full.m_is_ok()
-        doc_full = UserSettingsDocument.from_dict(res_full.m_get_data()).m_get_data()
+        doc_full = UserSettingsDocument.s_FromDict(res_full.m_get_data()).m_get_data()
         assert doc_full is not None
-        assert len(doc_full.get_active_nodes()) == 9
-        assert "aec" in doc_full.get_active_nodes()
-        assert len(doc_full.get_edges()) == 8
+        assert len(doc_full.m_get_active_nodes()) == 9
+        assert "aec" in doc_full.m_get_active_nodes()
+        assert len(doc_full.m_get_edges()) == 8
 
         # 3) Custom user topology and dragged coordinates are preserved untouched
         v1_custom: dict[str, object] = {
@@ -217,14 +218,14 @@ class TestSettingsSchema:
                 }
             },
         }
-        res_custom = SettingsSchemaMigrator.migrate(v1_custom)
+        res_custom = SettingsSchemaMigrator.s_Migrate(v1_custom)
         assert res_custom.m_is_ok()
-        doc_custom = UserSettingsDocument.from_dict(res_custom.m_get_data()).m_get_data()
+        doc_custom = UserSettingsDocument.s_FromDict(res_custom.m_get_data()).m_get_data()
         assert doc_custom is not None
-        assert doc_custom.get_active_nodes() == ["input", "gate", "output"]
-        assert len(doc_custom.get_edges()) == 2
-        assert doc_custom.get_node_positions()["node-gate"].get_x() == 333.0
-        assert doc_custom.get_node_positions()["node-gate"].get_y() == 144.0
+        assert doc_custom.m_get_active_nodes() == ["input", "gate", "output"]
+        assert len(doc_custom.m_get_edges()) == 2
+        assert doc_custom.m_get_node_positions()["node-gate"].m_get_x() == 333.0
+        assert doc_custom.m_get_node_positions()["node-gate"].m_get_y() == 144.0
 
     def test_v2_to_v3_migration_upgrades_default_and_preserves_custom(self) -> None:
         """V2 untouched defaults reorder gate->aec to aec->gate while custom wiring/params survive.
@@ -257,7 +258,7 @@ class TestSettingsSchema:
                 }
             },
         }
-        res_def = SettingsSchemaMigrator.migrate(v2_default)
+        res_def = SettingsSchemaMigrator.s_Migrate(v2_default)
         assert res_def.m_is_ok()
         mig_def = res_def.m_get_data()
         assert mig_def is not None
@@ -265,19 +266,19 @@ class TestSettingsSchema:
             mig_def[SettingsJsonKeys.SCHEMA_VERSION]
             == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         )
-        doc_def = UserSettingsDocument.from_dict(mig_def).m_get_data()
+        doc_def = UserSettingsDocument.s_FromDict(mig_def).m_get_data()
         assert doc_def is not None
-        assert doc_def.get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
-        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_def.get_edges()] == [
+        assert doc_def.m_get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_def.m_get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
             ("gate", "comp"),
             ("comp", "limiter"),
             ("limiter", "output"),
         ]
-        assert doc_def.get_node_positions()["node-aec"].get_x() == 260.0
-        assert doc_def.get_node_positions()["node-gate"].get_x() == 480.0
-        gate_params = doc_def.get_nodes()["gate"].get_params()
+        assert doc_def.m_get_node_positions()["node-aec"].m_get_x() == 260.0
+        assert doc_def.m_get_node_positions()["node-gate"].m_get_x() == 480.0
+        gate_params = doc_def.m_get_nodes()["gate"].m_get_params()
         assert gate_params["thresh"] == -48.0
         assert gate_params["floor"] == -40
         assert gate_params["sidechainEnabled"] is True
@@ -310,16 +311,16 @@ class TestSettingsSchema:
                 }
             },
         }
-        res_cust = SettingsSchemaMigrator.migrate(v2_custom)
+        res_cust = SettingsSchemaMigrator.s_Migrate(v2_custom)
         assert res_cust.m_is_ok()
-        doc_cust = UserSettingsDocument.from_dict(res_cust.m_get_data()).m_get_data()
+        doc_cust = UserSettingsDocument.s_FromDict(res_cust.m_get_data()).m_get_data()
         assert doc_cust is not None
-        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_cust.get_edges()] == [
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_cust.m_get_edges()] == [
             ("input", "gate"),
             ("gate", "output"),
         ]
-        assert doc_cust.get_node_positions()["node-gate"].get_x() == 310.0
-        cust_gate = doc_cust.get_nodes()["gate"].get_params()
+        assert doc_cust.m_get_node_positions()["node-gate"].m_get_x() == 310.0
+        cust_gate = doc_cust.m_get_nodes()["gate"].m_get_params()
         assert cust_gate["thresh"] == -39.0
         assert cust_gate["sidechainEnabled"] is True
 
@@ -336,12 +337,19 @@ class TestSettingsSchema:
                 ],
             },
         }
-        res_perm = SettingsSchemaMigrator.migrate(v2_permuted)
+        res_perm = SettingsSchemaMigrator.s_Migrate(v2_permuted)
         assert res_perm.m_is_ok()
-        doc_perm = UserSettingsDocument.from_dict(res_perm.m_get_data()).m_get_data()
+        doc_perm = UserSettingsDocument.s_FromDict(res_perm.m_get_data()).m_get_data()
         assert doc_perm is not None
-        assert doc_perm.get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
-        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_perm.get_edges()] == [
+        assert doc_perm.m_get_active_nodes() == [
+            "input",
+            "aec",
+            "gate",
+            "comp",
+            "limiter",
+            "output",
+        ]
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_perm.m_get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
             ("gate", "comp"),

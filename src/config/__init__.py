@@ -1,58 +1,76 @@
-"""ResonantAudio centralized pipeline state store and local settings persistence package."""
+"""Local user configuration schema, atomic persistence, and runtime environment policies."""
 
-from src import AppMetadata, PackageInfoBase, PackageStatus
-from src.config.schema import (
-    DefaultSettingsFactory,
-    GlobalSettingsModel,
+from src.config.config_package_info import ConfigPackageInfo
+from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.enums import (
     HardwareTier,
-    NodePosition2D,
-    NodeSettingsModel,
+    ImportAction,
+    ImportFieldKind,
     OverarchingPresetId,
-    SettingsJsonKeys,
-    SettingsSchemaConstants,
-    SettingsSchemaMigrator,
-    UiWindowSettings,
-    UserSettingsDocument,
-)
-from src.config.state_store import (
-    PipelineStateStoreService,
-    SettingsRuntimeHydrator,
-    SettingsSyncStatus,
-)
-from src.config.storage import (
-    InMemorySettingsRepository,
-    ISettingsRepository,
-    LocalJsonSettingsRepository,
-    SettingsLoadOutcome,
-    SettingsPathResolver,
+    RuntimeEnvironmentMode,
+    SettingsExportSections,
     StorageOrigin,
 )
+from src.config.environment_constants import EnvironmentConstants
+from src.config.environment_json_keys import EnvironmentJsonKeys
+from src.config.global_settings_model import GlobalSettingsModel
+from src.config.i_settings_repository import ISettingsRepository
+from src.config.import_classification import ImportClassification
+from src.config.import_domain_messages import ImportDomainMessages
+from src.config.import_field_domain import ImportFieldDomain
+from src.config.import_report_constants import ImportReportConstants
+from src.config.import_report_json_keys import ImportReportJsonKeys
+from src.config.import_report_paths import ImportReportPaths
+from src.config.in_memory_settings_repository import InMemorySettingsRepository
+from src.config.local_json_settings_repository import LocalJsonSettingsRepository
+from src.config.node_position2_d import NodePosition2D
+from src.config.node_settings_model import NodeSettingsModel
+from src.config.numeric_clamp_helper import NumericClampHelper
+from src.config.pipeline_state_store_service import PipelineStateStoreService
+from src.config.report_value_formatter import ReportValueFormatter
+from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
+from src.config.settings_export_constants import SettingsExportConstants
+from src.config.settings_export_service import SettingsExportService
+from src.config.settings_graph_merger import SettingsGraphMerger
+from src.config.settings_import_constants import SettingsImportConstants
+from src.config.settings_import_entry import SettingsImportEntry
+from src.config.settings_import_report import SettingsImportReport
+from src.config.settings_import_service import SettingsImportService
+from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_load_outcome import SettingsLoadOutcome
+from src.config.settings_path_resolver import SettingsPathResolver
+from src.config.settings_runtime_hydrator import SettingsRuntimeHydrator
+from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.config.settings_schema_migrator import SettingsSchemaMigrator
+from src.config.settings_sync_status import SettingsSyncStatus
+from src.config.settings_value_domain_constants import SettingsValueDomainConstants
+from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
+from src.config.state_store_constants import StateStoreConstants
+from src.config.state_store_json_keys import StateStoreJsonKeys
+from src.config.storage_constants import StorageConstants
+from src.config.storage_json_keys import StorageJsonKeys
+from src.config.tolerant_settings_loader import TolerantSettingsLoader
+from src.config.ui_window_settings import UiWindowSettings
+from src.config.user_settings_document import UserSettingsDocument
 
-
-class ConfigPackageInfo(PackageInfoBase):
-    """Identity descriptor for the configuration and state store package."""
-
-    PACKAGE_NAME: str = "src.config"
-
-    def m_get_package_name(self) -> str:
-        """Return the fully qualified package name."""
-        return self.PACKAGE_NAME
-
-    def m_get_version(self) -> str:
-        """Return the package version."""
-        return AppMetadata.VERSION
-
-    def m_get_status(self) -> PackageStatus:
-        """Return the package lifecycle status."""
-        return PackageStatus.READY
-
+PACKAGE_NAME: str = ConfigPackageInfo.PACKAGE_NAME
 
 __all__ = [
+    "PACKAGE_NAME",
     "ConfigPackageInfo",
+    "RuntimeEnvironmentMode",
     "HardwareTier",
     "OverarchingPresetId",
+    "StorageOrigin",
+    "SettingsExportSections",
+    "ImportAction",
+    "ImportFieldKind",
+    "EnvironmentConstants",
+    "EnvironmentJsonKeys",
+    "RuntimeEnvironmentPolicy",
     "SettingsSchemaConstants",
     "SettingsJsonKeys",
+    "NumericClampHelper",
     "NodePosition2D",
     "UiWindowSettings",
     "GlobalSettingsModel",
@@ -60,12 +78,32 @@ __all__ = [
     "UserSettingsDocument",
     "DefaultSettingsFactory",
     "SettingsSchemaMigrator",
-    "StorageOrigin",
+    "StorageJsonKeys",
+    "StorageConstants",
     "SettingsLoadOutcome",
     "SettingsPathResolver",
     "ISettingsRepository",
     "LocalJsonSettingsRepository",
     "InMemorySettingsRepository",
+    "SettingsExportConstants",
+    "SettingsExportService",
+    "SettingsGraphMerger",
+    "ImportReportJsonKeys",
+    "ImportReportConstants",
+    "ReportValueFormatter",
+    "SettingsImportEntry",
+    "SettingsImportReport",
+    "ImportDomainMessages",
+    "ImportFieldDomain",
+    "SettingsValueDomainConstants",
+    "SettingsValueDomainResolver",
+    "SettingsImportConstants",
+    "ImportReportPaths",
+    "ImportClassification",
+    "TolerantSettingsLoader",
+    "SettingsImportService",
+    "StateStoreJsonKeys",
+    "StateStoreConstants",
     "SettingsSyncStatus",
     "PipelineStateStoreService",
     "SettingsRuntimeHydrator",

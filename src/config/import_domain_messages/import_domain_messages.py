@@ -1,0 +1,16 @@
+"""Reason and bound wording templates rendered into report entries."""
+
+
+class ImportDomainMessages:
+    """Reason and bound wording templates rendered into report entries."""
+
+    BOUNDS_TEMPLATE: str = "[{lo}, {hi}]"
+    MEMBERS_TEMPLATE: str = "{members}"
+    UNBOUNDED_TEMPLATE: str = "the supported range"
+    MEMBER_JOINER: str = ", "
+    NUMERIC_EXPECTED: str = "Expected a finite number"
+    INTEGER_EXPECTED: str = "Expected a finite integer"
+    BOOLEAN_EXPECTED: str = "Expected true or false"
+    STRING_EXPECTED: str = "Expected a text string"
+    LIST_EXPECTED: str = "Expected a non-empty list of finite numbers"
+    ENUM_EXPECTED: str = "Expected one of the supported values"

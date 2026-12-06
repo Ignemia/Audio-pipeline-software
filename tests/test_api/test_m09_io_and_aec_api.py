@@ -34,14 +34,16 @@ from src.audio.loopback import (
     WasapiLoopbackConstants,
 )
 from src.audio.recorder import DualTrackRecorderService
-from src.config.environment import (
+from src.config import (
     EnvironmentJsonKeys,
+    LocalJsonSettingsRepository,
+    PipelineStateStoreService,
     RuntimeEnvironmentMode,
     RuntimeEnvironmentPolicy,
+    SettingsJsonKeys,
+    SettingsRuntimeHydrator,
+    UserSettingsDocument,
 )
-from src.config.schema import SettingsJsonKeys, UserSettingsDocument
-from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
-from src.config.storage import LocalJsonSettingsRepository
 from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult
 from src.dsp_graph import AudioPipelineService, AuditionMode, GraphConstants
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys, EchoCancellationNode
@@ -143,7 +145,7 @@ class M09ApiHarness:
             env_policy=self.env_policy,
             graph=self.graph,
         )
-        self.state_store.initialize()
+        self.state_store.m_initialize()
         self.hydrator = SettingsRuntimeHydrator(
             discovery=self.discovery,
             graph=self.graph,
@@ -151,7 +153,7 @@ class M09ApiHarness:
             engine=self.engine,
             env_policy=self.env_policy,
         )
-        self.hydrator.hydrate_runtime(self.state_store.get_document_snapshot())
+        self.hydrator.m_hydrate_runtime(self.state_store.m_get_document_snapshot())
 
         self.router = ApiRouter()
         self.recording_ctrl = RecordingController(
@@ -231,7 +233,7 @@ class M09ApiHarness:
             self.recorder.stop_recording()
         self.engine.stop()
         self.loopback_service.stop()
-        self.state_store.shutdown()
+        self.state_store.m_shutdown()
         self.server.stop()
         return True
 
@@ -371,7 +373,7 @@ class TestM09IoAndAecApi:
             )
             assert code_ok == 200
             assert upd_aec["data"]["params"][AecParamKeys.AEC_STRENGTH] == 82.0
-            assert h.state_store.get_sync_status().is_dirty() is False
+            assert h.state_store.m_get_sync_status().m_is_dirty() is False
 
             code_err, _ = h.request_json(
                 "PUT",
@@ -473,10 +475,10 @@ class TestM09IoAndAecApi:
                 == 200
             )
 
-            doc_res = UserSettingsDocument.from_dict(h.state_store.get_state_dict(), strict=True)
+            doc_res = UserSettingsDocument.s_FromDict(h.state_store.m_get_state_dict(), strict=True)
             doc = doc_res.m_get_data()
             assert doc_res.m_is_ok() and doc is not None
-            assert h.hydrator.hydrate_runtime(doc, preserve_monitor=True).m_is_ok()
+            assert h.hydrator.m_hydrate_runtime(doc, preserve_monitor=True).m_is_ok()
 
             in_node: Any = h.graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
             out_node = h.graph.m_get_node(GraphConstants.OUTPUT_NODE_ID).m_get_data()

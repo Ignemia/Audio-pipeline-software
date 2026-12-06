@@ -62,6 +62,7 @@ class StandardsConfig:
         "src/mcp",
         "src/scripting",
         "src/visualizer",
+        "src/config",
     )
 
     @staticmethod

@@ -1,0 +1,242 @@
+"""Enforces implemented-only usability rules across graph, API, audition, and UI."""
+
+from src.config.enums import RuntimeEnvironmentMode
+from src.config.environment_constants import EnvironmentConstants
+from src.config.environment_json_keys import EnvironmentJsonKeys
+from src.dsp_core import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
+from src.dsp_graph import AudioGraphService, GraphEdge
+
+
+class RuntimeEnvironmentPolicy:
+    """Enforces implemented-only usability rules across graph, API, audition, and UI."""
+
+    def __init__(
+        self,
+        mode: RuntimeEnvironmentMode = EnvironmentConstants.DEFAULT_MODE,
+    ) -> None:
+        """Initialize runtime environment usability policy."""
+        try:
+            self.__m_mode: RuntimeEnvironmentMode = mode
+            self.__m_locked_nodes: dict[str, dict[str, str]] = {}
+            self.__m_catalog_nodes: list[str] = []
+        except Exception as exc:
+            raise ValueError("Failed to initialize RuntimeEnvironmentPolicy") from exc
+        finally:
+            pass
+
+    def m_get_mode(self) -> RuntimeEnvironmentMode:
+        """Return active RuntimeEnvironmentMode."""
+        try:
+            return self.__m_mode
+        except Exception:
+            return EnvironmentConstants.DEFAULT_MODE
+        finally:
+            pass
+
+    def m_is_implemented_only(self) -> bool:
+        """Return True when unimplemented passthrough stubs are locked out."""
+        try:
+            return self.__m_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_clear_catalog_tracking(self) -> bool:
+        """Reset tracked catalog and locked-node metadata prior to catalog build."""
+        try:
+            self.__m_locked_nodes.clear()
+            self.__m_catalog_nodes.clear()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_register_catalog_node(
+        self,
+        node_id: str,
+        name: str,
+        implementation_status: NodeImplementationStatus,
+    ) -> bool:
+        """Record a workstation catalog entry and mark it locked when omitted in test mode."""
+        try:
+            if node_id not in self.__m_catalog_nodes:
+                self.__m_catalog_nodes.append(node_id)
+            if (
+                self.m_is_implemented_only()
+                and implementation_status != NodeImplementationStatus.IMPLEMENTED
+            ):
+                self.__m_locked_nodes[node_id] = {
+                    EnvironmentJsonKeys.NODE_ID: node_id,
+                    EnvironmentJsonKeys.NAME: name,
+                    EnvironmentJsonKeys.IMPLEMENTATION_STATUS: implementation_status.value,
+                }
+            else:
+                self.__m_locked_nodes.pop(node_id, None)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_node_usable(self, node: AudioNode) -> bool:
+        """Return True if node is permitted to operate in the current environment."""
+        try:
+            if not self.m_is_implemented_only():
+                return True
+            return node.m_is_implemented()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_node_id_usable(self, node_id: str, graph: AudioGraphService) -> bool:
+        """Return True if node_id is registered and permitted in the active environment."""
+        try:
+            if not self.m_is_implemented_only():
+                return True
+            if node_id in self.__m_locked_nodes:
+                return False
+            res = graph.m_get_node(node_id)
+            node = res.m_get_data()
+            if res.m_is_err() or node is None:
+                return False
+            return self.m_is_node_usable(node)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_validate_node_id(self, node_id: str, graph: AudioGraphService) -> ServiceResult[bool]:
+        """Validate single node access for API endpoints."""
+        try:
+            if not self.m_is_implemented_only():
+                return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+            if self.m_is_node_id_usable(node_id, graph):
+                return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+            return ServiceResult.s_Err(
+                f"{EnvironmentConstants.MSG_NODE_LOCKED_PREFIX}: '{node_id}'",
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{EnvironmentConstants.MSG_NODE_LOCKED_PREFIX}: {exc}",
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+        finally:
+            pass
+
+    def m_validate_edges(
+        self,
+        edges: list[GraphEdge],
+        graph: AudioGraphService,
+    ) -> ServiceResult[bool]:
+        """Validate every edge endpoint against active environment rules."""
+        try:
+            if not self.m_is_implemented_only():
+                return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+            for edge in edges:
+                src = edge.m_get_source_id()
+                dst = edge.m_get_target_id()
+                if not self.m_is_node_id_usable(src, graph) or not self.m_is_node_id_usable(
+                    dst, graph
+                ):
+                    return ServiceResult.s_Err(
+                        f"{EnvironmentConstants.MSG_EDGE_LOCKED}: '{src}' -> '{dst}'",
+                        code=StatusCode.INVALID_PARAMETER,
+                        data=False,
+                    )
+            return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{EnvironmentConstants.MSG_EDGE_LOCKED}: {exc}",
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+        finally:
+            pass
+
+    def m_validate_audition_ids(
+        self,
+        node_ids: list[str] | tuple[str, ...],
+        graph: AudioGraphService,
+    ) -> ServiceResult[bool]:
+        """Validate Solo/Multi audition target node IDs under active environment rules."""
+        try:
+            if not self.m_is_implemented_only():
+                return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+            for nid in node_ids:
+                if not self.m_is_node_id_usable(nid, graph):
+                    return ServiceResult.s_Err(
+                        f"{EnvironmentConstants.MSG_AUDITION_LOCKED}: '{nid}'",
+                        code=StatusCode.INVALID_PARAMETER,
+                        data=False,
+                    )
+            return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{EnvironmentConstants.MSG_AUDITION_LOCKED}: {exc}",
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+        finally:
+            pass
+
+    def m_build_default_edges(
+        self,
+        implemented_order: tuple[str, ...],
+        input_id: str,
+        output_id: str,
+    ) -> list[GraphEdge]:
+        """Build sequential wiring connecting currently implemented nodes from input to output."""
+        try:
+            if len(implemented_order) < EnvironmentConstants.MIN_CHAIN_NODES:
+                return []
+            chain = [nid for nid in implemented_order if nid != input_id and nid != output_id]
+            ordered = (
+                [input_id, *chain, output_id]
+                if input_id in implemented_order and output_id in implemented_order
+                else list(implemented_order)
+            )
+            edges: list[GraphEdge] = []
+            for idx in range(len(ordered) - 1):
+                edges.append(GraphEdge(ordered[idx], ordered[idx + 1]))
+            return edges
+        except Exception:
+            return []
+        finally:
+            pass
+
+    def m_to_dict(self, graph: AudioGraphService) -> dict[str, object]:
+        """Serialize environment metadata for REST responses and UI gating."""
+        try:
+            implemented_ids: list[str] = []
+            for node in graph.m_get_all_nodes():
+                if self.m_is_node_usable(node):
+                    implemented_ids.append(node.m_get_node_id())
+
+            locked_ids = sorted(self.__m_locked_nodes.keys())
+            label = (
+                EnvironmentConstants.LABEL_IMPLEMENTED_ONLY
+                if self.m_is_implemented_only()
+                else EnvironmentConstants.LABEL_FULL_WORKSTATION
+            )
+            return {
+                EnvironmentJsonKeys.MODE: self.__m_mode.value,
+                EnvironmentJsonKeys.LABEL: label,
+                EnvironmentJsonKeys.IMPLEMENTED_ONLY: self.m_is_implemented_only(),
+                EnvironmentJsonKeys.IMPLEMENTED_NODES: implemented_ids,
+                EnvironmentJsonKeys.LOCKED_NODES: locked_ids,
+                EnvironmentJsonKeys.ALL_CATALOG_NODES: (
+                    list(self.__m_catalog_nodes)
+                    if self.__m_catalog_nodes
+                    else sorted(set(implemented_ids) | set(locked_ids))
+                ),
+            }
+        except Exception:
+            return {}
+        finally:
+            pass

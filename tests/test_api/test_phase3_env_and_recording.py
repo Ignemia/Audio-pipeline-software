@@ -30,14 +30,15 @@ from src.audio.devices import DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService
 from src.audio.loopback import LoopbackReferenceService
 from src.audio.recorder import DualTrackRecorderService
-from src.config.environment import (
+from src.config import (
     EnvironmentJsonKeys,
+    LocalJsonSettingsRepository,
+    PipelineStateStoreService,
     RuntimeEnvironmentMode,
     RuntimeEnvironmentPolicy,
+    SettingsRuntimeHydrator,
+    UserSettingsDocument,
 )
-from src.config.schema import UserSettingsDocument
-from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
-from src.config.storage import LocalJsonSettingsRepository
 from src.dsp_graph import AudioPipelineService, AuditionMode
 from src.visualizer import TelemetryCollectorService
 from tests.test_api.test_m09_io_and_aec_api import ApiMockLoopbackFactory
@@ -80,7 +81,7 @@ class ImplementedEnvApiHarness:
             env_policy=self.env_policy,
             graph=self.graph,
         )
-        self.state_store.initialize()
+        self.state_store.m_initialize()
         self.hydrator = SettingsRuntimeHydrator(
             discovery=self.discovery,
             graph=self.graph,
@@ -88,7 +89,7 @@ class ImplementedEnvApiHarness:
             engine=self.engine,
             env_policy=self.env_policy,
         )
-        self.hydrator.hydrate_runtime(self.state_store.get_document_snapshot())
+        self.hydrator.m_hydrate_runtime(self.state_store.m_get_document_snapshot())
 
         self.router = ApiRouter()
         self.recording_ctrl = RecordingController(
@@ -163,7 +164,7 @@ class ImplementedEnvApiHarness:
         if self.recorder.is_recording():
             self.recorder.stop_recording()
         self.engine.stop()
-        self.state_store.shutdown()
+        self.state_store.m_shutdown()
         self.server.stop()
 
 
@@ -257,7 +258,7 @@ class TestPhase3EnvAndRecordingApi:
             )
             assert code == 200
             assert upd["data"]["params"]["trim"] == 6.0
-            assert h.state_store.get_sync_status().is_dirty() is False
+            assert h.state_store.m_get_sync_status().m_is_dirty() is False
             time.sleep(0.09)
             _, st1 = h.request_json("GET", "/api/state")
             assert st1["data"]["settings_status"]["save_count"] == save_count_before
@@ -462,13 +463,13 @@ class TestPhase3EnvAndRecordingApi:
 
             # Persistence round-trip via UserSettingsDocument + SettingsRuntimeHydrator for 0-node
             # and 1-node multi
-            doc_empty_res = UserSettingsDocument.from_dict(
-                h.state_store.get_state_dict(), strict=True
+            doc_empty_res = UserSettingsDocument.s_FromDict(
+                h.state_store.m_get_state_dict(), strict=True
             )
             doc_empty = doc_empty_res.m_get_data()
             assert doc_empty_res.m_is_ok() and doc_empty is not None
-            assert doc_empty.get_audition().m_get_mode() == AuditionMode.MULTI_SUBCHAIN
-            assert doc_empty.get_audition().m_get_selected_ids() == ()
+            assert doc_empty.m_get_audition().m_get_mode() == AuditionMode.MULTI_SUBCHAIN
+            assert doc_empty.m_get_audition().m_get_selected_ids() == ()
 
             hydrator = SettingsRuntimeHydrator(
                 discovery=h.discovery,
@@ -477,7 +478,7 @@ class TestPhase3EnvAndRecordingApi:
                 engine=h.engine,
                 env_policy=h.env_policy,
             )
-            assert hydrator.hydrate_runtime(doc_empty, preserve_monitor=True).m_is_ok()
+            assert hydrator.m_hydrate_runtime(doc_empty, preserve_monitor=True).m_is_ok()
             assert h.pipeline.m_get_audition_selection().m_get_mode() == AuditionMode.MULTI_SUBCHAIN
             assert h.pipeline.m_get_audition_selection().m_get_selected_ids() == ()
 
@@ -489,11 +490,11 @@ class TestPhase3EnvAndRecordingApi:
                 )[0]
                 == 200
             )
-            doc_out = UserSettingsDocument.from_dict(
-                h.state_store.get_state_dict(), strict=True
+            doc_out = UserSettingsDocument.s_FromDict(
+                h.state_store.m_get_state_dict(), strict=True
             ).m_get_data()
             assert doc_out is not None
-            assert hydrator.hydrate_runtime(doc_out, preserve_monitor=True).m_is_ok()
+            assert hydrator.m_hydrate_runtime(doc_out, preserve_monitor=True).m_is_ok()
             assert h.pipeline.m_get_audition_selection().m_get_mode() == AuditionMode.MULTI_SUBCHAIN
             assert h.pipeline.m_get_audition_selection().m_get_selected_ids() == ("output",)
         finally:

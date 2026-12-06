@@ -11,7 +11,7 @@ import pytest
 
 from main import DefaultPipelineCatalog
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
-from src.config.environment import RuntimeEnvironmentMode
+from src.config import RuntimeEnvironmentMode
 from src.dsp_core import NodeIds, NodeRegistry
 from src.dsp_graph import AudioPipelineService, AuditionMode, AuditionSelection
 from src.dsp_math import (

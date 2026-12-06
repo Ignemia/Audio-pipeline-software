@@ -30,13 +30,14 @@ from src.audio.devices import DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService
 from src.audio.loopback import LoopbackReferenceService
 from src.audio.recorder import DualTrackRecorderService
-from src.config.environment import (
+from src.config import (
     EnvironmentJsonKeys,
+    LocalJsonSettingsRepository,
+    PipelineStateStoreService,
     RuntimeEnvironmentMode,
     RuntimeEnvironmentPolicy,
+    SettingsRuntimeHydrator,
 )
-from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
-from src.config.storage import LocalJsonSettingsRepository
 from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.gate import (
@@ -89,7 +90,7 @@ class M11GateApiHarness:
             env_policy=self.env_policy,
             graph=self.graph,
         )
-        assert self.state_store.initialize().m_is_ok()
+        assert self.state_store.m_initialize().m_is_ok()
         self.hydrator = SettingsRuntimeHydrator(
             discovery=self.discovery,
             graph=self.graph,
@@ -97,7 +98,7 @@ class M11GateApiHarness:
             engine=self.engine,
             env_policy=self.env_policy,
         )
-        assert self.hydrator.hydrate_runtime(self.state_store.get_document_snapshot()).m_is_ok()
+        assert self.hydrator.m_hydrate_runtime(self.state_store.m_get_document_snapshot()).m_is_ok()
 
         self.router = ApiRouter()
         self.recording_ctrl = RecordingController(
@@ -180,7 +181,7 @@ class M11GateApiHarness:
             self.recorder.stop_recording()
         self.engine.stop()
         self.loopback_service.stop()
-        self.state_store.shutdown()
+        self.state_store.m_shutdown()
         self.server.stop()
         return True
 
@@ -249,7 +250,7 @@ class TestM11NoiseGateApi:
             )
             assert code == 200
             assert resp["data"]["params"][GateParamKeys.THRESH] == -36.0
-            assert h.state_store.get_sync_status().is_dirty() is False
+            assert h.state_store.m_get_sync_status().m_is_dirty() is False
             time.sleep(0.08)
             _, st1 = h.request_json("GET", "/api/state")
             assert st1["data"]["settings_status"]["save_count"] == save_count_before
@@ -602,7 +603,11 @@ class TestM11NoiseGateApi:
             assert -52.5 <= float(params[GateParamKeys.CLOSE_THRESH]) <= -45.5
 
             # Verify calibrated values were synced into state_store snapshot
-            doc_gate = h.state_store.get_document_snapshot().get_nodes()[NodeIds.GATE].get_params()
+            doc_gate = (
+                h.state_store.m_get_document_snapshot()
+                .m_get_nodes()[NodeIds.GATE]
+                .m_get_params()
+            )
             assert doc_gate[GateParamKeys.THRESH] == params[GateParamKeys.THRESH]
             assert doc_gate[GateParamKeys.CLOSE_THRESH] == params[GateParamKeys.CLOSE_THRESH]
         finally:

@@ -9,17 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from src.config.schema import (
+from src.config import (
     DefaultSettingsFactory,
-    SettingsJsonKeys,
-    SettingsSchemaConstants,
-    UserSettingsDocument,
-)
-from src.config.storage import (
     InMemorySettingsRepository,
     LocalJsonSettingsRepository,
+    SettingsJsonKeys,
     SettingsPathResolver,
+    SettingsSchemaConstants,
     StorageOrigin,
+    UserSettingsDocument,
 )
 
 
@@ -41,83 +39,83 @@ class TestLocalSettingsStorage:
         tmp_path: Path,
     ) -> None:
         repo = LocalJsonSettingsRepository(config_dir=tmp_path)
-        assert repo.exists() is False
+        assert repo.m_exists() is False
 
-        first_load = repo.load()
+        first_load = repo.m_load()
         assert first_load.m_is_ok()
         outcome = first_load.m_get_data()
         assert outcome is not None
-        assert outcome.get_origin() == StorageOrigin.FACTORY_DEFAULTS
+        assert outcome.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
 
         # First save writes settings.json without .bak
-        doc1 = DefaultSettingsFactory.create_default_document()
-        assert repo.save(doc1).m_is_ok()
-        assert repo.get_settings_path().is_file()
-        assert repo.get_backup_path().is_file() is False
+        doc1 = DefaultSettingsFactory.s_CreateDefaultDocument()
+        assert repo.m_save(doc1).m_is_ok()
+        assert repo.m_get_settings_path().is_file()
+        assert repo.m_get_backup_path().is_file() is False
 
         # Second save rotates valid doc1 into .bak and writes updated primary
-        raw2 = doc1.to_dict()
+        raw2 = doc1.m_to_dict()
         global2 = raw2[SettingsJsonKeys.GLOBAL]
         assert isinstance(global2, dict)
         global2[SettingsJsonKeys.BUFFER_SIZE] = 64
-        parsed2 = UserSettingsDocument.from_dict(raw2).m_get_data()
+        parsed2 = UserSettingsDocument.s_FromDict(raw2).m_get_data()
         assert parsed2 is not None
-        assert repo.save(parsed2).m_is_ok()
-        assert repo.get_backup_path().is_file()
+        assert repo.m_save(parsed2).m_is_ok()
+        assert repo.m_get_backup_path().is_file()
 
-        loaded2 = repo.load().m_get_data()
+        loaded2 = repo.m_load().m_get_data()
         assert loaded2 is not None
-        assert loaded2.get_origin() == StorageOrigin.DISK_PRIMARY
-        assert loaded2.get_document().get_global_settings().get_buffer_size().value == 64
+        assert loaded2.m_get_origin() == StorageOrigin.DISK_PRIMARY
+        assert loaded2.m_get_document().m_get_global_settings().m_get_buffer_size().value == 64
 
         # Delete removes primary & backup files cleanly
-        assert repo.delete().m_is_ok()
-        assert repo.get_settings_path().exists() is False
-        assert repo.get_backup_path().exists() is False
+        assert repo.m_delete().m_is_ok()
+        assert repo.m_get_settings_path().exists() is False
+        assert repo.m_get_backup_path().exists() is False
 
     def test_corrupt_and_nan_primary_quarantine_and_backup_recovery(
         self,
         tmp_path: Path,
     ) -> None:
         repo = LocalJsonSettingsRepository(config_dir=tmp_path)
-        doc1 = DefaultSettingsFactory.create_default_document()
-        raw1 = doc1.to_dict()
+        doc1 = DefaultSettingsFactory.s_CreateDefaultDocument()
+        raw1 = doc1.m_to_dict()
         global1 = raw1[SettingsJsonKeys.GLOBAL]
         assert isinstance(global1, dict)
         global1[SettingsJsonKeys.BUFFER_SIZE] = 256
-        parsed1 = UserSettingsDocument.from_dict(raw1).m_get_data()
+        parsed1 = UserSettingsDocument.s_FromDict(raw1).m_get_data()
         assert parsed1 is not None
-        assert repo.save(parsed1).m_is_ok()
-        assert repo.save(parsed1).m_is_ok()
+        assert repo.m_save(parsed1).m_is_ok()
+        assert repo.m_save(parsed1).m_is_ok()
 
         # Primary containing NaN must be rejected, quarantined, and recovered from .bak
         nan_json = (
             '{"schema_version": 1, "layout": {"node_positions": {"node-gate": {"x": NaN, "y": 5}}}}'
         )
-        repo.get_settings_path().write_text(nan_json, encoding="utf-8")
+        repo.m_get_settings_path().write_text(nan_json, encoding="utf-8")
 
-        recovered = repo.load().m_get_data()
+        recovered = repo.m_load().m_get_data()
         assert recovered is not None
-        assert recovered.get_origin() == StorageOrigin.DISK_BACKUP
-        assert recovered.get_document().get_global_settings().get_buffer_size().value == 256
-        assert any("corrupted" in w.lower() for w in recovered.get_warnings())
+        assert recovered.m_get_origin() == StorageOrigin.DISK_BACKUP
+        assert recovered.m_get_document().m_get_global_settings().m_get_buffer_size().value == 256
+        assert any("corrupted" in w.lower() for w in recovered.m_get_warnings())
 
         quarantined_files = list(tmp_path.glob("settings.json.corrupt.*"))
         assert len(quarantined_files) == 1
 
         # Missing primary with valid .bak recovers cleanly WITHOUT claiming primary corrupted
-        assert repo.get_settings_path().exists() is False
-        missing_rec = repo.load().m_get_data()
+        assert repo.m_get_settings_path().exists() is False
+        missing_rec = repo.m_load().m_get_data()
         assert missing_rec is not None
-        assert missing_rec.get_origin() == StorageOrigin.DISK_BACKUP
-        assert any("missing" in w.lower() for w in missing_rec.get_warnings())
+        assert missing_rec.m_get_origin() == StorageOrigin.DISK_BACKUP
+        assert any("missing" in w.lower() for w in missing_rec.m_get_warnings())
 
         # Corrupt backup as well -> safe fallback to factory defaults
-        repo.get_backup_path().write_text("[]", encoding="utf-8")
-        fallback = repo.load().m_get_data()
+        repo.m_get_backup_path().write_text("[]", encoding="utf-8")
+        fallback = repo.m_load().m_get_data()
         assert fallback is not None
-        assert fallback.get_origin() == StorageOrigin.FACTORY_DEFAULTS
-        assert fallback.get_document().get_global_settings().get_buffer_size().value == 128
+        assert fallback.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
+        assert fallback.m_get_document().m_get_global_settings().m_get_buffer_size().value == 128
 
     def test_oversized_file_guard_and_path_resolver_priority(
         self,
@@ -128,57 +126,57 @@ class TestLocalSettingsStorage:
         env_dir = tmp_path / "env_dir"
         monkeypatch.setenv(SettingsSchemaConstants.ENV_CONFIG_DIR, str(env_dir))
 
-        assert SettingsPathResolver.resolve_config_dir(override_dir) == override_dir.resolve()
-        assert SettingsPathResolver.resolve_config_dir(None) == env_dir.resolve()
+        assert SettingsPathResolver.s_ResolveConfigDir(override_dir) == override_dir.resolve()
+        assert SettingsPathResolver.s_ResolveConfigDir(None) == env_dir.resolve()
 
         monkeypatch.delenv(SettingsSchemaConstants.ENV_CONFIG_DIR, raising=False)
-        default_os_dir = SettingsPathResolver.resolve_config_dir(None)
+        default_os_dir = SettingsPathResolver.s_ResolveConfigDir(None)
         assert default_os_dir.name == SettingsSchemaConstants.APP_DIR_NAME
 
         # Oversized file guard
         repo = LocalJsonSettingsRepository(config_dir=override_dir)
         override_dir.mkdir(parents=True, exist_ok=True)
         oversized_bytes = b" " * (SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES + 128)
-        repo.get_settings_path().write_bytes(oversized_bytes)
-        out = repo.load().m_get_data()
+        repo.m_get_settings_path().write_bytes(oversized_bytes)
+        out = repo.m_load().m_get_data()
         assert out is not None
-        assert out.get_origin() == StorageOrigin.FACTORY_DEFAULTS
-        assert any("2 MiB" in w for w in out.get_warnings())
+        assert out.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
+        assert any("2 MiB" in w for w in out.m_get_warnings())
 
     def test_in_memory_repository_and_concurrent_writes(self, tmp_path: Path) -> None:
         mem = InMemorySettingsRepository()
-        assert mem.exists() is False
-        first = mem.load().m_get_data()
+        assert mem.m_exists() is False
+        first = mem.m_load().m_get_data()
         assert first is not None
-        assert first.get_origin() == StorageOrigin.FACTORY_DEFAULTS
+        assert first.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
 
-        doc = DefaultSettingsFactory.create_default_document()
-        assert mem.save(doc).m_is_ok()
-        assert mem.exists() is True
-        second = mem.load().m_get_data()
+        doc = DefaultSettingsFactory.s_CreateDefaultDocument()
+        assert mem.m_save(doc).m_is_ok()
+        assert mem.m_exists() is True
+        second = mem.m_load().m_get_data()
         assert second is not None
-        assert second.get_origin() == StorageOrigin.MEMORY
-        assert mem.delete().m_is_ok()
-        assert mem.exists() is False
+        assert second.m_get_origin() == StorageOrigin.MEMORY
+        assert mem.m_delete().m_is_ok()
+        assert mem.m_exists() is False
 
         # Concurrent disk saves must leave valid parseable JSON on disk
         repo = LocalJsonSettingsRepository(config_dir=tmp_path)
 
         def _worker(idx: int) -> bool:
-            raw = doc.to_dict()
+            raw = doc.m_to_dict()
             raw_ui = raw[SettingsJsonKeys.UI]
             assert isinstance(raw_ui, dict)
             raw_ui[SettingsJsonKeys.WINDOW_WIDTH] = 800 + (idx % 50)
-            d = UserSettingsDocument.from_dict(raw).m_get_data()
+            d = UserSettingsDocument.s_FromDict(raw).m_get_data()
             assert d is not None
-            return repo.save(d).m_is_ok()
+            return repo.m_save(d).m_is_ok()
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
             results = list(pool.map(_worker, range(24)))
         assert all(results)
-        parsed = json.loads(repo.get_settings_path().read_text(encoding="utf-8"))
+        parsed = json.loads(repo.m_get_settings_path().read_text(encoding="utf-8"))
         assert (
             parsed[SettingsJsonKeys.SCHEMA_VERSION]
             == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         )
-        assert os.path.isfile(repo.get_settings_path())
+        assert os.path.isfile(repo.m_get_settings_path())
