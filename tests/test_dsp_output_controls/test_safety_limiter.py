@@ -25,7 +25,7 @@ class TestSafetyLimiter:
         out = sig.astype(np.float32).copy()
         for pos in range(0, out.shape[0], block):
             cnt = min(block, out.shape[0] - pos)
-            assert limiter.process_inplace(out[pos : pos + cnt], cnt) is True
+            assert limiter.m_process_inplace(out[pos : pos + cnt], cnt) is True
         return out
 
     @classmethod
@@ -35,21 +35,21 @@ class TestSafetyLimiter:
         max_pk = 0.0
         for pos in range(0, sig.shape[0], 128):
             cnt = min(128, sig.shape[0] - pos)
-            blk_pk = probe.detect_peaks_into(sig[pos : pos + cnt], peaks[:cnt], cnt)
+            blk_pk = probe.m_detect_peaks_into(sig[pos : pos + cnt], peaks[:cnt], cnt)
             if blk_pk > max_pk:
                 max_pk = blk_pk
-        return DspUnitConverter.linear_to_db(max_pk, floor_db=-120.0)
+        return DspUnitConverter.s_LinearToDb(max_pk, floor_db=-120.0)
 
     def test_implements_ilevel_stage_and_defaults(self) -> None:
         limiter = SafetyLimiter(sample_rate=self.RATE)
         assert isinstance(limiter, ILevelStage)
-        assert limiter.get_ceiling_db() == -1.0
-        assert limiter.get_release_ms() == 35.0
-        assert limiter.get_lookahead_ms() == 1.5
-        assert limiter.get_hold_ms() == 0.5
-        assert limiter.get_true_peak() is True
-        assert limiter.get_auto_release() is True
-        assert limiter.get_latency_samples() == 78
+        assert limiter.m_get_ceiling_db() == -1.0
+        assert limiter.m_get_release_ms() == 35.0
+        assert limiter.m_get_lookahead_ms() == 1.5
+        assert limiter.m_get_hold_ms() == 0.5
+        assert limiter.m_get_true_peak() is True
+        assert limiter.m_get_auto_release() is True
+        assert limiter.m_get_latency_samples() == 78
 
     def test_zero_overshoot_on_impulse_nyquist_and_12khz_isp(self) -> None:
         ceiling_db = -1.0
@@ -60,13 +60,13 @@ class TestSafetyLimiter:
         lim_imp = SafetyLimiter(sample_rate=self.RATE, ceiling_db=ceiling_db)
         out_imp = self._run_blocks(lim_imp, impulse)
         assert np.isfinite(out_imp).all()
-        assert DspUnitConverter.linear_to_db(float(np.max(np.abs(out_imp)))) <= ceiling_db + tol_db
+        assert DspUnitConverter.s_LinearToDb(float(np.max(np.abs(out_imp)))) <= ceiling_db + tol_db
         assert self._measure_independent_true_peak_db(out_imp) <= ceiling_db + tol_db
 
         nyq = np.array([4.0 if i % 2 == 0 else -4.0 for i in range(2048)], dtype=np.float32)
         lim_nyq = SafetyLimiter(sample_rate=self.RATE, ceiling_db=ceiling_db)
         out_nyq = self._run_blocks(lim_nyq, nyq)
-        assert DspUnitConverter.linear_to_db(float(np.max(np.abs(out_nyq)))) <= ceiling_db + tol_db
+        assert DspUnitConverter.s_LinearToDb(float(np.max(np.abs(out_nyq)))) <= ceiling_db + tol_db
         assert self._measure_independent_true_peak_db(out_nyq) <= ceiling_db + tol_db
 
         idx = np.arange(4800, dtype=np.float64)
@@ -74,11 +74,11 @@ class TestSafetyLimiter:
         lim_isp = SafetyLimiter(sample_rate=self.RATE, ceiling_db=ceiling_db)
         out_isp = self._run_blocks(lim_isp, isp)
         assert self._measure_independent_true_peak_db(out_isp) <= ceiling_db + tol_db
-        assert lim_isp.is_limiting() is True
+        assert lim_isp.m_is_limiting() is True
 
     def test_real_vocal_plus_18db_boost_and_block_split_invariance(self) -> None:
         clip = SampleAudio.seconds(3.0, offset_s=2.0)
-        boosted = (clip * DspUnitConverter.db_to_linear(18.0)).astype(np.float32)
+        boosted = (clip * DspUnitConverter.s_DbToLinear(18.0)).astype(np.float32)
         lim_64 = SafetyLimiter(sample_rate=self.RATE, ceiling_db=-1.0)
         lim_128 = SafetyLimiter(sample_rate=self.RATE, ceiling_db=-1.0)
         out_64 = self._run_blocks(lim_64, boosted, block=64)
@@ -86,39 +86,39 @@ class TestSafetyLimiter:
         assert np.isfinite(out_64).all()
         np.testing.assert_allclose(out_64, out_128, atol=1e-6, rtol=0.0)
         assert self._measure_independent_true_peak_db(out_128) <= -1.0 + 0.02
-        assert DspUnitConverter.linear_to_db(float(np.max(np.abs(out_128)))) <= -1.0 + 0.02
+        assert DspUnitConverter.s_LinearToDb(float(np.max(np.abs(out_128)))) <= -1.0 + 0.02
 
     def test_transparent_passband_below_ceiling_after_latency(self) -> None:
         limiter = SafetyLimiter(sample_rate=self.RATE, ceiling_db=-1.0)
-        lat = limiter.get_latency_samples()
+        lat = limiter.m_get_latency_samples()
         t = np.arange(4096, dtype=np.float64) / float(self.RATE)
         quiet = (0.25 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
         out = self._run_blocks(limiter, quiet, block=128)
         np.testing.assert_allclose(out[lat:], quiet[:-lat], atol=1e-6)
-        assert limiter.get_last_gain_reduction_db() == 0.0
-        assert limiter.is_limiting() is False
+        assert limiter.m_get_last_gain_reduction_db() == 0.0
+        assert limiter.m_is_limiting() is False
 
     def test_sample_peak_mode_validation_and_non_finite_scrub(self) -> None:
         limiter = SafetyLimiter(sample_rate=self.RATE, true_peak=False, auto_release=False)
-        assert limiter.get_latency_samples() == 72
-        assert limiter.set_ceiling_db(True).is_err()
-        assert limiter.set_ceiling_db(-15.0).is_err()
-        assert limiter.set_release_ms(2.0).is_err()
-        assert limiter.set_lookahead_ms(0.1).is_err()
-        assert limiter.set_hold_ms(10.0).is_err()
-        assert limiter.set_true_peak("yes") is False
-        assert limiter.set_auto_release(1) is False
-        assert limiter.configure(0) is False
+        assert limiter.m_get_latency_samples() == 72
+        assert limiter.m_set_ceiling_db(True).m_is_err()
+        assert limiter.m_set_ceiling_db(-15.0).m_is_err()
+        assert limiter.m_set_release_ms(2.0).m_is_err()
+        assert limiter.m_set_lookahead_ms(0.1).m_is_err()
+        assert limiter.m_set_hold_ms(10.0).m_is_err()
+        assert limiter.m_set_true_peak("yes") is False
+        assert limiter.m_set_auto_release(1) is False
+        assert limiter.m_configure(0) is False
 
         dirty = np.array(
             [0.0, float("nan"), float("inf"), -float("inf"), 2.0] + [0.0] * 123, dtype=np.float32
         )
-        assert limiter.process_inplace(dirty, 128) is True
+        assert limiter.m_process_inplace(dirty, 128) is True
         assert np.isfinite(dirty).all()
-        assert float(np.max(np.abs(dirty))) <= DspUnitConverter.db_to_linear(-1.0) + 1e-3
+        assert float(np.max(np.abs(dirty))) <= DspUnitConverter.s_DbToLinear(-1.0) + 1e-3
 
     def test_dual_stage_pdr_recovers_faster_on_short_spike_than_sustained_burst(self) -> None:
-        amp = DspUnitConverter.db_to_linear(12.0)
+        amp = DspUnitConverter.s_DbToLinear(12.0)
         tail_samples = 4800  # 100 ms at 48 kHz
         short_burst = np.concatenate(
             [np.full(144, amp, dtype=np.float32), np.zeros(tail_samples, dtype=np.float32)]
@@ -131,25 +131,25 @@ class TestSafetyLimiter:
             sample_rate=self.RATE, ceiling_db=-1.0, release_ms=35.0, auto_release=True
         )
         self._run_blocks(lim_short, short_burst, block=128)
-        gr_after_short = lim_short.get_last_gain_reduction_db()
+        gr_after_short = lim_short.m_get_last_gain_reduction_db()
 
         lim_long = SafetyLimiter(
             sample_rate=self.RATE, ceiling_db=-1.0, release_ms=35.0, auto_release=True
         )
         self._run_blocks(lim_long, sustained_burst, block=128)
-        gr_after_sustained = lim_long.get_last_gain_reduction_db()
+        gr_after_sustained = lim_long.m_get_last_gain_reduction_db()
 
         lim_fixed = SafetyLimiter(
             sample_rate=self.RATE, ceiling_db=-1.0, release_ms=35.0, auto_release=False
         )
         self._run_blocks(lim_fixed, sustained_burst, block=128)
-        gr_fixed_rel = lim_fixed.get_last_gain_reduction_db()
+        gr_fixed_rel = lim_fixed.m_get_last_gain_reduction_db()
 
         assert abs(gr_after_short) < abs(gr_after_sustained)
         assert abs(gr_fixed_rel) < abs(gr_after_sustained)
 
         # Runtime ceiling change lowers output ceiling smoothly on subsequent loud audio
-        assert lim_fixed.set_ceiling_db(-3.0).is_ok()
+        assert lim_fixed.m_set_ceiling_db(-3.0).m_is_ok()
         t = np.arange(4096, dtype=np.float64) / float(self.RATE)
         loud_tone = (amp * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
         out_lowered = self._run_blocks(lim_fixed, loud_tone, block=128)
@@ -247,7 +247,7 @@ class TestSafetyLimiterLiveGeometry:
         fix = LiveGeometryConstants
         count = int(fix.RATE * seconds)
         t = np.arange(count, dtype=np.float64) / float(fix.RATE)
-        amp = DspUnitConverter.db_to_linear(fix.TONE_DBFS)
+        amp = DspUnitConverter.s_DbToLinear(fix.TONE_DBFS)
         return (amp * np.sin(2.0 * math.pi * freq_hz * t)).astype(np.float32)
 
     @classmethod
@@ -258,8 +258,8 @@ class TestSafetyLimiterLiveGeometry:
         worst = 0.0
         for pos in range(0, sig.shape[0], fix.BLOCK):
             cnt = min(fix.BLOCK, sig.shape[0] - pos)
-            worst = max(worst, probe.detect_peaks_into(sig[pos : pos + cnt], peaks[:cnt], cnt))
-        return DspUnitConverter.linear_to_db(worst, floor_db=-120.0)
+            worst = max(worst, probe.m_detect_peaks_into(sig[pos : pos + cnt], peaks[:cnt], cnt))
+        return DspUnitConverter.s_LinearToDb(worst, floor_db=-120.0)
 
     @classmethod
     def _run(
@@ -278,7 +278,7 @@ class TestSafetyLimiterLiveGeometry:
             if pending is not None and pos >= change_at:
                 pending(limiter)
                 pending = None
-            assert limiter.process_inplace(out[pos : pos + cnt], cnt) is True
+            assert limiter.m_process_inplace(out[pos : pos + cnt], cnt) is True
         return out
 
     @classmethod
@@ -294,8 +294,8 @@ class TestSafetyLimiterLiveGeometry:
         fix = LiveGeometryConstants
         for pos in range(0, fix.CHANGE_AT, fix.BLOCK):
             cnt = min(fix.BLOCK, sig.shape[0] - pos)
-            limiter.process_inplace(sig[pos : pos + cnt].copy(), cnt)
-        return limiter.is_limiting()
+            limiter.m_process_inplace(sig[pos : pos + cnt].copy(), cnt)
+        return limiter.m_is_limiting()
 
     @classmethod
     def _assert_holds_ceiling(cls, out: np.ndarray) -> bool:
@@ -315,19 +315,19 @@ class TestSafetyLimiterLiveGeometry:
                     limiter,
                     self._tone(freq),
                     fix.CHANGE_AT,
-                    lambda lim, ms=target: lim.set_lookahead_ms(ms),
+                    lambda lim, ms=target: lim.m_set_lookahead_ms(ms),
                     fix.BLOCK,
                 )
-                assert limiter.get_lookahead_ms() == target
+                assert limiter.m_get_lookahead_ms() == target
                 assert self._assert_holds_ceiling(out) is True
 
     def test_live_reaction_mode_timing_change_holds_the_ceiling(self) -> None:
         fix = LiveGeometryConstants
 
         def to_smooth(lim: SafetyLimiter) -> bool:
-            assert lim.set_release_ms(fix.SMOOTH_RELEASE_MS).is_ok()
-            assert lim.set_lookahead_ms(fix.SMOOTH_LOOKAHEAD_MS).is_ok()
-            return lim.set_hold_ms(fix.SMOOTH_HOLD_MS).is_ok()
+            assert lim.m_set_release_ms(fix.SMOOTH_RELEASE_MS).m_is_ok()
+            assert lim.m_set_lookahead_ms(fix.SMOOTH_LOOKAHEAD_MS).m_is_ok()
+            return lim.m_set_hold_ms(fix.SMOOTH_HOLD_MS).m_is_ok()
 
         for freq in fix.SWEEP_FREQUENCIES_HZ:
             limiter = self._loud_limiter()
@@ -339,13 +339,13 @@ class TestSafetyLimiterLiveGeometry:
                 fix.BLOCK,
             )
             assert self._assert_holds_ceiling(out) is True
-            assert limiter.get_latency_samples() == fix.SMOOTH_LATENCY_SAMPLES
+            assert limiter.m_get_latency_samples() == fix.SMOOTH_LATENCY_SAMPLES
 
     def test_live_hold_and_wide_lookahead_change_hold_the_ceiling(self) -> None:
         fix = LiveGeometryConstants
         changes: tuple[tuple[str, Callable[[SafetyLimiter], object]], ...] = (
-            ("hold", lambda lim: lim.set_hold_ms(fix.LONG_HOLD_MS)),
-            ("lookahead", lambda lim: lim.set_lookahead_ms(fix.WIDE_LOOKAHEAD_MS)),
+            ("hold", lambda lim: lim.m_set_hold_ms(fix.LONG_HOLD_MS)),
+            ("lookahead", lambda lim: lim.m_set_lookahead_ms(fix.WIDE_LOOKAHEAD_MS)),
         )
         for freq in fix.SWEEP_FREQUENCIES_HZ:
             for name, change in changes:
@@ -363,26 +363,26 @@ class TestSafetyLimiterLiveGeometry:
         limiter = self._loud_limiter()
         sig = self._tone(1000.0)
         assert self._warm_up(limiter, sig) is True
-        assert limiter.is_geometry_transition_active() is False
-        assert limiter.get_geometry_fade_ms() == LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
-        assert limiter.get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
+        assert limiter.m_is_geometry_transition_active() is False
+        assert limiter.m_get_geometry_fade_ms() == LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
+        assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
 
-        assert limiter.set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS).is_ok()
-        assert limiter.get_lookahead_ms() == LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
-        assert limiter.is_geometry_transition_active() is True
-        assert limiter.get_geometry_fade_phase() is GeometryFadePhase.FADE_OUT
+        assert limiter.m_set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS).m_is_ok()
+        assert limiter.m_get_lookahead_ms() == LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
+        assert limiter.m_is_geometry_transition_active() is True
+        assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.FADE_OUT
         # The old delay alignment stays in force until the duck reaches its null.
-        assert limiter.get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
+        assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
 
         block = np.zeros(LiveGeometryConstants.BLOCK, dtype=np.float32)
-        assert limiter.process_inplace(block, LiveGeometryConstants.BLOCK) is True
-        assert limiter.get_geometry_fade_phase() is GeometryFadePhase.REFILL
+        assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
+        assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.REFILL
 
-        assert limiter.process_inplace(block, LiveGeometryConstants.BLOCK) is True
-        assert limiter.process_inplace(block, LiveGeometryConstants.BLOCK) is True
-        assert limiter.get_geometry_fade_phase() is GeometryFadePhase.IDLE
-        assert limiter.is_geometry_transition_active() is False
-        assert limiter.get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
+        assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
+        assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
+        assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.IDLE
+        assert limiter.m_is_geometry_transition_active() is False
+        assert limiter.m_get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
 
     def test_no_op_geometry_change_never_ducks_the_output(self) -> None:
         fix = LiveGeometryConstants
@@ -396,9 +396,9 @@ class TestSafetyLimiterLiveGeometry:
         )
 
         def echo_current(lim: SafetyLimiter) -> bool:
-            assert lim.set_lookahead_ms(lim.get_lookahead_ms()).is_ok()
-            assert lim.set_hold_ms(lim.get_hold_ms()).is_ok()
-            return lim.set_true_peak(lim.get_true_peak()) is True
+            assert lim.m_set_lookahead_ms(lim.m_get_lookahead_ms()).m_is_ok()
+            assert lim.m_set_hold_ms(lim.m_get_hold_ms()).m_is_ok()
+            return lim.m_set_true_peak(lim.m_get_true_peak()) is True
 
         echoed_limiter = self._loud_limiter()
         echoed = self._run(
@@ -409,7 +409,7 @@ class TestSafetyLimiterLiveGeometry:
             fix.BLOCK,
         )
         np.testing.assert_array_equal(reference, echoed)
-        assert echoed_limiter.is_geometry_transition_active() is False
+        assert echoed_limiter.m_is_geometry_transition_active() is False
 
     def test_transition_is_sample_exact_across_block_sizes(self) -> None:
         sig = self._tone(3000.0)
@@ -418,14 +418,14 @@ class TestSafetyLimiterLiveGeometry:
             self._loud_limiter(),
             sig,
             at,
-            lambda lim: lim.set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS),
+            lambda lim: lim.m_set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS),
             LiveGeometryConstants.SMALL_BLOCK,
         )
         large = self._run(
             self._loud_limiter(),
             sig,
             at,
-            lambda lim: lim.set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS),
+            lambda lim: lim.m_set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS),
             LiveGeometryConstants.LARGE_BLOCK,
         )
         np.testing.assert_array_equal(small, large)
@@ -437,27 +437,27 @@ class TestSafetyLimiterLiveGeometry:
         limiter = self._loud_limiter()
         sig = self._tone(3000.0)
         assert self._warm_up(limiter, sig) is True
-        assert limiter.set_true_peak(False) is True
-        assert limiter.get_true_peak() is False
+        assert limiter.m_set_true_peak(False) is True
+        assert limiter.m_get_true_peak() is False
         # The active detector and latency only flip at the rebuild null.
-        assert limiter.get_active_true_peak() is True
-        assert limiter.get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
+        assert limiter.m_get_active_true_peak() is True
+        assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
         for _ in range(4):
             block = np.zeros(LiveGeometryConstants.BLOCK, dtype=np.float32)
-            assert limiter.process_inplace(block, LiveGeometryConstants.BLOCK) is True
-        assert limiter.get_active_true_peak() is False
-        assert limiter.get_latency_samples() == LiveGeometryConstants.SAMPLE_PEAK_LATENCY_SAMPLES
+            assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
+        assert limiter.m_get_active_true_peak() is False
+        assert limiter.m_get_latency_samples() == LiveGeometryConstants.SAMPLE_PEAK_LATENCY_SAMPLES
 
     def test_reset_applies_staged_geometry_and_cancels_the_transition(self) -> None:
         limiter = self._loud_limiter()
         sig = self._tone(1000.0)
         assert self._warm_up(limiter, sig) is True
-        assert limiter.set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS).is_ok()
-        assert limiter.is_geometry_transition_active() is True
-        assert limiter.reset() is True
-        assert limiter.get_geometry_fade_phase() is GeometryFadePhase.IDLE
-        assert limiter.is_geometry_transition_active() is False
-        assert limiter.get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
+        assert limiter.m_set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS).m_is_ok()
+        assert limiter.m_is_geometry_transition_active() is True
+        assert limiter.m_reset() is True
+        assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.IDLE
+        assert limiter.m_is_geometry_transition_active() is False
+        assert limiter.m_get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
 
     @classmethod
     def _golden_limiter(cls) -> SafetyLimiter:
@@ -484,7 +484,7 @@ class TestSafetyLimiterLiveGeometry:
         sig = self._tone(freq, fix.GOLDEN_SECONDS)
         limiter = self._golden_limiter()
         out = self._run(limiter, sig, 0, None, fix.BLOCK)
-        latency = limiter.get_latency_samples()
+        latency = limiter.m_get_latency_samples()
         assert latency == fix.FAST_LATENCY_SAMPLES
         np.testing.assert_allclose(
             out[latency : latency + len(head)],
@@ -500,7 +500,7 @@ class TestSafetyLimiterLiveGeometry:
         )
         assert abs(float(np.max(np.abs(out))) - max_abs) <= fix.GOLDEN_ATOL
         assert abs(float(np.sum(out.astype(np.float64))) - total) <= fix.GOLDEN_SUM_ATOL
-        assert abs(limiter.get_last_gain_reduction_db() - gain_reduction_db) <= fix.GOLDEN_GR_ATOL
+        assert abs(limiter.m_get_last_gain_reduction_db() - gain_reduction_db) <= fix.GOLDEN_GR_ATOL
         # Determinism: an identically configured stage reproduces the very same bytes.
         again = self._run(self._golden_limiter(), sig, 0, None, fix.BLOCK)
         np.testing.assert_array_equal(out, again)

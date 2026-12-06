@@ -44,8 +44,8 @@ class TestEngineFaultContainment:
         stack.probe.fail_remaining = EngineFaultTestConstants.PERSISTENT
         spy = MonitorSpy(stack)
         monkeypatch.setattr(stack.engine._browser_stream, "push_monitor_block", spy.push)
-        assert stack.engine.start().is_ok()
-        assert stack.engine.set_monitoring_enabled(True).is_ok()
+        assert stack.engine.start().m_is_ok()
+        assert stack.engine.set_monitoring_enabled(True).m_is_ok()
         try:
             for idx in range(EngineFaultTestConstants.BLOCKS):
                 stack.stream().inject_samples(stack.block(idx))
@@ -66,12 +66,12 @@ class TestEngineFaultContainment:
             assert spy.count >= EngineFaultTestConstants.MIN_FLOW_BLOCKS
             assert stack.engine.is_running()
         finally:
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()
 
     def test_parameter_update_rearms_a_recovered_node(self, tmp_path: Path) -> None:
         stack = EngineStack(tmp_path)
         stack.probe.fail_remaining = EngineFaultTestConstants.PERSISTENT
-        assert stack.engine.start().is_ok()
+        assert stack.engine.start().m_is_ok()
         try:
             for idx in range(EngineFaultTestConstants.BLOCKS):
                 stack.stream().inject_samples(stack.block(idx))
@@ -81,14 +81,14 @@ class TestEngineFaultContainment:
             )
             stack.probe.fail_remaining = 0
             res = stack.engine.get_command_executor().execute(
-                lambda: ServiceResult.ok(
-                    stack.probe.set_parameter(
+                lambda: ServiceResult.s_Ok(
+                    stack.probe.m_set_parameter(
                         EngineFaultTestConstants.PARAM_KEY, EngineFaultTestConstants.PARAM_VALUE
-                    ).is_ok()
+                    ).m_is_ok()
                 ),
                 EngineCommandTestConstants.COMMAND_TIMEOUT_S,
             )
-            assert res.is_ok()
+            assert res.m_is_ok()
             for idx in range(EngineFaultTestConstants.MORE_BLOCKS):
                 stack.stream().inject_samples(stack.block(EngineFaultTestConstants.BLOCKS + idx))
             assert stack.wait_until(
@@ -96,7 +96,7 @@ class TestEngineFaultContainment:
             )
             assert stack.engine.get_dsp_health()[AudioEngineConstants.KEY_BYPASSED_NODES] == []
         finally:
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()
 
     def test_uncontained_worker_exception_is_degraded_until_a_block_succeeds(
         self, tmp_path: Path
@@ -109,7 +109,7 @@ class TestEngineFaultContainment:
         assert health[AudioEngineConstants.KEY_CONSECUTIVE] == 1
         assert stack.engine.get_last_dsp_error() == f"ValueError: {EngineFaultTestConstants.BOOM}"
 
-        assert stack.engine.start().is_ok()
+        assert stack.engine.start().m_is_ok()
         try:
             for idx in range(EngineFaultTestConstants.MORE_BLOCKS):
                 stack.stream().inject_samples(stack.block(idx))
@@ -117,4 +117,4 @@ class TestEngineFaultContainment:
                 lambda: stack.engine.get_dsp_health()[AudioEngineConstants.KEY_DEGRADED] is False
             )
         finally:
-            assert stack.engine.stop().is_ok()
+            assert stack.engine.stop().m_is_ok()

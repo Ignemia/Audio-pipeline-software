@@ -14,7 +14,7 @@ class DelayLockSupervisor:
     """
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
-        self._sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
+        self.m_sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
         self._probe_hops: int = 1
         self._unlock_hops: int = 1
         self._healthy_confirm_hops: int = 1
@@ -40,7 +40,7 @@ class DelayLockSupervisor:
     def configure(self, sample_rate: int) -> bool:
         """Scale millisecond escalation budgets cleanly for sample_rate and reset counters."""
         sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-        self._sample_rate = sr
+        self.m_sample_rate = sr
         self._probe_hops = self._ms_to_hops(AecConstants.DELAY_DTD_PROBE_MS, sr)
         self._unlock_hops = self._ms_to_hops(AecConstants.DELAY_UNLOCK_POOR_ERLE_MS, sr)
         self._healthy_confirm_hops = self._ms_to_hops(AecConstants.DELAY_HEALTHY_CONFIRM_MS, sr)

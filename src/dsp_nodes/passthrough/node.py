@@ -74,21 +74,21 @@ class PassthroughAudioNode(AudioNode):
             if node_id == NodeIds.OUTPUT
             else PassthroughConstants.PARAM_GAIN_DB
         )
-        self.set_parameter(gain_key, default_gain_db)
+        self.m_set_parameter(gain_key, default_gain_db)
         if self._cap_enabled:
-            self.set_parameter(
+            self.m_set_parameter(
                 PassthroughConstants.PARAM_OUTPUT_CAP_DB,
                 LevelStageConstants.DEFAULT_CAP_DB,
             )
 
-    def clear_parameters(self) -> bool:
+    def m_clear_parameters(self) -> bool:
         """Reset cached gain, cap, and polarity fields alongside parameter dictionary."""
-        self._cap_enabled = self._node_id == NodeIds.OUTPUT
-        self._gain.restore_defaults()
-        self._cap.restore_defaults()
-        return super().clear_parameters()
+        self._cap_enabled = self.m_node_id == NodeIds.OUTPUT
+        self._gain.m_restore_defaults()
+        self._cap.m_restore_defaults()
+        return super().m_clear_parameters()
 
-    def set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+    def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate numeric gain/trim, output cap, and polarity flags cleanly."""
         gain_keys = (
             PassthroughConstants.PARAM_GAIN_DB,
@@ -96,53 +96,53 @@ class PassthroughAudioNode(AudioNode):
             PassthroughConstants.PARAM_GAIN_LEGACY,
         )
         if param_name in gain_keys:
-            gain_res = self._gain.set_gain_db(value)
-            numeric = gain_res.get_data()
-            if gain_res.is_err() or numeric is None:
-                return ServiceResult.err(
-                    gain_res.get_message(), code=StatusCode.INVALID_PARAMETER, data=False
+            gain_res = self._gain.m_set_gain_db(value)
+            numeric = gain_res.m_get_data()
+            if gain_res.m_is_err() or numeric is None:
+                return ServiceResult.s_Err(
+                    gain_res.m_get_message(), code=StatusCode.INVALID_PARAMETER, data=False
                 )
             # Keep only the active gain key so competing aliases cannot overwrite on sync_from
             for alias in gain_keys:
                 if alias != param_name:
-                    self._parameters.pop(alias, None)
-            return super().set_parameter(param_name, numeric)
+                    self.m_parameters.pop(alias, None)
+            return super().m_set_parameter(param_name, numeric)
 
         if param_name == PassthroughConstants.PARAM_OUTPUT_CAP_DB:
-            cap_res = self._cap.set_cap_db(value)
-            cap_db = cap_res.get_data()
-            if cap_res.is_err() or cap_db is None:
-                return ServiceResult.err(
-                    cap_res.get_message(), code=StatusCode.INVALID_PARAMETER, data=False
+            cap_res = self._cap.m_set_cap_db(value)
+            cap_db = cap_res.m_get_data()
+            if cap_res.m_is_err() or cap_db is None:
+                return ServiceResult.s_Err(
+                    cap_res.m_get_message(), code=StatusCode.INVALID_PARAMETER, data=False
                 )
             self._cap_enabled = True
-            return super().set_parameter(param_name, cap_db)
+            return super().m_set_parameter(param_name, cap_db)
 
         if param_name == PassthroughConstants.PARAM_PHASE_INVERT:
-            parsed = DspValueValidator.parse_bool(value, PassthroughConstants.MSG_INVALID_BOOL)
-            flag = parsed.get_data()
-            if parsed.is_err() or flag is None:
-                return ServiceResult.err(
-                    parsed.get_message(), code=StatusCode.INVALID_PARAMETER, data=False
+            parsed = DspValueValidator.s_ParseBool(value, PassthroughConstants.MSG_INVALID_BOOL)
+            flag = parsed.m_get_data()
+            if parsed.m_is_err() or flag is None:
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=StatusCode.INVALID_PARAMETER, data=False
                 )
-            self._gain.set_invert(flag)
-            return super().set_parameter(param_name, flag)
+            self._gain.m_set_invert(flag)
+            return super().m_set_parameter(param_name, flag)
 
-        return super().set_parameter(param_name, value)
+        return super().m_set_parameter(param_name, value)
 
-    def create_audition_clone(self) -> AudioNode:
+    def m_create_audition_clone(self) -> AudioNode:
         """Create a lightweight independent clone preserving gain/cap/phase/enabled/mode."""
-        return self._clone_by_construction()
+        return self.m_clone_by_construction()
 
-    def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
+    def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Apply scalar trim/gain, polarity inversion, and optional hard output cap."""
         n = int(audio_buffer.shape[0])
-        if n <= 0 or (self._gain.is_identity() and not self._cap_enabled):
+        if n <= 0 or (self._gain.m_is_identity() and not self._cap_enabled):
             return audio_buffer
-        self._out_buf = ScratchBuffer.ensure(self._out_buf, n)
+        self._out_buf = ScratchBuffer.s_Ensure(self._out_buf, n)
         np.copyto(self._out_buf[:n], audio_buffer, casting="unsafe")
-        if not self._gain.is_identity():
-            self._gain.process_inplace(self._out_buf, n)
+        if not self._gain.m_is_identity():
+            self._gain.m_process_inplace(self._out_buf, n)
         if self._cap_enabled:
-            self._cap.process_inplace(self._out_buf, n)
+            self._cap.m_process_inplace(self._out_buf, n)
         return self._out_buf[:n]

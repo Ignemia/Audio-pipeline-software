@@ -35,7 +35,7 @@ class TestStateStoreAndHydrator:
     def test_global_vs_local_mode_propagation_and_preset_clearing(self, tmp_path: Path) -> None:
         repo = LocalJsonSettingsRepository(config_dir=tmp_path)
         store = PipelineStateStoreService(repository=repo, debounce_sec=0.05)
-        assert store.initialize().is_ok()
+        assert store.initialize().m_is_ok()
 
         # Global app_mode='adv' propagates to ALL nodes
         res = store.update_global_settings(
@@ -46,7 +46,7 @@ class TestStateStoreAndHydrator:
             },
             propagate_mode=True,
         )
-        assert res.is_ok()
+        assert res.m_is_ok()
         snap1 = store.get_document_snapshot()
         assert snap1.get_global_settings().get_hardware_tier() == HardwareTier.BUDGET
         for node_model in snap1.get_nodes().values():
@@ -60,17 +60,17 @@ class TestStateStoreAndHydrator:
             params={"thresh": -35.5},
             active_preset="close_noisy",
         )
-        assert gate_res.is_ok()
+        assert gate_res.m_is_ok()
         assert store.get_document_snapshot().get_nodes()["gate"].get_active_preset() == (
             "close_noisy"
         )
 
         gate_clear = store.update_node_settings(node_id="gate", clear_active_preset=True)
-        assert gate_clear.is_ok()
+        assert gate_clear.m_is_ok()
 
         snap2 = store.get_document_snapshot()
         assert snap2.get_nodes()["gate"].get_mode() == NodeConfigMode.BASIC
-        assert snap2.get_nodes()["gate"].is_bypassed() is True
+        assert snap2.get_nodes()["gate"].m_is_bypassed() is True
         assert snap2.get_nodes()["gate"].get_params()["thresh"] == -35.5
         assert snap2.get_nodes()["gate"].get_active_preset() is None
         assert snap2.get_nodes()["eq"].get_mode() == NodeConfigMode.ADVANCED
@@ -79,10 +79,10 @@ class TestStateStoreAndHydrator:
         store_reloaded = PipelineStateStoreService(
             repository=LocalJsonSettingsRepository(config_dir=tmp_path)
         )
-        assert store_reloaded.initialize().is_ok()
+        assert store_reloaded.initialize().m_is_ok()
         reloaded = store_reloaded.get_document_snapshot()
         assert reloaded.get_global_settings().get_buffer_size() == BufferSizePreset.ULTRA_LOW
-        assert reloaded.get_nodes()["gate"].is_bypassed() is True
+        assert reloaded.get_nodes()["gate"].m_is_bypassed() is True
         assert reloaded.get_nodes()["gate"].get_active_preset() is None
 
     def test_debounced_layout_coalescing_shutdown_and_stale_timer_guard(
@@ -91,13 +91,13 @@ class TestStateStoreAndHydrator:
     ) -> None:
         repo = LocalJsonSettingsRepository(config_dir=tmp_path)
         store = PipelineStateStoreService(repository=repo, debounce_sec=0.12)
-        assert store.initialize().is_ok()
+        assert store.initialize().m_is_ok()
         initial_saves = store.get_sync_status().get_save_count()
 
         # 20 rapid node drag bursts should coalesce without synchronous writes yet
         for step in range(20):
             res = store.update_node_positions({"node-gate": {"x": 300.0 + step, "y": 110.0}})
-            assert res.is_ok()
+            assert res.m_is_ok()
         assert store.get_sync_status().is_dirty() is True
         assert store.get_sync_status().get_save_count() == initial_saves
 
@@ -111,7 +111,7 @@ class TestStateStoreAndHydrator:
         coalesced_check = PipelineStateStoreService(
             repository=LocalJsonSettingsRepository(config_dir=tmp_path)
         )
-        assert coalesced_check.initialize().is_ok()
+        assert coalesced_check.initialize().m_is_ok()
         assert (
             coalesced_check.get_document_snapshot().get_node_positions()["node-gate"].get_x()
             == 319.0
@@ -119,15 +119,15 @@ class TestStateStoreAndHydrator:
 
         # reset_to_defaults(persist=False) cancels timer so stale timer never writes later
         saves_before_reset = store.get_sync_status().get_save_count()
-        assert store.update_ui_window(1400, 820).is_ok()
-        assert store.reset_to_defaults(persist=False).is_ok()
+        assert store.update_ui_window(1400, 820).m_is_ok()
+        assert store.reset_to_defaults(persist=False).m_is_ok()
         time.sleep(0.18)
         assert store.get_sync_status().get_save_count() == saves_before_reset
 
         # Window resize followed by immediate shutdown() flushes synchronously
-        assert store.update_ui_window(1600, 900).is_ok()
+        assert store.update_ui_window(1600, 900).m_is_ok()
         assert store.get_sync_status().is_dirty() is True
-        assert store.shutdown().is_ok()
+        assert store.shutdown().m_is_ok()
         assert store.get_sync_status().is_dirty() is False
 
         # Stale timer generation cannot write after shutdown
@@ -136,7 +136,7 @@ class TestStateStoreAndHydrator:
         reloaded = PipelineStateStoreService(
             repository=LocalJsonSettingsRepository(config_dir=tmp_path)
         )
-        assert reloaded.initialize().is_ok()
+        assert reloaded.initialize().m_is_ok()
         assert reloaded.get_document_snapshot().get_ui().get_width() == 1600
         assert reloaded.get_document_snapshot().get_node_positions()["node-gate"].get_x() == 480.0
         assert reloaded.get_document_snapshot().get_node_positions()["node-aec"].get_x() == 260.0
@@ -152,8 +152,8 @@ class TestStateStoreAndHydrator:
         )
         store = PipelineStateStoreService(repository=repo)
         init_res = store.initialize()
-        assert init_res.is_ok()
-        outcome = init_res.get_data()
+        assert init_res.m_is_ok()
+        outcome = init_res.m_get_data()
         assert outcome is not None and outcome.was_migrated() is True
         on_disk = json.loads(repo.get_settings_path().read_text(encoding="utf-8"))
         assert (
@@ -162,16 +162,16 @@ class TestStateStoreAndHydrator:
         )
 
         # Corrupt primary -> backup recovery heals primary so next boot loads DISK_PRIMARY
-        assert store.update_global_settings({SettingsJsonKeys.BUFFER_SIZE: 256}).is_ok()
+        assert store.update_global_settings({SettingsJsonKeys.BUFFER_SIZE: 256}).m_is_ok()
         repo.get_settings_path().write_text("{broken", encoding="utf-8")
         healed_store = PipelineStateStoreService(repository=repo)
-        healed_init = healed_store.initialize().get_data()
+        healed_init = healed_store.initialize().m_get_data()
         assert healed_init is not None
         assert healed_init.get_origin() == StorageOrigin.DISK_BACKUP
         assert repo.get_settings_path().is_file()
 
         next_store = PipelineStateStoreService(repository=repo)
-        next_init = next_store.initialize().get_data()
+        next_init = next_store.initialize().m_get_data()
         assert next_init is not None
         assert next_init.get_origin() == StorageOrigin.DISK_PRIMARY
         assert next_init.get_warnings() == ()
@@ -203,12 +203,12 @@ class TestStateStoreAndHydrator:
         raw_glob[SettingsJsonKeys.INPUT_DEVICE_INDEX] = 99
         raw_glob[SettingsJsonKeys.BUFFER_SIZE] = 256
 
-        parsed_doc = UserSettingsDocument.from_dict(raw).get_data()
+        parsed_doc = UserSettingsDocument.from_dict(raw).m_get_data()
         assert parsed_doc is not None
 
         hyd_res = hydrator.hydrate_runtime(parsed_doc, preserve_monitor=False)
-        assert hyd_res.is_ok()
-        hyd_data = hyd_res.get_data()
+        assert hyd_res.m_is_ok()
+        hyd_data = hyd_res.m_get_data()
         assert hyd_data is not None
         assert hyd_data[StateStoreJsonKeys.RESOLVED_INPUT_INDEX] == 2
         assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.STABLE
@@ -220,21 +220,21 @@ class TestStateStoreAndHydrator:
         assert isinstance(unp_glob, dict)
         unp_glob[SettingsJsonKeys.INPUT_DEVICE_NAME] = "Unplugged Ghost Mic"
         unp_glob[SettingsJsonKeys.INPUT_DEVICE_INDEX] = 2
-        unplugged_doc = UserSettingsDocument.from_dict(raw_unplugged).get_data()
+        unplugged_doc = UserSettingsDocument.from_dict(raw_unplugged).m_get_data()
         assert unplugged_doc is not None
-        hyd_unplugged = hydrator.hydrate_runtime(unplugged_doc).get_data()
+        hyd_unplugged = hydrator.hydrate_runtime(unplugged_doc).m_get_data()
         assert hyd_unplugged is not None
         assert hyd_unplugged[StateStoreJsonKeys.RESOLVED_INPUT_INDEX] == 1
         warnings_unplugged = hyd_unplugged[StateStoreJsonKeys.WARNINGS]
         assert isinstance(warnings_unplugged, list) and len(warnings_unplugged) == 1
 
         # Extra stale parameter on live node must be cleared on re-hydration
-        eq_node = graph.get_node("eq").get_data()
+        eq_node = graph.get_node("eq").m_get_data()
         assert eq_node is not None
-        eq_node.set_parameter("trim", -9.0)
-        assert "trim" in eq_node.get_all_parameters()
-        assert hydrator.hydrate_runtime(doc).is_ok()
-        assert "trim" not in eq_node.get_all_parameters()
+        eq_node.m_set_parameter("trim", -9.0)
+        assert "trim" in eq_node.m_get_all_parameters()
+        assert hydrator.hydrate_runtime(doc).m_is_ok()
+        assert "trim" not in eq_node.m_get_all_parameters()
 
         # Cyclic edges in document fall back safely to default linear chain
         cyclic_doc = UserSettingsDocument(
@@ -249,7 +249,7 @@ class TestStateStoreAndHydrator:
             audition=AuditionSelection.from_node_ids(["eq"]),
             ui=doc.get_ui(),
         )
-        hyd_cyc = hydrator.hydrate_runtime(cyclic_doc).get_data()
+        hyd_cyc = hydrator.hydrate_runtime(cyclic_doc).m_get_data()
         assert hyd_cyc is not None
         warnings_cyc = hyd_cyc[StateStoreJsonKeys.WARNINGS]
         assert isinstance(warnings_cyc, list) and len(warnings_cyc) >= 1
@@ -275,7 +275,7 @@ class TestStateStoreAndHydrator:
         # Default v2 document has active + enabled AEC -> arms loopback offline without starting COM
         doc = DefaultSettingsFactory.create_default_document()
         assert engine.is_running() is False
-        assert hydrator.hydrate_runtime(doc).is_ok()
+        assert hydrator.hydrate_runtime(doc).m_is_ok()
         assert engine.is_loopback_armed() is True
         assert engine.get_loopback_service().is_enabled() is False
 
@@ -284,8 +284,8 @@ class TestStateStoreAndHydrator:
         raw_nodes = raw_disabled[SettingsJsonKeys.NODES]
         assert isinstance(raw_nodes, dict)
         raw_nodes["aec"][SettingsJsonKeys.ENABLED] = False  # type: ignore[index]
-        disabled_doc = UserSettingsDocument.from_dict(raw_disabled).get_data()
+        disabled_doc = UserSettingsDocument.from_dict(raw_disabled).m_get_data()
         assert disabled_doc is not None
-        assert hydrator.hydrate_runtime(disabled_doc).is_ok()
+        assert hydrator.hydrate_runtime(disabled_doc).m_is_ok()
         assert engine.is_loopback_armed() is False
         assert engine.get_loopback_service().is_enabled() is False

@@ -16,20 +16,20 @@ class TestPacketTimingDll:
 
     def test_constant_period_lock_and_progress_interpolation(self) -> None:
         dll = PacketTimingDll(sample_rate=48000, packet_frames=480)
-        assert dll.is_initialized() is False
-        assert dll.estimate_progress(1.0) == ClockDriftConstants.DLL_FALLBACK_PROGRESS
+        assert dll.m_is_initialized() is False
+        assert dll.m_estimate_progress(1.0) == ClockDriftConstants.DLL_FALLBACK_PROGRESS
 
         t = 10.0
         for _ in range(40):
-            period = dll.update(timestamp_s=t, packet_frames=480)
+            period = dll.m_update(timestamp_s=t, packet_frames=480)
             t += 0.010
 
-        assert dll.is_initialized() is True
+        assert dll.m_is_initialized() is True
         assert abs(period - 0.010) < 1e-5
         last_pkt_t = t - 0.010
-        assert abs(dll.estimate_progress(last_pkt_t + 0.005) - 0.5) < 0.05
-        assert dll.estimate_progress(last_pkt_t - 0.05) == 0.0
-        assert dll.estimate_progress(last_pkt_t + 0.05) == ClockDriftConstants.DLL_MAX_PROGRESS
+        assert abs(dll.m_estimate_progress(last_pkt_t + 0.005) - 0.5) < 0.05
+        assert dll.m_estimate_progress(last_pkt_t - 0.05) == 0.0
+        assert dll.m_estimate_progress(last_pkt_t + 0.05) == ClockDriftConstants.DLL_MAX_PROGRESS
 
     def test_rejects_random_os_wake_jitter_without_destabilizing_period(self) -> None:
         rng = np.random.default_rng(7)
@@ -39,7 +39,7 @@ class TestPacketTimingDll:
         for idx in range(1500):
             jitter = float(rng.uniform(-0.0025, 0.0025))
             ts = idx * true_period + jitter
-            p_est = dll.update(timestamp_s=ts, packet_frames=480)
+            p_est = dll.m_update(timestamp_s=ts, packet_frames=480)
             if idx >= 1000:
                 periods.append(p_est)
 
@@ -52,14 +52,14 @@ class TestPacketTimingDll:
         dll = PacketTimingDll(sample_rate=48000, packet_frames=480)
         t = 1.0
         for _ in range(30):
-            dll.update(timestamp_s=t, packet_frames=480)
+            dll.m_update(timestamp_s=t, packet_frames=480)
             t += 0.010
 
         # Simulate 250 ms Windows gap + DATA_DISCONTINUITY flag
         t += 0.250
-        p_after = dll.update(timestamp_s=t, packet_frames=480, discontinuity=True)
+        p_after = dll.m_update(timestamp_s=t, packet_frames=480, discontinuity=True)
         assert abs(p_after - 0.010) < 1e-4
-        assert abs(dll.estimate_progress(t + 0.004) - 0.4) < 0.02
+        assert abs(dll.m_estimate_progress(t + 0.004) - 0.4) < 0.02
 
 
 class TestClockDriftController:
@@ -102,7 +102,7 @@ class TestClockDriftController:
         for _ in range(steps):
             while next_wake <= t_cons:
                 avail_src += pkt_frames
-                dll.update(timestamp_s=next_wake, packet_frames=pkt_frames)
+                dll.m_update(timestamp_s=next_wake, packet_frames=pkt_frames)
                 pkt_idx += 1
                 next_pkt_t = float(pkt_idx + 1) * true_pkt_period_s
                 next_wake = max(next_wake + 0.001, next_pkt_t + float(rng.uniform(-0.0025, 0.0025)))
@@ -111,34 +111,34 @@ class TestClockDriftController:
             out_cnt = (num + 146) // 147
             phase_44 = (phase_44 + out_cnt * 147) - 256 * 160
 
-            if not ctrl.is_primed():
-                if dll.is_initialized() and avail_src >= ctrl.get_prime_threshold_src():
-                    ctrl.mark_primed(t_cons)
+            if not ctrl.m_is_primed():
+                if dll.m_is_initialized() and avail_src >= ctrl.m_get_prime_threshold_src():
+                    ctrl.m_mark_primed(t_cons)
                 else:
                     t_cons += cons_period_s
                     continue
 
-            ratio_corr = ctrl.update(
+            ratio_corr = ctrl.m_update(
                 avail_src=avail_src,
-                resampler_queued_src=resamp.get_queued_src_samples(),
+                resampler_queued_src=resamp.m_get_queued_src_samples(),
                 out_count=out_cnt,
                 now_s=t_cons,
                 dll=dll,
             )
-            need = resamp.needed_source_samples(out_cnt, ratio_corr)
+            need = resamp.m_needed_source_samples(out_cnt, ratio_corr)
             if avail_src < need:
                 underruns += 1
-                ctrl.clear_primed()
+                ctrl.m_clear_primed()
             else:
                 avail_src -= need
-                resamp.synthesize_into(dummy_src[:need], out_dst, out_cnt, ratio_corr)
+                resamp.m_synthesize_into(dummy_src[:need], out_dst, out_cnt, ratio_corr)
                 if avail_src > 4096:
                     skips += 1
-                    avail_src = ctrl.get_prime_threshold_src()
+                    avail_src = ctrl.m_get_prime_threshold_src()
 
             if t_cons >= 10.0:
-                ppm_samples.append(ctrl.get_drift_ppm())
-                fill_errs.append(ctrl.get_fill_ms() - ctrl.get_target_fill_ms())
+                ppm_samples.append(ctrl.m_get_drift_ppm())
+                fill_errs.append(ctrl.m_get_fill_ms() - ctrl.m_get_target_fill_ms())
             t_cons += cons_period_s
 
         return (
@@ -160,5 +160,5 @@ class TestClockDriftController:
 
     def test_invalid_sample_rate_returns_error_result(self) -> None:
         ctrl = ClockDriftController()
-        res = ctrl.configure(src_rate=1000, dst_rate=48000, unit_frames=128, packet_frames=480)
-        assert res.is_err() is True
+        res = ctrl.m_configure(src_rate=1000, dst_rate=48000, unit_frames=128, packet_frames=480)
+        assert res.m_is_err() is True

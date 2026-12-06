@@ -83,8 +83,8 @@ def _run_node(node: Any, signal: np.ndarray, ref: np.ndarray | None = None) -> n
     out = np.zeros_like(signal)
     for idx in range(0, signal.shape[0], IntegrationConstants.BLOCK):
         if ref is not None:
-            node.set_reference_buffer(ref[idx : idx + IntegrationConstants.BLOCK].copy(), True)
-        out[idx : idx + IntegrationConstants.BLOCK] = node.process(
+            node.m_set_reference_buffer(ref[idx : idx + IntegrationConstants.BLOCK].copy(), True)
+        out[idx : idx + IntegrationConstants.BLOCK] = node.m_process(
             signal[idx : idx + IntegrationConstants.BLOCK].copy()
         )
     return out
@@ -120,9 +120,9 @@ class TestFullPipeline:
             and float(np.max(np.abs(first))) <= IntegrationConstants.PEAK_LIMIT
         )
         np.testing.assert_array_equal(first, second)
-        assert LevelMeter.rms(first, np.float64) > 0.0
+        assert LevelMeter.s_Rms(first, np.float64) > 0.0
         for node in graph.get_all_nodes():
-            assert isinstance(node.get_telemetry().to_dict(), dict)
+            assert isinstance(node.m_get_telemetry().m_to_dict(), dict)
 
     def test_implemented_only_pipeline_matches_node_chain_in_process(self) -> None:
         mic, ref = Scenario.mic(), Scenario.reference()[: Scenario.mic().shape[0]]
@@ -165,7 +165,7 @@ class TestCliChainEquivalence:
         """Build one node and apply its settings in the same order the CLI applies them."""
         node = node_class(sample_rate=IntegrationConstants.RATE)
         for key, value in params.items():
-            assert node.set_parameter(key, value).is_ok(), key
+            assert node.m_set_parameter(key, value).m_is_ok(), key
         return node
 
     def test_cli_chain_equals_in_process_chain(self, tmp_path: Path) -> None:

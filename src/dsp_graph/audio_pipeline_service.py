@@ -32,7 +32,7 @@ class AudioPipelineService:
         buffer_size: int = DspBaseConstants.DEFAULT_BUFFER_SIZE,
     ) -> None:
         self._graph: AudioGraphService = graph_service
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._crossfader: CrossfadeMixer = CrossfadeMixer(sample_rate=sample_rate)
         self._shadow_pool: AuditionShadowPool = AuditionShadowPool()
         self._active_selection: AuditionSelection = AuditionSelection()
@@ -55,11 +55,11 @@ class AudioPipelineService:
     def set_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
         """Switch audition target and arm a 5 ms raised-cosine crossfade if target changed."""
         if selection == self._active_selection:
-            return ServiceResult.ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
+            return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
         self._prev_selection = self._active_selection
         self._active_selection = selection
         self._crossfader.trigger_transition()
-        return ServiceResult.ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
+        return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
 
     def update_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Propagate new sample rate to crossfader and every registered node."""
@@ -67,23 +67,23 @@ class AudioPipelineService:
             sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
             or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
         ):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"Invalid sample rate: {sample_rate}",
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
-        self._sample_rate = sample_rate
+        self.m_sample_rate = sample_rate
         self._crossfader.configure(sample_rate=sample_rate)
         for node in self._graph.get_all_nodes():
-            node.set_sample_rate(sample_rate)
-        return ServiceResult.ok(True, "Pipeline sample rate updated")
+            node.m_set_sample_rate(sample_rate)
+        return ServiceResult.s_Ok(True, "Pipeline sample rate updated")
 
     def reset_all_nodes(self) -> bool:
         """Reset all registered nodes, audition shadow clones, and crossfade state."""
         self._crossfader.reset()
         for node in self._graph.get_all_nodes():
-            node.reset()
-            node.get_fault_state().clear()
+            node.m_reset()
+            node.m_get_fault_state().m_clear()
         self._shadow_pool.reset_all()
         return True
 
@@ -93,8 +93,8 @@ class AudioPipelineService:
 
     def _ensure_scratch_capacity(self, block_len: int) -> bool:
         """Resize pre-allocated scratch buffers only if block size grows."""
-        self._scratch_monitor = ScratchBuffer.ensure(self._scratch_monitor, block_len)
-        self._scratch_silence = ScratchBuffer.ensure(self._scratch_silence, block_len)
+        self._scratch_monitor = ScratchBuffer.s_Ensure(self._scratch_monitor, block_len)
+        self._scratch_silence = ScratchBuffer.s_Ensure(self._scratch_silence, block_len)
         return True
 
     def _inject_reference(
@@ -110,7 +110,7 @@ class AudioPipelineService:
         effective_sig = has_signal if ref_buffer is not None else False
         for node in nodes:
             if isinstance(node, IReferenceAwareNode):
-                node.set_reference_buffer(effective_ref, effective_sig)
+                node.m_set_reference_buffer(effective_ref, effective_sig)
                 bound = True
         return bound
 
@@ -125,10 +125,10 @@ class AudioPipelineService:
         """
         signal = raw_input
         for node in nodes:
-            signal = node.process(signal)
-            node.get_telemetry().update_levels(
-                peak_dbfs=LevelMeter.peak_dbfs(signal),
-                rms_dbfs=LevelMeter.rms_dbfs(signal),
+            signal = node.m_process(signal)
+            node.m_get_telemetry().m_update_levels(
+                peak_dbfs=LevelMeter.s_PeakDbfs(signal),
+                rms_dbfs=LevelMeter.s_RmsDbfs(signal),
             )
         return signal
 
@@ -140,13 +140,13 @@ class AudioPipelineService:
         """Collect only selected nodes ordered by graph connections, appending off-path selections.
         """
         ordered_subchain = list(plan.get_subchain(selected_ids))
-        seen_ids = {node.get_node_id() for node in ordered_subchain}
+        seen_ids = {node.m_get_node_id() for node in ordered_subchain}
         for nid in selected_ids:
             if nid in seen_ids:
                 continue
             res = self._graph.get_node(nid)
-            node = res.get_data()
-            if res.is_ok() and node is not None:
+            node = res.m_get_data()
+            if res.m_is_ok() and node is not None:
                 ordered_subchain.append(node)
                 seen_ids.add(nid)
         return tuple(ordered_subchain)
@@ -170,8 +170,8 @@ class AudioPipelineService:
         if mode == AuditionMode.RAW_INPUT:
             # Mic Input open: process through input node clone so input gain & phase apply live
             in_res = self._graph.get_node(GraphConstants.INPUT_NODE_ID)
-            in_node = in_res.get_data()
-            if in_res.is_err() or in_node is None:
+            in_node = in_res.m_get_data()
+            if in_res.m_is_err() or in_node is None:
                 return raw_input, ()
             shadow_in = self._shadow_pool.resolve_shadow_node(in_node, is_previous=is_previous)
             self._inject_reference((shadow_in,), far_end_reference, ref_has_signal, n)
@@ -185,8 +185,8 @@ class AudioPipelineService:
             chain_nodes: list[AudioNode] = []
             if GraphConstants.INPUT_NODE_ID not in selected_ids:
                 in_res = self._graph.get_node(GraphConstants.INPUT_NODE_ID)
-                in_node = in_res.get_data()
-                if in_res.is_ok() and in_node is not None:
+                in_node = in_res.m_get_data()
+                if in_res.m_is_ok() and in_node is not None:
                     chain_nodes.append(in_node)
             chain_nodes.extend(targets)
             ordered_subchain = tuple(chain_nodes)

@@ -16,29 +16,29 @@ class PipelineFaultSummary:
         self._failing_ids: list[str] = []
         self._faulted_nodes: list[dict[str, object]] = []
         for node in nodes:
-            fault = node.get_fault_state()
-            if fault.get_total_failures() == 0:
+            fault = node.m_get_fault_state()
+            if fault.m_get_total_failures() == 0:
                 continue
-            node_id = node.get_node_id()
-            self._total_failures += fault.get_total_failures()
-            self._faulted_nodes.append(fault.to_dict(node_id))
-            if fault.is_tripped():
+            node_id = node.m_get_node_id()
+            self._total_failures += fault.m_get_total_failures()
+            self._faulted_nodes.append(fault.m_to_dict(node_id))
+            if fault.m_is_tripped():
                 self._bypassed_ids.append(node_id)
-            if fault.get_consecutive_failures() > 0:
+            if fault.m_get_consecutive_failures() > 0:
                 self._failing_ids.append(node_id)
-            if fault.get_last_error_ns() >= self._last_error_ns:
-                self._last_error_ns = fault.get_last_error_ns()
-                self._last_error = fault.get_last_error()
+            if fault.m_get_last_error_ns() >= self._last_error_ns:
+                self._last_error_ns = fault.m_get_last_error_ns()
+                self._last_error = fault.m_get_last_error()
 
-    def get_total_failures(self) -> int:
+    def m_get_total_failures(self) -> int:
         """Return cumulative contained node failures across all nodes."""
         return self._total_failures
 
-    def get_last_error(self) -> str:
+    def m_get_last_error(self) -> str:
         """Return the newest node error line (empty if none)."""
         return self._last_error
 
-    def get_last_error_ns(self) -> int:
+    def m_get_last_error_ns(self) -> int:
         """Return the monotonic timestamp of the newest node error (0 if none)."""
         return self._last_error_ns
 

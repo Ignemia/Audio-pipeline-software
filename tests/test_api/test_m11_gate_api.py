@@ -89,7 +89,7 @@ class M11GateApiHarness:
             env_policy=self.env_policy,
             graph=self.graph,
         )
-        assert self.state_store.initialize().is_ok()
+        assert self.state_store.initialize().m_is_ok()
         self.hydrator = SettingsRuntimeHydrator(
             discovery=self.discovery,
             graph=self.graph,
@@ -97,7 +97,7 @@ class M11GateApiHarness:
             engine=self.engine,
             env_policy=self.env_policy,
         )
-        assert self.hydrator.hydrate_runtime(self.state_store.get_document_snapshot()).is_ok()
+        assert self.hydrator.hydrate_runtime(self.state_store.get_document_snapshot()).m_is_ok()
 
         self.router = ApiRouter()
         self.recording_ctrl = RecordingController(
@@ -143,7 +143,7 @@ class M11GateApiHarness:
             browser_audio_stream=self.browser_stream,
             recording_controller=self.recording_ctrl,
         )
-        assert self.server.start().is_ok()
+        assert self.server.start().m_is_ok()
 
     @staticmethod
     def _free_port() -> int:

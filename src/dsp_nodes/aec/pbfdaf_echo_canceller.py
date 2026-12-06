@@ -26,7 +26,7 @@ class PbfdafEchoCanceller:
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         tail_ms: float = AecConstants.DEFAULT_TAIL_MS,
     ) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._tail_ms: float = tail_ms
         default_p = AecConstants.DEFAULT_PARTITIONS
         self._partitions: int = default_p
@@ -68,7 +68,7 @@ class PbfdafEchoCanceller:
         samples_per_ms = float(sr) / DspConstants.MS_PER_SEC
         needed = math.ceil((t_ms * samples_per_ms) / float(AecConstants.PBFDAF_BLOCK_SIZE))
         new_p = max(AecConstants.MIN_PARTITIONS, min(AecConstants.MAX_PARTITIONS, needed))
-        self._sample_rate = sr
+        self.m_sample_rate = sr
         self._tail_ms = t_ms
 
         if new_p != self._partitions:
@@ -143,7 +143,7 @@ class PbfdafEchoCanceller:
         # Shift 50% overlap input frame and store newest spectrum at circular head
         self._ref_overlap[:blk] = self._ref_overlap[blk:]
         self._ref_overlap[blk:] = ref_128[:blk]
-        x_spec = FftEngine.rfft(self._ref_overlap, n=n_fft).astype(np.complex64, copy=False)
+        x_spec = FftEngine.s_Rfft(self._ref_overlap, n=n_fft).astype(np.complex64, copy=False)
 
         self._x_head = (self._x_head + 1) % p_count
         self._x_hist[self._x_head] = x_spec
@@ -154,8 +154,8 @@ class PbfdafEchoCanceller:
 
         echo_fg_spec = np.sum(self._weights * x_ordered, axis=0)
         echo_bg_spec = np.sum(self._w_shadow * x_ordered, axis=0)
-        echo_fg = FftEngine.irfft(echo_fg_spec, n=n_fft)[blk:].astype(np.float32, copy=False)
-        echo_bg = FftEngine.irfft(echo_bg_spec, n=n_fft)[blk:].astype(np.float32, copy=False)
+        echo_fg = FftEngine.s_Irfft(echo_fg_spec, n=n_fft)[blk:].astype(np.float32, copy=False)
+        echo_bg = FftEngine.s_Irfft(echo_bg_spec, n=n_fft)[blk:].astype(np.float32, copy=False)
 
         if dtd is not None:
             # Evaluate DTD using sample-exact current-hop echo_fg (zero 128-sample lag bias)
@@ -177,9 +177,9 @@ class PbfdafEchoCanceller:
 
         d = AecConstants.ERLE_SMOOTH_DECAY
         if e_ref > AecConstants.DTD_MIN_REF_ENERGY and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR:
-            self._mic_energy_erle = OnePoleSmoother.blend(self._mic_energy_erle, e_mic, d)
-            self._err_energy_erle = OnePoleSmoother.blend(self._err_energy_erle, e_err_fg, d)
-            self._bg_err_smooth = OnePoleSmoother.blend(self._bg_err_smooth, e_err_bg, d)
+            self._mic_energy_erle = OnePoleSmoother.s_Blend(self._mic_energy_erle, e_mic, d)
+            self._err_energy_erle = OnePoleSmoother.s_Blend(self._err_energy_erle, e_err_fg, d)
+            self._bg_err_smooth = OnePoleSmoother.s_Blend(self._bg_err_smooth, e_err_bg, d)
 
         # Divergence guard monitors smoothed shadow energy separately before any promotion
         if (
@@ -235,12 +235,12 @@ class PbfdafEchoCanceller:
         ):
             self._err_padded[:blk] = DspConstants.ZERO
             self._err_padded[blk:] = err_bg
-            err_spec = FftEngine.rfft(self._err_padded, n=n_fft).astype(np.complex64, copy=False)
+            err_spec = FftEngine.s_Rfft(self._err_padded, n=n_fft).astype(np.complex64, copy=False)
             inst_see = np.real(err_spec * np.conj(err_spec)).astype(np.float32, copy=False)
             inst_syy = np.real(echo_bg_spec * np.conj(echo_bg_spec)).astype(np.float32, copy=False)
             s_v = AecConstants.VALIN_SPEC_SMOOTH
-            self._see = OnePoleSmoother.blend(self._see, inst_see, s_v)
-            self._syy = OnePoleSmoother.blend(self._syy, inst_syy, s_v)
+            self._see = OnePoleSmoother.s_Blend(self._see, inst_see, s_v)
+            self._syy = OnePoleSmoother.s_Blend(self._syy, inst_syy, s_v)
 
             yy_tot = float(np.sum(self._syy))
             ee_tot = float(np.sum(self._see))
@@ -257,7 +257,7 @@ class PbfdafEchoCanceller:
                     if inst_eta > self._leak_est
                     else AecConstants.VALIN_ETA_DOWN_SMOOTH
                 )
-                self._leak_est = OnePoleSmoother.blend(self._leak_est, inst_eta, a_eta)
+                self._leak_est = OnePoleSmoother.s_Blend(self._leak_est, inst_eta, a_eta)
 
             g_cold = (
                 max(
@@ -291,9 +291,9 @@ class PbfdafEchoCanceller:
             self._w_shadow += np.conj(x_ordered) * weighted_err[np.newaxis, :]
 
             # Batched time-domain gradient constraint keeps all shadow partitions strictly linear
-            w_time = FftEngine.irfft(self._w_shadow, n=n_fft, axis=1)
+            w_time = FftEngine.s_Irfft(self._w_shadow, n=n_fft, axis=1)
             w_time[:, blk:] = DspConstants.ZERO
-            self._w_shadow = FftEngine.rfft(w_time, n=n_fft, axis=1).astype(
+            self._w_shadow = FftEngine.s_Rfft(w_time, n=n_fft, axis=1).astype(
                 np.complex64, copy=False
             )
 
@@ -344,7 +344,7 @@ class PbfdafEchoCanceller:
             ratio = self._mic_energy_erle / max(
                 self._err_energy_erle, DspPrimitiveConstants.EPSILON
             )
-            erle = DspUnitConverter.power_ratio_to_db(ratio, DspConstants.UNITY)
+            erle = DspUnitConverter.s_PowerRatioToDb(ratio, DspConstants.UNITY)
             self._erle_db = min(AecConstants.MAX_ERLE_DB, erle)
         else:
             self._erle_db *= AecConstants.ERLE_IDLE_DECAY

@@ -104,7 +104,7 @@ class RuntimeEnvironmentPolicy:
         """Return True if node is permitted to operate in the current environment."""
         if not self.is_implemented_only():
             return True
-        return node.is_implemented()
+        return node.m_is_implemented()
 
     def is_node_id_usable(self, node_id: str, graph: AudioGraphService) -> bool:
         """Return True if node_id is registered and permitted in the active environment."""
@@ -113,18 +113,18 @@ class RuntimeEnvironmentPolicy:
         if node_id in self._locked_nodes:
             return False
         res = graph.get_node(node_id)
-        node = res.get_data()
-        if res.is_err() or node is None:
+        node = res.m_get_data()
+        if res.m_is_err() or node is None:
             return False
         return self.is_node_usable(node)
 
     def validate_node_id(self, node_id: str, graph: AudioGraphService) -> ServiceResult[bool]:
         """Validate single node access for API endpoints."""
         if not self.is_implemented_only():
-            return ServiceResult.ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+            return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
         if self.is_node_id_usable(node_id, graph):
-            return ServiceResult.ok(True, EnvironmentConstants.MSG_ENV_USABLE)
-        return ServiceResult.err(
+            return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+        return ServiceResult.s_Err(
             f"{EnvironmentConstants.MSG_NODE_LOCKED_PREFIX}: '{node_id}'",
             code=StatusCode.INVALID_PARAMETER,
             data=False,
@@ -137,17 +137,17 @@ class RuntimeEnvironmentPolicy:
     ) -> ServiceResult[bool]:
         """Validate every edge endpoint against active environment rules."""
         if not self.is_implemented_only():
-            return ServiceResult.ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+            return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
         for edge in edges:
             src = edge.get_source_id()
             dst = edge.get_target_id()
             if not self.is_node_id_usable(src, graph) or not self.is_node_id_usable(dst, graph):
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"{EnvironmentConstants.MSG_EDGE_LOCKED}: '{src}' -> '{dst}'",
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-        return ServiceResult.ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+        return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
 
     def validate_audition_ids(
         self,
@@ -156,15 +156,15 @@ class RuntimeEnvironmentPolicy:
     ) -> ServiceResult[bool]:
         """Validate Solo/Multi audition target node IDs under active environment rules."""
         if not self.is_implemented_only():
-            return ServiceResult.ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+            return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
         for nid in node_ids:
             if not self.is_node_id_usable(nid, graph):
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"{EnvironmentConstants.MSG_AUDITION_LOCKED}: '{nid}'",
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-        return ServiceResult.ok(True, EnvironmentConstants.MSG_ENV_USABLE)
+        return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
 
     def build_default_edges(
         self,
@@ -191,7 +191,7 @@ class RuntimeEnvironmentPolicy:
         implemented_ids: list[str] = []
         for node in graph.get_all_nodes():
             if self.is_node_usable(node):
-                implemented_ids.append(node.get_node_id())
+                implemented_ids.append(node.m_get_node_id())
 
         locked_ids = sorted(self._locked_nodes.keys())
         label = (

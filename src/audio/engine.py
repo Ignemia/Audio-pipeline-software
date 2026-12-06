@@ -178,7 +178,7 @@ class AudioEngineConfig:
             self._sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
             or self._sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
         ):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"Internal sample rate {self._sample_rate} Hz out of bounds",
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
@@ -187,12 +187,12 @@ class AudioEngineConfig:
             self._input_sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
             or self._input_sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
         ):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"Input sample rate {self._input_sample_rate} Hz out of bounds",
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
-        return ServiceResult.ok(True, "AudioEngineConfig valid")
+        return ServiceResult.s_Ok(True, "AudioEngineConfig valid")
 
     def to_dict(self) -> dict[str, object]:
         """Serialize active engine configuration for GET /api/state."""
@@ -285,15 +285,15 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     def _resolve_sounddevice_module(self) -> ServiceResult[Any]:
         """Return injected sounddevice backend or lazily import sounddevice."""
         if self._sounddevice_module is not None:
-            return ServiceResult.ok(self._sounddevice_module)
+            return ServiceResult.s_Ok(self._sounddevice_module)
         try:
             import sounddevice as sd
         except Exception as exc:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"Failed to import sounddevice: {exc}",
                 code=StatusCode.ERROR,
             )
-        return ServiceResult.ok(sd)
+        return ServiceResult.s_Ok(sd)
 
     @classmethod
     def _query_max_input_channels(cls, sd_mod: Any, device_index: int | None) -> int:
@@ -321,10 +321,10 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
         """Instantiate sounddevice.InputStream with mono/stereo and host-blocksize fallbacks."""
         with WindowsComApartmentScope():
             sd_res = self._resolve_sounddevice_module()
-            sd = sd_res.get_data()
-            if sd_res.is_err() or sd is None:
-                return ServiceResult.err(
-                    sd_res.get_message(),
+            sd = sd_res.m_get_data()
+            if sd_res.m_is_err() or sd is None:
+                return ServiceResult.s_Err(
+                    sd_res.m_get_message(),
                     code=StatusCode.ERROR,
                 )
 
@@ -366,7 +366,7 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                     actual_sr = int(stream.samplerate)
                     if actual_sr != sample_rate:
                         stream.close()
-                        return ServiceResult.err(
+                        return ServiceResult.s_Err(
                             f"Hardware sample-rate mismatch: requested {sample_rate} Hz, "
                             f"negotiated {actual_sr} Hz on device index {device_index}. "
                             "Set the Windows audio format to match the engine configuration.",
@@ -376,19 +376,20 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                     # requested value and PortAudio may deliver other sizes anyway. The engine
                     # observes the delivered frame count in _on_input_callback instead; the SPSC
                     # ring decouples it from the fixed-size DSP worker blocks.
-                    return ServiceResult.ok(SoundDeviceManagedStream(stream), "Input stream opened")
+                    return ServiceResult.s_Ok(
+                        SoundDeviceManagedStream(stream), "Input stream opened"
+                    )
                 except Exception as exc:
                     last_exc = exc
 
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"Failed to open hardware input stream: {last_exc}",
                 code=StatusCode.ERROR,
             )
 
 
 class AudioEngineService:
-    """Real-time audio engine routing mic capture through DSP to browser monitor and A/B recorder.
-    """
+    """Real-time audio engine routing mic capture through DSP to browser monitor and recorder."""
 
     def __init__(
         self,
@@ -401,7 +402,7 @@ class AudioEngineService:
         loopback_service: LoopbackReferenceService | None = None,
     ) -> None:
         self._pipeline: AudioPipelineService = pipeline
-        self._telemetry: TelemetryCollectorService = telemetry
+        self.m_telemetry: TelemetryCollectorService = telemetry
         self._browser_stream: BrowserAudioStreamService = browser_stream
         self._recorder: DualTrackRecorderService | None = recorder
         self._stream_factory: IAudioStreamFactory = (
@@ -476,7 +477,7 @@ class AudioEngineService:
 
     def get_dsp_error_count(self) -> int:
         """Return contained node failures plus whole blocks dropped by an uncontained exception."""
-        return self._dsp_error_count + self._pipeline.build_fault_summary().get_total_failures()
+        return self._dsp_error_count + self._pipeline.build_fault_summary().m_get_total_failures()
 
     def get_last_dsp_error(self) -> str:
         """Return the most recent DSP error (node or worker) as one bounded line (empty if none)."""
@@ -484,8 +485,8 @@ class AudioEngineService:
 
     def _newest_error(self, summary: PipelineFaultSummary) -> str:
         """Pick the newer of the worker's own last error and the nodes' last error."""
-        if summary.get_last_error_ns() > self._last_dsp_error_ns:
-            return summary.get_last_error()
+        if summary.m_get_last_error_ns() > self._last_dsp_error_ns:
+            return summary.m_get_last_error()
         return self._last_dsp_error
 
     def get_dsp_health(self) -> dict[str, object]:
@@ -530,7 +531,7 @@ class AudioEngineService:
             self._loopback_desired = enabled
             if not enabled:
                 self._loopback.stop()
-            return ServiceResult.ok(True, AudioEngineConstants.MSG_LOOPBACK_ARMED)
+            return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_LOOPBACK_ARMED)
 
     def set_loopback_target(self, endpoint_id: str, enabled: bool) -> ServiceResult[bool]:
         """Switch or toggle speaker loopback capture target without disturbing mic audio."""
@@ -542,7 +543,7 @@ class AudioEngineService:
             )
             self._loopback_endpoint = clean_id
             res = self._loopback.set_target_device(endpoint_id=clean_id, enabled=enabled)
-            self._loopback_desired = enabled and res.is_ok()
+            self._loopback_desired = enabled and res.m_is_ok()
             return res
 
     def get_ring_metrics(self) -> dict[str, RingBufferMetrics]:
@@ -560,7 +561,7 @@ class AudioEngineService:
                 self._browser_stream.flush_ring()
             else:
                 self._browser_stream.reset()
-            return ServiceResult.ok(enabled, "Browser monitoring state updated")
+            return ServiceResult.s_Ok(enabled, "Browser monitoring state updated")
 
     def _on_input_callback(
         self,
@@ -574,7 +575,7 @@ class AudioEngineService:
         """
         if self._negotiated_input_block_size == 0:
             self._negotiated_input_block_size = int(indata.shape[0])
-        mono = AudioFormatAdapter.to_float32_mono(indata, InputSampleType.FLOAT32)
+        mono = AudioFormatAdapter.s_ToFloat32Mono(indata, InputSampleType.FLOAT32)
         self._in_ring.write(mono)
         return True
 
@@ -588,12 +589,12 @@ class AudioEngineService:
             sample_rate=cfg.get_sample_rate(),
             block_size=cfg.get_buffer_size_samples(),
         )
-        self._resampler.configure(
+        self._resampler.m_configure(
             src_rate=cfg.get_input_sample_rate(),
             dst_rate=cfg.get_sample_rate(),
         )
         self._pipeline.update_sample_rate(cfg.get_sample_rate())
-        self._telemetry.update_stream_timing(
+        self.m_telemetry.update_stream_timing(
             sample_rate=cfg.get_sample_rate(),
             buffer_size=cfg.get_buffer_size_samples(),
         )
@@ -605,10 +606,10 @@ class AudioEngineService:
         """Open hardware mic input stream and start background DSP worker thread."""
         with self._lifecycle_lock:
             if self._status == AudioEngineStatus.RUNNING:
-                return ServiceResult.ok(True, AudioEngineConstants.MSG_ALREADY_RUNNING)
+                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_ALREADY_RUNNING)
 
             val_res = self._config.validate()
-            if val_res.is_err():
+            if val_res.m_is_err():
                 return val_res
 
             self._status = AudioEngineStatus.STARTING
@@ -620,11 +621,11 @@ class AudioEngineService:
                 block_size=self._config.get_buffer_size_samples(),
                 callback=self._on_input_callback,
             )
-            stream_handle = open_res.get_data()
-            if open_res.is_err() or stream_handle is None:
+            stream_handle = open_res.m_get_data()
+            if open_res.m_is_err() or stream_handle is None:
                 self._status = AudioEngineStatus.ERROR
-                return ServiceResult.err(
-                    open_res.get_message(),
+                return ServiceResult.s_Err(
+                    open_res.m_get_message(),
                     code=StatusCode.ERROR,
                     data=False,
                 )
@@ -648,7 +649,7 @@ class AudioEngineService:
                         enabled=True,
                     )
                 self._status = AudioEngineStatus.RUNNING
-                return ServiceResult.ok(True, AudioEngineConstants.MSG_STARTED)
+                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STARTED)
             except Exception as exc:
                 self._stop_event.set()
                 if new_worker is not None:
@@ -658,7 +659,7 @@ class AudioEngineService:
                         self._input_stream.close()
                     self._input_stream = None
                 self._status = AudioEngineStatus.ERROR
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"Failed to activate audio stream: {exc}",
                     code=StatusCode.ERROR,
                     data=False,
@@ -669,7 +670,7 @@ class AudioEngineService:
         with self._lifecycle_lock:
             if self._status in (AudioEngineStatus.NOT_INITIATED, AudioEngineStatus.STOPPED):
                 self._status = AudioEngineStatus.STOPPED
-                return ServiceResult.ok(True, AudioEngineConstants.MSG_STOPPED)
+                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
 
             self._status = AudioEngineStatus.STOPPING
             self._stop_event.set()
@@ -691,13 +692,13 @@ class AudioEngineService:
 
             self._loopback.stop()
             self._status = AudioEngineStatus.STOPPED
-            return ServiceResult.ok(True, AudioEngineConstants.MSG_STOPPED)
+            return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
 
     def reconfigure(self, new_config: AudioEngineConfig) -> ServiceResult[bool]:
         """Atomically apply new mic/buffer config; rolls back to prior working config on failure."""
         with self._lifecycle_lock:
             val_res = new_config.validate()
-            if val_res.is_err():
+            if val_res.m_is_err():
                 return val_res
 
             prev_config = self._config
@@ -712,33 +713,33 @@ class AudioEngineService:
 
             if not was_running:
                 self._status = AudioEngineStatus.STOPPED
-                return ServiceResult.ok(True, AudioEngineConstants.MSG_STAGED)
+                return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STAGED)
 
             start_res = self.start()
-            if start_res.is_err():
+            if start_res.m_is_err():
                 self._config = prev_config
                 self._reallocate_buffers(prev_config)
                 self.start()
-                return ServiceResult.err(
-                    f"{AudioEngineConstants.MSG_ROLLBACK}: {start_res.get_message()}",
+                return ServiceResult.s_Err(
+                    f"{AudioEngineConstants.MSG_ROLLBACK}: {start_res.m_get_message()}",
                     code=StatusCode.ERROR,
                     data=False,
                 )
 
-            return ServiceResult.ok(True, AudioEngineConstants.MSG_RECONFIGURED)
+            return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_RECONFIGURED)
 
     def _record_dsp_error(self, exc: Exception) -> bool:
         """Count a block dropped by an exception no node contained (no logging)."""
         self._dsp_error_count += 1
         self._dsp_consecutive_errors += 1
-        self._last_dsp_error = DspErrorText.format(exc)
+        self._last_dsp_error = DspErrorText.s_Format(exc)
         self._last_dsp_error_ns = time.monotonic_ns()
         return True
 
     def _process_one_block(self) -> bool:
         """Evaluate DAG + audition for one mic block and route it to monitor or A/B recorder."""
         self._in_ring.read_into(self._scratch_in)
-        raw_norm = self._resampler.process(self._scratch_in)
+        raw_norm = self._resampler.m_process(self._scratch_in)
         ref_len = int(raw_norm.shape[0])
         if self._scratch_ref.shape[0] < ref_len:
             self._scratch_ref = np.zeros(ref_len, dtype=np.float32)
@@ -764,7 +765,7 @@ class AudioEngineService:
         ):
             self._browser_stream.push_monitor_block(monitor_buf)
 
-        self._telemetry.collect_cycle(
+        self.m_telemetry.collect_cycle(
             input_buffer=raw_norm,
             output_buffer=monitor_buf,
             total_dsp_ns=total_ns,

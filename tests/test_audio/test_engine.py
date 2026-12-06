@@ -69,12 +69,12 @@ class MockAudioStreamFactory(IAudioStreamFactory):
         _ = (sample_rate, block_size)
         self.open_count += 1
         if device_index is not None and device_index in self.fail_device_indices:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"Simulated mic open error for index {device_index}", StatusCode.ERROR
             )
         stream = MockManagedStream(callback)
         self.last_stream = stream
-        return ServiceResult.ok(stream, "Mock stream opened")
+        return ServiceResult.s_Ok(stream, "Mock stream opened")
 
 
 class TestAudioEngineService:
@@ -116,7 +116,7 @@ class TestAudioEngineService:
     ) -> None:
         engine, factory, browser_stream, recorder, telemetry = self._create_stack(tmp_path)
 
-        assert engine.start().is_ok()
+        assert engine.start().m_is_ok()
         assert engine.get_status() == AudioEngineStatus.RUNNING
         assert factory.last_stream is not None
 
@@ -136,7 +136,7 @@ class TestAudioEngineService:
         # 2. Activate A/B recording -> live browser stream muted & audio diverted exclusively to
         # recorder
         browser_stream.set_recording_mute(True)
-        assert recorder.start_recording(AuditionSelection()).is_ok()
+        assert recorder.start_recording(AuditionSelection()).m_is_ok()
         before_blocks = engine.get_blocks_processed()
         for _ in range(4):
             factory.last_stream.inject_samples(np.full((128, 1), 0.5, dtype=np.float32))
@@ -149,7 +149,7 @@ class TestAudioEngineService:
         muted_pcm = np.frombuffer(browser_stream.read_pcm_chunk(256), dtype="<f4")
         np.testing.assert_array_equal(muted_pcm, np.zeros(256, dtype="<f4"))
 
-        manifest = recorder.stop_recording().get_data()
+        manifest = recorder.stop_recording().m_get_data()
         assert manifest is not None
         assert manifest.get_frame_count() == 512
 
@@ -157,17 +157,17 @@ class TestAudioEngineService:
         snap = telemetry.get_snapshot_dict()
         assert snap["audition_label"] == "Master Output"
 
-        assert engine.stop().is_ok()
+        assert engine.stop().m_is_ok()
         assert engine.get_status() == AudioEngineStatus.STOPPED
 
     def test_reconfigure_rollback_on_device_open_failure(self, tmp_path: Path) -> None:
         engine, factory, _, _, _ = self._create_stack(tmp_path)
-        assert engine.start().is_ok()
+        assert engine.start().m_is_ok()
         assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.BALANCED
 
         # Valid live reconfigure to 64 samples
         ok_cfg = AudioEngineConfig(input_device_index=1, buffer_size=BufferSizePreset.ULTRA_LOW)
-        assert engine.reconfigure(ok_cfg).is_ok()
+        assert engine.reconfigure(ok_cfg).m_is_ok()
         assert engine.is_running() is True
         assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
 
@@ -176,12 +176,12 @@ class TestAudioEngineService:
         factory.fail_device_indices.add(99)
         bad_cfg = AudioEngineConfig(input_device_index=99, buffer_size=BufferSizePreset.STABLE)
         res = engine.reconfigure(bad_cfg)
-        assert res.is_err()
+        assert res.m_is_err()
         assert engine.is_running() is True
         assert engine.get_config().get_input_device_index() == 1
         assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
 
-        assert engine.stop().is_ok()
+        assert engine.stop().m_is_ok()
 
     def test_start_fails_on_negotiated_sample_rate_mismatch(self, tmp_path: Path) -> None:
         """Engine refuses to start when PortAudio negotiates a different sample rate than
@@ -226,10 +226,10 @@ class TestAudioEngineService:
             config=AudioEngineConfig(input_device_index=1, monitor_enabled=True),
         )
         result = engine.start()
-        assert result.is_err()
-        assert "sample-rate mismatch" in result.get_message().lower()
-        assert "requested 48000" in result.get_message()
-        assert "negotiated 96000" in result.get_message()
+        assert result.m_is_err()
+        assert "sample-rate mismatch" in result.m_get_message().lower()
+        assert "requested 48000" in result.m_get_message()
+        assert "negotiated 96000" in result.m_get_message()
         assert engine.get_status() == AudioEngineStatus.ERROR
 
     def test_observed_callback_block_size_differs_from_preset_without_failing(
@@ -241,7 +241,7 @@ class TestAudioEngineService:
         """
         engine, factory, _, _, _ = self._create_stack(tmp_path)
         assert engine.get_negotiated_input_block_size() == 0
-        assert engine.start().is_ok()
+        assert engine.start().m_is_ok()
 
         assert factory.last_stream is not None
         oversized = np.zeros((1024, 1), dtype=np.float32)
@@ -249,7 +249,7 @@ class TestAudioEngineService:
         assert engine.get_negotiated_input_block_size() == 1024
         assert engine.is_running() is True
 
-        assert engine.stop().is_ok()
+        assert engine.stop().m_is_ok()
         assert engine.get_negotiated_input_block_size() == 0
 
     def test_com_apartment_scope_and_browser_stream_session_invalidation(self) -> None:

@@ -23,13 +23,13 @@ class OfflineBlockRenderer:
         """Return ServiceResult[RenderResult]; output length equals input length."""
         rate = clip.sample_rate
         if not DspBaseConstants.MIN_SAMPLE_RATE <= rate <= DspBaseConstants.MAX_SAMPLE_RATE:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_RATE_UNSUPPORTED}: {rate} Hz", code=StatusCode.INVALID_PARAMETER
             )
         ref_mono = None
         if reference is not None:
             if reference.sample_rate != rate:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     CliConstants.MSG_REF_RATE_MISMATCH, code=StatusCode.INVALID_PARAMETER
                 )
             ref_mono = cls._fit_reference(reference, clip.get_frames())
@@ -41,11 +41,11 @@ class OfflineBlockRenderer:
             if index == 0:
                 cls._collect_warnings(node, ref_mono is not None, warnings)
             res = cls._render_channel(node, channel, ref_mono, block)
-            if res.is_err():
+            if res.m_is_err():
                 return res
-            out_channels.append(res.get_data())
-            telemetry.append(node.get_telemetry().to_dict())
-        return ServiceResult.ok(RenderResult(AudioClip(rate, out_channels), telemetry, warnings))
+            out_channels.append(res.m_get_data())
+            telemetry.append(node.m_get_telemetry().m_to_dict())
+        return ServiceResult.s_Ok(RenderResult(AudioClip(rate, out_channels), telemetry, warnings))
 
     @classmethod
     def _collect_warnings(cls, node: AudioNode, has_ref: bool, warnings: list) -> bool:
@@ -55,7 +55,7 @@ class OfflineBlockRenderer:
             warnings.append(CliConstants.MSG_REF_MISSING_WARNING)
         if has_ref and not aware:
             warnings.append(CliConstants.MSG_REF_UNUSED_WARNING)
-        if not node.is_enabled():
+        if not node.m_is_enabled():
             warnings.append(CliConstants.MSG_BYPASSED_WARNING)
         return True
 
@@ -85,8 +85,8 @@ class OfflineBlockRenderer:
         ref_node = node if isinstance(node, IReferenceAwareNode) else None
         for start in range(0, padded_len, block):
             if ref_src is not None and ref_node is not None:
-                ref_node.set_reference_buffer(ref_src[start : start + block].copy(), True)
-            out[start : start + block] = node.process(src[start : start + block].copy())
+                ref_node.m_set_reference_buffer(ref_src[start : start + block].copy(), True)
+            out[start : start + block] = node.m_process(src[start : start + block].copy())
         if not np.all(np.isfinite(out)):
-            return ServiceResult.err(CliConstants.MSG_NON_FINITE, code=StatusCode.ERROR)
-        return ServiceResult.ok(out[:frames].copy())
+            return ServiceResult.s_Err(CliConstants.MSG_NON_FINITE, code=StatusCode.ERROR)
+        return ServiceResult.s_Ok(out[:frames].copy())

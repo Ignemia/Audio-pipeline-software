@@ -93,36 +93,39 @@ class DefaultPipelineCatalog:
         policy = env_policy if env_policy is not None else RuntimeEnvironmentPolicy(mode=env_mode)
         policy.clear_catalog_tracking()
 
-        all_meta = registry.list_meta()
+        all_meta = registry.m_list_meta()
         chain = sorted(
-            (m for m in all_meta if m.default_order is not None), key=lambda m: m.default_order
+            (m for m in all_meta if m.m_default_order is not None),
+            key=lambda m: m.m_default_order if m.m_default_order is not None else 0,
         )
-        ordered = (*chain, *(m for m in all_meta if m.default_order is None))
+        ordered = (*chain, *(m for m in all_meta if m.m_default_order is None))
         default_order_ids: list[str] = []
         for meta in ordered:
             policy.register_catalog_node(
-                meta.node_id, meta.display_name, meta.implementation_status
+                meta.m_node_id, meta.m_display_name, meta.m_implementation_status
             )
             if (
                 env_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
-                and meta.implementation_status != NodeImplementationStatus.IMPLEMENTED
+                and meta.m_implementation_status != NodeImplementationStatus.IMPLEMENTED
             ):
                 continue
-            node = registry.create(meta.node_id, DspBaseConstants.DEFAULT_SAMPLE_RATE).get_data()
+            node = registry.m_create(
+                meta.m_node_id, DspBaseConstants.DEFAULT_SAMPLE_RATE
+            ).m_get_data()
             if node is not None:
                 graph.register_node(node)
-            if meta.default_order is not None:
-                default_order_ids.append(meta.node_id)
+            if meta.m_default_order is not None:
+                default_order_ids.append(meta.m_node_id)
 
         if env_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY:
             edges = policy.build_default_edges(
                 tuple(default_order_ids),
-                chain[0].node_id,
-                chain[-1].node_id,
+                chain[0].m_node_id,
+                chain[-1].m_node_id,
             )
         else:
             edges = [
-                GraphEdge(chain[i].node_id, chain[i + 1].node_id) for i in range(len(chain) - 1)
+                GraphEdge(chain[i].m_node_id, chain[i + 1].m_node_id) for i in range(len(chain) - 1)
             ]
         graph.replace_edges(edges)
         return graph
@@ -281,7 +284,7 @@ class CliArgumentParserService:
                 no_persist=bool(parsed.no_persist),
                 environment_mode=env_mode,
             )
-            return ServiceResult.ok(options, "Arguments parsed successfully")
+            return ServiceResult.s_Ok(options, "Arguments parsed successfully")
         except SystemExit as exc:
             if exc.code == 0:
                 return ServiceResult(
@@ -290,15 +293,14 @@ class CliArgumentParserService:
                     message="Help requested and displayed",
                     data=None,
                 )
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"CLI argument parsing error: exit code {exc.code}",
                 code=StatusCode.INVALID_PARAMETER,
             )
 
 
 class ApplicationLauncher:
-    """Application boot sequence manager, dependency composition root, and signal lifecycle handler.
-    """
+    """Application boot sequence manager, composition root, and signal lifecycle handler."""
 
     _active_instance: ClassVar["ApplicationLauncher | None"] = None
 
@@ -319,7 +321,7 @@ class ApplicationLauncher:
             env_policy=self._env_policy,
         )
         self._pipeline: AudioPipelineService = AudioPipelineService(graph_service=self._graph)
-        self._telemetry: TelemetryCollectorService = TelemetryCollectorService()
+        self.m_telemetry: TelemetryCollectorService = TelemetryCollectorService()
         self._browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
         repo_root = Path(__file__).resolve().parent
         recordings_dir = (
@@ -337,7 +339,7 @@ class ApplicationLauncher:
         )
         self._engine: AudioEngineService = AudioEngineService(
             pipeline=self._pipeline,
-            telemetry=self._telemetry,
+            telemetry=self.m_telemetry,
             browser_stream=self._browser_stream,
             recorder=self._recorder,
             config=AudioEngineConfig(),
@@ -402,7 +404,7 @@ class ApplicationLauncher:
             env_policy=self._env_policy,
             engine=self._engine,
         ).register_routes(self._api_router)
-        TelemetryController(telemetry=self._telemetry).register_routes(self._api_router)
+        TelemetryController(telemetry=self.m_telemetry).register_routes(self._api_router)
         SettingsController(
             state_store=self._state_store,
             hydrator=self._hydrator,
@@ -436,12 +438,12 @@ class ApplicationLauncher:
         """Scan devices, hydrate saved user settings, and start HTTP control server."""
         self._discovery.scan_devices(force_refresh=False)
         init_res = self._state_store.initialize()
-        if init_res.is_err():
-            warn_msg = f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: {init_res.get_message()}"
+        if init_res.m_is_err():
+            warn_msg = f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: {init_res.m_get_message()}"
             self._state_store.add_warning(warn_msg)
             print(f"[{AppMetadata.NAME}] {warn_msg}", file=sys.stderr)
         hyd_res = self._hydrator.hydrate_runtime(self._state_store.get_document_snapshot())
-        hyd_data = hyd_res.get_data()
+        hyd_data = hyd_res.m_get_data()
         if isinstance(hyd_data, dict):
             raw_warnings = hyd_data.get(StateStoreJsonKeys.WARNINGS)
             if isinstance(raw_warnings, list):
@@ -465,17 +467,17 @@ class ApplicationLauncher:
                 recording_controller=self._recording_controller,
             )
             start_res = self._http_server.start()
-            if start_res.is_err():
+            if start_res.m_is_err():
                 return start_res
 
-            print(f"[{AppMetadata.NAME}] {start_res.get_message()}")
+            print(f"[{AppMetadata.NAME}] {start_res.m_get_message()}")
             print(
                 f"[{AppMetadata.NAME}] Open Workstation: {self._http_server.get_server_url()}/"
                 f"  |  A/B Filter Review: {self._http_server.get_server_url()}/review.html"
             )
 
         self._running = True
-        return ServiceResult.ok(True, "Application successfully started")
+        return ServiceResult.s_Ok(True, "Application successfully started")
 
     def stop(self) -> ServiceResult[bool]:
         """Gracefully stop recordings, audio engine, HTTP server, and flush settings."""
@@ -487,19 +489,19 @@ class ApplicationLauncher:
         stop_res: ServiceResult[bool] | None = None
         if self._http_server is not None and self._http_server.is_running():
             stop_res = self._http_server.stop()
-            print(f"[{AppMetadata.NAME}] {stop_res.get_message()}")
+            print(f"[{AppMetadata.NAME}] {stop_res.m_get_message()}")
         self._state_store.shutdown()
         if stop_res is not None:
             return stop_res
 
-        return ServiceResult.ok(True, "Application stopped cleanly")
+        return ServiceResult.s_Ok(True, "Application stopped cleanly")
 
     def run_blocking(self) -> int:
         """Block the main thread until SIGINT / SIGTERM or stop() is requested."""
         start_res = self.start()
-        if start_res.is_err():
+        if start_res.m_is_err():
             print(
-                f"[{AppMetadata.NAME}] Startup error: {start_res.get_message()}",
+                f"[{AppMetadata.NAME}] Startup error: {start_res.m_get_message()}",
                 file=sys.stderr,
             )
             return 1
@@ -534,10 +536,10 @@ class MainEntryPoint:
     def execute(cls, raw_argv: list[str]) -> int:
         """Parse arguments and launch application lifecycle."""
         parse_res = CliArgumentParserService.parse_arguments(raw_argv[1:])
-        if parse_res.is_err():
+        if parse_res.m_is_err():
             return 2
 
-        options = parse_res.get_data()
+        options = parse_res.m_get_data()
         if options is None:
             return 0
 

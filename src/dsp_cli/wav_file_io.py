@@ -20,12 +20,12 @@ class WavFileIo:
         try:
             rate, data = wavfile.read(str(path))
         except (OSError, ValueError, EOFError) as exc:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_WAV_UNREADABLE}: {path} ({exc})", code=StatusCode.ERROR
             )
         norm = cls._to_float32(data)
         if norm is None:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_WAV_UNSUPPORTED}: {data.dtype}", code=StatusCode.ERROR
             )
         if norm.ndim == 1:
@@ -33,7 +33,7 @@ class WavFileIo:
         channels = [
             np.ascontiguousarray(norm[:, i], dtype=np.float32) for i in range(norm.shape[1])
         ]
-        return ServiceResult.ok(AudioClip(sample_rate=rate, channels=channels))
+        return ServiceResult.s_Ok(AudioClip(sample_rate=rate, channels=channels))
 
     @classmethod
     def _to_float32(cls, data: np.ndarray) -> np.ndarray | None:
@@ -61,10 +61,10 @@ class WavFileIo:
             else:
                 cls._write_pcm24(path, clip.sample_rate, stacked)
         except (OSError, ValueError) as exc:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_WAV_WRITE}: {path} ({exc})", code=StatusCode.ERROR
             )
-        return ServiceResult.ok(True)
+        return ServiceResult.s_Ok(True)
 
     @classmethod
     def _write_pcm24(cls, path: Path, rate: int, stacked: np.ndarray) -> bool:

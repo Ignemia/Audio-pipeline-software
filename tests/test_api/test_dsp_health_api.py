@@ -37,7 +37,7 @@ class CompressorFault:
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.broken: bool = True
-        original = CompressorNode._process_core
+        original = CompressorNode.m_process_core
         fault = self
 
         def wrapper(node: CompressorNode, audio_buffer: np.ndarray) -> np.ndarray:
@@ -45,7 +45,7 @@ class CompressorFault:
                 raise ValueError(DspHealthApiConstants.BOOM)
             return original(node, audio_buffer)
 
-        monkeypatch.setattr(CompressorNode, "_process_core", wrapper)
+        monkeypatch.setattr(CompressorNode, "m_process_core", wrapper)
 
 
 class TestDspHealthApi:
@@ -90,7 +90,7 @@ class TestDspHealthApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
         try:
-            assert h.engine.start().is_ok()
+            assert h.engine.start().m_is_ok()
             feeder.start()
             assert self._wait(
                 h,

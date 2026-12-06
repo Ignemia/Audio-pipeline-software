@@ -28,7 +28,7 @@ class StationaryPsdTracker:
         b = max(3, bins)
         if b != self._bins:
             self._bins = b
-            self._min_tracker.configure(b)
+            self._min_tracker.m_configure(b)
             self._mcra_p = np.zeros(b, dtype=np.float32)
             self._noise_psd = np.zeros(b, dtype=np.float32)
         return self.reset()
@@ -39,7 +39,7 @@ class StationaryPsdTracker:
 
     def reset(self) -> bool:
         """Clear MCRA minimum statistics and stationary noise PSD estimate."""
-        self._min_tracker.reset()
+        self._min_tracker.m_reset()
         self._mcra_p.fill(DspConstants.ZERO)
         self._noise_psd.fill(DspConstants.ZERO)
         self._primed = False
@@ -56,20 +56,20 @@ class StationaryPsdTracker:
         psd_v = psd_smooth[:b]
         if not self._primed:
             np.copyto(self._noise_psd, psd_v, casting="unsafe")
-            self._min_tracker.prime(psd_v)
+            self._min_tracker.m_prime(psd_v)
             self._primed = True
         else:
-            self._min_tracker.update(psd_v, AecConstants.MCRA_SUBWIN_HOPS)
+            self._min_tracker.m_update(psd_v, AecConstants.MCRA_SUBWIN_HOPS)
 
-            sr_ratio = psd_v / (self._min_tracker.get_minimum() + DspPrimitiveConstants.EPSILON)
+            sr_ratio = psd_v / (self._min_tracker.m_get_minimum() + DspPrimitiveConstants.EPSILON)
             indicator = (sr_ratio > AecConstants.MCRA_DELTA).astype(np.float32, copy=False)
             ap = AecConstants.MCRA_ALPHA_P
-            self._mcra_p = OnePoleSmoother.blend(self._mcra_p, indicator, ap)
+            self._mcra_p = OnePoleSmoother.s_Blend(self._mcra_p, indicator, ap)
             alpha_d = (
                 AecConstants.MCRA_ALPHA_D
                 + (DspConstants.UNITY - AecConstants.MCRA_ALPHA_D) * self._mcra_p
             )
-            self._noise_psd = OnePoleSmoother.blend(self._noise_psd, psd_v, alpha_d)
+            self._noise_psd = OnePoleSmoother.s_Blend(self._noise_psd, psd_v, alpha_d)
 
         np.subtract(
             psd_v,

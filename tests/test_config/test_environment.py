@@ -47,31 +47,31 @@ class TestRuntimeEnvironmentPolicy:
         graph = self._build_mixed_graph()
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
         assert policy.is_implemented_only() is False
-        assert policy.validate_node_id("gate", graph).is_ok()
-        assert policy.validate_edges([GraphEdge("input", "gate")], graph).is_ok()
-        assert policy.validate_audition_ids(["gate"], graph).is_ok()
+        assert policy.validate_node_id("gate", graph).m_is_ok()
+        assert policy.validate_edges([GraphEdge("input", "gate")], graph).m_is_ok()
+        assert policy.validate_audition_ids(["gate"], graph).m_is_ok()
 
     def test_implemented_only_blocks_stub_nodes_edges_and_audition(self) -> None:
         graph = self._build_mixed_graph()
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
         assert policy.is_implemented_only() is True
-        assert policy.validate_node_id("input", graph).is_ok()
-        assert policy.validate_node_id("output", graph).is_ok()
+        assert policy.validate_node_id("input", graph).m_is_ok()
+        assert policy.validate_node_id("output", graph).m_is_ok()
 
         gate_res = policy.validate_node_id("gate", graph)
-        assert gate_res.is_err()
+        assert gate_res.m_is_err()
 
         edge_err = policy.validate_edges([GraphEdge("input", "gate")], graph)
-        assert edge_err.is_err()
+        assert edge_err.m_is_err()
 
         edge_ok = policy.validate_edges([GraphEdge("input", "output")], graph)
-        assert edge_ok.is_ok()
+        assert edge_ok.m_is_ok()
 
         aud_err = policy.validate_audition_ids(["gate"], graph)
-        assert aud_err.is_err()
+        assert aud_err.m_is_err()
 
         aud_ok = policy.validate_audition_ids(["input"], graph)
-        assert aud_ok.is_ok()
+        assert aud_ok.m_is_ok()
 
     def test_auto_chains_implemented_nodes_progressively(self) -> None:
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
@@ -97,7 +97,7 @@ class TestRuntimeEnvironmentPolicy:
             env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
             env_policy=policy,
         )
-        registered_ids = [n.get_node_id() for n in graph.get_all_nodes()]
+        registered_ids = [n.m_get_node_id() for n in graph.get_all_nodes()]
         assert registered_ids == ["input", "aec", "gate", "comp", "limiter", "output"]
         assert [(e.get_source_id(), e.get_target_id()) for e in graph.get_edges()] == [
             ("input", "aec"),
@@ -129,15 +129,15 @@ class TestRuntimeEnvironmentPolicy:
             EnvironmentConstants.CLI_FLAG_IMPLEMENTED_ONLY,
         ):
             parsed = CliArgumentParserService.parse_arguments([flag, "--no-persist"])
-            assert parsed.is_ok()
-            opts = parsed.get_data()
+            assert parsed.m_is_ok()
+            opts = parsed.m_get_data()
             assert opts is not None
             assert opts.is_test_env() is True
             assert opts.get_environment_mode() == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
 
         default_parsed = CliArgumentParserService.parse_arguments(["--no-persist"])
-        assert default_parsed.is_ok()
-        default_opts = default_parsed.get_data()
+        assert default_parsed.m_is_ok()
+        default_opts = default_parsed.m_get_data()
         assert default_opts is not None
         assert default_opts.is_test_env() is False
         assert default_opts.get_environment_mode() == RuntimeEnvironmentMode.FULL_WORKSTATION

@@ -38,7 +38,7 @@ class TestCompressorNode:
         out = np.zeros(sig.shape[0], dtype=np.float32)
         for pos in range(0, sig.shape[0], cls.BLOCK):
             cnt = min(cls.BLOCK, sig.shape[0] - pos)
-            out[pos : pos + cnt] = node.process(sig[pos : pos + cnt].copy())
+            out[pos : pos + cnt] = node.m_process(sig[pos : pos + cnt].copy())
         return out
 
     def test_soft_knee_c1_continuity_and_boundary_guards(self) -> None:
@@ -105,14 +105,14 @@ class TestCompressorNode:
 
     def test_zero_crossing_thd_suppressed_by_28ms_upward_rms(self) -> None:
         node = CompressorNode(sample_rate=self.RATE)
-        node.set_config_mode(NodeConfigMode.BASIC)
+        node.m_set_config_mode(NodeConfigMode.BASIC)
         preset = CompressorPresetCatalog.get_preset("uniform")
         assert preset is not None
         for k, v in preset.items():
-            assert node.set_parameter(k, v).is_ok()
+            assert node.m_set_parameter(k, v).m_is_ok()
 
         t = np.arange(self.RATE, dtype=np.float64) / float(self.RATE)
-        amp = DspUnitConverter.db_to_linear(-30.0)
+        amp = DspUnitConverter.s_DbToLinear(-30.0)
         tone = (amp * np.sin(2.0 * math.pi * 150.0 * t)).astype(np.float32)
         out = self._run_blocks(node, tone)
 
@@ -129,30 +129,30 @@ class TestCompressorNode:
 
     def test_sidechain_hpf_rejects_40hz_rumble_while_compressing_1khz(self) -> None:
         node = CompressorNode(sample_rate=self.RATE)
-        node.set_config_mode(NodeConfigMode.ADVANCED)
-        assert node.set_parameter(CompressorParamKeys.THRESH, -20.0).is_ok()
-        assert node.set_parameter(CompressorParamKeys.RATIO, 6.0).is_ok()
-        assert node.set_parameter(CompressorParamKeys.MAKEUP, 0.0).is_ok()
-        assert node.set_parameter(CompressorParamKeys.SIDECHAIN_HPF_HZ, 100.0).is_ok()
+        node.m_set_config_mode(NodeConfigMode.ADVANCED)
+        assert node.m_set_parameter(CompressorParamKeys.THRESH, -20.0).m_is_ok()
+        assert node.m_set_parameter(CompressorParamKeys.RATIO, 6.0).m_is_ok()
+        assert node.m_set_parameter(CompressorParamKeys.MAKEUP, 0.0).m_is_ok()
+        assert node.m_set_parameter(CompressorParamKeys.SIDECHAIN_HPF_HZ, 100.0).m_is_ok()
 
         t = np.arange(self.RATE // 2, dtype=np.float64) / float(self.RATE)
-        amp = DspUnitConverter.db_to_linear(-6.0)
+        amp = DspUnitConverter.s_DbToLinear(-6.0)
         rumble = (amp * np.sin(2.0 * math.pi * 40.0 * t)).astype(np.float32)
         self._run_blocks(node, rumble)
         gr_40hz = abs(
             float(
-                node.get_telemetry().to_dict()["custom_metrics"][
+                node.m_get_telemetry().m_to_dict()["custom_metrics"][
                     CompressorTelemetryKeys.GAIN_REDUCTION_DB
                 ]
             )
         )
 
-        node.reset()
+        node.m_reset()
         vocal = (amp * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
         self._run_blocks(node, vocal)
         gr_1khz = abs(
             float(
-                node.get_telemetry().to_dict()["custom_metrics"][
+                node.m_get_telemetry().m_to_dict()["custom_metrics"][
                     CompressorTelemetryKeys.GAIN_REDUCTION_DB
                 ]
             )
@@ -193,46 +193,46 @@ class TestCompressorNode:
 
         # Advanced mode keeps upward boost at exact 0.0 dB
         node = CompressorNode(sample_rate=self.RATE)
-        node.set_config_mode(NodeConfigMode.ADVANCED)
-        assert node.set_parameter(CompressorParamKeys.WHISPER_BOOST, 9.0).is_ok()
+        node.m_set_config_mode(NodeConfigMode.ADVANCED)
+        assert node.m_set_parameter(CompressorParamKeys.WHISPER_BOOST, 9.0).m_is_ok()
         t = np.arange(self.RATE // 2, dtype=np.float64) / float(self.RATE)
-        quiet = (DspUnitConverter.db_to_linear(-36.0) * np.sin(2.0 * math.pi * 1000.0 * t)).astype(
+        quiet = (DspUnitConverter.s_DbToLinear(-36.0) * np.sin(2.0 * math.pi * 1000.0 * t)).astype(
             np.float32
         )
         self._run_blocks(node, quiet)
-        metrics = node.get_telemetry().to_dict()["custom_metrics"]
+        metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert metrics[CompressorTelemetryKeys.WHISPER_BOOST_DB] == 0.0
         assert metrics[CompressorTelemetryKeys.IS_BOOSTING_WHISPERS] is False
 
         # Lookahead latency alignment
         assert node.get_latency_samples() == 0
-        assert node.set_parameter(CompressorParamKeys.LOOKAHEAD, 2.0).is_ok()
+        assert node.m_set_parameter(CompressorParamKeys.LOOKAHEAD, 2.0).m_is_ok()
         assert node.get_latency_samples() == 96
         assert len(node.get_transfer_curve()) == 61
 
     def test_validation_non_finite_stability_clone_and_cli_execution(self, tmp_path: Path) -> None:
         node = CompressorNode(sample_rate=self.RATE)
-        assert node.set_parameter(CompressorParamKeys.THRESH, True).is_err()
-        assert node.set_parameter(CompressorParamKeys.RATIO, 0.5).is_err()
-        assert node.set_parameter(CompressorParamKeys.DETECT_MODE, "invalid").is_err()
-        assert node.set_parameter(CompressorParamKeys.AUTO_RELEASE, "yes").is_err()
-        assert node.set_parameter(
+        assert node.m_set_parameter(CompressorParamKeys.THRESH, True).m_is_err()
+        assert node.m_set_parameter(CompressorParamKeys.RATIO, 0.5).m_is_err()
+        assert node.m_set_parameter(CompressorParamKeys.DETECT_MODE, "invalid").m_is_err()
+        assert node.m_set_parameter(CompressorParamKeys.AUTO_RELEASE, "yes").m_is_err()
+        assert node.m_set_parameter(
             CompressorParamKeys.DETECT_MODE, CompressorDetectMode.PEAK.value
-        ).is_ok()
+        ).m_is_ok()
 
         dirty = np.array(
             [0.0, float("nan"), float("inf"), -float("inf"), 16.0] + [0.0] * 123,
             dtype=np.float32,
         )
         orig = dirty.copy()
-        out = node.process(dirty)
+        out = node.m_process(dirty)
         assert np.isfinite(out).all()
         np.testing.assert_array_equal(np.isnan(dirty), np.isnan(orig))
 
-        clone = node.create_audition_clone()
+        clone = node.m_create_audition_clone()
         assert isinstance(clone, CompressorNode)
-        assert clone.get_all_parameters() == node.get_all_parameters()
-        assert clone.clear_parameters() is True
+        assert clone.m_get_all_parameters() == node.m_get_all_parameters()
+        assert clone.m_clear_parameters() is True
 
         # Offline CLI execution via NodeCliRunner
         in_wav = tmp_path / "in.wav"
@@ -251,17 +251,17 @@ class TestCompressorNode:
         sr_out, rendered = wavfile.read(str(out_wav))
         assert sr_out == self.RATE
         assert np.isfinite(rendered).all()
-        assert math.isfinite(LevelMeter.rms_dbfs(rendered.astype(np.float32)))
+        assert math.isfinite(LevelMeter.s_RmsDbfs(rendered.astype(np.float32)))
 
     @classmethod
     def _tone(cls, level_db: float, n_samples: int) -> np.ndarray:
         t = np.arange(n_samples, dtype=np.float64) / float(cls.RATE)
-        amp = DspUnitConverter.db_to_linear(level_db)
+        amp = DspUnitConverter.s_DbToLinear(level_db)
         return (amp * np.sin(2.0 * math.pi * 150.0 * t)).astype(np.float32)
 
     @classmethod
     def _custom(cls, node: CompressorNode) -> dict[str, float | str | bool]:
-        metrics = node.get_telemetry().to_dict()[TelemetryKeys.CUSTOM_METRICS]
+        metrics = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
         assert isinstance(metrics, dict)
         return metrics
 
@@ -284,15 +284,15 @@ class TestCompressorNode:
         self._run_blocks(node, self._tone(-6.0, self.RATE // 2))
         assert self._metric(node, CompressorTelemetryKeys.INPUT_DBFS) > -20.0
         assert self._metric(node, CompressorTelemetryKeys.MOMENTARY_LUFS) > -30.0
-        assert node.get_telemetry().get_execution_time_ns() > 0
+        assert node.m_get_telemetry().m_get_execution_time_ns() > 0
 
-        assert node.reset() is True
+        assert node.m_reset() is True
 
-        tel = node.get_telemetry()
+        tel = node.m_get_telemetry()
         silence = DspBaseConstants.SILENCE_DBFS
-        assert tel.get_execution_time_ns() == 0
-        assert tel.get_peak_dbfs() == silence
-        assert tel.get_rms_dbfs() == silence
+        assert tel.m_get_execution_time_ns() == 0
+        assert tel.m_get_peak_dbfs() == silence
+        assert tel.m_get_rms_dbfs() == silence
         idle = self._custom(node)
         assert idle[CompressorTelemetryKeys.INPUT_DBFS] == silence
         assert idle[CompressorTelemetryKeys.OUTPUT_DBFS] == silence
@@ -308,26 +308,26 @@ class TestCompressorNode:
         # The next block repopulates live meters (reset is not sticky).
         self._run_blocks(node, self._tone(-6.0, self.BLOCK))
         assert self._metric(node, CompressorTelemetryKeys.INPUT_DBFS) > -20.0
-        assert node.get_telemetry().get_execution_time_ns() > 0
+        assert node.m_get_telemetry().m_get_execution_time_ns() > 0
 
     def test_clear_parameters_also_clears_published_telemetry(self) -> None:
         node = CompressorNode(sample_rate=self.RATE)
         self._run_blocks(node, self._tone(-6.0, self.RATE // 4))
-        assert node.clear_parameters() is True
+        assert node.m_clear_parameters() is True
         assert self._custom(node)[CompressorTelemetryKeys.INPUT_DBFS] == (
             DspBaseConstants.SILENCE_DBFS
         )
-        assert node.get_telemetry().get_execution_time_ns() == 0
+        assert node.m_get_telemetry().m_get_execution_time_ns() == 0
 
     def test_upward_detector_tracks_signal_while_boost_inactive_whisper_toggle(self) -> None:
         """Loud speech, boost off over silence, boost back on: boost onset must not be delayed."""
         node = CompressorNode(sample_rate=self.RATE)
-        node.set_config_mode(NodeConfigMode.BASIC)
-        assert node.set_parameter(CompressorParamKeys.WHISPER_BOOST, 12.0).is_ok()
+        node.m_set_config_mode(NodeConfigMode.BASIC)
+        assert node.m_set_parameter(CompressorParamKeys.WHISPER_BOOST, 12.0).m_is_ok()
         self._run_blocks(node, self._tone(-12.0, self.RATE))
-        assert node.set_parameter(CompressorParamKeys.WHISPER_BOOST, 0.0).is_ok()
+        assert node.m_set_parameter(CompressorParamKeys.WHISPER_BOOST, 0.0).m_is_ok()
         self._run_blocks(node, self._tone(-80.0, self.RATE // 2))
-        assert node.set_parameter(CompressorParamKeys.WHISPER_BOOST, 12.0).is_ok()
+        assert node.m_set_parameter(CompressorParamKeys.WHISPER_BOOST, 12.0).m_is_ok()
 
         # Stale pre-fix energy (-12 dBFS) held the detector above the -24 dB upward threshold
         # for ~100 ms, giving 0.0 dB at 50 ms; a tracking detector reads the true -40 dBFS
@@ -337,10 +337,10 @@ class TestCompressorNode:
     def test_upward_detector_tracks_signal_while_boost_inactive_mode_toggle(self) -> None:
         """BASIC -> ADVANCED (pure downward) over silence -> BASIC keeps the detector current."""
         node = CompressorNode(sample_rate=self.RATE)
-        node.set_config_mode(NodeConfigMode.BASIC)
-        assert node.set_parameter(CompressorParamKeys.WHISPER_BOOST, 12.0).is_ok()
+        node.m_set_config_mode(NodeConfigMode.BASIC)
+        assert node.m_set_parameter(CompressorParamKeys.WHISPER_BOOST, 12.0).m_is_ok()
         self._run_blocks(node, self._tone(-12.0, self.RATE))
-        assert node.set_config_mode(NodeConfigMode.ADVANCED) is True
+        assert node.m_set_config_mode(NodeConfigMode.ADVANCED) is True
         self._run_blocks(node, self._tone(-80.0, self.RATE // 2))
-        assert node.set_config_mode(NodeConfigMode.BASIC) is True
+        assert node.m_set_config_mode(NodeConfigMode.BASIC) is True
         assert self._boost_after_ms(node, -40.0, 50.0) > 4.0

@@ -1,0 +1,31 @@
+"""Only module that calls an FFT library."""
+
+import numpy as np
+
+
+class FftEngine:
+    """Real FFT / inverse real FFT wrapper."""
+
+    @staticmethod
+    def s_Rfft(samples: np.ndarray, n: int | None = None, axis: int = -1) -> np.ndarray:
+        """Forward real FFT, zero-padded or truncated to n."""
+        try:
+            if samples is None:
+                return np.empty(0, dtype=np.complex128)
+            return np.fft.rfft(samples, n=n, axis=axis)
+        except Exception as exc:
+            raise RuntimeError("FftEngine.s_Rfft failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Irfft(spectrum: np.ndarray, n: int | None = None, axis: int = -1) -> np.ndarray:
+        """Inverse real FFT producing n real samples."""
+        try:
+            if spectrum is None:
+                return np.empty(0, dtype=np.float64)
+            return np.fft.irfft(spectrum, n=n, axis=axis)
+        except Exception as exc:
+            raise RuntimeError("FftEngine.s_Irfft failed") from exc
+        finally:
+            pass

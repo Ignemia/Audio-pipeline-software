@@ -93,8 +93,8 @@ class DefaultNodeCatalog:
         """Register every catalog entry; returns the count or the first error."""
         count = 0
         for entry in cls.entries():
-            res = registry.register(entry.meta, ClassNodeFactory(entry.node_class))
-            if res.is_err():
-                return ServiceResult.err(res.get_message(), code=res.get_code(), data=count)
+            res = registry.m_register(entry.meta, ClassNodeFactory(entry.node_class))
+            if res.m_is_err():
+                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code(), data=count)
             count += 1
-        return ServiceResult.ok(count, cls.MSG_REGISTERED_ALL)
+        return ServiceResult.s_Ok(count, cls.MSG_REGISTERED_ALL)

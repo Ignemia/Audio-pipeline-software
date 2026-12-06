@@ -12,7 +12,7 @@ class TestAudioFormatAdapter:
 
     def test_int16_and_stereo_downmix(self) -> None:
         stereo_i16 = np.array([[16384, 0], [-32768, -32768]], dtype=np.int16)
-        mono = AudioFormatAdapter.to_float32_mono(stereo_i16, InputSampleType.INT16)
+        mono = AudioFormatAdapter.s_ToFloat32Mono(stereo_i16, InputSampleType.INT16)
         assert mono.dtype == np.float32
         assert mono.shape == (2,)
         np.testing.assert_allclose(mono, np.array([0.25, -1.0], dtype=np.float32), atol=1e-4)
@@ -21,13 +21,13 @@ class TestAudioFormatAdapter:
         # +4194304 (+0.5) = 0x400000 -> b"\x00\x00\x40", -8388608 (-1.0) = 0x800000 ->
         # b"\x00\x00\x80"
         raw = b"\x00\x00\x40\x00\x00\x80"
-        decoded = AudioFormatAdapter.int24_bytes_to_float32(raw)
+        decoded = AudioFormatAdapter.s_Int24BytesToFloat32(raw)
         assert decoded.dtype == np.float32
         np.testing.assert_allclose(decoded, np.array([0.5, -1.0], dtype=np.float32), atol=1e-5)
 
     def test_nan_inf_and_clipping_sanitization(self) -> None:
         dirty = np.array([np.nan, np.inf, -np.inf, 2.5, -3.0, 0.25], dtype=np.float32)
-        clean = AudioFormatAdapter.sanitize_non_finite(dirty)
+        clean = AudioFormatAdapter.s_SanitizeNonFinite(dirty)
         assert np.all(np.isfinite(clean))
         np.testing.assert_array_equal(
             clean,
@@ -41,23 +41,23 @@ class TestStreamingResampler:
 
     def test_identity_48k_to_48k_is_passthrough(self) -> None:
         rs = StreamingResampler(src_rate=48000, dst_rate=48000)
-        assert rs.is_identity() is True
-        assert rs.get_ratio() == (1, 1)
-        assert rs.get_group_delay_samples() == 0.0
+        assert rs.m_is_identity() is True
+        assert rs.m_get_ratio() == (1, 1)
+        assert rs.m_get_group_delay_samples() == 0.0
 
         sig = np.linspace(-0.5, 0.5, 128, dtype=np.float32)
-        out = rs.process(sig)
+        out = rs.m_process(sig)
         np.testing.assert_array_equal(out, sig)
 
     def test_invalid_sample_rate_rejected(self) -> None:
         rs = StreamingResampler()
-        res = rs.configure(src_rate=1000, dst_rate=48000)
-        assert res.is_err()
+        res = rs.m_configure(src_rate=1000, dst_rate=48000)
+        assert res.m_is_err()
 
     def test_16k_to_48k_streaming_sine_continuity(self) -> None:
         rs = StreamingResampler(src_rate=16000, dst_rate=48000)
-        assert rs.is_identity() is False
-        assert rs.get_ratio() == (3, 1)
+        assert rs.m_is_identity() is False
+        assert rs.m_get_ratio() == (3, 1)
 
         freq = 1000.0
         total_in = 1600  # 0.1 s at 16 kHz -> 4800 samples at 48 kHz
@@ -66,7 +66,7 @@ class TestStreamingResampler:
 
         chunks: list[np.ndarray] = []
         for idx in range(0, total_in, 128):
-            chunks.append(rs.process(sine_in[idx : idx + 128]))
+            chunks.append(rs.m_process(sine_in[idx : idx + 128]))
         out = np.concatenate(chunks)
 
         assert out.dtype == np.float32
@@ -83,21 +83,21 @@ class TestStreamingResampler:
 
     def test_44100_to_48000_dc_and_sine_seamless_chunks(self) -> None:
         rs = StreamingResampler(src_rate=44100, dst_rate=48000)
-        assert rs.get_ratio() == (160, 147)
+        assert rs.m_get_ratio() == (160, 147)
 
         # Unity DC check across chunks (validates per-phase branch normalization)
         dc_in = np.full(1024, 0.5, dtype=np.float32)
-        dc_chunks = [rs.process(dc_in[i : i + 128]) for i in range(0, 1024, 128)]
+        dc_chunks = [rs.m_process(dc_in[i : i + 128]) for i in range(0, 1024, 128)]
         dc_out = np.concatenate(dc_chunks)
         np.testing.assert_allclose(dc_out[100:], 0.5, atol=1e-4)
 
-        assert rs.reset() is True
+        assert rs.m_reset() is True
 
         # 1 kHz sine across 128-sample chunks
         total_in = 4410  # 0.1 s -> ~4800 samples
         t = np.arange(total_in, dtype=np.float64) / 44100.0
         sine_in = (0.6 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
-        out = np.concatenate([rs.process(sine_in[i : i + 128]) for i in range(0, total_in, 128)])
+        out = np.concatenate([rs.m_process(sine_in[i : i + 128]) for i in range(0, total_in, 128)])
         assert abs(out.shape[0] - 4800) <= 2
 
         steady = out[200:-200]

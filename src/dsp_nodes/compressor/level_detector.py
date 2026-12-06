@@ -24,7 +24,7 @@ class CompressorLevelDetector:
         rms_window_ms: float = CompressorConstants.DEFAULT_RMS_WINDOW_MS,
         capacity: int = CompressorConstants.INITIAL_SCRATCH_CAPACITY,
     ) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._mode: CompressorDetectMode = mode
         self._rms_window_ms: float = rms_window_ms
         self._capacity: int = max(1, capacity)
@@ -44,7 +44,7 @@ class CompressorLevelDetector:
     def _ensure_scratch(self, count: int) -> bool:
         if count <= self._work_f64.shape[0]:
             return True
-        self._work_f64 = ScratchBuffer.ensure(
+        self._work_f64 = ScratchBuffer.s_Ensure(
             self._work_f64, max(count, self._capacity), fill=DspConstants.ZERO
         )
         return True
@@ -58,17 +58,17 @@ class CompressorLevelDetector:
         """Update downward RMS/Peak and upward 28 ms RMS one-pole filter coefficients."""
         if sample_rate <= 0:
             return False
-        self._sample_rate = sample_rate
+        self.m_sample_rate = sample_rate
         self._mode = mode
         self._rms_window_ms = max(
             CompressorConstants.MIN_RMS_WINDOW_MS,
             min(CompressorConstants.MAX_RMS_WINDOW_MS, float(rms_window_ms)),
         )
-        a_down = DspUnitConverter.time_ms_to_coeff(self._rms_window_ms, sample_rate)
+        a_down = DspUnitConverter.s_TimeMsToCoeff(self._rms_window_ms, sample_rate)
         self._b_down = np.array([DspConstants.UNITY - a_down], dtype=np.float64)
         self._a_down = np.array([DspConstants.UNITY, -a_down], dtype=np.float64)
 
-        a_up = DspUnitConverter.time_ms_to_coeff(
+        a_up = DspUnitConverter.s_TimeMsToCoeff(
             CompressorConstants.UPWARD_RMS_WINDOW_MS, sample_rate
         )
         self._b_up = np.array([DspConstants.UNITY - a_up], dtype=np.float64)
@@ -83,7 +83,7 @@ class CompressorLevelDetector:
         work = self._work_f64[:count]
         np.copyto(work, sc[:count], casting="unsafe")
         if self._mode == CompressorDetectMode.PEAK:
-            DspUnitConverter.amp_to_db_into(
+            DspUnitConverter.s_AmpToDbInto(
                 work,
                 out_db[:count],
                 DspPrimitiveConstants.EPSILON,
@@ -94,7 +94,7 @@ class CompressorLevelDetector:
         np.square(work, out=work)
         pwr, zf = signal.lfilter(self._b_down, self._a_down, work, zi=self._zi_down)
         self._zi_down[:] = zf
-        DspUnitConverter.power_to_db_into(
+        DspUnitConverter.s_PowerToDbInto(
             pwr,
             DspPrimitiveConstants.EPSILON,
             CompressorConstants.LEVEL_FLOOR_DB,
@@ -113,7 +113,7 @@ class CompressorLevelDetector:
         np.square(work, out=work)
         pwr, zf = signal.lfilter(self._b_up, self._a_up, work, zi=self._zi_up)
         self._zi_up[:] = zf
-        DspUnitConverter.power_to_db_into(
+        DspUnitConverter.s_PowerToDbInto(
             pwr,
             DspPrimitiveConstants.EPSILON,
             CompressorConstants.LEVEL_FLOOR_DB,

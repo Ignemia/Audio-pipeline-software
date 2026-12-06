@@ -25,7 +25,7 @@ class SpectralPostFilterService:
     """
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._err_stft: StftFrameProcessor = StftFrameProcessor(
             fft_size=DspPrimitiveConstants.DEFAULT_STFT_SIZE,
             hop_size=DspPrimitiveConstants.DEFAULT_STFT_HOP,
@@ -76,7 +76,7 @@ class SpectralPostFilterService:
 
     def configure_sample_rate(self, sample_rate: int) -> bool:
         """Update sample rate used for RT60 and early-reflection frame delay math."""
-        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+        self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         self.reset()
         return True
 
@@ -114,9 +114,9 @@ class SpectralPostFilterService:
     def reset(self) -> bool:
         """Clear STFT analysis/synthesis histories, PSD smoothers, MCRA, howl & reverb estimators.
         """
-        self._err_stft.reset()
-        self._echo_stft.reset()
-        self._ref_stft.reset()
+        self._err_stft.m_reset()
+        self._echo_stft.m_reset()
+        self._ref_stft.m_reset()
         self._psd_ring.fill(DspConstants.ZERO)
         self._ring_head = 0
         self._reverb_psd.fill(DspConstants.ZERO)
@@ -163,23 +163,23 @@ class SpectralPostFilterService:
         guard, and OLA.
         """
         hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
-        spec_err = self._err_stft.analyze_block(err_hop)
+        spec_err = self._err_stft.m_analyze_block(err_hop)
         psd_inst = np.real(spec_err * np.conj(spec_err)).astype(np.float32, copy=False)
         self._smooth_spectrum_3bin(psd_inst, self._psd_tmp)
         s_err = AecConstants.RES_POST_PSD_SMOOTH
-        self._psd_err_smooth = OnePoleSmoother.blend(self._psd_err_smooth, self._psd_tmp, s_err)
+        self._psd_err_smooth = OnePoleSmoother.s_Blend(self._psd_err_smooth, self._psd_tmp, s_err)
 
-        gain_floor = DspUnitConverter.db_to_linear(self._gain_floor_db)
+        gain_floor = DspUnitConverter.s_DbToLinear(self._gain_floor_db)
         self._g_total.fill(DspConstants.UNITY)
 
-        spec_echo = self._echo_stft.analyze_block(echo_hop)
+        spec_echo = self._echo_stft.m_analyze_block(echo_hop)
         psd_echo_inst = np.real(spec_echo * np.conj(spec_echo)).astype(np.float32, copy=False)
         self._smooth_spectrum_3bin(psd_echo_inst, self._psd_tmp)
-        self._psd_echo_smooth = OnePoleSmoother.blend(self._psd_echo_smooth, self._psd_tmp, s_err)
+        self._psd_echo_smooth = OnePoleSmoother.s_Blend(self._psd_echo_smooth, self._psd_tmp, s_err)
 
         hold_decay = np.float32(AecConstants.RES_FALLBACK_HOLD_DECAY)
         if aligned_ref is not None:
-            spec_ref = self._ref_stft.analyze_block(aligned_ref[:hop])
+            spec_ref = self._ref_stft.m_analyze_block(aligned_ref[:hop])
             psd_ref = np.real(spec_ref * np.conj(spec_ref)).astype(np.float32, copy=False)
             np.maximum(psd_ref, hold_decay * self._psd_ref_hold, out=self._psd_ref_hold)
             ref_energy = float(np.mean(np.square(aligned_ref[:hop], dtype=np.float32)))
@@ -199,7 +199,7 @@ class SpectralPostFilterService:
         sub_s = AecConstants.RES_SUB_ERLE_SMOOTH
         self._sub_erle = np.where(
             echo_dom,
-            OnePoleSmoother.blend(self._sub_erle, inst_erle_k, sub_s),
+            OnePoleSmoother.s_Blend(self._sub_erle, inst_erle_k, sub_s),
             self._sub_erle,
         )
 
@@ -248,7 +248,7 @@ class SpectralPostFilterService:
                 + (self._res_depth_db / AecConstants.MAX_RES_DEPTH_DB)
                 * AecConstants.POST_RES_BETA_SPAN
             )
-            res_floor = max(gain_floor, DspUnitConverter.db_to_linear(-self._res_depth_db))
+            res_floor = max(gain_floor, DspUnitConverter.s_DbToLinear(-self._res_depth_db))
             if use_linear:
                 np.divide(
                     self._psd_echo_smooth,
@@ -274,7 +274,7 @@ class SpectralPostFilterService:
                 eff_floor = (
                     max(
                         res_floor,
-                        DspUnitConverter.db_to_linear(AecConstants.RES_FALLBACK_DTD_GAIN_FLOOR_DB),
+                        DspUnitConverter.s_DbToLinear(AecConstants.RES_FALLBACK_DTD_GAIN_FLOOR_DB),
                     )
                     if dtd_active
                     else res_floor
@@ -302,7 +302,7 @@ class SpectralPostFilterService:
 
             hop_ms = (
                 float(DspPrimitiveConstants.DEFAULT_STFT_HOP) * DspConstants.MS_PER_SEC
-            ) / float(self._sample_rate)
+            ) / float(self.m_sample_rate)
             d_early = max(
                 1,
                 min(
@@ -317,7 +317,7 @@ class SpectralPostFilterService:
             alpha_rt60 = math.exp(
                 -AecConstants.RT60_LN1000
                 * float(DspPrimitiveConstants.DEFAULT_STFT_HOP)
-                / (float(self._sample_rate) * rt60_sec)
+                / (float(self.m_sample_rate) * rt60_sec)
             )
             self._reverb_psd = (
                 alpha_rt60 * self._reverb_psd
@@ -343,10 +343,10 @@ class SpectralPostFilterService:
                 + DspPrimitiveConstants.EPSILON
             )
             inst_red = max(
-                DspConstants.ZERO, DspUnitConverter.power_ratio_to_db(pre_pow / post_pow)
+                DspConstants.ZERO, DspUnitConverter.s_PowerRatioToDb(pre_pow / post_pow)
             )
             t_s = AecConstants.DEREVERB_TELEM_SMOOTH
-            self._dereverb_reduction_db = OnePoleSmoother.blend(
+            self._dereverb_reduction_db = OnePoleSmoother.s_Blend(
                 self._dereverb_reduction_db, inst_red, t_s
             )
         else:
@@ -367,9 +367,9 @@ class SpectralPostFilterService:
             np.float32(AecConstants.POST_GAIN_ATTACK),
             np.float32(AecConstants.POST_GAIN_RELEASE),
         )
-        self._gain_smooth = OnePoleSmoother.blend(self._gain_smooth, self._g_total, alpha_gain)
+        self._gain_smooth = OnePoleSmoother.s_Blend(self._gain_smooth, self._g_total, alpha_gain)
         filtered_spec = spec_err * self._gain_smooth
-        self._err_stft.synthesize_block(filtered_spec, out_hop)
+        self._err_stft.m_synthesize_block(filtered_spec, out_hop)
         return self._dereverb_reduction_db
 
     def process_block(

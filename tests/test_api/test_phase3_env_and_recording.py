@@ -132,7 +132,7 @@ class ImplementedEnvApiHarness:
             browser_audio_stream=self.browser_stream,
             recording_controller=self.recording_ctrl,
         )
-        assert self.server.start().is_ok()
+        assert self.server.start().m_is_ok()
 
     @staticmethod
     def _free_port() -> int:
@@ -465,8 +465,8 @@ class TestPhase3EnvAndRecordingApi:
             doc_empty_res = UserSettingsDocument.from_dict(
                 h.state_store.get_state_dict(), strict=True
             )
-            doc_empty = doc_empty_res.get_data()
-            assert doc_empty_res.is_ok() and doc_empty is not None
+            doc_empty = doc_empty_res.m_get_data()
+            assert doc_empty_res.m_is_ok() and doc_empty is not None
             assert doc_empty.get_audition().get_mode() == AuditionMode.MULTI_SUBCHAIN
             assert doc_empty.get_audition().get_selected_ids() == ()
 
@@ -477,7 +477,7 @@ class TestPhase3EnvAndRecordingApi:
                 engine=h.engine,
                 env_policy=h.env_policy,
             )
-            assert hydrator.hydrate_runtime(doc_empty, preserve_monitor=True).is_ok()
+            assert hydrator.hydrate_runtime(doc_empty, preserve_monitor=True).m_is_ok()
             assert h.pipeline.get_audition_selection().get_mode() == AuditionMode.MULTI_SUBCHAIN
             assert h.pipeline.get_audition_selection().get_selected_ids() == ()
 
@@ -491,9 +491,9 @@ class TestPhase3EnvAndRecordingApi:
             )
             doc_out = UserSettingsDocument.from_dict(
                 h.state_store.get_state_dict(), strict=True
-            ).get_data()
+            ).m_get_data()
             assert doc_out is not None
-            assert hydrator.hydrate_runtime(doc_out, preserve_monitor=True).is_ok()
+            assert hydrator.hydrate_runtime(doc_out, preserve_monitor=True).m_is_ok()
             assert h.pipeline.get_audition_selection().get_mode() == AuditionMode.MULTI_SUBCHAIN
             assert h.pipeline.get_audition_selection().get_selected_ids() == ("output",)
         finally:

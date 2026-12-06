@@ -77,7 +77,7 @@ class LiveApiHarness:
             browser_audio_stream=self.browser_stream,
             recording_controller=self.recording_ctrl,
         )
-        assert self.server.start().is_ok()
+        assert self.server.start().m_is_ok()
 
     @staticmethod
     def _free_port() -> int:

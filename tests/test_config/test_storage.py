@@ -44,14 +44,14 @@ class TestLocalSettingsStorage:
         assert repo.exists() is False
 
         first_load = repo.load()
-        assert first_load.is_ok()
-        outcome = first_load.get_data()
+        assert first_load.m_is_ok()
+        outcome = first_load.m_get_data()
         assert outcome is not None
         assert outcome.get_origin() == StorageOrigin.FACTORY_DEFAULTS
 
         # First save writes settings.json without .bak
         doc1 = DefaultSettingsFactory.create_default_document()
-        assert repo.save(doc1).is_ok()
+        assert repo.save(doc1).m_is_ok()
         assert repo.get_settings_path().is_file()
         assert repo.get_backup_path().is_file() is False
 
@@ -60,18 +60,18 @@ class TestLocalSettingsStorage:
         global2 = raw2[SettingsJsonKeys.GLOBAL]
         assert isinstance(global2, dict)
         global2[SettingsJsonKeys.BUFFER_SIZE] = 64
-        parsed2 = UserSettingsDocument.from_dict(raw2).get_data()
+        parsed2 = UserSettingsDocument.from_dict(raw2).m_get_data()
         assert parsed2 is not None
-        assert repo.save(parsed2).is_ok()
+        assert repo.save(parsed2).m_is_ok()
         assert repo.get_backup_path().is_file()
 
-        loaded2 = repo.load().get_data()
+        loaded2 = repo.load().m_get_data()
         assert loaded2 is not None
         assert loaded2.get_origin() == StorageOrigin.DISK_PRIMARY
         assert loaded2.get_document().get_global_settings().get_buffer_size().value == 64
 
         # Delete removes primary & backup files cleanly
-        assert repo.delete().is_ok()
+        assert repo.delete().m_is_ok()
         assert repo.get_settings_path().exists() is False
         assert repo.get_backup_path().exists() is False
 
@@ -85,10 +85,10 @@ class TestLocalSettingsStorage:
         global1 = raw1[SettingsJsonKeys.GLOBAL]
         assert isinstance(global1, dict)
         global1[SettingsJsonKeys.BUFFER_SIZE] = 256
-        parsed1 = UserSettingsDocument.from_dict(raw1).get_data()
+        parsed1 = UserSettingsDocument.from_dict(raw1).m_get_data()
         assert parsed1 is not None
-        assert repo.save(parsed1).is_ok()
-        assert repo.save(parsed1).is_ok()
+        assert repo.save(parsed1).m_is_ok()
+        assert repo.save(parsed1).m_is_ok()
 
         # Primary containing NaN must be rejected, quarantined, and recovered from .bak
         nan_json = (
@@ -96,7 +96,7 @@ class TestLocalSettingsStorage:
         )
         repo.get_settings_path().write_text(nan_json, encoding="utf-8")
 
-        recovered = repo.load().get_data()
+        recovered = repo.load().m_get_data()
         assert recovered is not None
         assert recovered.get_origin() == StorageOrigin.DISK_BACKUP
         assert recovered.get_document().get_global_settings().get_buffer_size().value == 256
@@ -107,14 +107,14 @@ class TestLocalSettingsStorage:
 
         # Missing primary with valid .bak recovers cleanly WITHOUT claiming primary corrupted
         assert repo.get_settings_path().exists() is False
-        missing_rec = repo.load().get_data()
+        missing_rec = repo.load().m_get_data()
         assert missing_rec is not None
         assert missing_rec.get_origin() == StorageOrigin.DISK_BACKUP
         assert any("missing" in w.lower() for w in missing_rec.get_warnings())
 
         # Corrupt backup as well -> safe fallback to factory defaults
         repo.get_backup_path().write_text("[]", encoding="utf-8")
-        fallback = repo.load().get_data()
+        fallback = repo.load().m_get_data()
         assert fallback is not None
         assert fallback.get_origin() == StorageOrigin.FACTORY_DEFAULTS
         assert fallback.get_document().get_global_settings().get_buffer_size().value == 128
@@ -140,7 +140,7 @@ class TestLocalSettingsStorage:
         override_dir.mkdir(parents=True, exist_ok=True)
         oversized_bytes = b" " * (SettingsSchemaConstants.MAX_SETTINGS_FILE_BYTES + 128)
         repo.get_settings_path().write_bytes(oversized_bytes)
-        out = repo.load().get_data()
+        out = repo.load().m_get_data()
         assert out is not None
         assert out.get_origin() == StorageOrigin.FACTORY_DEFAULTS
         assert any("2 MiB" in w for w in out.get_warnings())
@@ -148,17 +148,17 @@ class TestLocalSettingsStorage:
     def test_in_memory_repository_and_concurrent_writes(self, tmp_path: Path) -> None:
         mem = InMemorySettingsRepository()
         assert mem.exists() is False
-        first = mem.load().get_data()
+        first = mem.load().m_get_data()
         assert first is not None
         assert first.get_origin() == StorageOrigin.FACTORY_DEFAULTS
 
         doc = DefaultSettingsFactory.create_default_document()
-        assert mem.save(doc).is_ok()
+        assert mem.save(doc).m_is_ok()
         assert mem.exists() is True
-        second = mem.load().get_data()
+        second = mem.load().m_get_data()
         assert second is not None
         assert second.get_origin() == StorageOrigin.MEMORY
-        assert mem.delete().is_ok()
+        assert mem.delete().m_is_ok()
         assert mem.exists() is False
 
         # Concurrent disk saves must leave valid parseable JSON on disk
@@ -169,9 +169,9 @@ class TestLocalSettingsStorage:
             raw_ui = raw[SettingsJsonKeys.UI]
             assert isinstance(raw_ui, dict)
             raw_ui[SettingsJsonKeys.WINDOW_WIDTH] = 800 + (idx % 50)
-            d = UserSettingsDocument.from_dict(raw).get_data()
+            d = UserSettingsDocument.from_dict(raw).m_get_data()
             assert d is not None
-            return repo.save(d).is_ok()
+            return repo.save(d).m_is_ok()
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
             results = list(pool.map(_worker, range(24)))

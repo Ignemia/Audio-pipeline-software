@@ -1,0 +1,38 @@
+"""Clock-drift DLL, adaptive PI controller, and Smith-Gossett resampler constants."""
+
+import math
+
+
+class ClockDriftConstants:
+    """Verified constants from docs/dsp_research/loopback_clock_sync.md."""
+
+    PHASES: int = 256
+    TAPS: int = 16
+    KAISER_BETA: float = 8.5
+    CUTOFF_RATIO: float = 0.90
+
+    DLL_BANDWIDTH_HZ: float = 0.25
+    DLL_MIN_PERIOD_S: float = 1e-4
+    DLL_MAX_GAP_MULTIPLIER: float = 3.0
+    DLL_MAX_PROGRESS: float = 1.5
+    DLL_FALLBACK_PROGRESS: float = 0.5
+
+    PI_INIT_BANDWIDTH_HZ: float = 0.25
+    PI_INIT_DURATION_S: float = 3.0
+    PI_STEADY_BANDWIDTH_HZ: float = 0.05
+    MAX_DRIFT_RATIO: float = 0.005
+    PPM_SCALE: float = 1_000_000.0
+    UNITY_RATIO_DEADBAND: float = 1e-7
+    PHASE_ALIGN_TOLERANCE: float = 1e-7
+
+    JITTER_GUARD_MS: float = 5.0
+    EMERGENCY_HIGH_MULT: int = 8
+    EMERGENCY_MIN_SAMPLES: int = 4096
+
+    HALF_FACTOR: float = 0.5
+    SQRT_TWO: float = math.sqrt(2.0)
+    WORK_INITIAL_CAPACITY: int = 1024
+    EPSILON_NORM: float = 1e-12
+
+    MSG_INVALID_RATE: str = "Invalid clock-drift resampler sample rate"
+    MSG_CONFIGURED: str = "Clock-drift synchronizer configured"

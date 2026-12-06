@@ -282,18 +282,18 @@ class NodePosition2D:
     def from_dict(cls, data: object) -> ServiceResult["NodePosition2D"]:
         """Parse and clamp a 2D coordinate dictionary."""
         if not isinstance(data, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_POSITION_ENTRY,
                 code=StatusCode.INVALID_PARAMETER,
             )
         parsed_x = NumericClampHelper.parse_float(data.get(SettingsJsonKeys.X))
         parsed_y = NumericClampHelper.parse_float(data.get(SettingsJsonKeys.Y))
         if parsed_x is None or parsed_y is None:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_POSITION_COORDS,
                 code=StatusCode.INVALID_PARAMETER,
             )
-        return ServiceResult.ok(cls(x=parsed_x, y=parsed_y))
+        return ServiceResult.s_Ok(cls(x=parsed_x, y=parsed_y))
 
 
 class UiWindowSettings:
@@ -334,7 +334,7 @@ class UiWindowSettings:
     def from_dict(cls, data: object) -> ServiceResult["UiWindowSettings"]:
         """Parse and clamp UI window dimensions, accepting canonical or alias keys."""
         if not isinstance(data, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_UI_PAYLOAD,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -352,14 +352,14 @@ class UiWindowSettings:
         parsed_w = NumericClampHelper.parse_int(raw_w)
         parsed_h = NumericClampHelper.parse_int(raw_h)
         if (raw_w is not None and parsed_w is None) or (raw_h is not None and parsed_h is None):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_UI_DIMENSIONS,
                 code=StatusCode.INVALID_PARAMETER,
             )
 
         width = parsed_w if parsed_w is not None else SettingsSchemaConstants.DEFAULT_WINDOW_WIDTH
         height = parsed_h if parsed_h is not None else SettingsSchemaConstants.DEFAULT_WINDOW_HEIGHT
-        return ServiceResult.ok(cls(window_width=width, window_height=height))
+        return ServiceResult.s_Ok(cls(window_width=width, window_height=height))
 
 
 class GlobalSettingsModel:
@@ -385,7 +385,7 @@ class GlobalSettingsModel:
         self._input_device_index: int | None = input_device_index
         self._monitor_device_name: str = monitor_device_name
         self._buffer_size: BufferSizePreset = buffer_size
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
 
     def get_app_mode(self) -> NodeConfigMode:
         """Return primary workstation config mode (BASIC or ADVANCED)."""
@@ -421,7 +421,7 @@ class GlobalSettingsModel:
 
     def get_sample_rate(self) -> int:
         """Return configured internal DSP sample rate in Hz."""
-        return self._sample_rate
+        return self.m_sample_rate
 
     def clone(self) -> "GlobalSettingsModel":
         """Return an independent copy of this GlobalSettingsModel."""
@@ -434,7 +434,7 @@ class GlobalSettingsModel:
             input_device_index=self._input_device_index,
             monitor_device_name=self._monitor_device_name,
             buffer_size=self._buffer_size,
-            sample_rate=self._sample_rate,
+            sample_rate=self.m_sample_rate,
         )
 
     @classmethod
@@ -454,7 +454,7 @@ class GlobalSettingsModel:
         if SettingsJsonKeys.APP_MODE in patch:
             parsed_mode = self.try_parse_mode(patch[SettingsJsonKeys.APP_MODE])
             if parsed_mode is None:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_APP_MODE,
                     code=StatusCode.INVALID_PARAMETER,
                 )
@@ -466,7 +466,7 @@ class GlobalSettingsModel:
                 patch[SettingsJsonKeys.ACTIVE_OVERARCHING]
             )
             if parsed_preset is None:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_OVERARCHING,
                     code=StatusCode.INVALID_PARAMETER,
                 )
@@ -476,7 +476,7 @@ class GlobalSettingsModel:
         if SettingsJsonKeys.HARDWARE_TIER in patch:
             parsed_tier = HardwareTier.try_from_str(patch[SettingsJsonKeys.HARDWARE_TIER])
             if parsed_tier is None:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_HARDWARE_TIER,
                     code=StatusCode.INVALID_PARAMETER,
                 )
@@ -508,7 +508,7 @@ class GlobalSettingsModel:
             else:
                 parsed_idx = NumericClampHelper.parse_int(raw_idx)
                 if parsed_idx is None:
-                    return ServiceResult.err(
+                    return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_INVALID_DEVICE_INDEX,
                         code=StatusCode.INVALID_PARAMETER,
                     )
@@ -537,13 +537,13 @@ class GlobalSettingsModel:
             parsed_buf = NumericClampHelper.parse_int(raw_buf)
             preset_buf = BufferSizePreset.from_int(parsed_buf) if parsed_buf is not None else None
             if preset_buf is None:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_BUFFER,
                     code=StatusCode.INVALID_PARAMETER,
                 )
             next_buf = preset_buf
 
-        next_rate = self._sample_rate
+        next_rate = self.m_sample_rate
         if SettingsJsonKeys.SAMPLE_RATE in patch:
             parsed_rate = NumericClampHelper.parse_int(patch[SettingsJsonKeys.SAMPLE_RATE])
             if (
@@ -551,13 +551,13 @@ class GlobalSettingsModel:
                 or parsed_rate < DspBaseConstants.MIN_SAMPLE_RATE
                 or parsed_rate > DspBaseConstants.MAX_SAMPLE_RATE
             ):
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_SAMPLE_RATE,
                     code=StatusCode.INVALID_PARAMETER,
                 )
             next_rate = parsed_rate
 
-        return ServiceResult.ok(
+        return ServiceResult.s_Ok(
             GlobalSettingsModel(
                 app_mode=next_mode,
                 active_overarching=next_preset,
@@ -582,14 +582,14 @@ class GlobalSettingsModel:
             SettingsJsonKeys.INPUT_DEVICE_INDEX: self._input_device_index,
             SettingsJsonKeys.MONITOR_DEVICE_NAME: self._monitor_device_name,
             SettingsJsonKeys.BUFFER_SIZE: self._buffer_size.value,
-            SettingsJsonKeys.SAMPLE_RATE: self._sample_rate,
+            SettingsJsonKeys.SAMPLE_RATE: self.m_sample_rate,
         }
 
     @classmethod
     def from_dict(cls, data: object) -> ServiceResult["GlobalSettingsModel"]:
         """Parse GlobalSettingsModel strictly from JSON dictionary."""
         if not isinstance(data, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -605,11 +605,11 @@ class GlobalSettingsModel:
         warnings: list[str] = []
         for field_key, field_val in data.items():
             single_res = current.with_updates({str(field_key): field_val})
-            updated = single_res.get_data()
-            if single_res.is_ok() and updated is not None:
+            updated = single_res.m_get_data()
+            if single_res.m_is_ok() and updated is not None:
                 current = updated
             else:
-                warnings.append(f"Global field '{field_key}': {single_res.get_message()}")
+                warnings.append(f"Global field '{field_key}': {single_res.m_get_message()}")
         return (current, warnings)
 
 
@@ -624,23 +624,23 @@ class NodeSettingsModel:
         active_preset: str | None = None,
         params: dict[str, object] | None = None,
     ) -> None:
-        self._node_id: str = node_id
-        self._enabled: bool = enabled
+        self.m_node_id: str = node_id
+        self.m_enabled: bool = enabled
         self._mode: NodeConfigMode = mode
         self._active_preset: str | None = active_preset
         self._params: dict[str, object] = deepcopy(params) if params is not None else {}
 
-    def get_node_id(self) -> str:
+    def m_get_node_id(self) -> str:
         """Return canonical node identifier."""
-        return self._node_id
+        return self.m_node_id
 
     def is_enabled(self) -> bool:
         """Return True if node is active (not bypassed)."""
-        return self._enabled
+        return self.m_enabled
 
-    def is_bypassed(self) -> bool:
+    def m_is_bypassed(self) -> bool:
         """Return True if node is bypassed."""
-        return not self._enabled
+        return not self.m_enabled
 
     def get_mode(self) -> NodeConfigMode:
         """Return node configuration mode (BASIC or ADVANCED)."""
@@ -657,8 +657,8 @@ class NodeSettingsModel:
     def clone(self) -> "NodeSettingsModel":
         """Return an independent copy of this NodeSettingsModel."""
         return NodeSettingsModel(
-            node_id=self._node_id,
-            enabled=self._enabled,
+            node_id=self.m_node_id,
+            enabled=self.m_enabled,
             mode=self._mode,
             active_preset=self._active_preset,
             params=self._params,
@@ -673,7 +673,7 @@ class NodeSettingsModel:
         clear_active_preset: bool = False,
     ) -> "NodeSettingsModel":
         """Return updated NodeSettingsModel merging supplied fields."""
-        next_enabled = self._enabled if enabled is None else enabled
+        next_enabled = self.m_enabled if enabled is None else enabled
         next_mode = self._mode if mode is None else mode
         next_preset = (
             None
@@ -696,7 +696,7 @@ class NodeSettingsModel:
                     continue
                 next_params[key_str] = deepcopy(v)
         return NodeSettingsModel(
-            node_id=self._node_id,
+            node_id=self.m_node_id,
             enabled=next_enabled,
             mode=next_mode,
             active_preset=next_preset,
@@ -706,8 +706,8 @@ class NodeSettingsModel:
     def to_dict(self) -> dict[str, object]:
         """Serialize node settings to canonical JSON dictionary."""
         return {
-            SettingsJsonKeys.ENABLED: self._enabled,
-            SettingsJsonKeys.BYPASSED: not self._enabled,
+            SettingsJsonKeys.ENABLED: self.m_enabled,
+            SettingsJsonKeys.BYPASSED: not self.m_enabled,
             SettingsJsonKeys.MODE: self._mode.value,
             SettingsJsonKeys.ACTIVE_PRESET: self._active_preset,
             SettingsJsonKeys.PARAMS: deepcopy(self._params),
@@ -722,7 +722,7 @@ class NodeSettingsModel:
     ) -> ServiceResult["NodeSettingsModel"]:
         """Parse NodeSettingsModel from JSON dict, optionally merging over a default base."""
         if not isinstance(data, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY}: '{node_id}'",
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -749,7 +749,7 @@ class NodeSettingsModel:
         parsed_params: dict[str, object] | None = (
             {str(k): v for k, v in raw_params.items()} if isinstance(raw_params, dict) else None
         )
-        return ServiceResult.ok(
+        return ServiceResult.s_Ok(
             seed.with_updates(
                 enabled=next_enabled,
                 mode=next_mode,
@@ -906,7 +906,7 @@ class UserSettingsDocument:
     ) -> ServiceResult["UserSettingsDocument"]:
         """Parse settings JSON object (strict for PUT API, lenient per-field for disk load)."""
         if not isinstance(raw, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_ROOT,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -918,12 +918,12 @@ class UserSettingsDocument:
         )
         parsed_ver = NumericClampHelper.parse_int(raw_ver)
         if parsed_ver is None or parsed_ver < SettingsSchemaConstants.MIN_SCHEMA_VERSION:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_SCHEMA_VERSION,
                 code=StatusCode.INVALID_PARAMETER,
             )
         if parsed_ver > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -936,9 +936,11 @@ class UserSettingsDocument:
             raw_global = raw[SettingsJsonKeys.GLOBAL]
             if strict:
                 g_res = GlobalSettingsModel.from_dict(raw_global)
-                g_obj = g_res.get_data()
-                if g_res.is_err() or g_obj is None:
-                    return ServiceResult.err(g_res.get_message(), code=StatusCode.INVALID_PARAMETER)
+                g_obj = g_res.m_get_data()
+                if g_res.m_is_err() or g_obj is None:
+                    return ServiceResult.s_Err(
+                        g_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                    )
                 global_cfg = g_obj
             else:
                 global_cfg, _ = GlobalSettingsModel.from_dict_lenient(raw_global)
@@ -948,7 +950,7 @@ class UserSettingsDocument:
             raw_nodes = raw[SettingsJsonKeys.NODES]
             if not isinstance(raw_nodes, dict):
                 if strict:
-                    return ServiceResult.err(
+                    return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_INVALID_NODES_SECTION,
                         code=StatusCode.INVALID_PARAMETER,
                     )
@@ -957,11 +959,11 @@ class UserSettingsDocument:
                     nid = NodeIdNormalizer.normalize(str(raw_id))
                     base_node = merged_nodes.get(nid)
                     node_res = NodeSettingsModel.from_dict(nid, node_payload, base=base_node)
-                    parsed_node = node_res.get_data()
-                    if node_res.is_err() or parsed_node is None:
+                    parsed_node = node_res.m_get_data()
+                    if node_res.m_is_err() or parsed_node is None:
                         if strict:
-                            return ServiceResult.err(
-                                node_res.get_message(),
+                            return ServiceResult.s_Err(
+                                node_res.m_get_message(),
                                 code=StatusCode.INVALID_PARAMETER,
                             )
                         continue
@@ -975,7 +977,7 @@ class UserSettingsDocument:
             raw_graph = raw[SettingsJsonKeys.GRAPH]
             if not isinstance(raw_graph, dict):
                 if strict:
-                    return ServiceResult.err(
+                    return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_INVALID_GRAPH_SECTION,
                         code=StatusCode.INVALID_PARAMETER,
                     )
@@ -984,7 +986,7 @@ class UserSettingsDocument:
                     raw_active = raw_graph[SettingsJsonKeys.ACTIVE_NODES]
                     if not isinstance(raw_active, list):
                         if strict:
-                            return ServiceResult.err(
+                            return ServiceResult.s_Err(
                                 SettingsSchemaConstants.MSG_INVALID_ACTIVE_NODES,
                                 code=StatusCode.INVALID_PARAMETER,
                             )
@@ -995,7 +997,7 @@ class UserSettingsDocument:
                     raw_edges = raw_graph[SettingsJsonKeys.EDGES]
                     if not isinstance(raw_edges, list):
                         if strict:
-                            return ServiceResult.err(
+                            return ServiceResult.s_Err(
                                 SettingsSchemaConstants.MSG_INVALID_EDGES_LIST,
                                 code=StatusCode.INVALID_PARAMETER,
                             )
@@ -1006,15 +1008,15 @@ class UserSettingsDocument:
                             edge_res = (
                                 GraphEdgeParser.parse(item) if isinstance(item, dict) else None
                             )
-                            edge_obj = edge_res.get_data() if edge_res is not None else None
-                            if edge_res is None or edge_res.is_err() or edge_obj is None:
+                            edge_obj = edge_res.m_get_data() if edge_res is not None else None
+                            if edge_res is None or edge_res.m_is_err() or edge_obj is None:
                                 if strict:
                                     err_msg = (
-                                        edge_res.get_message()
+                                        edge_res.m_get_message()
                                         if edge_res is not None
                                         else SettingsSchemaConstants.MSG_INVALID_EDGES_LIST
                                     )
-                                    return ServiceResult.err(
+                                    return ServiceResult.s_Err(
                                         err_msg,
                                         code=StatusCode.INVALID_PARAMETER,
                                     )
@@ -1028,7 +1030,7 @@ class UserSettingsDocument:
                     raw_aud = raw_graph[SettingsJsonKeys.AUDITION]
                     if not isinstance(raw_aud, dict):
                         if strict:
-                            return ServiceResult.err(
+                            return ServiceResult.s_Err(
                                 SettingsSchemaConstants.MSG_INVALID_AUDITION_SECTION,
                                 code=StatusCode.INVALID_PARAMETER,
                             )
@@ -1040,7 +1042,7 @@ class UserSettingsDocument:
                             else None
                         )
                         if raw_mode is not None and parsed_mode is None and strict:
-                            return ServiceResult.err(
+                            return ServiceResult.s_Err(
                                 SettingsSchemaConstants.MSG_INVALID_AUDITION_SECTION,
                                 code=StatusCode.INVALID_PARAMETER,
                             )
@@ -1056,7 +1058,7 @@ class UserSettingsDocument:
                                 explicit_mode=parsed_mode,
                             )
                         elif strict:
-                            return ServiceResult.err(
+                            return ServiceResult.s_Err(
                                 SettingsSchemaConstants.MSG_INVALID_AUDITION_SECTION,
                                 code=StatusCode.INVALID_PARAMETER,
                             )
@@ -1066,7 +1068,7 @@ class UserSettingsDocument:
             raw_layout = raw[SettingsJsonKeys.LAYOUT]
             if not isinstance(raw_layout, dict):
                 if strict:
-                    return ServiceResult.err(
+                    return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_INVALID_LAYOUT_SECTION,
                         code=StatusCode.INVALID_PARAMETER,
                     )
@@ -1076,11 +1078,11 @@ class UserSettingsDocument:
                     for raw_key, pos_val in raw_pos_map.items():
                         dom_key = DefaultSettingsFactory.to_dom_node_id(str(raw_key))
                         pos_res = NodePosition2D.from_dict(pos_val)
-                        pos_obj = pos_res.get_data()
-                        if pos_res.is_err() or pos_obj is None:
+                        pos_obj = pos_res.m_get_data()
+                        if pos_res.m_is_err() or pos_obj is None:
                             if strict:
-                                return ServiceResult.err(
-                                    pos_res.get_message(),
+                                return ServiceResult.s_Err(
+                                    pos_res.m_get_message(),
                                     code=StatusCode.INVALID_PARAMETER,
                                 )
                             continue
@@ -1089,11 +1091,11 @@ class UserSettingsDocument:
         ui_cfg = defaults.get_ui()
         if SettingsJsonKeys.UI in raw:
             ui_res = UiWindowSettings.from_dict(raw[SettingsJsonKeys.UI])
-            ui_obj = ui_res.get_data()
-            if ui_res.is_err() or ui_obj is None:
+            ui_obj = ui_res.m_get_data()
+            if ui_res.m_is_err() or ui_obj is None:
                 if strict:
-                    return ServiceResult.err(
-                        ui_res.get_message(),
+                    return ServiceResult.s_Err(
+                        ui_res.m_get_message(),
                         code=StatusCode.INVALID_PARAMETER,
                     )
             else:
@@ -1111,7 +1113,7 @@ class UserSettingsDocument:
             audition=audition,
             ui=ui_cfg,
         )
-        return ServiceResult.ok(doc, SettingsSchemaConstants.MSG_DOCUMENT_PARSED)
+        return ServiceResult.s_Ok(doc, SettingsSchemaConstants.MSG_DOCUMENT_PARSED)
 
 
 class DefaultSettingsFactory:
@@ -1497,8 +1499,8 @@ class SettingsSchemaMigrator:
             if not isinstance(item, dict):
                 return None
             edge_res = GraphEdgeParser.parse(item)
-            edge_obj = edge_res.get_data()
-            if edge_res.is_err() or edge_obj is None:
+            edge_obj = edge_res.m_get_data()
+            if edge_res.m_is_err() or edge_obj is None:
                 return None
             pairs.append((edge_obj.get_source_id(), edge_obj.get_target_id()))
         return tuple(pairs)
@@ -1815,25 +1817,25 @@ class SettingsSchemaMigrator:
     def migrate(cls, raw: dict[str, object]) -> ServiceResult[dict[str, object]]:
         """Upgrade legacy schema payloads sequentially or reject invalid/future versions."""
         if not isinstance(raw, dict):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_ROOT,
                 code=StatusCode.INVALID_PARAMETER,
             )
 
         raw_ver = raw.get(SettingsJsonKeys.SCHEMA_VERSION, SettingsSchemaConstants.SCHEMA_V0)
         if isinstance(raw_ver, bool):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_SCHEMA_VERSION,
                 code=StatusCode.INVALID_PARAMETER,
             )
         parsed_ver = NumericClampHelper.parse_int(raw_ver)
         if parsed_ver is None or parsed_ver < SettingsSchemaConstants.MIN_SCHEMA_VERSION:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_INVALID_SCHEMA_VERSION,
                 code=StatusCode.INVALID_PARAMETER,
             )
         if parsed_ver > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsSchemaConstants.MSG_FUTURE_SCHEMA_VERSION,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -1854,7 +1856,7 @@ class SettingsSchemaMigrator:
             current_ver = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
         upgraded[SettingsJsonKeys.SCHEMA_VERSION] = current_ver
 
-        return ServiceResult.ok(upgraded, SettingsSchemaConstants.MSG_MIGRATED_OK)
+        return ServiceResult.s_Ok(upgraded, SettingsSchemaConstants.MSG_MIGRATED_OK)
 
 
 __all__ = [

@@ -206,14 +206,14 @@ class TolerantSettingsLoader:
                 None,
                 SettingsImportConstants.MSG_ROOT_NOT_OBJECT,
             )
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsImportConstants.MSG_ROOT_NOT_OBJECT,
                 code=StatusCode.INVALID_PARAMETER,
             )
 
         work = self._resolve_version(raw, report)
         if work is None:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsImportConstants.MSG_VERSION_FUTURE,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -249,7 +249,7 @@ class TolerantSettingsLoader:
             edges=edges,
             node_positions=merged_positions,
         )
-        return ServiceResult.ok(merged, SettingsImportConstants.MSG_IMPORT_OK)
+        return ServiceResult.s_Ok(merged, SettingsImportConstants.MSG_IMPORT_OK)
 
     def _resolve_version(
         self,
@@ -277,14 +277,14 @@ class TolerantSettingsLoader:
             return None
         if parsed < SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
             mig_res = SettingsSchemaMigrator.migrate(raw)
-            migrated = mig_res.get_data()
-            if mig_res.is_err() or not isinstance(migrated, dict):
+            migrated = mig_res.m_get_data()
+            if mig_res.m_is_err() or not isinstance(migrated, dict):
                 report.record(
                     key,
                     ImportAction.SKIPPED,
                     parsed,
                     None,
-                    f"{mig_res.get_message()}; merged at the current version instead",
+                    f"{mig_res.m_get_message()}; merged at the current version instead",
                 )
                 return raw
             report.add_note(
@@ -372,14 +372,14 @@ class TolerantSettingsLoader:
             if not outcome.is_accepted():
                 continue
             upd_res = merged.with_updates({key: outcome.get_value()})
-            updated = upd_res.get_data()
-            if upd_res.is_err() or updated is None:
+            updated = upd_res.m_get_data()
+            if upd_res.m_is_err() or updated is None:
                 report.record(
                     path,
                     ImportAction.REJECTED,
                     ReportValueFormatter.describe_value(raw_value),
                     None,
-                    upd_res.get_message(),
+                    upd_res.m_get_message(),
                 )
                 continue
             merged = updated
@@ -430,14 +430,14 @@ class TolerantSettingsLoader:
             if not cleaned:
                 continue
             merge_res = NodeSettingsModel.from_dict(nid, cleaned, base=anchor)
-            parsed_node = merge_res.get_data()
-            if merge_res.is_err() or parsed_node is None:
+            parsed_node = merge_res.m_get_data()
+            if merge_res.m_is_err() or parsed_node is None:
                 report.record(
                     path,
                     ImportAction.REJECTED,
                     None,
                     None,
-                    merge_res.get_message(),
+                    merge_res.m_get_message(),
                 )
                 continue
             merged[nid] = parsed_node
@@ -629,14 +629,14 @@ class TolerantSettingsLoader:
                 )
                 continue
             parse_res = GraphEdgeParser.parse(item)
-            edge = parse_res.get_data()
-            if parse_res.is_err() or edge is None:
+            edge = parse_res.m_get_data()
+            if parse_res.m_is_err() or edge is None:
                 report.record(
                     entry_path,
                     ImportAction.REJECTED,
                     ReportValueFormatter.describe_shape(item),
                     None,
-                    parse_res.get_message(),
+                    parse_res.m_get_message(),
                 )
                 continue
             label = self._describe_edge(edge)
@@ -940,20 +940,20 @@ class SettingsImportService:
         """
         report = SettingsImportReport()
         load_res = self._loader.load(payload, current_doc, report)
-        merged = load_res.get_data()
-        if load_res.is_err() or merged is None:
-            return ServiceResult.err(
-                load_res.get_message(),
-                code=load_res.get_code(),
+        merged = load_res.m_get_data()
+        if load_res.m_is_err() or merged is None:
+            return ServiceResult.s_Err(
+                load_res.m_get_message(),
+                code=load_res.m_get_code(),
                 data=self._build_data(report, {}, apply_res=None),
             )
         if report.is_empty():
             report.add_note(SettingsImportConstants.MSG_IMPORT_EMPTY)
 
         apply_res = persist_and_apply(merged)
-        applied = apply_res.get_data()
+        applied = apply_res.m_get_data()
         callback_data = applied if isinstance(applied, dict) else {}
-        if apply_res.is_err():
+        if apply_res.m_is_err():
             persisted = bool(callback_data.get(SettingsImportConstants.PERSISTED, False))
             headline = (
                 SettingsImportConstants.MSG_PERSIST_FAILED
@@ -967,14 +967,14 @@ class SettingsImportService:
                 ImportAction.REJECTED,
                 None,
                 None,
-                headline if persisted else apply_res.get_message(),
+                headline if persisted else apply_res.m_get_message(),
             )
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 headline,
-                code=apply_res.get_code(),
+                code=apply_res.m_get_code(),
                 data=self._build_data(report, callback_data, apply_res),
             )
-        return ServiceResult.ok(
+        return ServiceResult.s_Ok(
             self._build_data(report, callback_data, apply_res),
             SettingsImportConstants.MSG_IMPORT_OK,
         )
@@ -986,7 +986,7 @@ class SettingsImportService:
         apply_res: ServiceResult[dict[str, object]] | None,
     ) -> dict[str, object]:
         """Assemble the response payload: report first, then whatever the caller returned."""
-        succeeded = apply_res is not None and apply_res.is_ok()
+        succeeded = apply_res is not None and apply_res.m_is_ok()
         data: dict[str, object] = {
             SettingsImportConstants.REPORT: report.to_dict(),
             SettingsImportConstants.LIVE_APPLIED: bool(

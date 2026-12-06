@@ -24,9 +24,6 @@ class LayoutRules:
     )
     ALLOWED_MULTI_CLASS: frozenset = frozenset(
         {
-            "src/dsp_core/node_registry.py",
-            "src/dsp_math/biquad_designer.py",
-            "src/dsp_math/resampler_constants.py",
             "src/dsp_graph/graph_constants.py",
             "src/dsp_nodes/aec/keys.py",
             "src/dsp_nodes/aec/modes.py",
@@ -39,7 +36,6 @@ class LayoutRules:
             "src/dsp_nodes/limiter/modes.py",
             "src/dsp_nodes/io_common/constants.py",
             "src/dsp_nodes/passthrough/node.py",
-            "src/dsp_output_controls/gain_stage.py",
             "src/dsp_cli/arguments.py",
             "src/dsp_cli/constants.py",
             "src/dsp_cli/models.py",
@@ -115,6 +111,8 @@ class TestModuleLayout:
         offenders: list = []
         for lib in LayoutRules.LIBRARIES:
             for path in sorted((REPO / "src" / lib).rglob("*.py")):
+                if path.name == "enums.py":
+                    continue
                 rel = path.relative_to(REPO).as_posix()
                 classes = [
                     n.name

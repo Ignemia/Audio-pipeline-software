@@ -66,6 +66,9 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements-ci.txt
 
+      - name: Architecture & coding standards checks
+        run: python -m pytest tests/architecture/ -q
+
       - name: Smoke tests (per-module, real vocal sample)
         run: python -m pytest -m smoke -q
 

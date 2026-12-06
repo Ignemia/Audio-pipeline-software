@@ -143,7 +143,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         if self.api_router is None:
             return self.send_json_response(
                 HttpServerConstants.HTTP_NOT_FOUND,
-                ServiceResult.err("API router not initialized", StatusCode.ERROR).to_dict(),
+                ServiceResult.s_Err("API router not initialized", StatusCode.ERROR).m_to_dict(),
             )
         body = self._read_request_body()
         status_code, payload = self.api_router.dispatch(method, self.path, body)
@@ -155,7 +155,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         if stream_svc is None:
             return self.send_json_response(
                 HttpServerConstants.HTTP_NOT_FOUND,
-                ServiceResult.err("Browser monitor audio stream unavailable").to_dict(),
+                ServiceResult.s_Err("Browser monitor audio stream unavailable").m_to_dict(),
             )
 
         session_id = stream_svc.begin_session()
@@ -201,7 +201,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         if self.recording_controller is None:
             return self.send_json_response(
                 HttpServerConstants.HTTP_NOT_FOUND,
-                ServiceResult.err("Recording service unavailable").to_dict(),
+                ServiceResult.s_Err("Recording service unavailable").m_to_dict(),
             )
         prefix = ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX
         segment = ApiRouteConstants.ROUTE_RECORDING_AUDIO_SEGMENT
@@ -210,23 +210,23 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         if len(parts) != 2:
             return self.send_json_response(
                 HttpServerConstants.HTTP_NOT_FOUND,
-                ServiceResult.err("Invalid recording audio path").to_dict(),
+                ServiceResult.s_Err("Invalid recording audio path").m_to_dict(),
             )
 
         rec_id, track_name = parts[0], parts[1]
         res = self.recording_controller.resolve_audio_file(rec_id=rec_id, track_name=track_name)
-        wav_path = res.get_data()
-        if res.is_err() or wav_path is None:
+        wav_path = res.m_get_data()
+        if res.m_is_err() or wav_path is None:
             return self.send_json_response(
                 HttpServerConstants.HTTP_NOT_FOUND,
-                res.to_dict(),
+                res.m_to_dict(),
             )
         try:
             wav_bytes = wav_path.read_bytes()
         except OSError:
             return self.send_json_response(
                 HttpServerConstants.HTTP_INTERNAL_ERROR,
-                ServiceResult.err("Failed to read WAV recording").to_dict(),
+                ServiceResult.s_Err("Failed to read WAV recording").m_to_dict(),
             )
         return self.send_bytes_response(
             status_code=HttpServerConstants.HTTP_OK,
@@ -416,7 +416,7 @@ class HttpControlServerService:
     def start(self) -> ServiceResult[bool]:
         """Bind port, configure handler, and launch server on a background daemon thread."""
         if self._status == HttpServerStatus.RUNNING:
-            return ServiceResult.ok(True, "Server is already running")
+            return ServiceResult.s_Ok(True, "Server is already running")
 
         self._status = HttpServerStatus.STARTING
         self._shutdown_flag.clear()
@@ -437,7 +437,7 @@ class HttpControlServerService:
             self._thread.start()
 
             self._status = HttpServerStatus.RUNNING
-            return ServiceResult.ok(
+            return ServiceResult.s_Ok(
                 True,
                 f"HTTP Server successfully started at {self.get_server_url()} "
                 f"serving {self._mockup_dir}",
@@ -445,7 +445,7 @@ class HttpControlServerService:
 
         except OSError as exc:
             self._status = HttpServerStatus.ERROR
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"Failed to start HTTP server on {self._host}:{self._port}: {exc}",
                 code=StatusCode.ERROR,
                 data=False,
@@ -456,7 +456,7 @@ class HttpControlServerService:
         """
         if self._server is None or self._status != HttpServerStatus.RUNNING:
             self._status = HttpServerStatus.STOPPED
-            return ServiceResult.ok(True, "Server is not running")
+            return ServiceResult.s_Ok(True, "Server is not running")
 
         self._status = HttpServerStatus.STOPPING
         self._shutdown_flag.set()
@@ -471,11 +471,11 @@ class HttpControlServerService:
             self._server = None
             self._thread = None
             self._status = HttpServerStatus.STOPPED
-            return ServiceResult.ok(True, "HTTP Server successfully stopped")
+            return ServiceResult.s_Ok(True, "HTTP Server successfully stopped")
 
         except Exception as exc:
             self._status = HttpServerStatus.ERROR
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"Error during HTTP server shutdown: {exc}",
                 code=StatusCode.ERROR,
                 data=False,

@@ -22,4 +22,6 @@ class LoopbackTargetResolver:
         """
         if node is None or not isinstance(node, ILoopbackConsumer):
             return LoopbackTarget(WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, False)
-        return LoopbackTarget(node.get_reference_device(), (in_use and node.is_loopback_required()))
+        return LoopbackTarget(
+            node.m_get_reference_device(), (in_use and node.m_is_loopback_required())
+        )

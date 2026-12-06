@@ -145,8 +145,8 @@ class MeterBallisticsCalculator:
         if samples.size == 0:
             return (TelemetryConstants.FLOOR_DBFS, TelemetryConstants.FLOOR_DBFS)
 
-        peak_db = LevelMeter.peak_dbfs(samples, TelemetryConstants.FLOOR_DBFS)
-        rms_db = LevelMeter.rms_dbfs(
+        peak_db = LevelMeter.s_PeakDbfs(samples, TelemetryConstants.FLOOR_DBFS)
+        rms_db = LevelMeter.s_RmsDbfs(
             samples, dtype=np.float64, floor_db=TelemetryConstants.FLOOR_DBFS
         )
         return (peak_db, rms_db)
@@ -235,7 +235,7 @@ class TelemetryCollectorService:
         emit_interval_ms: float = TelemetryConstants.EMIT_INTERVAL_MS,
         queue_capacity: int = TelemetryConstants.QUEUE_MAX_PACKETS,
     ) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._buffer_size: int = buffer_size
         self._emit_interval_ns: int = int(emit_interval_ms * TelemetryConstants.NS_PER_MS)
         self._last_emit_ns: int = 0
@@ -246,7 +246,7 @@ class TelemetryCollectorService:
 
     def update_stream_timing(self, sample_rate: int, buffer_size: int) -> bool:
         """Update sample rate and buffer size used for dt_sec and deadline calculations."""
-        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+        self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         self._buffer_size = max(1, buffer_size)
         return True
 
@@ -267,7 +267,7 @@ class TelemetryCollectorService:
     ) -> bool:
         """Update meter ballistics on every block and publish throttled packet at ~60 FPS."""
         block_len = int(input_buffer.shape[0]) if input_buffer.size > 0 else self._buffer_size
-        dt_sec = float(block_len) / float(self._sample_rate)
+        dt_sec = float(block_len) / float(self.m_sample_rate)
 
         in_peak, in_rms = self._in_meter.update(input_buffer, dt_sec)
         out_peak, out_rms = self._out_meter.update(output_buffer, dt_sec)
@@ -282,7 +282,7 @@ class TelemetryCollectorService:
 
         self._last_emit_ns = now_ns
         total_dsp_us = float(max(0, total_dsp_ns)) / TelemetryConstants.NS_PER_US
-        deadline_us = (float(block_len) / float(self._sample_rate)) * TelemetryConstants.US_PER_SEC
+        deadline_us = (float(block_len) / float(self.m_sample_rate)) * TelemetryConstants.US_PER_SEC
         raw_headroom = (
             TelemetryConstants.PERCENT_MAX * (1.0 - (total_dsp_us / deadline_us))
             if deadline_us > TelemetryConstants.ZERO_FLOAT
@@ -302,11 +302,11 @@ class TelemetryCollectorService:
 
         node_map: dict[str, dict[str, object]] = {}
         for node in executed_nodes:
-            node_map[node.get_node_id()] = node.get_telemetry().to_dict()
+            node_map[node.m_get_node_id()] = node.m_get_telemetry().m_to_dict()
         # Overlay active Solo/Multi shadow node telemetry so popup meters track the auditioned
         # signal
         for node in audition_nodes:
-            node_map[node.get_node_id()] = node.get_telemetry().to_dict()
+            node_map[node.m_get_node_id()] = node.m_get_telemetry().m_to_dict()
 
         packet = PipelineTelemetryPacket(
             timestamp_ns=now_ns,
@@ -330,8 +330,8 @@ class TelemetryCollectorService:
         """Return newest available telemetry packet without blocking."""
         pkt = self._queue.peek_latest() or self._latest_packet
         if pkt is None:
-            return ServiceResult.err(TelemetryConstants.MSG_NO_PACKET, code=StatusCode.WARNING)
-        return ServiceResult.ok(pkt)
+            return ServiceResult.s_Err(TelemetryConstants.MSG_NO_PACKET, code=StatusCode.WARNING)
+        return ServiceResult.s_Ok(pkt)
 
     def get_snapshot_dict(self) -> dict[str, Any]:
         """Return JSON-ready snapshot dictionary (returns silence defaults if idle)."""
@@ -340,7 +340,7 @@ class TelemetryCollectorService:
             return pkt.to_dict()
 
         deadline_us = (
-            float(self._buffer_size) / float(self._sample_rate)
+            float(self._buffer_size) / float(self.m_sample_rate)
         ) * TelemetryConstants.US_PER_SEC
         return PipelineTelemetryPacket(
             timestamp_ns=time.perf_counter_ns(),

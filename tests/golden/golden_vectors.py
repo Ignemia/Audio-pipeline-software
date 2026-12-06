@@ -200,12 +200,12 @@ class GoldenSignalFactory:
         loud = np.zeros(length, dtype=np.float64)
         for start in range(0, length, 2 * segment):
             loud[start : min(start + segment, length)] = 1.0
-        loud_lin = DspUnitConverter.db_to_linear(GoldenConstants.BURST_LOUD_DBFS)
-        quiet_lin = DspUnitConverter.db_to_linear(GoldenConstants.BURST_QUIET_DBFS)
+        loud_lin = DspUnitConverter.s_DbToLinear(GoldenConstants.BURST_LOUD_DBFS)
+        quiet_lin = DspUnitConverter.s_DbToLinear(GoldenConstants.BURST_QUIET_DBFS)
         signal = tone * (loud * loud_lin + (1.0 - loud) * quiet_lin)
         signal += rng.normal(0.0, GoldenConstants.BURST_NOISE_SIGMA, size=length)
 
-        transient = DspUnitConverter.db_to_linear(GoldenConstants.BURST_TRANSIENT_DBFS)
+        transient = DspUnitConverter.s_DbToLinear(GoldenConstants.BURST_TRANSIENT_DBFS)
         span = GoldenConstants.BURST_TRANSIENT_SAMPLES
         for start in range(0, length, 2 * segment):
             stop = min(start + span, length)
@@ -236,14 +236,14 @@ class GoldenVectorSuite:
         blk = GoldenConstants.BLOCK
         for idx in range(0, len(signal) - blk + 1, blk):
             if ref is not None:
-                node.set_reference_buffer(ref[idx : idx + blk], True)
-            out[idx : idx + blk] = node.process(signal[idx : idx + blk].copy())
+                node.m_set_reference_buffer(ref[idx : idx + blk], True)
+            out[idx : idx + blk] = node.m_process(signal[idx : idx + blk].copy())
         return out
 
     @classmethod
     def _telemetry_arrays(cls, case: str, node: Any) -> dict:
         """Collect numeric, non-timing telemetry custom metrics as 1-element arrays."""
-        metrics = node.get_telemetry().to_dict().get("custom_metrics", {})
+        metrics = node.m_get_telemetry().m_to_dict().get("custom_metrics", {})
         result: dict = {}
         for key in sorted(metrics):
             val = metrics[key]
@@ -265,54 +265,54 @@ class GoldenVectorSuite:
         cases: dict = {}
         db_grid = np.arange(-120.0, 24.5, 0.5)
         cases["prim_db_to_linear"] = np.array(
-            [DspUnitConverter.db_to_linear(d) for d in db_grid], dtype=np.float64
+            [DspUnitConverter.s_DbToLinear(d) for d in db_grid], dtype=np.float64
         )
         lin_grid = np.array(
             [0.0, 1e-13, 1e-9, 1e-6, 1e-3, 0.1, 0.5, 1.0, 2.0, -0.25], dtype=np.float64
         )
         cases["prim_linear_to_db"] = np.array(
-            [DspUnitConverter.linear_to_db(v) for v in lin_grid], dtype=np.float64
+            [DspUnitConverter.s_LinearToDb(v) for v in lin_grid], dtype=np.float64
         )
         cases["prim_ms_to_coeff"] = np.array(
             [
-                DspUnitConverter.time_ms_to_coeff(ms, sr)
+                DspUnitConverter.s_TimeMsToCoeff(ms, sr)
                 for ms in (0.5, 1.0, 5.0, 15.0, 60.0, 250.0)
             ],
             dtype=np.float64,
         )
         smoother = ParameterSmoother(initial_value=1.0, sample_rate=sr, smooth_ms=5.0)
-        smoother.set_target(0.25)
+        smoother.m_set_target(0.25)
         ramp = np.zeros(n, dtype=np.float32)
-        smoother.fill_ramp(ramp, n)
+        smoother.m_fill_ramp(ramp, n)
         cases["prim_parameter_smoother"] = ramp
         dc = DcBlockerFilter(sample_rate=sr)
         dc_out = np.zeros(n, dtype=np.float32)
-        dc.process_into(GoldenSignalFactory.dc_offset_noise(n), dc_out)
+        dc.m_process_into(GoldenSignalFactory.dc_offset_noise(n), dc_out)
         cases["prim_dc_blocker"] = dc_out
         cascade = BiquadSosCascade()
-        cascade.set_sos(np.array([GoldenConstants.SOS_ROW], dtype=np.float64))
+        cascade.m_set_sos(np.array([GoldenConstants.SOS_ROW], dtype=np.float64))
         sos_out = np.zeros(n, dtype=np.float32)
-        cascade.process_into(GoldenSignalFactory.vocal_like(n), sos_out)
+        cascade.m_process_into(GoldenSignalFactory.vocal_like(n), sos_out)
         cases["prim_sos_cascade"] = sos_out
         delay = CircularDelayLine(max_delay_samples=GoldenConstants.DELAY_CAPACITY)
         delay_out = np.zeros(GoldenConstants.BLOCK, dtype=np.float32)
         sig = GoldenSignalFactory.vocal_like(n)
         acc: list = []
         for idx in range(0, n, GoldenConstants.BLOCK):
-            delay.write_and_read(
+            delay.m_write_and_read(
                 sig[idx : idx + GoldenConstants.BLOCK], delay_out, GoldenConstants.DELAY_SAMPLES
             )
             acc.append(delay_out.copy())
         cases["prim_delay_line"] = np.concatenate(acc)
         stft = StftFrameProcessor()
-        hop = stft.get_hop_size()
+        hop = stft.m_get_hop_size()
         recon = np.zeros(hop, dtype=np.float32)
         spec_mag: list = []
         recon_acc: list = []
         for idx in range(0, n - hop + 1, hop):
-            spec = stft.analyze_block(sig[idx : idx + hop])
+            spec = stft.m_analyze_block(sig[idx : idx + hop])
             spec_mag.append(np.abs(spec).astype(np.float32))
-            stft.synthesize_block(spec, recon)
+            stft.m_synthesize_block(spec, recon)
             recon_acc.append(recon.copy())
         cases["prim_stft_magnitude"] = np.concatenate(spec_mag)
         cases["prim_stft_recon"] = np.concatenate(recon_acc)
@@ -338,14 +338,14 @@ class GoldenVectorSuite:
         cases.update(cls._telemetry_arrays(GoldenConstants.AEC_CASE, aec))
 
         mic_node = MicInputNode(sample_rate=sr)
-        mic_node.set_parameter("trim", GoldenConstants.MIC_TRIM_DB)
+        mic_node.m_set_parameter("trim", GoldenConstants.MIC_TRIM_DB)
         cases[prefix + GoldenConstants.MIC_CASE] = cls._run_node_blocks(
             mic_node, GoldenSignalFactory.dc_offset_noise(n)
         )
         cases.update(cls._telemetry_arrays(GoldenConstants.MIC_CASE, mic_node))
 
         out_node = VirtualOutputNode(sample_rate=sr)
-        out_node.set_parameter("gain", GoldenConstants.OUT_GAIN_DB)
+        out_node.m_set_parameter("gain", GoldenConstants.OUT_GAIN_DB)
         cases[prefix + GoldenConstants.OUT_CASE] = cls._run_node_blocks(
             out_node, GoldenSignalFactory.dc_offset_noise(n)
         )
@@ -353,26 +353,26 @@ class GoldenVectorSuite:
 
         noise = GoldenSignalFactory.dc_offset_noise(n)
         mic_v = MicInputNode(sample_rate=sr)
-        mic_v.set_parameter("trim", GoldenConstants.MIC_VARIANT_TRIM_DB)
-        mic_v.set_parameter("phaseInvert", True)
-        mic_v.set_parameter("dcBlock", False)
+        mic_v.m_set_parameter("trim", GoldenConstants.MIC_VARIANT_TRIM_DB)
+        mic_v.m_set_parameter("phaseInvert", True)
+        mic_v.m_set_parameter("dcBlock", False)
         cases[prefix + GoldenConstants.MIC_VARIANT_CASE] = cls._run_node_blocks(mic_v, noise)
         cases.update(cls._telemetry_arrays(GoldenConstants.MIC_VARIANT_CASE, mic_v))
 
         out_v = VirtualOutputNode(sample_rate=sr)
-        out_v.set_parameter("gain", GoldenConstants.OUT_VARIANT_GAIN_DB)
-        out_v.set_parameter("outputCap", GoldenConstants.OUT_VARIANT_CAP_DB)
+        out_v.m_set_parameter("gain", GoldenConstants.OUT_VARIANT_GAIN_DB)
+        out_v.m_set_parameter("outputCap", GoldenConstants.OUT_VARIANT_CAP_DB)
         cases[prefix + GoldenConstants.OUT_VARIANT_CASE] = cls._run_node_blocks(out_v, noise)
         cases.update(cls._telemetry_arrays(GoldenConstants.OUT_VARIANT_CASE, out_v))
 
         pass_trim = PassthroughAudioNode(node_id="comp", name="Compressor", sample_rate=sr)
-        pass_trim.set_parameter("trim", GoldenConstants.PASS_TRIM_DB)
-        pass_trim.set_parameter("phaseInvert", True)
+        pass_trim.m_set_parameter("trim", GoldenConstants.PASS_TRIM_DB)
+        pass_trim.m_set_parameter("phaseInvert", True)
         cases[prefix + GoldenConstants.PASS_TRIM_CASE] = cls._run_node_blocks(pass_trim, noise)
 
         pass_out = PassthroughAudioNode(node_id="output", name="Virtual Output", sample_rate=sr)
-        pass_out.set_parameter("gain", GoldenConstants.PASS_OUT_GAIN_DB)
-        pass_out.set_parameter("outputCap", GoldenConstants.PASS_OUT_CAP_DB)
+        pass_out.m_set_parameter("gain", GoldenConstants.PASS_OUT_GAIN_DB)
+        pass_out.m_set_parameter("outputCap", GoldenConstants.PASS_OUT_CAP_DB)
         cases[prefix + GoldenConstants.PASS_OUT_CASE] = cls._run_node_blocks(pass_out, noise)
 
         cases.update(cls.dynamics_cases())
@@ -382,9 +382,9 @@ class GoldenVectorSuite:
     def _apply_static_params(cls, node: Any, params: dict) -> Any:
         """Apply every case setting before the first block; raise on any rejected key."""
         for key, value in params.items():
-            result = node.set_parameter(key, value)
-            if result.is_err():
-                raise ValueError(f"golden case rejected '{key}': {result.get_message()}")
+            result = node.m_set_parameter(key, value)
+            if result.m_is_err():
+                raise ValueError(f"golden case rejected '{key}': {result.m_get_message()}")
         return node
 
     @classmethod
@@ -414,7 +414,7 @@ class GoldenVectorSuite:
         cases.update(cls._case_arrays(GoldenConstants.COMP_BASIC_CASE, comp_basic, bursts))
 
         comp_adv = CompressorNode(sample_rate=sr)
-        comp_adv.set_config_mode(NodeConfigMode.ADVANCED)
+        comp_adv.m_set_config_mode(NodeConfigMode.ADVANCED)
         cls._apply_static_params(comp_adv, GoldenConstants.COMP_ADV_PARAMS)
         cases.update(cls._case_arrays(GoldenConstants.COMP_ADV_CASE, comp_adv, bursts))
 

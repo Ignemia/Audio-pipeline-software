@@ -21,7 +21,7 @@ class BulkDelayEstimator:
     """GCC-PHAT cross-correlator estimating speaker-to-mic delay (0-250 ms) with lock hysteresis."""
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._max_delay_samples: int = AecConstants.DEFAULT_MAX_DELAY_SAMPLES
         self._delay_line: CircularDelayLine = CircularDelayLine(
             max_delay_samples=AecConstants.DEFAULT_MAX_DELAY_SAMPLES
@@ -42,19 +42,19 @@ class BulkDelayEstimator:
     def configure(self, sample_rate: int) -> bool:
         """Resize circular delay bounds cleanly for sample_rate."""
         sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-        self._sample_rate = sr
+        self.m_sample_rate = sr
         self._max_delay_samples = max(
             AecConstants.PBFDAF_BLOCK_SIZE,
             round((AecConstants.MAX_DELAY_MS / DspConstants.MS_PER_SEC) * float(sr)),
         )
-        self._delay_line.configure(max_delay_samples=self._max_delay_samples)
+        self._delay_line.m_configure(max_delay_samples=self._max_delay_samples)
         self._lock_supervisor.configure(sample_rate=sr)
         self.reset()
         return True
 
     def reset(self) -> bool:
         """Clear correlation history, lock supervisor, and delay estimate."""
-        self._delay_line.reset()
+        self._delay_line.m_reset()
         self._lock_supervisor.reset()
         self._ref_hist.fill(DspConstants.ZERO)
         self._mic_hist.fill(DspConstants.ZERO)
@@ -77,7 +77,7 @@ class BulkDelayEstimator:
 
     def get_estimated_delay_ms(self) -> float:
         """Return raw GCC-PHAT estimated bulk delay in milliseconds."""
-        return (float(self._estimated_lag) * DspConstants.MS_PER_SEC) / float(self._sample_rate)
+        return (float(self._estimated_lag) * DspConstants.MS_PER_SEC) / float(self.m_sample_rate)
 
     def get_applied_delay_samples(self) -> int:
         """Return delay currently applied to reference before PBFDAF."""
@@ -113,8 +113,8 @@ class BulkDelayEstimator:
             return False
 
         n_fft = AecConstants.CORR_FFT_SIZE
-        r_mic = FftEngine.rfft(self._mic_hist, n=n_fft)
-        r_ref = FftEngine.rfft(self._ref_hist, n=n_fft)
+        r_mic = FftEngine.s_Rfft(self._mic_hist, n=n_fft)
+        r_ref = FftEngine.s_Rfft(self._ref_hist, n=n_fft)
         cross = r_mic * np.conj(r_ref)
         mag = np.abs(cross)
         floor = (
@@ -122,7 +122,7 @@ class BulkDelayEstimator:
             + DspPrimitiveConstants.EPSILON
         )
         weighted = cross / np.maximum(mag, floor)
-        cc = FftEngine.irfft(weighted, n=n_fft)
+        cc = FftEngine.s_Irfft(weighted, n=n_fft)
 
         search_len = min(self._max_delay_samples + 1, cc.shape[0])
         search = cc[:search_len]
@@ -250,7 +250,7 @@ class BulkDelayEstimator:
             target_delay = self._applied_delay
         else:
             manual_samples = round(
-                (float(manual_ms) / DspConstants.MS_PER_SEC) * float(self._sample_rate)
+                (float(manual_ms) / DspConstants.MS_PER_SEC) * float(self.m_sample_rate)
             )
             target_delay = max(0, min(self._max_delay_samples, manual_samples))
             self._applied_delay = target_delay
@@ -258,4 +258,4 @@ class BulkDelayEstimator:
             self._is_locked = True
             self._lock_supervisor.on_lock_acquired(divergence_resets)
 
-        return self._delay_line.write_and_read(ref_in, aligned_out, delay_samples=target_delay)
+        return self._delay_line.m_write_and_read(ref_in, aligned_out, delay_samples=target_delay)

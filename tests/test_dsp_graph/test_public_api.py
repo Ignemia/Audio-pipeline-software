@@ -49,9 +49,9 @@ class ResetSpyNode(PassthroughAudioNode):
         super().__init__(node_id=node_id, name=name, **kwargs)
         self.reset_calls: int = 0
 
-    def reset(self) -> bool:
+    def m_reset(self) -> bool:
         self.reset_calls += 1
-        return super().reset()
+        return super().m_reset()
 
 
 class TestPublicApi:
@@ -83,8 +83,8 @@ class TestResetAllNodes:
         pipe.set_audition_selection(AuditionSelection(AuditionMode.RAW_INPUT))
         signal = np.full(GraphApiConstants.BLOCK, 0.5, dtype=np.float32)
         pipe.process_block(signal)
-        assert abs(nodes[0].get_telemetry().get_peak_dbfs() - (-6.02)) < 0.1
-        assert abs(nodes[1].get_telemetry().get_rms_dbfs() - (-6.02)) < 0.1
+        assert abs(nodes[0].m_get_telemetry().m_get_peak_dbfs() - (-6.02)) < 0.1
+        assert abs(nodes[1].m_get_telemetry().m_get_rms_dbfs() - (-6.02)) < 0.1
         pipe.set_audition_selection(AuditionSelection(AuditionMode.SOLO_NODE, ("output",)))
         pipe.process_block(signal)
 
@@ -99,5 +99,5 @@ class TestResetAllNodes:
         assert all(isinstance(n, ResetSpyNode) and n.reset_calls >= 1 for n in nodes)
         assert active_shadow.reset_calls == pre_active_resets + 1
         assert prev_shadow.reset_calls == pre_prev_resets + 1
-        assert nodes[0].get_telemetry().get_peak_dbfs() == -120.0
-        assert nodes[1].get_telemetry().get_rms_dbfs() == -120.0
+        assert nodes[0].m_get_telemetry().m_get_peak_dbfs() == -120.0
+        assert nodes[1].m_get_telemetry().m_get_rms_dbfs() == -120.0

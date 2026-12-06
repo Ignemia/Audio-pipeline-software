@@ -1,0 +1,99 @@
+"""First-order DC blocker."""
+
+import math
+
+import numpy as np
+from scipy import signal
+
+from src.dsp_core import DspBaseConstants
+from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
+
+
+class DcBlockerFilter:
+    """Reusable 1st-order Smith 5 Hz DC blocker maintaining float64 IIR state."""
+
+    def __init__(
+        self,
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        cutoff_hz: float = DspPrimitiveConstants.DC_BLOCK_DEFAULT_HZ,
+    ) -> None:
+        """Initialize 1st-order DC blocker filter state."""
+        try:
+            self.__m_sample_rate: int = sample_rate
+            self.__m_cutoff_hz: float = cutoff_hz
+            self.__m_b: np.ndarray = np.zeros(2, dtype=np.float64)
+            self.__m_a: np.ndarray = np.ones(2, dtype=np.float64)
+            self.__m_zi: np.ndarray = np.zeros(1, dtype=np.float64)
+            self.__m_dc_est: float = DspConstants.ZERO
+            self.m_configure(sample_rate=sample_rate, cutoff_hz=cutoff_hz)
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize DcBlockerFilter") from exc
+        finally:
+            pass
+
+    def m_configure(
+        self,
+        sample_rate: int,
+        cutoff_hz: float = DspPrimitiveConstants.DC_BLOCK_DEFAULT_HZ,
+    ) -> bool:
+        """Compute float64 Smith DC-blocker coefficients for sample_rate and cutoff_hz."""
+        try:
+            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            fc = max(
+                DspPrimitiveConstants.MIN_DC_HZ,
+                min(DspPrimitiveConstants.MAX_DC_HZ, float(cutoff_hz)),
+            )
+            self.__m_sample_rate = sr
+            self.__m_cutoff_hz = fc
+            radius = math.exp(-DspConstants.TWO_PI * fc / float(sr))
+            k_gain = DspConstants.HALF * (DspConstants.UNITY + radius)
+            self.__m_b[0] = k_gain
+            self.__m_b[1] = -k_gain
+            self.__m_a[0] = DspConstants.UNITY
+            self.__m_a[1] = -radius
+            self.m_reset()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_dc_estimate(self) -> float:
+        """Return estimated removed DC offset from the most recent block."""
+        try:
+            return self.__m_dc_est
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass
+
+    def m_reset(self) -> bool:
+        """Zero out IIR delay register."""
+        try:
+            self.__m_zi.fill(DspConstants.ZERO)
+            self.__m_dc_est = DspConstants.ZERO
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_process_into(self, src: np.ndarray, dst: np.ndarray) -> int:
+        """Filter src[:n] in float64 precision and store float32 output into dst[:n]."""
+        try:
+            if src is None or dst is None:
+                return 0
+            n = int(src.shape[0])
+            if n <= 0:
+                return 0
+            src_f64 = np.asarray(src[:n], dtype=np.float64)
+            filtered, zf = signal.lfilter(self.__m_b, self.__m_a, src_f64, zi=self.__m_zi)
+            self.__m_zi[0] = float(zf[0])
+            self.__m_dc_est = float(np.mean(src_f64 - filtered))
+            np.copyto(dst[:n], filtered, casting="unsafe")
+            return n
+        except Exception as exc:
+            raise RuntimeError("DcBlockerFilter.m_process_into failed") from exc
+        finally:
+            pass

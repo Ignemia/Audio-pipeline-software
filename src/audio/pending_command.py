@@ -32,7 +32,7 @@ class PendingCommand(Generic[T]):
         try:
             self._result = self._command()
         except Exception as exc:
-            self._result = ServiceResult.err(
+            self._result = ServiceResult.s_Err(
                 f"{CommandExecutorConstants.MSG_COMMAND_FAILED}: {exc}",
                 code=StatusCode.ERROR,
             )
@@ -42,7 +42,7 @@ class PendingCommand(Generic[T]):
 
     def fail_claimed(self, message: str) -> bool:
         """Publish an error result without running the command (caller must own the claim)."""
-        self._result = ServiceResult.err(message, code=StatusCode.ERROR)
+        self._result = ServiceResult.s_Err(message, code=StatusCode.ERROR)
         self._done.set()
         return True
 
@@ -53,7 +53,7 @@ class PendingCommand(Generic[T]):
     def get_result(self) -> ServiceResult[T]:
         """Return the published result, or an error if the command produced none."""
         if self._result is None:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 CommandExecutorConstants.MSG_NO_RESULT,
                 code=StatusCode.ERROR,
             )

@@ -104,7 +104,7 @@ class ResetSpy:
         """Wrap CompressorNode.reset and PeakLimiterNode.reset with call counters."""
         owners = ((NodeIds.COMP, CompressorNode), (NodeIds.LIMITER, PeakLimiterNode))
         for node_id, owner in owners:
-            monkeypatch.setattr(owner, "reset", self._wrapper(owner.reset, node_id))
+            monkeypatch.setattr(owner, "m_reset", self._wrapper(owner.m_reset, node_id))
         return True
 
     def _wrapper(self, original: Any, node_id: str) -> Any:
@@ -486,7 +486,7 @@ class TestCompAndLimiterApi:
             status0 = state0[c.DATA][ApiResponseKeys.SETTINGS_STATUS]  # type: ignore[index]
             save_count = status0[c.SAVE_COUNT]
 
-            assert h.engine.start().is_ok()
+            assert h.engine.start().m_is_ok()
             feeder.start()
             # Installed after boot so the start-up pipeline reset is not mistaken for a rollback.
             spy.install(monkeypatch)

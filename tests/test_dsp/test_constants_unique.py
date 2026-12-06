@@ -23,7 +23,7 @@ class ConstantsGuardConfig:
     )
     ZERO_ALIASES: tuple = ("ZERO",)
     SCAN_DIRS: tuple = ("src/dsp", "src/dsp_nodes", "src/dsp_math")
-    OWNER_FILE: str = "constants.py"
+    OWNER_FILE: str = "dsp_constants/dsp_constants.py"
     UNITY_VALUE: float = 1.0
     DB_AMP: float = 20.0
     DB_POW: float = 10.0

@@ -77,10 +77,10 @@ class TestInlineCommandExecutor:
 
         def command() -> ServiceResult[str]:
             names.append(threading.current_thread().name)
-            return ServiceResult.ok(ExecutorTestConstants.RESULT_OK)
+            return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
 
         res = InlineCommandExecutor().execute(command)
-        assert res.is_ok() and res.get_data() == ExecutorTestConstants.RESULT_OK
+        assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
         assert names == [threading.current_thread().name]
 
     def test_exception_becomes_error_result(self) -> None:
@@ -88,9 +88,9 @@ class TestInlineCommandExecutor:
             raise RuntimeError(ExecutorTestConstants.MSG_BOOM)
 
         res = InlineCommandExecutor().execute(command)
-        assert res.is_err() and res.get_code() == StatusCode.ERROR
-        assert CommandExecutorConstants.MSG_COMMAND_FAILED in res.get_message()
-        assert ExecutorTestConstants.MSG_BOOM in res.get_message()
+        assert res.m_is_err() and res.m_get_code() == StatusCode.ERROR
+        assert CommandExecutorConstants.MSG_COMMAND_FAILED in res.m_get_message()
+        assert ExecutorTestConstants.MSG_BOOM in res.m_get_message()
 
 
 class TestPendingCommand:
@@ -98,17 +98,17 @@ class TestPendingCommand:
 
     def test_only_the_first_claim_wins(self) -> None:
         pending: PendingCommand[str] = PendingCommand(
-            lambda: ServiceResult.ok(ExecutorTestConstants.RESULT_OK)
+            lambda: ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
         )
         assert pending.try_claim() is True
         assert pending.try_claim() is False
 
     def test_unrun_command_reports_no_result(self) -> None:
         pending: PendingCommand[str] = PendingCommand(
-            lambda: ServiceResult.ok(ExecutorTestConstants.RESULT_OK)
+            lambda: ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
         )
         res = pending.get_result()
-        assert res.is_err() and res.get_message() == CommandExecutorConstants.MSG_NO_RESULT
+        assert res.m_is_err() and res.m_get_message() == CommandExecutorConstants.MSG_NO_RESULT
 
 
 class TestWorkerCommandExecutor:
@@ -120,10 +120,10 @@ class TestWorkerCommandExecutor:
 
         def command() -> ServiceResult[bool]:
             names.append(threading.current_thread().name)
-            return ServiceResult.ok(True)
+            return ServiceResult.s_Ok(True)
 
         assert executor.is_attached() is False
-        assert executor.execute(command).is_ok()
+        assert executor.execute(command).m_is_ok()
         assert names == [threading.current_thread().name]
 
     def test_commands_run_on_the_worker_thread_in_fifo_order_per_producer(self) -> None:
@@ -138,11 +138,11 @@ class TestWorkerCommandExecutor:
 
                 def command(pid: int = pid, seq: int = seq) -> ServiceResult[bool]:
                     executed.append((pid, seq, threading.current_thread().name))
-                    return ServiceResult.ok(True)
+                    return ServiceResult.s_Ok(True)
 
                 res = executor.execute(command, ExecutorTestConstants.LONG_TIMEOUT_S)
-                if res.is_err():
-                    failures.append(res.get_message())
+                if res.m_is_err():
+                    failures.append(res.m_get_message())
             return True
 
         threads = [
@@ -175,10 +175,10 @@ class TestWorkerCommandExecutor:
 
             bad = executor.execute(failing, ExecutorTestConstants.LONG_TIMEOUT_S)
             good = executor.execute(
-                lambda: ServiceResult.ok(True), ExecutorTestConstants.LONG_TIMEOUT_S
+                lambda: ServiceResult.s_Ok(True), ExecutorTestConstants.LONG_TIMEOUT_S
             )
-            assert bad.is_err() and ExecutorTestConstants.MSG_BOOM in bad.get_message()
-            assert good.is_ok()
+            assert bad.m_is_err() and ExecutorTestConstants.MSG_BOOM in bad.m_get_message()
+            assert good.m_is_ok()
             assert worker.is_alive()
         finally:
             worker.stop()
@@ -190,11 +190,11 @@ class TestWorkerCommandExecutor:
         ran: list[bool] = []
         try:
             res = executor.execute(
-                lambda: ServiceResult.ok(ran.append(True) is None),
+                lambda: ServiceResult.s_Ok(ran.append(True) is None),
                 ExecutorTestConstants.SHORT_TIMEOUT_S,
             )
-            assert res.is_err() and res.get_code() == StatusCode.ERROR
-            assert res.get_message() == CommandExecutorConstants.MSG_TIMEOUT
+            assert res.m_is_err() and res.m_get_code() == StatusCode.ERROR
+            assert res.m_get_message() == CommandExecutorConstants.MSG_TIMEOUT
             assert executor.drain() == 0
             assert ran == []
         finally:
@@ -208,10 +208,10 @@ class TestWorkerCommandExecutor:
 
             def slow() -> ServiceResult[str]:
                 time.sleep(ExecutorTestConstants.SLOW_COMMAND_S)
-                return ServiceResult.ok(ExecutorTestConstants.RESULT_OK)
+                return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
 
             res = executor.execute(slow, ExecutorTestConstants.SHORT_TIMEOUT_S)
-            assert res.is_ok() and res.get_data() == ExecutorTestConstants.RESULT_OK
+            assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
         finally:
             worker.stop()
 
@@ -224,7 +224,7 @@ class TestWorkerCommandExecutor:
 
         def command() -> ServiceResult[bool]:
             names.append(threading.current_thread().name)
-            return ServiceResult.ok(True)
+            return ServiceResult.s_Ok(True)
 
         def submit() -> bool:
             outcome.append(executor.execute(command, ExecutorTestConstants.LONG_TIMEOUT_S))
@@ -243,7 +243,7 @@ class TestWorkerCommandExecutor:
         finally:
             worker.stop()
 
-        assert len(outcome) == 1 and outcome[0].is_ok()
+        assert len(outcome) == 1 and outcome[0].m_is_ok()
         assert names == [threading.current_thread().name]
         assert executor.is_attached() is False
 
@@ -253,11 +253,11 @@ class TestWorkerCommandExecutor:
 
         def command() -> ServiceResult[str]:
             ran.append(threading.current_thread().name)
-            return ServiceResult.ok(ExecutorTestConstants.RESULT_OK)
+            return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
 
         pending: PendingCommand[str] = PendingCommand(command)
         res = executor._resolve_timeout(pending)
-        assert res.is_ok() and res.get_data() == ExecutorTestConstants.RESULT_OK
+        assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
         assert ran == [threading.current_thread().name]
 
     def test_call_from_the_worker_thread_runs_inline_without_deadlock(self) -> None:
@@ -269,13 +269,13 @@ class TestWorkerCommandExecutor:
 
             def inner() -> ServiceResult[bool]:
                 inner_names.append(threading.current_thread().name)
-                return ServiceResult.ok(True)
+                return ServiceResult.s_Ok(True)
 
             def outer() -> ServiceResult[bool]:
                 return executor.execute(inner, ExecutorTestConstants.SHORT_TIMEOUT_S)
 
             res = executor.execute(outer, ExecutorTestConstants.LONG_TIMEOUT_S)
-            assert res.is_ok()
+            assert res.m_is_ok()
             assert inner_names == [ExecutorTestConstants.RESULT_THREAD_NAME]
         finally:
             worker.stop()
@@ -298,10 +298,10 @@ class TestOwnershipAwareDetach:
             assert executor.is_attached_worker(new.get_thread()) is True
             assert executor.is_attached_worker(old.get_thread()) is False
             res = executor.execute(
-                lambda: ServiceResult.ok(threading.current_thread().name),
+                lambda: ServiceResult.s_Ok(threading.current_thread().name),
                 ExecutorTestConstants.LONG_TIMEOUT_S,
             )
-            assert res.get_data() == ExecutorTestConstants.RESULT_THREAD_NAME
+            assert res.m_get_data() == ExecutorTestConstants.RESULT_THREAD_NAME
         finally:
             new.stop()
         assert executor.is_attached() is False
@@ -319,7 +319,7 @@ class TestOwnershipAwareDetach:
 
         def command() -> ServiceResult[bool]:
             names.append(threading.current_thread().name)
-            return ServiceResult.ok(True)
+            return ServiceResult.s_Ok(True)
 
         def submit() -> bool:
             outcome.append(executor.execute(command, ExecutorTestConstants.LONG_TIMEOUT_S))
@@ -339,7 +339,7 @@ class TestOwnershipAwareDetach:
         finally:
             new.stop()
             submitter.join(timeout=ExecutorTestConstants.JOIN_S)
-        assert len(outcome) == 1 and outcome[0].is_ok()
+        assert len(outcome) == 1 and outcome[0].m_is_ok()
 
     def test_detaching_a_running_worker_from_another_thread_fails_queued_commands(self) -> None:
         executor = WorkerCommandExecutor()
@@ -351,7 +351,7 @@ class TestOwnershipAwareDetach:
         def submit() -> bool:
             outcome.append(
                 executor.execute(
-                    lambda: ServiceResult.ok(ran.append(True) is None),
+                    lambda: ServiceResult.s_Ok(ran.append(True) is None),
                     ExecutorTestConstants.LONG_TIMEOUT_S,
                 )
             )
@@ -369,8 +369,8 @@ class TestOwnershipAwareDetach:
         finally:
             worker.stop()
         assert ran == []
-        assert len(outcome) == 1 and outcome[0].is_err()
-        assert outcome[0].get_message() == CommandExecutorConstants.MSG_DETACHED
+        assert len(outcome) == 1 and outcome[0].m_is_err()
+        assert outcome[0].m_get_message() == CommandExecutorConstants.MSG_DETACHED
         assert executor.is_attached() is False
 
     def test_detaching_from_the_worker_thread_itself_drains_inline(self) -> None:
@@ -382,11 +382,11 @@ class TestOwnershipAwareDetach:
             me = threading.current_thread()
             executor.attach_worker(me)
             pending: PendingCommand[bool] = PendingCommand(
-                lambda: ServiceResult.ok(names.append(threading.current_thread().name) is None)
+                lambda: ServiceResult.s_Ok(names.append(threading.current_thread().name) is None)
             )
             executor._queue.put(pending)
             results.append(executor.detach_worker(me))
-            results.append(pending.get_result().is_ok())
+            results.append(pending.get_result().m_is_ok())
             return True
 
         thread = threading.Thread(

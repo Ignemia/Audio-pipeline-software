@@ -104,7 +104,7 @@ class ApiMockLoopbackFactory(ILoopbackStreamFactory):
     def open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
         """Return deterministic mock loopback stream."""
         _ = endpoint_id
-        return ServiceResult.ok(self._stream, "Opened")
+        return ServiceResult.s_Ok(self._stream, "Opened")
 
 
 class M09ApiHarness:
@@ -197,7 +197,7 @@ class M09ApiHarness:
             browser_audio_stream=self.browser_stream,
             recording_controller=self.recording_ctrl,
         )
-        assert self.server.start().is_ok()
+        assert self.server.start().m_is_ok()
 
     @staticmethod
     def _free_port() -> int:
@@ -474,25 +474,25 @@ class TestM09IoAndAecApi:
             )
 
             doc_res = UserSettingsDocument.from_dict(h.state_store.get_state_dict(), strict=True)
-            doc = doc_res.get_data()
-            assert doc_res.is_ok() and doc is not None
-            assert h.hydrator.hydrate_runtime(doc, preserve_monitor=True).is_ok()
+            doc = doc_res.m_get_data()
+            assert doc_res.m_is_ok() and doc is not None
+            assert h.hydrator.hydrate_runtime(doc, preserve_monitor=True).m_is_ok()
 
-            in_node: Any = h.graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
-            out_node = h.graph.get_node(GraphConstants.OUTPUT_NODE_ID).get_data()
-            aec_node = h.graph.get_node(NodeIds.AEC).get_data()
+            in_node: Any = h.graph.get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
+            out_node = h.graph.get_node(GraphConstants.OUTPUT_NODE_ID).m_get_data()
+            aec_node = h.graph.get_node(NodeIds.AEC).m_get_data()
             assert in_node is not None and out_node is not None and aec_node is not None
 
-            assert in_node.get_all_parameters()[IoNodeParamKeys.TRIM] == 4.5
-            assert in_node.get_all_parameters()[IoNodeParamKeys.DC_BLOCK] is False
-            assert in_node.get_all_parameters()[IoNodeParamKeys.PHASE_INVERT] is True
-            assert in_node.get_all_parameters()[IoNodeParamKeys.GAIN_SMOOTH_MS] == 8.5
+            assert in_node.m_get_all_parameters()[IoNodeParamKeys.TRIM] == 4.5
+            assert in_node.m_get_all_parameters()[IoNodeParamKeys.DC_BLOCK] is False
+            assert in_node.m_get_all_parameters()[IoNodeParamKeys.PHASE_INVERT] is True
+            assert in_node.m_get_all_parameters()[IoNodeParamKeys.GAIN_SMOOTH_MS] == 8.5
 
-            assert out_node.get_all_parameters()[IoNodeParamKeys.GAIN] == -2.0
-            assert out_node.get_all_parameters()[IoNodeParamKeys.OUTPUT_CAP] == -6.0
-            assert out_node.get_all_parameters()[IoNodeParamKeys.GAIN_SMOOTH_MS] == 10.0
+            assert out_node.m_get_all_parameters()[IoNodeParamKeys.GAIN] == -2.0
+            assert out_node.m_get_all_parameters()[IoNodeParamKeys.OUTPUT_CAP] == -6.0
+            assert out_node.m_get_all_parameters()[IoNodeParamKeys.GAIN_SMOOTH_MS] == 10.0
 
-            aec_params = aec_node.get_all_parameters()
+            aec_params = aec_node.m_get_all_parameters()
             assert aec_params[AecParamKeys.REF_DEVICE] == "{mock-render-usb}"
             assert aec_params[AecParamKeys.TAIL_MS] == 192.0
             assert aec_params[AecParamKeys.DEREVERB_ENABLED] is True
@@ -568,17 +568,17 @@ class TestM09IoAndAecApi:
             code, resp = h.request_json("PUT", "/api/nodes/aec", stale_payload)
             assert code == 200 and resp["success"] is True
 
-            aec_node = h.graph.get_node(NodeIds.AEC).get_data()
+            aec_node = h.graph.get_node(NodeIds.AEC).m_get_data()
             assert isinstance(aec_node, EchoCancellationNode)
             assert aec_node.is_aec_effective() is False
-            assert aec_node.is_loopback_required() is False
-            assert float(str(aec_node.get_all_parameters()[AecParamKeys.RES_DEPTH_DB])) == 0.0
+            assert aec_node.m_is_loopback_required() is False
+            assert float(str(aec_node.m_get_all_parameters()[AecParamKeys.RES_DEPTH_DB])) == 0.0
             assert h.loopback_service.is_enabled() is False
 
             t = np.arange(128, dtype=np.float32) / 48000.0
             sig = (0.3 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
             out = h.pipeline.process_block(sig, far_end_reference=sig, ref_has_signal=True)
-            in_node: Any = h.graph.get_node(GraphConstants.INPUT_NODE_ID).get_data()
+            in_node: Any = h.graph.get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
             assert in_node is not None
             np.testing.assert_allclose(
                 out.get_master_buffer(), in_node._out_buf[:128], atol=1e-7
@@ -620,9 +620,9 @@ class TestM09IoAndAecApi:
             assert h.loopback_service.is_enabled() is True
 
             # Explicit stop then start must also re-arm loopback cleanly
-            assert h.engine.stop().is_ok()
+            assert h.engine.stop().m_is_ok()
             assert h.loopback_service.is_enabled() is False
-            assert h.engine.start().is_ok()
+            assert h.engine.start().m_is_ok()
             assert h.loopback_service.is_enabled() is True
         finally:
             h.shutdown()

@@ -89,8 +89,8 @@ class TestCliArgumentParserService(unittest.TestCase):
     def test_default_cli_options(self) -> None:
         """Verify default launch options when no arguments are provided."""
         res = CliArgumentParserService.parse_arguments([])
-        self.assertTrue(res.is_ok())
-        options = res.get_data()
+        self.assertTrue(res.m_is_ok())
+        options = res.m_get_data()
         assert options is not None
         self.assertTrue(options.is_http_enabled())
         self.assertEqual(options.get_http_port(), HttpServerConstants.DEFAULT_PORT)
@@ -100,8 +100,8 @@ class TestCliArgumentParserService(unittest.TestCase):
     def test_short_form_flags(self) -> None:
         """Verify -w (http port), -hh (host), and -hl (headless) flag aliases."""
         res = CliArgumentParserService.parse_arguments(["-w", "9123", "-hh", "0.0.0.0", "-hl"])
-        self.assertTrue(res.is_ok())
-        options = res.get_data()
+        self.assertTrue(res.m_is_ok())
+        options = res.m_get_data()
         assert options is not None
         self.assertEqual(options.get_http_port(), 9123)
         self.assertEqual(options.get_http_host(), "0.0.0.0")
@@ -112,8 +112,8 @@ class TestCliArgumentParserService(unittest.TestCase):
         res = CliArgumentParserService.parse_arguments(
             ["-h", "8888", "--http-host", "127.0.0.2", "--headless"]
         )
-        self.assertTrue(res.is_ok())
-        options = res.get_data()
+        self.assertTrue(res.m_is_ok())
+        options = res.m_get_data()
         assert options is not None
         self.assertEqual(options.get_http_port(), 8888)
         self.assertEqual(options.get_http_host(), "127.0.0.2")
@@ -122,17 +122,17 @@ class TestCliArgumentParserService(unittest.TestCase):
     def test_no_gui_alias(self) -> None:
         """Verify --no-gui alias."""
         res = CliArgumentParserService.parse_arguments(["--no-gui"])
-        self.assertTrue(res.is_ok())
-        options = res.get_data()
+        self.assertTrue(res.m_is_ok())
+        options = res.m_get_data()
         assert options is not None
         self.assertTrue(options.is_headless())
 
     def test_help_flag_returns_clean_exit(self) -> None:
         """Verify that --help returns a successful result with None payload for clean exit."""
         res = CliArgumentParserService.parse_arguments(["--help"])
-        self.assertTrue(res.is_ok())
-        self.assertIsNone(res.get_data())
-        self.assertEqual(res.get_message(), "Help requested and displayed")
+        self.assertTrue(res.m_is_ok())
+        self.assertIsNone(res.m_get_data())
+        self.assertEqual(res.m_get_message(), "Help requested and displayed")
 
 
 class TestHttpControlServerLifecycle(unittest.TestCase):
@@ -155,7 +155,7 @@ class TestHttpControlServerLifecycle(unittest.TestCase):
 
         # Start server
         start_res = server.start()
-        self.assertTrue(start_res.is_ok(), f"Server start failed: {start_res.get_message()}")
+        self.assertTrue(start_res.m_is_ok(), f"Server start failed: {start_res.m_get_message()}")
         self.assertEqual(server.get_status(), HttpServerStatus.RUNNING)
         self.assertTrue(server.is_running())
 
@@ -194,7 +194,7 @@ class TestHttpControlServerLifecycle(unittest.TestCase):
 
         # Stop server
         stop_res = server.stop()
-        self.assertTrue(stop_res.is_ok(), f"Server stop failed: {stop_res.get_message()}")
+        self.assertTrue(stop_res.m_is_ok(), f"Server stop failed: {stop_res.m_get_message()}")
         self.assertEqual(server.get_status(), HttpServerStatus.STOPPED)
         self.assertFalse(server.is_running())
 

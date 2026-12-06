@@ -76,8 +76,10 @@ class DoubleTalkDetector:
         self._ref_tail_window[self._tail_head] = e_ref
         max_ref_tail = float(np.max(self._ref_tail_window))
         e_smooth = AecConstants.DTD_ENERGY_SMOOTH
-        self._mic_energy_smooth = OnePoleSmoother.blend(self._mic_energy_smooth, e_mic, e_smooth)
-        self._echo_energy_smooth = OnePoleSmoother.blend(self._echo_energy_smooth, e_echo, e_smooth)
+        self._mic_energy_smooth = OnePoleSmoother.s_Blend(self._mic_energy_smooth, e_mic, e_smooth)
+        self._echo_energy_smooth = OnePoleSmoother.s_Blend(
+            self._echo_energy_smooth, e_echo, e_smooth
+        )
 
         if not has_ref or max_ref_tail < AecConstants.DTD_MIN_REF_ENERGY:
             self._is_dtd = False
@@ -106,7 +108,7 @@ class DoubleTalkDetector:
             )
             inst_corr = abs(float(np.dot(mic_blk, echo_est_blk))) / (denom * n_spl)
             c_smooth = AecConstants.DTD_CORR_SMOOTH
-            self._corr_smooth = OnePoleSmoother.blend(
+            self._corr_smooth = OnePoleSmoother.s_Blend(
                 self._corr_smooth,
                 min(DspConstants.UNITY, inst_corr),
                 c_smooth,
@@ -131,7 +133,9 @@ class DoubleTalkDetector:
                     if clamped_gain > self._path_gain_est
                     else AecConstants.DTD_PATH_GAIN_DOWN_SMOOTH
                 )
-                self._path_gain_est = OnePoleSmoother.blend(self._path_gain_est, clamped_gain, p_s)
+                self._path_gain_est = OnePoleSmoother.s_Blend(
+                    self._path_gain_est, clamped_gain, p_s
+                )
                 # Correlated echo explains mic energy -> do not let raw Geigel cap freeze adaptation
                 dtd_trigger = False
             elif (

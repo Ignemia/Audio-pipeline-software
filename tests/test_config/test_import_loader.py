@@ -74,7 +74,7 @@ class LoaderProbe:
 
     def get_document(self) -> UserSettingsDocument | None:
         """Return the merged document, or None when the file was refused outright."""
-        return self.result.get_data()
+        return self.result.m_get_data()
 
     def get_params(self, node_id: str) -> dict[str, object]:
         """Return the merged parameter dictionary of one node."""
@@ -137,7 +137,7 @@ class TestTolerantImportMergeMatrix:
                 }
             }
         )
-        assert result.result.is_ok()
+        assert result.result.m_is_ok()
         assert result.get_params(NodeIds.GATE)["thresh"] == (
             ImportLoaderConstants.TUNED_GATE_THRESH
         )
@@ -390,13 +390,13 @@ class TestTolerantImportMergeMatrix:
                 },
             }
         )
-        assert result.result.is_err()
-        assert result.result.get_code() == StatusCode.INVALID_PARAMETER
+        assert result.result.m_is_err()
+        assert result.result.m_get_code() == StatusCode.INVALID_PARAMETER
         assert result.get_document() is None
         assert result.get_paths(ImportAction.REJECTED) == [SettingsJsonKeys.SCHEMA_VERSION]
-        as_response: ServiceResult[dict[str, object]] = ServiceResult.err(
-            result.result.get_message(),
-            code=result.result.get_code(),
+        as_response: ServiceResult[dict[str, object]] = ServiceResult.s_Err(
+            result.result.m_get_message(),
+            code=result.result.m_get_code(),
             data={},
         )
         assert HttpStatusMapper.map_status(as_response) == ApiRouteConstants.HTTP_BAD_REQUEST
@@ -409,7 +409,7 @@ class TestTolerantImportMergeMatrix:
                 }
             }
         )
-        assert result.result.is_ok()
+        assert result.result.m_is_ok()
         assert SettingsImportConstants.MSG_VERSION_ABSENT in result.report.get_notes()
         assert result.get_params(NodeIds.GATE)["thresh"] == -44.0
 
@@ -426,7 +426,7 @@ class TestTolerantImportMergeMatrix:
                     },
                 }
             )
-            assert result.result.is_ok()
+            assert result.result.m_is_ok()
             assert SettingsImportConstants.MSG_VERSION_UNPARSABLE in result.report.get_notes()
             assert result.get_params(NodeIds.GATE)["thresh"] == -44.0
 
@@ -439,7 +439,7 @@ class TestTolerantImportMergeMatrix:
                 },
             }
         )
-        assert result.result.is_ok()
+        assert result.result.m_is_ok()
         assert any(
             f"v{ImportLoaderConstants.LEGACY_SCHEMA_VERSION}" in note
             for note in result.report.get_notes()
@@ -475,7 +475,7 @@ class TestTolerantImportMergeMatrix:
         for key in SettingsImportConstants.ENVELOPE_KEYS:
             raw[key] = "probe"
         result = self._merge(raw)
-        assert result.result.is_ok()
+        assert result.result.m_is_ok()
         skipped = result.get_paths(ImportAction.SKIPPED)
         for key in SettingsImportConstants.ENVELOPE_KEYS:
             assert key in skipped
@@ -595,7 +595,7 @@ class TestTolerantImportMergeMatrix:
         )
         for entry in result.report.get_entries():
             assert ApiRouteConstants.NOT_FOUND_TOKEN not in entry.get_reason().lower()
-        assert ApiRouteConstants.NOT_FOUND_TOKEN not in result.result.get_message().lower()
+        assert ApiRouteConstants.NOT_FOUND_TOKEN not in result.result.m_get_message().lower()
         for message in (
             SettingsImportConstants.MSG_VERSION_FUTURE,
             SettingsImportConstants.MSG_NODE_UNRECOGNISED,
@@ -609,8 +609,8 @@ class TestTolerantImportMergeMatrix:
 
     def test_root_must_be_an_object(self) -> None:
         result = self._merge(ImportLoaderConstants.NOT_AN_OBJECT)
-        assert result.result.is_err()
-        assert result.result.get_code() == StatusCode.INVALID_PARAMETER
+        assert result.result.m_is_err()
+        assert result.result.m_get_code() == StatusCode.INVALID_PARAMETER
         assert result.get_paths(ImportAction.REJECTED) == [ImportReportConstants.ROOT_PATH]
 
     def path_of(self, *segments: str) -> str:

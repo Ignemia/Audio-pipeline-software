@@ -35,25 +35,26 @@ class TestEchoCancellationNode:
 
     def test_validation_and_basic_vs_advanced_parameter_guards(self) -> None:
         aec = EchoCancellationNode(sample_rate=48000)
-        assert aec.get_implementation_status() == NodeImplementationStatus.IMPLEMENTED
+        assert aec.m_get_implementation_status() == NodeImplementationStatus.IMPLEMENTED
         assert (
-            aec.set_parameter("cancelSpeakerLoop", "yes").get_code() == StatusCode.INVALID_PARAMETER
+            aec.m_set_parameter("cancelSpeakerLoop", "yes").m_get_code()
+            == StatusCode.INVALID_PARAMETER
         )
-        assert aec.set_parameter("tailMs", 500.0).is_err()
-        assert aec.set_parameter("delayMode", "turbo").is_err()
-        assert aec.set_parameter("manualDelayMs", 400.0).is_err()
-        assert aec.set_parameter("roomRt60Ms", 50.0).is_err()
+        assert aec.m_set_parameter("tailMs", 500.0).m_is_err()
+        assert aec.m_set_parameter("delayMode", "turbo").m_is_err()
+        assert aec.m_set_parameter("manualDelayMs", 400.0).m_is_err()
+        assert aec.m_set_parameter("roomRt60Ms", 50.0).m_is_err()
 
-        aec.set_config_mode(NodeConfigMode.ADVANCED)
-        assert aec.set_parameter("tailMs", 160.0).is_ok()
-        assert aec.set_parameter("delayMode", "manual").is_ok()
-        assert aec.set_parameter("manualDelayMs", 45.0).is_ok()
-        assert aec.set_parameter("dereverbEnabled", True).is_ok()
+        aec.m_set_config_mode(NodeConfigMode.ADVANCED)
+        assert aec.m_set_parameter("tailMs", 160.0).m_is_ok()
+        assert aec.m_set_parameter("delayMode", "manual").m_is_ok()
+        assert aec.m_set_parameter("manualDelayMs", 45.0).m_is_ok()
+        assert aec.m_set_parameter("dereverbEnabled", True).m_is_ok()
 
     def test_synthetic_delayed_rir_convergence_and_gcc_phat_lock(self) -> None:
         aec = EchoCancellationNode(sample_rate=48000)
-        aec.set_parameter("resDepthDb", 18.0)
-        aec.set_parameter("stepSize", 0.55)
+        aec.m_set_parameter("resDepthDb", 18.0)
+        aec.m_set_parameter("stepSize", 0.55)
         n_total = 48000 * 2  # 2.0 seconds
         ref = self._make_far_end_signal(n_total, seed=7)
         mic_echo = self._apply_sparse_rir(ref, delay_samples=5280)  # 110.0 ms
@@ -62,10 +63,10 @@ class TestEchoCancellationNode:
         for idx in range(0, n_total, 128):
             ref_blk = ref[idx : idx + 128]
             mic_blk = mic_echo[idx : idx + 128]
-            aec.set_reference_buffer(ref_blk, has_signal=True)
-            out_blocks.append(aec.process(mic_blk).copy())
+            aec.m_set_reference_buffer(ref_blk, has_signal=True)
+            out_blocks.append(aec.m_process(mic_blk).copy())
 
-        telem = aec.get_telemetry().to_dict()["custom_metrics"]
+        telem = aec.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert telem["delay_locked"] is True
         assert abs(float(telem["estimated_delay_ms"]) - 110.0) <= 2.5
 
@@ -77,15 +78,15 @@ class TestEchoCancellationNode:
 
     def test_double_talk_detection_preserves_near_end_voice(self) -> None:
         aec = EchoCancellationNode(sample_rate=48000)
-        aec.set_parameter("dtdSensitivity", 0.70)
-        aec.set_parameter("resDepthDb", 0.0)  # isolate linear AEC + DTD speech protection
+        aec.m_set_parameter("dtdSensitivity", 0.70)
+        aec.m_set_parameter("resDepthDb", 0.0)  # isolate linear AEC + DTD speech protection
         n_train = 48000
         ref = self._make_far_end_signal(n_train, seed=11)
         echo_only = self._apply_sparse_rir(ref, delay_samples=480)  # 10 ms
 
         for idx in range(0, n_train, 128):
-            aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
-            aec.process(echo_only[idx : idx + 128])
+            aec.m_set_reference_buffer(ref[idx : idx + 128], has_signal=True)
+            aec.m_process(echo_only[idx : idx + 128])
 
         # Now inject strong near-end vocal tone alongside far-end speaker echo
         n_talk = 16384
@@ -98,10 +99,10 @@ class TestEchoCancellationNode:
         dtd_hits = 0
         out_talk: list[np.ndarray] = []
         for idx in range(0, n_talk, 128):
-            aec.set_reference_buffer(ref_talk[idx : idx + 128], has_signal=True)
-            res = aec.process(mixed_mic[idx : idx + 128]).copy()
+            aec.m_set_reference_buffer(ref_talk[idx : idx + 128], has_signal=True)
+            res = aec.m_process(mixed_mic[idx : idx + 128]).copy()
             out_talk.append(res)
-            if aec.get_telemetry().to_dict()["custom_metrics"]["dtd_active"] is True:
+            if aec.m_get_telemetry().m_to_dict()["custom_metrics"]["dtd_active"] is True:
                 dtd_hits += 1
 
         assert dtd_hits > 5
@@ -114,10 +115,10 @@ class TestEchoCancellationNode:
 
     def test_room_dereverb_suppresses_synthetic_reverb_tail_cleanly(self) -> None:
         aec = EchoCancellationNode(sample_rate=48000)
-        assert aec.set_parameter("cancelSpeakerLoop", False).is_ok()
-        assert aec.set_parameter("dereverbEnabled", True).is_ok()
-        assert aec.set_parameter("dereverbStrength", 85.0).is_ok()
-        assert aec.set_parameter("roomRt60Ms", 550.0).is_ok()
+        assert aec.m_set_parameter("cancelSpeakerLoop", False).m_is_ok()
+        assert aec.m_set_parameter("dereverbEnabled", True).m_is_ok()
+        assert aec.m_set_parameter("dereverbStrength", 85.0).m_is_ok()
+        assert aec.m_set_parameter("roomRt60Ms", 550.0).m_is_ok()
 
         # Synthetic dry burst followed by dense 500 ms exponential diffuse room tail
         rng = np.random.default_rng(99)
@@ -136,7 +137,7 @@ class TestEchoCancellationNode:
 
         out_blocks = []
         for idx in range(0, n_total, 128):
-            out_blocks.append(aec.process(reverb_mic[idx : idx + 128]).copy())
+            out_blocks.append(aec.m_process(reverb_mic[idx : idx + 128]).copy())
 
         out_sig = np.concatenate(out_blocks)
         assert np.all(np.isfinite(out_sig))
@@ -147,14 +148,14 @@ class TestEchoCancellationNode:
 
     def test_shadow_isolation_nan_guard_and_realtime_cpu_budget(self) -> None:
         aec = EchoCancellationNode(sample_rate=48000)
-        clone = aec.create_audition_clone()
+        clone = aec.m_create_audition_clone()
         assert isinstance(clone, EchoCancellationNode)
-        assert clone.set_parameter("dereverbEnabled", True).is_ok()
-        assert aec.get_parameter("dereverbEnabled").get_data() is False
+        assert clone.m_set_parameter("dereverbEnabled", True).m_is_ok()
+        assert aec.m_get_parameter("dereverbEnabled").m_get_data() is False
 
         poison = np.array([float("nan"), float("inf")] + [0.1] * 126, dtype=np.float32)
-        aec.set_reference_buffer(poison, has_signal=True)
-        out = aec.process(poison)
+        aec.m_set_reference_buffer(poison, has_signal=True)
+        out = aec.m_process(poison)
         assert np.all(np.isfinite(out))
 
         # Benchmark average 128-sample block latency (< 1.5 ms comfortably inside 2.67 ms budget)
@@ -163,8 +164,8 @@ class TestEchoCancellationNode:
         t0 = time.perf_counter()
         blocks = 200
         for _ in range(blocks):
-            aec.set_reference_buffer(ref_blk, has_signal=True)
-            aec.process(mic_blk)
+            aec.m_set_reference_buffer(ref_blk, has_signal=True)
+            aec.m_process(mic_blk)
         avg_ms = ((time.perf_counter() - t0) / float(blocks)) * 1000.0
         assert avg_ms < 1.5
 
@@ -173,7 +174,7 @@ class TestEchoCancellationNode:
 
         for mode_label, blk_pattern in [("resamp_44100", None), ("ultra_low_64", 64)]:
             aec = EchoCancellationNode(sample_rate=48000)
-            aec.set_parameter("dereverbEnabled", True)
+            aec.m_set_parameter("dereverbEnabled", True)
             rs = StreamingResampler(44100, 48000)
             src_sr = 44100 if blk_pattern is None else 48000
             n_src = src_sr
@@ -186,13 +187,13 @@ class TestEchoCancellationNode:
             outs: list[np.ndarray] = []
             for idx in range(0, len(tone) - step, step):
                 blk = (
-                    rs.process(tone[idx : idx + step])
+                    rs.m_process(tone[idx : idx + step])
                     if blk_pattern is None
                     else tone[idx : idx + step]
                 )
                 ins.append(blk)
-                aec.set_reference_buffer(np.zeros(len(blk), dtype=np.float32), has_signal=False)
-                outs.append(aec.process(blk).copy())
+                aec.m_set_reference_buffer(np.zeros(len(blk), dtype=np.float32), has_signal=False)
+                outs.append(aec.m_process(blk).copy())
 
             y_tail = np.concatenate(outs)[-16000:]
             x_tail = np.concatenate(ins)[-16000:]
@@ -219,8 +220,8 @@ class TestEchoCancellationNode:
         aec = EchoCancellationNode(sample_rate=48000)
         outs = []
         for idx in range(0, n_total, 128):
-            aec.set_reference_buffer(loud_spk[idx : idx + 128], has_signal=True)
-            outs.append(aec.process(mic_mix[idx : idx + 128]).copy())
+            aec.m_set_reference_buffer(loud_spk[idx : idx + 128], has_signal=True)
+            outs.append(aec.m_process(mic_mix[idx : idx + 128]).copy())
 
         y_tail = np.concatenate(outs)[48000:]
         m_tail = mic_mix[48000:]
@@ -237,15 +238,15 @@ class TestEchoCancellationNode:
         aec_self = EchoCancellationNode(sample_rate=48000)
         outs_self = []
         for idx in range(0, n_total, 128):
-            aec_self.set_reference_buffer(self_ref[idx : idx + 128], has_signal=True)
-            outs_self.append(aec_self.process(voice[idx : idx + 128]).copy())
+            aec_self.m_set_reference_buffer(self_ref[idx : idx + 128], has_signal=True)
+            outs_self.append(aec_self.m_process(voice[idx : idx + 128]).copy())
         ys = np.concatenate(outs_self)[48000:]
         assert np.max(np.abs(np.diff(ys))) <= 1.8 * float(np.max(np.abs(np.diff(voice[48000:]))))
 
     def test_ref_active_transitions_keep_constant_stft_delay_without_glitches(self) -> None:
         aec = EchoCancellationNode(sample_rate=48000)
-        assert aec.set_parameter("dereverbEnabled", False).is_ok()
-        assert aec.set_parameter("resDepthDb", 18.0).is_ok()
+        assert aec.m_set_parameter("dereverbEnabled", False).m_is_ok()
+        assert aec.m_set_parameter("resDepthDb", 18.0).m_is_ok()
 
         n_blocks = 80
         n_total = n_blocks * 128
@@ -258,8 +259,8 @@ class TestEchoCancellationNode:
             mic_blk = voice[blk_idx * 128 : (blk_idx + 1) * 128]
             # Toggle ref_active repeatedly every 10 blocks while dereverb is OFF
             ref_on = (blk_idx // 10) % 2 == 1
-            aec.set_reference_buffer(zero_ref, has_signal=ref_on)
-            outs.append(aec.process(mic_blk).copy())
+            aec.m_set_reference_buffer(zero_ref, has_signal=ref_on)
+            outs.append(aec.m_process(mic_blk).copy())
 
         y_tail = np.concatenate(outs)[1024:]
         x_tail = voice[1024:]
@@ -271,19 +272,19 @@ class TestEchoCancellationNode:
 
     def test_basic_mode_batch_without_strength_still_enforces_macros(self) -> None:
         aec = EchoCancellationNode(sample_rate=48000)
-        assert aec.set_parameter("aecStrength", 0.0).is_ok()
-        res = aec.apply_parameter_batch(
+        assert aec.m_set_parameter("aecStrength", 0.0).m_is_ok()
+        res = aec.m_apply_parameter_batch(
             {"stepSize": 0.80, "resDepthDb": 30.0},
             mode=NodeConfigMode.BASIC,
         )
-        assert res.is_ok()
+        assert res.m_is_ok()
         assert aec.is_aec_effective() is False
-        assert float(str(aec.get_all_parameters()["resDepthDb"])) == 0.0
+        assert float(str(aec.m_get_all_parameters()["resDepthDb"])) == 0.0
 
     def test_upstream_gated_silence_preserves_converged_weights_without_washout(self) -> None:
         aec = EchoCancellationNode(sample_rate=48000)
-        aec.set_parameter("resDepthDb", 18.0)
-        aec.set_parameter("stepSize", 0.55)
+        aec.m_set_parameter("resDepthDb", 18.0)
+        aec.m_set_parameter("stepSize", 0.55)
         n_train = 48000 * 2
         n_gated = 50 * 128
         n_resume = 24 * 128
@@ -293,14 +294,14 @@ class TestEchoCancellationNode:
 
         # Phase 1: Converge on synthetic RIR
         for idx in range(0, n_train, 128):
-            aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
-            aec.process(echo_full[idx : idx + 128])
+            aec.m_set_reference_buffer(ref[idx : idx + 128], has_signal=True)
+            aec.m_process(echo_full[idx : idx + 128])
 
         # Phase 2: Feed 50 blocks of upstream-gated silence (mic = 0) with active far-end speaker
         zero_mic = np.zeros(128, dtype=np.float32)
         for blk_i, idx in enumerate(range(n_train, n_train + n_gated, 128)):
-            aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
-            gated_out = aec.process(zero_mic)
+            aec.m_set_reference_buffer(ref[idx : idx + 128], has_signal=True)
+            gated_out = aec.m_process(zero_mic)
             if blk_i >= 5:
                 assert float(np.max(np.abs(gated_out))) <= 1e-6
 
@@ -309,9 +310,9 @@ class TestEchoCancellationNode:
         resume_out: list[np.ndarray] = []
         for idx in range(n_train + n_gated, n_total, 128):
             mic_blk = echo_full[idx : idx + 128]
-            aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
+            aec.m_set_reference_buffer(ref[idx : idx + 128], has_signal=True)
             resume_in.append(mic_blk)
-            resume_out.append(aec.process(mic_blk).copy())
+            resume_out.append(aec.m_process(mic_blk).copy())
 
         in_rms = float(np.sqrt(np.mean(np.square(np.concatenate(resume_in)))))
         out_rms = float(np.sqrt(np.mean(np.square(np.concatenate(resume_out)))))
@@ -356,15 +357,15 @@ class TestEchoCancellationNode:
         rir *= 0.85 / (float(np.sqrt(np.sum(rir**2))) + 1e-12)
 
         inp = MicInputNode(sample_rate=sr)
-        inp.set_parameter("trim", 5.0)
+        inp.m_set_parameter("trim", 5.0)
         gate = NoiseGateNode(sample_rate=sr)
-        gate.set_parameter("thresh", -40.0)
-        gate.set_parameter("closeThresh", -48.0)
+        gate.m_set_parameter("thresh", -40.0)
+        gate.m_set_parameter("closeThresh", -48.0)
         aec = EchoCancellationNode(sample_rate=sr)
-        aec.set_parameter("aecStrength", 75.0)
-        aec.set_parameter("dereverbEnabled", False)
+        aec.m_set_parameter("aecStrength", 75.0)
+        aec.m_set_parameter("dereverbEnabled", False)
         outn = VirtualOutputNode(sample_rate=sr)
-        outn.set_parameter("outputCap", 0.0)
+        outn.m_set_parameter("outputCap", 0.0)
 
         mon_delay = int(0.085 * sr)
         blk = 256
@@ -384,11 +385,11 @@ class TestEchoCancellationNode:
             ref = spk_hist[s0:s1]
             has_ref = float(np.max(np.abs(ref))) > 1e-4
 
-            x = inp.process(mic)
-            x = gate.process(x)
-            aec.set_reference_buffer(ref, has_ref)
-            x = aec.process(x)
-            y = outn.process(x)
+            x = inp.m_process(mic)
+            x = gate.m_process(x)
+            aec.m_set_reference_buffer(ref, has_ref)
+            x = aec.m_process(x)
+            y = outn.m_process(x)
             out_sig[s0:s1] = y
             spk_hist[s0 + mon_delay : s1 + mon_delay] = y
 
@@ -484,16 +485,16 @@ class TestEchoCancellationNode:
 
         for trim_db in (0.0, 5.0):
             inp = MicInputNode(sample_rate=sr)
-            inp.set_parameter("trim", trim_db)
+            inp.m_set_parameter("trim", trim_db)
             aec = EchoCancellationNode(sample_rate=sr)
-            aec.set_parameter("aecStrength", 75.0)
-            aec.set_parameter("dereverbEnabled", False)
+            aec.m_set_parameter("aecStrength", 75.0)
+            aec.m_set_parameter("dereverbEnabled", False)
             gate = NoiseGateNode(sample_rate=sr)
-            gate.set_parameter(GateParamKeys.THRESH, -48.0)
-            gate.set_parameter(GateParamKeys.CLOSE_THRESH, -54.0)
-            gate.set_parameter(GateParamKeys.FLOOR, -80.0)
+            gate.m_set_parameter(GateParamKeys.THRESH, -48.0)
+            gate.m_set_parameter(GateParamKeys.CLOSE_THRESH, -54.0)
+            gate.m_set_parameter(GateParamKeys.FLOOR, -80.0)
             outn = VirtualOutputNode(sample_rate=sr)
-            outn.set_parameter("outputCap", 0.0)
+            outn.m_set_parameter("outputCap", 0.0)
 
             mon_delay = int(0.085 * sr)
             blk = 128
@@ -512,15 +513,15 @@ class TestEchoCancellationNode:
                 ref = spk_hist[s0:s1]
                 has_r = float(np.max(np.abs(ref))) > 1e-4
 
-                x = inp.process(mic)
-                aec.set_reference_buffer(ref, has_r)
-                x = aec.process(x)
-                x = gate.process(x)
-                y = outn.process(x)
+                x = inp.m_process(mic)
+                aec.m_set_reference_buffer(ref, has_r)
+                x = aec.m_process(x)
+                x = gate.m_process(x)
+                y = outn.m_process(x)
                 out_sig[s0:s1] = y
                 spk_hist[s0 + mon_delay : s1 + mon_delay] = y
 
-            telem = aec.get_telemetry().to_dict()["custom_metrics"]
+            telem = aec.m_get_telemetry().m_to_dict()["custom_metrics"]
             assert float(telem["divergence_resets"]) == 0.0  # type: ignore[index]
 
             trim_lin = 10.0 ** (trim_db / 20.0)
@@ -552,26 +553,26 @@ class TestEchoCancellationNode:
         steady_noise = (0.004 * rng.standard_normal(sr * 3)).astype(np.float32)
 
         aec = EchoCancellationNode(sample_rate=sr)
-        aec.set_parameter("cancelSpeakerLoop", False)
-        aec.set_parameter("dereverbEnabled", True)
-        aec.set_parameter("dereverbStrength", 100.0)
+        aec.m_set_parameter("cancelSpeakerLoop", False)
+        aec.m_set_parameter("dereverbEnabled", True)
+        aec.m_set_parameter("dereverbStrength", 100.0)
 
         out_steady = np.concatenate(
             [
-                aec.process(steady_noise[i : i + 128]).copy()
+                aec.m_process(steady_noise[i : i + 128]).copy()
                 for i in range(0, len(steady_noise), 128)
             ]
         )
         in_db = 20.0 * math.log10(float(np.sqrt(np.mean(np.square(steady_noise[sr:])))) + 1e-12)
         out_db = 20.0 * math.log10(float(np.sqrt(np.mean(np.square(out_steady[sr:])))) + 1e-12)
-        telem_steady = aec.get_telemetry().to_dict()["custom_metrics"]
+        telem_steady = aec.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert abs(out_db - in_db) < 0.75, (
             f"Stationary bias regression: delta={out_db - in_db:+.2f} dB"
         )
         assert float(telem_steady["dereverb_reduction_db"]) < 1.0  # type: ignore[index]
 
         # Now feed transient burst + 550 ms reverberation tail on top of steady room noise
-        aec.reset()
+        aec.m_reset()
         burst = np.zeros(sr, dtype=np.float32)
         burst[12000:16800] = (0.4 * rng.standard_normal(4800)).astype(np.float32)
         rir_rev = np.zeros(24000, dtype=np.float32)
@@ -582,7 +583,7 @@ class TestEchoCancellationNode:
         )
         wet = np.convolve(burst, rir_rev)[:sr].astype(np.float32) + steady_noise[:sr]
         out_wet = np.concatenate(
-            [aec.process(wet[i : i + 128]).copy() for i in range(0, len(wet), 128)]
+            [aec.m_process(wet[i : i + 128]).copy() for i in range(0, len(wet), 128)]
         )
         tail_in = float(np.sqrt(np.mean(np.square(wet[20000:34000]))))
         tail_out = float(np.sqrt(np.mean(np.square(out_wet[20384:34384]))))
@@ -629,17 +630,17 @@ class TestEchoCancellationNode:
         rng = np.random.default_rng(9)
         idle_mic = (0.002 * rng.standard_normal(256)).astype(np.float32)
         zero_ref = np.zeros(256, dtype=np.float32)
-        aec.set_reference_buffer(zero_ref, has_signal=False)
-        aec.process(idle_mic)
-        cm_idle = aec.get_telemetry().to_dict()["custom_metrics"]
+        aec.m_set_reference_buffer(zero_ref, has_signal=False)
+        aec.m_process(idle_mic)
+        cm_idle = aec.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert cm_idle[AecTelemetryKeys.AEC_STATE] == AecOperatingState.IDLE_NO_REF.value
 
         ref = self._make_far_end_signal(48000 * 2, seed=29)
         echo = self._apply_sparse_rir(ref, delay_samples=2400)
         for idx in range(0, len(ref), 128):
-            aec.set_reference_buffer(ref[idx : idx + 128], has_signal=True)
-            aec.process(echo[idx : idx + 128])
-        cm_locked = aec.get_telemetry().to_dict()["custom_metrics"]
+            aec.m_set_reference_buffer(ref[idx : idx + 128], has_signal=True)
+            aec.m_process(echo[idx : idx + 128])
+        cm_locked = aec.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert cm_locked[AecTelemetryKeys.AEC_STATE] == AecOperatingState.LOCKED.value
         assert AecTelemetryKeys.HOWL_BINS_SUPPRESSED in cm_locked
 
@@ -657,9 +658,9 @@ class TestEchoCancellationNode:
         mic_cont[int(sr * 1.5) :] = 1.4 * ref_cont[int(sr * 1.5) - 7680 : sr * 5 - 7680]
         aec_cont = EchoCancellationNode(sample_rate=sr)
         for idx in range(0, len(ref_cont), 128):
-            aec_cont.set_reference_buffer(ref_cont[idx : idx + 128], True)
-            aec_cont.process(mic_cont[idx : idx + 128])
-        cm_cont = aec_cont.get_telemetry().to_dict()["custom_metrics"]
+            aec_cont.m_set_reference_buffer(ref_cont[idx : idx + 128], True)
+            aec_cont.m_process(mic_cont[idx : idx + 128])
+        cm_cont = aec_cont.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert abs(float(cm_cont["estimated_delay_ms"]) - 160.0) <= 2.0  # type: ignore[arg-type]
         assert float(cm_cont["erle_db"]) >= 25.0  # type: ignore[arg-type]
         assert cm_cont["dtd_active"] is False
@@ -674,9 +675,9 @@ class TestEchoCancellationNode:
         )
         aec_tail = EchoCancellationNode(sample_rate=sr)
         for idx in range(0, len(ref_tail), 128):
-            aec_tail.set_reference_buffer(ref_tail[idx : idx + 128], True)
-            aec_tail.process(mic_tail[idx : idx + 128])
-        cm_tail = aec_tail.get_telemetry().to_dict()["custom_metrics"]
+            aec_tail.m_set_reference_buffer(ref_tail[idx : idx + 128], True)
+            aec_tail.m_process(mic_tail[idx : idx + 128])
+        cm_tail = aec_tail.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert abs(float(cm_tail["estimated_delay_ms"]) - 110.0) <= 2.5  # type: ignore[arg-type]
         assert float(cm_tail["erle_db"]) >= 20.0  # type: ignore[arg-type]
 
@@ -687,9 +688,9 @@ class TestEchoCancellationNode:
         mic_nc[sr * 2 :] = 0.9 * ref_nc[sr * 2 - 960 : sr * 5 - 960]
         aec_nc = EchoCancellationNode(sample_rate=sr)
         for idx in range(0, len(ref_nc), 128):
-            aec_nc.set_reference_buffer(ref_nc[idx : idx + 128], True)
-            aec_nc.process(mic_nc[idx : idx + 128])
-        cm_nc = aec_nc.get_telemetry().to_dict()["custom_metrics"]
+            aec_nc.m_set_reference_buffer(ref_nc[idx : idx + 128], True)
+            aec_nc.m_process(mic_nc[idx : idx + 128])
+        cm_nc = aec_nc.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert abs(float(cm_nc["estimated_delay_ms"]) - 20.0) <= 2.0  # type: ignore[arg-type]
         assert float(cm_nc["erle_db"]) >= 25.0  # type: ignore[arg-type]
 
@@ -705,13 +706,13 @@ class TestEchoCancellationNode:
         ).astype(np.float32)
         mic_dt = echo_dt + near_v
         aec_dt = EchoCancellationNode(sample_rate=sr)
-        aec_dt.set_parameter("resDepthDb", 0.0)
+        aec_dt.m_set_parameter("resDepthDb", 0.0)
         jumps = 0
         outs_dt: list[np.ndarray] = []
         for idx in range(0, len(ref_dt), 128):
             prev_app = aec_dt._delay_est.get_applied_delay_samples()
-            aec_dt.set_reference_buffer(ref_dt[idx : idx + 128], True)
-            y = aec_dt.process(mic_dt[idx : idx + 128]).copy()
+            aec_dt.m_set_reference_buffer(ref_dt[idx : idx + 128], True)
+            y = aec_dt.m_process(mic_dt[idx : idx + 128]).copy()
             if idx >= sr * 2 and aec_dt._delay_est.get_applied_delay_samples() != prev_app:
                 jumps += 1
             outs_dt.append(y)

@@ -115,7 +115,7 @@ class SettingsExportService:
     ) -> ServiceResult[dict[str, object]]:
         """Build the stamped audio-only export document; ui and audition are never emitted."""
         if not sections:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 SettingsExportConstants.MSG_EMPTY_SECTION,
                 code=StatusCode.INVALID_PARAMETER,
             )
@@ -133,13 +133,13 @@ class SettingsExportService:
                 continue
             payload = self._extract_section(section, full)
             if payload is None:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     f"{SettingsExportConstants.MSG_MISSING_SECTION}: "
                     f"{section.get_selector()}",
                     code=StatusCode.INVALID_PARAMETER,
                 )
             envelope[section.get_payload_key()] = payload
-        return ServiceResult.ok(envelope, SettingsExportConstants.MSG_EXPORT_OK)
+        return ServiceResult.s_Ok(envelope, SettingsExportConstants.MSG_EXPORT_OK)
 
     def _extract_section(
         self,

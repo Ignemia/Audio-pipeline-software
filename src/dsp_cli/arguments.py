@@ -65,8 +65,8 @@ class CliArgumentParser:
             ns = parser.parse_args(argv)
         except ArgparseExitError as exc:
             if exc.status == 0:
-                return ServiceResult.ok(None, parser.format_help())
-            return ServiceResult.err(exc.message, code=StatusCode.INVALID_PARAMETER)
+                return ServiceResult.s_Ok(None, parser.format_help())
+            return ServiceResult.s_Err(exc.message, code=StatusCode.INVALID_PARAMETER)
         return cls._validate(ns)
 
     @classmethod
@@ -74,27 +74,27 @@ class CliArgumentParser:
         input_path = Path(ns.input)
         output_path = Path(ns.output)
         if not input_path.is_file():
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_INPUT_MISSING}: {input_path}", code=StatusCode.INVALID_PARAMETER
             )
         if output_path.exists() and not ns.overwrite:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_OUTPUT_EXISTS}: {output_path}",
                 code=StatusCode.INVALID_PARAMETER,
             )
         if not output_path.resolve().parent.is_dir():
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_OUTPUT_DIR_MISSING}: {output_path.parent}",
                 code=StatusCode.INVALID_PARAMETER,
             )
         ref_path = Path(ns.reference) if ns.reference else None
         if ref_path is not None and not ref_path.is_file():
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_REFERENCE_MISSING}: {ref_path}",
                 code=StatusCode.INVALID_PARAMETER,
             )
         if not CliConstants.MIN_BLOCK <= ns.block <= CliConstants.MAX_BLOCK:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 f"{CliConstants.MSG_BLOCK_RANGE} "
                 f"[{CliConstants.MIN_BLOCK}, {CliConstants.MAX_BLOCK}]",
                 code=StatusCode.INVALID_PARAMETER,
@@ -102,7 +102,9 @@ class CliArgumentParser:
         try:
             depth = BitDepth(ns.bit_depth)
         except ValueError:
-            return ServiceResult.err(CliConstants.MSG_BIT_DEPTH, code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.s_Err(
+                CliConstants.MSG_BIT_DEPTH, code=StatusCode.INVALID_PARAMETER
+            )
         request = CliRequest(
             input_path=input_path,
             output_path=output_path,
@@ -113,4 +115,4 @@ class CliArgumentParser:
             report_path=Path(ns.report) if ns.report else None,
             overwrite=ns.overwrite,
         )
-        return ServiceResult.ok(request)
+        return ServiceResult.s_Ok(request)

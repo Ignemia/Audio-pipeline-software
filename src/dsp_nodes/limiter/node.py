@@ -57,13 +57,13 @@ class PeakLimiterNode(AudioNode):
 
     def _init_default_parameters(self) -> bool:
         self._reaction_mode = LimiterReactionMode.FAST
-        self._safety_limiter.set_ceiling_db(LimiterConstants.DEFAULT_CEILING_DB)
-        self._safety_limiter.set_release_ms(LimiterConstants.DEFAULT_RELEASE_MS)
-        self._safety_limiter.set_lookahead_ms(LimiterConstants.DEFAULT_LOOKAHEAD_MS)
-        self._safety_limiter.set_hold_ms(LimiterConstants.DEFAULT_HOLD_MS)
-        self._safety_limiter.set_true_peak(LimiterConstants.DEFAULT_TRUE_PEAK)
-        self._safety_limiter.set_auto_release(LimiterConstants.DEFAULT_AUTO_RELEASE)
-        self._parameters = {
+        self._safety_limiter.m_set_ceiling_db(LimiterConstants.DEFAULT_CEILING_DB)
+        self._safety_limiter.m_set_release_ms(LimiterConstants.DEFAULT_RELEASE_MS)
+        self._safety_limiter.m_set_lookahead_ms(LimiterConstants.DEFAULT_LOOKAHEAD_MS)
+        self._safety_limiter.m_set_hold_ms(LimiterConstants.DEFAULT_HOLD_MS)
+        self._safety_limiter.m_set_true_peak(LimiterConstants.DEFAULT_TRUE_PEAK)
+        self._safety_limiter.m_set_auto_release(LimiterConstants.DEFAULT_AUTO_RELEASE)
+        self.m_parameters = {
             LimiterParamKeys.CEILING: LimiterConstants.DEFAULT_CEILING_DB,
             LimiterParamKeys.RELEASE: LimiterConstants.DEFAULT_RELEASE_MS,
             LimiterParamKeys.LOOKAHEAD: LimiterConstants.DEFAULT_LOOKAHEAD_MS,
@@ -77,7 +77,7 @@ class PeakLimiterNode(AudioNode):
     def _ensure_scratch(self, n: int) -> bool:
         if n <= self._out_buf.shape[0]:
             return True
-        self._out_buf = ScratchBuffer.ensure(
+        self._out_buf = ScratchBuffer.s_Ensure(
             self._out_buf, max(n, LimiterConstants.INITIAL_SCRATCH_CAPACITY), fill=0.0
         )
         return True
@@ -91,27 +91,27 @@ class PeakLimiterNode(AudioNode):
             rel = LimiterConstants.FAST_RELEASE_MS
             la = LimiterConstants.FAST_LOOKAHEAD_MS
             hold = LimiterConstants.FAST_HOLD_MS
-        self._safety_limiter.set_release_ms(rel)
-        self._safety_limiter.set_lookahead_ms(la)
-        self._safety_limiter.set_hold_ms(hold)
-        self._parameters[LimiterParamKeys.RELEASE] = rel
-        self._parameters[LimiterParamKeys.LOOKAHEAD] = la
-        self._parameters[LimiterParamKeys.HOLD_MS] = hold
+        self._safety_limiter.m_set_release_ms(rel)
+        self._safety_limiter.m_set_lookahead_ms(la)
+        self._safety_limiter.m_set_hold_ms(hold)
+        self.m_parameters[LimiterParamKeys.RELEASE] = rel
+        self.m_parameters[LimiterParamKeys.LOOKAHEAD] = la
+        self.m_parameters[LimiterParamKeys.HOLD_MS] = hold
         return True
 
     def get_latency_samples(self) -> int:
         """Return exact integer audio delay alignment in samples."""
-        return self._safety_limiter.get_latency_samples()
+        return self._safety_limiter.m_get_latency_samples()
 
-    def set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
+    def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Reconfigure SafetyLimiter for updated sample rate."""
-        res = super().set_sample_rate(sample_rate)
-        if res.is_err():
+        res = super().m_set_sample_rate(sample_rate)
+        if res.m_is_err():
             return res
-        self._safety_limiter.configure(self._sample_rate)
+        self._safety_limiter.m_configure(self.m_sample_rate)
         return res
 
-    def apply_parameter_batch(
+    def m_apply_parameter_batch(
         self,
         params: dict[str, object],
         enabled: bool | None = None,
@@ -124,16 +124,16 @@ class PeakLimiterNode(AudioNode):
         explicit timing key merely echoes the node's previous value (a full-state GUI echo).
         """
         if LimiterParamKeys.REACTION_MODE not in params:
-            return super().apply_parameter_batch(params, enabled=enabled, mode=mode)
+            return super().m_apply_parameter_batch(params, enabled=enabled, mode=mode)
         parsed_mode = LimiterReactionMode.try_from_str(params[LimiterParamKeys.REACTION_MODE])
         if parsed_mode is None:
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 LimiterConstants.MSG_INVALID_REACTION_MODE,
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
-        validation = self.validate_parameter_batch(params)
-        if validation.is_err():
+        validation = self.m_validate_parameter_batch(params)
+        if validation.m_is_err():
             return validation
         forwarded = params
         if parsed_mode != self._reaction_mode:
@@ -143,7 +143,7 @@ class PeakLimiterNode(AudioNode):
                 }
             self._apply_reaction_mode_defaults(parsed_mode)
             self._reaction_mode = parsed_mode
-        return super().apply_parameter_batch(forwarded, enabled=enabled, mode=mode)
+        return super().m_apply_parameter_batch(forwarded, enabled=enabled, mode=mode)
 
     def _is_timing_echo(self, params: dict[str, object]) -> bool:
         """True when params carry timing keys and every one equals the node's current value."""
@@ -154,70 +154,72 @@ class PeakLimiterNode(AudioNode):
             raw = params[key]
             if isinstance(raw, bool) or not isinstance(raw, (int, float)):
                 return False
-            if float(raw) != self._parameters[key]:
+            if float(raw) != self.m_parameters[key]:
                 return False
         return True
 
-    def validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+    def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free validation mirroring set_parameter (same validators and messages)."""
         checked: ServiceResult[float] | ServiceResult[bool] | None = None
         if param_name == LimiterParamKeys.CEILING:
-            checked = SafetyLimiter.parse_ceiling_db(value)
+            checked = SafetyLimiter.s_ParseCeilingDb(value)
         elif param_name == LimiterParamKeys.RELEASE:
-            checked = SafetyLimiter.parse_release_ms(value)
+            checked = SafetyLimiter.s_ParseReleaseMs(value)
         elif param_name == LimiterParamKeys.LOOKAHEAD:
-            checked = SafetyLimiter.parse_lookahead_ms(value)
+            checked = SafetyLimiter.s_ParseLookaheadMs(value)
         elif param_name == LimiterParamKeys.HOLD_MS:
-            checked = SafetyLimiter.parse_hold_ms(value)
+            checked = SafetyLimiter.s_ParseHoldMs(value)
         elif param_name in (LimiterParamKeys.TRUE_PEAK, LimiterParamKeys.AUTO_RELEASE):
-            checked = DspValueValidator.parse_bool(value, LimiterConstants.MSG_INVALID_BOOL)
+            checked = DspValueValidator.s_ParseBool(value, LimiterConstants.MSG_INVALID_BOOL)
         elif (
             param_name == LimiterParamKeys.REACTION_MODE
             and LimiterReactionMode.try_from_str(value) is None
         ):
-            return ServiceResult.err(
+            return ServiceResult.s_Err(
                 LimiterConstants.MSG_INVALID_REACTION_MODE,
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
-        if checked is not None and (checked.is_err() or checked.get_data() is None):
-            return ServiceResult.err(checked.get_message(), code=checked.get_code(), data=False)
-        return super().validate_parameter(param_name, value)
+        if checked is not None and (checked.m_is_err() or checked.m_get_data() is None):
+            return ServiceResult.s_Err(
+                checked.m_get_message(), code=checked.m_get_code(), data=False
+            )
+        return super().m_validate_parameter(param_name, value)
 
-    def set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+    def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and forward limiter parameter to SafetyLimiter."""
         if param_name == LimiterParamKeys.CEILING:
-            res = self._safety_limiter.set_ceiling_db(value)
-            val = res.get_data()
-            if res.is_err() or val is None:
-                return ServiceResult.err(res.get_message(), code=res.get_code(), data=False)
-            return super().set_parameter(LimiterParamKeys.CEILING, val)
+            res = self._safety_limiter.m_set_ceiling_db(value)
+            val = res.m_get_data()
+            if res.m_is_err() or val is None:
+                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code(), data=False)
+            return super().m_set_parameter(LimiterParamKeys.CEILING, val)
 
         if param_name == LimiterParamKeys.RELEASE:
-            res = self._safety_limiter.set_release_ms(value)
-            val = res.get_data()
-            if res.is_err() or val is None:
-                return ServiceResult.err(res.get_message(), code=res.get_code(), data=False)
-            return super().set_parameter(LimiterParamKeys.RELEASE, val)
+            res = self._safety_limiter.m_set_release_ms(value)
+            val = res.m_get_data()
+            if res.m_is_err() or val is None:
+                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code(), data=False)
+            return super().m_set_parameter(LimiterParamKeys.RELEASE, val)
 
         if param_name == LimiterParamKeys.LOOKAHEAD:
-            res = self._safety_limiter.set_lookahead_ms(value)
-            val = res.get_data()
-            if res.is_err() or val is None:
-                return ServiceResult.err(res.get_message(), code=res.get_code(), data=False)
-            return super().set_parameter(LimiterParamKeys.LOOKAHEAD, val)
+            res = self._safety_limiter.m_set_lookahead_ms(value)
+            val = res.m_get_data()
+            if res.m_is_err() or val is None:
+                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code(), data=False)
+            return super().m_set_parameter(LimiterParamKeys.LOOKAHEAD, val)
 
         if param_name == LimiterParamKeys.HOLD_MS:
-            res = self._safety_limiter.set_hold_ms(value)
-            val = res.get_data()
-            if res.is_err() or val is None:
-                return ServiceResult.err(res.get_message(), code=res.get_code(), data=False)
-            return super().set_parameter(LimiterParamKeys.HOLD_MS, val)
+            res = self._safety_limiter.m_set_hold_ms(value)
+            val = res.m_get_data()
+            if res.m_is_err() or val is None:
+                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code(), data=False)
+            return super().m_set_parameter(LimiterParamKeys.HOLD_MS, val)
 
         if param_name == LimiterParamKeys.REACTION_MODE:
             parsed_mode = LimiterReactionMode.try_from_str(value)
             if parsed_mode is None:
-                return ServiceResult.err(
+                return ServiceResult.s_Err(
                     LimiterConstants.MSG_INVALID_REACTION_MODE,
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
@@ -225,53 +227,53 @@ class PeakLimiterNode(AudioNode):
             if parsed_mode != self._reaction_mode:
                 self._apply_reaction_mode_defaults(parsed_mode)
                 self._reaction_mode = parsed_mode
-            return super().set_parameter(LimiterParamKeys.REACTION_MODE, parsed_mode.value)
+            return super().m_set_parameter(LimiterParamKeys.REACTION_MODE, parsed_mode.value)
 
         if param_name == LimiterParamKeys.TRUE_PEAK:
-            parsed_tp = DspValueValidator.parse_bool(value, LimiterConstants.MSG_INVALID_BOOL)
-            flag_tp = parsed_tp.get_data()
-            if parsed_tp.is_err() or flag_tp is None:
-                return ServiceResult.err(
-                    parsed_tp.get_message(), code=parsed_tp.get_code(), data=False
+            parsed_tp = DspValueValidator.s_ParseBool(value, LimiterConstants.MSG_INVALID_BOOL)
+            flag_tp = parsed_tp.m_get_data()
+            if parsed_tp.m_is_err() or flag_tp is None:
+                return ServiceResult.s_Err(
+                    parsed_tp.m_get_message(), code=parsed_tp.m_get_code(), data=False
                 )
-            self._safety_limiter.set_true_peak(flag_tp)
-            return super().set_parameter(LimiterParamKeys.TRUE_PEAK, flag_tp)
+            self._safety_limiter.m_set_true_peak(flag_tp)
+            return super().m_set_parameter(LimiterParamKeys.TRUE_PEAK, flag_tp)
 
         if param_name == LimiterParamKeys.AUTO_RELEASE:
-            parsed_ar = DspValueValidator.parse_bool(value, LimiterConstants.MSG_INVALID_BOOL)
-            flag_ar = parsed_ar.get_data()
-            if parsed_ar.is_err() or flag_ar is None:
-                return ServiceResult.err(
-                    parsed_ar.get_message(), code=parsed_ar.get_code(), data=False
+            parsed_ar = DspValueValidator.s_ParseBool(value, LimiterConstants.MSG_INVALID_BOOL)
+            flag_ar = parsed_ar.m_get_data()
+            if parsed_ar.m_is_err() or flag_ar is None:
+                return ServiceResult.s_Err(
+                    parsed_ar.m_get_message(), code=parsed_ar.m_get_code(), data=False
                 )
-            self._safety_limiter.set_auto_release(flag_ar)
-            return super().set_parameter(LimiterParamKeys.AUTO_RELEASE, flag_ar)
+            self._safety_limiter.m_set_auto_release(flag_ar)
+            return super().m_set_parameter(LimiterParamKeys.AUTO_RELEASE, flag_ar)
 
-        return super().set_parameter(param_name, value)
+        return super().m_set_parameter(param_name, value)
 
-    def clear_parameters(self) -> bool:
+    def m_clear_parameters(self) -> bool:
         """Restore calibrated default parameters and reset SafetyLimiter before hydration."""
-        res = super().clear_parameters()
+        res = super().m_clear_parameters()
         self._init_default_parameters()
-        self.reset()
+        self.m_reset()
         return res
 
-    def reset(self) -> bool:
+    def m_reset(self) -> bool:
         """Reset SafetyLimiter delay, detector, smoother, and telemetry states."""
-        super().reset()
-        return self._safety_limiter.reset()
+        super().m_reset()
+        return self._safety_limiter.m_reset()
 
-    def create_audition_clone(self) -> AudioNode:
+    def m_create_audition_clone(self) -> AudioNode:
         """Create an isolated shadow copy sharing configuration via _clone_by_construction."""
-        return self._clone_by_construction()
+        return self.m_clone_by_construction()
 
-    def _fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
+    def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Fail-safe, not fail-open: a faulted limiter must never pass unprotected peaks.
 
         Returns a finite copy hard-clamped to digital full scale (no lookahead, no gain smoothing).
         """
         safe = np.empty_like(audio_buffer)
-        DspUnitConverter.sanitize_into(audio_buffer, safe)
+        DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
         np.clip(
             safe,
             -LevelStageConstants.SAFETY_LIMIT,
@@ -280,54 +282,54 @@ class PeakLimiterNode(AudioNode):
         )
         return safe
 
-    def _process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
+    def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         n = int(audio_buffer.shape[0])
         if n == 0:
             return audio_buffer
         self._ensure_scratch(n)
         out_view = self._out_buf[:n]
-        DspUnitConverter.sanitize_into(audio_buffer, out_view)
-        self._safety_limiter.process_inplace(out_view, n)
+        DspUnitConverter.s_SanitizeInto(audio_buffer, out_view)
+        self._safety_limiter.m_process_inplace(out_view, n)
 
-        headroom = HeadroomMeter.headroom_db(out_view, n)
-        self._telemetry.set_custom_metric(
+        headroom = HeadroomMeter.s_HeadroomDb(out_view, n)
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.GAIN_REDUCTION_DB,
-            round(self._safety_limiter.get_last_gain_reduction_db(), 2),
+            round(self._safety_limiter.m_get_last_gain_reduction_db(), 2),
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.IS_LIMITING,
-            self._safety_limiter.is_limiting(),
+            self._safety_limiter.m_is_limiting(),
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.CEILING_DBFS,
-            round(self._safety_limiter.get_ceiling_db(), 2),
+            round(self._safety_limiter.m_get_ceiling_db(), 2),
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.INPUT_TRUE_PEAK_DBTP,
-            round(self._safety_limiter.get_last_input_true_peak_dbtp(), 2),
+            round(self._safety_limiter.m_get_last_input_true_peak_dbtp(), 2),
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.OUTPUT_TRUE_PEAK_DBTP,
-            round(self._safety_limiter.get_last_output_true_peak_dbtp(), 2),
+            round(self._safety_limiter.m_get_last_output_true_peak_dbtp(), 2),
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.HEADROOM_DB,
             round(headroom, 2),
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.LATENCY_SAMPLES,
-            self._safety_limiter.get_latency_samples(),
+            self._safety_limiter.m_get_latency_samples(),
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.REACTION_MODE,
             self._reaction_mode.value,
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.TRUE_PEAK,
-            self._safety_limiter.get_true_peak(),
+            self._safety_limiter.m_get_true_peak(),
         )
-        self._telemetry.set_custom_metric(
+        self.m_telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.AUTO_RELEASE,
-            self._safety_limiter.get_auto_release(),
+            self._safety_limiter.m_get_auto_release(),
         )
         return out_view

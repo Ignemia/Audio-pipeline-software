@@ -34,7 +34,7 @@ class BrowserAudioStreamService:
         ring_capacity: int = AudioStreamConstants.MONITOR_RING_CAPACITY,
         chunk_frames: int = AudioStreamConstants.STREAM_CHUNK_FRAMES,
     ) -> None:
-        self._sample_rate: int = sample_rate
+        self.m_sample_rate: int = sample_rate
         self._chunk_frames: int = max(64, chunk_frames)
         self._pcm_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
         self._read_scratch: np.ndarray = np.zeros(self._chunk_frames, dtype=np.float32)
@@ -46,11 +46,11 @@ class BrowserAudioStreamService:
 
     def get_sample_rate(self) -> int:
         """Return configured stream sample rate in Hz."""
-        return self._sample_rate
+        return self.m_sample_rate
 
     def set_sample_rate(self, sample_rate: int) -> bool:
         """Update advertised sample rate and flush ring buffer."""
-        self._sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+        self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
         self._pcm_ring.reset()
         return True
 
@@ -141,7 +141,7 @@ class BrowserAudioStreamService:
     def get_stream_headers(self) -> dict[str, str]:
         """Return HTTP headers describing the live f32le PCM audio stream."""
         return {
-            AudioStreamConstants.HEADER_SAMPLE_RATE: str(self._sample_rate),
+            AudioStreamConstants.HEADER_SAMPLE_RATE: str(self.m_sample_rate),
             AudioStreamConstants.HEADER_CHANNELS: str(AudioStreamConstants.CHANNEL_COUNT),
             AudioStreamConstants.HEADER_FORMAT: AudioStreamConstants.SAMPLE_FORMAT,
         }
