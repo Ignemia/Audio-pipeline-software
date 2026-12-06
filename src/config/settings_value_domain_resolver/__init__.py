@@ -5,3 +5,4 @@ from src.config.settings_value_domain_resolver.settings_value_domain_resolver im
 )
 
 __all__ = ["SettingsValueDomainResolver"]
+

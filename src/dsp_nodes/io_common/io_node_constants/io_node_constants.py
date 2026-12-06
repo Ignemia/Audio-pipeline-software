@@ -17,3 +17,4 @@ class IoNodeConstants:
     MSG_INVALID_CAP: str = "Output cap ceiling must be a finite number in [-36.0, 0.0] dBFS"
     MSG_INVALID_SMOOTH: str = "Smoothing duration must be a finite number in [0.0, 30.0] ms"
     MSG_INVALID_BOOL: str = "Boolean parameter expected"
+

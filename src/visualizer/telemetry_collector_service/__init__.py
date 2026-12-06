@@ -5,3 +5,4 @@ from src.visualizer.telemetry_collector_service.telemetry_collector_service impo
 )
 
 __all__ = ["TelemetryCollectorService"]
+

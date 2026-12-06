@@ -15,3 +15,4 @@ class IoNodeTelemetryKeys:
     IS_CLIPPING: str = "is_clipping"
     CAP_ENGAGED: str = "cap_engaged"
     HEADROOM_DB: str = "headroom_db"
+

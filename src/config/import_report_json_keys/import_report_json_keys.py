@@ -12,3 +12,4 @@ class ImportReportJsonKeys:
     ENTRIES: str = "entries"
     SUMMARY: str = "summary"
     NOTES: str = "notes"
+

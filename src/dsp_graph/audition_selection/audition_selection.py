@@ -132,3 +132,4 @@ class AuditionSelection:
             return False
         finally:
             pass
+

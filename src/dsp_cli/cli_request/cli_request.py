@@ -33,3 +33,4 @@ class CliRequest:
             raise ValueError("Failed to initialize CliRequest") from exc
         finally:
             pass
+

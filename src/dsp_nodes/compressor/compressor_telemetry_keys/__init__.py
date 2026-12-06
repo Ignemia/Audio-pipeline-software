@@ -5,3 +5,4 @@ from src.dsp_nodes.compressor.compressor_telemetry_keys.compressor_telemetry_key
 )
 
 __all__ = ["CompressorTelemetryKeys"]
+

@@ -14,3 +14,4 @@ class ImportDomainMessages:
     STRING_EXPECTED: str = "Expected a text string"
     LIST_EXPECTED: str = "Expected a non-empty list of finite numbers"
     ENUM_EXPECTED: str = "Expected one of the supported values"
+

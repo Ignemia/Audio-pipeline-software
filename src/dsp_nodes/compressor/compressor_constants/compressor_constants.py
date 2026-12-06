@@ -109,3 +109,4 @@ class CompressorConstants:
     MSG_INVALID_RMS_WINDOW: str = "rmsWindowMs must be finite within [2.0, 30.0] ms"
     MSG_INVALID_SC_HPF: str = "sidechainHpfHz must be finite within [0.0, 250.0] Hz"
     MSG_INVALID_BOOL: str = "Expected a strict boolean flag"
+

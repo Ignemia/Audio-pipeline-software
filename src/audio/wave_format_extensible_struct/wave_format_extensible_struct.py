@@ -16,3 +16,4 @@ class WaveFormatExtensibleStruct(ctypes.Structure):
         ("dwChannelMask", ctypes.c_uint32),
         ("SubFormat", WasapiGuidStruct),
     ]
+

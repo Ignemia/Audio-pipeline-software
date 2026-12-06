@@ -24,3 +24,4 @@ class IoPresetCatalog:
         "standard": {IoNodeParamKeys.GAIN: 0.0, IoNodeParamKeys.OUTPUT_CAP: 0.0},
         "boost": {IoNodeParamKeys.GAIN: 2.0, IoNodeParamKeys.OUTPUT_CAP: -0.5},
     }
+

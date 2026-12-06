@@ -60,3 +60,4 @@ class SoundDeviceManagedStream(IManagedAudioStream):
             return False
         finally:
             pass
+

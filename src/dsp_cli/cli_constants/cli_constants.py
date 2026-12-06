@@ -81,3 +81,4 @@ class CliConstants:
     )
     WARNING_PREFIX: str = "warning: "
     ERROR_PREFIX: str = "error: "
+

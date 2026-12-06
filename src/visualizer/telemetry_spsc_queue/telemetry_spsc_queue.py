@@ -78,3 +78,4 @@ class TelemetrySpscQueue:
             return False
         finally:
             pass
+

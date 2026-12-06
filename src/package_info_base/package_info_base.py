@@ -22,3 +22,4 @@ class PackageInfoBase(ABC):
     def m_get_status(self) -> PackageStatus:
         """Return the lifecycle status of the package."""
         ...
+

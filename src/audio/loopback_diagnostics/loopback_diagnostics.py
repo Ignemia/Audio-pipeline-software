@@ -53,3 +53,4 @@ class LoopbackDiagnostics:
             return {}
         finally:
             pass
+

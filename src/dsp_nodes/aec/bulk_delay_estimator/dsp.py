@@ -49,3 +49,4 @@ def Aec_Compute_Gcc_Phat_Peak(
         return None
     finally:
         pass
+

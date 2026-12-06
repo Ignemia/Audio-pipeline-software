@@ -17,3 +17,4 @@ class CatalogEntry:
             raise ValueError(f"Invalid CatalogEntry arguments: {exc}") from exc
         finally:
             pass
+

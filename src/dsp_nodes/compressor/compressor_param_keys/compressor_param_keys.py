@@ -18,3 +18,4 @@ class CompressorParamKeys:
     RMS_WINDOW_MS: str = "rmsWindowMs"
     SIDECHAIN_HPF_HZ: str = "sidechainHpfHz"
     AUTO_RELEASE: str = "autoRelease"
+

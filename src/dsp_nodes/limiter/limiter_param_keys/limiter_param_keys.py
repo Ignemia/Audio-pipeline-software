@@ -13,3 +13,4 @@ class LimiterParamKeys:
     AUTO_RELEASE: str = "autoRelease"
 
     TIMING_KEYS: tuple[str, ...] = (RELEASE, LOOKAHEAD, HOLD_MS)
+

@@ -103,3 +103,4 @@ class CompressorMacroMapper:
             raise RuntimeError(f"Advanced profile resolution failed: {exc}") from exc
         finally:
             pass
+

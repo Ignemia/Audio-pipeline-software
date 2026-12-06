@@ -35,3 +35,4 @@ class GateDetectMode(Enum):
             return None
         finally:
             pass
+

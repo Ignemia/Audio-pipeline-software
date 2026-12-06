@@ -110,3 +110,4 @@ class SettingsSyncStatus:
             return {}
         finally:
             pass
+

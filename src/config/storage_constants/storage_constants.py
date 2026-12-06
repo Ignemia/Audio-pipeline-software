@@ -41,3 +41,4 @@ class StorageConstants:
     PREFIX_PRIMARY_REJECTED: str = "Primary settings rejected"
     PREFIX_QUARANTINED: str = "Quarantined corrupt file to"
     PREFIX_BACKUP_REJECTED: str = "Backup settings rejected"
+

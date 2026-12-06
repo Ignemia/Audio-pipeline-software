@@ -132,3 +132,4 @@ class CompressorPresetCatalog:
             return ()
         finally:
             pass
+

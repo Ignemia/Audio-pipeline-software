@@ -5,3 +5,4 @@ from src.audio.wasapi_silent_render_keeper.wasapi_silent_render_keeper import (
 )
 
 __all__ = ["WasapiSilentRenderKeeper"]
+

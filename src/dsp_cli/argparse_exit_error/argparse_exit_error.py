@@ -14,3 +14,4 @@ class ArgparseExitError(Exception):
             raise RuntimeError("Failed to initialize ArgparseExitError") from exc
         finally:
             pass
+

@@ -52,3 +52,4 @@ class LoopbackPacket:
             return DspConstants.ZERO
         finally:
             pass
+

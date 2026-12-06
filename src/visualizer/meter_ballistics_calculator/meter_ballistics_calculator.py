@@ -83,3 +83,4 @@ class MeterBallisticsCalculator:
             return False
         finally:
             pass
+

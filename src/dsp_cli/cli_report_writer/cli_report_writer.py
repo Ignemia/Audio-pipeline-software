@@ -101,3 +101,4 @@ class CliReportWriter:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
         finally:
             pass
+

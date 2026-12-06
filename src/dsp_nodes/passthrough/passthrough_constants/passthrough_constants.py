@@ -17,3 +17,4 @@ class PassthroughConstants:
     INITIAL_SCRATCH_CAPACITY: int = 1024
     MSG_INVALID_SMOOTH: str = "Smoothing is fixed at 0 ms for passthrough nodes"
     MSG_INVALID_BOOL: str = "Boolean flag expected"
+

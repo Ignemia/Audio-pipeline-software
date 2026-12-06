@@ -80,3 +80,4 @@ class AppMetadata(PackageInfoBase):
             return PackageStatus.DEPRECATED
         finally:
             pass
+

@@ -14,3 +14,4 @@ class StateStoreJsonKeys:
     RESOLVED_INPUT_INDEX: str = "resolved_input_device_index"
     INPUT_SAMPLE_RATE: str = "input_sample_rate"
     NODES_APPLIED: str = "nodes_applied"
+

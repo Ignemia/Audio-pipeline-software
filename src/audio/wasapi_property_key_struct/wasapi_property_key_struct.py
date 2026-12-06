@@ -12,3 +12,4 @@ class WasapiPropertyKeyStruct(ctypes.Structure):
         ("fmtid", WasapiGuidStruct),
         ("pid", ctypes.c_uint32),
     ]
+

@@ -72,3 +72,4 @@ class PipelineBlockOutput:
             return ()
         finally:
             pass
+

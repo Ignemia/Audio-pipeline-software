@@ -107,3 +107,4 @@ class CompiledExecutionPlan:
             return {}
         finally:
             pass
+

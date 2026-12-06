@@ -138,3 +138,4 @@ class PipelineTelemetryPacket:
             return {}
         finally:
             pass
+

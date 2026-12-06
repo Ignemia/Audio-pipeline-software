@@ -14,3 +14,4 @@ class WasapiPropVariantStruct(ctypes.Structure):
         ("ptrVal", ctypes.c_void_p),
         ("pad2", ctypes.c_uint64),
     ]
+

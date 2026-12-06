@@ -29,3 +29,4 @@ class AudioEngineConstants:
     MSG_STAGED: str = "Audio engine config staged while stopped"
     MSG_ROLLBACK: str = "Audio engine reconfiguration failed; rolled back to previous config"
     MSG_LOOPBACK_ARMED: str = "Speaker loopback target armed for next engine start"
+

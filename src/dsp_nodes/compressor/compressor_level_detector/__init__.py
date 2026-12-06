@@ -5,3 +5,4 @@ from src.dsp_nodes.compressor.compressor_level_detector.compressor_level_detecto
 )
 
 __all__ = ["CompressorLevelDetector"]
+

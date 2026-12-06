@@ -43,3 +43,4 @@ class AecPresetCatalog:
             AecParamKeys.ROOM_RT60_MS: 500.0,
         },
     }
+
