@@ -1,59 +1,71 @@
 """PUT /api/settings schema-stamp contract for the V3 -> V4 migration (Task 12-002B)."""
 
 from pathlib import Path
+from typing import Any
 
 from src.api import ApiResponseKeys
 from src.config import SettingsJsonKeys, SettingsSchemaConstants
 from src.dsp_graph import GraphEdge
-from tests.test_api.test_settings_api import PersistentApiHarness
-
-
-class SchemaV4ApiConstants:
-    """Topologies used by the stamp contract."""
-
-    TRIMMED_NODES: tuple = ("input", "aec", "gate", "output")
-    TRIMMED_EDGES: tuple = (("input", "aec"), ("aec", "gate"), ("gate", "output"))
-    CHAINED_NODES: list = ["input", "aec", "gate", "comp", "limiter", "output"]
+from tests.support.persistent_api_harness import PersistentApiHarness
+from tests.support.schema_v4_api_constants import SchemaV4ApiConstants
 
 
 class TestSchemaV4ApiStampContract:
     """A client echoing the current schema_version is never re-migrated; legacy stamps are."""
 
     @classmethod
-    def _trimmed_doc(cls, h: PersistentApiHarness, stamp: int) -> dict[str, object]:
-        code, resp = h.request_json("GET", "/api/settings")
-        assert code == 200
-        saved = resp["data"][ApiResponseKeys.SETTINGS]  # type: ignore[index]
-        doc = dict(saved)  # type: ignore[arg-type]
-        doc[SettingsJsonKeys.SCHEMA_VERSION] = stamp
-        doc[SettingsJsonKeys.GRAPH] = {
-            SettingsJsonKeys.ACTIVE_NODES: list(SchemaV4ApiConstants.TRIMMED_NODES),
-            SettingsJsonKeys.EDGES: [
-                GraphEdge(src, dst).m_to_dict() for src, dst in SchemaV4ApiConstants.TRIMMED_EDGES
-            ],
-        }
-        return doc
+    def c_TrimmedDoc(cls, h: PersistentApiHarness, stamp: int) -> dict[str, object]:
+        """Fetch settings doc via GET /api/settings and stamp with ``stamp`` and trimmed DAG."""
+        try:
+            code, resp = h.m_request_json("GET", "/api/settings")
+            assert code == 200
+            saved = resp["data"][ApiResponseKeys.SETTINGS]
+            doc: dict[str, object] = dict(saved)
+            doc[SettingsJsonKeys.SCHEMA_VERSION] = stamp
+            doc[SettingsJsonKeys.GRAPH] = {
+                SettingsJsonKeys.ACTIVE_NODES: list(SchemaV4ApiConstants.TRIMMED_NODES),
+                SettingsJsonKeys.EDGES: [
+                    GraphEdge(src, dst).m_to_dict()
+                    for src, dst in SchemaV4ApiConstants.TRIMMED_EDGES
+                ],
+            }
+            return doc
+        except Exception:
+            raise
+        finally:
+            pass
 
     @classmethod
-    def _put_and_read_active_nodes(cls, h: PersistentApiHarness, doc: dict[str, object]) -> list:
-        code, put_res = h.request_json("PUT", "/api/settings", {"settings": doc})
-        assert code == 200
-        saved = put_res["data"][ApiResponseKeys.SETTINGS]  # type: ignore[index]
-        return saved[SettingsJsonKeys.GRAPH][SettingsJsonKeys.ACTIVE_NODES]  # type: ignore[index]
+    def c_PutAndReadActiveNodes(
+        cls, h: PersistentApiHarness, doc: dict[str, object]
+    ) -> list[Any]:
+        """PUT settings payload and extract resulting active_nodes list."""
+        try:
+            code, put_res = h.m_request_json("PUT", "/api/settings", {"settings": doc})
+            assert code == 200
+            saved = put_res["data"][ApiResponseKeys.SETTINGS]
+            return list(saved[SettingsJsonKeys.GRAPH][SettingsJsonKeys.ACTIVE_NODES])
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_current_stamp_keeps_user_trimmed_chain_and_legacy_stamp_upgrades_it(
         self,
         tmp_path: Path,
     ) -> None:
+        """Verify current-version stamps preserve trimmed DAGs while V3 stamps upgrade."""
         h = PersistentApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             current = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            kept = self._put_and_read_active_nodes(h, self._trimmed_doc(h, current))
+            kept = self.c_PutAndReadActiveNodes(h, self.c_TrimmedDoc(h, current))
             assert kept == list(SchemaV4ApiConstants.TRIMMED_NODES)
 
-            upgraded = self._put_and_read_active_nodes(
-                h, self._trimmed_doc(h, SettingsSchemaConstants.SCHEMA_V3)
+            upgraded = self.c_PutAndReadActiveNodes(
+                h, self.c_TrimmedDoc(h, SettingsSchemaConstants.SCHEMA_V3)
             )
             assert upgraded == SchemaV4ApiConstants.CHAINED_NODES
+        except Exception:
+            raise
         finally:
-            h.shutdown()
+            h.m_shutdown()

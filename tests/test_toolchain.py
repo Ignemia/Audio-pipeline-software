@@ -14,7 +14,7 @@ class TestToolchainConfiguration:
     def setup_method(self) -> bool:
         """Locate and load pyproject.toml."""
         try:
-            self._project_root = Path(__file__).resolve().parent
+            self._project_root = Path(__file__).resolve().parent.parent
             self._config_path = self._project_root / ToolchainConstants.FILENAME
             assert self._config_path.exists(), (
                 f"Configuration file {ToolchainConstants.FILENAME} not found at "
