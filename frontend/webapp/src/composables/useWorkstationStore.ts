@@ -208,22 +208,36 @@ export function useWorkstationStore() {
         workstationApi.getState(),
         workstationApi.listRecordings(),
       ]);
-      inputDevices.value = devRes.inputs ?? [];
-      playbackOutputs.value = devRes.playback ?? devRes.outputs ?? [];
-      loopbackDevices.value = devRes.loopback ?? [];
-      if (stateRes.environment) Object.assign(environment, stateRes.environment);
-      if (stateRes.settings) applyHydratedSettings(stateRes.settings);
-      if (stateRes.audition) Object.assign(audition, stateRes.audition);
-      monitorActive.value = Boolean(stateRes.monitor_active);
-      recordingActive.value = Boolean(stateRes.recording_active);
-      if (stateRes.dsp_health) dspHealth.value = stateRes.dsp_health;
-      recordingCount.value = recRes.count ?? recRes.recordings?.length ?? 0;
+      const devData = devRes.data ?? {};
+      inputDevices.value = devData.inputs ?? [];
+      playbackOutputs.value = devData.playback_outputs ?? devData.outputs ?? [];
+      loopbackDevices.value = devData.loopback ?? devData.playback_outputs ?? [];
+
+      const stData = stateRes.data ?? {};
+      if (stData.engine_config?.buffer_size) {
+        globalState.buffer = String(stData.engine_config.buffer_size);
+      }
+      if (stData.environment) Object.assign(environment, stData.environment);
+      if (stData.settings) applyHydratedSettings(stData.settings);
+      if (stData.audition) Object.assign(audition, stData.audition);
+      monitorActive.value = Boolean(stData.engine_config?.monitor_enabled);
+      recordingActive.value = Boolean(stData.is_recording ?? stData.recording_active);
+      if (stData.dsp_health) dspHealth.value = stData.dsp_health;
+      const recData = recRes.data ?? {};
+      recordingCount.value = recData.count ?? recData.recordings?.length ?? 0;
 
       telemetryTimer = window.setInterval(async () => {
         try {
           const snap = await workstationApi.getTelemetrySnapshot();
-          if (snap.nodes && typeof snap.nodes === 'object') {
-            telemetry.value = snap.nodes as Record<string, Record<string, unknown>>;
+          const td = snap.data;
+          if (td && typeof td === 'object') {
+            if (td.nodes && typeof td.nodes === 'object') {
+              telemetry.value = td.nodes;
+            }
+            const peakDb = typeof td.output_peak_dbfs === 'number' ? td.output_peak_dbfs.toFixed(1) : '-120.0';
+            const dspUs = typeof td.total_dsp_us === 'number' ? td.total_dsp_us : 0;
+            const dspText = dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
+            statusText.value = `${peakDb} dB · ${dspText}`;
           }
         } catch { /* ignore poll drop */ }
       }, 160);
@@ -231,7 +245,7 @@ export function useWorkstationStore() {
       healthTimer = window.setInterval(async () => {
         try {
           const st = await workstationApi.getState();
-          if (st.dsp_health) dspHealth.value = st.dsp_health;
+          if (st.data?.dsp_health) dspHealth.value = st.data.dsp_health;
         } catch { /* ignore */ }
       }, 5000);
     } catch {
@@ -310,14 +324,18 @@ export function useWorkstationStore() {
       const res = await workstationApi.stopRecording();
       recordingActive.value = false;
       const rec = await workstationApi.listRecordings();
-      recordingCount.value = rec.count ?? rec.recordings?.length ?? 0;
-      const takeId = (res.recording_id as string | undefined) ?? '';
+      recordingCount.value = rec.data?.count ?? rec.data?.recordings?.length ?? 0;
+      const takeId = res.data?.recording_id ?? '';
       latestRecordingId.value = takeId || null;
       showToast('Take saved — ready for A/B review', 'success', 4500, 'review.html', 'Open A/B Review');
     }
   }
 
   async function toggleNodeMonitor(nodeId: NodeId): Promise<void> {
+    if (isNodeLocked(nodeId)) {
+      showToast(`${nodeId.toUpperCase()} is locked in active environment`, 'info');
+      return;
+    }
     const cur = new Set(audition.selected_node_ids);
     if (cur.has('output') && cur.size === 1) cur.clear();
     if (cur.has(nodeId)) cur.delete(nodeId);
@@ -344,16 +362,21 @@ export function useWorkstationStore() {
     }
     showToast('Measuring room noise floor (1.5s)... Stay quiet!', 'info', 2200);
     const res = await workstationApi.calibrateGateRoomFloor(1500);
-    if (res.success && typeof res.thresh === 'number') {
-      nodeStates.gate.thresh = res.thresh;
-      if (typeof res.close_thresh === 'number') nodeStates.gate.closeThresh = res.close_thresh;
-      if (tempNodeState.value && activeNodeModal.value === 'gate') {
-        tempNodeState.value.thresh = res.thresh;
-        if (typeof res.close_thresh === 'number') tempNodeState.value.closeThresh = res.close_thresh;
-      }
-      showToast(`Gate calibrated to ${res.thresh} dB`, 'success');
-    } else {
+    if (!res.success) {
       showToast(res.message ?? 'Gate calibration failed', 'error');
+      return;
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 1650));
+    const nodeRes = await workstationApi.getNode('gate');
+    const params = nodeRes.data?.params;
+    if (params && typeof params.thresh === 'number') {
+      nodeStates.gate.thresh = params.thresh;
+      if (typeof params.closeThresh === 'number') nodeStates.gate.closeThresh = params.closeThresh;
+      if (tempNodeState.value && activeNodeModal.value === 'gate') {
+        tempNodeState.value.thresh = params.thresh;
+        if (typeof params.closeThresh === 'number') tempNodeState.value.closeThresh = params.closeThresh;
+      }
+      showToast(`Gate calibrated to ${params.thresh.toFixed(1)} dB`, 'success');
     }
   }
 
@@ -412,15 +435,16 @@ export function useWorkstationStore() {
   async function resetAllUserSettings(): Promise<void> {
     if (!online.value) return;
     const res = await workstationApi.resetSettings();
-    if (res.success && res.settings) {
-      applyHydratedSettings(res.settings as Record<string, unknown>);
+    const s = res.data?.settings;
+    if (res.success && s) {
+      applyHydratedSettings(s);
       showToast('Settings reset to defaults', 'success');
     }
   }
 
   async function exportUserSettings(): Promise<void> {
     const res = await workstationApi.exportSettings();
-    const blob = new Blob([JSON.stringify(res.settings ?? res, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(res.data?.settings ?? res.data ?? res, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'resonant_audio_settings.json';
@@ -431,8 +455,9 @@ export function useWorkstationStore() {
   async function importUserSettingsFile(file: File): Promise<void> {
     const parsed = JSON.parse(await file.text());
     const res = await workstationApi.importSettings(parsed.settings ?? parsed);
-    if (res.success && res.settings) {
-      applyHydratedSettings(res.settings as Record<string, unknown>);
+    const s = res.data?.settings;
+    if (res.success && s) {
+      applyHydratedSettings(s);
       importReport.value = { summary: res.message ?? 'Settings imported', notes: [], groups: [] };
     } else {
       showToast(res.message ?? 'Import rejected', 'error');

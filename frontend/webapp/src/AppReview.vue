@@ -35,7 +35,7 @@ function tickTime(): void {
 async function refreshTakes(): Promise<void> {
   try {
     const res = await workstationApi.listRecordings();
-    takes.value = res.recordings ?? [];
+    takes.value = res.data?.recordings ?? [];
     if (!selectedTake.value && takes.value.length > 0) {
       await selectTake(takes.value[0].recording_id);
     }
