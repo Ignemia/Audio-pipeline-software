@@ -2,7 +2,13 @@
 
 from pathlib import Path
 
-from main import CliArgumentParserService, DefaultPipelineCatalog
+from main import (
+    AppLaunchOptions,
+    ApplicationLauncher,
+    CliArgumentParserService,
+    DefaultPipelineCatalog,
+)
+from src.audio import DeviceDiscoveryService
 from src.config import (
     EnvironmentConstants,
     EnvironmentJsonKeys,
@@ -12,154 +18,191 @@ from src.config import (
 from src.dsp_core import NodeImplementationStatus
 from src.dsp_graph import AudioGraphService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
 
 class TestRuntimeEnvironmentPolicy:
     """Verifies implemented-only node gating, edge validation, and CLI isolation."""
 
     @staticmethod
-    def _build_mixed_graph() -> AudioGraphService:
-        graph = AudioGraphService()
-        graph.m_register_node(
-            PassthroughAudioNode(
-                "input",
-                "Mic Input",
-                implementation_status=NodeImplementationStatus.IMPLEMENTED,
+    def s_BuildMixedGraph() -> AudioGraphService:
+        """Build small graph mixing implemented and stubbed nodes."""
+        try:
+            graph = AudioGraphService()
+            graph.m_register_node(
+                PassthroughAudioNode(
+                    "input",
+                    "Mic Input",
+                    implementation_status=NodeImplementationStatus.IMPLEMENTED,
+                )
             )
-        )
-        graph.m_register_node(
-            PassthroughAudioNode(
-                "gate",
-                "Noise Gate",
-                implementation_status=NodeImplementationStatus.PASSTHROUGH_STUB,
+            graph.m_register_node(
+                PassthroughAudioNode(
+                    "gate",
+                    "Noise Gate",
+                    implementation_status=NodeImplementationStatus.PASSTHROUGH_STUB,
+                )
             )
-        )
-        graph.m_register_node(
-            PassthroughAudioNode(
-                "output",
-                "Virtual Output",
-                implementation_status=NodeImplementationStatus.IMPLEMENTED,
+            graph.m_register_node(
+                PassthroughAudioNode(
+                    "output",
+                    "Virtual Output",
+                    implementation_status=NodeImplementationStatus.IMPLEMENTED,
+                )
             )
-        )
-        return graph
+            return graph
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_full_workstation_allows_stubs_and_implemented(self) -> None:
-        graph = self._build_mixed_graph()
-        policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
-        assert policy.m_is_implemented_only() is False
-        assert policy.m_validate_node_id("gate", graph).m_is_ok()
-        assert policy.m_validate_edges([GraphEdge("input", "gate")], graph).m_is_ok()
-        assert policy.m_validate_audition_ids(["gate"], graph).m_is_ok()
+        """Verify FULL_WORKSTATION permits stubbed nodes, edges, and audition targets."""
+        try:
+            graph = self.s_BuildMixedGraph()
+            policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
+            assert policy.m_is_implemented_only() is False
+            assert policy.m_validate_node_id("gate", graph).m_is_ok()
+            assert policy.m_validate_edges([GraphEdge("input", "gate")], graph).m_is_ok()
+            assert policy.m_validate_audition_ids(["gate"], graph).m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_implemented_only_blocks_stub_nodes_edges_and_audition(self) -> None:
-        graph = self._build_mixed_graph()
-        policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-        assert policy.m_is_implemented_only() is True
-        assert policy.m_validate_node_id("input", graph).m_is_ok()
-        assert policy.m_validate_node_id("output", graph).m_is_ok()
+        """Verify IMPLEMENTED_ONLY blocks stubbed nodes across validation paths."""
+        try:
+            graph = self.s_BuildMixedGraph()
+            policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+            assert policy.m_is_implemented_only() is True
+            assert policy.m_validate_node_id("input", graph).m_is_ok()
+            assert policy.m_validate_node_id("output", graph).m_is_ok()
 
-        gate_res = policy.m_validate_node_id("gate", graph)
-        assert gate_res.m_is_err()
+            gate_res = policy.m_validate_node_id("gate", graph)
+            assert gate_res.m_is_err()
 
-        edge_err = policy.m_validate_edges([GraphEdge("input", "gate")], graph)
-        assert edge_err.m_is_err()
+            edge_err = policy.m_validate_edges([GraphEdge("input", "gate")], graph)
+            assert edge_err.m_is_err()
 
-        edge_ok = policy.m_validate_edges([GraphEdge("input", "output")], graph)
-        assert edge_ok.m_is_ok()
+            edge_ok = policy.m_validate_edges([GraphEdge("input", "output")], graph)
+            assert edge_ok.m_is_ok()
 
-        aud_err = policy.m_validate_audition_ids(["gate"], graph)
-        assert aud_err.m_is_err()
+            aud_err = policy.m_validate_audition_ids(["gate"], graph)
+            assert aud_err.m_is_err()
 
-        aud_ok = policy.m_validate_audition_ids(["input"], graph)
-        assert aud_ok.m_is_ok()
+            aud_ok = policy.m_validate_audition_ids(["input"], graph)
+            assert aud_ok.m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_auto_chains_implemented_nodes_progressively(self) -> None:
-        policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-        baseline_edges = policy.m_build_default_edges(("input", "output"), "input", "output")
-        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in baseline_edges] == [
-            ("input", "output")
-        ]
+        """Verify default edge builder links implemented nodes sequentially."""
+        try:
+            policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+            baseline_edges = policy.m_build_default_edges(
+                ("input", "output"), "input", "output"
+            )
+            assert [(e.m_get_source_id(), e.m_get_target_id()) for e in baseline_edges] == [
+                ("input", "output")
+            ]
 
-        progressed_edges = policy.m_build_default_edges(
-            ("input", "hpf", "gate", "output"),
-            "input",
-            "output",
-        )
-        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in progressed_edges] == [
-            ("input", "hpf"),
-            ("hpf", "gate"),
-            ("gate", "output"),
-        ]
+            progressed_edges = policy.m_build_default_edges(
+                ("input", "hpf", "gate", "output"),
+                "input",
+                "output",
+            )
+            assert [(e.m_get_source_id(), e.m_get_target_id()) for e in progressed_edges] == [
+                ("input", "hpf"),
+                ("hpf", "gate"),
+                ("gate", "output"),
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_catalog_build_graph_baseline_and_cli_flags(self) -> None:
-        policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-        graph = DefaultPipelineCatalog.s_BuildGraph(
-            env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
-            env_policy=policy,
-        )
-        registered_ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
-        assert registered_ids == ["input", "aec", "gate", "comp", "limiter", "output"]
-        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()] == [
-            ("input", "aec"),
-            ("aec", "gate"),
-            ("gate", "comp"),
-            ("comp", "limiter"),
-            ("limiter", "output"),
-        ]
+        """Verify CLI environment flags and implemented-only catalog filtering."""
+        try:
+            policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+            graph = DefaultPipelineCatalog.s_BuildGraph(
+                env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
+                env_policy=policy,
+            )
+            registered_ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
+            assert registered_ids == ["input", "aec", "gate", "comp", "limiter", "output"]
+            assert [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()] == [
+                ("input", "aec"),
+                ("aec", "gate"),
+                ("gate", "comp"),
+                ("comp", "limiter"),
+                ("limiter", "output"),
+            ]
 
-        payload = policy.m_to_dict(graph)
-        assert payload[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
-        assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
-            "input",
-            "aec",
-            "gate",
-            "comp",
-            "limiter",
-            "output",
-        ]
-        locked = payload[EnvironmentJsonKeys.LOCKED_NODES]
-        assert isinstance(locked, list)
-        assert "hpf" in locked
-        assert "eq" in locked
-        assert "comp" not in locked
-        assert "limiter" not in locked
+            payload = policy.m_to_dict(graph)
+            assert payload[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
+            assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
+                "input",
+                "aec",
+                "gate",
+                "comp",
+                "limiter",
+                "output",
+            ]
+            locked = payload[EnvironmentJsonKeys.LOCKED_NODES]
+            assert isinstance(locked, list)
+            assert "hpf" in locked
+            assert "eq" in locked
+            assert "comp" not in locked
+            assert "limiter" not in locked
 
-        for flag in (
-            EnvironmentConstants.CLI_FLAG_TEST_ENV,
-            EnvironmentConstants.CLI_FLAG_IMPLEMENTED_ONLY,
-        ):
-            parsed = CliArgumentParserService.s_ParseArguments([flag, "--no-persist"])
-            assert parsed.m_is_ok()
-            opts = parsed.m_get_data()
-            assert opts is not None
-            assert opts.m_is_test_env() is True
-            assert opts.m_get_environment_mode() == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+            for flag in (
+                EnvironmentConstants.CLI_FLAG_TEST_ENV,
+                EnvironmentConstants.CLI_FLAG_IMPLEMENTED_ONLY,
+            ):
+                parsed = CliArgumentParserService.s_ParseArguments([flag, "--no-persist"])
+                assert parsed.m_is_ok()
+                opts = parsed.m_get_data()
+                assert opts is not None
+                assert opts.m_is_test_env() is True
+                assert opts.m_get_environment_mode() == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
 
-        default_parsed = CliArgumentParserService.s_ParseArguments(["--no-persist"])
-        assert default_parsed.m_is_ok()
-        default_opts = default_parsed.m_get_data()
-        assert default_opts is not None
-        assert default_opts.m_is_test_env() is False
-        assert default_opts.m_get_environment_mode() == RuntimeEnvironmentMode.FULL_WORKSTATION
+            default_parsed = CliArgumentParserService.s_ParseArguments(["--no-persist"])
+            assert default_parsed.m_is_ok()
+            default_opts = default_parsed.m_get_data()
+            assert default_opts is not None
+            assert default_opts.m_is_test_env() is False
+            assert (
+                default_opts.m_get_environment_mode() == RuntimeEnvironmentMode.FULL_WORKSTATION
+            )
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_application_launcher_isolates_test_env_paths(self, tmp_path: Path) -> None:
-        from main import AppLaunchOptions, ApplicationLauncher
-        from src.audio import DeviceDiscoveryService
-        from tests.test_audio.test_devices import MockAudioBackendProvider
-
-        opts = AppLaunchOptions(
-            enable_http=False,
-            no_gui=True,
-            config_dir=tmp_path / "custom_test_cfg",
-            no_persist=False,
-            environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
-        )
-        launcher = ApplicationLauncher(
-            options=opts,
-            discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
-        )
-        assert launcher.m_get_environment_policy().m_is_implemented_only() is True
-        assert EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR in str(
-            launcher.m_recorder.m_get_storage_dir()
-        )
-        launcher.m_stop()
+        """Verify test-env mode isolates recording directories cleanly."""
+        try:
+            opts = AppLaunchOptions(
+                enable_http=False,
+                no_gui=True,
+                config_dir=tmp_path / "custom_test_cfg",
+                no_persist=False,
+                environment_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
+            )
+            launcher = ApplicationLauncher(
+                options=opts,
+                discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+            )
+            assert launcher.m_get_environment_policy().m_is_implemented_only() is True
+            assert EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR in str(
+                launcher.m_recorder.m_get_storage_dir()
+            )
+            launcher.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass

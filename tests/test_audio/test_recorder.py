@@ -12,79 +12,86 @@ from src.dsp_graph import AuditionSelection
 
 
 class TestDualTrackRecorderService:
-    """Validates synchronized Raw+Processed WAV files, quantitative dBFS deltas, and traversal
-    guards.
-    """
+    """Validates synchronized Raw+Processed WAV files, dBFS deltas, and traversal guards."""
 
     def test_sample_aligned_dual_wav_capture_and_metrics(self, tmp_path: Path) -> None:
-        recorder = DualTrackRecorderService(storage_dir=tmp_path, sample_rate=48000)
-        assert recorder.m_get_status() == RecorderStatus.IDLE
+        """Verify synchronized dual WAV capture, frame parity, RMS delta, and delete."""
+        try:
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, sample_rate=48000)
+            assert recorder.m_get_status() == RecorderStatus.IDLE
 
-        audition = AuditionSelection.s_FromNodeIds(["eq"])
-        start_res = recorder.m_start_recording(
-            audition=audition,
-            node_params_snapshot={"eq": {"enabled": True, "params": {"gain": -6.0}}},
-        )
-        assert start_res.m_is_ok()
-        rec_id = start_res.m_get_data()
-        assert rec_id is not None
-        assert recorder.m_is_recording() is True
-
-        # Starting a second time while active must fail cleanly
-        assert recorder.m_start_recording(audition=audition).m_is_err()
-
-        # Feed 4800 samples (0.1 s): raw = 0.8 sine, processed = 0.4 sine (-6.02 dB exact)
-        total = 4800
-        t = np.arange(total, dtype=np.float64) / 48000.0
-        raw_sig = (0.8 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
-        proc_sig = (raw_sig * 0.5).astype(np.float32)
-
-        for idx in range(0, total, 128):
-            pushed = recorder.m_push_aligned_pair(
-                raw_sig[idx : idx + 128], proc_sig[idx : idx + 128]
+            audition = AuditionSelection.s_FromNodeIds(["eq"])
+            start_res = recorder.m_start_recording(
+                audition=audition,
+                node_params_snapshot={"eq": {"enabled": True, "params": {"gain": -6.0}}},
             )
-            assert pushed == min(128, total - idx)
-        time.sleep(0.04)
+            assert start_res.m_is_ok()
+            rec_id = start_res.m_get_data()
+            assert rec_id is not None
+            assert recorder.m_is_recording() is True
 
-        stop_res = recorder.m_stop_recording()
-        assert stop_res.m_is_ok()
-        manifest = stop_res.m_get_data()
-        assert manifest is not None
-        assert recorder.m_get_status() == RecorderStatus.IDLE
-        assert manifest.m_get_recording_id() == rec_id
-        assert manifest.m_get_frame_count() == total
-        assert abs(manifest.m_get_duration_sec() - 0.1) < 0.002
-        assert abs(manifest.m_get_rms_delta_db() - (-6.02)) < 0.1
+            assert recorder.m_start_recording(audition=audition).m_is_err()
 
-        # Verify both WAV files exist, are valid 48kHz mono 16-bit PCM, and have IDENTICAL frame
-        # counts
-        raw_path = recorder.m_get_audio_file_path(rec_id, TrackKind.RAW_INPUT).m_get_data()
-        proc_path = recorder.m_get_audio_file_path(
-            rec_id, TrackKind.PROCESSED_MONITOR
-        ).m_get_data()
-        assert raw_path is not None and raw_path.is_file()
-        assert proc_path is not None and proc_path.is_file()
+            total = 4800
+            t = np.arange(total, dtype=np.float64) / 48000.0
+            raw_sig = (0.8 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
+            proc_sig = (raw_sig * 0.5).astype(np.float32)
 
-        with wave.open(str(raw_path), "rb") as w_raw, wave.open(str(proc_path), "rb") as w_proc:
-            assert w_raw.getnchannels() == 1
-            assert w_raw.getsampwidth() == 2
-            assert w_raw.getframerate() == 48000
-            assert w_raw.getnframes() == total
-            assert w_proc.getnframes() == total
+            for idx in range(0, total, 128):
+                pushed = recorder.m_push_aligned_pair(
+                    raw_sig[idx : idx + 128], proc_sig[idx : idx + 128]
+                )
+                assert pushed == min(128, total - idx)
+            time.sleep(0.04)
 
-        # Verify listing & delete cleanup
-        listed = recorder.m_list_recordings()
-        assert len(listed) == 1
-        assert listed[0].m_get_recording_id() == rec_id
+            stop_res = recorder.m_stop_recording()
+            assert stop_res.m_is_ok()
+            manifest = stop_res.m_get_data()
+            assert manifest is not None
+            assert recorder.m_get_status() == RecorderStatus.IDLE
+            assert manifest.m_get_recording_id() == rec_id
+            assert manifest.m_get_frame_count() == total
+            assert abs(manifest.m_get_duration_sec() - 0.1) < 0.002
+            assert abs(manifest.m_get_rms_delta_db() - (-6.02)) < 0.1
 
-        del_res = recorder.m_delete_recording(rec_id)
-        assert del_res.m_is_ok()
-        assert not raw_path.exists()
-        assert not proc_path.exists()
-        assert recorder.m_list_recordings() == []
+            raw_path = recorder.m_get_audio_file_path(rec_id, TrackKind.RAW_INPUT).m_get_data()
+            proc_path = recorder.m_get_audio_file_path(
+                rec_id, TrackKind.PROCESSED_MONITOR
+            ).m_get_data()
+            assert raw_path is not None and raw_path.is_file()
+            assert proc_path is not None and proc_path.is_file()
+
+            with wave.open(str(raw_path), "rb") as w_raw, wave.open(
+                str(proc_path), "rb"
+            ) as w_proc:
+                assert w_raw.getnchannels() == 1
+                assert w_raw.getsampwidth() == 2
+                assert w_raw.getframerate() == 48000
+                assert w_raw.getnframes() == total
+                assert w_proc.getnframes() == total
+
+            listed = recorder.m_list_recordings()
+            assert len(listed) == 1
+            assert listed[0].m_get_recording_id() == rec_id
+
+            del_res = recorder.m_delete_recording(rec_id)
+            assert del_res.m_is_ok()
+            assert not raw_path.exists()
+            assert not proc_path.exists()
+            assert recorder.m_list_recordings() == []
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_path_traversal_recording_id_rejected(self, tmp_path: Path) -> None:
-        recorder = DualTrackRecorderService(storage_dir=tmp_path)
-        for bad_id in ("../etc/passwd", "..\\..\\secret", "a/b", "x"):
-            assert recorder.m_get_audio_file_path(bad_id, TrackKind.RAW_INPUT).m_is_err()
-            assert recorder.m_delete_recording(bad_id).m_is_err()
+        """Verify unsafe path traversal recording IDs are rejected on read and delete."""
+        try:
+            recorder = DualTrackRecorderService(storage_dir=tmp_path)
+            for bad_id in ("../etc/passwd", "..\\..\\secret", "a/b", "x"):
+                assert recorder.m_get_audio_file_path(bad_id, TrackKind.RAW_INPUT).m_is_err()
+                assert recorder.m_delete_recording(bad_id).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass

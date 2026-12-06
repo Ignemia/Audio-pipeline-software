@@ -1,0 +1,90 @@
+"""AudioEngineService test stack wired to ProbeNode and MockAudioStreamFactory."""
+
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import numpy as np
+
+from src.api import BrowserAudioStreamService
+from src.audio import AudioEngineConfig, AudioEngineService, DualTrackRecorderService
+from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
+from src.dsp_nodes.passthrough import PassthroughAudioNode
+from src.visualizer import TelemetryCollectorService
+from tests.support.engine_command_test_constants import EngineCommandTestConstants
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_managed_stream import MockManagedStream
+from tests.support.probe_node import ProbeNode
+
+
+class EngineStack:
+    """Engine wired to a probe-node graph and an in-memory stream."""
+
+    def __init__(self, tmp_path: Path) -> None:
+        """Construct graph, probe node, mock stream factory, and engine."""
+        try:
+            graph = AudioGraphService()
+            self.m_probe: ProbeNode = ProbeNode()
+            graph.m_register_node(PassthroughAudioNode("input", "Mic Input"))
+            graph.m_register_node(self.m_probe)
+            graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
+            graph.m_replace_edges(
+                [
+                    GraphEdge("input", EngineCommandTestConstants.PROBE_ID),
+                    GraphEdge(EngineCommandTestConstants.PROBE_ID, "output"),
+                ]
+            )
+            self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
+            self.m_engine: AudioEngineService = AudioEngineService(
+                pipeline=AudioPipelineService(graph_service=graph),
+                telemetry=TelemetryCollectorService(),
+                browser_stream=BrowserAudioStreamService(chunk_frames=256),
+                recorder=DualTrackRecorderService(storage_dir=tmp_path),
+                stream_factory=self.m_factory,
+                config=AudioEngineConfig(input_device_index=1),
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_stream(self) -> MockManagedStream:
+        """Return opened MockManagedStream instance."""
+        try:
+            stream = self.m_factory.m_last_stream
+            assert stream is not None
+            return stream
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_block(self, index: int) -> np.ndarray:
+        """Synthesize deterministic mono sine block for block index ``index``."""
+        try:
+            t = (
+                np.arange(EngineCommandTestConstants.BLOCK)
+                + index * EngineCommandTestConstants.BLOCK
+            ) / EngineCommandTestConstants.SAMPLE_RATE
+            tone = EngineCommandTestConstants.TONE_AMP * np.sin(
+                2 * np.pi * EngineCommandTestConstants.TONE_HZ * t
+            )
+            return tone.astype(np.float32).reshape(-1, 1)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_wait_until(self, predicate: Callable[[], bool]) -> bool:
+        """Poll ``predicate`` until True or WAIT_S timeout expires."""
+        try:
+            deadline = time.monotonic() + EngineCommandTestConstants.WAIT_S
+            while time.monotonic() < deadline:
+                if predicate():
+                    return True
+                time.sleep(EngineCommandTestConstants.POLL_S)
+            return predicate()
+        except Exception:
+            raise
+        finally:
+            pass

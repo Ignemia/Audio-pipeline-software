@@ -44,9 +44,9 @@ from src.config import (
 )
 from src.dsp_graph import AudioPipelineService, AuditionMode
 from src.visualizer import TelemetryCollectorService
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.test_api.test_m09_io_and_aec_api import ApiMockLoopbackFactory
-from tests.test_audio.test_devices import MockAudioBackendProvider
-from tests.test_audio.test_engine import MockAudioStreamFactory
 
 
 class ImplementedEnvApiHarness:
@@ -307,9 +307,9 @@ class TestPhase3EnvAndRecordingApi:
             # Push deterministic sine into mock input stream
             t = np.arange(128, dtype=np.float32) / 48000.0
             mic_block = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
-            assert h.stream_factory.last_stream is not None
+            assert h.stream_factory.m_last_stream is not None
             for _ in range(8):
-                h.stream_factory.last_stream.inject_samples(mic_block)
+                h.stream_factory.m_last_stream.m_inject_samples(mic_block)
             deadline = time.monotonic() + 2.0
             while h.engine.m_get_blocks_processed() < 8 and time.monotonic() < deadline:
                 time.sleep(0.005)
@@ -346,9 +346,11 @@ class TestPhase3EnvAndRecordingApi:
 
             # Wait/process live block via mock stream to verify input node monitor scaling
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
-            assert h.stream_factory.last_stream is not None
+            assert h.stream_factory.m_last_stream is not None
             before = h.engine.m_get_blocks_processed()
-            h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.8, dtype=np.float32))
+            h.stream_factory.m_last_stream.m_inject_samples(
+                np.full((128, 1), 0.8, dtype=np.float32)
+            )
             deadline = time.monotonic() + 2.0
             while h.engine.m_get_blocks_processed() < before + 1 and time.monotonic() < deadline:
                 time.sleep(0.005)
@@ -381,7 +383,9 @@ class TestPhase3EnvAndRecordingApi:
                 h.request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0] == 200
             )
             before2 = h.engine.m_get_blocks_processed()
-            h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.8, dtype=np.float32))
+            h.stream_factory.m_last_stream.m_inject_samples(
+                np.full((128, 1), 0.8, dtype=np.float32)
+            )
             deadline = time.monotonic() + 2.0
             while h.engine.m_get_blocks_processed() < before2 + 1 and time.monotonic() < deadline:
                 time.sleep(0.005)
@@ -397,7 +401,7 @@ class TestPhase3EnvAndRecordingApi:
         h = ImplementedEnvApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
-            assert h.stream_factory.last_stream is not None
+            assert h.stream_factory.m_last_stream is not None
             # Set large gain on input (+12 dB) and moderate outputCap (-12 dB -> ~0.25)
             assert (
                 h.request_json("PUT", "/api/nodes/input", {"params": {"trim": 12.0412}})[0] == 200
@@ -422,7 +426,7 @@ class TestPhase3EnvAndRecordingApi:
             # Feed 0.1 amplitude across 4 blocks (512 samples > 240-sample crossfade)
             for _ in range(4):
                 before = h.engine.m_get_blocks_processed()
-                h.stream_factory.last_stream.inject_samples(
+                h.stream_factory.m_last_stream.m_inject_samples(
                     np.full((128, 1), 0.1, dtype=np.float32)
                 )
                 deadline = time.monotonic() + 2.0
@@ -447,7 +451,7 @@ class TestPhase3EnvAndRecordingApi:
 
             for _ in range(4):
                 before2 = h.engine.m_get_blocks_processed()
-                h.stream_factory.last_stream.inject_samples(
+                h.stream_factory.m_last_stream.m_inject_samples(
                     np.full((128, 1), 0.6, dtype=np.float32)
                 )
                 deadline = time.monotonic() + 2.0

@@ -1,0 +1,81 @@
+"""Deterministic speaker packet source for loopback thread and drift tests."""
+
+import numpy as np
+
+from src.audio import ILoopbackStream
+
+
+class MockLoopbackStream(ILoopbackStream):
+    """Deterministic speaker packet source for loopback thread & drift tests."""
+
+    def __init__(self, sample_rate: int = 48000) -> None:
+        """Initialize mock loopback packet queue."""
+        try:
+            self.m_sample_rate: int = sample_rate
+            self.__m_packets: list[tuple[np.ndarray, bool]] = []
+            self.__m_started: bool = False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_push_packet(self, samples: np.ndarray, is_silent: bool = False) -> bool:
+        """Enqueue speaker reference samples packet."""
+        try:
+            self.__m_packets.append((samples.astype(np.float32), is_silent))
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_start(self) -> bool:
+        """Mark mock loopback stream started."""
+        try:
+            self.__m_started = True
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_stop(self) -> bool:
+        """Mark mock loopback stream stopped."""
+        try:
+            self.__m_started = False
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_close(self) -> bool:
+        """Close mock loopback stream."""
+        try:
+            self.__m_started = False
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_native_sample_rate(self) -> int:
+        """Return configured native stream sample rate."""
+        try:
+            return self.m_sample_rate
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
+        """Pop oldest queued packet truncated to ``max_frames``."""
+        try:
+            if not self.__m_packets:
+                return (np.zeros(0, dtype=np.float32), True)
+            pkt, silent = self.__m_packets.pop(0)
+            return (pkt[:max_frames], silent)
+        except Exception:
+            raise
+        finally:
+            pass

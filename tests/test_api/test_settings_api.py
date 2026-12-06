@@ -40,8 +40,8 @@ from src.config import (
 )
 from src.dsp_graph import AudioPipelineService
 from src.visualizer import TelemetryCollectorService
-from tests.test_audio.test_devices import MockAudioBackendProvider
-from tests.test_audio.test_engine import MockAudioStreamFactory
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
 
 class PersistentApiHarness:
@@ -172,10 +172,10 @@ class TestSettingsPersistenceApi:
 
             # Start live monitoring, then change non-engine metadata -> stream must NOT reopen!
             assert h1.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
-            open_count_before = h1.stream_factory.open_count
+            open_count_before = h1.stream_factory.m_open_count
             code, _ = h1.request_json("PUT", "/api/global", {"hardware_tier": "budget"})
             assert code == 200
-            assert h1.stream_factory.open_count == open_count_before
+            assert h1.stream_factory.m_open_count == open_count_before
             assert h1.engine.m_is_running() is True
 
             # Mutate node params, bypass, active_preset set -> clear, and non-leakage check

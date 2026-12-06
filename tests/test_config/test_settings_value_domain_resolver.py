@@ -1,0 +1,161 @@
+"""Unit tests for SettingsValueDomainResolver and value-domain drift coverage."""
+
+from src.audio import BufferSizePreset
+from src.config import (
+    DefaultSettingsFactory,
+    ImportFieldDomain,
+    ImportFieldKind,
+    SettingsJsonKeys,
+    SettingsSchemaConstants,
+    SettingsValueDomainResolver,
+)
+from src.dsp_core import DspBaseConstants, NodeIds
+from src.dsp_nodes.compressor import CompressorConstants
+from src.dsp_nodes.gate import GateConstants
+from tests.support.import_loader_constants import ImportLoaderConstants
+
+
+class TestSettingsValueDomainResolver:
+    """Every DEFAULT_NODE_PARAMS key resolves, so no importable value is an unclamped hole."""
+
+    def setup_method(self) -> bool:
+        """Instantiate shared SettingsValueDomainResolver under test."""
+        try:
+            self.m_resolver: SettingsValueDomainResolver = SettingsValueDomainResolver()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_default_node_param_resolves_to_a_domain(self) -> None:
+        """Verify every parameter key in DEFAULT_NODE_PARAMS has an import domain."""
+        try:
+            expected = frozenset(
+                f"{node_id}.{key}"
+                for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items()
+                for key in params
+            )
+            assert self.m_resolver.m_get_covered_node_keys() == expected
+            uncovered = [
+                f"{node_id}.{key}"
+                for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items()
+                for key in params
+                if self.m_resolver.m_resolve_node_field(node_id, key) is None
+            ]
+            assert uncovered == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_implemented_nodes_publish_their_own_bounds(self) -> None:
+        """Verify implemented DSP nodes expose exact numerical bounds via resolver."""
+        try:
+            assert self.m_resolver.m_get_owned_node_ids() == frozenset(
+                {
+                    NodeIds.INPUT,
+                    NodeIds.AEC,
+                    NodeIds.GATE,
+                    NodeIds.COMP,
+                    NodeIds.LIMITER,
+                    NodeIds.OUTPUT,
+                }
+            )
+            gate_thresh = self.m_resolver.m_resolve_node_field(NodeIds.GATE, "thresh")
+            assert gate_thresh is not None
+            assert gate_thresh.m_get_kind() == ImportFieldKind.FLOAT_RANGE
+            assert gate_thresh.m_get_bounds() == (
+                GateConstants.MIN_THRESH_DB,
+                GateConstants.MAX_THRESH_DB,
+            )
+            comp_ratio = self.m_resolver.m_resolve_node_field(NodeIds.COMP, "ratio")
+            assert comp_ratio is not None
+            assert comp_ratio.m_get_bounds() == (
+                CompressorConstants.MIN_RATIO,
+                CompressorConstants.MAX_RATIO,
+            )
+            limiter_ceiling = self.m_resolver.m_resolve_node_field(NodeIds.LIMITER, "ceiling")
+            assert limiter_ceiling is not None
+            assert limiter_ceiling.m_get_bounds() == (-12.0, 0.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stub_node_params_are_type_checked_without_invented_bounds(self) -> None:
+        """Verify stubbed node parameters validate type cleanly without unbounded clamping."""
+        try:
+            denoise_model = self.m_resolver.m_resolve_node_field(NodeIds.DENOISE, "model")
+            assert denoise_model is not None
+            assert denoise_model.m_get_kind() == ImportFieldKind.STRING
+            assert denoise_model.m_get_bounds() is None
+            eq_gains = self.m_resolver.m_resolve_node_field(NodeIds.EQ, "gains")
+            assert eq_gains is not None
+            assert eq_gains.m_get_kind() == ImportFieldKind.NUMBER_LIST
+            assert eq_gains.m_parse([-14.0, 1]) == [-14.0, 1.0]
+            assert eq_gains.m_parse("nope") is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_global_and_control_domains_are_discrete_where_required(self) -> None:
+        """Verify global buffer_size, sample_rate, node control, and position bounds."""
+        try:
+            buffer_size = self.m_resolver.m_resolve_global_field(SettingsJsonKeys.BUFFER_SIZE)
+            assert buffer_size is not None
+            assert buffer_size.m_is_discrete()
+            assert buffer_size.m_parse(str(BufferSizePreset.STABLE.value)) == (
+                BufferSizePreset.STABLE.value
+            )
+            assert buffer_size.m_parse(ImportLoaderConstants.OFF_DOMAIN_BUFFER_SIZE) is None
+            sample_rate = self.m_resolver.m_resolve_global_field(SettingsJsonKeys.SAMPLE_RATE)
+            assert sample_rate is not None
+            assert sample_rate.m_get_bounds() == (
+                float(DspBaseConstants.MIN_SAMPLE_RATE),
+                float(DspBaseConstants.MAX_SAMPLE_RATE),
+            )
+            preset = self.m_resolver.m_resolve_node_control(SettingsJsonKeys.ACTIVE_PRESET)
+            assert preset is not None and preset.m_allows_null()
+            enabled = self.m_resolver.m_resolve_node_control(SettingsJsonKeys.ENABLED)
+            assert enabled is not None and enabled.m_parse("true") is None
+            position = self.m_resolver.m_resolve_position_field(SettingsJsonKeys.X)
+            assert position is not None
+            assert position.m_clamp(ImportLoaderConstants.OUT_OF_RANGE_COORD_X) == (
+                SettingsSchemaConstants.MAX_NODE_POS_COORD
+            )
+            assert self.m_resolver.m_resolve_position_field("z") is None
+            assert (
+                self.m_resolver.m_resolve_node_field(
+                    NodeIds.GATE, ImportLoaderConstants.UNKNOWN_PARAM
+                )
+                is None
+            )
+            assert (
+                self.m_resolver.m_resolve_node_field(
+                    ImportLoaderConstants.UNKNOWN_NODE_ID, "thresh"
+                )
+                is None
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_domain_helpers_reject_bool_nan_and_empty_lists(self) -> None:
+        """Verify ImportFieldDomain edge validation for booleans, NaNs, and empty arrays."""
+        try:
+            numeric = ImportFieldDomain.s_FloatRange(-10.0, 10.0)
+            assert numeric.m_parse(True) is None
+            assert numeric.m_parse(float("nan")) is None
+            assert numeric.m_parse(float("inf")) is None
+            assert numeric.m_clamp(numeric.m_parse("-40")) == -10.0
+            assert numeric.m_describe_bounds() == "[-10.0, 10.0]"
+            assert numeric.m_describe_expected_type() == "Expected a finite number"
+            assert ImportFieldDomain.s_NumberList().m_parse([]) is None
+            assert ImportFieldDomain.s_FromDefaultValue(None) is None
+        except Exception:
+            raise
+        finally:
+            pass

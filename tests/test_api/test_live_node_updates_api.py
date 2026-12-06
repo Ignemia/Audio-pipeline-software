@@ -91,7 +91,7 @@ class LiveAudioFeeder:
         return not self._thread.is_alive()
 
     def _run(self) -> bool:
-        stream = self._harness.stream_factory.last_stream
+        stream = self._harness.stream_factory.m_last_stream
         assert stream is not None
         idx = 0
         while not self._stop.is_set():
@@ -105,7 +105,7 @@ class LiveAudioFeeder:
                 np.arange(LiveUpdateTestConstants.BLOCK) + idx * LiveUpdateTestConstants.BLOCK
             ) / LiveUpdateTestConstants.SAMPLE_RATE
             block = amp * np.sin(2 * np.pi * LiveUpdateTestConstants.TONE_HZ * t)
-            stream.inject_samples(block.astype(np.float32).reshape(-1, 1))
+            stream.m_inject_samples(block.astype(np.float32).reshape(-1, 1))
             idx += 1
             time.sleep(LiveUpdateTestConstants.FEED_SLEEP_S)
         return True

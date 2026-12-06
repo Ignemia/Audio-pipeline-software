@@ -1,37 +1,15 @@
-"""Engine keeps audio flowing through a failing node and reports a degraded state (review #10)."""
+"""Engine keeps audio flowing through a failing node and reports degraded health."""
 
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from src.audio import AudioEngineConstants
 from src.dsp_core import NodeFaultConstants, ServiceResult
-from tests.test_audio.test_engine_command_path import EngineCommandTestConstants, EngineStack
-
-
-class EngineFaultTestConstants:
-    """Block counts and parameter used to re-arm the probe."""
-
-    PERSISTENT: int = 10**9
-    BLOCKS: int = 40
-    MIN_FLOW_BLOCKS: int = 30
-    PARAM_KEY: str = "trim"
-    PARAM_VALUE: float = 1.0
-    MORE_BLOCKS: int = 10
-    BOOM: str = "escaped"
-
-
-class MonitorSpy:
-    """Counts blocks pushed to the browser monitor."""
-
-    def __init__(self, stack: EngineStack) -> None:
-        self.count: int = 0
-        self._orig = stack.engine.m_browser_stream.m_push_monitor_block
-
-    def push(self, block: np.ndarray) -> int:
-        self.count += 1
-        return self._orig(block)
+from tests.support.engine_command_test_constants import EngineCommandTestConstants
+from tests.support.engine_fault_test_constants import EngineFaultTestConstants
+from tests.support.engine_stack import EngineStack
+from tests.support.monitor_spy import MonitorSpy
 
 
 class TestEngineFaultContainment:
@@ -40,81 +18,113 @@ class TestEngineFaultContainment:
     def test_failing_node_degrades_but_audio_keeps_flowing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        stack = EngineStack(tmp_path)
-        stack.probe.fail_remaining = EngineFaultTestConstants.PERSISTENT
-        spy = MonitorSpy(stack)
-        monkeypatch.setattr(stack.engine.m_browser_stream, "m_push_monitor_block", spy.push)
-        assert stack.engine.m_start().m_is_ok()
-        assert stack.engine.m_set_monitoring_enabled(True).m_is_ok()
+        """Verify tripped failing node degrades health without halting monitor blocks."""
         try:
-            for idx in range(EngineFaultTestConstants.BLOCKS):
-                stack.stream().inject_samples(stack.block(idx))
-            assert stack.wait_until(
-                lambda: stack.engine.m_get_blocks_processed()
-                >= EngineFaultTestConstants.MIN_FLOW_BLOCKS
+            stack = EngineStack(tmp_path)
+            stack.m_probe.m_fail_remaining = EngineFaultTestConstants.PERSISTENT
+            spy = MonitorSpy(stack)
+            monkeypatch.setattr(
+                stack.m_engine.m_browser_stream, "m_push_monitor_block", spy.m_push
             )
-            health = stack.engine.m_get_dsp_health()
-            assert health[AudioEngineConstants.KEY_DEGRADED] is True
-            assert health[AudioEngineConstants.KEY_BYPASSED_NODES] == [
-                EngineCommandTestConstants.PROBE_ID
-            ]
-            limit = NodeFaultConstants.CONSECUTIVE_FAILURE_LIMIT
-            assert stack.engine.m_get_dsp_error_count() == limit
-            assert stack.engine.m_get_last_dsp_error().startswith(
-                EngineCommandTestConstants.ERROR_PREFIX
-            )
-            assert spy.count >= EngineFaultTestConstants.MIN_FLOW_BLOCKS
-            assert stack.engine.m_is_running()
+            assert stack.m_engine.m_start().m_is_ok()
+            assert stack.m_engine.m_set_monitoring_enabled(True).m_is_ok()
+            try:
+                for idx in range(EngineFaultTestConstants.BLOCKS):
+                    stack.m_stream().m_inject_samples(stack.m_block(idx))
+                assert stack.m_wait_until(
+                    lambda: stack.m_engine.m_get_blocks_processed()
+                    >= EngineFaultTestConstants.MIN_FLOW_BLOCKS
+                )
+                health = stack.m_engine.m_get_dsp_health()
+                assert health[AudioEngineConstants.KEY_DEGRADED] is True
+                assert health[AudioEngineConstants.KEY_BYPASSED_NODES] == [
+                    EngineCommandTestConstants.PROBE_ID
+                ]
+                limit = NodeFaultConstants.CONSECUTIVE_FAILURE_LIMIT
+                assert stack.m_engine.m_get_dsp_error_count() == limit
+                assert stack.m_engine.m_get_last_dsp_error().startswith(
+                    EngineCommandTestConstants.ERROR_PREFIX
+                )
+                assert spy.m_count >= EngineFaultTestConstants.MIN_FLOW_BLOCKS
+                assert stack.m_engine.m_is_running()
+            finally:
+                assert stack.m_engine.m_stop().m_is_ok()
+        except Exception:
+            raise
         finally:
-            assert stack.engine.m_stop().m_is_ok()
+            pass
 
     def test_parameter_update_rearms_a_recovered_node(self, tmp_path: Path) -> None:
-        stack = EngineStack(tmp_path)
-        stack.probe.fail_remaining = EngineFaultTestConstants.PERSISTENT
-        assert stack.engine.m_start().m_is_ok()
+        """Verify parameter edit clears bypass state once node stops failing."""
         try:
-            for idx in range(EngineFaultTestConstants.BLOCKS):
-                stack.stream().inject_samples(stack.block(idx))
-            assert stack.wait_until(
-                lambda: stack.engine.m_get_dsp_health()[AudioEngineConstants.KEY_BYPASSED_NODES]
-                == [EngineCommandTestConstants.PROBE_ID]
-            )
-            stack.probe.fail_remaining = 0
-            res = stack.engine.m_get_command_executor().m_execute(
-                lambda: ServiceResult.s_Ok(
-                    stack.probe.m_set_parameter(
-                        EngineFaultTestConstants.PARAM_KEY, EngineFaultTestConstants.PARAM_VALUE
-                    ).m_is_ok()
-                ),
-                EngineCommandTestConstants.COMMAND_TIMEOUT_S,
-            )
-            assert res.m_is_ok()
-            for idx in range(EngineFaultTestConstants.MORE_BLOCKS):
-                stack.stream().inject_samples(stack.block(EngineFaultTestConstants.BLOCKS + idx))
-            assert stack.wait_until(
-                lambda: stack.engine.m_get_dsp_health()[AudioEngineConstants.KEY_DEGRADED] is False
-            )
-            assert stack.engine.m_get_dsp_health()[AudioEngineConstants.KEY_BYPASSED_NODES] == []
+            stack = EngineStack(tmp_path)
+            stack.m_probe.m_fail_remaining = EngineFaultTestConstants.PERSISTENT
+            assert stack.m_engine.m_start().m_is_ok()
+            try:
+                for idx in range(EngineFaultTestConstants.BLOCKS):
+                    stack.m_stream().m_inject_samples(stack.m_block(idx))
+                assert stack.m_wait_until(
+                    lambda: stack.m_engine.m_get_dsp_health()[
+                        AudioEngineConstants.KEY_BYPASSED_NODES
+                    ]
+                    == [EngineCommandTestConstants.PROBE_ID]
+                )
+                stack.m_probe.m_fail_remaining = 0
+                res = stack.m_engine.m_get_command_executor().m_execute(
+                    lambda: ServiceResult.s_Ok(
+                        stack.m_probe.m_set_parameter(
+                            EngineFaultTestConstants.PARAM_KEY,
+                            EngineFaultTestConstants.PARAM_VALUE,
+                        ).m_is_ok()
+                    ),
+                    EngineCommandTestConstants.COMMAND_TIMEOUT_S,
+                )
+                assert res.m_is_ok()
+                for idx in range(EngineFaultTestConstants.MORE_BLOCKS):
+                    stack.m_stream().m_inject_samples(
+                        stack.m_block(EngineFaultTestConstants.BLOCKS + idx)
+                    )
+                assert stack.m_wait_until(
+                    lambda: stack.m_engine.m_get_dsp_health()[AudioEngineConstants.KEY_DEGRADED]
+                    is False
+                )
+                assert stack.m_engine.m_get_dsp_health()[
+                    AudioEngineConstants.KEY_BYPASSED_NODES
+                ] == []
+            finally:
+                assert stack.m_engine.m_stop().m_is_ok()
+        except Exception:
+            raise
         finally:
-            assert stack.engine.m_stop().m_is_ok()
+            pass
 
     def test_uncontained_worker_exception_is_degraded_until_a_block_succeeds(
         self, tmp_path: Path
     ) -> None:
-        stack = EngineStack(tmp_path)
-        assert stack.engine.m_get_dsp_health()[AudioEngineConstants.KEY_DEGRADED] is False
-        assert stack.engine.m_record_dsp_error(ValueError(EngineFaultTestConstants.BOOM))
-        health = stack.engine.m_get_dsp_health()
-        assert health[AudioEngineConstants.KEY_DEGRADED] is True
-        assert health[AudioEngineConstants.KEY_CONSECUTIVE] == 1
-        assert stack.engine.m_get_last_dsp_error() == f"ValueError: {EngineFaultTestConstants.BOOM}"
-
-        assert stack.engine.m_start().m_is_ok()
+        """Verify worker exception marks health degraded until clean blocks restore OK status."""
         try:
-            for idx in range(EngineFaultTestConstants.MORE_BLOCKS):
-                stack.stream().inject_samples(stack.block(idx))
-            assert stack.wait_until(
-                lambda: stack.engine.m_get_dsp_health()[AudioEngineConstants.KEY_DEGRADED] is False
+            stack = EngineStack(tmp_path)
+            assert stack.m_engine.m_get_dsp_health()[AudioEngineConstants.KEY_DEGRADED] is False
+            assert stack.m_engine.m_record_dsp_error(ValueError(EngineFaultTestConstants.BOOM))
+            health = stack.m_engine.m_get_dsp_health()
+            assert health[AudioEngineConstants.KEY_DEGRADED] is True
+            assert health[AudioEngineConstants.KEY_CONSECUTIVE] == 1
+            assert (
+                stack.m_engine.m_get_last_dsp_error()
+                == f"ValueError: {EngineFaultTestConstants.BOOM}"
             )
+
+            assert stack.m_engine.m_start().m_is_ok()
+            try:
+                for idx in range(EngineFaultTestConstants.MORE_BLOCKS):
+                    stack.m_stream().m_inject_samples(stack.m_block(idx))
+                assert stack.m_wait_until(
+                    lambda: stack.m_engine.m_get_dsp_health()[AudioEngineConstants.KEY_DEGRADED]
+                    is False
+                )
+            finally:
+                assert stack.m_engine.m_stop().m_is_ok()
+        except Exception:
+            raise
         finally:
-            assert stack.engine.m_stop().m_is_ok()
+            pass
