@@ -16,7 +16,7 @@ from src.audio.ring_buffer import SpscRingBuffer
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
 from src.dsp_math import DspUnitConverter
-from src.visualizer.telemetry import TelemetryConstants
+from src.visualizer import TelemetryConstants
 
 
 class RecorderStatus(Enum):

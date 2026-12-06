@@ -14,7 +14,7 @@ from src.audio.recorder import DualTrackRecorderService
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 from tests.test_audio.test_engine import MockAudioStreamFactory, MockManagedStream
 
 

@@ -33,7 +33,7 @@ from src.config.schema import SettingsJsonKeys
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
 from src.config.storage import LocalJsonSettingsRepository
 from src.dsp_graph import AudioPipelineService
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory
 

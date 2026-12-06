@@ -48,7 +48,7 @@ from src.dsp_core import (
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 
 
 class LauncherConstants:

@@ -58,6 +58,10 @@ class StandardsConfig:
         "src/dsp_graph",
         "src/dsp_cli",
         "src/dsp_nodes",
+        "src/hardware",
+        "src/mcp",
+        "src/scripting",
+        "src/visualizer",
     )
 
     @staticmethod

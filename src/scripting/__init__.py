@@ -1,24 +1,5 @@
 """ResonantAudio custom Python DSP scripting sandbox package."""
 
-from src import AppMetadata, PackageInfoBase, PackageStatus
-
-
-class ScriptingPackageInfo(PackageInfoBase):
-    """Identity descriptor for the user DSP scripting sandbox package."""
-
-    PACKAGE_NAME: str = "src.scripting"
-
-    def m_get_package_name(self) -> str:
-        """Return the fully qualified package name."""
-        return self.PACKAGE_NAME
-
-    def m_get_version(self) -> str:
-        """Return the package version."""
-        return AppMetadata.VERSION
-
-    def m_get_status(self) -> PackageStatus:
-        """Return the package lifecycle status."""
-        return PackageStatus.READY
-
+from src.scripting.scripting_package_info import ScriptingPackageInfo
 
 __all__ = ["ScriptingPackageInfo"]

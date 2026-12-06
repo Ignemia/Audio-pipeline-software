@@ -58,7 +58,7 @@ from src.dsp_graph import (
 from src.dsp_nodes.aec import AecTelemetryKeys
 from src.dsp_nodes.gate import GateConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 
 
 class ApiResponseKeys:
@@ -1004,7 +1004,7 @@ class TelemetryController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return latest pipeline Peak/RMS dBFS, per-node ns metrics, and headroom."""
         return ServiceResult.s_Ok(
-            self.m_telemetry.get_snapshot_dict(),
+            self.m_telemetry.m_get_snapshot_dict(),
             ControllerConstants.MSG_TELEMETRY_SNAPSHOT,
         )
 
