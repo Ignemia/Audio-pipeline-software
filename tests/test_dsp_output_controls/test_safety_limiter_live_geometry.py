@@ -1,0 +1,369 @@
+"""SafetyLimiter live geometry-change (KD-005) and recorded steady-state vector tests."""
+
+from collections.abc import Callable
+
+import numpy as np
+
+from src.dsp_output_controls import GeometryFadePhase, LevelStageConstants, SafetyLimiter
+from tests.support.live_geometry_constants import LiveGeometryConstants
+from tests.test_dsp_output_controls.utils import (
+    Limiter_Make_Tone,
+    Limiter_Run,
+    Limiter_True_Peak_Db,
+)
+
+
+class TestSafetyLimiterLiveGeometry:
+    """A live window rebuild must duck, rebuild at the null, and restore without overshoot."""
+
+    @staticmethod
+    def c_LoudLimiter() -> SafetyLimiter:
+        """Construct default loud-limiter test instance."""
+        try:
+            return SafetyLimiter(
+                sample_rate=LiveGeometryConstants.RATE,
+                ceiling_db=LiveGeometryConstants.CEILING_DB,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_WarmUp(limiter: SafetyLimiter, sig: np.ndarray) -> bool:
+        """Push enough loud audio that the limiter is deep in gain reduction."""
+        try:
+            fix = LiveGeometryConstants
+            for pos in range(0, fix.CHANGE_AT, fix.BLOCK):
+                cnt = min(fix.BLOCK, sig.shape[0] - pos)
+                limiter.m_process_inplace(sig[pos : pos + cnt].copy(), cnt)
+            return limiter.m_is_limiting()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_AssertHoldsCeiling(out: np.ndarray) -> bool:
+        """Assert an independent 4x True-Peak probe never exceeds the configured ceiling."""
+        try:
+            fix = LiveGeometryConstants
+            peak = Limiter_True_Peak_Db(out)
+            assert peak <= fix.CEILING_DB + fix.TOLERANCE_DB, peak
+            assert np.isfinite(out).all()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_live_lookahead_change_holds_the_ceiling(self) -> None:
+        """Verify live lookahead rebuilds never overshoot ceiling across sweep."""
+        try:
+            fix = LiveGeometryConstants
+            for freq in fix.SWEEP_FREQUENCIES_HZ:
+                for target in fix.SWEEP_LOOKAHEAD_MS:
+                    limiter = self.c_LoudLimiter()
+                    out = Limiter_Run(
+                        limiter,
+                        Limiter_Make_Tone(freq),
+                        fix.CHANGE_AT,
+                        lambda lim, ms=target: lim.m_set_lookahead_ms(ms),
+                        fix.BLOCK,
+                    )
+                    assert limiter.m_get_lookahead_ms() == target
+                    assert self.c_AssertHoldsCeiling(out) is True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_live_reaction_mode_timing_change_holds_the_ceiling(self) -> None:
+        """Verify simultaneous release/lookahead/hold rebuild holds ceiling."""
+        try:
+            fix = LiveGeometryConstants
+
+            def Limiter_To_Smooth(lim: SafetyLimiter) -> bool:
+                """Configure smooth limiter timing parameters."""
+                try:
+                    assert lim.m_set_release_ms(fix.SMOOTH_RELEASE_MS).m_is_ok()
+                    assert lim.m_set_lookahead_ms(fix.SMOOTH_LOOKAHEAD_MS).m_is_ok()
+                    return lim.m_set_hold_ms(fix.SMOOTH_HOLD_MS).m_is_ok()
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            for freq in fix.SWEEP_FREQUENCIES_HZ:
+                limiter = self.c_LoudLimiter()
+                out = Limiter_Run(
+                    limiter,
+                    Limiter_Make_Tone(freq),
+                    fix.CHANGE_AT,
+                    Limiter_To_Smooth,
+                    fix.BLOCK,
+                )
+                assert self.c_AssertHoldsCeiling(out) is True
+                assert limiter.m_get_latency_samples() == fix.SMOOTH_LATENCY_SAMPLES
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_live_hold_and_wide_lookahead_change_hold_the_ceiling(self) -> None:
+        """Verify wide hold and lookahead transitions maintain ceiling."""
+        try:
+            fix = LiveGeometryConstants
+            changes: tuple[tuple[str, Callable[[SafetyLimiter], object]], ...] = (
+                ("hold", lambda lim: lim.m_set_hold_ms(fix.LONG_HOLD_MS)),
+                ("lookahead", lambda lim: lim.m_set_lookahead_ms(fix.WIDE_LOOKAHEAD_MS)),
+            )
+            for freq in fix.SWEEP_FREQUENCIES_HZ:
+                for name, change in changes:
+                    out = Limiter_Run(
+                        self.c_LoudLimiter(),
+                        Limiter_Make_Tone(freq),
+                        fix.CHANGE_AT,
+                        change,
+                        fix.BLOCK,
+                    )
+                    peak = Limiter_True_Peak_Db(out)
+                    assert peak <= fix.CEILING_DB + fix.TOLERANCE_DB, f"{name} @{freq}: {peak}"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_geometry_change_is_staged_until_the_fade_out_null(self) -> None:
+        """Verify FADE_OUT -> REFILL -> IDLE state sequence on live lookahead change."""
+        try:
+            limiter = self.c_LoudLimiter()
+            sig = Limiter_Make_Tone(1000.0)
+            assert self.c_WarmUp(limiter, sig) is True
+            assert limiter.m_is_geometry_transition_active() is False
+            assert (
+                limiter.m_get_geometry_fade_ms() == LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
+            )
+            assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
+
+            assert limiter.m_set_lookahead_ms(
+                LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
+            ).m_is_ok()
+            assert limiter.m_get_lookahead_ms() == LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
+            assert limiter.m_is_geometry_transition_active() is True
+            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.FADE_OUT
+            assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
+
+            block = np.zeros(LiveGeometryConstants.BLOCK, dtype=np.float32)
+            assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
+            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.REFILL
+
+            assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
+            assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
+            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.IDLE
+            assert limiter.m_is_geometry_transition_active() is False
+            assert limiter.m_get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_no_op_geometry_change_never_ducks_the_output(self) -> None:
+        """Verify echoing unchanged geometry parameters is bit-identical and never ducks."""
+        try:
+            fix = LiveGeometryConstants
+            sig = Limiter_Make_Tone(3000.0)
+            reference = Limiter_Run(
+                self.c_LoudLimiter(),
+                sig,
+                fix.CHANGE_AT,
+                None,
+                fix.BLOCK,
+            )
+
+            def Limiter_Echo_Current(lim: SafetyLimiter) -> bool:
+                """Re-apply unchanged lookahead, hold, and true-peak flags."""
+                try:
+                    assert lim.m_set_lookahead_ms(lim.m_get_lookahead_ms()).m_is_ok()
+                    assert lim.m_set_hold_ms(lim.m_get_hold_ms()).m_is_ok()
+                    return lim.m_set_true_peak(lim.m_get_true_peak()) is True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            echoed_limiter = self.c_LoudLimiter()
+            echoed = Limiter_Run(
+                echoed_limiter,
+                sig,
+                fix.CHANGE_AT,
+                Limiter_Echo_Current,
+                fix.BLOCK,
+            )
+            np.testing.assert_array_equal(reference, echoed)
+            assert echoed_limiter.m_is_geometry_transition_active() is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_transition_is_sample_exact_across_block_sizes(self) -> None:
+        """Verify 64- vs 512-sample blocks align transitions sample-identically."""
+        try:
+            sig = Limiter_Make_Tone(3000.0)
+            at = LiveGeometryConstants.BLOCK_ALIGNED_CHANGE_AT
+            small = Limiter_Run(
+                self.c_LoudLimiter(),
+                sig,
+                at,
+                lambda lim: lim.m_set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS),
+                LiveGeometryConstants.SMALL_BLOCK,
+            )
+            large = Limiter_Run(
+                self.c_LoudLimiter(),
+                sig,
+                at,
+                lambda lim: lim.m_set_lookahead_ms(LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS),
+                LiveGeometryConstants.LARGE_BLOCK,
+            )
+            np.testing.assert_array_equal(small, large)
+            assert Limiter_True_Peak_Db(large) <= (
+                LiveGeometryConstants.CEILING_DB + LiveGeometryConstants.TOLERANCE_DB
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_true_peak_toggle_mid_stream_stages_the_detector_switch(self) -> None:
+        """Verify true_peak flag toggle stages detector change until transition null."""
+        try:
+            limiter = self.c_LoudLimiter()
+            sig = Limiter_Make_Tone(3000.0)
+            assert self.c_WarmUp(limiter, sig) is True
+            assert limiter.m_set_true_peak(False) is True
+            assert limiter.m_get_true_peak() is False
+            assert limiter.m_get_active_true_peak() is True
+            assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
+            for _ in range(4):
+                block = np.zeros(LiveGeometryConstants.BLOCK, dtype=np.float32)
+                assert limiter.m_process_inplace(block, LiveGeometryConstants.BLOCK) is True
+            assert limiter.m_get_active_true_peak() is False
+            assert (
+                limiter.m_get_latency_samples()
+                == LiveGeometryConstants.SAMPLE_PEAK_LATENCY_SAMPLES
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reset_applies_staged_geometry_and_cancels_the_transition(self) -> None:
+        """Verify m_reset snaps active geometry to staged targets immediately."""
+        try:
+            limiter = self.c_LoudLimiter()
+            sig = Limiter_Make_Tone(1000.0)
+            assert self.c_WarmUp(limiter, sig) is True
+            assert limiter.m_set_lookahead_ms(
+                LiveGeometryConstants.SMOOTH_LOOKAHEAD_MS
+            ).m_is_ok()
+            assert limiter.m_is_geometry_transition_active() is True
+            assert limiter.m_reset() is True
+            assert limiter.m_get_geometry_fade_phase() is GeometryFadePhase.IDLE
+            assert limiter.m_is_geometry_transition_active() is False
+            assert limiter.m_get_latency_samples() == LiveGeometryConstants.SMOOTH_LATENCY_SAMPLES
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_GoldenLimiter() -> SafetyLimiter:
+        """Construct reference golden-configured SafetyLimiter."""
+        try:
+            fix = LiveGeometryConstants
+            return SafetyLimiter(
+                sample_rate=fix.RATE,
+                ceiling_db=fix.CEILING_DB,
+                release_ms=fix.GOLDEN_RELEASE_MS,
+                lookahead_ms=fix.GOLDEN_LOOKAHEAD_MS,
+                hold_ms=fix.GOLDEN_HOLD_MS,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_assert_matches_recorded_vector(
+        self,
+        freq: float,
+        max_abs: float,
+        total: float,
+        gain_reduction_db: float,
+        head: tuple,
+        tail: tuple,
+    ) -> bool:
+        """Compare a no-reconfigure run against the recorded pre-fix vector."""
+        try:
+            fix = LiveGeometryConstants
+            sig = Limiter_Make_Tone(freq, fix.GOLDEN_SECONDS)
+            limiter = self.c_GoldenLimiter()
+            out = Limiter_Run(limiter, sig, 0, None, fix.BLOCK)
+            latency = limiter.m_get_latency_samples()
+            assert latency == fix.FAST_LATENCY_SAMPLES
+            np.testing.assert_allclose(
+                out[latency : latency + len(head)],
+                np.asarray(head, dtype=np.float32),
+                rtol=fix.GOLDEN_RTOL,
+                atol=fix.GOLDEN_ATOL,
+            )
+            np.testing.assert_allclose(
+                out[-len(tail) :],
+                np.asarray(tail, dtype=np.float32),
+                rtol=fix.GOLDEN_RTOL,
+                atol=fix.GOLDEN_ATOL,
+            )
+            assert abs(float(np.max(np.abs(out))) - max_abs) <= fix.GOLDEN_ATOL
+            assert abs(float(np.sum(out.astype(np.float64))) - total) <= fix.GOLDEN_SUM_ATOL
+            assert (
+                abs(limiter.m_get_last_gain_reduction_db() - gain_reduction_db)
+                <= fix.GOLDEN_GR_ATOL
+            )
+            again = Limiter_Run(self.c_GoldenLimiter(), sig, 0, None, fix.BLOCK)
+            np.testing.assert_array_equal(out, again)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_steady_state_reproduces_the_recorded_pre_fade_vector(self) -> None:
+        """Verify KD-005 fade logic leaves steady-state limiting sample-identical."""
+        try:
+            fix = LiveGeometryConstants
+            assert (
+                self.__m_assert_matches_recorded_vector(
+                    1000.0,
+                    fix.GOLDEN_1K_MAX_ABS,
+                    fix.GOLDEN_1K_SUM,
+                    fix.GOLDEN_1K_GAIN_REDUCTION_DB,
+                    fix.GOLDEN_1K_HEAD,
+                    fix.GOLDEN_1K_TAIL,
+                )
+                is True
+            )
+            assert (
+                self.__m_assert_matches_recorded_vector(
+                    3000.0,
+                    fix.GOLDEN_3K_MAX_ABS,
+                    fix.GOLDEN_3K_SUM,
+                    fix.GOLDEN_3K_GAIN_REDUCTION_DB,
+                    fix.GOLDEN_3K_HEAD,
+                    fix.GOLDEN_3K_TAIL,
+                )
+                is True
+            )
+        except Exception:
+            raise
+        finally:
+            pass

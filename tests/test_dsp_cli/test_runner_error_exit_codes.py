@@ -1,0 +1,83 @@
+"""Unit tests for NodeCliRunner failure exit code mappings."""
+
+import json
+from pathlib import Path
+
+from src.dsp_cli import CliExitCode, NodeCliRunner
+from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
+from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from tests.support import SampleAudio
+
+
+class TestRunnerErrorExitCodes:
+    """Every runner failure branch maps to its documented exit code."""
+
+    def __m_args(self, tmp_path: Path, extra: list[str]) -> list[str]:
+        """Build baseline valid input/output WAV CLI arguments plus extra flags."""
+        try:
+            wav = SampleAudio.s_WriteWav(tmp_path / "in.wav", SampleAudio.s_Seconds(0.2))
+            return ["-i", str(wav), "-o", str(tmp_path / "out.wav"), *extra]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_codes(self, tmp_path: Path) -> None:
+        """Verify settings, audio I/O, report path, and success exit codes."""
+        try:
+            bad_json = tmp_path / "s.json"
+            bad_json.write_text("{")
+            assert (
+                NodeCliRunner.s_Run(
+                    NoiseGateNode, self.__m_args(tmp_path, ["-p", str(bad_json)]), GateParamKeys
+                )
+                == CliExitCode.SETTINGS.value
+            )
+            bad_value = tmp_path / "v.json"
+            bad_value.write_text(json.dumps({GateParamKeys.THRESH: 999.0}))
+            assert (
+                NodeCliRunner.s_Run(
+                    NoiseGateNode, self.__m_args(tmp_path, ["-p", str(bad_value)]), GateParamKeys
+                )
+                == CliExitCode.SETTINGS.value
+            )
+            garbage = tmp_path / "garbage.wav"
+            garbage.write_bytes(b"xx")
+            args = ["-i", str(garbage), "-o", str(tmp_path / "o2.wav")]
+            assert (
+                NodeCliRunner.s_Run(NoiseGateNode, args, GateParamKeys)
+                == CliExitCode.AUDIO_IO.value
+            )
+            ref = SampleAudio.s_WriteWav(tmp_path / "ref.wav", SampleAudio.s_Seconds(0.2))
+            bad_ref = tmp_path / "badref.wav"
+            bad_ref.write_bytes(b"xx")
+            assert (
+                NodeCliRunner.s_Run(
+                    EchoCancellationNode,
+                    self.__m_args(tmp_path, ["-r", str(bad_ref), "--overwrite"]),
+                    AecParamKeys,
+                )
+                == CliExitCode.AUDIO_IO.value
+            )
+            report_dir = tmp_path / "rdir"
+            report_dir.mkdir()
+            assert (
+                NodeCliRunner.s_Run(
+                    NoiseGateNode,
+                    self.__m_args(tmp_path, ["--report", str(report_dir), "--overwrite"]),
+                    GateParamKeys,
+                )
+                == CliExitCode.AUDIO_IO.value
+            )
+            assert (
+                NodeCliRunner.s_Run(
+                    EchoCancellationNode,
+                    self.__m_args(tmp_path, ["-r", str(ref), "--overwrite"]),
+                    AecParamKeys,
+                )
+                == CliExitCode.OK.value
+            )
+        except Exception:
+            raise
+        finally:
+            pass

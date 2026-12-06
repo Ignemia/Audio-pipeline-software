@@ -1,0 +1,35 @@
+"""Smoke test geometry and loose acceptance bounds."""
+
+from src.dsp_core import NodeIds
+from tests.support import SampleAudioConstants
+
+
+class SmokeConstants:
+    """Smoke geometry and loose acceptance bounds."""
+
+    SECONDS: float = 3.0
+    OFFSET_S: float = 2.0
+    BLOCK: int = SampleAudioConstants.BLOCK
+    RATE: int = SampleAudioConstants.RATE
+    LOW_RATE: int = 16000
+    STFT_HOP: int = 128
+    STFT_SKIP_BLOCKS: int = 8
+    STFT_TOL: float = 5e-3
+    RESAMPLE_RATIO_TOL: int = 8
+    ROUNDTRIP_RMS_TOL_DB: float = 1.5
+    GAIN_DB: float = 6.0
+    CAP_DB: float = -6.0
+    SMOOTH_MS: float = 5.0
+    MAX_SMOOTH_MS: float = 30.0
+    PEAK_LIMIT: float = 1.0
+    GATE_THRESH: float = -35.0
+    GATE_CLOSE: float = -45.0
+    MESSAGE: str = "x"
+    V4_CHAIN: tuple = (
+        NodeIds.INPUT,
+        NodeIds.AEC,
+        NodeIds.GATE,
+        NodeIds.COMP,
+        NodeIds.LIMITER,
+        NodeIds.OUTPUT,
+    )

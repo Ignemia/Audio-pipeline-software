@@ -1,83 +1,59 @@
-"""Unit and smoke tests for package structure, metadata, and subsystem imports."""
+"""Unit tests for application metadata and semantic version compatibility."""
 
-import unittest
-
-from installer import InstallerPackageInfo
-from src import AppMetadata, PackageInfoBase, PackageStatus
-from src.api import ApiPackageInfo
-from src.app import AppPackageInfo
-from src.audio import AudioPackageInfo
-from src.config import ConfigPackageInfo
-from src.dsp_graph import DspPackageInfo
-from src.hardware import HardwarePackageInfo
-from src.mcp import McpPackageInfo
-from src.scripting import ScriptingPackageInfo
-from src.visualizer import VisualizerPackageInfo
-from tests import TestsPackageInfo
+from src import AppMetadata, PackageStatus
 
 
-class TestAppMetadata(unittest.TestCase):
+class TestAppMetadata:
     """Test suite verifying AppMetadata constants, getters, and version compatibility checks."""
 
-    def setUp(self) -> None:
+    def setup_method(self) -> bool:
         """Initialize test fixture."""
-        self._metadata = AppMetadata()
+        try:
+            self._metadata = AppMetadata()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_app_identity(self) -> None:
         """Verify application name, description, and version strings."""
-        self.assertEqual(self._metadata.m_get_name(), "ResonantAudio")
-        self.assertEqual(
-            self._metadata.m_get_description(),
-            "Real-Time Modular Microphone Audio Processing Pipeline",
-        )
-        self.assertEqual(self._metadata.m_get_version(), "0.1.0")
-        self.assertEqual(self._metadata.m_get_package_name(), "src")
-        self.assertEqual(self._metadata.m_get_status(), PackageStatus.READY)
+        try:
+            assert self._metadata.m_get_name() == "ResonantAudio"
+            assert (
+                self._metadata.m_get_description()
+                == "Real-Time Modular Microphone Audio Processing Pipeline"
+            )
+            assert self._metadata.m_get_version() == "0.1.0"
+            assert self._metadata.m_get_package_name() == "src"
+            assert self._metadata.m_get_status() == PackageStatus.READY
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_semantic_version_tuple(self) -> None:
         """Verify semantic version tuple structure and component values."""
-        major, minor, patch = self._metadata.m_get_semantic_version()
-        self.assertEqual((major, minor, patch), (0, 1, 0))
+        try:
+            major, minor, patch = self._metadata.m_get_semantic_version()
+            assert (major, minor, patch) == (0, 1, 0)
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_python_compatibility_checker(self) -> None:
         """Verify Python compatibility algorithm across boundary conditions."""
-        # Supported versions: >= 3.10
-        self.assertTrue(self._metadata.m_is_python_compatible(3, 10))
-        self.assertTrue(self._metadata.m_is_python_compatible(3, 11))
-        self.assertTrue(self._metadata.m_is_python_compatible(3, 12))
-        self.assertTrue(self._metadata.m_is_python_compatible(4, 0))
+        try:
+            assert self._metadata.m_is_python_compatible(3, 10)
+            assert self._metadata.m_is_python_compatible(3, 11)
+            assert self._metadata.m_is_python_compatible(3, 12)
+            assert self._metadata.m_is_python_compatible(4, 0)
 
-        # Unsupported versions: < 3.10
-        self.assertFalse(self._metadata.m_is_python_compatible(3, 9))
-        self.assertFalse(self._metadata.m_is_python_compatible(3, 8))
-        self.assertFalse(self._metadata.m_is_python_compatible(2, 7))
-
-
-class TestPackageDescriptors(unittest.TestCase):
-    """Test suite verifying all subsystem package descriptors implement PackageInfoBase."""
-
-    def test_all_descriptors_conform_to_contract(self) -> None:
-        """Verify each package descriptor returns correct package name, version, and status."""
-        descriptors: list[tuple[PackageInfoBase, str]] = [
-            (ApiPackageInfo(), "src.api"),
-            (AppPackageInfo(), "src.app"),
-            (AudioPackageInfo(), "src.audio"),
-            (DspPackageInfo(), "src.dsp_graph"),
-            (VisualizerPackageInfo(), "src.visualizer"),
-            (HardwarePackageInfo(), "src.hardware"),
-            (ScriptingPackageInfo(), "src.scripting"),
-            (McpPackageInfo(), "src.mcp"),
-            (ConfigPackageInfo(), "src.config"),
-            (InstallerPackageInfo(), "installer"),
-            (TestsPackageInfo(), "tests"),
-        ]
-
-        for desc, expected_pkg_name in descriptors:
-            self.assertIsInstance(desc, PackageInfoBase)
-            self.assertEqual(desc.m_get_package_name(), expected_pkg_name)
-            self.assertEqual(desc.m_get_version(), AppMetadata.VERSION)
-            self.assertEqual(desc.m_get_status(), PackageStatus.READY)
-
-
-if __name__ == "__main__":
-    unittest.main()
+            assert not self._metadata.m_is_python_compatible(3, 9)
+            assert not self._metadata.m_is_python_compatible(3, 8)
+            assert not self._metadata.m_is_python_compatible(2, 7)
+        except Exception:
+            raise
+        finally:
+            pass

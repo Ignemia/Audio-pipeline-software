@@ -1,0 +1,125 @@
+"""Golden-vector parity and physical checks for Task 12-002B compressor/limiter cases."""
+
+import numpy as np
+
+from src.dsp_math import DspConstants, DspUnitConverter
+from tests.golden import (
+    DynamicsGoldenConstants,
+    GoldenConstants,
+    GoldenSignalFactory,
+    GoldenVectorStore,
+    GoldenVectorSuite,
+)
+
+
+class TestDynamicsGoldenCases:
+    """The appended compressor/limiter arrays exist, regenerate exactly, and stay physical."""
+
+    @staticmethod
+    def c_Metric(stored: dict[str, np.ndarray], case: str, key: str) -> float:
+        """Return one frozen telemetry scalar for a dynamics case."""
+        try:
+            suffix = DynamicsGoldenConstants.TELEMETRY_SUFFIX
+            name = f"{GoldenConstants.TELEMETRY_PREFIX}{case}{suffix}{key}"
+            assert name in stored, name
+            return float(stored[name][0])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Output(stored: dict[str, np.ndarray], case: str) -> np.ndarray:
+        """Return the frozen output array of one dynamics case."""
+        try:
+            return stored[GoldenConstants.OUT_PREFIX + case]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_archive_contains_every_dynamics_case(self) -> None:
+        """Verify every compressor/limiter output and telemetry array exists and is finite."""
+        try:
+            stored = GoldenVectorStore.s_Load()
+            cases = (*DynamicsGoldenConstants.COMP_CASES, *DynamicsGoldenConstants.LIMITER_CASES)
+            for case in cases:
+                output = self.c_Output(stored, case)
+                assert output.shape == (GoldenConstants.NODE_SAMPLES,), case
+                assert np.isfinite(output).all(), case
+                assert float(np.max(np.abs(output))) > 0.0, case
+                prefix = GoldenConstants.TELEMETRY_PREFIX + case
+                assert any(name.startswith(prefix) for name in stored), case
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_dynamics_generation_is_deterministic(self) -> None:
+        """Verify repeated dynamics golden suite runs produce identical outputs."""
+        try:
+            first = GoldenVectorSuite.s_DynamicsCases()
+            second = GoldenVectorSuite.s_DynamicsCases()
+            assert set(first) == set(second)
+            for name, arr in first.items():
+                np.testing.assert_array_equal(arr, second[name], err_msg=name)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_limiter_cases_hold_their_ceiling_on_full_scale_bursts(self) -> None:
+        """Verify frozen limiter outputs clamp below configured True-Peak ceilings."""
+        try:
+            stored = GoldenVectorStore.s_Load()
+            bursts = GoldenSignalFactory.s_DynamicsBursts(GoldenConstants.NODE_SAMPLES)
+            input_peak = float(np.max(np.abs(bursts)))
+            pairs = zip(
+                DynamicsGoldenConstants.LIMITER_CASES,
+                DynamicsGoldenConstants.LIMITER_CEILING_DB,
+                strict=True,
+            )
+            for case, ceiling_db in pairs:
+                peak = float(np.max(np.abs(self.c_Output(stored, case))))
+                limit = ceiling_db + DynamicsGoldenConstants.CEILING_TOL_DB
+                assert DspUnitConverter.s_LinearToDb(peak) <= limit, case
+                assert peak < input_peak, case
+                assert (
+                    self.c_Metric(stored, case, DynamicsGoldenConstants.REDUCTION_KEY) <= 0.0
+                )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_compressor_cases_freeze_mode_dependent_gain_and_latency(self) -> None:
+        """Verify Basic vs Advanced compressor gain reduction, lift, and lookahead latency."""
+        try:
+            stored = GoldenVectorStore.s_Load()
+            basic = GoldenConstants.COMP_BASIC_CASE
+            advanced = GoldenConstants.COMP_ADV_CASE
+            keys = DynamicsGoldenConstants
+            assert self.c_Metric(stored, basic, keys.REDUCTION_KEY) < 0.0
+            assert self.c_Metric(stored, advanced, keys.REDUCTION_KEY) < 0.0
+            assert self.c_Metric(stored, basic, keys.BOOST_KEY) > 0.0
+            assert self.c_Metric(stored, advanced, keys.BOOST_KEY) == 0.0
+            assert self.c_Metric(stored, basic, keys.RATIO_KEY) > DspConstants.UNITY
+            assert (
+                self.c_Metric(stored, advanced, keys.THRESH_KEY)
+                == GoldenConstants.COMP_ADV_THRESH_DB
+            )
+            assert (
+                self.c_Metric(stored, advanced, keys.RATIO_KEY)
+                == GoldenConstants.COMP_ADV_RATIO
+            )
+            expected_latency = (
+                GoldenConstants.COMP_ADV_LOOKAHEAD_MS
+                * float(GoldenConstants.SAMPLE_RATE)
+                / DspConstants.MS_PER_SEC
+            )
+            assert self.c_Metric(stored, advanced, keys.LATENCY_KEY) == expected_latency
+            assert self.c_Metric(stored, basic, keys.LATENCY_KEY) == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
