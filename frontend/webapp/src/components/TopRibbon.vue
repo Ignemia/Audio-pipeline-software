@@ -2,34 +2,90 @@
 import type { HardwareTier } from '../types/pipeline';
 
 defineProps<{
-  windowSize: '720' | '1200' | '1600';
+  winWidth: number;
+  winHeight: number;
   hardwareTier: HardwareTier;
   dimensionsLabel: string;
 }>();
 
 const emit = defineEmits<{
-  (e: 'set-size', preset: '720' | '1200' | '1600'): void;
+  (e: 'set-size', w: number, h: number): void;
   (e: 'set-tier', tier: HardwareTier): void;
-  (e: 'reset-wiring'): void;
 }>();
 </script>
 
 <template>
-  <div class="ra-ribbon">
-    <div class="ra-ribbon__group">
-      <span>Viewport:</span>
-      <button id="btn-size-720" type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': windowSize === '720' }" @click="emit('set-size', '720')">720p</button>
-      <button id="btn-size-1200" type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': windowSize === '1200' }" @click="emit('set-size', '1200')">1200p</button>
-      <button id="btn-size-1600" type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': windowSize === '1600' }" @click="emit('set-size', '1600')">1600p</button>
-      <span id="ribbon-dim-badge" class="ra-mono">{{ dimensionsLabel }}</span>
+  <header class="ra-ribbon">
+    <div class="ra-ribbon__left">
+      <span>🖥️</span>
+      <span class="ra-ribbon__title">Desktop Window Simulator</span>
     </div>
 
     <div class="ra-ribbon__group">
-      <span>Compute Tier:</span>
-      <button id="btn-hw-budget" type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': hardwareTier === 'budget' }" @click="emit('set-tier', 'budget')">CPU Lite</button>
-      <button id="btn-hw-mid" type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': hardwareTier === 'mid' }" @click="emit('set-tier', 'mid')">Balanced</button>
-      <button id="btn-hw-high" type="button" class="ra-btn ra-btn--sm" :class="{ 'ra-btn--primary': hardwareTier === 'high' }" @click="emit('set-tier', 'high')">GPU Studio</button>
-      <button type="button" class="ra-btn ra-btn--sm" @click="emit('reset-wiring')">Reset Wiring</button>
+      <span class="ra-ribbon__label">Window Size:</span>
+      <button
+        id="btn-size-720"
+        type="button"
+        class="ra-ribbon__btn"
+        :class="{ 'is-active': winWidth === 720 && winHeight === 480 }"
+        @click="emit('set-size', 720, 480)"
+      >
+        720 × 480 (Min)
+      </button>
+      <button
+        id="btn-size-1200"
+        type="button"
+        class="ra-ribbon__btn"
+        :class="{ 'is-active': winWidth === 1200 && winHeight === 800 }"
+        @click="emit('set-size', 1200, 800)"
+      >
+        1200 × 800 (Default)
+      </button>
+      <button
+        id="btn-size-1600"
+        type="button"
+        class="ra-ribbon__btn"
+        :class="{ 'is-active': winWidth === 1600 && winHeight === 900 }"
+        @click="emit('set-size', 1600, 900)"
+      >
+        1600 × 900 (Max)
+      </button>
     </div>
-  </div>
+
+    <div class="ra-ribbon__group">
+      <span class="ra-ribbon__label">Simulated PC Setup:</span>
+      <button
+        id="btn-hw-budget"
+        type="button"
+        class="ra-ribbon__btn"
+        :class="{ 'is-active': hardwareTier === 'budget' }"
+        @click="emit('set-tier', 'budget')"
+      >
+        ⚡ Budget PC
+      </button>
+      <button
+        id="btn-hw-mid"
+        type="button"
+        class="ra-ribbon__btn"
+        :class="{ 'is-active': hardwareTier === 'mid' }"
+        @click="emit('set-tier', 'mid')"
+      >
+        ⚖️ Mid-Tier PC
+      </button>
+      <button
+        id="btn-hw-high"
+        type="button"
+        class="ra-ribbon__btn"
+        :class="{ 'is-active': hardwareTier === 'high' }"
+        @click="emit('set-tier', 'high')"
+      >
+        🚀 High-Tier Rig
+      </button>
+    </div>
+
+    <div class="ra-ribbon__group">
+      <span id="ribbon-dim-badge" class="ra-ribbon__dim-badge">{{ dimensionsLabel }}</span>
+      <span class="ra-ribbon__hint">↔ ↕ Drag edges or corners to resize</span>
+    </div>
+  </header>
 </template>

@@ -2,6 +2,15 @@ import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeSta
 
 export const SETTINGS_SCHEMA_FALLBACK_VERSION = 4;
 
+export const WIN_BOUNDS = {
+  MIN_W: 720,
+  MAX_W: 1600,
+  MIN_H: 480,
+  MAX_H: 900,
+  DEFAULT_W: 1200,
+  DEFAULT_H: 800,
+} as const;
+
 export const ALL_CANVAS_NODES: readonly NodeId[] = [
   'input',
   'anc_input',
@@ -155,17 +164,17 @@ export function createDefaultGlobalState(): GlobalState {
 
 export function createDefaultNodePositions(): NodePositionMap {
   return {
-    input: { x: 24, y: 74 },
-    anc_input: { x: 24, y: 248 },
-    anc_filter: { x: 230, y: 158 },
-    aec: { x: 438, y: 74 },
-    gate: { x: 646, y: 74 },
-    denoise: { x: 854, y: 74 },
-    hpf: { x: 230, y: 318 },
-    comp: { x: 438, y: 318 },
-    eq: { x: 646, y: 318 },
-    limiter: { x: 854, y: 318 },
-    output: { x: 1062, y: 196 },
+    input: { x: 40, y: 70 },
+    aec: { x: 260, y: 70 },
+    gate: { x: 480, y: 70 },
+    denoise: { x: 700, y: 70 },
+    hpf: { x: 920, y: 70 },
+    anc_input: { x: 40, y: 225 },
+    anc_filter: { x: 260, y: 225 },
+    comp: { x: 40, y: 380 },
+    eq: { x: 260, y: 380 },
+    limiter: { x: 480, y: 380 },
+    output: { x: 700, y: 380 },
   };
 }
 
