@@ -78,7 +78,7 @@ class DefaultPipelineCatalog:
     def build_registry(cls) -> NodeRegistry:
         """Create a registry populated with every default node kind."""
         registry = NodeRegistry()
-        DefaultNodeCatalog.register_all(registry)
+        DefaultNodeCatalog.s_RegisterAll(registry)
         return registry
 
     @classmethod

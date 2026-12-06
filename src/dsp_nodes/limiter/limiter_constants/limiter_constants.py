@@ -32,7 +32,6 @@ class LimiterConstants:
     DEFAULT_TRUE_PEAK: bool = True
     DEFAULT_AUTO_RELEASE: bool = True
 
-    # Reaction-mode macro defaults (FabFilter Pro-L 2 & Signalsmith trade-off)
     FAST_RELEASE_MS: float = 35.0
     FAST_LOOKAHEAD_MS: float = 1.5
     FAST_HOLD_MS: float = 0.5

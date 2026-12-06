@@ -67,7 +67,7 @@ class TestIoNodes:
         telem = out_node.m_get_telemetry().m_to_dict()["custom_metrics"]
         assert telem[IoNodeTelemetryKeys.IS_CLIPPING] is True
         assert telem[IoNodeTelemetryKeys.CAP_ENGAGED] is True
-        assert out_node.get_clipped_samples() == 128
+        assert out_node.m_get_clipped_samples() == 128
 
         # Audition clone inherits params cleanly and stays isolated after clear/mutate
         clone = out_node.m_create_audition_clone()
@@ -91,12 +91,12 @@ class TestIoNodes:
         for _ in range(20):
             clone_in.m_process(tone)
 
-        dc_before = clone_in._dc_filter.m_get_dc_estimate()
+        dc_before = clone_in.m_get_dc_filter().m_get_dc_estimate()
         assert abs(dc_before) > 0.05
 
         primary_in.m_set_parameter("trim", 6.0)
         clone_in.m_sync_from(primary_in)
-        assert abs(clone_in._dc_filter.m_get_dc_estimate() - dc_before) < 1e-6
+        assert abs(clone_in.m_get_dc_filter().m_get_dc_estimate() - dc_before) < 1e-6
 
         after = clone_in.m_process(tone)
         # Gain should ramp smoothly upward without snapping back to 1.0 -> DC step jump
@@ -109,5 +109,5 @@ class TestIoNodes:
         clone_out.m_process((0.2 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32))
         primary_out.m_set_parameter("gain", -6.0)
         clone_out.m_sync_from(primary_out)
-        assert clone_out._gain.m_has_processed_block() is True
-        assert clone_out._gain.m_get_current_linear() > 0.75
+        assert clone_out.m_get_gain_stage().m_has_processed_block() is True
+        assert clone_out.m_get_gain_stage().m_get_current_linear() > 0.75

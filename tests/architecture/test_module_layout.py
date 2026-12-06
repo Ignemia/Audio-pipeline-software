@@ -28,13 +28,8 @@ class LayoutRules:
             "src/dsp_nodes/aec/modes.py",
             "src/dsp_nodes/compressor/keys.py",
             "src/dsp_nodes/compressor/modes.py",
-            "src/dsp_nodes/default_node_catalog.py",
             "src/dsp_nodes/gate/keys.py",
             "src/dsp_nodes/gate/modes.py",
-            "src/dsp_nodes/limiter/keys.py",
-            "src/dsp_nodes/limiter/modes.py",
-            "src/dsp_nodes/io_common/constants.py",
-            "src/dsp_nodes/passthrough/node.py",
         }
     )
     AEC_NAMES: frozenset = frozenset(

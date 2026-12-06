@@ -159,7 +159,7 @@ class TestLimiterFailSafe:
         def explode(_buf: np.ndarray, _n: int) -> bool:
             raise RuntimeError(FaultTestConstants.ERROR_TEXT)
 
-        monkeypatch.setattr(node._safety_limiter, "m_process_inplace", explode)
+        monkeypatch.setattr(node.m_get_safety_limiter(), "m_process_inplace", explode)
         loud = np.full(FaultTestConstants.BLOCK, FaultTestConstants.LOUD, dtype=np.float32)
         loud[0] = np.nan
         loud[1] = -np.inf
