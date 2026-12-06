@@ -65,3 +65,8 @@ data/vad/
 
 # Untracked agent continuity store (memories, conversation logs, research dossiers, papers)
 agent_memory/
+
+# Frontend workspace (built webapp dist is tracked so backend works out-of-the-box)
+node_modules/
+!frontend/webapp/dist/
+!frontend/webapp/dist/**

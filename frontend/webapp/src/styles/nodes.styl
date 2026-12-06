@@ -1,0 +1,113 @@
+// Canvas Node Cards, Adaptive Connection Pins, and Fault/Audition States
+
+.ra-node-card
+  position absolute
+  width 178px
+  z-index 5
+  background var(--ra-bg-node)
+  border 1px solid var(--ra-border)
+  border-radius 10px
+  box-shadow 0 8px 22px rgba(0, 0, 0, 0.4)
+  cursor grab
+  transition border-color 0.15s ease, box-shadow 0.15s ease
+  &:hover
+    border-color var(--ra-border-hover)
+  &.is-hidden
+    display none
+  &.is-bypassed
+    opacity 0.56
+    border-style dashed
+  &.is-monitored
+    border-color var(--ra-success)
+    box-shadow 0 0 0 2px rgba(45, 206, 137, 0.28)
+  &.is-faulted
+    border-color var(--ra-danger)
+    box-shadow 0 0 0 2px rgba(245, 54, 92, 0.35)
+  &.is-locked
+    opacity 0.45
+    cursor not-allowed
+
+.ra-node-card__header
+  display flex
+  align-items center
+  justify-content space-between
+  gap 6px
+  padding 7px 10px
+  background var(--ra-bg-node-header)
+  border-bottom 1px solid var(--ra-border)
+  border-radius 9px 9px 0 0
+
+.ra-node-card__title
+  font-size 12px
+  font-weight 700
+  color var(--ra-text-main)
+  white-space nowrap
+  overflow hidden
+  text-overflow ellipsis
+
+.ra-node-card__actions
+  display flex
+  align-items center
+  gap 4px
+
+.ra-node-monitor-btn
+  padding 2px 6px
+  border-radius 5px
+  border 1px solid var(--ra-border)
+  background var(--ra-bg-input)
+  color var(--ra-text-muted)
+  font-size 11px
+  cursor pointer
+  &.is-active
+    background rgba(45, 206, 137, 0.2)
+    border-color var(--ra-success)
+    color var(--ra-success)
+
+.ra-node-card__body
+  padding 8px 10px
+  display flex
+  flex-direction column
+  gap 4px
+  font-size 11px
+  color var(--ra-text-muted)
+
+.ra-node-card__row
+  display flex
+  justify-content space-between
+  gap 6px
+
+.ra-node-card__stat
+  color var(--ra-text-main)
+  font-family var(--ra-font-mono)
+  font-size 11px
+
+.ra-node-fault-badge
+  font-size 9px
+  font-weight 800
+  padding 2px 5px
+  border-radius 4px
+  background rgba(245, 54, 92, 0.22)
+  color var(--ra-danger)
+
+.ra-node-pin
+  position absolute
+  width 11px
+  height 11px
+  border-radius 50%
+  background var(--ra-accent)
+  border 2px solid var(--ra-bg-node)
+  cursor crosshair
+  &.is-in
+    left -6px
+    top 50%
+    transform translateY(-50%)
+    background var(--ra-cyan)
+  &.is-in-anc
+    left -6px
+    top 74%
+    transform translateY(-50%)
+    background var(--ra-warning)
+  &.is-out
+    right -6px
+    top 50%
+    transform translateY(-50%)

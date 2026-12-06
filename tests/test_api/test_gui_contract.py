@@ -28,12 +28,12 @@ class TestGuiBackendContract:
 
     @classmethod
     def c_GuiPaths(cls) -> set[str]:
-        """Scan frontend source files for API endpoint string literals."""
+        """Scan frontend/webapp/src TS and Vue files for API endpoint string literals."""
         try:
             found: set[str] = set()
-            for name in GuiContractConstants.FILES:
-                path = GuiContractConstants.MOCKUP_DIR / name
-                if path.is_file():
+            src_dir = GuiContractConstants.WEBAPP_SRC_DIR
+            for ext in ("*.ts", "*.vue"):
+                for path in sorted(src_dir.rglob(ext)):
                     found.update(
                         re.findall(
                             GuiContractConstants.PATH_PATTERN,
@@ -80,7 +80,7 @@ class TestGuiBackendContract:
         """Ensure frontend settings schema fallback constant matches server schema version."""
         try:
             source = (
-                GuiContractConstants.MOCKUP_DIR / GuiContractConstants.MOCKUP_JS
+                GuiContractConstants.WEBAPP_SRC_DIR / GuiContractConstants.DEFAULTS_TS_REL
             ).read_text(encoding="utf-8")
             fallback = re.search(GuiContractConstants.SCHEMA_FALLBACK_PATTERN, source)
             assert fallback is not None

@@ -1,5 +1,6 @@
 """Integration tests for live HTTP control server startup, delivery, and shutdown."""
 
+import re
 import socket
 import urllib.error
 import urllib.request
@@ -45,21 +46,30 @@ class TestHttpControlServerLifecycle:
                 assert "text/html" in resp.headers.get("Content-Type", "")
                 body = resp.read().decode("utf-8")
                 assert "ResonantAudio — Clean Node Pipeline" in body
-                assert 'id="canvas-bg"' in body
+                assert 'id="ra-workstation-root"' in body
 
-            req_js = urllib.request.Request(f"{base_url}/mockup.js")
+            js_match = re.search(r'src="(/assets/[^"]+\.js)"', body)
+            assert js_match is not None, f"Missing Vite JS asset in index.html: {body}"
+            req_js = urllib.request.Request(f"{base_url}{js_match.group(1)}")
             with urllib.request.urlopen(req_js, timeout=3.0) as resp:
                 assert resp.status == 200
                 assert "javascript" in resp.headers.get("Content-Type", "")
                 body_js = resp.read().decode("utf-8")
-                assert "nodeStates" in body_js
+                assert len(body_js) > 1000
 
-            req_css = urllib.request.Request(f"{base_url}/style.css")
+            css_match = re.search(r'href="(/assets/[^"]+\.css)"', body)
+            assert css_match is not None, f"Missing Vite CSS asset in index.html: {body}"
+            req_css = urllib.request.Request(f"{base_url}{css_match.group(1)}")
             with urllib.request.urlopen(req_css, timeout=3.0) as resp:
                 assert resp.status == 200
                 assert "text/css" in resp.headers.get("Content-Type", "")
                 body_css = resp.read().decode("utf-8")
-                assert ".desktop-workbench" in body_css
+                assert ".ra-workstation" in body_css
+
+            req_review = urllib.request.Request(f"{base_url}/review.html")
+            with urllib.request.urlopen(req_review, timeout=3.0) as resp:
+                assert resp.status == 200
+                assert "text/html" in resp.headers.get("Content-Type", "")
 
             req_404 = urllib.request.Request(f"{base_url}/missing_nonexistent_file.xyz")
             with pytest.raises(urllib.error.HTTPError) as exc_info:

@@ -1,6 +1,5 @@
 """HTTP tests for multi-node audition ordering, strict multi bypass, & UI monitor buttons."""
 
-import re
 import time
 from pathlib import Path
 
@@ -205,10 +204,16 @@ class TestPhase3AuditionAndUiApi:
             h.m_shutdown()
 
     def test_ui_html_has_headphones_monitor_button_for_all_canvas_nodes(self) -> None:
-        """Verify static HTML template includes headphones audition button per canvas node."""
+        """Verify Vue NodeCard renders headphones audition toggle and covers all 11 nodes."""
         try:
-            html_path = Path(__file__).resolve().parents[2] / "design" / "mockup" / "index.html"
-            html = html_path.read_text(encoding="utf-8")
+            src_dir = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
+            card_vue = (src_dir / "components" / "NodeCard.vue").read_text(encoding="utf-8")
+            defaults_ts = (src_dir / "constants" / "pipelineDefaults.ts").read_text(
+                encoding="utf-8"
+            )
+            assert 'class="ra-node-monitor-btn"' in card_vue
+            assert ':data-node="meta.id"' in card_vue
+            assert "emit('toggle-monitor', meta.id)" in card_vue
             expected_nodes = (
                 "input",
                 "aec",
@@ -223,13 +228,7 @@ class TestPhase3AuditionAndUiApi:
                 "output",
             )
             for nid in expected_nodes:
-                pattern = (
-                    rf'class="node-monitor-btn"[^>]*data-node="{re.escape(nid)}"'
-                    rf"[^>]*toggleNodeMonitor\(\'{re.escape(nid)}\'\)"
-                )
-                assert re.search(pattern, html, re.DOTALL), (
-                    f"Missing headphones toggle button for {nid}"
-                )
+                assert f"'{nid}'" in defaults_ts, f"Missing node {nid} in ALL_CANVAS_NODES"
         except Exception:
             raise
         finally:

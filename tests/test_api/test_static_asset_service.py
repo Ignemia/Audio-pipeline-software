@@ -34,16 +34,18 @@ class TestStaticAssetService:
         finally:
             pass
 
-    def test_mockup_assets_exist(self) -> None:
-        """Verify that index.html, mockup.js, and style.css are resolved correctly."""
+    def test_webapp_dist_assets_exist(self) -> None:
+        """Verify that built Vite index.html, review.html, and assets/ resolve cleanly."""
         try:
-            for filename in ("index.html", "mockup.js", "style.css"):
+            for filename in ("index.html", "review.html"):
                 resolved = self.m_static_service.m_resolve_asset_path(filename)
                 assert resolved is not None, f"Asset {filename} failed to resolve"
                 assert resolved.is_file()
                 content = self.m_static_service.m_read_asset_bytes(resolved)
                 assert content is not None
                 assert len(content) > 0
+            asset_files = list((self.m_mockup_dir / "assets").glob("*"))
+            assert len(asset_files) >= 2
         except Exception:
             raise
         finally:
