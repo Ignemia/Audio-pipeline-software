@@ -57,17 +57,7 @@ class StandardsConfig:
         "src/dsp_output_controls",
         "src/dsp_graph",
         "src/dsp_cli",
-        "src/dsp_nodes/__init__.py",
-        "src/dsp_nodes/catalog_entry",
-        "src/dsp_nodes/class_node_factory",
-        "src/dsp_nodes/default_node_catalog",
-        "src/dsp_nodes/io_common",
-        "src/dsp_nodes/mic_input",
-        "src/dsp_nodes/virtual_output",
-        "src/dsp_nodes/passthrough",
-        "src/dsp_nodes/limiter",
-        "src/dsp_nodes/gate",
-        "src/dsp_nodes/compressor",
+        "src/dsp_nodes",
     )
 
     @staticmethod

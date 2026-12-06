@@ -570,7 +570,7 @@ class TestM09IoAndAecApi:
 
             aec_node = h.graph.m_get_node(NodeIds.AEC).m_get_data()
             assert isinstance(aec_node, EchoCancellationNode)
-            assert aec_node.is_aec_effective() is False
+            assert aec_node.m_is_aec_effective() is False
             assert aec_node.m_is_loopback_required() is False
             assert float(str(aec_node.m_get_all_parameters()[AecParamKeys.RES_DEPTH_DB])) == 0.0
             assert h.loopback_service.is_enabled() is False
@@ -581,7 +581,9 @@ class TestM09IoAndAecApi:
             in_node: Any = h.graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
             assert in_node is not None
             np.testing.assert_allclose(
-                out.m_get_master_buffer(), in_node._out_buf[:128], atol=1e-7
+                out.m_get_master_buffer(),
+                in_node.m_get_last_output_buffer()[:128],
+                atol=1e-7,
             )
         finally:
             h.shutdown()

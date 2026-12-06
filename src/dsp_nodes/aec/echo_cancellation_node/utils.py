@@ -1,0 +1,196 @@
+"""Parameter dispatch and telemetry publishing helpers for EchoCancellationNode."""
+
+import numpy as np
+
+from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeTelemetry, ServiceResult, StatusCode
+from src.dsp_math import DspConstants, DspValueValidator, LevelMeter
+from src.dsp_nodes.aec.aec_constants import AecConstants
+from src.dsp_nodes.aec.aec_param_keys import AecParamKeys
+from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
+from src.dsp_nodes.aec.aec_telemetry_keys import AecTelemetryKeys
+from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
+from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
+from src.dsp_nodes.aec.enums import AecDelayMode, AecOperatingState
+from src.dsp_nodes.aec.pbfdaf_echo_canceller import PbfdafEchoCanceller
+from src.dsp_nodes.aec.spectral_post_filter_service import SpectralPostFilterService
+
+
+def Aec_Apply_Validated_Param(
+    cfg: AecParameterConfig,
+    param_name: str,
+    value: object,
+    config_mode: NodeConfigMode,
+    sample_rate: int,
+    apply_basic_cb: object,
+    pbfdaf: PbfdafEchoCanceller,
+    dtd: DoubleTalkDetector,
+    sync_post_cb: object,
+) -> tuple[ServiceResult[bool], object]:
+    """Validate and apply one AEC parameter; return (result, normalized_value_to_commit)."""
+    try:
+        float_specs = AecParameterConfig.s_FloatParamSpecs()
+        if param_name in float_specs:
+            lo, hi, msg, attr = float_specs[param_name]
+            parsed = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, msg)
+            num = parsed.m_get_data()
+            if parsed.m_is_err() or num is None:
+                return (
+                    ServiceResult.s_Err(
+                        parsed.m_get_message(), code=parsed.m_get_code(), data=False
+                    ),
+                    value,
+                )
+            setattr(cfg, attr, num)
+            if (
+                param_name == AecParamKeys.AEC_STRENGTH
+                and config_mode == NodeConfigMode.BASIC
+                and callable(apply_basic_cb)
+            ):
+                apply_basic_cb()
+            elif param_name == AecParamKeys.TAIL_MS:
+                pbfdaf.m_configure(sample_rate, num)
+            elif param_name == AecParamKeys.DTD_SENSITIVITY:
+                dtd.m_set_sensitivity(num)
+            elif (
+                param_name
+                in (
+                    AecParamKeys.RES_DEPTH_DB,
+                    AecParamKeys.GAIN_FLOOR_DB,
+                    AecParamKeys.DEREVERB_STRENGTH,
+                    AecParamKeys.ROOM_RT60_MS,
+                    AecParamKeys.EARLY_REFLECT_MS,
+                )
+                and callable(sync_post_cb)
+            ):
+                sync_post_cb()
+            return (ServiceResult.s_Ok(True), num)
+
+        bool_map = {
+            AecParamKeys.CANCEL_SPEAKER_LOOP: "m_cancel_speaker_loop",
+            AecParamKeys.DEREVERB_ENABLED: "m_dereverb_enabled",
+            AecParamKeys.DIVERGENCE_GUARD: "m_divergence_guard",
+        }
+        if param_name in bool_map:
+            parsed_b = DspValueValidator.s_ParseBool(value, AecConstants.MSG_INVALID_BOOL)
+            flag = parsed_b.m_get_data()
+            if parsed_b.m_is_err() or flag is None:
+                return (
+                    ServiceResult.s_Err(
+                        parsed_b.m_get_message(), code=parsed_b.m_get_code(), data=False
+                    ),
+                    value,
+                )
+            setattr(cfg, bool_map[param_name], flag)
+            if param_name == AecParamKeys.DEREVERB_ENABLED and callable(sync_post_cb):
+                sync_post_cb()
+            return (ServiceResult.s_Ok(True), flag)
+
+        if param_name == AecParamKeys.REF_DEVICE:
+            if not isinstance(value, str):
+                return (
+                    ServiceResult.s_Err(
+                        AecConstants.MSG_INVALID_REF_DEVICE,
+                        code=StatusCode.INVALID_PARAMETER,
+                        data=False,
+                    ),
+                    value,
+                )
+            cfg.m_ref_device = value.strip() or AecConstants.DEFAULT_REF_DEVICE
+            return (ServiceResult.s_Ok(True), cfg.m_ref_device)
+
+        if param_name == AecParamKeys.DELAY_MODE:
+            parsed_m = DspValueValidator.s_ParseStrChoice(
+                value,
+                (AecDelayMode.AUTO.value, AecDelayMode.MANUAL.value),
+                AecConstants.MSG_INVALID_DELAY_MODE,
+            )
+            mode_str = parsed_m.m_get_data()
+            if parsed_m.m_is_err() or mode_str is None:
+                return (
+                    ServiceResult.s_Err(
+                        parsed_m.m_get_message(), code=parsed_m.m_get_code(), data=False
+                    ),
+                    value,
+                )
+            cfg.m_delay_mode = AecDelayMode(mode_str)
+            return (ServiceResult.s_Ok(True), mode_str)
+
+        return (ServiceResult.s_Ok(True), value)
+    except Exception as exc:
+        return (
+            ServiceResult.s_Err(
+                f"Failed validating AEC parameter: {exc}", code=StatusCode.ERROR, data=False
+            ),
+            value,
+        )
+    finally:
+        pass
+
+
+def Aec_Publish_Idle_Telemetry(telemetry: NodeTelemetry) -> bool:
+    """Publish idle-bypass AEC telemetry metrics cleanly."""
+    try:
+        telemetry.m_set_custom_metric(
+            AecTelemetryKeys.LOOPBACK_DBFS, DspBaseConstants.SILENCE_DBFS
+        )
+        telemetry.m_set_custom_metric(AecTelemetryKeys.LOOPBACK_ACTIVE, False)
+        telemetry.m_set_custom_metric(AecTelemetryKeys.ERLE_DB, DspConstants.ZERO)
+        telemetry.m_set_custom_metric(AecTelemetryKeys.DTD_ACTIVE, False)
+        telemetry.m_set_custom_metric(AecTelemetryKeys.DEREVERB_REDUCTION_DB, DspConstants.ZERO)
+        telemetry.m_set_custom_metric(
+            AecTelemetryKeys.AEC_STATE, AecOperatingState.IDLE_NO_REF.value
+        )
+        telemetry.m_set_custom_metric(AecTelemetryKeys.HOWL_BINS_SUPPRESSED, 0)
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Aec_Publish_Active_Telemetry(
+    telemetry: NodeTelemetry,
+    ref_slice: np.ndarray,
+    ref_active: bool,
+    aec_effective: bool,
+    erle_db: float,
+    derev_db: float,
+    delay_est: BulkDelayEstimator,
+    dtd: DoubleTalkDetector,
+    pbfdaf: PbfdafEchoCanceller,
+    post: SpectralPostFilterService,
+) -> bool:
+    """Publish real-time AEC and Dereverb diagnostic custom metrics."""
+    try:
+        ref_dbfs = LevelMeter.s_RmsDbfs(ref_slice)
+        locked = delay_est.m_is_locked()
+        is_dtd = dtd.m_is_double_talk()
+        telemetry.m_set_custom_metric(AecTelemetryKeys.LOOPBACK_DBFS, round(ref_dbfs, 1))
+        telemetry.m_set_custom_metric(AecTelemetryKeys.LOOPBACK_ACTIVE, ref_active)
+        telemetry.m_set_custom_metric(
+            AecTelemetryKeys.ESTIMATED_DELAY_MS,
+            round(delay_est.m_get_estimated_delay_ms(), 1),
+        )
+        telemetry.m_set_custom_metric(AecTelemetryKeys.DELAY_LOCKED, locked)
+        telemetry.m_set_custom_metric(AecTelemetryKeys.ERLE_DB, round(erle_db, 1))
+        telemetry.m_set_custom_metric(AecTelemetryKeys.DTD_ACTIVE, is_dtd)
+        telemetry.m_set_custom_metric(AecTelemetryKeys.DEREVERB_REDUCTION_DB, round(derev_db, 1))
+        telemetry.m_set_custom_metric(
+            AecTelemetryKeys.DIVERGENCE_RESETS,
+            float(pbfdaf.m_get_divergence_resets()),
+        )
+        aec_state = AecOperatingState.from_runtime_flags(
+            has_ref=(aec_effective and ref_active),
+            locked=locked,
+            dtd=is_dtd,
+        )
+        telemetry.m_set_custom_metric(AecTelemetryKeys.AEC_STATE, aec_state.value)
+        telemetry.m_set_custom_metric(
+            AecTelemetryKeys.HOWL_BINS_SUPPRESSED,
+            post.m_get_howl_bins_attenuated(),
+        )
+        return True
+    except Exception:
+        return False
+    finally:
+        pass

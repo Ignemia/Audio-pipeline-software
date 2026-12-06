@@ -278,7 +278,7 @@ class TestEchoCancellationNode:
             mode=NodeConfigMode.BASIC,
         )
         assert res.m_is_ok()
-        assert aec.is_aec_effective() is False
+        assert aec.m_is_aec_effective() is False
         assert float(str(aec.m_get_all_parameters()["resDepthDb"])) == 0.0
 
     def test_upstream_gated_silence_preserves_converged_weights_without_washout(self) -> None:
@@ -414,22 +414,22 @@ class TestEchoCancellationNode:
         echo = (2.0 * ref).astype(np.float32)
 
         for _ in range(30):
-            alpha = dtd.evaluate(
+            alpha = dtd.m_evaluate(
                 mic_blk=echo, ref_blk=ref, echo_est_blk=echo, has_ref=True, erle_db=10.0
             )
             assert alpha == 1.0
-            assert dtd.is_double_talk() is False
+            assert dtd.m_is_double_talk() is False
 
-        assert dtd.get_path_gain_estimate() > 1.5
+        assert dtd.m_get_path_gain_estimate() > 1.5
 
         # Now add strong uncorrelated near-end voice -> DTD must trigger immediately
         near_voice = (0.8 * rng.standard_normal(128)).astype(np.float32)
         mixed = (echo + near_voice).astype(np.float32)
-        alpha_dt = dtd.evaluate(
+        alpha_dt = dtd.m_evaluate(
             mic_blk=mixed, ref_blk=ref, echo_est_blk=echo, has_ref=True, erle_db=10.0
         )
         assert alpha_dt == 0.0
-        assert dtd.is_double_talk() is True
+        assert dtd.m_is_double_talk() is True
 
     def test_kd002_continuous_speech_closed_loop_high_snr_and_zero_divergence(self) -> None:
         """Continuous real speech + idle room tail in 85 ms closed speaker loop preserves voice
@@ -604,7 +604,7 @@ class TestEchoCancellationNode:
 
         # During speech (dtd_active=True), howl suppressor must never notch vowels
         for _ in range(10):
-            cnt = howl.compute_gain(
+            cnt = howl.m_compute_gain(
                 psd, has_ref=True, dtd_active=True, gain_floor=0.0625, out_gain=out_gain
             )
             assert cnt == 0
@@ -612,12 +612,12 @@ class TestEchoCancellationNode:
 
         # During non-speech (dtd_active=False) with sustained persistence >= 6 hops, spike is
         # notched
-        howl.reset()
+        howl.m_reset()
         for _ in range(8):
-            howl.compute_gain(
+            howl.m_compute_gain(
                 psd, has_ref=True, dtd_active=False, gain_floor=0.0625, out_gain=out_gain
             )
-        assert howl.get_howl_bins_attenuated() >= 1
+        assert howl.m_get_howl_bins_attenuated() >= 1
         assert float(out_gain[40]) < 0.2
 
     def test_aec_operating_state_telemetry_idle_vs_locked(self) -> None:
@@ -710,14 +710,17 @@ class TestEchoCancellationNode:
         jumps = 0
         outs_dt: list[np.ndarray] = []
         for idx in range(0, len(ref_dt), 128):
-            prev_app = aec_dt._delay_est.get_applied_delay_samples()
+            prev_app = aec_dt.m_get_delay_estimator().m_get_applied_delay_samples()
             aec_dt.m_set_reference_buffer(ref_dt[idx : idx + 128], True)
             y = aec_dt.m_process(mic_dt[idx : idx + 128]).copy()
-            if idx >= sr * 2 and aec_dt._delay_est.get_applied_delay_samples() != prev_app:
+            if (
+                idx >= sr * 2
+                and aec_dt.m_get_delay_estimator().m_get_applied_delay_samples() != prev_app
+            ):
                 jumps += 1
             outs_dt.append(y)
         assert jumps == 0
-        assert aec_dt._delay_est.get_unlock_count() == 0
+        assert aec_dt.m_get_delay_estimator().m_get_unlock_count() == 0
         y_dt = np.concatenate(outs_dt)[sr * 2 + 4096 :]
         v_dt = near_v[sr * 2 + 4096 :]
         corr = float(np.dot(y_dt, v_dt)) / (
@@ -738,35 +741,35 @@ class TestEchoCancellationNode:
         psd[40] = 0.05
         out_gain = np.ones(bins, dtype=np.float32)
         for hop in range(20):
-            cnt = howl.compute_gain(
+            cnt = howl.m_compute_gain(
                 psd, has_ref=True, dtd_active=True, gain_floor=0.0625, out_gain=out_gain
             )
             if hop < 10:
                 assert cnt == 0
                 assert float(out_gain[40]) == 1.0
-        assert howl.get_howl_bins_attenuated() >= 1
+        assert howl.m_get_howl_bins_attenuated() >= 1
         assert float(out_gain[40]) < 0.25
 
         # 2) Voiced harmonic vowel (f0=bin 12, 2f0=bin 24, 4f0=bin 48) rejected under DTD, unless
         # near-clip (0.25)
-        howl.reset()
+        howl.m_reset()
         psd_harm = np.full(bins, 1e-6, dtype=np.float32)
         psd_harm[12] = 0.05
         psd_harm[24] = 0.015  # PHPR(12) = 3.33 < 10.0 -> rejected
         psd_harm[48] = 0.003  # PHPR(24) = 5.0 < 10.0 -> rejected; PAPR(48) < 32.0 -> rejected
         for _ in range(30):
             assert (
-                howl.compute_gain(
+                howl.m_compute_gain(
                     psd_harm, has_ref=True, dtd_active=True, gain_floor=0.0625, out_gain=out_gain
                 )
                 == 0
             )
         psd_harm[12] = 0.30  # Saturation clip override lifts harmonic guard on dominant peak
         for _ in range(20):
-            howl.compute_gain(
+            howl.m_compute_gain(
                 psd_harm, has_ref=True, dtd_active=True, gain_floor=0.0625, out_gain=out_gain
             )
-        assert howl.get_howl_bins_attenuated() >= 1
+        assert howl.m_get_howl_bins_attenuated() >= 1
         assert float(out_gain[12]) < 0.25
 
         # 3) Zero-weight post-reset SpectralPostFilterService fallback suppresses delayed speaker
@@ -774,7 +777,7 @@ class TestEchoCancellationNode:
         sr = 48000
         rng = np.random.default_rng(5)
         post = SpectralPostFilterService(sample_rate=sr)
-        post.configure_post_params(
+        post.m_configure_post_params(
             res_depth_db=18.0,
             gain_floor_db=-24.0,
             dereverb_enabled=False,
@@ -782,7 +785,7 @@ class TestEchoCancellationNode:
             room_rt60_ms=450.0,
             early_reflect_ms=32.0,
         )
-        assert post.notify_linear_reset() is True
+        assert post.m_notify_linear_reset() is True
         ref_sig = (0.20 * rng.standard_normal(sr)).astype(np.float32)
         err_sig = np.zeros_like(ref_sig)
         err_sig[128:] = 0.50 * ref_sig[:-128]
@@ -790,7 +793,7 @@ class TestEchoCancellationNode:
         out_blk = np.zeros(128, dtype=np.float32)
         outs: list[np.ndarray] = []
         for idx in range(0, len(ref_sig), 128):
-            post.process_block(
+            post.m_process_block(
                 err_blk=err_sig[idx : idx + 128],
                 echo_est=zero_echo,
                 aec_active=True,
