@@ -24,7 +24,7 @@ from src.config.state_store import (
 from src.config.storage import LocalJsonSettingsRepository, StorageOrigin
 from src.dsp_core import NodeConfigMode
 from src.dsp_graph import AudioPipelineService, AuditionSelection, GraphEdge
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory
 

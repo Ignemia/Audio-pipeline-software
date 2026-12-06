@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.visualizer.telemetry import (
+from src.visualizer import (
     MeterBallisticsCalculator,
     PipelineTelemetryKeys,
     PipelineTelemetryPacket,
@@ -23,17 +23,17 @@ class TestMeterBallisticsCalculator:
         t = np.arange(n, dtype=np.float64) / 48000.0
         sine_fs = np.sin(2.0 * math.pi * 1000.0 * t).astype(np.float32)
 
-        peak_db, rms_db = MeterBallisticsCalculator.compute_instant_dbfs(sine_fs)
+        peak_db, rms_db = MeterBallisticsCalculator.s_ComputeInstantDbfs(sine_fs)
         assert abs(peak_db - 0.0) < 0.05
         assert abs(rms_db - (-3.01)) < 0.05
 
-        half_peak, half_rms = MeterBallisticsCalculator.compute_instant_dbfs(sine_fs * 0.5)
+        half_peak, half_rms = MeterBallisticsCalculator.s_ComputeInstantDbfs(sine_fs * 0.5)
         assert abs(half_peak - (-6.02)) < 0.05
         assert abs(half_rms - (-9.03)) < 0.05
 
     def test_silence_floor_produces_no_nan(self) -> None:
         silence = np.zeros(128, dtype=np.float32)
-        peak_db, rms_db = MeterBallisticsCalculator.compute_instant_dbfs(silence)
+        peak_db, rms_db = MeterBallisticsCalculator.s_ComputeInstantDbfs(silence)
         assert math.isfinite(peak_db)
         assert math.isfinite(rms_db)
         assert peak_db == TelemetryConstants.FLOOR_DBFS
@@ -42,16 +42,16 @@ class TestMeterBallisticsCalculator:
     def test_decay_ballistics_60_db_per_second(self) -> None:
         meter = MeterBallisticsCalculator(decay_db_per_sec=60.0)
         loud = np.ones(128, dtype=np.float32)
-        p0, _ = meter.update(loud, dt_sec=0.01)
+        p0, _ = meter.m_update(loud, dt_sec=0.01)
         assert abs(p0 - 0.0) < 0.05
 
         # Feed 0.5 seconds of silence -> decays by exactly 30 dB
         silence = np.zeros(128, dtype=np.float32)
-        p1, _ = meter.update(silence, dt_sec=0.5)
+        p1, _ = meter.m_update(silence, dt_sec=0.5)
         assert abs(p1 - (-30.0)) < 0.05
 
-        assert meter.reset() is True
-        assert meter.get_smoothed_peak_dbfs() == TelemetryConstants.FLOOR_DBFS
+        assert meter.m_reset() is True
+        assert meter.m_get_smoothed_peak_dbfs() == TelemetryConstants.FLOOR_DBFS
 
 
 class TestTelemetryQueueAndCollector:
@@ -74,16 +74,16 @@ class TestTelemetryQueueAndCollector:
                 underrun_count=0,
                 audition_label="Master Output",
             )
-            q.push_drop_oldest(pkt)
+            q.m_push_drop_oldest(pkt)
 
-        assert q.get_size() == 4
-        assert q.get_dropped_count() == 3
-        oldest = q.pop_oldest()
+        assert q.m_get_size() == 4
+        assert q.m_get_dropped_count() == 3
+        oldest = q.m_pop_oldest()
         assert oldest is not None
-        assert oldest.get_timestamp_ns() == 3
-        latest = q.peek_latest()
+        assert oldest.m_get_timestamp_ns() == 3
+        latest = q.m_peek_latest()
         assert latest is not None
-        assert latest.get_timestamp_ns() == 6
+        assert latest.m_get_timestamp_ns() == 6
 
     def test_collector_computes_headroom_and_node_metrics(self) -> None:
         collector = TelemetryCollectorService(sample_rate=48000, buffer_size=128)
@@ -92,7 +92,7 @@ class TestTelemetryQueueAndCollector:
         node.m_process(buf)
 
         # 128 @ 48 kHz -> deadline = 2666.67 us; 500_000 ns = 500 us -> ~81.25% headroom
-        emitted = collector.collect_cycle(
+        emitted = collector.m_collect_cycle(
             input_buffer=buf,
             output_buffer=buf,
             total_dsp_ns=500_000,
@@ -101,7 +101,7 @@ class TestTelemetryQueueAndCollector:
             force_emit=True,
         )
         assert emitted is True
-        snap = collector.get_snapshot_dict()
+        snap = collector.m_get_snapshot_dict()
         assert abs(float(snap[PipelineTelemetryKeys.TOTAL_DSP_US]) - 500.0) < 0.1  # type: ignore[arg-type]
         assert abs(float(snap[PipelineTelemetryKeys.HEADROOM_PCT]) - 81.25) < 0.1  # type: ignore[arg-type]
         assert snap[PipelineTelemetryKeys.AUDITION_LABEL] == "Solo (gate)"

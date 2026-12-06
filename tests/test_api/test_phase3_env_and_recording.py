@@ -39,7 +39,7 @@ from src.config.schema import UserSettingsDocument
 from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
 from src.config.storage import LocalJsonSettingsRepository
 from src.dsp_graph import AudioPipelineService, AuditionMode
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 from tests.test_api.test_m09_io_and_aec_api import ApiMockLoopbackFactory
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory
@@ -348,7 +348,7 @@ class TestPhase3EnvAndRecordingApi:
             deadline = time.monotonic() + 2.0
             while h.engine.get_blocks_processed() < before + 1 and time.monotonic() < deadline:
                 time.sleep(0.005)
-            snap = h.telemetry.get_snapshot_dict()
+            snap = h.telemetry.m_get_snapshot_dict()
             # 0.8 * 0.25 = 0.2 -> -13.98 dBFS
             assert float(str(snap["output_peak_dbfs"])) < -12.0
 

@@ -20,7 +20,7 @@ from src.audio.recorder import DualTrackRecorderService
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 
 
 class MockManagedStream(IManagedAudioStream):
@@ -154,7 +154,7 @@ class TestAudioEngineService:
         assert manifest.get_frame_count() == 512
 
         # Telemetry collected non-empty snapshot
-        snap = telemetry.get_snapshot_dict()
+        snap = telemetry.m_get_snapshot_dict()
         assert snap["audition_label"] == "Master Output"
 
         assert engine.stop().m_is_ok()

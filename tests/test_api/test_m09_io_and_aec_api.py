@@ -46,7 +46,7 @@ from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult
 from src.dsp_graph import AudioPipelineService, AuditionMode, GraphConstants
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
 from tests.test_audio.test_engine import MockAudioStreamFactory
 

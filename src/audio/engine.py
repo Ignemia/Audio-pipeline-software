@@ -28,7 +28,7 @@ from src.dsp_core import (
 )
 from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 
 
 class AudioEngineStatus(Enum):
@@ -594,7 +594,7 @@ class AudioEngineService:
             dst_rate=cfg.get_sample_rate(),
         )
         self._pipeline.m_update_sample_rate(cfg.get_sample_rate())
-        self.m_telemetry.update_stream_timing(
+        self.m_telemetry.m_update_stream_timing(
             sample_rate=cfg.get_sample_rate(),
             buffer_size=cfg.get_buffer_size_samples(),
         )
@@ -765,7 +765,7 @@ class AudioEngineService:
         ):
             self._browser_stream.push_monitor_block(monitor_buf)
 
-        self.m_telemetry.collect_cycle(
+        self.m_telemetry.m_collect_cycle(
             input_buffer=raw_norm,
             output_buffer=monitor_buf,
             total_dsp_ns=total_ns,

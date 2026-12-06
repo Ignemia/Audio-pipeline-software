@@ -13,7 +13,7 @@ from src.dsp_graph import (
     GraphEdge,
 )
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.visualizer.telemetry import TelemetryCollectorService
+from src.visualizer import TelemetryCollectorService
 
 
 class ScalingProbeNode(AudioNode):
@@ -216,7 +216,7 @@ class TestAuditionShadowPoolAndValidation:
         probe.m_set_parameter("scale", 1.0)
         shadow_probe = pipe.m_get_shadow_pool().m_resolve_shadow_node(probe, is_previous=False)
         shadow_probe.m_get_telemetry().m_set_custom_metric("overlay_tag", "solo_shadow")
-        telem.collect_cycle(
+        telem.m_collect_cycle(
             input_buffer=raw,
             output_buffer=out2.m_get_monitor_buffer(),
             total_dsp_ns=1000,
@@ -224,10 +224,11 @@ class TestAuditionShadowPoolAndValidation:
             audition_nodes=(shadow_probe,),
             force_emit=True,
         )
-        pkt = telem.get_queue().peek_latest()
+        pkt = telem.m_get_queue().m_peek_latest()
         assert pkt is not None
         assert (
-            pkt.to_dict()["node_metrics"]["probe"]["custom_metrics"]["overlay_tag"] == "solo_shadow"
+            pkt.m_to_dict()["node_metrics"]["probe"]["custom_metrics"]["overlay_tag"]
+            == "solo_shadow"
         )
 
     def test_passthrough_node_rejects_invalid_gain_values(self) -> None:
