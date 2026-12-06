@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from src.audio.engine import BufferSizePreset
+from src.audio import BufferSizePreset
 from src.config.enums import HardwareTier, OverarchingPresetId
 from src.config.import_field_domain import ImportFieldDomain
 from src.config.settings_json_keys import SettingsJsonKeys

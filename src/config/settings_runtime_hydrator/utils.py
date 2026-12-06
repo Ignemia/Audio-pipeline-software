@@ -1,6 +1,6 @@
 """Device lookup helpers for SettingsRuntimeHydrator."""
 
-from src.audio.devices import AudioDeviceDirection, AudioDeviceInfo, DeviceDiscoveryService
+from src.audio import AudioDeviceDirection, AudioDeviceInfo, DeviceDiscoveryService
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.state_store_constants import StateStoreConstants
 
@@ -8,9 +8,9 @@ from src.config.state_store_constants import StateStoreConstants
 def Config_Pick_Device_Rate(device: AudioDeviceInfo, target_rate: int) -> int:
     """Select target_rate if device supports it, else device's first probed rate."""
     try:
-        if device.supports_rate(target_rate):
+        if device.m_supports_rate(target_rate):
             return target_rate
-        rates = device.get_supported_rates()
+        rates = device.m_get_supported_rates()
         return rates[0] if rates else target_rate
     except Exception:
         return target_rate
@@ -24,42 +24,42 @@ def Config_Resolve_Saved_Input_Device(
 ) -> tuple[int | None, int, str | None]:
     """Resolve mic by (1) Name+HostAPI, (2) Name, (3) Index if unnamed, (4) OS Default."""
     try:
-        if not discovery.get_cached_devices():
-            discovery.scan_devices(force_refresh=False)
+        if not discovery.m_get_cached_devices():
+            discovery.m_scan_devices(force_refresh=False)
 
         target_rate = global_cfg.m_get_sample_rate()
         saved_name = global_cfg.m_get_input_device_name().strip()
         saved_api = global_cfg.m_get_input_device_host_api().strip()
         saved_idx = global_cfg.m_get_input_device_index()
-        inputs = discovery.get_input_devices()
+        inputs = discovery.m_get_input_devices()
 
         if saved_name:
             name_lower = saved_name.lower()
             api_lower = saved_api.lower()
             for dev in inputs:
-                if dev.get_name().lower() == name_lower and (
-                    not api_lower or dev.get_host_api().value.lower() == api_lower
+                if dev.m_get_name().lower() == name_lower and (
+                    not api_lower or dev.m_get_host_api().value.lower() == api_lower
                 ):
                     return (
-                        dev.get_index(),
+                        dev.m_get_index(),
                         Config_Pick_Device_Rate(dev, target_rate),
                         None,
                     )
-            by_name = discovery.find_device_by_name(
+            by_name = discovery.m_find_device_by_name(
                 saved_name,
                 AudioDeviceDirection.INPUT,
             ).m_get_data()
             if by_name is not None:
                 return (
-                    by_name.get_index(),
+                    by_name.m_get_index(),
                     Config_Pick_Device_Rate(by_name, target_rate),
                     None,
                 )
         elif saved_idx is not None:
-            by_idx = discovery.find_device_by_index(saved_idx).m_get_data()
-            if by_idx is not None and by_idx.is_input_capable():
+            by_idx = discovery.m_find_device_by_index(saved_idx).m_get_data()
+            if by_idx is not None and by_idx.m_is_input_capable():
                 return (
-                    by_idx.get_index(),
+                    by_idx.m_get_index(),
                     Config_Pick_Device_Rate(by_idx, target_rate),
                     None,
                 )
@@ -71,10 +71,10 @@ def Config_Resolve_Saved_Input_Device(
                 f"{StateStoreConstants.MSG_SAVED_MIC_FALLBACK_SUFFIX}"
             )
 
-        def_in = discovery.get_default_input().m_get_data()
+        def_in = discovery.m_get_default_input().m_get_data()
         if def_in is not None:
             return (
-                def_in.get_index(),
+                def_in.m_get_index(),
                 Config_Pick_Device_Rate(def_in, target_rate),
                 warning,
             )

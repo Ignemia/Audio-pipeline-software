@@ -1,0 +1,158 @@
+"""Executor that hands commands to the DSP worker thread between audio blocks."""
+
+import queue
+import threading
+from collections.abc import Callable
+from typing import Any
+
+from src.audio.command_executor_constants import CommandExecutorConstants
+from src.audio.i_node_command_executor import INodeCommandExecutor, T
+from src.audio.pending_command import PendingCommand
+from src.dsp_core import ServiceResult, StatusCode
+
+
+class WorkerCommandExecutor(INodeCommandExecutor):
+    """Single-writer command path: submitters enqueue and wait, worker drains lock-free."""
+
+    def __init__(
+        self,
+        default_timeout_s: float = CommandExecutorConstants.DEFAULT_TIMEOUT_S,
+    ) -> None:
+        """Initialize lock-free command queue and thread ownership lock."""
+        try:
+            self.m_queue: queue.SimpleQueue[PendingCommand[Any]] = queue.SimpleQueue()
+            self.__m_worker: threading.Thread | None = None
+            self.__m_active: bool = False
+            self.__m_ownership_lock: threading.Lock = threading.Lock()
+            self.__m_default_timeout_s: float = default_timeout_s
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing WorkerCommandExecutor: {exc}") from exc
+        finally:
+            pass
+
+    def m_attach_worker(self, worker: threading.Thread) -> bool:
+        """Route commands to worker; call before the worker thread starts."""
+        try:
+            with self.__m_ownership_lock:
+                self.__m_worker = worker
+                self.__m_active = True
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_detach_worker(self, worker: threading.Thread) -> bool:
+        """Detach worker if it still owns executor; stale worker returns False."""
+        try:
+            with self.__m_ownership_lock:
+                if worker is not self.__m_worker:
+                    return False
+                self.__m_active = False
+                self.__m_worker = None
+            if worker is threading.current_thread() or not worker.is_alive():
+                self.m_drain()
+            else:
+                self.__m_cancel_queued()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_attached_worker(self, worker: threading.Thread) -> bool:
+        """Return True while worker is the thread that currently owns DSP state."""
+        try:
+            return self.__m_active and worker is self.__m_worker
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_attached(self) -> bool:
+        """Return True while commands are being routed to a DSP worker thread."""
+        try:
+            return self.__m_active
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_drain(self) -> int:
+        """Run every queued command not cancelled; returns count executed."""
+        executed = 0
+        try:
+            while True:
+                try:
+                    pending = self.m_queue.get_nowait()
+                except queue.Empty:
+                    return executed
+                if pending.m_try_claim():
+                    pending.m_run_claimed()
+                    executed += 1
+        except Exception:
+            return executed
+        finally:
+            pass
+
+    def __m_cancel_queued(self) -> int:
+        """Fail every unclaimed queued command during unjoined detach."""
+        cancelled = 0
+        try:
+            while True:
+                try:
+                    pending = self.m_queue.get_nowait()
+                except queue.Empty:
+                    return cancelled
+                if pending.m_try_claim():
+                    pending.m_fail_claimed(CommandExecutorConstants.MSG_DETACHED)
+                    cancelled += 1
+        except Exception:
+            return cancelled
+        finally:
+            pass
+
+    def m_execute(
+        self,
+        command: Callable[[], ServiceResult[T]],
+        timeout_s: float | None = None,
+    ) -> ServiceResult[T]:
+        """Queue command for worker and wait; run inline when no worker owns state."""
+        try:
+            pending: PendingCommand[T] = PendingCommand(command)
+            if not self.__m_active or threading.current_thread() is self.__m_worker:
+                pending.m_try_claim()
+                pending.m_run_claimed()
+                return pending.m_get_result()
+
+            self.m_queue.put(pending)
+            limit = self.__m_default_timeout_s if timeout_s is None else timeout_s
+            if pending.m_wait(limit):
+                return pending.m_get_result()
+            return self.m_resolve_timeout(pending)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Command execution failed: {exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_resolve_timeout(self, pending: PendingCommand[T]) -> ServiceResult[T]:
+        """Cancel an unstarted command or wait briefly for a running one."""
+        try:
+            if pending.m_try_claim():
+                if not self.__m_active:
+                    pending.m_run_claimed()
+                    return pending.m_get_result()
+                return ServiceResult.s_Err(
+                    CommandExecutorConstants.MSG_TIMEOUT,
+                    code=StatusCode.ERROR,
+                )
+            if pending.m_wait(CommandExecutorConstants.CLAIMED_GRACE_S):
+                return pending.m_get_result()
+            return ServiceResult.s_Err(
+                CommandExecutorConstants.MSG_STILL_RUNNING,
+                code=StatusCode.ERROR,
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Command timeout resolution failed: {exc}")
+        finally:
+            pass

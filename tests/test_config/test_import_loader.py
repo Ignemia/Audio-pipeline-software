@@ -9,7 +9,7 @@ file only when its schema_version is newer than this build.
 import json
 
 from src.api.routes import ApiRouteConstants, HttpStatusMapper
-from src.audio.engine import BufferSizePreset
+from src.audio import BufferSizePreset
 from src.config import (
     DefaultSettingsFactory,
     ImportAction,

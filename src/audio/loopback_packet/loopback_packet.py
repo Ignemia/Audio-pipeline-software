@@ -1,0 +1,54 @@
+"""Captured speaker loopback packet with PCM samples, buffer flags, and QPC timing."""
+
+import numpy as np
+
+from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.dsp_math import DspConstants
+
+
+class LoopbackPacket:
+    """Captured speaker loopback packet carrying samples and QPC timestamp metadata."""
+
+    def __init__(
+        self,
+        samples: np.ndarray,
+        is_silent: bool = True,
+        is_discontinuity: bool = False,
+        dev_pos: int = 0,
+        qpc_ns: int = 0,
+        arrival_s: float = DspConstants.ZERO,
+    ) -> None:
+        """Initialize packet fields for lock-free ring ingestion."""
+        try:
+            self.m_samples: np.ndarray = samples
+            self.m_is_silent: bool = is_silent
+            self.m_is_discontinuity: bool = is_discontinuity
+            self.m_dev_pos: int = dev_pos
+            self.m_qpc_ns: int = qpc_ns
+            self.m_arrival_s: float = float(arrival_s)
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing LoopbackPacket: {exc}") from exc
+        finally:
+            pass
+
+    def m_frame_count(self) -> int:
+        """Return number of mono source frames carried by this packet."""
+        try:
+            return int(self.m_samples.shape[0])
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_effective_timestamp_s(self) -> float:
+        """Return monotonic timestamp in seconds (arrival_s when available, else QPC seconds)."""
+        try:
+            if self.m_arrival_s > DspConstants.ZERO:
+                return self.m_arrival_s
+            if self.m_qpc_ns > 0:
+                return float(self.m_qpc_ns) * WasapiLoopbackConstants.NS_TO_SEC
+            return DspConstants.ZERO
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass

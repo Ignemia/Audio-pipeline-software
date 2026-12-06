@@ -144,7 +144,7 @@ class TestRuntimeEnvironmentPolicy:
 
     def test_application_launcher_isolates_test_env_paths(self, tmp_path: Path) -> None:
         from main import AppLaunchOptions, ApplicationLauncher
-        from src.audio.devices import DeviceDiscoveryService
+        from src.audio import DeviceDiscoveryService
         from tests.test_audio.test_devices import MockAudioBackendProvider
 
         opts = AppLaunchOptions(
@@ -160,6 +160,6 @@ class TestRuntimeEnvironmentPolicy:
         )
         assert launcher.get_environment_policy().m_is_implemented_only() is True
         assert EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR in str(
-            launcher._recorder.get_storage_dir()
+            launcher._recorder.m_get_storage_dir()
         )
         launcher.stop()

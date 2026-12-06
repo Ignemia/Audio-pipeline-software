@@ -26,10 +26,13 @@ from src.api.controllers import (
 )
 from src.api.routes import ApiRouter
 from src.api.server import HttpControlServerService
-from src.audio.devices import DeviceDiscoveryService
-from src.audio.engine import AudioEngineConfig, AudioEngineService
-from src.audio.loopback import LoopbackReferenceService
-from src.audio.recorder import DualTrackRecorderService
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
+    LoopbackReferenceService,
+)
 from src.config import (
     EnvironmentJsonKeys,
     LocalJsonSettingsRepository,
@@ -177,10 +180,10 @@ class M11GateApiHarness:
 
     def shutdown(self) -> bool:
         """Stop recorder, audio engine, loopback, state store, and HTTP server cleanly."""
-        if self.recorder.is_recording():
-            self.recorder.stop_recording()
-        self.engine.stop()
-        self.loopback_service.stop()
+        if self.recorder.m_is_recording():
+            self.recorder.m_stop_recording()
+        self.engine.m_stop()
+        self.loopback_service.m_stop()
         self.state_store.m_shutdown()
         self.server.stop()
         return True
@@ -327,10 +330,12 @@ class TestM11NoiseGateApi:
                 (amp_noise * np.sin(2.0 * np.pi * 300.0 * t)).astype(np.float32).reshape(128, 1)
             )
             for _ in range(6):
-                before = h.engine.get_blocks_processed()
+                before = h.engine.m_get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(noise_block)
                 deadline = time.monotonic() + 2.0
-                while h.engine.get_blocks_processed() < before + 1 and time.monotonic() < deadline:
+                while (
+                    h.engine.m_get_blocks_processed() < before + 1 and time.monotonic() < deadline
+                ):
                     time.sleep(0.005)
 
             code_tel, tel = h.request_json("GET", "/api/telemetry/snapshot")
@@ -351,11 +356,12 @@ class TestM11NoiseGateApi:
                 (amp_speech * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
             )
             for _ in range(16):
-                before2 = h.engine.get_blocks_processed()
+                before2 = h.engine.m_get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(speech_block)
                 deadline2 = time.monotonic() + 2.0
                 while (
-                    h.engine.get_blocks_processed() < before2 + 1 and time.monotonic() < deadline2
+                    h.engine.m_get_blocks_processed() < before2 + 1
+                    and time.monotonic() < deadline2
                 ):
                     time.sleep(0.005)
 
@@ -407,7 +413,7 @@ class TestM11NoiseGateApi:
             )
             assert code == 200
             assert resp["data"]["ordered_ids"] == ["input", "gate", "output"]
-            assert h1.loopback_service.is_enabled() is False
+            assert h1.loopback_service.m_is_enabled() is False
 
             # 3. Remove both -> [input, output]
             code, resp = h1.request_json(
@@ -438,7 +444,7 @@ class TestM11NoiseGateApi:
             )
             assert code == 200
             assert resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
-            assert h1.loopback_service.is_enabled() is True
+            assert h1.loopback_service.m_is_enabled() is True
 
             assert (
                 h1.request_json(
@@ -567,32 +573,34 @@ class TestM11NoiseGateApi:
             # lets a busy DSP worker build a backlog, overrun the ring and silently drop
             # calibration samples (leaving the default -48 dB threshold in place).
             amp = float(10.0 ** (-50.0 / 20.0)) * math.sqrt(2.0)
-            engine_block = h.engine.get_config().get_buffer_size_samples()
+            engine_block = h.engine.m_get_config().m_get_buffer_size_samples()
             t_vec = np.arange(256, dtype=np.float32) / 48000.0
             noise_blk = (
                 (amp * np.sin(2.0 * np.pi * 500.0 * t_vec)).astype(np.float32).reshape(256, 1)
             )
             blocks_per_injection = max(1, noise_blk.shape[0] // engine_block)
-            start_blocks = h.engine.get_blocks_processed()
+            start_blocks = h.engine.m_get_blocks_processed()
             for idx in range(160):
-                before = h.engine.get_blocks_processed()
+                before = h.engine.m_get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(noise_blk)
                 deadline = time.monotonic() + 2.0
                 while (
-                    h.engine.get_blocks_processed() < before + blocks_per_injection
+                    h.engine.m_get_blocks_processed() < before + blocks_per_injection
                     and time.monotonic() < deadline
                 ):
                     time.sleep(0.002)
-                assert h.engine.get_blocks_processed() >= before + blocks_per_injection, (
+                assert h.engine.m_get_blocks_processed() >= before + blocks_per_injection, (
                     f"DSP worker did not consume calibration injection {idx + 1} before the "
                     "deadline; ring overrun would invalidate the P95 result"
                 )
 
             expected_blocks = start_blocks + 160 * blocks_per_injection
             deadline = time.monotonic() + 5.0
-            while h.engine.get_blocks_processed() < expected_blocks and time.monotonic() < deadline:
+            while (
+                h.engine.m_get_blocks_processed() < expected_blocks and time.monotonic() < deadline
+            ):
                 time.sleep(0.002)
-            assert h.engine.get_blocks_processed() >= expected_blocks, (
+            assert h.engine.m_get_blocks_processed() >= expected_blocks, (
                 "DSP worker left injected calibration samples unprocessed"
             )
 

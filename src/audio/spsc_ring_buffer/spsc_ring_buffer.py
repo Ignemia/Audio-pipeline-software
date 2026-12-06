@@ -1,0 +1,184 @@
+"""Zero-allocation power-of-two float32 circular ring buffer."""
+
+import numpy as np
+
+from src.audio.ring_buffer_constants import RingBufferConstants
+from src.audio.ring_buffer_metrics import RingBufferMetrics
+
+
+class SpscRingBuffer:
+    """Zero-allocation power-of-two float32 circular ring buffer (Rust rtrb parity)."""
+
+    def __init__(self, capacity: int = RingBufferConstants.DEFAULT_CAPACITY) -> None:
+        """Pre-allocate power-of-two circular storage buffer."""
+        try:
+            self.__m_capacity: int = SpscRingBuffer.c_NextPowerOfTwo(capacity)
+            self.__m_mask: int = self.__m_capacity - 1
+            self.__m_buffer: np.ndarray = np.zeros(self.__m_capacity, dtype=np.float32)
+            self.__m_write_pos: int = 0
+            self.__m_read_pos: int = 0
+            self.__m_overrun_count: int = 0
+            self.__m_underrun_count: int = 0
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing SpscRingBuffer: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_NextPowerOfTwo(requested: int) -> int:
+        """Clamp requested capacity and round up to nearest power of two."""
+        try:
+            clamped = max(
+                RingBufferConstants.MIN_CAPACITY,
+                min(RingBufferConstants.MAX_CAPACITY, requested),
+            )
+            return 1 << (clamped - 1).bit_length()
+        except Exception:
+            return RingBufferConstants.DEFAULT_CAPACITY
+        finally:
+            pass
+
+    def m_get_capacity(self) -> int:
+        """Return power-of-two buffer capacity in samples."""
+        try:
+            return self.__m_capacity
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_available_read(self) -> int:
+        """Return number of unread samples currently available to consumer."""
+        try:
+            return max(0, self.__m_write_pos - self.__m_read_pos)
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_available_write(self) -> int:
+        """Return number of free sample slots available to producer."""
+        try:
+            return max(0, self.__m_capacity - (self.__m_write_pos - self.__m_read_pos))
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_write(self, samples: np.ndarray) -> int:
+        """Write contiguous float32 samples without blocking or allocating."""
+        try:
+            n = int(samples.shape[0])
+            if n == 0:
+                return 0
+            free = self.__m_capacity - (self.__m_write_pos - self.__m_read_pos)
+            if free <= 0:
+                self.__m_overrun_count += 1
+                return 0
+            to_write = n if n <= free else free
+            if to_write < n:
+                self.__m_overrun_count += 1
+
+            w_idx = self.__m_write_pos & self.__m_mask
+            first_chunk = self.__m_capacity - w_idx
+            if to_write < first_chunk:
+                first_chunk = to_write
+            second_chunk = to_write - first_chunk
+
+            self.__m_buffer[w_idx : w_idx + first_chunk] = samples[:first_chunk]
+            if second_chunk > 0:
+                self.__m_buffer[:second_chunk] = samples[first_chunk:to_write]
+            self.__m_write_pos += to_write
+            return to_write
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_read_into(self, out_buffer: np.ndarray) -> int:
+        """Copy available samples into pre-allocated out_buffer; zero-fills on underrun."""
+        try:
+            requested = int(out_buffer.shape[0])
+            if requested == 0:
+                return 0
+            avail = self.__m_write_pos - self.__m_read_pos
+            to_read = requested if requested <= avail else avail
+
+            if to_read > 0:
+                r_idx = self.__m_read_pos & self.__m_mask
+                first_chunk = self.__m_capacity - r_idx
+                if to_read < first_chunk:
+                    first_chunk = to_read
+                second_chunk = to_read - first_chunk
+
+                out_buffer[:first_chunk] = self.__m_buffer[r_idx : r_idx + first_chunk]
+                if second_chunk > 0:
+                    out_buffer[first_chunk:to_read] = self.__m_buffer[:second_chunk]
+                self.__m_read_pos += to_read
+
+            if to_read < requested:
+                out_buffer[to_read:requested] = RingBufferConstants.ZERO_FLOAT
+                self.__m_underrun_count += 1
+            return to_read
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_skip(self, count: int) -> int:
+        """Advance read cursor by up to available unread samples without allocation."""
+        try:
+            avail = max(0, self.__m_write_pos - self.__m_read_pos)
+            to_skip = max(0, min(count, avail))
+            self.__m_read_pos += to_skip
+            return to_skip
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_overrun_count(self) -> int:
+        """Return cumulative producer overrun count."""
+        try:
+            return self.__m_overrun_count
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_underrun_count(self) -> int:
+        """Return cumulative consumer underrun count."""
+        try:
+            return self.__m_underrun_count
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_metrics(self) -> RingBufferMetrics:
+        """Return immutable diagnostic snapshot."""
+        try:
+            return RingBufferMetrics(
+                capacity=self.__m_capacity,
+                unread_samples=self.m_available_read(),
+                overrun_count=self.__m_overrun_count,
+                underrun_count=self.__m_underrun_count,
+            )
+        except Exception:
+            return RingBufferMetrics(0, 0, 0, 0)
+        finally:
+            pass
+
+    def m_reset(self) -> bool:
+        """Reset cursors, counters, and zero out internal sample storage."""
+        try:
+            self.__m_buffer.fill(RingBufferConstants.ZERO_FLOAT)
+            self.__m_write_pos = 0
+            self.__m_read_pos = 0
+            self.__m_overrun_count = 0
+            self.__m_underrun_count = 0
+            return True
+        except Exception:
+            return False
+        finally:
+            pass

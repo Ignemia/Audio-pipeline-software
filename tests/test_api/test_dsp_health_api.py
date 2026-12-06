@@ -90,7 +90,7 @@ class TestDspHealthApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
         try:
-            assert h.engine.start().m_is_ok()
+            assert h.engine.m_start().m_is_ok()
             feeder.start()
             assert self._wait(
                 h,
@@ -108,8 +108,8 @@ class TestDspHealthApi:
             faulted = {n[NodeFaultConstants.KEY_NODE_ID]: n for n in health["faulted_nodes"]}
             assert faulted[DspHealthApiConstants.NODE_ID][DspHealthApiConstants.FAULT_BYPASSED]
 
-            blocks = h.engine.get_blocks_processed()
-            assert self._wait(h, lambda _d: h.engine.get_blocks_processed() > blocks)
+            blocks = h.engine.m_get_blocks_processed()
+            assert self._wait(h, lambda _d: h.engine.m_get_blocks_processed() > blocks)
 
             fault.broken = False
             code, _ = h.request_json(

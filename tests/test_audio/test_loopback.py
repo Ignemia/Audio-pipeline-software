@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from src.audio.loopback import (
+from src.audio import (
     ILoopbackStream,
     ILoopbackStreamFactory,
     LoopbackDeviceInfo,
@@ -39,22 +39,22 @@ class MockLoopbackStream(ILoopbackStream):
         self._packets.append((samples.astype(np.float32), is_silent))
         return True
 
-    def start(self) -> bool:
+    def m_start(self) -> bool:
         self._started = True
         return True
 
-    def stop(self) -> bool:
+    def m_stop(self) -> bool:
         self._started = False
         return True
 
-    def close(self) -> bool:
+    def m_close(self) -> bool:
         self._started = False
         return True
 
-    def get_native_sample_rate(self) -> int:
+    def m_get_native_sample_rate(self) -> int:
         return self.m_sample_rate
 
-    def read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
+    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
         if not self._packets:
             return (np.zeros(0, dtype=np.float32), True)
         pkt, silent = self._packets.pop(0)
@@ -67,7 +67,7 @@ class MockLoopbackFactory(ILoopbackStreamFactory):
     def __init__(self, sample_rate: int = 48000) -> None:
         self.stream: MockLoopbackStream = MockLoopbackStream(sample_rate=sample_rate)
 
-    def list_render_devices(self) -> list[LoopbackDeviceInfo]:
+    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
         return [
             LoopbackDeviceInfo(
                 endpoint_id="{mock-spk-1}",
@@ -85,7 +85,7 @@ class MockLoopbackFactory(ILoopbackStreamFactory):
             ),
         ]
 
-    def open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+    def m_open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
         _ = endpoint_id
         return ServiceResult.s_Ok(self.stream, "Mock loopback opened")
 
@@ -132,7 +132,7 @@ class TestLoopbackReferenceService:
         # 2 frames stereo float32 -> mono mean
         f32_raw = np.array([[0.5, -0.1], [0.2, 0.4]], dtype="<f4").tobytes()
         np.testing.assert_allclose(
-            WasapiLoopbackStream.decode_pcm_bytes(f32_raw, 2, 2, 32, True),
+            WasapiLoopbackStream.s_DecodePcmBytes(f32_raw, 2, 2, 32, True),
             np.array([0.2, 0.3], dtype=np.float32),
             atol=1e-6,
         )
@@ -140,7 +140,7 @@ class TestLoopbackReferenceService:
         # 2 frames stereo int16
         i16_raw = np.array([[16384, 16384], [-16384, -16384]], dtype="<i2").tobytes()
         np.testing.assert_allclose(
-            WasapiLoopbackStream.decode_pcm_bytes(i16_raw, 2, 2, 16, False),
+            WasapiLoopbackStream.s_DecodePcmBytes(i16_raw, 2, 2, 16, False),
             np.array([0.5, -0.5], dtype=np.float32),
             atol=1e-4,
         )
@@ -148,7 +148,7 @@ class TestLoopbackReferenceService:
         # 1 frame mono 24-bit (+0.5 ~= 4194304 = 0x400000 little endian: 00 00 40)
         i24_raw = bytes([0x00, 0x00, 0x40])
         np.testing.assert_allclose(
-            WasapiLoopbackStream.decode_pcm_bytes(i24_raw, 1, 1, 24, False),
+            WasapiLoopbackStream.s_DecodePcmBytes(i24_raw, 1, 1, 24, False),
             np.array([0.5], dtype=np.float32),
             atol=1e-5,
         )
@@ -159,26 +159,26 @@ class TestLoopbackReferenceService:
         dst = np.ones(128, dtype=np.float32)
 
         # Disabled -> immediate False & zero-filled without blocking
-        assert svc.read_aligned_block(dst, 128) is False
+        assert svc.m_read_aligned_block(dst, 128) is False
         np.testing.assert_allclose(dst, 0.0)
 
-        assert svc.set_target_device("default", enabled=True).m_is_ok()
-        # Push 10 excess blocks -> consumer read_aligned_block() trims backlog cleanly (SPSC-safe)
+        assert svc.m_set_target_device("default", enabled=True).m_is_ok()
+        # Push 10 excess blocks -> consumer m_read_aligned_block() trims backlog cleanly (SPSC-safe)
         for idx in range(10):
             factory.stream.push_packet(
                 np.full(128, 0.1 * (idx + 1), dtype=np.float32), is_silent=False
             )
 
         deadline = time.monotonic() + 1.5
-        while svc._ring.available_read() < 10 * 128 and time.monotonic() < deadline:
+        while svc.m_ring.m_available_read() < 10 * 128 and time.monotonic() < deadline:
             time.sleep(0.01)
 
-        has_sig = svc.read_aligned_block(dst, 128)
+        has_sig = svc.m_read_aligned_block(dst, 128)
         assert has_sig is True
-        assert svc._ring.available_read() <= 6 * 128
+        assert svc.m_ring.m_available_read() <= 6 * 128
         assert float(np.mean(dst)) > 0.5
-        assert svc.get_loopback_level_dbfs() > -30.0
-        svc.stop()
+        assert svc.m_get_loopback_level_dbfs() > -30.0
+        svc.m_stop()
 
     def test_single_pop_reference_shared_between_master_and_shadow_clones(self) -> None:
         graph = AudioGraphService()
@@ -219,28 +219,28 @@ class TestLoopbackReferenceService:
         stereo = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
         buf[:, 0] = stereo  # Front Left
         buf[:, 1] = stereo  # Front Right; ch 2..7 silent (like SteelSeries Sonar 7.1)
-        decoded = WasapiLoopbackStream.decode_pcm_bytes(buf.tobytes(), frames, 8, 32, True)
+        decoded = WasapiLoopbackStream.s_DecodePcmBytes(buf.tobytes(), frames, 8, 32, True)
         np.testing.assert_allclose(decoded, stereo, atol=1e-5)
 
     def test_update_sample_rate_while_running_restarts_safely(self) -> None:
         factory = MockLoopbackFactory(sample_rate=48000)
         svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
-        assert svc.set_target_device("{mock-spk-1}", enabled=True).m_is_ok()
-        assert svc.is_enabled() is True
+        assert svc.m_set_target_device("{mock-spk-1}", enabled=True).m_is_ok()
+        assert svc.m_is_enabled() is True
 
-        assert svc.update_sample_rate(sample_rate=48000, block_size=256) is True
-        assert svc.is_enabled() is True
-        assert svc.get_active_endpoint_id() == "{mock-spk-1}"
+        assert svc.m_update_sample_rate(sample_rate=48000, block_size=256) is True
+        assert svc.m_is_enabled() is True
+        assert svc.m_get_active_endpoint_id() == "{mock-spk-1}"
 
         factory.stream.push_packet(np.full(256, 0.3, dtype=np.float32), is_silent=False)
         deadline = time.monotonic() + 1.5
-        while svc._ring.available_read() < 256 and time.monotonic() < deadline:
+        while svc.m_ring.m_available_read() < 256 and time.monotonic() < deadline:
             time.sleep(0.01)
 
         dst = np.zeros(256, dtype=np.float32)
-        assert svc.read_aligned_block(dst, 256) is True
+        assert svc.m_read_aligned_block(dst, 256) is True
         np.testing.assert_allclose(dst, 0.3, atol=1e-5)
-        svc.stop()
+        svc.m_stop()
 
     def test_loopback_packet_flags_and_timestamps(self) -> None:
         pkt = LoopbackPacket(
@@ -251,9 +251,9 @@ class TestLoopbackReferenceService:
             qpc_ns=123_456_000,
             arrival_s=0.0,
         )
-        assert pkt.frame_count() == 480
-        assert pkt.is_discontinuity is True
-        assert abs(pkt.effective_timestamp_s() - 0.123456) < 1e-9
+        assert pkt.m_frame_count() == 480
+        assert pkt.m_is_discontinuity is True
+        assert abs(pkt.m_effective_timestamp_s() - 0.123456) < 1e-9
 
         pkt_wall = LoopbackPacket(
             samples=np.zeros(480, dtype=np.float32),
@@ -261,7 +261,7 @@ class TestLoopbackReferenceService:
             qpc_ns=999_000_000,
             arrival_s=5.5,
         )
-        assert pkt_wall.effective_timestamp_s() == 5.5
+        assert pkt_wall.m_effective_timestamp_s() == 5.5
 
 
 class PeriodicDriftMockStream(ILoopbackStream):
@@ -272,25 +272,25 @@ class PeriodicDriftMockStream(ILoopbackStream):
         self._period_frames: int = period_frames
         self._started: bool = False
 
-    def start(self) -> bool:
+    def m_start(self) -> bool:
         self._started = True
         return True
 
-    def stop(self) -> bool:
+    def m_stop(self) -> bool:
         self._started = False
         return True
 
-    def close(self) -> bool:
+    def m_close(self) -> bool:
         self._started = False
         return True
 
-    def get_native_sample_rate(self) -> int:
+    def m_get_native_sample_rate(self) -> int:
         return self.m_sample_rate
 
-    def get_device_period_frames(self) -> int:
+    def m_get_device_period_frames(self) -> int:
         return self._period_frames
 
-    def read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
+    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
         _ = max_frames
         return (np.zeros(0, dtype=np.float32), True)
 
@@ -304,18 +304,18 @@ class PeriodicDriftMockFactory(ILoopbackStreamFactory):
             period_frames=period_frames,
         )
 
-    def list_render_devices(self) -> list[LoopbackDeviceInfo]:
+    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
         return [
             LoopbackDeviceInfo(
                 endpoint_id="{mock-periodic}",
                 name="Mock Periodic USB Speakers",
-                sample_rate=self.stream.get_native_sample_rate(),
+                sample_rate=self.stream.m_get_native_sample_rate(),
                 channels=2,
                 is_default=True,
             )
         ]
 
-    def open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+    def m_open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
         _ = endpoint_id
         return ServiceResult.s_Ok(self.stream, "Opened periodic mock")
 
@@ -360,12 +360,12 @@ class TestPeriodicClockDriftLoopbackAndAec:
 
         factory = PeriodicDriftMockFactory(sample_rate=sr, period_frames=480)
         svc = LoopbackReferenceService(factory=factory, sample_rate=sr, block_size=256)
-        assert svc.set_target_device("{mock-periodic}", enabled=True).m_is_ok()
+        assert svc.m_set_target_device("{mock-periodic}", enabled=True).m_is_ok()
         # Stop background thread so test drives deterministic virtual timestamps cleanly
-        svc._stop_event.set()
-        if svc._thread is not None:
-            svc._thread.join(timeout=1.0)
-            svc._thread = None
+        svc.m_stop_event.set()
+        if svc.m_thread is not None:
+            svc.m_thread.join(timeout=1.0)
+            svc.m_thread = None
 
         aec = EchoCancellationNode()
         aec.m_apply_parameter_batch(
@@ -399,11 +399,11 @@ class TestPeriodicClockDriftLoopbackAndAec:
         while mic_pos + 280 < n_mic:
             while next_wake <= t_cons and (pkt_idx + 1) * pkt_frames <= n_spk:
                 chunk = x_spk[pkt_idx * pkt_frames : (pkt_idx + 1) * pkt_frames]
-                svc._ring.write(chunk)
+                svc.m_ring.m_write(chunk)
                 pkt_seq += 1
-                svc._pkt_seq = pkt_seq
+                svc.m_pkt_seq = pkt_seq
                 qpc_ts = next_pkt_t + float(rng.uniform(-1.5e-5, 1.5e-5))
-                svc._latest_pkt_snap = (pkt_seq, pkt_frames, qpc_ts, False)
+                svc.m_latest_pkt_snap = (pkt_seq, pkt_frames, qpc_ts, False)
                 pkt_idx += 1
                 next_pkt_t = float(pkt_idx + 1) * true_pkt_period_s
                 next_wake = max(next_wake + 0.001, next_pkt_t + float(rng.uniform(-0.002, 0.002)))
@@ -415,7 +415,7 @@ class TestPeriodicClockDriftLoopbackAndAec:
             mic_pos += blk_len
 
             ref_view = ref_buf[:blk_len]
-            has_ref = svc.read_aligned_block(ref_view, blk_len, now_s=t_cons)
+            has_ref = svc.m_read_aligned_block(ref_view, blk_len, now_s=t_cons)
             aec.m_set_reference_buffer(ref_view, has_ref)
             y = aec.m_process(m_blk)
 
@@ -424,13 +424,13 @@ class TestPeriodicClockDriftLoopbackAndAec:
                 out_pow_late += float(np.sum(y.astype(np.float64) ** 2))
             t_cons += cons_period_s
 
-        diag = svc.get_diagnostics()
-        status = svc.get_status_dict()
+        diag = svc.m_get_diagnostics()
+        status = svc.m_get_status_dict()
         true_erle_db = 10.0 * math.log10(in_pow_late / max(1e-12, out_pow_late))
-        assert diag.primed is True
-        assert diag.underrun_count == 0
-        assert diag.hard_skip_count == 0
-        assert abs(diag.drift_ppm - ppm) < 25.0
+        assert diag.m_primed is True
+        assert diag.m_underrun_count == 0
+        assert diag.m_hard_skip_count == 0
+        assert abs(diag.m_drift_ppm - ppm) < 25.0
         assert WasapiLoopbackConstants.KEY_DRIFT_PPM in status
         assert WasapiLoopbackConstants.KEY_UNDERRUN_COUNT in status
         assert true_erle_db > 25.0, (
@@ -438,12 +438,12 @@ class TestPeriodicClockDriftLoopbackAndAec:
         )
 
         # Verify discontinuity ingestion + stall recovery cleanly re-primes
-        svc._pkt_seq += 1
-        svc._latest_pkt_snap = (svc._pkt_seq, pkt_frames, t_cons + 0.01, True)
-        svc._ring.reset()  # simulate stall draining ring
-        assert svc.read_aligned_block(ref_buf[:blk_len], blk_len, now_s=t_cons + 0.02) is False
-        diag_after = svc.get_diagnostics()
-        assert diag_after.discontinuity_count == 1
-        assert diag_after.underrun_count == 1
-        assert diag_after.primed is False
-        svc.stop()
+        svc.m_pkt_seq += 1
+        svc.m_latest_pkt_snap = (svc.m_pkt_seq, pkt_frames, t_cons + 0.01, True)
+        svc.m_ring.m_reset()  # simulate stall draining ring
+        assert svc.m_read_aligned_block(ref_buf[:blk_len], blk_len, now_s=t_cons + 0.02) is False
+        diag_after = svc.m_get_diagnostics()
+        assert diag_after.m_discontinuity_count == 1
+        assert diag_after.m_underrun_count == 1
+        assert diag_after.m_primed is False
+        svc.m_stop()

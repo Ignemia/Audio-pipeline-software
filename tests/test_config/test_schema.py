@@ -1,6 +1,6 @@
 """Unit tests for versioned settings schema, bounds clamping, defaults parity, and migration."""
 
-from src.audio.engine import BufferSizePreset
+from src.audio import BufferSizePreset
 from src.config import (
     DefaultSettingsFactory,
     GlobalSettingsModel,

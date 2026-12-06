@@ -4,7 +4,7 @@ import threading
 
 import numpy as np
 
-from src.audio.ring_buffer import RingBufferMetrics, SpscRingBuffer
+from src.audio import RingBufferMetrics, SpscRingBuffer
 from src.dsp_core import DspBaseConstants
 
 
@@ -51,7 +51,7 @@ class BrowserAudioStreamService:
     def set_sample_rate(self, sample_rate: int) -> bool:
         """Update advertised sample rate and flush ring buffer."""
         self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-        self._pcm_ring.reset()
+        self._pcm_ring.m_reset()
         return True
 
     def get_chunk_frames(self) -> int:
@@ -62,7 +62,7 @@ class BrowserAudioStreamService:
         """Suppress live monitor playback while A/B recording is active."""
         self._is_muted_for_recording = muted
         if muted:
-            self._pcm_ring.reset()
+            self._pcm_ring.m_reset()
         return True
 
     def is_muted_for_recording(self) -> bool:
@@ -74,7 +74,7 @@ class BrowserAudioStreamService:
         with self._client_lock:
             self._session_generation += 1
             self._active_clients += 1
-            self._pcm_ring.reset()
+            self._pcm_ring.m_reset()
             return self._session_generation
 
     def is_session_current(self, session_id: int) -> bool:
@@ -93,7 +93,7 @@ class BrowserAudioStreamService:
         with self._client_lock:
             self._active_clients += 1
             if self._active_clients == 1:
-                self._pcm_ring.reset()
+                self._pcm_ring.m_reset()
             return self._active_clients
 
     def unregister_client(self) -> int:
@@ -112,13 +112,13 @@ class BrowserAudioStreamService:
         if self._is_muted_for_recording or samples.size == 0:
             return 0
         # Only queue when at least one listener or testing consumer is active/reading
-        return self._pcm_ring.write(samples)
+        return self._pcm_ring.m_write(samples)
 
     def has_chunk_ready(self, frame_count: int | None = None) -> bool:
         """Return True when at least frame_count samples are queued (or recording mute is active).
         """
         target = self._chunk_frames if frame_count is None else max(1, frame_count)
-        return self._is_muted_for_recording or self._pcm_ring.available_read() >= target
+        return self._is_muted_for_recording or self._pcm_ring.m_available_read() >= target
 
     def read_pcm_chunk(self, frame_count: int | None = None) -> bytes:
         """Pop frame_count little-endian float32 PCM bytes (returns silence while muted for
@@ -135,7 +135,7 @@ class BrowserAudioStreamService:
         else:
             buf = np.zeros(target, dtype=np.float32)
 
-        self._pcm_ring.read_into(buf)
+        self._pcm_ring.m_read_into(buf)
         return buf.astype("<f4", copy=False).tobytes()
 
     def get_stream_headers(self) -> dict[str, str]:
@@ -148,17 +148,17 @@ class BrowserAudioStreamService:
 
     def get_ring_metrics(self) -> RingBufferMetrics:
         """Return ring buffer diagnostics for telemetry monitoring."""
-        return self._pcm_ring.get_metrics()
+        return self._pcm_ring.m_get_metrics()
 
     def flush_ring(self) -> bool:
         """Clear queued PCM samples without terminating active HTTP listener sessions."""
-        return self._pcm_ring.reset()
+        return self._pcm_ring.m_reset()
 
     def reset(self) -> bool:
         """Invalidate active stream listeners, flush buffered samples, and clear mute state."""
         self.invalidate_sessions()
         self._is_muted_for_recording = False
-        return self._pcm_ring.reset()
+        return self._pcm_ring.m_reset()
 
 
 __all__ = [

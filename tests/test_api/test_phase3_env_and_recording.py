@@ -26,10 +26,13 @@ from src.api.controllers import (
 )
 from src.api.routes import ApiRouter
 from src.api.server import HttpControlServerService
-from src.audio.devices import DeviceDiscoveryService
-from src.audio.engine import AudioEngineConfig, AudioEngineService
-from src.audio.loopback import LoopbackReferenceService
-from src.audio.recorder import DualTrackRecorderService
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
+    LoopbackReferenceService,
+)
 from src.config import (
     EnvironmentJsonKeys,
     LocalJsonSettingsRepository,
@@ -161,9 +164,9 @@ class ImplementedEnvApiHarness:
             return exc.code, json.loads(exc.read().decode("utf-8"))
 
     def shutdown(self) -> None:
-        if self.recorder.is_recording():
-            self.recorder.stop_recording()
-        self.engine.stop()
+        if self.recorder.m_is_recording():
+            self.recorder.m_stop_recording()
+        self.engine.m_stop()
         self.state_store.m_shutdown()
         self.server.stop()
 
@@ -308,7 +311,7 @@ class TestPhase3EnvAndRecordingApi:
             for _ in range(8):
                 h.stream_factory.last_stream.inject_samples(mic_block)
             deadline = time.monotonic() + 2.0
-            while h.engine.get_blocks_processed() < 8 and time.monotonic() < deadline:
+            while h.engine.m_get_blocks_processed() < 8 and time.monotonic() < deadline:
                 time.sleep(0.005)
             time.sleep(0.03)
 
@@ -344,10 +347,10 @@ class TestPhase3EnvAndRecordingApi:
             # Wait/process live block via mock stream to verify input node monitor scaling
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.stream_factory.last_stream is not None
-            before = h.engine.get_blocks_processed()
+            before = h.engine.m_get_blocks_processed()
             h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.8, dtype=np.float32))
             deadline = time.monotonic() + 2.0
-            while h.engine.get_blocks_processed() < before + 1 and time.monotonic() < deadline:
+            while h.engine.m_get_blocks_processed() < before + 1 and time.monotonic() < deadline:
                 time.sleep(0.005)
             snap = h.telemetry.m_get_snapshot_dict()
             # 0.8 * 0.25 = 0.2 -> -13.98 dBFS
@@ -377,10 +380,10 @@ class TestPhase3EnvAndRecordingApi:
             assert (
                 h.request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0] == 200
             )
-            before2 = h.engine.get_blocks_processed()
+            before2 = h.engine.m_get_blocks_processed()
             h.stream_factory.last_stream.inject_samples(np.full((128, 1), 0.8, dtype=np.float32))
             deadline = time.monotonic() + 2.0
-            while h.engine.get_blocks_processed() < before2 + 1 and time.monotonic() < deadline:
+            while h.engine.m_get_blocks_processed() < before2 + 1 and time.monotonic() < deadline:
                 time.sleep(0.005)
             # Clear peaks before steady check or verify PCM chunk directly
             pcm = np.frombuffer(h.browser_stream.read_pcm_chunk(128), dtype="<f4")
@@ -418,12 +421,14 @@ class TestPhase3EnvAndRecordingApi:
 
             # Feed 0.1 amplitude across 4 blocks (512 samples > 240-sample crossfade)
             for _ in range(4):
-                before = h.engine.get_blocks_processed()
+                before = h.engine.m_get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(
                     np.full((128, 1), 0.1, dtype=np.float32)
                 )
                 deadline = time.monotonic() + 2.0
-                while h.engine.get_blocks_processed() < before + 1 and time.monotonic() < deadline:
+                while (
+                    h.engine.m_get_blocks_processed() < before + 1 and time.monotonic() < deadline
+                ):
                     time.sleep(0.005)
             pcm_out_only = np.frombuffer(h.browser_stream.read_pcm_chunk(512), dtype="<f4")
             assert len(pcm_out_only) >= 512
@@ -441,12 +446,14 @@ class TestPhase3EnvAndRecordingApi:
             assert aud_empty["data"]["label"] == "Raw Bypass (No Nodes)"
 
             for _ in range(4):
-                before2 = h.engine.get_blocks_processed()
+                before2 = h.engine.m_get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(
                     np.full((128, 1), 0.6, dtype=np.float32)
                 )
                 deadline = time.monotonic() + 2.0
-                while h.engine.get_blocks_processed() < before2 + 1 and time.monotonic() < deadline:
+                while (
+                    h.engine.m_get_blocks_processed() < before2 + 1 and time.monotonic() < deadline
+                ):
                     time.sleep(0.005)
             pcm_raw = np.frombuffer(h.browser_stream.read_pcm_chunk(512), dtype="<f4")
             # Raw passthrough skips -12 dB outputCap so steady-state tail remains around 0.6

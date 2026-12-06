@@ -1,0 +1,122 @@
+"""COM helper functions for enumerating Core Audio render endpoints."""
+
+import contextlib
+import ctypes
+
+from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
+from src.audio.wasapi_guid_struct import WasapiGuidStruct
+from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.audio.wasapi_prop_variant_struct import WasapiPropVariantStruct
+from src.audio.wasapi_property_key_struct import WasapiPropertyKeyStruct
+from src.audio.wave_format_ex_struct import WaveFormatExStruct
+from src.dsp_core import DspBaseConstants
+
+
+def Audio_Read_Device_Id(dev_ptr: ctypes.c_void_p) -> str:
+    """Read IMMDevice::GetId and free COM string memory."""
+    str_ptr = ctypes.c_wchar_p()
+    try:
+        hr = WasapiComVtableCaller.s_CallHr(
+            dev_ptr,
+            WasapiLoopbackConstants.SLOT_DEV_GET_ID,
+            [ctypes.POINTER(ctypes.c_wchar_p)],
+            [ctypes.byref(str_ptr)],
+        )
+        if hr < 0 or not str_ptr.value:
+            return ""
+        return str_ptr.value
+    except Exception:
+        return ""
+    finally:
+        if str_ptr.value:
+            with contextlib.suppress(Exception):
+                ctypes.windll.ole32.CoTaskMemFree(str_ptr)
+
+
+def Audio_Read_Friendly_Name(dev_ptr: ctypes.c_void_p) -> str:
+    """Read PKEY_Device_FriendlyName from IMMDevice property store."""
+    prop_ptr = ctypes.c_void_p()
+    pv = WasapiPropVariantStruct()
+    try:
+        hr = WasapiComVtableCaller.s_CallHr(
+            dev_ptr,
+            WasapiLoopbackConstants.SLOT_DEV_OPEN_PROPS,
+            [ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
+            [WasapiLoopbackConstants.STGM_READ, ctypes.byref(prop_ptr)],
+        )
+        if hr < 0 or not prop_ptr.value:
+            return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
+
+        key = WasapiPropertyKeyStruct(
+            fmtid=WasapiGuidStruct.s_FromUuidStr(
+                WasapiLoopbackConstants.PKEY_FRIENDLY_NAME_GUID
+            ),
+            pid=WasapiLoopbackConstants.PKEY_FRIENDLY_NAME_PID,
+        )
+        hr_val = WasapiComVtableCaller.s_CallHr(
+            prop_ptr,
+            WasapiLoopbackConstants.SLOT_PROP_GET_VALUE,
+            [ctypes.POINTER(WasapiPropertyKeyStruct), ctypes.POINTER(WasapiPropVariantStruct)],
+            [ctypes.byref(key), ctypes.byref(pv)],
+        )
+        if hr_val >= 0 and pv.vt == WasapiLoopbackConstants.VT_LPWSTR and pv.ptrVal:
+            return ctypes.wstring_at(pv.ptrVal)
+        return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
+    except Exception:
+        return WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
+    finally:
+        with contextlib.suppress(Exception):
+            ctypes.windll.ole32.PropVariantClear(ctypes.byref(pv))
+        WasapiComVtableCaller.s_ReleaseCom(prop_ptr)
+
+
+def Audio_Probe_Mix_Format(dev_ptr: ctypes.c_void_p) -> tuple[int, int]:
+    """Inspect native sample rate and channel count without starting loopback."""
+    client_ptr = ctypes.c_void_p()
+    fmt_ptr = ctypes.c_void_p()
+    try:
+        iid_ac = WasapiGuidStruct.s_FromUuidStr(WasapiLoopbackConstants.IID_IAUDIO_CLIENT)
+        hr = WasapiComVtableCaller.s_CallHr(
+            dev_ptr,
+            WasapiLoopbackConstants.SLOT_DEV_ACTIVATE,
+            [
+                ctypes.POINTER(WasapiGuidStruct),
+                ctypes.c_uint32,
+                ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_void_p),
+            ],
+            [
+                ctypes.byref(iid_ac),
+                WasapiLoopbackConstants.CLSCTX_ALL,
+                None,
+                ctypes.byref(client_ptr),
+            ],
+        )
+        if hr < 0 or not client_ptr.value:
+            return (
+                DspBaseConstants.DEFAULT_SAMPLE_RATE,
+                WasapiLoopbackConstants.FALLBACK_CHANNELS,
+            )
+        hr_fmt = WasapiComVtableCaller.s_CallHr(
+            client_ptr,
+            WasapiLoopbackConstants.SLOT_AC_GET_MIX_FORMAT,
+            [ctypes.POINTER(ctypes.c_void_p)],
+            [ctypes.byref(fmt_ptr)],
+        )
+        if hr_fmt < 0 or not fmt_ptr.value:
+            return (
+                DspBaseConstants.DEFAULT_SAMPLE_RATE,
+                WasapiLoopbackConstants.FALLBACK_CHANNELS,
+            )
+        wfx = ctypes.cast(fmt_ptr, ctypes.POINTER(WaveFormatExStruct)).contents
+        return (int(wfx.nSamplesPerSec), int(wfx.nChannels))
+    except Exception:
+        return (
+            DspBaseConstants.DEFAULT_SAMPLE_RATE,
+            WasapiLoopbackConstants.FALLBACK_CHANNELS,
+        )
+    finally:
+        if fmt_ptr.value:
+            with contextlib.suppress(Exception):
+                ctypes.windll.ole32.CoTaskMemFree(fmt_ptr)
+        WasapiComVtableCaller.s_ReleaseCom(client_ptr)

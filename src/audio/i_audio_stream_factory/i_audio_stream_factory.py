@@ -1,0 +1,30 @@
+"""Abstract PortAudio stream factory for DIP and deterministic unit tests."""
+
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+
+import numpy as np
+
+from src.audio.i_managed_audio_stream import IManagedAudioStream
+from src.dsp_core import ServiceResult
+
+
+class IAudioStreamFactory(ABC):
+    """Abstract PortAudio stream factory for Dependency Inversion."""
+
+    @abstractmethod
+    def m_open_input_stream(
+        self,
+        device_index: int | None,
+        sample_rate: int,
+        block_size: int,
+        callback: Callable[[np.ndarray, int, object, object], bool],
+    ) -> ServiceResult[IManagedAudioStream]:
+        """Open a mono float32 hardware input stream."""
+        try:
+            _ = (device_index, sample_rate, block_size, callback)
+            return ServiceResult.s_Err("Not implemented")
+        except Exception:
+            return ServiceResult.s_Err("Not implemented")
+        finally:
+            pass

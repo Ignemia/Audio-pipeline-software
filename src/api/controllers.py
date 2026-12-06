@@ -9,18 +9,21 @@ from src import AppMetadata
 from src.api.audio_stream import AudioStreamConstants, BrowserAudioStreamService
 from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
 from src.api.routes import ApiRoute, ApiRouteConstants, ApiRouter, HttpMethod
-from src.audio.command_executor import INodeCommandExecutor
-from src.audio.devices import AudioDeviceDirection, DeviceDiscoveryService
-from src.audio.engine import (
+from src.audio import (
+    AudioDeviceDirection,
     AudioEngineConfig,
     AudioEngineService,
     BufferSizePreset,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
+    InlineCommandExecutor,
+    INodeCommandExecutor,
+    LoopbackReferenceService,
+    LoopbackTargetResolver,
     MonitorOutputTarget,
+    TrackKind,
+    WasapiLoopbackConstants,
 )
-from src.audio.inline_command_executor import InlineCommandExecutor
-from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
-from src.audio.loopback_target_resolver import LoopbackTargetResolver
-from src.audio.recorder import DualTrackRecorderService, TrackKind
 from src.config import (
     GlobalSettingsModel,
     NumericClampHelper,
@@ -183,7 +186,7 @@ class HealthController(BaseApiController):
                 ApiResponseKeys.NAME: AppMetadata.NAME,
                 ApiResponseKeys.VERSION: AppMetadata.VERSION,
                 ApiResponseKeys.UPTIME_SEC: round(time.monotonic() - self._boot_monotonic, 2),
-                ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
+                ApiResponseKeys.ENGINE_STATUS: self._engine.m_get_status().value,
             },
             ControllerConstants.MSG_HEALTHY,
         )
@@ -218,10 +221,10 @@ class DeviceController(BaseApiController):
 
     def _build_device_payload(self) -> dict[str, object]:
         """Return mic/output PortAudio endpoints plus optional WASAPI render loopback list."""
-        payload = self._discovery.build_api_payload()
+        payload = self._discovery.m_build_api_payload()
         if self._loopback is not None:
             payload[ApiResponseKeys.PLAYBACK_OUTPUTS] = [
-                dev.to_dict() for dev in self._loopback.list_devices()
+                dev.m_to_dict() for dev in self._loopback.m_list_devices()
             ]
         return payload
 
@@ -231,8 +234,8 @@ class DeviceController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Scan devices if cache is empty and return API payload."""
-        if not self._discovery.get_cached_devices():
-            self._discovery.scan_devices(force_refresh=False)
+        if not self._discovery.m_get_cached_devices():
+            self._discovery.m_scan_devices(force_refresh=False)
         return ServiceResult.s_Ok(
             self._build_device_payload(),
             ControllerConstants.MSG_DEVICES_LISTED,
@@ -244,7 +247,7 @@ class DeviceController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Force PortAudio refresh and return updated endpoint list."""
-        self._discovery.scan_devices(force_refresh=True)
+        self._discovery.m_scan_devices(force_refresh=True)
         return ServiceResult.s_Ok(
             self._build_device_payload(),
             ControllerConstants.MSG_DEVICES_REFRESHED,
@@ -267,7 +270,7 @@ class EngineControlController(BaseApiController):
     ) -> None:
         self._engine: AudioEngineService = engine
         self._executor: INodeCommandExecutor = (
-            command_executor if command_executor is not None else engine.get_command_executor()
+            command_executor if command_executor is not None else engine.m_get_command_executor()
         )
         self._discovery: DeviceDiscoveryService = discovery
         self._pipeline: AudioPipelineService = pipeline
@@ -301,20 +304,20 @@ class EngineControlController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return unified engine, graph, audition, monitor stream, recorder, and settings state."""
         result: dict[str, object] = {
-            ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
-            ApiResponseKeys.ENGINE_CONFIG: self._engine.get_config().to_dict(),
+            ApiResponseKeys.ENGINE_STATUS: self._engine.m_get_status().value,
+            ApiResponseKeys.ENGINE_CONFIG: self._engine.m_get_config().m_to_dict(),
             ApiResponseKeys.DSP_ERRORS: {
-                ApiResponseKeys.COUNT: self._engine.get_dsp_error_count(),
-                ApiResponseKeys.LAST_ERROR: self._engine.get_last_dsp_error(),
+                ApiResponseKeys.COUNT: self._engine.m_get_dsp_error_count(),
+                ApiResponseKeys.LAST_ERROR: self._engine.m_get_last_dsp_error(),
             },
-            ApiResponseKeys.DSP_HEALTH: self._engine.get_dsp_health(),
-            ApiResponseKeys.LOOPBACK: self._engine.get_loopback_service().get_status_dict(),
+            ApiResponseKeys.DSP_HEALTH: self._engine.m_get_dsp_health(),
+            ApiResponseKeys.LOOPBACK: self._engine.m_get_loopback_service().m_get_status_dict(),
             ApiResponseKeys.MONITOR_STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
             ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: (
                 self._browser_stream.is_muted_for_recording()
             ),
-            ApiResponseKeys.RECORDER_STATUS: self._recorder.get_status().value,
-            ApiResponseKeys.IS_RECORDING: self._recorder.is_recording(),
+            ApiResponseKeys.RECORDER_STATUS: self._recorder.m_get_status().value,
+            ApiResponseKeys.IS_RECORDING: self._recorder.m_is_recording(),
             ApiResponseKeys.AUDITION: self._pipeline.m_get_audition_selection().m_to_dict(),
             ApiResponseKeys.GRAPH: self._pipeline.m_get_graph().m_to_topology_dict(),
             ApiResponseKeys.ENVIRONMENT: self._env_policy.m_to_dict(self._pipeline.m_get_graph()),
@@ -331,13 +334,13 @@ class EngineControlController(BaseApiController):
         payload: dict[str, object],
     ) -> tuple[int | None, int, str | None, str | None]:
         """Resolve input device index, rate, name, and host API from global payload."""
-        if not self._discovery.get_cached_devices():
-            self._discovery.scan_devices(force_refresh=False)
+        if not self._discovery.m_get_cached_devices():
+            self._discovery.m_scan_devices(force_refresh=False)
 
-        current_cfg = self._engine.get_config()
-        dev_idx = current_cfg.get_input_device_index()
-        in_rate = current_cfg.get_input_sample_rate()
-        std_rate = current_cfg.get_sample_rate() or DspBaseConstants.DEFAULT_SAMPLE_RATE
+        current_cfg = self._engine.m_get_config()
+        dev_idx = current_cfg.m_get_input_device_index()
+        in_rate = current_cfg.m_get_input_sample_rate()
+        std_rate = current_cfg.m_get_sample_rate() or DspBaseConstants.DEFAULT_SAMPLE_RATE
         dev_name: str | None = None
         host_api: str | None = None
 
@@ -348,29 +351,29 @@ class EngineControlController(BaseApiController):
 
         if isinstance(raw_idx, int) and not isinstance(raw_idx, bool):
             dev_idx = raw_idx
-            found = self._discovery.find_device_by_index(raw_idx).m_get_data()
+            found = self._discovery.m_find_device_by_index(raw_idx).m_get_data()
             if found is not None:
-                dev_name = found.get_name()
-                host_api = found.get_host_api().value
-                if found.get_supported_rates():
+                dev_name = found.m_get_name()
+                host_api = found.m_get_host_api().value
+                if found.m_get_supported_rates():
                     in_rate = (
                         std_rate
-                        if found.supports_rate(std_rate)
-                        else found.get_supported_rates()[0]
+                        if found.m_supports_rate(std_rate)
+                        else found.m_get_supported_rates()[0]
                     )
         elif isinstance(raw_mic_name, str) and raw_mic_name.strip():
-            found = self._discovery.find_device_by_name(
+            found = self._discovery.m_find_device_by_name(
                 raw_mic_name, AudioDeviceDirection.INPUT
             ).m_get_data()
             if found is not None:
-                dev_idx = found.get_index()
-                dev_name = found.get_name()
-                host_api = found.get_host_api().value
-                if found.get_supported_rates():
+                dev_idx = found.m_get_index()
+                dev_name = found.m_get_name()
+                host_api = found.m_get_host_api().value
+                if found.m_get_supported_rates():
                     in_rate = (
                         std_rate
-                        if found.supports_rate(std_rate)
-                        else found.get_supported_rates()[0]
+                        if found.m_supports_rate(std_rate)
+                        else found.m_get_supported_rates()[0]
                     )
             else:
                 dev_name = raw_mic_name.strip()
@@ -396,7 +399,7 @@ class EngineControlController(BaseApiController):
 
     def _revert_engine_config(self, prev_cfg: AudioEngineConfig) -> bool:
         """Compensate a reconfigure whose follow-up node apply failed; True when the revert took."""
-        return self._engine.reconfigure(prev_cfg).m_is_ok()
+        return self._engine.m_reconfigure(prev_cfg).m_is_ok()
 
     def update_global(
         self,
@@ -408,8 +411,8 @@ class EngineControlController(BaseApiController):
         Order: engine reconfigure, live node apply on the DSP worker, then persist. A failed node
         apply reverts the reconfigure and leaves the persisted document untouched.
         """
-        cur =self._engine.get_config()
-        buffer_preset = cur.get_buffer_size_preset()
+        cur = self._engine.m_get_config()
+        buffer_preset = cur.m_get_buffer_size_preset()
 
         has_buf = (
             SettingsJsonKeys.BUFFER_ALIAS in payload or SettingsJsonKeys.BUFFER_SIZE in payload
@@ -421,7 +424,7 @@ class EngineControlController(BaseApiController):
                 else payload[SettingsJsonKeys.BUFFER_SIZE]
             )
             parsed_buf = NumericClampHelper.s_ParseInt(raw_buf)
-            preset = BufferSizePreset.from_int(parsed_buf) if parsed_buf is not None else None
+            preset = BufferSizePreset.s_FromInt(parsed_buf) if parsed_buf is not None else None
             if preset is None:
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_BUFFER,
@@ -443,12 +446,12 @@ class EngineControlController(BaseApiController):
             bool(payload[ApiResponseKeys.MONITOR_ENABLED])
             if ApiResponseKeys.MONITOR_ENABLED in payload
             and isinstance(payload[ApiResponseKeys.MONITOR_ENABLED], bool)
-            else cur.is_monitor_enabled()
+            else cur.m_is_monitor_enabled()
         )
 
         new_cfg = AudioEngineConfig(
             input_device_index=dev_idx,
-            sample_rate=cur.get_sample_rate(),
+            sample_rate=cur.m_get_sample_rate(),
             input_sample_rate=in_rate,
             buffer_size=buffer_preset,
             monitor_target=MonitorOutputTarget.BROWSER_PAGE,
@@ -457,8 +460,8 @@ class EngineControlController(BaseApiController):
 
         reconf_msg = ControllerConstants.MSG_GLOBAL_UPDATED
         reconfigured = False
-        if not new_cfg.equals_engine_settings(cur):
-            reconf_res = self._engine.reconfigure(new_cfg)
+        if not new_cfg.m_equals_engine_settings(cur):
+            reconf_res = self._engine.m_reconfigure(new_cfg)
             if reconf_res.m_is_err():
                 return ServiceResult.s_Err(reconf_res.m_get_message(), code=reconf_res.m_get_code())
             reconf_msg = reconf_res.m_get_message()
@@ -466,7 +469,7 @@ class EngineControlController(BaseApiController):
 
         # Apply-then-commit (as update_node): live nodes first, persist only once they accepted.
         if dev_name is not None or target_mode is not None:
-            node_res = self._executor.execute(
+            node_res = self._executor.m_execute(
                 lambda: self._apply_global_node_settings(dev_name, target_mode)
             )
             if node_res.m_is_err():
@@ -491,8 +494,8 @@ class EngineControlController(BaseApiController):
                 return ServiceResult.s_Err(store_res.m_get_message(), code=store_res.m_get_code())
 
         response_data: dict[str, object] = {
-            ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
-            ApiResponseKeys.ENGINE_CONFIG: self._engine.get_config().to_dict(),
+            ApiResponseKeys.ENGINE_STATUS: self._engine.m_get_status().value,
+            ApiResponseKeys.ENGINE_CONFIG: self._engine.m_get_config().m_to_dict(),
         }
         if self._state_store is not None:
             response_data[ApiResponseKeys.GLOBAL_SETTINGS] = (
@@ -520,18 +523,18 @@ class EngineControlController(BaseApiController):
                 code=StatusCode.INVALID_PARAMETER,
             )
         enabled = bool(payload[SettingsJsonKeys.ENABLED])
-        self._engine.set_monitoring_enabled(enabled)
+        self._engine.m_set_monitoring_enabled(enabled)
 
-        if enabled and not self._engine.is_running():
-            start_res = self._engine.start()
+        if enabled and not self._engine.m_is_running():
+            start_res = self._engine.m_start()
             if start_res.m_is_err():
-                self._engine.set_monitoring_enabled(False)
+                self._engine.m_set_monitoring_enabled(False)
                 return ServiceResult.s_Err(start_res.m_get_message(), code=start_res.m_get_code())
 
         return ServiceResult.s_Ok(
             {
-                ApiResponseKeys.MONITOR_ENABLED: self._engine.get_config().is_monitor_enabled(),
-                ApiResponseKeys.ENGINE_STATUS: self._engine.get_status().value,
+                ApiResponseKeys.MONITOR_ENABLED: self._engine.m_get_config().m_is_monitor_enabled(),
+                ApiResponseKeys.ENGINE_STATUS: self._engine.m_get_status().value,
                 ApiResponseKeys.STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
             },
             ControllerConstants.MSG_MONITOR_UPDATED,
@@ -557,13 +560,13 @@ class EngineControlController(BaseApiController):
                 ControllerConstants.MSG_MONITOR_FLAG_REQ,
                 code=StatusCode.INVALID_PARAMETER,
             )
-        res = self._engine.set_loopback_target(
+        res = self._engine.m_set_loopback_target(
             raw_dev.strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, raw_enabled
         )
         if res.m_is_err():
             return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
         return ServiceResult.s_Ok(
-            self._engine.get_loopback_service().get_status_dict(),
+            self._engine.m_get_loopback_service().m_get_status_dict(),
             res.m_get_message(),
         )
 
@@ -599,7 +602,7 @@ class GraphController(BaseApiController):
         if command_executor is not None:
             return command_executor
         if engine is not None:
-            return engine.get_command_executor()
+            return engine.m_get_command_executor()
         return InlineCommandExecutor()
 
     def register_routes(self, router: ApiRouter) -> bool:
@@ -671,7 +674,7 @@ class GraphController(BaseApiController):
         if env_res.m_is_err():
             return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
 
-        replace_res = self._executor.execute(lambda: self._graph.m_replace_edges(parsed))
+        replace_res = self._executor.m_execute(lambda: self._graph.m_replace_edges(parsed))
         plan = replace_res.m_get_data()
         if replace_res.m_is_err() or plan is None:
             return ServiceResult.s_Err(replace_res.m_get_message(), code=replace_res.m_get_code())
@@ -705,8 +708,8 @@ class GraphController(BaseApiController):
         plan_ids = self._graph.m_get_active_plan().m_get_ordered_ids()
         sel_ids = self._pipeline.m_get_audition_selection().m_get_selected_ids()
         aec_in_use = (NodeIds.AEC in plan_ids) or (NodeIds.AEC in sel_ids)
-        target = LoopbackTargetResolver.resolve(aec_node, aec_in_use)
-        self._engine.set_loopback_target(target.device, target.should_run)
+        target = LoopbackTargetResolver.s_Resolve(aec_node, aec_in_use)
+        self._engine.m_set_loopback_target(target.m_device, target.m_should_run)
         return True
 
     def get_audition(
@@ -765,7 +768,7 @@ class GraphController(BaseApiController):
             canonical_ids = normalized
 
         selection = AuditionSelection.s_FromNodeIds(canonical_ids, explicit_mode=parsed_mode)
-        select_res = self._executor.execute(
+        select_res = self._executor.m_execute(
             lambda: self._pipeline.m_set_audition_selection(selection)
         )
         if select_res.m_is_err():
@@ -901,7 +904,7 @@ class GraphController(BaseApiController):
         filtered_params: dict[str, object] = {
             str(key): val for key, val in source_map.items() if str(key) not in excluded_keys
         }
-        apply_res = self._executor.execute(
+        apply_res = self._executor.m_execute(
             lambda: self._apply_node_update(node, next_enabled, parsed_mode, filtered_params)
         )
         param_updates = apply_res.m_get_data()
@@ -969,7 +972,7 @@ class GraphController(BaseApiController):
             )
         raw_dur = float(raw_value)
         calibratable: ICalibratable = node
-        start_res = self._executor.execute(
+        start_res = self._executor.m_execute(
             lambda: calibratable.m_start_calibration(duration_ms=raw_dur)
         )
         if start_res.m_is_err():
@@ -1032,17 +1035,17 @@ class RecordingController(BaseApiController):
 
     def _resolve_active_input_device(self) -> tuple[str, int | None]:
         """Resolve the actual active hardware microphone name and index for manifest metadata."""
-        dev_idx = self._engine.get_config().get_input_device_index()
+        dev_idx = self._engine.m_get_config().m_get_input_device_index()
         if self._discovery is not None:
-            if not self._discovery.get_cached_devices():
-                self._discovery.scan_devices(force_refresh=False)
+            if not self._discovery.m_get_cached_devices():
+                self._discovery.m_scan_devices(force_refresh=False)
             if dev_idx is not None:
-                found = self._discovery.find_device_by_index(dev_idx).m_get_data()
+                found = self._discovery.m_find_device_by_index(dev_idx).m_get_data()
                 if found is not None:
-                    return (found.get_name(), found.get_index())
-            def_in = self._discovery.get_default_input().m_get_data()
+                    return (found.m_get_name(), found.m_get_index())
+            def_in = self._discovery.m_get_default_input().m_get_data()
             if def_in is not None:
-                return (def_in.get_name(), def_in.get_index())
+                return (def_in.m_get_name(), def_in.m_get_index())
         in_res = self._pipeline.m_get_graph().m_get_node(GraphConstants.INPUT_NODE_ID)
         in_node = in_res.m_get_data()
         if in_res.m_is_ok() and in_node is not None:
@@ -1085,8 +1088,8 @@ class RecordingController(BaseApiController):
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Suppress live page monitoring, ensure mic engine runs, and capture Raw+Selected."""
-        if not self._engine.is_running():
-            start_eng = self._engine.start()
+        if not self._engine.m_is_running():
+            start_eng = self._engine.m_start()
             if start_eng.m_is_err():
                 return ServiceResult.s_Err(start_eng.m_get_message(), code=start_eng.m_get_code())
 
@@ -1106,7 +1109,7 @@ class RecordingController(BaseApiController):
 
         self._browser_stream.set_recording_mute(True)
         audition = self._pipeline.m_get_audition_selection()
-        res = self._recorder.start_recording(
+        res = self._recorder.m_start_recording(
             audition=audition,
             node_params_snapshot=params_snapshot,
             input_device_name=mic_name,
@@ -1142,9 +1145,9 @@ class RecordingController(BaseApiController):
                 custom.get(AecTelemetryKeys.ERLE_DB), (int, float)
             ):
                 aec_erle = float(custom[AecTelemetryKeys.ERLE_DB])
-            loopback_name = self._engine.get_loopback_service().get_active_device_name()
+            loopback_name = self._engine.m_get_loopback_service().m_get_active_device_name()
 
-        res = self._recorder.stop_recording(
+        res = self._recorder.m_stop_recording(
             aec_avg_erle_db=aec_erle,
             loopback_device_name=loopback_name,
         )
@@ -1152,7 +1155,7 @@ class RecordingController(BaseApiController):
         manifest = res.m_get_data()
         if res.m_is_err() or manifest is None:
             return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
-        return ServiceResult.s_Ok(manifest.to_dict(), res.m_get_message())
+        return ServiceResult.s_Ok(manifest.m_to_dict(), res.m_get_message())
 
     def list_recordings(
         self,
@@ -1160,7 +1163,7 @@ class RecordingController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Return newest-first list of saved dual-track recording manifests."""
-        manifests = [m.to_dict() for m in self._recorder.list_recordings()]
+        manifests = [m.m_to_dict() for m in self._recorder.m_list_recordings()]
         return ServiceResult.s_Ok(
             {
                 ApiResponseKeys.RECORDINGS: manifests,
@@ -1176,7 +1179,7 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Delete WAV files and manifest for rec_id."""
         rec_id = params.get("rec_id", "")
-        res = self._recorder.delete_recording(rec_id)
+        res = self._recorder.m_delete_recording(rec_id)
         if res.m_is_err():
             return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
         return ServiceResult.s_Ok({ApiResponseKeys.DELETED_ID: rec_id}, res.m_get_message())
@@ -1192,7 +1195,7 @@ class RecordingController(BaseApiController):
                 f"Track '{track_name}' not found",
                 code=StatusCode.INVALID_PARAMETER,
             )
-        return self._recorder.get_audio_file_path(recording_id=rec_id, track=track)
+        return self._recorder.m_get_audio_file_path(recording_id=rec_id, track=track)
 
 
 class SettingsController(BaseApiController):

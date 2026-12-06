@@ -7,9 +7,12 @@ from pathlib import Path
 import pytest
 
 from src.api.controllers import ApiResponseKeys
-from src.audio.command_executor import INodeCommandExecutor, T
-from src.audio.command_executor_constants import CommandExecutorConstants
-from src.audio.worker_command_executor import WorkerCommandExecutor
+from src.audio import (
+    CommandExecutorConstants,
+    INodeCommandExecutor,
+    T,
+    WorkerCommandExecutor,
+)
 from src.config import StateStoreConstants, StateStoreJsonKeys
 from src.dsp_core import ServiceResult, StatusCode
 from tests.test_api.test_m11_gate_api import M11GateApiHarness
@@ -32,7 +35,7 @@ class RecordingFailingExecutor(INodeCommandExecutor):
     def __init__(self) -> None:
         self.timeouts: list[float | None] = []
 
-    def execute(
+    def m_execute(
         self,
         command: Callable[[], ServiceResult[T]],
         timeout_s: float | None = None,
@@ -51,13 +54,13 @@ class TimeoutSpyExecutor(INodeCommandExecutor):
         self._inner: INodeCommandExecutor = inner
         self.timeouts: list[float | None] = []
 
-    def execute(
+    def m_execute(
         self,
         command: Callable[[], ServiceResult[T]],
         timeout_s: float | None = None,
     ) -> ServiceResult[T]:
         self.timeouts.append(timeout_s)
-        return self._inner.execute(command, timeout_s)
+        return self._inner.m_execute(command, timeout_s)
 
 
 class TestSettingsHydrationFailure:
@@ -133,7 +136,7 @@ class TestSettingsHydrationFailure:
         try:
             executor = WorkerCommandExecutor()
             blocker.start()
-            executor.attach_worker(blocker)  # attached but never drains: a stalled DSP worker
+            executor.m_attach_worker(blocker)  # attached but never drains: a stalled DSP worker
             h.hydrator.m_executor = executor
             res = h.hydrator.m_hydrate_runtime(h.state_store.m_get_document_snapshot())
             data = res.m_get_data()

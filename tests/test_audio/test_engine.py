@@ -7,16 +7,16 @@ from pathlib import Path
 import numpy as np
 
 from src.api.audio_stream import BrowserAudioStreamService
-from src.audio.com_guard import WindowsComApartmentScope
-from src.audio.engine import (
+from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
     AudioEngineStatus,
     BufferSizePreset,
+    DualTrackRecorderService,
     IAudioStreamFactory,
     IManagedAudioStream,
+    WindowsComApartmentScope,
 )
-from src.audio.recorder import DualTrackRecorderService
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -31,20 +31,20 @@ class MockManagedStream(IManagedAudioStream):
         self._active: bool = False
         self.closed: bool = False
 
-    def start(self) -> bool:
+    def m_start(self) -> bool:
         self._active = True
         return True
 
-    def stop(self) -> bool:
+    def m_stop(self) -> bool:
         self._active = False
         return True
 
-    def close(self) -> bool:
+    def m_close(self) -> bool:
         self._active = False
         self.closed = True
         return True
 
-    def is_active(self) -> bool:
+    def m_is_active(self) -> bool:
         return self._active
 
     def inject_samples(self, samples: np.ndarray) -> bool:
@@ -59,7 +59,7 @@ class MockAudioStreamFactory(IAudioStreamFactory):
         self.last_stream: MockManagedStream | None = None
         self.open_count: int = 0
 
-    def open_input_stream(
+    def m_open_input_stream(
         self,
         device_index: int | None,
         sample_rate: int,
@@ -116,8 +116,8 @@ class TestAudioEngineService:
     ) -> None:
         engine, factory, browser_stream, recorder, telemetry = self._create_stack(tmp_path)
 
-        assert engine.start().m_is_ok()
-        assert engine.get_status() == AudioEngineStatus.RUNNING
+        assert engine.m_start().m_is_ok()
+        assert engine.m_get_status() == AudioEngineStatus.RUNNING
         assert factory.last_stream is not None
 
         # 1. Monitoring enabled, not recording -> audio flows to BrowserAudioStreamService
@@ -136,52 +136,54 @@ class TestAudioEngineService:
         # 2. Activate A/B recording -> live browser stream muted & audio diverted exclusively to
         # recorder
         browser_stream.set_recording_mute(True)
-        assert recorder.start_recording(AuditionSelection()).m_is_ok()
-        before_blocks = engine.get_blocks_processed()
+        assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
+        before_blocks = engine.m_get_blocks_processed()
         for _ in range(4):
             factory.last_stream.inject_samples(np.full((128, 1), 0.5, dtype=np.float32))
 
         deadline = time.monotonic() + 2.0
-        while engine.get_blocks_processed() < before_blocks + 4 and time.monotonic() < deadline:
+        while (
+            engine.m_get_blocks_processed() < before_blocks + 4 and time.monotonic() < deadline
+        ):
             time.sleep(0.005)
 
         # Browser stream returns silence while muted for recording
         muted_pcm = np.frombuffer(browser_stream.read_pcm_chunk(256), dtype="<f4")
         np.testing.assert_array_equal(muted_pcm, np.zeros(256, dtype="<f4"))
 
-        manifest = recorder.stop_recording().m_get_data()
+        manifest = recorder.m_stop_recording().m_get_data()
         assert manifest is not None
-        assert manifest.get_frame_count() == 512
+        assert manifest.m_get_frame_count() == 512
 
         # Telemetry collected non-empty snapshot
         snap = telemetry.m_get_snapshot_dict()
         assert snap["audition_label"] == "Master Output"
 
-        assert engine.stop().m_is_ok()
-        assert engine.get_status() == AudioEngineStatus.STOPPED
+        assert engine.m_stop().m_is_ok()
+        assert engine.m_get_status() == AudioEngineStatus.STOPPED
 
     def test_reconfigure_rollback_on_device_open_failure(self, tmp_path: Path) -> None:
         engine, factory, _, _, _ = self._create_stack(tmp_path)
-        assert engine.start().m_is_ok()
-        assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.BALANCED
+        assert engine.m_start().m_is_ok()
+        assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.BALANCED
 
         # Valid live reconfigure to 64 samples
         ok_cfg = AudioEngineConfig(input_device_index=1, buffer_size=BufferSizePreset.ULTRA_LOW)
-        assert engine.reconfigure(ok_cfg).m_is_ok()
-        assert engine.is_running() is True
-        assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
+        assert engine.m_reconfigure(ok_cfg).m_is_ok()
+        assert engine.m_is_running() is True
+        assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
 
         # Broken device index 99 -> fails and rolls back cleanly to working config (index 1, 64
         # samples)
         factory.fail_device_indices.add(99)
         bad_cfg = AudioEngineConfig(input_device_index=99, buffer_size=BufferSizePreset.STABLE)
-        res = engine.reconfigure(bad_cfg)
+        res = engine.m_reconfigure(bad_cfg)
         assert res.m_is_err()
-        assert engine.is_running() is True
-        assert engine.get_config().get_input_device_index() == 1
-        assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
+        assert engine.m_is_running() is True
+        assert engine.m_get_config().m_get_input_device_index() == 1
+        assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
 
-        assert engine.stop().m_is_ok()
+        assert engine.m_stop().m_is_ok()
 
     def test_start_fails_on_negotiated_sample_rate_mismatch(self, tmp_path: Path) -> None:
         """Engine refuses to start when PortAudio negotiates a different sample rate than
@@ -214,7 +216,7 @@ class TestAudioEngineService:
         class _FakeSoundDeviceModule:
             InputStream = _FakeInputStream
 
-        from src.audio.engine import SoundDeviceStreamFactory
+        from src.audio import SoundDeviceStreamFactory
 
         factory = SoundDeviceStreamFactory(sounddevice_module=_FakeSoundDeviceModule())
         engine = AudioEngineService(
@@ -225,12 +227,12 @@ class TestAudioEngineService:
             stream_factory=factory,
             config=AudioEngineConfig(input_device_index=1, monitor_enabled=True),
         )
-        result = engine.start()
+        result = engine.m_start()
         assert result.m_is_err()
         assert "sample-rate mismatch" in result.m_get_message().lower()
         assert "requested 48000" in result.m_get_message()
         assert "negotiated 96000" in result.m_get_message()
-        assert engine.get_status() == AudioEngineStatus.ERROR
+        assert engine.m_get_status() == AudioEngineStatus.ERROR
 
     def test_observed_callback_block_size_differs_from_preset_without_failing(
         self, tmp_path: Path
@@ -240,23 +242,23 @@ class TestAudioEngineService:
         ring decouples callback size from the fixed-size DSP worker blocks.
         """
         engine, factory, _, _, _ = self._create_stack(tmp_path)
-        assert engine.get_negotiated_input_block_size() == 0
-        assert engine.start().m_is_ok()
+        assert engine.m_get_negotiated_input_block_size() == 0
+        assert engine.m_start().m_is_ok()
 
         assert factory.last_stream is not None
         oversized = np.zeros((1024, 1), dtype=np.float32)
         assert factory.last_stream.inject_samples(oversized) is True
-        assert engine.get_negotiated_input_block_size() == 1024
-        assert engine.is_running() is True
+        assert engine.m_get_negotiated_input_block_size() == 1024
+        assert engine.m_is_running() is True
 
-        assert engine.stop().m_is_ok()
-        assert engine.get_negotiated_input_block_size() == 0
+        assert engine.m_stop().m_is_ok()
+        assert engine.m_get_negotiated_input_block_size() == 0
 
     def test_com_apartment_scope_and_browser_stream_session_invalidation(self) -> None:
         with WindowsComApartmentScope() as scope:
             assert isinstance(scope, WindowsComApartmentScope)
-            assert scope.enter_apartment() is True
-        assert scope.leave_apartment() is True
+            assert scope.m_enter_apartment() is True
+        assert scope.m_leave_apartment() is True
 
         stream = BrowserAudioStreamService(chunk_frames=128)
         s1 = stream.begin_session()

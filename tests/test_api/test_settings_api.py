@@ -26,9 +26,12 @@ from src.api.controllers import (
 )
 from src.api.routes import ApiRouter
 from src.api.server import HttpControlServerService
-from src.audio.devices import DeviceDiscoveryService
-from src.audio.engine import AudioEngineConfig, AudioEngineService
-from src.audio.recorder import DualTrackRecorderService
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
+)
 from src.config import (
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
@@ -46,7 +49,7 @@ class PersistentApiHarness:
 
     def __init__(self, config_dir: Path, rec_dir: Path) -> None:
         self.discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
-        self.discovery.scan_devices(force_refresh=False)
+        self.discovery.m_scan_devices(force_refresh=False)
         self.graph = DefaultPipelineCatalog.build_default_graph()
         self.pipeline = AudioPipelineService(graph_service=self.graph)
         self.telemetry = TelemetryCollectorService()
@@ -139,7 +142,7 @@ class PersistentApiHarness:
             return (err.code, json.loads(err.read().decode("utf-8")))
 
     def shutdown(self) -> bool:
-        self.engine.stop()
+        self.engine.m_stop()
         self.server.stop()
         self.state_store.m_shutdown()
         return True
@@ -173,7 +176,7 @@ class TestSettingsPersistenceApi:
             code, _ = h1.request_json("PUT", "/api/global", {"hardware_tier": "budget"})
             assert code == 200
             assert h1.stream_factory.open_count == open_count_before
-            assert h1.engine.is_running() is True
+            assert h1.engine.m_is_running() is True
 
             # Mutate node params, bypass, active_preset set -> clear, and non-leakage check
             code, _ = h1.request_json(

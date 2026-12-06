@@ -1,0 +1,115 @@
+"""Streams synchronized mono 16-bit PCM WAV pairs strictly on the background writer thread."""
+
+import wave
+from pathlib import Path
+
+import numpy as np
+
+from src.audio.recorder_constants import RecorderConstants
+from src.dsp_core import ServiceResult, StatusCode
+
+
+class WavTrackWriter:
+    """Streams synchronized mono 16-bit PCM WAV pairs strictly on background writer thread."""
+
+    def __init__(self) -> None:
+        """Initialize empty file handle slots."""
+        try:
+            self.__m_raw_wav: wave.Wave_write | None = None
+            self.__m_proc_wav: wave.Wave_write | None = None
+            self.__m_frames_written: int = 0
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing WavTrackWriter: {exc}") from exc
+        finally:
+            pass
+
+    def m_open_pair(
+        self,
+        raw_path: Path,
+        proc_path: Path,
+        sample_rate: int,
+    ) -> ServiceResult[bool]:
+        """Create and initialize headers for both Raw and Processed WAV files."""
+        try:
+            raw_path.parent.mkdir(parents=True, exist_ok=True)
+            raw_w = wave.open(str(raw_path), "wb")  # noqa: SIM115
+            raw_w.setnchannels(RecorderConstants.WAV_CHANNELS)
+            raw_w.setsampwidth(RecorderConstants.WAV_SAMPLE_WIDTH_BYTES)
+            raw_w.setframerate(sample_rate)
+
+            proc_w = wave.open(str(proc_path), "wb")  # noqa: SIM115
+            proc_w.setnchannels(RecorderConstants.WAV_CHANNELS)
+            proc_w.setsampwidth(RecorderConstants.WAV_SAMPLE_WIDTH_BYTES)
+            proc_w.setframerate(sample_rate)
+
+            self.__m_raw_wav = raw_w
+            self.__m_proc_wav = proc_w
+            self.__m_frames_written = 0
+            return ServiceResult.s_Ok(True, "WAV pair opened")
+        except OSError as exc:
+            self.m_close_pair()
+            return ServiceResult.s_Err(
+                f"Failed to open WAV files: {exc}", code=StatusCode.ERROR, data=False
+            )
+        finally:
+            pass
+
+    @staticmethod
+    def c_Float32ToPcm16Bytes(samples: np.ndarray) -> bytes:
+        """Clamp float32 [-1.0, +1.0] samples and encode as signed int16 bytes."""
+        try:
+            clipped = np.clip(samples, RecorderConstants.CLIP_MIN, RecorderConstants.CLIP_MAX)
+            scaled = np.rint(clipped * RecorderConstants.INT16_MAX_SCALE).astype("<i2")
+            return scaled.tobytes()
+        except Exception:
+            return b""
+        finally:
+            pass
+
+    def m_write_frames(self, raw_chunk: np.ndarray, proc_chunk: np.ndarray) -> int:
+        """Write identical sample count to both WAV files; returns frames written."""
+        try:
+            if self.__m_raw_wav is None or self.__m_proc_wav is None:
+                return 0
+            count = min(int(raw_chunk.shape[0]), int(proc_chunk.shape[0]))
+            if count <= 0:
+                return 0
+            self.__m_raw_wav.writeframes(
+                WavTrackWriter.c_Float32ToPcm16Bytes(raw_chunk[:count])
+            )
+            self.__m_proc_wav.writeframes(
+                WavTrackWriter.c_Float32ToPcm16Bytes(proc_chunk[:count])
+            )
+            self.__m_frames_written += count
+            return count
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_frames_written(self) -> int:
+        """Return cumulative synchronized frames flushed to disk."""
+        try:
+            return self.__m_frames_written
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_close_pair(self) -> ServiceResult[int]:
+        """Finalize WAV headers and close both file handles."""
+        written = self.__m_frames_written
+        try:
+            if self.__m_raw_wav is not None:
+                self.__m_raw_wav.close()
+                self.__m_raw_wav = None
+            if self.__m_proc_wav is not None:
+                self.__m_proc_wav.close()
+                self.__m_proc_wav = None
+            return ServiceResult.s_Ok(written, "WAV pair closed")
+        except Exception as exc:
+            self.__m_raw_wav = None
+            self.__m_proc_wav = None
+            return ServiceResult.s_Err(f"Error closing WAV handles: {exc}", data=written)
+        finally:
+            pass

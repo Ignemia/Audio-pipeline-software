@@ -1,0 +1,172 @@
+"""Diagnostics formatting, endpoint cleanup, and lifecycle helpers for AudioEngineService."""
+
+import contextlib
+
+import numpy as np
+
+from src.audio.audio_engine_config import AudioEngineConfig
+from src.audio.audio_engine_constants import AudioEngineConstants
+from src.audio.dual_track_recorder_service import DualTrackRecorderService
+from src.audio.enums import MonitorOutputTarget
+from src.audio.i_managed_audio_stream import IManagedAudioStream
+from src.audio.loopback_reference_service import LoopbackReferenceService
+from src.audio.ring_buffer_metrics import RingBufferMetrics
+from src.audio.spsc_ring_buffer import SpscRingBuffer
+from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
+from src.dsp_math import StreamingResampler
+from src.visualizer import TelemetryCollectorService
+
+
+def Audio_Process_Engine_Block(
+    cfg: AudioEngineConfig,
+    in_ring: SpscRingBuffer,
+    scratch_in: np.ndarray,
+    scratch_ref: np.ndarray,
+    resampler: StreamingResampler,
+    loopback: LoopbackReferenceService,
+    pipeline: AudioPipelineService,
+    recorder: DualTrackRecorderService | None,
+    browser_stream: object,
+    telemetry: TelemetryCollectorService,
+    ring_metrics: dict[str, RingBufferMetrics],
+) -> np.ndarray:
+    """Pull mic+loopback audio, run DSP DAG, route monitor/recorder, and emit telemetry."""
+    import time
+
+    try:
+        in_ring.m_read_into(scratch_in)
+        raw_norm = resampler.m_process(scratch_in)
+        ref_len = int(raw_norm.shape[0])
+        next_ref = (
+            scratch_ref
+            if scratch_ref.shape[0] >= ref_len
+            else np.zeros(ref_len, dtype=np.float32)
+        )
+        ref_view = next_ref[:ref_len]
+        ref_has_signal = loopback.m_read_aligned_block(ref_view, ref_len)
+
+        t_start = time.perf_counter_ns()
+        block_out = pipeline.m_process_block(
+            raw_norm, far_end_reference=ref_view, ref_has_signal=ref_has_signal
+        )
+        total_ns = time.perf_counter_ns() - t_start
+        monitor_buf = block_out.m_get_monitor_buffer()
+
+        if recorder is not None and recorder.m_is_recording():
+            recorder.m_push_aligned_pair(raw_norm, monitor_buf)
+        elif (
+            cfg.m_is_monitor_enabled()
+            and cfg.m_get_monitor_target() == MonitorOutputTarget.BROWSER_PAGE
+        ):
+            push_fn = getattr(browser_stream, "push_monitor_block", None)
+            if callable(push_fn):
+                push_fn(monitor_buf)
+
+        telemetry.m_collect_cycle(
+            input_buffer=raw_norm,
+            output_buffer=monitor_buf,
+            total_dsp_ns=total_ns,
+            executed_nodes=block_out.m_get_executed_nodes(),
+            ring_metrics=ring_metrics,
+            audition_label=block_out.m_get_audition_label(),
+            audition_nodes=block_out.m_get_audition_nodes(),
+        )
+        return next_ref
+    except Exception as exc:
+        raise exc
+    finally:
+        pass
+
+
+def Audio_Clean_Endpoint_Id(endpoint_id: str) -> str:
+    """Normalize speaker loopback endpoint identifier, falling back to 'default'."""
+    try:
+        return (
+            endpoint_id.strip()
+            if endpoint_id and endpoint_id.strip()
+            else WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+        )
+    except Exception:
+        return WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+    finally:
+        pass
+
+
+def Audio_Build_Dsp_Health_Dict(
+    summary: PipelineFaultSummary,
+    consecutive_errors: int,
+) -> dict[str, object]:
+    """Build GET /api/state dsp_health payload dictionary."""
+    try:
+        degraded = (
+            consecutive_errors > 0
+            or len(summary.m_get_bypassed_ids()) > 0
+            or len(summary.m_get_failing_ids()) > 0
+        )
+        return {
+            AudioEngineConstants.KEY_DEGRADED: degraded,
+            AudioEngineConstants.KEY_CONSECUTIVE: consecutive_errors,
+            AudioEngineConstants.KEY_BYPASSED_NODES: list(summary.m_get_bypassed_ids()),
+            AudioEngineConstants.KEY_FAILING_NODES: list(summary.m_get_failing_ids()),
+            AudioEngineConstants.KEY_FAULTED_NODES: list(summary.m_get_faulted_nodes()),
+        }
+    except Exception:
+        return {
+            AudioEngineConstants.KEY_DEGRADED: True,
+            AudioEngineConstants.KEY_CONSECUTIVE: consecutive_errors,
+            AudioEngineConstants.KEY_BYPASSED_NODES: [],
+            AudioEngineConstants.KEY_FAILING_NODES: [],
+            AudioEngineConstants.KEY_FAULTED_NODES: [],
+        }
+    finally:
+        pass
+
+
+def Audio_Reset_Engine_Buffers(
+    cfg: AudioEngineConfig,
+    in_ring: SpscRingBuffer,
+    browser_stream: object,
+    loopback: LoopbackReferenceService,
+    resampler: StreamingResampler,
+    pipeline: AudioPipelineService,
+    telemetry: TelemetryCollectorService,
+    recorder: DualTrackRecorderService | None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Re-initialize pre-allocated engine buffers, resampler, and timing metadata."""
+    n = cfg.m_get_buffer_size_samples()
+    sr = cfg.m_get_sample_rate()
+    try:
+        in_ring.m_reset()
+        set_sr = getattr(browser_stream, "set_sample_rate", None)
+        if callable(set_sr):
+            set_sr(sr)
+        scratch_in = np.zeros(n, dtype=np.float32)
+        scratch_ref = np.zeros(n * 2, dtype=np.float32)
+        loopback.m_update_sample_rate(sample_rate=sr, block_size=n)
+        resampler.m_configure(src_rate=cfg.m_get_input_sample_rate(), dst_rate=sr)
+        pipeline.m_update_sample_rate(sr)
+        telemetry.m_update_stream_timing(sample_rate=sr, buffer_size=n)
+        if recorder is not None:
+            recorder.m_set_sample_rate(sr)
+        return (scratch_in, scratch_ref)
+    except Exception:
+        return (np.zeros(n, dtype=np.float32), np.zeros(n * 2, dtype=np.float32))
+    finally:
+        pass
+
+
+def Audio_Close_Stream_Handles(stream: IManagedAudioStream | None) -> bool:
+    """Stop and close managed audio stream handle safely."""
+    try:
+        if stream is None:
+            return False
+        with contextlib.suppress(Exception):
+            stream.m_stop()
+        with contextlib.suppress(Exception):
+            stream.m_close()
+        return True
+    except Exception:
+        return False
+    finally:
+        pass

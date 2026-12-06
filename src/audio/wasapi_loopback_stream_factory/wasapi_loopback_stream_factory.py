@@ -1,0 +1,45 @@
+"""Production factory wrapping WasapiLoopbackEnumerator and WasapiLoopbackStream."""
+
+from src.audio.i_loopback_stream import ILoopbackStream
+from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
+from src.audio.loopback_device_info import LoopbackDeviceInfo
+from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.audio.wasapi_loopback_enumerator import WasapiLoopbackEnumerator
+from src.audio.wasapi_loopback_stream import WasapiLoopbackStream
+from src.dsp_core import ServiceResult
+
+
+class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
+    """Production factory wrapping WasapiLoopbackEnumerator and WasapiLoopbackStream."""
+
+    def __init__(self) -> None:
+        """Initialize enumerator helper."""
+        try:
+            self.__m_enumerator: WasapiLoopbackEnumerator = WasapiLoopbackEnumerator()
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing WasapiLoopbackStreamFactory: {exc}") from exc
+        finally:
+            pass
+
+    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
+        """Return available Windows speaker output endpoints."""
+        try:
+            res = self.__m_enumerator.m_enumerate_render_devices()
+            return res.m_get_data() or []
+        except Exception:
+            return []
+        finally:
+            pass
+
+    def m_open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+        """Open initialized shared-mode WASAPI loopback stream."""
+        try:
+            stream = WasapiLoopbackStream(endpoint_id=endpoint_id)
+            open_res = stream.m_open()
+            if open_res.m_is_err():
+                return ServiceResult.s_Err(open_res.m_get_message())
+            return ServiceResult.s_Ok(stream, WasapiLoopbackConstants.MSG_LOOPBACK_OPENED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Open loopback failed: {exc}")
+        finally:
+            pass

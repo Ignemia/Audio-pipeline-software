@@ -1,24 +1,120 @@
-"""ResonantAudio hardware audio I/O and streaming ring buffer package."""
+"""Audio I/O capture, SPSC ring buffer, WASAPI loopback, device discovery, and A/B recorder."""
 
-from src import AppMetadata, PackageInfoBase, PackageStatus
+from src.audio.audio_device_info import AudioDeviceInfo
+from src.audio.audio_engine_config import AudioEngineConfig
+from src.audio.audio_engine_constants import AudioEngineConstants
+from src.audio.audio_engine_service import AudioEngineService
+from src.audio.audio_package_info import AudioPackageInfo
+from src.audio.com_guard_constants import ComGuardConstants
+from src.audio.command_executor_constants import CommandExecutorConstants
+from src.audio.device_constants import DeviceConstants
+from src.audio.device_discovery_service import DeviceDiscoveryService
+from src.audio.device_json_keys import DeviceJsonKeys
+from src.audio.dual_track_recorder_service import DualTrackRecorderService
+from src.audio.enums import (
+    AudioDeviceDirection,
+    AudioEngineStatus,
+    BufferSizePreset,
+    HostApiType,
+    MonitorOutputTarget,
+    RecorderStatus,
+    TrackKind,
+)
+from src.audio.i_audio_backend_provider import IAudioBackendProvider
+from src.audio.i_audio_stream_factory import IAudioStreamFactory
+from src.audio.i_loopback_stream import ILoopbackStream
+from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
+from src.audio.i_managed_audio_stream import IManagedAudioStream
+from src.audio.i_node_command_executor import INodeCommandExecutor, T
+from src.audio.inline_command_executor import InlineCommandExecutor
+from src.audio.loopback_device_info import LoopbackDeviceInfo
+from src.audio.loopback_diagnostics import LoopbackDiagnostics
+from src.audio.loopback_packet import LoopbackPacket
+from src.audio.loopback_reference_service import LoopbackReferenceService
+from src.audio.loopback_target import LoopbackTarget
+from src.audio.loopback_target_resolver import LoopbackTargetResolver
+from src.audio.pending_command import PendingCommand
+from src.audio.recorder_constants import RecorderConstants
+from src.audio.recording_manifest import RecordingManifest
+from src.audio.recording_manifest_keys import RecordingManifestKeys
+from src.audio.ring_buffer_constants import RingBufferConstants
+from src.audio.ring_buffer_keys import RingBufferKeys
+from src.audio.ring_buffer_metrics import RingBufferMetrics
+from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
+from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
+from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
+from src.audio.spsc_ring_buffer import SpscRingBuffer
+from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
+from src.audio.wasapi_guid_struct import WasapiGuidStruct
+from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.audio.wasapi_loopback_enumerator import WasapiLoopbackEnumerator
+from src.audio.wasapi_loopback_stream import WasapiLoopbackStream
+from src.audio.wasapi_loopback_stream_factory import WasapiLoopbackStreamFactory
+from src.audio.wasapi_prop_variant_struct import WasapiPropVariantStruct
+from src.audio.wasapi_property_key_struct import WasapiPropertyKeyStruct
+from src.audio.wasapi_silent_render_keeper import WasapiSilentRenderKeeper
+from src.audio.wav_track_writer import WavTrackWriter
+from src.audio.wave_format_ex_struct import WaveFormatExStruct
+from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
+from src.audio.windows_com_apartment_scope import WindowsComApartmentScope
+from src.audio.worker_command_executor import WorkerCommandExecutor
 
-
-class AudioPackageInfo(PackageInfoBase):
-    """Identity descriptor for the audio I/O and buffer transport package."""
-
-    PACKAGE_NAME: str = "src.audio"
-
-    def m_get_package_name(self) -> str:
-        """Return the fully qualified package name."""
-        return self.PACKAGE_NAME
-
-    def m_get_version(self) -> str:
-        """Return the package version."""
-        return AppMetadata.VERSION
-
-    def m_get_status(self) -> PackageStatus:
-        """Return the package lifecycle status."""
-        return PackageStatus.READY
-
-
-__all__ = ["AudioPackageInfo"]
+__all__ = [
+    "AudioDeviceDirection",
+    "AudioDeviceInfo",
+    "AudioEngineConfig",
+    "AudioEngineConstants",
+    "AudioEngineService",
+    "AudioEngineStatus",
+    "AudioPackageInfo",
+    "BufferSizePreset",
+    "ComGuardConstants",
+    "CommandExecutorConstants",
+    "DeviceConstants",
+    "DeviceDiscoveryService",
+    "DeviceJsonKeys",
+    "DualTrackRecorderService",
+    "HostApiType",
+    "IAudioBackendProvider",
+    "IAudioStreamFactory",
+    "ILoopbackStream",
+    "ILoopbackStreamFactory",
+    "IManagedAudioStream",
+    "INodeCommandExecutor",
+    "InlineCommandExecutor",
+    "LoopbackDeviceInfo",
+    "LoopbackDiagnostics",
+    "LoopbackPacket",
+    "LoopbackReferenceService",
+    "LoopbackTarget",
+    "LoopbackTargetResolver",
+    "MonitorOutputTarget",
+    "PendingCommand",
+    "RecorderConstants",
+    "RecorderStatus",
+    "RecordingManifest",
+    "RecordingManifestKeys",
+    "RingBufferConstants",
+    "RingBufferKeys",
+    "RingBufferMetrics",
+    "SoundDeviceBackendProvider",
+    "SoundDeviceManagedStream",
+    "SoundDeviceStreamFactory",
+    "SpscRingBuffer",
+    "T",
+    "TrackKind",
+    "WasapiComVtableCaller",
+    "WasapiGuidStruct",
+    "WasapiLoopbackConstants",
+    "WasapiLoopbackEnumerator",
+    "WasapiLoopbackStream",
+    "WasapiLoopbackStreamFactory",
+    "WasapiPropVariantStruct",
+    "WasapiPropertyKeyStruct",
+    "WasapiSilentRenderKeeper",
+    "WavTrackWriter",
+    "WaveFormatExStruct",
+    "WaveFormatExtensibleStruct",
+    "WindowsComApartmentScope",
+    "WorkerCommandExecutor",
+]
