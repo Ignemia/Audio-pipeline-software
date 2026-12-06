@@ -1,0 +1,10 @@
+﻿# Training-only environment for Task 13-002 (ResonantVAD-CNN). NOT imported by the runtime app (decision D7).
+# Create a separate venv:  python -m venv .venv-train ; .\.venv-train\Scripts\pip install -r requirements-training.txt
+torch>=2.3
+torchaudio>=2.3
+onnx>=1.16
+onnxruntime>=1.15
+soundfile>=0.12
+numpy>=1.24
+scipy>=1.10
+silero-vad>=5.1   # MIT; teacher for frame labels + Track A weights

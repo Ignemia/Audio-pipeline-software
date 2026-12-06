@@ -1,0 +1,121 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'/><meta name='viewport' content='width=device-width,initial-scale=1'/><title>M13 Neural Speech Gate - Research Log (raw, chronological)</title><style>body{background:#0b0f19;color:#d7deea;font:15.5px/1.65 'Segoe UI',system-ui,sans-serif;margin:0}
+main{max-width:1080px;margin:0 auto;padding:48px 28px 120px}h1,h2,h3{color:#fff;line-height:1.25}h1{font-size:30px}h2{margin-top:44px;border-top:1px solid #243049;padding-top:24px}
+a{color:#58b6ff}code{background:#162033;padding:1px 6px;border-radius:5px;font-size:.92em;color:#9ee6c8}
+blockquote{border-left:3px solid #7c8ff8;margin:12px 0;padding:6px 16px;background:#111a2b;color:#b9c4d8}
+.tw{overflow-x:auto;margin:14px 0}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid #243049;padding:8px 10px;text-align:left;vertical-align:top}th{background:#131d31;color:#fff}
+hr{border:0;border-top:1px solid #243049;margin:28px 0}.nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}.nav a{background:#162033;border:1px solid #243049;padding:6px 12px;border-radius:999px;text-decoration:none;font-size:13px}</style></head><body><main><div class='nav'><a href='../neural_vad_gate.html'>Dossier</a><a href='../../plans/m13_neural_speech_gate_plan.html'>M13 Plan Deck</a></div><h1 id='m13-neural-speech-gate-research-log-raw-chronological'>M13 Neural Speech Gate - Research Log (raw, chronological)</h1>
+<blockquote>Session date: 2026-12-05. Companion to the dossier <a href="../neural_vad_gate.html"><code>../neural_vad_gate.md</code></a>.</blockquote>
+<blockquote>Purpose: record <strong>every</strong> query, source and verdict, including claims that could NOT be verified.</blockquote>
+<blockquote>Verification levels: <strong>[P]</strong> primary source fetched directly (repo file / HF API / arXiv API / OpenSLR page) -</blockquote>
+<blockquote><strong>[S]</strong> web-search summary only (not independently confirmed; treat as a lead) - <strong>[K]</strong> prior knowledge, unverified.</blockquote>
+<h2 id='0-starting-state-of-the-repo'>0. Starting state of the repo</h2>
+<ul>
+<li><code>POC_DEVELOPMENT_PLAN.md</code> M13 / Task 13-001 existed as a <strong>heuristic-DSP</strong> VAD hook (SNR + SBR + SFM + ZCR + 4-state FSM, SSE broadcaster). Research dossier <code>voice_activity_hook.md</code> and deck chunk <code>phase3_plan.html#m13-vad-hook</code> exist; Plan review was still open.</li>
+<li>User request changes the scope: M13 becomes a <strong>neural, convolutional speech/no-speech gate</strong> that other nodes sit behind. The heuristic design is kept as the post-processing / fallback layer (FSM, hangover, onset debounce are reusable).</li>
+<li>Environment check: <code>pip list</code> shows <strong>no torch / onnxruntime</strong> installed. Both will need to be added as optional dependencies (training-only for torch, runtime for onnxruntime or a numpy forward pass).</li>
+<li><code>NodeIds</code> has no VAD id yet (<code>INPUT, AEC, GATE, DENOISE, HPF, COMP, EQ, LIMITER, OUTPUT, ANC_*</code>).</li>
+</ul>
+<h2 id='1-queries-run'>1. Queries run</h2>
+<div class='tw'><table><thead><tr><th>#</th><th>Query (abridged)</th><th>Result</th></tr></thead><tbody>
+<tr><td>Q1</td><td>Silero VAD architecture / license / chunk size</td><td>S + P (see 2.1)</td></tr>
+<tr><td>Q2</td><td>MarbleNet NeMo paper + license</td><td>S + P (see 2.2)</td></tr>
+<tr><td>Q3</td><td>TEN VAD / pyannote segmentation-3.0 / SpeechBrain CRDNN licenses</td><td>S + P (see 2.3-2.5)</td></tr>
+<tr><td>Q4</td><td>Open datasets for VAD (MUSAN, LibriSpeech, DNS, FSD50K, whisper/shout)</td><td>S + P (see 3)</td></tr>
+<tr><td>Q5</td><td>Personal VAD / Zazo CLDNN / Tong robustness papers</td><td>S + P (arXiv API for Personal VAD)</td></tr>
+<tr><td>Q6</td><td>Whispered-speech corpora with open license</td><td>S (negative result, see 3.6)</td></tr>
+<tr><td>Q7</td><td>Shouted-speech corpora with open license</td><td>S + partial P (see 3.7)</td></tr>
+<tr><td>Q8</td><td>DNS-Challenge / DEMAND / LibriVAD licenses</td><td>S + P for LibriVAD (HF API)</td></tr>
+<tr><td>Q9</td><td>Causal small-footprint conv VAD training recipe</td><td>S (generic recipe, code not copied; ideas only)</td></tr>
+</tbody></table></div>
+<p>Direct fetches: GitHub raw <code>LICENSE</code> (Silero, TEN VAD), Hugging Face model/dataset API (license tags, gating, file lists), HF raw model card (MarbleNet v2.0), OpenSLR pages 12 &amp; 17, arXiv export API (titles for 1908.04284, 2406.06185, 2010.13886).</p>
+<h2 id='2-existing-open-source-vad-solutions'>2. Existing open-source VAD solutions</h2>
+<h3 id='2-1-silero-vad-snakers4-silero-vad-best-weights-available-candidate'>2.1 Silero VAD (snakers4/silero-vad) - <strong>best "weights available" candidate</strong></h3>
+<ul>
+<li>[P] <code>LICENSE</code>: <strong>MIT</strong>, (c) 2020-present Silero Team. README: "no telemetry, no keys, no registration, no expiration".</li>
+<li>[P] README: trained on corpora covering "over 6000 languages"; one audio chunk (30+ ms) takes &lt; 1 ms on a single CPU thread; PyTorch + ONNX; also a tinygrad model + <code>silero_vad_16k.safetensors</code> weights are shipped in-repo.</li>
+<li>[S] Architecture: STFT front-end -&gt; small Conv1d encoder (ReLU) -&gt; LSTM (128 hidden) -&gt; Conv decoder -&gt; sigmoid; ~260-310 K params; 16 kHz / 512-sample (32 ms) chunks, 8 kHz / 256 samples. <strong>Not purely convolutional</strong> (stateful LSTM). Exact layer sizes not verified from source.</li>
+<li>[P-gap] The training data and training code are <strong>not published</strong> (weights only), so it cannot be retrained for whisper/yell without re-implementation.</li>
+</ul>
+<h3 id='2-2-marblenet-nvidia-nemo-best-architecture-match-for-convolutional-only'>2.2 MarbleNet (NVIDIA NeMo) - <strong>best architecture match for "convolutional only"</strong></h3>
+<ul>
+<li>[P] arXiv <strong>2010.13886</strong> "MarbleNet: Deep 1D Time-Channel Separable Convolutional Neural Network for Voice Activity Detection" (Jia, Majumdar, Ginsburg), ICASSP 2021.</li>
+<li>[P] HF card <code>nvidia/Frame_VAD_Multilingual_MarbleNet_v2.0</code>: <strong>91.5 K parameters</strong>, one speech probability per <strong>20 ms</strong> frame, ONNX export documented, post-processing (smoothing + threshold, e.g. 0.5) recommended, code in NeMo (<code>EncDecFrameClassificationModel</code>). HF license tag <code>other</code>; card states "governed by the <strong>NVIDIA Open Model License Agreement</strong>" -&gt; weights are NOT plain Apache/MIT; commercial redistribution terms must be read before bundling.</li>
+<li>[P] Training data listed on the card includes Mozilla Common Voice 7 (several languages) + other multilingual sets (full list not captured).</li>
+<li>[S] NeMo source code is Apache-2.0 (not re-verified this session).</li>
+<li>Takeaway: the <strong>architecture</strong> (separable 1-D conv residual stack, ~90 K params, 20 ms frames) is the template for our own PyTorch net; the <strong>weights</strong> are usable for benchmarking only unless the NVIDIA license is accepted.</li>
+</ul>
+<h3 id='2-3-ten-vad-ten-framework-ten-vad'>2.3 TEN VAD (TEN-framework/ten-vad)</h3>
+<ul>
+<li>[P] <code>LICENSE</code>: Apache-2.0 <strong>plus extra conditions</strong>: may not Deploy "in a way that competes with Agora's offerings". HF repo has no license tag. -&gt; <strong>Reject for bundling</strong> (non-standard, restrictive).</li>
+</ul>
+<h3 id='2-4-pyannote-segmentation-3-0'>2.4 pyannote/segmentation-3.0</h3>
+<ul>
+<li>[P] HF license tag <strong>MIT</strong>, but repo is <strong>gated=auto</strong> (user must accept conditions to download). Weights <code>pytorch_model.bin</code>. 10 s chunks, powerset segmentation (speech / overlap / speaker), SincNet + LSTM per [K]. Heavy for a real-time gate; valuable later for speaker-change/overlap work (NN-2 phase). Gate flow unsuitable for a redistributable weight file.</li>
+</ul>
+<h3 id='2-5-speechbrain-vad-crdnn-libriparty'>2.5 SpeechBrain <code>vad-crdnn-libriparty</code></h3>
+<ul>
+<li>[P] HF has weights (<code>model.ckpt</code>, <code>hyperparams.yaml</code>, normalizer ckpts), ungated, <strong>no license tag</strong>. [S] toolkit Apache-2.0; CRDNN = CNN + RNN + DNN trained on LibriParty. Offline chunked double-windowing, not frame-causal. -&gt; reference/benchmark only; license ambiguity on weights.</li>
+</ul>
+<h3 id='2-6-others-not-evaluated-in-depth'>2.6 Others (not evaluated in depth)</h3>
+<ul>
+<li>[K] WebRTC VAD (GMM, BSD-style, 10/20/30 ms frames) - classic baseline, no neural net; useful as a comparison row in benchmarks.</li>
+<li>[K] rVAD (unsupervised), Cobra (Picovoice, proprietary), Google Personal VAD (below). Not adopted.</li>
+</ul>
+<h2 id='3-datasets'>3. Datasets</h2>
+<h3 id='3-1-librispeech-p-openslr-12-cc-by-4-0-1000-h-read-english-16-khz-no-frame-labels-needs-forced-alignment-or-teacher-labels'>3.1 LibriSpeech - [P] OpenSLR 12: <strong>CC BY 4.0</strong>. ~1000 h read English @16 kHz. No frame labels (needs forced alignment or teacher labels).</h3>
+<h3 id='3-2-musan-p-openslr-17-cc-by-4-0-speech-music-noise-109-h-per-k-search-said-60-h-discrepancy-check-on-download-best-single-source-for-non-speech-negatives'>3.2 MUSAN - [P] OpenSLR 17: <strong>CC BY 4.0</strong>. Speech + music + noise (~109 h per [K]; search said ~60 h - discrepancy, check on download). Best single source for non-speech negatives.</h3>
+<h3 id='3-3-fsd50k-p-hf-fhrozen-fsd50k-tag-cc-by-4-0-dataset-level-underlying-clips-carry-per-clip-cc0-cc-by-cc-by-nc-so-filter-by-clip-license-environmental-negatives-keyboard-mouse-fans-dishes-door-music-instruments'>3.3 FSD50K - [P] HF <code>Fhrozen/FSD50k</code> tag <strong>CC BY 4.0</strong> (dataset-level; underlying clips carry per-clip CC0/CC-BY/CC-BY-NC, so filter by clip license). Environmental negatives (keyboard, mouse, fans, dishes, door, music instruments...).</h3>
+<h3 id='3-4-dns-challenge-s-repo-code-mit-content-cc-by-4-0-with-mixed-per-subset-licences-freesound-cc0-clips-audioset-cc-by-demand-cc-by-sa-audit-per-subset-before-use'>3.4 DNS Challenge - [S] repo code MIT, content CC BY 4.0 with <strong>mixed per-subset licences</strong> (Freesound CC0 clips, AudioSet CC BY, DEMAND CC BY-SA). Audit per subset before use.</h3>
+<h3 id='3-5-demand-s-cc-by-sa-3-0-share-alike-avoid-redistributing-derived-datasets'>3.5 DEMAND - [S] CC BY-SA 3.0 (share-alike -&gt; avoid redistributing derived datasets).</h3>
+<h3 id='3-6-whispered-speech-s-negative'>3.6 Whispered speech - [S, negative]</h3>
+<ul>
+<li>wTIMIT, CHAINS: not under an open CC licence (LDC / institutional terms). No verified permissive large whisper corpus found. Mitigations in the dossier: (a) EARS whisper segments (NC), (b) synthetic whisper augmentation from LibriSpeech, (c) user enrollment recordings later.</li>
+</ul>
+<h3 id='3-7-shouted-loud-high-pitch-speech-s-p'>3.7 Shouted / loud / high-pitch speech - [S + P]</h3>
+<ul>
+<li><strong>BERSt</strong> - [P] HF <code>Rosie-Lab/BERSt</code> tag <strong>cc-by-4.0</strong>, ungated. Smartphone recordings of phrases spoken and <strong>shouted</strong> at distances/rooms. Usable.</li>
+<li><strong>EARS</strong> (arXiv 2406.06185 verified [P]) - [S] <strong>CC BY-NC 4.0</strong>, ~100 h anechoic, includes whispering to yelling, high/low pitch and 22 emotions. Perfect coverage of the user's 7-style matrix but <strong>non-commercial</strong>: allowed for research training/eval; decide before shipping weights. HF API returned 401, licence not independently confirmed.</li>
+</ul>
+<h3 id='3-8-librivad-p-hf-librivad-librivad-tag-cc-by-nc-sa-4-0-research-benchmark-only-do-not-train-shippable-weights-on-it'>3.8 LibriVAD - [P] HF <code>LibriVAD/LibriVAD</code> tag <strong>cc-by-nc-sa-4.0</strong> -&gt; <strong>research/benchmark only</strong>; do not train shippable weights on it.</h3>
+<h3 id='3-9-common-voice-k-cc0-text-and-audio-hf-mirror-reports-no-tag-gating-by-terms-verify-on-download-page-before-use'>3.9 Common Voice - [K] CC0 text-and-audio; HF mirror reports no tag + gating by terms. Verify on download page before use.</h3>
+<h2 id='4-papers'>4. Papers</h2>
+<div class='tw'><table><thead><tr><th>ID</th><th>Paper</th><th>Verified</th><th>Note</th></tr></thead><tbody>
+<tr><td>N1</td><td>Jia, Majumdar, Ginsburg - MarbleNet (arXiv 2010.13886, ICASSP 2021)</td><td>P</td><td>1-D time-channel separable conv, ~1/10 params of baselines</td></tr>
+<tr><td>N2</td><td>Ding et al. - Personal VAD (arXiv 1908.04284)</td><td>P (title)</td><td>speaker-conditioned 3-class VAD, ~130 K params [S]; template for <strong>NN-2</strong> stage</td></tr>
+<tr><td>N3</td><td>Zazo, Sainath, Simko, Parada - Raw-waveform CLDNN VAD, Interspeech 2016</td><td>S</td><td>conv front-end learned from waveform; relative FA reduction claim (78 %) unverified</td></tr>
+<tr><td>N4</td><td>Tong et al. - robustness of deep VAD, ICASSP 2016</td><td>S</td><td><strong>exact title/authors uncertain</strong>; the search blended it with a "multi-resolution CNN" paper. Do NOT cite in dossier until located.</td></tr>
+<tr><td>N5</td><td>Hershey, Chaudhuri et al. - CNN architectures for large-scale audio classification (ICASSP 2017)</td><td>K</td><td>informs CNN-on-log-mel design</td></tr>
+<tr><td>N6</td><td>Warden - Speech Commands (arXiv 1804.03209)</td><td>K</td><td>CC BY 4.0 dataset for keyword/word clips; optional positives</td></tr>
+<tr><td>N7</td><td>Sohn, Kim, Sung 1999; Ramirez 2004; Martin 2001; ITU-T G.729B; P.56/P.340</td><td>prior dossier</td><td>already in <code>voice_activity_hook.md</code>, reused for FSM/hangover/noise-floor</td></tr>
+<tr><td>N8</td><td>EARS (arXiv 2406.06185)</td><td>P (title)</td><td>dataset paper (Richter et al., 2024 per [K])</td></tr>
+</tbody></table></div>
+<h2 id='5-decisions-drawn-from-the-evidence'>5. Decisions drawn from the evidence</h2>
+<ul>
+<li>No open-source solution is both (a) purely convolutional, (b) freely redistributable weights, (c) trainable on whisper/yell. =&gt; <strong>Train our own causal separable-conv net in PyTorch (MarbleNet-style)</strong>, and ship <strong>Silero VAD (MIT) as the immediate pretrained baseline/teacher and benchmark</strong>.</li>
+<li>Negatives/noise: MUSAN + FSD50K (CC0/CC-BY-filtered) + DNS (CC0/CC-BY subsets). Positives: LibriSpeech + Common Voice. Style coverage: BERSt (shout), EARS (whisper-to-yell, research-only), synthetic whisper aug.</li>
+<li>Frame labels: Silero-v5 teacher posteriors thresholded + LibriSpeech alignment cross-check (distillation is licence-clean because Silero is MIT).</li>
+<li>Keep M13's existing FSM/hangover/onset logic as the post-processor of the CNN probability.</li>
+</ul>
+<h2 id='6-open-items-unverified-resolved-2026-12-06-audit-below'>6. Open items / unverified (resolved 2026-12-06 audit below)</h2>
+<ul>
+<li>~~EARS licence text~~ → <strong>RESOLVED [P]</strong> via <code>github.com/facebookresearch/ears_dataset/LICENSE</code> = CC BY-NC 4.0; <code>README.md</code> = 100 h, 107 speakers, 48 kHz anechoic, whispering→yelling, 7 reading styles, 22 emotions (Interspeech 2024).</li>
+<li>~~MUSAN size~~ → <strong>RESOLVED</strong>: ~109 h total (60 h speech, 42 h music, 7 h noise); OpenSLR 17 <code>musan.tar.gz</code> 11 GB, CC BY 4.0, arXiv:1510.08484v1 [P].</li>
+<li>~~NeMo repo licence~~ → <strong>RESOLVED [P]</strong> via <code>github.com/NVIDIA/NeMo/LICENSE</code> = Apache 2.0.</li>
+<li>~~Silero layer dims &amp; ONNX I/O~~ → <strong>RESOLVED [P]</strong> via <code>tinygrad_model.py</code> (STFT Conv1d(1,258,k=256,s=128) + 4 Conv1d + LSTMCell(128,128) + Conv1d(128,1,1) = <strong>309,633 params</strong>) and direct protobuf parse of <code>silero_vad.onnx</code> (IR v8, opset 16, 2,204,103 B, SHA-256 <code>F6F4407B...</code>, inputs <code>input f32[?,?]</code>, <code>state f32[2,?,128]</code>, <code>sr i64[]</code>, outputs <code>output f32[?,1]</code>, <code>stateN f32[2,?,128]</code>).</li>
+<li>~~Tong 2016 citation~~ → <strong>RESOLVED [S]</strong>: S. Tong, H. Gu, K. Yu, <em>"A comparative study of robustness of deep learning approaches for VAD"</em>, ICASSP 2016, DOI <code>10.1109/ICASSP.2016.7472768</code>.</li>
+<li>~~DNS-Challenge licence~~ → <strong>RESOLVED [P]</strong> via GitHub <code>LICENSE</code> (CC BY 4.0) &amp; <code>LICENSE-CODE</code> (MIT); upstream subsets still require per-subset audit (skip DEMAND CC BY-SA 3.0).</li>
+<li>~~MarbleNet features~~ → <strong>RESOLVED [S]</strong>: <code>MarbleNet-3x2x64</code> evaluated 64 MFCCs vs log-mel (25 ms win, 10 ms stride, 512 FFT) and found 64 MFCCs superior in noise; Track B will ablate log-mel vs 64 MFCC.</li>
+<li>~~LibriSpeech alignments~~ → <strong>RESOLVED [P]</strong>: <code>LibriVAD</code> ships precomputed <code>Forced_alignments</code> (under CC BY-NC-SA 4.0 — eval only); for shippable CC BY 4.0 training, run MFA / <code>torchaudio</code> forced aligner directly on CC BY 4.0 LibriSpeech alongside MIT Silero teacher labels.</li>
+<li>Remaining minor pre-download check (Task 13-002 only): verify Common Voice download terms on Mozilla Data Collective when downloading, and confirm whether NVIDIA Open Model License is acceptable for MarbleNet weights (default: not bundled).</li>
+</ul>
+<h2 id='7-codebase-plan-audit-log-2026-12-06'>7. Codebase &amp; Plan Audit Log (2026-12-06)</h2>
+<ul>
+<li>Found &amp; fixed <strong>5 broken HTML links</strong> in <code>m13_neural_speech_gate_plan.html</code> (<code>voice_activity_hook.html</code> did not exist → updated to <code>voice_activity_hook.md</code>).</li>
+<li>Found &amp; fixed <strong>UML stereotype mismatch</strong> (<code>"interface"</code> had no CSS class in <code>deck.css</code> → changed to <code>"abstract"</code> matching <code>.stereo-abstract</code>) and <strong>1 card overlap</strong> in UML #1 (<code>VoiceActivityState</code> vs <code>NodeIds</code>).</li>
+<li><strong>C6 (Real-time safety catch)</strong>: <code>StreamingResampler.process()</code> allocates (<code>np.concatenate</code> + <code>np.empty</code>). Moved <code>StreamingResampler</code> + <code>MonoHopFramer</code> onto <code>VadInferenceWorker</code>; audio thread pushes raw host-rate mono samples into lock-free <code>SpscSampleRing</code> (0 allocations).</li>
+<li><strong>C7 (Determinism catch)</strong>: <code>OfflineBlockRenderer</code> / <code>GoldenVectorStore</code> / unit tests run at 100% CPU speed and never stop background threads. Added <code>VadExecutionMode</code> (<code>SYNCHRONOUS</code> standalone default vs <code>ASYNC_WORKER</code> managed by <code>AudioEngineService</code> via new <code>IAsyncWorkerNode</code> capability in <code>src/dsp_core/</code>).</li>
+<li><strong>C8 (CI compatibility catch)</strong>: <code>.venv</code> and <code>requirements-ci.txt</code> do NOT include <code>onnxruntime</code>, and CI runs <code>pyrefly check</code> against <code>requirements-ci.txt</code>. <code>OnnxSessionHost</code> must lazy-import <code>onnxruntime</code> via <code>importlib.import_module</code> and <code>SpeechGateNode</code> must fall back cleanly to <code>HeuristicVadRunner</code> so CI stays green.</li>
+<li><strong>C9 (Config/DOM consistency catch)</strong>: <code>DefaultSettingsFactory.to_dom_node_id('speech_gate')</code> produces <code>'node-speech-gate'</code> (not <code>node-speech_gate</code>), and optional nodes require entries in <code>DefaultSettingsFactory.DEFAULT_NODE_PARAMS</code> / <code>DEFAULT_NODE_POSITIONS</code>.</li>
+<li><strong>Spec sync</strong>: updated <code>DSP_SPECIFICATION.md</code> Section 13 from legacy heuristic <code>vad_hook</code> to M13 <code>SpeechGateNode</code> (<code>speech_gate</code>).</li>
+<li><strong>Baseline health</strong>: 522 tests in repo (467 non-HTTP pass; HTTP API tests pass with <code>NO_PROXY=127.0.0.1,localhost</code> in proxied shells). <code>uvx pyrefly</code> reports 0 errors and 5 pre-existing warnings in <code>src/config/import_*.py</code> &amp; <code>tests/test_config/test_import_loader.py</code> (untouched by M13).</li>
+</ul></main></body></html>

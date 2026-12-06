@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResonantAudio — M13 Plan: Neural Speech Gate (Speaking / Not Speaking)</title>
+  <link rel="stylesheet" href="./shared/deck.css" />
+</head>
+<body class="island-body" data-deck-id="m13_neural_speech_gate_plan" data-deck-title="M13 Plan: Neural Speech Gate (Speaking / Not Speaking)">
+
+  <!-- QUIET CORNER CONTROLS -->
+  <div class="corner-top-left">
+    <a class="glass-pill icon-only" href="./index.html" title="Back to Plan Hub" aria-label="Back to Plan Hub">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    <a class="glass-pill" href="../dsp_research/neural_vad_gate.html" title="M13 Research Dossier" style="text-decoration:none;">M13 Dossier</a>
+    <button type="button" class="glass-pill" id="btn-copy-view-id" title="Click to copy active View ID">
+      <span>M13 · Neural Speech Gate</span>
+      <span style="color:var(--border-strong);">•</span>
+      <span class="view-id-chip" id="corner-view-id">M13A-OVR</span>
+    </button>
+  </div>
+
+  <div class="corner-top-right">
+    <button type="button" class="glass-pill" id="btn-notes-toggle" title="Review Notes (N)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="note-count-dot empty" id="notes-count-dot">0</span>
+    </button>
+  </div>
+
+  <!-- TOP FLOATING ISLAND (ICON-ONLY LENS SWITCHER) -->
+  <nav class="top-island" id="top-island" aria-label="Section Views"></nav>
+
+  <!-- LEFT FLOATING ISLAND (VERTICALLY CENTERED TASK CHUNKS) -->
+  <aside class="left-island" id="left-island" aria-label="M13 Neural Speech Gate Chunks">
+    <button type="button" class="left-island-toggle" id="left-island-toggle" title="Expand / Collapse Tasks (E)">
+      <span class="left-island-toggle-label">M13 · Speech Gate</span>
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <div class="left-island-divider"></div>
+    <div class="left-island-list" id="left-island-list"></div>
+  </aside>
+
+  <!-- MAIN AIRY CONTENT STAGE -->
+  <main class="stage-shell">
+
+    <!-- ================================================================ -->
+    <!-- CHUNK M13 · ARCH — Architecture & Integration Map -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m13-arch" data-code="M13 · ARCH" data-label="Architecture & Integration Map" data-icon="graph" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M13A-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Milestone 13 · Architecture & Integration · all tasks</span><span class="status-pill review">Plan Review · D1-D8</span></div>
+          <h1 class="view-title">M13 System Architecture: One Gate, Pluggable Detectors, Zero Audio-Thread Blocking</h1>
+          <p class="view-lead">Everything M13 adds to the repository, where it lives, what it touches and in which order it is built. Companion documents: <a href="../dsp_research/neural_vad_gate.html">research dossier</a> (citations, decisions D1-D7) and the <a href="../dsp_research/voice_activity_hook.md">voice_activity_hook.md</a> heuristic design (fallback runner).</p>
+        </header>
+        <div class="airy-stack"><div class="kpi-row"><div class="kpi-tile"><div class="kpi-label">UML nodes</div><div class="kpi-val" style="color:var(--cyan);">59</div><div class="kpi-sub">across 5 interactive diagrams · one class per file except 2 approved bundles</div></div><div class="kpi-tile"><div class="kpi-label">Non-src deliverables</div><div class="kpi-val" style="color:var(--emerald);">6</div><div class="kpi-sub">tools/vad_training · model asset · requirements-training.txt</div></div><div class="kpi-tile"><div class="kpi-label">Existing files touched</div><div class="kpi-val" style="color:var(--amber);">17</div><div class="kpi-sub">registry, catalog, schema/import, CLI, mockup, tests</div></div></div><div class="airy-grid-2"><div class="airy-card accent-cyan"><h3>Signal path (what the user hears)</h3><ul class="airy-list"><li><code>mic → … → speech_gate → … → output</code>: any position in the DAG. Audio goes through <code>CircularDelayLine</code> (lookahead L) then a click-free gain <code>g[n]</code>. Closed gate = digital silence (or <code>floorDb</code>) to everything after it.</li><li><code>gateMode = OBSERVE</code> turns the node into a unity pass-through that only publishes decisions (used by the PTT hook).</li></ul></div><div class="airy-card accent-emerald"><h3>Detection path (off the audio thread — C6/C7)</h3><ul class="airy-list"><li>Audio thread (0 alloc): copies raw host-rate mono samples into lock-free <code>SpscSampleRing</code> (<code>StreamingResampler.process()</code> allocates, so it MUST NOT run on the audio thread!).</li><li>Worker thread (<code>VadInferenceWorker</code>, started via <code>IAsyncWorkerNode</code> in live engine): pops samples → <code>StreamingResampler</code> (48→16 kHz) → <code>MonoHopFramer</code> → <code>VadModelRunner.infer()</code> → <code>P(speech)</code> into <code>LatestValueSlot</code>.</li><li>Standalone/offline default (<code>VadExecutionMode.SYNCHRONOUS</code>): runs inline per block so CLI, golden vectors, and unit tests are 100% deterministic with zero thread leaks.</li></ul></div><div class="airy-card accent-amber"><h3>Pluggable detectors (LSP)</h3><ul class="airy-list"><li><code>SileroVadRunner</code> (<a href="https://github.com/snakers4/silero-vad">Silero VAD (MIT)</a>, day one) · <code>ResonantCnnRunner</code> (own network, Task 13-002) · <code>HeuristicVadRunner</code> (fallback, no ONNX needed). All behind <code>VadModelRunner</code>.</li><li>Each runner owns its features and declares its own hop (<code>get_hop_samples()</code>: Silero 512 = 32 ms, CNN 320 = 20 ms).</li></ul></div><div class="airy-card accent-purple"><h3>Consumers of the decision (DIP)</h3><ul class="airy-list"><li><code>IVoiceActivitySource</code> in <code>dsp_core</code>: SSE broadcaster (13-003), future speaker recognition and conditional muting (13-004) — none import the node.</li><li><code>VoiceActivityEvent.speaker_id</code> reserved now so NN-2 needs no contract change.</li></ul></div></div><div class="callout warning"><strong>Design corrections verified against codebase &amp; primary sources (C1–C9, Decisions view):</strong> (C1–C2) Silero takes raw 16 kHz 32 ms hops, so mel/CMVN belong to the CNN runner; (C3–C4) Silero defaults are 0.50/0.35 and neural presets use <code>onsetMs = 0</code> so T_det (~51 ms) fits inside 60 ms lookahead; (C6) <code>StreamingResampler.process()</code> allocates so resampling + framing run on the worker thread fed by lock-free <code>SpscSampleRing</code>; (C7) <code>VadExecutionMode.SYNCHRONOUS</code> standalone default guarantees deterministic CLI/golden/unit tests; (C8) lazy <code>onnxruntime</code> import keeps CI green on <code>requirements-ci.txt</code>; (C9) DOM ID is <code>node-speech-gate</code> with <code>DefaultSettingsFactory</code> entry.</div></div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M13A-UML">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Interactive UML · complete class inventory (all layers)</span><span class="status-pill review">Planned · Zero -> None</span></div>
+          <h1 class="view-title">M13 Class Inventory: Contracts → Math Primitives → Node Package</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="uml-interactive-shell"><script type="application/json" class="uml-spec">{
+  "nodes": [
+    {
+      "id": "ivas",
+      "name": "IVoiceActivitySource",
+      "stereotype": "abstract",
+      "module": "src/dsp_core/voice_activity_source.py",
+      "srp": "DIP capability: read the latest speech decision without knowing the node.",
+      "rustEquivalent": "trait VoiceActivitySource",
+      "x": 20,
+      "y": 20,
+      "attributes": [],
+      "methods": [
+        "+ get_vad_snapshot() -> VoiceActivityEvent",
+        "+ consume_vad_events() -> list[VoiceActivityEvent]",
+        "+ is_vad_broadcast_enabled() -> bool"
+      ]
+    },
+    {
+      "id": "iawn",
+      "name": "IAsyncWorkerNode",
+      "stereotype": "abstract",
+      "module": "src/dsp_core/async_worker_node.py",
+      "srp": "DIP capability: live AudioEngineService starts/stops background inference worker cleanly (C7).",
+      "rustEquivalent": "trait AsyncWorkerNode",
+      "x": 20,
+      "y": 220,
+      "attributes": [],
+      "methods": [
+        "+ start_worker() -> bool",
+        "+ stop_worker() -> bool",
+        "+ is_worker_running() -> bool"
+      ]
+    },
+    {
+      "id": "evt",
+      "name": "VoiceActivityEvent",
+      "stereotype": "dto",
+      "module": "src/dsp_core/voice_activity_event.py",
+      "srp": "Immutable decision DTO.",
+      "rustEquivalent": "struct VoiceActivityEvent",
+      "x": 20,
+      "y": 420,
+      "attributes": [
+        "active: bool",
+        "probability: float",
+        "state: VoiceActivityState",
+        "backend: str",
+        "seq: int",
+        "timestamp_ns: int",
+        "node_id: str",
+        "speaker_id: str | None"
+      ],
+      "methods": [
+        "+ to_dict() -> dict[str, object]"
+      ]
+    },
+    {
+      "id": "vst",
+      "name": "VoiceActivityState (Enum)",
+      "stereotype": "enum",
+      "module": "src/dsp_core/voice_activity_state.py",
+      "srp": "SILENT / ONSET_DEBOUNCE / ACTIVE / HANGOVER.",
+      "rustEquivalent": "enum VoiceActivityState",
+      "x": 20,
+      "y": 680,
+      "attributes": [
+        "SILENT",
+        "ONSET_DEBOUNCE",
+        "ACTIVE",
+        "HANGOVER"
+      ],
+      "methods": [
+        "+ is_open() -> bool"
+      ]
+    },
+    {
+      "id": "ids",
+      "name": "NodeIds (+ SPEECH_GATE)",
+      "stereotype": "constants",
+      "module": "src/dsp_core/node_ids.py",
+      "srp": "Add NODE id string 'speech_gate'.",
+      "rustEquivalent": "const SPEECH_GATE",
+      "x": 20,
+      "y": 880,
+      "attributes": [
+        "SPEECH_GATE = \"speech_gate\""
+      ],
+      "methods": []
+    },
+    {
+      "id": "mel",
+      "name": "MelFilterbank",
+      "stereotype": "service",
+      "module": "src/dsp_math/mel_filterbank.py",
+      "srp": "Single home for mel-scale math (triangular filters, log compression).",
+      "rustEquivalent": "struct MelFilterbank",
+      "x": 330,
+      "y": 20,
+      "attributes": [
+        "bands = 64",
+        "fMin = 50 Hz",
+        "fMax = 8000 Hz",
+        "weights: ndarray[bands, bins]"
+      ],
+      "methods": [
+        "+ configure(sr: int, n_fft: int) -> ServiceResult[bool]",
+        "+ compute_into(power: ndarray, dst: ndarray) -> int"
+      ]
+    },
+    {
+      "id": "frm",
+      "name": "MonoHopFramer",
+      "stereotype": "service",
+      "module": "src/dsp_math/mono_hop_framer.py",
+      "srp": "Assembles arbitrary-size mono blocks into fixed hops on the worker thread (AudioHopFramer is pair-oriented).",
+      "rustEquivalent": "struct MonoHopFramer",
+      "x": 330,
+      "y": 230,
+      "attributes": [
+        "hop: int",
+        "ring: ndarray"
+      ],
+      "methods": [
+        "+ push(x: ndarray, n: int) -> int",
+        "+ has_hop() -> bool",
+        "+ pop_hop(dst: ndarray) -> bool",
+        "+ reset() -> bool"
+      ]
+    },
+    {
+      "id": "ring",
+      "name": "SpscSampleRing",
+      "stereotype": "service",
+      "module": "src/dsp_math/spsc_sample_ring.py",
+      "srp": "Lock-free single-producer/single-consumer mono sample ring (audio -> worker, 0 alloc). Drops oldest on overflow, counts drops (C6).",
+      "rustEquivalent": "rtrb::RingBuffer<f32>",
+      "x": 330,
+      "y": 440,
+      "attributes": [
+        "buf: ndarray[16384] f32",
+        "write_idx / read_idx (monotonic)",
+        "dropped: int"
+      ],
+      "methods": [
+        "+ try_push(samples: ndarray, n: int) -> int",
+        "+ try_pop(dst: ndarray, max_n: int) -> int",
+        "+ get_dropped() -> int",
+        "+ reset() -> bool"
+      ]
+    },
+    {
+      "id": "slot",
+      "name": "LatestValueSlot",
+      "stereotype": "service",
+      "module": "src/dsp_math/latest_value_slot.py",
+      "srp": "Lock-free latest (probability, seq, timestamp) cell, worker → audio thread (seqlock pattern).",
+      "rustEquivalent": "AtomicCell / seqlock",
+      "x": 330,
+      "y": 680,
+      "attributes": [
+        "value: float",
+        "seq: int"
+      ],
+      "methods": [
+        "+ publish(value: float, seq: int) -> bool",
+        "+ read() -> tuple[float, int]"
+      ]
+    },
+    {
+      "id": "node",
+      "name": "SpeechGateNode",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/node.py",
+      "srp": "Orchestrates detection path + audio path; AudioNode + IVoiceActivitySource + IAsyncWorkerNode.",
+      "rustEquivalent": "struct SpeechGateNode",
+      "x": 650,
+      "y": 330,
+      "attributes": [
+        "_runner: VadModelRunner",
+        "_worker: VadInferenceWorker",
+        "_exec_mode: VadExecutionMode",
+        "_fsm: SpeechGateStateMachine",
+        "_smoother: SpeechProbabilitySmoother",
+        "_fade: GateFadeEnvelope",
+        "_delay: CircularDelayLine"
+      ],
+      "methods": [
+        "+ _process_core(buf: ndarray) -> ndarray",
+        "+ get_latency_samples() -> int",
+        "+ start_worker() -> bool",
+        "+ stop_worker() -> bool",
+        "+ sync_from(src: AudioNode) -> bool",
+        "+ create_audition_clone() -> AudioNode",
+        "+ reset() -> bool",
+        "+ set_sample_rate(sr: int) -> ServiceResult[bool]",
+        "+ _fault_fallback(buf: ndarray) -> ndarray"
+      ]
+    },
+    {
+      "id": "runner",
+      "name": "VadModelRunner (ABC)",
+      "stereotype": "abstract",
+      "module": "src/dsp_nodes/speech_gate/vad_model_runner.py",
+      "srp": "Detector contract; owns its features, state and hop size.",
+      "rustEquivalent": "trait VadModelRunner",
+      "x": 990,
+      "y": 20,
+      "attributes": [],
+      "methods": [
+        "+ get_hop_samples() -> int",
+        "+ get_sample_rate() -> int",
+        "+ infer(hop: ndarray) -> float",
+        "+ reset() -> bool",
+        "+ is_ready() -> bool",
+        "+ get_backend_id() -> str"
+      ]
+    },
+    {
+      "id": "sil",
+      "name": "SileroVadRunner",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/silero_vad_runner.py",
+      "srp": "Silero v5 ONNX: 64-sample context + 512-sample hop, state [2,1,128].",
+      "rustEquivalent": "struct SileroRunner",
+      "x": 990,
+      "y": 260,
+      "attributes": [
+        "_host: OnnxSessionHost",
+        "_state: ndarray[2,1,128]",
+        "_context: ndarray[64]",
+        "_input: ndarray[1,576]"
+      ],
+      "methods": [
+        "+ infer(hop) -> float"
+      ]
+    },
+    {
+      "id": "cnn",
+      "name": "ResonantCnnRunner",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/resonant_cnn_runner.py",
+      "srp": "Own causal CNN: STFT → 64 log-mel → CMVN → ONNX with conv state tensors.",
+      "rustEquivalent": "struct ResonantCnnRunner",
+      "x": 990,
+      "y": 500,
+      "attributes": [
+        "_host: OnnxSessionHost",
+        "_mel: MelFilterbank",
+        "_cmvn: StreamingCmvn",
+        "_conv_state: ndarray"
+      ],
+      "methods": [
+        "+ infer(hop) -> float"
+      ]
+    },
+    {
+      "id": "heur",
+      "name": "HeuristicVadRunner",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/heuristic_vad_runner.py",
+      "srp": "No-ONNX fallback: SNR + SBR + SFM score (voice_activity_hook.md).",
+      "rustEquivalent": "struct HeuristicRunner",
+      "x": 990,
+      "y": 740,
+      "attributes": [
+        "_bands: BiquadSosCascade",
+        "_floor: SubWindowMinimum"
+      ],
+      "methods": [
+        "+ infer(hop) -> float"
+      ]
+    },
+    {
+      "id": "host",
+      "name": "OnnxSessionHost",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/onnx_session_host.py",
+      "srp": "Creates the onnxruntime session (1 intra-op thread, no arena growth), validates I/O names/shapes.",
+      "rustEquivalent": "ort::Session wrapper",
+      "x": 1330,
+      "y": 260,
+      "attributes": [
+        "session: InferenceSession",
+        "input_names: list[str]"
+      ],
+      "methods": [
+        "+ load(path: str) -> ServiceResult[bool]",
+        "+ run(inputs: dict) -> list[ndarray]"
+      ]
+    },
+    {
+      "id": "loc",
+      "name": "ModelAssetLocator",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/model_asset_locator.py",
+      "srp": "Resolves assets/models/*.onnx, verifies SHA-256 + licence file; init-time I/O only.",
+      "rustEquivalent": "fn locate_model",
+      "x": 1330,
+      "y": 500,
+      "attributes": [
+        "assetDir: str",
+        "expectedSha256: dict"
+      ],
+      "methods": [
+        "+ resolve(backend_id: str) -> ServiceResult[str]"
+      ]
+    },
+    {
+      "id": "cmvn",
+      "name": "StreamingCmvn",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/streaming_cmvn.py",
+      "srp": "Running mean/variance normalisation of log-mel frames (no peak normalisation).",
+      "rustEquivalent": "struct StreamingCmvn",
+      "x": 1330,
+      "y": 740,
+      "attributes": [
+        "mean: ndarray[64]",
+        "var: ndarray[64]",
+        "alpha"
+      ],
+      "methods": [
+        "+ apply_into(frame: ndarray, dst: ndarray) -> int"
+      ]
+    },
+    {
+      "id": "wrk",
+      "name": "VadInferenceWorker",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/vad_inference_worker.py",
+      "srp": "Daemon thread (or inline step in SYNCHRONOUS mode): SpscSampleRing → StreamingResampler → MonoHopFramer → runner → slot (C6/C7).",
+      "rustEquivalent": "std::thread worker",
+      "x": 650,
+      "y": 680,
+      "attributes": [
+        "_ring: SpscSampleRing",
+        "_slot: LatestValueSlot",
+        "_resampler: StreamingResampler",
+        "_framer: MonoHopFramer",
+        "_runner: VadModelRunner",
+        "_stop: Event"
+      ],
+      "methods": [
+        "+ start() -> bool",
+        "+ stop() -> bool",
+        "+ step_sync(buf: ndarray) -> tuple[float, int]",
+        "+ get_last_inference_us() -> float",
+        "+ has_fault() -> bool"
+      ]
+    },
+    {
+      "id": "smo",
+      "name": "SpeechProbabilitySmoother",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/speech_probability_smoother.py",
+      "srp": "One-pole smoothing of P(speech) per hop (OnePoleSmoother.blend).",
+      "rustEquivalent": "struct ProbSmoother",
+      "x": 650,
+      "y": 920,
+      "attributes": [
+        "tauMs",
+        "state: float"
+      ],
+      "methods": [
+        "+ step(p: float, hop_ms: float) -> float"
+      ]
+    },
+    {
+      "id": "fsm",
+      "name": "SpeechGateStateMachine",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_state_machine.py",
+      "srp": "Hysteresis + onset debounce + minHold + hangover → VoiceActivityState.",
+      "rustEquivalent": "struct SpeechGateFsm",
+      "x": 20,
+      "y": 1080,
+      "attributes": [
+        "onThresh",
+        "offThresh",
+        "onsetMs",
+        "hangoverMs",
+        "minHoldMs"
+      ],
+      "methods": [
+        "+ step(p: float, hop_ms: float) -> VoiceActivityState",
+        "+ configure(...) -> bool",
+        "+ reset() -> bool"
+      ]
+    },
+    {
+      "id": "fade",
+      "name": "GateFadeEnvelope",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/gate_fade_envelope.py",
+      "srp": "Raised-cosine gain ramp attack/release with floor; fills per-sample gain.",
+      "rustEquivalent": "struct FadeEnvelope",
+      "x": 330,
+      "y": 920,
+      "attributes": [
+        "attackMs",
+        "releaseMs",
+        "floorLinear",
+        "g: float"
+      ],
+      "methods": [
+        "+ fill_gain(dst: ndarray, n: int, open_: bool) -> bool"
+      ]
+    },
+    {
+      "id": "pre",
+      "name": "SpeechGatePresetCatalog",
+      "stereotype": "constants",
+      "module": "src/dsp_nodes/speech_gate/presets.py",
+      "srp": "Four calibrated presets (conversation, noisy_desk, whisper_sensitive, fast_ptt).",
+      "rustEquivalent": "const PRESETS",
+      "x": 650,
+      "y": 1140,
+      "attributes": [
+        "PRESETS: dict[str, dict]"
+      ],
+      "methods": [
+        "+ get(name: str) -> dict | None"
+      ]
+    },
+    {
+      "id": "keys",
+      "name": "SpeechGateParamKeys / TelemetryKeys",
+      "stereotype": "constants",
+      "module": "src/dsp_nodes/speech_gate/keys.py",
+      "srp": "Canonical parameter & telemetry keys (approved 2-class bundle).",
+      "rustEquivalent": "mod keys",
+      "x": 990,
+      "y": 980,
+      "attributes": [
+        "THRESH_ON",
+        "THRESH_OFF",
+        "LOOKAHEAD_MS",
+        "..."
+      ],
+      "methods": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "node",
+      "to": "ivas",
+      "type": "implements",
+      "label": "capability"
+    },
+    {
+      "from": "node",
+      "to": "iawn",
+      "type": "implements",
+      "label": "lifecycle"
+    },
+    {
+      "from": "ivas",
+      "to": "evt",
+      "type": "uses",
+      "label": "returns"
+    },
+    {
+      "from": "evt",
+      "to": "vst",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "node",
+      "to": "runner",
+      "type": "uses",
+      "label": "DIP"
+    },
+    {
+      "from": "sil",
+      "to": "runner",
+      "type": "implements",
+      "label": ""
+    },
+    {
+      "from": "cnn",
+      "to": "runner",
+      "type": "implements",
+      "label": ""
+    },
+    {
+      "from": "heur",
+      "to": "runner",
+      "type": "implements",
+      "label": ""
+    },
+    {
+      "from": "sil",
+      "to": "host",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "cnn",
+      "to": "host",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "host",
+      "to": "loc",
+      "type": "uses",
+      "label": "path"
+    },
+    {
+      "from": "cnn",
+      "to": "mel",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "cnn",
+      "to": "cmvn",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "node",
+      "to": "wrk",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "wrk",
+      "to": "ring",
+      "type": "uses",
+      "label": "pop"
+    },
+    {
+      "from": "wrk",
+      "to": "frm",
+      "type": "composes",
+      "label": "worker-owned"
+    },
+    {
+      "from": "wrk",
+      "to": "slot",
+      "type": "uses",
+      "label": "publish"
+    },
+    {
+      "from": "node",
+      "to": "ring",
+      "type": "uses",
+      "label": "push (0 alloc)"
+    },
+    {
+      "from": "node",
+      "to": "slot",
+      "type": "uses",
+      "label": "read"
+    },
+    {
+      "from": "node",
+      "to": "smo",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "node",
+      "to": "fsm",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "node",
+      "to": "fade",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "node",
+      "to": "pre",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "node",
+      "to": "keys",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "fsm",
+      "to": "vst",
+      "type": "uses",
+      "label": ""
+    }
+  ]
+}</script></div><div class="callout info">Reused existing primitives (not redrawn): <code>StreamingResampler</code>, <code>CircularDelayLine</code>, <code>OnePoleSmoother</code>, <code>ParameterSmoother</code>, <code>FftEngine</code>, <code>WindowFactory</code>, <code>ScratchBuffer</code>, <code>LevelMeter</code>, <code>BiquadSosCascade</code>, <code>SubWindowMinimum</code> — all verified present in <code>src/dsp_math/</code>.</div></div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M13A-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Threading, timing & latency math</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Who Runs Where, and How Much Lookahead Is Enough</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-grid-2"><div class="formula-card"><div class="formula-title">Detection latency budget (worst case, onset)</div>T_det = T_hop + T_res + T_inf + T_smooth + T_onset<br/>Silero: 32 + ~1 + ≤3 + ~15 + <strong>0</strong> ≈ 51 ms ≤ L = 60 ms ✓<br/>with legacy onsetMs = 40: ≈ 91 ms &gt; 60 ms ✗ (first ~30 ms clipped)<br/>CNN (20 ms hop): 20 + 1 + ≤2 + ~15 ≈ 38 ms ✓</div><div class="formula-card"><div class="formula-title">Constraint & guard</div>L ≥ T_det (+ safety 5 ms)<br/>node measures T_det online → telemetry <code>vad_decision_latency_ms</code>; if T_det &gt; L raises <code>onset_clip_risk</code> (never silent)<br/>Total reported node latency = L (the resampler delay is on the detection path only)</div></div><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">Audio thread: SpeechGateNode._process_core(buf) — 0 alloc, 0 locks, 0 I/O (C6/C7)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code">n = len(buf)
+ensure_scratch(n)
+delayed = delay.write_and_read(buf, scratch.delayed, L_samples)     # CircularDelayLine
+out = buf if gateMode == OBSERVE else delayed
+if exec_mode == ASYNC_WORKER:                                       # live AudioEngineService
+    pushed = ring.try_push(buf, n)                                  # raw host-rate copy (0 alloc!)
+    if pushed &lt; n: telemetry.frames_dropped += 1
+    p_raw, seq = slot.read()                                        # lock-free latest read
+else:                                                               # SYNCHRONOUS (CLI / golden / tests)
+    p_raw, seq = worker.step_sync(buf)                              # deterministic inline step
+if seq != last_seq:
+    p = smoother.step(p_raw, runner.hop_ms)
+    state = fsm.step(p, runner.hop_ms)
+    last_seq = seq
+if worker.has_fault() or not runner.is_ready(): state = failPolicy_state()
+fade.fill_gain(gain, n, state.is_open())                            # raised cosine, in place
+publish_event_if_changed(state, p, seq)
+return out * gain                                                   # in place on scratch</pre></div><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">Worker thread: VadInferenceWorker.run() (resampling + framing live HERE — C6)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code">while not stop:
+    got = ring.try_pop(raw_buf, MAX_POP)
+    if got &gt; 0:
+        d16 = resampler.process(raw_buf[:got])                      # StreamingResampler 48k -&gt; 16k
+        framer.push(d16, len(d16))
+        while framer.has_hop():
+            framer.pop_hop(hop_buf)
+            t0 = perf_counter_ns()
+            p = runner.infer(hop_buf)                               # onnxruntime releases the GIL
+            slot.publish(p, ++seq)
+            last_inference_us = (perf_counter_ns() - t0) / 1e3
+    else:
+        sleep(1 ms)                                                 # worker only; never on audio thread
+    on exception: fault = True; slot.publish(NaN-guarded last p); continue</pre></div><div class="airy-grid-2"><div class="formula-card"><div class="formula-title">FSM transitions (per hop)</div>SILENT → ONSET_DEBOUNCE : p̂ ≥ θ_on<br/>ONSET_DEBOUNCE → ACTIVE : p̂ ≥ θ_on for onsetMs (0 ⇒ immediate)<br/>ONSET_DEBOUNCE → SILENT : p̂ &lt; θ_on<br/>ACTIVE → HANGOVER : p̂ &lt; θ_off and held ≥ minHoldMs<br/>HANGOVER → ACTIVE : p̂ ≥ θ_on · HANGOVER → SILENT : hangoverMs elapsed</div><div class="formula-card"><div class="formula-title">Fade gain (raised cosine)</div>g[n+1] = g[n] + Δ,  Δ = +1/(attackMs·fs) opening, −(1−g_floor)/(releaseMs·fs) closing<br/>shaped: g_out = g_floor + (1−g_floor)·½(1−cos(π·g))<br/>no sample-to-sample step &gt; 0.1 FS at attack 5 ms, fs 48 kHz</div></div><div class="callout info">Hangover / onset-debounce heritage: Sohn, Kim &amp; Sung 1999 (IEEE SPL, doi 10.1109/97.736233) and ITU-T P.340 200 ms tail, summarised in <a href="../dsp_research/voice_activity_hook.md">voice_activity_hook.md</a>. Silero's own post-processing defaults (threshold 0.5, neg-threshold = threshold − 0.15, min_silence 100 ms, speech_pad 30 ms) are verified in <a href="https://github.com/snakers4/silero-vad/blob/master/src/silero_vad/utils_vad.py">silero_vad/utils_vad.py</a>.</div></div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M13A-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">File inventory, layering & touchpoints</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Every File, Its Layer and Whether It Is New or Edited</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="table-wrap"><table class="airy-table"><thead><tr><th>Path</th><th>Class / content</th><th>Layer</th><th>Kind</th></tr></thead><tbody><tr><td><code>src/dsp_core/voice_activity_event.py</code></td><td>VoiceActivityEvent</td><td>core</td><td>new</td></tr><tr><td><code>src/dsp_core/voice_activity_source.py</code></td><td>IVoiceActivitySource</td><td>core</td><td>new</td></tr><tr><td><code>src/dsp_core/voice_activity_state.py</code></td><td>VoiceActivityState</td><td>core</td><td>new</td></tr><tr><td><code>src/dsp_core/async_worker_node.py</code></td><td>IAsyncWorkerNode</td><td>core</td><td>new (C7)</td></tr><tr><td><code>src/dsp_core/node_ids.py</code></td><td>NodeIds.SPEECH_GATE</td><td>core</td><td>edit</td></tr><tr><td><code>src/dsp_core/__init__.py</code></td><td>exports</td><td>core</td><td>edit</td></tr><tr><td><code>src/dsp_math/mel_filterbank.py</code></td><td>MelFilterbank</td><td>math</td><td>new</td></tr><tr><td><code>src/dsp_math/mono_hop_framer.py</code></td><td>MonoHopFramer</td><td>math</td><td>new</td></tr><tr><td><code>src/dsp_math/spsc_sample_ring.py</code></td><td>SpscSampleRing (lock-free raw sample ring, C6)</td><td>math</td><td>new</td></tr><tr><td><code>src/dsp_math/latest_value_slot.py</code></td><td>LatestValueSlot</td><td>math</td><td>new</td></tr><tr><td><code>src/dsp_math/__init__.py</code></td><td>exports</td><td>math</td><td>edit</td></tr><tr><td><code>src/dsp_nodes/speech_gate/__init__.py</code></td><td>package exports + guarded CLI entry (NodeCliRunner)</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/constants.py</code></td><td>SpeechGateConstants</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/keys.py</code></td><td>SpeechGateParamKeys, SpeechGateTelemetryKeys (bundle)</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/modes.py</code></td><td>FailPolicy, GateOutputMode, VadBackendId, VadExecutionMode (bundle)</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/presets.py</code></td><td>SpeechGatePresetCatalog</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/node.py</code></td><td>SpeechGateNode</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/vad_model_runner.py</code></td><td>VadModelRunner</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/onnx_session_host.py</code></td><td>OnnxSessionHost</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/model_asset_locator.py</code></td><td>ModelAssetLocator</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/silero_vad_runner.py</code></td><td>SileroVadRunner</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/resonant_cnn_runner.py</code></td><td>ResonantCnnRunner</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/streaming_cmvn.py</code></td><td>StreamingCmvn</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/heuristic_vad_runner.py</code></td><td>HeuristicVadRunner</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/vad_inference_worker.py</code></td><td>VadInferenceWorker</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/speech_probability_smoother.py</code></td><td>SpeechProbabilitySmoother</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/speech_gate_state_machine.py</code></td><td>SpeechGateStateMachine</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/speech_gate/gate_fade_envelope.py</code></td><td>GateFadeEnvelope</td><td>nodes</td><td>new</td></tr><tr><td><code>src/dsp_nodes/default_node_catalog.py</code></td><td>CatalogEntry (optional=True)</td><td>nodes</td><td>edit</td></tr><tr><td><code>src/api/vad_hook_stream.py</code></td><td>VadHookBroadcasterService</td><td>api</td><td>new (13-003)</td></tr><tr><td><code>src/api/controllers.py · routes.py · server.py</code></td><td>VadHookController + 3 routes + SSE stream</td><td>api</td><td>edit (13-003)</td></tr><tr><td><code>src/config/schema.py · src/config/import_domains.py</code></td><td>DefaultSettingsFactory (speech_gate / node-speech-gate) + param domains (C9)</td><td>config</td><td>edit</td></tr><tr><td><code>src/audio/engine.py</code></td><td>start/stop IAsyncWorkerNode on live stream start/stop (C7)</td><td>audio</td><td>edit</td></tr><tr><td><code>src/dsp_cli/*</code></td><td>NODE_FLAGS + offline renderer support (SYNCHRONOUS deterministic)</td><td>cli</td><td>edit</td></tr><tr><td><code>design/mockup/{index.html,mockup.js,style.css}</code></td><td>node-speech-gate popup, presets, help text, meters (C9)</td><td>ui</td><td>edit</td></tr><tr><td><code>assets/models/silero_vad.onnx + LICENSE-silero-vad.txt + MODEL_CARD.md</code></td><td>Track A weights (MIT, SHA-256 pinned)</td><td>asset</td><td>new</td></tr><tr><td><code>tools/vad_training/*.py</code></td><td>13-002 toolchain (8 classes)</td><td>tools</td><td>new (13-002)</td></tr><tr><td><code>tests/support/scripted_vad_runner.py</code></td><td>ScriptedVadRunner (test double, 1 class)</td><td>tests</td><td>new</td></tr></tbody></table></div><div class="airy-grid-2"><div class="airy-grid-2"><div class="airy-card accent-cyan"><h3>Dependency rules (tests/architecture/dependency_rules.py)</h3><ul class="airy-list"><li><code>dsp_core</code> imports nothing → <code>VoiceActivityState</code>/<code>Event</code>/<code>Source</code> live here so consumers never import <code>dsp_nodes</code>.</li><li><code>dsp_math</code> may import core only → <code>MelFilterbank</code>, <code>MonoHopFramer</code>, <code>SpscSampleRing</code>, <code>LatestValueSlot</code> contain no node logic.</li><li><code>dsp_nodes</code> may import core + math + output_controls; <code>onnxruntime</code> is loaded lazily via <code>importlib.import_module</code> so CI (<code>requirements-ci.txt</code> + <code>pyrefly</code>) passes without it (C8). <code>src.api</code> / <code>src.audio</code> are <strong>not</strong> importable from nodes.</li><li><code>torch</code> is never imported by <code>src/</code> (D7); only <code>tools/vad_training</code>.</li></ul></div></div><div class="airy-grid-2"><div class="airy-card accent-amber"><h3>Architecture-test changes required</h3><ul class="airy-list"><li>Add to <code>LayoutRules.ALLOWED_MULTI_CLASS</code>: <code>src/dsp_nodes/speech_gate/keys.py</code>, <code>src/dsp_nodes/speech_gate/modes.py</code> (same pattern as gate/comp/limiter).</li><li>Add a <code>SpeechGate</code> public-name snapshot test next to the AEC/compressor/gate/limiter ones in <code>test_module_layout.py</code>.</li><li>Stale-entry test must stay green (every allowed file must exist).</li></ul></div></div></div><div class="callout info">Existing files that carry the node-id touchpoint list (found by searching for the limiter's footprint): <code>node_ids.py</code>, <code>default_node_catalog.py</code>, <code>import_domains.py</code>, <code>schema.py</code> (node-id constants only), <code>tests/golden/golden_vectors.py</code>, <code>tests/integration/test_pipeline_integration.py</code>, <code>tests/smoke/test_module_smoke.py</code>, <code>tests/test_dsp_core/test_registry.py</code>, <code>tests/test_dsp_cli/test_node_cli.py</code>, <code>tests/test_config/test_import_loader.py</code>, <code>tests/test_api/test_settings_transfer_api.py</code>, <code>design/mockup/index.html</code> + <code>mockup.js</code>.</div></div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M13A-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Decisions, design corrections & risk register</span><span class="status-pill review">D1-D7 approved · D8-D10 proposed</span></div>
+          <h1 class="view-title">Approved Decisions, Corrections From Code Reading, Open Proposals</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="table-wrap"><table class="airy-table"><thead><tr><th>ID</th><th>Decision / finding</th><th>Status</th><th>Evidence</th></tr></thead><tbody><tr><td>D1</td><td>Silero v5 (MIT) is the default backend until Track B wins</td><td><strong>approved</strong></td><td>LICENSE fetched; README: &lt; 1 ms / chunk</td></tr><tr><td>D2</td><td><code>onnxruntime</code> first (already in requirements.txt)</td><td><strong>approved</strong></td><td>requirements.txt</td></tr><tr><td>D3</td><td>Fault default = fail-open (<code>AudioNode._fault_fallback</code> already passes input through); <code>FAIL_CLOSED</code> overrides it</td><td><strong>approved</strong></td><td>audio_node.py</td></tr><tr><td>D4</td><td>EARS (CC BY-NC) is research-only</td><td><strong>approved</strong></td><td>log §3.7</td></tr><tr><td>D5</td><td>Default lookahead 60 ms, selectable 20/40/60/100</td><td><strong>approved</strong> (see C3)</td><td>latency math</td></tr><tr><td>D6</td><td>Heuristic runner kept as fallback</td><td><strong>approved</strong></td><td>dossier §2</td></tr><tr><td>D7</td><td>Separate training venv; no torch in <code>src/</code></td><td><strong>approved</strong></td><td>requirements-training.txt</td></tr><tr><td>C1</td><td>Features belong to the runner: Silero takes raw 16 kHz samples (64 context + 512 hop → input [1,576], state [2,1,128], sr int64), so mel/CMVN live in <code>ResonantCnnRunner</code> not the node</td><td><strong>correction</strong></td><td><a href="https://github.com/snakers4/silero-vad/blob/master/src/silero_vad/utils_vad.py">silero_vad/utils_vad.py</a></td></tr><tr><td>C2</td><td>Hops differ per backend (Silero 512 smp = 32 ms @16 kHz; CNN 320 smp = 20 ms) ⇒ <code>get_hop_samples()</code> on the runner; FSM/smoother take <code>hop_ms</code></td><td><strong>correction</strong></td><td>utils_vad.py</td></tr><tr><td>C3</td><td>With Silero's 32 ms hop, <code>onsetMs = 40</code> makes T_det ≈ 91 ms &gt; 60 ms. Neural presets therefore use <code>onsetMs = 0</code> (probability + hysteresis already reject clicks); onset debounce stays for the heuristic runner only. Telemetry flags <code>onset_clip_risk</code> if measured T_det &gt; L</td><td><strong>correction</strong></td><td>latency math</td></tr><tr><td>C4</td><td>Silero verified defaults: on 0.5, off = on − 0.15 = 0.35 ⇒ our thresholds are 0.50 / 0.35 (earlier draft 0.55 / 0.40 replaced)</td><td><strong>correction</strong></td><td>utils_vad.py</td></tr><tr><td>C5</td><td><code>AudioHopFramer</code> is pair-oriented (<code>push_pair</code>) ⇒ new <code>MonoHopFramer</code></td><td><strong>correction</strong></td><td>audio_hop_framer.py</td></tr><tr><td>C6</td><td><code>StreamingResampler.process()</code> allocates (<code>np.concatenate</code> + <code>np.empty</code>) ⇒ move resampling &amp; framing to <code>VadInferenceWorker</code>; audio thread copies raw host-rate samples into lock-free <code>SpscSampleRing</code> (0 alloc)</td><td><strong>correction</strong></td><td>streaming_resampler.py</td></tr><tr><td>C7</td><td><code>OfflineBlockRenderer</code> / <code>GoldenVectorStore</code> / unit tests pump at 100% CPU speed without stop() ⇒ add <code>VadExecutionMode.SYNCHRONOUS</code> standalone default + <code>IAsyncWorkerNode</code> started/stopped by live <code>AudioEngineService</code></td><td><strong>correction</strong></td><td>offline_block_renderer.py</td></tr><tr><td>C8</td><td><code>requirements-ci.txt</code> &amp; <code>.venv</code> exclude <code>onnxruntime</code> and CI runs <code>pyrefly</code> ⇒ lazy <code>importlib.import_module("onnxruntime")</code> in <code>OnnxSessionHost</code> + automatic fallback to <code>HeuristicVadRunner</code></td><td><strong>correction</strong></td><td>requirements-ci.txt, tests.yml</td></tr><tr><td>C9</td><td><code>DefaultSettingsFactory.to_dom_node_id('speech_gate')</code> → <code>'node-speech-gate'</code> (hyphen) and optional nodes have factory defaults ⇒ fix DOM ID + add <code>DefaultSettingsFactory</code> entry + guarded CLI <code>__init__.py</code></td><td><strong>correction</strong></td><td>schema.py, gate/__init__.py</td></tr><tr><td>D8</td><td><strong>No settings schema bump</strong> (stays V4): <code>speech_gate</code> is an optional node, old files simply lack it; add factory defaults in <code>schema.py</code> + param domains in <code>import_domains.py</code></td><td>proposed</td><td>schema.py: generic <code>NodeSettingsModel</code></td></tr><tr><td>D9</td><td>Placement rule: UI warns when <code>speech_gate</code> precedes <code>aec</code> (adds L ms of mic-vs-loopback skew the AEC bulk-delay estimator must absorb); recommended position is after <code>aec</code></td><td>proposed</td><td>M11.2 AEC design</td></tr><tr><td>D10</td><td>Shadow audition clones start their worker lazily, never broadcast, and warm up with fail-open for 10 hops</td><td>proposed</td><td>audition_shadow_pool.py</td></tr></tbody></table></div><div class="table-wrap"><table class="airy-table"><thead><tr><th>Risk</th><th>Impact</th><th>Mitigation</th></tr></thead><tbody><tr><td>Python GIL contention between audio thread and worker</td><td>inference jitter</td><td>ORT releases GIL; 1 intra-op thread; budget T_inf ≤ 3 ms measured in tests; L ≥ T_det guard</td></tr><tr><td>Silero ONNX state corruption after xrun / sample-rate change</td><td>stuck gate</td><td><code>reset()</code> clears state + context + slot; sample-rate change reconfigures resampler and framer</td></tr><tr><td>Model file missing / hash mismatch</td><td>no detector</td><td><code>ModelAssetLocator</code> returns error → heuristic runner + fault flag (fail-open per D3)</td></tr><tr><td>Whisper / far-field under-detection by Silero</td><td>chopped quiet speech</td><td><code>whisper_sensitive</code> preset (lower thresholds); Track B trained on whisper/yell</td></tr><tr><td>Added latency perceived in monitoring</td><td>user annoyance</td><td><code>lookaheadMs</code> selectable; <code>OBSERVE</code> mode has L = 0 effect on audio</td></tr></tbody></table></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M13A-QA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Requirement → class → test traceability</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Traceability Matrix & Test Pyramid</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="table-wrap"><table class="airy-table"><thead><tr><th>Requirement</th><th>Class(es)</th><th>Test file</th><th>Key assertion</th></tr></thead><tbody><tr><td>Speaking/not-speaking boolean</td><td>SpeechGateStateMachine</td><td>tests/test_dsp/test_speech_gate_fsm.py</td><td>all transitions in the table above; hysteresis; minHold; hangover timing ±1 hop</td></tr><tr><td>Gate downstream flow</td><td>GateFadeEnvelope, SpeechGateNode</td><td>test_speech_gate_node.py</td><td>closed → output &lt; −90 dBFS; open → unity ±0.1 dB after delay alignment</td></tr><tr><td>No clipped onsets</td><td>node + runner + delay</td><td>test_speech_gate_latency.py</td><td>first 20 ms keeps ≥ 95 % energy at L = 60 ms with ScriptedVadRunner(latency=T_det)</td></tr><tr><td>Click-free</td><td>GateFadeEnvelope</td><td>test_gate_fade_envelope.py</td><td>max |Δg| ≤ 0.1 per sample</td></tr><tr><td>Pluggable detectors (LSP)</td><td>VadModelRunner subclasses</td><td>test_vad_runner_contract.py</td><td>same contract suite on Scripted, Heuristic, Silero (skipped if model absent)</td></tr><tr><td>Silero adapter correctness</td><td>SileroVadRunner</td><td>test_silero_vad_runner.py</td><td>context rolls by 64; state shape [2,1,128]; probability in [0,1]; reset restores determinism</td></tr><tr><td>Real-time safety</td><td>node, ring, slot</td><td>test_speech_gate_realtime.py</td><td>tracemalloc: 0 allocations per steady-state block; ring overflow drops oldest and counts</td></tr><tr><td>Fault policy</td><td>node, worker</td><td>test_speech_gate_fault.py</td><td>runner raises → FAIL_OPEN passes audio + fault flag; FAIL_CLOSED silent</td></tr><tr><td>Shadow clone</td><td>node.create_audition_clone/sync_from</td><td>test_speech_gate_shadow.py</td><td>param-version sync; no broadcast; warm-up fail-open 10 hops</td></tr><tr><td>Catalog & settings</td><td>catalog, import_domains</td><td>test_registry.py, test_import_loader.py, test_settings_transfer_api.py</td><td>node registered optional; out-of-range params clamped with report</td></tr><tr><td>Architecture</td><td>all new files</td><td>tests/architecture/*</td><td>layering, one class per file, public-name snapshot</td></tr><tr><td>Golden vectors</td><td>node (Scripted + Heuristic)</td><td>tests/golden/golden_vectors.py</td><td><code>append_missing()</code> only; never re-recorded</td></tr><tr><td>CLI chain parity</td><td>dsp_cli</td><td>tests/test_dsp_cli/test_node_cli.py</td><td><code>--speech-gate</code> offline render equals live chain</td></tr></tbody></table></div><div class="airy-card accent-emerald"><ul class="airy-list"><li><strong>Test pyramid:</strong> unit (per class) → integration (<code>test_pipeline_integration</code> with speech_gate mid-chain) → smoke (<code>test_module_smoke</code>) → black-box (offline WAV through CLI) → manual (live mic, keyboard, whisper, yell).</li><li><strong>Manual test case (add to MANUAL_TESTING_PLAN.md):</strong> add Speech Gate after Echo Cancellation, talk / type / whisper / clap; verify gate opens within one syllable, no clipped first word, closes after ~300 ms, fault indicator shows when model file is renamed.</li><li><strong>Quality gates:</strong> Ruff + Pyrefly 0/0, full suite green (522 baseline must not regress), golden vectors untouched.</li></ul></div></div>
+      </article>
+
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 13-001 — SpeechGateNode -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m13-gate" data-code="13-001" data-label="SpeechGateNode" data-icon="shield" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M13G-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Task 13-001 · src/dsp_nodes/speech_gate/node.py</span><span class="status-pill review">Plan Review · D1-D7 approved</span></div>
+          <h1 class="view-title">SpeechGateNode: The Main Speaking / Not-Speaking Gate</h1>
+          <p class="view-lead">A DAG node (<code>speech_gate</code>, optional, user-placeable) that decides <strong>speaking / not speaking</strong> and gates everything after it. Subclasses <code>AudioNode</code> (implements <code>_process_core</code>, <code>reset</code>, <code>sync_from</code>, <code>create_audition_clone</code>, <code>_fault_fallback</code>) and <code>IVoiceActivitySource</code>. Research: <a href="../dsp_research/neural_vad_gate.html">dossier §4, §7</a>.</p>
+        </header>
+        <div class="airy-stack"><div class="kpi-row"><div class="kpi-tile"><div class="kpi-label">Default backend</div><div class="kpi-val" style="color:var(--emerald);">Silero v5</div><div class="kpi-sub">MIT · hop 32 ms · &lt; 1 ms/chunk (README)</div></div><div class="kpi-tile"><div class="kpi-label">Lookahead</div><div class="kpi-val" style="color:var(--cyan);">60 ms</div><div class="kpi-sub">selectable 20 / 40 / 60 / 100 · D5</div></div><div class="kpi-tile"><div class="kpi-label">On / off thresholds</div><div class="kpi-val" style="color:var(--amber);">0.50 / 0.35</div><div class="kpi-sub">Silero's own defaults (utils_vad.py)</div></div></div><div class="airy-grid-2"><div class="airy-card accent-cyan"><h3>Responsibilities (SRP split)</h3><ul class="airy-list"><li><code>SpeechGateNode</code> only <em>orchestrates</em>: parameters, lifecycle, sample-rate handling, telemetry, event publication.</li><li>Decision logic → <code>SpeechGateStateMachine</code>; smoothing → <code>SpeechProbabilitySmoother</code>; audio gain → <code>GateFadeEnvelope</code>; inference → runner + worker; delay → reused <code>CircularDelayLine</code>.</li></ul></div><div class="airy-card accent-emerald"><h3>Operating modes</h3><ul class="airy-list"><li><code>GateOutputMode.GATE</code> (default): audio × gain after lookahead delay.</li><li><code>GateOutputMode.OBSERVE</code>: unity pass-through, decisions still published (PTT hook / analysis). Effective audio latency 0.</li><li><code>FailPolicy.FAIL_OPEN</code> (default, D3) vs <code>FAIL_CLOSED</code>.</li><li>Basic mode = <code>preset</code> + <code>sensitivity</code> macro; Advanced mode = every key.</li></ul></div><div class="airy-card accent-amber"><h3>What downstream sees</h3><ul class="airy-list"><li>Open: the user's voice, delayed by L. Closed: digital silence (or <code>floorDb</code>).</li><li>Downstream denoise/EQ/dynamics therefore never adapt to non-speech noise — the stated purpose of M13.</li></ul></div><div class="airy-card accent-purple"><h3>Placement guidance</h3><ul class="airy-list"><li>Recommended after <code>aec</code> (D9). Before AEC adds L ms of mic-vs-reference skew.</li><li>May be placed several times; each instance is independent and has its own worker.</li></ul></div></div></div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M13G-UML">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Interactive UML · SpeechGateNode internals</span><span class="status-pill review">Planned · Zero -> None</span></div>
+          <h1 class="view-title">SpeechGateNode Class Structure</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="uml-interactive-shell"><script type="application/json" class="uml-spec">{
+  "nodes": [
+    {
+      "id": "an",
+      "name": "AudioNode (existing ABC)",
+      "stereotype": "abstract",
+      "module": "src/dsp_core/audio_node.py",
+      "srp": "Lifecycle, params, versioning, fault containment (<code>_contain_fault</code>).",
+      "rustEquivalent": "trait AudioNode",
+      "x": 20,
+      "y": 20,
+      "attributes": [],
+      "methods": [
+        "# _process_core(buf) -> ndarray",
+        "+ sync_from(src) -> bool",
+        "+ create_audition_clone() -> AudioNode",
+        "# _fault_fallback(buf) -> ndarray"
+      ]
+    },
+    {
+      "id": "iv",
+      "name": "IVoiceActivitySource",
+      "stereotype": "abstract",
+      "module": "src/dsp_core/voice_activity_source.py",
+      "srp": "Decision capability.",
+      "rustEquivalent": "trait VoiceActivitySource",
+      "x": 20,
+      "y": 300,
+      "attributes": [],
+      "methods": [
+        "+ get_vad_snapshot() -> VoiceActivityEvent",
+        "+ consume_vad_events() -> list[VoiceActivityEvent]"
+      ]
+    },
+    {
+      "id": "iw",
+      "name": "IAsyncWorkerNode",
+      "stereotype": "abstract",
+      "module": "src/dsp_core/async_worker_node.py",
+      "srp": "Live worker start/stop lifecycle (C7).",
+      "rustEquivalent": "trait AsyncWorkerNode",
+      "x": 20,
+      "y": 520,
+      "attributes": [],
+      "methods": [
+        "+ start_worker() -> bool",
+        "+ stop_worker() -> bool",
+        "+ is_worker_running() -> bool"
+      ]
+    },
+    {
+      "id": "n",
+      "name": "SpeechGateNode",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/node.py",
+      "srp": "Orchestrator.",
+      "rustEquivalent": "struct SpeechGateNode",
+      "x": 360,
+      "y": 150,
+      "attributes": [
+        "_on_thresh, _off_thresh: float",
+        "_onset_ms, _hangover_ms, _min_hold_ms: float",
+        "_lookahead_ms: int",
+        "_attack_ms, _release_ms, _smooth_ms, _floor_db: float",
+        "_backend: VadBackendId",
+        "_fail_policy: FailPolicy",
+        "_output_mode: GateOutputMode",
+        "_sensitivity: float",
+        "_last_seq: int",
+        "_event_queue: deque[VoiceActivityEvent] (maxlen 64)"
+      ],
+      "methods": [
+        "+ apply_parameter_batch(params, enabled, mode) -> ServiceResult[bool]",
+        "+ set_parameter(k, v) -> ServiceResult[bool]",
+        "+ validate_parameter(k, v) -> ServiceResult[bool]",
+        "+ clear_parameters() -> bool",
+        "+ set_config_mode(m) -> bool",
+        "+ set_sample_rate(sr) -> ServiceResult[bool]",
+        "+ reset() -> bool",
+        "+ get_latency_samples() -> int",
+        "- _reconfigure_engines() -> bool",
+        "- _apply_geometry_change() -> bool",
+        "- _ensure_scratch_capacity(n) -> bool",
+        "- _effective_thresholds() -> tuple[float, float]"
+      ]
+    },
+    {
+      "id": "fsm",
+      "name": "SpeechGateStateMachine",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_state_machine.py",
+      "srp": "Probability → VoiceActivityState.",
+      "rustEquivalent": "struct SpeechGateFsm",
+      "x": 760,
+      "y": 20,
+      "attributes": [
+        "_state: VoiceActivityState",
+        "_elapsed_ms: float",
+        "_on, _off: float"
+      ],
+      "methods": [
+        "+ configure(on, off, onset_ms, hangover_ms, min_hold_ms) -> bool",
+        "+ step(p, hop_ms) -> VoiceActivityState",
+        "+ get_state() -> VoiceActivityState",
+        "+ reset() -> bool"
+      ]
+    },
+    {
+      "id": "sm",
+      "name": "SpeechProbabilitySmoother",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/speech_probability_smoother.py",
+      "srp": "Per-hop one-pole smoothing.",
+      "rustEquivalent": "struct ProbSmoother",
+      "x": 760,
+      "y": 330,
+      "attributes": [
+        "_alpha_cache: dict[float, float]",
+        "_state: float"
+      ],
+      "methods": [
+        "+ configure(tau_ms) -> bool",
+        "+ step(p, hop_ms) -> float",
+        "+ reset(p0: float) -> bool"
+      ]
+    },
+    {
+      "id": "fd",
+      "name": "GateFadeEnvelope",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/gate_fade_envelope.py",
+      "srp": "Per-sample raised-cosine gain with floor.",
+      "rustEquivalent": "struct FadeEnvelope",
+      "x": 760,
+      "y": 600,
+      "attributes": [
+        "_phase: float (0..1)",
+        "_attack_step, _release_step: float",
+        "_floor: float"
+      ],
+      "methods": [
+        "+ configure(sr, attack_ms, release_ms, floor_db) -> bool",
+        "+ fill_gain(dst, n, open_) -> bool",
+        "+ force(open_: bool) -> bool",
+        "+ reset(open_: bool) -> bool"
+      ]
+    },
+    {
+      "id": "pc",
+      "name": "SpeechGatePresetCatalog",
+      "stereotype": "constants",
+      "module": "src/dsp_nodes/speech_gate/presets.py",
+      "srp": "Preset maps keyed by SpeechGateParamKeys.",
+      "rustEquivalent": "const PRESETS",
+      "x": 360,
+      "y": 560,
+      "attributes": [
+        "PRESETS: ClassVar[dict[str, dict[str, object]]]"
+      ],
+      "methods": [
+        "+ get(name) -> dict | None",
+        "+ names() -> tuple[str, ...]"
+      ]
+    },
+    {
+      "id": "md",
+      "name": "FailPolicy · GateOutputMode · VadBackendId · VadExecutionMode",
+      "stereotype": "enum",
+      "module": "src/dsp_nodes/speech_gate/modes.py",
+      "srp": "Approved 4-enum bundle.",
+      "rustEquivalent": "enums",
+      "x": 20,
+      "y": 760,
+      "attributes": [
+        "FAIL_OPEN | FAIL_CLOSED",
+        "GATE | OBSERVE",
+        "SILERO_ONNX | RESONANT_CNN | HEURISTIC",
+        "SYNCHRONOUS | ASYNC_WORKER"
+      ],
+      "methods": []
+    },
+    {
+      "id": "cs",
+      "name": "SpeechGateConstants",
+      "stereotype": "constants",
+      "module": "src/dsp_nodes/speech_gate/constants.py",
+      "srp": "All numbers/strings/messages (no magic literals).",
+      "rustEquivalent": "mod constants",
+      "x": 360,
+      "y": 780,
+      "attributes": [
+        "DEFAULT_*, MIN_*, MAX_*",
+        "MSG_*"
+      ],
+      "methods": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "n",
+      "to": "an",
+      "type": "inherits",
+      "label": ""
+    },
+    {
+      "from": "n",
+      "to": "iv",
+      "type": "implements",
+      "label": ""
+    },
+    {
+      "from": "n",
+      "to": "iw",
+      "type": "implements",
+      "label": ""
+    },
+    {
+      "from": "n",
+      "to": "fsm",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "n",
+      "to": "sm",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "n",
+      "to": "fd",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "n",
+      "to": "pc",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "n",
+      "to": "md",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "n",
+      "to": "cs",
+      "type": "uses",
+      "label": ""
+    }
+  ]
+}</script></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M13G-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Lifecycle, parameters, audition & faults</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Lifecycle Flows: Params, Geometry Change, Sample Rate, Reset, Shadow, Fault</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">apply_parameter_batch / geometry change (lookahead, backend) — KD-005 pattern</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code"># 1. validate-then-commit (inherited): reject whole batch on first error, no state touched
+# 2. non-geometry params (thresholds, hangover, fade times, floor, smooth): reconfigure in place
+# 3. geometry params (lookaheadMs, backend, outputMode):
+fade.force(open_=False)            # fade-out over releaseMs (never a hard step)
+delay.configure(new_max); delay.reset()
+runner = factory.create(backend)   # may fail -&gt; keep old runner, return ServiceResult.err
+worker.restart(runner)             # stop() joins thread; new ring + slot
+smoother.reset(0.0); fsm.reset(); framer.reset(); resampler.reset()
+warmup_hops = WARMUP_HOPS          # fail-policy output during warm-up
+bump_param_version()</pre></div><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">set_sample_rate / reset / bypass</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code">set_sample_rate(sr): resampler.configure(sr, 16000); delay.configure(ms_to_samples(100)); fade.configure(sr,...)
+                     framer.reset(); ring.clear(); runner.reset(); worker.restart()    # rejects unsupported rates
+reset():             delay.reset(); fsm.reset(); smoother.reset(0.0); fade.reset(open_=failOpen)
+                     runner.reset()   # Silero: state=zeros[2,1,128], context=zeros[64]
+                     slot.reset(); last_seq = 0; warmup_hops = WARMUP_HOPS
+set_enabled(False):  pipeline bypasses node; node publishes VoiceActivityEvent(active=False, reason=BYPASS) once
+create_audition_clone(): construct clone(is_shadow=True); sync_from(self); worker lazily started on first process()
+sync_from(src):      copy params + fsm/smoother/fade state; NEVER copy ONNX state; warmup_hops = WARMUP_HOPS</pre></div><div class="airy-grid-2"><div class="formula-card"><div class="formula-title">Sensitivity macro (Basic mode)</div>θ_on = 0.80 − 0.60 · (s / 100)   ⇒ s = 50 → 0.50 (Silero default)<br/>θ_off = max(0.02, θ_on − 0.15)   ⇒ 0.35 at s = 50<br/>Advanced mode: explicit <code>onThresh</code>/<code>offThresh</code>, effective θ_off = min(θ_off, θ_on − 0.05)</div><div class="formula-card"><div class="formula-title">Fault & stall detection</div>fault if worker raised, runner not ready, or slot seq has not advanced for &gt; 500 ms while audio is flowing<br/>FAIL_OPEN: gain forced 1, <code>vad_fault = true</code>, event reason FAULT<br/>FAIL_CLOSED: gain forced floor, same telemetry</div></div><div class="callout info">Pattern provenance: validate-then-commit and <code>_batch_depth</code> semantics are inherited from <code>AudioNode.apply_parameter_batch</code>; the geometry fade-out/reset/fade-in mirrors the M12 limiter KD-005 fix; shadow handling mirrors the gate's <code>create_audition_clone</code>/<code>sync_from</code> in <code>gate/node.py</code>.</div></div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M13G-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Parameter schema, presets, telemetry, constants</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">SpeechGateParamKeys, Presets, Telemetry & Constants</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="table-wrap"><table class="airy-table"><thead><tr><th>Key</th><th>Type</th><th>Range / values</th><th>Default</th><th>Mode</th><th>Unit</th><th>Notes</th></tr></thead><tbody><tr><td><code>preset</code></td><td>str</td><td>conversation | noisy_desk | whisper_sensitive | fast_ptt | custom</td><td>conversation</td><td>Basic</td><td>—</td><td>Loads the preset map; editing any key switches to custom</td></tr><tr><td><code>sensitivity</code></td><td>float</td><td>0 – 100</td><td>50</td><td>Basic</td><td>%</td><td>Macro for on/off thresholds (formula in Algorithms)</td></tr><tr><td><code>gateMode</code></td><td>str</td><td>gate | observe</td><td>gate</td><td>Basic</td><td>—</td><td>GateOutputMode</td></tr><tr><td><code>failPolicy</code></td><td>str</td><td>fail_open | fail_closed</td><td>fail_open</td><td>Basic</td><td>—</td><td>D3</td></tr><tr><td><code>backend</code></td><td>str</td><td>silero_onnx | resonant_cnn | heuristic</td><td>silero_onnx</td><td>Advanced</td><td>—</td><td>VadBackendId (geometry change)</td></tr><tr><td><code>onThresh</code></td><td>float</td><td>0.05 – 0.95</td><td>0.50</td><td>Advanced</td><td>prob</td><td>Silero default threshold</td></tr><tr><td><code>offThresh</code></td><td>float</td><td>0.02 – 0.90</td><td>0.35</td><td>Advanced</td><td>prob</td><td>Silero neg_threshold = threshold − 0.15</td></tr><tr><td><code>onsetMs</code></td><td>float</td><td>0 – 200</td><td>0</td><td>Advanced</td><td>ms</td><td>0 for neural backends (C3); heuristic presets use 40</td></tr><tr><td><code>hangoverMs</code></td><td>float</td><td>0 – 1500</td><td>300</td><td>Advanced</td><td>ms</td><td>ITU-T P.340 200 ms tail + word-end margin</td></tr><tr><td><code>minHoldMs</code></td><td>float</td><td>0 – 1000</td><td>150</td><td>Advanced</td><td>ms</td><td>prevents chatter</td></tr><tr><td><code>lookaheadMs</code></td><td>int (choice)</td><td>20 | 40 | 60 | 100</td><td>60</td><td>Advanced</td><td>ms</td><td>D5 (geometry change)</td></tr><tr><td><code>attackMs</code></td><td>float</td><td>1 – 20</td><td>5</td><td>Advanced</td><td>ms</td><td>click-free open</td></tr><tr><td><code>releaseMs</code></td><td>float</td><td>5 – 300</td><td>40</td><td>Advanced</td><td>ms</td><td>click-free close</td></tr><tr><td><code>smoothMs</code></td><td>float</td><td>0 – 100</td><td>20</td><td>Advanced</td><td>ms</td><td>probability smoother τ</td></tr><tr><td><code>floorDb</code></td><td>float</td><td>−120 – 0</td><td>−120</td><td>Advanced</td><td>dB</td><td>closed-gate attenuation (−120 = true silence)</td></tr><tr><td><code>modelPath</code></td><td>str</td><td>'' or absolute path</td><td>''</td><td>Advanced</td><td>—</td><td>override for assets/models lookup</td></tr></tbody></table></div><div class="table-wrap"><table class="airy-table"><thead><tr><th>Preset</th><th>onThresh/offThresh</th><th>onsetMs</th><th>hangoverMs</th><th>minHoldMs</th><th>lookaheadMs</th><th>releaseMs</th><th>Intent</th></tr></thead><tbody><tr><td><code>conversation</code></td><td>0.50 / 0.35</td><td>0</td><td>300</td><td>150</td><td>60</td><td>40</td><td>Default; Silero reference behaviour</td></tr><tr><td><code>noisy_desk</code></td><td>0.65 / 0.45</td><td>0</td><td>350</td><td>200</td><td>60</td><td>40</td><td>Keyboard, fans, music in room: stricter</td></tr><tr><td><code>whisper_sensitive</code></td><td>0.35 / 0.22</td><td>0</td><td>450</td><td>200</td><td>60</td><td>60</td><td>Quiet/whispered speech; more false opens accepted</td></tr><tr><td><code>fast_ptt</code></td><td>0.50 / 0.35</td><td>0</td><td>150</td><td>100</td><td>40</td><td>25</td><td>Tight PTT release, lowest latency</td></tr></tbody></table></div><div class="callout warning">All preset values are <strong>hypotheses</strong> to be calibrated with the Task 13-002 benchmark (per SNR and per vocal style); they are derived from Silero's verified defaults and the gaming_ptt / noisy_keyboard / sensitive_whisper / fast_trigger matrix in <a href="../dsp_research/voice_activity_hook.md">voice_activity_hook.md</a>. Heuristic-backend variants keep onsetMs 40/60/25/20 from that matrix.</div><div class="table-wrap"><table class="airy-table"><thead><tr><th>Telemetry key</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>speech_probability</code></td><td>float</td><td>smoothed P(speech)</td></tr><tr><td><code>speech_active</code></td><td>bool</td><td>gate decision</td></tr><tr><td><code>vad_state</code></td><td>str</td><td>VoiceActivityState</td></tr><tr><td><code>vad_backend</code></td><td>str</td><td>active backend id</td></tr><tr><td><code>vad_decision_latency_ms</code></td><td>float</td><td>measured T_det</td></tr><tr><td><code>vad_inference_us</code></td><td>float</td><td>last worker inference time</td></tr><tr><td><code>vad_fault</code></td><td>bool</td><td>worker/runner fault or stall</td></tr><tr><td><code>latency_samples</code></td><td>int</td><td>lookahead in samples (same key as comp/limiter)</td></tr><tr><td><code>gain_linear</code></td><td>float</td><td>current gate gain</td></tr><tr><td><code>onset_clip_risk</code></td><td>bool</td><td>T_det &gt; L</td></tr><tr><td><code>frames_dropped</code></td><td>int</td><td>ring overflow count</td></tr><tr><td><code>model_loaded</code></td><td>bool</td><td>runner ready</td></tr><tr><td><code>warmup_remaining</code></td><td>int</td><td>hops left in warm-up</td></tr></tbody></table></div><div class="table-wrap"><table class="airy-table"><thead><tr><th>Constant</th><th>Value</th><th>Rationale</th></tr></thead><tbody><tr><td><code>MODEL_SAMPLE_RATE</code></td><td>16000 Hz</td><td>Silero/MarbleNet operate at 16 kHz</td></tr><tr><td><code>SAMPLE_RING_CAPACITY</code></td><td>16384 samples</td><td>≈ 341 ms @ 48 kHz lock-free raw buffer (C6)</td></tr><tr><td><code>MAX_LOOKAHEAD_MS</code></td><td>100</td><td>largest selectable choice</td></tr><tr><td><code>WARMUP_HOPS</code></td><td>10</td><td>≈ 320 ms to prime LSTM / conv state</td></tr><tr><td><code>STALL_MS</code></td><td>500</td><td>slot silent too long ⇒ fault</td></tr><tr><td><code>WORKER_IDLE_SLEEP_MS</code></td><td>1</td><td>worker-only sleep</td></tr><tr><td><code>EVENT_QUEUE_MAX</code></td><td>64</td><td>bounded event deque</td></tr><tr><td><code>PROB_EPS</code></td><td>1e-6</td><td>NaN/inf guard clamp</td></tr><tr><td><code>MSG_*</code></td><td>—</td><td>error/status strings (no inline literals)</td></tr></tbody></table></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M13G-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Trade-offs</span><span class="status-pill review">Review</span></div>
+          <h1 class="view-title">Why the Node Is Shaped This Way</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-grid-2"><div class="airy-card accent-cyan"><h3>Hard gate with fades, not soft expansion</h3><ul class="airy-list"><li>The requirement is binary: sound flows or it doesn't. A <code>floorDb</code> is offered only to let users choose −40 dB 'ducking' instead of silence.</li></ul></div><div class="airy-card accent-emerald"><h3>Worker thread instead of inference in the callback</h3><ul class="airy-list"><li>Matches the project's real-time rule (no heavy work/alloc in the audio callback). Cost: detection latency (budgeted in Architecture view) and the lookahead delay to hide it.</li></ul></div><div class="airy-card accent-amber"><h3>Event queue + snapshot</h3><ul class="airy-list"><li><code>consume_vad_events()</code> returns edge events for the broadcaster; <code>get_vad_snapshot()</code> returns current state for status polling — both read-only on the audio-thread state.</li></ul></div><div class="airy-card accent-purple"><h3>OBSERVE mode instead of a separate hook node</h3><ul class="airy-list"><li>One class serves gating and PTT broadcasting; avoids a second inference worker when users want both.</li></ul></div></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M13G-QA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Tests · tests/test_dsp/test_speech_gate*.py</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Task 13-001 Verification Targets</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-card accent-emerald"><ul class="airy-list"><li><strong>FSM (test_speech_gate_fsm.py):</strong> every transition; hysteresis band; minHold; hangover timing ±1 hop; onsetMs=0 immediate; NaN/inf probability clamped.</li><li><strong>Smoother:</strong> step response τ within 5 %; reset(p0).</li><li><strong>Fade (test_gate_fade_envelope.py):</strong> max |Δg| ≤ 0.1; attack/release durations ±1 sample; floor honoured; idempotent force().</li><li><strong>Node gate semantics:</strong> speech passes unity ±0.1 dB after delay alignment; non-speech &lt; −90 dBFS; OBSERVE bit-exact pass-through; latency_samples == L.</li><li><strong>No clipped onset:</strong> ScriptedVadRunner with T_det = 51 ms, L = 60 ms retains ≥ 95 % energy of first 20 ms; with L = 20 ms flags <code>onset_clip_risk</code>.</li><li><strong>Fault:</strong> runner raises / worker dead / stall → FAIL_OPEN passes audio + fault; FAIL_CLOSED silent; recovery after reset().</li><li><strong>Params:</strong> validate-then-commit atomicity; Basic vs Advanced; sensitivity macro mapping table; preset load; clear_parameters.</li><li><strong>Geometry change:</strong> lookahead/backend switch produces no click (|Δy| bound) and resets state.</li><li><strong>Sample-rate change:</strong> 44.1/48/96 kHz supported (resampler ratios), unsupported rejected cleanly.</li><li><strong>Real-time safety:</strong> tracemalloc shows 0 steady-state allocations in <code>_process_core</code>; ring overflow counted; no lock acquisition (static check on source).</li><li><strong>Shadow:</strong> clone param-version sync, no broadcast, lazy worker, warm-up fail-open.</li><li><strong>Integration/black-box:</strong> speech_gate after aec in <code>test_pipeline_integration</code>; offline CLI render of a speech+keyboard WAV.</li></ul></div></div>
+      </article>
+
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 13-001B — Runners & Model Assets -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m13-runners" data-code="13-001B" data-label="Runners & Model Assets" data-icon="sliders" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M13R-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Task 13-001B · runners, ONNX host, model assets</span><span class="status-pill review">Plan Review</span></div>
+          <h1 class="view-title">VAD Runners & Model Assets: Silero (Track A), ResonantCNN (Track B), Heuristic (fallback)</h1>
+          <p class="view-lead">Three interchangeable detectors behind <code>VadModelRunner</code> (Liskov-substitutable, one contract test-suite). Each runner receives a raw 16 kHz mono hop and returns one probability; each owns its features, state and hop size. Research: <a href="../dsp_research/neural_vad_gate.html">dossier §2, §3</a>.</p>
+        </header>
+        <div class="airy-stack"><div class="kpi-row"><div class="kpi-tile"><div class="kpi-label">Silero model</div><div class="kpi-val" style="color:var(--emerald);">2.20 MB</div><div class="kpi-sub">silero_vad.onnx · SHA-256 pinned below</div></div><div class="kpi-tile"><div class="kpi-label">Silero I/O (verified)</div><div class="kpi-val" style="color:var(--cyan);">[1,576] + [2,1,128]</div><div class="kpi-sub">64 ctx + 512 hop · state · sr int64</div></div><div class="kpi-tile"><div class="kpi-label">Heuristic fallback</div><div class="kpi-val" style="color:var(--amber);">no ONNX</div><div class="kpi-sub">works when assets/onnxruntime missing</div></div></div><div class="airy-grid-2"><div class="airy-card accent-emerald"><h3>SileroVadRunner (default, D1)</h3><ul class="airy-list"><li>Wraps <a href="https://github.com/snakers4/silero-vad">Silero VAD (MIT)</a>. Algorithm verified from <a href="https://github.com/snakers4/silero-vad/blob/master/src/silero_vad/utils_vad.py">silero_vad/utils_vad.py</a>: input = concat(last 64 samples, 512 new samples) → [1,576] float32; state [2,1,128]; <code>sr</code> int64 16000; outputs probability + new state; context = last 64 samples of the input.</li><li>MIT licence: ship <code>LICENSE-silero-vad.txt</code> next to the model (copyright notice must be retained).</li></ul></div><div class="airy-card accent-cyan"><h3>ResonantCnnRunner (Track B, Task 13-002)</h3><ul class="airy-list"><li>STFT 512-pt Hann over 20 ms hops → 64-band log-mel → <code>StreamingCmvn</code> → ONNX stateful causal conv net (explicit conv state I/O).</li><li>Loaded only when the asset exists and passes SHA-256; otherwise the node reports <code>model_loaded=false</code> and falls back per policy.</li></ul></div><div class="airy-card accent-amber"><h3>HeuristicVadRunner (fallback, D6)</h3><ul class="airy-list"><li>Speech-band (300–3400 Hz) adaptive SNR + speech-band ratio + 512-pt spectral flatness mapped to a pseudo-probability; design and constants from <a href="../dsp_research/voice_activity_hook.md">voice_activity_hook.md</a> (Moattar &amp; Homayounpour 2009, Martin 2001, Sohn 1999).</li><li>Needs no model file, so the node always has *a* detector.</li></ul></div><div class="airy-card accent-purple"><h3>Test double</h3><ul class="airy-list"><li><code>ScriptedVadRunner</code> in <code>tests/support/</code> plays a scripted probability sequence with configurable latency — makes every node test deterministic and model-free.</li></ul></div></div></div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M13R-UML">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Interactive UML · runner family</span><span class="status-pill review">Planned · Zero -> None</span></div>
+          <h1 class="view-title">Runner Hierarchy & Collaborators</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="uml-interactive-shell"><script type="application/json" class="uml-spec">{
+  "nodes": [
+    {
+      "id": "r",
+      "name": "VadModelRunner (ABC)",
+      "stereotype": "abstract",
+      "module": "src/dsp_nodes/speech_gate/vad_model_runner.py",
+      "srp": "Detector contract.",
+      "rustEquivalent": "trait VadModelRunner",
+      "x": 360,
+      "y": 20,
+      "attributes": [],
+      "methods": [
+        "+ get_backend_id() -> str",
+        "+ get_sample_rate() -> int",
+        "+ get_hop_samples() -> int",
+        "+ infer(hop: ndarray) -> float",
+        "+ reset() -> bool",
+        "+ is_ready() -> bool",
+        "+ get_state_bytes() -> int"
+      ]
+    },
+    {
+      "id": "s",
+      "name": "SileroVadRunner",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/silero_vad_runner.py",
+      "srp": "Silero v5 adapter.",
+      "rustEquivalent": "struct SileroRunner",
+      "x": 20,
+      "y": 330,
+      "attributes": [
+        "_host: OnnxSessionHost",
+        "_state: ndarray(2,1,128) f32",
+        "_context: ndarray(64) f32",
+        "_x: ndarray(1,576) f32",
+        "_sr: ndarray() i64"
+      ],
+      "methods": [
+        "+ infer(hop) -> float",
+        "+ reset() -> bool"
+      ]
+    },
+    {
+      "id": "c",
+      "name": "ResonantCnnRunner",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/resonant_cnn_runner.py",
+      "srp": "Own streaming CNN.",
+      "rustEquivalent": "struct ResonantCnnRunner",
+      "x": 360,
+      "y": 330,
+      "attributes": [
+        "_host: OnnxSessionHost",
+        "_mel: MelFilterbank",
+        "_cmvn: StreamingCmvn",
+        "_win: ndarray(512)",
+        "_overlap: ndarray(192)",
+        "_conv_state: dict[str, ndarray]"
+      ],
+      "methods": [
+        "+ infer(hop) -> float",
+        "+ reset() -> bool"
+      ]
+    },
+    {
+      "id": "h",
+      "name": "HeuristicVadRunner",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/heuristic_vad_runner.py",
+      "srp": "Signal-processing fallback.",
+      "rustEquivalent": "struct HeuristicRunner",
+      "x": 700,
+      "y": 330,
+      "attributes": [
+        "_bp: BiquadSosCascade (300–3400 Hz)",
+        "_floor: SubWindowMinimum",
+        "_fft: ndarray(512)"
+      ],
+      "methods": [
+        "+ infer(hop) -> float",
+        "+ reset() -> bool"
+      ]
+    },
+    {
+      "id": "o",
+      "name": "OnnxSessionHost",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/onnx_session_host.py",
+      "srp": "Session creation + I/O validation.",
+      "rustEquivalent": "ort::Session",
+      "x": 20,
+      "y": 640,
+      "attributes": [
+        "_session: InferenceSession | None",
+        "_in_names: tuple[str, ...]",
+        "_out_names: tuple[str, ...]"
+      ],
+      "methods": [
+        "+ load(path: str, expected_inputs: tuple) -> ServiceResult[bool]",
+        "+ run(feed: dict[str, ndarray]) -> list[ndarray]",
+        "+ is_loaded() -> bool"
+      ]
+    },
+    {
+      "id": "l",
+      "name": "ModelAssetLocator",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/model_asset_locator.py",
+      "srp": "Find + verify model files.",
+      "rustEquivalent": "fn locate",
+      "x": 360,
+      "y": 640,
+      "attributes": [
+        "_asset_dir: str",
+        "_pins: dict[str, str] (backend → sha256)"
+      ],
+      "methods": [
+        "+ resolve(backend_id: str, override: str) -> ServiceResult[str]",
+        "+ verify(path: str, backend_id: str) -> ServiceResult[bool]"
+      ]
+    },
+    {
+      "id": "m",
+      "name": "MelFilterbank (dsp_math)",
+      "stereotype": "service",
+      "module": "src/dsp_math/mel_filterbank.py",
+      "srp": "Mel math home.",
+      "rustEquivalent": "struct MelFilterbank",
+      "x": 700,
+      "y": 640,
+      "attributes": [
+        "bands=64",
+        "fMin=50",
+        "fMax=8000"
+      ],
+      "methods": [
+        "+ configure(sr, n_fft) -> ServiceResult[bool]",
+        "+ compute_into(power, dst) -> int"
+      ]
+    },
+    {
+      "id": "cm",
+      "name": "StreamingCmvn",
+      "stereotype": "service",
+      "module": "src/dsp_nodes/speech_gate/streaming_cmvn.py",
+      "srp": "Running mean/var.",
+      "rustEquivalent": "struct StreamingCmvn",
+      "x": 700,
+      "y": 900,
+      "attributes": [
+        "_mean(64)",
+        "_var(64)",
+        "_alpha"
+      ],
+      "methods": [
+        "+ apply_into(frame, dst) -> int",
+        "+ reset() -> bool"
+      ]
+    },
+    {
+      "id": "t",
+      "name": "ScriptedVadRunner (tests)",
+      "stereotype": "service",
+      "module": "tests/support/scripted_vad_runner.py",
+      "srp": "Deterministic runner for tests.",
+      "rustEquivalent": "n/a (test)",
+      "x": 20,
+      "y": 900,
+      "attributes": [
+        "_script: list[float]",
+        "_latency_hops: int"
+      ],
+      "methods": [
+        "+ infer(hop) -> float"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "s",
+      "to": "r",
+      "type": "implements",
+      "label": ""
+    },
+    {
+      "from": "c",
+      "to": "r",
+      "type": "implements",
+      "label": ""
+    },
+    {
+      "from": "h",
+      "to": "r",
+      "type": "implements",
+      "label": ""
+    },
+    {
+      "from": "t",
+      "to": "r",
+      "type": "implements",
+      "label": ""
+    },
+    {
+      "from": "s",
+      "to": "o",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "c",
+      "to": "o",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "o",
+      "to": "l",
+      "type": "uses",
+      "label": "path"
+    },
+    {
+      "from": "c",
+      "to": "m",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "c",
+      "to": "cm",
+      "type": "composes",
+      "label": ""
+    }
+  ]
+}</script></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M13R-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Runner algorithms</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Silero, CNN and Heuristic Inference Steps</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">SileroVadRunner.infer(hop[512]) — mirrors silero_vad/utils_vad.py OnnxWrapper (verified)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code">x[0, :64]   = context                      # last 64 samples of previous input (zeros after reset)
+x[0, 64:]   = hop                          # 512 new samples (16 kHz)  -&gt; shape [1, 576], float32
+out, state  = host.run({&quot;input&quot;: x, &quot;state&quot;: state, &quot;sr&quot;: SR_16000_I64})   # state [2,1,128]
+context[:]  = x[0, -64:]
+p = clamp(float(out[0, 0]), 0.0, 1.0)      # NaN guard
+return p
+# reset(): state[:] = 0; context[:] = 0   (verified reset_states())</pre></div><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">ResonantCnnRunner.infer(hop[320])</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code">win[:192] = overlap; win[192:] = hop; overlap[:] = win[-192:]            # 512-sample frame, hop 20 ms
+spec  = FftEngine.rfft(win * WindowFactory.hann_periodic(512))           # reuse dsp_math
+power = spec.real**2 + spec.imag**2
+mel   = mel_fb.compute_into(power, mel_buf)                              # 64 bands, 50-8000 Hz
+feat  = cmvn.apply_into(log(mel + 1e-6), feat_buf)
+out, new_state = host.run({&quot;mel&quot;: feat[None,:,None], **conv_state})      # stateful causal conv
+conv_state = new_state
+return clamp(float(out[0,0,0]), 0.0, 1.0)</pre></div><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">HeuristicVadRunner.infer(hop) — pseudo-probability (constants to calibrate against 13-002 benchmark)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code">band   = bp.process(hop)                               # 300-3400 Hz, reuses BiquadSosCascade
+e_db   = rms_dbfs(band);  floor = min_stats.update(e_db) # Martin 2001 minimum statistics
+snr    = e_db - floor
+sbr    = band_power / total_power                        # speech-band ratio
+sfm    = geometric_mean(P) / arithmetic_mean(P)          # 512-pt spectral flatness
+p_snr  = sigmoid((snr - SNR_MID_DB) / SNR_SLOPE_DB)      # SNR_MID 8 dB (gaming_ptt preset), slope 2 dB
+p_sfm  = 1 - clamp((sfm - SFM_LO) / (SFM_HI - SFM_LO))   # SFM_HI = 0.65 (preset), SFM_LO = 0.35
+return clamp(p_snr * p_sfm * (0.5 + 0.5 * sbr), 0, 1)</pre></div><div class="airy-grid-2"><div class="formula-card"><div class="formula-title">Model I/O validation (OnnxSessionHost.load)</div>load → read <code>get_inputs()</code>/<code>get_outputs()</code> names & shapes<br/>Silero must expose inputs {input, state, sr} and outputs {output, stateN}<br/>CNN must expose {mel, state_*} → mismatch ⇒ ServiceResult.err ⇒ fallback</div><div class="formula-card"><div class="formula-title">Session options</div>intra_op_num_threads = 1, inter_op = 1, execution_mode = SEQUENTIAL, enable_cpu_mem_arena = False (bounded memory), graph_optimization = ORT_ENABLE_ALL, provider = CPUExecutionProvider</div></div><div class="callout info"><strong>Primary-verified from <code>silero_vad.onnx</code> protobuf &amp; <code>tinygrad_model.py</code> (2026-12-06):</strong> IR v8, opset 16, inputs <code>input: float32[?,?]</code>, <code>state: float32[2,?,128]</code>, <code>sr: int64[]</code> (scalar); outputs <code>output: float32[?,1]</code>, <code>stateN: float32[2,?,128]</code>. 16 kHz net = STFT Conv1d(1,258,k=256,s=128) + 4 Conv1d + LSTMCell(128,128) + Conv1d(128,1,1) = <strong>309,633 params</strong>. <code>OnnxSessionHost</code> loads <code>onnxruntime</code> lazily via <code>importlib.import_module</code> so CI (<code>requirements-ci.txt</code>) passes without it (C8).</div></div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M13R-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Model asset register & pins</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Model Files, Hashes, Licences</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="table-wrap"><table class="airy-table"><thead><tr><th>Asset</th><th>Path</th><th>Size</th><th>SHA-256 (pinned)</th><th>Licence</th></tr></thead><tbody><tr><td>Silero VAD v5 (2 rates)</td><td><code>assets/models/silero_vad.onnx</code></td><td>2,204,103 B</td><td><code>F6F4407B41E05E277E7F5CFD9B9AE957B1DFE763C6076A934734C0B448E09B31</code><br/>from silero-vad master @ <code>446da2ad95fc</code> (2026-11-26)</td><td>MIT — <code>assets/models/LICENSE-silero-vad.txt</code></td></tr><tr><td>ResonantVAD-CNN</td><td><code>assets/models/resonant_vad_cnn.onnx</code></td><td>≈ 0.4 MB (92 K params f32 ≈ 0.37 MB)</td><td>set at 13-002 export (stored in MODEL_CARD.md)</td><td>project licence (trained on shippable data only, D4)</td></tr><tr><td>Model card</td><td><code>assets/models/MODEL_CARD.md</code></td><td>—</td><td>—</td><td>records: datasets + licences, git commit of training code, metrics table, SHA-256, date</td></tr></tbody></table></div><div class="table-wrap"><table class="airy-table"><thead><tr><th>Backend</th><th>Hop (samples @16 kHz)</th><th>Hop (ms)</th><th>State bytes</th><th>Typical T_inf</th></tr></thead><tbody><tr><td>silero_onnx</td><td>512</td><td>32</td><td>2·1·128·4 = 1,024 + context 256</td><td>&lt; 1 ms (Silero README)</td></tr><tr><td>resonant_cnn</td><td>320</td><td>20</td><td>≈ 5,376 floats = 21.5 KB (conv state, see 13-002)</td><td>target ≤ 1 ms</td></tr><tr><td>heuristic</td><td>320</td><td>20</td><td>≈ 3 KB (SOS + FFT scratch)</td><td>&lt; 0.2 ms</td></tr></tbody></table></div><div class="table-wrap"><table class="airy-table"><thead><tr><th>Heuristic constant</th><th>Value</th><th>Source</th></tr></thead><tbody><tr><td><code>SPEECH_BAND_HZ</code></td><td>300 – 3400</td><td>ITU-T P.340 / dossier</td></tr><tr><td><code>SNR_MID_DB / SNR_SLOPE_DB</code></td><td>8.0 / 2.0</td><td>gaming_ptt snrThresholdDb</td></tr><tr><td><code>SFM_HI / SFM_LO</code></td><td>0.65 / 0.35</td><td>gaming_ptt sfmThreshold; Moattar 2009</td></tr><tr><td><code>FFT_SIZE</code></td><td>512</td><td>dossier</td></tr></tbody></table></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M13R-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Trade-offs</span><span class="status-pill review">Review</span></div>
+          <h1 class="view-title">Why Runners Own Their Features</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-grid-2"><div class="airy-card accent-cyan"><h3>Runner-owned features (C1)</h3><ul class="airy-list"><li>A node-level mel front-end would force Silero through an unused feature path and couple the node to one model family. The runner contract <code>infer(raw_hop)</code> keeps the node model-agnostic (DIP/LSP).</li></ul></div><div class="airy-card accent-emerald"><h3>Stateful ONNX for the CNN</h3><ul class="airy-list"><li>Exporting explicit conv-state I/O costs 21.5 KB of state but keeps compute at O(1) per frame; the alternative (re-running the 57-frame receptive field every hop) is ≈ 57× more compute. Fallback if export tooling fights us: stateless window mode.</li></ul></div><div class="airy-card accent-amber"><h3>Fallback is a detector, not a bypass</h3><ul class="airy-list"><li>If the model cannot load, the heuristic runner still gates correctly (with lower accuracy), and the fault flag tells the user why. Pure pass-through would hide the problem.</li></ul></div><div class="airy-card accent-purple"><h3>Pinned hash</h3><ul class="airy-list"><li>SHA-256 pinning prevents silently running a different or corrupted model; changing the pin is a reviewed commit (like golden vectors).</li></ul></div></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M13R-QA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Tests</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Runner Verification Targets</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-card accent-emerald"><ul class="airy-list"><li><strong>Contract suite (test_vad_runner_contract.py):</strong> parametrised over Scripted, Heuristic, Silero (skipped if model absent), CNN (skipped if absent): hop size consistent, output ∈ [0,1], finite for silence / full-scale / NaN-free, reset ⇒ deterministic repeat, zero allocations steady-state.</li><li><strong>Silero adapter:</strong> context rolls by 64 samples; state shape [2,1,128]; first-hop output equals reference run through the official <code>silero-vad</code> package (training venv) within 1e-5; speech fixture &gt; 0.5 and keyboard-click fixture &lt; 0.2.</li><li><strong>OnnxSessionHost:</strong> missing file, bad hash, wrong I/O names → ServiceResult.err; session options applied.</li><li><strong>ModelAssetLocator:</strong> override path, default dir, SHA-256 mismatch rejection, licence file presence check.</li><li><strong>StreamingCmvn / MelFilterbank:</strong> match <code>librosa</code>/<code>torchaudio</code> reference mel within 1e-4 (training venv golden file); CMVN converges to unit variance on stationary input.</li><li><strong>Heuristic:</strong> separates synthetic speech-like harmonic bursts from broadband noise/clicks; ROC area ≥ 0.9 on fixtures.</li><li><strong>Fallback chain:</strong> remove model → node reports model_loaded=false, backend=heuristic, vad_fault set, audio flows (fail-open).</li></ul></div></div>
+      </article>
+
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 13-002 — ResonantVAD-CNN Training -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m13-cnn" data-code="13-002" data-label="ResonantVAD-CNN Training" data-icon="wave" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M13T-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Task 13-002 · tools/vad_training/ + assets/models/</span><span class="status-pill review">Plan Review</span></div>
+          <h1 class="view-title">ResonantVAD-CNN: Own Causal Convolutional Detector, Trained on FOSS Data</h1>
+          <p class="view-lead">MarbleNet-style (<a href="https://arxiv.org/abs/2010.13886">MarbleNet (arXiv 2010.13886)</a>) causal depthwise-separable 1-D conv net over 64 log-mel bands, one P(speech) per 20 ms. Trained in a separate venv (D7), exported to ONNX with explicit conv state. Research: <a href="../dsp_research/neural_vad_gate.html">dossier §3, §5, §6</a>.</p>
+        </header>
+        <div class="airy-stack"><div class="kpi-row"><div class="kpi-tile"><div class="kpi-label">Size</div><div class="kpi-val" style="color:var(--cyan);">≤ 100 K params</div><div class="kpi-sub">MarbleNet v2.0 = 91.5 K (HF card)</div></div><div class="kpi-tile"><div class="kpi-label">Frame</div><div class="kpi-val" style="color:var(--emerald);">20 ms / 64 mel (ablate MFCC)</div><div class="kpi-sub">16 kHz; MarbleNet paper favored 64 MFCC</div></div><div class="kpi-tile"><div class="kpi-label">Acceptance</div><div class="kpi-val" style="color:var(--amber);">≤ 2 F1 pts vs Silero</div><div class="kpi-sub">better on whisper / yell</div></div></div><div class="airy-grid-2"><div class="airy-card accent-cyan"><h3>Data (shippable)</h3><ul class="airy-list"><li><a href='https://www.openslr.org/12'>LibriSpeech</a> CC BY 4.0 · Common Voice (CC0, verify) · <a href='https://www.openslr.org/17'>MUSAN</a> CC BY 4.0 · FSD50K (per-clip CC0/CC-BY filter) · <a href='https://huggingface.co/datasets/Rosie-Lab/BERSt'>BERSt</a> CC BY 4.0 (shout).</li></ul></div><div class="airy-card accent-amber"><h3>Research-only (never in release weights, D4)</h3><ul class="airy-list"><li><a href='https://arxiv.org/abs/2406.06185'>EARS</a> CC BY-NC (whisper→yell, pitch styles) · LibriVAD CC BY-NC-SA (benchmark). Manifest flag <code>shippable=False</code> makes release builds refuse them.</li></ul></div><div class="airy-card accent-emerald"><h3>Labels</h3><ul class="airy-list"><li>Teacher = <a href="https://github.com/snakers4/silero-vad">Silero VAD (MIT)</a> posteriors on <em>clean</em> audio (MIT ⇒ licence-clean), thresholded at 0.5 with 0.35 exit; noise mixed afterwards so labels stay noise-free. Spot-check against LibriSpeech alignments where available.</li></ul></div><div class="airy-card accent-purple"><h3>Known gap</h3><ul class="airy-list"><li>No permissive real whisper corpus found (wTIMIT/CHAINS restricted) ⇒ synthetic whisper augmentation (LPC residual → noise excitation) + later user enrollment recordings.</li></ul></div></div></div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M13T-UML">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Interactive UML · training toolchain (never imported by src/)</span><span class="status-pill review">Planned · Zero -> None</span></div>
+          <h1 class="view-title">Training Pipeline Classes</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="uml-interactive-shell"><script type="application/json" class="uml-spec">{
+  "nodes": [
+    {
+      "id": "net",
+      "name": "ResonantVadNet (nn.Module)",
+      "stereotype": "service",
+      "module": "tools/vad_training/model.py",
+      "srp": "Input conv → N × CausalSeparableBlock → 1×1 head.",
+      "rustEquivalent": "exported ONNX",
+      "x": 360,
+      "y": 20,
+      "attributes": [
+        "blocks: ModuleList",
+        "params ≤ 100 K"
+      ],
+      "methods": [
+        "+ forward(x: Tensor, state: dict) -> tuple[Tensor, dict]",
+        "+ count_parameters() -> int"
+      ]
+    },
+    {
+      "id": "blk",
+      "name": "CausalSeparableBlock",
+      "stereotype": "service",
+      "module": "tools/vad_training/blocks.py",
+      "srp": "Depthwise conv (left pad) → pointwise → BN → ReLU → dropout + residual.",
+      "rustEquivalent": "n/a",
+      "x": 20,
+      "y": 20,
+      "attributes": [
+        "kernel k",
+        "dilation d"
+      ],
+      "methods": [
+        "+ forward(x, state) -> tuple[Tensor, Tensor]"
+      ]
+    },
+    {
+      "id": "ds",
+      "name": "VadDataset",
+      "stereotype": "service",
+      "module": "tools/vad_training/dataset.py",
+      "srp": "Streams clean speech + teacher labels, mixes noise on the fly.",
+      "rustEquivalent": "n/a",
+      "x": 360,
+      "y": 330,
+      "attributes": [
+        "manifest",
+        "augmenter",
+        "teacher"
+      ],
+      "methods": [
+        "+ __getitem__(i) -> tuple[Tensor, Tensor]",
+        "+ __len__() -> int"
+      ]
+    },
+    {
+      "id": "man",
+      "name": "DatasetManifest",
+      "stereotype": "service",
+      "module": "tools/vad_training/dataset_manifest.py",
+      "srp": "Licence-aware file list.",
+      "rustEquivalent": "n/a",
+      "x": 20,
+      "y": 330,
+      "attributes": [
+        "entries: list[ManifestEntry]"
+      ],
+      "methods": [
+        "+ load(path) -> DatasetManifest",
+        "+ filter_shippable() -> list",
+        "+ assert_release_clean() -> bool"
+      ]
+    },
+    {
+      "id": "aug",
+      "name": "VadAugmenter",
+      "stereotype": "service",
+      "module": "tools/vad_training/augment.py",
+      "srp": "SNR −5…30 dB, RIR, gain ±30 dB, clip, band-limit, pitch ±4 st, click injection, synthetic whisper.",
+      "rustEquivalent": "n/a",
+      "x": 700,
+      "y": 330,
+      "attributes": [
+        "snr_range",
+        "gain_range"
+      ],
+      "methods": [
+        "+ apply(wav, noise) -> Tensor"
+      ]
+    },
+    {
+      "id": "tl",
+      "name": "TeacherLabeler",
+      "stereotype": "service",
+      "module": "tools/vad_training/teacher_labeler.py",
+      "srp": "Silero → binary frame labels.",
+      "rustEquivalent": "n/a",
+      "x": 700,
+      "y": 20,
+      "attributes": [
+        "on=0.5",
+        "off=0.35"
+      ],
+      "methods": [
+        "+ label(wav) -> Tensor"
+      ]
+    },
+    {
+      "id": "tr",
+      "name": "Trainer",
+      "stereotype": "service",
+      "module": "tools/vad_training/train.py",
+      "srp": "Loop, loss, checkpointing, best-by FA@2%FR.",
+      "rustEquivalent": "n/a",
+      "x": 360,
+      "y": 600,
+      "attributes": [
+        "optimizer AdamW",
+        "loss BCE (+focal)"
+      ],
+      "methods": [
+        "+ fit(epochs: int) -> dict"
+      ]
+    },
+    {
+      "id": "ex",
+      "name": "OnnxExporter",
+      "stereotype": "service",
+      "module": "tools/vad_training/onnx_exporter.py",
+      "srp": "Stateful ONNX export + parity check.",
+      "rustEquivalent": "n/a",
+      "x": 20,
+      "y": 600,
+      "attributes": [],
+      "methods": [
+        "+ export(net, path) -> bool",
+        "+ verify_parity(net, path) -> float"
+      ]
+    },
+    {
+      "id": "bm",
+      "name": "VadBenchmark",
+      "stereotype": "service",
+      "module": "tools/vad_training/benchmark.py",
+      "srp": "F1, FA@2%FR, onset latency per SNR and style vs Silero/WebRTC.",
+      "rustEquivalent": "n/a",
+      "x": 700,
+      "y": 600,
+      "attributes": [
+        "styles: whisper, normal, yell, high, low"
+      ],
+      "methods": [
+        "+ run(model_path) -> dict"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "net",
+      "to": "blk",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "ds",
+      "to": "man",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "ds",
+      "to": "aug",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "ds",
+      "to": "tl",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "tr",
+      "to": "ds",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "tr",
+      "to": "net",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "ex",
+      "to": "net",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "bm",
+      "to": "net",
+      "type": "uses",
+      "label": ""
+    }
+  ]
+}</script></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M13T-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Network, receptive field, loss, recipe</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Causal Receptive Field & Training Recipe</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-grid-2"><div class="formula-card"><div class="formula-title">Receptive field (initial hypothesis)</div>blocks (k,d): (5,1) (5,2) (5,4) (5,8) (5,16)<br/>RF = 1 + Σ (k−1)·d = 1 + 4·31 = 125 frames = 2.5 s ≥ target 30–50 frames (0.6–1 s)<br/>fewer blocks (d up to 8): RF = 61 frames = 1.2 s, ≈ 60 K params — ablate</div><div class="formula-card"><div class="formula-title">Parameter budget</div>depthwise k·C + pointwise C² per block, C = 48: 5·48 + 48² = 2,544 → 5 blocks ≈ 12.7 K<br/>+ input conv 64·48 + head ≈ 3.2 K ⇒ ≈ 16 K (C=48) · C = 96 ⇒ ≈ 60 K · C = 128 ⇒ ≈ 105 K<br/>width is the ablation knob (target ≤ 100 K)</div></div><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">tools/vad_training/train.py (training venv)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code">manifest = DatasetManifest.load(); 
+if RELEASE: manifest.assert_release_clean()          # refuses shippable=False entries (D4)
+for epoch in range(E):
+    for clean, noise in loader:                      # speaker-disjoint split
+        y = teacher.label(clean)                     # labels from CLEAN audio
+        x = augmenter.apply(clean, noise)
+        z = net(mel(x))                              # causal, [B, T]
+        loss = bce(z, y); loss.backward(); opt.step()
+    report = benchmark.run(net)                      # per SNR AND per vocal style
+    keep_best(report.fa_at_2pct_fr)
+OnnxExporter.export(net, &quot;assets/models/resonant_vad_cnn.onnx&quot;); OnnxExporter.verify_parity(...) &lt;= 1e-4</pre></div><div class="callout info">Metric convention (false-alarm rate at fixed false-rejection) follows <a href="https://www.isca-archive.org/interspeech_2016/zazo16_interspeech.html">Zazo et al., Interspeech 2016</a>. Streaming-stateful export avoids re-running the receptive field every hop (≈ 125× less compute here). All sizes/times are hypotheses fixed by ablation, then moved to <code>SpeechGateConstants</code> with the ablation table as rationale (project rule: no uncited magic numbers).</div></div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M13T-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Dataset & licence register</span><span class="status-pill review">Verified where marked</span></div>
+          <h1 class="view-title">Datasets, Licences, Shippability</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="table-wrap"><table class="airy-table"><thead><tr><th>Dataset</th><th>Role</th><th>Licence</th><th>Shippable</th><th>Verified</th></tr></thead><tbody><tr><td>LibriSpeech</td><td>speech</td><td>CC BY 4.0</td><td>yes</td><td>OpenSLR 12 fetched</td></tr><tr><td>MUSAN</td><td>noise/music (~109 h: 60s/42m/7n)</td><td>CC BY 4.0</td><td>yes</td><td>OpenSLR 17 &amp; arXiv:1510.08484</td></tr><tr><td>FSD50K</td><td>hard negatives (>51k clips / >100 h)</td><td>CC BY 4.0 dataset; per-clip varies</td><td>per clip</td><td>arXiv:2010.00475 &amp; HF tag</td></tr><tr><td>BERSt</td><td>shout (48 kHz)</td><td>CC BY 4.0</td><td>yes</td><td>HF README fetched</td></tr><tr><td>Common Voice</td><td>multilingual speech</td><td>CC0 1.0</td><td>yes (confirm on download)</td><td>search verified</td></tr><tr><td>EARS</td><td>whisper→yell, 7 styles (100 h / 107 spk)</td><td>CC BY-NC 4.0</td><td><strong>no</strong> (D4)</td><td>GitHub LICENSE &amp; README fetched</td></tr><tr><td>LibriVAD</td><td>benchmark (has Forced_alignments)</td><td>CC BY-NC-SA 4.0</td><td><strong>no</strong></td><td>GitHub README &amp; HF tag</td></tr><tr><td>DNS Challenge</td><td>noise/RIR</td><td>MIT code / CC BY 4.0 repo; mixed subsets</td><td>per subset (skip DEMAND)</td><td>GitHub LICENSE fetched</td></tr></tbody></table></div><div class="table-wrap"><table class="airy-table"><thead><tr><th>Augmentation</th><th>Range</th><th>Why</th></tr></thead><tbody><tr><td>SNR</td><td>−5 … +30 dB</td><td>far-field to close-mic</td></tr><tr><td>Gain</td><td>±30 dB</td><td>whisper (very quiet) to yell</td></tr><tr><td>Pitch shift</td><td>±4 semitones</td><td>high / low pitch styles</td></tr><tr><td>Clipping / saturation</td><td>up to 12 dB overdrive</td><td>yelling</td></tr><tr><td>Band-limit</td><td>LPF 3.4–8 kHz</td><td>cheap headsets</td></tr><tr><td>Click injection</td><td>5–18 ms transients</td><td>keyboard/mouse hard negatives</td></tr><tr><td>Synthetic whisper</td><td>LPC residual → noise</td><td>covers the whisper data gap</td></tr><tr><td>RIR</td><td>DNS CC0/CC-BY subset</td><td>rooms</td></tr></tbody></table></div><div class="callout info"><strong>2026-12-06 audit resolved open research items:</strong> EARS (GitHub CC BY-NC 4.0), MUSAN (~109 h), NeMo (Apache 2.0), DNS-Challenge (CC BY 4.0 / MIT), MarbleNet features (ablate 64 log-mel vs 64 MFCC), LibriSpeech alignments (run MFA/torchaudio directly on CC BY 4.0 LibriSpeech for shippable weights), and Tong, Gu &amp; Yu ICASSP 2016 (DOI 10.1109/ICASSP.2016.7472768). Only remaining pre-download check for 13-002: Common Voice Mozilla Data Collective terms.</div></div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M13T-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Why train our own</span><span class="status-pill review">Rationale</span></div>
+          <h1 class="view-title">Track A vs Track B</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-grid-2"><div class="airy-card accent-cyan"><h3>No open model fits all needs</h3><ul class="airy-list"><li>Silero: MIT but LSTM, data/code unpublished. MarbleNet: right architecture, NVIDIA Open Model License weights. TEN VAD: Agora no-compete clause (LICENSE fetched). pyannote: gated, 10 s windows. SpeechBrain CRDNN: chunked, unspecified licence.</li></ul></div><div class="airy-card accent-emerald"><h3>What Track B buys</h3><ul class="airy-list"><li>Retrainable on whisper / yell / pitch extremes (the vocal-profile goals), small, convolutional, redistributable, and a base for the speaker-conditioned stage (<a href="https://arxiv.org/abs/1908.04284">Personal VAD (arXiv 1908.04284)</a>).</li></ul></div><div class="airy-card accent-amber"><h3>Go / no-go</h3><ul class="airy-list"><li>Ship Track B only if it meets the acceptance table; otherwise Silero stays default. The node never depends on the outcome.</li></ul></div></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M13T-QA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Tests</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Task 13-002 Verification Targets</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-card accent-emerald"><ul class="airy-list"><li><strong>Causality:</strong> perturbing future frames never changes earlier outputs (bit-exact).</li><li><strong>Streaming = offline:</strong> chunked stateful inference equals full-sequence (≤ 1e-5).</li><li><strong>ONNX parity</strong> vs PyTorch ≤ 1e-4; param count ≤ 100 K.</li><li><strong>Benchmark:</strong> Silero / WebRTC / CNN per SNR (−5…30 dB) and style (whisper, normal, yell, high, low) written to assets/models/MODEL_CARD.md.</li><li><strong>Licence gate:</strong> release build refuses <code>shippable=False</code>.</li><li><strong>Reproducibility:</strong> seeds + manifest hash recorded in the model card.</li></ul></div></div>
+      </article>
+
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- CHUNK 13-003 — API, SSE Hook, UI & CLI -->
+    <!-- ================================================================ -->
+    <section class="chunk-group" data-chunk-id="m13-integration" data-code="13-003" data-label="API, SSE Hook, UI & CLI" data-icon="api" data-status="review">
+
+      <article class="lens-view" data-lens="overview" data-view-id="M13I-OVR">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Task 13-003 · API, SSE hook, catalog, settings, CLI, UI</span><span class="status-pill review">Plan Review</span></div>
+          <h1 class="view-title">Integration: Catalog, Settings, API, SSE/PTT Hook, CLI and Mockup UI</h1>
+          <p class="view-lead">Everything that wires <code>speech_gate</code> into the existing system, grounded in the real code: <code>DefaultNodeCatalog</code>, schema V4 generic <code>NodeSettingsModel</code>, <code>routes.py</code>/<code>controllers.py</code>, <code>dsp_cli</code>, <code>design/mockup</code>. Heuristic hook heritage: <a href="../dsp_research/voice_activity_hook.md">voice_activity_hook.md</a>.</p>
+        </header>
+        <div class="airy-stack"><div class="airy-grid-2"><div class="airy-card accent-cyan"><h3>Catalog & registry</h3><ul class="airy-list"><li><code>NodeIds.SPEECH_GATE = "speech_gate"</code>; new <code>CatalogEntry(NodeMeta(NodeIds.SPEECH_GATE, "Speech Gate", IMPLEMENTED, None, True, SpeechGateParamKeys), SpeechGateNode)</code> — optional (<code>default_order=None</code>, <code>optional=True</code>) like ANC nodes, so existing default chains are unchanged.</li></ul></div><div class="airy-card accent-emerald"><h3>Settings (no schema bump, D8/C9)</h3><ul class="airy-list"><li>Schema stays V4: nodes are generic <code>NodeSettingsModel</code>; old files simply lack it. Add <code>speech_gate</code> defaults + <code>node-speech-gate</code> position to <code>DefaultSettingsFactory</code> (<code>src/config/schema.py</code>) and param domains to <code>src/config/import_domains.py</code> so tolerant import (21-001A) clamps and reports values.</li></ul></div><div class="airy-card accent-amber"><h3>API</h3><ul class="airy-list"><li>Generic <code>PUT /api/nodes/&lt;node_id&gt;</code> already covers params. New in 13-003: <code>GET /api/hooks/vad/stream</code> (SSE), <code>GET /api/hooks/vad/status</code>, <code>POST /api/hooks/vad/test</code>. Also surface <code>vad_fault</code>/<code>model_loaded</code> in <code>dsp_health</code>.</li></ul></div><div class="airy-card accent-purple"><h3>CLI & UI (C7/C9)</h3><ul class="airy-list"><li><code>dsp_cli</code>: guarded CLI entry in <code>src/dsp_nodes/speech_gate/__init__.py</code> + <code>NODE_FLAGS</code>; offline render runs in <code>VadExecutionMode.SYNCHRONOUS</code> for bit-exact determinism. Mockup: <code>node-speech-gate</code> popup with probability meter, state chip, preset/sensitivity (Basic) and full keys (Advanced), help text, placement warning (D9).</li></ul></div></div></div>
+      </article>
+
+      <article class="lens-view wide-view" data-lens="uml" data-view-id="M13I-UML">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Interactive UML · API / hook layer</span><span class="status-pill review">Planned · Zero -> None</span></div>
+          <h1 class="view-title">Broadcaster, Queues, Routes</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="uml-interactive-shell"><script type="application/json" class="uml-spec">{
+  "nodes": [
+    {
+      "id": "src",
+      "name": "IVoiceActivitySource",
+      "stereotype": "abstract",
+      "module": "src/dsp_core/voice_activity_source.py",
+      "srp": "Decision capability.",
+      "rustEquivalent": "trait",
+      "x": 20,
+      "y": 40,
+      "attributes": [],
+      "methods": [
+        "+ consume_vad_events() -> list[VoiceActivityEvent]",
+        "+ get_vad_snapshot() -> VoiceActivityEvent",
+        "+ is_vad_broadcast_enabled() -> bool"
+      ]
+    },
+    {
+      "id": "bc",
+      "name": "VadHookBroadcasterService",
+      "stereotype": "service",
+      "module": "src/api/vad_hook_stream.py",
+      "srp": "Poll primary nodes, fan-out to per-client bounded queues, heartbeat, force_inactive().",
+      "rustEquivalent": "struct VadBroadcaster",
+      "x": 380,
+      "y": 40,
+      "attributes": [
+        "_clients: list[VadClientQueue]",
+        "_max_queue = 32",
+        "_heartbeat_s = 5.0",
+        "_last_event: VoiceActivityEvent"
+      ],
+      "methods": [
+        "+ attach(client) -> bool",
+        "+ detach(client) -> bool",
+        "+ pump(sources: list[IVoiceActivitySource]) -> int",
+        "+ force_inactive(reason: str) -> bool",
+        "+ get_client_count() -> int"
+      ]
+    },
+    {
+      "id": "cq",
+      "name": "VadClientQueue",
+      "stereotype": "service",
+      "module": "src/api/vad_client_queue.py",
+      "srp": "Bounded drop-oldest queue per SSE client.",
+      "rustEquivalent": "struct ClientQueue",
+      "x": 380,
+      "y": 330,
+      "attributes": [
+        "_q: deque(maxlen=32)",
+        "_dropped: int"
+      ],
+      "methods": [
+        "+ put(e) -> bool",
+        "+ get(timeout_s) -> VoiceActivityEvent | None",
+        "+ get_dropped() -> int"
+      ]
+    },
+    {
+      "id": "sse",
+      "name": "VadSseFormatter",
+      "stereotype": "service",
+      "module": "src/api/vad_sse_formatter.py",
+      "srp": "Event → SSE frame text (event/id/data); heartbeat comment.",
+      "rustEquivalent": "fn format",
+      "x": 740,
+      "y": 330,
+      "attributes": [],
+      "methods": [
+        "+ format(e: VoiceActivityEvent) -> bytes",
+        "+ heartbeat() -> bytes"
+      ]
+    },
+    {
+      "id": "ctl",
+      "name": "VadHookController",
+      "stereotype": "service",
+      "module": "src/api/controllers.py",
+      "srp": "status + test routes.",
+      "rustEquivalent": "axum handlers",
+      "x": 740,
+      "y": 40,
+      "attributes": [],
+      "methods": [
+        "+ status() -> dict",
+        "+ trigger_test(body) -> dict"
+      ]
+    },
+    {
+      "id": "srv",
+      "name": "ResonantHttpRequestHandler (existing)",
+      "stereotype": "service",
+      "module": "src/api/server.py",
+      "srp": "Streams GET /api/hooks/vad/stream (TCP_NODELAY, text/event-stream).",
+      "rustEquivalent": "axum SSE",
+      "x": 740,
+      "y": 620,
+      "attributes": [],
+      "methods": [
+        "+ _stream_vad(client) -> bool"
+      ]
+    },
+    {
+      "id": "rt",
+      "name": "ApiRoutes (existing)",
+      "stereotype": "constants",
+      "module": "src/api/routes.py",
+      "srp": "+ ROUTE_VAD_STREAM, ROUTE_VAD_STATUS, ROUTE_VAD_TEST.",
+      "rustEquivalent": "const routes",
+      "x": 380,
+      "y": 620,
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "id": "pp",
+      "name": "AudioPipelineService (existing)",
+      "stereotype": "service",
+      "module": "src/dsp_graph/audio_pipeline_service.py",
+      "srp": "Exposes primary (non-shadow) IVoiceActivitySource nodes to the broadcaster via an isinstance scan in <code>get_graph()</code>.",
+      "rustEquivalent": "struct",
+      "x": 20,
+      "y": 330,
+      "attributes": [],
+      "methods": [
+        "+ list_voice_activity_sources() -> list[IVoiceActivitySource]"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "bc",
+      "to": "src",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "bc",
+      "to": "cq",
+      "type": "composes",
+      "label": ""
+    },
+    {
+      "from": "bc",
+      "to": "sse",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "ctl",
+      "to": "bc",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "srv",
+      "to": "bc",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "srv",
+      "to": "sse",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "srv",
+      "to": "rt",
+      "type": "uses",
+      "label": ""
+    },
+    {
+      "from": "pp",
+      "to": "src",
+      "type": "uses",
+      "label": ""
+    }
+  ]
+}</script></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="algorithms" data-view-id="M13I-ALGO">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Broadcast flow, PTT semantics, placement</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Edge-Triggered Fan-Out and Fail-Safe Release</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">VadHookBroadcasterService.pump() — runs on the HTTP/service thread, never on audio or worker thread</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code">for src in pipeline.list_voice_activity_sources():       # primary nodes only (is_shadow == False)
+    if not src.is_vad_broadcast_enabled(): continue
+    for e in src.consume_vad_events():                   # bounded deque, edge events
+        for c in clients: c.put(e)                       # drop-oldest, count drops
+if now - last_send &gt; heartbeat_s: for c in clients: c.put(HEARTBEAT)
+# on node disable / bypass / worker fault / pipeline stop / shutdown:
+force_inactive(reason)                                   # emits active=false so PTT never sticks down</pre></div><div class="pseudo-block"><div class="pseudo-header"><span class="pseudo-title">SSE frame (text/event-stream)</span><button type="button" class="mini-btn" data-copy-pseudo>Copy</button></div><pre class="pseudo-code">id: 1042
+event: vad
+data: {&quot;active&quot;:true,&quot;probability&quot;:0.93,&quot;state&quot;:&quot;ACTIVE&quot;,&quot;backend&quot;:&quot;silero_onnx&quot;,&quot;seq&quot;:1042,&quot;timestamp_ns&quot;:1764972000123456789,&quot;node_id&quot;:&quot;speech_gate&quot;,&quot;speaker_id&quot;:null}
+
+: heartbeat</pre></div><div class="airy-grid-2"><div class="formula-card"><div class="formula-title">Latency to external client</div>edge → event queued ≤ 1 hop (≤ 32 ms) → pump interval 5 ms → socket (TCP_NODELAY)<br/>target: PTT trigger visible &lt; 50 ms after FSM edge; <strong>independent of the audio lookahead</strong> (events are emitted on decision, audio is delayed L).</div><div class="formula-card"><div class="formula-title">Placement rule (D9)</div>recommended order: input → aec → <strong>speech_gate</strong> → denoise → hpf → comp → eq → limiter → output<br/>UI warns if speech_gate precedes aec (adds L ms skew) or follows output.</div></div><div class="callout info">WHATWG Server-Sent Events framing (id/event/data, comment heartbeat) as in the M13 hook dossier; existing monitor stream (<code>src/api/audio_stream.py</code>) is the in-repo pattern for a long-lived streaming response.</div></div>
+      </article>
+
+      <article class="lens-view" data-lens="data" data-view-id="M13I-DATA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Routes, payloads, UI fields, CLI</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">API Contracts & UI Surface</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="table-wrap"><table class="airy-table"><thead><tr><th>Route</th><th>Method</th><th>Request</th><th>Response</th></tr></thead><tbody><tr><td><code>/api/hooks/vad/stream</code></td><td>GET (SSE)</td><td>—</td><td>events <code>vad</code>, heartbeat comments; <code>active:false</code> on stop</td></tr><tr><td><code>/api/hooks/vad/status</code></td><td>GET</td><td>—</td><td><code>{nodes:[{node_id, active, probability, state, backend, model_loaded, vad_fault, clients}]}</code></td></tr><tr><td><code>/api/hooks/vad/test</code></td><td>POST</td><td><code>{active: bool, hold_ms?: int}</code></td><td>synthetic event to all clients (PTT wiring test); rejects non-bool; max hold 5000 ms</td></tr><tr><td><code>/api/nodes/speech_gate</code></td><td>PUT (existing)</td><td>param map using <code>SpeechGateParamKeys</code></td><td>validate-then-commit ServiceResult</td></tr></tbody></table></div><div class="table-wrap"><table class="airy-table"><thead><tr><th>UI element (node-speech-gate popup)</th><th>Binds to</th><th>Mode</th></tr></thead><tbody><tr><td>Probability meter + threshold markers</td><td>speech_probability, onThresh, offThresh</td><td>Basic</td></tr><tr><td>State chip SILENT/ONSET/ACTIVE/HANGOVER</td><td>vad_state</td><td>Basic</td></tr><tr><td>Preset dropdown + Sensitivity slider</td><td>preset, sensitivity</td><td>Basic</td></tr><tr><td>Gate / Observe toggle, fail-open/closed</td><td>gateMode, failPolicy</td><td>Basic</td></tr><tr><td>Backend select, thresholds, onset/hangover/minHold, lookahead, fades, floor, smoothing</td><td>per Param table</td><td>Advanced</td></tr><tr><td>Fault banner + latency/CPU readout</td><td>vad_fault, vad_decision_latency_ms, vad_inference_us</td><td>Both</td></tr><tr><td>Placement warning</td><td>graph order (D9)</td><td>Both</td></tr></tbody></table></div><div class="callout info">Mockup edits follow the M12 pattern: preset catalog + help-text table in <code>mockup.js</code> (<code>NODE_FLAGS</code>, help blocks like <code>gate_thresh</code>), popup in <code>index.html</code>, <code>node --check design/mockup/mockup.js</code> must exit 0.</div></div>
+      </article>
+
+      <article class="lens-view" data-lens="decisions" data-view-id="M13I-DEC">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Decisions</span><span class="status-pill review">Review</span></div>
+          <h1 class="view-title">Integration Trade-Offs</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-grid-2"><div class="airy-card accent-cyan"><h3>No schema bump (D8)</h3><ul class="airy-list"><li>Generic node settings + tolerant import make a V5 unnecessary; avoids migration code and tests. Revisit only if per-node versioning is needed.</li></ul></div><div class="airy-card accent-emerald"><h3>Events only from primary nodes</h3><ul class="airy-list"><li>Shadow clones (audition) run silent analysis so solo-auditioning never double-fires external PTT hooks (hook dossier).</li></ul></div><div class="airy-card accent-amber"><h3>Optional catalog entry</h3><ul class="airy-list"><li>Default chain, default_order and existing golden vectors/tests are unaffected; users add it via “+ Add Filter”.</li></ul></div><div class="airy-card accent-purple"><h3>Future NN-2 hook</h3><ul class="airy-list"><li><code>speaker_id</code> in event and <code>IVoiceActivitySource</code> keeps speaker recognition and conditional muting a consumer-side addition (Personal VAD-style conditioning in 13-004).</li></ul></div></div></div>
+      </article>
+
+      <article class="lens-view" data-lens="verification" data-view-id="M13I-QA">
+        <header class="view-header">
+          <div class="view-eyebrow"><span class="tag-pill">Tests</span><span class="status-pill review">Planned</span></div>
+          <h1 class="view-title">Task 13-003 + Integration Verification Targets</h1>
+          
+        </header>
+        <div class="airy-stack"><div class="airy-card accent-emerald"><ul class="airy-list"><li><strong>SSE fan-out:</strong> N clients receive identical sequences; slow client drops oldest without delaying others (tests/test_api/test_m13_vad_hook_api.py).</li><li><strong>Fail-safe:</strong> disable / bypass / fault / shutdown ⇒ <code>active:false</code> delivered.</li><li><strong>Shadow suppression:</strong> clone events never reach clients.</li><li><strong>Routes:</strong> status shape; test endpoint validation (non-bool, hold range).</li><li><strong>Catalog/registry:</strong> speech_gate registered optional; default chain unchanged (test_registry.py).</li><li><strong>Settings:</strong> export/import round-trip; out-of-range params clamped with report (test_settings_transfer_api.py, test_import_loader.py).</li><li><strong>CLI parity:</strong> offline render equals live chain (test_node_cli.py).</li><li><strong>UI:</strong> <code>node --check</code> exit 0; manual: add node after AEC, speak/type/whisper, watch meter, rename model file ⇒ fault banner + audio still flows, <code>curl -N http://127.0.0.1:8765/api/hooks/vad/stream</code>.</li><li><strong>Docs sync (hard gate):</strong> flip chunk statuses, reconcile UML to implemented classes, update overarching_plan.html, index.html, DSP_SPECIFICATION.md, ARCHITECTURE.md, MANUAL_TESTING_PLAN.md.</li></ul></div></div>
+      </article>
+
+    </section>
+
+  </main>
+
+  <!-- SLIDE-IN REVIEW NOTES DRAWER -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div class="notes-header">
+      <h3>✎ Review Notes</h3>
+      <button type="button" class="mini-btn" id="notes-close-btn">✕</button>
+    </div>
+    <div class="notes-composer">
+      <div class="notes-target" id="notes-target">[M13A-OVR]</div>
+      <select class="notes-select" id="notes-category">
+        <option value="Change Request">Change Request</option>
+        <option value="Split Class">Split Class</option>
+        <option value="Rename / Constant">Rename / Constant</option>
+        <option value="Algorithm / Math">Algorithm / Math</option>
+        <option value="Question">Question</option>
+        <option value="Approved">Approved</option>
+      </select>
+      <textarea class="notes-textarea" id="notes-textarea" placeholder="Add feedback for this section... (Ctrl+Enter)"></textarea>
+      <button type="button" class="mini-btn active" id="notes-add-btn">+ Add Note</button>
+    </div>
+    <div class="notes-tabs">
+      <button type="button" class="notes-tab active" id="notes-tab-current">This View (0)</button>
+      <button type="button" class="notes-tab" id="notes-tab-all">All Notes (0)</button>
+    </div>
+    <div class="notes-list" id="notes-list"></div>
+    <div class="notes-footer">
+      <button type="button" class="mini-btn active" id="notes-copy-btn">Copy Markdown</button>
+      <button type="button" class="mini-btn" id="notes-clear-btn">Clear</button>
+    </div>
+  </aside>
+
+  <div class="kbd-hint-pill">↑↓ Tasks · ←→ Views · E Expand · N Notes</div>
+  <script src="./shared/deck.js"></script>
+</body>
+</html>

@@ -58,3 +58,7 @@ debug.log
 coverage.xml
 pyrefly_full_report.txt
 reports/
+
+# VAD training datasets (Task 13-002)
+data/vad/
+.venv-train/
