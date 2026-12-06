@@ -66,10 +66,10 @@ class GlobalConsistencyHarness:
         )
 
     def live_modes(self) -> set[NodeConfigMode]:
-        return {node.m_get_config_mode() for node in self.h.graph.get_all_nodes()}
+        return {node.m_get_config_mode() for node in self.h.graph.m_get_all_nodes()}
 
     def live_input_device(self) -> dict[str, object]:
-        node = self.h.graph.get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
+        node = self.h.graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
         assert node is not None
         return node.m_get_all_parameters()
 

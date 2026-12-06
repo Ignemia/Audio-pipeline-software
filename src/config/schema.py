@@ -874,8 +874,8 @@ class UserSettingsDocument:
             SettingsJsonKeys.NODES: {k: v.to_dict() for k, v in self._nodes.items()},
             SettingsJsonKeys.GRAPH: {
                 SettingsJsonKeys.ACTIVE_NODES: list(self._active_nodes),
-                SettingsJsonKeys.EDGES: [e.to_dict() for e in self._edges],
-                SettingsJsonKeys.AUDITION: self._audition.to_dict(),
+                SettingsJsonKeys.EDGES: [e.m_to_dict() for e in self._edges],
+                SettingsJsonKeys.AUDITION: self._audition.m_to_dict(),
             },
             SettingsJsonKeys.LAYOUT: {
                 SettingsJsonKeys.NODE_POSITIONS: {
@@ -1037,7 +1037,7 @@ class UserSettingsDocument:
                     else:
                         raw_mode = raw_aud.get(SettingsJsonKeys.MODE)
                         parsed_mode = (
-                            AuditionSelection.try_parse_mode(raw_mode)
+                            AuditionSelection.s_TryParseMode(raw_mode)
                             if raw_mode is not None
                             else None
                         )
@@ -1053,7 +1053,7 @@ class UserSettingsDocument:
                                 for nid in sel_ids
                                 if str(nid).strip()
                             ]
-                            audition = AuditionSelection.from_node_ids(
+                            audition = AuditionSelection.s_FromNodeIds(
                                 norm_ids,
                                 explicit_mode=parsed_mode,
                             )
@@ -1324,7 +1324,7 @@ class DefaultSettingsFactory:
             active_nodes=cls.create_default_active_nodes(),
             edges=cls.create_default_edges(),
             node_positions=cls.create_default_positions(),
-            audition=AuditionSelection.from_node_ids([GraphConstants.OUTPUT_NODE_ID]),
+            audition=AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID]),
             ui=UiWindowSettings(),
         )
 
@@ -1502,7 +1502,7 @@ class SettingsSchemaMigrator:
             edge_obj = edge_res.m_get_data()
             if edge_res.m_is_err() or edge_obj is None:
                 return None
-            pairs.append((edge_obj.get_source_id(), edge_obj.get_target_id()))
+            pairs.append((edge_obj.m_get_source_id(), edge_obj.m_get_target_id()))
         return tuple(pairs)
 
     @classmethod
@@ -1574,7 +1574,7 @@ class SettingsSchemaMigrator:
                 ):
                     raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V2_TEST_ENV_NODES)
                     raw_graph[SettingsJsonKeys.EDGES] = [
-                        GraphEdge(src, dst).to_dict() for src, dst in cls.V2_TEST_ENV_EDGES
+                        GraphEdge(src, dst).m_to_dict() for src, dst in cls.V2_TEST_ENV_EDGES
                     ]
                 elif cls._matches_topology(
                     norm_active,
@@ -1584,7 +1584,7 @@ class SettingsSchemaMigrator:
                 ):
                     raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V2_FULL_NODES)
                     raw_graph[SettingsJsonKeys.EDGES] = [
-                        GraphEdge(src, dst).to_dict() for src, dst in cls.V2_FULL_EDGES
+                        GraphEdge(src, dst).m_to_dict() for src, dst in cls.V2_FULL_EDGES
                     ]
 
         raw_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
@@ -1671,7 +1671,7 @@ class SettingsSchemaMigrator:
                 ):
                     raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V3_TEST_ENV_NODES)
                     raw_graph[SettingsJsonKeys.EDGES] = [
-                        GraphEdge(src, dst).to_dict() for src, dst in cls.V3_TEST_ENV_EDGES
+                        GraphEdge(src, dst).m_to_dict() for src, dst in cls.V3_TEST_ENV_EDGES
                     ]
                 elif cls._matches_topology(
                     norm_active,
@@ -1683,7 +1683,7 @@ class SettingsSchemaMigrator:
                         DefaultSettingsFactory.create_default_active_nodes()
                     )
                     raw_graph[SettingsJsonKeys.EDGES] = [
-                        edge.to_dict() for edge in DefaultSettingsFactory.create_default_edges()
+                        edge.m_to_dict() for edge in DefaultSettingsFactory.create_default_edges()
                     ]
 
         raw_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
@@ -1794,7 +1794,7 @@ class SettingsSchemaMigrator:
                 ):
                     raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(cls.V4_TEST_ENV_NODES)
                     raw_graph[SettingsJsonKeys.EDGES] = [
-                        GraphEdge(src, dst).to_dict() for src, dst in cls.V4_TEST_ENV_EDGES
+                        GraphEdge(src, dst).m_to_dict() for src, dst in cls.V4_TEST_ENV_EDGES
                     ]
 
         raw_nodes = upgraded.get(SettingsJsonKeys.NODES)

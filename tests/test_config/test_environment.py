@@ -20,21 +20,21 @@ class TestRuntimeEnvironmentPolicy:
     @staticmethod
     def _build_mixed_graph() -> AudioGraphService:
         graph = AudioGraphService()
-        graph.register_node(
+        graph.m_register_node(
             PassthroughAudioNode(
                 "input",
                 "Mic Input",
                 implementation_status=NodeImplementationStatus.IMPLEMENTED,
             )
         )
-        graph.register_node(
+        graph.m_register_node(
             PassthroughAudioNode(
                 "gate",
                 "Noise Gate",
                 implementation_status=NodeImplementationStatus.PASSTHROUGH_STUB,
             )
         )
-        graph.register_node(
+        graph.m_register_node(
             PassthroughAudioNode(
                 "output",
                 "Virtual Output",
@@ -76,7 +76,7 @@ class TestRuntimeEnvironmentPolicy:
     def test_auto_chains_implemented_nodes_progressively(self) -> None:
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
         baseline_edges = policy.build_default_edges(("input", "output"), "input", "output")
-        assert [(e.get_source_id(), e.get_target_id()) for e in baseline_edges] == [
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in baseline_edges] == [
             ("input", "output")
         ]
 
@@ -85,7 +85,7 @@ class TestRuntimeEnvironmentPolicy:
             "input",
             "output",
         )
-        assert [(e.get_source_id(), e.get_target_id()) for e in progressed_edges] == [
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in progressed_edges] == [
             ("input", "hpf"),
             ("hpf", "gate"),
             ("gate", "output"),
@@ -97,9 +97,9 @@ class TestRuntimeEnvironmentPolicy:
             env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
             env_policy=policy,
         )
-        registered_ids = [n.m_get_node_id() for n in graph.get_all_nodes()]
+        registered_ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
         assert registered_ids == ["input", "aec", "gate", "comp", "limiter", "output"]
-        assert [(e.get_source_id(), e.get_target_id()) for e in graph.get_edges()] == [
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
             ("gate", "comp"),

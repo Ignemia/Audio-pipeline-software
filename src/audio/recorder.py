@@ -406,7 +406,7 @@ class DualTrackRecorderService:
         """Create a safe, chronological recording ID tagged with the auditioned filter."""
         now = datetime.now(timezone.utc)
         stamp = now.strftime("%Y%m%d_%H%M%S_%f")[:-3]
-        raw_tag = "_".join(audition.get_selected_ids()) or "master"
+        raw_tag = "_".join(audition.m_get_selected_ids()) or "master"
         safe_tag = re.sub(r"[^A-Za-z0-9_-]+", "_", raw_tag)[:24]
         return f"rec_{stamp}_{safe_tag}"
 
@@ -566,9 +566,9 @@ class DualTrackRecorderService:
                 created_iso=self._active_created_iso,
                 sample_rate=self.m_sample_rate,
                 frame_count=total_frames,
-                audition_mode=self._active_audition.get_mode().value,
-                audition_label=self._active_audition.get_display_label(),
-                selected_node_ids=self._active_audition.get_selected_ids(),
+                audition_mode=self._active_audition.m_get_mode().value,
+                audition_label=self._active_audition.m_get_display_label(),
+                selected_node_ids=self._active_audition.m_get_selected_ids(),
                 node_params_snapshot=self._active_params,
                 raw_peak_dbfs=self._linear_to_dbfs(self._raw_peak_lin),
                 raw_rms_dbfs=self._linear_to_dbfs(raw_rms_lin),

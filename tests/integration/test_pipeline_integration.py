@@ -13,8 +13,7 @@ from scipy.io import wavfile
 from main import DefaultPipelineCatalog
 from src.config.environment import RuntimeEnvironmentMode
 from src.config.schema import DefaultSettingsFactory
-from src.dsp_cli.constants import CliExitCode
-from src.dsp_cli.runner import NodeCliRunner
+from src.dsp_cli import CliExitCode, NodeCliRunner
 from src.dsp_core import NodeIds
 from src.dsp_graph import AudioPipelineService
 from src.dsp_math import LevelMeter
@@ -99,12 +98,12 @@ def _run_pipeline(mode: RuntimeEnvironmentMode, mic: np.ndarray, ref: np.ndarray
     )
     master = np.zeros_like(mic)
     for idx in range(0, mic.shape[0], IntegrationConstants.BLOCK):
-        out = pipe.process_block(
+        out = pipe.m_process_block(
             mic[idx : idx + IntegrationConstants.BLOCK].copy(),
             ref[idx : idx + IntegrationConstants.BLOCK].copy(),
             True,
         )
-        master[idx : idx + IntegrationConstants.BLOCK] = out.get_master_buffer()
+        master[idx : idx + IntegrationConstants.BLOCK] = out.m_get_master_buffer()
     return master, graph
 
 
@@ -194,7 +193,7 @@ class TestCliChainEquivalence:
                 args += ["-p", str(settings)]
             if node_id == NodeIds.AEC:
                 args += ["-r", str(ref_wav)]
-            assert NodeCliRunner.run(node_class, args, keys) == CliExitCode.OK.value
+            assert NodeCliRunner.s_Run(node_class, args, keys) == CliExitCode.OK.value
             current = out
         _, got = wavfile.read(str(current))
         np.testing.assert_allclose(got, expected, atol=IntegrationConstants.CHAIN_ATOL)
@@ -225,6 +224,6 @@ class TestAppSettingsAcceptedByCli:
             args = ["-i", str(wav), "-o", str(out), "-p", str(app)]
             if node_id == NodeIds.AEC:
                 args += ["-r", str(ref)]
-            assert NodeCliRunner.run(node_class, args, keys) == CliExitCode.OK.value, node_id
+            assert NodeCliRunner.s_Run(node_class, args, keys) == CliExitCode.OK.value, node_id
             _, data = wavfile.read(str(out))
             assert np.isfinite(data).all()

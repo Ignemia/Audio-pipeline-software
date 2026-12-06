@@ -189,7 +189,7 @@ class PipelineStateStoreService:
 
         usable_ids = tuple(
             n.m_get_node_id()
-            for n in self._graph.get_all_nodes()
+            for n in self._graph.m_get_all_nodes()
             if self._env_policy.is_node_usable(n)
             and n.m_get_node_id() in DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS
         )
@@ -202,7 +202,7 @@ class PipelineStateStoreService:
         raw_graph = raw.get(SettingsJsonKeys.GRAPH)
         if isinstance(raw_graph, dict):
             raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(usable_ids)
-            raw_graph[SettingsJsonKeys.EDGES] = [e.to_dict() for e in edges]
+            raw_graph[SettingsJsonKeys.EDGES] = [e.m_to_dict() for e in edges]
         parsed = UserSettingsDocument.from_dict(raw).m_get_data()
         return parsed if parsed is not None else base_doc
 
@@ -624,7 +624,7 @@ class SettingsRuntimeHydrator:
         app_mode: NodeConfigMode,
     ) -> ServiceResult[bool]:
         """Reset and re-apply every live node from the document (runs on the DSP worker)."""
-        for live_node in self._graph.get_all_nodes():
+        for live_node in self._graph.m_get_all_nodes():
             nid = live_node.m_get_node_id()
             node_cfg = doc_nodes.get(nid)
             live_node.m_clear_parameters()
@@ -642,7 +642,7 @@ class SettingsRuntimeHydrator:
 
     def _apply_input_device_name(self, device_name: str) -> ServiceResult[bool]:
         """Store the resolved microphone name on the input node (runs on the DSP worker)."""
-        in_node = self._graph.get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
+        in_node = self._graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
         if in_node is None:
             return ServiceResult.s_Ok(False)
         in_node.m_set_parameter(IoNodeParamKeys.DEV, device_name)
@@ -650,8 +650,8 @@ class SettingsRuntimeHydrator:
 
     def _apply_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
         """Switch audition target and reset every shadow clone (runs on the DSP worker)."""
-        select_res = self._pipeline.set_audition_selection(selection)
-        reset_ok = self._pipeline.get_shadow_pool().reset_all()
+        select_res = self._pipeline.m_set_audition_selection(selection)
+        reset_ok = self._pipeline.m_get_shadow_pool().m_reset_all()
         return ServiceResult.s_Ok(select_res.m_is_ok() and reset_ok)
 
     def hydrate_runtime(
@@ -663,7 +663,7 @@ class SettingsRuntimeHydrator:
         warnings: list[str] = []
 
         edge_res = self._executor.execute(
-            lambda: self._graph.replace_edges(document.get_edges()),
+            lambda: self._graph.m_replace_edges(document.get_edges()),
             timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
         )
         if edge_res.m_is_err():
@@ -675,7 +675,7 @@ class SettingsRuntimeHydrator:
             if self._env_policy is not None and self._env_policy.is_implemented_only():
                 usable_ids = tuple(
                     n.m_get_node_id()
-                    for n in self._graph.get_all_nodes()
+                    for n in self._graph.m_get_all_nodes()
                     if self._env_policy.is_node_usable(n)
                 )
                 fallback_edges = self._env_policy.build_default_edges(
@@ -686,7 +686,7 @@ class SettingsRuntimeHydrator:
             else:
                 fallback_edges = DefaultSettingsFactory.create_default_edges()
             self._executor.execute(
-                lambda: self._graph.replace_edges(fallback_edges),
+                lambda: self._graph.m_replace_edges(fallback_edges),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
 
@@ -705,19 +705,19 @@ class SettingsRuntimeHydrator:
         saved_audition = document.get_audition()
         valid_aud_ids = [
             nid
-            for nid in saved_audition.get_selected_ids()
-            if self._graph.get_node(nid).m_is_ok()
+            for nid in saved_audition.m_get_selected_ids()
+            if self._graph.m_get_node(nid).m_is_ok()
             and (self._env_policy is None or self._env_policy.is_node_id_usable(nid, self._graph))
         ]
-        if saved_audition.get_mode() == AuditionMode.MULTI_SUBCHAIN:
-            selection = AuditionSelection.from_node_ids(
+        if saved_audition.m_get_mode() == AuditionMode.MULTI_SUBCHAIN:
+            selection = AuditionSelection.s_FromNodeIds(
                 valid_aud_ids,
                 explicit_mode=AuditionMode.MULTI_SUBCHAIN,
             )
         elif valid_aud_ids:
-            selection = AuditionSelection.from_node_ids(valid_aud_ids)
+            selection = AuditionSelection.s_FromNodeIds(valid_aud_ids)
         else:
-            selection = AuditionSelection.from_node_ids([GraphConstants.OUTPUT_NODE_ID])
+            selection = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
         audition_res = self._executor.execute(
             lambda: self._apply_audition_selection(selection),
             timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
@@ -768,9 +768,9 @@ class SettingsRuntimeHydrator:
 
         aec_active = (
             NodeIds.AEC in document.get_active_nodes()
-            and NodeIds.AEC in self._graph.get_active_plan().get_ordered_ids()
+            and NodeIds.AEC in self._graph.m_get_active_plan().m_get_ordered_ids()
         )
-        aec_node = self._graph.get_node(NodeIds.AEC).m_get_data()
+        aec_node = self._graph.m_get_node(NodeIds.AEC).m_get_data()
         target = LoopbackTargetResolver.resolve(aec_node, aec_active)
         self._engine.arm_loopback_target(target.device, target.should_run)
 

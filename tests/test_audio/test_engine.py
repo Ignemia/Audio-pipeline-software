@@ -93,9 +93,9 @@ class TestAudioEngineService:
         TelemetryCollectorService,
     ]:
         graph = AudioGraphService()
-        graph.register_node(PassthroughAudioNode("input", "Mic Input"))
-        graph.register_node(PassthroughAudioNode("output", "Virtual Output"))
-        graph.replace_edges([GraphEdge("input", "output")])
+        graph.m_register_node(PassthroughAudioNode("input", "Mic Input"))
+        graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
+        graph.m_replace_edges([GraphEdge("input", "output")])
         pipeline = AudioPipelineService(graph_service=graph)
         telemetry = TelemetryCollectorService()
         browser_stream = BrowserAudioStreamService(chunk_frames=256)
@@ -188,9 +188,9 @@ class TestAudioEngineService:
         requested (e.g. hardware locked at 96 kHz while engine expects 48 kHz).
         """
         graph = AudioGraphService()
-        graph.register_node(PassthroughAudioNode("input", "Mic Input"))
-        graph.register_node(PassthroughAudioNode("output", "Virtual Output"))
-        graph.replace_edges([GraphEdge("input", "output")])
+        graph.m_register_node(PassthroughAudioNode("input", "Mic Input"))
+        graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
+        graph.m_replace_edges([GraphEdge("input", "output")])
         pipeline = AudioPipelineService(graph_service=graph)
         telemetry = TelemetryCollectorService()
         browser_stream = BrowserAudioStreamService(chunk_frames=256)

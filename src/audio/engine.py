@@ -477,11 +477,11 @@ class AudioEngineService:
 
     def get_dsp_error_count(self) -> int:
         """Return contained node failures plus whole blocks dropped by an uncontained exception."""
-        return self._dsp_error_count + self._pipeline.build_fault_summary().m_get_total_failures()
+        return self._dsp_error_count + self._pipeline.m_build_fault_summary().m_get_total_failures()
 
     def get_last_dsp_error(self) -> str:
         """Return the most recent DSP error (node or worker) as one bounded line (empty if none)."""
-        return self._newest_error(self._pipeline.build_fault_summary())
+        return self._newest_error(self._pipeline.m_build_fault_summary())
 
     def _newest_error(self, summary: PipelineFaultSummary) -> str:
         """Pick the newer of the worker's own last error and the nodes' last error."""
@@ -495,18 +495,18 @@ class AudioEngineService:
         Degraded means audio is flowing with reduced processing (a node is failing or auto-
         bypassed) or blocks are being dropped by an uncontained worker exception.
         """
-        summary = self._pipeline.build_fault_summary()
+        summary = self._pipeline.m_build_fault_summary()
         degraded = (
             self._dsp_consecutive_errors > 0
-            or len(summary.get_bypassed_ids()) > 0
-            or len(summary.get_failing_ids()) > 0
+            or len(summary.m_get_bypassed_ids()) > 0
+            or len(summary.m_get_failing_ids()) > 0
         )
         return {
             AudioEngineConstants.KEY_DEGRADED: degraded,
             AudioEngineConstants.KEY_CONSECUTIVE: self._dsp_consecutive_errors,
-            AudioEngineConstants.KEY_BYPASSED_NODES: list(summary.get_bypassed_ids()),
-            AudioEngineConstants.KEY_FAILING_NODES: list(summary.get_failing_ids()),
-            AudioEngineConstants.KEY_FAULTED_NODES: list(summary.get_faulted_nodes()),
+            AudioEngineConstants.KEY_BYPASSED_NODES: list(summary.m_get_bypassed_ids()),
+            AudioEngineConstants.KEY_FAILING_NODES: list(summary.m_get_failing_ids()),
+            AudioEngineConstants.KEY_FAULTED_NODES: list(summary.m_get_faulted_nodes()),
         }
 
     def get_loopback_service(self) -> LoopbackReferenceService:
@@ -593,7 +593,7 @@ class AudioEngineService:
             src_rate=cfg.get_input_sample_rate(),
             dst_rate=cfg.get_sample_rate(),
         )
-        self._pipeline.update_sample_rate(cfg.get_sample_rate())
+        self._pipeline.m_update_sample_rate(cfg.get_sample_rate())
         self.m_telemetry.update_stream_timing(
             sample_rate=cfg.get_sample_rate(),
             buffer_size=cfg.get_buffer_size_samples(),
@@ -747,14 +747,14 @@ class AudioEngineService:
         ref_has_signal = self._loopback.read_aligned_block(ref_view, ref_len)
 
         t_start = time.perf_counter_ns()
-        block_out = self._pipeline.process_block(
+        block_out = self._pipeline.m_process_block(
             raw_norm,
             far_end_reference=ref_view,
             ref_has_signal=ref_has_signal,
         )
         total_ns = time.perf_counter_ns() - t_start
 
-        monitor_buf = block_out.get_monitor_buffer()
+        monitor_buf = block_out.m_get_monitor_buffer()
 
         # Exclusive branch: Dual-track A/B recording suppresses live browser monitoring
         if self._recorder is not None and self._recorder.is_recording():
@@ -769,10 +769,10 @@ class AudioEngineService:
             input_buffer=raw_norm,
             output_buffer=monitor_buf,
             total_dsp_ns=total_ns,
-            executed_nodes=block_out.get_executed_nodes(),
+            executed_nodes=block_out.m_get_executed_nodes(),
             ring_metrics=self.get_ring_metrics(),
-            audition_label=block_out.get_audition_label(),
-            audition_nodes=block_out.get_audition_nodes(),
+            audition_label=block_out.m_get_audition_label(),
+            audition_nodes=block_out.m_get_audition_nodes(),
         )
         self._blocks_processed += 1
         return True

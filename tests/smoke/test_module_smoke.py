@@ -352,17 +352,17 @@ class TestSmokeCoreAndGraph:
     def test_implemented_only_v4_chain_runs_real_audio(self) -> None:
         """The --test-env V4 chain input->aec->gate->comp->limiter->output stays bounded."""
         graph = DefaultPipelineCatalog.build_graph(env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-        assert graph.get_active_plan().get_ordered_ids() == SmokeConstants.V4_CHAIN
+        assert graph.m_get_active_plan().m_get_ordered_ids() == SmokeConstants.V4_CHAIN
         for node_id in SmokeConstants.V4_CHAIN:
-            node = graph.get_node(node_id).m_get_data()
+            node = graph.m_get_node(node_id).m_get_data()
             assert node is not None and node.m_is_implemented(), node_id
         pipe = AudioPipelineService(
             graph_service=graph, sample_rate=SmokeConstants.RATE, buffer_size=SmokeConstants.BLOCK
         )
         clip = SmokeSignals.vocal()[: SmokeConstants.RATE]
         for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
-            master = pipe.process_block(clip[idx : idx + SmokeConstants.BLOCK].copy())
-            samples = master.get_master_buffer()
+            master = pipe.m_process_block(clip[idx : idx + SmokeConstants.BLOCK].copy())
+            samples = master.m_get_master_buffer()
             assert np.isfinite(samples).all()
             assert float(np.max(np.abs(samples))) <= SmokeConstants.PEAK_LIMIT
 
@@ -379,17 +379,17 @@ class TestSmokeCoreAndGraph:
         clip = SmokeSignals.vocal()[: SmokeConstants.RATE]
         selections = (
             AuditionSelection(),
-            AuditionSelection.from_node_ids((NodeIds.INPUT,)),
-            AuditionSelection.from_node_ids((NodeIds.GATE,)),
-            AuditionSelection.from_node_ids(
+            AuditionSelection.s_FromNodeIds((NodeIds.INPUT,)),
+            AuditionSelection.s_FromNodeIds((NodeIds.GATE,)),
+            AuditionSelection.s_FromNodeIds(
                 (NodeIds.GATE, NodeIds.OUTPUT), AuditionMode.MULTI_SUBCHAIN
             ),
         )
         for selection in selections:
-            pipe.set_audition_selection(selection)
+            pipe.m_set_audition_selection(selection)
             for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
-                out = pipe.process_block(clip[idx : idx + SmokeConstants.BLOCK].copy())
+                out = pipe.m_process_block(clip[idx : idx + SmokeConstants.BLOCK].copy())
                 assert (
-                    np.isfinite(out.get_master_buffer()).all()
-                    and np.isfinite(out.get_monitor_buffer()).all()
+                    np.isfinite(out.m_get_master_buffer()).all()
+                    and np.isfinite(out.m_get_monitor_buffer()).all()
                 )

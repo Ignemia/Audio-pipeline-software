@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
-from src.dsp_cli.runner import NodeCliRunner
+from src.dsp_cli import NodeCliRunner
 from src.dsp_core import DspBaseConstants, NodeConfigMode, TelemetryKeys
 from src.dsp_math import DspUnitConverter, LevelMeter
 from src.dsp_nodes.compressor import (
@@ -242,7 +242,7 @@ class TestCompressorNode:
         sig = (0.25 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
         wavfile.write(str(in_wav), self.RATE, sig)
         cfg_json.write_text(json.dumps({"thresh": -20.0, "ratio": 3.5}), encoding="utf-8")
-        rc = NodeCliRunner.run(
+        rc = NodeCliRunner.s_Run(
             CompressorNode,
             ["-i", str(in_wav), "-o", str(out_wav), "-p", str(cfg_json)],
             CompressorParamKeys,

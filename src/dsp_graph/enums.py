@@ -1,0 +1,19 @@
+"""Enumerations for audio graph and audition routing."""
+
+from enum import Enum
+
+
+class AuditionMode(Enum):
+    """Four interactive audition states matching canvas node selection."""
+
+    MASTER_OUTPUT = "output"
+    RAW_INPUT = "input"
+    SOLO_NODE = "solo"
+    MULTI_SUBCHAIN = "multi"
+
+
+class InputPortRole(Enum):
+    """Named input terminal roles supporting single-input and 2-input ANC nodes."""
+
+    MAIN = "main"
+    ANC_REF = "anc"

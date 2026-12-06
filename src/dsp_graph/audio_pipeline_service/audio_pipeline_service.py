@@ -1,0 +1,275 @@
+"""Audio pipeline service."""
+
+import numpy as np
+
+from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_graph.audio_graph_service import AudioGraphService
+from src.dsp_graph.audio_pipeline_service.utils import (
+    Pipeline_Evaluate_Chain,
+    Pipeline_Inject_Reference,
+)
+from src.dsp_graph.audition_constants import AuditionConstants
+from src.dsp_graph.audition_selection import AuditionSelection
+from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
+from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
+from src.dsp_graph.crossfade_mixer import CrossfadeMixer
+from src.dsp_graph.enums import AuditionMode
+from src.dsp_graph.graph_constants import GraphConstants
+from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
+from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
+from src.dsp_math import ScratchBuffer
+
+
+class AudioPipelineService:
+    """Evaluates Master DAG chain and dynamic 4-mode Audition monitor output."""
+
+    def __init__(
+        self,
+        graph_service: AudioGraphService,
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        buffer_size: int = DspBaseConstants.DEFAULT_BUFFER_SIZE,
+    ) -> None:
+        """Initialize pipeline executor with graph service and audition state."""
+        try:
+            self.__m_graph: AudioGraphService = graph_service
+            self.m_sample_rate: int = sample_rate
+            self.__m_crossfader: CrossfadeMixer = CrossfadeMixer(sample_rate=sample_rate)
+            self.__m_shadow_pool: AuditionShadowPool = AuditionShadowPool()
+            self.__m_active_selection: AuditionSelection = AuditionSelection()
+            self.__m_prev_selection: AuditionSelection = AuditionSelection()
+            self.__m_scratch_monitor: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
+            self.__m_scratch_silence: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize AudioPipelineService") from exc
+        finally:
+            pass
+
+    def m_get_graph(self) -> AudioGraphService:
+        """Return underlying AudioGraphService."""
+        try:
+            return self.__m_graph
+        except Exception as exc:
+            raise RuntimeError("Graph unavailable") from exc
+        finally:
+            pass
+
+    def m_get_shadow_pool(self) -> AuditionShadowPool:
+        """Return underlying AuditionShadowPool."""
+        try:
+            return self.__m_shadow_pool
+        except Exception as exc:
+            raise RuntimeError("Shadow pool unavailable") from exc
+        finally:
+            pass
+
+    def m_get_audition_selection(self) -> AuditionSelection:
+        """Return currently active AuditionSelection."""
+        try:
+            return self.__m_active_selection
+        except Exception:
+            return AuditionSelection()
+        finally:
+            pass
+
+    def m_set_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
+        """Switch audition target and arm a 5 ms crossfade if target changed."""
+        try:
+            if selection is None:
+                return ServiceResult.s_Err(
+                    AuditionConstants.MSG_INVALID_AUDITION_MODE,
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+            if selection == self.__m_active_selection:
+                return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
+            self.__m_prev_selection = self.__m_active_selection
+            self.__m_active_selection = selection
+            self.__m_crossfader.m_trigger_transition()
+            return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def m_update_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
+        """Propagate new sample rate to crossfader and every registered node."""
+        try:
+            if (
+                sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
+                or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
+            ):
+                return ServiceResult.s_Err(
+                    f"Invalid sample rate: {sample_rate}",
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+            self.m_sample_rate = sample_rate
+            self.__m_crossfader.m_configure(sample_rate=sample_rate)
+            for node in self.__m_graph.m_get_all_nodes():
+                node.m_set_sample_rate(sample_rate)
+            return ServiceResult.s_Ok(True, "Pipeline sample rate updated")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def m_reset_all_nodes(self) -> bool:
+        """Reset all registered nodes, audition shadow clones, and crossfade state."""
+        try:
+            self.__m_crossfader.m_reset()
+            for node in self.__m_graph.m_get_all_nodes():
+                node.m_reset()
+                node.m_get_fault_state().m_clear()
+            self.__m_shadow_pool.m_reset_all()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_build_fault_summary(self) -> PipelineFaultSummary:
+        """Summarize contained node faults for health reporting."""
+        try:
+            return PipelineFaultSummary(self.__m_graph.m_get_all_nodes())
+        except Exception:
+            return PipelineFaultSummary(())
+        finally:
+            pass
+
+    def __m_resolve_ordered_subchain(
+        self,
+        plan: CompiledExecutionPlan,
+        selected_ids: tuple[str, ...],
+    ) -> tuple[AudioNode, ...]:
+        """Collect selected nodes ordered by graph connections."""
+        try:
+            ordered_subchain = list(plan.m_get_subchain(selected_ids))
+            seen_ids = {node.m_get_node_id() for node in ordered_subchain}
+            for nid in selected_ids:
+                if nid in seen_ids:
+                    continue
+                res = self.__m_graph.m_get_node(nid)
+                node = res.m_get_data()
+                if res.m_is_ok() and node is not None:
+                    ordered_subchain.append(node)
+                    seen_ids.add(nid)
+            return tuple(ordered_subchain)
+        except Exception:
+            return ()
+        finally:
+            pass
+
+    def __m_render_selection(
+        self,
+        raw_input: np.ndarray,
+        master_output: np.ndarray,
+        plan: CompiledExecutionPlan,
+        selection: AuditionSelection,
+        is_previous: bool = False,
+        far_end_reference: np.ndarray | None = None,
+        ref_has_signal: bool = False,
+    ) -> tuple[np.ndarray, tuple[AudioNode, ...]]:
+        """Render monitor buffer on isolated shadow clones for all 4 audition modes."""
+        try:
+            mode = selection.m_get_mode()
+            if mode == AuditionMode.MASTER_OUTPUT:
+                return master_output, ()
+            n = int(raw_input.shape[0])
+            if mode == AuditionMode.RAW_INPUT:
+                in_res = self.__m_graph.m_get_node(GraphConstants.INPUT_NODE_ID)
+                in_node = in_res.m_get_data()
+                if in_res.m_is_err() or in_node is None:
+                    return raw_input, ()
+                shadow_in = self.__m_shadow_pool.m_resolve_shadow_node(
+                    in_node, is_previous=is_previous
+                )
+                Pipeline_Inject_Reference(
+                    (shadow_in,), far_end_reference, ref_has_signal, self.__m_scratch_silence, n
+                )
+                return Pipeline_Evaluate_Chain(raw_input, (shadow_in,)), (shadow_in,)
+            selected_ids = selection.m_get_selected_ids()
+            if mode == AuditionMode.SOLO_NODE:
+                targets = self.__m_resolve_ordered_subchain(plan, selected_ids)
+                chain_nodes: list[AudioNode] = []
+                if GraphConstants.INPUT_NODE_ID not in selected_ids:
+                    in_res = self.__m_graph.m_get_node(GraphConstants.INPUT_NODE_ID)
+                    in_node = in_res.m_get_data()
+                    if in_res.m_is_ok() and in_node is not None:
+                        chain_nodes.append(in_node)
+                chain_nodes.extend(targets)
+                ordered_subchain = tuple(chain_nodes)
+            else:
+                ordered_subchain = self.__m_resolve_ordered_subchain(plan, selected_ids)
+            shadow_chain = tuple(
+                self.__m_shadow_pool.m_resolve_shadow_node(node, is_previous=is_previous)
+                for node in ordered_subchain
+            )
+            Pipeline_Inject_Reference(
+                shadow_chain, far_end_reference, ref_has_signal, self.__m_scratch_silence, n
+            )
+            return Pipeline_Evaluate_Chain(raw_input, shadow_chain), shadow_chain
+        except Exception:
+            return master_output, ()
+        finally:
+            pass
+
+    def m_process_block(
+        self,
+        raw_input: np.ndarray,
+        far_end_reference: np.ndarray | None = None,
+        ref_has_signal: bool = False,
+    ) -> PipelineBlockOutput:
+        """Compute Master DAG output and crossfaded Monitor output for one block."""
+        try:
+            n = int(raw_input.shape[0])
+            self.__m_scratch_monitor = ScratchBuffer.s_Ensure(self.__m_scratch_monitor, n)
+            self.__m_scratch_silence = ScratchBuffer.s_Ensure(self.__m_scratch_silence, n)
+            plan = self.__m_graph.m_get_active_plan()
+            active_sel = self.__m_active_selection
+            ordered_nodes = plan.m_get_ordered_nodes()
+            if plan.m_has_complete_path() and ordered_nodes:
+                Pipeline_Inject_Reference(
+                    ordered_nodes,
+                    far_end_reference,
+                    ref_has_signal,
+                    self.__m_scratch_silence,
+                    n,
+                )
+                master = Pipeline_Evaluate_Chain(raw_input, ordered_nodes)
+            else:
+                master = self.__m_scratch_silence[:n]
+            next_mon, active_audition_nodes = self.__m_render_selection(
+                raw_input,
+                master,
+                plan,
+                active_sel,
+                is_previous=False,
+                far_end_reference=far_end_reference,
+                ref_has_signal=ref_has_signal,
+            )
+            if self.__m_crossfader.m_is_transitioning():
+                prev_mon, _ = self.__m_render_selection(
+                    raw_input,
+                    master,
+                    plan,
+                    self.__m_prev_selection,
+                    is_previous=True,
+                    far_end_reference=far_end_reference,
+                    ref_has_signal=ref_has_signal,
+                )
+                out_view = self.__m_scratch_monitor[:n]
+                self.__m_crossfader.m_blend(prev_mon, next_mon, out_view)
+                monitor = out_view.copy()
+            else:
+                monitor = next_mon
+            return PipelineBlockOutput(
+                master_buffer=master,
+                monitor_buffer=monitor,
+                audition_label=active_sel.m_get_display_label(),
+                executed_nodes=ordered_nodes,
+                audition_nodes=active_audition_nodes,
+            )
+        except Exception as exc:
+            raise RuntimeError("AudioPipelineService.m_process_block failed") from exc
+        finally:
+            pass

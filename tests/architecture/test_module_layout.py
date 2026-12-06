@@ -24,7 +24,6 @@ class LayoutRules:
     )
     ALLOWED_MULTI_CLASS: frozenset = frozenset(
         {
-            "src/dsp_graph/graph_constants.py",
             "src/dsp_nodes/aec/keys.py",
             "src/dsp_nodes/aec/modes.py",
             "src/dsp_nodes/compressor/keys.py",
@@ -36,10 +35,6 @@ class LayoutRules:
             "src/dsp_nodes/limiter/modes.py",
             "src/dsp_nodes/io_common/constants.py",
             "src/dsp_nodes/passthrough/node.py",
-            "src/dsp_cli/arguments.py",
-            "src/dsp_cli/constants.py",
-            "src/dsp_cli/models.py",
-            "src/dsp_cli/runner.py",
         }
     )
     AEC_NAMES: frozenset = frozenset(

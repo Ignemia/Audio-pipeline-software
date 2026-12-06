@@ -8,12 +8,16 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
-from src.dsp_cli.arguments import CliArgumentParser
-from src.dsp_cli.constants import BitDepth, CliConstants, CliExitCode
-from src.dsp_cli.models import AudioClip
-from src.dsp_cli.runner import NodeCliRunner
-from src.dsp_cli.settings_loader import NodeSettingsLoader
-from src.dsp_cli.wav_file_io import WavFileIo
+from src.dsp_cli import (
+    AudioClip,
+    BitDepth,
+    CliArgumentParser,
+    CliConstants,
+    CliExitCode,
+    NodeCliRunner,
+    NodeSettingsLoader,
+    WavFileIo,
+)
 from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
@@ -87,7 +91,7 @@ class TestEntryPoints:
 
     def test_runner_import_graph_has_no_device_or_api(self) -> None:
         code = (
-            "import sys, src.dsp_cli.runner; "
+            "import sys, src.dsp_cli; "
             "bad=[m for m in sys.modules if m=='sounddevice' or m.startswith('src.api')]; "
             "sys.exit(1 if bad else 0)"
         )
@@ -107,7 +111,7 @@ class TestCliMatchesDirectRun:
         vocal = GoldenSignalFactory.vocal_like(GoldenConstants.NODE_SAMPLES)
         in_wav = CliTestHelper.write_wav(tmp_path / "in.wav", vocal)
         out_wav = tmp_path / "out.wav"
-        code = NodeCliRunner.run(
+        code = NodeCliRunner.s_Run(
             NoiseGateNode, ["-i", str(in_wav), "-o", str(out_wav)], GateParamKeys
         )
         assert code == CliExitCode.OK.value
@@ -147,7 +151,7 @@ class TestDynamicsCliMatchesGolden:
         settings = tmp_path / f"{case}.json"
         settings.write_text(json.dumps(payload))
         out_wav = tmp_path / f"{case}_out.wav"
-        code = NodeCliRunner.run(
+        code = NodeCliRunner.s_Run(
             node_class,
             ["-i", str(in_wav), "-o", str(out_wav), "-p", str(settings)],
             param_keys,
@@ -226,18 +230,18 @@ class TestSettingsAndArguments:
             )
         )
         for path in (flat, nested, app):
-            res = NodeSettingsLoader.load(path, "gate")
+            res = NodeSettingsLoader.s_Load(path, "gate")
             assert res.m_is_ok()
             settings = res.m_get_data()
             assert settings is not None
-            assert settings.mode == "adv"
-            assert settings.params == {"thresh": -40.0}
+            assert settings.m_mode == "adv"
+            assert settings.m_params == {"thresh": -40.0}
 
     def test_unknown_parameter_exits_settings(self, tmp_path: Path) -> None:
         in_wav = CliTestHelper.write_wav(tmp_path / "in.wav", GoldenSignalFactory.vocal_like(4096))
         bad = tmp_path / "bad.json"
         bad.write_text(json.dumps({"definitelyNotAParam": 1.0}))
-        code = NodeCliRunner.run(
+        code = NodeCliRunner.s_Run(
             NoiseGateNode,
             ["-i", str(in_wav), "-o", str(tmp_path / "o.wav"), "-p", str(bad)],
             GateParamKeys,
@@ -245,7 +249,7 @@ class TestSettingsAndArguments:
         assert code == CliExitCode.SETTINGS.value
 
     def test_missing_input_and_existing_output_exit_usage(self, tmp_path: Path) -> None:
-        code = NodeCliRunner.run(
+        code = NodeCliRunner.s_Run(
             NoiseGateNode,
             ["-i", str(tmp_path / "nope.wav"), "-o", str(tmp_path / "o.wav")],
             GateParamKeys,
@@ -256,13 +260,13 @@ class TestSettingsAndArguments:
             tmp_path / "exists.wav", GoldenSignalFactory.vocal_like(4096)
         )
         assert (
-            NodeCliRunner.run(
+            NodeCliRunner.s_Run(
                 NoiseGateNode, ["-i", str(in_wav), "-o", str(existing)], GateParamKeys
             )
             == CliExitCode.USAGE.value
         )
         assert (
-            NodeCliRunner.run(
+            NodeCliRunner.s_Run(
                 NoiseGateNode,
                 ["-i", str(in_wav), "-o", str(existing), "--overwrite"],
                 GateParamKeys,
@@ -272,11 +276,11 @@ class TestSettingsAndArguments:
 
     def test_bad_block_and_bit_depth(self, tmp_path: Path) -> None:
         in_wav = CliTestHelper.write_wav(tmp_path / "in.wav", GoldenSignalFactory.vocal_like(4096))
-        res = CliArgumentParser.parse(
+        res = CliArgumentParser.s_Parse(
             "gate", ["-i", str(in_wav), "-o", str(tmp_path / "o.wav"), "--block", "1"]
         )
         assert res.m_is_err()
-        res = CliArgumentParser.parse(
+        res = CliArgumentParser.s_Parse(
             "gate", ["-i", str(in_wav), "-o", str(tmp_path / "o.wav"), "--bit-depth", "8"]
         )
         assert res.m_is_err()
@@ -285,7 +289,7 @@ class TestSettingsAndArguments:
         in_wav = CliTestHelper.write_wav(
             tmp_path / "in.wav", GoldenSignalFactory.vocal_like(4096), rate=4000
         )
-        code = NodeCliRunner.run(
+        code = NodeCliRunner.s_Run(
             NoiseGateNode, ["-i", str(in_wav), "-o", str(tmp_path / "o.wav")], GateParamKeys
         )
         assert code == CliExitCode.AUDIO_IO.value
@@ -304,12 +308,12 @@ class TestWavAndRenderer:
         }
         for depth, tol in tolerances.items():
             path = tmp_path / f"rt_{depth.value}.wav"
-            assert WavFileIo.write(path, clip, depth).m_is_ok()
-            back = WavFileIo.read(path)
+            assert WavFileIo.s_Write(path, clip, depth).m_is_ok()
+            back = WavFileIo.s_Read(path)
             assert back.m_is_ok(), back.m_get_message()
             back_data = back.m_get_data()
             assert back_data is not None
-            np.testing.assert_allclose(back_data.channels[0], sig, atol=tol)
+            np.testing.assert_allclose(back_data.m_channels[0], sig, atol=tol)
 
     def test_length_preserved_and_stereo_independent(self, tmp_path: Path) -> None:
         left = GoldenSignalFactory.vocal_like(5000)
@@ -318,7 +322,7 @@ class TestWavAndRenderer:
         wavfile.write(str(in_wav), CliTestConstants.RATE, np.stack([left, right], axis=1))
         out_wav = tmp_path / "st_out.wav"
         assert (
-            NodeCliRunner.run(
+            NodeCliRunner.s_Run(
                 NoiseGateNode,
                 ["-i", str(in_wav), "-o", str(out_wav), "--report", str(tmp_path / "r.json")],
                 GateParamKeys,
@@ -339,7 +343,7 @@ class TestWavAndRenderer:
             in_wav = CliTestHelper.write_wav(tmp_path / f"{name}.wav", sig)
             out_wav = tmp_path / f"{name}_out.wav"
             assert (
-                NodeCliRunner.run(
+                NodeCliRunner.s_Run(
                     NoiseGateNode, ["-i", str(in_wav), "-o", str(out_wav)], GateParamKeys
                 )
                 == 0
@@ -362,7 +366,7 @@ class TestAecReference:
         out_with = tmp_path / "with.wav"
         out_without = tmp_path / "without.wav"
         assert (
-            NodeCliRunner.run(
+            NodeCliRunner.s_Run(
                 EchoCancellationNode,
                 ["-i", str(mic_wav), "-o", str(out_with), "-r", str(ref_wav)],
                 AecParamKeys,
@@ -370,7 +374,7 @@ class TestAecReference:
             == 0
         )
         assert (
-            NodeCliRunner.run(
+            NodeCliRunner.s_Run(
                 EchoCancellationNode, ["-i", str(mic_wav), "-o", str(out_without)], AecParamKeys
             )
             == 0

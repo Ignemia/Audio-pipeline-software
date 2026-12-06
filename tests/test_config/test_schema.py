@@ -149,7 +149,7 @@ class TestSettingsSchema:
             SettingsJsonKeys.SCHEMA_VERSION: 1,
             SettingsJsonKeys.GRAPH: {
                 SettingsJsonKeys.ACTIVE_NODES: ["input", "output"],
-                SettingsJsonKeys.EDGES: [GraphEdge("input", "output").to_dict()],
+                SettingsJsonKeys.EDGES: [GraphEdge("input", "output").m_to_dict()],
             },
             SettingsJsonKeys.LAYOUT: {
                 SettingsJsonKeys.NODE_POSITIONS: {
@@ -170,7 +170,7 @@ class TestSettingsSchema:
         doc_te = UserSettingsDocument.from_dict(mig_te).m_get_data()
         assert doc_te is not None
         assert doc_te.get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
-        assert [(e.get_source_id(), e.get_target_id()) for e in doc_te.get_edges()] == [
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_te.get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
             ("gate", "comp"),
@@ -188,7 +188,7 @@ class TestSettingsSchema:
             SettingsJsonKeys.GRAPH: {
                 SettingsJsonKeys.ACTIVE_NODES: list(SettingsSchemaMigrator.LEGACY_V1_FULL_NODES),
                 SettingsJsonKeys.EDGES: [
-                    GraphEdge(s, d).to_dict()
+                    GraphEdge(s, d).m_to_dict()
                     for s, d in SettingsSchemaMigrator.LEGACY_V1_FULL_EDGES
                 ],
             },
@@ -207,8 +207,8 @@ class TestSettingsSchema:
             SettingsJsonKeys.GRAPH: {
                 SettingsJsonKeys.ACTIVE_NODES: ["input", "gate", "output"],
                 SettingsJsonKeys.EDGES: [
-                    GraphEdge("input", "gate").to_dict(),
-                    GraphEdge("gate", "output").to_dict(),
+                    GraphEdge("input", "gate").m_to_dict(),
+                    GraphEdge("gate", "output").m_to_dict(),
                 ],
             },
             SettingsJsonKeys.LAYOUT: {
@@ -234,9 +234,9 @@ class TestSettingsSchema:
             SettingsJsonKeys.GRAPH: {
                 SettingsJsonKeys.ACTIVE_NODES: ["input", "gate", "aec", "output"],
                 SettingsJsonKeys.EDGES: [
-                    GraphEdge("input", "gate").to_dict(),
-                    GraphEdge("gate", "aec").to_dict(),
-                    GraphEdge("aec", "output").to_dict(),
+                    GraphEdge("input", "gate").m_to_dict(),
+                    GraphEdge("gate", "aec").m_to_dict(),
+                    GraphEdge("aec", "output").m_to_dict(),
                 ],
             },
             SettingsJsonKeys.LAYOUT: {
@@ -268,7 +268,7 @@ class TestSettingsSchema:
         doc_def = UserSettingsDocument.from_dict(mig_def).m_get_data()
         assert doc_def is not None
         assert doc_def.get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
-        assert [(e.get_source_id(), e.get_target_id()) for e in doc_def.get_edges()] == [
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_def.get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
             ("gate", "comp"),
@@ -288,8 +288,8 @@ class TestSettingsSchema:
             SettingsJsonKeys.GRAPH: {
                 SettingsJsonKeys.ACTIVE_NODES: ["input", "gate", "aec", "output"],
                 SettingsJsonKeys.EDGES: [
-                    GraphEdge("input", "gate").to_dict(),
-                    GraphEdge("gate", "output").to_dict(),
+                    GraphEdge("input", "gate").m_to_dict(),
+                    GraphEdge("gate", "output").m_to_dict(),
                 ],
             },
             SettingsJsonKeys.LAYOUT: {
@@ -314,7 +314,7 @@ class TestSettingsSchema:
         assert res_cust.m_is_ok()
         doc_cust = UserSettingsDocument.from_dict(res_cust.m_get_data()).m_get_data()
         assert doc_cust is not None
-        assert [(e.get_source_id(), e.get_target_id()) for e in doc_cust.get_edges()] == [
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_cust.get_edges()] == [
             ("input", "gate"),
             ("gate", "output"),
         ]
@@ -330,9 +330,9 @@ class TestSettingsSchema:
             SettingsJsonKeys.GRAPH: {
                 SettingsJsonKeys.ACTIVE_NODES: ["input", "output", "aec", "gate"],
                 SettingsJsonKeys.EDGES: [
-                    GraphEdge("aec", "output").to_dict(),
-                    GraphEdge("input", "gate").to_dict(),
-                    GraphEdge("gate", "aec").to_dict(),
+                    GraphEdge("aec", "output").m_to_dict(),
+                    GraphEdge("input", "gate").m_to_dict(),
+                    GraphEdge("gate", "aec").m_to_dict(),
                 ],
             },
         }
@@ -341,7 +341,7 @@ class TestSettingsSchema:
         doc_perm = UserSettingsDocument.from_dict(res_perm.m_get_data()).m_get_data()
         assert doc_perm is not None
         assert doc_perm.get_active_nodes() == ["input", "aec", "gate", "comp", "limiter", "output"]
-        assert [(e.get_source_id(), e.get_target_id()) for e in doc_perm.get_edges()] == [
+        assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_perm.get_edges()] == [
             ("input", "aec"),
             ("aec", "gate"),
             ("gate", "comp"),

@@ -113,7 +113,7 @@ class DefaultPipelineCatalog:
                 meta.m_node_id, DspBaseConstants.DEFAULT_SAMPLE_RATE
             ).m_get_data()
             if node is not None:
-                graph.register_node(node)
+                graph.m_register_node(node)
             if meta.m_default_order is not None:
                 default_order_ids.append(meta.m_node_id)
 
@@ -127,7 +127,7 @@ class DefaultPipelineCatalog:
             edges = [
                 GraphEdge(chain[i].m_node_id, chain[i + 1].m_node_id) for i in range(len(chain) - 1)
             ]
-        graph.replace_edges(edges)
+        graph.m_replace_edges(edges)
         return graph
 
     @classmethod

@@ -186,10 +186,10 @@ class TestLoopbackReferenceService:
         in_node.m_set_parameter("dcBlock", False)
         aec_node = ReferenceEchoProbeNode("aec")
         out_node = VirtualOutputNode()
-        graph.register_node(in_node)
-        graph.register_node(aec_node)
-        graph.register_node(out_node)
-        graph.replace_edges(
+        graph.m_register_node(in_node)
+        graph.m_register_node(aec_node)
+        graph.m_register_node(out_node)
+        graph.m_replace_edges(
             [
                 GraphEdge("input", "aec"),
                 GraphEdge("aec", "output"),
@@ -197,18 +197,18 @@ class TestLoopbackReferenceService:
         )
 
         pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=128)
-        pipe.set_audition_selection(AuditionSelection.from_node_ids(["aec"]))
+        pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["aec"]))
 
         ref_block = np.full(128, 0.25, dtype=np.float32)
         mic_block = np.full(128, 0.25, dtype=np.float32)  # pure speaker echo matching ref!
 
         # Warm past 5 ms crossfade
         for _ in range(5):
-            blk = pipe.process_block(mic_block, far_end_reference=ref_block, ref_has_signal=True)
+            blk = pipe.m_process_block(mic_block, far_end_reference=ref_block, ref_has_signal=True)
 
         # Master cancelled echo (0.25 - 0.25 = 0.0) AND shadow clone in solo cancelled identically!
-        np.testing.assert_allclose(blk.get_master_buffer(), 0.0, atol=1e-5)
-        np.testing.assert_allclose(blk.get_monitor_buffer(), 0.0, atol=1e-5)
+        np.testing.assert_allclose(blk.m_get_master_buffer(), 0.0, atol=1e-5)
+        np.testing.assert_allclose(blk.m_get_monitor_buffer(), 0.0, atol=1e-5)
         assert len(aec_node.seen_refs) == 5
         assert all(aec_node.seen_sig)
 

@@ -229,7 +229,7 @@ class TestStateStoreAndHydrator:
         assert isinstance(warnings_unplugged, list) and len(warnings_unplugged) == 1
 
         # Extra stale parameter on live node must be cleared on re-hydration
-        eq_node = graph.get_node("eq").m_get_data()
+        eq_node = graph.m_get_node("eq").m_get_data()
         assert eq_node is not None
         eq_node.m_set_parameter("trim", -9.0)
         assert "trim" in eq_node.m_get_all_parameters()
@@ -246,14 +246,14 @@ class TestStateStoreAndHydrator:
             active_nodes=doc.get_active_nodes(),
             edges=[GraphEdge("gate", "eq"), GraphEdge("eq", "gate")],
             node_positions=doc.get_node_positions(),
-            audition=AuditionSelection.from_node_ids(["eq"]),
+            audition=AuditionSelection.s_FromNodeIds(["eq"]),
             ui=doc.get_ui(),
         )
         hyd_cyc = hydrator.hydrate_runtime(cyclic_doc).m_get_data()
         assert hyd_cyc is not None
         warnings_cyc = hyd_cyc[StateStoreJsonKeys.WARNINGS]
         assert isinstance(warnings_cyc, list) and len(warnings_cyc) >= 1
-        assert graph.get_active_plan().has_complete_path() is True
+        assert graph.m_get_active_plan().m_has_complete_path() is True
 
     def test_offline_hydrate_arms_loopback_without_spawning_com_stream(
         self,

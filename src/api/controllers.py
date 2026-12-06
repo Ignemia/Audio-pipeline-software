@@ -315,9 +315,9 @@ class EngineControlController(BaseApiController):
             ),
             ApiResponseKeys.RECORDER_STATUS: self._recorder.get_status().value,
             ApiResponseKeys.IS_RECORDING: self._recorder.is_recording(),
-            ApiResponseKeys.AUDITION: self._pipeline.get_audition_selection().to_dict(),
-            ApiResponseKeys.GRAPH: self._pipeline.get_graph().to_topology_dict(),
-            ApiResponseKeys.ENVIRONMENT: self._env_policy.to_dict(self._pipeline.get_graph()),
+            ApiResponseKeys.AUDITION: self._pipeline.m_get_audition_selection().m_to_dict(),
+            ApiResponseKeys.GRAPH: self._pipeline.m_get_graph().m_to_topology_dict(),
+            ApiResponseKeys.ENVIRONMENT: self._env_policy.to_dict(self._pipeline.m_get_graph()),
         }
         if self._state_store is not None:
             result[ApiResponseKeys.SETTINGS] = self._state_store.get_state_dict()
@@ -381,14 +381,14 @@ class EngineControlController(BaseApiController):
         target_mode: NodeConfigMode | None,
     ) -> ServiceResult[bool]:
         """Apply input device name and app mode onto live nodes (runs on the DSP worker)."""
-        graph = self._pipeline.get_graph()
+        graph = self._pipeline.m_get_graph()
         if dev_name is not None:
-            in_res = graph.get_node(GraphConstants.INPUT_NODE_ID)
+            in_res = graph.m_get_node(GraphConstants.INPUT_NODE_ID)
             in_node = in_res.m_get_data()
             if in_res.m_is_ok() and in_node is not None:
                 in_node.m_set_parameter(IoNodeParamKeys.DEV, dev_name)
         if target_mode is not None:
-            for node in graph.get_all_nodes():
+            for node in graph.m_get_all_nodes():
                 node.m_set_config_mode(target_mode)
         return ServiceResult.s_Ok(True)
 
@@ -627,7 +627,7 @@ class GraphController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Return full DAG topology, compiled execution order, and environment gate metadata."""
-        topology = self._graph.to_topology_dict()
+        topology = self._graph.m_to_topology_dict()
         topology[ApiResponseKeys.ENVIRONMENT] = self._env_policy.to_dict(self._graph)
         return ServiceResult.s_Ok(
             topology,
@@ -667,7 +667,7 @@ class GraphController(BaseApiController):
         if env_res.m_is_err():
             return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
 
-        replace_res = self._executor.execute(lambda: self._graph.replace_edges(parsed))
+        replace_res = self._executor.execute(lambda: self._graph.m_replace_edges(parsed))
         plan = replace_res.m_get_data()
         if replace_res.m_is_err() or plan is None:
             return ServiceResult.s_Err(replace_res.m_get_message(), code=replace_res.m_get_code())
@@ -685,7 +685,7 @@ class GraphController(BaseApiController):
                 return ServiceResult.s_Err(store_res.m_get_message(), code=store_res.m_get_code())
 
         self._sync_aec_loopback()
-        return ServiceResult.s_Ok(plan.to_dict(), replace_res.m_get_message())
+        return ServiceResult.s_Ok(plan.m_to_dict(), replace_res.m_get_message())
 
     def _sync_aec_loopback(self) -> bool:
         """Keep AudioEngineService loopback active iff 'aec' is wired/auditioned and effectively
@@ -694,12 +694,12 @@ class GraphController(BaseApiController):
         """
         if self._engine is None:
             return False
-        res = self._graph.get_node(NodeIds.AEC)
+        res = self._graph.m_get_node(NodeIds.AEC)
         aec_node = res.m_get_data()
         if res.m_is_err() or aec_node is None:
             return False
-        plan_ids = self._graph.get_active_plan().get_ordered_ids()
-        sel_ids = self._pipeline.get_audition_selection().get_selected_ids()
+        plan_ids = self._graph.m_get_active_plan().m_get_ordered_ids()
+        sel_ids = self._pipeline.m_get_audition_selection().m_get_selected_ids()
         aec_in_use = (NodeIds.AEC in plan_ids) or (NodeIds.AEC in sel_ids)
         target = LoopbackTargetResolver.resolve(aec_node, aec_in_use)
         self._engine.set_loopback_target(target.device, target.should_run)
@@ -712,7 +712,7 @@ class GraphController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return active audition mode and selected node IDs."""
         return ServiceResult.s_Ok(
-            self._pipeline.get_audition_selection().to_dict(),
+            self._pipeline.m_get_audition_selection().m_to_dict(),
             ControllerConstants.MSG_AUDITION_STATE,
         )
 
@@ -736,7 +736,7 @@ class GraphController(BaseApiController):
         if env_res.m_is_err():
             return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
         for nid in normalized:
-            if self._graph.get_node(nid).m_is_err():
+            if self._graph.m_get_node(nid).m_is_err():
                 return ServiceResult.s_Err(
                     f"Node '{nid}' not found in graph",
                     code=StatusCode.INVALID_PARAMETER,
@@ -745,7 +745,7 @@ class GraphController(BaseApiController):
         raw_mode = payload.get(AuditionConstants.KEY_MODE)
         parsed_mode = None
         if raw_mode is not None:
-            parsed_mode = AuditionSelection.try_parse_mode(raw_mode)
+            parsed_mode = AuditionSelection.s_TryParseMode(raw_mode)
             if parsed_mode is None:
                 return ServiceResult.s_Err(
                     AuditionConstants.MSG_INVALID_AUDITION_MODE,
@@ -753,16 +753,16 @@ class GraphController(BaseApiController):
                 )
 
         if len(normalized) > 1:
-            plan = self._graph.get_active_plan()
-            ordered_subset = [nid for nid in plan.get_ordered_ids() if nid in normalized]
+            plan = self._graph.m_get_active_plan()
+            ordered_subset = [nid for nid in plan.m_get_ordered_ids() if nid in normalized]
             remaining = [nid for nid in normalized if nid not in ordered_subset]
             canonical_ids = ordered_subset + remaining
         else:
             canonical_ids = normalized
 
-        selection = AuditionSelection.from_node_ids(canonical_ids, explicit_mode=parsed_mode)
+        selection = AuditionSelection.s_FromNodeIds(canonical_ids, explicit_mode=parsed_mode)
         select_res = self._executor.execute(
-            lambda: self._pipeline.set_audition_selection(selection)
+            lambda: self._pipeline.m_set_audition_selection(selection)
         )
         if select_res.m_is_err():
             return ServiceResult.s_Err(select_res.m_get_message(), code=select_res.m_get_code())
@@ -771,7 +771,7 @@ class GraphController(BaseApiController):
             store_res = self._state_store.update_audition_selection(selection)
             if store_res.m_is_err():
                 return ServiceResult.s_Err(store_res.m_get_message(), code=store_res.m_get_code())
-        return ServiceResult.s_Ok(selection.to_dict(), ControllerConstants.MSG_AUDITION_UPDATED)
+        return ServiceResult.s_Ok(selection.m_to_dict(), ControllerConstants.MSG_AUDITION_UPDATED)
 
     @classmethod
     def _restore_node_snapshot(
@@ -819,7 +819,7 @@ class GraphController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return single AudioNode parameters, enabled state, readiness, and telemetry."""
         node_id = NodeIdNormalizer.normalize(params.get(ApiResponseKeys.NODE_ID, ""))
-        res = self._graph.get_node(node_id)
+        res = self._graph.m_get_node(node_id)
         node = res.m_get_data()
         if res.m_is_err() or node is None:
             return ServiceResult.s_Err(
@@ -830,7 +830,7 @@ class GraphController(BaseApiController):
             cal = node.m_consume_calibration_result()
             if cal is not None and self._state_store is not None:
                 self._state_store.update_node_settings(
-                    node_id=node.m_get_node_id(),
+                    node_id=node_id,
                     params=cal.m_get_params(),
                 )
         return ServiceResult.s_Ok(
@@ -858,7 +858,7 @@ class GraphController(BaseApiController):
         if env_res.m_is_err():
             return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
 
-        res = self._graph.get_node(node_id)
+        res = self._graph.m_get_node(node_id)
         node = res.m_get_data()
         if res.m_is_err() or node is None:
             return ServiceResult.s_Err(
@@ -949,7 +949,7 @@ class GraphController(BaseApiController):
         if env_res.m_is_err():
             return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
 
-        node_res = self._graph.get_node(NodeIds.GATE)
+        node_res = self._graph.m_get_node(NodeIds.GATE)
         node = node_res.m_get_data()
         if node_res.m_is_err() or not isinstance(node, ICalibratable):
             return ServiceResult.s_Err(
@@ -1039,7 +1039,7 @@ class RecordingController(BaseApiController):
             def_in = self._discovery.get_default_input().m_get_data()
             if def_in is not None:
                 return (def_in.get_name(), def_in.get_index())
-        in_res = self._pipeline.get_graph().get_node(GraphConstants.INPUT_NODE_ID)
+        in_res = self._pipeline.m_get_graph().m_get_node(GraphConstants.INPUT_NODE_ID)
         in_node = in_res.m_get_data()
         if in_res.m_is_ok() and in_node is not None:
             raw_dev = in_node.m_get_all_parameters().get(IoNodeParamKeys.DEV)
@@ -1088,7 +1088,7 @@ class RecordingController(BaseApiController):
 
         mic_name, mic_idx = self._resolve_active_input_device()
         params_snapshot: dict[str, object] = {}
-        for node in self._pipeline.get_graph().get_all_nodes():
+        for node in self._pipeline.m_get_graph().m_get_all_nodes():
             node_params = node.m_get_all_parameters()
             if node.m_get_node_id() == GraphConstants.INPUT_NODE_ID and mic_name:
                 node_params[IoNodeParamKeys.DEV] = mic_name
@@ -1101,7 +1101,7 @@ class RecordingController(BaseApiController):
             params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
 
         self._browser_stream.set_recording_mute(True)
-        audition = self._pipeline.get_audition_selection()
+        audition = self._pipeline.m_get_audition_selection()
         res = self._recorder.start_recording(
             audition=audition,
             node_params_snapshot=params_snapshot,
@@ -1116,7 +1116,7 @@ class RecordingController(BaseApiController):
         return ServiceResult.s_Ok(
             {
                 ApiResponseKeys.RECORDING_ID: rec_id,
-                ApiResponseKeys.AUDITION: audition.to_dict(),
+                ApiResponseKeys.AUDITION: audition.m_to_dict(),
                 ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: True,
             },
             res.m_get_message(),
@@ -1130,7 +1130,7 @@ class RecordingController(BaseApiController):
         """Stop dual-track capture, finalize WAV files, and release recording mute."""
         aec_erle: float | None = None
         loopback_name = ""
-        aec_res = self._pipeline.get_graph().get_node(NodeIds.AEC)
+        aec_res = self._pipeline.m_get_graph().m_get_node(NodeIds.AEC)
         aec_node = aec_res.m_get_data()
         if aec_res.m_is_ok() and aec_node is not None and aec_node.m_is_enabled():
             custom = aec_node.m_get_telemetry().m_to_dict().get(TelemetryKeys.CUSTOM_METRICS)
@@ -1289,30 +1289,30 @@ class SettingsController(BaseApiController):
             return ServiceResult.s_Err(doc_res.m_get_message(), code=StatusCode.INVALID_PARAMETER)
 
         for edge in doc.get_edges():
-            src = edge.get_source_id()
-            dst = edge.get_target_id()
+            src = edge.m_get_source_id()
+            dst = edge.m_get_target_id()
             if src == dst:
                 return ServiceResult.s_Err(
                     f"{ControllerConstants.MSG_SELF_LOOP_IN_SETTINGS}: '{src}'",
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-            if self._graph.get_node(src).m_is_err() or self._graph.get_node(dst).m_is_err():
+            if self._graph.m_get_node(src).m_is_err() or self._graph.m_get_node(dst).m_is_err():
                 return ServiceResult.s_Err(
                     f"Unknown node in settings edge '{src}' -> '{dst}'",
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
 
-        if self._graph.has_cycle(doc.get_edges()):
+        if self._graph.m_has_cycle(doc.get_edges()):
             return ServiceResult.s_Err(
                 ControllerConstants.MSG_GRAPH_CYCLE_IN_SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
 
-        for nid in doc.get_audition().get_selected_ids():
-            if self._graph.get_node(nid).m_is_err():
+        for nid in doc.get_audition().m_get_selected_ids():
+            if self._graph.m_get_node(nid).m_is_err():
                 return ServiceResult.s_Err(
                     f"Unknown node '{nid}' in audition selection",
                     code=StatusCode.INVALID_PARAMETER,
@@ -1324,7 +1324,7 @@ class SettingsController(BaseApiController):
             if edge_res.m_is_err():
                 return edge_res
             aud_res = self._env_policy.validate_audition_ids(
-                doc.get_audition().get_selected_ids(),
+                doc.get_audition().m_get_selected_ids(),
                 self._graph,
             )
             if aud_res.m_is_err():

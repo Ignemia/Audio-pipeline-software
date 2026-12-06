@@ -112,7 +112,7 @@ class RuntimeEnvironmentPolicy:
             return True
         if node_id in self._locked_nodes:
             return False
-        res = graph.get_node(node_id)
+        res = graph.m_get_node(node_id)
         node = res.m_get_data()
         if res.m_is_err() or node is None:
             return False
@@ -139,8 +139,8 @@ class RuntimeEnvironmentPolicy:
         if not self.is_implemented_only():
             return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
         for edge in edges:
-            src = edge.get_source_id()
-            dst = edge.get_target_id()
+            src = edge.m_get_source_id()
+            dst = edge.m_get_target_id()
             if not self.is_node_id_usable(src, graph) or not self.is_node_id_usable(dst, graph):
                 return ServiceResult.s_Err(
                     f"{EnvironmentConstants.MSG_EDGE_LOCKED}: '{src}' -> '{dst}'",
@@ -189,7 +189,7 @@ class RuntimeEnvironmentPolicy:
     def to_dict(self, graph: AudioGraphService) -> dict[str, object]:
         """Serialize environment metadata for REST responses and UI gating."""
         implemented_ids: list[str] = []
-        for node in graph.get_all_nodes():
+        for node in graph.m_get_all_nodes():
             if self.is_node_usable(node):
                 implemented_ids.append(node.m_get_node_id())
 
