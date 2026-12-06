@@ -1,0 +1,271 @@
+// Port of the bridge persistence calls: global/layout/full-snapshot sync, graph edges, node params,
+// debounced live preview, loopback switching and gate room calibration.
+import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
+import { onGraphTopologyChanged } from './wsAudition';
+import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
+import { openGlobalPopup } from './wsGlobalPopup';
+import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import {
+  activeNodes,
+  bridge,
+  deepCopy,
+  globalState,
+  graphEdges,
+  isNodeLocked,
+  nodePositions,
+  nodeStates,
+  popup,
+  toDomNodeId,
+  windowSize,
+} from './wsState';
+import { player, updateTransportAfterStateLoad } from './wsTransport';
+
+export const PREVIEW_DEBOUNCE_MS = 50;
+let previewTimerId: number | null = null;
+
+export interface GlobalSyncPayload {
+  buffer?: string | number;
+  mic?: string;
+  phones?: string;
+  app_mode?: string;
+  active_overarching?: string;
+  hardware_tier?: string;
+  input_device_index?: number | null;
+  silent?: boolean;
+}
+
+export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<boolean> {
+  if (!bridge.online) return false;
+  try {
+    const body: Record<string, unknown> = {};
+    if (payload.buffer !== undefined) body.buffer = payload.buffer;
+    if (typeof payload.mic === 'string') body.mic = payload.mic;
+    if (typeof payload.phones === 'string') body.phones = payload.phones;
+    if (typeof payload.app_mode === 'string') body.app_mode = payload.app_mode;
+    if (typeof payload.active_overarching === 'string') body.active_overarching = payload.active_overarching;
+    if (typeof payload.hardware_tier === 'string') body.hardware_tier = payload.hardware_tier;
+    if (typeof payload.input_device_index === 'number' && !Number.isNaN(payload.input_device_index)) {
+      body.input_device_index = payload.input_device_index;
+    }
+    const res = await apiCall('PUT', '/api/global', body);
+    if (!res.ok || !isSuccess(res)) {
+      showToast(`Audio config error: ${messageOf(res, 'undefined')}`, 'error');
+      return false;
+    }
+    if (!payload.silent) {
+      showToast(payload.buffer ? `Settings saved (${payload.buffer} samples)` : 'Global settings saved', 'success', 2400);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function layoutPositionsPayload(): Record<string, { x: number; y: number }> {
+  const out: Record<string, { x: number; y: number }> = {};
+  for (const [nid, pos] of Object.entries(nodePositions)) out[toDomNodeId(nid)] = { x: pos.x, y: pos.y };
+  return out;
+}
+
+export async function syncLayout(payload: Record<string, unknown>): Promise<boolean> {
+  if (!bridge.online || bridge.isHydrating) return false;
+  try {
+    const res = await apiCall('PUT', '/api/layout', payload);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+function edgesPayload(edges: GraphEdge[]): Array<Record<string, unknown>> {
+  return edges.map((e) => ({
+    id: e.id,
+    fromNode: toDomNodeId(e.fromNode),
+    fromPin: e.fromPin,
+    toNode: toDomNodeId(e.toNode),
+    toPin: e.toPin,
+    ...(e.isAnc ? { isAnc: true } : {}),
+  }));
+}
+
+export async function syncFullSettingsSnapshot(): Promise<boolean> {
+  if (!bridge.online) return false;
+  try {
+    const nodesPayload: Record<string, unknown> = {};
+    for (const [nid, st] of Object.entries(nodeStates)) {
+      const cleanParams: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(st)) {
+        if (!['mode', 'bypassed', '_activePreset'].includes(k)) cleanParams[k] = v;
+      }
+      nodesPayload[nid] = {
+        enabled: !st.bypassed,
+        bypassed: Boolean(st.bypassed),
+        mode: st.mode || globalState.appMode,
+        active_preset: st._activePreset || null,
+        params: cleanParams,
+      };
+    }
+    const unlockedNodes = Array.from(activeNodes).filter((nid) => !isNodeLocked(nid));
+    const edges = graphEdges.value
+      .filter((e) => !isNodeLocked(e.fromNode) && !isNodeLocked(e.toNode))
+      .map((e) => ({ source_id: e.fromNode, target_id: e.toNode, target_port: e.toPin === 'pin-in-anc' ? 'anc' : 'main' }));
+    const docPayload = {
+      schema_version: bridge.settingsSchemaVersion,
+      global: {
+        app_mode: globalState.appMode,
+        active_overarching: globalState.activeOverarching,
+        hardware_tier: globalState.hardwareTier,
+        input_device_name: globalState.mic,
+        input_device_index: micDeviceIndex(globalState.mic),
+        monitor_device_name: globalState.phones,
+        buffer_size: parseInt(globalState.buffer, 10),
+      },
+      nodes: nodesPayload,
+      graph: { active_nodes: unlockedNodes, edges },
+      layout: { node_positions: layoutPositionsPayload() },
+      ui: { window_width: windowSize.width, window_height: windowSize.height },
+    };
+    const res = await apiCall('PUT', '/api/settings', { settings: docPayload });
+    if (!res.ok || !isSuccess(res)) {
+      showToast(`Settings sync error: ${messageOf(res, 'Invalid settings')}`, 'error');
+      return false;
+    }
+    showToast(`Preset & settings saved (${globalState.buffer} samples)`, 'success', 2600);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function resetAllSettings(): Promise<boolean> {
+  if (!bridge.online) {
+    showToast('Start the Python backend to reset persisted settings.', 'error');
+    return false;
+  }
+  try {
+    const res = await apiCall('POST', '/api/settings/reset', {});
+    const data = dataOf(res);
+    if (!res.ok || !isSuccess(res) || !data) {
+      showToast(`Reset error: ${messageOf(res, 'Unable to reset')}`, 'error');
+      return false;
+    }
+    if (player.isPlaying()) await player.stop();
+    bridge.monitorEnabled = false;
+    updateTransportAfterStateLoad();
+    applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
+    openGlobalPopup();
+    showToast('↺ Settings reset to factory defaults', 'success', 2800);
+    return true;
+  } catch (err) {
+    showToast(`Reset failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+    return false;
+  }
+}
+
+export async function syncGraphEdges(previousEdges: GraphEdge[] | null): Promise<boolean> {
+  onGraphTopologyChanged();
+  if (!bridge.online) return false;
+  try {
+    const res = await apiCall('POST', '/api/graph/edges', {
+      edges: edgesPayload(graphEdges.value),
+      active_nodes: Array.from(activeNodes),
+    });
+    if (!res.ok || !isSuccess(res)) {
+      if (Array.isArray(previousEdges)) {
+        graphEdges.value = previousEdges;
+        onGraphTopologyChanged();
+      }
+      showToast(`Graph rejected: ${messageOf(res, 'Cycle detected')}`, 'error');
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncNodeParams(nodeId: NodeId, stateObj: NodeBaseState, isPreview = false): Promise<boolean> {
+  if (!bridge.online) return false;
+  try {
+    const res = await apiCall('PUT', `/api/nodes/${encodeURIComponent(nodeId)}`, {
+      bypassed: Boolean(stateObj.bypassed),
+      mode: stateObj.mode || 'basic',
+      active_preset: stateObj._activePreset || null,
+      preview: Boolean(isPreview),
+      params: stateObj,
+    });
+    if (!res.ok) {
+      showToast(`Node error: ${messageOf(res, 'Invalid parameter')}`, 'error');
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function cancelNodePreview(): boolean {
+  if (previewTimerId) window.clearTimeout(previewTimerId);
+  previewTimerId = null;
+  return true;
+}
+
+export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseState | null): boolean {
+  if (!bridge.online || !nodeId || !stateObj) return false;
+  cancelNodePreview();
+  const snapshotCopy = deepCopy(stateObj);
+  previewTimerId = window.setTimeout(() => {
+    previewTimerId = null;
+    void syncNodeParams(nodeId, snapshotCopy, true);
+  }, PREVIEW_DEBOUNCE_MS);
+  return true;
+}
+
+export async function syncLoopbackDevice(deviceId: string, enabled = true): Promise<boolean> {
+  if (!bridge.online) return false;
+  try {
+    const res = await apiCall('POST', '/api/audio/loopback', { device_id: deviceId || 'default', enabled: Boolean(enabled) });
+    if (!res.ok) {
+      showToast(`Loopback error: ${messageOf(res, 'Unable to switch playback reference')}`, 'error');
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function calibrateGateRoomFloor(): Promise<boolean> {
+  if (!bridge.online) {
+    showToast('Room calibration requires the live DSP backend.', 'error');
+    return false;
+  }
+  bridge.calibrating = true;
+  try {
+    const res = await apiCall('POST', '/api/nodes/gate/calibrate', { duration_ms: 1500 });
+    if (!res.ok) {
+      showToast('Failed to start room calibration.', 'error');
+      return false;
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 1650));
+    const getRes = await apiCall('GET', '/api/nodes/gate');
+    const data = dataOf(getRes);
+    const params = data && (data.params as Record<string, unknown> | undefined);
+    if (getRes.ok && params && typeof params.thresh === 'number') {
+      const gate = nodeStates.gate;
+      gate.thresh = params.thresh;
+      gate.closeThresh = typeof params.closeThresh === 'number' ? params.closeThresh : Math.max(-80, params.thresh - 6.0);
+      if (popup.nodeType === 'gate' && popup.tempState) {
+        popup.tempState.thresh = gate.thresh;
+        popup.tempState.closeThresh = gate.closeThresh;
+      }
+      showToast(`Room calibrated: Open ${Number(gate.thresh).toFixed(1)} dB / Close ${Number(gate.closeThresh).toFixed(1)} dB`, 'info');
+    }
+    return true;
+  } catch {
+    showToast('Room calibration request failed.', 'error');
+    return false;
+  } finally {
+    bridge.calibrating = false;
+  }
+}
