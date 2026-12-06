@@ -1,9 +1,9 @@
-"""AEC Preset catalog.."""
+"""Preset macro bundles exposed inside the Echo Cancellation popup."""
 
 from typing import ClassVar
 
-from src.dsp_nodes.aec.keys import AecParamKeys
-from src.dsp_nodes.aec.modes import AecDelayMode
+from src.dsp_nodes.aec.aec_param_keys import AecParamKeys
+from src.dsp_nodes.aec.enums import AecDelayMode
 
 
 class AecPresetCatalog:

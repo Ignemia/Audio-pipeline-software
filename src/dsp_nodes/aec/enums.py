@@ -1,4 +1,4 @@
-"""AEC Enumerations.."""
+"""Echo Cancellation enumerations for delay alignment mode and operating state."""
 
 from enum import Enum
 
@@ -26,10 +26,15 @@ class AecOperatingState(Enum):
         dtd: bool,
     ) -> "AecOperatingState":
         """Derive honest operating state from active reference, lock status, and double-talk."""
-        if not has_ref:
+        try:
+            if not has_ref:
+                return cls.IDLE_NO_REF
+            if dtd:
+                return cls.DOUBLE_TALK
+            if locked:
+                return cls.LOCKED
+            return cls.CONVERGING
+        except Exception:
             return cls.IDLE_NO_REF
-        if dtd:
-            return cls.DOUBLE_TALK
-        if locked:
-            return cls.LOCKED
-        return cls.CONVERGING
+        finally:
+            pass

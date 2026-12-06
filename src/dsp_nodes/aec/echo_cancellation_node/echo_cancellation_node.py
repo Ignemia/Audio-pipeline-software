@@ -1,0 +1,465 @@
+"""Partitioned-Block Frequency-Domain Speaker AEC, GCC-PHAT & Shared-STFT Room Dereverb."""
+
+import numpy as np
+
+from src.dsp_core import (
+    AudioNode,
+    DspBaseConstants,
+    ILoopbackConsumer,
+    IReferenceAwareNode,
+    NodeConfigMode,
+    NodeIds,
+    NodeImplementationStatus,
+    ServiceResult,
+    StatusCode,
+)
+from src.dsp_math import AudioHopFramer, DspConstants, DspUnitConverter, ScratchBuffer
+from src.dsp_nodes.aec.aec_constants import AecConstants
+from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
+from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
+from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
+from src.dsp_nodes.aec.echo_cancellation_node.utils import (
+    Aec_Apply_Validated_Param,
+    Aec_Publish_Active_Telemetry,
+    Aec_Publish_Idle_Telemetry,
+)
+from src.dsp_nodes.aec.enums import AecDelayMode
+from src.dsp_nodes.aec.pbfdaf_echo_canceller import PbfdafEchoCanceller
+from src.dsp_nodes.aec.spectral_post_filter_service import SpectralPostFilterService
+
+
+class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
+    """Combined Speaker-to-Mic AEC (WASAPI Loopback PBFDAF) and toggleable Room Dereverb node."""
+
+    def __init__(
+        self,
+        node_id: str = NodeIds.AEC,
+        name: str = "Echo Cancellation",
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
+    ) -> None:
+        """Initialize EchoCancellationNode engines, hop framers, and scratch buffers."""
+        try:
+            super().__init__(
+                node_id=node_id,
+                name=name,
+                sample_rate=sample_rate,
+                implementation_status=implementation_status,
+            )
+            self.__m_cfg: AecParameterConfig = AecParameterConfig()
+            self.__m_delay_est: BulkDelayEstimator = BulkDelayEstimator(sample_rate=sample_rate)
+            self.__m_dtd: DoubleTalkDetector = DoubleTalkDetector(
+                sensitivity=self.__m_cfg.m_dtd_sensitivity
+            )
+            self.__m_pbfdaf: PbfdafEchoCanceller = PbfdafEchoCanceller(
+                sample_rate=sample_rate,
+                tail_ms=self.__m_cfg.m_tail_ms,
+            )
+            self.__m_post: SpectralPostFilterService = SpectralPostFilterService(
+                sample_rate=sample_rate
+            )
+            self.__m_framer: AudioHopFramer = AudioHopFramer(
+                hop_size=AecConstants.PBFDAF_BLOCK_SIZE
+            )
+            self.__m_was_active: bool = False
+
+            cap = AecConstants.INITIAL_SCRATCH_CAPACITY
+            hop = AecConstants.PBFDAF_BLOCK_SIZE
+            self.__m_ref_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_ref_len: int = 0
+            self.__m_ref_active: bool = False
+            self.__m_mic_clean: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_ref_aligned: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_err_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_echo_est: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_out_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_hop_mic: np.ndarray = np.zeros(hop, dtype=np.float32)
+            self.__m_hop_ref: np.ndarray = np.zeros(hop, dtype=np.float32)
+            self.__m_hop_aligned: np.ndarray = np.zeros(hop, dtype=np.float32)
+            self.__m_hop_err: np.ndarray = np.zeros(hop, dtype=np.float32)
+            self.__m_hop_echo: np.ndarray = np.zeros(hop, dtype=np.float32)
+            self.__m_hop_out: np.ndarray = np.zeros(hop, dtype=np.float32)
+            if not self.__m_init_default_parameters():
+                raise RuntimeError("Failed initializing EchoCancellationNode default parameters")
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing EchoCancellationNode: {exc}") from exc
+        finally:
+            pass
+
+    def __m_init_default_parameters(self) -> bool:
+        """Populate default Basic + Advanced parameter dictionary cleanly."""
+        try:
+            self.__m_cfg.m_restore_defaults(self.m_parameters)
+            return self.__m_sync_post_filter()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_sync_post_filter(self) -> bool:
+        """Push post-filter config down cleanly."""
+        try:
+            return self.__m_post.m_configure_post_params(
+                res_depth_db=self.__m_cfg.m_res_depth_db,
+                gain_floor_db=self.__m_cfg.m_gain_floor_db,
+                dereverb_enabled=self.__m_cfg.m_dereverb_enabled,
+                dereverb_strength=self.__m_cfg.m_dereverb_strength,
+                room_rt60_ms=self.__m_cfg.m_room_rt60_ms,
+                early_reflect_ms=self.__m_cfg.m_early_reflect_ms,
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_ensure_scratch_capacity(self, n: int) -> bool:
+        """Grow pre-allocated arrays only if block size exceeds initial capacity."""
+        try:
+            self.__m_ref_buf = ScratchBuffer.s_Ensure(self.__m_ref_buf, n)
+            self.__m_mic_clean = ScratchBuffer.s_Ensure(self.__m_mic_clean, n)
+            self.__m_ref_aligned = ScratchBuffer.s_Ensure(self.__m_ref_aligned, n)
+            self.__m_err_buf = ScratchBuffer.s_Ensure(self.__m_err_buf, n)
+            self.__m_echo_est = ScratchBuffer.s_Ensure(self.__m_echo_est, n)
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_delay_estimator(self) -> BulkDelayEstimator:
+        """Return backing BulkDelayEstimator instance."""
+        try:
+            return self.__m_delay_est
+        except Exception as exc:
+            raise RuntimeError(f"Failed accessing BulkDelayEstimator: {exc}") from exc
+        finally:
+            pass
+
+    def m_set_reference_buffer(self, ref_buffer: np.ndarray, has_signal: bool) -> bool:
+        """Bind single-popped speaker loopback buffer without allocating on RT path."""
+        try:
+            n = int(ref_buffer.shape[0])
+            if not self.__m_ensure_scratch_capacity(n):
+                return False
+            DspUnitConverter.s_SanitizeInto(ref_buffer, self.__m_ref_buf)
+            self.__m_ref_len = n
+            self.__m_ref_active = has_signal
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_has_reference_signal(self) -> bool:
+        """Return True when active speaker loopback audio was supplied for current block."""
+        try:
+            return self.__m_ref_active
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
+        """Propagate sample rate updates to delay estimator, PBFDAF, and STFT post-filter."""
+        try:
+            res = super().m_set_sample_rate(sample_rate)
+            if res.m_is_ok():
+                self.__m_delay_est.m_configure(self.m_sample_rate)
+                self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms)
+                self.__m_post.m_configure_sample_rate(self.m_sample_rate)
+            return res
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Sample rate update failed: {exc}", code=StatusCode.ERROR, data=False
+            )
+        finally:
+            pass
+
+    def m_clear_parameters(self) -> bool:
+        """Reset all AEC fields and adaptive buffers before re-hydration or rollback."""
+        try:
+            res = super().m_clear_parameters()
+            self.__m_cfg.m_restore_defaults()
+            self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity)
+            self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms)
+            self.__m_sync_post_filter()
+            return res
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_aec_effective(self) -> bool:
+        """Return True when speaker cancellation is enabled and Basic strength > 0%."""
+        try:
+            return self.__m_cfg.m_is_aec_effective(self.m_config_mode)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_dereverb_effective(self) -> bool:
+        """Return True when Room Dereverb is enabled with non-zero strength."""
+        try:
+            return self.__m_cfg.m_is_dereverb_effective()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_reference_device(self) -> str:
+        """Return the loopback endpoint identifier this node wants to capture."""
+        try:
+            return self.__m_cfg.m_ref_device
+        except Exception:
+            return AecConstants.DEFAULT_REF_DEVICE
+        finally:
+            pass
+
+    def m_is_loopback_required(self) -> bool:
+        """Return True when WASAPI loopback capture should be kept open for this node."""
+        try:
+            return self.m_is_enabled() and self.m_is_aec_effective()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_apply_basic_macros(self) -> bool:
+        """Derive effective stepSize, resDepthDb, and dtdSensitivity from Basic strength."""
+        try:
+            if self.m_config_mode != NodeConfigMode.BASIC:
+                return False
+            self.__m_cfg.m_apply_basic_macros(self.m_parameters)
+            self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity)
+            return self.__m_sync_post_filter()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_config_mode(self, mode: NodeConfigMode) -> bool:
+        """Set configuration mode and enforce Basic macro derivations when entering BASIC."""
+        try:
+            res = super().m_set_config_mode(mode)
+            if mode == NodeConfigMode.BASIC:
+                self.m_apply_basic_macros()
+            return res
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_apply_parameter_batch(
+        self,
+        params: dict[str, object],
+        enabled: bool | None = None,
+        mode: NodeConfigMode | None = None,
+    ) -> ServiceResult[bool]:
+        """Atomically apply batch updates, letting Basic aecStrength derive Advanced keys."""
+        try:
+            res = super().m_apply_parameter_batch(params, enabled=enabled, mode=mode)
+            if res.m_is_ok() and self.m_config_mode == NodeConfigMode.BASIC:
+                self.m_apply_basic_macros()
+            return res
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"AEC batch update failed: {exc}", code=StatusCode.ERROR, data=False
+            )
+        finally:
+            pass
+
+    def m_reset(self) -> bool:
+        """Reset delay lock, adaptive weights, DTD hold, framer FIFOs, and STFT post-filter."""
+        try:
+            self.__m_delay_est.m_reset()
+            self.__m_dtd.m_reset()
+            self.__m_pbfdaf.m_reset()
+            self.__m_post.m_reset()
+            self.__m_framer.m_reset()
+            self.__m_hop_echo.fill(DspConstants.ZERO)
+            self.__m_echo_est.fill(DspConstants.ZERO)
+            self.__m_ref_len = 0
+            self.__m_ref_active = False
+            self.__m_was_active = False
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Validate and apply all Basic macro and Advanced AEC/Dereverb parameters."""
+        try:
+            res, normalized = Aec_Apply_Validated_Param(
+                self.__m_cfg,
+                param_name,
+                value,
+                self.m_config_mode,
+                self.m_sample_rate,
+                self.m_apply_basic_macros,
+                self.__m_pbfdaf,
+                self.__m_dtd,
+                self.__m_sync_post_filter,
+            )
+            if res.m_is_err():
+                return res
+            return super().m_set_parameter(param_name, normalized)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Failed setting AEC parameter: {exc}", code=StatusCode.ERROR, data=False
+            )
+        finally:
+            pass
+
+    def m_create_audition_clone(self) -> AudioNode:
+        """Create an isolated shadow copy preserving parameters with independent filter memory."""
+        try:
+            return self.m_clone_by_construction()
+        except Exception as exc:
+            raise RuntimeError(f"Failed cloning EchoCancellationNode: {exc}") from exc
+        finally:
+            pass
+
+    def __m_run_128_hop_pipeline(
+        self,
+        mic_128: np.ndarray,
+        ref_128: np.ndarray,
+        aligned_128: np.ndarray,
+        err_128: np.ndarray,
+        echo_128: np.ndarray,
+        out_128: np.ndarray,
+        aec_on: bool,
+    ) -> tuple[float, float]:
+        """Run one 128-sample hop through GCC-PHAT, DTD, PBFDAF, and Wiener post-filter."""
+        try:
+            erle_db = DspConstants.ZERO
+            if aec_on:
+                tail_spl = self.__m_pbfdaf.m_get_partitions() * AecConstants.PBFDAF_BLOCK_SIZE
+                self.__m_delay_est.m_push_and_align(
+                    ref_in=ref_128,
+                    mic_in=mic_128,
+                    aligned_out=aligned_128,
+                    manual_ms=self.__m_cfg.m_manual_delay_ms,
+                    auto_mode=(self.__m_cfg.m_delay_mode == AecDelayMode.AUTO),
+                    current_erle_db=self.__m_pbfdaf.m_get_erle_db(),
+                    tail_samples=tail_spl,
+                    dtd_active=self.__m_dtd.m_is_double_talk(),
+                    has_ref=self.__m_ref_active,
+                    divergence_resets=self.__m_pbfdaf.m_get_divergence_resets(),
+                )
+                if self.__m_delay_est.m_consume_delay_jump():
+                    self.__m_pbfdaf.m_reset()
+                    self.__m_dtd.m_reset()
+                    self.__m_post.m_notify_linear_reset()
+                    echo_128.fill(DspConstants.ZERO)
+                erle_db = self.__m_pbfdaf.m_process_block(
+                    mic_blk=mic_128,
+                    aligned_ref=aligned_128,
+                    step_size=self.__m_cfg.m_step_size,
+                    alpha_dtd=AecConstants.DTD_MAX_ALPHA,
+                    divergence_guard=self.__m_cfg.m_divergence_guard,
+                    err_out=err_128,
+                    echo_out=echo_128,
+                    dtd=self.__m_dtd,
+                    has_ref=self.__m_ref_active,
+                )
+            else:
+                np.copyto(err_128, mic_128, casting="unsafe")
+                echo_128.fill(DspConstants.ZERO)
+
+            derev_db = self.__m_post.m_process_block(
+                err_blk=err_128,
+                echo_est=echo_128,
+                aec_active=(aec_on and self.__m_ref_active),
+                out_blk=out_128,
+                stft_required=aec_on,
+                dtd_active=self.__m_dtd.m_is_double_talk(),
+                aligned_ref=(aligned_128 if aec_on else None),
+                linear_erle_db=erle_db,
+            )
+            return (erle_db, derev_db)
+        except Exception as exc:
+            raise RuntimeError(f"AEC 128-hop pipeline failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
+        """Execute delay alignment + Dual-Filter PBFDAF + shared-STFT RES/Dereverb."""
+        try:
+            n = int(audio_buffer.shape[0])
+            if n <= 0:
+                return audio_buffer
+            aec_on = self.m_is_aec_effective()
+            derev_on = self.m_is_dereverb_effective()
+            if not aec_on and not derev_on:
+                if self.__m_was_active:
+                    self.m_reset()
+                Aec_Publish_Idle_Telemetry(self.m_telemetry)
+                return audio_buffer
+
+            if not self.__m_was_active:
+                self.__m_framer.m_reset()
+                self.__m_post.m_reset()
+                self.__m_hop_echo.fill(DspConstants.ZERO)
+                self.__m_echo_est.fill(DspConstants.ZERO)
+                self.__m_was_active = True
+
+            if not self.__m_ensure_scratch_capacity(n):
+                return audio_buffer
+            DspUnitConverter.s_SanitizeInto(audio_buffer, self.__m_mic_clean)
+            if self.__m_ref_len < n:
+                self.__m_ref_buf[:n].fill(DspConstants.ZERO)
+            ref_slice = self.__m_ref_buf[:n]
+
+            hop = AecConstants.PBFDAF_BLOCK_SIZE
+            if n == hop and self.__m_framer.m_is_clean_aligned():
+                erle_db, derev_db = self.__m_run_128_hop_pipeline(
+                    mic_128=self.__m_mic_clean[:hop],
+                    ref_128=ref_slice[:hop],
+                    aligned_128=self.__m_ref_aligned[:hop],
+                    err_128=self.__m_err_buf[:hop],
+                    echo_128=self.__m_echo_est[:hop],
+                    out_128=self.__m_out_buf[:hop],
+                    aec_on=aec_on,
+                )
+            else:
+                self.__m_framer.m_push_pair(self.__m_mic_clean, ref_slice, n)
+                erle_db = self.__m_pbfdaf.m_get_erle_db() if aec_on else DspConstants.ZERO
+                derev_db = (
+                    self.__m_post.m_get_dereverb_reduction_db()
+                    if derev_on
+                    else DspConstants.ZERO
+                )
+                while self.__m_framer.m_has_hop():
+                    self.__m_framer.m_pop_hop_pair(self.__m_hop_mic, self.__m_hop_ref)
+                    erle_db, derev_db = self.__m_run_128_hop_pipeline(
+                        mic_128=self.__m_hop_mic,
+                        ref_128=self.__m_hop_ref,
+                        aligned_128=self.__m_hop_aligned,
+                        err_128=self.__m_hop_err,
+                        echo_128=self.__m_hop_echo,
+                        out_128=self.__m_hop_out,
+                        aec_on=aec_on,
+                    )
+                    self.__m_framer.m_push_output_hop(self.__m_hop_out)
+                self.__m_framer.m_pop_output(self.__m_out_buf, n)
+
+            Aec_Publish_Active_Telemetry(
+                self.m_telemetry,
+                ref_slice,
+                self.__m_ref_active,
+                aec_on,
+                erle_db,
+                derev_db,
+                self.__m_delay_est,
+                self.__m_dtd,
+                self.__m_pbfdaf,
+                self.__m_post,
+            )
+            return self.__m_out_buf[:n]
+        except Exception as exc:
+            raise RuntimeError(f"EchoCancellationNode processing failed: {exc}") from exc
+        finally:
+            pass

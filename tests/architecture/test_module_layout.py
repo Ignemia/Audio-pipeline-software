@@ -22,12 +22,7 @@ class LayoutRules:
         "dsp_output_controls",
         "dsp_cli",
     )
-    ALLOWED_MULTI_CLASS: frozenset = frozenset(
-        {
-            "src/dsp_nodes/aec/keys.py",
-            "src/dsp_nodes/aec/modes.py",
-        }
-    )
+    ALLOWED_MULTI_CLASS: frozenset = frozenset()
     AEC_NAMES: frozenset = frozenset(
         {
             "AecDelayMode",

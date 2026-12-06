@@ -120,7 +120,7 @@ class TestFullPipeline:
         )
         np.testing.assert_array_equal(first, second)
         assert LevelMeter.s_Rms(first, np.float64) > 0.0
-        for node in graph.get_all_nodes():
+        for node in graph.m_get_all_nodes():
             assert isinstance(node.m_get_telemetry().m_to_dict(), dict)
 
     def test_implemented_only_pipeline_matches_node_chain_in_process(self) -> None:

@@ -98,9 +98,9 @@ class TestLiveGraphAndAuditionCommandsApi:
     @classmethod
     def _install_spies(cls, monkeypatch: pytest.MonkeyPatch) -> dict[str, ThreadSpy]:
         targets = {
-            LiveGraphSpyKeys.EDGES: (AudioGraphService, "replace_edges"),
-            LiveGraphSpyKeys.AUDITION: (AudioPipelineService, "set_audition_selection"),
-            LiveGraphSpyKeys.SHADOW_RESET: (AuditionShadowPool, "reset_all"),
+            LiveGraphSpyKeys.EDGES: (AudioGraphService, "m_replace_edges"),
+            LiveGraphSpyKeys.AUDITION: (AudioPipelineService, "m_set_audition_selection"),
+            LiveGraphSpyKeys.SHADOW_RESET: (AuditionShadowPool, "m_reset_all"),
             LiveGraphSpyKeys.CALIBRATION: (NoiseGateNode, "m_start_calibration"),
         }
         spies: dict[str, ThreadSpy] = {}
