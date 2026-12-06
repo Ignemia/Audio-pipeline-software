@@ -292,7 +292,7 @@ class TestSchemaV4FactoryDefaults:
         assert defaults["comp"] == CompressorNode().m_get_all_parameters()
         assert defaults["comp"] == CompressorPresetCatalog.get_preset("balanced")
         assert defaults["limiter"] == PeakLimiterNode().m_get_all_parameters()
-        assert defaults["limiter"] == LimiterPresetCatalog.get_preset("gamer_scream")
+        assert defaults["limiter"] == LimiterPresetCatalog.s_GetPreset("gamer_scream")
 
     def test_legacy_fingerprints_are_subsets_of_v4_key_sets(self) -> None:
         defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS

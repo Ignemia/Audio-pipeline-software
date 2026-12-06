@@ -291,7 +291,7 @@ class TestSmokeNodes:
         node.m_set_parameter("gain", 12.0)
         out = _run_blocks(node, SmokeSignals.vocal())
         assert np.isfinite(out).all() and float(np.max(np.abs(out))) <= SmokeConstants.PEAK_LIMIT
-        assert node.get_clipped_samples() >= 0
+        assert node.m_get_clipped_samples() >= 0
 
     def test_gate_attenuates_and_reports(self) -> None:
         node = NoiseGateNode(sample_rate=SmokeConstants.RATE)
@@ -342,7 +342,7 @@ class TestSmokeCoreAndGraph:
 
     def test_registry_creates_and_runs_every_node(self) -> None:
         registry = NodeRegistry()
-        assert DefaultNodeCatalog.register_all(registry).m_is_ok()
+        assert DefaultNodeCatalog.s_RegisterAll(registry).m_is_ok()
         clip = SmokeSignals.vocal()[: SmokeConstants.RATE]
         for meta in registry.m_list_meta():
             node = registry.m_create(meta.m_node_id, SmokeConstants.RATE).m_get_data()

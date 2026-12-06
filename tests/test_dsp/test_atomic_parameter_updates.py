@@ -114,10 +114,10 @@ class TestAtomicParameterUpdates:
         counter = ResetCounter()
         counter.wrap(node, "node.reset", "m_reset")
         counter.wrap(node, "node.clear_parameters", "m_clear_parameters")
-        counter.wrap(node._safety_limiter, "limiter.reset", "m_reset")
-        counter.wrap(node._safety_limiter, "limiter.configure", "m_configure")
+        counter.wrap(node.m_get_safety_limiter(), "limiter.reset", "m_reset")
+        counter.wrap(node.m_get_safety_limiter(), "limiter.configure", "m_configure")
         counter.wrap(
-            node._safety_limiter.m_get_geometry_coordinator(),
+            node.m_get_safety_limiter().m_get_geometry_coordinator(),
             "limiter.windows",
             "m_reconfigure_windows",
         )
@@ -280,9 +280,9 @@ class TestAtomicParameterUpdates:
             counter = ResetCounter()
             counter.wrap(node, "node.reset", "m_reset")
             counter.wrap(node, "node.clear_parameters", "m_clear_parameters")
-            counter.wrap(node._safety_limiter, "limiter.reset", "m_reset")
+            counter.wrap(node.m_get_safety_limiter(), "limiter.reset", "m_reset")
             counter.wrap(
-                node._safety_limiter.m_get_geometry_coordinator(),
+                node.m_get_safety_limiter().m_get_geometry_coordinator(),
                 "limiter.windows",
                 "m_reconfigure_windows",
             )

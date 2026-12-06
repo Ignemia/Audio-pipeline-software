@@ -15,11 +15,12 @@ if __name__ == "__main__":
         str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
     )
 
-from src.dsp_nodes.limiter.constants import LimiterConstants
-from src.dsp_nodes.limiter.keys import LimiterParamKeys, LimiterTelemetryKeys
-from src.dsp_nodes.limiter.modes import LimiterPresetId, LimiterReactionMode
-from src.dsp_nodes.limiter.node import PeakLimiterNode
-from src.dsp_nodes.limiter.presets import LimiterPresetCatalog
+from src.dsp_nodes.limiter.enums import LimiterPresetId, LimiterReactionMode
+from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
+from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
+from src.dsp_nodes.limiter.limiter_preset_catalog import LimiterPresetCatalog
+from src.dsp_nodes.limiter.limiter_telemetry_keys import LimiterTelemetryKeys
+from src.dsp_nodes.limiter.peak_limiter_node import PeakLimiterNode
 
 __all__ = [
     "LimiterReactionMode",

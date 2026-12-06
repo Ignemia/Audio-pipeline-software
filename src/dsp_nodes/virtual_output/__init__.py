@@ -15,9 +15,7 @@ if __name__ == "__main__":
         str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
     )
 
-from src.dsp_nodes.virtual_output.node import (
-    VirtualOutputNode,
-)
+from src.dsp_nodes.virtual_output.virtual_output_node import VirtualOutputNode
 
 __all__ = [
     "VirtualOutputNode",

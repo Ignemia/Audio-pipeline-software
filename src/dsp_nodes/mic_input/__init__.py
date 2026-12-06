@@ -15,9 +15,7 @@ if __name__ == "__main__":
         str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
     )
 
-from src.dsp_nodes.mic_input.node import (
-    MicInputNode,
-)
+from src.dsp_nodes.mic_input.mic_input_node import MicInputNode
 
 __all__ = [
     "MicInputNode",

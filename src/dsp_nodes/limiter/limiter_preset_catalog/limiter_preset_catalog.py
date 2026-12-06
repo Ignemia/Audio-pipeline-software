@@ -2,8 +2,8 @@
 
 from typing import ClassVar
 
-from src.dsp_nodes.limiter.keys import LimiterParamKeys
-from src.dsp_nodes.limiter.modes import LimiterPresetId, LimiterReactionMode
+from src.dsp_nodes.limiter.enums import LimiterPresetId, LimiterReactionMode
+from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
 
 
 class LimiterPresetCatalog:
@@ -57,15 +57,27 @@ class LimiterPresetCatalog:
         },
     }
 
-    @classmethod
-    def get_preset(cls, preset_id: str) -> dict[str, object] | None:
+    @staticmethod
+    def s_GetPreset(preset_id: str) -> dict[str, object] | None:
         """Return a shallow copy of the calibrated preset dictionary, or None."""
-        found = cls.PRESETS.get(preset_id.strip().lower())
-        if found is None:
+        try:
+            if not isinstance(preset_id, str):
+                return None
+            found = LimiterPresetCatalog.PRESETS.get(preset_id.strip().lower())
+            if found is None:
+                return None
+            return dict(found)
+        except Exception:
             return None
-        return dict(found)
+        finally:
+            pass
 
-    @classmethod
-    def list_preset_ids(cls) -> tuple[str, ...]:
+    @staticmethod
+    def s_ListPresetIds() -> tuple[str, ...]:
         """Return canonical ordered tuple of supported preset IDs."""
-        return tuple(cls.PRESETS.keys())
+        try:
+            return tuple(LimiterPresetCatalog.PRESETS.keys())
+        except Exception:
+            return ()
+        finally:
+            pass

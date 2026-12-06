@@ -49,14 +49,14 @@ class TestPeakLimiterNode:
         return DspUnitConverter.s_LinearToDb(mx, floor_db=-120.0)
 
     def test_all_five_presets_zero_overshoot_on_impulse_and_isp(self) -> None:
-        assert len(LimiterPresetCatalog.list_preset_ids()) == 5
+        assert len(LimiterPresetCatalog.s_ListPresetIds()) == 5
         impulse = np.zeros(1024, dtype=np.float32)
         impulse[200] = 4.0
         idx = np.arange(4800, dtype=np.float64)
         isp = (2.0 * np.sin(2.0 * math.pi * 0.25 * idx + math.pi / 4.0)).astype(np.float32)
 
-        for pid in LimiterPresetCatalog.list_preset_ids():
-            preset = LimiterPresetCatalog.get_preset(pid)
+        for pid in LimiterPresetCatalog.s_ListPresetIds():
+            preset = LimiterPresetCatalog.s_GetPreset(pid)
             assert preset is not None
             ceiling = self._as_float(preset[LimiterParamKeys.CEILING])
 
@@ -75,7 +75,7 @@ class TestPeakLimiterNode:
 
     def test_transparent_passband_below_ceiling_after_latency(self) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
-        lat = node.get_latency_samples()
+        lat = node.m_get_latency_samples()
         assert lat == 78
         t = np.arange(4096, dtype=np.float64) / float(self.RATE)
         quiet = (0.25 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
@@ -87,13 +87,13 @@ class TestPeakLimiterNode:
 
     def test_batch_preserves_explicit_preset_timing_and_standalone_reaction_mode(self) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
-        loud_max = LimiterPresetCatalog.get_preset("loud_max")
+        loud_max = LimiterPresetCatalog.s_GetPreset("loud_max")
         assert loud_max is not None
         assert node.m_apply_parameter_batch(loud_max).m_is_ok()
         params = node.m_get_all_parameters()
         assert params[LimiterParamKeys.LOOKAHEAD] == 1.0
         assert params[LimiterParamKeys.RELEASE] == 40.0
-        assert node.get_latency_samples() == 54
+        assert node.m_get_latency_samples() == 54
 
         # Standalone reactionMode="smooth" applies smooth timing profile
         assert node.m_set_parameter(
@@ -103,7 +103,7 @@ class TestPeakLimiterNode:
         assert smooth_params[LimiterParamKeys.LOOKAHEAD] == LimiterConstants.SMOOTH_LOOKAHEAD_MS
         assert smooth_params[LimiterParamKeys.HOLD_MS] == LimiterConstants.SMOOTH_HOLD_MS
         assert smooth_params[LimiterParamKeys.RELEASE] == LimiterConstants.SMOOTH_RELEASE_MS
-        assert node.get_latency_samples() == 150
+        assert node.m_get_latency_samples() == 150
 
     @classmethod
     def _timing(cls, node: PeakLimiterNode) -> tuple[object, object, object]:
@@ -137,13 +137,13 @@ class TestPeakLimiterNode:
         assert node.m_apply_parameter_batch(echo).m_is_ok()
         assert node.m_get_all_parameters()[LimiterParamKeys.REACTION_MODE] == "smooth"
         assert self._timing(node) == self._smooth_timing()
-        assert node.get_latency_samples() == 150
+        assert node.m_get_latency_samples() == 150
 
         back = node.m_get_all_parameters()
         back[LimiterParamKeys.REACTION_MODE] = LimiterReactionMode.FAST.value
         assert node.m_apply_parameter_batch(back).m_is_ok()
         assert self._timing(node) == self._fast_timing()
-        assert node.get_latency_samples() == 78
+        assert node.m_get_latency_samples() == 78
 
     def test_mode_change_with_explicit_changed_timing_wins_over_preset(self) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
@@ -190,7 +190,7 @@ class TestPeakLimiterNode:
     def test_invalid_mode_in_batch_rejected_without_side_effects(self) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
         before = node.m_get_all_parameters()
-        latency = node.get_latency_samples()
+        latency = node.m_get_latency_samples()
         batch: dict[str, object] = {
             LimiterParamKeys.CEILING: -3.0,
             LimiterParamKeys.RELEASE: 90.0,
@@ -200,21 +200,21 @@ class TestPeakLimiterNode:
         assert res.m_is_err()
         assert res.m_get_message() == LimiterConstants.MSG_INVALID_REACTION_MODE
         assert node.m_get_all_parameters() == before
-        assert node.get_latency_samples() == latency
+        assert node.m_get_latency_samples() == latency
         assert node.m_is_enabled() is True
 
     def test_mode_change_with_invalid_sibling_key_is_atomic(self) -> None:
         """A valid mode change must not leak its preset timing when another key is rejected."""
         node = PeakLimiterNode(sample_rate=self.RATE)
         before = node.m_get_all_parameters()
-        latency = node.get_latency_samples()
+        latency = node.m_get_latency_samples()
         batch: dict[str, object] = {
             LimiterParamKeys.REACTION_MODE: "smooth",
             LimiterParamKeys.HOLD_MS: 99.0,
         }
         assert node.m_apply_parameter_batch(batch).m_is_err()
         assert node.m_get_all_parameters() == before
-        assert node.get_latency_samples() == latency
+        assert node.m_get_latency_samples() == latency
 
     def test_immutability_validation_clone_and_cli_execution(self, tmp_path: Path) -> None:
         node = PeakLimiterNode(sample_rate=self.RATE)
@@ -285,7 +285,7 @@ class TestPeakLimiterNode:
             assert np.isfinite(out).all()
             assert self._probe_true_peak_db(out) <= ceiling_db + tolerance_db
             assert self._timing(node) == self._smooth_timing()
-            assert node.get_latency_samples() == 150
+            assert node.m_get_latency_samples() == 150
 
     def test_live_lookahead_change_holds_the_ceiling(self) -> None:
         """KD-005: a standalone live lookahead edit must not let the delay line through."""

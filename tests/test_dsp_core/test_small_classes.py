@@ -3,7 +3,8 @@
 from src.audio.loopback import WasapiLoopbackConstants
 from src.audio.loopback_target_resolver import LoopbackTarget
 from src.dsp_core import NodeImplementationStatus, NodeMeta, NodeRegistryConstants
-from src.dsp_nodes.default_node_catalog import CatalogEntry, DefaultNodeCatalog
+from src.dsp_nodes.catalog_entry import CatalogEntry
+from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.io_common import IoNodeConstants, IoPresetCatalog
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode, PassthroughConstants
@@ -26,8 +27,8 @@ class TestSmallClasses:
         assert WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID == "default"
 
     def test_catalog_entry_and_meta_defaults(self) -> None:
-        entry = DefaultNodeCatalog.entries()[0]
-        assert isinstance(entry, CatalogEntry) and isinstance(entry.meta, NodeMeta)
+        entry = DefaultNodeCatalog.s_Entries()[0]
+        assert isinstance(entry, CatalogEntry) and isinstance(entry.m_meta, NodeMeta)
         meta = NodeMeta("x", "X", NodeImplementationStatus.PASSTHROUGH_STUB)
         assert (
             meta.m_default_order is None and meta.m_optional is False and meta.m_param_keys is None

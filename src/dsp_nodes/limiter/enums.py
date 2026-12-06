@@ -12,14 +12,19 @@ class LimiterReactionMode(Enum):
     @classmethod
     def try_from_str(cls, raw: object) -> "LimiterReactionMode | None":
         """Parse case-insensitive reaction mode string into canonical enum member."""
-        if not isinstance(raw, str):
+        try:
+            if not isinstance(raw, str):
+                return None
+            normalized = raw.strip().lower()
+            if normalized == cls.FAST.value:
+                return cls.FAST
+            if normalized == cls.SMOOTH.value:
+                return cls.SMOOTH
             return None
-        normalized = raw.strip().lower()
-        if normalized == cls.FAST.value:
-            return cls.FAST
-        if normalized == cls.SMOOTH.value:
-            return cls.SMOOTH
-        return None
+        except Exception:
+            return None
+        finally:
+            pass
 
 
 class LimiterPresetId(Enum):
@@ -34,10 +39,15 @@ class LimiterPresetId(Enum):
     @classmethod
     def try_from_str(cls, raw: object) -> "LimiterPresetId | None":
         """Parse case-insensitive preset identifier string."""
-        if not isinstance(raw, str):
+        try:
+            if not isinstance(raw, str):
+                return None
+            normalized = raw.strip().lower()
+            for member in cls:
+                if member.value == normalized:
+                    return member
             return None
-        normalized = raw.strip().lower()
-        for member in cls:
-            if member.value == normalized:
-                return member
-        return None
+        except Exception:
+            return None
+        finally:
+            pass

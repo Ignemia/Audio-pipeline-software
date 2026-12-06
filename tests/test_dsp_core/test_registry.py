@@ -87,7 +87,7 @@ class TestDefaultNodeCatalog:
 
     def test_entries_match_legacy_matrix_and_order(self) -> None:
         registry = NodeRegistry()
-        res = DefaultNodeCatalog.register_all(registry)
+        res = DefaultNodeCatalog.s_RegisterAll(registry)
         assert res.m_is_ok() and res.m_get_data() == RegistryTestConstants.EXPECTED_ENTRIES
         metas = registry.m_list_meta()
         chain = [
@@ -108,8 +108,8 @@ class TestDefaultNodeCatalog:
 
     def test_register_all_twice_reports_duplicate(self) -> None:
         registry = NodeRegistry()
-        assert DefaultNodeCatalog.register_all(registry).m_is_ok()
-        assert DefaultNodeCatalog.register_all(registry).m_is_err()
+        assert DefaultNodeCatalog.s_RegisterAll(registry).m_is_ok()
+        assert DefaultNodeCatalog.s_RegisterAll(registry).m_is_err()
 
     def test_comp_and_limiter_resolve_to_real_nodes_and_are_unlocked(self) -> None:
         registry = DefaultPipelineCatalog.build_registry()
@@ -134,7 +134,7 @@ class TestDefaultNodeCatalog:
 
     def test_node_ids_cover_catalog(self) -> None:
         ids = {v for k, v in vars(NodeIds).items() if not k.startswith("_")}
-        assert ids == {m.meta.m_node_id for m in DefaultNodeCatalog.entries()}
+        assert ids == {m.m_meta.m_node_id for m in DefaultNodeCatalog.s_Entries()}
 
 
 class TestLiskovSubstitution:

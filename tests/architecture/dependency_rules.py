@@ -21,6 +21,13 @@ class DependencyRules:
         "mic_input": ("io_common",),
         "virtual_output": ("io_common",),
     }
+    TOP_LEVEL_NODE_COMPOSITION: frozenset = frozenset(
+        {
+            "catalog_entry",
+            "class_node_factory",
+            "default_node_catalog",
+        }
+    )
     LIBRARY_DIRS: dict = {
         "src.dsp_core": "src/dsp_core",
         "src.dsp_math": "src/dsp_math",

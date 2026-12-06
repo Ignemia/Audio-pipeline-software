@@ -50,7 +50,7 @@ class TestArchitectureDependencies:
             ):
                 continue
             rel = Path(edge.file).relative_to(Path("src") / "dsp_nodes")
-            if len(rel.parts) < 2:
+            if len(rel.parts) < 2 or rel.parts[0] in DependencyRules.TOP_LEVEL_NODE_COMPOSITION:
                 # top-level composition modules (catalog, factory) may import every node package
                 continue
             own = rel.parts[0]
