@@ -72,6 +72,7 @@ class StandardsConfig:
         "src/api",
         "src/app",
         "main.py",
+        "tools",
         "tests",
     )
 

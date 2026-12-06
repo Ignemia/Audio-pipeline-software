@@ -5,12 +5,13 @@
   "type": "module",
   "workspaces": [
     "shared",
-    "webapp"
+    "webapp",
+    "docs-deck"
   ],
   "scripts": {
     "check:standards": "python ../tools/check_frontend_standards/__init__.py",
-    "typecheck": "npm --workspace=webapp run typecheck",
-    "build": "npm --workspace=webapp run build",
+    "typecheck": "npm --workspace=webapp run typecheck && npm --workspace=docs-deck run typecheck",
+    "build": "npm --workspace=webapp run build && npm --workspace=docs-deck run build",
     "dev": "npm --workspace=webapp run dev"
   },
   "dependencies": {

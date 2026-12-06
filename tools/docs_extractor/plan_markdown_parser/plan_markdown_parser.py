@@ -1,0 +1,197 @@
+"""Parses POC_DEVELOPMENT_PLAN.md into structured phases, milestones, and metadata."""
+
+import re
+from pathlib import Path
+
+from tools.docs_extractor.extractor_constants import ExtractorConstants
+
+
+class PlanMarkdownParser:
+    """Extracts 5 phases and 21 milestones with tasks from POC_DEVELOPMENT_PLAN.md."""
+
+    __RE_PHASE: re.Pattern[str] = re.compile(r"^#\s+PHASE\s+(\d+):\s+(.+)$")
+    __RE_MILESTONE: re.Pattern[str] = re.compile(r"^##\s+MILESTONE\s+(\d+):\s+(.+)$")
+    __RE_TASK: re.Pattern[str] = re.compile(r"^###\s+(?:Task\s+)?([A-Za-z0-9_.\-]+):\s+(.+)$")
+    __RE_ITEM: re.Pattern[str] = re.compile(r"^\s*[-*]\s+\[(x| )\]\s+(.+)$")
+    __RE_TABLE_ROW: re.Pattern[str] = re.compile(
+        r"^\|\s*\*\*(Phase\s+\d+)[^|]*\|\s*\*\*(\d+)\*\*\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|"
+    )
+
+    def __init__(self, repo_root: Path | None = None) -> None:
+        """Bind repository root directory."""
+        try:
+            self.__m_repo_root: Path = (
+                repo_root.resolve()
+                if repo_root is not None
+                else Path(__file__).resolve().parents[3]
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_parse_plan(self) -> dict[str, object]:
+        """Parse POC_DEVELOPMENT_PLAN.md and return phases, milestones, and metadata dicts."""
+        try:
+            plan_path = self.__m_repo_root / ExtractorConstants.PLAN_MD_FILE
+            if not plan_path.is_file():
+                return {"phases": [], "milestones": [], "metadata": {}}
+            lines = plan_path.read_text(encoding="utf-8").splitlines()
+            status_map = self.__m_parse_summary_table(lines)
+            phases, milestones = self.__m_parse_sections(lines, status_map)
+            self.__m_attach_phase_rollups(phases, milestones)
+            metadata: dict[str, object] = {
+                "project": "ResonantAudio",
+                "phase_count": len(phases),
+                "milestone_count": len(milestones),
+            }
+            return {
+                "phases": phases,
+                "milestones": milestones,
+                "metadata": metadata,
+            }
+        except Exception as exc:
+            raise RuntimeError(f"Failed parsing plan markdown: {exc}") from exc
+        finally:
+            pass
+
+    def __m_parse_summary_table(self, lines: list[str]) -> dict[int, dict[str, str]]:
+        """Extract milestone overview statuses from the Markdown roadmap table."""
+        status_by_num: dict[int, dict[str, str]] = {}
+        try:
+            for line in lines:
+                m = self.__RE_TABLE_ROW.match(line.strip())
+                if not m:
+                    continue
+                m_num = int(m.group(2))
+                raw_status = m.group(5).strip()
+                norm = "pending"
+                if "Completed" in raw_status or "Implemented" in raw_status:
+                    norm = "done"
+                elif "Partial" in raw_status or "Review" in raw_status or "12-" in raw_status:
+                    norm = "in_progress"
+                status_by_num[m_num] = {
+                    "title": m.group(3).strip(),
+                    "focus": m.group(4).strip(),
+                    "status_label": raw_status,
+                    "status": norm,
+                }
+            return status_by_num
+        except Exception:
+            return status_by_num
+        finally:
+            pass
+
+    def __m_parse_sections(
+        self,
+        lines: list[str],
+        status_map: dict[int, dict[str, str]],
+    ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+        """Walk Markdown headings to extract phases, milestones, and deliverables."""
+        phases: list[dict[str, object]] = []
+        milestones: list[dict[str, object]] = []
+        cur_phase_num = 1
+        cur_milestone: dict[str, object] | None = None
+        cur_task: dict[str, object] | None = None
+        try:
+            for raw in lines:
+                pm = self.__RE_PHASE.match(raw.strip())
+                if pm:
+                    cur_phase_num = int(pm.group(1))
+                    phases.append(
+                        {
+                            "id": f"phase-{cur_phase_num}",
+                            "number": cur_phase_num,
+                            "title": pm.group(2).strip(),
+                            "goal": pm.group(2).strip(),
+                            "milestone_ids": [],
+                            "done_count": 0,
+                            "total_count": 0,
+                        }
+                    )
+                    cur_milestone = None
+                    cur_task = None
+                    continue
+
+                mm = self.__RE_MILESTONE.match(raw.strip())
+                if mm:
+                    m_num = int(mm.group(1))
+                    meta = status_map.get(m_num, {})
+                    cur_milestone = {
+                        "id": f"m{m_num:02d}",
+                        "number": m_num,
+                        "phase_id": f"phase-{cur_phase_num}",
+                        "title": mm.group(2).strip(),
+                        "focus": meta.get("focus", ""),
+                        "status": meta.get("status", "pending"),
+                        "status_label": meta.get("status_label", "Pending"),
+                        "tasks": [],
+                        "done_tasks": 0,
+                        "total_tasks": 0,
+                    }
+                    milestones.append(cur_milestone)
+                    cur_task = None
+                    continue
+
+                tm = self.__RE_TASK.match(raw.strip())
+                if tm and cur_milestone is not None:
+                    cur_task = {
+                        "id": tm.group(1).strip(),
+                        "title": tm.group(2).strip(),
+                        "done": 0,
+                        "total": 0,
+                        "deliverables": [],
+                    }
+                    tasks_list = cur_milestone["tasks"]
+                    if isinstance(tasks_list, list):
+                        tasks_list.append(cur_task)
+                    continue
+
+                im = self.__RE_ITEM.match(raw)
+                if im and cur_task is not None:
+                    checked = im.group(1).lower() == "x"
+                    deliv = cur_task["deliverables"]
+                    if isinstance(deliv, list) and len(deliv) < 12:
+                        deliv.append({"done": checked, "text": im.group(2).strip()})
+                    cur_task["total"] = int(str(cur_task["total"])) + 1
+                    if checked:
+                        cur_task["done"] = int(str(cur_task["done"])) + 1
+            return phases, milestones
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_attach_phase_rollups(
+        self,
+        phases: list[dict[str, object]],
+        milestones: list[dict[str, object]],
+    ) -> bool:
+        """Compute per-milestone task counts and roll up status counts into phases."""
+        try:
+            phase_by_id = {str(p["id"]): p for p in phases}
+            for ms in milestones:
+                tasks_raw = ms.get("tasks")
+                tasks = tasks_raw if isinstance(tasks_raw, list) else []
+                done = sum(
+                    1
+                    for t in tasks
+                    if isinstance(t, dict)
+                    and int(str(t.get("total", 0))) > 0
+                    and int(str(t.get("done", 0))) == int(str(t.get("total", 0)))
+                )
+                ms["done_tasks"] = done
+                ms["total_tasks"] = len(tasks)
+                p = phase_by_id.get(str(ms["phase_id"]))
+                if p is not None:
+                    mids = p["milestone_ids"]
+                    if isinstance(mids, list):
+                        mids.append(ms["id"])
+                    p["total_count"] = int(str(p["total_count"])) + 1
+                    if ms.get("status") == "done":
+                        p["done_count"] = int(str(p["done_count"])) + 1
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
