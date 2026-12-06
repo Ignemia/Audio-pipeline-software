@@ -15,17 +15,18 @@ if __name__ == "__main__":
         str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
     )
 
-from src.dsp_nodes.compressor.ballistics_smoother import CompressorBallisticsSmoother
-from src.dsp_nodes.compressor.constants import CompressorConstants
-from src.dsp_nodes.compressor.effective_profile import EffectiveCompressorProfile
-from src.dsp_nodes.compressor.gain_computer import SoftKneeGainComputer
-from src.dsp_nodes.compressor.keys import CompressorParamKeys, CompressorTelemetryKeys
-from src.dsp_nodes.compressor.level_detector import CompressorLevelDetector
-from src.dsp_nodes.compressor.macro_mapper import CompressorMacroMapper
-from src.dsp_nodes.compressor.modes import CompressorDetectMode, CompressorPresetId
-from src.dsp_nodes.compressor.node import CompressorNode
-from src.dsp_nodes.compressor.presets import CompressorPresetCatalog
-from src.dsp_nodes.compressor.sidechain_hpf import CompressorSidechainFilter
+from src.dsp_nodes.compressor.compressor_ballistics_smoother import CompressorBallisticsSmoother
+from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
+from src.dsp_nodes.compressor.compressor_level_detector import CompressorLevelDetector
+from src.dsp_nodes.compressor.compressor_macro_mapper import CompressorMacroMapper
+from src.dsp_nodes.compressor.compressor_node import CompressorNode
+from src.dsp_nodes.compressor.compressor_param_keys import CompressorParamKeys
+from src.dsp_nodes.compressor.compressor_preset_catalog import CompressorPresetCatalog
+from src.dsp_nodes.compressor.compressor_sidechain_filter import CompressorSidechainFilter
+from src.dsp_nodes.compressor.compressor_telemetry_keys import CompressorTelemetryKeys
+from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
+from src.dsp_nodes.compressor.enums import CompressorDetectMode, CompressorPresetId
+from src.dsp_nodes.compressor.soft_knee_gain_computer import SoftKneeGainComputer
 
 __all__ = [
     "CompressorDetectMode",

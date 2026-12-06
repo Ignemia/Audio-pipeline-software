@@ -44,7 +44,7 @@ class TestCompressorNode:
     def test_soft_knee_c1_continuity_and_boundary_guards(self) -> None:
         x = np.linspace(-40.0, 0.0, 40001, dtype=np.float64)
         gr = np.zeros_like(x)
-        written = SoftKneeGainComputer.compute_downward_gr_into(
+        written = SoftKneeGainComputer.s_ComputeDownwardGrInto(
             x, gr, x.shape[0], -20.0, 3.5, 6.0
         )
         assert written == x.shape[0]
@@ -56,24 +56,24 @@ class TestCompressorNode:
 
         # Hard knee (W = 0) and unity ratio (R = 1.0) guards
         gr_hard = np.zeros(3, dtype=np.float64)
-        SoftKneeGainComputer.compute_downward_gr_into(
+        SoftKneeGainComputer.s_ComputeDownwardGrInto(
             np.array([-25.0, -20.0, -10.0]), gr_hard, 3, -20.0, 4.0, 0.0
         )
         np.testing.assert_allclose(gr_hard, [0.0, 0.0, 7.5], atol=1e-9)
 
         gr_unity = np.ones(3, dtype=np.float64)
-        SoftKneeGainComputer.compute_downward_gr_into(
+        SoftKneeGainComputer.s_ComputeDownwardGrInto(
             np.array([-25.0, -10.0, 0.0]), gr_unity, 3, -20.0, 1.0, 6.0
         )
         np.testing.assert_array_equal(gr_unity, np.zeros(3))
 
     def test_all_six_presets_monotonic_and_whisper_speech_separation(self) -> None:
         lv = np.arange(-70.0, 6.01, 0.25, dtype=np.float64)
-        assert len(CompressorPresetCatalog.list_preset_ids()) == 6
-        for pid in CompressorPresetCatalog.list_preset_ids():
-            preset = CompressorPresetCatalog.get_preset(pid)
+        assert len(CompressorPresetCatalog.s_ListPresetIds()) == 6
+        for pid in CompressorPresetCatalog.s_ListPresetIds():
+            preset = CompressorPresetCatalog.s_GetPreset(pid)
             assert preset is not None
-            profile = CompressorMacroMapper.resolve_basic(
+            profile = CompressorMacroMapper.s_ResolveBasic(
                 whisper_boost_db=self._as_float(preset[CompressorParamKeys.WHISPER_BOOST]),
                 yell_tame_pct=self._as_float(preset[CompressorParamKeys.YELL_TAME]),
                 target_vol_db=self._as_float(preset[CompressorParamKeys.TARGET_VOL]),
@@ -82,31 +82,31 @@ class TestCompressorNode:
             )
             gr = np.zeros_like(lv)
             up = np.zeros_like(lv)
-            SoftKneeGainComputer.compute_downward_gr_into(
-                lv, gr, lv.shape[0], profile.thresh_db, profile.ratio, profile.knee_db
+            SoftKneeGainComputer.s_ComputeDownwardGrInto(
+                lv, gr, lv.shape[0], profile.m_thresh_db, profile.m_ratio, profile.m_knee_db
             )
-            SoftKneeGainComputer.compute_upward_boost_into(
+            SoftKneeGainComputer.s_ComputeUpwardBoostInto(
                 lv,
                 up,
                 lv.shape[0],
-                profile.upward_max_db,
-                profile.upward_ratio,
-                profile.upward_thresh_db,
-                profile.upward_floor_db,
-                profile.upward_cutoff_db,
+                profile.m_upward_max_db,
+                profile.m_upward_ratio,
+                profile.m_upward_thresh_db,
+                profile.m_upward_floor_db,
+                profile.m_upward_cutoff_db,
             )
-            out = lv - gr + up + profile.makeup_db
+            out = lv - gr + up + profile.m_makeup_db
             assert bool(np.all(np.diff(out) > 0.0)), f"Non-monotonic curve for preset {pid}"
             out_whisper = float(np.interp(-36.0, lv, out))
             out_speech = float(np.interp(-18.0, lv, out))
             assert 7.0 <= (out_speech - out_whisper) <= 19.0
             out_silence = float(np.interp(-60.0, lv, out))
-            assert (out_silence - (-60.0)) <= profile.makeup_db + 1e-6
+            assert (out_silence - (-60.0)) <= profile.m_makeup_db + 1e-6
 
     def test_zero_crossing_thd_suppressed_by_28ms_upward_rms(self) -> None:
         node = CompressorNode(sample_rate=self.RATE)
         node.m_set_config_mode(NodeConfigMode.BASIC)
-        preset = CompressorPresetCatalog.get_preset("uniform")
+        preset = CompressorPresetCatalog.s_GetPreset("uniform")
         assert preset is not None
         for k, v in preset.items():
             assert node.m_set_parameter(k, v).m_is_ok()
@@ -173,7 +173,7 @@ class TestCompressorNode:
             smoother = CompressorBallisticsSmoother(
                 sample_rate=self.RATE, attack_ms=12.0, release_ms=100.0, auto_release=True
             )
-            assert smoother.smooth_into(gr_in, up_in, gr_out, up_out, gr_in.shape[0]) is True
+            assert smoother.m_smooth_into(gr_in, up_in, gr_out, up_out, gr_in.shape[0]) is True
             return float(gr_out[b + idx_300ms])
 
         gr_short = run_burst(0.003)
@@ -182,13 +182,13 @@ class TestCompressorNode:
 
     def test_basic_macro_anchor_advanced_pure_downward_and_lookahead_alignment(self) -> None:
         # Basic macro anchor at yt=45, tv=0, wb=0 -> ~-16.71 dBFS on -18 dBFS speech
-        profile = CompressorMacroMapper.resolve_basic(
+        profile = CompressorMacroMapper.s_ResolveBasic(
             whisper_boost_db=0.0, yell_tame_pct=45.0, target_vol_db=0.0
         )
-        gr18 = SoftKneeGainComputer.compute_nominal_gr_db(
-            profile.thresh_db, profile.ratio, profile.knee_db, -18.0
+        gr18 = SoftKneeGainComputer.s_ComputeNominalGrDb(
+            profile.m_thresh_db, profile.m_ratio, profile.m_knee_db, -18.0
         )
-        out18 = -18.0 - gr18 + profile.makeup_db
+        out18 = -18.0 - gr18 + profile.m_makeup_db
         assert abs(out18 - (-16.71)) < 0.2
 
         # Advanced mode keeps upward boost at exact 0.0 dB
@@ -205,10 +205,10 @@ class TestCompressorNode:
         assert metrics[CompressorTelemetryKeys.IS_BOOSTING_WHISPERS] is False
 
         # Lookahead latency alignment
-        assert node.get_latency_samples() == 0
+        assert node.m_get_latency_samples() == 0
         assert node.m_set_parameter(CompressorParamKeys.LOOKAHEAD, 2.0).m_is_ok()
-        assert node.get_latency_samples() == 96
-        assert len(node.get_transfer_curve()) == 61
+        assert node.m_get_latency_samples() == 96
+        assert len(node.m_get_transfer_curve()) == 61
 
     def test_validation_non_finite_stability_clone_and_cli_execution(self, tmp_path: Path) -> None:
         node = CompressorNode(sample_rate=self.RATE)

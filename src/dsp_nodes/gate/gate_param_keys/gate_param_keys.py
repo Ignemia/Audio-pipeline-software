@@ -1,0 +1,18 @@
+"""Canonical parameter keys matching mockup JSON state for NoiseGateNode."""
+
+
+class GateParamKeys:
+    """Canonical parameter keys matching mockup JSON state."""
+
+    THRESH: str = "thresh"
+    CLOSE_THRESH: str = "closeThresh"
+    ATTACK: str = "attack"
+    HOLD: str = "hold"
+    RELEASE: str = "release"
+    FLOOR: str = "floor"
+    DETECT_MODE: str = "detectMode"
+    SIDECHAIN_ENABLED: str = "sidechainEnabled"
+    SIDECHAIN_HPF_HZ: str = "sidechainHpfHz"
+    SIDECHAIN_LPF_HZ: str = "sidechainLpfHz"
+    RMS_WINDOW_MS: str = "rmsWindowMs"
+    AUTO_FLOOR_MARGIN: str = "autoFloorMargin"

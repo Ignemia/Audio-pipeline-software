@@ -66,6 +66,8 @@ class StandardsConfig:
         "src/dsp_nodes/virtual_output",
         "src/dsp_nodes/passthrough",
         "src/dsp_nodes/limiter",
+        "src/dsp_nodes/gate",
+        "src/dsp_nodes/compressor",
     )
 
     @staticmethod

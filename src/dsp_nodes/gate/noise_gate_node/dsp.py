@@ -1,0 +1,120 @@
+"""DSP engine coordination and block-processing helpers for NoiseGateNode."""
+
+import numpy as np
+
+from src.dsp_core import NodeTelemetry
+from src.dsp_math import DspUnitConverter
+from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
+from src.dsp_nodes.gate.enums import GateDetectMode
+from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
+from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
+from src.dsp_nodes.gate.noise_gate_node.utils import Gate_Publish_Telemetry
+from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
+
+
+def Gate_Reconfigure_Engines(
+    sample_rate: int,
+    sidechain_filter: GateSidechainFilter,
+    floor_tracker: AmbientNoiseFloorTracker,
+    detector: GateLevelDetector,
+    state_machine: NoiseGateStateMachine,
+    sidechain_enabled: bool,
+    sidechain_hpf_hz: float,
+    sidechain_lpf_hz: float,
+    detect_mode: GateDetectMode,
+    rms_window_ms: float,
+    attack_ms: float,
+    hold_ms: float,
+    release_ms: float,
+    floor_db: float,
+) -> bool:
+    """Reconfigure all Noise Gate sub-engines synchronously."""
+    try:
+        sidechain_filter.m_configure(
+            sample_rate=sample_rate,
+            enabled=sidechain_enabled,
+            hpf_hz=sidechain_hpf_hz,
+            lpf_hz=sidechain_lpf_hz,
+        )
+        floor_tracker.m_configure(sample_rate=sample_rate)
+        detector.m_configure(
+            sample_rate=sample_rate,
+            mode=detect_mode,
+            rms_window_ms=rms_window_ms,
+        )
+        state_machine.m_configure_ballistics(
+            sample_rate=sample_rate,
+            attack_ms=attack_ms,
+            hold_ms=hold_ms,
+            release_ms=release_ms,
+            floor_db=floor_db,
+        )
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Gate_Run_Block(
+    audio_buffer: np.ndarray,
+    sanitized_buf: np.ndarray,
+    sc_buf: np.ndarray,
+    env_db_buf: np.ndarray,
+    gain_buf: np.ndarray,
+    out_buf: np.ndarray,
+    sidechain_filter: GateSidechainFilter,
+    detector: GateLevelDetector,
+    floor_tracker: AmbientNoiseFloorTracker,
+    state_machine: NoiseGateStateMachine,
+    telemetry: NodeTelemetry,
+    thresh_db: float,
+    eff_close_thresh_db: float,
+    auto_floor_margin: bool,
+    detect_mode: GateDetectMode,
+    sample_rate: int,
+    sidechain_enabled: bool,
+) -> tuple[float, float] | None:
+    """Execute Noise Gate DSP block, populate telemetry, and return optional calibration result."""
+    try:
+        n = int(audio_buffer.shape[0])
+        DspUnitConverter.s_SanitizeInto(audio_buffer, sanitized_buf)
+        sidechain_filter.m_process_into(sanitized_buf, sc_buf, n)
+        peak_env_db = detector.m_detect_dbfs_into(sc_buf, env_db_buf, n)
+        amb_floor_db = floor_tracker.m_update_block(env_db_buf, n)
+        calibrated_pair = floor_tracker.m_consume_calibrated_thresholds()
+        active_thresh = calibrated_pair[0] if calibrated_pair is not None else thresh_db
+        active_close = (
+            min(calibrated_pair[0], calibrated_pair[1])
+            if calibrated_pair is not None
+            else eff_close_thresh_db
+        )
+        open_eff, close_eff = floor_tracker.m_compute_effective_thresholds(
+            active_thresh, active_close, auto_floor_margin
+        )
+        end_state = state_machine.m_compute_gain_envelope(
+            env_db_buf, open_eff, close_eff, gain_buf, n
+        )
+        np.multiply(sanitized_buf[:n], gain_buf[:n], out=out_buf[:n])
+        Gate_Publish_Telemetry(
+            telemetry,
+            end_state,
+            peak_env_db,
+            state_machine.m_get_current_gain(),
+            active_thresh,
+            active_close,
+            detect_mode,
+            state_machine.m_get_hold_remaining_samples(),
+            sample_rate,
+            state_machine.m_is_open(),
+            amb_floor_db,
+            open_eff,
+            close_eff,
+            floor_tracker.m_is_calibrating(),
+            sidechain_enabled,
+        )
+        return calibrated_pair
+    except Exception as exc:
+        raise RuntimeError(f"Gate block DSP failed: {exc}") from exc
+    finally:
+        pass
