@@ -161,10 +161,11 @@ onBeforeUnmount(() => {
           :key="meta.id"
           type="button"
           class="ra-dropup-item"
-          @click="emit('add-node', meta.id); dropupOpen = false"
+          :disabled="isNodeLocked(meta.id)"
+          @click="!isNodeLocked(meta.id) && (emit('add-node', meta.id), (dropupOpen = false))"
         >
           <span>{{ meta.title }}</span>
-          <span class="ra-text-dim">+</span>
+          <span class="ra-text-dim">{{ isNodeLocked(meta.id) ? 'LOCKED' : '+' }}</span>
         </button>
         <div v-if="inactiveNodes.length === 0" class="ra-text-dim">All pipeline nodes active</div>
         <button type="button" class="ra-btn ra-btn--sm" style="margin-top: 4px" @click="emit('reset-wiring'); dropupOpen = false">

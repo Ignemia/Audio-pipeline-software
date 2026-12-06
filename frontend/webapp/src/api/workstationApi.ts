@@ -1,32 +1,45 @@
 import { sharedHttpClient } from '@shared/api/HttpClient';
 import type { ApiEnvelope } from '@shared/types/common';
-import type { AudioDeviceItem, AuditionState, DspHealthState, GraphEdge } from '../types/pipeline';
+import type { AudioDeviceItem, AuditionState, DspHealthState, EnvironmentState, GraphEdge } from '../types/pipeline';
 import type { RecordingTake } from '../types/review';
 
-export interface StateEnvelope extends ApiEnvelope {
+export interface StateData {
   settings?: Record<string, unknown>;
-  environment?: Record<string, unknown>;
+  settings_status?: Record<string, unknown>;
+  environment?: EnvironmentState;
   audition?: AuditionState;
-  monitor_active?: boolean;
+  engine_config?: { buffer_size?: number; monitor_enabled?: boolean };
+  is_recording?: boolean;
   recording_active?: boolean;
   recording_id?: string | null;
   dsp_health?: DspHealthState;
   dsp_errors?: Record<string, unknown>;
 }
 
-export interface DevicesEnvelope extends ApiEnvelope {
+export interface DevicesData {
   inputs?: AudioDeviceItem[];
   outputs?: AudioDeviceItem[];
+  playback_outputs?: AudioDeviceItem[];
   loopback?: AudioDeviceItem[];
-  playback?: AudioDeviceItem[];
+}
+
+export interface TelemetryData {
+  output_peak_dbfs?: number;
+  total_dsp_us?: number;
+  nodes?: Record<string, Record<string, unknown>>;
+}
+
+export interface RecordingsListData {
+  recordings?: RecordingTake[];
+  count?: number;
 }
 
 export const workstationApi = {
   getHealth: (): Promise<ApiEnvelope> => sharedHttpClient.get('/api/health'),
-  getDevices: (): Promise<DevicesEnvelope> => sharedHttpClient.get('/api/devices'),
-  refreshDevices: (): Promise<DevicesEnvelope> => sharedHttpClient.post('/api/devices/refresh', {}),
-  getState: (): Promise<StateEnvelope> => sharedHttpClient.get('/api/state'),
-  getTelemetrySnapshot: (): Promise<ApiEnvelope> => sharedHttpClient.get('/api/telemetry/snapshot'),
+  getDevices: (): Promise<ApiEnvelope<DevicesData>> => sharedHttpClient.get('/api/devices'),
+  refreshDevices: (): Promise<ApiEnvelope<DevicesData>> => sharedHttpClient.post('/api/devices/refresh', {}),
+  getState: (): Promise<ApiEnvelope<StateData>> => sharedHttpClient.get('/api/state'),
+  getTelemetrySnapshot: (): Promise<ApiEnvelope<TelemetryData>> => sharedHttpClient.get('/api/telemetry/snapshot'),
   updateGlobal: (payload: Record<string, unknown>): Promise<ApiEnvelope> =>
     sharedHttpClient.put('/api/global', payload),
   updateLayout: (payload: Record<string, unknown>): Promise<ApiEnvelope> =>
@@ -46,6 +59,8 @@ export const workstationApi = {
       '/api/audition',
       mode ? { selected_node_ids, mode } : { selected_node_ids }
     ),
+  getNode: (nodeId: string): Promise<ApiEnvelope<{ params?: Record<string, unknown> }>> =>
+    sharedHttpClient.get(`/api/nodes/${encodeURIComponent(nodeId)}`),
   updateNodeParams: (
     nodeId: string,
     payload: {
@@ -58,17 +73,21 @@ export const workstationApi = {
     sharedHttpClient.put(`/api/nodes/${encodeURIComponent(nodeId)}`, payload),
   calibrateGateRoomFloor: (durationMs = 1500): Promise<ApiEnvelope> =>
     sharedHttpClient.post('/api/nodes/gate/calibrate', { duration_ms: durationMs }),
-  listRecordings: (): Promise<{ success: boolean; recordings?: RecordingTake[]; count?: number }> =>
+  listRecordings: (): Promise<ApiEnvelope<RecordingsListData>> =>
     sharedHttpClient.get('/api/recordings'),
   startRecording: (nodeIds: string[] = []): Promise<ApiEnvelope> =>
     sharedHttpClient.post('/api/recordings/start', { selected_node_ids: nodeIds }),
-  stopRecording: (): Promise<ApiEnvelope> => sharedHttpClient.post('/api/recordings/stop', {}),
-  getSettings: (): Promise<ApiEnvelope> => sharedHttpClient.get('/api/settings'),
+  stopRecording: (): Promise<ApiEnvelope<{ recording_id?: string }>> =>
+    sharedHttpClient.post('/api/recordings/stop', {}),
+  getSettings: (): Promise<ApiEnvelope<{ settings?: Record<string, unknown> }>> =>
+    sharedHttpClient.get('/api/settings'),
   putSettings: (settings: Record<string, unknown>): Promise<ApiEnvelope> =>
     sharedHttpClient.put('/api/settings', { settings }),
-  resetSettings: (): Promise<ApiEnvelope> => sharedHttpClient.post('/api/settings/reset', {}),
-  exportSettings: (): Promise<ApiEnvelope> => sharedHttpClient.get('/api/settings/export'),
-  importSettings: (rawJson: unknown): Promise<ApiEnvelope> =>
+  resetSettings: (): Promise<ApiEnvelope<{ settings?: Record<string, unknown> }>> =>
+    sharedHttpClient.post('/api/settings/reset', {}),
+  exportSettings: (): Promise<ApiEnvelope<{ settings?: Record<string, unknown> }>> =>
+    sharedHttpClient.get('/api/settings/export'),
+  importSettings: (rawJson: unknown): Promise<ApiEnvelope<{ settings?: Record<string, unknown> }>> =>
     sharedHttpClient.post('/api/settings/import', { settings: rawJson }),
   mapEdgesToPayload: (edges: GraphEdge[]): Array<{ source_id: string; target_id: string; target_port: string }> =>
     edges.map((e) => ({
