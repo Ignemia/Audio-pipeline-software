@@ -29,9 +29,12 @@ from src.api.server import HttpControlServerService
 from src.audio.devices import DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService
 from src.audio.recorder import DualTrackRecorderService
-from src.config.schema import SettingsJsonKeys
-from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
-from src.config.storage import LocalJsonSettingsRepository
+from src.config import (
+    LocalJsonSettingsRepository,
+    PipelineStateStoreService,
+    SettingsJsonKeys,
+    SettingsRuntimeHydrator,
+)
 from src.dsp_graph import AudioPipelineService
 from src.visualizer import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
@@ -60,11 +63,11 @@ class PersistentApiHarness:
         )
         self.repo = LocalJsonSettingsRepository(config_dir=config_dir)
         self.state_store = PipelineStateStoreService(repository=self.repo, debounce_sec=0.05)
-        assert self.state_store.initialize().m_is_ok()
+        assert self.state_store.m_initialize().m_is_ok()
         self.hydrator = SettingsRuntimeHydrator(
             self.discovery, self.graph, self.pipeline, self.engine
         )
-        assert self.hydrator.hydrate_runtime(self.state_store.get_document_snapshot()).m_is_ok()
+        assert self.hydrator.m_hydrate_runtime(self.state_store.m_get_document_snapshot()).m_is_ok()
 
         self.router = ApiRouter()
         self.recording_ctrl = RecordingController(
@@ -138,7 +141,7 @@ class PersistentApiHarness:
     def shutdown(self) -> bool:
         self.engine.stop()
         self.server.stop()
-        self.state_store.shutdown()
+        self.state_store.m_shutdown()
         return True
 
 
@@ -342,7 +345,7 @@ class TestSettingsPersistenceApi:
         )
         try:
             assert launcher.start().m_is_ok()
-            assert launcher.get_state_store().update_ui_window(720, 480).m_is_ok()
+            assert launcher.get_state_store().m_update_ui_window(720, 480).m_is_ok()
         finally:
             assert launcher.stop().m_is_ok()
         assert (cfg_dir / "settings.json").exists() is False

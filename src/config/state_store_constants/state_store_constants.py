@@ -1,0 +1,33 @@
+"""Thread timer naming, debounce bounds, and state store diagnostic messages."""
+
+
+class StateStoreConstants:
+    """Thread timer naming, debounce bounds, and state store diagnostic messages."""
+
+    DEBOUNCE_TIMER_NAME: str = "ResonantAudioSettingsAutosave"
+    MIN_DEBOUNCE_SEC: float = 0.01
+    MSG_INITIALIZED: str = "Pipeline state store initialized"
+    MSG_GLOBAL_UPDATED: str = "Global settings updated"
+    MSG_NODE_UPDATED: str = "Node settings updated"
+    MSG_GRAPH_UPDATED: str = "Graph topology updated"
+    MSG_LAYOUT_UPDATED: str = "Canvas layout updated"
+    MSG_AUDITION_UPDATED: str = "Audition selection persisted"
+    MSG_REPLACED: str = "Settings document replaced and persisted"
+    MSG_RESET_OK: str = "Settings reset to factory defaults"
+    MSG_NODE_PARAMS_NOT_APPLIED: str = "Node settings could not be applied on the DSP worker"
+    MSG_RUNTIME_NOT_APPLIED: str = (
+        "Settings were saved but could not be applied to the live audio runtime; retry the request"
+    )
+    # Bound for the whole-document node apply (clear + reset + batch of every node) handed to the
+    # DSP worker. Worst caller wait is this plus CLAIMED_GRACE_S (2.0 s).
+    NODE_APPLY_TIMEOUT_S: float = 2.0
+    MSG_AUDITION_NOT_APPLIED: str = "Audition selection could not be applied on the DSP worker"
+    MSG_FLUSHED: str = "Settings flushed to storage"
+    MSG_SHUTDOWN_OK: str = "Pipeline state store shut down cleanly"
+    MSG_RUNTIME_HYDRATED: str = "Audio runtime hydrated from saved settings"
+    MSG_INVALID_POSITIONS: str = "Field 'node_positions' must be an object mapping node IDs"
+    MSG_SAVED_MIC_MISSING_PREFIX: str = "Saved microphone was not found"
+    MSG_SAVED_MIC_FALLBACK_SUFFIX: str = "falling back to default input"
+    MSG_SAVED_GRAPH_REJECTED_PREFIX: str = "Saved graph rejected"
+    MSG_SAVED_GRAPH_RESTORED_SUFFIX: str = "restored default linear chain"
+    MSG_ENGINE_RECONF_WARN_PREFIX: str = "Engine reconfigure warning"

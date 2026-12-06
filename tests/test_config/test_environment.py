@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from main import CliArgumentParserService, DefaultPipelineCatalog
-from src.config.environment import (
+from src.config import (
     EnvironmentConstants,
     EnvironmentJsonKeys,
     RuntimeEnvironmentMode,
@@ -46,41 +46,41 @@ class TestRuntimeEnvironmentPolicy:
     def test_full_workstation_allows_stubs_and_implemented(self) -> None:
         graph = self._build_mixed_graph()
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
-        assert policy.is_implemented_only() is False
-        assert policy.validate_node_id("gate", graph).m_is_ok()
-        assert policy.validate_edges([GraphEdge("input", "gate")], graph).m_is_ok()
-        assert policy.validate_audition_ids(["gate"], graph).m_is_ok()
+        assert policy.m_is_implemented_only() is False
+        assert policy.m_validate_node_id("gate", graph).m_is_ok()
+        assert policy.m_validate_edges([GraphEdge("input", "gate")], graph).m_is_ok()
+        assert policy.m_validate_audition_ids(["gate"], graph).m_is_ok()
 
     def test_implemented_only_blocks_stub_nodes_edges_and_audition(self) -> None:
         graph = self._build_mixed_graph()
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-        assert policy.is_implemented_only() is True
-        assert policy.validate_node_id("input", graph).m_is_ok()
-        assert policy.validate_node_id("output", graph).m_is_ok()
+        assert policy.m_is_implemented_only() is True
+        assert policy.m_validate_node_id("input", graph).m_is_ok()
+        assert policy.m_validate_node_id("output", graph).m_is_ok()
 
-        gate_res = policy.validate_node_id("gate", graph)
+        gate_res = policy.m_validate_node_id("gate", graph)
         assert gate_res.m_is_err()
 
-        edge_err = policy.validate_edges([GraphEdge("input", "gate")], graph)
+        edge_err = policy.m_validate_edges([GraphEdge("input", "gate")], graph)
         assert edge_err.m_is_err()
 
-        edge_ok = policy.validate_edges([GraphEdge("input", "output")], graph)
+        edge_ok = policy.m_validate_edges([GraphEdge("input", "output")], graph)
         assert edge_ok.m_is_ok()
 
-        aud_err = policy.validate_audition_ids(["gate"], graph)
+        aud_err = policy.m_validate_audition_ids(["gate"], graph)
         assert aud_err.m_is_err()
 
-        aud_ok = policy.validate_audition_ids(["input"], graph)
+        aud_ok = policy.m_validate_audition_ids(["input"], graph)
         assert aud_ok.m_is_ok()
 
     def test_auto_chains_implemented_nodes_progressively(self) -> None:
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-        baseline_edges = policy.build_default_edges(("input", "output"), "input", "output")
+        baseline_edges = policy.m_build_default_edges(("input", "output"), "input", "output")
         assert [(e.m_get_source_id(), e.m_get_target_id()) for e in baseline_edges] == [
             ("input", "output")
         ]
 
-        progressed_edges = policy.build_default_edges(
+        progressed_edges = policy.m_build_default_edges(
             ("input", "hpf", "gate", "output"),
             "input",
             "output",
@@ -107,7 +107,7 @@ class TestRuntimeEnvironmentPolicy:
             ("limiter", "output"),
         ]
 
-        payload = policy.to_dict(graph)
+        payload = policy.m_to_dict(graph)
         assert payload[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
         assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
             "input",
@@ -158,7 +158,7 @@ class TestRuntimeEnvironmentPolicy:
             options=opts,
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
         )
-        assert launcher.get_environment_policy().is_implemented_only() is True
+        assert launcher.get_environment_policy().m_is_implemented_only() is True
         assert EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR in str(
             launcher._recorder.get_storage_dir()
         )

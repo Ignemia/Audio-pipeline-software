@@ -5,7 +5,7 @@ stage S3.3).
 import numpy as np
 
 from main import DefaultPipelineCatalog
-from src.config.environment import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import (
     AudioNode,
     INodeFactory,
@@ -130,7 +130,7 @@ class TestDefaultNodeCatalog:
         for node_id in (NodeIds.COMP, NodeIds.LIMITER):
             node_res = graph.m_get_node(node_id)
             assert node_res.m_is_ok()
-            assert policy.validate_node_id(node_id, graph).m_is_ok()
+            assert policy.m_validate_node_id(node_id, graph).m_is_ok()
 
     def test_node_ids_cover_catalog(self) -> None:
         ids = {v for k, v in vars(NodeIds).items() if not k.startswith("_")}

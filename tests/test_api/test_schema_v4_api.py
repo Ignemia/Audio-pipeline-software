@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from src.api.controllers import ApiResponseKeys
-from src.config.schema import SettingsJsonKeys, SettingsSchemaConstants
+from src.config import SettingsJsonKeys, SettingsSchemaConstants
 from src.dsp_graph import GraphEdge
 from tests.test_api.test_settings_api import PersistentApiHarness
 

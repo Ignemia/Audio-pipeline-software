@@ -10,7 +10,7 @@ import pytest
 
 from src.api.controllers import ApiResponseKeys, EngineControlController, GraphController
 from src.audio.engine import AudioEngineConstants
-from src.config.state_store import SettingsRuntimeHydrator
+from src.config import SettingsRuntimeHydrator
 from src.dsp_graph import GraphConstants
 from tests.test_api.test_m11_gate_api import M11GateApiHarness
 
@@ -228,7 +228,7 @@ class TestLiveNodeUpdatesApi:
         mode_spy = ThreadSpy()
         hydrate_spy = ThreadSpy()
         mode_spy.install(monkeypatch, EngineControlController, "_apply_global_node_settings")
-        hydrate_spy.install(monkeypatch, SettingsRuntimeHydrator, "_apply_node_settings")
+        hydrate_spy.install(monkeypatch, SettingsRuntimeHydrator, "m_apply_node_settings")
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.engine.start().m_is_ok()

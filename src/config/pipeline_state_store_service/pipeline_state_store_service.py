@@ -1,0 +1,497 @@
+"""Thread-safe workstation state store with debounced layout persistence."""
+
+import threading
+
+from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.enums import StorageOrigin
+from src.config.global_settings_model import GlobalSettingsModel
+from src.config.i_settings_repository import ISettingsRepository
+from src.config.node_settings_model import NodeSettingsModel
+from src.config.pipeline_state_store_service.utils import (
+    Config_Apply_Global_Patch,
+    Config_Create_Environment_Default_Document,
+    Config_Merge_Node_Positions_Map,
+    Config_Migrate_And_Parse_Document,
+)
+from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
+from src.config.settings_load_outcome import SettingsLoadOutcome
+from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.config.settings_sync_status import SettingsSyncStatus
+from src.config.state_store_constants import StateStoreConstants
+from src.config.ui_window_settings import UiWindowSettings
+from src.config.user_settings_document import UserSettingsDocument
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_graph import AudioGraphService, AuditionSelection, GraphEdge
+
+
+class PipelineStateStoreService:
+    """Thread-safe workstation state store with debounced layout persistence (zero RT locks)."""
+
+    def __init__(
+        self,
+        repository: ISettingsRepository,
+        defaults: DefaultSettingsFactory | None = None,
+        debounce_sec: float = SettingsSchemaConstants.AUTOSAVE_DEBOUNCE_SEC,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
+        graph: AudioGraphService | None = None,
+    ) -> None:
+        """Initialize thread-safe pipeline state store."""
+        try:
+            self.__m_repository: ISettingsRepository = repository
+            self.__m_defaults: DefaultSettingsFactory = (
+                defaults if defaults is not None else DefaultSettingsFactory()
+            )
+            self.__m_env_policy: RuntimeEnvironmentPolicy | None = env_policy
+            self.__m_graph: AudioGraphService | None = graph
+            self.__m_debounce_sec: float = max(
+                StateStoreConstants.MIN_DEBOUNCE_SEC,
+                float(debounce_sec),
+            )
+            self.__m_lock: threading.RLock = threading.RLock()
+            self.__m_document: UserSettingsDocument = (
+                Config_Create_Environment_Default_Document(
+                    self.__m_defaults, self.__m_env_policy, self.__m_graph
+                )
+            )
+            self.__m_origin: StorageOrigin = StorageOrigin.FACTORY_DEFAULTS
+            self.__m_warnings: list[str] = []
+            self.__m_dirty: bool = False
+            self.__m_revision: int = 0
+            self.__m_save_count: int = 0
+            self.__m_last_saved_iso: str = self.__m_document.m_get_saved_at_iso()
+            self.__m_debounce_timer: threading.Timer | None = None
+            self.__m_timer_generation: int = 0
+            self.__m_is_shutdown: bool = False
+        except Exception as exc:
+            raise ValueError("Failed to initialize PipelineStateStoreService") from exc
+        finally:
+            pass
+
+    def m_initialize(self) -> ServiceResult[SettingsLoadOutcome]:
+        """Load persisted settings, healing primary disk file on migration or .bak recovery."""
+        try:
+            with self.__m_lock:
+                self.__m_is_shutdown = False
+                load_res = self.__m_repository.m_load()
+                outcome = load_res.m_get_data()
+                if load_res.m_is_err() or outcome is None:
+                    return ServiceResult.s_Err(
+                        load_res.m_get_message(), code=load_res.m_get_code()
+                    )
+
+                if (
+                    outcome.m_get_origin() == StorageOrigin.FACTORY_DEFAULTS
+                    and self.__m_env_policy is not None
+                    and self.__m_env_policy.m_is_implemented_only()
+                ):
+                    self.__m_document = Config_Create_Environment_Default_Document(
+                        self.__m_defaults, self.__m_env_policy, self.__m_graph
+                    )
+                else:
+                    self.__m_document = outcome.m_get_document().m_clone()
+                self.__m_origin = outcome.m_get_origin()
+                self.__m_warnings = list(outcome.m_get_warnings())
+                self.__m_last_saved_iso = self.__m_document.m_get_saved_at_iso()
+                self.__m_dirty = False
+
+                if outcome.m_was_migrated() or outcome.m_get_origin() == StorageOrigin.DISK_BACKUP:
+                    self.m_flush_now()
+
+                return ServiceResult.s_Ok(outcome, StateStoreConstants.MSG_INITIALIZED)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{StateStoreConstants.MSG_INITIALIZED}: {exc}", code=StatusCode.ERROR
+            )
+        finally:
+            pass
+
+    def m_add_warning(self, message: str) -> bool:
+        """Append a non-fatal startup warning if not already recorded."""
+        try:
+            with self.__m_lock:
+                if message and message not in self.__m_warnings:
+                    self.__m_warnings.append(message)
+                return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_document_snapshot(self) -> UserSettingsDocument:
+        """Return an isolated deep copy of the active UserSettingsDocument."""
+        try:
+            with self.__m_lock:
+                return self.__m_document.m_clone()
+        except Exception:
+            return self.__m_defaults.s_CreateDefaultDocument()
+        finally:
+            pass
+
+    def m_get_state_dict(self) -> dict[str, object]:
+        """Return serialized settings dictionary."""
+        try:
+            with self.__m_lock:
+                return self.__m_document.m_to_dict()
+        except Exception:
+            return {}
+        finally:
+            pass
+
+    def m_get_sync_status(self) -> SettingsSyncStatus:
+        """Return current persistence status and counters."""
+        try:
+            with self.__m_lock:
+                return SettingsSyncStatus(
+                    storage_location=self.__m_repository.m_get_location_descriptor(),
+                    origin=self.__m_origin,
+                    dirty=self.__m_dirty,
+                    last_saved_iso=self.__m_last_saved_iso,
+                    revision=self.__m_revision,
+                    save_count=self.__m_save_count,
+                    warnings=tuple(self.__m_warnings),
+                )
+        except Exception as exc:
+            raise RuntimeError("Failed to read sync status") from exc
+        finally:
+            pass
+
+    def __m_cancel_timer_locked(self) -> bool:
+        """Invalidate timer generation and cancel pending debounce timer while holding _lock."""
+        try:
+            self.__m_timer_generation += 1
+            if self.__m_debounce_timer is not None:
+                self.__m_debounce_timer.cancel()
+                self.__m_debounce_timer = None
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_schedule_debounced_flush_locked(self) -> bool:
+        """Mark dirty and schedule a generation-guarded debounce timer while holding _lock."""
+        try:
+            self.__m_dirty = True
+            self.__m_cancel_timer_locked()
+            if self.__m_is_shutdown:
+                return False
+            expected_gen = self.__m_timer_generation
+            timer = threading.Timer(
+                self.__m_debounce_sec,
+                self.m_on_debounce_timer,
+                args=(expected_gen,),
+            )
+            timer.daemon = True
+            timer.name = StateStoreConstants.DEBOUNCE_TIMER_NAME
+            self.__m_debounce_timer = timer
+            timer.start()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_on_debounce_timer(self, expected_gen: int) -> bool:
+        """Flush pending changes only if generation matches and store is not shut down."""
+        try:
+            with self.__m_lock:
+                if (
+                    self.__m_is_shutdown
+                    or expected_gen != self.__m_timer_generation
+                    or not self.__m_dirty
+                ):
+                    return False
+                return self.m_flush_now().m_is_ok()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_replace_internal_locked(self, next_doc: UserSettingsDocument) -> bool:
+        """Update in-memory document snapshot, mark dirty, and bump monotonic revision."""
+        try:
+            self.__m_document = next_doc
+            self.__m_dirty = True
+            self.__m_revision += 1
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_update_global_settings(
+        self,
+        patch: dict[str, object],
+        propagate_mode: bool = True,
+    ) -> ServiceResult[GlobalSettingsModel]:
+        """Update global settings, optionally propagate app_mode to all nodes, and flush."""
+        try:
+            with self.__m_lock:
+                apply_res = Config_Apply_Global_Patch(
+                    self.__m_document, patch, propagate_mode
+                )
+                apply_data = apply_res.m_get_data()
+                if apply_res.m_is_err() or apply_data is None:
+                    return ServiceResult.s_Err(
+                        apply_res.m_get_message(), code=apply_res.m_get_code()
+                    )
+                next_doc, next_global = apply_data
+                self.__m_replace_internal_locked(next_doc)
+                flush_res = self.m_flush_now()
+                if flush_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        flush_res.m_get_message(), code=flush_res.m_get_code()
+                    )
+                return ServiceResult.s_Ok(
+                    next_global.m_clone(), StateStoreConstants.MSG_GLOBAL_UPDATED
+                )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_update_node_settings(
+        self,
+        node_id: str,
+        enabled: bool | None = None,
+        mode: NodeConfigMode | None = None,
+        params: dict[str, object] | None = None,
+        active_preset: str | None = None,
+        clear_active_preset: bool = False,
+    ) -> ServiceResult[NodeSettingsModel]:
+        """Update a single node's local settings (never affects siblings) and flush."""
+        try:
+            from src.api.graph_edge_parser import NodeIdNormalizer
+
+            with self.__m_lock:
+                norm_id = NodeIdNormalizer.normalize(node_id)
+                nodes = self.__m_document.m_get_nodes()
+                existing = nodes.get(norm_id)
+                if existing is None:
+                    existing = NodeSettingsModel(node_id=norm_id)
+
+                updated = existing.m_with_updates(
+                    enabled=enabled,
+                    mode=mode,
+                    params=params,
+                    active_preset=active_preset,
+                    clear_active_preset=clear_active_preset,
+                )
+                nodes[norm_id] = updated
+
+                next_doc = self.__m_document.m_with_updates(nodes=nodes)
+                self.__m_replace_internal_locked(next_doc)
+                flush_res = self.m_flush_now()
+                if flush_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        flush_res.m_get_message(), code=flush_res.m_get_code()
+                    )
+                return ServiceResult.s_Ok(updated.m_clone(), StateStoreConstants.MSG_NODE_UPDATED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_update_graph_topology(
+        self,
+        edges: list[GraphEdge],
+        active_nodes: list[str] | None = None,
+    ) -> ServiceResult[bool]:
+        """Persist updated DAG edges and optional active node visibility list."""
+        try:
+            with self.__m_lock:
+                next_active = self.__m_document.m_get_active_nodes()
+                if active_nodes is not None:
+                    next_active = UserSettingsDocument.s_NormalizeActiveNodes(list(active_nodes))
+
+                next_doc = self.__m_document.m_with_updates(
+                    active_nodes=next_active,
+                    edges=list(edges),
+                )
+                self.__m_replace_internal_locked(next_doc)
+                flush_res = self.m_flush_now()
+                if flush_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        flush_res.m_get_message(),
+                        code=flush_res.m_get_code(),
+                        data=False,
+                    )
+                return ServiceResult.s_Ok(True, StateStoreConstants.MSG_GRAPH_UPDATED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def m_update_active_nodes(self, active_nodes: list[str]) -> ServiceResult[list[str]]:
+        """Update active node visibility set and schedule debounced persistence."""
+        try:
+            with self.__m_lock:
+                deduped = UserSettingsDocument.s_NormalizeActiveNodes(list(active_nodes))
+                next_doc = self.__m_document.m_with_updates(active_nodes=deduped)
+                self.__m_replace_internal_locked(next_doc)
+                self.__m_schedule_debounced_flush_locked()
+                return ServiceResult.s_Ok(deduped, StateStoreConstants.MSG_LAYOUT_UPDATED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_update_node_positions(
+        self,
+        positions: dict[str, dict[str, object]],
+    ) -> ServiceResult[dict[str, dict[str, float]]]:
+        """Validate/clamp 2D canvas positions and schedule debounced persistence."""
+        try:
+            if not isinstance(positions, dict):
+                return ServiceResult.s_Err(
+                    StateStoreConstants.MSG_INVALID_POSITIONS,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+
+            with self.__m_lock:
+                merge_res = Config_Merge_Node_Positions_Map(
+                    self.__m_document.m_get_node_positions(), positions
+                )
+                merged = merge_res.m_get_data()
+                if merge_res.m_is_err() or merged is None:
+                    return ServiceResult.s_Err(
+                        merge_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                    )
+
+                next_doc = self.__m_document.m_with_updates(node_positions=merged)
+                self.__m_replace_internal_locked(next_doc)
+                self.__m_schedule_debounced_flush_locked()
+                return ServiceResult.s_Ok(
+                    {k: v.m_to_dict() for k, v in merged.items()},
+                    StateStoreConstants.MSG_LAYOUT_UPDATED,
+                )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_update_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
+        """Persist active audition selection immediately."""
+        try:
+            with self.__m_lock:
+                next_doc = self.__m_document.m_with_updates(audition=selection)
+                self.__m_replace_internal_locked(next_doc)
+                flush_res = self.m_flush_now()
+                if flush_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        flush_res.m_get_message(),
+                        code=flush_res.m_get_code(),
+                        data=False,
+                    )
+                return ServiceResult.s_Ok(True, StateStoreConstants.MSG_AUDITION_UPDATED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def m_update_ui_window(self, width: int, height: int) -> ServiceResult[UiWindowSettings]:
+        """Clamp UI window bounds and schedule debounced persistence."""
+        try:
+            with self.__m_lock:
+                ui_cfg = UiWindowSettings(window_width=width, window_height=height)
+                next_doc = self.__m_document.m_with_updates(ui=ui_cfg)
+                self.__m_replace_internal_locked(next_doc)
+                self.__m_schedule_debounced_flush_locked()
+                return ServiceResult.s_Ok(ui_cfg, StateStoreConstants.MSG_LAYOUT_UPDATED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_replace_document(
+        self,
+        raw_data: dict[str, object],
+        strict: bool = True,
+    ) -> ServiceResult[UserSettingsDocument]:
+        """Migrate, strictly validate, and persist a full replacement settings payload."""
+        try:
+            parse_res = Config_Migrate_And_Parse_Document(raw_data, strict)
+            parsed_doc = parse_res.m_get_data()
+            if parse_res.m_is_err() or parsed_doc is None:
+                return ServiceResult.s_Err(
+                    parse_res.m_get_message(), code=parse_res.m_get_code()
+                )
+
+            with self.__m_lock:
+                self.__m_replace_internal_locked(parsed_doc)
+                flush_res = self.m_flush_now()
+                if flush_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        flush_res.m_get_message(), code=flush_res.m_get_code()
+                    )
+                return ServiceResult.s_Ok(
+                    self.__m_document.m_clone(), StateStoreConstants.MSG_REPLACED
+                )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_reset_to_defaults(self, persist: bool = True) -> ServiceResult[UserSettingsDocument]:
+        """Restore factory defaults across all settings and optionally persist immediately."""
+        try:
+            with self.__m_lock:
+                fresh = Config_Create_Environment_Default_Document(
+                    self.__m_defaults, self.__m_env_policy, self.__m_graph
+                )
+                self.__m_cancel_timer_locked()
+                self.__m_replace_internal_locked(fresh)
+                self.__m_warnings.clear()
+                if persist:
+                    flush_res = self.m_flush_now()
+                    if flush_res.m_is_err():
+                        return ServiceResult.s_Err(
+                            flush_res.m_get_message(), code=flush_res.m_get_code()
+                        )
+                else:
+                    self.__m_dirty = False
+                return ServiceResult.s_Ok(
+                    self.__m_document.m_clone(), StateStoreConstants.MSG_RESET_OK
+                )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_flush_now(self) -> ServiceResult[bool]:
+        """Cancel any pending debounce timer, stamp timestamp, and save via repository."""
+        try:
+            with self.__m_lock:
+                self.__m_cancel_timer_locked()
+                now_iso = DefaultSettingsFactory.s_UtcNowIso()
+                stamped = self.__m_document.m_with_saved_timestamp(now_iso)
+                save_res = self.__m_repository.m_save(stamped)
+                if save_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        save_res.m_get_message(),
+                        code=save_res.m_get_code(),
+                        data=False,
+                    )
+                self.__m_document = stamped
+                self.__m_dirty = False
+                self.__m_save_count += 1
+                self.__m_last_saved_iso = now_iso
+                return ServiceResult.s_Ok(True, StateStoreConstants.MSG_FLUSHED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def m_shutdown(self) -> ServiceResult[bool]:
+        """Mark store shut down, cancel pending timers, and flush dirty changes synchronously."""
+        try:
+            with self.__m_lock:
+                self.__m_is_shutdown = True
+                self.__m_cancel_timer_locked()
+                if self.__m_dirty:
+                    return self.m_flush_now()
+                return ServiceResult.s_Ok(True, StateStoreConstants.MSG_SHUTDOWN_OK)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+        finally:
+            pass

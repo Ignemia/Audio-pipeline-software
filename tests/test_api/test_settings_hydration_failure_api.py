@@ -10,7 +10,7 @@ from src.api.controllers import ApiResponseKeys
 from src.audio.command_executor import INodeCommandExecutor, T
 from src.audio.command_executor_constants import CommandExecutorConstants
 from src.audio.worker_command_executor import WorkerCommandExecutor
-from src.config.state_store import StateStoreConstants, StateStoreJsonKeys
+from src.config import StateStoreConstants, StateStoreJsonKeys
 from src.dsp_core import ServiceResult, StatusCode
 from tests.test_api.test_m11_gate_api import M11GateApiHarness
 
@@ -80,9 +80,9 @@ class TestSettingsHydrationFailure:
     ) -> None:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            spy = TimeoutSpyExecutor(h.hydrator._executor)
-            h.hydrator._executor = spy
-            res = h.hydrator.hydrate_runtime(h.state_store.get_document_snapshot())
+            spy = TimeoutSpyExecutor(h.hydrator.m_executor)
+            h.hydrator.m_executor = spy
+            res = h.hydrator.m_hydrate_runtime(h.state_store.m_get_document_snapshot())
             data = res.m_get_data()
             assert res.m_is_ok()
             assert data is not None
@@ -98,8 +98,8 @@ class TestSettingsHydrationFailure:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             stub = RecordingFailingExecutor()
-            h.hydrator._executor = stub
-            res = h.hydrator.hydrate_runtime(h.state_store.get_document_snapshot())
+            h.hydrator.m_executor = stub
+            res = h.hydrator.m_hydrate_runtime(h.state_store.m_get_document_snapshot())
             data = res.m_get_data()
             assert res.m_is_err()
             assert res.m_get_message() == StateStoreConstants.MSG_RUNTIME_NOT_APPLIED
@@ -134,8 +134,8 @@ class TestSettingsHydrationFailure:
             executor = WorkerCommandExecutor()
             blocker.start()
             executor.attach_worker(blocker)  # attached but never drains: a stalled DSP worker
-            h.hydrator._executor = executor
-            res = h.hydrator.hydrate_runtime(h.state_store.get_document_snapshot())
+            h.hydrator.m_executor = executor
+            res = h.hydrator.m_hydrate_runtime(h.state_store.m_get_document_snapshot())
             data = res.m_get_data()
             assert res.m_is_err()
             assert data is not None
@@ -154,7 +154,7 @@ class TestSettingsHydrationFailure:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             doc = self._current_settings(h)
-            h.hydrator._executor = RecordingFailingExecutor()
+            h.hydrator.m_executor = RecordingFailingExecutor()
             code, body = h.request_json("PUT", "/api/settings", {"settings": doc})
             assert code == HydrationFailureTestConstants.HTTP_INTERNAL_ERROR
             assert body["success"] is False
@@ -169,7 +169,7 @@ class TestSettingsHydrationFailure:
     def test_reset_settings_returns_500_when_node_apply_fails(self, tmp_path: Path) -> None:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            h.hydrator._executor = RecordingFailingExecutor()
+            h.hydrator.m_executor = RecordingFailingExecutor()
             code, body = h.request_json("POST", "/api/settings/reset", {})
             assert code == HydrationFailureTestConstants.HTTP_INTERNAL_ERROR
             assert body["success"] is False

@@ -21,21 +21,21 @@ from src.audio.inline_command_executor import InlineCommandExecutor
 from src.audio.loopback import LoopbackReferenceService, WasapiLoopbackConstants
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.audio.recorder import DualTrackRecorderService, TrackKind
-from src.config.environment import RuntimeEnvironmentPolicy
-from src.config.export_service import (
+from src.config import (
+    GlobalSettingsModel,
+    NumericClampHelper,
+    PipelineStateStoreService,
+    RuntimeEnvironmentPolicy,
     SettingsExportConstants,
     SettingsExportSections,
     SettingsExportService,
-)
-from src.config.import_service import SettingsImportService, TolerantSettingsLoader
-from src.config.schema import (
-    GlobalSettingsModel,
-    NumericClampHelper,
+    SettingsImportService,
     SettingsJsonKeys,
+    SettingsRuntimeHydrator,
     SettingsSchemaConstants,
+    TolerantSettingsLoader,
     UserSettingsDocument,
 )
-from src.config.state_store import PipelineStateStoreService, SettingsRuntimeHydrator
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
@@ -317,11 +317,13 @@ class EngineControlController(BaseApiController):
             ApiResponseKeys.IS_RECORDING: self._recorder.is_recording(),
             ApiResponseKeys.AUDITION: self._pipeline.m_get_audition_selection().m_to_dict(),
             ApiResponseKeys.GRAPH: self._pipeline.m_get_graph().m_to_topology_dict(),
-            ApiResponseKeys.ENVIRONMENT: self._env_policy.to_dict(self._pipeline.m_get_graph()),
+            ApiResponseKeys.ENVIRONMENT: self._env_policy.m_to_dict(self._pipeline.m_get_graph()),
         }
         if self._state_store is not None:
-            result[ApiResponseKeys.SETTINGS] = self._state_store.get_state_dict()
-            result[ApiResponseKeys.SETTINGS_STATUS] = self._state_store.get_sync_status().to_dict()
+            result[ApiResponseKeys.SETTINGS] = self._state_store.m_get_state_dict()
+            result[ApiResponseKeys.SETTINGS_STATUS] = (
+                self._state_store.m_get_sync_status().m_to_dict()
+            )
         return ServiceResult.s_Ok(result, ControllerConstants.MSG_STATE_RETRIEVED)
 
     def _resolve_input_device(
@@ -418,7 +420,7 @@ class EngineControlController(BaseApiController):
                 if SettingsJsonKeys.BUFFER_ALIAS in payload
                 else payload[SettingsJsonKeys.BUFFER_SIZE]
             )
-            parsed_buf = NumericClampHelper.parse_int(raw_buf)
+            parsed_buf = NumericClampHelper.s_ParseInt(raw_buf)
             preset = BufferSizePreset.from_int(parsed_buf) if parsed_buf is not None else None
             if preset is None:
                 return ServiceResult.s_Err(
@@ -429,7 +431,7 @@ class EngineControlController(BaseApiController):
 
         target_mode: NodeConfigMode | None = None
         if SettingsJsonKeys.APP_MODE in payload:
-            target_mode = GlobalSettingsModel.try_parse_mode(payload[SettingsJsonKeys.APP_MODE])
+            target_mode = GlobalSettingsModel.s_TryParseMode(payload[SettingsJsonKeys.APP_MODE])
             if target_mode is None:
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_APP_MODE,
@@ -481,7 +483,7 @@ class EngineControlController(BaseApiController):
             if host_api is not None:
                 store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = host_api
 
-            store_res = self._state_store.update_global_settings(
+            store_res = self._state_store.m_update_global_settings(
                 store_patch,
                 propagate_mode=True,
             )
@@ -494,10 +496,12 @@ class EngineControlController(BaseApiController):
         }
         if self._state_store is not None:
             response_data[ApiResponseKeys.GLOBAL_SETTINGS] = (
-                self._state_store.get_document_snapshot().get_global_settings().to_dict()
+                self._state_store.m_get_document_snapshot()
+                .m_get_global_settings()
+                .m_to_dict()
             )
             response_data[ApiResponseKeys.SETTINGS_STATUS] = (
-                self._state_store.get_sync_status().to_dict()
+                self._state_store.m_get_sync_status().m_to_dict()
             )
 
         return ServiceResult.s_Ok(response_data, reconf_msg)
@@ -628,7 +632,7 @@ class GraphController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return full DAG topology, compiled execution order, and environment gate metadata."""
         topology = self._graph.m_to_topology_dict()
-        topology[ApiResponseKeys.ENVIRONMENT] = self._env_policy.to_dict(self._graph)
+        topology[ApiResponseKeys.ENVIRONMENT] = self._env_policy.m_to_dict(self._graph)
         return ServiceResult.s_Ok(
             topology,
             ControllerConstants.MSG_GRAPH_RETRIEVED,
@@ -663,7 +667,7 @@ class GraphController(BaseApiController):
                 )
             parsed.append(edge)
 
-        env_res = self._env_policy.validate_edges(parsed, self._graph)
+        env_res = self._env_policy.m_validate_edges(parsed, self._graph)
         if env_res.m_is_err():
             return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
 
@@ -677,7 +681,7 @@ class GraphController(BaseApiController):
             active_list: list[str] | None = (
                 [str(nid) for nid in raw_active] if isinstance(raw_active, list) else None
             )
-            store_res = self._state_store.update_graph_topology(
+            store_res = self._state_store.m_update_graph_topology(
                 parsed,
                 active_nodes=active_list,
             )
@@ -732,7 +736,7 @@ class GraphController(BaseApiController):
             )
 
         normalized = [NodeIdNormalizer.normalize(str(nid)) for nid in raw_ids]
-        env_res = self._env_policy.validate_audition_ids(normalized, self._graph)
+        env_res = self._env_policy.m_validate_audition_ids(normalized, self._graph)
         if env_res.m_is_err():
             return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
         for nid in normalized:
@@ -768,7 +772,7 @@ class GraphController(BaseApiController):
             return ServiceResult.s_Err(select_res.m_get_message(), code=select_res.m_get_code())
         self._sync_aec_loopback()
         if self._state_store is not None:
-            store_res = self._state_store.update_audition_selection(selection)
+            store_res = self._state_store.m_update_audition_selection(selection)
             if store_res.m_is_err():
                 return ServiceResult.s_Err(store_res.m_get_message(), code=store_res.m_get_code())
         return ServiceResult.s_Ok(selection.m_to_dict(), ControllerConstants.MSG_AUDITION_UPDATED)
@@ -829,7 +833,7 @@ class GraphController(BaseApiController):
         if isinstance(node, ICalibratable):
             cal = node.m_consume_calibration_result()
             if cal is not None and self._state_store is not None:
-                self._state_store.update_node_settings(
+                self._state_store.m_update_node_settings(
                     node_id=node_id,
                     params=cal.m_get_params(),
                 )
@@ -854,7 +858,7 @@ class GraphController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Validate and update AudioNode state, supporting atomic rollback and preview mode."""
         node_id = NodeIdNormalizer.normalize(params.get(ApiResponseKeys.NODE_ID, ""))
-        env_res = self._env_policy.validate_node_id(node_id, self._graph)
+        env_res = self._env_policy.m_validate_node_id(node_id, self._graph)
         if env_res.m_is_err():
             return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
 
@@ -877,7 +881,7 @@ class GraphController(BaseApiController):
 
         parsed_mode: NodeConfigMode | None = None
         if SettingsJsonKeys.MODE in payload and isinstance(payload[SettingsJsonKeys.MODE], str):
-            parsed_mode = GlobalSettingsModel.try_parse_mode(payload[SettingsJsonKeys.MODE])
+            parsed_mode = GlobalSettingsModel.s_TryParseMode(payload[SettingsJsonKeys.MODE])
             if parsed_mode is None:
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_APP_MODE,
@@ -923,7 +927,7 @@ class GraphController(BaseApiController):
                 else:
                     clear_preset = True
 
-            store_res = self._state_store.update_node_settings(
+            store_res = self._state_store.m_update_node_settings(
                 node_id=node_id,
                 enabled=node.m_is_enabled(),
                 mode=parsed_mode,
@@ -945,7 +949,7 @@ class GraphController(BaseApiController):
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Trigger non-blocking 1.5 s Noise Gate room-floor calibration on audio thread."""
-        env_res = self._env_policy.validate_node_id(NodeIds.GATE, self._graph)
+        env_res = self._env_policy.m_validate_node_id(NodeIds.GATE, self._graph)
         if env_res.m_is_err():
             return ServiceResult.s_Err(env_res.m_get_message(), code=env_res.m_get_code())
 
@@ -1269,8 +1273,10 @@ class SettingsController(BaseApiController):
         """Return full serialized UserSettingsDocument and persistence status."""
         return ServiceResult.s_Ok(
             {
-                ApiResponseKeys.SETTINGS: self._state_store.get_state_dict(),
-                ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
+                ApiResponseKeys.SETTINGS: self._state_store.m_get_state_dict(),
+                ApiResponseKeys.SETTINGS_STATUS: (
+                    self._state_store.m_get_sync_status().m_to_dict()
+                ),
             },
             ControllerConstants.MSG_SETTINGS_RETRIEVED,
         )
@@ -1283,12 +1289,12 @@ class SettingsController(BaseApiController):
         if self._graph is None:
             return ServiceResult.s_Ok(True)
 
-        doc_res = UserSettingsDocument.from_dict(raw_doc, strict=True)
+        doc_res = UserSettingsDocument.s_FromDict(raw_doc, strict=True)
         doc = doc_res.m_get_data()
         if doc_res.m_is_err() or doc is None:
             return ServiceResult.s_Err(doc_res.m_get_message(), code=StatusCode.INVALID_PARAMETER)
 
-        for edge in doc.get_edges():
+        for edge in doc.m_get_edges():
             src = edge.m_get_source_id()
             dst = edge.m_get_target_id()
             if src == dst:
@@ -1304,14 +1310,14 @@ class SettingsController(BaseApiController):
                     data=False,
                 )
 
-        if self._graph.m_has_cycle(doc.get_edges()):
+        if self._graph.m_has_cycle(doc.m_get_edges()):
             return ServiceResult.s_Err(
                 ControllerConstants.MSG_GRAPH_CYCLE_IN_SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
                 data=False,
             )
 
-        for nid in doc.get_audition().m_get_selected_ids():
+        for nid in doc.m_get_audition().m_get_selected_ids():
             if self._graph.m_get_node(nid).m_is_err():
                 return ServiceResult.s_Err(
                     f"Unknown node '{nid}' in audition selection",
@@ -1319,18 +1325,18 @@ class SettingsController(BaseApiController):
                     data=False,
                 )
 
-        if self._env_policy.is_implemented_only():
-            edge_res = self._env_policy.validate_edges(doc.get_edges(), self._graph)
+        if self._env_policy.m_is_implemented_only():
+            edge_res = self._env_policy.m_validate_edges(doc.m_get_edges(), self._graph)
             if edge_res.m_is_err():
                 return edge_res
-            aud_res = self._env_policy.validate_audition_ids(
-                doc.get_audition().m_get_selected_ids(),
+            aud_res = self._env_policy.m_validate_audition_ids(
+                doc.m_get_audition().m_get_selected_ids(),
                 self._graph,
             )
             if aud_res.m_is_err():
                 return aud_res
-            for nid in doc.get_active_nodes():
-                node_res = self._env_policy.validate_node_id(nid, self._graph)
+            for nid in doc.m_get_active_nodes():
+                node_res = self._env_policy.m_validate_node_id(nid, self._graph)
                 if node_res.m_is_err():
                     return node_res
 
@@ -1358,15 +1364,15 @@ class SettingsController(BaseApiController):
         if val_res.m_is_err():
             return ServiceResult.s_Err(val_res.m_get_message(), code=val_res.m_get_code())
 
-        rep_res = self._state_store.replace_document(raw_doc, strict=True)
+        rep_res = self._state_store.m_replace_document(raw_doc, strict=True)
         doc = rep_res.m_get_data()
         if rep_res.m_is_err() or doc is None:
             return ServiceResult.s_Err(rep_res.m_get_message(), code=rep_res.m_get_code())
 
-        hyd_res = self._hydrator.hydrate_runtime(doc, preserve_monitor=True)
+        hyd_res = self._hydrator.m_hydrate_runtime(doc, preserve_monitor=True)
         replace_data: dict[str, object] = {
-            ApiResponseKeys.SETTINGS: doc.to_dict(),
-            ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
+            ApiResponseKeys.SETTINGS: doc.m_to_dict(),
+            ApiResponseKeys.SETTINGS_STATUS: (self._state_store.m_get_sync_status().m_to_dict()),
             ApiResponseKeys.HYDRATION: hyd_res.m_get_data(),
         }
         if hyd_res.m_is_err():
@@ -1383,12 +1389,14 @@ class SettingsController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Force immediate flush of any pending debounced writes to disk."""
-        flush_res = self._state_store.flush_now()
+        flush_res = self._state_store.m_flush_now()
         if flush_res.m_is_err():
             return ServiceResult.s_Err(flush_res.m_get_message(), code=flush_res.m_get_code())
         return ServiceResult.s_Ok(
             {
-                ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
+                ApiResponseKeys.SETTINGS_STATUS: (
+                    self._state_store.m_get_sync_status().m_to_dict()
+                ),
             },
             flush_res.m_get_message(),
         )
@@ -1399,15 +1407,15 @@ class SettingsController(BaseApiController):
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Restore factory default settings, re-hydrate runtime, and persist immediately."""
-        reset_res = self._state_store.reset_to_defaults(persist=True)
+        reset_res = self._state_store.m_reset_to_defaults(persist=True)
         fresh_doc = reset_res.m_get_data()
         if reset_res.m_is_err() or fresh_doc is None:
             return ServiceResult.s_Err(reset_res.m_get_message(), code=reset_res.m_get_code())
 
-        hyd_res = self._hydrator.hydrate_runtime(fresh_doc, preserve_monitor=False)
+        hyd_res = self._hydrator.m_hydrate_runtime(fresh_doc, preserve_monitor=False)
         reset_data: dict[str, object] = {
-            ApiResponseKeys.SETTINGS: fresh_doc.to_dict(),
-            ApiResponseKeys.SETTINGS_STATUS: (self._state_store.get_sync_status().to_dict()),
+            ApiResponseKeys.SETTINGS: fresh_doc.m_to_dict(),
+            ApiResponseKeys.SETTINGS_STATUS: (self._state_store.m_get_sync_status().m_to_dict()),
             ApiResponseKeys.HYDRATION: hyd_res.m_get_data(),
         }
         if hyd_res.m_is_err():
@@ -1429,8 +1437,8 @@ class SettingsController(BaseApiController):
         set, so a controller cannot attach Content-Disposition today. The filename and the header
         value are therefore returned as DATA and the browser performs the Blob download.
         """
-        build_res = self._exporter.build_export_document(
-            self._state_store.get_document_snapshot(),
+        build_res = self._exporter.m_build_export_document(
+            self._state_store.m_get_document_snapshot(),
             SettingsExportConstants.ALL_SECTIONS,
         )
         document = build_res.m_get_data()
@@ -1440,13 +1448,13 @@ class SettingsController(BaseApiController):
         return ServiceResult.s_Ok(
             {
                 ApiResponseKeys.DOCUMENT: document,
-                ApiResponseKeys.FILENAME: self._exporter.build_filename(exported_at),
+                ApiResponseKeys.FILENAME: self._exporter.m_build_filename(exported_at),
                 ApiResponseKeys.DOWNLOAD_HEADERS: {
                     SettingsExportConstants.HEADER_CONTENT_DISPOSITION: (
-                        self._exporter.build_content_disposition(exported_at)
+                        self._exporter.m_build_content_disposition(exported_at)
                     ),
                 },
-                ApiResponseKeys.SECTIONS: SettingsExportSections.get_names(
+                ApiResponseKeys.SECTIONS: SettingsExportSections.s_GetNames(
                     SettingsExportConstants.ALL_SECTIONS
                 ),
                 ApiResponseKeys.SCHEMA_VERSION: SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
@@ -1460,9 +1468,9 @@ class SettingsController(BaseApiController):
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
         """Tolerantly merge an exported or hand-edited file onto the current settings document."""
-        return self._importer.import_payload(
+        return self._importer.m_import_payload(
             payload,
-            self._state_store.get_document_snapshot(),
+            self._state_store.m_get_document_snapshot(),
             self.apply_imported_document,
         )
 
@@ -1471,7 +1479,7 @@ class SettingsController(BaseApiController):
         document: UserSettingsDocument,
     ) -> ServiceResult[dict[str, object]]:
         """Apply a merged document to the live runtime first, persist to disk second (KD-004-6)."""
-        hydration_res = self._hydrator.hydrate_runtime(document, preserve_monitor=True)
+        hydration_res = self._hydrator.m_hydrate_runtime(document, preserve_monitor=True)
         hydration = hydration_res.m_get_data()
         if hydration_res.m_is_err():
             return ServiceResult.s_Err(
@@ -1483,14 +1491,14 @@ class SettingsController(BaseApiController):
                     ApiResponseKeys.PERSISTED: False,
                 },
             )
-        replace_res = self._state_store.replace_document(document.to_dict(), strict=True)
+        replace_res = self._state_store.m_replace_document(document.m_to_dict(), strict=True)
         stored = replace_res.m_get_data()
         if replace_res.m_is_err() or stored is None:
             return ServiceResult.s_Err(
                 replace_res.m_get_message(),
                 code=replace_res.m_get_code(),
                 data={
-                    ApiResponseKeys.SETTINGS: document.to_dict(),
+                    ApiResponseKeys.SETTINGS: document.m_to_dict(),
                     ApiResponseKeys.HYDRATION: hydration,
                     ApiResponseKeys.LIVE_APPLIED: True,
                     ApiResponseKeys.PERSISTED: False,
@@ -1498,8 +1506,10 @@ class SettingsController(BaseApiController):
             )
         return ServiceResult.s_Ok(
             {
-                ApiResponseKeys.SETTINGS: stored.to_dict(),
-                ApiResponseKeys.SETTINGS_STATUS: self._state_store.get_sync_status().to_dict(),
+                ApiResponseKeys.SETTINGS: stored.m_to_dict(),
+                ApiResponseKeys.SETTINGS_STATUS: (
+                    self._state_store.m_get_sync_status().m_to_dict()
+                ),
                 ApiResponseKeys.HYDRATION: hydration,
                 ApiResponseKeys.LIVE_APPLIED: True,
                 ApiResponseKeys.PERSISTED: True,
@@ -1522,7 +1532,7 @@ class SettingsController(BaseApiController):
                     ControllerConstants.MSG_INVALID_POSITIONS,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            pos_res = self._state_store.update_node_positions(raw_pos)
+            pos_res = self._state_store.m_update_node_positions(raw_pos)
             if pos_res.m_is_err():
                 return ServiceResult.s_Err(pos_res.m_get_message(), code=pos_res.m_get_code())
             updated_fields[SettingsJsonKeys.NODE_POSITIONS] = pos_res.m_get_data()
@@ -1534,7 +1544,7 @@ class SettingsController(BaseApiController):
                     ControllerConstants.MSG_INVALID_ACTIVE_NODES,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            act_res = self._state_store.update_active_nodes([str(nid) for nid in raw_active])
+            act_res = self._state_store.m_update_active_nodes([str(nid) for nid in raw_active])
             if act_res.m_is_err():
                 return ServiceResult.s_Err(act_res.m_get_message(), code=act_res.m_get_code())
             updated_fields[SettingsJsonKeys.ACTIVE_NODES] = act_res.m_get_data()
@@ -1546,7 +1556,7 @@ class SettingsController(BaseApiController):
                     ControllerConstants.MSG_INVALID_UI_OBJ,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            cur_ui = self._state_store.get_document_snapshot().get_ui()
+            cur_ui = self._state_store.m_get_document_snapshot().m_get_ui()
             has_w = (
                 SettingsJsonKeys.WINDOW_WIDTH in raw_ui or SettingsJsonKeys.WIDTH_ALIAS in raw_ui
             )
@@ -1564,21 +1574,21 @@ class SettingsController(BaseApiController):
                 else raw_ui.get(SettingsJsonKeys.HEIGHT_ALIAS)
             )
 
-            parsed_w = NumericClampHelper.parse_int(raw_w) if has_w else None
-            parsed_h = NumericClampHelper.parse_int(raw_h) if has_h else None
+            parsed_w = NumericClampHelper.s_ParseInt(raw_w) if has_w else None
+            parsed_h = NumericClampHelper.s_ParseInt(raw_h) if has_h else None
             if (has_w and parsed_w is None) or (has_h and parsed_h is None):
                 return ServiceResult.s_Err(
                     ControllerConstants.MSG_INVALID_UI_NUMS,
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
-            ui_res = self._state_store.update_ui_window(
-                width=parsed_w if parsed_w is not None else cur_ui.get_width(),
-                height=parsed_h if parsed_h is not None else cur_ui.get_height(),
+            ui_res = self._state_store.m_update_ui_window(
+                width=parsed_w if parsed_w is not None else cur_ui.m_get_width(),
+                height=parsed_h if parsed_h is not None else cur_ui.m_get_height(),
             )
             ui_obj = ui_res.m_get_data()
             if ui_obj is not None:
-                updated_fields[SettingsJsonKeys.UI] = ui_obj.to_dict()
+                updated_fields[SettingsJsonKeys.UI] = ui_obj.m_to_dict()
 
         if not updated_fields:
             return ServiceResult.s_Err(
@@ -1587,7 +1597,7 @@ class SettingsController(BaseApiController):
             )
 
         updated_fields[ApiResponseKeys.SETTINGS_STATUS] = (
-            self._state_store.get_sync_status().to_dict()
+            self._state_store.m_get_sync_status().m_to_dict()
         )
         return ServiceResult.s_Ok(updated_fields, ControllerConstants.MSG_LAYOUT_UPDATED)
 

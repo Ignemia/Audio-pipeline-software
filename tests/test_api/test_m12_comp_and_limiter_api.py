@@ -13,8 +13,7 @@ from typing import Any
 import pytest
 
 from src.api.controllers import ApiResponseKeys
-from src.config.environment import EnvironmentJsonKeys
-from src.config.schema import SettingsJsonKeys
+from src.config import EnvironmentJsonKeys, SettingsJsonKeys
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_graph import GraphJsonKeys
 from src.dsp_nodes.compressor import (
@@ -522,7 +521,7 @@ class TestCompAndLimiterApi:
             assert NodeApiAsserts.params_match(
                 NodeApiAsserts.node_params(h, c.LIMITER_PATH), NodeApiAsserts.limiter_defaults()
             )
-            assert h.state_store.get_sync_status().is_dirty() is False
+            assert h.state_store.m_get_sync_status().m_is_dirty() is False
             assert h.engine.get_dsp_error_count() == 0, h.engine.get_last_dsp_error()
             assert h.engine.get_blocks_processed() > 0
 

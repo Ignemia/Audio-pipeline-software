@@ -11,8 +11,7 @@ import pytest
 from scipy.io import wavfile
 
 from main import DefaultPipelineCatalog
-from src.config.environment import RuntimeEnvironmentMode
-from src.config.schema import DefaultSettingsFactory
+from src.config import DefaultSettingsFactory, RuntimeEnvironmentMode
 from src.dsp_cli import CliExitCode, NodeCliRunner
 from src.dsp_core import NodeIds
 from src.dsp_graph import AudioPipelineService
@@ -203,13 +202,13 @@ class TestAppSettingsAcceptedByCli:
     """The settings structure the app persists is accepted by every node's CLI."""
 
     def test_default_app_settings_run_every_node(self, tmp_path: Path) -> None:
-        nodes = DefaultSettingsFactory.create_default_nodes()
+        nodes = DefaultSettingsFactory.s_CreateDefaultNodes()
         app = tmp_path / "settings.json"
         app.write_text(
             json.dumps(
                 {
                     "schema_version": 3,
-                    "nodes": {nid: model.to_dict() for nid, model in nodes.items()},
+                    "nodes": {nid: model.m_to_dict() for nid, model in nodes.items()},
                 }
             )
         )

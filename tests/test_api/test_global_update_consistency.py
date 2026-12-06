@@ -7,7 +7,7 @@ from src.api.controllers import EngineControlController
 from src.audio.command_executor import INodeCommandExecutor, T
 from src.audio.command_executor_constants import CommandExecutorConstants
 from src.audio.engine import BufferSizePreset
-from src.config.schema import SettingsJsonKeys
+from src.config import SettingsJsonKeys
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import GraphConstants
 from tests.test_api.test_m11_gate_api import M11GateApiHarness
@@ -58,11 +58,17 @@ class GlobalConsistencyHarness:
         return self.controller.update_global({}, payload)
 
     def persisted_mode(self) -> NodeConfigMode:
-        return self.h.state_store.get_document_snapshot().get_global_settings().get_app_mode()
+        return (
+            self.h.state_store.m_get_document_snapshot()
+            .m_get_global_settings()
+            .m_get_app_mode()
+        )
 
     def persisted_device_name(self) -> str:
         return (
-            self.h.state_store.get_document_snapshot().get_global_settings().get_input_device_name()
+            self.h.state_store.m_get_document_snapshot()
+            .m_get_global_settings()
+            .m_get_input_device_name()
         )
 
     def live_modes(self) -> set[NodeConfigMode]:
@@ -85,7 +91,7 @@ class TestGlobalUpdateConsistency:
         try:
             mode_before = g.persisted_mode()
             live_before = g.live_modes()
-            revision_before = g.h.state_store.get_sync_status().to_dict()
+            revision_before = g.h.state_store.m_get_sync_status().m_to_dict()
 
             res = g.put_global({SettingsJsonKeys.APP_MODE: GlobalConsistencyConstants.NEW_MODE})
 
@@ -94,7 +100,7 @@ class TestGlobalUpdateConsistency:
             assert failing.calls == GlobalConsistencyConstants.EXPECTED_APPLY_CALLS
             assert g.persisted_mode() == mode_before
             assert g.live_modes() == live_before
-            assert g.h.state_store.get_sync_status().to_dict() == revision_before
+            assert g.h.state_store.m_get_sync_status().m_to_dict() == revision_before
         finally:
             g.h.shutdown()
 

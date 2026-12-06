@@ -23,21 +23,17 @@ from src.api.server import HttpControlServerService, HttpServerConstants
 from src.audio.devices import DeviceDiscoveryService
 from src.audio.engine import AudioEngineConfig, AudioEngineService
 from src.audio.recorder import DualTrackRecorderService, RecorderConstants
-from src.config.environment import (
+from src.config import (
     EnvironmentConstants,
-    RuntimeEnvironmentMode,
-    RuntimeEnvironmentPolicy,
-)
-from src.config.state_store import (
-    PipelineStateStoreService,
-    SettingsRuntimeHydrator,
-    StateStoreJsonKeys,
-)
-from src.config.storage import (
     InMemorySettingsRepository,
     ISettingsRepository,
     LocalJsonSettingsRepository,
+    PipelineStateStoreService,
+    RuntimeEnvironmentMode,
+    RuntimeEnvironmentPolicy,
     SettingsPathResolver,
+    SettingsRuntimeHydrator,
+    StateStoreJsonKeys,
 )
 from src.dsp_core import (
     DspBaseConstants,
@@ -91,7 +87,7 @@ class DefaultPipelineCatalog:
         registry = cls.build_registry()
         graph = AudioGraphService()
         policy = env_policy if env_policy is not None else RuntimeEnvironmentPolicy(mode=env_mode)
-        policy.clear_catalog_tracking()
+        policy.m_clear_catalog_tracking()
 
         all_meta = registry.m_list_meta()
         chain = sorted(
@@ -101,7 +97,7 @@ class DefaultPipelineCatalog:
         ordered = (*chain, *(m for m in all_meta if m.m_default_order is None))
         default_order_ids: list[str] = []
         for meta in ordered:
-            policy.register_catalog_node(
+            policy.m_register_catalog_node(
                 meta.m_node_id, meta.m_display_name, meta.m_implementation_status
             )
             if (
@@ -118,7 +114,7 @@ class DefaultPipelineCatalog:
                 default_order_ids.append(meta.m_node_id)
 
         if env_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY:
-            edges = policy.build_default_edges(
+            edges = policy.m_build_default_edges(
                 tuple(default_order_ids),
                 chain[0].m_node_id,
                 chain[-1].m_node_id,
@@ -347,7 +343,7 @@ class ApplicationLauncher:
         effective_config_dir = options.get_config_dir()
         if effective_config_dir is None and options.is_test_env():
             effective_config_dir = (
-                SettingsPathResolver.resolve_config_dir()
+                SettingsPathResolver.s_ResolveConfigDir()
                 / EnvironmentConstants.TEST_ENV_CONFIG_SUBDIR
             )
         self._settings_repo: ISettingsRepository = (
@@ -437,23 +433,23 @@ class ApplicationLauncher:
     def start(self) -> ServiceResult[bool]:
         """Scan devices, hydrate saved user settings, and start HTTP control server."""
         self._discovery.scan_devices(force_refresh=False)
-        init_res = self._state_store.initialize()
+        init_res = self._state_store.m_initialize()
         if init_res.m_is_err():
             warn_msg = f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: {init_res.m_get_message()}"
-            self._state_store.add_warning(warn_msg)
+            self._state_store.m_add_warning(warn_msg)
             print(f"[{AppMetadata.NAME}] {warn_msg}", file=sys.stderr)
-        hyd_res = self._hydrator.hydrate_runtime(self._state_store.get_document_snapshot())
+        hyd_res = self._hydrator.m_hydrate_runtime(self._state_store.m_get_document_snapshot())
         hyd_data = hyd_res.m_get_data()
         if isinstance(hyd_data, dict):
             raw_warnings = hyd_data.get(StateStoreJsonKeys.WARNINGS)
             if isinstance(raw_warnings, list):
                 for warn in raw_warnings:
-                    self._state_store.add_warning(str(warn))
-        storage_loc = self._settings_repo.get_location_descriptor()
+                    self._state_store.m_add_warning(str(warn))
+        storage_loc = self._settings_repo.m_get_location_descriptor()
         print(f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}")
         env_label = (
             EnvironmentConstants.LABEL_IMPLEMENTED_ONLY
-            if self._env_policy.is_implemented_only()
+            if self._env_policy.m_is_implemented_only()
             else EnvironmentConstants.LABEL_FULL_WORKSTATION
         )
         print(f"[{AppMetadata.NAME}] {LauncherConstants.MSG_ENV_MODE}: {env_label}")
@@ -490,7 +486,7 @@ class ApplicationLauncher:
         if self._http_server is not None and self._http_server.is_running():
             stop_res = self._http_server.stop()
             print(f"[{AppMetadata.NAME}] {stop_res.m_get_message()}")
-        self._state_store.shutdown()
+        self._state_store.m_shutdown()
         if stop_res is not None:
             return stop_res
 

@@ -10,22 +10,19 @@ import json
 
 from src.api.routes import ApiRouteConstants, HttpStatusMapper
 from src.audio.engine import BufferSizePreset
-from src.config.import_domains import (
+from src.config import (
+    DefaultSettingsFactory,
+    ImportAction,
     ImportFieldDomain,
     ImportFieldKind,
-    SettingsValueDomainResolver,
-)
-from src.config.import_report import (
-    ImportAction,
     ImportReportConstants,
     ImportReportJsonKeys,
+    SettingsImportConstants,
     SettingsImportReport,
-)
-from src.config.import_service import SettingsImportConstants, TolerantSettingsLoader
-from src.config.schema import (
-    DefaultSettingsFactory,
     SettingsJsonKeys,
     SettingsSchemaConstants,
+    SettingsValueDomainResolver,
+    TolerantSettingsLoader,
     UserSettingsDocument,
 )
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds, ServiceResult, StatusCode
@@ -70,7 +67,7 @@ class LoaderProbe:
     def __init__(self, current: UserSettingsDocument, payload: object) -> None:
         self.current = current
         self.report = SettingsImportReport()
-        self.result = TolerantSettingsLoader().load(payload, current, self.report)
+        self.result = TolerantSettingsLoader().m_load(payload, current, self.report)
 
     def get_document(self) -> UserSettingsDocument | None:
         """Return the merged document, or None when the file was refused outright."""
@@ -80,14 +77,14 @@ class LoaderProbe:
         """Return the merged parameter dictionary of one node."""
         document = self.get_document()
         assert document is not None
-        return document.get_nodes()[node_id].get_params()
+        return document.m_get_nodes()[node_id].m_get_params()
 
     def get_actions(self, action: ImportAction) -> list[dict[str, object]]:
         """Return serialized entries carrying one disposition."""
         return [
-            entry.to_dict()
-            for entry in self.report.get_entries()
-            if entry.get_action() == action
+            entry.m_to_dict()
+            for entry in self.report.m_get_entries()
+            if entry.m_get_action() == action
         ]
 
     def get_paths(self, action: ImportAction) -> list[str]:
@@ -96,7 +93,7 @@ class LoaderProbe:
 
     def get_count(self, action: ImportAction) -> int:
         """Return the summary count for one disposition."""
-        return self.report.get_summary()[action.value]
+        return self.report.m_get_summary()[action.value]
 
     def path(self, *segments: str) -> str:
         """Join report path segments with the catalog separator."""
@@ -107,12 +104,12 @@ class TestTolerantImportMergeMatrix:
     """Merge, clamp, reject, skip and refuse exactly as the 21-001A decisions require."""
 
     def setup_method(self) -> None:
-        baseline = DefaultSettingsFactory.create_default_document()
-        nodes = baseline.get_nodes()
-        tuned_comp = nodes[NodeIds.COMP].with_updates(
+        baseline = DefaultSettingsFactory.s_CreateDefaultDocument()
+        nodes = baseline.m_get_nodes()
+        tuned_comp = nodes[NodeIds.COMP].m_with_updates(
             params={"thresh": ImportLoaderConstants.TUNED_COMP_THRESH}
         )
-        self.current = baseline.with_updates(nodes={**nodes, NodeIds.COMP: tuned_comp})
+        self.current = baseline.m_with_updates(nodes={**nodes, NodeIds.COMP: tuned_comp})
 
     def _merge(self, payload: object) -> LoaderProbe:
         return LoaderProbe(self.current, payload)
@@ -144,7 +141,7 @@ class TestTolerantImportMergeMatrix:
         # The compressor keeps the value the user tuned yesterday, not the factory default.
         document = result.get_document()
         assert document is not None
-        assert document.get_nodes()[NodeIds.COMP].get_params()["thresh"] == (
+        assert document.m_get_nodes()[NodeIds.COMP].m_get_params()["thresh"] == (
             ImportLoaderConstants.TUNED_COMP_THRESH
         )
         assert result.get_params(NodeIds.GATE)["release"] == (
@@ -157,23 +154,23 @@ class TestTolerantImportMergeMatrix:
         result = self._merge({})
         document = result.get_document()
         assert document is not None
-        assert document.get_edges() == result.current.get_edges()
-        assert document.get_active_nodes() == result.current.get_active_nodes()
-        assert document.get_global_settings().to_dict() == (
-            result.current.get_global_settings().to_dict()
+        assert document.m_get_edges() == result.current.m_get_edges()
+        assert document.m_get_active_nodes() == result.current.m_get_active_nodes()
+        assert document.m_get_global_settings().m_to_dict() == (
+            result.current.m_get_global_settings().m_to_dict()
         )
-        assert document.get_nodes()[NodeIds.COMP].get_params()["thresh"] == (
+        assert document.m_get_nodes()[NodeIds.COMP].m_get_params()["thresh"] == (
             ImportLoaderConstants.TUNED_COMP_THRESH
         )
-        assert result.report.is_empty()
-        assert result.report.get_total() == 0
+        assert result.report.m_is_empty()
+        assert result.report.m_get_total() == 0
         # A file with no version stamp still gets the best-effort note, never an error.
-        assert SettingsImportConstants.MSG_VERSION_ABSENT in result.report.get_notes()
+        assert SettingsImportConstants.MSG_VERSION_ABSENT in result.report.m_get_notes()
         assert result.get_paths(ImportAction.REJECTED) == []
 
     def test_empty_report_serializes_with_a_fallback_note(self) -> None:
         report = SettingsImportReport()
-        payload = report.to_dict()
+        payload = report.m_to_dict()
         summary = payload[ImportReportJsonKeys.SUMMARY]
         notes = payload[ImportReportJsonKeys.NOTES]
         assert isinstance(summary, dict)
@@ -193,7 +190,7 @@ class TestTolerantImportMergeMatrix:
         )
         document = result.get_document()
         assert document is not None
-        assert ImportLoaderConstants.UNKNOWN_NODE_ID not in document.get_nodes()
+        assert ImportLoaderConstants.UNKNOWN_NODE_ID not in document.m_get_nodes()
         rejected_path = result.path(
             SettingsImportConstants.PATH_NODES, ImportLoaderConstants.UNKNOWN_NODE_ID
         )
@@ -224,7 +221,7 @@ class TestTolerantImportMergeMatrix:
         assert result.get_count(ImportAction.REJECTED) == 1
 
     def test_out_of_range_numerics_are_clamped_to_the_owning_bound(self) -> None:
-        gate_dom = DefaultSettingsFactory.to_dom_node_id(NodeIds.GATE)
+        gate_dom = DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)
         result = self._merge(
             {
                 SettingsJsonKeys.NODES: {
@@ -256,10 +253,10 @@ class TestTolerantImportMergeMatrix:
         assert document is not None
         assert result.get_params(NodeIds.GATE)["thresh"] == GateConstants.MIN_THRESH_DB
         assert result.get_params(NodeIds.COMP)["ratio"] == CompressorConstants.MAX_RATIO
-        assert document.get_global_settings().get_sample_rate() == (
+        assert document.m_get_global_settings().m_get_sample_rate() == (
             DspBaseConstants.MAX_SAMPLE_RATE
         )
-        assert document.get_node_positions()[gate_dom].get_x() == (
+        assert document.m_get_node_positions()[gate_dom].m_get_x() == (
             SettingsSchemaConstants.MAX_NODE_POS_COORD
         )
         assert result.get_count(ImportAction.CLAMPED) == 4
@@ -286,11 +283,11 @@ class TestTolerantImportMergeMatrix:
         )
         document = result.get_document()
         assert document is not None
-        assert document.get_global_settings().get_buffer_size() == (
-            result.current.get_global_settings().get_buffer_size()
+        assert document.m_get_global_settings().m_get_buffer_size() == (
+            result.current.m_get_global_settings().m_get_buffer_size()
         )
-        assert document.get_global_settings().get_app_mode() == (
-            result.current.get_global_settings().get_app_mode()
+        assert document.m_get_global_settings().m_get_app_mode() == (
+            result.current.m_get_global_settings().m_get_app_mode()
         )
         assert result.get_params(NodeIds.GATE)["detectMode"] == GateDetectMode.RMS.value
         assert result.get_count(ImportAction.REJECTED) == 4
@@ -314,8 +311,8 @@ class TestTolerantImportMergeMatrix:
         )
         document = result.get_document()
         assert document is not None
-        assert document.get_global_settings().get_buffer_size() == BufferSizePreset.ULTRA_LOW
-        assert document.get_global_settings().get_app_mode() == NodeConfigMode.ADVANCED
+        assert document.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.ULTRA_LOW
+        assert document.m_get_global_settings().m_get_app_mode() == NodeConfigMode.ADVANCED
         assert result.get_params(NodeIds.GATE)["detectMode"] == GateDetectMode.PEAK.value
         assert result.get_count(ImportAction.REJECTED) == 0
 
@@ -336,20 +333,20 @@ class TestTolerantImportMergeMatrix:
                 SettingsJsonKeys.GRAPH: {SettingsJsonKeys.EDGES: ImportLoaderConstants.NOT_A_LIST},
                 SettingsJsonKeys.LAYOUT: {
                     SettingsJsonKeys.NODE_POSITIONS: [
-                        DefaultSettingsFactory.to_dom_node_id(NodeIds.GATE)
+                        DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)
                     ]
                 },
             }
         )
         document = result.get_document()
         assert document is not None
-        assert document.get_nodes()[NodeIds.GATE].is_enabled() is True
+        assert document.m_get_nodes()[NodeIds.GATE].m_is_enabled() is True
         assert result.get_params(NodeIds.GATE)["thresh"] == GateConstants.DEFAULT_THRESH_DB
         assert result.get_params(NodeIds.GATE)["release"] == (
             ImportLoaderConstants.IN_DOMAIN_RELEASE_MS
         )
         assert result.get_count(ImportAction.REJECTED) == 6
-        assert document.get_edges() == result.current.get_edges()
+        assert document.m_get_edges() == result.current.m_get_edges()
 
     def test_boolean_is_not_accepted_as_a_number(self) -> None:
         result = self._merge(
@@ -410,7 +407,7 @@ class TestTolerantImportMergeMatrix:
             }
         )
         assert result.result.m_is_ok()
-        assert SettingsImportConstants.MSG_VERSION_ABSENT in result.report.get_notes()
+        assert SettingsImportConstants.MSG_VERSION_ABSENT in result.report.m_get_notes()
         assert result.get_params(NodeIds.GATE)["thresh"] == -44.0
 
     def test_unparsable_schema_version_is_best_effort_with_note(self) -> None:
@@ -427,7 +424,7 @@ class TestTolerantImportMergeMatrix:
                 }
             )
             assert result.result.m_is_ok()
-            assert SettingsImportConstants.MSG_VERSION_UNPARSABLE in result.report.get_notes()
+            assert SettingsImportConstants.MSG_VERSION_UNPARSABLE in result.report.m_get_notes()
             assert result.get_params(NodeIds.GATE)["thresh"] == -44.0
 
     def test_legacy_version_is_migrated_before_merging(self) -> None:
@@ -442,15 +439,15 @@ class TestTolerantImportMergeMatrix:
         assert result.result.m_is_ok()
         assert any(
             f"v{ImportLoaderConstants.LEGACY_SCHEMA_VERSION}" in note
-            for note in result.report.get_notes()
+            for note in result.report.m_get_notes()
         )
         assert result.get_params(NodeIds.GATE)["thresh"] == -33.0
         document = result.get_document()
         assert document is not None
-        assert NodeIds.COMP in document.get_nodes()
+        assert NodeIds.COMP in document.m_get_nodes()
 
     def test_out_of_scope_state_is_skipped(self) -> None:
-        raw = json.loads(json.dumps(self.current.to_dict()))
+        raw = json.loads(json.dumps(self.current.m_to_dict()))
         raw[SettingsJsonKeys.UI] = {
             SettingsJsonKeys.WINDOW_WIDTH: 999,
             SettingsJsonKeys.WINDOW_HEIGHT: 555,
@@ -462,8 +459,10 @@ class TestTolerantImportMergeMatrix:
         result = self._merge(raw)
         document = result.get_document()
         assert document is not None
-        assert document.get_ui().get_width() == self.current.get_ui().get_width()
-        assert document.get_audition().m_to_dict() == self.current.get_audition().m_to_dict()
+        assert document.m_get_ui().m_get_width() == self.current.m_get_ui().m_get_width()
+        assert (
+            document.m_get_audition().m_to_dict() == self.current.m_get_audition().m_to_dict()
+        )
         skipped = result.get_paths(ImportAction.SKIPPED)
         assert SettingsImportConstants.PATH_UI in skipped
         assert result.path(
@@ -471,7 +470,7 @@ class TestTolerantImportMergeMatrix:
         ) in skipped
 
     def test_export_envelope_metadata_is_skipped(self) -> None:
-        raw = json.loads(json.dumps(self.current.to_dict()))
+        raw = json.loads(json.dumps(self.current.m_to_dict()))
         for key in SettingsImportConstants.ENVELOPE_KEYS:
             raw[key] = "probe"
         result = self._merge(raw)
@@ -501,7 +500,9 @@ class TestTolerantImportMergeMatrix:
         )
         document = result.get_document()
         assert document is not None
-        pairs = [(edge.m_get_source_id(), edge.m_get_target_id()) for edge in document.get_edges()]
+        pairs = [
+            (edge.m_get_source_id(), edge.m_get_target_id()) for edge in document.m_get_edges()
+        ]
         assert ("input", NodeIds.GATE) in pairs
         assert ("output", "input") in pairs
         assert (NodeIds.GATE, NodeIds.GATE) not in pairs
@@ -528,7 +529,7 @@ class TestTolerantImportMergeMatrix:
                 },
             }
         )
-        payload = result.report.to_dict()
+        payload = result.report.m_to_dict()
         assert set(payload.keys()) == {
             ImportReportJsonKeys.SUMMARY,
             ImportReportJsonKeys.NOTES,
@@ -556,18 +557,18 @@ class TestTolerantImportMergeMatrix:
     def test_report_truncates_but_still_counts_every_decision(self) -> None:
         report = SettingsImportReport(max_entries=ImportLoaderConstants.TRUNCATION_PROBE_LIMIT)
         for index in range(ImportLoaderConstants.TRUNCATION_PROBE_RECORDS):
-            report.record(
+            report.m_record(
                 f"{SettingsImportConstants.PATH_NODES}.{NodeIds.GATE}.{index}",
                 ImportAction.APPLIED,
                 1,
                 1,
                 SettingsImportConstants.MSG_APPLIED,
             )
-        assert len(report.get_entries()) == ImportLoaderConstants.TRUNCATION_PROBE_LIMIT
-        assert report.get_summary()[ImportAction.APPLIED.value] == (
+        assert len(report.m_get_entries()) == ImportLoaderConstants.TRUNCATION_PROBE_LIMIT
+        assert report.m_get_summary()[ImportAction.APPLIED.value] == (
             ImportLoaderConstants.TRUNCATION_PROBE_RECORDS
         )
-        notes = report.to_dict()[ImportReportJsonKeys.NOTES]
+        notes = report.m_to_dict()[ImportReportJsonKeys.NOTES]
         assert isinstance(notes, list)
         assert any("truncated" in str(note) for note in notes)
 
@@ -593,8 +594,8 @@ class TestTolerantImportMergeMatrix:
                 },
             }
         )
-        for entry in result.report.get_entries():
-            assert ApiRouteConstants.NOT_FOUND_TOKEN not in entry.get_reason().lower()
+        for entry in result.report.m_get_entries():
+            assert ApiRouteConstants.NOT_FOUND_TOKEN not in entry.m_get_reason().lower()
         assert ApiRouteConstants.NOT_FOUND_TOKEN not in result.result.m_get_message().lower()
         for message in (
             SettingsImportConstants.MSG_VERSION_FUTURE,
@@ -630,17 +631,17 @@ class TestSettingsValueDomainResolver:
             for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items()
             for key in params
         )
-        assert self.resolver.get_covered_node_keys() == expected
+        assert self.resolver.m_get_covered_node_keys() == expected
         uncovered = [
             f"{node_id}.{key}"
             for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items()
             for key in params
-            if self.resolver.resolve_node_field(node_id, key) is None
+            if self.resolver.m_resolve_node_field(node_id, key) is None
         ]
         assert uncovered == []
 
     def test_implemented_nodes_publish_their_own_bounds(self) -> None:
-        assert self.resolver.get_owned_node_ids() == frozenset(
+        assert self.resolver.m_get_owned_node_ids() == frozenset(
             {
                 NodeIds.INPUT,
                 NodeIds.AEC,
@@ -650,78 +651,78 @@ class TestSettingsValueDomainResolver:
                 NodeIds.OUTPUT,
             }
         )
-        gate_thresh = self.resolver.resolve_node_field(NodeIds.GATE, "thresh")
+        gate_thresh = self.resolver.m_resolve_node_field(NodeIds.GATE, "thresh")
         assert gate_thresh is not None
-        assert gate_thresh.get_kind() == ImportFieldKind.FLOAT_RANGE
-        assert gate_thresh.get_bounds() == (
+        assert gate_thresh.m_get_kind() == ImportFieldKind.FLOAT_RANGE
+        assert gate_thresh.m_get_bounds() == (
             GateConstants.MIN_THRESH_DB,
             GateConstants.MAX_THRESH_DB,
         )
-        comp_ratio = self.resolver.resolve_node_field(NodeIds.COMP, "ratio")
+        comp_ratio = self.resolver.m_resolve_node_field(NodeIds.COMP, "ratio")
         assert comp_ratio is not None
-        assert comp_ratio.get_bounds() == (
+        assert comp_ratio.m_get_bounds() == (
             CompressorConstants.MIN_RATIO,
             CompressorConstants.MAX_RATIO,
         )
-        limiter_ceiling = self.resolver.resolve_node_field(NodeIds.LIMITER, "ceiling")
+        limiter_ceiling = self.resolver.m_resolve_node_field(NodeIds.LIMITER, "ceiling")
         assert limiter_ceiling is not None
-        assert limiter_ceiling.get_bounds() == (
+        assert limiter_ceiling.m_get_bounds() == (
             -12.0,
             0.0,
         )
 
     def test_stub_node_params_are_type_checked_without_invented_bounds(self) -> None:
-        denoise_model = self.resolver.resolve_node_field(NodeIds.DENOISE, "model")
+        denoise_model = self.resolver.m_resolve_node_field(NodeIds.DENOISE, "model")
         assert denoise_model is not None
-        assert denoise_model.get_kind() == ImportFieldKind.STRING
-        assert denoise_model.get_bounds() is None
-        eq_gains = self.resolver.resolve_node_field(NodeIds.EQ, "gains")
+        assert denoise_model.m_get_kind() == ImportFieldKind.STRING
+        assert denoise_model.m_get_bounds() is None
+        eq_gains = self.resolver.m_resolve_node_field(NodeIds.EQ, "gains")
         assert eq_gains is not None
-        assert eq_gains.get_kind() == ImportFieldKind.NUMBER_LIST
-        assert eq_gains.parse([-14.0, 1]) == [-14.0, 1.0]
-        assert eq_gains.parse("nope") is None
+        assert eq_gains.m_get_kind() == ImportFieldKind.NUMBER_LIST
+        assert eq_gains.m_parse([-14.0, 1]) == [-14.0, 1.0]
+        assert eq_gains.m_parse("nope") is None
 
     def test_global_and_control_domains_are_discrete_where_required(self) -> None:
-        buffer_size = self.resolver.resolve_global_field(SettingsJsonKeys.BUFFER_SIZE)
+        buffer_size = self.resolver.m_resolve_global_field(SettingsJsonKeys.BUFFER_SIZE)
         assert buffer_size is not None
-        assert buffer_size.is_discrete()
-        assert buffer_size.parse(str(BufferSizePreset.STABLE.value)) == (
+        assert buffer_size.m_is_discrete()
+        assert buffer_size.m_parse(str(BufferSizePreset.STABLE.value)) == (
             BufferSizePreset.STABLE.value
         )
-        assert buffer_size.parse(ImportLoaderConstants.OFF_DOMAIN_BUFFER_SIZE) is None
-        sample_rate = self.resolver.resolve_global_field(SettingsJsonKeys.SAMPLE_RATE)
+        assert buffer_size.m_parse(ImportLoaderConstants.OFF_DOMAIN_BUFFER_SIZE) is None
+        sample_rate = self.resolver.m_resolve_global_field(SettingsJsonKeys.SAMPLE_RATE)
         assert sample_rate is not None
-        assert sample_rate.get_bounds() == (
+        assert sample_rate.m_get_bounds() == (
             float(DspBaseConstants.MIN_SAMPLE_RATE),
             float(DspBaseConstants.MAX_SAMPLE_RATE),
         )
-        preset = self.resolver.resolve_node_control(SettingsJsonKeys.ACTIVE_PRESET)
-        assert preset is not None and preset.allows_null()
-        enabled = self.resolver.resolve_node_control(SettingsJsonKeys.ENABLED)
-        assert enabled is not None and enabled.parse("true") is None
-        position = self.resolver.resolve_position_field(SettingsJsonKeys.X)
+        preset = self.resolver.m_resolve_node_control(SettingsJsonKeys.ACTIVE_PRESET)
+        assert preset is not None and preset.m_allows_null()
+        enabled = self.resolver.m_resolve_node_control(SettingsJsonKeys.ENABLED)
+        assert enabled is not None and enabled.m_parse("true") is None
+        position = self.resolver.m_resolve_position_field(SettingsJsonKeys.X)
         assert position is not None
-        assert position.clamp(ImportLoaderConstants.OUT_OF_RANGE_COORD_X) == (
+        assert position.m_clamp(ImportLoaderConstants.OUT_OF_RANGE_COORD_X) == (
             SettingsSchemaConstants.MAX_NODE_POS_COORD
         )
-        assert self.resolver.resolve_position_field("z") is None
+        assert self.resolver.m_resolve_position_field("z") is None
         assert (
-            self.resolver.resolve_node_field(
+            self.resolver.m_resolve_node_field(
                 NodeIds.GATE, ImportLoaderConstants.UNKNOWN_PARAM
             )
             is None
         )
-        assert self.resolver.resolve_node_field(
+        assert self.resolver.m_resolve_node_field(
             ImportLoaderConstants.UNKNOWN_NODE_ID, "thresh"
         ) is None
 
     def test_domain_helpers_reject_bool_nan_and_empty_lists(self) -> None:
-        numeric = ImportFieldDomain.float_range(-10.0, 10.0)
-        assert numeric.parse(True) is None
-        assert numeric.parse(float("nan")) is None
-        assert numeric.parse(float("inf")) is None
-        assert numeric.clamp(numeric.parse("-40")) == -10.0
-        assert numeric.describe_bounds() == "[-10.0, 10.0]"
-        assert numeric.describe_expected_type() == "Expected a finite number"
-        assert ImportFieldDomain.number_list().parse([]) is None
-        assert ImportFieldDomain.from_default_value(None) is None
+        numeric = ImportFieldDomain.s_FloatRange(-10.0, 10.0)
+        assert numeric.m_parse(True) is None
+        assert numeric.m_parse(float("nan")) is None
+        assert numeric.m_parse(float("inf")) is None
+        assert numeric.m_clamp(numeric.m_parse("-40")) == -10.0
+        assert numeric.m_describe_bounds() == "[-10.0, 10.0]"
+        assert numeric.m_describe_expected_type() == "Expected a finite number"
+        assert ImportFieldDomain.s_NumberList().m_parse([]) is None
+        assert ImportFieldDomain.s_FromDefaultValue(None) is None

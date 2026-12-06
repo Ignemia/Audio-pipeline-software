@@ -1,0 +1,87 @@
+"""Response keys, dotted path prefixes, and the import reason catalog."""
+
+from typing import ClassVar
+
+from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_schema_constants import SettingsSchemaConstants
+
+
+class SettingsImportConstants:
+    """Response keys, dotted path prefixes, and the import reason catalog."""
+
+    REPORT: str = "report"
+    LIVE_APPLIED: str = "live_applied"
+    PERSISTED: str = "persisted"
+
+    PATH_SEPARATOR: str = "."
+    INDEX_OPEN: str = "["
+    INDEX_CLOSE: str = "]"
+    EDGE_ARROW: str = " -> "
+    PATH_GLOBAL: str = SettingsJsonKeys.GLOBAL
+    PATH_NODES: str = SettingsJsonKeys.NODES
+    PATH_GRAPH: str = SettingsJsonKeys.GRAPH
+    PATH_LAYOUT: str = SettingsJsonKeys.LAYOUT
+    PATH_UI: str = SettingsJsonKeys.UI
+    PATH_LIVE: str = "live"
+    PATH_PERSIST: str = "persist"
+
+    KNOWN_ROOT_KEYS: ClassVar[frozenset[str]] = frozenset(
+        {
+            SettingsJsonKeys.SCHEMA_VERSION,
+            SettingsJsonKeys.APP_VERSION,
+            SettingsJsonKeys.SAVED_AT_ISO,
+            SettingsJsonKeys.GLOBAL,
+            SettingsJsonKeys.NODES,
+            SettingsJsonKeys.GRAPH,
+            SettingsJsonKeys.LAYOUT,
+            SettingsJsonKeys.UI,
+        }
+    )
+    ENVELOPE_KEYS: ClassVar[frozenset[str]] = frozenset(
+        {
+            "document_kind",
+            "exported_at_iso",
+            "sections",
+        }
+    )
+
+    MSG_IMPORT_OK: str = "Settings document imported"
+    MSG_IMPORT_EMPTY: str = "The settings file contained no importable field"
+    MSG_VERSION_ABSENT: str = (
+        "File has no schema_version: parsed at the current version with field-level best effort"
+    )
+    MSG_VERSION_UNPARSABLE: str = (
+        "File schema_version is not a whole number: parsed at the current version"
+    )
+    MSG_VERSION_FUTURE: str = (
+        "Settings file was created by a newer ResonantAudio schema version and was refused"
+    )
+    MSG_MIGRATED: str = "File schema v{version} was upgraded to v{current} before merging"
+    MSG_APPLIED: str = "Applied over the current value"
+    MSG_CLAMPED: str = "Value {direction} {bounds}; snapped to the nearest legal value"
+    MSG_COERCED: str = "Numeric text in the file was coerced to a number"
+    MSG_BAD_TYPE: str = "{expected}; kept the current value"
+    MSG_ENUM_REJECTED: str = "Expected {bounds}; kept the current value"
+    MSG_NULL_REJECTED: str = "Expected a value, not null; kept the current value"
+    MSG_UNKNOWN_KEY: str = "Unrecognised key for this target; nothing was written"
+    MSG_NODE_UNRECOGNISED: str = "Unrecognised node identifier for this build; nothing was created"
+    MSG_INVALID_GLOBAL_SECTION: str = SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION
+    MSG_INVALID_NODES_SECTION: str = SettingsSchemaConstants.MSG_INVALID_NODES_SECTION
+    MSG_INVALID_NODE_ENTRY: str = SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY
+    MSG_INVALID_GRAPH_SECTION: str = SettingsSchemaConstants.MSG_INVALID_GRAPH_SECTION
+    MSG_INVALID_LAYOUT_SECTION: str = SettingsSchemaConstants.MSG_INVALID_LAYOUT_SECTION
+    MSG_INVALID_PARAMS_SECTION: str = "Field 'params' must be an object of parameter values"
+    MSG_INVALID_ACTIVE_NODES: str = SettingsSchemaConstants.MSG_INVALID_ACTIVE_NODES
+    MSG_INVALID_EDGES_LIST: str = SettingsSchemaConstants.MSG_INVALID_EDGES_LIST
+    MSG_INVALID_EDGE_ENTRY: str = "Each edge entry must be an object"
+    MSG_INVALID_POSITION_MAP: str = "Field 'node_positions' must be an object of node coordinates"
+    MSG_INVALID_POSITION_ENTRY: str = SettingsSchemaConstants.MSG_INVALID_POSITION_ENTRY
+    MSG_INVALID_POSITION_COORDS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_COORDS
+    MSG_EDGE_NODE_UNKNOWN: str = "Edge references an unrecognised node; the edge was dropped"
+    MSG_EDGE_NODE_INACTIVE: str = "Edge references a node that is not on the canvas; dropped"
+    MSG_SKIPPED_UI_SECTION: str = "Exports are audio-only; window state is never imported"
+    MSG_SKIPPED_AUDITION: str = "Monitor routing is transient session state and is never imported"
+    MSG_SKIPPED_METADATA: str = "Document envelope metadata is informational and is not imported"
+    MSG_ROOT_NOT_OBJECT: str = SettingsSchemaConstants.MSG_INVALID_ROOT
+    MSG_LIVE_REJECTED: str = "Live audio runtime refused the imported settings; nothing persisted"
+    MSG_PERSIST_FAILED: str = "Imported settings could not be written to local storage"

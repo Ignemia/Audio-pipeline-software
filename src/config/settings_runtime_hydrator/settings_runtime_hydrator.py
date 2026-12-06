@@ -1,0 +1,255 @@
+"""Applies a UserSettingsDocument onto live discovery, graph, pipeline, and engine services."""
+
+from src.audio.command_executor import INodeCommandExecutor
+from src.audio.devices import DeviceDiscoveryService
+from src.audio.engine import AudioEngineConfig, AudioEngineService, MonitorOutputTarget
+from src.audio.loopback_target_resolver import LoopbackTargetResolver
+from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.node_settings_model import NodeSettingsModel
+from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
+from src.config.settings_runtime_hydrator.utils import Config_Resolve_Saved_Input_Device
+from src.config.state_store_constants import StateStoreConstants
+from src.config.state_store_json_keys import StateStoreJsonKeys
+from src.config.user_settings_document import UserSettingsDocument
+from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult, StatusCode
+from src.dsp_graph import (
+    AudioGraphService,
+    AudioPipelineService,
+    AuditionMode,
+    AuditionSelection,
+    GraphConstants,
+)
+from src.dsp_nodes.io_common import IoNodeParamKeys
+
+
+class SettingsRuntimeHydrator:
+    """Applies a UserSettingsDocument onto live discovery, graph, pipeline, and engine."""
+
+    def __init__(
+        self,
+        discovery: DeviceDiscoveryService,
+        graph: AudioGraphService,
+        pipeline: AudioPipelineService,
+        engine: AudioEngineService,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
+        command_executor: INodeCommandExecutor | None = None,
+    ) -> None:
+        """Initialize startup runtime hydrator."""
+        try:
+            self.__m_discovery: DeviceDiscoveryService = discovery
+            self.__m_graph: AudioGraphService = graph
+            self.__m_pipeline: AudioPipelineService = pipeline
+            self.__m_engine: AudioEngineService = engine
+            self.__m_env_policy: RuntimeEnvironmentPolicy | None = env_policy
+            self.m_executor: INodeCommandExecutor = (
+                command_executor
+                if command_executor is not None
+                else engine.get_command_executor()
+            )
+        except Exception as exc:
+            raise ValueError("Failed to initialize SettingsRuntimeHydrator") from exc
+        finally:
+            pass
+
+    def m_apply_node_settings(
+        self,
+        doc_nodes: dict[str, NodeSettingsModel],
+        app_mode: NodeConfigMode,
+    ) -> ServiceResult[bool]:
+        """Reset and re-apply every live node from the document (runs on the DSP worker)."""
+        try:
+            for live_node in self.__m_graph.m_get_all_nodes():
+                nid = live_node.m_get_node_id()
+                node_cfg = doc_nodes.get(nid)
+                live_node.m_clear_parameters()
+                live_node.m_reset()
+                if node_cfg is None:
+                    live_node.m_set_enabled(True)
+                    live_node.m_set_config_mode(app_mode)
+                    continue
+                live_node.m_apply_parameter_batch(
+                    dict(node_cfg.m_get_params()),
+                    enabled=node_cfg.m_is_enabled(),
+                    mode=node_cfg.m_get_mode(),
+                )
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def __m_apply_input_device_name(self, device_name: str) -> ServiceResult[bool]:
+        """Store the resolved microphone name on the input node (runs on the DSP worker)."""
+        try:
+            in_node = self.__m_graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
+            if in_node is None:
+                return ServiceResult.s_Ok(False)
+            in_node.m_set_parameter(IoNodeParamKeys.DEV, device_name)
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def __m_apply_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
+        """Switch audition target and reset every shadow clone (runs on the DSP worker)."""
+        try:
+            select_res = self.__m_pipeline.m_set_audition_selection(selection)
+            reset_ok = self.__m_pipeline.m_get_shadow_pool().m_reset_all()
+            return ServiceResult.s_Ok(select_res.m_is_ok() and reset_ok)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def m_hydrate_runtime(
+        self,
+        document: UserSettingsDocument,
+        preserve_monitor: bool = False,
+    ) -> ServiceResult[dict[str, object]]:
+        """Apply graph edges, node params/modes/bypass, audition, and engine config safely."""
+        try:
+            warnings: list[str] = []
+
+            edge_res = self.m_executor.execute(
+                lambda: self.__m_graph.m_replace_edges(document.m_get_edges()),
+                timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+            )
+            if edge_res.m_is_err():
+                warnings.append(
+                    f"{StateStoreConstants.MSG_SAVED_GRAPH_REJECTED_PREFIX} "
+                    f"({edge_res.m_get_message()}); "
+                    f"{StateStoreConstants.MSG_SAVED_GRAPH_RESTORED_SUFFIX}"
+                )
+                if (
+                    self.__m_env_policy is not None
+                    and self.__m_env_policy.m_is_implemented_only()
+                ):
+                    usable_ids = tuple(
+                        n.m_get_node_id()
+                        for n in self.__m_graph.m_get_all_nodes()
+                        if self.__m_env_policy.m_is_node_usable(n)
+                    )
+                    fallback_edges = self.__m_env_policy.m_build_default_edges(
+                        usable_ids,
+                        GraphConstants.INPUT_NODE_ID,
+                        GraphConstants.OUTPUT_NODE_ID,
+                    )
+                else:
+                    fallback_edges = DefaultSettingsFactory.s_CreateDefaultEdges()
+                self.m_executor.execute(
+                    lambda: self.__m_graph.m_replace_edges(fallback_edges),
+                    timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+                )
+
+            doc_nodes = document.m_get_nodes()
+            app_mode = document.m_get_global_settings().m_get_app_mode()
+            nodes_res = self.m_executor.execute(
+                lambda: self.m_apply_node_settings(doc_nodes, app_mode),
+                timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+            )
+            nodes_applied = nodes_res.m_is_ok()
+            if nodes_res.m_is_err():
+                warnings.append(
+                    f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "
+                    f"{nodes_res.m_get_message()}"
+                )
+
+            saved_audition = document.m_get_audition()
+            valid_aud_ids = [
+                nid
+                for nid in saved_audition.m_get_selected_ids()
+                if self.__m_graph.m_get_node(nid).m_is_ok()
+                and (
+                    self.__m_env_policy is None
+                    or self.__m_env_policy.m_is_node_id_usable(nid, self.__m_graph)
+                )
+            ]
+            if saved_audition.m_get_mode() == AuditionMode.MULTI_SUBCHAIN:
+                selection = AuditionSelection.s_FromNodeIds(
+                    valid_aud_ids,
+                    explicit_mode=AuditionMode.MULTI_SUBCHAIN,
+                )
+            elif valid_aud_ids:
+                selection = AuditionSelection.s_FromNodeIds(valid_aud_ids)
+            else:
+                selection = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
+            audition_res = self.m_executor.execute(
+                lambda: self.__m_apply_audition_selection(selection),
+                timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+            )
+            if audition_res.m_is_err():
+                nodes_applied = False
+                warnings.append(
+                    f"{StateStoreConstants.MSG_AUDITION_NOT_APPLIED}: "
+                    f"{audition_res.m_get_message()}"
+                )
+
+            global_cfg = document.m_get_global_settings()
+            dev_idx, in_rate, dev_warning = Config_Resolve_Saved_Input_Device(
+                self.__m_discovery, global_cfg
+            )
+            if dev_warning is not None:
+                warnings.append(dev_warning)
+
+            if dev_idx is not None:
+                resolved_dev = self.__m_discovery.find_device_by_index(dev_idx).m_get_data()
+                if resolved_dev is not None:
+                    dev_name = resolved_dev.get_name()
+                    dev_res = self.m_executor.execute(
+                        lambda: self.__m_apply_input_device_name(dev_name),
+                        timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+                    )
+                    if dev_res.m_is_err():
+                        nodes_applied = False
+                        warnings.append(
+                            f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "
+                            f"{dev_res.m_get_message()}"
+                        )
+
+            cur_engine_cfg = self.__m_engine.get_config()
+            target_monitor = cur_engine_cfg.is_monitor_enabled() if preserve_monitor else False
+            engine_cfg = AudioEngineConfig(
+                input_device_index=dev_idx,
+                sample_rate=global_cfg.m_get_sample_rate(),
+                input_sample_rate=in_rate,
+                buffer_size=global_cfg.m_get_buffer_size(),
+                monitor_target=MonitorOutputTarget.BROWSER_PAGE,
+                monitor_enabled=target_monitor,
+            )
+            if not engine_cfg.equals_engine_settings(cur_engine_cfg):
+                reconf_res = self.__m_engine.reconfigure(engine_cfg)
+                if reconf_res.m_is_err():
+                    warnings.append(
+                        f"{StateStoreConstants.MSG_ENGINE_RECONF_WARN_PREFIX}: "
+                        f"{reconf_res.m_get_message()}"
+                    )
+
+            aec_active = (
+                NodeIds.AEC in document.m_get_active_nodes()
+                and NodeIds.AEC in self.__m_graph.m_get_active_plan().m_get_ordered_ids()
+            )
+            aec_node = self.__m_graph.m_get_node(NodeIds.AEC).m_get_data()
+            target = LoopbackTargetResolver.resolve(aec_node, aec_active)
+            self.__m_engine.arm_loopback_target(target.device, target.should_run)
+
+            hydration: dict[str, object] = {
+                StateStoreJsonKeys.RESOLVED_INPUT_INDEX: dev_idx,
+                StateStoreJsonKeys.INPUT_SAMPLE_RATE: in_rate,
+                StateStoreJsonKeys.NODES_APPLIED: nodes_applied,
+                StateStoreJsonKeys.WARNINGS: warnings,
+            }
+            if not nodes_applied:
+                return ServiceResult.s_Err(
+                    StateStoreConstants.MSG_RUNTIME_NOT_APPLIED,
+                    code=StatusCode.ERROR,
+                    data=hydration,
+                )
+            return ServiceResult.s_Ok(hydration, StateStoreConstants.MSG_RUNTIME_HYDRATED)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{StateStoreConstants.MSG_RUNTIME_NOT_APPLIED}: {exc}",
+                code=StatusCode.ERROR,
+            )
+        finally:
+            pass

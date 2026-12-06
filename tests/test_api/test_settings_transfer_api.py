@@ -11,10 +11,16 @@ from pathlib import Path
 
 from src.api.controllers import ApiResponseKeys
 from src.api.routes import ApiRouteConstants, ApiRouter
-from src.config.export_service import SettingsExportConstants, SettingsExportSections
-from src.config.import_report import ImportAction, ImportReportJsonKeys, SettingsImportReport
-from src.config.import_service import SettingsImportConstants
-from src.config.schema import SettingsJsonKeys, SettingsSchemaConstants
+from src.config import (
+    ImportAction,
+    ImportReportJsonKeys,
+    SettingsExportConstants,
+    SettingsExportSections,
+    SettingsImportConstants,
+    SettingsImportReport,
+    SettingsJsonKeys,
+    SettingsSchemaConstants,
+)
 from src.dsp_core import NodeIds
 from src.dsp_nodes.gate import GateConstants
 from tests.test_api.test_m11_gate_api import M11GateApiHarness
@@ -74,7 +80,7 @@ class TransferApiProbe:
     @staticmethod
     def disk_settings(harness: M11GateApiHarness) -> str | None:
         """Return the persisted settings.json text, or None when nothing was written yet."""
-        path = harness.repo.get_settings_path()
+        path = harness.repo.m_get_settings_path()
         return path.read_text(encoding="utf-8") if path.exists() else None
 
     @staticmethod
@@ -113,7 +119,7 @@ class TestSettingsTransferApi:
             assert data[ApiResponseKeys.SCHEMA_VERSION] == (
                 SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             )
-            assert data[ApiResponseKeys.SECTIONS] == SettingsExportSections.get_names(
+            assert data[ApiResponseKeys.SECTIONS] == SettingsExportSections.s_GetNames(
                 SettingsExportConstants.ALL_SECTIONS
             )
             filename = data[ApiResponseKeys.FILENAME]
@@ -131,7 +137,7 @@ class TestSettingsTransferApi:
     def test_export_is_audio_only_and_never_mutates_the_store(self, tmp_path: Path) -> None:
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            status_before = harness.state_store.get_sync_status()
+            status_before = harness.state_store.m_get_sync_status()
             code, settings_before = harness.request_json(
                 "GET", ApiRouteConstants.ROUTE_SETTINGS
             )
@@ -150,9 +156,9 @@ class TestSettingsTransferApi:
                 "GET", ApiRouteConstants.ROUTE_SETTINGS
             )
             assert settings_after == settings_before
-            status_after = harness.state_store.get_sync_status()
-            assert status_after.get_revision() == status_before.get_revision()
-            assert status_after.get_save_count() == status_before.get_save_count()
+            status_after = harness.state_store.m_get_sync_status()
+            assert status_after.m_get_revision() == status_before.m_get_revision()
+            assert status_after.m_get_save_count() == status_before.m_get_save_count()
         finally:
             harness.shutdown()
 
@@ -473,7 +479,7 @@ class TestSettingsTransferApi:
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             before_doc = harness.request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]
-            before_status = harness.state_store.get_sync_status()
+            before_status = harness.state_store.m_get_sync_status()
             before_disk = TransferApiProbe.disk_settings(harness)
             payload: dict[str, object] = {
                 SettingsJsonKeys.SCHEMA_VERSION: TransferApiConstants.FUTURE_SCHEMA_VERSION,
@@ -498,9 +504,9 @@ class TestSettingsTransferApi:
             assert TransferApiProbe.count(report, ImportAction.REJECTED) == 1
             assert body["data"][ApiResponseKeys.LIVE_APPLIED] is False
             assert body["data"][ApiResponseKeys.PERSISTED] is False
-            after_status = harness.state_store.get_sync_status()
-            assert after_status.get_revision() == before_status.get_revision()
-            assert after_status.get_save_count() == before_status.get_save_count()
+            after_status = harness.state_store.m_get_sync_status()
+            assert after_status.m_get_revision() == before_status.m_get_revision()
+            assert after_status.m_get_save_count() == before_status.m_get_save_count()
             TransferApiProbe.assert_disk_unchanged(harness, before_disk)
             assert harness.request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1] == before_doc
         finally:
@@ -510,9 +516,9 @@ class TestSettingsTransferApi:
         harness = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             before_doc = harness.request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]
-            before_status = harness.state_store.get_sync_status()
+            before_status = harness.state_store.m_get_sync_status()
             before_disk = TransferApiProbe.disk_settings(harness)
-            harness.hydrator._executor = RecordingFailingExecutor()
+            harness.hydrator.m_executor = RecordingFailingExecutor()
             code, body = harness.request_json(
                 "POST",
                 ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
@@ -538,9 +544,9 @@ class TestSettingsTransferApi:
             assert SettingsImportConstants.PATH_LIVE in TransferApiProbe.entry_paths(
                 report, ImportAction.REJECTED
             )
-            after_status = harness.state_store.get_sync_status()
-            assert after_status.get_revision() == before_status.get_revision()
-            assert after_status.get_save_count() == before_status.get_save_count()
+            after_status = harness.state_store.m_get_sync_status()
+            assert after_status.m_get_revision() == before_status.m_get_revision()
+            assert after_status.m_get_save_count() == before_status.m_get_save_count()
             TransferApiProbe.assert_disk_unchanged(harness, before_disk)
             assert harness.request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1] == before_doc
         finally:
@@ -599,8 +605,8 @@ class TestSettingsTransferApi:
 
     def test_import_report_helper_contract(self) -> None:
         report = SettingsImportReport()
-        report.record("nodes.gate.params.thresh", ImportAction.APPLIED, 1, 1, "x")
-        payload = report.to_dict()
+        report.m_record("nodes.gate.params.thresh", ImportAction.APPLIED, 1, 1, "x")
+        payload = report.m_to_dict()
         assert TransferApiProbe.count(payload, ImportAction.APPLIED) == 1
         assert TransferApiProbe.entry_paths(payload, ImportAction.APPLIED) == [
             "nodes.gate.params.thresh"
