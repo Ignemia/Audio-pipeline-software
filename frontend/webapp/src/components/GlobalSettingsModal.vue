@@ -1,121 +1,134 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { RaModal } from '@shared/index';
-import { OVERARCHING_PRESETS } from '../constants/presets';
-import type { AudioDeviceItem, GlobalState, SettingsImportReport } from '../types/pipeline';
+import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
+import { applyGlobalPopup, cancelGlobalPopup, globalTemp, onSelectGlobalOverarching, selectGlobalMode } from '../workstation/wsGlobalPopup';
+import { showToast } from '../workstation/wsBridge';
+import { exportSettings, importSettingsFile, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
+import { micOptionsFor } from '../workstation/micOptions';
+import { bridge, ui } from '../workstation/wsState';
+import { resetAllSettings } from '../workstation/wsSync';
 
-const props = defineProps<{
-  open: boolean;
-  globalState: GlobalState;
-  inputDevices: AudioDeviceItem[];
-  playbackOutputs: AudioDeviceItem[];
-  online: boolean;
-  importReport: SettingsImportReport | null;
-}>();
-
-const emit = defineEmits<{
-  (e: 'close'): void;
-  (e: 'apply-preset', key: string): void;
-  (e: 'save-snapshot'): void;
-  (e: 'reset-all'): void;
-  (e: 'export-settings'): void;
-  (e: 'import-file', file: File): void;
-  (e: 'close-report'): void;
-}>();
+const OVERARCHING_OPTIONS = [
+  { value: 'close_balanced', label: '🎙️ Mic Closer to Face · Balanced Room' },
+  { value: 'close_noisy', label: '🔊 Mic Closer to Face · Noisy Room / Mechanical Keyboard' },
+  { value: 'close_construction', label: '🪟 Mic Closer to Face · Construction Behind Closed Window' },
+  { value: 'far_quiet', label: '📏 Mic Further from Face (30–50 cm) · Quiet Room' },
+  { value: 'far_noisy', label: '🚗 Mic Further from Face (30–50 cm) · Noisy / Street Traffic' },
+  { value: 'broadcast_pro', label: '📻 Pro Broadcast Studio · Warm & Crisp Dynamic Control' },
+  { value: 'custom', label: '✨ Custom (Per-Node Tweaked)' },
+];
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
-const selectedPreset = ref(props.globalState.activeOverarching);
-const presetSummary = computed(() => OVERARCHING_PRESETS[selectedPreset.value]?.summary ?? '');
 
-function triggerImport(): void {
-  fileInputRef.value?.click();
+const micOptions = computed(() => micOptionsFor(bridge.inputDevices));
+const summary = computed(() => OVERARCHING_PRESETS[globalTemp.overarching]?.summary ?? '');
+const transferTitle = computed(() => (bridge.online ? SettingsTransferConstants.EXPORT_HINT : SettingsTransferConstants.OFFLINE_HINT));
+
+function openImport(): void {
+  if (!bridge.online) {
+    showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', 4200);
+    return;
+  }
+  if (!fileInputRef.value) return;
+  fileInputRef.value.value = '';
+  fileInputRef.value.click();
 }
 
 function onFileChange(ev: Event): void {
   const input = ev.target as HTMLInputElement;
-  const f = input.files?.[0];
-  if (f) emit('import-file', f);
+  const file = input.files && input.files[0];
   input.value = '';
+  if (file) void importSettingsFile(file);
 }
 </script>
 
 <template>
-  <RaModal :open="open" title="Global Setup & Profile Presets" modal-id="global-modal" @close="emit('close')">
-    <div class="ra-ctrl-stack">
-      <div class="ra-ctrl-grid">
-        <div id="card-mode-basic" class="ra-ctrl-card" @click="globalState.appMode = 'basic'">
-          <div class="ra-ctrl-row"><strong>Basic Mode</strong><span class="ra-pill" :class="{ 'is-accent': globalState.appMode === 'basic' }">{{ globalState.appMode === 'basic' ? 'ACTIVE' : '' }}</span></div>
-          <p class="ra-text-dim">Macro sliders focused on real-world voice clarity and simplicity.</p>
-        </div>
-        <div id="card-mode-adv" class="ra-ctrl-card" @click="globalState.appMode = 'adv'">
-          <div class="ra-ctrl-row"><strong>Advanced Mode</strong><span class="ra-pill" :class="{ 'is-accent': globalState.appMode === 'adv' }">{{ globalState.appMode === 'adv' ? 'ACTIVE' : '' }}</span></div>
-          <p class="ra-text-dim">Exposes full DSP time constants, Q factors, and sidechain filters.</p>
-        </div>
+  <div id="global-modal" class="ra-modal-overlay" :class="{ 'is-open': ui.globalOpen }">
+    <div class="ra-modal-window">
+      <div class="ra-modal-header">
+        <div class="ra-modal-title">⚙️ Application Settings</div>
+        <button class="ra-btn-secondary" style="padding: 2px 8px; font-size: 13px;" @click="cancelGlobalPopup()">✕</button>
       </div>
-
-      <div class="ra-ctrl-card">
-        <label for="global-overarching-select">Overarching Pipeline Preset</label>
-        <select id="global-overarching-select" v-model="selectedPreset" class="ra-field-input" @change="emit('apply-preset', selectedPreset)">
-          <option v-for="(p, k) in OVERARCHING_PRESETS" :key="k" :value="k">{{ p.label }}</option>
-        </select>
-        <p id="overarching-summary" class="ra-text-dim">{{ presetSummary }}</p>
-      </div>
-
-      <div class="ra-ctrl-card">
-        <div class="ra-ctrl-grid">
-          <div>
-            <label for="cfg-mic">Input Microphone</label>
-            <select id="cfg-mic" v-model="globalState.mic" class="ra-field-input">
-              <option v-if="inputDevices.length === 0" :value="globalState.mic">{{ globalState.mic }}</option>
-              <option v-for="d in inputDevices" :key="d.index" :value="d.name">{{ d.name }}</option>
-            </select>
+      <div class="ra-modal-body">
+        <div class="ra-settings-section-title">Workstation Mode</div>
+        <div class="ra-workstation-mode-grid">
+          <div id="card-mode-basic" class="ra-workstation-mode-card" :class="{ 'is-active': globalTemp.mode !== 'adv' }" @click="selectGlobalMode('basic')">
+            <div class="ra-mode-card-header">
+              <span class="ra-mode-card-title">🛡️ Basic</span>
+              <span class="ra-mode-card-radio"><span class="ra-mode-card-radio-inner"></span></span>
+            </div>
           </div>
-          <div>
-            <label for="cfg-phones">Monitor Headphones</label>
-            <select id="cfg-phones" v-model="globalState.phones" class="ra-field-input">
-              <option v-if="playbackOutputs.length === 0" :value="globalState.phones">{{ globalState.phones }}</option>
-              <option v-for="d in playbackOutputs" :key="d.index" :value="d.name">{{ d.name }}</option>
-            </select>
-          </div>
-          <div>
-            <label for="cfg-buffer">Block Size (samples)</label>
-            <select id="cfg-buffer" v-model="globalState.buffer" class="ra-field-input">
-              <option value="64">64 (1.3 ms)</option>
-              <option value="128">128 (2.7 ms)</option>
-              <option value="256">256 (5.3 ms)</option>
-              <option value="512">512 (10.7 ms)</option>
-            </select>
+          <div id="card-mode-adv" class="ra-workstation-mode-card" :class="{ 'is-active': globalTemp.mode === 'adv' }" @click="selectGlobalMode('adv')">
+            <div class="ra-mode-card-header">
+              <span class="ra-mode-card-title">⚙️ Advanced</span>
+              <span class="ra-mode-card-radio"><span class="ra-mode-card-radio-inner"></span></span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="ra-ctrl-card">
-        <div class="ra-ctrl-row">
-          <span id="settings-storage-path" class="ra-text-dim">Local JSON config store · Auto-migrated schema</span>
-          <div class="ra-flex-row">
-            <button id="btn-export-settings" type="button" class="ra-btn ra-btn--sm" :disabled="!online" @click="emit('export-settings')">Export JSON</button>
-            <button id="btn-import-settings" type="button" class="ra-btn ra-btn--sm" :disabled="!online" @click="triggerImport">Import JSON</button>
-            <button type="button" class="ra-btn ra-btn--sm ra-btn--danger" :disabled="!online" @click="emit('reset-all')">Factory Reset</button>
-            <input id="settings-import-input" ref="fileInputRef" type="file" accept=".json" style="display: none" @change="onFileChange" />
+        <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
+
+        <div class="ra-settings-section-title">Overarching Application Preset (Configures Entire Pipeline)</div>
+        <div class="ra-overarching-preset-card">
+          <select id="global-overarching-select" class="ra-overarching-select" :value="globalTemp.overarching" @change="onSelectGlobalOverarching(($event.target as HTMLSelectElement).value)">
+            <option v-for="o in OVERARCHING_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
+          <div id="overarching-summary" class="ra-preset-details-summary">{{ summary }}</div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
+
+        <div class="ra-settings-section-title">Hardware Audio Endpoints</div>
+        <div class="ra-form-group">
+          <label class="ra-form-label">Microphone Hardware Input</label>
+          <select id="cfg-mic" v-model="globalTemp.mic" class="ra-form-select">
+            <option v-for="o in micOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
+        </div>
+        <div class="ra-form-group">
+          <label class="ra-form-label">Monitor Output Target (Browser Web Audio)</label>
+          <select id="cfg-phones" v-model="globalTemp.phones" class="ra-form-select">
+            <option value="Browser Page Output (OS Default)">Browser Page Output (Active OS Output
+              Device)</option>
+            <option value="Headphones (Sony INZONE H9)">Headphones (Sony INZONE H9)</option>
+            <option value="Focusrite Scarlett 2i2">Focusrite Scarlett 2i2 (Headphone Out)</option>
+          </select>
+        </div>
+        <div class="ra-form-group">
+          <label class="ra-form-label">Buffer Size (Latency)</label>
+          <select id="cfg-buffer" v-model="globalTemp.buffer" class="ra-form-select">
+            <option value="64">64 samples (1.33 ms — Ultra Low)</option>
+            <option value="128">128 samples (2.67 ms — Recommended)</option>
+            <option value="256">256 samples (5.33 ms — High Stability)</option>
+          </select>
+        </div>
+        <div style="background: rgba(17, 205, 239, 0.1); border: 1px solid rgba(17, 205, 239, 0.3); border-radius: 6px; padding: 10px; font-size: 11px; line-height: 1.45;">
+          <b style="color: #11cdef;">✓ IN-BROWSER MONITOR &amp; A/B RECORDER READY</b><br>
+          <span style="color: var(--text-muted);">Toggle <b>🎧 Monitor</b> in the top bar to hear live 48 kHz
+            audio directly through this browser tab, or use <b>⏺ Rec A/B</b> to capture synchronized Raw Mic vs.
+            Filter WAV tracks (Virtual Cable routing moves to Phase 5).</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:8px; padding:8px 10px; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:6px; font-size:11px;">
+          <div style="min-width:0;">
+            <div style="color:var(--text-muted); font-weight:600;">💾 Local Settings Storage</div>
+            <div id="settings-storage-path"
+              style="color:var(--text-dim); font-family:monospace; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px;"
+              :title="ui.storagePath === 'Not connected (Mockup Mode)' ? 'Local settings file path' : ui.storagePath">{{ ui.storagePath }}</div>
+          </div>
+          <div class="ra-settings-io-actions">
+            <button id="btn-export-settings" type="button" class="ra-btn-secondary" style="padding:4px 10px; font-size:11px; flex-shrink:0;"
+              :disabled="!bridge.online" :title="transferTitle" @click="exportSettings()">↓ Export Settings</button>
+            <button id="btn-import-settings" type="button" class="ra-btn-secondary" style="padding:4px 10px; font-size:11px; flex-shrink:0;"
+              :disabled="!bridge.online" :title="transferTitle" @click="openImport">↑ Import Settings</button>
+            <button type="button" class="ra-btn-secondary" style="padding:4px 10px; font-size:11px; flex-shrink:0;" @click="resetAllSettings()">↺ Reset Defaults</button>
           </div>
         </div>
+        <input id="settings-import-input" ref="fileInputRef" type="file" accept=".json,application/json" hidden @change="onFileChange">
+      </div>
+      <div class="ra-modal-footer">
+        <button class="ra-btn-secondary" @click="cancelGlobalPopup()">Cancel</button>
+        <button class="ra-btn-primary" @click="applyGlobalPopup()">OK</button>
       </div>
     </div>
-
-    <template #footer>
-      <button type="button" class="ra-btn" @click="emit('close')">Close</button>
-      <button type="button" class="ra-btn ra-btn--primary" @click="emit('save-snapshot'); emit('close')">Apply & Persist</button>
-    </template>
-  </RaModal>
-
-  <RaModal :open="Boolean(importReport)" title="Settings Import Report" modal-id="import-report-modal" @close="emit('close-report')">
-    <div v-if="importReport" class="ra-ctrl-stack">
-      <p id="import-report-summary">{{ importReport.summary }}</p>
-      <ul id="import-report-notes"><li v-for="(n, idx) in importReport.notes" :key="idx">{{ n }}</li></ul>
-      <div id="import-report-groups" />
-    </div>
-    <template #footer>
-      <button type="button" class="ra-btn ra-btn--primary" @click="emit('close-report')">Done</button>
-    </template>
-  </RaModal>
+  </div>
 </template>

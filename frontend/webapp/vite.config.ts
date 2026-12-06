@@ -3,7 +3,8 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 export default defineConfig({
-  plugins: [vue()],
+  // Keep inter-element whitespace like the legacy static HTML (inline pills/badges rely on it).
+  plugins: [vue({ template: { compilerOptions: { whitespace: 'preserve' } } })],
   base: '/',
   resolve: {
     alias: {

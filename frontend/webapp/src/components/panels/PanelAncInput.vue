@@ -1,0 +1,105 @@
+<script setup lang="ts">
+import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
+import HelpBtn from './HelpBtn.vue';
+
+const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+const n = (v: unknown): number => Number(v ?? 0);
+const dev = (): string => String(props.s.dev ?? '');
+const signed = (v: number): string => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
+function setNum(key: string, ev: Event, fn: (v: string) => number = parseFloat): void {
+  props.s[key] = fn((ev.target as HTMLInputElement).value);
+}
+</script>
+
+<template>
+  <div v-if="!adv" class="ra-param-grid">
+    <div class="ra-param-card" style="grid-column: span 2;">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Ambient Noise Reference Microphone</span><HelpBtn k="anc_input_dev" /></span>
+      </div>
+      <select class="ra-form-select" @change="s.dev = ($event.target as HTMLSelectElement).value">
+        <option value="Realtek Audio (Rear Ambient Mic)" :selected="dev().includes('Realtek')">Realtek Audio (Rear Desk Mic facing room)</option>
+        <option value="HD Webcam Mic (Room Sensor)" :selected="dev().includes('Webcam')">HD Webcam Mic (Directed away from user)</option>
+        <option value="Headset Ambient Capsule" :selected="dev().includes('Headset')">Headset Exterior Ambient Capsule (Ear-Cup)</option>
+        <option value="Secondary USB Mic" :selected="dev().includes('Secondary')">Secondary USB Condenser Mic (Room Reference)</option>
+      </select>
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Ambient Gain Trim</span><HelpBtn k="anc_input_trim" /></span>
+        <span id="val-ancin-trim" class="ra-param-val">{{ signed(n(s.trim)) }} dB</span>
+      </div>
+      <input type="range" class="ra-param-slider" min="-24" max="18" step="0.5" :value="s.trim" @input="setNum('trim', $event)">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Physical Delay Compensation</span><HelpBtn k="anc_input_delay" /></span>
+        <span id="val-ancin-delay" class="ra-param-val">{{ n(s.delayComp).toFixed(1) }} ms</span>
+      </div>
+      <input type="range" class="ra-param-slider" min="0" max="15" step="0.1" :value="s.delayComp" @input="setNum('delayComp', $event)">
+      <div style="font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+        Est. Mic Spacing: <strong id="val-ancin-dist" style="color:#f59e0b;">{{ (n(s.delayComp) * 0.343).toFixed(2) }}m (~{{ Math.round(n(s.delayComp) * 34.3) }}cm)</strong>
+      </div>
+    </div>
+    <div class="ra-param-card" style="grid-column: span 2;">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Polarity Inversion</span></span>
+        <span class="ra-param-val">{{ s.phaseInvert ? '180° Inverted' : '0° Normal' }}</span>
+      </div>
+      <div class="ra-seg-options">
+        <button class="ra-seg-opt-btn" :class="{ 'is-active': !s.phaseInvert }" @click="applyPopupToggle('phaseInvert', false, 'basic')">0° In-Phase (Standard)</button>
+        <button class="ra-seg-opt-btn" :class="{ 'is-active': s.phaseInvert }" @click="applyPopupToggle('phaseInvert', true, 'basic')">180° Inverted (Hardware Reversal)</button>
+      </div>
+    </div>
+  </div>
+  <div v-else class="ra-param-grid">
+    <div class="ra-param-card" style="grid-column: span 2;">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span></span>
+      </div>
+      <select class="ra-form-select" @change="s.dev = ($event.target as HTMLSelectElement).value">
+        <option value="Realtek Audio (Rear Ambient Mic)" :selected="dev().includes('Realtek')">Realtek Audio (Rear Desk Mic)</option>
+        <option value="HD Webcam Mic (Room Sensor)" :selected="dev().includes('Webcam')">HD Webcam Mic (Room Sensor)</option>
+        <option value="Headset Ambient Capsule" :selected="dev().includes('Headset')">Headset Exterior Ambient Capsule</option>
+      </select>
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Ring Buffer Length</span></span>
+      </div>
+      <select class="ra-form-select" @change="s.bufferLen = ($event.target as HTMLSelectElement).value">
+        <option value="128">128 Samples (2.67 ms) — Ultra-Low Jitter</option>
+        <option value="256" selected>256 Samples (5.33 ms) — Balanced</option>
+        <option value="512">512 Samples (10.67 ms) — Safe</option>
+      </select>
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Ambient Pre-Filter Rumble Cut</span></span>
+      </div>
+      <select class="ra-form-select" @change="s.preFilter = ($event.target as HTMLSelectElement).value">
+        <option value="none">Flat / No Cut</option>
+        <option value="40hz" selected>40 Hz Low-Cut (Sub-sonic Rumble)</option>
+        <option value="80hz">80 Hz Low-Cut (Eliminate Handling Thumps)</option>
+      </select>
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Exact Fine Delay (Samples)</span></span>
+        <span id="val-ancin-spl" class="ra-param-val">{{ Math.round(n(s.delayComp) * 48) }} spl</span>
+      </div>
+      <input type="range" class="ra-param-slider" min="0" max="720" step="1" :value="Math.round(n(s.delayComp) * 48)"
+        @input="s.delayComp = parseInt(($event.target as HTMLInputElement).value) / 48">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>DC Offset Removal</span></span>
+      </div>
+      <div class="ra-seg-options">
+        <button class="ra-seg-opt-btn is-active" @click="setNodeConfigMode('adv')">Enabled (Highpass 5Hz)</button>
+        <button class="ra-seg-opt-btn" @click="setNodeConfigMode('adv')">Disabled</button>
+      </div>
+    </div>
+  </div>
+</template>

@@ -1,10 +1,15 @@
-export class BrowserAudioMonitorPlayer {
-  public static readonly SAMPLE_RATE = 48000;
-  public static readonly BYTES_PER_SAMPLE = 4;
-  public static readonly WORKLET_NAME = 'monitor-ring-processor';
-  public static readonly STREAM_URL = '/api/audio/monitor/stream';
+// Faithful TypeScript port of the legacy BrowserAudioMonitorPlayer (design/mockup_legacy/mockup.js).
+// Streams float32 mono PCM from /api/audio/monitor/stream into an AudioWorklet ring buffer,
+// falling back to scheduled AudioBufferSourceNodes when AudioWorklet is unavailable.
+type StreamEndedHandler = (reason: string) => void;
 
-  public static readonly WORKLET_CODE = `
+export class BrowserAudioMonitorPlayer {
+  static SAMPLE_RATE = 48000;
+  static BYTES_PER_SAMPLE = 4;
+  static JITTER_CUSHION_SEC = 0.045;
+  static MAX_LAG_SEC = 0.16;
+  static WORKLET_NAME = 'monitor-ring-processor';
+  static WORKLET_CODE = `
 class MonitorRingProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -54,6 +59,7 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
       }
     };
   }
+
   process(_inputs, outputs) {
     const out = outputs[0] && outputs[0][0];
     if (!out) return true;
@@ -69,6 +75,7 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
       }
       return true;
     }
+
     const ratio = this.srcRate / sampleRate;
     if (Math.abs(ratio - 1.0) < 1e-4) {
       for (let i = 0; i < out.length; i++) {
@@ -85,6 +92,7 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
       }
       return true;
     }
+
     for (let i = 0; i < out.length; i++) {
       const idx0 = this.readPos + Math.floor(this.fracPhase);
       if (idx0 + 1 < this.writePos) {
@@ -117,106 +125,202 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   private audioCtx: AudioContext | null = null;
   private gainNode: GainNode | null = null;
   private workletNode: AudioWorkletNode | null = null;
+  private workletReady = false;
   private workletBlobUrl: string | null = null;
   private abortController: AbortController | null = null;
+  private nextPlayTime = 0;
   private active = false;
   private streamSampleRate = BrowserAudioMonitorPlayer.SAMPLE_RATE;
+  private onStreamEnded: StreamEndedHandler | null = null;
 
   public isPlaying(): boolean {
     return this.active;
   }
 
-  public async prepareAudioContext(preferredRate = BrowserAudioMonitorPlayer.SAMPLE_RATE): Promise<void> {
-    const rate = Number.isFinite(preferredRate) && preferredRate >= 8000 ? preferredRate : 48000;
+  public async prepareAudioContext(preferredRate: number = BrowserAudioMonitorPlayer.SAMPLE_RATE): Promise<boolean> {
+    const targetRate = Number.isFinite(preferredRate) && preferredRate >= 8000 ? preferredRate : BrowserAudioMonitorPlayer.SAMPLE_RATE;
     if (!this.audioCtx || this.audioCtx.state === 'closed') {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       try {
-        this.audioCtx = new Ctx({ sampleRate: rate, latencyHint: 'interactive' });
+        this.audioCtx = new AudioCtx({ sampleRate: targetRate, latencyHint: 'interactive' });
       } catch {
-        this.audioCtx = new Ctx();
+        try {
+          this.audioCtx = new AudioCtx({ latencyHint: 'interactive' });
+        } catch {
+          this.audioCtx = new AudioCtx();
+        }
       }
       this.gainNode = this.audioCtx.createGain();
       this.gainNode.gain.value = 1.0;
       this.gainNode.connect(this.audioCtx.destination);
+      this.workletReady = false;
       this.workletNode = null;
     }
     if (this.audioCtx.state === 'suspended') {
       await this.audioCtx.resume();
     }
-    if (!this.workletNode && this.audioCtx.audioWorklet) {
-      if (!this.workletBlobUrl) {
-        const blob = new Blob([BrowserAudioMonitorPlayer.WORKLET_CODE], { type: 'application/javascript' });
-        this.workletBlobUrl = URL.createObjectURL(blob);
-      }
-      await this.audioCtx.audioWorklet.addModule(this.workletBlobUrl);
-      this.workletNode = new AudioWorkletNode(this.audioCtx, BrowserAudioMonitorPlayer.WORKLET_NAME, {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [1],
-        processorOptions: { streamSampleRate: this.streamSampleRate },
-      });
-      if (this.gainNode) this.workletNode.connect(this.gainNode);
-    }
-  }
-
-  public async start(
-    streamUrl = BrowserAudioMonitorPlayer.STREAM_URL,
-    onEnded: ((reason: string) => void) | null = null
-  ): Promise<void> {
-    await this.stop();
-    await this.prepareAudioContext();
-    this.active = true;
-    this.abortController = new AbortController();
-    const signal = this.abortController.signal;
-    void this.consumeStream(streamUrl, signal, onEnded);
-  }
-
-  private async consumeStream(
-    url: string,
-    signal: AbortSignal,
-    onEnded: ((reason: string) => void) | null
-  ): Promise<void> {
-    try {
-      const resp = await fetch(url, { signal, cache: 'no-store' });
-      if (!resp.ok || !resp.body) {
-        this.active = false;
-        if (onEnded) onEnded('http_error');
-        return;
-      }
-      const headerRate = Number(resp.headers.get('X-Audio-Sample-Rate'));
-      if (Number.isFinite(headerRate) && headerRate >= 8000) {
-        this.streamSampleRate = headerRate;
-        this.workletNode?.port.postMessage({ type: 'rate', sampleRate: headerRate });
-      }
-      const reader = resp.body.getReader();
-      let leftover = new Uint8Array(0);
-      while (this.active && !signal.aborted) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (!value || value.byteLength === 0) continue;
-        const merged = new Uint8Array(leftover.byteLength + value.byteLength);
-        merged.set(leftover, 0);
-        merged.set(value, leftover.byteLength);
-        const usableBytes = merged.byteLength - (merged.byteLength % 4);
-        leftover = merged.slice(usableBytes);
-        if (usableBytes > 0) {
-          const samples = new Float32Array(merged.buffer, 0, usableBytes / 4);
-          this.workletNode?.port.postMessage(new Float32Array(samples));
+    if (!this.workletReady && this.audioCtx.audioWorklet && typeof this.audioCtx.audioWorklet.addModule === 'function') {
+      try {
+        if (!this.workletBlobUrl) {
+          const blob = new Blob([BrowserAudioMonitorPlayer.WORKLET_CODE], { type: 'application/javascript' });
+          this.workletBlobUrl = URL.createObjectURL(blob);
         }
+        await this.audioCtx.audioWorklet.addModule(this.workletBlobUrl);
+        this.workletNode = new AudioWorkletNode(this.audioCtx, BrowserAudioMonitorPlayer.WORKLET_NAME, {
+          numberOfInputs: 0,
+          numberOfOutputs: 1,
+          outputChannelCount: [1],
+          processorOptions: { streamSampleRate: this.streamSampleRate || targetRate },
+        });
+        if (this.gainNode) this.workletNode.connect(this.gainNode);
+        this.workletReady = true;
+      } catch {
+        this.workletNode = null;
+        this.workletReady = false;
       }
-    } catch {
-      if (!signal.aborted && onEnded) onEnded('stream_aborted');
-    } finally {
-      this.active = false;
     }
+    return true;
   }
 
-  public async stop(): Promise<void> {
+  private abortStreamReader(): boolean {
     this.active = false;
     if (this.abortController) {
-      this.abortController.abort();
+      try {
+        this.abortController.abort();
+      } catch {
+        /* ignore */
+      }
       this.abortController = null;
     }
-    this.workletNode?.port.postMessage({ type: 'reset' });
+    return true;
+  }
+
+  public async start(streamUrl = '/api/audio/monitor/stream', onStreamEnded: StreamEndedHandler | null = null): Promise<boolean> {
+    this.abortStreamReader();
+    await this.prepareAudioContext(this.streamSampleRate);
+    this.onStreamEnded = typeof onStreamEnded === 'function' ? onStreamEnded : null;
+    this.nextPlayTime = (this.audioCtx?.currentTime ?? 0) + BrowserAudioMonitorPlayer.JITTER_CUSHION_SEC;
+    if (this.workletReady && this.workletNode) {
+      this.workletNode.port.postMessage({ type: 'reset' });
+    }
+    this.abortController = new AbortController();
+    this.active = true;
+    const sep = streamUrl.includes('?') ? '&' : '?';
+    const bustedUrl = `${streamUrl}${sep}t=${Date.now()}`;
+    void this.consumeStream(bustedUrl, this.abortController.signal);
+    return true;
+  }
+
+  private async consumeStream(streamUrl: string, signal: AbortSignal): Promise<boolean> {
+    let leftover = new Uint8Array(0);
+    let endedUnexpectedly = false;
+    let endReason = 'Monitor audio stream closed';
+    try {
+      const response = await fetch(streamUrl, { signal, cache: 'no-store' });
+      if (!response.ok || !response.body) {
+        endedUnexpectedly = this.active;
+        endReason = `Monitor stream HTTP ${response.status}`;
+        this.active = false;
+        if (endedUnexpectedly && this.onStreamEnded) this.onStreamEnded(endReason);
+        return false;
+      }
+      const rawRate = parseInt(response.headers.get('X-Audio-Sample-Rate') || '', 10);
+      if (Number.isFinite(rawRate) && rawRate >= 8000 && rawRate <= 192000) {
+        this.streamSampleRate = rawRate;
+        if (this.workletReady && this.workletNode) {
+          this.workletNode.port.postMessage({ type: 'rate', sampleRate: rawRate });
+        }
+      }
+      const reader = response.body.getReader();
+      while (this.active) {
+        const { done, value } = await reader.read();
+        if (done) {
+          endedUnexpectedly = this.active;
+          break;
+        }
+        if (!value || value.byteLength === 0) continue;
+        let combined: Uint8Array;
+        if (leftover.byteLength > 0) {
+          combined = new Uint8Array(leftover.byteLength + value.byteLength);
+          combined.set(leftover, 0);
+          combined.set(value, leftover.byteLength);
+        } else {
+          combined = value;
+        }
+        const usableBytes = combined.byteLength - (combined.byteLength % BrowserAudioMonitorPlayer.BYTES_PER_SAMPLE);
+        const remainderBytes = combined.byteLength - usableBytes;
+        leftover = remainderBytes > 0 ? combined.slice(usableBytes) : new Uint8Array(0);
+        if (usableBytes > 0) {
+          const sliceBuf = combined.slice(0, usableBytes).buffer;
+          this.scheduleChunk(new Float32Array(sliceBuf));
+        }
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return true;
+      }
+      endedUnexpectedly = this.active;
+      endReason = err instanceof Error && err.message ? err.message : endReason;
+    }
+    if (endedUnexpectedly) {
+      this.active = false;
+      if (this.onStreamEnded) this.onStreamEnded(endReason);
+    }
+    return true;
+  }
+
+  private scheduleChunk(floatSamples: Float32Array): boolean {
+    if (!this.active || !this.audioCtx || !this.gainNode || floatSamples.length === 0) return false;
+    if (this.workletReady && this.workletNode) {
+      this.workletNode.port.postMessage(floatSamples, [floatSamples.buffer]);
+      return true;
+    }
+    const sampleRate = this.streamSampleRate || BrowserAudioMonitorPlayer.SAMPLE_RATE;
+    const buf = this.audioCtx.createBuffer(1, floatSamples.length, sampleRate);
+    buf.getChannelData(0).set(floatSamples);
+    const src = this.audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(this.gainNode);
+    const now = this.audioCtx.currentTime;
+    if (this.nextPlayTime < now || this.nextPlayTime - now > BrowserAudioMonitorPlayer.MAX_LAG_SEC) {
+      this.nextPlayTime = now + BrowserAudioMonitorPlayer.JITTER_CUSHION_SEC;
+    }
+    src.start(this.nextPlayTime);
+    this.nextPlayTime += buf.duration;
+    return true;
+  }
+
+  public async stop(): Promise<boolean> {
+    this.abortStreamReader();
+    this.onStreamEnded = null;
+    if (this.workletNode) {
+      try {
+        this.workletNode.port.postMessage({ type: 'reset' });
+        this.workletNode.disconnect();
+      } catch {
+        /* ignore */
+      }
+      this.workletNode = null;
+    }
+    this.workletReady = false;
+    if (this.workletBlobUrl) {
+      try {
+        URL.revokeObjectURL(this.workletBlobUrl);
+      } catch {
+        /* ignore */
+      }
+      this.workletBlobUrl = null;
+    }
+    if (this.audioCtx) {
+      try {
+        await this.audioCtx.close();
+      } catch {
+        /* ignore */
+      }
+      this.audioCtx = null;
+      this.gainNode = null;
+    }
+    this.nextPlayTime = 0;
+    return true;
   }
 }

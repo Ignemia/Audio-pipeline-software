@@ -65,11 +65,16 @@ export interface AuditionState {
 export interface AudioDeviceItem {
   index: number;
   name: string;
+  id?: string | number;
+  endpoint_id?: string;
   is_default?: boolean;
   channels?: number;
   sample_rate?: number;
   is_loopback?: boolean;
   backend?: string;
+  host_api?: string;
+  rates?: number[];
+  supported_rates?: number[];
 }
 
 export interface DspHealthState {
@@ -81,13 +86,17 @@ export interface DspHealthState {
   total_failures: number;
 }
 
+export type NodePinLayout = 'out' | 'in' | 'in-out' | 'two-in';
+
 export interface NodeMeta {
   id: NodeId;
   domId: string;
   title: string;
-  category: 'io' | 'anc' | 'aec' | 'dynamics' | 'filter' | 'ai';
-  accentColor: string;
+  cardTitle: string;
+  dot: string;
+  pins: NodePinLayout;
   removable: boolean;
+  removeTitle: string;
 }
 
 export interface SettingsImportReport {

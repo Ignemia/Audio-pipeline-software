@@ -1,0 +1,226 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { CompressorUiConstants as CU } from '../../constants/dspUiConstants';
+import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { applyPopupToggle, deriveCompSimpleFromDsp, handleCompMacro } from '../../workstation/wsPopup';
+import { bridge } from '../../workstation/wsState';
+import CompLiveCard from './CompLiveCard.vue';
+import HelpBtn from './HelpBtn.vue';
+import { compMetrics, lufsText } from './liveTelemetry';
+
+const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+deriveCompSimpleFromDsp(props.s);
+
+const n = (v: unknown, d = 0): number => (typeof v === 'number' ? v : d);
+const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
+const wb = computed(() => n(props.s.whisperBoost, CU.DEFAULT_WHISPER_BOOST_DB));
+const yt = computed(() => n(props.s.yellTame, CU.DEFAULT_YELL_TAME_PCT));
+const tv = computed(() => n(props.s.targetVol, CU.DEFAULT_TARGET_VOL_DB));
+const detMode = computed(() => (props.s.detectMode === CU.DETECT_MODE_PEAK ? CU.DETECT_MODE_PEAK : CU.DETECT_MODE_RMS));
+const signed = (v: number): string => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
+
+// Basic-mode normalizer animation (legacy startCompAnimation).
+const barWidth = ref('');
+const livePill = ref<string | null>(null);
+const liveWhisper = ref<string | null>(null);
+const liveScream = ref<string | null>(null);
+let animId: number | null = null;
+let animTime = 0;
+
+function frame(): void {
+  animTime += 0.05;
+  const telem = bridge.online ? bridge.latestTelemetry : null;
+  if (telem) {
+    const cm = compMetrics(telem);
+    const hasCm = cm && Object.keys(cm).length > 0 ? cm : null;
+    const outDb = hasCm && typeof hasCm.output_dbfs === 'number'
+      ? hasCm.output_dbfs
+      : typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : -60.0;
+    barWidth.value = `${Math.round(Math.max(4, Math.min(98, ((outDb + 60.0) / 60.0) * 100)))}%`;
+    if (hasCm) {
+      if (typeof hasCm.whisper_boost_db === 'number') liveWhisper.value = `+${hasCm.whisper_boost_db.toFixed(1)} dB`;
+      if (typeof hasCm.gain_reduction_db === 'number') {
+        liveScream.value = `${hasCm.gain_reduction_db.toFixed(1)} dB`;
+        livePill.value = hasCm.gain_reduction_db < -0.3 ? '● Compressing' : '● Live Signal';
+      }
+    }
+  } else {
+    const cycle = Math.sin(animTime * 1.8);
+    const subCycle = Math.sin(animTime * 0.7);
+    const raw = Math.max(0.08, Math.min(0.96, 0.5 + 0.35 * cycle + 0.15 * subCycle));
+    let out = raw;
+    if (raw < 0.35) out += (wb.value / 12) * (0.42 - raw);
+    else if (raw > 0.68) out -= (yt.value / 100) * (raw - 0.65);
+    barWidth.value = `${Math.round(out * 100)}%`;
+  }
+  animId = requestAnimationFrame(frame);
+}
+
+function onMacro(key: 'whisperBoost' | 'yellTame' | 'targetVol', v: string | number): void {
+  handleCompMacro(key, v);
+  if (key === 'whisperBoost') liveWhisper.value = null;
+  if (key === 'yellTame') liveScream.value = null;
+}
+
+const lufs = computed(() => {
+  const cm = compMetrics(bridge.latestTelemetry);
+  return cm ? lufsText(cm[CU.TELEM_MOMENTARY_LUFS]) : CU.LUFS_NO_READING_TEXT;
+});
+
+onMounted(() => {
+  if (!props.adv) animId = requestAnimationFrame(frame);
+});
+onBeforeUnmount(() => {
+  if (animId) cancelAnimationFrame(animId);
+});
+</script>
+
+<template>
+  <div v-if="!adv" class="ra-param-grid">
+    <div class="ra-vocal-normalizer-card">
+      <div class="ra-normalizer-header">
+        <span class="ra-normalizer-title">
+          <span>🎙️ Dynamic Vocal Normalizer</span>
+          <HelpBtn k="comp_whisper_boost" />
+        </span>
+        <span id="norm-status-pill" class="ra-normalizer-status-pill">{{ livePill ?? '● Uniform Output' }}</span>
+      </div>
+      <div class="ra-normalizer-visual-wrap">
+        <div class="ra-normalizer-meter-lane">
+          <div class="ra-normalizer-zone ra-zone-whisper">Whispers</div>
+          <div class="ra-normalizer-zone ra-zone-target">Target Window</div>
+          <div class="ra-normalizer-zone ra-zone-scream">Yells / Screams</div>
+          <div id="norm-live-bar" class="ra-normalizer-live-bar" :style="barWidth ? { width: barWidth } : undefined"></div>
+          <div class="ra-normalizer-target-marker"></div>
+        </div>
+      </div>
+      <div class="ra-normalizer-telemetry-row">
+        <div class="ra-telem-pill ra-pill-whisper"><span>Whisper Lift:</span><strong id="telem-whisper-val">{{ liveWhisper ?? `+${wb.toFixed(1)} dB` }}</strong></div>
+        <div class="ra-telem-pill ra-pill-scream"><span>Scream Tamed:</span><strong id="telem-scream-val">{{ liveScream ?? `-${(yt * 0.12).toFixed(1)} dB` }}</strong></div>
+        <div class="ra-telem-pill ra-pill-target"><span>Target Vocal Level:</span><strong id="telem-target-val">{{ signed(tv) }} dB</strong></div>
+        <div class="ra-telem-pill ra-pill-lufs"><span>Momentary Loudness:</span><strong id="telem-comp-lufs">{{ lufs }}</strong></div>
+      </div>
+    </div>
+
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>🌙 Boost Whispers (Quiet Speech)</span><HelpBtn k="comp_whisper_boost" /></span>
+        <span id="val-comp-wb" class="ra-param-val">+{{ wb.toFixed(1) }} dB ({{ wb >= 8 ? 'Heavy' : wb >= 4 ? 'Moderate' : 'Gentle' }})</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_WHISPER_BOOST_DB" :max="CU.MAX_WHISPER_BOOST_DB" step="0.5" :value="wb" @input="onMacro('whisperBoost', val($event))">
+      <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+        <span>Natural (0 dB)</span><span>Gentle (+4 dB)</span><span>Max Whisper (+12 dB)</span>
+      </div>
+    </div>
+
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>🛡️ Limit Yells &amp; Screams (Ear Saver)</span><HelpBtn k="comp_yell_tame" /></span>
+        <span id="val-comp-yt" class="ra-param-val">{{ n(s.ratio).toFixed(1) }}:1 ({{ yt >= 75 ? 'Iron Clamp' : yt >= 45 ? 'Heavy' : 'Balanced' }})</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_YELL_TAME_PCT" :max="CU.MAX_YELL_TAME_PCT" step="5" :value="yt" @input="onMacro('yellTame', val($event))">
+      <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+        <span>Gentle (2:1)</span><span>Balanced (4:1)</span><span>Iron Clamp (8:1)</span>
+      </div>
+    </div>
+
+    <div class="ra-param-card" style="grid-column: span 2;">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>🔊 Target Output Volume (What You Hear)</span><HelpBtn k="comp_target_vol" /></span>
+        <span id="val-comp-tv" class="ra-param-val">{{ signed(tv) }} dB</span>
+      </div>
+      <input id="slider-comp-tv" type="range" class="ra-param-slider" :min="CU.MIN_TARGET_VOL_DB" :max="CU.MAX_TARGET_VOL_DB" step="0.5" :value="tv" @input="onMacro('targetVol', val($event))">
+      <div class="ra-target-vol-pills">
+        <button v-for="p in [[-6, 'Soft (-6 dB)'], [0, 'Discord / Stream (0 dB)'], [3, 'YouTube Loud (+3 dB)'], [6, 'Max Broadcast (+6 dB)']]" :key="p[0]"
+          type="button" class="ra-target-vol-pill" :class="{ 'is-active': tv === p[0] }" :data-val="p[0]" @click="onMacro('targetVol', p[0])">{{ p[1] }}</button>
+      </div>
+    </div>
+  </div>
+
+  <div v-else class="ra-param-grid">
+    <CompLiveCard />
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Threshold</span><HelpBtn k="comp_thresh" /></span>
+        <span id="val-comp-thresh" class="ra-param-val">{{ n(s.thresh).toFixed(1) }} dB</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_THRESH_DB" :max="CU.MAX_THRESH_DB" step="0.1" :value="s.thresh" @input="s.thresh = parseFloat(val($event))">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Ratio</span><HelpBtn k="comp_ratio" /></span>
+        <span id="val-comp-ratio" class="ra-param-val">{{ n(s.ratio).toFixed(1) }} : 1</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_RATIO" :max="CU.MAX_RATIO" step="0.1" :value="s.ratio" @input="s.ratio = parseFloat(val($event))">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Soft Knee Width</span><HelpBtn k="comp_knee" /></span>
+        <span id="val-comp-knee" class="ra-param-val">{{ n(s.knee).toFixed(1) }} dB</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_KNEE_DB" :max="CU.MAX_KNEE_DB" step="0.5" :value="s.knee" @input="s.knee = parseFloat(val($event))">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Attack Time</span><HelpBtn k="comp_attack" /></span>
+        <span id="val-comp-att" class="ra-param-val">{{ n(s.attack).toFixed(1) }} ms</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_ATTACK_MS" :max="CU.MAX_ATTACK_MS" step="0.5" :value="s.attack" @input="s.attack = parseFloat(val($event))">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn k="comp_release" /></span>
+        <span id="val-comp-rel" class="ra-param-val">{{ s.release }} ms</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_RELEASE_MS" :max="CU.MAX_RELEASE_MS" step="5" :value="s.release" @input="s.release = parseInt(val($event))">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Makeup Gain</span><HelpBtn k="comp_makeup" /></span>
+        <span id="val-comp-mk" class="ra-param-val">{{ signed(n(s.makeup)) }} dB</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_MAKEUP_DB" :max="CU.MAX_MAKEUP_DB" step="0.5" :value="s.makeup" @input="s.makeup = parseFloat(val($event))">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Lookahead Buffer</span></span>
+        <span id="val-comp-la" class="ra-param-val">{{ n(s.lookahead, CU.DEFAULT_LOOKAHEAD_MS).toFixed(1) }} ms</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_LOOKAHEAD_MS" :max="CU.MAX_LOOKAHEAD_MS" step="0.5" :value="n(s.lookahead, CU.DEFAULT_LOOKAHEAD_MS)" @input="s.lookahead = parseFloat(val($event))">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Level Detector Mode</span><HelpBtn k="comp_detect_mode" /></span>
+        <span class="ra-param-val">{{ detMode }}</span>
+      </div>
+      <div class="ra-seg-options">
+        <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CU.DETECT_MODE_RMS }" @click="applyPopupToggle('detectMode', CU.DETECT_MODE_RMS, 'adv')">RMS Envelope (Vocal Smooth)</button>
+        <button class="ra-seg-opt-btn" :class="{ 'is-active': detMode === CU.DETECT_MODE_PEAK }" @click="applyPopupToggle('detectMode', CU.DETECT_MODE_PEAK, 'adv')">Peak Detector (Transient Fast)</button>
+      </div>
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>RMS Integration Window</span><HelpBtn k="comp_rms_window" /></span>
+        <span id="val-comp-rms-win" class="ra-param-val">{{ n(s.rmsWindowMs, CU.DEFAULT_RMS_WINDOW_MS).toFixed(1) }} ms</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_RMS_WINDOW_MS" :max="CU.MAX_RMS_WINDOW_MS" step="0.5" :value="n(s.rmsWindowMs, CU.DEFAULT_RMS_WINDOW_MS)" @input="s.rmsWindowMs = parseFloat(val($event))">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Sidechain High-Pass</span><HelpBtn k="comp_sc_hpf" /></span>
+        <span id="val-comp-sc-hpf" class="ra-param-val">{{ Math.round(n(s.sidechainHpfHz, CU.DEFAULT_SIDECHAIN_HPF_HZ)) }} Hz</span>
+      </div>
+      <input type="range" class="ra-param-slider" :min="CU.MIN_SIDECHAIN_HPF_HZ" :max="CU.MAX_SIDECHAIN_HPF_HZ" step="5" :value="n(s.sidechainHpfHz, CU.DEFAULT_SIDECHAIN_HPF_HZ)" @input="s.sidechainHpfHz = parseFloat(val($event))">
+    </div>
+    <div class="ra-param-card">
+      <div class="ra-param-label-row">
+        <span class="ra-param-name-wrap"><span>Adaptive Release (PDR)</span><HelpBtn k="comp_auto_release" /></span>
+        <span class="ra-param-val">{{ s.autoRelease !== false ? 'On (Program-Dependent)' : 'Off (Manual)' }}</span>
+      </div>
+      <div class="ra-seg-options">
+        <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoRelease !== false }" @click="applyPopupToggle('autoRelease', true, 'adv')">On (Adaptive)</button>
+        <button class="ra-seg-opt-btn" :class="{ 'is-active': s.autoRelease === false }" @click="applyPopupToggle('autoRelease', false, 'adv')">Off (Fixed)</button>
+      </div>
+    </div>
+  </div>
+</template>

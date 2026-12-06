@@ -1,0 +1,118 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import HelpBtn from './HelpBtn.vue';
+
+const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+const alpha = ref(1.4);
+const n = (v: unknown): number => Number(v ?? 0);
+const str = (v: unknown): string => String(v ?? '');
+const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
+
+function onStrength(ev: Event): void {
+  props.s.strength = parseInt(val(ev));
+  props.s.depthDb = -(Number(val(ev)) * 0.25).toFixed(1);
+}
+</script>
+
+<template>
+  <div class="ra-param-grid">
+    <div class="ra-anc-diagram-card">
+      <div class="ra-anc-diagram-flow">
+        <div class="ra-anc-flow-in ra-main-in">
+          <span class="ra-anc-flow-badge">{{ adv ? 'CH 1' : 'INPUT 1' }}</span>
+          <span class="ra-anc-flow-title">{{ adv ? 'Primary Vocal' : '🎤 Main Mic' }}</span>
+          <span class="ra-anc-flow-desc">{{ adv ? 'x(t) Signal' : 'Voice + Room Noise' }}</span>
+        </div>
+        <div class="ra-anc-flow-math">−</div>
+        <div class="ra-anc-flow-in ra-anc-in">
+          <span class="ra-anc-flow-badge ra-badge-anc">{{ adv ? 'CH 2' : 'INPUT 2' }}</span>
+          <span class="ra-anc-flow-title">{{ adv ? 'Noise Reference' : '📡 ANC Aux Mic' }}</span>
+          <span class="ra-anc-flow-desc">{{ adv ? 'd(t) Signal' : 'Ambient Noise Reference' }}</span>
+        </div>
+        <div class="ra-anc-flow-math">=</div>
+        <div class="ra-anc-flow-out">
+          <span class="ra-anc-flow-badge ra-badge-out">{{ adv ? 'RES' : 'OUTPUT' }}</span>
+          <span class="ra-anc-flow-title">{{ adv ? 'Cleaned Error e(t)' : '✨ Subtracted Vocal' }}</span>
+          <span class="ra-anc-flow-desc">{{ adv ? 'y(t) = x(t) - W^T d(t)' : 'Acoustically Cleaned Voice' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <template v-if="!adv">
+      <div class="ra-param-card" style="grid-column: span 2;">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Active Cancellation Depth (Strength)</span><HelpBtn k="anc_filter_strength" /></span>
+          <span id="val-anc-depth" class="ra-param-val">{{ s.strength }}% ({{ n(s.depthDb).toFixed(1) }} dB)</span>
+        </div>
+        <input type="range" class="ra-param-slider" min="20" max="100" step="1" :value="s.strength" @input="onStrength">
+        <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+          <span>Subtle (-6 dB)</span>
+          <span>Balanced (-18 dB)</span>
+          <span>Maximum (-25 dB)</span>
+        </div>
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Fine Phase Alignment</span><HelpBtn k="anc_filter_phase" /></span>
+          <span id="val-anc-phase" class="ra-param-val">{{ n(s.phaseAlign) > 0 ? '+' : '' }}{{ n(s.phaseAlign).toFixed(1) }} ms</span>
+        </div>
+        <input type="range" class="ra-param-slider" min="-3" max="3" step="0.1" :value="s.phaseAlign" @input="s.phaseAlign = parseFloat(val($event))">
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Voice Bleed Protection</span><HelpBtn k="anc_filter_leak" /></span>
+          <span id="val-anc-leak" class="ra-param-val">{{ s.leakProtect }}%</span>
+        </div>
+        <input type="range" class="ra-param-slider" min="10" max="90" step="5" :value="s.leakProtect" @input="s.leakProtect = parseInt(val($event))">
+      </div>
+      <div class="ra-param-card" style="grid-column: span 2;">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Cancellation Frequency Range</span></span>
+        </div>
+        <select class="ra-form-select" @change="s.filterBand = val($event)">
+          <option value="Full Band (40 Hz - 8 kHz)" :selected="str(s.filterBand).includes('Full')">Full Band (40 Hz – 8 kHz) — Complete Spectrum</option>
+          <option value="Low-Mid (Fans/AC: 40 Hz - 2 kHz)" :selected="str(s.filterBand).includes('Low-Mid')">Low-Mid (40 Hz – 2 kHz) — Continuous Fan &amp; AC Drones</option>
+          <option value="Mid-High (Keyboard/Clicks: 500 Hz - 6 kHz)" :selected="str(s.filterBand).includes('Mid-High')">Mid-High (500 Hz – 6 kHz) — Mechanical Keyboard Clatter</option>
+        </select>
+      </div>
+    </template>
+
+    <template v-else>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Adaptive Algorithm Architecture</span></span>
+        </div>
+        <select class="ra-form-select" @change="s.algorithm = val($event)">
+          <option value="NLMS" selected>Normalized LMS (NLMS) — Low CPU</option>
+          <option value="APF">Affine Projection Filter (APF) — Faster Convergence</option>
+          <option value="RLS">Recursive Least Squares (RLS) — Studio Precision</option>
+        </select>
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Adaptive Filter Order / Taps</span></span>
+        </div>
+        <select class="ra-form-select" @change="s.filterOrder = val($event)">
+          <option value="64 Taps">64 Taps (Low Latency / 1.3 ms)</option>
+          <option value="128 Taps (NLMS)" :selected="str(s.filterOrder).includes('128')">128 Taps (Standard Balance / 2.6 ms)</option>
+          <option value="256 Taps">256 Taps (Deep Room Modeling / 5.3 ms)</option>
+        </select>
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Learning Step Size (&mu;)</span></span>
+          <span id="val-anc-mu" class="ra-param-val">{{ n(s.muStep).toFixed(3) }}</span>
+        </div>
+        <input type="range" class="ra-param-slider" min="0.005" max="0.05" step="0.002" :value="s.muStep" @input="s.muStep = parseFloat(val($event))">
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Spectral Oversubtraction (&alpha;)</span></span>
+          <span id="val-anc-alpha" class="ra-param-val">{{ alpha.toFixed(2) }}</span>
+        </div>
+        <input type="range" class="ra-param-slider" min="1.0" max="2.5" step="0.05" value="1.40" @input="alpha = parseFloat(val($event))">
+      </div>
+    </template>
+  </div>
+</template>

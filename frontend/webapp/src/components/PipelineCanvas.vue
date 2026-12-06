@@ -1,181 +1,326 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { ALL_CANVAS_NODES, NODE_CATALOG_META } from '../constants/pipelineDefaults';
-import { computeAdaptiveWireBezier } from '../composables/usePinWiring';
-import type { DspHealthState, GraphEdge, NodeId, NodePositionMap, NodeStateMap } from '../types/pipeline';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
+import type { GraphEdge, NodeId } from '../types/pipeline';
+import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
+import { showToast } from '../workstation/wsBridge';
+import { nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, summarizeDspHealth } from '../workstation/dspHealthSummary';
+import { connectNodes, removeEdge, removeNode } from '../workstation/wsGraph';
+import { applyTelemetryToCard, buildCardView } from '../workstation/nodeCardStats';
+import { openNodePopup } from '../workstation/wsPopup';
+import {
+  activeNodes,
+  ALL_CANVAS_NODES,
+  bridge,
+  globalState,
+  graphEdges,
+  isNodeLocked,
+  nodePositions,
+  nodeStates,
+  popup,
+  ui,
+  windowSize,
+} from '../workstation/wsState';
+import { layoutPositionsPayload, syncLayout } from '../workstation/wsSync';
+import {
+  computeAdaptiveWireBezier,
+  computePinDocks,
+  normalizePin,
+  pinsForLayout,
+  resolveEdgeDockSides,
+  tempWireTargetSide,
+  type DockSide,
+  type PinClass,
+  type PinDockMap,
+} from '../workstation/wireGeometry';
 import NodeCard from './NodeCard.vue';
 
-const props = defineProps<{
-  nodeStates: NodeStateMap;
-  positions: NodePositionMap;
-  activeNodes: Set<NodeId>;
-  edges: GraphEdge[];
-  dspHealth: DspHealthState | null;
-  telemetry: Record<string, Record<string, unknown>>;
-  auditionSelectedIds: string[];
-  isNodeLocked: (id: NodeId) => boolean;
-}>();
+interface WireDraw { id: string; d: string; isAnc: boolean }
+interface ConnectState { fromNode: NodeId; isAnc: boolean }
+interface TempWire { x1: number; y1: number; x2: number; y2: number; fromSide: DockSide; isAnc: boolean }
 
-const emit = defineEmits<{
-  (e: 'open-modal', id: NodeId): void;
-  (e: 'toggle-monitor', id: NodeId): void;
-  (e: 'add-node', id: NodeId): void;
-  (e: 'connect-nodes', fromId: NodeId, toId: NodeId, toPin: 'pin-in' | 'pin-in-main' | 'pin-in-anc'): void;
-  (e: 'remove-edge', edgeId: string): void;
-  (e: 'layout-changed'): void;
-  (e: 'reset-wiring'): void;
-  (e: 'open-global'): void;
-}>();
+const svgRef = ref<SVGSVGElement | null>(null);
+const containerRef = ref<HTMLElement | null>(null);
+const docks = ref<PinDockMap>({});
+const wires = ref<WireDraw[]>([]);
+const tempWire = ref<TempWire | null>(null);
+const activePin = ref<{ node: NodeId; pin: PinClass } | null>(null);
+const hoverPin = ref<{ node: NodeId; pin: PinClass } | null>(null);
+const clickConnect = ref<ConnectState | null>(null);
+const draggingId = ref<NodeId | null>(null);
+let resizeObs: ResizeObserver | null = null;
+let drawQueued = false;
 
-const canvasBgRef = ref<HTMLElement | null>(null);
-const dropupOpen = ref(false);
-const draggingNode = ref<{ id: NodeId; startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
-const wiringFrom = ref<{ id: NodeId; startX: number; startY: number; curX: number; curY: number } | null>(null);
-
-const orderedMeta = computed(() => ALL_CANVAS_NODES.map((id) => NODE_CATALOG_META[id]));
-const inactiveNodes = computed(() => orderedMeta.value.filter((m) => !props.activeNodes.has(m.id)));
-const visibleEdges = computed(() =>
-  props.edges.filter((e) => props.activeNodes.has(e.fromNode) && props.activeNodes.has(e.toNode))
+const nodePinMap = computed(() => {
+  const out: Partial<Record<NodeId, PinClass[]>> = {};
+  for (const id of ALL_CANVAS_NODES) out[id] = pinsForLayout(NODE_CATALOG_META[id].pins);
+  return out;
+});
+const healthSummary = computed(() => summarizeDspHealth(bridge.latestDspHealth, bridge.latestDspErrors));
+const appliedMonitor = computed(() => getAppliedMonitorNodeIds());
+const cards = computed(() =>
+  ALL_CANVAS_NODES.map((id) => {
+    const st = nodeStates[id];
+    const fault = nodeFaultState(healthSummary.value, id);
+    return {
+      id,
+      meta: NODE_CATALOG_META[id],
+      view: applyTelemetryToCard(id, buildCardView(id, st, globalState.hardwareTier), st, bridge.latestTelemetry),
+      fault,
+      faultBadge: nodeFaultBadgeText(fault),
+      faultTooltip: fault === 'ok' ? '' : nodeFaultTooltip(healthSummary.value, id),
+    };
+  })
 );
 
-function getFaultStatus(id: NodeId): 'ok' | 'fault' | 'auto_bypass' {
-  if (!props.dspHealth) return 'ok';
-  if (props.dspHealth.bypassed_nodes.includes(id)) return 'auto_bypass';
-  if (props.dspHealth.faulted_nodes.includes(id)) return 'fault';
-  return 'ok';
+function nodeEl(id: NodeId): HTMLElement | null {
+  return containerRef.value?.querySelector<HTMLElement>(`[data-node-id="${id}"]`) ?? null;
 }
 
-function onStartDrag(id: NodeId, ev: MouseEvent): void {
-  if (ev.button !== 0 || (ev.target as HTMLElement)?.closest('button, .ra-node-pin')) return;
-  draggingNode.value = { id, startX: ev.clientX, startY: ev.clientY, origX: props.positions[id].x, origY: props.positions[id].y, moved: false };
+function visibleRect(id: NodeId): DOMRect | null {
+  const el = nodeEl(id);
+  return el && !el.classList.contains('is-hidden') ? el.getBoundingClientRect() : null;
 }
 
-function onOpenNode(id: NodeId): void {
-  if (draggingNode.value?.moved) return;
-  emit('open-modal', id);
+function pinCenter(id: NodeId, pin: PinClass, svgRect: DOMRect): { x: number; y: number } | null {
+  const el = nodeEl(id)?.querySelector<HTMLElement>(`[data-pin="${pin}"]`);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2 - svgRect.left, y: r.top + r.height / 2 - svgRect.top };
 }
 
-function onPinDown(id: NodeId, _pin: string, ev: MouseEvent): void {
-  const rect = canvasBgRef.value?.getBoundingClientRect();
-  if (!rect) return;
-  const x = ev.clientX - rect.left + (canvasBgRef.value?.scrollLeft ?? 0);
-  const y = ev.clientY - rect.top + (canvasBgRef.value?.scrollTop ?? 0);
-  wiringFrom.value = { id, startX: x, startY: y, curX: x, curY: y };
-}
-
-function onPinUp(toId: NodeId, toPin: string): void {
-  if (!wiringFrom.value) return;
-  if (wiringFrom.value.id !== toId) {
-    emit('connect-nodes', wiringFrom.value.id, toId, toPin as 'pin-in' | 'pin-in-main' | 'pin-in-anc');
+async function drawWires(): Promise<void> {
+  docks.value = computePinDocks(nodePinMap.value, graphEdges.value, visibleRect);
+  await nextTick();
+  const svg = svgRef.value;
+  if (!svg) return;
+  const svgRect = svg.getBoundingClientRect();
+  const out: WireDraw[] = [];
+  for (const e of graphEdges.value) {
+    const r1 = visibleRect(e.fromNode);
+    const r2 = visibleRect(e.toNode);
+    if (!r1 || !r2) continue;
+    const fp = normalizePin(nodePinMap.value[e.fromNode] || [], e.fromPin as PinClass);
+    const tp = normalizePin(nodePinMap.value[e.toNode] || [], e.toPin);
+    if (!fp || !tp) continue;
+    const p1 = pinCenter(e.fromNode, fp, svgRect);
+    const p2 = pinCenter(e.toNode, tp, svgRect);
+    if (!p1 || !p2) continue;
+    const { fromSide, toSide } = resolveEdgeDockSides(r1, r2);
+    out.push({ id: e.id, d: computeAdaptiveWireBezier(p1.x, p1.y, fromSide, p2.x, p2.y, toSide), isAnc: Boolean(e.isAnc) });
   }
-  wiringFrom.value = null;
+  wires.value = out;
 }
 
-function onMouseMove(ev: MouseEvent): void {
-  if (draggingNode.value) {
-    const dx = ev.clientX - draggingNode.value.startX;
-    const dy = ev.clientY - draggingNode.value.startY;
-    if (Math.hypot(dx, dy) > 4) draggingNode.value.moved = true;
-    props.positions[draggingNode.value.id] = {
-      x: Math.max(8, draggingNode.value.origX + dx),
-      y: Math.max(56, draggingNode.value.origY + dy),
+function scheduleDraw(): void {
+  if (drawQueued) return;
+  drawQueued = true;
+  void nextTick(() => {
+    drawQueued = false;
+    void drawWires();
+  });
+}
+
+const tempPath = computed(() => {
+  const t = tempWire.value;
+  if (!t) return '';
+  return computeAdaptiveWireBezier(t.x1, t.y1, t.fromSide || 'right', t.x2, t.y2, tempWireTargetSide(t.x2 - t.x1, t.y2 - t.y1));
+});
+
+function pinFromPoint(x: number, y: number, excludeNode: NodeId): { node: NodeId; pin: PinClass } | null {
+  const hovered = document.elementFromPoint(x, y);
+  const pinEl = hovered?.closest<HTMLElement>('.ra-pin');
+  if (!pinEl) return null;
+  const pin = pinEl.dataset.pin as PinClass;
+  const node = pinEl.closest<HTMLElement>('.ra-audio-node')?.dataset.nodeId as NodeId | undefined;
+  if (!node || pin === 'pin-out' || node === excludeNode) return null;
+  return { node, pin };
+}
+
+function updateTempWire(fromNode: NodeId, isAnc: boolean, clientX: number, clientY: number): void {
+  const svg = svgRef.value;
+  if (!svg) return;
+  const svgRect = svg.getBoundingClientRect();
+  const start = pinCenter(fromNode, 'pin-out', svgRect);
+  if (!start) return;
+  const side = docks.value[fromNode]?.['pin-out']?.side ?? 'right';
+  tempWire.value = { x1: start.x, y1: start.y, x2: clientX - svgRect.left, y2: clientY - svgRect.top, fromSide: side, isAnc };
+  hoverPin.value = pinFromPoint(clientX, clientY, fromNode);
+}
+
+function onClickConnectMove(ev: PointerEvent): void {
+  if (clickConnect.value) updateTempWire(clickConnect.value.fromNode, clickConnect.value.isAnc, ev.clientX, ev.clientY);
+}
+
+function cancelClickConnect(): void {
+  activePin.value = null;
+  hoverPin.value = null;
+  clickConnect.value = null;
+  tempWire.value = null;
+  window.removeEventListener('pointermove', onClickConnectMove);
+}
+
+function enterClickConnect(fromNode: NodeId, isAnc: boolean): void {
+  cancelClickConnect();
+  clickConnect.value = { fromNode, isAnc };
+  activePin.value = { node: fromNode, pin: 'pin-out' };
+  window.addEventListener('pointermove', onClickConnectMove);
+}
+
+function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
+  ev.stopPropagation();
+  if (isNodeLocked(nodeId)) {
+    showToast('Cannot wire locked node in Implemented-Only Test Env.', 'error');
+    return;
+  }
+  if (pin === 'pin-out') {
+    const isAnc = nodeId === 'anc_input';
+    const startX = ev.clientX;
+    const startY = ev.clientY;
+    let hasMoved = false;
+    activePin.value = { node: nodeId, pin };
+    const onMove = (m: PointerEvent): void => {
+      if (!hasMoved && Math.hypot(m.clientX - startX, m.clientY - startY) > 4) hasMoved = true;
+      updateTempWire(nodeId, isAnc, m.clientX, m.clientY);
     };
+    const onUp = (u: PointerEvent): void => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      hoverPin.value = null;
+      if (hasMoved) {
+        const target = pinFromPoint(u.clientX, u.clientY, nodeId);
+        if (target) connectNodes(nodeId, 'pin-out', target.node, target.pin as GraphEdge['toPin']);
+        activePin.value = null;
+        tempWire.value = null;
+      } else if (clickConnect.value && clickConnect.value.fromNode === nodeId) {
+        cancelClickConnect();
+      } else {
+        enterClickConnect(nodeId, isAnc);
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return;
   }
-  if (wiringFrom.value && canvasBgRef.value) {
-    const rect = canvasBgRef.value.getBoundingClientRect();
-    wiringFrom.value.curX = ev.clientX - rect.left + canvasBgRef.value.scrollLeft;
-    wiringFrom.value.curY = ev.clientY - rect.top + canvasBgRef.value.scrollTop;
+  if (clickConnect.value) {
+    if (nodeId !== clickConnect.value.fromNode) connectNodes(clickConnect.value.fromNode, 'pin-out', nodeId, pin as GraphEdge['toPin']);
+    cancelClickConnect();
+    return;
   }
+  const existing = graphEdges.value.find((e) => e.toNode === nodeId && normalizePin(nodePinMap.value[nodeId] || [], e.toPin) === pin);
+  if (existing) removeEdge(existing.id);
 }
 
-function onMouseUp(): void {
-  if (draggingNode.value) {
-    const wasMoved = draggingNode.value.moved;
-    window.setTimeout(() => { draggingNode.value = null; }, 0);
-    if (wasMoved) emit('layout-changed');
-  }
-  wiringFrom.value = null;
+function onContainerPointerDown(ev: PointerEvent): void {
+  const target = ev.target as HTMLElement;
+  if (target.closest('.ra-pin') || target.closest('button') || target.closest('input')) return;
+  const node = target.closest<HTMLElement>('.ra-audio-node');
+  if (!node) return;
+  const nodeId = node.dataset.nodeId as NodeId;
+  const startX = ev.clientX;
+  const startY = ev.clientY;
+  const initX = nodePositions[nodeId].x;
+  const initY = nodePositions[nodeId].y;
+  let hasMoved = false;
+  const onMove = (m: PointerEvent): void => {
+    const dx = m.clientX - startX;
+    const dy = m.clientY - startY;
+    if (!hasMoved && Math.hypot(dx, dy) > 4) {
+      hasMoved = true;
+      draggingId.value = nodeId;
+    }
+    if (hasMoved) nodePositions[nodeId] = { x: Math.max(10, initX + dx), y: Math.max(10, initY + dy) };
+  };
+  const onUp = (): void => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    if (!hasMoved) return;
+    draggingId.value = null;
+    ui.justDraggedNode = true;
+    window.setTimeout(() => {
+      ui.justDraggedNode = false;
+    }, 80);
+    if (!bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
 }
+
+function onCardOpen(id: NodeId, shiftKey: boolean): void {
+  if (clickConnect.value) return;
+  openNodePopup(id, shiftKey);
+}
+
+function onDocumentPointerDown(ev: PointerEvent): void {
+  if (clickConnect.value && !(ev.target as HTMLElement).closest('.ra-pin')) cancelClickConnect();
+}
+
+function onKey(ev: KeyboardEvent): void {
+  if (ev.key === 'Escape') cancelClickConnect();
+}
+
+watch([graphEdges, () => Array.from(activeNodes), nodePositions, windowSize, () => globalState.hardwareTier], scheduleDraw, { deep: true });
 
 onMounted(() => {
-  window.addEventListener('mousemove', onMouseMove);
-  window.addEventListener('mouseup', onMouseUp);
+  window.addEventListener('resize', scheduleDraw);
+  document.addEventListener('pointerdown', onDocumentPointerDown);
+  document.addEventListener('keydown', onKey);
+  resizeObs = new ResizeObserver(scheduleDraw);
+  const appWin = document.getElementById('app-window');
+  if (appWin) resizeObs.observe(appWin);
+  if (containerRef.value?.parentElement) resizeObs.observe(containerRef.value.parentElement);
+  scheduleDraw();
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener('mousemove', onMouseMove);
-  window.removeEventListener('mouseup', onMouseUp);
+  window.removeEventListener('resize', scheduleDraw);
+  document.removeEventListener('pointerdown', onDocumentPointerDown);
+  document.removeEventListener('keydown', onKey);
+  resizeObs?.disconnect();
+  cancelClickConnect();
 });
 </script>
 
 <template>
-  <main id="canvas-bg" ref="canvasBgRef" class="ra-canvas-bg">
-    <svg id="wires-svg" class="ra-wires-svg">
-      <path
-        v-for="edge in visibleEdges"
-        :key="edge.id"
-        class="ra-wire-path"
-        :class="{ 'is-anc': edge.isAnc }"
-        :d="computeAdaptiveWireBezier(edge, positions)"
-        @click="emit('remove-edge', edge.id)"
-      />
-      <line
-        v-if="wiringFrom"
-        :x1="wiringFrom.startX"
-        :y1="wiringFrom.startY"
-        :x2="wiringFrom.curX"
-        :y2="wiringFrom.curY"
-        stroke="#38bdf8"
-        stroke-width="2.5"
-        stroke-dasharray="6 3"
-      />
+  <main id="canvas-bg" class="ra-canvas-bg" @scroll="scheduleDraw">
+    <svg id="wires-svg" ref="svgRef" class="ra-wires-svg">
+      <g v-for="w in wires" :key="w.id" class="ra-wire-group" title="Click wire to disconnect">
+        <path :d="w.d" class="ra-wire-hitbox" @click.stop="removeEdge(w.id)" />
+        <path :d="w.d" class="ra-wire-path" :class="{ 'ra-wire-anc': w.isAnc }" @click.stop="removeEdge(w.id)" />
+      </g>
+      <path v-if="tempWire" :d="tempPath" class="ra-wire-temp" :class="{ 'ra-wire-temp-anc': tempWire.isAnc }" />
     </svg>
-
-    <div id="nodes-container" class="ra-nodes-flow">
+    <div
+      id="nodes-container"
+      ref="containerRef"
+      class="ra-nodes-flow-container"
+      :class="{ 'has-anc': activeNodes.has('anc_input') || activeNodes.has('anc_filter') }"
+      @pointerdown="onContainerPointerDown"
+    >
       <NodeCard
-        v-for="meta in orderedMeta"
-        :key="meta.id"
-        :meta="meta"
-        :state="nodeStates[meta.id]"
-        :position="positions[meta.id]"
-        :hidden="!activeNodes.has(meta.id)"
-        :locked="isNodeLocked(meta.id)"
-        :monitored="auditionSelectedIds.includes(meta.id)"
-        :fault-status="getFaultStatus(meta.id)"
-        :telemetry="telemetry[meta.id]"
-        @open-modal="onOpenNode"
-        @toggle-monitor="emit('toggle-monitor', $event)"
-        @start-drag="onStartDrag"
-        @pin-down="onPinDown"
-        @pin-up="onPinUp"
+        v-for="c in cards"
+        :key="c.id"
+        :meta="c.meta"
+        :view="c.view"
+        :position="nodePositions[c.id]"
+        :hidden="!activeNodes.has(c.id)"
+        :locked="isNodeLocked(c.id)"
+        :monitored="appliedMonitor.has(c.id)"
+        :selected="ui.selectedNodeId === c.id"
+        :multi-selected="bridge.generalMonitorCustom && !popup.nodeType && bridge.generalMonitorIds.has(c.id)"
+        :bypassed="Boolean(nodeStates[c.id].bypassed)"
+        :dragging="draggingId === c.id"
+        :fault-state="c.fault"
+        :fault-badge="c.faultBadge"
+        :fault-tooltip="c.faultTooltip"
+        :docks="docks[c.id] ?? {}"
+        :active-pin="activePin && activePin.node === c.id ? activePin.pin : null"
+        :hover-pin="hoverPin && hoverPin.node === c.id ? hoverPin.pin : null"
+        @open="(shift) => onCardOpen(c.id, shift)"
+        @toggle-monitor="toggleGeneralMonitorNode"
+        @remove="removeNode(c.id)"
+        @pin-down="(pin, ev) => onPinDown(c.id, pin, ev)"
       />
     </div>
-
-    <div id="add-node-wrapper" class="ra-add-node-bar">
-      <button id="btn-add-node" type="button" class="ra-btn ra-btn--primary" @click="dropupOpen = !dropupOpen">
-        + Add Filter
-      </button>
-      <div v-if="dropupOpen" id="node-dropup-menu" class="ra-dropup-menu">
-        <button
-          v-for="meta in inactiveNodes"
-          :key="meta.id"
-          type="button"
-          class="ra-dropup-item"
-          :disabled="isNodeLocked(meta.id)"
-          @click="!isNodeLocked(meta.id) && (emit('add-node', meta.id), (dropupOpen = false))"
-        >
-          <span>{{ meta.title }}</span>
-          <span class="ra-text-dim">{{ isNodeLocked(meta.id) ? 'LOCKED' : '+' }}</span>
-        </button>
-        <div v-if="inactiveNodes.length === 0" class="ra-text-dim">All pipeline nodes active</div>
-        <button type="button" class="ra-btn ra-btn--sm" style="margin-top: 4px" @click="emit('reset-wiring'); dropupOpen = false">
-          Reset Default Wiring
-        </button>
-      </div>
-    </div>
-
-    <button type="button" class="ra-btn-cogwheel" title="Global Settings & Presets" @click="emit('open-global')">
-      ⚙️
-    </button>
   </main>
 </template>

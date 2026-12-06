@@ -1,0 +1,281 @@
+// Port of Phase2WorkstationBridge core: boot, hydration, devices, toast, environment,
+// telemetry and DSP-health polling (design/mockup_legacy/mockup.js).
+import { DspHealthUiConstants } from '../constants/dspUiConstants';
+import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
+import { syncAuditionStateFromServer } from './wsAudition';
+import { setWindowSize } from './wsGraph';
+import { apiCall, dataOf, isSuccess } from './wsHttp';
+import {
+  activeNodes,
+  ALL_CANVAS_NODES,
+  bridge,
+  deepCopy,
+  fromDomNodeId,
+  globalState,
+  graphEdges,
+  nodePositions,
+  nodeStates,
+  popup,
+  ui,
+  type ToastLink,
+} from './wsState';
+import { player, updateTransportAfterStateLoad } from './wsTransport';
+
+export const TELEMETRY_POLL_MS = 160;
+export const DSP_HEALTH_POLL_MS = 5000;
+
+let toastTimerId: number | null = null;
+let telemetryTimerId: number | null = null;
+let healthTimerId: number | null = null;
+
+export function showToast(message: string, variant = '', durationMs = 3600, link: ToastLink | null = null): boolean {
+  ui.toast.message = String(message);
+  ui.toast.variant = variant;
+  ui.toast.link = link;
+  ui.toast.visible = true;
+  if (toastTimerId) window.clearTimeout(toastTimerId);
+  toastTimerId = window.setTimeout(() => {
+    ui.toast.visible = false;
+  }, durationMs);
+  return true;
+}
+
+export function setOfflineBadge(label: string): boolean {
+  bridge.backendDot = 'dot-offline';
+  bridge.telemetryText = label;
+  return true;
+}
+
+export function applyEnvironmentState(env: EnvironmentState | null | undefined): boolean {
+  if (!env || typeof env !== 'object') return false;
+  bridge.environment = env;
+  for (const nid of Array.from(bridge.generalMonitorIds)) {
+    if (env.implemented_only && Array.isArray(env.locked_nodes) && env.locked_nodes.includes(nid)) {
+      bridge.generalMonitorIds.delete(nid);
+    }
+  }
+  return true;
+}
+
+export function micDeviceIndex(name: string): number | null {
+  const dev = bridge.inputDevices.find((d) => d.name === name);
+  return dev ? dev.index : null;
+}
+
+function resolveHydratedMic(g: Record<string, unknown>): void {
+  const devices = bridge.inputDevices;
+  if (devices.length === 0) return;
+  const targetName = typeof g.input_device_name === 'string' ? g.input_device_name.trim().toLowerCase() : '';
+  const targetIdx = typeof g.input_device_index === 'number' ? g.input_device_index : null;
+  let match: AudioDeviceItem | undefined;
+  if (targetName) match = devices.find((d) => d.name.toLowerCase() === targetName);
+  if (!match && !targetName && targetIdx !== null) match = devices.find((d) => d.index === targetIdx);
+  if (!match) match = devices.find((d) => d.is_default) ?? devices[0];
+  globalState.mic = match.name;
+  globalState.inputDeviceIndex = match.index;
+  nodeStates.input.dev = match.name;
+}
+
+export function applyHydratedSettings(settings: Record<string, unknown> | null, status: Record<string, unknown> | null): boolean {
+  if (!settings || typeof settings !== 'object') return false;
+  if (Number.isInteger(settings.schema_version) && Number(settings.schema_version) > 0) {
+    bridge.settingsSchemaVersion = Number(settings.schema_version);
+  }
+  bridge.isHydrating = true;
+  try {
+    const g = (settings.global as Record<string, unknown>) || {};
+    if (g.app_mode === 'adv' || g.app_mode === 'basic') {
+      globalState.appMode = g.app_mode as ConfigMode;
+      popup.configMode = g.app_mode as ConfigMode;
+    }
+    if (typeof g.active_overarching === 'string' && g.active_overarching) globalState.activeOverarching = g.active_overarching;
+    if (typeof g.hardware_tier === 'string' && ['budget', 'mid', 'high'].includes(g.hardware_tier)) {
+      globalState.hardwareTier = g.hardware_tier as HardwareTier;
+    }
+    if (g.buffer_size) globalState.buffer = String(g.buffer_size);
+    if (typeof g.monitor_device_name === 'string' && g.monitor_device_name) globalState.phones = g.monitor_device_name;
+    resolveHydratedMic(g);
+
+    const savedNodes = (settings.nodes as Record<string, Record<string, unknown>>) || {};
+    for (const [nid, saved] of Object.entries(savedNodes)) {
+      if (!saved || typeof saved !== 'object') continue;
+      const key = nid as NodeId;
+      if (!nodeStates[key]) nodeStates[key] = { bypassed: false };
+      if (saved.params && typeof saved.params === 'object') Object.assign(nodeStates[key], deepCopy(saved.params));
+      nodeStates[key].mode = saved.mode === 'adv' ? 'adv' : 'basic';
+      nodeStates[key].bypassed = Boolean(saved.bypassed);
+      if (saved.active_preset) nodeStates[key]._activePreset = String(saved.active_preset);
+      else delete nodeStates[key]._activePreset;
+    }
+
+    const graphSec = (settings.graph as Record<string, unknown>) || {};
+    if (Array.isArray(graphSec.active_nodes) && graphSec.active_nodes.length > 0) {
+      activeNodes.clear();
+      for (const nid of graphSec.active_nodes as NodeId[]) activeNodes.add(nid);
+    }
+    if (Array.isArray(graphSec.edges)) {
+      graphEdges.value = (graphSec.edges as Array<Record<string, string>>).map((edge, idx): GraphEdge => {
+        const toNode = fromDomNodeId(edge.target_id);
+        const isAnc = edge.target_port === 'anc' || edge.source_id === 'anc_input';
+        let toPin: GraphEdge['toPin'] = 'pin-in';
+        if (toNode === 'anc_filter') toPin = edge.target_port === 'anc' ? 'pin-in-anc' : 'pin-in-main';
+        return { id: `hydrated_e_${idx + 1}`, fromNode: fromDomNodeId(edge.source_id), fromPin: 'pin-out', toNode, toPin, isAnc };
+      });
+    }
+
+    const layoutSec = (settings.layout as Record<string, unknown>) || {};
+    const positions = layoutSec.node_positions as Record<string, { x: number; y: number }> | undefined;
+    if (positions && typeof positions === 'object') {
+      for (const [domId, pos] of Object.entries(positions)) {
+        if (!pos || typeof pos.x !== 'number' || typeof pos.y !== 'number') continue;
+        const nid = fromDomNodeId(domId);
+        if (ALL_CANVAS_NODES.includes(nid)) nodePositions[nid] = { x: pos.x, y: pos.y };
+      }
+    }
+
+    const uiSec = (settings.ui as Record<string, unknown>) || {};
+    if (typeof uiSec.window_width === 'number' && typeof uiSec.window_height === 'number') {
+      setWindowSize(uiSec.window_width, uiSec.window_height, true);
+    }
+
+    const aud = graphSec.audition as Record<string, unknown> | undefined;
+    if (aud && Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
+
+    if (status && typeof status.storage_location === 'string') ui.storagePath = status.storage_location;
+    return true;
+  } finally {
+    bridge.isHydrating = false;
+  }
+}
+
+export async function loadDevices(): Promise<boolean> {
+  try {
+    const res = await apiCall('GET', '/api/devices');
+    const data = dataOf(res);
+    if (!isSuccess(res) || !data) return false;
+    bridge.playbackOutputs = Array.isArray(data.playback_outputs) ? (data.playback_outputs as AudioDeviceItem[]) : [];
+    const inputs = (data.inputs as AudioDeviceItem[]) || [];
+    bridge.inputDevices = inputs;
+    if (inputs.length === 0) return false;
+    const defaults = inputs.filter((d) => d.is_default);
+    const active = defaults.length > 0 ? defaults[defaults.length - 1] : inputs[0];
+    globalState.mic = active.name;
+    globalState.inputDeviceIndex = active.index;
+    nodeStates.input.dev = active.name;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function applyDspHealth(health: unknown, errors: unknown): boolean {
+  bridge.latestDspHealth = health && typeof health === 'object' ? (health as Record<string, unknown>) : null;
+  bridge.latestDspErrors = errors && typeof errors === 'object' ? (errors as Record<string, unknown>) : null;
+  return true;
+}
+
+export async function loadInitialState(): Promise<boolean> {
+  try {
+    const res = await apiCall('GET', '/api/state');
+    const data = dataOf(res);
+    if (!isSuccess(res) || !data) return false;
+    const cfg = (data.engine_config as Record<string, unknown>) || {};
+    if (cfg.buffer_size) globalState.buffer = String(cfg.buffer_size);
+    bridge.monitorEnabled = Boolean(cfg.monitor_enabled);
+    if (!bridge.monitorEnabled && player.isPlaying()) await player.stop();
+    if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
+    if (data.settings) {
+      applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
+    }
+    const aud = data.audition as Record<string, unknown> | undefined;
+    if (aud && Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
+    if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
+    bridge.isRecording = Boolean(data.is_recording);
+    applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
+    updateTransportAfterStateLoad();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function refreshRecordingCount(): Promise<number> {
+  try {
+    const res = await apiCall('GET', '/api/recordings');
+    const data = dataOf(res);
+    const count = data ? Number(data.count || 0) : 0;
+    bridge.recCount = count;
+    return count;
+  } catch {
+    return 0;
+  }
+}
+
+export async function refreshDspHealth(): Promise<boolean> {
+  if (!bridge.online) return false;
+  try {
+    const res = await apiCall('GET', '/api/state');
+    const data = dataOf(res);
+    if (!res.ok || !isSuccess(res) || !data) return false;
+    return applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
+  } catch {
+    return false;
+  }
+}
+
+async function pollTelemetry(): Promise<boolean> {
+  try {
+    const res = await apiCall('GET', '/api/telemetry/snapshot');
+    const d = dataOf(res);
+    if (!res.ok || !isSuccess(res) || !d) return false;
+    bridge.latestTelemetry = d;
+    const peakDb = typeof d.output_peak_dbfs === 'number' ? d.output_peak_dbfs.toFixed(1) : '-120.0';
+    const dspUs = typeof d.total_dsp_us === 'number' ? d.total_dsp_us : 0;
+    const dspText = dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
+    if (bridge.isRecording) bridge.backendDot = 'dot-recording';
+    else if (bridge.monitorEnabled) bridge.backendDot = 'dot-running';
+    else bridge.backendDot = 'dot-online';
+    bridge.telemetryText = `${peakDb} dB · ${dspText}`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function initBridge(): Promise<boolean> {
+  if (window.location.protocol === 'file:') {
+    setOfflineBadge('Mockup Mode');
+    applyDspHealth(null, null);
+    return false;
+  }
+  bridge.isHydrating = true;
+  try {
+    const res = await apiCall('GET', '/api/health');
+    if (!res.ok || !isSuccess(res)) throw new Error('Backend unhealthy');
+    bridge.online = true;
+    await loadDevices();
+    await loadInitialState();
+    await refreshRecordingCount();
+    if (telemetryTimerId) window.clearInterval(telemetryTimerId);
+    telemetryTimerId = window.setInterval(() => void pollTelemetry(), TELEMETRY_POLL_MS);
+    void pollTelemetry();
+    if (healthTimerId) window.clearInterval(healthTimerId);
+    healthTimerId = window.setInterval(() => void refreshDspHealth(), DSP_HEALTH_POLL_MS);
+    return true;
+  } catch {
+    bridge.online = false;
+    setOfflineBadge('Offline');
+    applyDspHealth(null, null);
+    return false;
+  } finally {
+    bridge.isHydrating = false;
+  }
+}
+
+export function disposeBridge(): boolean {
+  if (telemetryTimerId) window.clearInterval(telemetryTimerId);
+  if (healthTimerId) window.clearInterval(healthTimerId);
+  telemetryTimerId = null;
+  healthTimerId = null;
+  return true;
+}

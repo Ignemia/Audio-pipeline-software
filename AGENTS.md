@@ -88,6 +88,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 - **One home per formula**: dB/linear, RMS/peak, one-pole smoothing, FFT, windows, Butterworth design, scratch growth live only in `src/dsp_math`. Never inline `math.log10`, `np.fft`, `np.hanning` or `signal.butter` in nodes.
 - **Golden vectors** (`tests/golden/`) are the refactor safety net: never re-record them to silence a failure; re-record only after an intentional, reviewed behaviour change.
 - **CI & Pre-Commit SCA Gate**: Ruff (`ruff check .`), Pyrefly (`pyrefly check --enabled-ignores pyre .`), `pytest tests/architecture/ -q`, `pytest -q`, AST docs drift check, and frontend `check:standards` + `typecheck` + `build` must all pass with **0 errors and 0 warnings**.
+- **Commit messages**: standard commit format with a **subject line only**: one line (`type(scope): imperative summary`, ideally 72 characters or fewer). No body, no bullet lists, no footers or trailers (no `Co-Authored-By`, no `Generated with` lines). Commit only when the user asks.
 - **Rust is documentation only.** No Rust code, Cargo files, FFI shims, or Rust CI may be added (`RUST_MIGRATION_GUIDE.md` section 6).
 
 ---
@@ -235,6 +236,7 @@ As the store grows, grep over `INDEX.md` will stop being enough, and a local vec
 
 - **Skipping Outsourced Memory**: Never start work without reading `agent_memory/memories/`, and never end work without logging user statements, corrections and reversals.
 - **Committing `agent_memory/`**: It is untracked by design; never `git add` it or remove it from `.gitignore`.
+- **Multi-line Commit Messages**: Generated commit messages are a single subject line only; never add a body or trailers.
 - **Overwriting History**: Never delete or edit a past memory; supersede it with a new entry.
 
 - **Writing Code Before Plan Approval**: Never jump to `Implement` without explicit plan approval.

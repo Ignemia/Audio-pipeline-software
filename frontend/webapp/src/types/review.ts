@@ -1,21 +1,26 @@
-export type TrackSide = 'A' | 'B';
+// GET /api/recordings take payload as consumed by the legacy review.js controller.
+export interface SnapshotNodeInfo {
+  enabled?: boolean;
+  params?: Record<string, unknown>;
+}
 
 export interface RecordingTake {
   recording_id: string;
-  created_at?: string;
+  created_iso?: string;
   duration_sec?: number;
   sample_rate?: number;
   frame_count?: number;
   input_device_name?: string;
   audition_label?: string;
-  audition_mode?: string;
   selected_node_ids?: string[];
   environment_mode?: string;
-  raw_peak_db?: number;
-  raw_rms_db?: number;
-  proc_peak_db?: number;
-  proc_rms_db?: number;
-  raw_url?: string;
-  processed_url?: string;
-  snapshot?: Record<string, unknown>;
+  raw_peak_dbfs?: number;
+  raw_rms_dbfs?: number;
+  proc_peak_dbfs?: number;
+  proc_rms_dbfs?: number;
+  peak_delta_db?: number;
+  rms_delta_db?: number;
+  raw_audio_url?: string;
+  processed_audio_url?: string;
+  node_params_snapshot?: Record<string, SnapshotNodeInfo>;
 }
