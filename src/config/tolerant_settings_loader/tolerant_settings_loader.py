@@ -1,6 +1,5 @@
 """Side-effect-free merge of a partial settings file onto a baseline document."""
 
-from src.api.graph_edge_parser import NodeIdNormalizer
 from src.config.enums import ImportAction
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.import_classification import ImportClassification
@@ -183,6 +182,8 @@ class TolerantSettingsLoader:
     ) -> dict[str, NodeSettingsModel]:
         """Merge each referenced node onto its current model without touching siblings."""
         try:
+            from src.api import NodeIdNormalizer
+
             merged = {nid: model.m_clone() for nid, model in base_map.items()}
             if section is None:
                 return merged
@@ -196,7 +197,7 @@ class TolerantSettingsLoader:
                 )
                 return merged
             for raw_id, entry in section.items():
-                nid = NodeIdNormalizer.normalize(str(raw_id))
+                nid = NodeIdNormalizer.s_Normalize(str(raw_id))
                 path = Config_Join_Path(ImportReportPaths.NODES, nid)
                 anchor = merged.get(nid)
                 if anchor is None:

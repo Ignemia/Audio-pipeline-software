@@ -3,7 +3,6 @@
 from copy import deepcopy
 from typing import ClassVar
 
-from src.api.graph_edge_parser import NodeIdNormalizer
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -200,13 +199,15 @@ class SettingsSchemaMigrator:
     def c_UpgradeV1ToV2(cls, upgraded: dict[str, object]) -> bool:
         """Upgrade untouched v1 default topologies and 5+4 grid coordinates to v2."""
         try:
+            from src.api import NodeIdNormalizer
+
             raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
             if isinstance(raw_graph, dict):
                 raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
                 raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
                 if isinstance(raw_active, list):
                     norm_active = tuple(
-                        NodeIdNormalizer.normalize(nid)
+                        NodeIdNormalizer.s_Normalize(nid)
                         for nid in raw_active
                         if isinstance(nid, str) and nid.strip()
                     )
@@ -257,13 +258,15 @@ class SettingsSchemaMigrator:
     def c_UpgradeV2ToV3(cls, upgraded: dict[str, object]) -> bool:
         """Reorder untouched V2 gate->aec defaults to canonical aec->gate."""
         try:
+            from src.api import NodeIdNormalizer
+
             raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
             if isinstance(raw_graph, dict):
                 raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
                 raw_edges = raw_graph.get(SettingsJsonKeys.EDGES)
                 if isinstance(raw_active, list):
                     norm_active = tuple(
-                        NodeIdNormalizer.normalize(nid)
+                        NodeIdNormalizer.s_Normalize(nid)
                         for nid in raw_active
                         if isinstance(nid, str) and nid.strip()
                     )
@@ -330,12 +333,14 @@ class SettingsSchemaMigrator:
     def c_UpgradeV3ToV4(cls, upgraded: dict[str, object]) -> bool:
         """Chain comp/limiter into the untouched V3 test-env graph and refresh factory params."""
         try:
+            from src.api import NodeIdNormalizer
+
             raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
             if isinstance(raw_graph, dict):
                 raw_active = raw_graph.get(SettingsJsonKeys.ACTIVE_NODES)
                 if isinstance(raw_active, list):
                     norm_active = tuple(
-                        NodeIdNormalizer.normalize(nid)
+                        NodeIdNormalizer.s_Normalize(nid)
                         for nid in raw_active
                         if isinstance(nid, str) and nid.strip()
                     )

@@ -1,40 +1,60 @@
-"""ResonantAudio HTTP API and control plane package."""
+"""ResonantAudio HTTP Control API & browser workstation serving subsystem."""
 
-from src import AppMetadata, PackageInfoBase, PackageStatus
-from src.api.server import (
-    HttpControlServerService,
-    HttpServerConstants,
-    HttpServerStatus,
-    MimeTypeCatalog,
-    ResonantHttpRequestHandler,
-    StaticAssetService,
-)
-
-
-class ApiPackageInfo(PackageInfoBase):
-    """Identity descriptor for the HTTP API server and control plane package."""
-
-    PACKAGE_NAME: str = "src.api"
-
-    def m_get_package_name(self) -> str:
-        """Return the fully qualified package name."""
-        return self.PACKAGE_NAME
-
-    def m_get_version(self) -> str:
-        """Return the package version."""
-        return AppMetadata.VERSION
-
-    def m_get_status(self) -> PackageStatus:
-        """Return the package lifecycle status."""
-        return PackageStatus.READY
-
+from src.api.api_package_info import ApiPackageInfo
+from src.api.api_response_keys import ApiResponseKeys
+from src.api.api_route import ApiRoute
+from src.api.api_route_constants import ApiRouteConstants
+from src.api.api_router import ApiRouter
+from src.api.audio_stream_constants import AudioStreamConstants
+from src.api.base_api_controller import BaseApiController
+from src.api.browser_audio_stream_service import BrowserAudioStreamService
+from src.api.controller_constants import ControllerConstants
+from src.api.device_controller import DeviceController
+from src.api.engine_control_controller import EngineControlController
+from src.api.enums import HttpMethod, HttpServerStatus
+from src.api.graph_controller import GraphController
+from src.api.graph_edge_parser import GraphEdgeParser
+from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
+from src.api.health_controller import HealthController
+from src.api.http_control_server_service import HttpControlServerService
+from src.api.http_server_constants import HttpServerConstants
+from src.api.http_status_mapper import HttpStatusMapper
+from src.api.i_recording_file_resolver import IRecordingFileResolver
+from src.api.mime_type_catalog import MimeTypeCatalog
+from src.api.node_id_normalizer import NodeIdNormalizer
+from src.api.recording_controller import RecordingController
+from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
+from src.api.settings_controller import SettingsController
+from src.api.static_asset_service import StaticAssetService
+from src.api.telemetry_controller import TelemetryController
 
 __all__ = [
     "ApiPackageInfo",
-    "HttpServerStatus",
-    "HttpServerConstants",
-    "MimeTypeCatalog",
-    "StaticAssetService",
-    "ResonantHttpRequestHandler",
+    "ApiResponseKeys",
+    "ApiRoute",
+    "ApiRouteConstants",
+    "ApiRouter",
+    "AudioStreamConstants",
+    "BaseApiController",
+    "BrowserAudioStreamService",
+    "ControllerConstants",
+    "DeviceController",
+    "EngineControlController",
+    "GraphController",
+    "GraphEdgeParser",
+    "GraphEdgeParserConstants",
+    "HealthController",
     "HttpControlServerService",
+    "HttpMethod",
+    "HttpServerConstants",
+    "HttpServerStatus",
+    "HttpStatusMapper",
+    "IRecordingFileResolver",
+    "MimeTypeCatalog",
+    "NodeIdNormalizer",
+    "RecordingController",
+    "ResonantHttpRequestHandler",
+    "SettingsController",
+    "StaticAssetService",
+    "TelemetryController",
 ]

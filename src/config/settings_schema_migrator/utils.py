@@ -2,7 +2,6 @@
 
 from copy import deepcopy
 
-from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -34,13 +33,15 @@ def Config_Matches_Topology(
 def Config_Extract_Edge_Pairs(raw_edges: object) -> tuple[tuple[str, str], ...] | None:
     """Normalize raw JSON edge list into canonical (src, dst) tuples."""
     try:
+        from src.api import GraphEdgeParser
+
         if not isinstance(raw_edges, list):
             return None
         pairs: list[tuple[str, str]] = []
         for item in raw_edges:
             if not isinstance(item, dict):
                 return None
-            edge_res = GraphEdgeParser.parse(item)
+            edge_res = GraphEdgeParser.s_Parse(item)
             edge_obj = edge_res.m_get_data()
             if edge_res.m_is_err() or edge_obj is None:
                 return None
@@ -167,8 +168,10 @@ def Config_Find_Node_Params(
 ) -> dict[str, object] | None:
     """Return the live params dict of a node entry, matching canonical or DOM-style ids."""
     try:
+        from src.api import NodeIdNormalizer
+
         for raw_id, entry in raw_nodes.items():
-            if NodeIdNormalizer.normalize(raw_id) != node_id or not isinstance(entry, dict):
+            if NodeIdNormalizer.s_Normalize(raw_id) != node_id or not isinstance(entry, dict):
                 continue
             params = entry.get(SettingsJsonKeys.PARAMS)
             if isinstance(params, dict):

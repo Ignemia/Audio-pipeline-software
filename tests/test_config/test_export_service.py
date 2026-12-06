@@ -4,7 +4,7 @@ import json
 import re
 from datetime import datetime, timezone
 
-from src.api.routes import ApiRouteConstants, HttpStatusMapper
+from src.api import ApiRouteConstants, HttpStatusMapper
 from src.config import (
     InMemorySettingsRepository,
     PipelineStateStoreService,
@@ -148,7 +148,7 @@ class TestSettingsExportService:
 
     def test_export_message_never_maps_to_http_404(self) -> None:
         result = self.service.m_build_export_document(self._document())
-        assert HttpStatusMapper.map_status(result) != ExportProbeConstants.MISSING_PATH_STATUS
+        assert HttpStatusMapper.s_MapStatus(result) != ExportProbeConstants.MISSING_PATH_STATUS
         for message in (
             result.m_get_message(),
             SettingsExportConstants.MSG_MISSING_SECTION,

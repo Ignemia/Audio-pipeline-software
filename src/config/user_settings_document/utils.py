@@ -1,6 +1,5 @@
 """Parsing helpers for UserSettingsDocument sections."""
 
-from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
@@ -14,8 +13,10 @@ from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 def Config_Normalize_Active_Nodes(raw_active: list[object]) -> list[str]:
     """Normalize active node IDs and guarantee mandatory input/output endpoints."""
     try:
+        from src.api import NodeIdNormalizer
+
         cleaned = [
-            NodeIdNormalizer.normalize(item)
+            NodeIdNormalizer.s_Normalize(item)
             for item in raw_active
             if isinstance(item, str) and item.strip()
         ]
@@ -36,6 +37,8 @@ def Config_Parse_Nodes_Section(
 ) -> ServiceResult[dict[str, NodeSettingsModel]]:
     """Parse nodes settings section into node_id -> NodeSettingsModel mapping."""
     try:
+        from src.api import NodeIdNormalizer
+
         if SettingsJsonKeys.NODES not in raw:
             return ServiceResult.s_Ok(merged_nodes)
         raw_nodes = raw[SettingsJsonKeys.NODES]
@@ -47,7 +50,7 @@ def Config_Parse_Nodes_Section(
                 )
             return ServiceResult.s_Ok(merged_nodes)
         for raw_id, node_payload in raw_nodes.items():
-            nid = NodeIdNormalizer.normalize(str(raw_id))
+            nid = NodeIdNormalizer.s_Normalize(str(raw_id))
             base_node = merged_nodes.get(nid)
             node_res = NodeSettingsModel.s_FromDict(nid, node_payload, base=base_node)
             parsed_node = node_res.m_get_data()
@@ -83,9 +86,11 @@ def Config_Parse_Edges_List(
                     code=StatusCode.INVALID_PARAMETER,
                 )
             return ServiceResult.s_Ok(default_edges)
+        from src.api import GraphEdgeParser
+
         parsed_edges: list[GraphEdge] = []
         for item in raw_edges:
-            edge_res = GraphEdgeParser.parse(item) if isinstance(item, dict) else None
+            edge_res = GraphEdgeParser.s_Parse(item) if isinstance(item, dict) else None
             edge_obj = edge_res.m_get_data() if edge_res is not None else None
             if edge_res is None or edge_res.m_is_err() or edge_obj is None:
                 if strict:
@@ -130,7 +135,11 @@ def Config_Parse_Audition_Section(
             )
         sel_ids = raw_aud.get(SettingsJsonKeys.SELECTED_NODE_IDS)
         if isinstance(sel_ids, list):
-            norm_ids = [NodeIdNormalizer.normalize(str(nid)) for nid in sel_ids if str(nid).strip()]
+            from src.api import NodeIdNormalizer
+
+            norm_ids = [
+                NodeIdNormalizer.s_Normalize(str(nid)) for nid in sel_ids if str(nid).strip()
+            ]
             return ServiceResult.s_Ok(
                 AuditionSelection.s_FromNodeIds(norm_ids, explicit_mode=parsed_mode)
             )

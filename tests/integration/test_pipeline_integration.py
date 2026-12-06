@@ -89,7 +89,7 @@ def _run_node(node: Any, signal: np.ndarray, ref: np.ndarray | None = None) -> n
 
 
 def _run_pipeline(mode: RuntimeEnvironmentMode, mic: np.ndarray, ref: np.ndarray) -> tuple:
-    graph = DefaultPipelineCatalog.build_graph(env_mode=mode)
+    graph = DefaultPipelineCatalog.s_BuildGraph(env_mode=mode)
     pipe = AudioPipelineService(
         graph_service=graph,
         sample_rate=IntegrationConstants.RATE,

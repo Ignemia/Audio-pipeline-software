@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.api.controllers import ApiResponseKeys
+from src.api import ApiResponseKeys
 from src.audio import (
     CommandExecutorConstants,
     INodeCommandExecutor,

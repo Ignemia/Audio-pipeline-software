@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, ClassVar
 
 from src import AppMetadata
-from src.api.graph_edge_parser import NodeIdNormalizer
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
@@ -181,7 +180,9 @@ class DefaultSettingsFactory:
     def s_ToDomNodeId(raw_id: str) -> str:
         """Convert canonical node_id (e.g. 'anc_input') into DOM ID ('node-anc-input')."""
         try:
-            norm = NodeIdNormalizer.normalize(raw_id)
+            from src.api import NodeIdNormalizer
+
+            norm = NodeIdNormalizer.s_Normalize(raw_id)
             hyphenated = norm.replace(
                 SettingsSchemaConstants.ANCHOR_UNDERSCORE,
                 SettingsSchemaConstants.ANCHOR_HYPHEN,

@@ -261,10 +261,10 @@ class PipelineStateStoreService:
     ) -> ServiceResult[NodeSettingsModel]:
         """Update a single node's local settings (never affects siblings) and flush."""
         try:
-            from src.api.graph_edge_parser import NodeIdNormalizer
+            from src.api import NodeIdNormalizer
 
             with self.__m_lock:
-                norm_id = NodeIdNormalizer.normalize(node_id)
+                norm_id = NodeIdNormalizer.s_Normalize(node_id)
                 nodes = self.__m_document.m_get_nodes()
                 existing = nodes.get(norm_id)
                 if existing is None:

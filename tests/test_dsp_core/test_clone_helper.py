@@ -20,7 +20,7 @@ class TestCloneByConstruction:
     """Every node clones with equal configuration and independent DSP state."""
 
     def test_clone_preserves_configuration_for_every_node(self) -> None:
-        registry = DefaultPipelineCatalog.build_registry()
+        registry = DefaultPipelineCatalog.s_BuildRegistry()
         for meta in registry.m_list_meta():
             node = registry.m_create(meta.m_node_id, CloneTestConstants.RATE).m_get_data()
             assert node is not None
@@ -39,7 +39,7 @@ class TestCloneByConstruction:
             assert clone.m_get_all_parameters() == node.m_get_all_parameters()
 
     def test_clone_state_is_independent(self) -> None:
-        registry = DefaultPipelineCatalog.build_registry()
+        registry = DefaultPipelineCatalog.s_BuildRegistry()
         node = registry.m_create("input", CloneTestConstants.RATE).m_get_data()
         assert node is not None
         node.m_set_parameter(CloneTestConstants.PARAM_TRIM, CloneTestConstants.TRIM_VALUE)

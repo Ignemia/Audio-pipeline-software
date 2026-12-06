@@ -1,6 +1,5 @@
 """Stateless graph and layout section merger helpers."""
 
-from src.api.graph_edge_parser import GraphEdgeParser, NodeIdNormalizer
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import ImportAction
 from src.config.import_classification import ImportClassification
@@ -113,6 +112,8 @@ class SettingsGraphMerger:
     ) -> list[str]:
         """Normalize the requested canvas set, dropping ids this build cannot host."""
         try:
+            from src.api import NodeIdNormalizer
+
             path = Config_Join_Path(ImportReportPaths.GRAPH, SettingsJsonKeys.ACTIVE_NODES)
             if not isinstance(raw_active, list):
                 report.m_record(
@@ -135,7 +136,7 @@ class SettingsGraphMerger:
                         SettingsImportConstants.MSG_INVALID_ACTIVE_NODES,
                     )
                     continue
-                nid = NodeIdNormalizer.normalize(item)
+                nid = NodeIdNormalizer.s_Normalize(item)
                 if nid not in known_ids:
                     report.m_record(
                         entry_path,
@@ -171,6 +172,8 @@ class SettingsGraphMerger:
     ) -> list[GraphEdge]:
         """Parse, deduplicate, and topologically guard the requested edge list."""
         try:
+            from src.api import GraphEdgeParser
+
             path = Config_Join_Path(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES)
             if not isinstance(raw_edges, list):
                 report.m_record(
@@ -195,7 +198,7 @@ class SettingsGraphMerger:
                         SettingsImportConstants.MSG_INVALID_EDGE_ENTRY,
                     )
                     continue
-                parse_res = GraphEdgeParser.parse(item)
+                parse_res = GraphEdgeParser.s_Parse(item)
                 edge = parse_res.m_get_data()
                 if parse_res.m_is_err() or edge is None:
                     report.m_record(
@@ -258,7 +261,9 @@ class SettingsGraphMerger:
                 )
                 return merged
             for raw_key, entry in raw_positions.items():
-                nid = NodeIdNormalizer.normalize(str(raw_key))
+                from src.api import NodeIdNormalizer
+
+                nid = NodeIdNormalizer.s_Normalize(str(raw_key))
                 dom_key = DefaultSettingsFactory.s_ToDomNodeId(nid)
                 path = Config_Join_Path(ImportReportPaths.POSITIONS, str(raw_key))
                 if nid not in known_nodes:

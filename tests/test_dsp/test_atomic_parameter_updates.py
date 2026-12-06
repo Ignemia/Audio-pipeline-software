@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.api.controllers import GraphController
+from src.api import GraphController
 from src.dsp_core import AudioNode, NodeConfigMode
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
@@ -144,7 +144,7 @@ class TestAtomicParameterUpdates:
             assert node.m_apply_parameter_batch(
                 AtomicUpdateTestConstants.LIMITER_REJECTED
             ).m_is_err()
-            assert GraphController._restore_node_snapshot(
+            assert GraphController.s_RestoreNodeSnapshot(
                 node, True, node.m_get_config_mode(), node.m_get_all_parameters()
             )
             return True
@@ -196,7 +196,7 @@ class TestAtomicParameterUpdates:
             assert node.m_apply_parameter_batch(
                 AtomicUpdateTestConstants.COMPRESSOR_REJECTED
             ).m_is_err()
-            assert GraphController._restore_node_snapshot(
+            assert GraphController.s_RestoreNodeSnapshot(
                 node, True, node.m_get_config_mode(), node.m_get_all_parameters()
             )
             return True
@@ -234,7 +234,7 @@ class TestAtomicParameterUpdates:
 
         res = node.m_apply_parameter_batch(AtomicUpdateTestConstants.GATE_REJECTED)
         assert res.m_is_err()
-        assert GraphController._restore_node_snapshot(node, prev_enabled, prev_mode, prev_params)
+        assert GraphController.s_RestoreNodeSnapshot(node, prev_enabled, prev_mode, prev_params)
 
         assert node.m_get_all_parameters() == prev_params
         assert node.m_is_enabled() == prev_enabled
@@ -246,7 +246,7 @@ class TestAtomicParameterUpdates:
             prev_params = node.m_get_all_parameters()
             prev_mode = node.m_get_config_mode()
             assert node.m_apply_parameter_batch(AtomicUpdateTestConstants.GATE_REJECTED).m_is_err()
-            assert GraphController._restore_node_snapshot(node, True, prev_mode, prev_params)
+            assert GraphController.s_RestoreNodeSnapshot(node, True, prev_mode, prev_params)
             return True
 
         ref, got = self._run_with_mid_stream_event(NoiseGateNode, reject)

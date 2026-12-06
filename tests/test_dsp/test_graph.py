@@ -2,7 +2,7 @@
 in.
 """
 
-from src.api.graph_edge_parser import GraphEdgeParser
+from src.api import GraphEdgeParser
 from src.dsp_graph import AudioGraphService, GraphEdge, InputPortRole
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 
@@ -80,7 +80,7 @@ class TestAudioGraphService:
         ]
         parsed: list[GraphEdge] = []
         for raw in raw_mockup_edges:
-            e_res = GraphEdgeParser.parse(raw)
+            e_res = GraphEdgeParser.s_Parse(raw)
             assert e_res.m_is_ok()
             edge = e_res.m_get_data()
             assert edge is not None

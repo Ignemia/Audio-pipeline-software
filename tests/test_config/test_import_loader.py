@@ -8,7 +8,7 @@ file only when its schema_version is newer than this build.
 
 import json
 
-from src.api.routes import ApiRouteConstants, HttpStatusMapper
+from src.api import ApiRouteConstants, HttpStatusMapper
 from src.audio import BufferSizePreset
 from src.config import (
     DefaultSettingsFactory,
@@ -396,7 +396,7 @@ class TestTolerantImportMergeMatrix:
             code=result.result.m_get_code(),
             data={},
         )
-        assert HttpStatusMapper.map_status(as_response) == ApiRouteConstants.HTTP_BAD_REQUEST
+        assert HttpStatusMapper.s_MapStatus(as_response) == ApiRouteConstants.HTTP_BAD_REQUEST
 
     def test_missing_schema_version_is_best_effort_with_note(self) -> None:
         result = self._merge(

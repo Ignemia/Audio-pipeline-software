@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.api.audio_stream import BrowserAudioStreamService
+from src.api import BrowserAudioStreamService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineConstants,

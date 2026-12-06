@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from src.api.controllers import ApiResponseKeys
+from src.api import ApiResponseKeys
 from src.config import EnvironmentJsonKeys, SettingsJsonKeys
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_graph import GraphJsonKeys

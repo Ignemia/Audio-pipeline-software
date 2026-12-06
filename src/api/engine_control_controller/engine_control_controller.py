@@ -1,0 +1,360 @@
+"""Global engine state, device/buffer reconfiguration, monitor, and loopback controller."""
+
+from src.api.api_response_keys import ApiResponseKeys
+from src.api.api_route import ApiRoute
+from src.api.api_route_constants import ApiRouteConstants
+from src.api.api_router import ApiRouter
+from src.api.audio_stream_constants import AudioStreamConstants
+from src.api.base_api_controller import BaseApiController
+from src.api.browser_audio_stream_service import BrowserAudioStreamService
+from src.api.controller_constants import ControllerConstants
+from src.api.engine_control_controller.utils import Api_Resolve_Input_Device
+from src.api.enums import HttpMethod
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    BufferSizePreset,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
+    INodeCommandExecutor,
+    MonitorOutputTarget,
+    WasapiLoopbackConstants,
+)
+from src.config import (
+    GlobalSettingsModel,
+    NumericClampHelper,
+    PipelineStateStoreService,
+    RuntimeEnvironmentPolicy,
+    SettingsJsonKeys,
+    SettingsSchemaConstants,
+)
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_graph import AudioPipelineService, GraphConstants
+from src.dsp_nodes.io_common import IoNodeParamKeys
+
+
+class EngineControlController(BaseApiController):
+    """Exposes GET /api/state, PUT /api/global, POST /api/monitor, POST /api/audio/loopback."""
+
+    def __init__(
+        self,
+        engine: AudioEngineService,
+        discovery: DeviceDiscoveryService,
+        pipeline: AudioPipelineService,
+        recorder: DualTrackRecorderService,
+        browser_stream: BrowserAudioStreamService,
+        state_store: PipelineStateStoreService | None = None,
+        env_policy: RuntimeEnvironmentPolicy | None = None,
+        command_executor: INodeCommandExecutor | None = None,
+    ) -> None:
+        """Bind audio engine, discovery, pipeline, recorder, stream, and settings dependencies."""
+        try:
+            self.__m_engine: AudioEngineService = engine
+            self.__m_executor: INodeCommandExecutor = (
+                command_executor
+                if command_executor is not None
+                else engine.m_get_command_executor()
+            )
+            self.__m_discovery: DeviceDiscoveryService = discovery
+            self.__m_pipeline: AudioPipelineService = pipeline
+            self.__m_recorder: DualTrackRecorderService = recorder
+            self.__m_browser_stream: BrowserAudioStreamService = browser_stream
+            self.__m_state_store: PipelineStateStoreService | None = state_store
+            self.__m_env_policy: RuntimeEnvironmentPolicy = (
+                env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_register_routes(self, router: ApiRouter) -> bool:
+        """Register state, global settings, and monitoring toggle endpoints."""
+        try:
+            router.m_register_route(
+                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_STATE, self.m_get_state)
+            )
+            router.m_register_route(
+                ApiRoute(HttpMethod.PUT, ApiRouteConstants.ROUTE_GLOBAL, self.m_update_global)
+            )
+            router.m_register_route(
+                ApiRoute(HttpMethod.POST, ApiRouteConstants.ROUTE_MONITOR, self.m_set_monitor)
+            )
+            router.m_register_route(
+                ApiRoute(
+                    HttpMethod.POST,
+                    ApiRouteConstants.ROUTE_AUDIO_LOOPBACK,
+                    self.m_set_loopback,
+                )
+            )
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_state(
+        self,
+        _params: dict[str, str],
+        _payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Return unified engine, graph, audition, monitor stream, recorder, and settings state."""
+        try:
+            result: dict[str, object] = {
+                ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
+                ApiResponseKeys.ENGINE_CONFIG: self.__m_engine.m_get_config().m_to_dict(),
+                ApiResponseKeys.DSP_ERRORS: {
+                    ApiResponseKeys.COUNT: self.__m_engine.m_get_dsp_error_count(),
+                    ApiResponseKeys.LAST_ERROR: self.__m_engine.m_get_last_dsp_error(),
+                },
+                ApiResponseKeys.DSP_HEALTH: self.__m_engine.m_get_dsp_health(),
+                ApiResponseKeys.LOOPBACK: (
+                    self.__m_engine.m_get_loopback_service().m_get_status_dict()
+                ),
+                ApiResponseKeys.MONITOR_STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
+                ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: (
+                    self.__m_browser_stream.m_is_muted_for_recording()
+                ),
+                ApiResponseKeys.RECORDER_STATUS: self.__m_recorder.m_get_status().value,
+                ApiResponseKeys.IS_RECORDING: self.__m_recorder.m_is_recording(),
+                ApiResponseKeys.AUDITION: self.__m_pipeline.m_get_audition_selection().m_to_dict(),
+                ApiResponseKeys.GRAPH: self.__m_pipeline.m_get_graph().m_to_topology_dict(),
+                ApiResponseKeys.ENVIRONMENT: self.__m_env_policy.m_to_dict(
+                    self.__m_pipeline.m_get_graph()
+                ),
+            }
+            if self.__m_state_store is not None:
+                result[ApiResponseKeys.SETTINGS] = self.__m_state_store.m_get_state_dict()
+                result[ApiResponseKeys.SETTINGS_STATUS] = (
+                    self.__m_state_store.m_get_sync_status().m_to_dict()
+                )
+            return ServiceResult.s_Ok(result, ControllerConstants.MSG_STATE_RETRIEVED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Failed to retrieve engine state: {exc}")
+        finally:
+            pass
+
+    def m_apply_global_node_settings(
+        self,
+        dev_name: str | None,
+        target_mode: NodeConfigMode | None,
+    ) -> ServiceResult[bool]:
+        """Apply input device name and app mode onto live nodes (runs on the DSP worker)."""
+        try:
+            graph = self.__m_pipeline.m_get_graph()
+            if dev_name is not None:
+                in_res = graph.m_get_node(GraphConstants.INPUT_NODE_ID)
+                in_node = in_res.m_get_data()
+                if in_res.m_is_ok() and in_node is not None:
+                    in_node.m_set_parameter(IoNodeParamKeys.DEV, dev_name)
+            if target_mode is not None:
+                for node in graph.m_get_all_nodes():
+                    node.m_set_config_mode(target_mode)
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Global node settings apply failed: {exc}")
+        finally:
+            pass
+
+    def __m_revert_engine_config(self, prev_cfg: AudioEngineConfig) -> bool:
+        """Compensate a reconfigure whose follow-up node apply failed."""
+        try:
+            return self.__m_engine.m_reconfigure(prev_cfg).m_is_ok()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_update_global(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Update global settings and reconfigure audio engine if stream settings changed."""
+        try:
+            cur = self.__m_engine.m_get_config()
+            buffer_preset = cur.m_get_buffer_size_preset()
+
+            has_buf = (
+                SettingsJsonKeys.BUFFER_ALIAS in payload
+                or SettingsJsonKeys.BUFFER_SIZE in payload
+            )
+            if has_buf:
+                raw_buf = (
+                    payload[SettingsJsonKeys.BUFFER_ALIAS]
+                    if SettingsJsonKeys.BUFFER_ALIAS in payload
+                    else payload[SettingsJsonKeys.BUFFER_SIZE]
+                )
+                parsed_buf = NumericClampHelper.s_ParseInt(raw_buf)
+                preset = BufferSizePreset.s_FromInt(parsed_buf) if parsed_buf is not None else None
+                if preset is None:
+                    return ServiceResult.s_Err(
+                        SettingsSchemaConstants.MSG_INVALID_BUFFER,
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+                buffer_preset = preset
+
+            target_mode: NodeConfigMode | None = None
+            if SettingsJsonKeys.APP_MODE in payload:
+                target_mode = GlobalSettingsModel.s_TryParseMode(
+                    payload[SettingsJsonKeys.APP_MODE]
+                )
+                if target_mode is None:
+                    return ServiceResult.s_Err(
+                        SettingsSchemaConstants.MSG_INVALID_APP_MODE,
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+
+            dev_idx, in_rate, dev_name, host_api = Api_Resolve_Input_Device(
+                self.__m_discovery, cur, payload
+            )
+            mon_enabled = (
+                bool(payload[ApiResponseKeys.MONITOR_ENABLED])
+                if ApiResponseKeys.MONITOR_ENABLED in payload
+                and isinstance(payload[ApiResponseKeys.MONITOR_ENABLED], bool)
+                else cur.m_is_monitor_enabled()
+            )
+
+            new_cfg = AudioEngineConfig(
+                input_device_index=dev_idx,
+                sample_rate=cur.m_get_sample_rate(),
+                input_sample_rate=in_rate,
+                buffer_size=buffer_preset,
+                monitor_target=MonitorOutputTarget.BROWSER_PAGE,
+                monitor_enabled=mon_enabled,
+            )
+
+            reconf_msg = ControllerConstants.MSG_GLOBAL_UPDATED
+            reconfigured = False
+            if not new_cfg.m_equals_engine_settings(cur):
+                reconf_res = self.__m_engine.m_reconfigure(new_cfg)
+                if reconf_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        reconf_res.m_get_message(), code=reconf_res.m_get_code()
+                    )
+                reconf_msg = reconf_res.m_get_message()
+                reconfigured = True
+
+            if dev_name is not None or target_mode is not None:
+                node_res = self.__m_executor.m_execute(
+                    lambda: self.m_apply_global_node_settings(dev_name, target_mode)
+                )
+                if node_res.m_is_err():
+                    if reconfigured:
+                        self.__m_revert_engine_config(cur)
+                    return ServiceResult.s_Err(
+                        node_res.m_get_message(), code=node_res.m_get_code()
+                    )
+
+            if self.__m_state_store is not None:
+                store_patch: dict[str, object] = dict(payload)
+                store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
+                store_patch[SettingsJsonKeys.INPUT_DEVICE_INDEX] = dev_idx
+                if dev_name is not None:
+                    store_patch[SettingsJsonKeys.INPUT_DEVICE_NAME] = dev_name
+                if host_api is not None:
+                    store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = host_api
+
+                store_res = self.__m_state_store.m_update_global_settings(
+                    store_patch,
+                    propagate_mode=True,
+                )
+                if store_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        store_res.m_get_message(), code=store_res.m_get_code()
+                    )
+
+            response_data: dict[str, object] = {
+                ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
+                ApiResponseKeys.ENGINE_CONFIG: self.__m_engine.m_get_config().m_to_dict(),
+            }
+            if self.__m_state_store is not None:
+                response_data[ApiResponseKeys.GLOBAL_SETTINGS] = (
+                    self.__m_state_store.m_get_document_snapshot()
+                    .m_get_global_settings()
+                    .m_to_dict()
+                )
+                response_data[ApiResponseKeys.SETTINGS_STATUS] = (
+                    self.__m_state_store.m_get_sync_status().m_to_dict()
+                )
+
+            return ServiceResult.s_Ok(response_data, reconf_msg)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Global settings update failed: {exc}")
+        finally:
+            pass
+
+    def m_set_monitor(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Enable or disable live in-browser monitoring; boots audio engine if needed."""
+        try:
+            if SettingsJsonKeys.ENABLED not in payload or not isinstance(
+                payload[SettingsJsonKeys.ENABLED], bool
+            ):
+                return ServiceResult.s_Err(
+                    ControllerConstants.MSG_MONITOR_FLAG_REQ,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            enabled = bool(payload[SettingsJsonKeys.ENABLED])
+            self.__m_engine.m_set_monitoring_enabled(enabled)
+
+            if enabled and not self.__m_engine.m_is_running():
+                start_res = self.__m_engine.m_start()
+                if start_res.m_is_err():
+                    self.__m_engine.m_set_monitoring_enabled(False)
+                    return ServiceResult.s_Err(
+                        start_res.m_get_message(), code=start_res.m_get_code()
+                    )
+
+            return ServiceResult.s_Ok(
+                {
+                    ApiResponseKeys.MONITOR_ENABLED: (
+                        self.__m_engine.m_get_config().m_is_monitor_enabled()
+                    ),
+                    ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
+                    ApiResponseKeys.STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
+                },
+                ControllerConstants.MSG_MONITOR_UPDATED,
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Monitor update failed: {exc}")
+        finally:
+            pass
+
+    def m_set_loopback(
+        self,
+        _params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Switch or toggle speaker loopback capture target via POST /api/audio/loopback."""
+        try:
+            raw_dev = payload.get(
+                ApiResponseKeys.DEVICE_ID, WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+            )
+            if not isinstance(raw_dev, str):
+                return ServiceResult.s_Err(
+                    ControllerConstants.MSG_DEVICE_ID_STR_REQ,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            raw_enabled = payload.get(SettingsJsonKeys.ENABLED, True)
+            if not isinstance(raw_enabled, bool):
+                return ServiceResult.s_Err(
+                    ControllerConstants.MSG_MONITOR_FLAG_REQ,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            res = self.__m_engine.m_set_loopback_target(
+                raw_dev.strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, raw_enabled
+            )
+            if res.m_is_err():
+                return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+            return ServiceResult.s_Ok(
+                self.__m_engine.m_get_loopback_service().m_get_status_dict(),
+                res.m_get_message(),
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Loopback update failed: {exc}")
+        finally:
+            pass

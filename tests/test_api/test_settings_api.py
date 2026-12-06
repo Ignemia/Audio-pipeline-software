@@ -13,19 +13,19 @@ from main import (
     CliArgumentParserService,
     DefaultPipelineCatalog,
 )
-from src.api.audio_stream import BrowserAudioStreamService
-from src.api.controllers import (
+from src.api import (
     ApiResponseKeys,
+    ApiRouter,
+    BrowserAudioStreamService,
     DeviceController,
     EngineControlController,
     GraphController,
     HealthController,
+    HttpControlServerService,
     RecordingController,
     SettingsController,
     TelemetryController,
 )
-from src.api.routes import ApiRouter
-from src.api.server import HttpControlServerService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -50,7 +50,7 @@ class PersistentApiHarness:
     def __init__(self, config_dir: Path, rec_dir: Path) -> None:
         self.discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
         self.discovery.m_scan_devices(force_refresh=False)
-        self.graph = DefaultPipelineCatalog.build_default_graph()
+        self.graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
         self.pipeline = AudioPipelineService(graph_service=self.graph)
         self.telemetry = TelemetryCollectorService()
         self.browser_stream = BrowserAudioStreamService(chunk_frames=256)
@@ -79,8 +79,8 @@ class PersistentApiHarness:
             pipeline=self.pipeline,
             browser_stream=self.browser_stream,
         )
-        HealthController(self.engine).register_routes(self.router)
-        DeviceController(self.discovery).register_routes(self.router)
+        HealthController(self.engine).m_register_routes(self.router)
+        DeviceController(self.discovery).m_register_routes(self.router)
         EngineControlController(
             self.engine,
             self.discovery,
@@ -88,19 +88,19 @@ class PersistentApiHarness:
             self.recorder,
             self.browser_stream,
             state_store=self.state_store,
-        ).register_routes(self.router)
+        ).m_register_routes(self.router)
         GraphController(
             self.graph,
             self.pipeline,
             state_store=self.state_store,
-        ).register_routes(self.router)
-        TelemetryController(self.telemetry).register_routes(self.router)
+        ).m_register_routes(self.router)
+        TelemetryController(self.telemetry).m_register_routes(self.router)
         SettingsController(
             self.state_store,
             self.hydrator,
             graph=self.graph,
-        ).register_routes(self.router)
-        self.recording_ctrl.register_routes(self.router)
+        ).m_register_routes(self.router)
+        self.recording_ctrl.m_register_routes(self.router)
 
         self.port = self._free_port()
         self.server = HttpControlServerService(
@@ -110,7 +110,7 @@ class PersistentApiHarness:
             browser_audio_stream=self.browser_stream,
             recording_controller=self.recording_ctrl,
         )
-        assert self.server.start().m_is_ok()
+        assert self.server.m_start().m_is_ok()
 
     @staticmethod
     def _free_port() -> int:
@@ -143,7 +143,7 @@ class PersistentApiHarness:
 
     def shutdown(self) -> bool:
         self.engine.m_stop()
-        self.server.stop()
+        self.server.m_stop()
         self.state_store.m_shutdown()
         return True
 
@@ -323,15 +323,15 @@ class TestSettingsPersistenceApi:
 
     def test_cli_flags_and_application_launcher_no_persist(self, tmp_path: Path) -> None:
         cfg_dir = tmp_path / "cli_cfg"
-        parsed = CliArgumentParserService.parse_arguments(
+        parsed = CliArgumentParserService.s_ParseArguments(
             ["--config-dir", str(cfg_dir), "--no-persist", "-hl"]
         )
         assert parsed.m_is_ok()
         opts = parsed.m_get_data()
         assert opts is not None
-        assert opts.get_config_dir() == cfg_dir
-        assert opts.is_no_persist() is True
-        assert opts.is_headless() is True
+        assert opts.m_get_config_dir() == cfg_dir
+        assert opts.m_is_no_persist() is True
+        assert opts.m_is_headless() is True
 
         # Launcher in --no-persist mode with mock discovery does not write disk
         free_port = PersistentApiHarness._free_port()
@@ -347,8 +347,8 @@ class TestSettingsPersistenceApi:
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
         )
         try:
-            assert launcher.start().m_is_ok()
-            assert launcher.get_state_store().m_update_ui_window(720, 480).m_is_ok()
+            assert launcher.m_start().m_is_ok()
+            assert launcher.m_get_state_store().m_update_ui_window(720, 480).m_is_ok()
         finally:
-            assert launcher.stop().m_is_ok()
+            assert launcher.m_stop().m_is_ok()
         assert (cfg_dir / "settings.json").exists() is False

@@ -1,0 +1,344 @@
+"""Application boot sequence manager, composition root, and signal lifecycle handler."""
+
+import signal
+import sys
+import time
+from pathlib import Path
+from typing import ClassVar
+
+from src import AppMetadata
+from src.api import (
+    ApiRouter,
+    BrowserAudioStreamService,
+    DeviceController,
+    EngineControlController,
+    GraphController,
+    HealthController,
+    HttpControlServerService,
+    RecordingController,
+    SettingsController,
+    TelemetryController,
+)
+from src.app.app_launch_options import AppLaunchOptions
+from src.app.default_pipeline_catalog import DefaultPipelineCatalog
+from src.app.launcher_constants import LauncherConstants
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
+    RecorderConstants,
+)
+from src.config import (
+    EnvironmentConstants,
+    InMemorySettingsRepository,
+    ISettingsRepository,
+    LocalJsonSettingsRepository,
+    PipelineStateStoreService,
+    RuntimeEnvironmentPolicy,
+    SettingsPathResolver,
+    SettingsRuntimeHydrator,
+    StateStoreJsonKeys,
+)
+from src.dsp_core import ServiceResult
+from src.dsp_graph import AudioGraphService, AudioPipelineService
+from src.visualizer import TelemetryCollectorService
+
+
+class ApplicationLauncher:
+    """Application boot sequence manager, composition root, and signal lifecycle handler."""
+
+    ACTIVE_INSTANCE: ClassVar["ApplicationLauncher | None"] = None
+
+    def __init__(
+        self,
+        options: AppLaunchOptions,
+        discovery: DeviceDiscoveryService | None = None,
+    ) -> None:
+        """Compose discovery, graph, pipeline, engine, state store, controllers, and server."""
+        try:
+            self.__m_options: AppLaunchOptions = options
+            self.__m_discovery: DeviceDiscoveryService = (
+                discovery if discovery is not None else DeviceDiscoveryService()
+            )
+            self.__m_env_policy: RuntimeEnvironmentPolicy = RuntimeEnvironmentPolicy(
+                mode=options.m_get_environment_mode()
+            )
+            self.__m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildGraph(
+                env_mode=options.m_get_environment_mode(),
+                env_policy=self.__m_env_policy,
+            )
+            self.__m_pipeline: AudioPipelineService = AudioPipelineService(
+                graph_service=self.__m_graph
+            )
+            self.m_telemetry: TelemetryCollectorService = TelemetryCollectorService()
+            self.__m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
+            repo_root = Path(__file__).resolve().parents[3]
+            recordings_dir = (
+                (
+                    repo_root
+                    / RecorderConstants.RECORDINGS_REL_DIR
+                    / EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
+                )
+                if options.m_is_test_env()
+                else (repo_root / RecorderConstants.RECORDINGS_REL_DIR)
+            )
+            self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
+                storage_dir=recordings_dir,
+                environment_mode=options.m_get_environment_mode().value,
+            )
+            self.__m_engine: AudioEngineService = AudioEngineService(
+                pipeline=self.__m_pipeline,
+                telemetry=self.m_telemetry,
+                browser_stream=self.__m_browser_stream,
+                recorder=self.m_recorder,
+                config=AudioEngineConfig(),
+            )
+            effective_config_dir = options.m_get_config_dir()
+            if effective_config_dir is None and options.m_is_test_env():
+                effective_config_dir = (
+                    SettingsPathResolver.s_ResolveConfigDir()
+                    / EnvironmentConstants.TEST_ENV_CONFIG_SUBDIR
+                )
+            self.__m_settings_repo: ISettingsRepository = (
+                InMemorySettingsRepository()
+                if options.m_is_no_persist()
+                else LocalJsonSettingsRepository(config_dir=effective_config_dir)
+            )
+            self.__m_state_store: PipelineStateStoreService = PipelineStateStoreService(
+                repository=self.__m_settings_repo,
+                env_policy=self.__m_env_policy,
+                graph=self.__m_graph,
+            )
+            self.__m_hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(
+                discovery=self.__m_discovery,
+                graph=self.__m_graph,
+                pipeline=self.__m_pipeline,
+                engine=self.__m_engine,
+                env_policy=self.__m_env_policy,
+            )
+            self.__m_api_router: ApiRouter = ApiRouter()
+            self.__m_recording_controller: RecordingController = RecordingController(
+                recorder=self.m_recorder,
+                engine=self.__m_engine,
+                pipeline=self.__m_pipeline,
+                browser_stream=self.__m_browser_stream,
+                discovery=self.__m_discovery,
+            )
+            self.__m_wire_api_controllers()
+
+            self.__m_http_server: HttpControlServerService | None = None
+            self.__m_running: bool = False
+            ApplicationLauncher.ACTIVE_INSTANCE = self
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_wire_api_controllers(self) -> bool:
+        """Register all REST controllers onto the shared ApiRouter."""
+        try:
+            HealthController(engine=self.__m_engine).m_register_routes(self.__m_api_router)
+            DeviceController(
+                discovery=self.__m_discovery,
+                loopback_service=self.__m_engine.m_get_loopback_service(),
+            ).m_register_routes(self.__m_api_router)
+            EngineControlController(
+                engine=self.__m_engine,
+                discovery=self.__m_discovery,
+                pipeline=self.__m_pipeline,
+                recorder=self.m_recorder,
+                browser_stream=self.__m_browser_stream,
+                state_store=self.__m_state_store,
+                env_policy=self.__m_env_policy,
+            ).m_register_routes(self.__m_api_router)
+            GraphController(
+                graph=self.__m_graph,
+                pipeline=self.__m_pipeline,
+                state_store=self.__m_state_store,
+                env_policy=self.__m_env_policy,
+                engine=self.__m_engine,
+            ).m_register_routes(self.__m_api_router)
+            TelemetryController(telemetry=self.m_telemetry).m_register_routes(
+                self.__m_api_router
+            )
+            SettingsController(
+                state_store=self.__m_state_store,
+                hydrator=self.__m_hydrator,
+                graph=self.__m_graph,
+                env_policy=self.__m_env_policy,
+            ).m_register_routes(self.__m_api_router)
+            self.__m_recording_controller.m_register_routes(self.__m_api_router)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_http_server(self) -> HttpControlServerService | None:
+        """Return the HTTP server service instance if initiated."""
+        try:
+            return self.__m_http_server
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_get_audio_engine(self) -> AudioEngineService:
+        """Return composed real-time AudioEngineService."""
+        try:
+            return self.__m_engine
+        except Exception:
+            return self.__m_engine
+        finally:
+            pass
+
+    def m_get_state_store(self) -> PipelineStateStoreService:
+        """Return composed PipelineStateStoreService."""
+        try:
+            return self.__m_state_store
+        except Exception:
+            return self.__m_state_store
+        finally:
+            pass
+
+    def m_get_environment_policy(self) -> RuntimeEnvironmentPolicy:
+        """Return active RuntimeEnvironmentPolicy."""
+        try:
+            return self.__m_env_policy
+        except Exception:
+            return self.__m_env_policy
+        finally:
+            pass
+
+    def m_is_running(self) -> bool:
+        """Return True if application event loop is running."""
+        try:
+            return self.__m_running
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_start(self) -> ServiceResult[bool]:
+        """Scan devices, hydrate saved user settings, and start HTTP control server."""
+        try:
+            self.__m_discovery.m_scan_devices(force_refresh=False)
+            init_res = self.__m_state_store.m_initialize()
+            if init_res.m_is_err():
+                warn_msg = (
+                    f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: {init_res.m_get_message()}"
+                )
+                self.__m_state_store.m_add_warning(warn_msg)
+                print(f"[{AppMetadata.NAME}] {warn_msg}", file=sys.stderr)
+            hyd_res = self.__m_hydrator.m_hydrate_runtime(
+                self.__m_state_store.m_get_document_snapshot()
+            )
+            hyd_data = hyd_res.m_get_data()
+            if isinstance(hyd_data, dict):
+                raw_warnings = hyd_data.get(StateStoreJsonKeys.WARNINGS)
+                if isinstance(raw_warnings, list):
+                    for warn in raw_warnings:
+                        self.__m_state_store.m_add_warning(str(warn))
+            storage_loc = self.__m_settings_repo.m_get_location_descriptor()
+            print(
+                f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}"
+            )
+            env_label = (
+                EnvironmentConstants.LABEL_IMPLEMENTED_ONLY
+                if self.__m_env_policy.m_is_implemented_only()
+                else EnvironmentConstants.LABEL_FULL_WORKSTATION
+            )
+            print(f"[{AppMetadata.NAME}] {LauncherConstants.MSG_ENV_MODE}: {env_label}")
+
+            if self.__m_options.m_is_http_enabled():
+                self.__m_http_server = HttpControlServerService(
+                    host=self.__m_options.m_get_http_host(),
+                    port=self.__m_options.m_get_http_port(),
+                    api_router=self.__m_api_router,
+                    browser_audio_stream=self.__m_browser_stream,
+                    recording_controller=self.__m_recording_controller,
+                )
+                start_res = self.__m_http_server.m_start()
+                if start_res.m_is_err():
+                    return start_res
+
+                print(f"[{AppMetadata.NAME}] {start_res.m_get_message()}")
+                url = self.__m_http_server.m_get_server_url()
+                print(
+                    f"[{AppMetadata.NAME}] Open Workstation: {url}/"
+                    f"  |  A/B Filter Review: {url}/review.html"
+                )
+
+            self.__m_running = True
+            return ServiceResult.s_Ok(True, "Application successfully started")
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Application startup failed: {exc}", data=False)
+        finally:
+            pass
+
+    def m_stop(self) -> ServiceResult[bool]:
+        """Gracefully stop recordings, audio engine, HTTP server, and flush settings."""
+        try:
+            self.__m_running = False
+            if self.m_recorder.m_is_recording():
+                self.m_recorder.m_stop_recording()
+            if self.__m_engine.m_is_running():
+                self.__m_engine.m_stop()
+            stop_res: ServiceResult[bool] | None = None
+            if self.__m_http_server is not None and self.__m_http_server.m_is_running():
+                stop_res = self.__m_http_server.m_stop()
+                print(f"[{AppMetadata.NAME}] {stop_res.m_get_message()}")
+            self.__m_state_store.m_shutdown()
+            if stop_res is not None:
+                return stop_res
+
+            return ServiceResult.s_Ok(True, "Application stopped cleanly")
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Application stop error: {exc}", data=False)
+        finally:
+            pass
+
+    def m_signal_handler(self, signum: int, _frame: object) -> bool:
+        """Handle POSIX/Windows interrupt signal by stopping cleanly."""
+        try:
+            print(f"\n[{AppMetadata.NAME}] Signal {signum} received, shutting down...")
+            self.m_stop()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_run_blocking(self) -> int:
+        """Block the main thread until SIGINT / SIGTERM or stop() is requested."""
+        try:
+            start_res = self.m_start()
+            if start_res.m_is_err():
+                print(
+                    f"[{AppMetadata.NAME}] Startup error: {start_res.m_get_message()}",
+                    file=sys.stderr,
+                )
+                return 1
+
+            signal.signal(signal.SIGINT, self.m_signal_handler)  # type: ignore[arg-type]
+            signal.signal(signal.SIGTERM, self.m_signal_handler)  # type: ignore[arg-type]
+
+            if self.__m_options.m_is_headless():
+                print(
+                    f"[{AppMetadata.NAME}] Running in headless daemon mode (--no-gui). "
+                    "Press Ctrl+C to terminate."
+                )
+
+            try:
+                while self.__m_running:
+                    time.sleep(0.1)
+            except KeyboardInterrupt:
+                self.m_stop()
+
+            return 0
+        except Exception:
+            self.m_stop()
+            return 1
+        finally:
+            pass

@@ -5,6 +5,7 @@ import unittest
 from installer import InstallerPackageInfo
 from src import AppMetadata, PackageInfoBase, PackageStatus
 from src.api import ApiPackageInfo
+from src.app import AppPackageInfo
 from src.audio import AudioPackageInfo
 from src.config import ConfigPackageInfo
 from src.dsp_graph import DspPackageInfo
@@ -59,6 +60,7 @@ class TestPackageDescriptors(unittest.TestCase):
         """Verify each package descriptor returns correct package name, version, and status."""
         descriptors: list[tuple[PackageInfoBase, str]] = [
             (ApiPackageInfo(), "src.api"),
+            (AppPackageInfo(), "src.app"),
             (AudioPackageInfo(), "src.audio"),
             (DspPackageInfo(), "src.dsp_graph"),
             (VisualizerPackageInfo(), "src.visualizer"),

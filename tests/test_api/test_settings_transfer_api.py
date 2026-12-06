@@ -9,8 +9,7 @@ and the fact that an export is importable without change.
 import json
 from pathlib import Path
 
-from src.api.controllers import ApiResponseKeys
-from src.api.routes import ApiRouteConstants, ApiRouter
+from src.api import ApiResponseKeys, ApiRouteConstants, ApiRouter
 from src.config import (
     ImportAction,
     ImportReportJsonKeys,
@@ -91,7 +90,7 @@ class TransferApiProbe:
     @staticmethod
     def route_templates(router: ApiRouter) -> list[str]:
         """Return the templates a router registered (guard for the route-count assertion)."""
-        return [route.get_template() for route in router._routes]
+        return [route.m_get_template() for route in router.m_routes]
 
 
 class TestSettingsTransferApi:
@@ -168,7 +167,7 @@ class TestSettingsTransferApi:
             templates = TransferApiProbe.route_templates(harness.router)
             assert templates.count(ApiRouteConstants.ROUTE_SETTINGS_EXPORT) == 1
             assert templates.count(ApiRouteConstants.ROUTE_SETTINGS_IMPORT) == 1
-            assert harness.router.get_route_count() == len(templates)
+            assert harness.router.m_get_route_count() == len(templates)
         finally:
             harness.shutdown()
 

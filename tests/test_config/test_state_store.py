@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from main import DefaultPipelineCatalog
-from src.api.audio_stream import BrowserAudioStreamService
+from src.api import BrowserAudioStreamService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -191,7 +191,7 @@ class TestStateStoreAndHydrator:
     ) -> None:
         discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
         discovery.m_scan_devices(force_refresh=False)
-        graph = DefaultPipelineCatalog.build_default_graph()
+        graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
         pipeline = AudioPipelineService(graph_service=graph)
         engine = AudioEngineService(
             pipeline=pipeline,
@@ -270,7 +270,7 @@ class TestStateStoreAndHydrator:
     ) -> None:
         discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
         discovery.m_scan_devices(force_refresh=False)
-        graph = DefaultPipelineCatalog.build_default_graph()
+        graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
         pipeline = AudioPipelineService(graph_service=graph)
         engine = AudioEngineService(
             pipeline=pipeline,
