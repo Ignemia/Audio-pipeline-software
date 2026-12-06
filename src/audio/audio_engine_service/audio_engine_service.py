@@ -40,7 +40,7 @@ from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler
 from src.visualizer import TelemetryCollectorService
 
 if TYPE_CHECKING:
-    from src.api.audio_stream import BrowserAudioStreamService
+    from src.api import BrowserAudioStreamService
 
 
 class AudioEngineService:
@@ -253,7 +253,7 @@ class AudioEngineService:
         try:
             return {
                 AudioEngineConstants.KEY_INPUT_RING: self.__m_in_ring.m_get_metrics(),
-                AudioEngineConstants.KEY_BROWSER_RING: self.m_browser_stream.get_ring_metrics(),
+                AudioEngineConstants.KEY_BROWSER_RING: self.m_browser_stream.m_get_ring_metrics(),
             }
         except Exception:
             return {}
@@ -266,9 +266,9 @@ class AudioEngineService:
             with self.__m_lifecycle_lock:
                 self.__m_config = self.__m_config.m_with_monitoring(enabled)
                 if enabled:
-                    self.m_browser_stream.flush_ring()
+                    self.m_browser_stream.m_flush_ring()
                 else:
-                    self.m_browser_stream.reset()
+                    self.m_browser_stream.m_reset()
                 return ServiceResult.s_Ok(enabled, "Browser monitoring state updated")
         except Exception as exc:
             return ServiceResult.s_Err(f"Toggle monitoring failed: {exc}", data=False)

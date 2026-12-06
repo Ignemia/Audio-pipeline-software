@@ -112,7 +112,7 @@ class TestDefaultNodeCatalog:
         assert DefaultNodeCatalog.s_RegisterAll(registry).m_is_err()
 
     def test_comp_and_limiter_resolve_to_real_nodes_and_are_unlocked(self) -> None:
-        registry = DefaultPipelineCatalog.build_registry()
+        registry = DefaultPipelineCatalog.s_BuildRegistry()
         expected = (
             (NodeIds.COMP, CompressorNode, CompressorParamKeys),
             (NodeIds.LIMITER, PeakLimiterNode, LimiterParamKeys),
@@ -125,7 +125,9 @@ class TestDefaultNodeCatalog:
             node = registry.m_create(node_id, RegistryTestConstants.RATE).m_get_data()
             assert isinstance(node, node_class) and node.m_is_implemented()
 
-        graph = DefaultPipelineCatalog.build_graph(env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+        graph = DefaultPipelineCatalog.s_BuildGraph(
+            env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+        )
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
         for node_id in (NodeIds.COMP, NodeIds.LIMITER):
             node_res = graph.m_get_node(node_id)
@@ -141,7 +143,7 @@ class TestLiskovSubstitution:
     """Every registered node survives the same generic battery."""
 
     def test_every_node_runs_generic_battery(self) -> None:
-        registry = DefaultPipelineCatalog.build_registry()
+        registry = DefaultPipelineCatalog.s_BuildRegistry()
         silence = np.zeros(RegistryTestConstants.BLOCK, dtype=np.float32)
         clipping = np.full(RegistryTestConstants.BLOCK, 1.0, dtype=np.float32)
         for meta in registry.m_list_meta():
@@ -164,7 +166,7 @@ class TestGraphTopologySnapshot:
     """build_graph output equals the pre-registry behaviour."""
 
     def test_full_workstation_graph(self) -> None:
-        graph = DefaultPipelineCatalog.build_default_graph()
+        graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
         ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
         assert tuple(ids) == RegistryTestConstants.DEFAULT_CHAIN + RegistryTestConstants.OPTIONAL
         edges = [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()]
@@ -172,7 +174,9 @@ class TestGraphTopologySnapshot:
         assert edges == [(chain[i], chain[i + 1]) for i in range(len(chain) - 1)]
 
     def test_implemented_only_graph_has_only_implemented_nodes(self) -> None:
-        graph = DefaultPipelineCatalog.build_graph(env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+        graph = DefaultPipelineCatalog.s_BuildGraph(
+            env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+        )
         ids = {n.m_get_node_id() for n in graph.m_get_all_nodes()}
         assert ids == RegistryTestConstants.IMPLEMENTED
         assert all(n.m_is_implemented() for n in graph.m_get_all_nodes())

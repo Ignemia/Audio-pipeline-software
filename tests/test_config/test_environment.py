@@ -93,7 +93,7 @@ class TestRuntimeEnvironmentPolicy:
 
     def test_catalog_build_graph_baseline_and_cli_flags(self) -> None:
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-        graph = DefaultPipelineCatalog.build_graph(
+        graph = DefaultPipelineCatalog.s_BuildGraph(
             env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
             env_policy=policy,
         )
@@ -128,19 +128,19 @@ class TestRuntimeEnvironmentPolicy:
             EnvironmentConstants.CLI_FLAG_TEST_ENV,
             EnvironmentConstants.CLI_FLAG_IMPLEMENTED_ONLY,
         ):
-            parsed = CliArgumentParserService.parse_arguments([flag, "--no-persist"])
+            parsed = CliArgumentParserService.s_ParseArguments([flag, "--no-persist"])
             assert parsed.m_is_ok()
             opts = parsed.m_get_data()
             assert opts is not None
-            assert opts.is_test_env() is True
-            assert opts.get_environment_mode() == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+            assert opts.m_is_test_env() is True
+            assert opts.m_get_environment_mode() == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
 
-        default_parsed = CliArgumentParserService.parse_arguments(["--no-persist"])
+        default_parsed = CliArgumentParserService.s_ParseArguments(["--no-persist"])
         assert default_parsed.m_is_ok()
         default_opts = default_parsed.m_get_data()
         assert default_opts is not None
-        assert default_opts.is_test_env() is False
-        assert default_opts.get_environment_mode() == RuntimeEnvironmentMode.FULL_WORKSTATION
+        assert default_opts.m_is_test_env() is False
+        assert default_opts.m_get_environment_mode() == RuntimeEnvironmentMode.FULL_WORKSTATION
 
     def test_application_launcher_isolates_test_env_paths(self, tmp_path: Path) -> None:
         from main import AppLaunchOptions, ApplicationLauncher
@@ -158,8 +158,8 @@ class TestRuntimeEnvironmentPolicy:
             options=opts,
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
         )
-        assert launcher.get_environment_policy().m_is_implemented_only() is True
+        assert launcher.m_get_environment_policy().m_is_implemented_only() is True
         assert EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR in str(
-            launcher._recorder.m_get_storage_dir()
+            launcher.m_recorder.m_get_storage_dir()
         )
-        launcher.stop()
+        launcher.m_stop()

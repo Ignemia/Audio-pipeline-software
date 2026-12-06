@@ -27,7 +27,7 @@ class MonitorSpy:
 
     def __init__(self, stack: EngineStack) -> None:
         self.count: int = 0
-        self._orig = stack.engine.m_browser_stream.push_monitor_block
+        self._orig = stack.engine.m_browser_stream.m_push_monitor_block
 
     def push(self, block: np.ndarray) -> int:
         self.count += 1
@@ -43,7 +43,7 @@ class TestEngineFaultContainment:
         stack = EngineStack(tmp_path)
         stack.probe.fail_remaining = EngineFaultTestConstants.PERSISTENT
         spy = MonitorSpy(stack)
-        monkeypatch.setattr(stack.engine.m_browser_stream, "push_monitor_block", spy.push)
+        monkeypatch.setattr(stack.engine.m_browser_stream, "m_push_monitor_block", spy.push)
         assert stack.engine.m_start().m_is_ok()
         assert stack.engine.m_set_monitoring_enabled(True).m_is_ok()
         try:

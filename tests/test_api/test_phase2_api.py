@@ -14,17 +14,18 @@ from typing import Any
 import numpy as np
 
 from main import DefaultPipelineCatalog
-from src.api.audio_stream import AudioStreamConstants, BrowserAudioStreamService
-from src.api.controllers import (
+from src.api import (
+    ApiRouter,
+    AudioStreamConstants,
+    BrowserAudioStreamService,
     DeviceController,
     EngineControlController,
     GraphController,
     HealthController,
+    HttpControlServerService,
     RecordingController,
     TelemetryController,
 )
-from src.api.routes import ApiRouter
-from src.api.server import HttpControlServerService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -42,7 +43,7 @@ class LiveApiHarness:
 
     def __init__(self, tmp_path: Path) -> None:
         self.discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
-        self.graph = DefaultPipelineCatalog.build_default_graph()
+        self.graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
         self.pipeline = AudioPipelineService(graph_service=self.graph)
         self.telemetry = TelemetryCollectorService()
         self.browser_stream = BrowserAudioStreamService(chunk_frames=256)
@@ -63,14 +64,14 @@ class LiveApiHarness:
             pipeline=self.pipeline,
             browser_stream=self.browser_stream,
         )
-        HealthController(self.engine).register_routes(self.router)
-        DeviceController(self.discovery).register_routes(self.router)
+        HealthController(self.engine).m_register_routes(self.router)
+        DeviceController(self.discovery).m_register_routes(self.router)
         EngineControlController(
             self.engine, self.discovery, self.pipeline, self.recorder, self.browser_stream
-        ).register_routes(self.router)
-        GraphController(self.graph, self.pipeline).register_routes(self.router)
-        TelemetryController(self.telemetry).register_routes(self.router)
-        self.recording_ctrl.register_routes(self.router)
+        ).m_register_routes(self.router)
+        GraphController(self.graph, self.pipeline).m_register_routes(self.router)
+        TelemetryController(self.telemetry).m_register_routes(self.router)
+        self.recording_ctrl.m_register_routes(self.router)
 
         self.port = self._free_port()
         self.server = HttpControlServerService(
@@ -80,7 +81,7 @@ class LiveApiHarness:
             browser_audio_stream=self.browser_stream,
             recording_controller=self.recording_ctrl,
         )
-        assert self.server.start().m_is_ok()
+        assert self.server.m_start().m_is_ok()
 
     @staticmethod
     def _free_port() -> int:
@@ -113,7 +114,7 @@ class LiveApiHarness:
 
     def shutdown(self) -> bool:
         self.engine.m_stop()
-        self.server.stop()
+        self.server.m_stop()
         return True
 
 
@@ -248,10 +249,10 @@ class TestPhase2LiveHttpApi:
             # Disabling monitoring terminates stream thread cleanly without client hanging
             assert h.request_json("POST", "/api/monitor", {"enabled": False})[0] == 200
             deadline = time.monotonic() + 2.0
-            while h.browser_stream.get_active_clients() > 0 and time.monotonic() < deadline:
+            while h.browser_stream.m_get_active_clients() > 0 and time.monotonic() < deadline:
                 time.sleep(0.01)
             conn2.close()
-            assert h.browser_stream.get_active_clients() == 0
+            assert h.browser_stream.m_get_active_clients() == 0
         finally:
             h.shutdown()
 
@@ -266,7 +267,7 @@ class TestPhase2LiveHttpApi:
             code, start = h.request_json("POST", "/api/recordings/start", {})
             assert code == 200
             assert start["data"]["monitor_muted_for_recording"] is True
-            assert h.browser_stream.is_muted_for_recording() is True
+            assert h.browser_stream.m_is_muted_for_recording() is True
             assert h.stream_factory.last_stream is not None
 
             # Inject 16 blocks (2048 samples) of 440 Hz AC sine wave
@@ -282,7 +283,7 @@ class TestPhase2LiveHttpApi:
             # Stop recording -> releases monitor mute & returns manifest
             code, stop = h.request_json("POST", "/api/recordings/stop", {})
             assert code == 200
-            assert h.browser_stream.is_muted_for_recording() is False
+            assert h.browser_stream.m_is_muted_for_recording() is False
             manifest = stop["data"]
             rec_id = str(manifest["recording_id"])  # type: ignore[index]
             assert manifest["frame_count"] == 2048

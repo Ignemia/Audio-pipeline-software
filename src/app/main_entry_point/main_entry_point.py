@@ -1,0 +1,27 @@
+"""Main execution entry class parsing CLI arguments and running ApplicationLauncher."""
+
+from src.app.application_launcher import ApplicationLauncher
+from src.app.cli_argument_parser_service import CliArgumentParserService
+
+
+class MainEntryPoint:
+    """Main execution class ensuring zero procedural top-level logic."""
+
+    @staticmethod
+    def s_Execute(raw_argv: list[str]) -> int:
+        """Parse arguments and launch application lifecycle."""
+        try:
+            parse_res = CliArgumentParserService.s_ParseArguments(raw_argv[1:])
+            if parse_res.m_is_err():
+                return 2
+
+            options = parse_res.m_get_data()
+            if options is None:
+                return 0
+
+            launcher = ApplicationLauncher(options=options)
+            return launcher.m_run_blocking()
+        except Exception:
+            return 1
+        finally:
+            pass

@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from src.api.controllers import EngineControlController
+from src.api import EngineControlController
 from src.audio import (
     BufferSizePreset,
     CommandExecutorConstants,
@@ -58,7 +58,7 @@ class GlobalConsistencyHarness:
         )
 
     def put_global(self, payload: dict[str, object]) -> ServiceResult[dict[str, object]]:
-        return self.controller.update_global({}, payload)
+        return self.controller.m_update_global({}, payload)
 
     def persisted_mode(self) -> NodeConfigMode:
         return (

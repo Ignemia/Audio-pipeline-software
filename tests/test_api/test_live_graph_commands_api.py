@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from src.api.controllers import ApiResponseKeys
+from src.api import ApiResponseKeys
 from src.audio import AudioEngineConstants
 from src.dsp_graph import (
     AudioGraphService,

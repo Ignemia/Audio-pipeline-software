@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from src.api.controllers import ApiResponseKeys, EngineControlController, GraphController
+from src.api import ApiResponseKeys, EngineControlController, GraphController
 from src.audio import AudioEngineConstants
 from src.config import SettingsRuntimeHydrator
 from src.dsp_graph import GraphConstants
@@ -189,7 +189,7 @@ class TestLiveNodeUpdatesApi:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         spy = ThreadSpy()
-        spy.install(monkeypatch, GraphController, "_apply_node_update")
+        spy.install(monkeypatch, GraphController, "m_apply_node_update")
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.engine.m_start().m_is_ok()
@@ -227,7 +227,7 @@ class TestLiveNodeUpdatesApi:
     ) -> None:
         mode_spy = ThreadSpy()
         hydrate_spy = ThreadSpy()
-        mode_spy.install(monkeypatch, EngineControlController, "_apply_global_node_settings")
+        mode_spy.install(monkeypatch, EngineControlController, "m_apply_global_node_settings")
         hydrate_spy.install(monkeypatch, SettingsRuntimeHydrator, "m_apply_node_settings")
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:

@@ -1,0 +1,45 @@
+"""Encapsulated route paths, status codes, body size limits, and error strings."""
+
+
+class ApiRouteConstants:
+    """Encapsulated route paths, status codes, body size limits, and error strings."""
+
+    API_PREFIX: str = "/api/"
+    MAX_BODY_BYTES: int = 1_048_576
+    HTTP_OK: int = 200
+    HTTP_BAD_REQUEST: int = 400
+    HTTP_NOT_FOUND: int = 404
+    HTTP_METHOD_NOT_ALLOWED: int = 405
+    HTTP_INTERNAL_ERROR: int = 500
+    ROUTE_HEALTH: str = "/api/health"
+    ROUTE_STATE: str = "/api/state"
+    ROUTE_GLOBAL: str = "/api/global"
+    ROUTE_MONITOR: str = "/api/monitor"
+    ROUTE_DEVICES: str = "/api/devices"
+    ROUTE_DEVICES_REFRESH: str = "/api/devices/refresh"
+    ROUTE_AUDIO_LOOPBACK: str = "/api/audio/loopback"
+    ROUTE_GRAPH: str = "/api/graph"
+    ROUTE_GRAPH_EDGES: str = "/api/graph/edges"
+    ROUTE_AUDITION: str = "/api/audition"
+    ROUTE_NODE: str = "/api/nodes/<node_id>"
+    ROUTE_GATE_CALIBRATE: str = "/api/nodes/gate/calibrate"
+    ROUTE_TELEMETRY_SNAPSHOT: str = "/api/telemetry/snapshot"
+    ROUTE_RECORDINGS: str = "/api/recordings"
+    ROUTE_RECORDINGS_START: str = "/api/recordings/start"
+    ROUTE_RECORDINGS_STOP: str = "/api/recordings/stop"
+    ROUTE_RECORDING_ITEM: str = "/api/recordings/<rec_id>"
+    ROUTE_RECORDING_AUDIO_PREFIX: str = "/api/recordings/"
+    ROUTE_RECORDING_AUDIO_SEGMENT: str = "/audio/"
+    ROUTE_SETTINGS: str = "/api/settings"
+    ROUTE_SETTINGS_SAVE: str = "/api/settings/save"
+    ROUTE_SETTINGS_RESET: str = "/api/settings/reset"
+    ROUTE_SETTINGS_EXPORT: str = "/api/settings/export"
+    ROUTE_SETTINGS_IMPORT: str = "/api/settings/import"
+    ROUTE_LAYOUT: str = "/api/layout"
+    MSG_PAYLOAD_TOO_LARGE: str = "JSON payload exceeds maximum 1 MiB limit"
+    MSG_JSON_OBJECT_REQUIRED: str = "JSON body root must be an object"
+    MSG_MALFORMED_JSON: str = "Malformed JSON request payload"
+    MSG_NON_FINITE_JSON: str = "JSON payload cannot contain NaN or Infinity"
+    MSG_METHOD_NOT_ALLOWED: str = "HTTP method not allowed for this endpoint"
+    MSG_ENDPOINT_NOT_FOUND: str = "API endpoint not found"
+    NOT_FOUND_TOKEN: str = "not found"

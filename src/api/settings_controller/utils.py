@@ -1,0 +1,139 @@
+"""Validation and layout-update helper functions for SettingsController."""
+
+from src.api.controller_constants import ControllerConstants
+from src.config import (
+    NumericClampHelper,
+    PipelineStateStoreService,
+    RuntimeEnvironmentPolicy,
+    SettingsJsonKeys,
+    UserSettingsDocument,
+)
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_graph import AudioGraphService
+
+
+def Api_Validate_Document_Against_Graph(
+    graph: AudioGraphService | None,
+    env_policy: RuntimeEnvironmentPolicy,
+    raw_doc: dict[str, object],
+) -> ServiceResult[bool]:
+    """Validate graph edges (unknown nodes, self-loops, cycles) and audition targets."""
+    try:
+        if graph is None:
+            return ServiceResult.s_Ok(True)
+
+        doc_res = UserSettingsDocument.s_FromDict(raw_doc, strict=True)
+        doc = doc_res.m_get_data()
+        if doc_res.m_is_err() or doc is None:
+            return ServiceResult.s_Err(
+                doc_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
+            )
+
+        for edge in doc.m_get_edges():
+            src = edge.m_get_source_id()
+            dst = edge.m_get_target_id()
+            if src == dst:
+                return ServiceResult.s_Err(
+                    f"{ControllerConstants.MSG_SELF_LOOP_IN_SETTINGS}: '{src}'",
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+            if graph.m_get_node(src).m_is_err() or graph.m_get_node(dst).m_is_err():
+                return ServiceResult.s_Err(
+                    f"Unknown node in settings edge '{src}' -> '{dst}'",
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+
+        if graph.m_has_cycle(doc.m_get_edges()):
+            return ServiceResult.s_Err(
+                ControllerConstants.MSG_GRAPH_CYCLE_IN_SETTINGS,
+                code=StatusCode.INVALID_PARAMETER,
+                data=False,
+            )
+
+        for nid in doc.m_get_audition().m_get_selected_ids():
+            if graph.m_get_node(nid).m_is_err():
+                return ServiceResult.s_Err(
+                    f"Unknown node '{nid}' in audition selection",
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+
+        if env_policy.m_is_implemented_only():
+            edge_res = env_policy.m_validate_edges(doc.m_get_edges(), graph)
+            if edge_res.m_is_err():
+                return edge_res
+            aud_res = env_policy.m_validate_audition_ids(
+                doc.m_get_audition().m_get_selected_ids(),
+                graph,
+            )
+            if aud_res.m_is_err():
+                return aud_res
+            for nid in doc.m_get_active_nodes():
+                node_res = env_policy.m_validate_node_id(nid, graph)
+                if node_res.m_is_err():
+                    return node_res
+
+        return ServiceResult.s_Ok(True)
+    except Exception as exc:
+        return ServiceResult.s_Err(
+            f"Document validation failed: {exc}",
+            code=StatusCode.INVALID_PARAMETER,
+            data=False,
+        )
+    finally:
+        pass
+
+
+def Api_Apply_Ui_Layout_Update(
+    state_store: PipelineStateStoreService,
+    raw_ui: object,
+) -> ServiceResult[dict[str, object]]:
+    """Parse and persist window width/height layout bounds from PUT /api/layout."""
+    try:
+        if not isinstance(raw_ui, dict):
+            return ServiceResult.s_Err(
+                ControllerConstants.MSG_INVALID_UI_OBJ,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        cur_ui = state_store.m_get_document_snapshot().m_get_ui()
+        has_w = SettingsJsonKeys.WINDOW_WIDTH in raw_ui or SettingsJsonKeys.WIDTH_ALIAS in raw_ui
+        has_h = (
+            SettingsJsonKeys.WINDOW_HEIGHT in raw_ui or SettingsJsonKeys.HEIGHT_ALIAS in raw_ui
+        )
+        raw_w = (
+            raw_ui[SettingsJsonKeys.WINDOW_WIDTH]
+            if SettingsJsonKeys.WINDOW_WIDTH in raw_ui
+            else raw_ui.get(SettingsJsonKeys.WIDTH_ALIAS)
+        )
+        raw_h = (
+            raw_ui[SettingsJsonKeys.WINDOW_HEIGHT]
+            if SettingsJsonKeys.WINDOW_HEIGHT in raw_ui
+            else raw_ui.get(SettingsJsonKeys.HEIGHT_ALIAS)
+        )
+
+        parsed_w = NumericClampHelper.s_ParseInt(raw_w) if has_w else None
+        parsed_h = NumericClampHelper.s_ParseInt(raw_h) if has_h else None
+        if (has_w and parsed_w is None) or (has_h and parsed_h is None):
+            return ServiceResult.s_Err(
+                ControllerConstants.MSG_INVALID_UI_NUMS,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+
+        ui_res = state_store.m_update_ui_window(
+            width=parsed_w if parsed_w is not None else cur_ui.m_get_width(),
+            height=parsed_h if parsed_h is not None else cur_ui.m_get_height(),
+        )
+        ui_obj = ui_res.m_get_data()
+        if ui_obj is None:
+            return ServiceResult.s_Err(ui_res.m_get_message(), code=ui_res.m_get_code())
+        ui_dict: dict[str, object] = dict(ui_obj.m_to_dict())
+        return ServiceResult.s_Ok(ui_dict)
+    except Exception as exc:
+        return ServiceResult.s_Err(
+            f"UI layout update failed: {exc}",
+            code=StatusCode.INVALID_PARAMETER,
+        )
+    finally:
+        pass

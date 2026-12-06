@@ -351,7 +351,9 @@ class TestSmokeCoreAndGraph:
 
     def test_implemented_only_v4_chain_runs_real_audio(self) -> None:
         """The --test-env V4 chain input->aec->gate->comp->limiter->output stays bounded."""
-        graph = DefaultPipelineCatalog.build_graph(env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+        graph = DefaultPipelineCatalog.s_BuildGraph(
+            env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+        )
         assert graph.m_get_active_plan().m_get_ordered_ids() == SmokeConstants.V4_CHAIN
         for node_id in SmokeConstants.V4_CHAIN:
             node = graph.m_get_node(node_id).m_get_data()
@@ -372,7 +374,7 @@ class TestSmokeCoreAndGraph:
         assert LoopbackTargetResolver.s_Resolve(aec, True).m_should_run is True
 
     def test_pipeline_all_audition_modes(self) -> None:
-        graph = DefaultPipelineCatalog.build_default_graph()
+        graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
         pipe = AudioPipelineService(
             graph_service=graph, sample_rate=SmokeConstants.RATE, buffer_size=SmokeConstants.BLOCK
         )

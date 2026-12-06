@@ -59,7 +59,7 @@ def Audio_Process_Engine_Block(
             cfg.m_is_monitor_enabled()
             and cfg.m_get_monitor_target() == MonitorOutputTarget.BROWSER_PAGE
         ):
-            push_fn = getattr(browser_stream, "push_monitor_block", None)
+            push_fn = getattr(browser_stream, "m_push_monitor_block", None)
             if callable(push_fn):
                 push_fn(monitor_buf)
 
@@ -138,7 +138,7 @@ def Audio_Reset_Engine_Buffers(
     sr = cfg.m_get_sample_rate()
     try:
         in_ring.m_reset()
-        set_sr = getattr(browser_stream, "set_sample_rate", None)
+        set_sr = getattr(browser_stream, "m_set_sample_rate", None)
         if callable(set_sr):
             set_sr(sr)
         scratch_in = np.zeros(n, dtype=np.float32)

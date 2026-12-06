@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.api.audio_stream import BrowserAudioStreamService
+from src.api import BrowserAudioStreamService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -126,16 +126,16 @@ class TestAudioEngineService:
             factory.last_stream.inject_samples(block)
 
         deadline = time.monotonic() + 2.0
-        while not browser_stream.has_chunk_ready(256) and time.monotonic() < deadline:
+        while not browser_stream.m_has_chunk_ready(256) and time.monotonic() < deadline:
             time.sleep(0.005)
 
-        assert browser_stream.has_chunk_ready(256)
-        pcm = np.frombuffer(browser_stream.read_pcm_chunk(256), dtype="<f4")
+        assert browser_stream.m_has_chunk_ready(256)
+        pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(256), dtype="<f4")
         np.testing.assert_allclose(pcm, 0.25, atol=1e-5)
 
         # 2. Activate A/B recording -> live browser stream muted & audio diverted exclusively to
         # recorder
-        browser_stream.set_recording_mute(True)
+        browser_stream.m_set_recording_mute(True)
         assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
         before_blocks = engine.m_get_blocks_processed()
         for _ in range(4):
@@ -148,7 +148,7 @@ class TestAudioEngineService:
             time.sleep(0.005)
 
         # Browser stream returns silence while muted for recording
-        muted_pcm = np.frombuffer(browser_stream.read_pcm_chunk(256), dtype="<f4")
+        muted_pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(256), dtype="<f4")
         np.testing.assert_array_equal(muted_pcm, np.zeros(256, dtype="<f4"))
 
         manifest = recorder.m_stop_recording().m_get_data()
@@ -261,11 +261,11 @@ class TestAudioEngineService:
         assert scope.m_leave_apartment() is True
 
         stream = BrowserAudioStreamService(chunk_frames=128)
-        s1 = stream.begin_session()
-        assert stream.is_session_current(s1) is True
-        s2 = stream.begin_session()
-        assert stream.is_session_current(s1) is False
-        assert stream.is_session_current(s2) is True
+        s1 = stream.m_begin_session()
+        assert stream.m_is_session_current(s1) is True
+        s2 = stream.m_begin_session()
+        assert stream.m_is_session_current(s1) is False
+        assert stream.m_is_session_current(s2) is True
 
-        stream.reset()
-        assert stream.is_session_current(s2) is False
+        stream.m_reset()
+        assert stream.m_is_session_current(s2) is False

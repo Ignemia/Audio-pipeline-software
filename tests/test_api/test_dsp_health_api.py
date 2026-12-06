@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.api.controllers import ApiResponseKeys
+from src.api import ApiResponseKeys
 from src.dsp_core import NodeFaultConstants
 from src.dsp_nodes.compressor import CompressorNode
 from tests.test_api.test_live_node_updates_api import LiveAudioFeeder

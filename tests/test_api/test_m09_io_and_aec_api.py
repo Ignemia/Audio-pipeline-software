@@ -11,19 +11,19 @@ from typing import Any
 import numpy as np
 
 from main import DefaultPipelineCatalog
-from src.api.audio_stream import BrowserAudioStreamService
-from src.api.controllers import (
+from src.api import (
     ApiResponseKeys,
+    ApiRouter,
+    BrowserAudioStreamService,
     DeviceController,
     EngineControlController,
     GraphController,
     HealthController,
+    HttpControlServerService,
     RecordingController,
     SettingsController,
     TelemetryController,
 )
-from src.api.routes import ApiRouter
-from src.api.server import HttpControlServerService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -116,7 +116,7 @@ class M09ApiHarness:
     def __init__(self, cfg_dir: Path, rec_dir: Path) -> None:
         self.env_policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
         self.discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
-        self.graph = DefaultPipelineCatalog.build_graph(
+        self.graph = DefaultPipelineCatalog.s_BuildGraph(
             env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
             env_policy=self.env_policy,
         )
@@ -163,8 +163,8 @@ class M09ApiHarness:
             pipeline=self.pipeline,
             browser_stream=self.browser_stream,
         )
-        HealthController(self.engine).register_routes(self.router)
-        DeviceController(self.discovery, loopback_service=self.loopback_service).register_routes(
+        HealthController(self.engine).m_register_routes(self.router)
+        DeviceController(self.discovery, loopback_service=self.loopback_service).m_register_routes(
             self.router
         )
         EngineControlController(
@@ -175,22 +175,22 @@ class M09ApiHarness:
             self.browser_stream,
             state_store=self.state_store,
             env_policy=self.env_policy,
-        ).register_routes(self.router)
+        ).m_register_routes(self.router)
         GraphController(
             self.graph,
             self.pipeline,
             state_store=self.state_store,
             env_policy=self.env_policy,
             engine=self.engine,
-        ).register_routes(self.router)
-        TelemetryController(self.telemetry).register_routes(self.router)
+        ).m_register_routes(self.router)
+        TelemetryController(self.telemetry).m_register_routes(self.router)
         SettingsController(
             self.state_store,
             self.hydrator,
             graph=self.graph,
             env_policy=self.env_policy,
-        ).register_routes(self.router)
-        self.recording_ctrl.register_routes(self.router)
+        ).m_register_routes(self.router)
+        self.recording_ctrl.m_register_routes(self.router)
 
         self.port = self._free_port()
         self.server = HttpControlServerService(
@@ -200,7 +200,7 @@ class M09ApiHarness:
             browser_audio_stream=self.browser_stream,
             recording_controller=self.recording_ctrl,
         )
-        assert self.server.start().m_is_ok()
+        assert self.server.m_start().m_is_ok()
 
     @staticmethod
     def _free_port() -> int:
@@ -235,7 +235,7 @@ class M09ApiHarness:
         self.engine.m_stop()
         self.loopback_service.m_stop()
         self.state_store.m_shutdown()
-        self.server.stop()
+        self.server.m_stop()
         return True
 
 

@@ -29,6 +29,7 @@ class StandardsConfig:
             "do_POST",
             "do_PUT",
             "do_DELETE",
+            "do_HEAD",
             "do_OPTIONS",
             "log_message",
             "format_message",
@@ -64,6 +65,9 @@ class StandardsConfig:
         "src/visualizer",
         "src/config",
         "src/audio",
+        "src/api",
+        "src/app",
+        "main.py",
     )
 
     @staticmethod
