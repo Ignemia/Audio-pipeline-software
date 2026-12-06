@@ -3,7 +3,6 @@
 import time
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 
@@ -212,24 +211,26 @@ class TestAudioEngineService:
             def close(self) -> None:
                 pass
 
-        with patch("sounddevice.InputStream", _FakeInputStream):
-            from src.audio.engine import SoundDeviceStreamFactory
+        class _FakeSoundDeviceModule:
+            InputStream = _FakeInputStream
 
-            factory = SoundDeviceStreamFactory()
-            engine = AudioEngineService(
-                pipeline=pipeline,
-                telemetry=telemetry,
-                browser_stream=browser_stream,
-                recorder=recorder,
-                stream_factory=factory,
-                config=AudioEngineConfig(input_device_index=1, monitor_enabled=True),
-            )
-            result = engine.start()
-            assert result.is_err()
-            assert "sample-rate mismatch" in result.get_message().lower()
-            assert "requested 48000" in result.get_message()
-            assert "negotiated 96000" in result.get_message()
-            assert engine.get_status() == AudioEngineStatus.ERROR
+        from src.audio.engine import SoundDeviceStreamFactory
+
+        factory = SoundDeviceStreamFactory(sounddevice_module=_FakeSoundDeviceModule())
+        engine = AudioEngineService(
+            pipeline=pipeline,
+            telemetry=telemetry,
+            browser_stream=browser_stream,
+            recorder=recorder,
+            stream_factory=factory,
+            config=AudioEngineConfig(input_device_index=1, monitor_enabled=True),
+        )
+        result = engine.start()
+        assert result.is_err()
+        assert "sample-rate mismatch" in result.get_message().lower()
+        assert "requested 48000" in result.get_message()
+        assert "negotiated 96000" in result.get_message()
+        assert engine.get_status() == AudioEngineStatus.ERROR
 
     def test_observed_callback_block_size_differs_from_preset_without_failing(
         self, tmp_path: Path

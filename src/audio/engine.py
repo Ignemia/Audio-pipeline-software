@@ -279,6 +279,22 @@ class SoundDeviceManagedStream(IManagedAudioStream):
 class SoundDeviceStreamFactory(IAudioStreamFactory):
     """Concrete sounddevice stream factory producing float32 PortAudio input streams."""
 
+    def __init__(self, sounddevice_module: Any | None = None) -> None:
+        self._sounddevice_module: Any | None = sounddevice_module
+
+    def _resolve_sounddevice_module(self) -> ServiceResult[Any]:
+        """Return injected sounddevice backend or lazily import sounddevice."""
+        if self._sounddevice_module is not None:
+            return ServiceResult.ok(self._sounddevice_module)
+        try:
+            import sounddevice as sd
+        except Exception as exc:
+            return ServiceResult.err(
+                f"Failed to import sounddevice: {exc}",
+                code=StatusCode.ERROR,
+            )
+        return ServiceResult.ok(sd)
+
     @classmethod
     def _query_max_input_channels(cls, sd_mod: Any, device_index: int | None) -> int:
         """Query max input channel count cleanly inside an active COM scope."""
@@ -304,11 +320,11 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
     ) -> ServiceResult[IManagedAudioStream]:
         """Instantiate sounddevice.InputStream with mono/stereo and host-blocksize fallbacks."""
         with WindowsComApartmentScope():
-            try:
-                import sounddevice as sd
-            except Exception as exc:
+            sd_res = self._resolve_sounddevice_module()
+            sd = sd_res.get_data()
+            if sd_res.is_err() or sd is None:
                 return ServiceResult.err(
-                    f"Failed to import sounddevice: {exc}",
+                    sd_res.get_message(),
                     code=StatusCode.ERROR,
                 )
 

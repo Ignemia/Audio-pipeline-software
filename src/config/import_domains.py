@@ -516,7 +516,7 @@ class SettingsValueDomainResolver:
         covered: set[str] = set()
         for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items():
             for key in params:
-                if self.resolve_node_field(node_id, str(key)) is not None:
+                if self.resolve_node_field(node_id, key) is not None:
                     covered.add(f"{node_id}.{key}")
         return frozenset(covered)
 
