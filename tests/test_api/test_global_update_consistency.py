@@ -4,9 +4,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from src.api.controllers import EngineControlController
-from src.audio.command_executor import INodeCommandExecutor, T
-from src.audio.command_executor_constants import CommandExecutorConstants
-from src.audio.engine import BufferSizePreset
+from src.audio import (
+    BufferSizePreset,
+    CommandExecutorConstants,
+    INodeCommandExecutor,
+    T,
+)
 from src.config import SettingsJsonKeys
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import GraphConstants
@@ -28,7 +31,7 @@ class FailingCommandExecutor(INodeCommandExecutor):
     def __init__(self) -> None:
         self.calls: int = 0
 
-    def execute(
+    def m_execute(
         self,
         command: Callable[[], ServiceResult[T]],
         timeout_s: float | None = None,
@@ -125,7 +128,7 @@ class TestGlobalUpdateConsistency:
     ) -> None:
         g = GlobalConsistencyHarness(tmp_path, FailingCommandExecutor())
         try:
-            buffer_before = g.h.engine.get_config().get_buffer_size_preset()
+            buffer_before = g.h.engine.m_get_config().m_get_buffer_size_preset()
             assert buffer_before != GlobalConsistencyConstants.NEW_BUFFER
             mode_before = g.persisted_mode()
 
@@ -137,7 +140,7 @@ class TestGlobalUpdateConsistency:
             )
 
             assert res.m_is_err()
-            assert g.h.engine.get_config().get_buffer_size_preset() == buffer_before
+            assert g.h.engine.m_get_config().m_get_buffer_size_preset() == buffer_before
             assert g.persisted_mode() == mode_before
         finally:
             g.h.shutdown()

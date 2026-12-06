@@ -63,6 +63,7 @@ class StandardsConfig:
         "src/scripting",
         "src/visualizer",
         "src/config",
+        "src/audio",
     )
 
     @staticmethod

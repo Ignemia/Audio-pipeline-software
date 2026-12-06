@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from src.api.controllers import ApiResponseKeys
-from src.audio.engine import AudioEngineConstants
+from src.audio import AudioEngineConstants
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -143,7 +143,7 @@ class TestLiveGraphAndAuditionCommandsApi:
         spies = self._install_spies(monkeypatch)
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            assert h.engine.start().m_is_ok()
+            assert h.engine.m_start().m_is_ok()
             for spy in spies.values():
                 spy.thread_names.clear()
 
@@ -158,7 +158,7 @@ class TestLiveGraphAndAuditionCommandsApi:
             )
             assert spies[LiveGraphSpyKeys.SHADOW_RESET].thread_names == [worker]
             assert spies[LiveGraphSpyKeys.CALIBRATION].thread_names == [worker]
-            assert h.engine.get_dsp_error_count() == 0, h.engine.get_last_dsp_error()
+            assert h.engine.m_get_dsp_error_count() == 0, h.engine.m_get_last_dsp_error()
         finally:
             h.shutdown()
 
@@ -190,7 +190,7 @@ class TestLiveGraphAndAuditionCommandsApi:
     ) -> None:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            assert h.engine.start().m_is_ok()
+            assert h.engine.m_start().m_is_ok()
             code, _ = h.request_json(
                 "POST", LiveUpdateTestConstants.GRAPH_EDGES_PATH, LiveTopologyPayloads.aec_chain()
             )
@@ -221,9 +221,9 @@ class TestLiveGraphAndAuditionCommandsApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
         try:
-            assert h.engine.start().m_is_ok()
+            assert h.engine.m_start().m_is_ok()
             feeder.start()
-            blocks_before = h.engine.get_blocks_processed()
+            blocks_before = h.engine.m_get_blocks_processed()
             _, resp = h.request_json("GET", LiveUpdateTestConstants.SETTINGS_PATH)
             doc = resp["data"][ApiResponseKeys.SETTINGS]
 
@@ -259,10 +259,10 @@ class TestLiveGraphAndAuditionCommandsApi:
                 step += 1
 
             assert codes == {LiveUpdateTestConstants.HTTP_OK}
-            assert h.engine.get_blocks_processed() > blocks_before
-            worker = h.engine._worker_thread
+            assert h.engine.m_get_blocks_processed() > blocks_before
+            worker = h.engine.m_worker_thread
             assert worker is not None and worker.is_alive()
-            assert h.engine.get_dsp_error_count() == 0, h.engine.get_last_dsp_error()
+            assert h.engine.m_get_dsp_error_count() == 0, h.engine.m_get_last_dsp_error()
         finally:
             feeder.stop()
             h.shutdown()

@@ -24,16 +24,17 @@ from src.api.controllers import (
 )
 from src.api.routes import ApiRouter
 from src.api.server import HttpControlServerService
-from src.audio.devices import DeviceDiscoveryService
-from src.audio.engine import AudioEngineConfig, AudioEngineService
-from src.audio.loopback import (
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
     ILoopbackStream,
     ILoopbackStreamFactory,
     LoopbackDeviceInfo,
     LoopbackReferenceService,
     WasapiLoopbackConstants,
 )
-from src.audio.recorder import DualTrackRecorderService
 from src.config import (
     EnvironmentJsonKeys,
     LocalJsonSettingsRepository,
@@ -56,23 +57,23 @@ from tests.test_audio.test_engine import MockAudioStreamFactory
 class ApiMockLoopbackStream(ILoopbackStream):
     """Minimal silent loopback stream for isolated API server integration tests."""
 
-    def start(self) -> bool:
+    def m_start(self) -> bool:
         """Start mock loopback capture."""
         return True
 
-    def stop(self) -> bool:
+    def m_stop(self) -> bool:
         """Stop mock loopback capture."""
         return True
 
-    def close(self) -> bool:
+    def m_close(self) -> bool:
         """Release mock loopback stream."""
         return True
 
-    def get_native_sample_rate(self) -> int:
+    def m_get_native_sample_rate(self) -> int:
         """Return nominal 48 kHz sample rate."""
         return 48000
 
-    def read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
+    def m_read_packet_frames(self, max_frames: int) -> tuple[np.ndarray, bool]:
         """Return empty packet to avoid blocking worker loop."""
         _ = max_frames
         return (np.zeros(0, dtype=np.float32), True)
@@ -84,7 +85,7 @@ class ApiMockLoopbackFactory(ILoopbackStreamFactory):
     def __init__(self) -> None:
         self._stream: ApiMockLoopbackStream = ApiMockLoopbackStream()
 
-    def list_render_devices(self) -> list[LoopbackDeviceInfo]:
+    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
         """Return deterministic playback devices."""
         return [
             LoopbackDeviceInfo(
@@ -103,7 +104,7 @@ class ApiMockLoopbackFactory(ILoopbackStreamFactory):
             ),
         ]
 
-    def open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+    def m_open_loopback(self, endpoint_id: str) -> ServiceResult[ILoopbackStream]:
         """Return deterministic mock loopback stream."""
         _ = endpoint_id
         return ServiceResult.s_Ok(self._stream, "Opened")
@@ -229,10 +230,10 @@ class M09ApiHarness:
 
     def shutdown(self) -> bool:
         """Stop recorder, audio engine, loopback, state store, and HTTP server cleanly."""
-        if self.recorder.is_recording():
-            self.recorder.stop_recording()
-        self.engine.stop()
-        self.loopback_service.stop()
+        if self.recorder.m_is_recording():
+            self.recorder.m_stop_recording()
+        self.engine.m_stop()
+        self.loopback_service.m_stop()
         self.state_store.m_shutdown()
         self.server.stop()
         return True
@@ -308,7 +309,7 @@ class TestM09IoAndAecApi:
                 "limiter",
                 "output",
             ]
-            assert h.engine.is_loopback_armed() is True
+            assert h.engine.m_is_loopback_armed() is True
 
             # Remove AEC -> loopback stops
             code_rem, rem_resp = h.request_json(
@@ -324,7 +325,7 @@ class TestM09IoAndAecApi:
             )
             assert code_rem == 200
             assert rem_resp["data"]["ordered_ids"] == ["input", "gate", "output"]
-            assert h.loopback_service.is_enabled() is False
+            assert h.loopback_service.m_is_enabled() is False
 
             # Re-splice AEC upstream of gate -> loopback automatically enabled
             code_wire, wire_resp = h.request_json(
@@ -343,7 +344,7 @@ class TestM09IoAndAecApi:
             assert wire_resp["data"]["ordered_ids"] == ["input", "aec", "gate", "output"]
 
             # Wiring AEC active automatically enables speaker loopback when cancelSpeakerLoop=True
-            assert h.loopback_service.is_enabled() is True
+            assert h.loopback_service.m_is_enabled() is True
 
             # Solo auditioning AEC should build subchain [input, aec]
             code_aud, aud_resp = h.request_json(
@@ -499,10 +500,10 @@ class TestM09IoAndAecApi:
             assert aec_params[AecParamKeys.TAIL_MS] == 192.0
             assert aec_params[AecParamKeys.DEREVERB_ENABLED] is True
             assert (
-                h.loopback_service.get_status_dict()[WasapiLoopbackConstants.KEY_ID]
+                h.loopback_service.m_get_status_dict()[WasapiLoopbackConstants.KEY_ID]
                 == "{mock-render-usb}"
             )
-            assert h.loopback_service.is_enabled() is True
+            assert h.loopback_service.m_is_enabled() is True
             time.sleep(0.08)
         finally:
             h.shutdown()
@@ -551,7 +552,7 @@ class TestM09IoAndAecApi:
                 )[0]
                 == 200
             )
-            assert h.loopback_service.is_enabled() is True
+            assert h.loopback_service.m_is_enabled() is True
 
             stale_payload = {
                 "bypassed": False,
@@ -575,7 +576,7 @@ class TestM09IoAndAecApi:
             assert aec_node.m_is_aec_effective() is False
             assert aec_node.m_is_loopback_required() is False
             assert float(str(aec_node.m_get_all_parameters()[AecParamKeys.RES_DEPTH_DB])) == 0.0
-            assert h.loopback_service.is_enabled() is False
+            assert h.loopback_service.m_is_enabled() is False
 
             t = np.arange(128, dtype=np.float32) / 48000.0
             sig = (0.3 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
@@ -611,23 +612,23 @@ class TestM09IoAndAecApi:
                 )[0]
                 == 200
             )
-            assert h.loopback_service.is_enabled() is True
+            assert h.loopback_service.m_is_enabled() is True
 
             # Start engine via monitor endpoint
             assert h.request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
-            assert h.engine.is_running() is True
-            assert h.loopback_service.is_enabled() is True
+            assert h.engine.m_is_running() is True
+            assert h.loopback_service.m_is_enabled() is True
 
-            # Reconfigure buffer size while running (calls engine.stop() -> start())
+            # Reconfigure buffer size while running (calls engine.m_stop() -> m_start())
             assert h.request_json("PUT", "/api/global", {"buffer": 256})[0] == 200
-            assert h.engine.is_running() is True
-            assert h.loopback_service.is_enabled() is True
+            assert h.engine.m_is_running() is True
+            assert h.loopback_service.m_is_enabled() is True
 
             # Explicit stop then start must also re-arm loopback cleanly
-            assert h.engine.stop().m_is_ok()
-            assert h.loopback_service.is_enabled() is False
-            assert h.engine.start().m_is_ok()
-            assert h.loopback_service.is_enabled() is True
+            assert h.engine.m_stop().m_is_ok()
+            assert h.loopback_service.m_is_enabled() is False
+            assert h.engine.m_start().m_is_ok()
+            assert h.loopback_service.m_is_enabled() is True
         finally:
             h.shutdown()
 
@@ -643,10 +644,12 @@ class TestM09IoAndAecApi:
 
             blk = np.zeros((128, 1), dtype=np.float32)
             for _ in range(4):
-                before = h.engine.get_blocks_processed()
+                before = h.engine.m_get_blocks_processed()
                 h.stream_factory.last_stream.inject_samples(blk)
                 deadline = time.monotonic() + 2.0
-                while h.engine.get_blocks_processed() < before + 1 and time.monotonic() < deadline:
+                while (
+                    h.engine.m_get_blocks_processed() < before + 1 and time.monotonic() < deadline
+                ):
                     time.sleep(0.005)
 
             code_t, snap = h.request_json("GET", "/api/telemetry/snapshot")

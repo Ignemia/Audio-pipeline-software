@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from main import DefaultPipelineCatalog
-from src.audio.loopback_target_resolver import LoopbackTargetResolver
+from src.audio import LoopbackTargetResolver
 from src.config import RuntimeEnvironmentMode
 from src.dsp_core import NodeIds, NodeRegistry
 from src.dsp_graph import AudioPipelineService, AuditionMode, AuditionSelection
@@ -369,7 +369,7 @@ class TestSmokeCoreAndGraph:
     def test_loopback_resolver_on_real_node(self) -> None:
         aec = EchoCancellationNode(sample_rate=SmokeConstants.RATE)
         aec.m_set_parameter(AecParamKeys.CANCEL_SPEAKER_LOOP, True)
-        assert LoopbackTargetResolver.resolve(aec, True).should_run is True
+        assert LoopbackTargetResolver.s_Resolve(aec, True).m_should_run is True
 
     def test_pipeline_all_audition_modes(self) -> None:
         graph = DefaultPipelineCatalog.build_default_graph()

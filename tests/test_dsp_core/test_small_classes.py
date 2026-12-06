@@ -1,7 +1,6 @@
 """Direct checks for small data/constant classes introduced by the refactor."""
 
-from src.audio.loopback import WasapiLoopbackConstants
-from src.audio.loopback_target_resolver import LoopbackTarget
+from src.audio import LoopbackTarget, WasapiLoopbackConstants
 from src.dsp_core import NodeImplementationStatus, NodeMeta, NodeRegistryConstants
 from src.dsp_nodes.catalog_entry import CatalogEntry
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
@@ -23,7 +22,7 @@ class TestSmallClasses:
 
     def test_loopback_target_fields(self) -> None:
         target = LoopbackTarget(SmallClassConstants.DEVICE, True)
-        assert target.device == SmallClassConstants.DEVICE and target.should_run is True
+        assert target.m_device == SmallClassConstants.DEVICE and target.m_should_run is True
         assert WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID == "default"
 
     def test_catalog_entry_and_meta_defaults(self) -> None:

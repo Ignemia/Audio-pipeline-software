@@ -485,7 +485,7 @@ class TestCompAndLimiterApi:
             status0 = state0[c.DATA][ApiResponseKeys.SETTINGS_STATUS]  # type: ignore[index]
             save_count = status0[c.SAVE_COUNT]
 
-            assert h.engine.start().m_is_ok()
+            assert h.engine.m_start().m_is_ok()
             feeder.start()
             # Installed after boot so the start-up pipeline reset is not mistaken for a rollback.
             spy.install(monkeypatch)
@@ -522,8 +522,8 @@ class TestCompAndLimiterApi:
                 NodeApiAsserts.node_params(h, c.LIMITER_PATH), NodeApiAsserts.limiter_defaults()
             )
             assert h.state_store.m_get_sync_status().m_is_dirty() is False
-            assert h.engine.get_dsp_error_count() == 0, h.engine.get_last_dsp_error()
-            assert h.engine.get_blocks_processed() > 0
+            assert h.engine.m_get_dsp_error_count() == 0, h.engine.m_get_last_dsp_error()
+            assert h.engine.m_get_blocks_processed() > 0
 
             time.sleep(c.SETTLE_S)
             code, tel = h.request_json("GET", c.TELEMETRY_PATH)

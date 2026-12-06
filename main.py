@@ -20,9 +20,13 @@ from src.api.controllers import (
 )
 from src.api.routes import ApiRouter
 from src.api.server import HttpControlServerService, HttpServerConstants
-from src.audio.devices import DeviceDiscoveryService
-from src.audio.engine import AudioEngineConfig, AudioEngineService
-from src.audio.recorder import DualTrackRecorderService, RecorderConstants
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
+    RecorderConstants,
+)
 from src.config import (
     EnvironmentConstants,
     InMemorySettingsRepository,
@@ -382,7 +386,7 @@ class ApplicationLauncher:
         HealthController(engine=self._engine).register_routes(self._api_router)
         DeviceController(
             discovery=self._discovery,
-            loopback_service=self._engine.get_loopback_service(),
+            loopback_service=self._engine.m_get_loopback_service(),
         ).register_routes(self._api_router)
         EngineControlController(
             engine=self._engine,
@@ -432,7 +436,7 @@ class ApplicationLauncher:
 
     def start(self) -> ServiceResult[bool]:
         """Scan devices, hydrate saved user settings, and start HTTP control server."""
-        self._discovery.scan_devices(force_refresh=False)
+        self._discovery.m_scan_devices(force_refresh=False)
         init_res = self._state_store.m_initialize()
         if init_res.m_is_err():
             warn_msg = f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: {init_res.m_get_message()}"
@@ -478,10 +482,10 @@ class ApplicationLauncher:
     def stop(self) -> ServiceResult[bool]:
         """Gracefully stop recordings, audio engine, HTTP server, and flush settings."""
         self._running = False
-        if self._recorder.is_recording():
-            self._recorder.stop_recording()
-        if self._engine.is_running():
-            self._engine.stop()
+        if self._recorder.m_is_recording():
+            self._recorder.m_stop_recording()
+        if self._engine.m_is_running():
+            self._engine.m_stop()
         stop_res: ServiceResult[bool] | None = None
         if self._http_server is not None and self._http_server.is_running():
             stop_res = self._http_server.stop()

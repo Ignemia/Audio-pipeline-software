@@ -25,9 +25,12 @@ from src.api.controllers import (
 )
 from src.api.routes import ApiRouter
 from src.api.server import HttpControlServerService
-from src.audio.devices import DeviceDiscoveryService
-from src.audio.engine import AudioEngineConfig, AudioEngineService
-from src.audio.recorder import DualTrackRecorderService
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
+)
 from src.dsp_graph import AudioPipelineService
 from src.visualizer import TelemetryCollectorService
 from tests.test_audio.test_devices import MockAudioBackendProvider
@@ -109,7 +112,7 @@ class LiveApiHarness:
             return (err.code, json.loads(err.read().decode("utf-8")))
 
     def shutdown(self) -> bool:
-        self.engine.stop()
+        self.engine.m_stop()
         self.server.stop()
         return True
 
@@ -272,7 +275,7 @@ class TestPhase2LiveHttpApi:
                 tone = (0.6 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
                 h.stream_factory.last_stream.inject_samples(tone)
             deadline = time.monotonic() + 2.0
-            while h.engine.get_blocks_processed() < 16 and time.monotonic() < deadline:
+            while h.engine.m_get_blocks_processed() < 16 and time.monotonic() < deadline:
                 time.sleep(0.005)
             time.sleep(0.03)
 

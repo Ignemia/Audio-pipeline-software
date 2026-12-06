@@ -6,9 +6,13 @@ from pathlib import Path
 
 from main import DefaultPipelineCatalog
 from src.api.audio_stream import BrowserAudioStreamService
-from src.audio.devices import DeviceDiscoveryService
-from src.audio.engine import AudioEngineConfig, AudioEngineService, BufferSizePreset
-from src.audio.recorder import DualTrackRecorderService
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    BufferSizePreset,
+    DeviceDiscoveryService,
+    DualTrackRecorderService,
+)
 from src.config import (
     DefaultSettingsFactory,
     HardwareTier,
@@ -186,7 +190,7 @@ class TestStateStoreAndHydrator:
         tmp_path: Path,
     ) -> None:
         discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
-        discovery.scan_devices(force_refresh=False)
+        discovery.m_scan_devices(force_refresh=False)
         graph = DefaultPipelineCatalog.build_default_graph()
         pipeline = AudioPipelineService(graph_service=graph)
         engine = AudioEngineService(
@@ -216,8 +220,8 @@ class TestStateStoreAndHydrator:
         hyd_data = hyd_res.m_get_data()
         assert hyd_data is not None
         assert hyd_data[StateStoreJsonKeys.RESOLVED_INPUT_INDEX] == 2
-        assert engine.get_config().get_buffer_size_preset() == BufferSizePreset.STABLE
-        assert engine.get_config().is_monitor_enabled() is False
+        assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.STABLE
+        assert engine.m_get_config().m_is_monitor_enabled() is False
 
         # Unplugged named mic with stale non-None index 2 must NOT bind to Legacy Headset Mic!
         raw_unplugged = doc.m_to_dict()
@@ -265,7 +269,7 @@ class TestStateStoreAndHydrator:
         tmp_path: Path,
     ) -> None:
         discovery = DeviceDiscoveryService(backend=MockAudioBackendProvider())
-        discovery.scan_devices(force_refresh=False)
+        discovery.m_scan_devices(force_refresh=False)
         graph = DefaultPipelineCatalog.build_default_graph()
         pipeline = AudioPipelineService(graph_service=graph)
         engine = AudioEngineService(
@@ -279,10 +283,10 @@ class TestStateStoreAndHydrator:
 
         # Default v2 document has active + enabled AEC -> arms loopback offline without starting COM
         doc = DefaultSettingsFactory.s_CreateDefaultDocument()
-        assert engine.is_running() is False
+        assert engine.m_is_running() is False
         assert hydrator.m_hydrate_runtime(doc).m_is_ok()
-        assert engine.is_loopback_armed() is True
-        assert engine.get_loopback_service().is_enabled() is False
+        assert engine.m_is_loopback_armed() is True
+        assert engine.m_get_loopback_service().m_is_enabled() is False
 
         # Disabling AEC disarms loopback cleanly
         raw_disabled = doc.m_to_dict()
@@ -292,5 +296,5 @@ class TestStateStoreAndHydrator:
         disabled_doc = UserSettingsDocument.s_FromDict(raw_disabled).m_get_data()
         assert disabled_doc is not None
         assert hydrator.m_hydrate_runtime(disabled_doc).m_is_ok()
-        assert engine.is_loopback_armed() is False
-        assert engine.get_loopback_service().is_enabled() is False
+        assert engine.m_is_loopback_armed() is False
+        assert engine.m_get_loopback_service().m_is_enabled() is False

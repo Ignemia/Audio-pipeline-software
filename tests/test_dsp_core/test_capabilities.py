@@ -5,8 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.audio.loopback import WasapiLoopbackConstants
-from src.audio.loopback_target_resolver import LoopbackTargetResolver
+from src.audio import LoopbackTargetResolver, WasapiLoopbackConstants
 from src.dsp_core import CalibrationResult, ICalibratable, ILoopbackConsumer, IReferenceAwareNode
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
@@ -73,22 +72,25 @@ class TestLoopbackTargetResolver:
 
     def test_missing_or_non_consumer_node_is_idle_default(self) -> None:
         for node in (None, MicInputNode(sample_rate=CapabilityTestConstants.RATE)):
-            target = LoopbackTargetResolver.resolve(node, True)
-            assert target.device == WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
-            assert target.should_run is False
+            target = LoopbackTargetResolver.s_Resolve(node, True)
+            assert target.m_device == WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
+            assert target.m_should_run is False
 
     def test_consumer_decision_table(self) -> None:
         aec = EchoCancellationNode(sample_rate=CapabilityTestConstants.RATE)
         aec.m_set_parameter(AecParamKeys.REF_DEVICE, CapabilityTestConstants.CUSTOM_DEVICE)
-        on = LoopbackTargetResolver.resolve(aec, True)
-        assert on.should_run is True and on.device == CapabilityTestConstants.CUSTOM_DEVICE
-        unused = LoopbackTargetResolver.resolve(aec, False)
-        assert unused.should_run is False and unused.device == CapabilityTestConstants.CUSTOM_DEVICE
+        on = LoopbackTargetResolver.s_Resolve(aec, True)
+        assert on.m_should_run is True and on.m_device == CapabilityTestConstants.CUSTOM_DEVICE
+        unused = LoopbackTargetResolver.s_Resolve(aec, False)
+        assert (
+            unused.m_should_run is False
+            and unused.m_device == CapabilityTestConstants.CUSTOM_DEVICE
+        )
         aec.m_set_parameter(AecParamKeys.CANCEL_SPEAKER_LOOP, False)
-        assert LoopbackTargetResolver.resolve(aec, True).should_run is False
+        assert LoopbackTargetResolver.s_Resolve(aec, True).m_should_run is False
         aec.m_set_parameter(AecParamKeys.CANCEL_SPEAKER_LOOP, True)
         aec.m_set_enabled(False)
-        assert LoopbackTargetResolver.resolve(aec, True).should_run is False
+        assert LoopbackTargetResolver.s_Resolve(aec, True).m_should_run is False
 
 
 class TestNoConcreteNodeImports:

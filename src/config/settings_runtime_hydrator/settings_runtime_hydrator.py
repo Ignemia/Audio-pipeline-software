@@ -1,9 +1,13 @@
 """Applies a UserSettingsDocument onto live discovery, graph, pipeline, and engine services."""
 
-from src.audio.command_executor import INodeCommandExecutor
-from src.audio.devices import DeviceDiscoveryService
-from src.audio.engine import AudioEngineConfig, AudioEngineService, MonitorOutputTarget
-from src.audio.loopback_target_resolver import LoopbackTargetResolver
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    INodeCommandExecutor,
+    LoopbackTargetResolver,
+    MonitorOutputTarget,
+)
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
@@ -44,7 +48,7 @@ class SettingsRuntimeHydrator:
             self.m_executor: INodeCommandExecutor = (
                 command_executor
                 if command_executor is not None
-                else engine.get_command_executor()
+                else engine.m_get_command_executor()
             )
         except Exception as exc:
             raise ValueError("Failed to initialize SettingsRuntimeHydrator") from exc
@@ -111,7 +115,7 @@ class SettingsRuntimeHydrator:
         try:
             warnings: list[str] = []
 
-            edge_res = self.m_executor.execute(
+            edge_res = self.m_executor.m_execute(
                 lambda: self.__m_graph.m_replace_edges(document.m_get_edges()),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
@@ -137,14 +141,14 @@ class SettingsRuntimeHydrator:
                     )
                 else:
                     fallback_edges = DefaultSettingsFactory.s_CreateDefaultEdges()
-                self.m_executor.execute(
+                self.m_executor.m_execute(
                     lambda: self.__m_graph.m_replace_edges(fallback_edges),
                     timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
                 )
 
             doc_nodes = document.m_get_nodes()
             app_mode = document.m_get_global_settings().m_get_app_mode()
-            nodes_res = self.m_executor.execute(
+            nodes_res = self.m_executor.m_execute(
                 lambda: self.m_apply_node_settings(doc_nodes, app_mode),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
@@ -174,7 +178,7 @@ class SettingsRuntimeHydrator:
                 selection = AuditionSelection.s_FromNodeIds(valid_aud_ids)
             else:
                 selection = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
-            audition_res = self.m_executor.execute(
+            audition_res = self.m_executor.m_execute(
                 lambda: self.__m_apply_audition_selection(selection),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
@@ -193,10 +197,10 @@ class SettingsRuntimeHydrator:
                 warnings.append(dev_warning)
 
             if dev_idx is not None:
-                resolved_dev = self.__m_discovery.find_device_by_index(dev_idx).m_get_data()
+                resolved_dev = self.__m_discovery.m_find_device_by_index(dev_idx).m_get_data()
                 if resolved_dev is not None:
-                    dev_name = resolved_dev.get_name()
-                    dev_res = self.m_executor.execute(
+                    dev_name = resolved_dev.m_get_name()
+                    dev_res = self.m_executor.m_execute(
                         lambda: self.__m_apply_input_device_name(dev_name),
                         timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
                     )
@@ -207,8 +211,8 @@ class SettingsRuntimeHydrator:
                             f"{dev_res.m_get_message()}"
                         )
 
-            cur_engine_cfg = self.__m_engine.get_config()
-            target_monitor = cur_engine_cfg.is_monitor_enabled() if preserve_monitor else False
+            cur_engine_cfg = self.__m_engine.m_get_config()
+            target_monitor = cur_engine_cfg.m_is_monitor_enabled() if preserve_monitor else False
             engine_cfg = AudioEngineConfig(
                 input_device_index=dev_idx,
                 sample_rate=global_cfg.m_get_sample_rate(),
@@ -217,8 +221,8 @@ class SettingsRuntimeHydrator:
                 monitor_target=MonitorOutputTarget.BROWSER_PAGE,
                 monitor_enabled=target_monitor,
             )
-            if not engine_cfg.equals_engine_settings(cur_engine_cfg):
-                reconf_res = self.__m_engine.reconfigure(engine_cfg)
+            if not engine_cfg.m_equals_engine_settings(cur_engine_cfg):
+                reconf_res = self.__m_engine.m_reconfigure(engine_cfg)
                 if reconf_res.m_is_err():
                     warnings.append(
                         f"{StateStoreConstants.MSG_ENGINE_RECONF_WARN_PREFIX}: "
@@ -230,8 +234,8 @@ class SettingsRuntimeHydrator:
                 and NodeIds.AEC in self.__m_graph.m_get_active_plan().m_get_ordered_ids()
             )
             aec_node = self.__m_graph.m_get_node(NodeIds.AEC).m_get_data()
-            target = LoopbackTargetResolver.resolve(aec_node, aec_active)
-            self.__m_engine.arm_loopback_target(target.device, target.should_run)
+            target = LoopbackTargetResolver.s_Resolve(aec_node, aec_active)
+            self.__m_engine.m_arm_loopback_target(target.m_device, target.m_should_run)
 
             hydration: dict[str, object] = {
                 StateStoreJsonKeys.RESOLVED_INPUT_INDEX: dev_idx,

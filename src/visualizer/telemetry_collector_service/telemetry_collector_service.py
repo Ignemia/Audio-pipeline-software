@@ -1,16 +1,20 @@
 """Aggregates per-node timings, dBFS ballistics, and deadline headroom at ~60 FPS."""
 
+from __future__ import annotations
+
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from src.audio.ring_buffer import RingBufferMetrics
 from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
 from src.visualizer.meter_ballistics_calculator import MeterBallisticsCalculator
 from src.visualizer.pipeline_telemetry_packet import PipelineTelemetryPacket
 from src.visualizer.telemetry_constants import TelemetryConstants
 from src.visualizer.telemetry_spsc_queue import TelemetrySpscQueue
+
+if TYPE_CHECKING:
+    from src.audio import RingBufferMetrics
 
 
 class TelemetryCollectorService:
@@ -106,8 +110,8 @@ class TelemetryCollectorService:
             underruns = 0
             if ring_metrics is not None:
                 for metric in ring_metrics.values():
-                    overruns += metric.get_overrun_count()
-                    underruns += metric.get_underrun_count()
+                    overruns += metric.m_get_overrun_count()
+                    underruns += metric.m_get_underrun_count()
 
             node_map: dict[str, dict[str, object]] = {}
             for node in executed_nodes:

@@ -1,6 +1,6 @@
 """Validated global workstation settings snapshot."""
 
-from src.audio.engine import BufferSizePreset
+from src.audio import BufferSizePreset
 from src.config.enums import HardwareTier, OverarchingPresetId
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -244,7 +244,7 @@ class GlobalSettingsModel:
                 )
                 parsed_buf = NumericClampHelper.s_ParseInt(raw_buf)
                 preset_buf = (
-                    BufferSizePreset.from_int(parsed_buf) if parsed_buf is not None else None
+                    BufferSizePreset.s_FromInt(parsed_buf) if parsed_buf is not None else None
                 )
                 if preset_buf is None:
                     return ServiceResult.s_Err(

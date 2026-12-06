@@ -1,0 +1,31 @@
+"""Thread timing, channel count, and diagnostic message constants."""
+
+from src.dsp_core import NodeFaultConstants
+
+
+class AudioEngineConstants:
+    """Thread timing, channel count, and diagnostic message constants."""
+
+    CHANNEL_COUNT: int = 1
+    FALLBACK_STEREO_CHANNELS: int = 2
+    FALLBACK_AUTO_BLOCKSIZE: int = 0
+    FLOAT32_DTYPE: str = "float32"
+    WORKER_IDLE_SLEEP_S: float = 0.0005
+    STOP_JOIN_TIMEOUT_S: float = 2.0
+    WORKER_THREAD_NAME: str = "ResonantAudioDspWorkerThread"
+    MAX_DSP_ERROR_TEXT_CHARS: int = NodeFaultConstants.MAX_ERROR_TEXT_CHARS
+    KEY_DEGRADED: str = "degraded"
+    KEY_CONSECUTIVE: str = "consecutive_errors"
+    KEY_BYPASSED_NODES: str = "bypassed_nodes"
+    KEY_FAILING_NODES: str = "failing_nodes"
+    KEY_FAULTED_NODES: str = "faulted_nodes"
+    US_PER_SEC: float = 1_000_000.0
+    KEY_INPUT_RING: str = "input_ring"
+    KEY_BROWSER_RING: str = "browser_monitor_ring"
+    MSG_STARTED: str = "Real-time audio engine started"
+    MSG_ALREADY_RUNNING: str = "Audio engine is already running"
+    MSG_STOPPED: str = "Real-time audio engine stopped"
+    MSG_RECONFIGURED: str = "Audio engine reconfigured cleanly"
+    MSG_STAGED: str = "Audio engine config staged while stopped"
+    MSG_ROLLBACK: str = "Audio engine reconfiguration failed; rolled back to previous config"
+    MSG_LOOPBACK_ARMED: str = "Speaker loopback target armed for next engine start"
