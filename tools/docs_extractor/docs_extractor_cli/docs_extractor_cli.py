@@ -1,0 +1,51 @@
+"""CLI runner generating docs/deck_data/ bundles or verifying AST sync."""
+
+import sys
+from pathlib import Path
+
+from tools.docs_extractor.deck_bundle_writer import DeckBundleWriter
+from tools.docs_extractor.plan_markdown_parser import PlanMarkdownParser
+from tools.docs_extractor.python_ast_scanner import PythonAstScanner
+
+
+class DocsExtractorCli:
+    """Orchestrates AST/CFG scanning, plan extraction, writing, and --verify."""
+
+    @staticmethod
+    def s_Main(argv: list[str] | None = None) -> int:
+        """Run generator or --verify check and return POSIX exit status."""
+        try:
+            args = list(argv) if argv is not None else sys.argv[1:]
+            verify_only = "--verify" in args
+            repo_root = Path(__file__).resolve().parents[3]
+
+            scanner = PythonAstScanner(repo_root)
+            ast_data = scanner.m_scan()
+            writer = DeckBundleWriter(repo_root)
+
+            if verify_only:
+                drifts = writer.m_verify_ast_sync(ast_data)
+                if drifts:
+                    print("Documentation deck AST/CFG drift detected:", file=sys.stderr)
+                    for item in drifts[:20]:
+                        print(f"  - {item}", file=sys.stderr)
+                    return 1
+                print("Documentation deck AST/CFG bundles are synchronized.")
+                return 0
+
+            parser = PlanMarkdownParser(repo_root)
+            plan_data = parser.m_parse_plan()
+            writer.m_write_all(ast_data, plan_data)
+            uml = ast_data["uml_bundle"]
+            cls_cnt = (
+                len(uml["classes"])
+                if isinstance(uml, dict) and isinstance(uml.get("classes"), list)
+                else 0
+            )
+            print(f"Generated docs/deck_data/ bundles for {cls_cnt} classes.")
+            return 0
+        except Exception as exc:
+            print(f"docs_extractor failed: {exc}", file=sys.stderr)
+            return 1
+        finally:
+            pass

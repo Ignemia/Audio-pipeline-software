@@ -1,0 +1,131 @@
+@import '../../../shared/src/styles/base.styl'
+
+.ra-deck-shell
+  min-height 100vh
+  display flex
+  flex-direction column
+  background var(--ra-bg-canvas)
+
+.ra-deck-nav
+  ra-glass-bar()
+  height 54px
+  padding 0 22px
+  ra-flex-row(12px)
+  justify-content space-between
+  position sticky
+  top 0
+  z-index 40
+
+.ra-deck-tabs
+  ra-flex-row(6px)
+  flex-wrap wrap
+
+.ra-deck-content
+  padding 22px
+  max-width 1440px
+  width 100%
+  margin 0 auto
+  display flex
+  flex-direction column
+  gap 18px
+
+.ra-deck-hero
+  ra-surface-card(12px)
+  padding 18px 22px
+  display flex
+  align-items center
+  justify-content space-between
+  gap 16px
+  background linear-gradient(135deg, rgba(94, 114, 228, 0.14), rgba(17, 205, 239, 0.06)), var(--ra-bg-node)
+
+.ra-deck-grid
+  display grid
+  grid-template-columns repeat(auto-fit, minmax(280px, 1fr))
+  gap 14px
+
+.ra-deck-card
+  ra-surface-card(10px)
+  padding 14px 16px
+  display flex
+  flex-direction column
+  gap 8px
+  transition border-color 0.15s ease
+  &.is-clickable
+    cursor pointer
+  &.is-clickable:hover
+    border-color var(--ra-accent)
+
+.ra-deck-progress
+  height 6px
+  width 100%
+  border-radius 999px
+  background var(--ra-bg-input)
+  overflow hidden
+
+.ra-deck-progress__bar
+  height 100%
+  background linear-gradient(90deg, var(--ra-accent), var(--ra-success))
+
+.ra-uml-split
+  display grid
+  grid-template-columns 310px 1fr
+  gap 14px
+  min-height 640px
+
+.ra-uml-sidebar
+  ra-surface-card(10px)
+  padding 12px
+  display flex
+  flex-direction column
+  gap 8px
+  max-height 78vh
+  overflow-y auto
+
+.ra-uml-list-item
+  padding 7px 9px
+  border-radius 6px
+  border 1px solid transparent
+  background var(--ra-bg-input)
+  cursor pointer
+  display flex
+  flex-direction column
+  gap 2px
+  &.is-selected
+    border-color var(--ra-cyan)
+    background rgba(56, 189, 248, 0.12)
+
+.ra-uml-canvas-wrap
+  ra-surface-card(10px)
+  padding 12px
+  display flex
+  flex-direction column
+  gap 12px
+  overflow hidden
+
+.ra-uml-svg
+  width 100%
+  height 460px
+  border-radius 8px
+  background rgba(8, 10, 16, 0.92)
+  border 1px solid var(--ra-border)
+
+.ra-cfg-svg
+  width 100%
+  min-height 320px
+  border-radius 8px
+  background rgba(8, 10, 16, 0.94)
+  border 1px solid var(--ra-border)
+
+.ra-method-chip
+  padding 5px 8px
+  border-radius 6px
+  border 1px solid var(--ra-border)
+  background var(--ra-bg-input)
+  color var(--ra-text-main)
+  font-size 11px
+  font-family var(--ra-font-mono)
+  cursor pointer
+  text-align left
+  &.is-active
+    border-color var(--ra-success)
+    background rgba(45, 206, 137, 0.14)

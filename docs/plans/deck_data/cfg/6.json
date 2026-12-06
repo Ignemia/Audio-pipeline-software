@@ -1,0 +1,1 @@
+{"class_id":6,"class_name":"BaseApiController","file":"src/api/base_api_controller/base_api_controller.py","methods":{"m_register_routes":{"fn":"m_register_routes","start_line":12,"end_line":14,"nodes":[[0,"entry","enter m_register_routes()"],[1,"stmt","..."],[2,"exit","end"]],"edges":[[0,1,"next"],[1,2,"fallthrough"]]}}}

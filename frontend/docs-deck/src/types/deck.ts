@@ -1,0 +1,109 @@
+export type DeckPageId = 'main' | 'phase' | 'milestones' | 'milestone' | 'uml' | 'module';
+
+export interface NavState {
+  page: DeckPageId;
+  p?: string;
+  m?: string;
+  mod?: string;
+  cls?: number;
+  fn?: string;
+}
+
+export interface PhaseSummary {
+  id: string;
+  number: number;
+  title: string;
+  goal: string;
+  milestone_ids: string[];
+  done_count: number;
+  total_count: number;
+}
+
+export interface DeliverableItem {
+  done: boolean;
+  text: string;
+}
+
+export interface MilestoneTask {
+  id: string;
+  title: string;
+  done: number;
+  total: number;
+  deliverables: DeliverableItem[];
+}
+
+export interface MilestoneDetail {
+  id: string;
+  number: number;
+  phase_id: string;
+  title: string;
+  focus: string;
+  status: 'done' | 'in_progress' | 'pending';
+  status_label: string;
+  tasks: MilestoneTask[];
+  done_tasks: number;
+  total_tasks: number;
+}
+
+export interface DeckMetadata {
+  project: string;
+  phase_count: number;
+  milestone_count: number;
+  class_count: number;
+  edge_count: number;
+  module_count: number;
+}
+
+export interface RawUmlBundle {
+  version: number;
+  strings: string[];
+  classes: Array<[number, number, number, number, number, number, number[], Array<[number, number, number]>]>;
+  edges: Array<[number, number, number]>;
+}
+
+export interface DecodedMethodMeta {
+  name: string;
+  signature: string;
+  kind: string;
+}
+
+export interface DecodedClass {
+  id: number;
+  name: string;
+  module: string;
+  file: string;
+  line: number;
+  doc: string;
+  bases: string[];
+  methods: DecodedMethodMeta[];
+}
+
+export interface DecodedEdge {
+  srcId: number;
+  dstId: number;
+  kind: string;
+}
+
+export interface ModuleEntry {
+  module: string;
+  layer: string;
+  inputs: string[];
+  outputs: string[];
+  class_ids: number[];
+  class_names: string[];
+}
+
+export interface CfgMethodDoc {
+  fn: string;
+  start_line: number;
+  end_line: number;
+  nodes: Array<[number, string, string]>;
+  edges: Array<[number, number, string]>;
+}
+
+export interface ClassCfgBundle {
+  class_id: number;
+  class_name: string;
+  file: string;
+  methods: Record<string, CfgMethodDoc>;
+}
