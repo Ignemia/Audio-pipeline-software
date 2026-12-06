@@ -1,0 +1,79 @@
+"""Minimal threaded Server-Sent-Events client used by the VAD hook API tests."""
+
+import http.client
+import json
+import threading
+import time
+
+
+class SseTestClient:
+    """Connects to an SSE route and records (receive_time, event, id, data) tuples."""
+
+    def __init__(self, port: int, path: str) -> None:
+        """Open the stream and start the reader thread."""
+        try:
+            self.m_events: list[tuple[float, str, str, dict]] = []
+            self.m_comments: int = 0
+            self.__m_stop: threading.Event = threading.Event()
+            self.__m_conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5.0)
+            self.__m_conn.request("GET", path, headers={"Accept": "text/event-stream"})
+            self.m_response = self.__m_conn.getresponse()
+            self.__m_thread = threading.Thread(target=self.__m_read_loop, daemon=True)
+            self.__m_thread.start()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_read_loop(self) -> int:
+        """Parse SSE frames until closed."""
+        try:
+            ev, eid, data = "message", "", ""
+            while not self.__m_stop.is_set():
+                raw = self.m_response.fp.readline()
+                if not raw:
+                    break
+                line = raw.decode("utf-8").rstrip("\r\n")
+                if line.startswith(":"):
+                    self.m_comments += 1
+                elif line.startswith("event:"):
+                    ev = line[6:].strip()
+                elif line.startswith("id:"):
+                    eid = line[3:].strip()
+                elif line.startswith("data:"):
+                    data += line[5:].strip()
+                elif line == "" and data:
+                    self.m_events.append((time.perf_counter(), ev, eid, json.loads(data)))
+                    ev, eid, data = "message", "", ""
+            return len(self.m_events)
+        except Exception:
+            return len(self.m_events)
+        finally:
+            pass
+
+    def m_wait_for(self, count: int, timeout_s: float = 3.0, event: str = "vad") -> list:
+        """Block until count events named `event` arrived (or timeout); return them."""
+        try:
+            end = time.time() + timeout_s
+            while time.time() < end:
+                got = [e for e in self.m_events if e[1] == event]
+                if len(got) >= count:
+                    return got
+                time.sleep(0.005)
+            return [e for e in self.m_events if e[1] == event]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_close(self) -> bool:
+        """Stop reading and close the socket."""
+        try:
+            self.__m_stop.set()
+            self.__m_conn.close()
+            self.__m_thread.join(timeout=2.0)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass

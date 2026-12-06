@@ -209,3 +209,13 @@ GIL jitter (ORT releases the GIL, 1 thread, measured `vad_inference_us`) · ONNX
 3. 13-003 (SSE hook) on top of `IVoiceActivitySource`.
 4. 13-002 (training, separate venv) → benchmark → ship `resonant_cnn` only if it meets acceptance (dossier §6).
 5. Docs sync: deck extractor, `DSP_SPECIFICATION.md` §13, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md`.
+
+## 9. Test contract (tests written before implementation, 2026-12-06)
+
+The M13 tests exist ahead of the code and **skip** (`M13PlanLoader`) until the classes appear; the timing validation helpers run now. Implementation must satisfy these assumptions (adjust in `tests/support/speech_gate_harness/` if the API changes by decision):
+- `SpeechGateNode(sample_rate, runner=None, execution_mode=VadExecutionMode.SYNCHRONOUS)`; `runner` injection is used by `ScriptedVadRunner` (duck-typed until `VadModelRunner` exists). Default `runner=None` builds the backend from `backend`/`modelPath` via `VadRunnerFactory`.
+- Runner contract: `m_infer_into(hop, out)` writes `out[0]=P(speech)`, `out[1]=P(singing)` or NaN; `m_supports_singing()`; `VadRunnerFactory.s_Create(VadBackendId, model_path) -> ServiceResult`; `VadBackendId.try_from_str`.
+- Node API: `m_get_latency_samples`, `m_is_async_worker_running`, `m_start/stop_async_worker -> ServiceResult`, `m_is_vad_broadcast_enabled`, `m_consume_vad_events(out, max_n) -> int`; telemetry custom metrics use the keys in section 4; `AudioPipelineService.m_start/stop_async_workers() -> int`.
+- Components: `SpeechGateStateMachine`, `SpeechProbabilitySmoother`, `GateFadeEnvelope`, `SpeechGateEventRing` (`m_push`, `m_pop_into`, `m_get_dropped`, `m_get_capacity`), `MonoHopFramer(hop)`, `LatestValueSlot`, `ModelAssetLocator.m_resolve(path) -> ServiceResult`, `OnnxSessionHost.m_load`, `SileroModelFetcher(url, expected_sha256, opener).m_fetch(dest_dir)`, `VoiceActivityEvent(active, probability, seq)` with `m_*` attributes.
+- **Gate-timing validation** (`tests/validation/`, marker `validation`): gate-open segments are measured from the output audio (windowed RMS vs delayed input), mapped to input time (minus lookahead) and compared with labels. Strict mode: ±20 ms both edges (needs L ≈ one detector hop, hangover 0). Product mode: onset never later than +20 ms, pre-roll up to L, tail up to hangover + release + 20 ms. Real recordings: put `<name>.wav` + `<name>.labels.json|.labels.txt` (Audacity export) in `tests/samples/vad/` (Git LFS later; CC0/CC-BY only).
+- Verified: the oracle-timing and unit tests were run against a throwaway reference implementation (not committed): all pass; strict ±20 ms holds.
