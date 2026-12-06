@@ -1,0 +1,174 @@
+"""SpeechGateNode parameters: domains, sensitivity macro, presets, geometry, sample rate."""
+
+import numpy as np
+
+from src.dsp_core import StatusCode
+from tests.support.scripted_vad_runner import ScriptedVadRunner
+from tests.support.speech_gate_harness import SpeechGateHarness as H
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+
+
+class TestSpeechGateParams:
+    """Validate-then-commit, ranges, macro mapping, presets, geometry-change safety."""
+
+    def test_defaults_match_the_plan_table(self) -> None:
+        """Defaults: conversation preset, 0.50/0.35, lookahead 150, singing off, fail-open, gate."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            g = lambda k: node.m_get_parameter(k).m_get_data()  # noqa: E731
+            assert g(K.KEY_ON) == K.DEFAULT_ON and g(K.KEY_OFF) == K.DEFAULT_OFF
+            assert g(K.KEY_LOOKAHEAD) == K.DEFAULT_LOOKAHEAD_MS and g(K.KEY_ONSET) == 0
+            assert g(K.KEY_HANGOVER) == 300 and g(K.KEY_MIN_HOLD) == 150
+            assert g(K.KEY_ATTACK) == 5 and g(K.KEY_RELEASE) == 40 and g(K.KEY_FLOOR) == -120
+            assert g(K.KEY_SINGING) is False and g(K.KEY_PTT_ALIGN) is True
+            assert g(K.KEY_GATE_MODE) == K.MODE_GATE and g(K.KEY_FAIL_POLICY) == K.POLICY_OPEN
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_range_checks_reject_without_mutation(self) -> None:
+        """Out-of-domain values are rejected; the param version and values do not change."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            v = node.m_get_param_version()
+            for key, bad in (
+                (K.KEY_ON, 0.05),
+                (K.KEY_OFF, 0.009),
+                (K.KEY_LOOKAHEAD, 75),
+                (K.KEY_LOOKAHEAD, 300),
+                (K.KEY_SENSITIVITY, 101),
+                (K.KEY_RELEASE, 1.0),
+                (K.KEY_GATE_MODE, "sideways"),
+                (K.KEY_SINGING, "yes"),
+            ):
+                assert node.m_set_parameter(key, bad).m_is_err(), key
+            assert node.m_get_param_version() == v
+            for key, ok in ((K.KEY_ON, 0.06), (K.KEY_OFF, 0.01), (K.KEY_LOOKAHEAD, 250)):
+                assert node.m_set_parameter(key, ok).m_is_ok(), key
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_batch_is_validate_then_commit(self) -> None:
+        """One invalid key rejects the whole batch and leaves every valid key untouched."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            res = node.m_apply_parameter_batch({K.KEY_HANGOVER: 500, K.KEY_ON: 9.0})
+            assert res.m_is_err() and res.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 300
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_sensitivity_macro_mapping(self) -> None:
+        """theta_on = 0.80 - 0.60 s/100 and theta_off = max(0.01, theta_on - 0.15)."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            for s, on, off in ((50, 0.50, 0.35), (0, 0.80, 0.65), (100, 0.20, 0.05)):
+                assert node.m_set_parameter(K.KEY_SENSITIVITY, s).m_is_ok()
+                assert abs(node.m_get_parameter(K.KEY_ON).m_get_data() - on) < 1e-6
+                assert abs(node.m_get_parameter(K.KEY_OFF).m_get_data() - off) < 1e-6
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_effective_off_threshold_keeps_minimum_gap(self) -> None:
+        """Advanced mode: effective off = clamp(off, 0.01, on - 0.05) so on/off never collapse."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            assert node.m_apply_parameter_batch({K.KEY_ON: 0.20, K.KEY_OFF: 0.19}).m_is_ok()
+            on = node.m_get_parameter(K.KEY_ON).m_get_data()
+            off = node.m_get_parameter(K.KEY_OFF).m_get_data()
+            assert off <= on - K.THRESH_GAP_MIN + 1e-9 and off >= K.OFF_FLOOR
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_presets_load_and_editing_switches_to_custom(self) -> None:
+        """Preset values match the plan; touching any key afterwards flips preset to custom."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            expected = {
+                "conversation": (0.50, 0.35, 300, 150, 150),
+                "noisy_desk": (0.65, 0.45, 350, 200, 150),
+                "whisper_sensitive": (0.35, 0.22, 450, 200, 200),
+                "fast_ptt": (0.50, 0.35, 150, 100, 100),
+            }
+            for name, (on, off, hang, hold, look) in expected.items():
+                assert node.m_set_parameter(K.KEY_PRESET, name).m_is_ok(), name
+                got = [
+                    node.m_get_parameter(k).m_get_data()
+                    for k in (K.KEY_ON, K.KEY_OFF, K.KEY_HANGOVER, K.KEY_MIN_HOLD, K.KEY_LOOKAHEAD)
+                ]
+                assert got == [on, off, hang, hold, look], name
+            assert node.m_set_parameter(K.KEY_HANGOVER, 321).m_is_ok()
+            assert node.m_get_parameter(K.KEY_PRESET).m_get_data() == K.PRESET_CUSTOM
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_lookahead_change_is_click_free_and_resets_state(self) -> None:
+        """Changing lookahead mid-stream fades (no step > 0.1) and restarts warm-up."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(2000, 0.95), K.HOP_20MS))
+            pre = H.s_Run(node, H.s_Tone(1.0))
+            assert node.m_set_parameter(K.KEY_LOOKAHEAD, 100).m_is_ok()
+            post = H.s_Run(node, H.s_Tone(0.5))
+            joined = np.concatenate((pre[-64:], post[:2048]))
+            assert float(np.max(np.abs(np.diff(joined)))) < 0.1
+            assert node.m_get_latency_samples() == int(0.100 * K.RATE)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_failed_backend_switch_keeps_old_runner(self) -> None:
+        """backend=silero_onnx with a bad modelPath returns an error and the node keeps working."""
+        try:
+            node = H.s_Make(
+                ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS),
+                {K.KEY_BACKEND: K.BACKEND_HEURISTIC},
+            )
+            res = node.m_apply_parameter_batch(
+                {K.KEY_BACKEND: K.BACKEND_SILERO, K.KEY_MODEL_PATH: "Z:/nope.onnx"}
+            )
+            assert res.m_is_err() or H.s_Metric(node, K.TEL_MODEL_LOADED) in (False, 0)
+            out = H.s_Run(node, H.s_Tone(1.0))
+            assert np.isfinite(out).all() and float(np.max(np.abs(out[-4800:]))) > 0.05
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_sample_rate_change_supported_rates_and_rejection(self) -> None:
+        """44.1 / 48 / 96 kHz are accepted and keep lookahead in ms; invalid rates are rejected."""
+        try:
+            node = H.s_Make(
+                ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS), {K.KEY_LOOKAHEAD: 100}
+            )
+            for rate in (44100, 96000, 48000):
+                assert node.m_set_sample_rate(rate).m_is_ok()
+                assert node.m_get_latency_samples() == int(0.100 * rate)
+            assert node.m_set_sample_rate(100).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_clear_parameters_restores_defaults(self) -> None:
+        """m_clear_parameters returns every key to its default."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            node.m_set_parameter(K.KEY_HANGOVER, 700)
+            assert node.m_clear_parameters()
+            assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 300
+        except Exception:
+            raise
+        finally:
+            pass

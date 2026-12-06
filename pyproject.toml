@@ -40,6 +40,7 @@ addopts = "-v --strict-markers"
 markers = [
     "smoke: fast per-module checks on the real vocal sample",
     "integration: multi-module end-to-end checks on the real vocal sample",
+    "validation: gate open/close timing vs labelled speech segments (needs labelled recordings or M13)",
 ]
 
 [tool.ruff]

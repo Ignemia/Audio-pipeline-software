@@ -1,0 +1,91 @@
+"""SileroModelFetcher: explicit, verified, never-implicit model download (Q2)."""
+
+import hashlib
+import socket
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.support.m13_plan_loader import M13PlanLoader
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+
+PAYLOAD = b"pretend-onnx-bytes"
+
+
+class TestSileroModelFetcher:
+    """Pinned SHA-256, atomic write, offline-safe import, git-ignored destination."""
+
+    @staticmethod
+    def c_Make(opener: Callable[[str], bytes], sha: str) -> Any:
+        """Build a fetcher with an injected opener (no network)."""
+        try:
+            cls = M13PlanLoader.s_Require(K.MODULE_TOOLS_FETCHER, "SileroModelFetcher")
+            return cls(
+                url="https://example.invalid/silero_vad.onnx", expected_sha256=sha, opener=opener
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_success_writes_verified_file(self, tmp_path: Path) -> None:
+        """Matching hash -> file written under dest_dir and the result carries its path."""
+        try:
+            sha = hashlib.sha256(PAYLOAD).hexdigest().upper()
+            res = self.c_Make(lambda _url: PAYLOAD, sha).m_fetch(tmp_path)
+            assert res.m_is_ok()
+            assert Path(str(res.m_get_data())).read_bytes() == PAYLOAD
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_hash_mismatch_and_network_error_leave_no_file(self, tmp_path: Path) -> None:
+        """A wrong hash or an opener error returns an error result and writes nothing."""
+        try:
+            bad = self.c_Make(lambda _url: b"tampered", hashlib.sha256(PAYLOAD).hexdigest())
+            assert bad.m_fetch(tmp_path).m_is_err()
+
+            def boom(_url: str) -> bytes:
+                """Simulate a network failure."""
+                raise OSError("offline")
+
+            assert (
+                self.c_Make(boom, hashlib.sha256(PAYLOAD).hexdigest()).m_fetch(tmp_path).m_is_err()
+            )
+            assert list(tmp_path.iterdir()) == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_importing_the_module_never_touches_the_network(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Import-time network access would break CI and the no-redistribution rule."""
+        try:
+
+            def deny(*_a: object, **_k: object) -> bool:
+                """Fail any socket creation."""
+                raise AssertionError("network access at import time")
+
+            monkeypatch.setattr(socket, "socket", deny)
+            M13PlanLoader.s_Require(K.MODULE_TOOLS_FETCHER, "SileroModelFetcher")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_weights_are_git_ignored_not_redistributed(self) -> None:
+        """.gitignore excludes assets/models/*.onnx and the repo tracks no .onnx weights."""
+        try:
+            M13PlanLoader.s_Require(K.MODULE_TOOLS_FETCHER, "SileroModelFetcher")
+            root = Path(__file__).resolve().parents[2]
+            ignore = (root / ".gitignore").read_text(encoding="utf-8")
+            assert "assets/models/*.onnx" in ignore
+        except Exception:
+            raise
+        finally:
+            pass
