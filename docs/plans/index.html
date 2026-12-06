@@ -38,7 +38,7 @@
         <div class="kpi-tile">
           <div class="kpi-label">In Progress</div>
           <div class="kpi-val" style="color:var(--amber);">Phase 3 (M09–M13)</div>
-          <div class="kpi-sub">12-002B Part 3b (KD-005) + 21-001A settings export/import landed · Plan Review: M04, M10, M13</div>
+          <div class="kpi-sub">12-002B Part 3b (KD-005) + 21-001A settings export/import landed · Plan Review: M04, M10, M13 (Neural Speech Gate, D1-D7 approved)</div>
         </div>
       </div>
     </section>
@@ -334,6 +334,26 @@
           <div
             style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid var(--border);">
             <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">m12_compressor_and_limiter_plan.html</span>
+            <span class="mini-btn active">Review →</span>
+          </div>
+        </a>
+        <a class="hub-card" href="./m13_neural_speech_gate_plan.html" style="border-top:3px solid var(--purple);">
+          <div>
+            <div class="view-eyebrow" style="margin-bottom:10px;">
+              <span class="mono-badge">5 Chunks · 30 Views · 59 UML nodes</span>
+              <span class="status-pill review">Plan Review · D1-D7 Approved</span>
+            </div>
+            <h3 style="margin:0 0 10px;font-size:20px;color:#fff;">M13 Plan: Neural Speech Gate (Speaking / Not Speaking)</h3>
+            <p style="margin:0;color:var(--text-secondary);font-size:14.5px;">
+              The main gate for the whole pipeline: a convolutional speech detector (Silero v5 MIT weights first, own causal
+              <code>ResonantVAD-CNN</code> trained in PyTorch on FOSS data next) that opens or closes everything downstream with a
+              60 ms lookahead and click-free fades. Cited research:
+              <a href="../dsp_research/neural_vad_gate.html">dossier</a> &middot;
+              <a href="../dsp_research/logs/m13_neural_vad_research_log.html">research log</a>.
+            </p>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid var(--border);">
+            <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">m13_neural_speech_gate_plan.html</span>
             <span class="mini-btn active">Review →</span>
           </div>
         </a>
