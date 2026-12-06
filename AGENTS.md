@@ -101,7 +101,141 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 
 ---
 
+## 🧠 Mandatory Artifacts & Outsourced Memory (`agent_memory/`)
+
+`agent_memory/` is the **provider-neutral continuity store** shared by every agent and AI provider (Claude, Gemini/Antigravity, Qwen, others). Agent-harness-private memory (e.g. Antigravity knowledge, Claude auto-memory) is invisible to other agents, so **anything worth remembering must be written here**. The directory is **untracked**: it is listed in `.gitignore` and must never be committed or pushed. Because it is local-only, never store secrets, API keys or credentials in it.
+
+### 1. Reading Protocol (Start of Every Session)
+
+**Context budget rule: never flood the context before work starts.** The store may grow to weeks of memories and gigabytes of artifacts. Load the minimum, search for the rest on demand.
+
+1. Read `agent_memory/memories/current_state.md` (hard cap 100 lines) and skim `agent_memory/memories/INDEX.md` (one short line per entry).
+2. **Search, do not bulk-read.** Select entries from the index by topic/tag/date (grep or the future vector search, see 8) and open only the few `active` entries that touch the current task. Follow `supersedes`/`superseded_by` links only as needed to reach the current truth.
+3. Never load `conversations/`, `artifacts/dossiers/`, `artifacts/papers/` or index archives wholesale. Open a specific file only when the index/catalog points to it and the task needs it. Never read PDFs/papers in full when a dossier or `sources.md` answers the question.
+4. If `agent_memory/` is missing, recreate the skeleton below (empty `INDEX.md`, `current_state.md`) and tell the user.
+5. **The user's latest statement wins.** If a memory conflicts with the user's current message, follow the user and record the change (see Writing Protocol).
+
+### 2. Directory Layout
+
+```
+agent_memory/
+  memories/                 # MOST IMPORTANT: what the user said, claimed, corrected, changed their mind on
+    INDEX.md                # PURE INDEX, nothing else (see 2a): one line per entry
+    index_archive/          # rolled-over index lines of old months: <YYYY-MM>.md (searched on demand only)
+    current_state.md        # rolling handoff: goal, done, in-progress, next step, open questions, blockers
+    entries/                # one file per memory: <YYYYMMDD>-<NNN>-<slug>.md
+  conversations/            # conversation flow logs, one file per session: <YYYYMMDD>-<provider>-<slug>.md
+  artifacts/
+    dossiers/               # research dossiers: <topic_slug>/dossier.md (+ sources.md)
+    papers/                 # downloaded full-text PDFs / HTML: <topic_slug>/<firstauthor><year>-<slug>.pdf
+    catalog.md              # index of every dossier and paper with DOI/URL, access date, status
+```
+
+### 2a. `INDEX.md` Is Only An Index
+
+`INDEX.md` exists solely to make memory search fast and cheap. It is a lookup table, never a store of content.
+
+- **Exactly one line per entry**, fixed format: `id | date | type | status | topic | tags | file`, with a one-line gist of at most ~120 characters in `topic`. No bodies, quotes, rationale, headings, prose or notes. Detail lives only in the entry file.
+- **Line cap ~200 characters.** Keep `tags` to a few lowercase keywords (e.g. `noise-gate,latency,gui`) so grep finds entries without opening them.
+- Status changes (`superseded`, `disputed`) are edited in place on the one line; lines are never removed.
+- **Rollover:** when `INDEX.md` exceeds ~500 lines, move lines of entries older than the current and previous month to `index_archive/<YYYY-MM>.md` (same format, same one-line rule). Archived lines remain searchable; `active` entries that are still relevant stay in `INDEX.md`.
+- **Size caps to protect context and disk:** entry file ≤ 40 lines; `current_state.md` ≤ 100 lines; conversation log ≤ 300 lines. Large raw material (transcripts, logs, audio, big PDFs) belongs in `artifacts/` and is referenced, never inlined into entries.
+- Every entry has exactly one index line, and every index line points to an existing file (verify during end-of-session sync).
+
+### 3. Memory Entry Format (`memories/entries/`)
+
+Each entry is one Markdown file with this front matter followed by a short body:
+
+```
+id: <YYYYMMDD>-<NNN>
+date: <ISO date>
+provider: <claude | gemini | qwen | other>
+type: <statement | claim | decision | correction | reversal | preference | constraint | question>
+status: <active | superseded | disputed>
+topic: <short slug>
+supersedes: <id or none>
+superseded_by: <id or none>
+confidence: <explicit | inferred>
+```
+Body: (a) the user's wording, **quoted verbatim where it matters**; (b) a one-line interpretation; (c) why it matters / what it affects; (d) pointer to the conversation log line or file, if any.
+
+**Types:**
+- `statement` / `claim`: facts or beliefs the user asserted. Record them as the user's claims, not as verified truth. If checked later, add a verification note and sources.
+- `decision` / `preference` / `constraint`: choices, tastes and hard limits the user set.
+- `correction`: the user corrected an agent or their own earlier input. Mark the corrected entry `superseded`.
+- `reversal`: the user changed their mind. **Never delete or rewrite the old entry.** Create a new entry, set `supersedes`, flip the old one to `superseded` and set its `superseded_by`. History is the point.
+- `question`: open items the user must answer; keep them listed in `current_state.md`.
+
+### 4. Writing Protocol (Mandatory Triggers)
+
+Memory is updated **ad hoc and continuously, not at end of session**. There are three cadences:
+
+**A. On message receipt (first action, before any other work).** As soon as a user message arrives, and before tool calls or implementation, write an entry (and its one index line) for each of the following it contains:
+- a requirement, preference, constraint, approval or rejection;
+- a claim about the domain, hardware, environment or project history;
+- a correction of an agent's output or assumption;
+- a change or withdrawal of an earlier decision (`reversal`);
+- explicit sign-off at a `Plan review` gate (record what exactly was approved).
+
+**B. While progressing.** Do not wait for a natural stopping point. Append to the session conversation log and refresh `current_state.md` at each of these checkpoints:
+- after a meaningful batch of tool calls or a discovery that changes the plan;
+- when reasoning reaches a decision, assumption or inference that later work depends on (record as `confidence: inferred`);
+- immediately **before** asking the user a question (record it as a `question` entry) and immediately **after** the answer arrives;
+- after each implementation step (class/file/layer completed) and after running tests, linters or gates, with the result;
+- on errors, blockers or dead ends worth not repeating;
+- when switching task, agent or provider.
+
+**C. Session close, before context compaction, and at hand-off.** Finalize the conversation log, refresh `current_state.md`, and verify `INDEX.md` consistency (see 2a).
+
+Keep every write small and atomic so frequent updates stay cheap; progress notes go in the log and `current_state.md`, never as bloated entries or index lines. User statements always get their own entry, immediately.
+
+Rules:
+- **Distinguish what is user-sourced from what is agent-inferred** via `confidence`. Never invent user statements or paraphrase approval that was not given.
+- Record the *user's intent*, not agent chatter. Keep entries atomic (one idea per entry) and short.
+- Never delete entries. Only supersede.
+- Keep `INDEX.md` consistent with `entries/` (every entry has exactly one line).
+- Do not duplicate content from tracked docs: if a decision becomes a project rule, put the rule in `AGENTS.md`/`ARCHITECTURE.md` (with the user's approval) and leave a memory entry pointing to it.
+
+### 5. Conversation Flow Logs (`conversations/`)
+
+One file per session with: provider and model, start/end time, user goal, ordered list of **user requests and agent outcomes** (not full transcripts), decisions made, files changed, commands/gates run with results, and unresolved items. Link to the memory entry ids created. Keep each log under 300 lines; split by topic if longer.
+
+### 6. Research Dossiers & Source Documents (`artifacts/`)
+
+- **Dossier** (`artifacts/dossiers/<topic>/dossier.md`): question/scope, method, key findings, formulas and parameter ranges that matter for the code, recommendation, limitations, and open questions. Every claim cites an entry in `sources.md`. Dossiers feed `docs/dsp_research/` (the tracked, plan-gating research); promote the vetted summary there with verified DOIs/URLs when a DSP stage is planned.
+- **`sources.md`**: per source: full citation, DOI/URL, access date, license/open-access status, local file path (if downloaded), and a one-line relevance note.
+- **Downloads** (`artifacts/papers/`): when full text is legitimately accessible (arXiv, Europe PMC, open-access publishers, standards bodies' free documents, manufacturer datasheets/manuals), download the PDF or HTML and record it in `catalog.md`. Use the available literature/paper tools or skills where present. Prefer the DOI-resolved or arXiv canonical version; note version (e.g. arXiv v2).
+- **Access limits**: never bypass paywalls, logins, CAPTCHAs or anti-bot gates. If a document is not accessible, record the citation and URL, mark `status: not-downloaded` with the reason, and move on.
+- **Verification**: confirm that a downloaded file is the cited work (title/authors match) before cataloging; flag fabricated or unverifiable references instead of citing them.
+- Do not commit documents to git. Respect copyright: the store is for local research use only.
+
+### 7. Hand-off Between Agents & Providers
+
+When switching agent or provider (or when context is about to be compacted): update `current_state.md` with goal, what is done, what is in progress, exact next step, files touched, gate status, open questions for the user, and the ids of the most relevant memory entries. A fresh agent must be able to continue from `agent_memory/` plus the tracked docs alone.
+
+### 8. Future: Vector Database for Memory Search (Planned, Not Yet Adopted)
+
+As the store grows, grep over `INDEX.md` will stop being enough, and a local vector database is expected to be added for semantic recall. Design constraints, so the store stays ready:
+
+- **Markdown stays the source of truth.** Entries, logs and dossiers remain provider-neutral files. The vector store is a **derived, rebuildable index** (e.g. `agent_memory/vector/`, untracked); deleting it loses nothing.
+- Embed per entry/section chunk with metadata mirroring the index fields (`id`, `date`, `type`, `status`, `topic`, `tags`, `provider`) so queries can filter on `status: active` and return only top-k small hits, preserving the context budget.
+- It must be **provider-neutral**: local embedded store plus a CLI or MCP interface usable by every agent. No dependency on any single vendor's hosted memory. `INDEX.md` grep remains the fallback.
+- Superseded entries are indexed but ranked below the active entry that supersedes them.
+- Adopting it is a new dependency and subsystem: it needs a `Plan` → `Plan review` approval from the user first (library choice, embedding model, update hook, rebuild command). Until then, keep entries atomic, tagged and short; that is what makes migration cheap.
+
+### 9. Relationship to the Rest of This Manual
+
+- Memory never overrides this file's rules, but a **recorded user decision made after** a rule's adoption must be raised with the user before the rule is changed.
+- The `Plan` → `Plan review` gate still applies; record the sign-off as a `decision` entry.
+- Creating or editing files under `agent_memory/` is exempt from the Python class/line-limit rules and from the docs-deck sync.
+
+---
+
 ## 🚫 Common Pitfalls to Avoid
+
+- **Skipping Outsourced Memory**: Never start work without reading `agent_memory/memories/`, and never end work without logging user statements, corrections and reversals.
+- **Committing `agent_memory/`**: It is untracked by design; never `git add` it or remove it from `.gitignore`.
+- **Overwriting History**: Never delete or edit a past memory; supersede it with a new entry.
 
 - **Writing Code Before Plan Approval**: Never jump to `Implement` without explicit plan approval.
 - **Violating Directory/Class/Line Limits**: Never put 2 classes in 1 file, never omit `<class_snake_case>/`, and never let `.py`/`.ts`/`.vue` exceed 500 lines or `.styl` exceed 750 lines.
