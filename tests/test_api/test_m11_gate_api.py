@@ -46,6 +46,7 @@ class TestM11NoiseGateApi:
                 "comp",
                 "limiter",
                 "output",
+                "speech_gate",
             ]
 
             code_n, node_resp = h.m_request_json("GET", "/api/nodes/gate")

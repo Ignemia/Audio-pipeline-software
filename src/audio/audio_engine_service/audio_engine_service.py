@@ -349,6 +349,7 @@ class AudioEngineService:
                     )
                     self.m_worker_thread = new_worker
                     self.m_command_executor.m_attach_worker(new_worker)
+                    self.__m_pipeline.m_start_async_workers()
                     new_worker.start()
                     self.__m_input_stream.m_start()
                     if self.__m_loopback_desired and not self.__m_loopback.m_is_enabled():
@@ -359,6 +360,7 @@ class AudioEngineService:
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STARTED)
                 except Exception as exc:
                     self.__m_stop_event.set()
+                    self.__m_pipeline.m_stop_async_workers()
                     if new_worker is not None:
                         self.m_command_executor.m_detach_worker(new_worker)
                     with contextlib.suppress(Exception):
@@ -395,6 +397,7 @@ class AudioEngineService:
                 self.m_worker_thread = None
                 if stopping_worker is not None:
                     self.m_command_executor.m_detach_worker(stopping_worker)
+                self.__m_pipeline.m_stop_async_workers()
 
                 self.__m_loopback.m_stop()
                 self.__m_status = AudioEngineStatus.STOPPED

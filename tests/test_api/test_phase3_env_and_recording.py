@@ -33,6 +33,7 @@ class TestPhase3EnvAndRecordingApi:
                 "comp",
                 "limiter",
                 "output",
+                "speech_gate",
             ]
             assert "hpf" in env[EnvironmentJsonKeys.LOCKED_NODES]
             assert "comp" not in env[EnvironmentJsonKeys.LOCKED_NODES]

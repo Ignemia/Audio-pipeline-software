@@ -2,8 +2,9 @@
 
 import numpy as np
 
-from src.audio.ring_buffer_constants import RingBufferConstants
-from src.audio.ring_buffer_metrics import RingBufferMetrics
+from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.ring_buffer_constants import RingBufferConstants
+from src.dsp_math.ring_buffer_metrics import RingBufferMetrics
 
 
 class SpscRingBuffer:
@@ -117,7 +118,7 @@ class SpscRingBuffer:
                 self.__m_read_pos += to_read
 
             if to_read < requested:
-                out_buffer[to_read:requested] = RingBufferConstants.ZERO_FLOAT
+                out_buffer[to_read:requested] = DspConstants.ZERO
                 self.__m_underrun_count += 1
             return to_read
         except Exception:
@@ -172,7 +173,7 @@ class SpscRingBuffer:
     def m_reset(self) -> bool:
         """Reset cursors, counters, and zero out internal sample storage."""
         try:
-            self.__m_buffer.fill(RingBufferConstants.ZERO_FLOAT)
+            self.__m_buffer.fill(DspConstants.ZERO)
             self.__m_write_pos = 0
             self.__m_read_pos = 0
             self.__m_overrun_count = 0

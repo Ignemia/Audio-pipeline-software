@@ -1,7 +1,8 @@
 """Immutable telemetry snapshot for a single SpscRingBuffer."""
 
-from src.audio.ring_buffer_constants import RingBufferConstants
-from src.audio.ring_buffer_keys import RingBufferKeys
+from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.ring_buffer_constants import RingBufferConstants
+from src.dsp_math.ring_buffer_keys import RingBufferKeys
 
 
 class RingBufferMetrics:
@@ -23,7 +24,7 @@ class RingBufferMetrics:
             self.__m_fill_ratio: float = (
                 float(unread_samples) / float(capacity)
                 if capacity > 0
-                else RingBufferConstants.ZERO_FLOAT
+                else DspConstants.ZERO
             )
         except Exception as exc:
             raise RuntimeError(f"Failed initializing RingBufferMetrics: {exc}") from exc
@@ -53,7 +54,7 @@ class RingBufferMetrics:
         try:
             return self.__m_fill_ratio
         except Exception:
-            return RingBufferConstants.ZERO_FLOAT
+            return DspConstants.ZERO
         finally:
             pass
 

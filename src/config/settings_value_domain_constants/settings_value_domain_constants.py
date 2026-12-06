@@ -13,6 +13,14 @@ from src.dsp_nodes.compressor import CompressorConstants, CompressorDetectMode, 
 from src.dsp_nodes.gate import GateConstants, GateDetectMode, GateParamKeys
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
+from src.dsp_nodes.speech_gate import (
+    FailPolicy,
+    GateOutputMode,
+    SpeechGateConstants,
+    SpeechGateParamKeys,
+    SpeechGatePresetId,
+    VadBackendId,
+)
 from src.dsp_output_controls import LevelStageConstants
 
 
@@ -89,6 +97,48 @@ class SettingsValueDomainConstants:
             GateConstants.MIN_SIDECHAIN_LPF_HZ, GateConstants.MAX_SIDECHAIN_LPF_HZ
         ),
         GateParamKeys.AUTO_FLOOR_MARGIN: ImportFieldDomain.s_Boolean(),
+    }
+    SPEECH_GATE_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+        SpeechGateParamKeys.PRESET: ImportFieldDomain.s_OfEnum(SpeechGatePresetId),
+        SpeechGateParamKeys.SENSITIVITY: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_SENSITIVITY, SpeechGateConstants.MAX_SENSITIVITY
+        ),
+        SpeechGateParamKeys.GATE_MODE: ImportFieldDomain.s_OfEnum(GateOutputMode),
+        SpeechGateParamKeys.FAIL_POLICY: ImportFieldDomain.s_OfEnum(FailPolicy),
+        SpeechGateParamKeys.BACKEND: ImportFieldDomain.s_OfEnum(VadBackendId),
+        SpeechGateParamKeys.ON_THRESH: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_ON_THRESH, SpeechGateConstants.MAX_ON_THRESH
+        ),
+        SpeechGateParamKeys.OFF_THRESH: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_OFF_THRESH, SpeechGateConstants.MAX_OFF_THRESH
+        ),
+        SpeechGateParamKeys.ONSET_MS: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_ONSET_MS, SpeechGateConstants.MAX_ONSET_MS
+        ),
+        SpeechGateParamKeys.HANGOVER_MS: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_HANGOVER_MS, SpeechGateConstants.MAX_HANGOVER_MS
+        ),
+        SpeechGateParamKeys.MIN_HOLD_MS: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_HOLD_MS, SpeechGateConstants.MAX_HOLD_MS
+        ),
+        SpeechGateParamKeys.SINGING_OPENS_GATE: ImportFieldDomain.s_Boolean(),
+        SpeechGateParamKeys.PTT_RELEASE_ALIGN: ImportFieldDomain.s_Boolean(),
+        SpeechGateParamKeys.LOOKAHEAD_MS: ImportFieldDomain.s_Enumerated(
+            SpeechGateConstants.LOOKAHEAD_CHOICES_MS
+        ),
+        SpeechGateParamKeys.ATTACK_MS: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_ATTACK_MS, SpeechGateConstants.MAX_ATTACK_MS
+        ),
+        SpeechGateParamKeys.RELEASE_MS: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_RELEASE_MS, SpeechGateConstants.MAX_RELEASE_MS
+        ),
+        SpeechGateParamKeys.SMOOTH_MS: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_SMOOTH_MS, SpeechGateConstants.MAX_SMOOTH_MS
+        ),
+        SpeechGateParamKeys.FLOOR_DB: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_FLOOR_DB, SpeechGateConstants.MAX_FLOOR_DB
+        ),
+        SpeechGateParamKeys.MODEL_PATH: ImportFieldDomain.s_Text(),
     }
     AEC_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
         AecParamKeys.CANCEL_SPEAKER_LOOP: ImportFieldDomain.s_Boolean(),
@@ -202,6 +252,7 @@ class SettingsValueDomainConstants:
         NodeIds.INPUT: INPUT_FIELDS,
         NodeIds.AEC: AEC_FIELDS,
         NodeIds.GATE: GATE_FIELDS,
+        NodeIds.SPEECH_GATE: SPEECH_GATE_FIELDS,
         NodeIds.COMP: COMPRESSOR_FIELDS,
         NodeIds.LIMITER: LIMITER_FIELDS,
         NodeIds.OUTPUT: OUTPUT_FIELDS,

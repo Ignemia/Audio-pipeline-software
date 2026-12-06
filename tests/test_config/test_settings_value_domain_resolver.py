@@ -57,6 +57,7 @@ class TestSettingsValueDomainResolver:
                     NodeIds.INPUT,
                     NodeIds.AEC,
                     NodeIds.GATE,
+                    NodeIds.SPEECH_GATE,
                     NodeIds.COMP,
                     NodeIds.LIMITER,
                     NodeIds.OUTPUT,

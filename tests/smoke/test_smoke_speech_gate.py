@@ -26,7 +26,8 @@ class TestSmokeSpeechGate:
             assert np.isfinite(out).all() and float(np.max(np.abs(out))) <= 1.0 + 1e-6
             assert float(np.sqrt(np.mean(out**2))) > 0.001
             quiet = Smoke_Run_Blocks(node, np.zeros(SmokeConstants.RATE, dtype=np.float32))
-            assert float(np.max(np.abs(quiet))) < 1e-3
+            tail = int(0.8 * SmokeConstants.RATE)  # lookahead + hangover + release of the clip
+            assert float(np.max(np.abs(quiet[tail:]))) < 1e-3
         except Exception:
             raise
         finally:

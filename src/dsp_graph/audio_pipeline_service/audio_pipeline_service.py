@@ -2,7 +2,13 @@
 
 import numpy as np
 
-from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import (
+    AudioNode,
+    DspBaseConstants,
+    IAsyncWorkerNode,
+    ServiceResult,
+    StatusCode,
+)
 from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audio_pipeline_service.utils import (
     Pipeline_Evaluate_Chain,
@@ -124,6 +130,36 @@ class AudioPipelineService:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_start_async_workers(self) -> int:
+        """Start the worker thread of every IAsyncWorkerNode in the graph (engine start)."""
+        try:
+            started = 0
+            for node in self.__m_graph.m_get_all_nodes():
+                if isinstance(node, IAsyncWorkerNode) and node.m_start_async_worker().m_is_ok():
+                    started += 1
+            return started
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_stop_async_workers(self) -> int:
+        """Join every graph and shadow-clone worker thread (engine stop); returns the count."""
+        try:
+            stopped = self.__m_shadow_pool.m_stop_async_workers()
+            for node in self.__m_graph.m_get_all_nodes():
+                if (
+                    isinstance(node, IAsyncWorkerNode)
+                    and node.m_is_async_worker_running()
+                    and node.m_stop_async_worker().m_is_ok()
+                ):
+                    stopped += 1
+            return stopped
+        except Exception:
+            return 0
         finally:
             pass
 
@@ -273,4 +309,3 @@ class AudioPipelineService:
             raise RuntimeError("AudioPipelineService.m_process_block failed") from exc
         finally:
             pass
-

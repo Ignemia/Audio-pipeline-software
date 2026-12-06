@@ -1,1 +1,1 @@
-{"class_id":305,"class_name":"TelemetryConstants","file":"src/visualizer/telemetry_constants/telemetry_constants.py","methods":{}}
+{"class_id":305,"class_name":"SpeechGateParamKeys","file":"src/dsp_nodes/speech_gate/speech_gate_param_keys/speech_gate_param_keys.py","methods":{}}

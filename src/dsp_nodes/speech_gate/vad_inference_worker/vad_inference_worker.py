@@ -1,0 +1,314 @@
+"""Off-DSP-thread detector pipeline: ring -> 16 kHz resampler -> hop framer -> runner -> slot."""
+
+import math
+import threading
+import time
+from typing import Any
+
+import numpy as np
+
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_math import LatestValueSlot, MonoHopFramer, SpscRingBuffer, StreamingResampler
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+
+
+class VadInferenceWorker:
+    """Runs a VadModelRunner per hop either inline (m_step_sync) or on its own thread.
+
+    The DSP thread only calls m_push (ring write, drop-newest when full). The worker
+    publishes the effective probability (speech, or max(speech, singing) when singing opens
+    the gate) with a sequence number into a LatestValueSlot. Any runner exception latches
+    a fault until m_reset so the node can apply its fail policy.
+    """
+
+    def __init__(self, ring_capacity: int = C.SAMPLE_RING_CAPACITY) -> None:
+        """Pre-allocate the ring, drain buffer and per-hop scratch."""
+        try:
+            self.__m_ring: SpscRingBuffer = SpscRingBuffer(ring_capacity)
+            self.__m_drain: np.ndarray = np.zeros(self.__m_ring.m_get_capacity(), np.float32)
+            self.__m_resampler: StreamingResampler = StreamingResampler()
+            self.__m_framer: MonoHopFramer = MonoHopFramer(C.HEURISTIC_HOP_SAMPLES)
+            self.__m_hop: np.ndarray = np.zeros(C.HEURISTIC_HOP_SAMPLES, dtype=np.float32)
+            self.__m_out: np.ndarray = np.zeros(2, dtype=np.float32)
+            self.__m_results: np.ndarray = np.zeros(C.SYNC_RESULT_CAPACITY, dtype=np.float32)
+            self.__m_result_count: int = 0
+            self.__m_slot: LatestValueSlot = LatestValueSlot()
+            self.__m_runner: Any = None
+            self.__m_seq: int = 0
+            self.__m_fault: bool = False
+            self.__m_fault_message: str = ""
+            self.__m_singing_opens: bool = False
+            self.__m_last_inference_us: float = 0.0
+            self.__m_dropped: int = 0
+            self.__m_thread: threading.Thread | None = None
+            self.__m_stop: threading.Event = threading.Event()
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize VadInferenceWorker: {exc}") from exc
+        finally:
+            pass
+
+    def m_configure(self, host_rate: int, runner: Any) -> ServiceResult[bool]:
+        """Bind runner and resample host_rate -> model rate; call only while stopped."""
+        try:
+            if runner is None:
+                return ServiceResult.s_Err("VAD runner is required", StatusCode.ERROR, False)
+            res = self.__m_resampler.m_configure(host_rate, runner.m_get_model_sample_rate())
+            if res.m_is_err():
+                return res
+            hop = int(runner.m_get_hop_samples())
+            if not self.__m_framer.m_configure(hop):
+                return ServiceResult.s_Err(f"Invalid hop {hop}", StatusCode.ERROR, False)
+            if self.__m_hop.shape[0] != hop:
+                self.__m_hop = np.zeros(hop, dtype=np.float32)
+            self.__m_runner = runner
+            self.m_reset()
+            return ServiceResult.s_Ok(True, C.MSG_WORKER_CONFIGURED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"VAD worker configure failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_set_singing_opens_gate(self, enabled: bool) -> bool:
+        """Toggle p_eff = max(speech, singing) for runners with a singing head (Q5)."""
+        try:
+            self.__m_singing_opens = enabled
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_push(self, buf: np.ndarray, n: int) -> int:
+        """DSP thread: copy buf[:n] into the ring; overflow drops newest and is counted."""
+        try:
+            written = self.__m_ring.m_write(buf[:n])
+            if written < n:
+                self.__m_dropped += n - written
+            return written
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_step_sync(self, buf: np.ndarray, n: int) -> int:
+        """SYNCHRONOUS mode: run every completed hop inline; returns hops run this call."""
+        try:
+            self.__m_result_count = 0
+            return self.__m_consume(buf[:n])
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_sync_results(self) -> np.ndarray:
+        """Return the p_eff values produced by the last m_step_sync (view, do not keep)."""
+        try:
+            return self.__m_results[: self.__m_result_count]
+        except Exception:
+            return self.__m_results[:0]
+        finally:
+            pass
+
+    def __m_consume(self, samples: np.ndarray) -> int:
+        """Resample, frame and infer; returns hops processed."""
+        try:
+            resampled = self.__m_resampler.m_process(samples)
+            hops = 0
+            pos = 0
+            total = int(resampled.shape[0])
+            while pos < total:
+                pos += self.__m_framer.m_push(resampled[pos:], total - pos)
+                while self.__m_framer.m_has_hop():
+                    self.__m_framer.m_pop_hop(self.__m_hop)
+                    self.__m_run_hop()
+                    hops += 1
+            return hops
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def __m_run_hop(self) -> bool:
+        """Infer one hop and publish p_eff; exceptions latch the fault."""
+        try:
+            runner = self.__m_runner
+            if runner is None or self.__m_fault or not runner.m_is_ready():
+                return False
+            t0 = time.perf_counter_ns()
+            try:
+                runner.m_infer_into(self.__m_hop, self.__m_out)
+            except Exception as exc:
+                self.__m_fault = True
+                self.__m_fault_message = str(exc)
+                return False
+            self.__m_last_inference_us = (time.perf_counter_ns() - t0) / 1000.0
+            p = self.__m_effective_probability(runner)
+            self.__m_seq += 1
+            self.__m_slot.m_publish(p, self.__m_seq)
+            if self.__m_result_count >= self.__m_results.shape[0]:
+                self.__m_results = np.resize(self.__m_results, self.__m_results.shape[0] * 2)
+            self.__m_results[self.__m_result_count] = p
+            self.__m_result_count += 1
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_effective_probability(self, runner: Any) -> float:
+        """p_speech, or max(p_speech, p_singing) when singing opens the gate (NaN kept)."""
+        try:
+            p_speech = float(self.__m_out[0])
+            if not self.__m_singing_opens or not runner.m_supports_singing():
+                return p_speech
+            p_sing = float(self.__m_out[1])
+            if not math.isfinite(p_sing):
+                return p_speech
+            return p_sing if not math.isfinite(p_speech) else max(p_speech, p_sing)
+        except Exception:
+            return math.nan
+        finally:
+            pass
+
+    def __m_thread_main(self) -> int:
+        """Worker loop: drain the ring, infer, sleep briefly when idle."""
+        try:
+            idle_s = C.WORKER_IDLE_SLEEP_MS / C.MS_PER_S
+            while not self.__m_stop.is_set():
+                avail = min(self.__m_ring.m_available_read(), self.__m_drain.shape[0])
+                if avail <= 0:
+                    time.sleep(idle_s)
+                    continue
+                self.__m_ring.m_read_into(self.__m_drain[:avail])
+                self.__m_consume(self.__m_drain[:avail])
+            return 0
+        except Exception as exc:
+            self.__m_fault = True
+            self.__m_fault_message = f"VAD worker crashed: {exc}"
+            return 1
+        finally:
+            pass
+
+    def m_start(self) -> ServiceResult[bool]:
+        """Start the worker thread (idempotent)."""
+        try:
+            if self.m_is_running():
+                return ServiceResult.s_Ok(True, C.MSG_WORKER_STARTED)
+            self.__m_stop.clear()
+            self.__m_ring.m_reset()
+            thread = threading.Thread(
+                target=self.__m_thread_main, name=C.WORKER_THREAD_NAME, daemon=True
+            )
+            self.__m_thread = thread
+            thread.start()
+            return ServiceResult.s_Ok(True, C.MSG_WORKER_STARTED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"VAD worker start failed: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_stop(self) -> ServiceResult[bool]:
+        """Signal and join the worker thread (idempotent)."""
+        try:
+            thread = self.__m_thread
+            self.__m_stop.set()
+            if thread is not None:
+                thread.join(timeout=C.WORKER_JOIN_TIMEOUT_S)
+                if thread.is_alive():
+                    return ServiceResult.s_Err("VAD worker did not stop", StatusCode.ERROR, False)
+            self.__m_thread = None
+            return ServiceResult.s_Ok(True, C.MSG_WORKER_STOPPED)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"VAD worker stop failed: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_is_running(self) -> bool:
+        """Return True while the thread is alive."""
+        try:
+            thread = self.__m_thread
+            return thread is not None and thread.is_alive()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_reset(self) -> bool:
+        """Clear queued audio, resampler/framer/runner state, slot and the latched fault."""
+        try:
+            self.__m_ring.m_reset()
+            self.__m_resampler.m_reset()
+            self.__m_framer.m_reset()
+            if self.__m_runner is not None:
+                self.__m_runner.m_reset()
+            self.__m_slot.m_reset()
+            self.__m_seq = 0
+            self.__m_result_count = 0
+            self.__m_fault = False
+            self.__m_fault_message = ""
+            self.__m_last_inference_us = 0.0
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_slot(self) -> LatestValueSlot:
+        """Return the (p_eff, seq) mailbox read by the DSP thread."""
+        try:
+            return self.__m_slot
+        except Exception as exc:
+            raise RuntimeError("VAD worker slot unavailable") from exc
+        finally:
+            pass
+
+    def m_has_fault(self) -> bool:
+        """Return True after a runner exception (latched until m_reset)."""
+        try:
+            return self.__m_fault
+        except Exception:
+            return True
+        finally:
+            pass
+
+    def m_get_fault_message(self) -> str:
+        """Return the latched fault text."""
+        try:
+            return self.__m_fault_message
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def m_get_last_inference_us(self) -> float:
+        """Return the last hop's inference time in microseconds."""
+        try:
+            return self.__m_last_inference_us
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_get_resampler_delay_ms(self) -> float:
+        """Return the resampler group delay at the model rate in milliseconds."""
+        try:
+            runner = self.__m_runner
+            if runner is None:
+                return 0.0
+            up, down = self.__m_resampler.m_get_ratio()
+            host_rate = runner.m_get_model_sample_rate() * down / max(1, up)
+            delay = self.__m_resampler.m_get_group_delay_samples()
+            return C.MS_PER_S * delay / max(1.0, host_rate)
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_get_dropped_samples(self) -> int:
+        """Return host-rate samples dropped because the ring was full."""
+        try:
+            return self.__m_dropped
+        except Exception:
+            return 0
+        finally:
+            pass

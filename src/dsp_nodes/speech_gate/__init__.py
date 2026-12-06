@@ -1,0 +1,76 @@
+"""Neural speech gate node package (M13).
+
+Directly runnable for offline testing:
+    py <path>/speech_gate/__init__.py -i in.wav -o out.wav -p settings.json
+"""
+
+import sys
+from pathlib import Path
+
+# Direct execution cannot import src.* yet: put the repo root (folder holding pyproject.toml) on
+# sys.path first.
+if __name__ == "__main__":
+    sys.path.insert(
+        0,
+        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+    )
+
+from src.dsp_nodes.speech_gate.enums import (
+    FailPolicy,
+    GateOutputMode,
+    SpeechGatePresetId,
+    VadBackendId,
+    VadExecutionMode,
+)
+from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
+from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
+from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator
+from src.dsp_nodes.speech_gate.onnx_session_host import OnnxSessionHost
+from src.dsp_nodes.speech_gate.silero_vad_runner import SileroVadRunner
+from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
+from src.dsp_nodes.speech_gate.speech_gate_event_ring import SpeechGateEventRing
+from src.dsp_nodes.speech_gate.speech_gate_node import SpeechGateNode
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
+from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
+from src.dsp_nodes.speech_gate.speech_gate_preset_catalog import SpeechGatePresetCatalog
+from src.dsp_nodes.speech_gate.speech_gate_state_machine import SpeechGateStateMachine
+from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys
+from src.dsp_nodes.speech_gate.speech_probability_smoother import SpeechProbabilitySmoother
+from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
+from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
+from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
+from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
+
+__all__ = [
+    "FailPolicy",
+    "GateOutputMode",
+    "SpeechGatePresetId",
+    "VadBackendId",
+    "VadExecutionMode",
+    "SpeechGateConstants",
+    "SpeechGateParamKeys",
+    "SpeechGateTelemetryKeys",
+    "SpeechGatePresetCatalog",
+    "SpeechGateParameterConfig",
+    "SpeechGateStateMachine",
+    "SpeechProbabilitySmoother",
+    "GateFadeEnvelope",
+    "SpeechGateEventRing",
+    "VadEdgePublisher",
+    "VadModelRunner",
+    "OnnxSessionHost",
+    "ModelAssetLocator",
+    "SileroVadRunner",
+    "HeuristicVadRunner",
+    "VadRunnerFactory",
+    "VadInferenceWorker",
+    "SpeechDecisionEngine",
+    "SpeechGateNode",
+]
+
+
+if __name__ == "__main__":
+    from src.dsp_cli import NodeCliRunner
+
+    sys.exit(NodeCliRunner.s_Run(SpeechGateNode, sys.argv[1:], SpeechGateParamKeys))

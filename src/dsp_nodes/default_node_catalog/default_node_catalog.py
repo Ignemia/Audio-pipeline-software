@@ -10,6 +10,7 @@ from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
+from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateNode, SpeechGateParamKeys
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
@@ -77,6 +78,17 @@ class DefaultNodeCatalog:
                 CatalogEntry(
                     NodeMeta(NodeIds.OUTPUT, "Virtual Output", impl, 8, False, IoNodeParamKeys),
                     VirtualOutputNode,
+                ),
+                CatalogEntry(
+                    NodeMeta(
+                        NodeIds.SPEECH_GATE,
+                        SpeechGateConstants.DEFAULT_NAME,
+                        impl,
+                        None,
+                        True,
+                        SpeechGateParamKeys,
+                    ),
+                    SpeechGateNode,
                 ),
                 CatalogEntry(
                     NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", stub, None, True),

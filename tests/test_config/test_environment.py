@@ -133,7 +133,15 @@ class TestRuntimeEnvironmentPolicy:
                 env_policy=policy,
             )
             registered_ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
-            assert registered_ids == ["input", "aec", "gate", "comp", "limiter", "output"]
+            assert registered_ids == [
+                "input",
+                "aec",
+                "gate",
+                "comp",
+                "limiter",
+                "output",
+                "speech_gate",
+            ]
             assert [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()] == [
                 ("input", "aec"),
                 ("aec", "gate"),
@@ -151,6 +159,7 @@ class TestRuntimeEnvironmentPolicy:
                 "comp",
                 "limiter",
                 "output",
+                "speech_gate",
             ]
             locked = payload[EnvironmentJsonKeys.LOCKED_NODES]
             assert isinstance(locked, list)

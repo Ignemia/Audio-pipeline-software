@@ -1,1 +1,1 @@
-{"class_id":279,"class_name":"LimiterTelemetryKeys","file":"src/dsp_nodes/limiter/limiter_telemetry_keys/limiter_telemetry_keys.py","methods":{}}
+{"class_id":279,"class_name":"IoNodeTelemetryKeys","file":"src/dsp_nodes/io_common/io_node_telemetry_keys/io_node_telemetry_keys.py","methods":{}}

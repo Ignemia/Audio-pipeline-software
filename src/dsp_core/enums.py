@@ -25,3 +25,22 @@ class NodeImplementationStatus(Enum):
 
     IMPLEMENTED = "implemented"
     PASSTHROUGH_STUB = "passthrough_stub"
+
+
+class VoiceActivityState(Enum):
+    """Four-state speech gate decision FSM phases (M13 SpeechGateStateMachine)."""
+
+    SILENT = "SILENT"
+    ONSET_DEBOUNCE = "ONSET_DEBOUNCE"
+    ACTIVE = "ACTIVE"
+    HANGOVER = "HANGOVER"
+
+
+class VoiceActivityReason(Enum):
+    """Why a VoiceActivityEvent was published (decision edge or forced release)."""
+
+    DECISION = "decision"
+    BYPASS = "bypass"
+    FAULT = "fault"
+    STOP = "stop"
+    TEST = "test"
