@@ -12,6 +12,7 @@ class NodeIds:
     COMP: str = "comp"
     EQ: str = "eq"
     LIMITER: str = "limiter"
+    SPEECH_GATE: str = "speech_gate"
     OUTPUT: str = "output"
     ANC_INPUT: str = "anc_input"
     ANC_FILTER: str = "anc_filter"

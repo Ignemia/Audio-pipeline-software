@@ -59,6 +59,10 @@ coverage.xml
 pyrefly_full_report.txt
 reports/
 
+# Silero VAD weights + licence: fetched by the user, never redistributed (M13 Q2)
+assets/models/*.onnx
+assets/models/LICENSE-*
+
 # VAD training datasets (Task 13-002)
 data/vad/
 .venv-train/

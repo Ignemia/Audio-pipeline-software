@@ -30,6 +30,7 @@ class StreamingResampler:
             self.__m_poly_taps: np.ndarray = np.ones((1, 1), dtype=np.float32)
             self.__m_history: np.ndarray = np.zeros(0, dtype=np.float32)
             self.__m_phase: int = 0
+            self.__m_skip: int = 0
             self.m_configure(src_rate=src_rate, dst_rate=dst_rate)
         except Exception as exc:
             raise RuntimeError("Failed to initialize StreamingResampler") from exc
@@ -53,6 +54,7 @@ class StreamingResampler:
             self.__m_src_rate = src_rate
             self.__m_dst_rate = dst_rate
             self.__m_phase = 0
+            self.__m_skip = 0
             if src_rate == dst_rate:
                 self.__m_up_factor = 1
                 self.__m_down_factor = 1
@@ -129,6 +131,7 @@ class StreamingResampler:
         try:
             self.__m_history.fill(DspConstants.ZERO)
             self.__m_phase = 0
+            self.__m_skip = 0
             return True
         except Exception:
             return False
@@ -151,7 +154,7 @@ class StreamingResampler:
             )
             out = np.empty(max(0, max_out), dtype=np.float32)
             out_count = 0
-            pos = 0
+            pos = self.__m_skip
             phase = self.__m_phase
             up = self.__m_up_factor
             down = self.__m_down_factor
@@ -164,6 +167,7 @@ class StreamingResampler:
                 step, phase = divmod(phase, up)
                 pos += step
             self.__m_phase = phase
+            self.__m_skip = pos - n
             self.__m_history[:] = padded[n : n + hist_len]
             return AudioFormatAdapter.s_SanitizeNonFinite(out[:out_count])
         except Exception as exc:

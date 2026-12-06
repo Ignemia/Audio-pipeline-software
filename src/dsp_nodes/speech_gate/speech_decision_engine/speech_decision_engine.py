@@ -1,0 +1,325 @@
+"""Detector side of the speech gate: runner + worker -> smoother -> FSM, with warm-up."""
+
+from typing import Any
+
+import numpy as np
+
+from src.dsp_core import ServiceResult, StatusCode, VoiceActivityState
+from src.dsp_nodes.speech_gate.enums import VadBackendId
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
+from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
+from src.dsp_nodes.speech_gate.speech_gate_state_machine import SpeechGateStateMachine
+from src.dsp_nodes.speech_gate.speech_probability_smoother import SpeechProbabilitySmoother
+from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
+from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
+
+
+class SpeechDecisionEngine:
+    """Owns the VAD runner and turns hop probabilities into a gate decision.
+
+    An injected runner (tests, offline tools) is pinned: backend/modelPath edits are still
+    validated by building the backend, but the injected runner keeps running.
+    """
+
+    def __init__(self, runner: Any, cfg: SpeechGateParameterConfig, async_mode: bool) -> None:
+        """Bind (or build) the runner and create the worker, smoother and FSM."""
+        try:
+            self.__m_pinned: bool = runner is not None
+            self.__m_runner: Any = (
+                runner
+                if runner is not None
+                else VadRunnerFactory.s_CreateWithFallback(cfg.m_backend, cfg.m_model_path)
+            )
+            self.__m_async: bool = async_mode
+            self.__m_worker: VadInferenceWorker = VadInferenceWorker()
+            self.__m_smoother: SpeechProbabilitySmoother = SpeechProbabilitySmoother()
+            self.__m_fsm: SpeechGateStateMachine = SpeechGateStateMachine()
+            self.__m_sample_rate: int = 0
+            self.__m_warmup: int = C.WARMUP_HOPS
+            self.__m_last_seq: int = 0
+            self.__m_since_seq: int = 0
+            self.__m_last_p: float = 0.0
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize SpeechDecisionEngine: {exc}") from exc
+        finally:
+            pass
+
+    def m_configure_rate(self, sample_rate: int, cfg: SpeechGateParameterConfig) -> bool:
+        """Point the worker resampler at sample_rate (worker restarted if running)."""
+        try:
+            self.__m_sample_rate = sample_rate
+            return self.m_install_runner(self.__m_runner, cfg)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_configure(self, cfg: SpeechGateParameterConfig) -> bool:
+        """Push thresholds, timers, smoothing and the singing toggle."""
+        try:
+            self.__m_fsm.m_configure(
+                cfg.m_get(P.ON_THRESH),
+                cfg.m_get(P.OFF_THRESH),
+                cfg.m_get(P.ONSET_MS),
+                cfg.m_get(P.MIN_HOLD_MS),
+                cfg.m_get(P.HANGOVER_MS),
+            )
+            self.__m_smoother.m_configure(cfg.m_get(P.SMOOTH_MS), self.m_get_hop_ms())
+            return self.__m_worker.m_set_singing_opens_gate(cfg.m_singing_opens_gate)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_install_runner(self, runner: Any, cfg: SpeechGateParameterConfig) -> bool:
+        """Swap the backend; the detector restarts (warm-up) and the worker is restarted."""
+        try:
+            was_running = self.__m_worker.m_is_running()
+            if was_running:
+                self.__m_worker.m_stop()
+            self.__m_runner = runner
+            ok = self.__m_worker.m_configure(self.__m_sample_rate, runner).m_is_ok()
+            self.m_restart()
+            if was_running:
+                self.__m_worker.m_start()
+            return ok and self.m_configure(cfg)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_switch_backend(
+        self, key: str, value: object, cfg: SpeechGateParameterConfig
+    ) -> ServiceResult[bool]:
+        """Build the backend for a backend/modelPath edit; errors keep the old runner (G6)."""
+        try:
+            backend = VadBackendId(value) if key == P.BACKEND else cfg.m_backend
+            path = str(value) if key == P.MODEL_PATH else cfg.m_model_path
+            if backend == cfg.m_backend and path == cfg.m_model_path:
+                return ServiceResult.s_Ok(True, "")
+            res = VadRunnerFactory.s_Create(backend, path)
+            runner = res.m_get_data()
+            if res.m_is_err() or runner is None:
+                if key == P.BACKEND:
+                    return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR, False)
+                runner = VadRunnerFactory.s_CreateWithFallback(backend, path)
+            if not self.__m_pinned:
+                self.m_install_runner(runner, cfg)
+            return ServiceResult.s_Ok(True, C.MSG_RUNNER_OK)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Backend switch failed: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_rebuild_if_changed(
+        self, previous: tuple[VadBackendId, str], cfg: SpeechGateParameterConfig
+    ) -> bool:
+        """After a defaults restore, rebuild an unpinned runner whose backend/path changed."""
+        try:
+            current = (cfg.m_backend, cfg.m_model_path)
+            if current == previous or self.__m_pinned:
+                return True
+            runner = VadRunnerFactory.s_CreateWithFallback(current[0], current[1])
+            return self.m_install_runner(runner, cfg)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_restart(self) -> bool:
+        """Reset smoother, FSM and hop bookkeeping; warm-up restarts."""
+        try:
+            self.__m_smoother.m_reset(0.0)
+            self.__m_fsm.m_reset()
+            self.__m_warmup = C.WARMUP_HOPS
+            self.__m_last_seq = self.__m_worker.m_get_slot().m_read()[1]
+            self.__m_since_seq = 0
+            self.__m_last_p = 0.0
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_reset(self) -> bool:
+        """Clear the worker (latched fault included) and restart the detector."""
+        try:
+            was_running = self.__m_worker.m_is_running()
+            if was_running:
+                self.__m_worker.m_stop()
+            self.__m_worker.m_reset()
+            self.m_restart()
+            if was_running:
+                self.__m_worker.m_start()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_start_async(self) -> ServiceResult[bool]:
+        """Start the inference thread and read decisions from its slot."""
+        try:
+            res = self.__m_worker.m_start()
+            if res.m_is_ok():
+                self.__m_async = True
+                self.__m_last_seq = self.__m_worker.m_get_slot().m_read()[1]
+                self.__m_since_seq = 0
+            return res
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_stop_async(self) -> ServiceResult[bool]:
+        """Join the inference thread and return to inline (synchronous) inference."""
+        try:
+            res = self.__m_worker.m_stop()
+            self.__m_async = False
+            return res
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_is_running(self) -> bool:
+        """Return True while the inference thread is alive."""
+        try:
+            return self.__m_worker.m_is_running()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_async(self) -> bool:
+        """Return True in ASYNC_WORKER execution."""
+        try:
+            return self.__m_async
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_run(self, buf: np.ndarray, n: int) -> int:
+        """DSP thread: feed the worker and step smoother/FSM for each new hop decision."""
+        try:
+            if not self.__m_async:
+                count = self.__m_worker.m_step_sync(buf, n)
+                results = self.__m_worker.m_get_sync_results()
+                for i in range(count):
+                    self.__m_on_hop(float(results[i]), 1)
+                return count
+            self.__m_worker.m_push(buf, n)
+            p, seq = self.__m_worker.m_get_slot().m_read()
+            if seq == self.__m_last_seq:
+                self.__m_since_seq += n
+                return 0
+            hops = seq - self.__m_last_seq if seq > self.__m_last_seq else 1
+            self.__m_last_seq = seq
+            self.__m_since_seq = 0
+            self.__m_on_hop(p, hops)
+            return hops
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def __m_on_hop(self, p_raw: float, hops: int) -> bool:
+        """Smooth, then step the FSM unless still warming up."""
+        try:
+            self.__m_last_p = self.__m_smoother.m_step(p_raw)
+            if self.__m_warmup > 0:
+                self.__m_warmup = max(0, self.__m_warmup - hops)
+                return True
+            self.__m_fsm.m_step(self.__m_last_p, self.m_get_hop_ms() * hops)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_faulted(self) -> bool:
+        """Runner exception, runner not ready, or (async) no decision for STALL_MS."""
+        try:
+            if self.__m_worker.m_has_fault() or not self.__m_runner.m_is_ready():
+                return True
+            stall = C.STALL_MS * self.__m_sample_rate / C.MS_PER_S
+            return self.__m_async and self.__m_since_seq > stall
+        except Exception:
+            return True
+        finally:
+            pass
+
+    def m_is_open(self) -> bool:
+        """FSM decision (ACTIVE or HANGOVER)."""
+        try:
+            return self.__m_fsm.m_is_open()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_state(self) -> VoiceActivityState:
+        """Return the FSM phase."""
+        try:
+            return self.__m_fsm.m_get_state()
+        except Exception:
+            return VoiceActivityState.SILENT
+        finally:
+            pass
+
+    def m_get_probability(self) -> float:
+        """Return the last smoothed probability."""
+        try:
+            return self.__m_last_p
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_get_warmup(self) -> int:
+        """Return hops left before decisions are trusted."""
+        try:
+            return self.__m_warmup
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_hop_ms(self) -> float:
+        """Return the runner hop duration in milliseconds."""
+        try:
+            return float(self.__m_runner.m_get_hop_ms())
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_get_runner(self) -> Any:
+        """Return the active runner."""
+        try:
+            return self.__m_runner
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_is_model_loaded(self, backend_name: str, cfg: SpeechGateParameterConfig) -> bool:
+        """Ready runner of the requested backend (or the pinned runner)."""
+        try:
+            ready = bool(self.__m_runner.m_is_ready())
+            return ready and (self.__m_pinned or backend_name == cfg.m_backend.value)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_worker(self) -> VadInferenceWorker:
+        """Return the inference worker (telemetry: drops, inference time, delay)."""
+        try:
+            return self.__m_worker
+        except Exception as exc:
+            raise RuntimeError("VAD worker unavailable") from exc
+        finally:
+            pass

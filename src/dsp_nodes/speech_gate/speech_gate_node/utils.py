@@ -1,0 +1,77 @@
+"""Telemetry and timing helpers for SpeechGateNode."""
+
+from typing import Any
+
+from src.dsp_core import NodeTelemetry, VoiceActivityState
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys as T
+
+
+def Sgate_Backend_Name(runner: Any) -> str:
+    """Return the runner backend id as a string (enum value or plain string)."""
+    try:
+        if runner is None:
+            return ""
+        backend = runner.m_get_backend_id()
+        return str(getattr(backend, "value", backend))
+    except Exception:
+        return ""
+    finally:
+        pass
+
+
+def Sgate_Onset_Clip_Risk(
+    lookahead_ms: float,
+    hop_ms: float,
+    inference_us: float,
+    block_ms: float,
+    is_async: bool,
+) -> bool:
+    """True when L < estimated T_det + ONSET_SAFETY_MS (plan G1 budget, diagnostic only)."""
+    try:
+        t_det = C.ONSET_RISK_HOPS * hop_ms + inference_us / 1000.0 + block_ms
+        if is_async:
+            t_det += C.WORKER_IDLE_SLEEP_MS
+        return lookahead_ms < t_det + C.ONSET_SAFETY_MS
+    except Exception:
+        return True
+    finally:
+        pass
+
+
+def Sgate_Publish_Telemetry(
+    telemetry: NodeTelemetry,
+    probability: float,
+    active: bool,
+    state: VoiceActivityState,
+    backend: str,
+    decision_latency_ms: float,
+    inference_us: float,
+    fault: bool,
+    latency_samples: int,
+    gain: float,
+    clip_risk: bool,
+    dropped: int,
+    model_loaded: bool,
+    warmup: int,
+) -> bool:
+    """Publish every SpeechGateTelemetryKeys metric for the last block."""
+    try:
+        telemetry.m_set_custom_metric(T.SPEECH_PROBABILITY, round(probability, 4))
+        telemetry.m_set_custom_metric(T.SPEECH_ACTIVE, active)
+        telemetry.m_set_custom_metric(T.VAD_STATE, state.value)
+        telemetry.m_set_custom_metric(T.VAD_BACKEND, backend)
+        telemetry.m_set_custom_metric(T.VAD_DECISION_LATENCY_MS, round(decision_latency_ms, 2))
+        telemetry.m_set_custom_metric(T.VAD_INFERENCE_US, round(inference_us, 1))
+        telemetry.m_set_custom_metric(T.VAD_FAULT, fault)
+        telemetry.m_set_custom_metric(T.LATENCY_SAMPLES, latency_samples)
+        telemetry.m_set_custom_metric(T.GAIN_LINEAR, gain)
+        telemetry.m_set_custom_metric(T.ONSET_CLIP_RISK, clip_risk)
+        telemetry.m_set_custom_metric(T.FRAMES_DROPPED, dropped)
+        telemetry.m_set_custom_metric(T.MODEL_LOADED, model_loaded)
+        telemetry.m_set_custom_metric(T.WARMUP_REMAINING, warmup)
+        return True
+    except Exception:
+        return False
+    finally:
+        pass

@@ -6,7 +6,7 @@ class RegistryTestConstants:
 
     RATE: int = 48000
     BLOCK: int = 128
-    EXPECTED_ENTRIES: int = 11
+    EXPECTED_ENTRIES: int = 12
     DEFAULT_CHAIN: tuple = (
         "input",
         "aec",
@@ -18,8 +18,8 @@ class RegistryTestConstants:
         "limiter",
         "output",
     )
-    OPTIONAL: tuple = ("anc_input", "anc_filter")
+    OPTIONAL: tuple = ("speech_gate", "anc_input", "anc_filter")
     IMPLEMENTED: frozenset = frozenset(
-        {"input", "aec", "gate", "comp", "limiter", "output"}
+        {"input", "aec", "gate", "comp", "limiter", "output", "speech_gate"}
     )
     LOW_RATE: int = 16000

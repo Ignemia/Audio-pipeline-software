@@ -82,6 +82,7 @@ class TestM09IoAndAecApi:
                 "comp",
                 "limiter",
                 "output",
+                "speech_gate",
             ]
             assert h.m_engine.m_is_loopback_armed() is True
 

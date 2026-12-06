@@ -1,0 +1,150 @@
+"""Click-free raised-cosine gate gain with independent attack/release ramps (plan G2)."""
+
+import math
+
+import numpy as np
+
+from src.dsp_math import DspUnitConverter, ScratchBuffer
+
+
+class GateFadeEnvelope:
+    """phase in [0, 1] ramps linearly; g = floor + (1 - floor) * 0.5 * (1 - cos(pi * phase))."""
+
+    def __init__(self, capacity: int = 4096) -> None:
+        """Pre-allocate the ramp index used for vectorized fills."""
+        try:
+            self.__m_attack_step: float = 1.0
+            self.__m_release_step: float = 1.0
+            self.__m_floor: float = 0.0
+            self.__m_phase: float = 0.0
+            self.__m_forced: int = -1
+            self.__m_ramp: np.ndarray = np.arange(1, capacity + 1, dtype=np.float32)
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize GateFadeEnvelope") from exc
+        finally:
+            pass
+
+    def m_configure(
+        self, sample_rate: int, attack_ms: float, release_ms: float, floor_db: float
+    ) -> bool:
+        """Per-sample phase steps from the ramp times; floor gain from floor_db."""
+        try:
+            n_att = max(1.0, attack_ms * sample_rate / 1000.0)
+            n_rel = max(1.0, release_ms * sample_rate / 1000.0)
+            self.__m_attack_step = 1.0 / n_att
+            self.__m_release_step = 1.0 / n_rel
+            self.__m_floor = DspUnitConverter.s_DbToLinear(floor_db)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_ensure_capacity(self, n: int) -> bool:
+        """Grow the ramp index (non-real-time; call from configuration paths)."""
+        try:
+            if self.__m_ramp.shape[0] < n:
+                grown = ScratchBuffer.s_Ensure(self.__m_ramp, n)
+                grown[:] = np.arange(1, grown.shape[0] + 1, dtype=np.float32)
+                self.__m_ramp = grown
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_fill_gain(self, gain: np.ndarray, n: int, target_open: bool) -> int:
+        """Write n gains into gain[:n] moving toward target_open (or a forced target)."""
+        try:
+            if self.__m_forced >= 0:
+                target_open = self.__m_forced == 1
+            phi0 = self.__m_phase
+            if target_open and phi0 >= 1.0 or not target_open and phi0 <= 0.0:
+                gain[:n] = self.m_get_gain()
+                self.__m_clear_force_if_reached()
+                return n
+            self.m_ensure_capacity(n)
+            out = gain[:n]
+            step = self.__m_attack_step if target_open else -self.__m_release_step
+            np.multiply(self.__m_ramp[:n], step, out=out)
+            out += phi0
+            np.clip(out, 0.0, 1.0, out=out)
+            self.__m_phase = min(1.0, max(0.0, phi0 + step * n))
+            out *= math.pi
+            np.cos(out, out=out)
+            np.subtract(1.0, out, out=out)
+            out *= 0.5 * (1.0 - self.__m_floor)
+            out += self.__m_floor
+            self.__m_clear_force_if_reached()
+            return n
+        except Exception:
+            gain[:n] = self.m_get_gain()
+            return n
+        finally:
+            pass
+
+    def __m_clear_force_if_reached(self) -> bool:
+        """Drop the forced target once the phase reached it."""
+        try:
+            if (
+                self.__m_forced == 1
+                and self.__m_phase >= 1.0
+                or self.__m_forced == 0
+                and self.__m_phase <= 0.0
+            ):
+                self.__m_forced = -1
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_force(self, open_: bool) -> bool:
+        """Fade (never step) toward open_ regardless of the decision until reached."""
+        try:
+            self.__m_forced = 1 if open_ else 0
+            self.__m_clear_force_if_reached()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_gain(self) -> float:
+        """Return the gain at the current phase."""
+        try:
+            shaped = 0.5 * (1.0 - math.cos(math.pi * self.__m_phase))
+            return self.__m_floor + (1.0 - self.__m_floor) * shaped
+        except Exception:
+            return 1.0
+        finally:
+            pass
+
+    def m_is_unity(self) -> bool:
+        """Return True when the gain rests at exactly 1 (fully up)."""
+        try:
+            return self.__m_phase >= 1.0
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_closed(self) -> bool:
+        """Return True when the gain rests at the floor."""
+        try:
+            return self.__m_phase <= 0.0
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_reset(self, open_: bool) -> bool:
+        """Jump to fully open or closed (only for fresh state, never mid-stream)."""
+        try:
+            self.__m_phase = 1.0 if open_ else 0.0
+            self.__m_forced = -1
+            return True
+        except Exception:
+            return False
+        finally:
+            pass

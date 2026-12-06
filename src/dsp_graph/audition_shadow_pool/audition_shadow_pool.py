@@ -1,6 +1,6 @@
 """Audition shadow pool."""
 
-from src.dsp_core import AudioNode
+from src.dsp_core import AudioNode, IAsyncWorkerNode
 from src.dsp_graph.shadow_slot import ShadowSlot
 
 
@@ -17,9 +17,7 @@ class AuditionShadowPool:
         finally:
             pass
 
-    def m_resolve_shadow_node(
-        self, primary: AudioNode, is_previous: bool = False
-    ) -> AudioNode:
+    def m_resolve_shadow_node(self, primary: AudioNode, is_previous: bool = False) -> AudioNode:
         """Return an isolated shadow clone synced via O(1) param_version check."""
         try:
             pool = self.__m_prev_clones if is_previous else self.__m_active_clones
@@ -52,9 +50,29 @@ class AuditionShadowPool:
         finally:
             pass
 
-    def m_clear(self) -> bool:
-        """Discard all cached shadow clones."""
+    def m_stop_async_workers(self) -> int:
+        """Join every clone's background worker thread; returns how many were stopped."""
         try:
+            stopped = 0
+            for pool in (self.__m_active_clones, self.__m_prev_clones):
+                for slot in pool.values():
+                    node = slot.m_get_node()
+                    if (
+                        isinstance(node, IAsyncWorkerNode)
+                        and node.m_is_async_worker_running()
+                        and node.m_stop_async_worker().m_is_ok()
+                    ):
+                        stopped += 1
+            return stopped
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_clear(self) -> bool:
+        """Stop clone workers (no thread leak, G4) and discard all cached shadow clones."""
+        try:
+            self.m_stop_async_workers()
             self.__m_active_clones.clear()
             self.__m_prev_clones.clear()
             return True
@@ -62,4 +80,3 @@ class AuditionShadowPool:
             return False
         finally:
             pass
-

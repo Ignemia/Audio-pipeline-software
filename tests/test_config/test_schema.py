@@ -28,7 +28,7 @@ class TestSettingsSchema:
             doc = DefaultSettingsFactory.s_CreateDefaultDocument()
             nodes = doc.m_get_nodes()
             active = doc.m_get_active_nodes()
-            assert len(nodes) == 11
+            assert len(nodes) == 12
             assert len(active) == 9
             assert "aec" in active
             assert active.index("aec") < active.index("gate")
