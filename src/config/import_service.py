@@ -319,8 +319,7 @@ class TolerantSettingsLoader:
                 None,
                 SettingsImportConstants.MSG_SKIPPED_AUDITION,
             )
-        for raw_key in work:
-            key = str(raw_key)
+        for key in work:
             if key in SettingsImportConstants.KNOWN_ROOT_KEYS:
                 continue
             reason = (

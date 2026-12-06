@@ -96,7 +96,7 @@ class LoaderProbe:
 
     def get_count(self, action: ImportAction) -> int:
         """Return the summary count for one disposition."""
-        return int(self.report.get_summary()[action.value])
+        return self.report.get_summary()[action.value]
 
     def path(self, *segments: str) -> str:
         """Join report path segments with the catalog separator."""
@@ -635,7 +635,7 @@ class TestSettingsValueDomainResolver:
             f"{node_id}.{key}"
             for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items()
             for key in params
-            if self.resolver.resolve_node_field(node_id, str(key)) is None
+            if self.resolver.resolve_node_field(node_id, key) is None
         ]
         assert uncovered == []
 

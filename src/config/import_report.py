@@ -189,7 +189,7 @@ class SettingsImportReport:
         self._entries: list[SettingsImportEntry] = []
         self._notes: list[str] = []
         self._counts: dict[ImportAction, int] = dict.fromkeys(ImportAction, 0)
-        self._max_entries: int = max(1, int(max_entries))
+        self._max_entries: int = max(1, max_entries)
         self._dropped: int = 0
 
     def record(
