@@ -21,27 +21,29 @@ class TestM09AecLifecycleApi:
     """Lifecycle, basic macro override, telemetry idle state, and UI contracts for M09 AEC."""
 
     def test_ui_static_contracts_for_m09_aec_and_live_toggles(self) -> None:
-        """Verify mockup HTML & JS expose #node-aec, echo burst player, and live toggle hooks."""
+        """Verify Vue/TS webapp exposes #node-aec, echo burst player, and live toggle hooks."""
         try:
-            root = Path(__file__).resolve().parents[2]
-            html = (root / "design" / "mockup" / "index.html").read_text(encoding="utf-8")
-            js = (root / "design" / "mockup" / "mockup.js").read_text(encoding="utf-8")
-
-            for token in ('id="node-aec"', 'id="mon-btn-aec"', 'id="stat-aec-erle"'):
-                assert token in html, f"Missing HTML token: {token}"
+            src_dir = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
+            combined = "\n".join(
+                p.read_text(encoding="utf-8")
+                for ext in ("*.ts", "*.vue")
+                for p in sorted(src_dir.rglob(ext))
+            )
 
             for token in (
+                "node-aec",
+                "mon-btn-${meta.id}",
+                "stat-aec-erle",
                 "class AecEchoTestBurstPlayer",
-                "function applyPopupToggle(",
                 "syncLoopbackDevice(",
                 "cancelSpeakerLoop",
                 "dereverbEnabled",
                 "gainSmoothMs",
                 "btn-aec-echo-burst",
                 "MonitorRingProcessor",
-                "handleAecStrengthInput(",
+                "aecStrength",
             ):
-                assert token in js, f"Missing JS token: {token}"
+                assert token in combined, f"Missing frontend token: {token}"
         except Exception:
             raise
         finally:

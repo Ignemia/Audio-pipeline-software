@@ -1,0 +1,179 @@
+// Shared base styles and UI primitive styling for ResonantAudio
+@import './tokens.styl'
+@import './mixins.styl'
+
+*
+  box-sizing border-box
+  margin 0
+  padding 0
+
+.ra-app-root
+  min-height 100vh
+  background var(--ra-bg-canvas)
+  color var(--ra-text-main)
+  font-family var(--ra-font-sans)
+  font-size 13px
+
+.ra-btn
+  ra-flex-row(6px)
+  justify-content center
+  padding 6px 12px
+  border-radius 7px
+  border 1px solid var(--ra-border)
+  background var(--ra-bg-input)
+  color var(--ra-text-main)
+  font-size 12px
+  font-weight 600
+  cursor pointer
+  transition background 0.15s ease, border-color 0.15s ease, transform 0.1s ease
+  &:hover:not(:disabled)
+    border-color var(--ra-border-hover)
+    background #283044
+  &:disabled
+    opacity 0.5
+    cursor not-allowed
+  &.ra-btn--primary
+    background var(--ra-accent)
+    border-color var(--ra-accent-light)
+    color #ffffff
+  &.ra-btn--success
+    background rgba(45, 206, 137, 0.18)
+    border-color rgba(45, 206, 137, 0.45)
+    color var(--ra-success)
+  &.ra-btn--danger
+    background rgba(245, 54, 92, 0.18)
+    border-color rgba(245, 54, 92, 0.45)
+    color var(--ra-danger)
+  &.ra-btn--sm
+    padding 4px 8px
+    font-size 11px
+
+.ra-pill
+  ra-pill-base()
+  &.is-ok
+    border-color rgba(45, 206, 137, 0.45)
+    background rgba(45, 206, 137, 0.12)
+    color var(--ra-success)
+  &.is-warn
+    border-color rgba(251, 99, 64, 0.5)
+    background rgba(251, 99, 64, 0.14)
+    color var(--ra-warning)
+  &.is-danger
+    border-color rgba(245, 54, 92, 0.55)
+    background rgba(245, 54, 92, 0.15)
+    color var(--ra-danger)
+  &.is-accent
+    border-color rgba(94, 114, 228, 0.5)
+    background rgba(94, 114, 228, 0.16)
+    color var(--ra-accent-light)
+
+.ra-pill__dot
+  width 7px
+  height 7px
+  border-radius 50%
+  background currentColor
+  flex-shrink 0
+
+.ra-modal
+  position fixed
+  inset 0
+  z-index 90
+  display flex
+  align-items center
+  justify-content center
+  padding 20px
+
+.ra-modal__backdrop
+  position absolute
+  inset 0
+  background rgba(4, 6, 11, 0.76)
+  backdrop-filter blur(6px)
+
+.ra-modal__panel
+  ra-surface-card(12px)
+  position relative
+  z-index 1
+  width min(820px, 94vw)
+  max-height 88vh
+  display flex
+  flex-direction column
+  overflow hidden
+
+.ra-modal__header
+  ra-flex-row(10px)
+  justify-content space-between
+  padding 14px 18px
+  background var(--ra-bg-node-header)
+  border-bottom 1px solid var(--ra-border)
+
+.ra-modal__title
+  font-size 15px
+  font-weight 700
+
+.ra-modal__body
+  padding 16px 18px
+  overflow-y auto
+  flex 1
+
+.ra-modal__footer
+  ra-flex-row(8px)
+  justify-content flex-end
+  padding 12px 18px
+  background var(--ra-bg-node-header)
+  border-top 1px solid var(--ra-border)
+
+.ra-toast
+  position fixed
+  right 20px
+  bottom 20px
+  z-index 120
+  ra-surface-card(10px)
+  padding 10px 14px
+  ra-flex-row(10px)
+  font-size 12px
+  &.is-error
+    border-color var(--ra-danger)
+  &.is-success
+    border-color var(--ra-success)
+
+.ra-help-wrap
+  position relative
+  display inline-flex
+  align-items center
+
+.ra-help-btn
+  width 16px
+  height 16px
+  border-radius 50%
+  border 1px solid var(--ra-border-hover)
+  background var(--ra-bg-input)
+  color var(--ra-text-muted)
+  font-size 10px
+  font-weight 700
+  cursor pointer
+  line-height 1
+
+.ra-help-popover
+  position fixed
+  z-index 140
+  width 290px
+  padding 10px 12px
+  ra-surface-card(8px)
+  background var(--ra-bg-tooltip)
+  font-size 11px
+  line-height 1.45
+
+.ra-field-input
+  width 100%
+  padding 6px 8px
+  border-radius 6px
+  border 1px solid var(--ra-border)
+  background var(--ra-bg-input)
+  color var(--ra-text-main)
+  font-size 12px
+  outline none
+  &:focus
+    border-color var(--ra-accent)
+
+.ra-mono
+  ra-mono-readout()

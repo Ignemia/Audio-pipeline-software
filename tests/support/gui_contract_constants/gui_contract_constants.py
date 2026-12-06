@@ -4,14 +4,11 @@ from pathlib import Path
 
 
 class GuiContractConstants:
-    """Files and patterns scanned."""
+    """Files and patterns scanned in frontend/webapp/src."""
 
-    MOCKUP_DIR: Path = Path(__file__).resolve().parents[3] / "design" / "mockup"
-    FILES: tuple[str, ...] = ("mockup.js", "review.js", "index.html", "review.html")
-    MOCKUP_JS: str = "mockup.js"
-    SCHEMA_FALLBACK_PATTERN: str = r"const SETTINGS_SCHEMA_FALLBACK_VERSION = (\d+);"
+    WEBAPP_SRC_DIR: Path = Path(__file__).resolve().parents[3] / "frontend" / "webapp" / "src"
+    DEFAULTS_TS_REL: str = "constants/pipelineDefaults.ts"
+    SCHEMA_FALLBACK_PATTERN: str = r"SETTINGS_SCHEMA_FALLBACK_VERSION\s*=\s*(\d+);"
     SCHEMA_LITERAL_PATTERN: str = r"schema_version:\s*\d+"
     PATH_PATTERN: str = r"""['"`](/api/[A-Za-z0-9_/\-]*)"""
-    TEMPLATE_TAIL: str = "${"
-    WILDCARD_OPEN: str = "<"
     ROUTE_PREFIX: str = "ROUTE_"

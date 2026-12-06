@@ -1,0 +1,97 @@
+export type ConfigMode = 'basic' | 'adv';
+export type HardwareTier = 'budget' | 'mid' | 'high';
+
+export type NodeId =
+  | 'input'
+  | 'anc_input'
+  | 'anc_filter'
+  | 'aec'
+  | 'gate'
+  | 'denoise'
+  | 'hpf'
+  | 'comp'
+  | 'eq'
+  | 'limiter'
+  | 'output';
+
+export interface NodeBaseState {
+  mode?: ConfigMode;
+  bypassed: boolean;
+  _activePreset?: string | null;
+  [key: string]: unknown;
+}
+
+export type NodeStateMap = Record<NodeId, NodeBaseState>;
+
+export interface GlobalState {
+  appMode: ConfigMode;
+  activeOverarching: string;
+  hardwareTier: HardwareTier;
+  mic: string;
+  inputDeviceIndex: number | null;
+  phones: string;
+  buffer: string;
+}
+
+export interface GraphEdge {
+  id: string;
+  fromNode: NodeId;
+  fromPin: string;
+  toNode: NodeId;
+  toPin: 'pin-in' | 'pin-in-main' | 'pin-in-anc';
+  isAnc: boolean;
+}
+
+export interface NodePosition {
+  x: number;
+  y: number;
+}
+
+export type NodePositionMap = Record<NodeId, NodePosition>;
+
+export interface EnvironmentState {
+  mode: string;
+  label: string;
+  implemented_only: boolean;
+  implemented_nodes: string[];
+  locked_nodes: string[];
+}
+
+export interface AuditionState {
+  mode: string;
+  selected_node_ids: string[];
+}
+
+export interface AudioDeviceItem {
+  index: number;
+  name: string;
+  is_default?: boolean;
+  channels?: number;
+  sample_rate?: number;
+  is_loopback?: boolean;
+  backend?: string;
+}
+
+export interface DspHealthState {
+  degraded: boolean;
+  consecutive_errors: number;
+  bypassed_nodes: string[];
+  failing_nodes: Record<string, { count?: number; last_error?: string }>;
+  faulted_nodes: string[];
+  total_failures: number;
+}
+
+export interface NodeMeta {
+  id: NodeId;
+  domId: string;
+  title: string;
+  category: 'io' | 'anc' | 'aec' | 'dynamics' | 'filter' | 'ai';
+  accentColor: string;
+  removable: boolean;
+}
+
+export interface SettingsImportReport {
+  summary: string;
+  notes: string[];
+  groups: Array<{ label: string; items: string[] }>;
+}

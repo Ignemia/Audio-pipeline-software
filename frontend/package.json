@@ -1,0 +1,31 @@
+{
+  "name": "resonant-audio-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "webapp"
+  ],
+  "scripts": {
+    "check:standards": "python ../tools/check_frontend_standards/__init__.py",
+    "typecheck": "npm --workspace=webapp run typecheck",
+    "build": "npm --workspace=webapp run build",
+    "dev": "npm --workspace=webapp run dev"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "lodash-es": "^4.17.21",
+    "three": "^0.170.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@types/lodash-es": "^4.17.12",
+    "@types/three": "^0.170.0",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "stylus": "^0.64.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vue-tsc": "^2.2.0"
+  }
+}

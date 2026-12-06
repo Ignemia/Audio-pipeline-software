@@ -1,6 +1,7 @@
 """End-to-end live HTTP integration tests for Phase 2 REST API, PCM stream, and A/B Review."""
 
 import http.client
+import re
 import time
 import urllib.request
 from pathlib import Path
@@ -46,12 +47,15 @@ class TestPhase2LiveHttpApi:
                 f"http://127.0.0.1:{h.m_port}/review.html", timeout=5
             ) as r_html:
                 assert r_html.status == 200
-                assert b"Side-by-Side A/B Filter Review" in r_html.read()
+                review_body = r_html.read().decode("utf-8")
+                assert "Side-by-Side A/B Filter Review" in review_body
+            js_match = re.search(r'src="(/assets/[^"]+\.js)"', review_body)
+            assert js_match is not None, f"Missing Vite JS script in review.html: {review_body}"
             with urllib.request.urlopen(
-                f"http://127.0.0.1:{h.m_port}/review.js", timeout=5
+                f"http://127.0.0.1:{h.m_port}{js_match.group(1)}", timeout=5
             ) as r_js:
                 assert r_js.status == 200
-                assert b"SideBySideReviewController" in r_js.read()
+                assert len(r_js.read()) > 500
         except Exception:
             raise
         finally:
