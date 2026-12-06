@@ -1,7 +1,7 @@
 # DSP Research Dossier: Neural Speech Gate (Speaking / Not Speaking) - Milestone 13
 
 > **Target nodes**: `SpeechGateNode` (`speech_gate`, proposed `src/dsp_nodes/speech_gate/`) implementing `IVoiceActivitySource` (`src/dsp_core/voice_activity_source.py`) and `IAsyncWorkerNode` (`src/dsp_core/async_worker_node.py`), with the existing heuristic hook design ([`voice_activity_hook.md`](./voice_activity_hook.md)) retained as the **post-processor + no-ONNX fallback**.
-> **Status**: Research complete & primary-source audited 2026-12-06 — **decisions D1-D7 approved by the user 2026-12-05 (section 10)**; engineering corrections **C1-C9** and proposals **D8-D10** logged (section 10a); full plan deck [`../plans/m13_neural_speech_gate_plan.html`](../plans/m13_neural_speech_gate_plan.html) (5 chunks, 30 views) ready for Plan review. Rendered copy: [`neural_vad_gate.html`](./neural_vad_gate.html). Raw log: [`logs/m13_neural_vad_research_log.md`](./logs/m13_neural_vad_research_log.md).
+> **Status**: Research complete & primary-source audited 2026-12-06 — **decisions D1-D7 approved by the user 2026-12-05 (section 10)**; engineering corrections **C1-C9** and proposals **D8-D10** logged (section 10a); **primary-source re-validation 2026-12-06** ([`../reviews/m13_plan_validation_review.md`](../reviews/m13_plan_validation_review.md)) → research corrections **C-R1..C-R6** (section 10b); current plan is **v2** [`../plans/m13_neural_speech_gate_plan.md`](../plans/m13_neural_speech_gate_plan.md) (legacy v1 deck: [`../plans/_legacy/m13_neural_speech_gate_plan.html`](../plans/_legacy/m13_neural_speech_gate_plan.html)), awaiting Plan review. Rendered copy: [`neural_vad_gate.html`](./neural_vad_gate.html). Raw log: [`logs/m13_neural_vad_research_log.md`](./logs/m13_neural_vad_research_log.md).
 > **Verification tags**: **[P]** primary source fetched/inspected directly (repo file, ONNX protobuf, HF/arXiv API, OpenSLR page) · **[S]** web-search summary · **[K]** prior knowledge.
 
 ---
@@ -48,9 +48,9 @@
 
 ## 4. From probability to boolean gate
 
-1. `P(t)` → one-pole smoothing (`OnePoleSmoother.blend`) → hysteretic threshold (**`on = 0.50`, `off = 0.35`** — Silero's own verified defaults: `threshold = 0.5`, `neg_threshold = threshold - 0.15`, from `silero_vad/utils_vad.py` [P]).
+1. `P(t)` → one-pole smoothing (`OnePoleSmoother.blend`) → hysteretic threshold (**`on = 0.50`, `off = 0.35`** — Silero's own verified defaults: `threshold = 0.5`, `neg_threshold = max(threshold - 0.15, 0.01)`, from `silero_vad/utils_vad.py` [P]; mirror the 0.01 floor, C-R1).
 2. Reuse the 4-state FSM (`SILENT → ONSET_DEBOUNCE → ACTIVE → HANGOVER`, `onsetMs`, `minHoldMs`, `hangoverMs`) from [`voice_activity_hook.md`](./voice_activity_hook.md) (Sohn et al. 1999 hangover, ITU-T P.340 200 ms tail). Neural presets use **`onsetMs = 0`** (see C3) because Silero's 32 ms hop + probability hysteresis already rejects short clicks and keeps decision latency (~51 ms) inside the 60 ms lookahead; heuristic presets retain `onsetMs = 40 ms`.
-3. **Audio path**: `y[n] = x[n - L] * g[n]`, where `L` = lookahead delay via reused `CircularDelayLine` (default **60 ms**, selectable 20/40/60/100 ms, D5) so word onsets are not clipped, and `g` is a raised-cosine fade (attack 5 ms, release 40 ms, `floorDb` default `-120 dB`) → click-free hard gate. `L` is reported via `get_latency_samples()` and telemetry key `latency_samples`. In `GateOutputMode.OBSERVE`, audio passes through at unity (0 added delay) while decisions still publish.
+3. **Audio path**: `y[n] = x[n - L] * g[n]`, where `L` = lookahead delay via reused `CircularDelayLine` (default **150 ms**, selectable 20–250 ms; D5 relaxed 2026-12-06) so word onsets are not clipped, and `g` is a raised-cosine fade (attack 5 ms, release 40 ms, `floorDb` default `-120 dB`) → click-free hard gate. `L` is reported via `get_latency_samples()` and telemetry key `latency_samples`. In `GateOutputMode.OBSERVE`, audio passes through at unity (0 added delay) while decisions still publish.
 4. **Gating of downstream nodes**: when closed in `GATE` mode, downstream nodes (AI denoise, EQ, compressor) receive digital silence (or `floorDb`) and never adapt to non-speech room/keyboard noise.
 5. **Fail policy (D3)**: model missing / worker exception / stall (> 500 ms) → default **`FAIL_OPEN`** (audio passes, `vad_fault = True`, surfaced in `dsp_health`), with `FAIL_CLOSED` selectable.
 
@@ -60,13 +60,13 @@
 | :--- | :--- | :--- | :-: | :--- |
 | Speech (normal) | LibriSpeech (OpenSLR 12) | **CC BY 4.0** | [P] OpenSLR 12 | Main positives (~1,000 h @ 16 kHz) |
 | Speech (multilingual) | Mozilla Common Voice | **CC0 1.0** | [S] (confirm terms on download) | Accents / languages / varied mics |
-| Non-speech: noise / music | **MUSAN** (OpenSLR 17, arXiv:1510.08484v1) | **CC BY 4.0** | [P] OpenSLR 17 & arXiv | **~109 h total** (60 h speech, 42 h music, 7 h noise; `musan.tar.gz` 11 GB) [S/P] |
-| Non-speech: hard events | **FSD50K** (arXiv:2010.00475v2) | **CC BY 4.0** dataset; per-clip CC0/CC-BY/CC-BY-NC (filter out NC) | [P] arXiv & HF tag | >51k clips / >100 h / 200 AudioSet classes (keyboard, mouse, fans, dishes) |
+| Non-speech: noise / music | **MUSAN** (OpenSLR 17, arXiv:1510.08484v1) | **CC BY 4.0** (all files CC or US public domain, commercial use allowed [P]) | [P] OpenSLR 17 & arXiv PDF | **~109 h total** (60 h speech, 42.5 h music, **~6 h** noise / 929 files; `musan.tar.gz` 11 GB) [P]. Music tracks annotated **vocals = Y** are kept and labelled **singing**; noise includes crowd babble → labelled non-speech (C-R3, Q5) |
+| Non-speech: hard events | **FSD50K** (arXiv:2010.00475v2) | **CC BY 4.0** dataset; per-clip **CC0 / CC-BY / CC-BY-NC / CC Sampling+** [P HF card] → shippable filter keeps **CC0 + CC-BY only** (C-R2) | [P] arXiv PDF & HF card | 51,197 clips / 108.3 h / 200 AudioSet classes (keyboard, mouse, fans, dishes); **exclude Human-voice classes** (Speech, Shout, Yell, Whispering, Singing, Conversation, Laughter…) from negatives (C-R2) |
 | Noise / RIR | Microsoft DNS Challenge (`microsoft/DNS-Challenge`) | Code **MIT**, repo **CC BY 4.0**; upstream subsets mixed (Freesound CC0, AudioSet CC BY, **skip DEMAND CC BY-SA 3.0**) | [P] GitHub `LICENSE`/`LICENSE-CODE`, [S] subsets | Background noise & RIR augmentation (audit per subset) |
 | Shouted / emotional speech | **BERSt** (`Rosie-Lab/BERSt`) | **CC BY 4.0** | [P] HF README | 1K–10K clips @ 48 kHz smartphone shouts / emotional / distanced speech |
 | Whisper → yell & pitch styles | **EARS** (`facebookresearch/ears_dataset`, arXiv:2406.06185v2, Interspeech 2024) | **CC BY-NC 4.0** | [P] GitHub `LICENSE` & `README.md` | 100 h / 107 speakers @ 48 kHz anechoic, whispering→yelling, 7 reading styles (regular, loud, whisper, high/low pitch, fast/slow), 22 emotions. **Research/eval only; excluded from shippable weights (D4)** |
 | Whisper (shippable) | Synthetic whisper augmentation of LibriSpeech (voicing removed, LPC residual → noise excitation) | n/a | Design | Covers open-data gap: no permissive real whisper corpus exists (wTIMIT & CHAINS are restricted [S]) |
-| Benchmark only | **LibriVAD** (`zhenghuatan/librivad`, `LibriVAD/LibriVAD`) | **CC BY-NC-SA 4.0** (code MIT) | [P] HF tag & GitHub README | Evaluation benchmark only (never in shippable training); note its `Forced_alignments` are under LibriVAD's NC-SA repo, so shippable training runs MFA / `torchaudio` forced alignment directly on CC BY 4.0 LibriSpeech |
+| Benchmark only | **LibriVAD** (`zhenghuatan/librivad`, `LibriVAD/LibriVAD`; paper: Stylianou et al., *Computer Speech & Language* vol. 102 [S, README citation]) | **CC BY-NC-SA 4.0** (generator code MIT; its setup pulls NC-SA `Forced_alignments` + `Noises`) | [P] HF card & GitHub README | Evaluation benchmark only (never in shippable training); note its `Forced_alignments` are under LibriVAD's NC-SA repo, so shippable training runs MFA / `torchaudio` forced alignment directly on CC BY 4.0 LibriSpeech |
 
 **Frame labels**: (a) teacher = Silero VAD v5 posteriors (MIT → licence-clean distillation, `on=0.5`, `off=0.35`) computed on **clean** speech *before* mixing noise so labels remain noise-free; (b) cross-check via MFA / `torchaudio` CTC forced alignment on CC BY 4.0 LibriSpeech; (c) shout/whisper clips labelled by teacher + manual spot-check.
 
@@ -75,7 +75,7 @@
 **Split**: speaker-disjoint train/val/test; test reported per SNR and per vocal style (whisper, normal, yell, high, low).
 
 ## 6. Evaluation protocol
-- Metrics: frame-level F1, **false-alarm rate @ 2% false-rejection** (Zazo et al., Interspeech 2016 convention [S]: their raw-waveform CLDNN achieved >78% relative FA reduction at 2% FR), onset latency (ms), clipped-onset rate, hangover overrun; per-SNR and per-style tables.
+- Metrics: frame-level F1, **false-alarm rate @ 2% false-rejection** (Zazo et al., Interspeech 2016 convention [P]: their raw-waveform CLDNN achieved >78% relative FA reduction at 2% FR **vs their DNN log-mel baseline**; the CLDNN also delays its label by 5 future frames, i.e. lookahead, which independently supports our lookahead design), onset latency (ms), clipped-onset rate, hangover overrun; per-SNR and per-style tables.
 - Baselines: Silero v5, WebRTC VAD, Heuristic runner (and MarbleNet v2.0 offline if run locally).
 - Acceptance: within 2 F1 pts of Silero on LibriSpeech + MUSAN test, and **better** on whisper/yell subsets.
 - Tooling: PyTorch in a separate training venv (`requirements-training.txt`, D7; never imported by `src/`), exported to stateful ONNX (`assets/models/resonant_vad_cnn.onnx`) with parity ≤ `1e-4`.
@@ -87,7 +87,7 @@
 - One class per file (except approved `keys.py` and `modes.py` bundles in `LayoutRules.ALLOWED_MULTI_CLASS`), every method returns a typed non-`None` value, all constants in `Enum`/constant classes.
 
 ## 8. How this reshapes M13
-- **13-000** (this research & full plan deck) → **done**, awaiting user Plan review of `docs/plans/m13_neural_speech_gate_plan.html`.
+- **13-000** (this research & full plan deck) → **done**, awaiting user Plan review of `docs/plans/m13_neural_speech_gate_plan.md` (v2).
 - **13-001** `SpeechGateNode` + runners (Silero v5 MIT adapter, Heuristic fallback, `SpscSampleRing`, `LatestValueSlot`, `MonoHopFramer`, `MelFilterbank`, `VadInferenceWorker`, `IAsyncWorkerNode`, FSM, fade, catalog, `DefaultSettingsFactory`, `import_domains.py`, CLI, UI).
 - **13-002** `ResonantVAD-CNN` training pipeline (`tools/vad_training/`), log-mel vs MFCC ablation, stateful ONNX export & benchmark report.
 - **13-003** Multi-client SSE/PTT hook (`VadHookBroadcasterService`, `VadHookController`, 3 routes) on top of `IVoiceActivitySource`.
@@ -101,11 +101,11 @@
 
 | ID | Question | Decision |
 | :-: | :--- | :--- |
-| D1 | Ship Silero v5 (MIT) as default weights until Track B beats it? | **Approved: yes** |
+| D1 | Ship Silero v5 (MIT) as default weights until Track B beats it? | **Approved: yes** as default *backend*; 2026-12-06 (Q2): weights are **not redistributed**, fetched by the user from the pinned upstream commit |
 | D2 | Runtime: `onnxruntime` vs pre-allocated numpy forward? | **Approved: `onnxruntime` first** (in `requirements.txt`, lazy-imported for CI); numpy forward documented for Rust parity |
 | D3 | Fail policy default | **Approved: `FAIL_OPEN`** with visible fault state; `FAIL_CLOSED` selectable |
 | D4 | EARS (CC BY-NC 4.0) in shipped weights? | **Approved: research/eval only**; shipped weights trained without NC data |
-| D5 | Lookahead / latency | **Approved: 60 ms default**, selectable 20/40/60/100 ms |
+| D5 | Lookahead / latency | ~~Approved: 60 ms default, selectable 20/40/60/100 ms~~ → **relaxed 2026-12-06 (Q4): ≤ 250 ms acceptable, default 150 ms**, selectable 20–250 ms |
 | D6 | Keep heuristic hook as fallback | **Approved: yes** |
 | D7 | Training environment | **Approved: separate venv** (`requirements-training.txt`), `torch` never imported by `src/` |
 
@@ -122,17 +122,32 @@
 | **C7** | `OfflineBlockRenderer` / `GoldenVectorStore` / unit tests pump blocks at 100% CPU speed (async worker would race/flake & leak threads) | Add `VadExecutionMode` (`SYNCHRONOUS` standalone default vs `ASYNC_WORKER` started/stopped by `AudioEngineService` via `IAsyncWorkerNode`) |
 | **C8** | `requirements-ci.txt` & `.venv` do not install `onnxruntime`; CI runs `pyrefly check` | `OnnxSessionHost` imports `onnxruntime` lazily via `importlib.import_module`; graceful fallback to `HeuristicVadRunner` in CI; local dev installs `onnxruntime` for Silero live runs |
 | **C9** | `DefaultSettingsFactory.to_dom_node_id('speech_gate')` produces `'node-speech-gate'` (hyphen) and optional nodes have entries in `DefaultSettingsFactory` | Use DOM ID `node-speech-gate`, add `DefaultSettingsFactory` defaults/position, and include guarded `if __name__ == "__main__":` CLI entry in `speech_gate/__init__.py` |
-| **D8** | Settings schema stays V4 (generic `NodeSettingsModel`) — *proposed* | Add param domains to `src/config/import_domains.py` + `DefaultSettingsFactory`; no V5 migration needed |
-| **D9** | Recommended placement after `aec` — *proposed* | UI warns if `speech_gate` precedes `aec` (adds L ms mic-vs-reference skew) |
-| **D10** | Shadow audition clones: lazy worker, no broadcast, 10-hop warm-up — *proposed* | Prevents double-firing external hooks during solo audition |
+| **D8** | Settings schema stays V4 (generic `NodeSettingsModel`) — **approved 2026-12-06: bump only if needed** | Add param domains to `src/config/import_domains.py` + `DefaultSettingsFactory`; no V5 migration needed |
+| **D9** | ~~Placement after `aec` and `denoise` with UI warnings~~ — **rejected 2026-12-06** | Manually placeable; default location **after `aec` and `gate`**; no warnings (G3 risk documented only) |
+| **D10** | Shadow audition clones: lazy worker, no broadcast, 10-hop warm-up (+ stop on pool clear) — **approved 2026-12-06** | Prevents double-firing external hooks during solo audition |
 
-**Pinned Track A asset**: `assets/models/silero_vad.onnx`, **2,204,103 bytes**, opset 16 (IR v8), SHA-256 `F6F4407B41E05E277E7F5CFD9B9AE957B1DFE763C6076A934734C0B448E09B31` (`snakers4/silero-vad` master @ `446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4`, 2026-11-26; ship with `LICENSE-silero-vad.txt`). Full plan: [`../plans/m13_neural_speech_gate_plan.html`](../plans/m13_neural_speech_gate_plan.html) (5 chunks, 30 views).
+**Pinned Track A asset**: `assets/models/silero_vad.onnx`, **2,204,103 bytes**, opset 16 (IR v8), SHA-256 `F6F4407B41E05E277E7F5CFD9B9AE957B1DFE763C6076A934734C0B448E09B31` (`snakers4/silero-vad` master @ `446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4`, 2026-11-26; ship with `LICENSE-silero-vad.txt`). Full plan: [`../plans/m13_neural_speech_gate_plan.md`](../plans/m13_neural_speech_gate_plan.md) (v2; legacy v1 deck in `../plans/_legacy/`).
+
+## 10b. Primary-Source Re-Validation (2026-12-06, full texts downloaded)
+
+All claims in sections 2-6 were re-checked against the downloaded PDFs, licences, model cards, Silero source and the ONNX protobuf (review: [`../reviews/m13_plan_validation_review.md`](../reviews/m13_plan_validation_review.md) §2, V1-V21). Conclusions and D1-D7 stand. Corrections:
+
+| ID | Correction | Effect |
+| :-: | :--- | :--- |
+| **C-R1** | Silero `neg_threshold = max(threshold - 0.15, 0.01)` | `offThresh` floor 0.01; `onThresh` min 0.06 so the 0.05 gap stays feasible |
+| **C-R2** | FSD50K per-clip licences include CC Sampling+ (not only NC); vocabulary contains Human-voice classes | Shippable = CC0 + CC-BY only; exclude Human-voice classes from negatives |
+| **C-R3** | MUSAN music has a vocals annotation; noise set contains indistinct crowd babble | Vocal music is **kept and labelled singing** (Q5: singing ≠ speaking by default, user toggle `singingOpensGate`); babble labelled non-speech |
+| **C-R4** | MarbleNet (paper) is a non-causal 0.63 s segment classifier with 87.5 % overlap + median smoothing | Track B accuracy is not inherited; acceptance vs Silero (section 6) is the only gate |
+| **C-R5** | MUSAN noise is ~6 h (929 files), not 7 h | Table fixed |
+| **C-R6** | Heuristic runner band 300-3400 Hz under-detects whisper | `whisper_sensitive` preset is neural-backend only |
+
+Design gaps G1-G11 (hop-quantised latency budget, fade formula, placement vs noise trackers, worker lifecycle, SPSC drop policy, …) are fixed in plan v2.
 
 ## 11. Bibliography
 
 1. F. Jia, S. Majumdar, B. Ginsburg, *"MarbleNet: Deep 1D Time-Channel Separable Convolutional Neural Network for Voice Activity Detection,"* IEEE ICASSP 2021. https://arxiv.org/abs/2010.13886 [P]
 2. S. Ding, Q. Wang, S.-y. Chang, L. Wan, I. Lopez Moreno, *"Personal VAD: Speaker-Conditioned Voice Activity Detection,"* arXiv:1908.04284v7. https://arxiv.org/abs/1908.04284 [P]
-3. R. Zazo, T. N. Sainath, G. Simko, C. Parada, *"Feature Learning with Raw-Waveform CLDNNs for Voice Activity Detection,"* Interspeech 2016. https://www.isca-archive.org/interspeech_2016/zazo16_interspeech.html [S]
+3. R. Zazo, T. N. Sainath, G. Simko, C. Parada, *"Feature Learning with Raw-Waveform CLDNNs for Voice Activity Detection,"* Interspeech 2016. https://www.isca-archive.org/interspeech_2016/zazo16_interspeech.html [P]
 4. S. Tong, H. Gu, K. Yu, *"A comparative study of robustness of deep learning approaches for VAD,"* IEEE ICASSP 2016. https://doi.org/10.1109/ICASSP.2016.7472768 [S]
 5. Silero Team, *Silero VAD* (MIT License, `utils_vad.py`, `tinygrad_model.py`, `silero_vad.onnx`). https://github.com/snakers4/silero-vad · https://raw.githubusercontent.com/snakers4/silero-vad/master/LICENSE [P]
 6. NVIDIA, *Frame-VAD Multilingual MarbleNet v2.0* (NVIDIA Open Model License) & NeMo Toolkit (Apache 2.0). https://huggingface.co/nvidia/Frame_VAD_Multilingual_MarbleNet_v2.0 · https://github.com/NVIDIA/NeMo [P]
@@ -142,3 +157,6 @@
 10. E. Fonseca, X. Favory, J. Pons, F. Font, X. Serra, *"FSD50K: An Open Dataset of Human-Labeled Sound Events,"* arXiv:2010.00475v2 (CC BY 4.0 dataset). https://arxiv.org/abs/2010.00475 · https://huggingface.co/datasets/Fhrozen/FSD50k [P]
 11. Microsoft *DNS Challenge* (MIT code / CC BY 4.0 repo, mixed upstream subsets) https://github.com/microsoft/DNS-Challenge [P]; *LibriVAD* (CC BY-NC-SA 4.0) https://github.com/zhenghuatan/librivad · https://huggingface.co/datasets/LibriVAD/LibriVAD [P]; *TEN VAD* (rejected: Apache-2.0 + Agora no-compete) https://github.com/TEN-framework/ten-vad/blob/main/LICENSE [P]; *pyannote/segmentation-3.0* (MIT, gated) https://huggingface.co/pyannote/segmentation-3.0 [P]; *SpeechBrain CRDNN* https://huggingface.co/speechbrain/vad-crdnn-libriparty [P].
 12. Prior dossier references reused for FSM/hangover/fallback: Benyassine et al. 1997 (ITU-T G.729B), Sohn, Kim & Sung 1999, Moattar & Homayounpour 2009, Martin 2001, Ramírez et al. 2004, ITU-T P.56 / P.340 — see [`voice_activity_hook.md`](./voice_activity_hook.md).
+13. I. Stylianou, A. K. Sarkar, N. Dawalatabad, J. Glass, Z.-H. Tan, *"LibriVAD: A scalable open dataset with deep learning benchmarks for Robust Voice Activity Detection,"* Computer Speech & Language, vol. 102 (as cited in the LibriVAD README) [S, DOI not yet fetched]. https://www.sciencedirect.com/science/article/pii/S0885230826001063
+
+**2026-12-06 user decisions (Q1-Q5, D8-D11)**: see [`../reviews/m13_plan_validation_review.md`](../reviews/m13_plan_validation_review.md) §7. D11 (pull-model SSE) rejected: the hook is a push broadcast for virtual PTT mapping.
