@@ -3,7 +3,7 @@
 > **Note**: *ResonantAudio* is a temporary, AI-generated placeholder name used for prototyping—an original name will be chosen during the Rust migration. Because this codebase is mostly vibecoded with Google Gemini, this plan and the interactive UML/plan-review gates exist so the developer can review architecture and UML before implementation, keeping the project structured rather than letting it become spaghetti slop.
 
 This document is the single source of truth for tracking implementation progress across sessions.
-Work is structured into **5 Phases (21 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python that serves and reads input directly from the existing interactive HTML/JS mockup (`design/mockup/index.html`, `mockup.js`, `style.css`), turning the mockup into an impromptu live GUI backed by a functional real-time Python audio and DSP implementation.
+Work is structured into **5 Phases (21 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python serving the Vue 3 + Vite + TypeScript + Stylus workstation frontend (`frontend/webapp/dist/`, migrated from the archived `design/mockup_legacy/`), turning it into a live GUI backed by a functional real-time Python audio and DSP implementation.
 
 Hierarchy:
 1. **Phases (`Phase 1` – `Phase 5`) & Milestones (`Milestone 01` – `Milestone 21`)**: Incremental, testable product stages.

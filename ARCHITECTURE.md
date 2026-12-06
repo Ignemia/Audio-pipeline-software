@@ -473,9 +473,20 @@ resonant-audio/
     │   ├── import_service.py   # Tolerant merge → clamp/reject → report → apply-then-persist (21-001A)
     │   └── presets.py          # Shareable named JSON preset libraries (Phase 5)
     └── visualizer/
-        ├── rta.py              # FFT analysis & frequency smoothing
-        └── telemetry.py        # Per-node micro-benchmarks & dBFS meters
+        ├── rta/                # RtaAnalyzer one-class-per-dir module
+        └── telemetry/          # TelemetryCollector & meter ballistics one-class-per-dir modules
+
+frontend/
+    ├── shared/                 # @resonant/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
+    ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation UI + A/B review -> dist/ (HTTP static root)
+    └── docs-deck/              # 6-page Vue 3 architecture/UML/CFG/module deck -> docs/plans/
+
+tools/
+    ├── check_frontend_standards/ # NPM check:standards bridge to FrontendStandardsScanner
+    └── docs_extractor/         # Strict-Python AST + per-function CFG extractor -> docs/deck_data/ (--verify CI gate)
 ```
+
+> **Enforced Structure (2026 Standards Overhaul)**: Every class across `src/`, `tools/`, and `tests/support/` lives in its own `<class_snake_case>/<class_snake_case>.py` package (`500` lines hard / `250` soft), uses Extended Hungarian notation (`s_Upper`, `c_Upper`, `m_snake`, `__m_snake`), returns explicit non-`None` typed outputs, and enforces `docstring` + `try...except...finally` guards. Frontend code strictly allows `vue`, `lodash`/`lodash-es`, `three`, and `axios`, with `.ra-*` / `.is-*` / `.has-*` BEM Stylus classes (`#id` selectors forbidden in `.styl`). Validated continuously by `tests/architecture/` (`test_dependencies.py`, `test_module_layout.py`, `test_standards.py`, `test_docs_sync.py`).
 
 ---
 
