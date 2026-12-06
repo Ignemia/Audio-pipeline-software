@@ -20,7 +20,7 @@ class TestDualTrackRecorderService:
         recorder = DualTrackRecorderService(storage_dir=tmp_path, sample_rate=48000)
         assert recorder.get_status() == RecorderStatus.IDLE
 
-        audition = AuditionSelection.from_node_ids(["eq"])
+        audition = AuditionSelection.s_FromNodeIds(["eq"])
         start_res = recorder.start_recording(
             audition=audition,
             node_params_snapshot={"eq": {"enabled": True, "params": {"gain": -6.0}}},

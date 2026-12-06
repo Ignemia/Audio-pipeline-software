@@ -275,7 +275,7 @@ class TestAtomicParameterUpdates:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.engine.start().m_is_ok()
-            node = h.graph.get_node(AtomicUpdateTestConstants.LIMITER_ID).m_get_data()
+            node = h.graph.m_get_node(AtomicUpdateTestConstants.LIMITER_ID).m_get_data()
             assert isinstance(node, PeakLimiterNode)
             counter = ResetCounter()
             counter.wrap(node, "node.reset", "m_reset")

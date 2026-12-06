@@ -463,7 +463,7 @@ class TestTolerantImportMergeMatrix:
         document = result.get_document()
         assert document is not None
         assert document.get_ui().get_width() == self.current.get_ui().get_width()
-        assert document.get_audition().to_dict() == self.current.get_audition().to_dict()
+        assert document.get_audition().m_to_dict() == self.current.get_audition().m_to_dict()
         skipped = result.get_paths(ImportAction.SKIPPED)
         assert SettingsImportConstants.PATH_UI in skipped
         assert result.path(
@@ -501,7 +501,7 @@ class TestTolerantImportMergeMatrix:
         )
         document = result.get_document()
         assert document is not None
-        pairs = [(edge.get_source_id(), edge.get_target_id()) for edge in document.get_edges()]
+        pairs = [(edge.m_get_source_id(), edge.m_get_target_id()) for edge in document.get_edges()]
         assert ("input", NodeIds.GATE) in pairs
         assert ("output", "input") in pairs
         assert (NodeIds.GATE, NodeIds.GATE) not in pairs

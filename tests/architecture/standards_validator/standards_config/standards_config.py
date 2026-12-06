@@ -33,6 +33,8 @@ class StandardsConfig:
             "log_message",
             "format_message",
             "run",
+            "exit",
+            "error",
         }
     )
 
@@ -48,9 +50,13 @@ class StandardsConfig:
 
     STRICT_PYTHON_ROOTS: tuple[str, ...] = (
         "tests/architecture/standards_validator",
+        "src/package_info_base",
+        "src/app_metadata",
         "src/dsp_core",
         "src/dsp_math",
         "src/dsp_output_controls",
+        "src/dsp_graph",
+        "src/dsp_cli",
     )
 
     @staticmethod

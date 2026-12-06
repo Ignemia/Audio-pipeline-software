@@ -24,32 +24,32 @@ class TestAppMetadata(unittest.TestCase):
 
     def test_app_identity(self) -> None:
         """Verify application name, description, and version strings."""
-        self.assertEqual(self._metadata.get_name(), "ResonantAudio")
+        self.assertEqual(self._metadata.m_get_name(), "ResonantAudio")
         self.assertEqual(
-            self._metadata.get_description(),
+            self._metadata.m_get_description(),
             "Real-Time Modular Microphone Audio Processing Pipeline",
         )
-        self.assertEqual(self._metadata.get_version(), "0.1.0")
-        self.assertEqual(self._metadata.get_package_name(), "src")
-        self.assertEqual(self._metadata.get_status(), PackageStatus.READY)
+        self.assertEqual(self._metadata.m_get_version(), "0.1.0")
+        self.assertEqual(self._metadata.m_get_package_name(), "src")
+        self.assertEqual(self._metadata.m_get_status(), PackageStatus.READY)
 
     def test_semantic_version_tuple(self) -> None:
         """Verify semantic version tuple structure and component values."""
-        major, minor, patch = self._metadata.get_semantic_version()
+        major, minor, patch = self._metadata.m_get_semantic_version()
         self.assertEqual((major, minor, patch), (0, 1, 0))
 
     def test_python_compatibility_checker(self) -> None:
         """Verify Python compatibility algorithm across boundary conditions."""
         # Supported versions: >= 3.10
-        self.assertTrue(self._metadata.is_python_compatible(3, 10))
-        self.assertTrue(self._metadata.is_python_compatible(3, 11))
-        self.assertTrue(self._metadata.is_python_compatible(3, 12))
-        self.assertTrue(self._metadata.is_python_compatible(4, 0))
+        self.assertTrue(self._metadata.m_is_python_compatible(3, 10))
+        self.assertTrue(self._metadata.m_is_python_compatible(3, 11))
+        self.assertTrue(self._metadata.m_is_python_compatible(3, 12))
+        self.assertTrue(self._metadata.m_is_python_compatible(4, 0))
 
         # Unsupported versions: < 3.10
-        self.assertFalse(self._metadata.is_python_compatible(3, 9))
-        self.assertFalse(self._metadata.is_python_compatible(3, 8))
-        self.assertFalse(self._metadata.is_python_compatible(2, 7))
+        self.assertFalse(self._metadata.m_is_python_compatible(3, 9))
+        self.assertFalse(self._metadata.m_is_python_compatible(3, 8))
+        self.assertFalse(self._metadata.m_is_python_compatible(2, 7))
 
 
 class TestPackageDescriptors(unittest.TestCase):
@@ -72,9 +72,9 @@ class TestPackageDescriptors(unittest.TestCase):
 
         for desc, expected_pkg_name in descriptors:
             self.assertIsInstance(desc, PackageInfoBase)
-            self.assertEqual(desc.get_package_name(), expected_pkg_name)
-            self.assertEqual(desc.get_version(), AppMetadata.VERSION)
-            self.assertEqual(desc.get_status(), PackageStatus.READY)
+            self.assertEqual(desc.m_get_package_name(), expected_pkg_name)
+            self.assertEqual(desc.m_get_version(), AppMetadata.VERSION)
+            self.assertEqual(desc.m_get_status(), PackageStatus.READY)
 
 
 if __name__ == "__main__":

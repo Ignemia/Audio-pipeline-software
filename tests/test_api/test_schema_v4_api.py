@@ -29,7 +29,7 @@ class TestSchemaV4ApiStampContract:
         doc[SettingsJsonKeys.GRAPH] = {
             SettingsJsonKeys.ACTIVE_NODES: list(SchemaV4ApiConstants.TRIMMED_NODES),
             SettingsJsonKeys.EDGES: [
-                GraphEdge(src, dst).to_dict() for src, dst in SchemaV4ApiConstants.TRIMMED_EDGES
+                GraphEdge(src, dst).m_to_dict() for src, dst in SchemaV4ApiConstants.TRIMMED_EDGES
             ],
         }
         return doc

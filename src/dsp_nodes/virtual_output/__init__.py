@@ -25,7 +25,7 @@ __all__ = [
 
 
 if __name__ == "__main__":
-    from src.dsp_cli.runner import NodeCliRunner
+    from src.dsp_cli import NodeCliRunner
     from src.dsp_nodes.io_common import IoNodeParamKeys
 
-    sys.exit(NodeCliRunner.run(VirtualOutputNode, sys.argv[1:], IoNodeParamKeys))
+    sys.exit(NodeCliRunner.s_Run(VirtualOutputNode, sys.argv[1:], IoNodeParamKeys))

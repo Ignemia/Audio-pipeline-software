@@ -478,9 +478,9 @@ class TestM09IoAndAecApi:
             assert doc_res.m_is_ok() and doc is not None
             assert h.hydrator.hydrate_runtime(doc, preserve_monitor=True).m_is_ok()
 
-            in_node: Any = h.graph.get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
-            out_node = h.graph.get_node(GraphConstants.OUTPUT_NODE_ID).m_get_data()
-            aec_node = h.graph.get_node(NodeIds.AEC).m_get_data()
+            in_node: Any = h.graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
+            out_node = h.graph.m_get_node(GraphConstants.OUTPUT_NODE_ID).m_get_data()
+            aec_node = h.graph.m_get_node(NodeIds.AEC).m_get_data()
             assert in_node is not None and out_node is not None and aec_node is not None
 
             assert in_node.m_get_all_parameters()[IoNodeParamKeys.TRIM] == 4.5
@@ -568,7 +568,7 @@ class TestM09IoAndAecApi:
             code, resp = h.request_json("PUT", "/api/nodes/aec", stale_payload)
             assert code == 200 and resp["success"] is True
 
-            aec_node = h.graph.get_node(NodeIds.AEC).m_get_data()
+            aec_node = h.graph.m_get_node(NodeIds.AEC).m_get_data()
             assert isinstance(aec_node, EchoCancellationNode)
             assert aec_node.is_aec_effective() is False
             assert aec_node.m_is_loopback_required() is False
@@ -577,11 +577,11 @@ class TestM09IoAndAecApi:
 
             t = np.arange(128, dtype=np.float32) / 48000.0
             sig = (0.3 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
-            out = h.pipeline.process_block(sig, far_end_reference=sig, ref_has_signal=True)
-            in_node: Any = h.graph.get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
+            out = h.pipeline.m_process_block(sig, far_end_reference=sig, ref_has_signal=True)
+            in_node: Any = h.graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
             assert in_node is not None
             np.testing.assert_allclose(
-                out.get_master_buffer(), in_node._out_buf[:128], atol=1e-7
+                out.m_get_master_buffer(), in_node._out_buf[:128], atol=1e-7
             )
         finally:
             h.shutdown()

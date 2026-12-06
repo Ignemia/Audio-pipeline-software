@@ -247,7 +247,7 @@ class TestLiveNodeUpdatesApi:
             assert code == LiveUpdateTestConstants.HTTP_OK
             assert hydrate_spy.thread_names == [AudioEngineConstants.WORKER_THREAD_NAME]
             assert h.engine.get_dsp_error_count() == 0
-            assert h.graph.get_node(GraphConstants.OUTPUT_NODE_ID).m_is_ok()
+            assert h.graph.m_get_node(GraphConstants.OUTPUT_NODE_ID).m_is_ok()
         finally:
             h.shutdown()
 

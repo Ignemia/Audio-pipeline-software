@@ -23,8 +23,8 @@ class TestGraphEdgeParser:
         )
         edge = res.m_get_data()
         assert res.m_is_ok() and edge is not None
-        assert edge.get_source_id() == "input" and edge.get_target_id() == "aec"
-        assert edge.get_target_port() == InputPortRole.MAIN
+        assert edge.m_get_source_id() == "input" and edge.m_get_target_id() == "aec"
+        assert edge.m_get_target_port() == InputPortRole.MAIN
 
     def test_mockup_keys_and_anc_pin(self) -> None:
         res = GraphEdgeParser.parse(
@@ -32,8 +32,8 @@ class TestGraphEdgeParser:
         )
         edge = res.m_get_data()
         assert edge is not None
-        assert edge.get_source_id() == "anc_input" and edge.get_target_id() == "anc_filter"
-        assert edge.get_target_port() == InputPortRole.ANC_REF
+        assert edge.m_get_source_id() == "anc_input" and edge.m_get_target_id() == "anc_filter"
+        assert edge.m_get_target_port() == InputPortRole.ANC_REF
 
     def test_missing_or_non_string_ids_rejected(self) -> None:
         for payload in (

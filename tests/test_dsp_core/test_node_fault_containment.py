@@ -177,27 +177,27 @@ class TestPipelineFaultSummary:
     def test_pipeline_block_survives_a_failing_node_and_summarises_it(self) -> None:
         graph = AudioGraphService()
         probe = FailingNode()
-        graph.register_node(PassthroughAudioNode("input", "Mic Input"))
-        graph.register_node(probe)
-        graph.register_node(PassthroughAudioNode("output", "Virtual Output"))
-        graph.replace_edges(
+        graph.m_register_node(PassthroughAudioNode("input", "Mic Input"))
+        graph.m_register_node(probe)
+        graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
+        graph.m_replace_edges(
             [GraphEdge("input", FaultTestConstants.PROBE_ID), GraphEdge("comp", "output")]
         )
         pipeline = AudioPipelineService(graph_service=graph)
         block = FaultBlocks.tone()
         for _ in range(FaultTestConstants.LIMIT + 2):
-            out = pipeline.process_block(block)
-            np.testing.assert_allclose(out.get_monitor_buffer(), block)
+            out = pipeline.m_process_block(block)
+            np.testing.assert_allclose(out.m_get_monitor_buffer(), block)
 
-        summary = pipeline.build_fault_summary()
+        summary = pipeline.m_build_fault_summary()
         assert summary.m_get_total_failures() == FaultTestConstants.LIMIT
-        assert summary.get_bypassed_ids() == (FaultTestConstants.PROBE_ID,)
-        assert summary.get_failing_ids() == (FaultTestConstants.PROBE_ID,)
+        assert summary.m_get_bypassed_ids() == (FaultTestConstants.PROBE_ID,)
+        assert summary.m_get_failing_ids() == (FaultTestConstants.PROBE_ID,)
         assert summary.m_get_last_error().startswith("RuntimeError: boom")
 
         probe.broken = False
-        assert pipeline.reset_all_nodes()
-        pipeline.process_block(block)
-        cleared = pipeline.build_fault_summary()
-        assert cleared.get_bypassed_ids() == () and cleared.get_failing_ids() == ()
+        assert pipeline.m_reset_all_nodes()
+        pipeline.m_process_block(block)
+        cleared = pipeline.m_build_fault_summary()
+        assert cleared.m_get_bypassed_ids() == () and cleared.m_get_failing_ids() == ()
         assert cleared.m_get_total_failures() == FaultTestConstants.LIMIT

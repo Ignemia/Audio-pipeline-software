@@ -467,8 +467,8 @@ class TestPhase3EnvAndRecordingApi:
             )
             doc_empty = doc_empty_res.m_get_data()
             assert doc_empty_res.m_is_ok() and doc_empty is not None
-            assert doc_empty.get_audition().get_mode() == AuditionMode.MULTI_SUBCHAIN
-            assert doc_empty.get_audition().get_selected_ids() == ()
+            assert doc_empty.get_audition().m_get_mode() == AuditionMode.MULTI_SUBCHAIN
+            assert doc_empty.get_audition().m_get_selected_ids() == ()
 
             hydrator = SettingsRuntimeHydrator(
                 discovery=h.discovery,
@@ -478,8 +478,8 @@ class TestPhase3EnvAndRecordingApi:
                 env_policy=h.env_policy,
             )
             assert hydrator.hydrate_runtime(doc_empty, preserve_monitor=True).m_is_ok()
-            assert h.pipeline.get_audition_selection().get_mode() == AuditionMode.MULTI_SUBCHAIN
-            assert h.pipeline.get_audition_selection().get_selected_ids() == ()
+            assert h.pipeline.m_get_audition_selection().m_get_mode() == AuditionMode.MULTI_SUBCHAIN
+            assert h.pipeline.m_get_audition_selection().m_get_selected_ids() == ()
 
             assert (
                 h.request_json(
@@ -494,8 +494,8 @@ class TestPhase3EnvAndRecordingApi:
             ).m_get_data()
             assert doc_out is not None
             assert hydrator.hydrate_runtime(doc_out, preserve_monitor=True).m_is_ok()
-            assert h.pipeline.get_audition_selection().get_mode() == AuditionMode.MULTI_SUBCHAIN
-            assert h.pipeline.get_audition_selection().get_selected_ids() == ("output",)
+            assert h.pipeline.m_get_audition_selection().m_get_mode() == AuditionMode.MULTI_SUBCHAIN
+            assert h.pipeline.m_get_audition_selection().m_get_selected_ids() == ("output",)
         finally:
             h.shutdown()
 

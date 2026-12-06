@@ -33,6 +33,6 @@ __all__ = [
 
 
 if __name__ == "__main__":
-    from src.dsp_cli.runner import NodeCliRunner
+    from src.dsp_cli import NodeCliRunner
 
-    sys.exit(NodeCliRunner.run(PeakLimiterNode, sys.argv[1:], LimiterParamKeys))
+    sys.exit(NodeCliRunner.s_Run(PeakLimiterNode, sys.argv[1:], LimiterParamKeys))

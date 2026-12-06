@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
-from src.dsp_cli.runner import NodeCliRunner
+from src.dsp_cli import NodeCliRunner
 from src.dsp_math import DspUnitConverter, TruePeakOversampler
 from src.dsp_nodes.limiter import (
     LimiterConstants,
@@ -246,7 +246,7 @@ class TestPeakLimiterNode:
         sig = (2.0 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
         wavfile.write(str(in_wav), self.RATE, sig)
         cfg_json.write_text(json.dumps({"ceiling": -1.5, "reactionMode": "fast"}), encoding="utf-8")
-        rc = NodeCliRunner.run(
+        rc = NodeCliRunner.s_Run(
             PeakLimiterNode,
             ["-i", str(in_wav), "-o", str(out_wav), "-p", str(cfg_json)],
             LimiterParamKeys,

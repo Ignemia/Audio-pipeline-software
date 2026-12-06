@@ -80,7 +80,7 @@ class V4MigrationTestData:
             SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.SCHEMA_V3,
             SettingsJsonKeys.GRAPH: {
                 SettingsJsonKeys.ACTIVE_NODES: list(active),
-                SettingsJsonKeys.EDGES: [GraphEdge(s, d).to_dict() for s, d in edges],
+                SettingsJsonKeys.EDGES: [GraphEdge(s, d).m_to_dict() for s, d in edges],
             },
             SettingsJsonKeys.LAYOUT: {
                 SettingsJsonKeys.NODE_POSITIONS: deepcopy(cls.NODE_POSITIONS),
@@ -110,7 +110,7 @@ class V4MigrationTestData:
     def edge_pairs(cls, migrated: dict[str, object]) -> list[tuple[str, str]]:
         doc = UserSettingsDocument.from_dict(migrated).m_get_data()
         assert doc is not None
-        return [(e.get_source_id(), e.get_target_id()) for e in doc.get_edges()]
+        return [(e.m_get_source_id(), e.m_get_target_id()) for e in doc.get_edges()]
 
     @classmethod
     def active_nodes(cls, migrated: dict[str, object]) -> list[str]:

@@ -45,6 +45,6 @@ __all__ = [
 
 
 if __name__ == "__main__":
-    from src.dsp_cli.runner import NodeCliRunner
+    from src.dsp_cli import NodeCliRunner
 
-    sys.exit(NodeCliRunner.run(CompressorNode, sys.argv[1:], CompressorParamKeys))
+    sys.exit(NodeCliRunner.s_Run(CompressorNode, sys.argv[1:], CompressorParamKeys))

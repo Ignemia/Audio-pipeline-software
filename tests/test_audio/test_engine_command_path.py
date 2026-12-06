@@ -75,10 +75,10 @@ class EngineStack:
     def __init__(self, tmp_path: Path) -> None:
         graph = AudioGraphService()
         self.probe: ProbeNode = ProbeNode()
-        graph.register_node(PassthroughAudioNode("input", "Mic Input"))
-        graph.register_node(self.probe)
-        graph.register_node(PassthroughAudioNode("output", "Virtual Output"))
-        graph.replace_edges(
+        graph.m_register_node(PassthroughAudioNode("input", "Mic Input"))
+        graph.m_register_node(self.probe)
+        graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
+        graph.m_replace_edges(
             [
                 GraphEdge("input", EngineCommandTestConstants.PROBE_ID),
                 GraphEdge(EngineCommandTestConstants.PROBE_ID, "output"),

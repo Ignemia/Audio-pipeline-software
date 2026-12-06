@@ -264,7 +264,7 @@ class TestSettingsPersistenceApi:
             full_doc[SettingsJsonKeys.NODES] = full_doc_nodes
             code, put_res = h2.request_json("PUT", "/api/settings", {"settings": full_doc})
             assert code == 200
-            gate_node = h2.graph.get_node("gate").m_get_data()
+            gate_node = h2.graph.m_get_node("gate").m_get_data()
             assert gate_node is not None and gate_node.m_get_all_parameters()["thresh"] == -31.0
 
             # Explicit save & reset endpoints (reset clears custom extra node params too)
@@ -279,7 +279,7 @@ class TestSettingsPersistenceApi:
             reset_graph = reset_settings[SettingsJsonKeys.GRAPH]  # type: ignore[index]
             assert reset_glob[SettingsJsonKeys.BUFFER_SIZE] == 128
             assert len(reset_graph[SettingsJsonKeys.EDGES]) == 8  # type: ignore[index]
-            eq_live = h2.graph.get_node("eq").m_get_data()
+            eq_live = h2.graph.m_get_node("eq").m_get_data()
             assert eq_live is not None and "trim" not in eq_live.m_get_all_parameters()
 
             # Validation guards return 400

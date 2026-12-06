@@ -657,14 +657,14 @@ class TolerantSettingsLoader:
         kept: list[GraphEdge],
     ) -> str | None:
         """Return why one parsed edge cannot enter the merged graph, or None to keep it."""
-        if edge.get_source_id() == edge.get_target_id():
-            return f"{GraphConstants.MSG_SELF_LOOP}: '{edge.get_source_id()}'"
-        for nid in (edge.get_source_id(), edge.get_target_id()):
+        if edge.m_get_source_id() == edge.m_get_target_id():
+            return f"{GraphConstants.MSG_SELF_LOOP}: '{edge.m_get_source_id()}'"
+        for nid in (edge.m_get_source_id(), edge.m_get_target_id()):
             if nid not in known_ids:
                 return f"{SettingsImportConstants.MSG_EDGE_NODE_UNKNOWN}: '{nid}'"
             if not self._is_node_usable(nid):
                 return f"{SettingsImportConstants.MSG_EDGE_NODE_UNKNOWN}: '{nid}'"
-        for nid in (edge.get_source_id(), edge.get_target_id()):
+        for nid in (edge.m_get_source_id(), edge.m_get_target_id()):
             if nid not in active_ids:
                 return f"{SettingsImportConstants.MSG_EDGE_NODE_INACTIVE}: '{nid}'"
         if self._edge_signature(edge) in seen:
@@ -677,7 +677,7 @@ class TolerantSettingsLoader:
 
     def _edge_signature(self, edge: GraphEdge) -> tuple[str, str, str]:
         """Return the identity tuple that makes an edge unique in the merged list."""
-        return (edge.get_source_id(), edge.get_target_id(), edge.get_target_port().value)
+        return (edge.m_get_source_id(), edge.m_get_target_id(), edge.m_get_target_port().value)
 
     def _is_node_usable(self, node_id: str) -> bool:
         """Apply the active runtime environment gate to one canvas node id."""
@@ -698,10 +698,10 @@ class TolerantSettingsLoader:
         """
         adjacency: dict[str, list[str]] = {}
         for existing in kept:
-            adjacency.setdefault(existing.get_source_id(), []).append(existing.get_target_id())
-            adjacency.setdefault(existing.get_target_id(), [])
-        target = edge.get_target_id()
-        source = edge.get_source_id()
+            adjacency.setdefault(existing.m_get_source_id(), []).append(existing.m_get_target_id())
+            adjacency.setdefault(existing.m_get_target_id(), [])
+        target = edge.m_get_target_id()
+        source = edge.m_get_source_id()
         pending = [target]
         visited: set[str] = set()
         while pending:
@@ -716,7 +716,9 @@ class TolerantSettingsLoader:
 
     def _describe_edge(self, edge: GraphEdge) -> str:
         """Render an edge as the short label shown in the report's 'from' column."""
-        return f"{edge.get_source_id()}{SettingsImportConstants.EDGE_ARROW}{edge.get_target_id()}"
+        return (
+            f"{edge.m_get_source_id()}{SettingsImportConstants.EDGE_ARROW}{edge.m_get_target_id()}"
+        )
 
     def merge_positions(
         self,

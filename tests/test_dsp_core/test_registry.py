@@ -128,7 +128,7 @@ class TestDefaultNodeCatalog:
         graph = DefaultPipelineCatalog.build_graph(env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
         policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
         for node_id in (NodeIds.COMP, NodeIds.LIMITER):
-            node_res = graph.get_node(node_id)
+            node_res = graph.m_get_node(node_id)
             assert node_res.m_is_ok()
             assert policy.validate_node_id(node_id, graph).m_is_ok()
 
@@ -165,14 +165,14 @@ class TestGraphTopologySnapshot:
 
     def test_full_workstation_graph(self) -> None:
         graph = DefaultPipelineCatalog.build_default_graph()
-        ids = [n.m_get_node_id() for n in graph.get_all_nodes()]
+        ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
         assert tuple(ids) == RegistryTestConstants.DEFAULT_CHAIN + RegistryTestConstants.OPTIONAL
-        edges = [(e.get_source_id(), e.get_target_id()) for e in graph.get_edges()]
+        edges = [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()]
         chain = RegistryTestConstants.DEFAULT_CHAIN
         assert edges == [(chain[i], chain[i + 1]) for i in range(len(chain) - 1)]
 
     def test_implemented_only_graph_has_only_implemented_nodes(self) -> None:
         graph = DefaultPipelineCatalog.build_graph(env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-        ids = {n.m_get_node_id() for n in graph.get_all_nodes()}
+        ids = {n.m_get_node_id() for n in graph.m_get_all_nodes()}
         assert ids == RegistryTestConstants.IMPLEMENTED
-        assert all(n.m_is_implemented() for n in graph.get_all_nodes())
+        assert all(n.m_is_implemented() for n in graph.m_get_all_nodes())

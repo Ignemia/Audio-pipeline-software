@@ -179,7 +179,7 @@ class TestLiveGraphAndAuditionCommandsApi:
             for key, spy in spies.items():
                 assert spy.thread_names, key
                 assert worker not in spy.thread_names, key
-            plan_ids = h.graph.get_active_plan().get_ordered_ids()
+            plan_ids = h.graph.m_get_active_plan().m_get_ordered_ids()
             assert LiveUpdateTestConstants.AEC_ID in plan_ids
             assert LiveUpdateTestConstants.GATE_ID not in plan_ids
         finally:
@@ -195,15 +195,15 @@ class TestLiveGraphAndAuditionCommandsApi:
                 "POST", LiveUpdateTestConstants.GRAPH_EDGES_PATH, LiveTopologyPayloads.aec_chain()
             )
             assert code == LiveUpdateTestConstants.HTTP_OK
-            plan_before = h.graph.get_active_plan().get_ordered_ids()
-            selection_before = h.pipeline.get_audition_selection()
+            plan_before = h.graph.m_get_active_plan().m_get_ordered_ids()
+            selection_before = h.pipeline.m_get_audition_selection()
 
             code, resp = h.request_json(
                 "POST", LiveUpdateTestConstants.GRAPH_EDGES_PATH, LiveTopologyPayloads.cyclic()
             )
             assert code == LiveUpdateTestConstants.HTTP_BAD_REQUEST
             assert resp["success"] is False
-            assert h.graph.get_active_plan().get_ordered_ids() == plan_before
+            assert h.graph.m_get_active_plan().m_get_ordered_ids() == plan_before
 
             code, _ = h.request_json(
                 "POST",
@@ -211,7 +211,7 @@ class TestLiveGraphAndAuditionCommandsApi:
                 LiveTopologyPayloads.audition([LiveUpdateTestConstants.GHOST_NODE]),
             )
             assert code == LiveUpdateTestConstants.HTTP_BAD_REQUEST
-            assert h.pipeline.get_audition_selection() == selection_before
+            assert h.pipeline.m_get_audition_selection() == selection_before
         finally:
             h.shutdown()
 
