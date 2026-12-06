@@ -164,3 +164,4 @@ class GateLevelDetector:
             raise RuntimeError(f"GateLevelDetector detection failed: {exc}") from exc
         finally:
             pass
+

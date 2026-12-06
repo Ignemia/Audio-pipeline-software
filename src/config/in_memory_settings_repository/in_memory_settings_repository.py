@@ -106,3 +106,4 @@ class InMemorySettingsRepository(ISettingsRepository):
             return ""
         finally:
             pass
+

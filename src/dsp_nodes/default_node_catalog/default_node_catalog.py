@@ -112,3 +112,4 @@ class DefaultNodeCatalog:
             return ServiceResult.s_Err(f"Catalog registration failed: {exc}", data=count)
         finally:
             pass
+

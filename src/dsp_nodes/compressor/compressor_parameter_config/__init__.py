@@ -5,3 +5,4 @@ from src.dsp_nodes.compressor.compressor_parameter_config.compressor_parameter_c
 )
 
 __all__ = ["CompressorParameterConfig"]
+

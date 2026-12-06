@@ -18,3 +18,4 @@ class AuditionConstants:
     MSG_INVALID_AUDITION_MODE: str = (
         "Invalid audition mode; expected one of: output, input, solo, multi"
     )
+

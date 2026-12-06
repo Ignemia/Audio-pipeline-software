@@ -129,3 +129,4 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
             return ServiceResult.s_Err(f"Failed opening input stream: {exc}", code=StatusCode.ERROR)
         finally:
             pass
+

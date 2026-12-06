@@ -26,3 +26,4 @@ class SettingsExportConstants:
     MSG_EMPTY_SECTION: str = "Settings export requested no recognised section"
     MSG_MISSING_SECTION: str = "Requested export section is absent from the settings document"
     MSG_UNKNOWN_SECTION: str = "Unrecognised export section ignored"
+

@@ -5,3 +5,4 @@ from src.audio.sound_device_stream_factory.sound_device_stream_factory import (
 )
 
 __all__ = ["SoundDeviceStreamFactory"]
+

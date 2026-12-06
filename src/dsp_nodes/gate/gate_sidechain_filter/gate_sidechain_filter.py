@@ -142,3 +142,4 @@ class GateSidechainFilter:
             raise RuntimeError(f"GateSidechainFilter processing failed: {exc}") from exc
         finally:
             pass
+

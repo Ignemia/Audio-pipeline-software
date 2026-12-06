@@ -43,3 +43,4 @@ class ShadowSlot:
             return False
         finally:
             pass
+

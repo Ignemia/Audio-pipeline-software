@@ -22,3 +22,4 @@ class LevelSummary:
             return {}
         finally:
             pass
+

@@ -35,3 +35,4 @@ class ISettingsRepository(ABC):
     def m_get_location_descriptor(self) -> str:
         """Return human-readable storage path or URI."""
         ...
+

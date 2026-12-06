@@ -37,3 +37,4 @@ class WasapiGuidStruct(ctypes.Structure):
             return ""
         finally:
             pass
+

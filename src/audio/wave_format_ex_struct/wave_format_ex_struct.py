@@ -16,3 +16,4 @@ class WaveFormatExStruct(ctypes.Structure):
         ("wBitsPerSample", ctypes.c_uint16),
         ("cbSize", ctypes.c_uint16),
     ]
+

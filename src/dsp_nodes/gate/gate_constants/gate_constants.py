@@ -83,3 +83,4 @@ class GateConstants:
     MSG_INVALID_RMS_WINDOW: str = "rmsWindowMs must be a finite number in [2.0, 50.0] ms"
     MSG_INVALID_CAL_DURATION: str = "Room calibration duration_ms must be in [500.0, 5000.0] ms"
     MSG_CAL_STARTED: str = "Noise Gate room calibration started"
+

@@ -131,3 +131,4 @@ class WasapiLoopbackConstants:
     MSG_READ_MIX_FMT_FAIL: str = "Failed to read loopback mix format"
     MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"
     MSG_GET_RENDER_SVC_FAIL: str = "Failed to get IAudioRenderClient service"
+

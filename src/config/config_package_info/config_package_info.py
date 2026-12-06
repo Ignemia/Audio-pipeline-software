@@ -34,3 +34,4 @@ class ConfigPackageInfo(PackageInfoBase):
             return PackageStatus.DEPRECATED
         finally:
             pass
+

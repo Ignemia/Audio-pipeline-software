@@ -17,3 +17,4 @@ class SampleArrayFactory:
             raise RuntimeError("SampleArrayFactory.s_Zeros failed") from exc
         finally:
             pass
+

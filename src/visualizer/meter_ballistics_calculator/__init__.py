@@ -5,3 +5,4 @@ from src.visualizer.meter_ballistics_calculator.meter_ballistics_calculator impo
 )
 
 __all__ = ["MeterBallisticsCalculator"]
+

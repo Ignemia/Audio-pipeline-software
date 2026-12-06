@@ -5,3 +5,4 @@ from src.audio.wasapi_loopback_stream_factory.wasapi_loopback_stream_factory imp
 )
 
 __all__ = ["WasapiLoopbackStreamFactory"]
+

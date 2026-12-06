@@ -5,3 +5,4 @@ from src.dsp_nodes.compressor.compressor_sidechain_filter.compressor_sidechain_f
 )
 
 __all__ = ["CompressorSidechainFilter"]
+

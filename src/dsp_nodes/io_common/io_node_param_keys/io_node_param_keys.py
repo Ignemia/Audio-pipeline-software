@@ -17,3 +17,4 @@ class IoNodeParamKeys:
     OUTPUT_CAP: str = "outputCap"
     INPUT_GAIN_ALIASES: ClassVar[tuple[str, ...]] = (TRIM, GAIN, GAIN_LEGACY)
     OUTPUT_GAIN_ALIASES: ClassVar[tuple[str, ...]] = (GAIN, TRIM, GAIN_LEGACY)
+

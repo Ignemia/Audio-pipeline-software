@@ -70,3 +70,4 @@ class GatePresetCatalog:
             GateParamKeys.AUTO_FLOOR_MARGIN: True,
         },
     }
+

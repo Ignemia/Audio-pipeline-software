@@ -32,3 +32,4 @@ class ClassNodeFactory(INodeFactory):
             raise RuntimeError(f"Failed creating node {meta.m_node_id}: {exc}") from exc
         finally:
             pass
+

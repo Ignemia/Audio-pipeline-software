@@ -179,3 +179,4 @@ class ClosedLoopHowlSuppressor:
             raise RuntimeError(f"ClosedLoopHowlSuppressor gain failed: {exc}") from exc
         finally:
             pass
+

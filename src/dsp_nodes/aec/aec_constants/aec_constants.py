@@ -197,3 +197,4 @@ class AecConstants:
     MSG_INVALID_STRENGTH: str = "Strength percentage must be in [0.0, 100.0]"
     MSG_INVALID_RT60: str = "roomRt60Ms must be in [150.0, 1200.0] ms"
     MSG_INVALID_EARLY: str = "earlyReflectMs must be in [20.0, 60.0] ms"
+

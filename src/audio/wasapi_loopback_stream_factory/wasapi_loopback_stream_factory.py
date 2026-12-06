@@ -43,3 +43,4 @@ class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
             return ServiceResult.s_Err(f"Open loopback failed: {exc}")
         finally:
             pass
+

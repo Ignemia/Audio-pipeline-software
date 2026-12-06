@@ -19,3 +19,4 @@ class BitDepth(Enum):
     PCM16 = "16"
     PCM24 = "24"
     FLOAT32 = "32f"
+

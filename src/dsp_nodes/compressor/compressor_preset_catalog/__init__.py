@@ -5,3 +5,4 @@ from src.dsp_nodes.compressor.compressor_preset_catalog.compressor_preset_catalo
 )
 
 __all__ = ["CompressorPresetCatalog"]
+

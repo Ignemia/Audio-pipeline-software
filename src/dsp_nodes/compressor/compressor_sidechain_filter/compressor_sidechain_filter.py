@@ -78,3 +78,4 @@ class CompressorSidechainFilter:
             return False
         finally:
             pass
+

@@ -5,3 +5,4 @@ from src.dsp_nodes.compressor.compressor_macro_mapper.compressor_macro_mapper im
 )
 
 __all__ = ["CompressorMacroMapper"]
+

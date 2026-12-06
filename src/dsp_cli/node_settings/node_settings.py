@@ -14,3 +14,4 @@ class NodeSettings:
             raise ValueError("Failed to initialize NodeSettings") from exc
         finally:
             pass
+

@@ -164,3 +164,4 @@ class CompressorLevelDetector:
             return False
         finally:
             pass
+

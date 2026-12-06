@@ -9,3 +9,4 @@ class PackageStatus(Enum):
     READY = "READY"
     INITIALIZING = "INITIALIZING"
     DEPRECATED = "DEPRECATED"
+

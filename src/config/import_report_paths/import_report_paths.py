@@ -22,3 +22,4 @@ class ImportReportPaths:
         f"{SettingsImportConstants.PATH_LAYOUT}{SettingsImportConstants.PATH_SEPARATOR}"
         f"{SettingsJsonKeys.NODE_POSITIONS}"
     )
+

@@ -86,3 +86,4 @@ class SettingsValueDomainResolver:
             return frozenset()
         finally:
             pass
+

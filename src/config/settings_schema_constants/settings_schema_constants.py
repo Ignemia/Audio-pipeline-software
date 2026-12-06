@@ -77,3 +77,4 @@ class SettingsSchemaConstants:
     MSG_NODE_NOT_FOUND: str = "Settings node entry not found"
     MSG_MIGRATED_OK: str = "Settings schema migrated cleanly"
     MSG_DOCUMENT_PARSED: str = "Settings document parsed cleanly"
+

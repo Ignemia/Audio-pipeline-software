@@ -5,3 +5,4 @@ from src.dsp_nodes.compressor.effective_compressor_profile.effective_compressor_
 )
 
 __all__ = ["EffectiveCompressorProfile"]
+

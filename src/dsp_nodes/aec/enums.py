@@ -38,3 +38,4 @@ class AecOperatingState(Enum):
             return cls.IDLE_NO_REF
         finally:
             pass
+

@@ -3,3 +3,4 @@
 from src.config.node_position2_d.node_position2_d import NodePosition2D
 
 __all__ = ["NodePosition2D"]
+

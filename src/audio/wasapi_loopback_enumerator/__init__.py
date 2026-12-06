@@ -5,3 +5,4 @@ from src.audio.wasapi_loopback_enumerator.wasapi_loopback_enumerator import (
 )
 
 __all__ = ["WasapiLoopbackEnumerator"]
+

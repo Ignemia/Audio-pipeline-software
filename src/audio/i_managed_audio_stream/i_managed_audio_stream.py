@@ -45,3 +45,4 @@ class IManagedAudioStream(ABC):
             return False
         finally:
             pass
+

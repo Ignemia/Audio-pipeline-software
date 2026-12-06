@@ -89,3 +89,4 @@ class PipelineFaultSummary:
             return ()
         finally:
             pass
+

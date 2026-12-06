@@ -235,3 +235,4 @@ class NoiseGateStateMachine:
             return False
         finally:
             pass
+

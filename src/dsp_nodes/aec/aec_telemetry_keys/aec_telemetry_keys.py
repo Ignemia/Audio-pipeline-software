@@ -14,3 +14,4 @@ class AecTelemetryKeys:
     DIVERGENCE_RESETS: str = "divergence_resets"
     AEC_STATE: str = "aec_state"
     HOWL_BINS_SUPPRESSED: str = "howl_bins_suppressed"
+

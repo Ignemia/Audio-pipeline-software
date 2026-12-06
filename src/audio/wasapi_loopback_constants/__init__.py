@@ -5,3 +5,4 @@ from src.audio.wasapi_loopback_constants.wasapi_loopback_constants import (
 )
 
 __all__ = ["WasapiLoopbackConstants"]
+

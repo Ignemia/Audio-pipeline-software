@@ -18,3 +18,4 @@ class GateTelemetryKeys:
     EFFECTIVE_CLOSE_THRESH_DB: str = "effective_close_thresh_db"
     IS_CALIBRATING: str = "is_calibrating"
     SIDECHAIN_ENABLED: str = "sidechain_enabled"
+

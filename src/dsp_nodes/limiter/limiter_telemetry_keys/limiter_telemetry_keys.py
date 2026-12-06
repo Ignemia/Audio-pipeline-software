@@ -14,3 +14,4 @@ class LimiterTelemetryKeys:
     REACTION_MODE: str = "reaction_mode"
     TRUE_PEAK: str = "true_peak"
     AUTO_RELEASE: str = "auto_release"
+

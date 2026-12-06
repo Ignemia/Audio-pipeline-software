@@ -104,3 +104,4 @@ class WasapiLoopbackEnumerator:
             WasapiComVtableCaller.s_ReleaseCom(def_dev_ptr)
             WasapiComVtableCaller.s_ReleaseCom(coll_ptr)
             WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
+

@@ -13,3 +13,4 @@ class GraphJsonKeys:
     VERSION: str = "version"
     IMPLEMENTATION_STATUS: str = "implementation_status"
     IS_IMPLEMENTED: str = "is_implemented"
+

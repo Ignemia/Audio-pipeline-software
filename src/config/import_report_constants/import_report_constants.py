@@ -41,3 +41,4 @@ class ImportReportConstants:
         ImportAction.REJECTED,
         ImportAction.SKIPPED,
     )
+

@@ -18,3 +18,4 @@ class CompressorTelemetryKeys:
     EFFECTIVE_RATIO: str = "effective_ratio"
     LATENCY_SAMPLES: str = "latency_samples"
     AUTO_RELEASE: str = "auto_release"
+

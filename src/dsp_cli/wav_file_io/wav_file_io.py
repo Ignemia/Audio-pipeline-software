@@ -113,3 +113,4 @@ class WavFileIo:
             raise OSError(f"Failed to write PCM24 WAV {path}") from exc
         finally:
             pass
+

@@ -19,3 +19,4 @@ class GraphConstants:
     MSG_SELF_LOOP: str = "Self-loop edge is forbidden in DAG"
     MSG_CYCLE_DETECTED: str = "Feedback cycle rejected; previous valid topology preserved"
     MSG_PLAN_COMPILED: str = "Audio DAG compiled cleanly"
+

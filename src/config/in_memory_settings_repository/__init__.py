@@ -5,3 +5,4 @@ from src.config.in_memory_settings_repository.in_memory_settings_repository impo
 )
 
 __all__ = ["InMemorySettingsRepository"]
+

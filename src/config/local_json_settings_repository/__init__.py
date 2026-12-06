@@ -5,3 +5,4 @@ from src.config.local_json_settings_repository.local_json_settings_repository im
 )
 
 __all__ = ["LocalJsonSettingsRepository"]
+

@@ -166,3 +166,4 @@ class SoftKneeGainComputer:
             return []
         finally:
             pass
+

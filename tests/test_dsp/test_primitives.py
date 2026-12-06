@@ -1,4 +1,4 @@
-"""Unit tests for src/dsp/primitives.py shared real-time DSP primitives."""
+"""Unit tests for shared real-time DSP primitives."""
 
 import math
 
@@ -22,134 +22,189 @@ class TestDspPrimitives:
     """Verifies unit conversion, validation, smoothing, delay, DC blocker, STFT, and SOS."""
 
     def test_unit_converter_and_sanitize(self) -> None:
-        assert abs(DspUnitConverter.s_DbToLinear(6.0206) - 2.0) < 1e-4
-        assert abs(DspUnitConverter.s_DbToLinear(-6.0206) - 0.5) < 1e-4
-        assert abs(DspUnitConverter.s_LinearToDb(0.5) - (-6.0206)) < 1e-3
-        assert DspUnitConverter.s_LinearToDb(0.0, floor_db=-120.0) == -120.0
-        assert DspUnitConverter.s_TimeMsToCoeff(0.0, 48000) == 0.0
-        assert 0.0 < DspUnitConverter.s_TimeMsToCoeff(5.0, 48000) < 1.0
+        """Verify dB/linear conversions, time constant calc, and non-finite scrubbing."""
+        try:
+            assert abs(DspUnitConverter.s_DbToLinear(6.0206) - 2.0) < 1e-4
+            assert abs(DspUnitConverter.s_DbToLinear(-6.0206) - 0.5) < 1e-4
+            assert abs(DspUnitConverter.s_LinearToDb(0.5) - (-6.0206)) < 1e-3
+            assert DspUnitConverter.s_LinearToDb(0.0, floor_db=-120.0) == -120.0
+            assert DspUnitConverter.s_TimeMsToCoeff(0.0, 48000) == 0.0
+            assert 0.0 < DspUnitConverter.s_TimeMsToCoeff(5.0, 48000) < 1.0
 
-        src = np.array([0.25, float("nan"), float("inf"), -float("inf"), -0.5], dtype=np.float32)
-        dst = np.zeros_like(src)
-        scrubbed = DspUnitConverter.s_SanitizeInto(src, dst)
-        assert scrubbed == 3
-        np.testing.assert_allclose(dst, np.array([0.25, 0.0, 0.0, 0.0, -0.5], dtype=np.float32))
+            src = np.array(
+                [0.25, float("nan"), float("inf"), -float("inf"), -0.5], dtype=np.float32
+            )
+            dst = np.zeros_like(src)
+            scrubbed = DspUnitConverter.s_SanitizeInto(src, dst)
+            assert scrubbed == 3
+            np.testing.assert_allclose(
+                dst, np.array([0.25, 0.0, 0.0, 0.0, -0.5], dtype=np.float32)
+            )
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_value_validator_rejects_bool_nan_inf_and_bad_choices(self) -> None:
-        assert (
-            DspValueValidator.s_ParseFiniteFloat(True, -10.0, 10.0).m_get_code()
-            == StatusCode.INVALID_PARAMETER
-        )
-        assert DspValueValidator.s_ParseFiniteFloat(float("nan"), -10.0, 10.0).m_is_err()
-        assert DspValueValidator.s_ParseFiniteFloat(float("inf"), -10.0, 10.0).m_is_err()
-        assert DspValueValidator.s_ParseFiniteFloat(12.0, -10.0, 10.0).m_is_err()
-        ok = DspValueValidator.s_ParseFiniteFloat(-3.5, -10.0, 10.0)
-        assert ok.m_is_ok() and ok.m_get_data() == -3.5
+        """Verify strict validator rejects bools, non-finite floats, and unknown choices."""
+        try:
+            assert (
+                DspValueValidator.s_ParseFiniteFloat(True, -10.0, 10.0).m_get_code()
+                == StatusCode.INVALID_PARAMETER
+            )
+            assert DspValueValidator.s_ParseFiniteFloat(float("nan"), -10.0, 10.0).m_is_err()
+            assert DspValueValidator.s_ParseFiniteFloat(float("inf"), -10.0, 10.0).m_is_err()
+            assert DspValueValidator.s_ParseFiniteFloat(12.0, -10.0, 10.0).m_is_err()
+            ok = DspValueValidator.s_ParseFiniteFloat(-3.5, -10.0, 10.0)
+            assert ok.m_is_ok() and ok.m_get_data() == -3.5
 
-        assert DspValueValidator.s_ParseBool("yes").m_is_err()
-        assert DspValueValidator.s_ParseBool(1).m_is_err()
-        assert DspValueValidator.s_ParseBool(False).m_get_data() is False
+            assert DspValueValidator.s_ParseBool("yes").m_is_err()
+            assert DspValueValidator.s_ParseBool(1).m_is_err()
+            assert DspValueValidator.s_ParseBool(False).m_get_data() is False
 
-        assert DspValueValidator.s_ParseStrChoice("fast", ("fast", "smooth")).m_get_data() == "fast"
-        assert DspValueValidator.s_ParseStrChoice("turbo", ("fast", "smooth")).m_is_err()
+            assert (
+                DspValueValidator.s_ParseStrChoice("fast", ("fast", "smooth")).m_get_data()
+                == "fast"
+            )
+            assert DspValueValidator.s_ParseStrChoice("turbo", ("fast", "smooth")).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_parameter_smoother_zipper_free_ramp_and_instant_mode(self) -> None:
-        sm = ParameterSmoother(initial_value=1.0, sample_rate=48000, smooth_ms=5.0)
-        sm.m_set_target(2.0, immediate=False)
-        out = np.zeros(128, dtype=np.float32)
-        assert sm.m_fill_ramp(out, 128) is True
-        # Monotonically increasing without sudden step discontinuity
-        diffs = np.diff(out)
-        assert np.all(diffs >= 0.0)
-        assert float(np.max(diffs)) < 0.01
-        assert 1.3 < float(out[-1]) < 2.0
+        """Verify smooth parameter ramping and instant zero-ms jump behavior."""
+        try:
+            sm = ParameterSmoother(initial_value=1.0, sample_rate=48000, smooth_ms=5.0)
+            sm.m_set_target(2.0, immediate=False)
+            out = np.zeros(128, dtype=np.float32)
+            assert sm.m_fill_ramp(out, 128) is True
+            diffs = np.diff(out)
+            assert np.all(diffs >= 0.0)
+            assert float(np.max(diffs)) < 0.01
+            assert 1.3 < float(out[-1]) < 2.0
 
-        # Zero ms jumps immediately
-        sm.m_configure(48000, 0.0)
-        sm.m_set_target(0.25, immediate=False)
-        assert sm.m_fill_ramp(out, 128) is True
-        np.testing.assert_allclose(out, 0.25, atol=1e-6)
+            sm.m_configure(48000, 0.0)
+            sm.m_set_target(0.25, immediate=False)
+            assert sm.m_fill_ramp(out, 128) is True
+            np.testing.assert_allclose(out, 0.25, atol=1e-6)
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_circular_delay_line_alignment_across_wraparound(self) -> None:
-        dl = CircularDelayLine(max_delay_samples=200)
-        out = np.zeros(64, dtype=np.float32)
-        imp = np.zeros(64, dtype=np.float32)
-        imp[10] = 0.75
-        dl.m_write_and_read(imp, out, delay_samples=64)
-        np.testing.assert_allclose(out, 0.0, atol=1e-6)
-        zeros = np.zeros(64, dtype=np.float32)
-        dl.m_write_and_read(zeros, out, delay_samples=64)
-        assert abs(float(out[10]) - 0.75) < 1e-6
+        """Verify circular delay line read/write stays sample-exact across wraparound."""
+        try:
+            dl = CircularDelayLine(max_delay_samples=200)
+            out = np.zeros(64, dtype=np.float32)
+            imp = np.zeros(64, dtype=np.float32)
+            imp[10] = 0.75
+            dl.m_write_and_read(imp, out, delay_samples=64)
+            np.testing.assert_allclose(out, 0.0, atol=1e-6)
+            zeros = np.zeros(64, dtype=np.float32)
+            dl.m_write_and_read(zeros, out, delay_samples=64)
+            assert abs(float(out[10]) - 0.75) < 1e-6
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_dc_blocker_removes_dc_and_preserves_1khz_sine(self) -> None:
-        dc = DcBlockerFilter(sample_rate=48000, cutoff_hz=5.0)
-        t = np.arange(24000, dtype=np.float32) / 48000.0
-        tone = (0.4 + 0.25 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
-        out = np.zeros(128, dtype=np.float32)
-        tail_blocks = []
-        for idx in range(0, len(tone), 128):
-            blk = tone[idx : idx + 128]
-            dc.m_process_into(blk, out[: len(blk)])
-            if idx >= 18000:
-                tail_blocks.append(out[: len(blk)].copy())
-        tail = np.concatenate(tail_blocks)
-        assert abs(float(np.mean(tail))) < 0.003
-        assert abs(float(np.max(np.abs(tail))) - 0.25) < 0.01
+        """Verify DC blocker removes offset while passing 1 kHz audio cleanly."""
+        try:
+            dc = DcBlockerFilter(sample_rate=48000, cutoff_hz=5.0)
+            t = np.arange(24000, dtype=np.float32) / 48000.0
+            tone = (0.4 + 0.25 * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
+            out = np.zeros(128, dtype=np.float32)
+            tail_blocks: list[np.ndarray] = []
+            for idx in range(0, len(tone), 128):
+                blk = tone[idx : idx + 128]
+                dc.m_process_into(blk, out[: len(blk)])
+                if idx >= 18000:
+                    tail_blocks.append(out[: len(blk)].copy())
+            tail = np.concatenate(tail_blocks)
+            assert abs(float(np.mean(tail))) < 0.003
+            assert abs(float(np.max(np.abs(tail))) - 0.25) < 0.01
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_stft_frame_processor_unity_cola_reconstruction(self) -> None:
-        stft = StftFrameProcessor(fft_size=512, hop_size=128)
-        t = np.arange(4096, dtype=np.float32) / 48000.0
-        sig = (
-            0.35 * np.sin(2.0 * math.pi * 330.0 * t) + 0.2 * np.cos(2.0 * math.pi * 1240.0 * t)
-        ).astype(np.float32)
-        recon = np.zeros_like(sig)
-        hop_out = np.zeros(128, dtype=np.float32)
-        for pos in range(0, len(sig), 128):
-            spec = stft.m_analyze_block(sig[pos : pos + 128])
-            stft.m_synthesize_block(spec, hop_out)
-            recon[pos : pos + 128] = hop_out
-        # After 512-sample latency (OLA delay = fft_size - hop_size = 384 samples)
-        delay = 512 - 128
-        np.testing.assert_allclose(recon[1024:], sig[1024 - delay : len(sig) - delay], atol=1e-4)
+        """Verify perfect STFT OLA reconstruction after 384-sample latency."""
+        try:
+            stft = StftFrameProcessor(fft_size=512, hop_size=128)
+            t = np.arange(4096, dtype=np.float32) / 48000.0
+            sig = (
+                0.35 * np.sin(2.0 * math.pi * 330.0 * t) + 0.2 * np.cos(2.0 * math.pi * 1240.0 * t)
+            ).astype(np.float32)
+            recon = np.zeros_like(sig)
+            hop_out = np.zeros(128, dtype=np.float32)
+            for pos in range(0, len(sig), 128):
+                spec = stft.m_analyze_block(sig[pos : pos + 128])
+                stft.m_synthesize_block(spec, hop_out)
+                recon[pos : pos + 128] = hop_out
+            delay = 512 - 128
+            np.testing.assert_allclose(
+                recon[1024:], sig[1024 - delay : len(sig) - delay], atol=1e-4
+            )
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_biquad_sos_cascade_attenuates_dc(self) -> None:
-        sos_hp = np.asarray(
-            signal.butter(2, 200.0 / 24000.0, btype="highpass", output="sos"), dtype=np.float64
-        )
-        biquad = BiquadSosCascade()
-        assert biquad.m_set_sos(sos_hp) is True
-        buf = np.full(256, 0.5, dtype=np.float32)
-        out = np.zeros_like(buf)
-        for _ in range(10):
-            biquad.m_process_into(buf, out)
-        assert abs(float(out[-1])) < 0.01
+        """Verify high-pass SOS biquad cascade attenuates constant DC signal."""
+        try:
+            sos_hp = np.asarray(
+                signal.butter(2, 200.0 / 24000.0, btype="highpass", output="sos"),
+                dtype=np.float64,
+            )
+            biquad = BiquadSosCascade()
+            assert biquad.m_set_sos(sos_hp) is True
+            buf = np.full(256, 0.5, dtype=np.float32)
+            out = np.zeros_like(buf)
+            for _ in range(10):
+                biquad.m_process_into(buf, out)
+            assert abs(float(out[-1])) < 0.01
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_audio_hop_framer_seamless_arbitrary_blocks(self) -> None:
-        framer = AudioHopFramer(hop_size=128)
-        hop = framer.m_get_hop_size()
-        t = np.arange(6400, dtype=np.float32) / 48000.0
-        sig_a = (0.3 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
-        sig_b = (-0.2 * np.cos(2.0 * math.pi * 220.0 * t)).astype(np.float32)
+        """Verify AudioHopFramer re-frames arbitrary block lengths without glitches."""
+        try:
+            framer = AudioHopFramer(hop_size=128)
+            hop = framer.m_get_hop_size()
+            t = np.arange(6400, dtype=np.float32) / 48000.0
+            sig_a = (0.3 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
+            sig_b = (-0.2 * np.cos(2.0 * math.pi * 220.0 * t)).astype(np.float32)
 
-        hop_a = np.zeros(hop, dtype=np.float32)
-        hop_b = np.zeros(hop, dtype=np.float32)
-        out_chunks: list[np.ndarray] = []
-        pattern = (64, 139, 140, 256, 128)
-        pos = 0
-        step_idx = 0
-        while pos < len(sig_a):
-            blk_len = min(pattern[step_idx % len(pattern)], len(sig_a) - pos)
-            step_idx += 1
-            framer.m_push_pair(sig_a[pos : pos + blk_len], sig_b[pos : pos + blk_len], blk_len)
-            while framer.m_has_hop():
-                assert framer.m_pop_hop_pair(hop_a, hop_b) is True
-                mixed = (hop_a + hop_b).astype(np.float32)
-                framer.m_push_output_hop(mixed)
-            out_blk = np.zeros(blk_len, dtype=np.float32)
-            framer.m_pop_output(out_blk, blk_len)
-            out_chunks.append(out_blk)
-            pos += blk_len
+            hop_a = np.zeros(hop, dtype=np.float32)
+            hop_b = np.zeros(hop, dtype=np.float32)
+            out_chunks: list[np.ndarray] = []
+            pattern = (64, 139, 140, 256, 128)
+            pos = 0
+            step_idx = 0
+            while pos < len(sig_a):
+                blk_len = min(pattern[step_idx % len(pattern)], len(sig_a) - pos)
+                step_idx += 1
+                framer.m_push_pair(sig_a[pos : pos + blk_len], sig_b[pos : pos + blk_len], blk_len)
+                while framer.m_has_hop():
+                    assert framer.m_pop_hop_pair(hop_a, hop_b) is True
+                    mixed = (hop_a + hop_b).astype(np.float32)
+                    framer.m_push_output_hop(mixed)
+                out_blk = np.zeros(blk_len, dtype=np.float32)
+                framer.m_pop_output(out_blk, blk_len)
+                out_chunks.append(out_blk)
+                pos += blk_len
 
-        joined = np.concatenate(out_chunks)
-        expected = sig_a + sig_b
-        np.testing.assert_allclose(joined[hop:], expected[: len(joined) - hop], atol=1e-6)
+            joined = np.concatenate(out_chunks)
+            expected = sig_a + sig_b
+            np.testing.assert_allclose(joined[hop:], expected[: len(joined) - hop], atol=1e-6)
+        except Exception:
+            raise
+        finally:
+            pass

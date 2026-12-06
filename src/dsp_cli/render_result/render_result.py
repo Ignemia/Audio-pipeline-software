@@ -21,3 +21,4 @@ class RenderResult:
             raise ValueError("Failed to initialize RenderResult") from exc
         finally:
             pass
+
