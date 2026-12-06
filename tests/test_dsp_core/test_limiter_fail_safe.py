@@ -1,0 +1,47 @@
+"""PeakLimiterNode fault fail-safe test (never passes NaN or unprotected peaks)."""
+
+import numpy as np
+import pytest
+
+from src.dsp_nodes.limiter import PeakLimiterNode
+from tests.support.fault_test_constants import FaultTestConstants
+
+
+class TestLimiterFailSafe:
+    """A faulted limiter must clamp, never pass unprotected peaks or NaN."""
+
+    def test_faulted_limiter_output_is_finite_and_within_full_scale(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Verify limiter fail-safe sanitizes non-finite samples and clamps to full scale."""
+        try:
+            node = PeakLimiterNode()
+
+            def Limiter_Explode(_buf: np.ndarray, _n: int) -> bool:
+                """Simulate runtime fault inside safety limiter stage."""
+                try:
+                    raise RuntimeError(FaultTestConstants.ERROR_TEXT)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(node.m_get_safety_limiter(), "m_process_inplace", Limiter_Explode)
+            loud = np.full(
+                FaultTestConstants.BLOCK, FaultTestConstants.LOUD, dtype=np.float32
+            )
+            loud[0] = np.nan
+            loud[1] = -np.inf
+            for _ in range(FaultTestConstants.LIMITER_BLOCKS):
+                out = node.m_process(loud)
+                assert out.shape == loud.shape and out.dtype == loud.dtype
+                assert bool(np.all(np.isfinite(out)))
+                assert float(np.max(np.abs(out))) <= FaultTestConstants.FULL_SCALE
+            assert (
+                node.m_get_fault_state().m_get_total_failures()
+                == FaultTestConstants.LIMITER_BLOCKS
+            )
+        except Exception:
+            raise
+        finally:
+            pass

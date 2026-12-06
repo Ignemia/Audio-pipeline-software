@@ -36,6 +36,10 @@ class StandardsConfig:
             "run",
             "exit",
             "error",
+            "setUp",
+            "tearDown",
+            "setup_method",
+            "teardown_method",
         }
     )
 
