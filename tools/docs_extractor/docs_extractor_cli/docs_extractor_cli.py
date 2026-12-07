@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from tools.docs_extractor.deck_bundle_writer import DeckBundleWriter
+from tools.docs_extractor.plan_data_validator import PlanDataValidator
 from tools.docs_extractor.plan_markdown_parser import PlanMarkdownParser
 from tools.docs_extractor.python_ast_scanner import PythonAstScanner
 
@@ -25,12 +26,16 @@ class DocsExtractorCli:
 
             if verify_only:
                 drifts = writer.m_verify_ast_sync(ast_data)
+                plan_check = PlanDataValidator(repo_root).m_validate_all()
+                drifts.extend(plan_check.m_get_data() or [])
+                if not plan_check.m_is_ok():
+                    drifts.append(plan_check.m_get_message())
                 if drifts:
                     print("Documentation deck AST/CFG drift detected:", file=sys.stderr)
                     for item in drifts[:20]:
                         print(f"  - {item}", file=sys.stderr)
                     return 1
-                print("Documentation deck AST/CFG bundles are synchronized.")
+                print("Documentation deck AST/CFG bundles and plan data are synchronized.")
                 return 0
 
             parser = PlanMarkdownParser(repo_root)

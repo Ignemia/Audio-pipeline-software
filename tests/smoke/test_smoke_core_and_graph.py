@@ -36,7 +36,7 @@ class TestSmokeCoreAndGraph:
             pass
 
     def test_implemented_only_v4_chain_runs_real_audio(self) -> None:
-        """Verify --test-env V4 chain input->aec->gate->comp->limiter->output stays bounded."""
+        """Verify --test-env V4 chain input->aec->gate->hpf->comp->limiter->output stays bounded."""
         try:
             graph = DefaultPipelineCatalog.s_BuildGraph(
                 env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY

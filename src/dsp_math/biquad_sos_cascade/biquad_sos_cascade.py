@@ -21,7 +21,7 @@ class BiquadSosCascade:
             pass
 
     def m_set_sos(self, sos: np.ndarray) -> bool:
-        """Update SOS coefficient matrix cleanly while preserving float64 state."""
+        """Update SOS coefficients; same-shape updates copy in place and keep the float64 state."""
         try:
             if sos is None:
                 return False
@@ -29,13 +29,24 @@ class BiquadSosCascade:
             if arr.ndim != 2 or arr.shape[1] != 6:
                 return False
             sec = int(arr.shape[0])
+            if sec == self.__m_sections:
+                np.copyto(self.__m_sos, arr)
+                return True
             self.__m_sos = arr.copy()
-            if sec != self.__m_sections:
-                self.__m_zi = np.zeros((sec, 2), dtype=np.float64)
-                self.__m_sections = sec
+            self.__m_zi = np.zeros((sec, 2), dtype=np.float64)
+            self.__m_sections = sec
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_section_count(self) -> int:
+        """Return the number of active second-order sections."""
+        try:
+            return self.__m_sections
+        except Exception:
+            return 0
         finally:
             pass
 

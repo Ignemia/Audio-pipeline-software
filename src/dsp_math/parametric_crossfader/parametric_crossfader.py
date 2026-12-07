@@ -1,0 +1,113 @@
+"""Configurable-length equal-gain linear crossfade with pre-allocated ramp and scratch."""
+
+import numpy as np
+
+from src.dsp_core import DspBaseConstants
+from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.scratch_buffer import ScratchBuffer
+
+
+class ParametricCrossfader:
+    """Blend an outgoing signal into an incoming one with gains that always sum to 1."""
+
+    MS_PER_SECOND: float = 1000.0
+
+    def __init__(self, sample_rate: int, fade_ms: float, max_block: int) -> None:
+        """Pre-allocate the fade ramp and blend scratch for sample_rate, fade_ms and max_block."""
+        try:
+            self.__m_fade_len: int = 1
+            self.__m_pos: int = 0
+            self.__m_active: bool = False
+            self.__m_one_minus_w: np.ndarray = np.zeros(1, dtype=np.float64)
+            self.__m_scratch: np.ndarray = np.zeros(max(1, max_block), dtype=np.float64)
+            self.m_configure(sample_rate, fade_ms)
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize ParametricCrossfader") from exc
+        finally:
+            pass
+
+    def m_configure(self, sample_rate: int, fade_ms: float) -> bool:
+        """Rebuild the linear ramp for sample_rate and fade_ms; cancels any running fade."""
+        try:
+            fs = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            length = max(1, round(float(fade_ms) * fs / self.MS_PER_SECOND))
+            steps = np.arange(1, length + 1, dtype=np.float64) / float(length)
+            self.__m_one_minus_w = DspConstants.UNITY - steps
+            self.__m_fade_len = length
+            self.__m_pos = 0
+            self.__m_active = False
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_fade_length(self) -> int:
+        """Return the fade length in samples."""
+        try:
+            return self.__m_fade_len
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_start(self) -> bool:
+        """Arm a fresh fade starting at its first sample."""
+        try:
+            self.__m_pos = 0
+            self.__m_active = True
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_active(self) -> bool:
+        """Return True while a fade is in progress."""
+        try:
+            return self.__m_active
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_blend_into(
+        self, old_buf: np.ndarray, new_buf: np.ndarray, dst: np.ndarray, count: int
+    ) -> int:
+        """Write new + (old - new) * (1 - w) into dst[:count]; return samples left in the fade."""
+        try:
+            if count <= 0 or old_buf is None or new_buf is None or dst is None:
+                return self.__m_fade_len - self.__m_pos if self.__m_active else 0
+            if not self.__m_active:
+                if dst is not new_buf:
+                    np.copyto(dst[:count], new_buf[:count], casting="unsafe")
+                return 0
+            m = min(count, self.__m_fade_len - self.__m_pos)
+            self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, m)
+            tmp = self.__m_scratch[:m]
+            np.subtract(old_buf[:m], new_buf[:m], out=tmp, casting="unsafe")
+            np.multiply(tmp, self.__m_one_minus_w[self.__m_pos : self.__m_pos + m], out=tmp)
+            np.add(new_buf[:m], tmp, out=dst[:m], casting="unsafe")
+            if count > m and dst is not new_buf:
+                np.copyto(dst[m:count], new_buf[m:count], casting="unsafe")
+            self.__m_pos += m
+            if self.__m_pos >= self.__m_fade_len:
+                self.__m_active = False
+                self.__m_pos = 0
+                return 0
+            return self.__m_fade_len - self.__m_pos
+        except Exception as exc:
+            raise RuntimeError("ParametricCrossfader.m_blend_into failed") from exc
+        finally:
+            pass
+
+    def m_reset(self) -> bool:
+        """Cancel any running fade."""
+        try:
+            self.__m_active = False
+            self.__m_pos = 0
+            return True
+        except Exception:
+            return False
+        finally:
+            pass

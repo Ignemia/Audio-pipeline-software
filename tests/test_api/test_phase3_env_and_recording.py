@@ -30,12 +30,13 @@ class TestPhase3EnvAndRecordingApi:
                 "input",
                 "aec",
                 "gate",
+                "hpf",
                 "comp",
                 "limiter",
                 "output",
                 "speech_gate",
             ]
-            assert "hpf" in env[EnvironmentJsonKeys.LOCKED_NODES]
+            assert "eq" in env[EnvironmentJsonKeys.LOCKED_NODES]
             assert "comp" not in env[EnvironmentJsonKeys.LOCKED_NODES]
             assert "limiter" not in env[EnvironmentJsonKeys.LOCKED_NODES]
 
@@ -45,12 +46,13 @@ class TestPhase3EnvAndRecordingApi:
                 "input",
                 "aec",
                 "gate",
+                "hpf",
                 "comp",
                 "limiter",
                 "output",
             ]
 
-            code, _ = h.m_request_json("PUT", "/api/nodes/hpf", {"params": {"cutoff": 100.0}})
+            code, _ = h.m_request_json("PUT", "/api/nodes/eq", {"params": {"cutoff": 100.0}})
             assert code == 400
 
             code, _ = h.m_request_json(
@@ -58,8 +60,8 @@ class TestPhase3EnvAndRecordingApi:
                 "/api/graph/edges",
                 {
                     "edges": [
-                        {"fromNode": "node-input", "toNode": "node-hpf", "toPin": "pin-in"},
-                        {"fromNode": "node-hpf", "toNode": "node-output", "toPin": "pin-in"},
+                        {"fromNode": "node-input", "toNode": "node-eq", "toPin": "pin-in"},
+                        {"fromNode": "node-eq", "toNode": "node-output", "toPin": "pin-in"},
                     ]
                 },
             )
@@ -74,7 +76,7 @@ class TestPhase3EnvAndRecordingApi:
             code, cur_settings = h.m_request_json("GET", "/api/settings")
             assert code == 200
             bad_doc = dict(cur_settings["data"]["settings"])
-            bad_doc["graph"]["active_nodes"] = ["input", "hpf", "output"]
+            bad_doc["graph"]["active_nodes"] = ["input", "eq", "output"]
             code, _ = h.m_request_json("PUT", "/api/settings", {"settings": bad_doc})
             assert code == 400
         except Exception:

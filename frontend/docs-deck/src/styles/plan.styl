@@ -1,0 +1,142 @@
+.ra-plan-diagram
+  overflow-x auto
+  border 1px solid var(--ra-border)
+  border-radius 8px
+  background var(--ra-bg-canvas)
+  padding 6px
+
+.ra-plan-col-label
+  fill var(--ra-text-dim)
+  font-size 11px
+  font-weight 600
+  text-transform uppercase
+  letter-spacing 0.08em
+
+.ra-plan-box
+  cursor pointer
+  rect
+    fill var(--ra-bg-node)
+    stroke var(--ra-border-hover)
+    stroke-width 1
+  &.is-new rect
+    stroke var(--ra-success)
+  &.is-edit rect
+    stroke var(--ra-warning)
+  &.is-selected rect
+    stroke var(--ra-accent-light)
+    stroke-width 2.5
+  &:hover rect
+    fill var(--ra-bg-input)
+
+.ra-plan-box-name
+  fill var(--ra-text-main)
+  font-size 12.5px
+  font-weight 700
+
+.ra-plan-box-meta
+  fill var(--ra-text-muted)
+  font-size 10.5px
+
+.ra-plan-box-line
+  fill var(--ra-cyan)
+  font-family var(--ra-font-mono, monospace)
+  font-size 10.5px
+
+.ra-plan-edge
+  path
+    fill none
+    stroke var(--ra-border-hover)
+    stroke-width 1.3
+  &.is-uses path
+    stroke-dasharray 5 4
+  &.is-active path
+    stroke var(--ra-accent-light)
+    stroke-width 2
+
+.ra-plan-edge-label
+  fill var(--ra-text-dim)
+  font-size 10px
+
+.ra-plan-marker-hollow
+  fill var(--ra-bg-canvas)
+  stroke var(--ra-text-muted)
+  stroke-width 1.2
+
+.ra-plan-marker-open
+  fill none
+  stroke var(--ra-text-muted)
+  stroke-width 1.4
+
+.ra-plan-marker-solid
+  fill var(--ra-text-muted)
+
+.ra-plan-lane-head
+  fill var(--ra-bg-node-header)
+  stroke var(--ra-border-hover)
+
+.ra-plan-lifeline
+  stroke var(--ra-border)
+  stroke-dasharray 4 4
+
+.ra-plan-msg
+  path
+    fill none
+    stroke var(--ra-accent-light)
+    stroke-width 1.3
+
+.ra-plan-msg-text
+  fill var(--ra-text-main)
+  font-size 11px
+
+.ra-plan-mono
+  font-family var(--ra-font-mono, monospace)
+  font-size 11.5px
+  word-break break-word
+
+.ra-plan-attr-list
+  padding-left 16px
+  display flex
+  flex-direction column
+  gap 3px
+  font-size 12px
+
+.ra-plan-table
+  width 100%
+  border-collapse collapse
+  font-size 12px
+  th, td
+    text-align left
+    vertical-align top
+    padding 5px 8px
+    border-bottom 1px solid var(--ra-border)
+  th
+    color var(--ra-text-muted)
+    font-weight 600
+
+.ra-plan-steps
+  list-style none
+  padding 0
+  display flex
+  flex-direction column
+  gap 10px
+  .ra-deck-card.is-selected
+    border-color var(--ra-accent)
+
+.ra-plan-chip-row
+  display flex
+  flex-wrap wrap
+  gap 6px
+
+.ra-plan-chip
+  font-size 11px
+  padding 2px 8px
+  border-radius 999px
+  border 1px solid var(--ra-border-hover)
+  color var(--ra-text-muted)
+  text-decoration none
+  &:hover
+    border-color var(--ra-accent)
+    color var(--ra-text-main)
+
+.ra-plan-card
+  gap 10px

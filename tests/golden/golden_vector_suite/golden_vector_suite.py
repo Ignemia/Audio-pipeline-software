@@ -16,6 +16,7 @@ from src.dsp_math import (
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode
 from src.dsp_nodes.gate import NoiseGateNode
+from src.dsp_nodes.highpass import HighPassFilterNode
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -212,6 +213,7 @@ class GoldenVectorSuite:
             )
 
             cases.update(GoldenVectorSuite.s_DynamicsCases())
+            cases.update(GoldenVectorSuite.s_HighPassCases())
             return cases
         except Exception:
             raise
@@ -288,6 +290,31 @@ class GoldenVectorSuite:
                 GoldenVectorSuite.c_CaseArrays(
                     GoldenConstants.LIMITER_SMOOTH_CASE, limiter_smooth, bursts
                 )
+            )
+            return cases
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_HighPassCases() -> dict[str, np.ndarray]:
+        """Golden outputs and telemetry for HighPassFilterNode (three presets, Q=2 @ 24 dB/oct)."""
+        try:
+            sr = GoldenConstants.SAMPLE_RATE
+            vocal = GoldenSignalFactory.s_VocalLike(GoldenConstants.NODE_SAMPLES)
+            cases: dict[str, np.ndarray] = {}
+            for preset_id in GoldenConstants.HPF_PRESET_IDS:
+                node = GoldenVectorSuite.c_ApplyStaticParams(
+                    HighPassFilterNode(sample_rate=sr), GoldenConstants.HPF_PRESETS[preset_id]
+                )
+                name = GoldenConstants.HPF_PRESET_CASE_PREFIX + preset_id
+                cases.update(GoldenVectorSuite.c_CaseArrays(name, node, vocal))
+            resonant = HighPassFilterNode(sample_rate=sr)
+            resonant.m_set_config_mode(NodeConfigMode.ADVANCED)
+            GoldenVectorSuite.c_ApplyStaticParams(resonant, GoldenConstants.HPF_RESONANT_PARAMS)
+            cases.update(
+                GoldenVectorSuite.c_CaseArrays(GoldenConstants.HPF_RESONANT_CASE, resonant, vocal)
             )
             return cases
         except Exception:

@@ -11,6 +11,7 @@ from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_nodes.aec import AecConstants, AecDelayMode, AecParamKeys
 from src.dsp_nodes.compressor import CompressorConstants, CompressorDetectMode, CompressorParamKeys
 from src.dsp_nodes.gate import GateConstants, GateDetectMode, GateParamKeys
+from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
 from src.dsp_nodes.speech_gate import (
@@ -215,6 +216,15 @@ class SettingsValueDomainConstants:
         ),
         CompressorParamKeys.AUTO_RELEASE: ImportFieldDomain.s_Boolean(),
     }
+    HPF_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+        HpfParamKeys.CUTOFF: ImportFieldDomain.s_FloatRange(
+            HpfConstants.MIN_CUTOFF_HZ, HpfConstants.MAX_CUTOFF_HZ
+        ),
+        HpfParamKeys.SLOPE: ImportFieldDomain.s_OfEnum(HpfSlopeOrder),
+        HpfParamKeys.Q_FACTOR: ImportFieldDomain.s_FloatRange(
+            HpfConstants.MIN_Q_FACTOR, HpfConstants.MAX_Q_FACTOR
+        ),
+    }
     LIMITER_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
         LimiterParamKeys.CEILING: ImportFieldDomain.s_FloatRange(
             LimiterConstants.MIN_CEILING_DB, LimiterConstants.MAX_CEILING_DB
@@ -253,6 +263,7 @@ class SettingsValueDomainConstants:
         NodeIds.AEC: AEC_FIELDS,
         NodeIds.GATE: GATE_FIELDS,
         NodeIds.SPEECH_GATE: SPEECH_GATE_FIELDS,
+        NodeIds.HPF: HPF_FIELDS,
         NodeIds.COMP: COMPRESSOR_FIELDS,
         NodeIds.LIMITER: LIMITER_FIELDS,
         NodeIds.OUTPUT: OUTPUT_FIELDS,

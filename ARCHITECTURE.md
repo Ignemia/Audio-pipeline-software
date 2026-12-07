@@ -131,7 +131,7 @@ modules, one responsibility each:
 | :--- | :--- | :--- |
 | `SettingsExportService`, `SettingsExportSections`, `SettingsExportConstants` | `src/config/export_service.py` | Projects `UserSettingsDocument.to_dict()` into a stamped, **audio-only** document (`global`, `nodes`, `graph.active_nodes+edges`, `layout.node_positions`), and renders the download filename / `Content-Disposition`. Stateless, no file I/O, no HTTP. `ui`, `graph.audition` and `saved_at_iso` are **never** emitted. |
 | `ImportAction`, `SettingsImportEntry`, `SettingsImportReport`, `ReportValueFormatter`, `ImportReportConstants`, `ImportReportJsonKeys` | `src/config/import_report.py` | The report vocabulary the GUI renders: one entry per examined field (`path`/`action`/`from`/`to`/`reason`), per-action counts, notes, bounded to `MAX_REPORT_ENTRIES = 200` while still counting what it dropped. Performs no merge, clamp or persistence work of its own. |
-| `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver`, `ImportDomainMessages` | `src/config/import_domains.py` | Maps a settings path to the value space **already owned** by a node or model, naming the constant instead of repeating the number (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`, `LevelStageConstants.MIN_CAP_DB`). Passthrough stub nodes (`denoise`, `hpf`, `eq`, `anc_input`, `anc_filter`) publish no schema, so they get **type-only** domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`. Drift-guarded: all `84` `DEFAULT_NODE_PARAMS` keys must resolve. |
+| `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver`, `ImportDomainMessages` | `src/config/import_domains.py` | Maps a settings path to the value space **already owned** by a node or model, naming the constant instead of repeating the number (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`, `LevelStageConstants.MIN_CAP_DB`). Passthrough stub nodes (`denoise`, `eq`, `anc_input`, `anc_filter`) publish no schema, so they get **type-only** domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`. Drift-guarded: all `84` `DEFAULT_NODE_PARAMS` keys must resolve. |
 | `TolerantSettingsLoader`, `SettingsImportService`, `SettingsImportConstants`, `ImportReportPaths`, `ImportClassification` | `src/config/import_service.py` | Migrate (`SettingsSchemaMigrator`) → deep-merge onto the **current** document → per-field clamp / reject → report → hand the merged document to an injected callback. The loader is side-effect-free; the service never imports the repository, the graph or the worker. |
 
 **The apply-then-persist boundary is a seam, not a dependency.** `SettingsImportService.import_payload(payload,
@@ -201,7 +201,7 @@ The pipeline interface uses the interactive HTML/JS/CSS **Node Graph Canvas** in
    - Any link connection, disconnection, or rearrangement automatically re-computes the execution order via topological sort:
      $$\text{DAG} \rightarrow \text{Topological Order} \rightarrow [N_1, N_2, \dots, N_k]$$
    - Default graph (Settings Schema V4, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Echo Cancellation} \rightarrow \text{Noise Gate} \rightarrow \text{AI Denoise} \rightarrow \text{High Pass} \rightarrow \text{Compressor} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Output}$.
-   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`denoise`, `hpf`, `eq`, `anc_input`, `anc_filter`) are locked out and the default chain becomes the implemented-only one: `input -> aec -> gate -> comp -> limiter -> output` (`SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES`; `comp` and `limiter` joined that chain in Schema V4 when M12 landed, and `DefaultNodeCatalog` now registers both as `IMPLEMENTED`).
+   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`denoise`, `eq`, `anc_input`, `anc_filter`) are locked out and the default chain becomes the implemented-only one: `input -> aec -> gate -> hpf -> comp -> limiter -> output` (`comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
 
 ### 4.1 Basic vs. Advanced Mode Inheritance & Override Rules
 
@@ -337,7 +337,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | Library | Responsibility | May import |
 | :--- | :--- | :--- |
 | `src/dsp_core` | Contracts (`AudioNode` with its guarded `process()` template + `apply_parameter_batch()`, `ServiceResult`, `StatusCode`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), fault containment (`NodeFaultState`, `NodeFaultConstants`, `DspErrorText`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
-| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter` | `dsp_core` |
+| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader`) | `dsp_core` |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `dsp_core`, `dsp_math` |
 | `src/dsp_nodes` | Node implementations and `DefaultNodeCatalog` (the single node list) | `dsp_core`, `dsp_math`, `dsp_output_controls` |
 | `src/dsp_graph` | DAG compilation and pipeline execution with audition, plus `PipelineFaultSummary` node fault aggregation | `dsp_core`, `dsp_math` |
@@ -434,7 +434,8 @@ resonant-audio/
     ├── dsp_math/               # Single source of DSP math: constants, unit conversion, LevelMeter, one-pole blend,
     │   │                       #   ParameterSmoother, DC blocker, SOS cascade + Butterworth design, FFT/STFT, resampler,
     │   │                       #   delay line, hop framer, SubWindowMinimum, ScratchBuffer, SlidingWindowMin,
-    │   │                       #   CascadedBoxSmoother, TruePeakOversampler, KWeightingLoudnessMeter (depends on dsp_core)
+    │   │                       #   CascadedBoxSmoother, TruePeakOversampler, KWeightingLoudnessMeter, HighPassSosDesigner,
+    │   │                       #   SmoothedHighPassCascade, HighPassSlopeCrossfader, ParametricCrossfader (depends on dsp_core)
     │   └── (one class per file)
     ├── dsp_output_controls/    # Level stages: GainStage, CeilingCap, HeadroomMeter, SafetyLimiter behind ILevelStage
     ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI)
@@ -446,12 +447,14 @@ resonant-audio/
     │   ├── compressor/         # constants, keys, modes, presets, effective_profile, gain_computer, macro_mapper,
     │   │                       #   sidechain_hpf, level_detector, ballistics_smoother, node (CompressorNode)
     │   ├── limiter/            # constants, keys, modes, presets, node (PeakLimiterNode wrapping SafetyLimiter)
+    │   ├── highpass/           # enums, hpf_constants, hpf_param_keys, hpf_telemetry_keys, hpf_preset_catalog,
+    │   │                       #   hpf_parameter_config, high_pass_filter_node (HighPassFilterNode; DSP in dsp_math)
     │   ├── mic_input/          # MicInputNode
     │   ├── virtual_output/     # VirtualOutputNode
     │   ├── io_common/          # Constants/keys/presets shared by the two I/O nodes
     │   ├── passthrough/        # PassthroughAudioNode stub used for unimplemented filters
     │   ├── class_node_factory.py, default_node_catalog.py   # the single list of nodes (NodeRegistry entries)
-    │   └── (planned: highpass/, vad_hook/, eq/, denoise/, anc_input/, anc_filter/, custom_node/)
+    │   └── (planned: vad_hook/, eq/, denoise/, anc_input/, anc_filter/, custom_node/)
     ├── dsp_graph/              # AudioGraphService (DAG, Kahn sort), AudioPipelineService (audition, crossfade),
     │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state)
     │   └── (one class per file)
@@ -479,7 +482,8 @@ resonant-audio/
 frontend/
     ├── shared/                 # @resonant/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
     ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation UI + A/B review -> dist/ (HTTP static root)
-    └── docs-deck/              # 6-page Vue 3 architecture/UML/CFG/module deck -> docs/plans/
+    └── docs-deck/              # 6-page Vue 3 architecture/UML/CFG/module deck -> docs/plans/; the Milestone page has a
+                                #   Plan tab rendering docs/deck_data/plans/<milestone>.json (planned UML, sequences, steps, TDD tests)
 
 tools/
     ├── check_frontend_standards/ # NPM check:standards bridge to FrontendStandardsScanner

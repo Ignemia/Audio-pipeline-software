@@ -8,6 +8,7 @@ from src.dsp_math import LevelMeter
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode
 from src.dsp_nodes.gate import NoiseGateNode
+from src.dsp_nodes.highpass import HighPassFilterNode
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -61,6 +62,9 @@ class TestFullPipeline:
             )
             chain = Integration_Run_Node(
                 NoiseGateNode(sample_rate=IntegrationConstants.RATE), chain
+            )
+            chain = Integration_Run_Node(
+                HighPassFilterNode(sample_rate=IntegrationConstants.RATE), chain
             )
             chain = Integration_Run_Node(
                 CompressorNode(sample_rate=IntegrationConstants.RATE), chain

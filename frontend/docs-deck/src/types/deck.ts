@@ -1,7 +1,10 @@
 export type DeckPageId = 'main' | 'phase' | 'milestones' | 'milestone' | 'uml' | 'module';
 
+export type MilestoneTabId = 'progress' | 'plan';
+
 export interface NavState {
   page: DeckPageId;
+  tab?: MilestoneTabId;
   p?: string;
   m?: string;
   mod?: string;

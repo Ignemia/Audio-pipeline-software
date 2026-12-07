@@ -77,7 +77,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 
 ## 🔍 Mandatory Planning, Approval & Post-Implementation Sync
 
-1. **`Plan` $\rightarrow$ `Plan review` Gate**: Update `docs/deck_data/` planning data (and review artifact) showing every class, enum, method signature, constant, and algorithm before writing implementation code. Never proceed to `Implement` without explicit user sign-off.
+1. **`Plan` $\rightarrow$ `Plan review` Gate**: Update `docs/deck_data/` planning data (and review artifact) showing every class, enum, method signature, constant, and algorithm before writing implementation code. Never proceed to `Implement` without explicit user sign-off. Plan data lives in `docs/deck_data/plans/<milestone_id>.json` (schema 1, listed in `plans/index.json`, validated by `PlanDataValidator` in `docs_extractor --verify`) and renders in the docs deck Plan tab (`#/milestone?m=<id>&tab=plan`).
 2. **Mandatory Post-Implementation Sync**: Immediately after implementation and tests pass, regenerate the AST/CFG Documentation Deck bundles (`py tools/docs_extractor/__init__.py`) and update `docs/deck_data/` (`phases.json`, `milestones.json`), `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, and `POC_DEVELOPMENT_PLAN.md`. Never mark a task `[x]` complete while the UML/flowchart deck or tests drift behind the code.
 
 ---

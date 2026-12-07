@@ -62,6 +62,18 @@ class LayoutRules:
             "CompressorNode",
         }
     )
+    HPF_NAMES: frozenset = frozenset(
+        {
+            "HpfSlopeOrder",
+            "HpfPresetId",
+            "HpfConstants",
+            "HpfParamKeys",
+            "HpfTelemetryKeys",
+            "HpfPresetCatalog",
+            "HpfParameterConfig",
+            "HighPassFilterNode",
+        }
+    )
     LIMITER_NAMES: frozenset = frozenset(
         {
             "LimiterReactionMode",

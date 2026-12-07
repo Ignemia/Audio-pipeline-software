@@ -28,8 +28,8 @@ export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
     bypass: { label: 'Zero Noise Removal (Studio Treated / Raw)', values: { model: 'Off', limit: 0 } }
   },
   hpf: {
-    close: { label: 'Mic Closer to Face · Proximity De-Boom (85 Hz, 18 dB/oct)', values: { cutoff: 85, slope: '18 dB/oct' } },
-    far: { label: 'Mic Further from Face · Natural Body (65 Hz, 12 dB/oct)', values: { cutoff: 65, slope: '12 dB/oct' } },
+    close: { label: 'Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)', values: { cutoff: 85, slope: '18 dB/oct' } },
+    far: { label: 'Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)', values: { cutoff: 65, slope: '12 dB/oct' } },
     heavy_desk: { label: 'Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)', values: { cutoff: 110, slope: '24 dB/oct' } }
   },
   // 1:1 mirror of CompressorPresetCatalog.PRESETS (src/dsp_nodes/compressor/presets.py)

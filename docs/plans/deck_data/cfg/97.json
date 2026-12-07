@@ -1,1 +1,1 @@
-{"class_id":97,"class_name":"StorageOrigin","file":"src/config/enums.py","methods":{}}
+{"class_id":97,"class_name":"EnvironmentConstants","file":"src/config/environment_constants/environment_constants.py","methods":{}}

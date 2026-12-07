@@ -113,6 +113,28 @@ class ParameterSmoother:
         finally:
             pass
 
+    def m_advance(self, count: int) -> float:
+        """Advance the smoother by count samples in closed form and return the new current value."""
+        try:
+            if count <= 0:
+                return self.__m_current
+            if (
+                self.__m_smooth_ms <= DspConstants.ZERO
+                or abs(self.__m_current - self.__m_target) <= DspPrimitiveConstants.SNAP_EPSILON
+            ):
+                self.__m_current = self.__m_target
+            else:
+                decay = self.__m_alpha ** count
+                self.__m_current = self.__m_target + (self.__m_current - self.__m_target) * decay
+                if abs(self.__m_current - self.__m_target) <= DspPrimitiveConstants.SNAP_EPSILON:
+                    self.__m_current = self.__m_target
+            self.__m_zi[0] = self.__m_alpha * self.__m_current
+            return self.__m_current
+        except Exception:
+            return self.__m_current
+        finally:
+            pass
+
     def m_fill_ramp(self, dst: np.ndarray, count: int) -> bool:
         """Populate dst[:count] with smoothed per-sample gain/ceiling trajectory."""
         try:

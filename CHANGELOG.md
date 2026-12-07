@@ -9,6 +9,20 @@ once Phase 3 is fully implemented.
 
 ---
 
+# Unreleased
+
+## M10 · High-Pass Filter node (`hpf`) — implemented 2026-12-07
+
+- **New node** `HighPassFilterNode` (`src/dsp_nodes/highpass/`): Butterworth 6 / 12 / 18 / 24 dB/oct with exact −3.01 dB at the cutoff, cutoff 20–300 Hz, Advanced-mode `qFactor` 0.5–2.0 using a dominant-stage law (|H(f_c)| = Q), zero latency, float64 coefficients and state. Presets `close` (85 Hz, 18 dB/oct, default), `far` (65 Hz, 12 dB/oct) and `heavy_desk` (110 Hz, 24 dB/oct).
+- **Click-free live changes**: cutoff and Q are smoothed (τ = 10 ms, cutoff in log2) with coefficients rebuilt every 32 samples only while moving. Slope changes use a 20 ms equal-gain crossfade from the warm cascade to a cold one, with a pending-slope latch. Measured worst-case HF click energy: −51.7 to −59.3 dBFS, against −33.2 to −38.4 dBFS for an abrupt switch.
+- **Reusable DSP in `src/dsp_math/`**: `HighPassSosDesigner`, `ParametricCrossfader`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`; `BiquadSosCascade.m_set_sos` now updates same-shape coefficients in place (`m_get_section_count()` added); `ParameterSmoother.m_advance(count)` added. Existing golden vectors are byte-identical.
+- **Pipeline**: `hpf` is implemented in `DefaultNodeCatalog` and therefore unlocked in `--test-env`; the test chain is now `input → aec → gate → hpf → comp → limiter → output`. Settings import/export validates `hpf` fields (`HPF_FIELDS`).
+- **Webapp**: `hpf.close` / `hpf.far` preset labels reworded (text only; an 85 Hz high-pass does not correct proximity effect).
+- **Tests**: 40 M10 tests (designer, crossfader, smoother, cascade, node, phase-swept transients, API), 32 appended golden arrays (116 total), HPF smoke test, CLI WAV round-trip, plan-data validator. Manual Test Case 18 added (hardware run pending).
+- **Docs**: research dossier rev. 2 (audited), plan v2.2 as-built, docs-deck **Plan** tab (`#/milestone?m=m10&tab=plan`) backed by `docs/deck_data/plans/` and validated by `PlanDataValidator` in `docs_extractor --verify`.
+
+---
+
 # POC 0.1.0-RC · PRE-ALPHA — Phase 3 baseline (M01 → M13)
 
 | | |
