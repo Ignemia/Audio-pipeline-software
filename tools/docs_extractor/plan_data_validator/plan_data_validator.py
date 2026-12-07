@@ -1,0 +1,189 @@
+"""Validates hand-authored milestone plan data (schema 1) used by the docs deck Plan tab."""
+
+import json
+from pathlib import Path
+from typing import Any, ClassVar
+
+from src.dsp_core import ServiceResult, StatusCode
+
+
+class PlanDataValidator:
+    """Checks plans/index.json and every plan document for schema and cross-references."""
+
+    SCHEMA_VERSION: int = 1
+    PLANS_SUBDIR: str = "docs/deck_data/plans"
+    INDEX_FILE: str = "index.json"
+    STATUSES: frozenset = frozenset({"plan", "plan_review", "approved", "implementing", "done"})
+    STEREOTYPES: frozenset = frozenset({"class", "enum", "interface", "constants"})
+    CHANGES: frozenset = frozenset({"new", "edit", "existing"})
+    RELATION_KINDS: frozenset = frozenset({"inherits", "implements", "composes", "uses"})
+    TEST_STATUSES: frozenset = frozenset({"written", "pending"})
+    REQUIRED_KEYS: ClassVar[tuple[str, ...]] = (
+        "schema",
+        "milestone_id",
+        "task_id",
+        "version",
+        "status",
+        "title",
+        "summary",
+        "source_md",
+        "research",
+        "classes",
+        "relations",
+        "sequences",
+        "steps",
+        "tests",
+        "decisions",
+    )
+
+    def __init__(self, repo_root: Path) -> None:
+        """Bind the repository root used to resolve plan and test file paths."""
+        try:
+            self.__m_root: Path = repo_root
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize PlanDataValidator") from exc
+        finally:
+            pass
+
+    def m_validate_all(self) -> ServiceResult[list[str]]:
+        """Validate the index and each listed plan; data is the list of errors (empty = valid)."""
+        try:
+            plans_dir = self.__m_root / self.PLANS_SUBDIR
+            index_path = plans_dir / self.INDEX_FILE
+            if not index_path.is_file():
+                return ServiceResult.s_Ok([])
+            index = json.loads(index_path.read_text(encoding="utf-8"))
+            errors: list[str] = []
+            if index.get("schema") != self.SCHEMA_VERSION:
+                errors.append(f"{self.INDEX_FILE}: schema must be {self.SCHEMA_VERSION}")
+            for entry in index.get("plans", []):
+                rel = str(entry.get("file", ""))
+                path = self.__m_root / "docs/deck_data" / rel
+                if not path.is_file():
+                    errors.append(f"{self.INDEX_FILE}: missing plan file '{rel}'")
+                    continue
+                doc = json.loads(path.read_text(encoding="utf-8"))
+                if doc.get("milestone_id") != entry.get("milestone_id"):
+                    errors.append(f"{rel}: milestone_id does not match index entry")
+                errors.extend(f"{rel}: {err}" for err in self.m_validate_doc(doc))
+            return ServiceResult.s_Ok(errors)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"plan data unreadable: {exc}", StatusCode.ERROR, [])
+        finally:
+            pass
+
+    def m_validate_doc(self, doc: dict[str, Any]) -> list[str]:
+        """Return every schema or cross-reference error in one plan document."""
+        try:
+            errors = [f"missing key '{key}'" for key in self.REQUIRED_KEYS if key not in doc]
+            if errors:
+                return errors
+            if doc["schema"] != self.SCHEMA_VERSION:
+                errors.append(f"schema must be {self.SCHEMA_VERSION}")
+            if doc["status"] not in self.STATUSES:
+                errors.append(f"unknown status '{doc['status']}'")
+            names = self.__m_check_classes(doc["classes"], errors)
+            self.__m_check_relations(doc["relations"], names, errors)
+            self.__m_check_sequences(doc["sequences"], names, errors)
+            test_ids = self.__m_check_tests(doc["tests"], errors)
+            self.__m_check_steps(doc["steps"], test_ids, errors)
+            return errors
+        except Exception as exc:
+            return [f"malformed plan document: {exc}"]
+        finally:
+            pass
+
+    def __m_check_classes(self, classes: list[dict[str, Any]], errors: list[str]) -> set[str]:
+        """Collect declared class names; flag duplicates and unknown stereotype/change values."""
+        try:
+            names: set[str] = set()
+            for cls in classes:
+                name = str(cls.get("name", ""))
+                if not name or name in names:
+                    errors.append(f"class name empty or duplicated: '{name}'")
+                names.add(name)
+                if cls.get("stereotype") not in self.STEREOTYPES:
+                    errors.append(f"class '{name}': unknown stereotype")
+                if cls.get("change") not in self.CHANGES:
+                    errors.append(f"class '{name}': unknown change kind")
+                if not isinstance(cls.get("methods", []), list):
+                    errors.append(f"class '{name}': methods must be a list")
+            return names
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_relations(
+        self, relations: list[dict[str, Any]], names: set[str], errors: list[str]
+    ) -> bool:
+        """Every relation joins two declared classes with a known kind."""
+        try:
+            for rel in relations:
+                src, dst = rel.get("src"), rel.get("dst")
+                if src not in names or dst not in names:
+                    errors.append(f"relation {src} -> {dst}: undeclared class")
+                if rel.get("kind") not in self.RELATION_KINDS:
+                    errors.append(f"relation {src} -> {dst}: unknown kind")
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_sequences(
+        self, sequences: list[dict[str, Any]], names: set[str], errors: list[str]
+    ) -> bool:
+        """Messages reference declared participants; participants are declared classes."""
+        try:
+            for seq in sequences:
+                parts = set(seq.get("participants", []))
+                for part in parts - names:
+                    errors.append(f"sequence '{seq.get('id')}': undeclared participant '{part}'")
+                for msg in seq.get("messages", []):
+                    if msg.get("from") not in parts or msg.get("to") not in parts:
+                        errors.append(f"sequence '{seq.get('id')}': message outside participants")
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_tests(self, tests: list[dict[str, Any]], errors: list[str]) -> set[str]:
+        """Collect test ids; a written test must point at an existing file."""
+        try:
+            ids: set[str] = set()
+            for test in tests:
+                tid = str(test.get("id", ""))
+                if not tid or tid in ids:
+                    errors.append(f"test id empty or duplicated: '{tid}'")
+                ids.add(tid)
+                if test.get("status") not in self.TEST_STATUSES:
+                    errors.append(f"test '{tid}': unknown status")
+                rel = str(test.get("file", ""))
+                if test.get("status") == "written" and not (self.__m_root / rel).is_file():
+                    errors.append(f"test '{tid}': file '{rel}' does not exist")
+            return ids
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_steps(
+        self, steps: list[dict[str, Any]], test_ids: set[str], errors: list[str]
+    ) -> bool:
+        """Each step's tests exist in tests[]; file paths are relative and forward-slashed."""
+        try:
+            for step in steps:
+                sid = step.get("id")
+                for tid in step.get("tests", []):
+                    if tid not in test_ids:
+                        errors.append(f"step '{sid}': unknown test '{tid}'")
+                for rel in step.get("files", []):
+                    if not rel or "\\" in rel or rel.startswith("/") or ".." in rel:
+                        errors.append(f"step '{sid}': malformed path '{rel}'")
+            return True
+        except Exception:
+            raise
+        finally:
+            pass

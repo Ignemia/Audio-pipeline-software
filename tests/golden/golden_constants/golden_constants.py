@@ -1,6 +1,7 @@
 """Constants for golden-vector geometry, tolerances, and file locations."""
 
 from src.dsp_nodes.compressor import CompressorDetectMode, CompressorParamKeys
+from src.dsp_nodes.highpass import HpfParamKeys, HpfPresetCatalog, HpfPresetId, HpfSlopeOrder
 from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode
 
 
@@ -35,6 +36,19 @@ class GoldenConstants:
     MIC_VARIANT_TRIM_DB: float = -6.0
     OUT_VARIANT_GAIN_DB: float = -3.0
     OUT_VARIANT_CAP_DB: float = -12.0
+    HPF_PRESET_CASE_PREFIX: str = "node_hpf_preset_"
+    HPF_RESONANT_CASE: str = "node_hpf_q2_24db"
+    HPF_PRESET_IDS: tuple = (
+        HpfPresetId.CLOSE.value,
+        HpfPresetId.FAR.value,
+        HpfPresetId.HEAVY_DESK.value,
+    )
+    HPF_RESONANT_PARAMS: dict = {
+        HpfParamKeys.CUTOFF: 120.0,
+        HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_4.value,
+        HpfParamKeys.Q_FACTOR: 2.0,
+    }
+    HPF_PRESETS: dict = HpfPresetCatalog.PRESETS
     ARG_RECORD: str = "--record"
     ARG_APPEND: str = "--append"
     USAGE: str = "usage: python -m tests.golden.golden_recorder_cli [--record | --append]\n"

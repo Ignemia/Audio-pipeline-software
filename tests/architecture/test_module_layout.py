@@ -6,6 +6,7 @@ from pathlib import Path
 import src.dsp_nodes.aec as aec_pkg
 import src.dsp_nodes.compressor as comp_pkg
 import src.dsp_nodes.gate as gate_pkg
+import src.dsp_nodes.highpass as hpf_pkg
 import src.dsp_nodes.limiter as limiter_pkg
 from tests.architecture.layout_rules import LayoutRules
 
@@ -59,6 +60,7 @@ class TestModuleLayout:
             assert set(gate_pkg.__all__) == LayoutRules.GATE_NAMES
             assert set(comp_pkg.__all__) == LayoutRules.COMP_NAMES
             assert set(limiter_pkg.__all__) == LayoutRules.LIMITER_NAMES
+            assert set(hpf_pkg.__all__) == LayoutRules.HPF_NAMES
             for name in LayoutRules.AEC_NAMES:
                 assert hasattr(aec_pkg, name)
             for name in LayoutRules.GATE_NAMES:
@@ -67,6 +69,8 @@ class TestModuleLayout:
                 assert hasattr(comp_pkg, name)
             for name in LayoutRules.LIMITER_NAMES:
                 assert hasattr(limiter_pkg, name)
+            for name in LayoutRules.HPF_NAMES:
+                assert hasattr(hpf_pkg, name)
         except Exception:
             raise
         finally:

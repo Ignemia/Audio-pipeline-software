@@ -6,6 +6,7 @@ from src.dsp_nodes.catalog_entry import CatalogEntry
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
 from src.dsp_nodes.compressor import CompressorConstants, CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants, HpfParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
@@ -46,8 +47,8 @@ class DefaultNodeCatalog:
                     PassthroughAudioNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.HPF, "High-Pass Filter", stub, 4),
-                    PassthroughAudioNode,
+                    NodeMeta(NodeIds.HPF, HpfConstants.DEFAULT_NAME, impl, 4, False, HpfParamKeys),
+                    HighPassFilterNode,
                 ),
                 CatalogEntry(
                     NodeMeta(

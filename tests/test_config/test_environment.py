@@ -137,6 +137,7 @@ class TestRuntimeEnvironmentPolicy:
                 "input",
                 "aec",
                 "gate",
+                "hpf",
                 "comp",
                 "limiter",
                 "output",
@@ -145,7 +146,8 @@ class TestRuntimeEnvironmentPolicy:
             assert [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()] == [
                 ("input", "aec"),
                 ("aec", "gate"),
-                ("gate", "comp"),
+                ("gate", "hpf"),
+                ("hpf", "comp"),
                 ("comp", "limiter"),
                 ("limiter", "output"),
             ]
@@ -156,6 +158,7 @@ class TestRuntimeEnvironmentPolicy:
                 "input",
                 "aec",
                 "gate",
+                "hpf",
                 "comp",
                 "limiter",
                 "output",
@@ -163,7 +166,7 @@ class TestRuntimeEnvironmentPolicy:
             ]
             locked = payload[EnvironmentJsonKeys.LOCKED_NODES]
             assert isinstance(locked, list)
-            assert "hpf" in locked
+            assert "hpf" not in locked
             assert "eq" in locked
             assert "comp" not in locked
             assert "limiter" not in locked

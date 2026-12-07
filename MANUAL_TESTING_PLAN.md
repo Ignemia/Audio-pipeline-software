@@ -422,3 +422,28 @@ Run the DSP contract test suite:
 - **Automated Companion**: `522 / 522` pytest passing on `main` at the same commit, including the `14` live-HTTP `tests/test_api/test_settings_transfer_api.py` tests (export→import→export identity, verb/path guards, wire guards, live-rejection isolation), the `27` `tests/test_config/test_import_loader.py` merge-matrix/domain tests (with the `84`-key `DEFAULT_NODE_PARAMS` drift guard and the `not found`-token leak guard) and the `11` `tests/test_config/test_export_service.py` document/filename tests.
 - **Not Yet Covered by This Pass**: the **restart** leg (step 6's "persisted and reloaded" claim) was confirmed through `GET /api/settings` rather than a full process restart, and the offline `file://` disabled-button state (step 10) was verified against an unreachable backend rather than a true `file://` open. Curated **named preset libraries** (`/api/presets`) do not exist yet — that is the remaining half of M21-001.
 
+
+## 🧪 Test Case 18: Milestone 10 — High-Pass Filter (`hpf`) Sweep, Slope & Q on Live Hardware
+
+**Objective**: Verify that `HighPassFilterNode` (`hpf`) is unlocked in `--test-env`, sits between `Noise Gate` and `Compressor`, removes low rumble without thinning the voice, and that cutoff sweeps, Q changes and slope changes stay click-free while solo-auditioning.
+
+### Steps:
+1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser (`Ctrl+Shift+R`).
+2. Confirm the canvas boots with **7 active nodes** in this order: **`Mic Input → Echo Cancellation → Noise Gate → High-Pass Filter → Compressor → Peak Limiter → Virtual Cable`**, and that `High-Pass Filter` shows no lock badge. If your `settings.json` was saved earlier from the 6-node chain, the saved chain is kept (no schema bump, plan decision O2): add the node with **+ Add Filter → High-Pass Filter**, or start from a fresh config, and continue.
+3. **Presets**: open the `High-Pass Filter` popup. The preset bar lists **`Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)`**, **`Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)`** and **`Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)`**. Apply each one and confirm Cutoff and Slope update to the listed values.
+4. **Rumble test**: with **🎧 Monitor: ON** and the node solo-auditioned, knock lightly on the desk or play a low hum (a phone tone generator at 40 Hz works). Toggle the node's bypass: the thump/hum must drop clearly when the filter is active, and normal speech must sound the same apart from slightly less boom.
+5. **Cutoff sweep**: while speaking continuously, drag **Cutoff** slowly from 20 Hz to 300 Hz and back, then flick it fast end to end. Listen for clicks, zipper noise or pops. A gradual thinning of the voice above roughly 150 Hz is expected; clicks are not.
+6. **Slope changes**: while speaking, step **Slope** through `6 → 12 → 18 → 24 dB/oct` and back, then click quickly between two slopes several times. Each change must be a smooth ~20 ms blend with no click.
+7. **Advanced Q**: switch to **Advanced**, set Slope `24 dB/oct`, Cutoff about 100 Hz, and drag **Q** from `0.5` to `2.0`. A gentle resonant bump near the cutoff is expected at high Q; there must be no ringing tail, no instability and no click while dragging. Switch back to **Basic**: the response returns to plain Butterworth (Q locked to 0.707) while the stored Q is kept for Advanced.
+8. **Telemetry**: check that the node card / telemetry shows cutoff, slope and effective Q and that `is_slope_transitioning` only flashes during a slope change.
+
+### Expected Results:
+- `hpf` is in `implemented_nodes`, absent from `locked_nodes`, and the compiled order matches `input → aec → gate → hpf → comp → limiter → output`.
+- Presets apply exactly the backend `HpfPresetCatalog` values; the default is 85 Hz / 18 dB/oct.
+- Rumble below the cutoff is audibly reduced; speech above ~150 Hz is unchanged at the 65 / 85 Hz presets.
+- No audible clicks during cutoff sweeps, Q drags or slope changes (automated bounds: ≤ −45 dBFS HF click energy for sweeps, ≤ −50 dBFS for slope changes).
+- Advanced Q never makes the filter unstable; Basic Mode always sounds like the Q = 0.707 response.
+
+### Observed Verification Notes
+- **Automated Companion (2026-12-07)**: the 40 M10 tests in `docs/deck_data/plans/m10.json` pass, including `tests/test_dsp/test_highpass_transients.py` (phase-swept click bounds), `tests/test_api/test_m10_hpf_api.py` (`--test-env` chain, PUT / preview / 400 rollback), `tests/smoke/test_smoke_highpass.py` and the appended `node_hpf_*` golden vectors.
+- **Live Result**: pending (to be run by the user on hardware).

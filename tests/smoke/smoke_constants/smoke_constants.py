@@ -29,6 +29,7 @@ class SmokeConstants:
         NodeIds.INPUT,
         NodeIds.AEC,
         NodeIds.GATE,
+        NodeIds.HPF,
         NodeIds.COMP,
         NodeIds.LIMITER,
         NodeIds.OUTPUT,

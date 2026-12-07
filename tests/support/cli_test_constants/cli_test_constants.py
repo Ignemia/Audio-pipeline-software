@@ -12,6 +12,7 @@ class CliTestConstants:
         "aec",
         "compressor",
         "gate",
+        "highpass",
         "limiter",
         "mic_input",
         "virtual_output",

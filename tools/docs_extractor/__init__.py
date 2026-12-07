@@ -11,6 +11,7 @@ from tools.docs_extractor.cfg_builder import CfgBuilder  # noqa: E402
 from tools.docs_extractor.deck_bundle_writer import DeckBundleWriter  # noqa: E402
 from tools.docs_extractor.docs_extractor_cli import DocsExtractorCli  # noqa: E402
 from tools.docs_extractor.extractor_constants import ExtractorConstants  # noqa: E402
+from tools.docs_extractor.plan_data_validator import PlanDataValidator  # noqa: E402
 from tools.docs_extractor.plan_markdown_parser import PlanMarkdownParser  # noqa: E402
 from tools.docs_extractor.python_ast_scanner import PythonAstScanner  # noqa: E402
 from tools.docs_extractor.string_interner import StringInterner  # noqa: E402
@@ -20,6 +21,7 @@ __all__ = [
     "DeckBundleWriter",
     "DocsExtractorCli",
     "ExtractorConstants",
+    "PlanDataValidator",
     "PlanMarkdownParser",
     "PythonAstScanner",
     "StringInterner",

@@ -59,7 +59,7 @@ onMounted(async () => {
         <PageMain v-if="nav.page === 'main'" :phases="envelope.phases" :metadata="envelope.metadata" @navigate="navigate" />
         <PagePhaseDetail v-else-if="nav.page === 'phase'" :phases="envelope.phases" :milestones="envelope.milestones" :selected-phase-id="nav.p" @navigate="navigate" />
         <PageMilestones v-else-if="nav.page === 'milestones'" :milestones="envelope.milestones" @navigate="navigate" />
-        <PageMilestoneDetail v-else-if="nav.page === 'milestone'" :milestones="envelope.milestones" :selected-id="nav.m" @navigate="navigate" />
+        <PageMilestoneDetail v-else-if="nav.page === 'milestone'" :milestones="envelope.milestones" :selected-id="nav.m" :tab="nav.tab" :classes="envelope.classes" @navigate="navigate" />
         <PageUmlGraph v-else-if="nav.page === 'uml'" :classes="envelope.classes" :edges="envelope.edges" :selected-class-id="nav.cls" :selected-fn-name="nav.fn" @navigate="navigate" />
         <PageModuleFlow v-else :modules="envelope.modules" :classes="envelope.classes" :selected-mod="nav.mod" @navigate="navigate" />
       </template>

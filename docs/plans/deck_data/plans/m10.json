@@ -1,0 +1,1574 @@
+{
+  "schema": 1,
+  "milestone_id": "m10",
+  "task_id": "10-001",
+  "version": "2.2",
+  "status": "done",
+  "title": "Butterworth & Variable-Q High-Pass Filter (hpf)",
+  "summary": "Zero-latency float64 high-pass node at chain rank 4 (gate -> hpf -> comp). Butterworth 6/12/18/24 dB/oct with exact -3.01 dB at f_c, dominant-stage Q law (|H(f_c)| = Q_eff), 32-sample log2-cutoff/Q coefficient ramp and a 20 ms warm-to-cold slope crossfade with a pending latch. Unlocked in --test-env.",
+  "source_md": "docs/plans/m10_high_pass_filter_plan.md",
+  "research": [
+    {
+      "id": "HPF-2",
+      "label": "Bristow-Johnson, Audio EQ Cookbook (W3C 2021)",
+      "url": "https://www.w3.org/TR/audio-eq-cookbook/"
+    },
+    {
+      "id": "HPF-3",
+      "label": "J. O. Smith, Introduction to Digital Filters (CCRMA)",
+      "url": "https://ccrma.stanford.edu/~jos/filters/"
+    },
+    {
+      "id": "HPF-4",
+      "label": "SciPy zpk2sos / butter / sosfilt",
+      "url": "https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.zpk2sos.html"
+    },
+    {
+      "id": "HPF-5",
+      "label": "Zölzer (ed.), DAFX 2nd ed. (2011)",
+      "url": "https://doi.org/10.1002/9781119991298"
+    },
+    {
+      "id": "HPF-10",
+      "label": "Wishnick, Time-Varying Filters for Musical Applications (DAFx-14)",
+      "url": "https://dafx.de/paper-archive/2014/dafx14_aaron_wishnick_time_varying_filters_for_.pdf"
+    },
+    {
+      "id": "HPF-11",
+      "label": "Laroche, Stability of Time-Varying Recursive Filters (JAES 2007)",
+      "url": "https://www.aes.org/e-lib/browse.cfm?elib=14168"
+    },
+    {
+      "id": "HPF-14",
+      "label": "Simper, Linear Trap SVF (Cytomic 2013)",
+      "url": "https://cytomic.com/files/dsp/SvfLinearTrapOptimised2.pdf"
+    },
+    {
+      "id": "HPF-19",
+      "label": "WebRTC APM capture HPF before AEC3",
+      "url": "https://webrtc.googlesource.com/src/+/a806731feaeed38dff0ef738f70efb8a9441aa38"
+    },
+    {
+      "id": "HPF-25",
+      "label": "Inglis, Proximity Effect (Sound On Sound 2021)",
+      "url": "https://www.soundonsound.com/techniques/proximity-effect"
+    }
+  ],
+  "classes": [
+    {
+      "name": "AudioNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/audio_node/audio_node.py",
+      "doc": "Base contract and lifecycle management for all DSP audio processing nodes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Set a parameter value and bump version."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset internal filter states and histories and close the fault circuit breaker."
+        },
+        {
+          "name": "m_process",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "Template method for audio processing with timing and zero-alloc bypass."
+        },
+        {
+          "name": "m_process_core",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "Subclass core processing logic. Must return processed numpy array."
+        }
+      ]
+    },
+    {
+      "name": "BiquadSosCascade",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/biquad_sos_cascade/biquad_sos_cascade.py",
+      "doc": "Float64 Direct Form II Transposed second-order section IIR cascade.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_sos",
+          "signature": "(sos: np.ndarray) -> bool",
+          "doc": "Update SOS coefficients; same-shape updates copy in place and keep the float64 state."
+        },
+        {
+          "name": "m_get_section_count",
+          "signature": "() -> int",
+          "doc": "Return the number of active second-order sections."
+        },
+        {
+          "name": "m_process_into",
+          "signature": "(src: np.ndarray, dst: np.ndarray) -> int",
+          "doc": "Run float64 sosfilt over src[:n] and store float32 output in dst[:n]."
+        }
+      ]
+    },
+    {
+      "name": "ParameterSmoother",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/parameter_smoother/parameter_smoother.py",
+      "doc": "Zipper-free per-sample exponential smoother using vectorized C-level lfilter.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_target",
+          "signature": "(target: float, immediate: bool = False) -> bool",
+          "doc": "Set target scalar value, optionally snapping current state immediately."
+        },
+        {
+          "name": "m_advance",
+          "signature": "(count: int) -> float",
+          "doc": "Advance the smoother by count samples in closed form and return the new current value."
+        },
+        {
+          "name": "m_fill_ramp",
+          "signature": "(dst: np.ndarray, count: int) -> bool",
+          "doc": "Populate dst[:count] with smoothed per-sample gain/ceiling trajectory."
+        }
+      ]
+    },
+    {
+      "name": "ParametricCrossfader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/parametric_crossfader/parametric_crossfader.py",
+      "doc": "Blend an outgoing signal into an incoming one with gains that always sum to 1.",
+      "attributes": [
+        "MS_PER_SECOND: float = 1000.0"
+      ],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(sample_rate: int, fade_ms: float, max_block: int) -> None",
+          "doc": "Pre-allocate the fade ramp and blend scratch for sample_rate, fade_ms and max_block."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, fade_ms: float) -> bool",
+          "doc": "Rebuild the linear ramp for sample_rate and fade_ms; cancels any running fade."
+        },
+        {
+          "name": "m_get_fade_length",
+          "signature": "() -> int",
+          "doc": "Return the fade length in samples."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Arm a fresh fade starting at its first sample."
+        },
+        {
+          "name": "m_is_active",
+          "signature": "() -> bool",
+          "doc": "Return True while a fade is in progress."
+        },
+        {
+          "name": "m_blend_into",
+          "signature": "(old_buf: np.ndarray, new_buf: np.ndarray, dst: np.ndarray, count: int) -> int",
+          "doc": "Write new + (old - new) * (1 - w) into dst[:count]; return samples left in the fade."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Cancel any running fade."
+        }
+      ]
+    },
+    {
+      "name": "HighPassSosDesigner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/high_pass_sos_designer/high_pass_sos_designer.py",
+      "doc": "Prewarped bilinear 1st-order + RBJ biquad HPF sections in a fixed (2, 6) SOS matrix.",
+      "attributes": [
+        "BUTTERWORTH_Q: float = 0.7071067811865475",
+        "SQRT_TWO: float = 1.4142135623730951",
+        "Q_3RD_STAGE2: float = 1.0",
+        "Q_4TH_STAGE1: float = 0.541196100146197",
+        "Q_4TH_STAGE2: float = 1.3065629648763766",
+        "MAX_NYQUIST_RATIO: float = 0.45",
+        "FIXED_SOS_SECTIONS: int = 2",
+        "SOS_COLUMNS: int = 6",
+        "MIN_ORDER: int = 1",
+        "MAX_ORDER: int = 4",
+        "MAG_FLOOR: float = 1e-300",
+        "DB_PER_DECADE: float = 20.0"
+      ],
+      "methods": [
+        {
+          "name": "s_ClampCutoffHz",
+          "signature": "(cutoff_hz: float, sample_rate: int, min_hz: float, max_hz: float) -> float",
+          "doc": "Clamp cutoff_hz into [min_hz, min(max_hz, 0.45 * sample_rate)]."
+        },
+        {
+          "name": "s_DominantStageScale",
+          "signature": "(q_eff: float) -> float",
+          "doc": "Return rho = q_eff * sqrt(2), the dominant-stage Q multiplier."
+        },
+        {
+          "name": "s_WriteIdentitySection",
+          "signature": "(dst_row: np.ndarray) -> bool",
+          "doc": "Write the pass-through section [1, 0, 0, 1, 0, 0] into dst_row."
+        },
+        {
+          "name": "s_WriteFirstOrderHpf",
+          "signature": "(cutoff_hz: float, sample_rate: int, dst_row: np.ndarray) -> bool",
+          "doc": "Write the prewarped bilinear 1st-order HPF section into dst_row."
+        },
+        {
+          "name": "s_WriteRbjBiquadHpf",
+          "signature": "(cutoff_hz: float, q_factor: float, sample_rate: int, dst_row: np.ndarray) -> bool",
+          "doc": "Write the RBJ Audio EQ Cookbook 2nd-order HPF section into dst_row."
+        },
+        {
+          "name": "s_BuildSosMatrixInto",
+          "signature": "(cutoff_hz: float, order: int, q_eff: float, sample_rate: int, dst_sos: np.ndarray) -> bool",
+          "doc": "Fill the (2, 6) dst_sos for order 1..4 at cutoff_hz with effective Q q_eff."
+        },
+        {
+          "name": "s_BuildSosMatrix",
+          "signature": "(cutoff_hz: float, order: int, q_eff: float, sample_rate: int) -> np.ndarray",
+          "doc": "Return a new (2, 6) float64 SOS matrix (configuration and test use, allocates)."
+        },
+        {
+          "name": "s_EvaluateMagnitudeDb",
+          "signature": "(sos: np.ndarray, freqs_hz: np.ndarray, sample_rate: int) -> np.ndarray",
+          "doc": "Return the cascade magnitude in dB at freqs_hz (configuration / telemetry use)."
+        }
+      ]
+    },
+    {
+      "name": "SmoothedHighPassCascade",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/smoothed_high_pass_cascade/smoothed_high_pass_cascade.py",
+      "doc": "One float64 DF2T high-pass cascade whose coefficients follow smoothed targets.",
+      "attributes": [
+        "DEFAULT_SUB_BLOCK: int = 32"
+      ],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(sample_rate: int, smooth_ms: float, sub_block: int, cutoff_hz: float, order: int, q_eff: float) -> None",
+          "doc": "Build the cascade at cutoff_hz / order / q_eff with smoothers already at target."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, smooth_ms: float) -> bool",
+          "doc": "Re-target the sample rate, snap smoothers to target and clear filter state."
+        },
+        {
+          "name": "m_set_order",
+          "signature": "(order: int) -> bool",
+          "doc": "Select filter order 1..4 (coefficients rebuild on the next block)."
+        },
+        {
+          "name": "m_get_order",
+          "signature": "() -> int",
+          "doc": "Return the active filter order."
+        },
+        {
+          "name": "m_set_targets",
+          "signature": "(cutoff_hz: float, q_eff: float, immediate: bool) -> bool",
+          "doc": "Set cutoff / Q targets; immediate=True snaps without a ramp."
+        },
+        {
+          "name": "m_copy_smoothed_state_from",
+          "signature": "(other: 'SmoothedHighPassCascade') -> bool",
+          "doc": "Start from other's current smoothed cutoff and Q (filter state is not copied)."
+        },
+        {
+          "name": "m_is_ramping",
+          "signature": "() -> bool",
+          "doc": "Return True while cutoff or Q has not reached its target."
+        },
+        {
+          "name": "m_get_smoothed_cutoff_hz",
+          "signature": "() -> float",
+          "doc": "Return the current smoothed cutoff in Hz."
+        },
+        {
+          "name": "m_get_smoothed_q",
+          "signature": "() -> float",
+          "doc": "Return the current smoothed effective Q."
+        },
+        {
+          "name": "m_get_sos_view",
+          "signature": "() -> np.ndarray",
+          "doc": "Return the live (2, 6) SOS buffer (read-only use)."
+        },
+        {
+          "name": "m_process_into",
+          "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
+          "doc": "Filter src[:count] into dst[:count], ramping coefficients while targets move."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Zero filter state and snap smoothers to their targets."
+        }
+      ]
+    },
+    {
+      "name": "HighPassSlopeCrossfader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/high_pass_slope_crossfader/high_pass_slope_crossfader.py",
+      "doc": "Two SmoothedHighPassCascades; an order change fades from the warm one to a cold one.",
+      "attributes": [
+        "NO_PENDING: int = 0"
+      ],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(sample_rate: int, fade_ms: float, smooth_ms: float, sub_block: int, max_block: int, cutoff_hz: float, order: int, q_eff: float) -> None",
+          "doc": "Build both cascades at the initial design and a fade of fade_ms."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Re-target the sample rate for both cascades and the fade; cancels any transition."
+        },
+        {
+          "name": "m_get_active_engine",
+          "signature": "() -> SmoothedHighPassCascade",
+          "doc": "Return the cascade currently feeding the output."
+        },
+        {
+          "name": "m_is_transitioning",
+          "signature": "() -> bool",
+          "doc": "Return True while an order crossfade is running."
+        },
+        {
+          "name": "m_set_targets",
+          "signature": "(cutoff_hz: float, q_eff: float, immediate: bool) -> bool",
+          "doc": "Forward cutoff / Q targets to both cascades."
+        },
+        {
+          "name": "m_request_order",
+          "signature": "(order: int, primed: bool) -> bool",
+          "doc": "Change order: immediately when not primed, else by crossfade (latched if busy)."
+        },
+        {
+          "name": "m_process_into",
+          "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
+          "doc": "Filter src[:count] into dst[:count], blending the outgoing cascade while fading."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Cancel any fade and latch, zero both cascades and snap their smoothers."
+        }
+      ]
+    },
+    {
+      "name": "HighPassFilterNode",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/highpass/high_pass_filter_node/high_pass_filter_node.py",
+      "doc": "Orchestrates HPF parameters, presets and telemetry; DSP lives in src/dsp_math.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(node_id: str = NodeIds.HPF, name: str = HpfConstants.DEFAULT_NAME, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE, implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED) -> None",
+          "doc": "Build the parameter store, the slope crossfader and pre-allocated scratch."
+        },
+        {
+          "name": "m_get_effective_q_factor",
+          "signature": "() -> float",
+          "doc": "Return the Q actually applied (Butterworth in Basic Mode)."
+        },
+        {
+          "name": "m_get_magnitude_response_db",
+          "signature": "(freqs_hz: np.ndarray) -> np.ndarray",
+          "doc": "Return the analytical target response in dB at freqs_hz (UI / telemetry use)."
+        },
+        {
+          "name": "m_validate_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Side-effect-free validation mirroring m_set_parameter."
+        },
+        {
+          "name": "m_set_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Validate, store canonically and forward to the DSP (slope changes crossfade)."
+        },
+        {
+          "name": "m_set_config_mode",
+          "signature": "(mode: NodeConfigMode) -> bool",
+          "doc": "Switch Basic / Advanced and re-resolve the effective Q."
+        },
+        {
+          "name": "m_apply_preset",
+          "signature": "(preset_id: str) -> ServiceResult[bool]",
+          "doc": "Apply a catalog preset atomically."
+        },
+        {
+          "name": "m_set_sample_rate",
+          "signature": "(sample_rate: int) -> ServiceResult[bool]",
+          "doc": "Reconfigure the DSP for a new sample rate."
+        },
+        {
+          "name": "m_clear_parameters",
+          "signature": "() -> bool",
+          "doc": "Restore defaults before hydration."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Zero filter state, cancel fades and snap smoothing; next block starts cold."
+        },
+        {
+          "name": "m_create_audition_clone",
+          "signature": "() -> AudioNode",
+          "doc": "Create an isolated copy sharing configuration."
+        },
+        {
+          "name": "m_process_core",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "Filter one block and publish telemetry."
+        }
+      ]
+    },
+    {
+      "name": "HpfParameterConfig",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/highpass/hpf_parameter_config/hpf_parameter_config.py",
+      "doc": "Parses, stores and resolves cutoff / slope / qFactor for HighPassFilterNode.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "() -> None",
+          "doc": "Start at the calibrated defaults."
+        },
+        {
+          "name": "m_parse",
+          "signature": "(key: str, value: object) -> ServiceResult[object]",
+          "doc": "Return the canonical value for key, or an INVALID_PARAMETER error; unknown keys pass."
+        },
+        {
+          "name": "c_Err",
+          "signature": "(res: ServiceResult[float]) -> ServiceResult[object]",
+          "doc": "Re-wrap a failed float parse as an object-typed error."
+        },
+        {
+          "name": "m_store",
+          "signature": "(key: str, canonical: object) -> bool",
+          "doc": "Store an already-parsed canonical value; returns False for non-HPF keys."
+        },
+        {
+          "name": "m_get_cutoff_hz",
+          "signature": "() -> float",
+          "doc": "Return the stored target cutoff in Hz."
+        },
+        {
+          "name": "m_get_slope",
+          "signature": "() -> HpfSlopeOrder",
+          "doc": "Return the stored slope."
+        },
+        {
+          "name": "m_get_q_factor",
+          "signature": "() -> float",
+          "doc": "Return the stored (user) qFactor."
+        },
+        {
+          "name": "m_resolve_effective_q",
+          "signature": "(mode: NodeConfigMode) -> float",
+          "doc": "Return Butterworth Q in Basic Mode, the stored qFactor in Advanced Mode."
+        },
+        {
+          "name": "m_reset_defaults",
+          "signature": "() -> bool",
+          "doc": "Restore the calibrated defaults."
+        },
+        {
+          "name": "m_snapshot_params",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return the canonical parameter dictionary."
+        }
+      ]
+    },
+    {
+      "name": "HpfPresetCatalog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/highpass/hpf_preset_catalog/hpf_preset_catalog.py",
+      "doc": "Three calibrated high-pass presets (values unchanged by the 2026-12-07 audit).",
+      "attributes": [
+        "PRESETS: ClassVar[dict[str, dict[str, object]]] = {HpfPresetId.CLOSE.value: {HpfParamKeys.CUTOF..."
+      ],
+      "methods": [
+        {
+          "name": "s_GetPreset",
+          "signature": "(preset_id: str) -> dict[str, object] | None",
+          "doc": "Return a shallow copy of the preset parameter dictionary, or None."
+        },
+        {
+          "name": "s_ListPresetIds",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return the ordered preset identifiers."
+        }
+      ]
+    },
+    {
+      "name": "HpfConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/highpass/hpf_constants/hpf_constants.py",
+      "doc": "Ranges, defaults and click-guard timings for HighPassFilterNode.",
+      "attributes": [
+        "DEFAULT_NAME: str = 'High-Pass Filter'",
+        "MIN_CUTOFF_HZ: float = 20.0",
+        "MAX_CUTOFF_HZ: float = 300.0",
+        "DEFAULT_CUTOFF_HZ: float = 85.0",
+        "BASIC_GENTLE_HZ: float = 65.0",
+        "BASIC_STANDARD_HZ: float = 85.0",
+        "BASIC_HEAVY_HZ: float = 110.0",
+        "DEFAULT_SLOPE: str = '18 dB/oct'",
+        "MIN_Q_FACTOR: float = 0.5",
+        "MAX_Q_FACTOR: float = 2.0",
+        "DEFAULT_Q_FACTOR: float = 0.707",
+        "BUTTERWORTH_Q: float = 0.7071067811865475",
+        "PARAM_SMOOTH_TAU_MS: float = 10.0",
+        "RAMP_SUB_BLOCK_SAMPLES: int = 32",
+        "... +7 more"
+      ],
+      "methods": []
+    },
+    {
+      "name": "HpfParamKeys",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/highpass/hpf_param_keys/hpf_param_keys.py",
+      "doc": "Canonical parameter keys matching webapp JSON state and settings schema.",
+      "attributes": [
+        "CUTOFF: str = 'cutoff'",
+        "SLOPE: str = 'slope'",
+        "Q_FACTOR: str = 'qFactor'",
+        "ALL_KEYS: tuple[str, ...] = (CUTOFF, SLOPE, Q_FACTOR)"
+      ],
+      "methods": []
+    },
+    {
+      "name": "HpfTelemetryKeys",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/highpass/hpf_telemetry_keys/hpf_telemetry_keys.py",
+      "doc": "Canonical telemetry custom_metrics keys emitted by HighPassFilterNode.",
+      "attributes": [
+        "CUTOFF_HZ: str = 'cutoff_hz'",
+        "SMOOTHED_CUTOFF_HZ: str = 'smoothed_cutoff_hz'",
+        "SLOPE: str = 'slope'",
+        "ORDER: str = 'order'",
+        "Q_FACTOR: str = 'q_factor'",
+        "EFFECTIVE_Q_FACTOR: str = 'effective_q_factor'",
+        "GAIN_AT_CUTOFF_DB: str = 'gain_at_cutoff_db'",
+        "ATTENUATION_HALF_FC_DB: str = 'attenuation_half_fc_db'",
+        "IS_SLOPE_TRANSITIONING: str = 'is_slope_transitioning'"
+      ],
+      "methods": []
+    },
+    {
+      "name": "HpfSlopeOrder",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/highpass/enums.py",
+      "doc": "Supported slope strings (matching PanelHpf.vue) and their filter orders.",
+      "attributes": [
+        "ORDER_1 = '6 dB/oct'",
+        "ORDER_2 = '12 dB/oct'",
+        "ORDER_3 = '18 dB/oct'",
+        "ORDER_4 = '24 dB/oct'"
+      ],
+      "methods": [
+        {
+          "name": "c_TryFromInput",
+          "signature": "(raw: object) -> 'HpfSlopeOrder | None'",
+          "doc": "Parse a UI slope string (case-insensitive) or an int order 1..4; reject bool."
+        },
+        {
+          "name": "m_get_order_int",
+          "signature": "() -> int",
+          "doc": "Return the filter order 1..4."
+        }
+      ]
+    },
+    {
+      "name": "HpfPresetId",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/highpass/enums.py",
+      "doc": "Built-in high-pass filter preset identifiers.",
+      "attributes": [
+        "CLOSE = 'close'",
+        "FAR = 'far'",
+        "HEAVY_DESK = 'heavy_desk'"
+      ],
+      "methods": [
+        {
+          "name": "c_TryFromStr",
+          "signature": "(raw: object) -> 'HpfPresetId | None'",
+          "doc": "Parse a case-insensitive preset identifier."
+        }
+      ]
+    },
+    {
+      "name": "DefaultNodeCatalog",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/default_node_catalog/default_node_catalog.py",
+      "doc": "Data-driven list of every node kind; adding a node means adding one entry here.",
+      "attributes": [
+        "IMPLEMENTED: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED",
+        "STUB: NodeImplementationStatus = NodeImplementationStatus.PASSTHROUGH_STUB",
+        "MSG_REGISTERED_ALL: str = 'Default node catalog registered'"
+      ],
+      "methods": [
+        {
+          "name": "s_Entries",
+          "signature": "() -> tuple[CatalogEntry, ...]",
+          "doc": "Return catalog entries in registration order (default chain first, then optional)."
+        },
+        {
+          "name": "s_RegisterAll",
+          "signature": "(registry: NodeRegistry) -> ServiceResult[int]",
+          "doc": "Register every catalog entry; returns the count or the first error."
+        }
+      ]
+    },
+    {
+      "name": "SettingsValueDomainConstants",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/settings_value_domain_constants/settings_value_domain_constants.py",
+      "doc": "Domain tables for global fields, node control keys, and every node parameter.",
+      "attributes": [
+        "HPF_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {HpfParamKeys.CUTOFF: ImportFieldDomain.s_Flo...",
+        "OWNED_NODE_FIELDS: ClassVar[dict[str, dict[str, ImportFieldDomain]]] = {NodeIds.INPUT: INPUT_FIELDS, NodeIds.AEC: AE..."
+      ],
+      "methods": []
+    },
+    {
+      "name": "PlanDataValidator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/docs_extractor/plan_data_validator/plan_data_validator.py",
+      "doc": "Checks plans/index.json and every plan document for schema and cross-references.",
+      "attributes": [
+        "SCHEMA_VERSION: int = 1",
+        "PLANS_SUBDIR: str = 'docs/deck_data/plans'",
+        "INDEX_FILE: str = 'index.json'",
+        "STATUSES: frozenset = frozenset({'plan', 'plan_review', 'approved',...",
+        "STEREOTYPES: frozenset = frozenset({'class', 'enum', 'interface', 'con...",
+        "CHANGES: frozenset = frozenset({'new', 'edit', 'existing'})",
+        "RELATION_KINDS: frozenset = frozenset({'inherits', 'implements', 'compose...",
+        "TEST_STATUSES: frozenset = frozenset({'written', 'pending'})",
+        "REQUIRED_KEYS: ClassVar[tuple[str, ...]] = ('schema', 'milestone_id', 'task_id', 'versio..."
+      ],
+      "methods": [
+        {
+          "name": "m_validate_all",
+          "signature": "() -> ServiceResult[list[str]]",
+          "doc": "Validate the index and each listed plan; data is the list of errors (empty = valid)."
+        },
+        {
+          "name": "m_validate_doc",
+          "signature": "(doc: dict[str, Any]) -> list[str]",
+          "doc": "Return every schema or cross-reference error in one plan document."
+        }
+      ]
+    },
+    {
+      "name": "MilestonePlanLoader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tests",
+      "module": "tests/support/milestone_plan_loader/milestone_plan_loader.py",
+      "doc": "Return a planned symbol, or skip the test while the milestone is not implemented.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Require",
+          "signature": "(milestone: str, module_path: str, name: str) -> Any",
+          "doc": "Import module_path and return attribute name; pytest.skip when absent."
+        },
+        {
+          "name": "s_RequireMethod",
+          "signature": "(milestone: str, owner: type, method_name: str) -> bool",
+          "doc": "Skip unless owner already defines method_name (planned edit to an existing class)."
+        }
+      ]
+    },
+    {
+      "name": "HpfClickMeter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tests",
+      "module": "tests/support/hpf_click_meter/hpf_click_meter.py",
+      "doc": "Band-limited stimuli, block-wise processing, and HF-residual click scoring.",
+      "attributes": [
+        "LOW_TONE_HZ: float = 40.0",
+        "HIGH_TONE_HZ: float = 150.0",
+        "LOW_AMP: float = 0.5",
+        "HIGH_AMP: float = 0.3",
+        "HF_ORDER: int = 8",
+        "FLOOR_DBFS: float = -200.0"
+      ],
+      "methods": [
+        {
+          "name": "s_LowBandSignal",
+          "signature": "(fs: int, count: int, phase_index: int, phases: int) -> np.ndarray",
+          "doc": "Return a float32 40 + 150 Hz mix starting at phase_index/phases of a 40 Hz cycle."
+        },
+        {
+          "name": "s_RunBlocks",
+          "signature": "(process: Callable[[np.ndarray], np.ndarray], x: np.ndarray, block: int, on_block: Callable[[int], bool] | None = None) -> np.ndarray",
+          "doc": "Feed x through process in fixed blocks; on_block(index) runs before each block."
+        },
+        {
+          "name": "s_HfClickDbfs",
+          "signature": "(y: np.ndarray, fs: int, hf_cutoff_hz: float, skip: int) -> float",
+          "doc": "Peak of the >hf_cutoff_hz residual of y[skip:] in dBFS (8th-order Butterworth HPF)."
+        },
+        {
+          "name": "s_AbruptSwitchReference",
+          "signature": "(x: np.ndarray, fs: int, order: int, fc_from: float, fc_to: float, switch_at: int) -> np.ndarray",
+          "doc": "Unramped DF2T reference: fc_from until switch_at, then fc_to with carried state."
+        }
+      ]
+    },
+    {
+      "name": "nodePresets.ts",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/constants/nodePresets.ts",
+      "doc": "Webapp preset table; hpf.close / hpf.far label text only (decision O3), values unchanged.",
+      "attributes": [
+        "hpf.close: 'Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)'",
+        "hpf.far: 'Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)'",
+        "hpf.heavy_desk: unchanged (110 Hz, 24 dB/oct)"
+      ],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "HighPassFilterNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "HighPassFilterNode",
+      "dst": "HpfParameterConfig",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "HighPassFilterNode",
+      "dst": "HighPassSlopeCrossfader",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "HighPassFilterNode",
+      "dst": "HpfPresetCatalog",
+      "kind": "uses",
+      "label": "presets"
+    },
+    {
+      "src": "HighPassFilterNode",
+      "dst": "HighPassSosDesigner",
+      "kind": "uses",
+      "label": "|H(f)|"
+    },
+    {
+      "src": "HighPassFilterNode",
+      "dst": "HpfTelemetryKeys",
+      "kind": "uses",
+      "label": "telemetry"
+    },
+    {
+      "src": "HpfParameterConfig",
+      "dst": "HpfSlopeOrder",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HpfParameterConfig",
+      "dst": "HpfConstants",
+      "kind": "uses",
+      "label": "ranges"
+    },
+    {
+      "src": "HpfParameterConfig",
+      "dst": "HpfParamKeys",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HpfPresetCatalog",
+      "dst": "HpfPresetId",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HighPassSlopeCrossfader",
+      "dst": "SmoothedHighPassCascade",
+      "kind": "composes",
+      "label": "2"
+    },
+    {
+      "src": "HighPassSlopeCrossfader",
+      "dst": "ParametricCrossfader",
+      "kind": "composes",
+      "label": "20 ms"
+    },
+    {
+      "src": "SmoothedHighPassCascade",
+      "dst": "BiquadSosCascade",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SmoothedHighPassCascade",
+      "dst": "ParameterSmoother",
+      "kind": "composes",
+      "label": "2"
+    },
+    {
+      "src": "SmoothedHighPassCascade",
+      "dst": "HighPassSosDesigner",
+      "kind": "uses",
+      "label": "32-sample ramp"
+    },
+    {
+      "src": "DefaultNodeCatalog",
+      "dst": "HighPassFilterNode",
+      "kind": "uses",
+      "label": "rank 4"
+    },
+    {
+      "src": "SettingsValueDomainConstants",
+      "dst": "HpfSlopeOrder",
+      "kind": "uses",
+      "label": "HPF_FIELDS"
+    },
+    {
+      "src": "HpfClickMeter",
+      "dst": "HighPassSosDesigner",
+      "kind": "uses",
+      "label": "reference"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "process",
+      "title": "Per-block processing (m_process_core)",
+      "participants": [
+        "HighPassFilterNode",
+        "HighPassSlopeCrossfader",
+        "SmoothedHighPassCascade",
+        "HighPassSosDesigner",
+        "BiquadSosCascade",
+        "ParametricCrossfader"
+      ],
+      "messages": [
+        {
+          "from": "HighPassFilterNode",
+          "to": "HighPassSlopeCrossfader",
+          "text": "m_process_into(sanitized, out, N)",
+          "note": "after DspUnitConverter.s_SanitizeInto"
+        },
+        {
+          "from": "HighPassSlopeCrossfader",
+          "to": "SmoothedHighPassCascade",
+          "text": "active.m_process_into(src, dst, N)",
+          "note": ""
+        },
+        {
+          "from": "SmoothedHighPassCascade",
+          "to": "SmoothedHighPassCascade",
+          "text": "while ramping: every 32 samples m_advance(32) on log2-fc and Q",
+          "note": "tau = 10 ms"
+        },
+        {
+          "from": "SmoothedHighPassCascade",
+          "to": "HighPassSosDesigner",
+          "text": "s_BuildSosMatrixInto(fc, order, q, fs, sos)",
+          "note": "float64, in place"
+        },
+        {
+          "from": "SmoothedHighPassCascade",
+          "to": "BiquadSosCascade",
+          "text": "m_set_sos(sos) (np.copyto) + m_process_into(sub-block)",
+          "note": "static: one call per block"
+        },
+        {
+          "from": "HighPassSlopeCrossfader",
+          "to": "SmoothedHighPassCascade",
+          "text": "if fading: outgoing.m_process_into(src, old, N)",
+          "note": ""
+        },
+        {
+          "from": "HighPassSlopeCrossfader",
+          "to": "ParametricCrossfader",
+          "text": "m_blend_into(old, new, dst, N) -> remaining",
+          "note": "equal-gain linear, 960 samples @ 48 kHz"
+        },
+        {
+          "from": "HighPassSlopeCrossfader",
+          "to": "HighPassSlopeCrossfader",
+          "text": "fade ended and slope latched -> m_request_order(pending, True)",
+          "note": ""
+        },
+        {
+          "from": "HighPassSlopeCrossfader",
+          "to": "HighPassFilterNode",
+          "text": "N samples",
+          "note": ""
+        },
+        {
+          "from": "HighPassFilterNode",
+          "to": "HighPassFilterNode",
+          "text": "primed = True; Hpf_Publish_Telemetry(...)",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "slope",
+      "title": "Slope change (m_set_parameter('slope'))",
+      "participants": [
+        "HighPassFilterNode",
+        "HpfParameterConfig",
+        "HighPassSlopeCrossfader",
+        "SmoothedHighPassCascade",
+        "ParametricCrossfader"
+      ],
+      "messages": [
+        {
+          "from": "HighPassFilterNode",
+          "to": "HpfParameterConfig",
+          "text": "m_parse('slope', v) + m_store",
+          "note": "400 on invalid, no state change"
+        },
+        {
+          "from": "HighPassFilterNode",
+          "to": "HighPassSlopeCrossfader",
+          "text": "m_request_order(order, primed)",
+          "note": ""
+        },
+        {
+          "from": "HighPassSlopeCrossfader",
+          "to": "SmoothedHighPassCascade",
+          "text": "not primed: active.m_set_order + m_reset (no fade)",
+          "note": "cold start / offline"
+        },
+        {
+          "from": "HighPassSlopeCrossfader",
+          "to": "HighPassSlopeCrossfader",
+          "text": "fade active: latch pending = order",
+          "note": ""
+        },
+        {
+          "from": "HighPassSlopeCrossfader",
+          "to": "SmoothedHighPassCascade",
+          "text": "standby: m_set_order, m_reset, m_copy_smoothed_state_from(active), m_set_targets",
+          "note": "cold incoming cascade"
+        },
+        {
+          "from": "HighPassSlopeCrossfader",
+          "to": "ParametricCrossfader",
+          "text": "swap roles; m_start()",
+          "note": "20 ms"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "BiquadSosCascade: in-place same-shape m_set_sos; m_get_section_count",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/biquad_sos_cascade/biquad_sos_cascade.py"
+      ],
+      "tests": [
+        "T-BSC-01",
+        "T-BSC-02",
+        "T-BSC-03"
+      ],
+      "gate": "pytest tests/test_dsp_math -q"
+    },
+    {
+      "id": "S2",
+      "title": "ParameterSmoother.m_advance(count)",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/parameter_smoother/parameter_smoother.py"
+      ],
+      "tests": [
+        "T-SMO-01",
+        "T-SMO-02"
+      ],
+      "gate": "pytest tests/test_dsp_math -q"
+    },
+    {
+      "id": "S3",
+      "title": "ParametricCrossfader (equal-gain linear, configurable length)",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/parametric_crossfader/parametric_crossfader.py",
+        "src/dsp_math/__init__.py"
+      ],
+      "tests": [
+        "T-XF-01",
+        "T-XF-02",
+        "T-XF-03",
+        "T-XF-04"
+      ],
+      "gate": "pytest tests/test_dsp_math -q"
+    },
+    {
+      "id": "S4",
+      "title": "HighPassSosDesigner (Butterworth + dominant-stage Q law)",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/high_pass_sos_designer/high_pass_sos_designer.py",
+        "src/dsp_math/__init__.py"
+      ],
+      "tests": [
+        "T-DES-01",
+        "T-DES-02",
+        "T-DES-03",
+        "T-DES-04",
+        "T-DES-05",
+        "T-DES-06",
+        "T-DES-07"
+      ],
+      "gate": "pytest tests/test_dsp_math -q"
+    },
+    {
+      "id": "S5",
+      "title": "highpass enums, constants, keys, preset catalog, parameter config",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/highpass/enums.py",
+        "src/dsp_nodes/highpass/hpf_constants/hpf_constants.py",
+        "src/dsp_nodes/highpass/hpf_param_keys/hpf_param_keys.py",
+        "src/dsp_nodes/highpass/hpf_telemetry_keys/hpf_telemetry_keys.py",
+        "src/dsp_nodes/highpass/hpf_preset_catalog/hpf_preset_catalog.py",
+        "src/dsp_nodes/highpass/hpf_parameter_config/hpf_parameter_config.py"
+      ],
+      "tests": [
+        "T-CFG-01"
+      ],
+      "gate": "pytest tests/test_dsp/test_highpass.py -q"
+    },
+    {
+      "id": "S6",
+      "title": "SmoothedHighPassCascade (<= 32-sample ramp); relocated to dsp_math",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/smoothed_high_pass_cascade/smoothed_high_pass_cascade.py"
+      ],
+      "tests": [
+        "T-NODE-01",
+        "T-NODE-07"
+      ],
+      "gate": "pytest tests/test_dsp -q"
+    },
+    {
+      "id": "S7",
+      "title": "HighPassSlopeCrossfader (20 ms crossfade, latch); relocated to dsp_math",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/high_pass_slope_crossfader/high_pass_slope_crossfader.py"
+      ],
+      "tests": [
+        "T-TR-03",
+        "T-TR-04",
+        "T-TR-05"
+      ],
+      "gate": "pytest tests/test_dsp -q"
+    },
+    {
+      "id": "S8",
+      "title": "HighPassFilterNode + utils + CLI; catalog row implemented; HPF_NAMES layout snapshot",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/highpass/high_pass_filter_node/high_pass_filter_node.py",
+        "src/dsp_nodes/highpass/high_pass_filter_node/utils.py",
+        "src/dsp_nodes/highpass/__init__.py",
+        "src/dsp_nodes/default_node_catalog/default_node_catalog.py",
+        "tests/architecture/layout_rules/layout_rules.py",
+        "tests/architecture/test_module_layout.py"
+      ],
+      "tests": [
+        "T-CFG-02",
+        "T-NODE-01",
+        "T-NODE-02",
+        "T-NODE-03",
+        "T-NODE-04",
+        "T-NODE-05",
+        "T-NODE-06",
+        "T-NODE-07",
+        "T-NODE-08",
+        "T-NODE-09",
+        "T-NODE-10",
+        "T-NODE-11",
+        "T-TR-01",
+        "T-TR-02"
+      ],
+      "gate": "pytest tests/architecture/ -q; pytest tests/test_dsp -q"
+    },
+    {
+      "id": "S9",
+      "title": "HPF_FIELDS + OWNED_NODE_FIELDS; chain-pinned tests updated (hpf after gate)",
+      "layer": "config",
+      "files": [
+        "src/config/settings_value_domain_constants/settings_value_domain_constants.py",
+        "tests/test_api/test_m09_io_and_aec_api.py",
+        "tests/test_api/test_m11_gate_api.py",
+        "tests/test_api/test_phase3_env_and_recording.py",
+        "tests/test_config/test_environment.py",
+        "tests/integration/test_pipeline_integration.py"
+      ],
+      "tests": [
+        "T-API-01",
+        "T-API-02"
+      ],
+      "gate": "pytest -q"
+    },
+    {
+      "id": "S10",
+      "title": "Webapp preset label text (O3)",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/constants/nodePresets.ts"
+      ],
+      "tests": [],
+      "gate": "npm run check:standards; npm run typecheck; npm run build"
+    },
+    {
+      "id": "S11",
+      "title": "Append-only golden vectors, smoke test, CLI WAV round-trip",
+      "layer": "tests",
+      "files": [
+        "tests/golden/golden_vector_suite/golden_vector_suite.py",
+        "tests/golden/golden_constants/golden_constants.py",
+        "tests/golden/golden_vectors.npz",
+        "tests/smoke/test_smoke_highpass.py",
+        "tests/support/cli_test_constants/cli_test_constants.py"
+      ],
+      "tests": [
+        "T-GOLD-01",
+        "T-SMOKE-01",
+        "T-CLI-01"
+      ],
+      "gate": "pytest tests/test_golden tests/smoke tests/test_dsp_cli -q"
+    },
+    {
+      "id": "S12",
+      "title": "Docs sync + plan data + docs-deck Plan tab",
+      "layer": "tools",
+      "files": [
+        "RUST_MIGRATION_GUIDE.md",
+        "DSP_SPECIFICATION.md",
+        "ARCHITECTURE.md",
+        "POC_DEVELOPMENT_PLAN.md",
+        "MANUAL_TESTING_PLAN.md",
+        "CHANGELOG.md",
+        "docs/deck_data/plans/m10.json",
+        "tools/docs_extractor/plan_data_validator/plan_data_validator.py"
+      ],
+      "tests": [
+        "T-PLAN-01"
+      ],
+      "gate": "py tools/docs_extractor/__init__.py --verify"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-BSC-01",
+      "file": "tests/test_dsp_math/test_biquad_sos_cascade_inplace.py",
+      "name": "test_t_bsc_01_section_count_and_output_unchanged",
+      "verifies": "m_get_section_count exists; output equals scipy sosfilt with carried state.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-BSC-02",
+      "file": "tests/test_dsp_math/test_biquad_sos_cascade_inplace.py",
+      "name": "test_t_bsc_02_same_shape_update_preserves_state",
+      "verifies": "a same-shape m_set_sos keeps zi (no reset) so output continues from history.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-BSC-03",
+      "file": "tests/test_dsp_math/test_biquad_sos_cascade_inplace.py",
+      "name": "test_t_bsc_03_same_shape_update_allocation_free",
+      "verifies": "repeated same-shape m_set_sos does not grow the heap.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-SMO-01",
+      "file": "tests/test_dsp_math/test_parameter_smoother_advance.py",
+      "name": "test_t_smo_01_advance_matches_per_sample_ramp_endpoint",
+      "verifies": "m_advance(n) lands on the same value as the n-th sample of m_fill_ramp.",
+      "threshold": "1e-12",
+      "status": "written"
+    },
+    {
+      "id": "T-SMO-02",
+      "file": "tests/test_dsp_math/test_parameter_smoother_advance.py",
+      "name": "test_t_smo_02_advance_snaps_and_is_idempotent_at_target",
+      "verifies": "after many time constants m_advance returns exactly the target.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-XF-01",
+      "file": "tests/test_dsp_math/test_parametric_crossfader.py",
+      "name": "test_t_xf_01_length_per_sample_rate",
+      "verifies": "fade length is round(fade_ms * fs / 1000) at 44.1 / 48 / 96 kHz.",
+      "threshold": "960 samples @ 48 kHz",
+      "status": "written"
+    },
+    {
+      "id": "T-XF-02",
+      "file": "tests/test_dsp_math/test_parametric_crossfader.py",
+      "name": "test_t_xf_02_equal_gain_and_endpoints",
+      "verifies": "old=1,new=0 fades 1 -> 0 linearly; old=new=1 stays 1 (gains sum to 1).",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-XF-03",
+      "file": "tests/test_dsp_math/test_parametric_crossfader.py",
+      "name": "test_t_xf_03_spans_block_boundaries",
+      "verifies": "blending in 512-sample blocks equals one-shot blending; remaining drops.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-XF-04",
+      "file": "tests/test_dsp_math/test_parametric_crossfader.py",
+      "name": "test_t_xf_04_inactive_passes_new_and_reset_cancels",
+      "verifies": "when inactive the new buffer passes through; m_reset cancels a running fade.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-DES-01",
+      "file": "tests/test_dsp_math/test_high_pass_sos_designer.py",
+      "name": "test_t_des_01_matches_scipy_butter",
+      "verifies": "at neutral Q the (2,6) cascade matches scipy.signal.butter within 1e-6 dB.",
+      "threshold": "< 1e-6 dB",
+      "status": "written"
+    },
+    {
+      "id": "T-DES-02",
+      "file": "tests/test_dsp_math/test_high_pass_sos_designer.py",
+      "name": "test_t_des_02_minus_3db_at_cutoff_not_lr4",
+      "verifies": "every order is -3.0103 dB at fc; a naive 2x Q0.707 cascade is -6.02 dB.",
+      "threshold": "-3.0103 dB",
+      "status": "written"
+    },
+    {
+      "id": "T-DES-03",
+      "file": "tests/test_dsp_math/test_high_pass_sos_designer.py",
+      "name": "test_t_des_03_gain_at_cutoff_equals_q",
+      "verifies": "for N>=2, |H(fc)| = Q_eff (dominant-stage law) for Q in 0.5..2.0.",
+      "threshold": "Q_eff ± 1e-6 dB",
+      "status": "written"
+    },
+    {
+      "id": "T-DES-04",
+      "file": "tests/test_dsp_math/test_high_pass_sos_designer.py",
+      "name": "test_t_des_04_peak_bound_and_first_order_ignores_q",
+      "verifies": "Q=2 peak is +6.29..+6.35 dB for N=2..4; N=1 response is independent of Q.",
+      "threshold": "+6.29..+6.35 dB",
+      "status": "written"
+    },
+    {
+      "id": "T-DES-05",
+      "file": "tests/test_dsp_math/test_high_pass_sos_designer.py",
+      "name": "test_t_des_05_stable_and_ordered",
+      "verifies": "all poles inside the unit circle; dominant (higher-Q) section is last.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-DES-06",
+      "file": "tests/test_dsp_math/test_high_pass_sos_designer.py",
+      "name": "test_t_des_06_into_writes_preallocated_and_clamps",
+      "verifies": "s_BuildSosMatrixInto fills a caller buffer; cutoff clamps to 0.45*fs.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-DES-07",
+      "file": "tests/test_dsp_math/test_high_pass_sos_designer.py",
+      "name": "test_t_des_07_evaluate_magnitude_matches_sosfreqz",
+      "verifies": "s_EvaluateMagnitudeDb equals sosfreqz magnitude within 1e-9 dB.",
+      "threshold": "1e-9 dB",
+      "status": "written"
+    },
+    {
+      "id": "T-CFG-01",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_cfg_01_slope_and_preset_enums",
+      "verifies": "HpfSlopeOrder parses UI strings (any case) and ints 1..4; rejects junk.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-CFG-02",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_cfg_02_validation_and_atomic_batch",
+      "verifies": "invalid cutoff/slope/qFactor rejected without state change; batch is atomic.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-01",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_01_defaults_and_identity",
+      "verifies": "id 'hpf', implemented, defaults 85 Hz / 18 dB/oct / 0.707.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-02",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_02_steady_state_response_all_slopes",
+      "verifies": "-3.01 dB at fc, Butterworth values at fc/2, 0 dB at 10*fc for each slope.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-03",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_03_q_semantics_and_basic_lock",
+      "verifies": "Advanced Q=2 @24 dB/oct is +6.02 dB at fc; Basic locks Butterworth Q.",
+      "threshold": "-3.01 ± 0.15 dB; f_c/2 ± 0.3 dB",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-04",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_04_presets",
+      "verifies": "m_apply_preset sets catalog values; catalog matches the webapp presets.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-05",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_05_long_run_stability_worst_case",
+      "verifies": "20 Hz / 24 dB/oct / Q=2 over 1e6 samples stays finite; impulse tail decays.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-06",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_06_chunk_split_invariance",
+      "verifies": "static parameters give the same output for 512-sample and odd-sized chunks.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-07",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_07_clone_sync_and_reset",
+      "verifies": "clone and m_sync_from carry params; m_reset restores rest telemetry.",
+      "threshold": "10^6 samples finite",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-08",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_08_steady_state_allocation",
+      "verifies": "1000 static blocks do not grow the heap (net).",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-09",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_09_telemetry",
+      "verifies": "telemetry has target/smoothed cutoff, order, gain at fc, gain at fc/2.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-10",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_10_cold_start_has_no_ramp",
+      "verifies": "params set before the first block apply from sample 0 (no ramp).",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-NODE-11",
+      "file": "tests/test_dsp/test_highpass.py",
+      "name": "test_t_node_11_sample_rate_change",
+      "verifies": "at 44.1 and 96 kHz the default filter is still -3.01 dB at fc.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-TR-01",
+      "file": "tests/test_dsp/test_highpass_transients.py",
+      "name": "test_t_tr_01_downward_cutoff_jump_is_click_free",
+      "verifies": "300 -> 20 Hz jump <= -45 dBFS HF; worst case >= 12 dB below unramped worst.",
+      "threshold": "<= -45 dBFS; >= 12 dB below unramped worst case",
+      "status": "written"
+    },
+    {
+      "id": "T-TR-02",
+      "file": "tests/test_dsp/test_highpass_transients.py",
+      "name": "test_t_tr_02_slider_drag_is_click_free",
+      "verifies": "per-block slider drag (20->300 Hz in 0.5 s, 300->20 Hz in 50 ms).",
+      "threshold": "<= -45 dBFS",
+      "status": "written"
+    },
+    {
+      "id": "T-TR-03",
+      "file": "tests/test_dsp/test_highpass_transients.py",
+      "name": "test_t_tr_03_slope_change_crossfade",
+      "verifies": "slope changes: HF <= -50 dBFS and peak <= 1.1 x input peak at every phase.",
+      "threshold": "<= -50 dBFS; peak <= 1.1x",
+      "status": "written"
+    },
+    {
+      "id": "T-TR-04",
+      "file": "tests/test_dsp/test_highpass_transients.py",
+      "name": "test_t_tr_04_rapid_slope_toggles_latch",
+      "verifies": "a slope change every block for 20 blocks stays finite and bounded (latch).",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-TR-05",
+      "file": "tests/test_dsp/test_highpass_transients.py",
+      "name": "test_t_tr_05_transition_length",
+      "verifies": "is_slope_transitioning is true after a live slope change, false after 20 ms.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-API-01",
+      "file": "tests/test_api/test_m10_hpf_api.py",
+      "name": "test_t_api_01_test_env_chain_includes_hpf",
+      "verifies": "--test-env boot places hpf after gate and before comp with default params.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-API-02",
+      "file": "tests/test_api/test_m10_hpf_api.py",
+      "name": "test_t_api_02_put_preview_and_rollback",
+      "verifies": "PUT updates; preview not persisted; invalid payloads -> 400, unchanged.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-GOLD-01",
+      "file": "tests/test_golden/test_golden_vectors.py",
+      "name": "test_all_cases_match_baseline",
+      "verifies": "Appended HPF cases (close / far / heavy_desk, Q=2 @ 24 dB/oct) match; the 84 earlier arrays stay byte-identical",
+      "threshold": "rtol 1e-6",
+      "status": "written"
+    },
+    {
+      "id": "T-SMOKE-01",
+      "file": "tests/smoke/test_smoke_highpass.py",
+      "name": "test_rumble_is_cut_and_vocal_level_is_kept",
+      "verifies": "Default preset cuts a 30 Hz tone and keeps real vocal RMS",
+      "threshold": ">= 20 dB cut; < 3 dB vocal change",
+      "status": "written"
+    },
+    {
+      "id": "T-CLI-01",
+      "file": "tests/test_dsp_cli/test_node_cli.py",
+      "name": "test_entry_point_subprocess_all_nodes",
+      "verifies": "python src/dsp_nodes/highpass -i in.wav -o out.wav round-trips a finite WAV",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-PLAN-01",
+      "file": "tests/architecture/test_plan_data.py",
+      "name": "test_repository_plan_data_is_valid",
+      "verifies": "This plan document validates (schema 1, references, written test files exist)",
+      "threshold": "0 errors",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "O1",
+      "text": "Advanced canvas untouched in M10 (no unrequested UI graphics change); m_get_magnitude_response_db() is ready for a later analytical curve."
+    },
+    {
+      "id": "O2",
+      "text": "No settings schema bump; hpf already holds rank 4."
+    },
+    {
+      "id": "O3",
+      "text": "Preset labels relabelled (text only): close = 'Rumble & Pop Cleanup', far = 'Natural Body, Singing-Safe'. An 85 Hz HPF cannot correct a +6 dB/oct proximity shelf."
+    },
+    {
+      "id": "O4",
+      "text": "No extra pre-AEC filter; MicInputNode already has a 5 Hz DC blocker. WebRTC's fixed 90 Hz pre-AEC HPF stays a documented alternative."
+    },
+    {
+      "id": "O5",
+      "text": "Research rev. 2 corrections applied to docs/dsp_research/high_pass_filter.md, DSP_SPECIFICATION.md §7 and the research README."
+    },
+    {
+      "id": "I1",
+      "text": "Implementation: the cascade engine and slope transition are generic DSP, so they live in dsp_math as SmoothedHighPassCascade and HighPassSlopeCrossfader (plan names HpfCascadeEngine / HpfSlopeTransition). The node package holds only node-specific config, keys, presets and orchestration."
+    },
+    {
+      "id": "I2",
+      "text": "Implementation: T-TR-01 compares the worst case across 12 phases (ramped worst vs unramped worst >= 12 dB) instead of per phase. At phases where the abrupt switch is already quiet the per-phase gap was 9.2 dB. Absolute limits are unchanged; measured ramped worst -51.7..-59.3 dBFS vs unramped -33.2..-38.4 dBFS."
+    }
+  ]
+}

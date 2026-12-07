@@ -15,6 +15,8 @@ from src.dsp_math.dsp_unit_converter import DspUnitConverter
 from src.dsp_math.dsp_value_validator import DspValueValidator
 from src.dsp_math.enums import FilterKind, InputSampleType
 from src.dsp_math.fft_engine import FftEngine
+from src.dsp_math.high_pass_slope_crossfader import HighPassSlopeCrossfader
+from src.dsp_math.high_pass_sos_designer import HighPassSosDesigner
 from src.dsp_math.k_weighting_loudness_meter import KWeightingLoudnessMeter
 from src.dsp_math.latest_value_slot import LatestValueSlot
 from src.dsp_math.level_meter import LevelMeter
@@ -22,12 +24,14 @@ from src.dsp_math.mono_hop_framer import MonoHopFramer
 from src.dsp_math.one_pole_smoother import OnePoleSmoother
 from src.dsp_math.packet_timing_dll import PacketTimingDll
 from src.dsp_math.parameter_smoother import ParameterSmoother
+from src.dsp_math.parametric_crossfader import ParametricCrossfader
 from src.dsp_math.resampler_constants import ResamplerConstants
 from src.dsp_math.ring_buffer_constants import RingBufferConstants
 from src.dsp_math.ring_buffer_keys import RingBufferKeys
 from src.dsp_math.ring_buffer_metrics import RingBufferMetrics
 from src.dsp_math.scratch_buffer import ScratchBuffer
 from src.dsp_math.sliding_window_min import SlidingWindowMin
+from src.dsp_math.smoothed_high_pass_cascade import SmoothedHighPassCascade
 from src.dsp_math.spsc_ring_buffer import SpscRingBuffer
 from src.dsp_math.stft_frame_processor import StftFrameProcessor
 from src.dsp_math.streaming_resampler import StreamingResampler
@@ -73,4 +77,8 @@ __all__ = [
     "PacketTimingDll",
     "ClockDriftController",
     "VariableRateResampler",
+    "HighPassSosDesigner",
+    "ParametricCrossfader",
+    "SmoothedHighPassCascade",
+    "HighPassSlopeCrossfader",
 ]

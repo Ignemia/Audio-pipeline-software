@@ -74,11 +74,12 @@ class TestM09IoAndAecApi:
             _, st0 = h.m_request_json("GET", "/api/state")
             active0 = st0["data"]["settings"]["graph"]["active_nodes"]
             env = st0["data"][ApiResponseKeys.ENVIRONMENT]
-            assert active0 == ["input", "aec", "gate", "comp", "limiter", "output"]
+            assert active0 == ["input", "aec", "gate", "hpf", "comp", "limiter", "output"]
             assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
                 "input",
                 "aec",
                 "gate",
+                "hpf",
                 "comp",
                 "limiter",
                 "output",

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "plans": [
+    {
+      "milestone_id": "m10",
+      "file": "plans/m10.json"
+    }
+  ]
+}
