@@ -216,20 +216,33 @@ The dynamic range compressor controls vocal consistency using a **Log-Domain Fee
 
 ---
 
-## 7. High-Pass Filter (Low-Cut)
+## 7. High-Pass Filter (`HighPassFilterNode` — Milestone 10, Plan Review)
 
-Removes sub-audible mechanical vibrations, desk bumps, air conditioner rumble, and vocal plosives ($P, B$ pops).
+> **Research Authority & Architecture Plan**: Grounded in [`docs/dsp_research/high_pass_filter.md`](./docs/dsp_research/high_pass_filter.md) (`[HPF-1]` .. `[HPF-17]`: Butterworth 1930, Bristow-Johnson W3C Audio EQ Cookbook 2021, Välimäki & Reiss 2016, Linkwitz 1976, Okoniewski & Piskorowski 2025, Simper 2013/2016, Shiota et al. 2015/2016, Abkarian et al. 2020, Shure / DPA / FabFilter) and [`docs/plans/m10_high_pass_filter_plan.md`](./docs/plans/m10_high_pass_filter_plan.md) (`src/dsp_nodes/highpass/` + `src/dsp_math/high_pass_sos_designer/`).
 
-### Parameters
-- **Cutoff Frequency ($f_c$)**: $20\text{ Hz}$ to $300\text{ Hz}$ (Default: $80\text{ Hz}$).
-- **Slope**:
-  - 2nd Order: $12\text{ dB/octave}$ ($Q = \frac{1}{\sqrt{2}} \approx 0.7071$, Butterworth).
-  - 4th Order: $24\text{ dB/octave}$ (Cascaded 2x 2nd order Butterworth).
+Removes sub-audible mechanical vibrations, desk bumps, HVAC rumble, directional-microphone proximity boom, and $20\text{–}100\text{ ms}$ sub-$60\text{ Hz}$ vocal plosive breath jets (`/p, b, t, d, k, g/`) upstream of `CompressorNode`, `GraphicEqNode`, and `PeakLimiterNode`, with $0\text{ samples}$ of algorithmic buffering latency.
 
-### Biquad High-Pass Coefficients (Cookbook Formula)
-$$\omega_0 = 2\pi \frac{f_c}{f_s}, \quad \alpha = \frac{\sin(\omega_0)}{2Q}$$
-$$b_0 = \frac{1 + \cos(\omega_0)}{2}, \quad b_1 = -(1 + \cos(\omega_0)), \quad b_2 = \frac{1 + \cos(\omega_0)}{2}$$
-$$a_0 = 1 + \alpha, \quad a_1 = -2\cos(\omega_0), \quad a_2 = 1 - \alpha$$
+### Modes, Parameters & Presets
+
+| Parameter (`HpfParamKeys`) | Unit | Range | Default (`close` / Standard) | Mode Scope & Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **`cutoff`** ($f_c$) | Hz | $[20.0, 300.0]$ | $85.0\text{ Hz}$ | Basic pills (`65` / `85` / `110 Hz`) & Advanced continuous slider |
+| **`slope`** | Enum | `6` / `12` / `18` / `24 dB/oct` | `"18 dB/oct"` (3rd Order) | All 4 slopes pass strictly through $-3.0103\text{ dB}$ at $f_c$ when $Q = 1/\sqrt{2}$ |
+| **`qFactor`** ($Q$) | Scalar | $[0.50, 2.00]$ | $0.707$ ($\approx 1/\sqrt{2}$) | Locked to exact $1/\sqrt{2}$ in Basic Mode; scales dominant pole pair in Advanced Mode |
+
+- **Calibrated Presets (`HpfPresetCatalog`)**: `close` (`85 Hz, 18 dB/oct`, proximity & plosive de-boom), `far` (`65 Hz, 12 dB/oct`, natural chest body at `30–50 cm`), `heavy_desk` (`110 Hz, 24 dB/oct`, steep structural/HVAC rumble cut).
+
+### Prewarped Bilinear & RBJ Cascade Factorization (`float64` Fixed `(2, 6)` SOS)
+
+1. **1st-Order Bilinear Section (`6 dB/oct`)**: With $K = \tan(\pi f_c / f_s)$:
+   $$\bar{b}_0 = \frac{1}{1 + K}, \quad \bar{b}_1 = -\frac{1}{1 + K}, \quad \bar{b}_2 = 0, \qquad \bar{a}_0 = 1, \quad \bar{a}_1 = \frac{K - 1}{1 + K}, \quad \bar{a}_2 = 0$$
+2. **2nd-Order RBJ Cookbook Biquad (`12 dB/oct`)**: With $\omega_0 = 2\pi \frac{f_c}{f_s}$ and $\alpha = \frac{\sin(\omega_0)}{2Q}$ ($a_0 = 1 + \alpha$):
+   $$\bar{b}_0 = \frac{1 + \cos(\omega_0)}{2a_0}, \quad \bar{b}_1 = -\frac{1 + \cos(\omega_0)}{a_0}, \quad \bar{b}_2 = \bar{b}_0, \qquad \bar{a}_0 = 1, \quad \bar{a}_1 = \frac{-2\cos(\omega_0)}{a_0}, \quad \bar{a}_2 = \frac{1 - \alpha}{a_0}$$
+3. **True 3rd- & 4th-Order Butterworth Pole Factorization & Dominant-Stage $Q$ Scaling**:
+   Let $\rho_Q = Q_{\text{eff}} / (1/\sqrt{2})$ ($\rho_Q = 1$ in Basic Mode; damped stage always placed first):
+   - **`18 dB/oct` (3rd Order)**: `[1st-order @ fc]` $\oplus$ `[2nd-order RBJ @ fc, Q = 1.0 · ρ_Q]`.
+   - **`24 dB/oct` (4th Order)**: `[2nd-order RBJ @ fc, Q₁ = 0.54119610]` $\oplus$ `[2nd-order RBJ @ fc, Q₂ = 1.30656296 · ρ_Q]` *(avoiding the $-6.02\text{ dB}$ Linkwitz-Riley $LR_4$ droop of cascading two identical $Q = 0.7071$ sections)*.
+   - **Real-Time Stability Guards**: 1st- and 2nd-order slopes pad row `0` with `[1, 0, 0, 1, 0, 0]` to hold a constant `(2, 6)` `float64` SOS shape in `BiquadSosCascade`, smooth `cutoff` and `qFactor` per block ($\tau = 10\text{ ms}$), and apply a `5\text{ ms}` dual-cascade linear crossfade across live `slope` order changes.
 
 ---
 

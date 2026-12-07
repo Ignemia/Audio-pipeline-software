@@ -65,6 +65,7 @@ Interactive HTML Presentations (Stepwise Slide Decks):
 - **Milestone 03 Implemented Architecture (Local User Settings Storage — As-Built)**: [`docs/plans/settings_storage_plan.html`](./docs/plans/settings_storage_plan.html)
 - **Phase 3 Blueprint (Milestones 09–13 — In Plan Review)**: [`docs/plans/phase3_plan.html`](./docs/plans/phase3_plan.html)
 - **M09 Deep Plan: I/O Conditioning & Acoustic Echo Cancellation (`Tasks 9-001 – 9-003` — Implemented — As-Built)**: [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html)
+- **M10 Deep Plan: Butterworth & Variable-Q High-Pass Filter (`Task 10-001` — In Plan Review v2.0)**: [`docs/plans/m10_high_pass_filter_plan.md`](./docs/plans/m10_high_pass_filter_plan.md)
 - **M11 Deep Plan: 5-State Noise Gate (`Task 11-001` — Implemented)**: [`docs/plans/m11_noise_gate_plan.html`](./docs/plans/m11_noise_gate_plan.html)
 - **M11.1 Hardening Plan: Idle Room Gate, `KD-001` & `KD-002` (`Tasks 11-002A – 11-002D` — Implemented — As-Built)**: [`docs/plans/m11_1_idle_room_fix_plan.html`](./docs/plans/m11_1_idle_room_fix_plan.html)
 - **M11.2 Fix Plan: Loopback Sync, Delay Re-Unlock, Howl/RES & Lifecycle (`Steps 1–4` — Implemented)**: [`docs/plans/m11_2_loopback_aec_fix_plan.html`](./docs/plans/m11_2_loopback_aec_fix_plan.html)
@@ -90,7 +91,7 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 2** | **07** | Live Telemetry Collector & Browser Meter Integration | Nanosecond per-node timing, Peak/RMS dBFS meters, latency readout in mockup UI | 🟢 Completed |
 | **Phase 2** | **08** | Topological DAG, Solo Audition & Dual-Track A/B Recorder | Kahn's topological sort, 4-mode $5\text{ ms}$ crossfade auditioning, Dual-Track Raw vs. Filter recorder & side-by-side `review.html` | 🟢 Completed |
 | **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input, Virtual Output & Optional Speaker AEC + Dereverb | Shared Primitives (`AudioHopFramer`), Smoothed Trim/Gain, $5\text{ Hz}$ DC Blocker, `outputCap`, 7.1-aware `ctypes` WASAPI Loopback Dual-Filter PBFDAF AEC & Room Dereverb | 🟢 Completed (`KD-001` Logged) |
-| **Phase 3** | **10** | High-Pass Filter Node *(Scheduled after M11)* | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth Biquad filter wired to `hpf` popup & presets | 🟡 Plan Review |
+| **Phase 3** | **10** | High-Pass Filter Node | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth & Variable-$Q$ RBJ High-Pass Filter (`hpf`) + fixed `(2, 6)` `float64` SOS sweep/slope guards | 🟡 Plan Review (v2) |
 | **Phase 3** | **11** | Noise Gate Node *(Prioritized Next)* | Basic & Advanced 5-state hysteresis/hold gate wired to `gate` popup & live meter *(synergizes with `KD-001`)* | 🟢 Implemented (148 / 148 Automated; Manual TC 14 Ready) |
 | **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead brickwall limiter & stateful A/B wiring | 🟡 12-000–002 + 12-002B Implemented (Part 3b `KD-005` landed) |
 | **Phase 3** | **13** | Neural Speech Gate & Multi-Client API Hook Node | Neural (Silero v5 → own causal CNN) speaking / not-speaking gate node (`speech_gate`) with lookahead, click-free fades, `OBSERVE` mode and multi-client SSE (`/api/hooks/vad/stream`) for external Push-to-Talk triggers | 🟡 Plan Review (v2) |
@@ -446,20 +447,21 @@ Detailed Markdown Specifications & Living Records:
 
 ---
 
-## MILESTONE 10: High-Pass Filter Node *(Deferred Behind M11 Noise Gate)*
+## MILESTONE 10: High-Pass Filter Node *(Research & Plan v2.0 Ready for Plan Review)*
 
-### Task 10-001: High-Pass Filter DSP Engine & Mockup Popup Binding (`src/dsp_nodes/highpass/node.py`)
-- [ ] Implement Butterworth/Biquad High-Pass Filter (`cutoff` $20\text{–}300\text{ Hz}$, `slope` $6 / 12 / 18 / 24\text{ dB/oct}$, `qFactor` $0.5\text{–}2.0$) with pre-allocated state arrays, wired to `PUT /api/nodes/hpf` and HPF presets (`close`, `far`, `heavy_desk`)
-  - [x] Plan ([`docs/plans/phase3_plan.html#m10-highpass/overview`](./docs/plans/phase3_plan.html#m10-highpass/overview))
-  - [ ] Plan review *(Scheduled after M11 Noise Gate)*
+### Task 10-001: High-Pass Filter DSP Engine & Workstation Popup Binding (`src/dsp_math/high_pass_sos_designer/`, `src/dsp_nodes/highpass/`)
+- [ ] Implement one-class-per-directory `HighPassSosDesigner` (`src/dsp_math/`) and `HighPassFilterNode` (`src/dsp_nodes/highpass/`: `cutoff` $20\text{–}300\text{ Hz}$, `slope` $6 / 12 / 18 / 24\text{ dB/oct}$ exact $-3.01\text{ dB}$ Butterworth factorization, mode-aware dominant-stage `qFactor` $0.5\text{–}2.0$, fixed `(2, 6)` `float64` SOS padding, $10\text{ ms}$ block parameter smoothing, and $5\text{ ms}$ slope-switch crossfade), wired to `DefaultNodeCatalog`, `HPF_FIELDS`, `PUT /api/nodes/hpf`, and HPF presets (`close`, `far`, `heavy_desk`)
+  - [x] Research Dossier ([`docs/dsp_research/high_pass_filter.md`](./docs/dsp_research/high_pass_filter.md))
+  - [x] Plan ([`docs/plans/m10_high_pass_filter_plan.md`](./docs/plans/m10_high_pass_filter_plan.md))
+  - [ ] Plan review *(Awaiting user sign-off on O1–O2)*
   - [ ] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests ($-3\text{ dB}$ accuracy at cutoff $f_c$, sub-bass attenuation per slope order, impulse stability, zero `NaN`/`Inf`)
+  - [ ] Write unit tests ($-3.01\text{ dB}$ accuracy at cutoff $f_c$ across all 4 slopes, sub-bass attenuation per slope order, `20 Hz / Q=2.0` stability, sweep & slope-switch click-free bounds, zero `NaN`/`Inf`)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing (Open High-Pass popup in browser, sweep Cutoff Hz and Slope while solo-auditioning)
+    - [ ] Manual testing (Open High-Pass popup in browser, sweep Cutoff Hz, Q, and Slope while solo-auditioning)
 
 ---
 
