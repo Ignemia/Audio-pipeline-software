@@ -1,0 +1,56 @@
+// Stateless wrapper over navigator.mediaDevices for choosing the live monitor output (KD-006).
+import type { MonitorOutputDevice, MonitorOutputListing } from '../types/monitorOutput';
+
+export class MonitorOutputDeviceCatalog {
+  static DEFAULT_LABEL = 'Browser Page Output (OS Default)';
+  static DEFAULT_SINK_ID = '';
+  static PSEUDO_IDS: readonly string[] = ['default', 'communications'];
+
+  public isRoutingSupported(): boolean {
+    return typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype && Boolean(navigator.mediaDevices);
+  }
+
+  public async listOutputs(): Promise<MonitorOutputListing> {
+    const empty: MonitorOutputListing = { devices: [], labelsHidden: false };
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') return empty;
+    try {
+      const outputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput');
+      const devices = outputs
+        .filter((d) => d.deviceId !== '' && d.label !== '' && !MonitorOutputDeviceCatalog.PSEUDO_IDS.includes(d.deviceId))
+        .map((d) => ({ deviceId: d.deviceId, label: d.label, groupId: d.groupId }));
+      return { devices, labelsHidden: outputs.length > 0 && outputs.every((d) => d.label === '') };
+    } catch {
+      return empty;
+    }
+  }
+
+  public async requestLabels(): Promise<boolean> {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') return false;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      for (const track of stream.getTracks()) track.stop();
+      return true;
+    } catch {
+      // NotReadableError (mic held exclusively by the server) still leaves the permission granted;
+      // the caller re-lists and checks labelsHidden rather than trusting this result.
+      return false;
+    }
+  }
+
+  public isDefaultLabel(label: string): boolean {
+    return !label || label === MonitorOutputDeviceCatalog.DEFAULT_LABEL;
+  }
+
+  public resolveSinkId(label: string, devices: MonitorOutputDevice[]): string {
+    if (this.isDefaultLabel(label)) return MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
+    const hit = devices.find((d) => d.label === label);
+    return hit ? hit.deviceId : MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
+  }
+
+  public onDeviceChange(handler: () => void): () => void {
+    const md = navigator.mediaDevices;
+    if (!md) return () => undefined;
+    md.addEventListener('devicechange', handler);
+    return () => md.removeEventListener('devicechange', handler);
+  }
+}

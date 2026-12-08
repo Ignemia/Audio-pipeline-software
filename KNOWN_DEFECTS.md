@@ -163,6 +163,31 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ---
 
+### `KD-006` — Monitor Output Target Selection Is Ignored; Live Monitor Always Plays on the OS Default Device
+
+- **Status**: `Fix Implemented (Task 6-004, 2026-12-08); pending live hardware check (MANUAL_TESTING_PLAN.md Test Case 19)`
+- **Severity**: `Medium` (no audio loss, but the setting looks functional and is not; users with headphones and speakers can't keep the monitor off the speakers without changing the Windows default device, which also feeds KD-002)
+- **Component**: `GlobalSettingsModal.vue` (`#cfg-phones`), `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/MonitorRingWorklet.ts`), `wsGlobalPopup.ts`, `pipelineDefaults.ts`
+- **Reported During**: User live hardware check, Global Settings → Monitor Output Target = `Headphones (Sony INZONE H9)` (2026-12-08)
+
+#### Observed Behavior
+- Selecting any entry in **Monitor Output Target (Browser Web Audio)** and pressing OK has no audible effect: the live monitor keeps playing on the browser's / Windows' default output device.
+
+#### Technical Root-Cause Hypotheses
+1. **The dropdown is a mockup leftover**: `#cfg-phones` lists three hardcoded strings (`Browser Page Output (OS Default)`, `Headphones (Sony INZONE H9)`, `Focusrite Scarlett 2i2`), not the machine's real output devices.
+2. **The selection is persisted but never applied**: `applyGlobalPopup()` writes `globalState.phones` and syncs it to the server as `phones` / `monitor_device_name`, but nothing reads it back on the client.
+3. **The player has no sink routing**: `BrowserAudioMonitorPlayer.prepareAudioContext()` always connects to `audioCtx.destination` and never calls `AudioContext.setSinkId()`.
+4. **Never scoped**: Milestone 06 Task 6-003 specified playback on the "active OS output device" only; no task covered per-device monitor routing.
+
+#### Workaround
+- Set the wanted device as the Windows default playback device (or the per-app output for the browser in Windows *Volume mixer → App volume and device preferences*) before enabling Monitor.
+
+#### Resolution
+- **Fixed in Task 6-004** ([`docs/plans/m06_monitor_output_device_plan.md`](./docs/plans/m06_monitor_output_device_plan.md) v1.1): `MonitorOutputDeviceCatalog` lists real `audiooutput` devices (`enumerateDevices()`, with a one-click **Show device names** permission request), `BrowserAudioMonitorPlayer.setOutputDevice()` applies `AudioContext.setSinkId()` on every context creation and live on **OK**, and `wsMonitorOutput.ts` re-applies the saved label on settings load/import/reset and on `devicechange`. The device label stays the persisted value (no server change). A missing device or a rejected `setSinkId` plays on the OS default with one toast; Firefox/Safari disable the dropdown with a note.
+- Verified by the frontend gate (`check:standards`, `typecheck`, `build`); live check pending in `MANUAL_TESTING_PLAN.md` Test Case 19.
+
+---
+
 ## Defect Log Template
 
 ```markdown

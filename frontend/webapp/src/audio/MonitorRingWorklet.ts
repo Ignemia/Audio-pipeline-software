@@ -2,6 +2,11 @@
 // Streams float32 mono PCM from /api/audio/monitor/stream into an AudioWorklet ring buffer,
 // falling back to scheduled AudioBufferSourceNodes when AudioWorklet is unavailable.
 type StreamEndedHandler = (reason: string) => void;
+type SinkFallbackHandler = (requestedId: string) => void;
+interface SinkCapableAudioContext extends AudioContext {
+  setSinkId(sinkId: string): Promise<void>;
+  readonly sinkId: unknown; // string, or AudioSinkInfo for { type: 'none' }
+}
 
 export class BrowserAudioMonitorPlayer {
   static SAMPLE_RATE = 48000;
@@ -20,8 +25,8 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
     this.readPos = 0;
     this.primed = false;
     this.primeSamples = 768;
-    this.maxQueued = 3072;
-    this.targetQueued = 1024;
+    this.maxQueued = 1536;
+    this.targetQueued = 768;
     this.lastOut = 0.0;
     this.srcRate = (options && options.processorOptions && options.processorOptions.streamSampleRate) || sampleRate;
     this.fracPhase = 0.0;
@@ -132,9 +137,45 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   private active = false;
   private streamSampleRate = BrowserAudioMonitorPlayer.SAMPLE_RATE;
   private onStreamEnded: StreamEndedHandler | null = null;
+  private sinkId = '';
+  private onSinkFallback: SinkFallbackHandler | null = null;
 
   public isPlaying(): boolean {
     return this.active;
+  }
+
+  public getOutputDevice(): string {
+    return this.sinkId;
+  }
+
+  public setSinkFallbackHandler(handler: SinkFallbackHandler | null): boolean {
+    this.onSinkFallback = handler;
+    return true;
+  }
+
+  public async setOutputDevice(sinkId: string): Promise<boolean> {
+    this.sinkId = sinkId;
+    return this.applySinkId(); // no open context: stored, applied by the next prepareAudioContext()
+  }
+
+  private async applySinkId(): Promise<boolean> {
+    const ctx = this.audioCtx as SinkCapableAudioContext | null;
+    if (!ctx || ctx.state === 'closed' || typeof ctx.setSinkId !== 'function') return true;
+    if (ctx.sinkId === this.sinkId) return true;
+    const requested = this.sinkId;
+    try {
+      await ctx.setSinkId(requested);
+      return true;
+    } catch {
+      this.sinkId = '';
+      try {
+        await ctx.setSinkId('');
+      } catch {
+        /* already on the default device */
+      }
+      if (this.onSinkFallback) this.onSinkFallback(requested);
+      return false;
+    }
   }
 
   public async prepareAudioContext(preferredRate: number = BrowserAudioMonitorPlayer.SAMPLE_RATE): Promise<boolean> {
@@ -155,6 +196,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
       this.gainNode.connect(this.audioCtx.destination);
       this.workletReady = false;
       this.workletNode = null;
+      await this.applySinkId();
     }
     if (this.audioCtx.state === 'suspended') {
       await this.audioCtx.resume();

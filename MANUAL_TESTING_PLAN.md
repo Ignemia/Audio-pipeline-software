@@ -447,3 +447,27 @@ Run the DSP contract test suite:
 ### Observed Verification Notes
 - **Automated Companion (2026-12-07)**: the 40 M10 tests in `docs/deck_data/plans/m10.json` pass, including `tests/test_dsp/test_highpass_transients.py` (phase-swept click bounds), `tests/test_api/test_m10_hpf_api.py` (`--test-env` chain, PUT / preview / 400 rollback), `tests/smoke/test_smoke_highpass.py` and the appended `node_hpf_*` golden vectors.
 - **Live Result**: pending (to be run by the user on hardware).
+
+---
+
+## 🧪 Test Case 19: Task 6-004 — Monitor Output Device Selection (`KD-006`)
+
+**Objective**: Verify that **Settings → Monitor Output Target** routes the live browser monitor to the chosen device, keeps it across restarts, and falls back cleanly.
+
+### Steps:
+1. Connect the Sony INZONE H9 and the Focusrite Scarlett 2i2. Launch `.\.venv\Scripts\python.exe main.py -w 8765 -hl` and open the webapp in **Chrome or Edge** (hard-refresh, `Ctrl+Shift+R`).
+2. **MT-6004-01 Device list**: open ⚙ Application Settings. If the note "The browser hides device names…" appears, click **Show device names** and allow microphone access. The dropdown must list `Browser Page Output (Active OS Output Device)` first, then your real outputs (INZONE H9, Scarlett 2i2, speakers) by their Windows names.
+3. **MT-6004-02 Live switch**: turn **🎧 Monitor: ON** (plays on the OS default). Open Settings, choose the INZONE H9, press **OK**. The audio must move to the headset without toggling Monitor. Choose the Scarlett, OK: audio moves to the Scarlett headphone out. Choose the OS default option, OK: audio returns to the Windows default device.
+4. **MT-6004-03 Persistence**: choose the INZONE, OK. Toggle Monitor OFF → ON: the start toast reads `… → <INZONE name>` and audio is on the headset. Reload the page and start Monitor again: still on the headset.
+5. **MT-6004-04 Unplug fallback**: with Monitor on the INZONE, unplug its USB dongle. Audio continues on the OS default and one toast says the device was not found. Plug it back in: audio returns to the INZONE without touching Settings. Settings shows the INZONE selected again (while unplugged it shows `(not connected)`).
+6. **MT-6004-05 Unsupported browser**: open the webapp in Firefox. The dropdown is disabled with the note "Choosing a monitor device needs Chrome or Edge…", and Monitor plays on the OS default.
+7. **MT-6004-06 Resume after recording**: in Chrome with Monitor on the INZONE, click **⏺ Rec A/B**, record a few seconds, stop. Monitor resumes on the INZONE.
+
+### Expected Results:
+- The monitor always plays on the selected device when it is present, and on the OS default otherwise, with at most one notice per missing device.
+- The saved value in `settings.json` (`global.monitor_device_name`) is the device's display name.
+- No microphone permission prompt appears unless **Show device names** is clicked.
+
+### Observed Verification Notes
+- **Automated Companion (2026-12-08)**: `check:standards`, `typecheck` and `build` pass; the webapp has no JS unit-test runner.
+- **Live Result**: pending (to be run by the user on hardware).
