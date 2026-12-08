@@ -1,5 +1,6 @@
 .git
 .venv
+.venv-train
 venv
 **/__pycache__
 *.py[cod]
@@ -7,12 +8,25 @@ venv
 .mypy_cache
 .ruff_cache
 .coverage
+coverage.xml
 htmlcov
 recordings
 user_data
 debug.log
-installer
-docs
 Dockerfile
 docker-compose.yml
 .dockerignore
+
+# Untracked local state (git-ignored; no .git in the build context, so tools cannot see .gitignore)
+agent_memory
+.qwen
+.claude
+.vscode
+.idea
+.licenses
+reports
+pyrefly_full_report.txt
+data/vad
+
+# Frontend dependencies (the built frontend/webapp/dist is tracked and stays in the context)
+**/node_modules
