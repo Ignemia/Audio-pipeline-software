@@ -1,0 +1,213 @@
+# M21 Plan v1.2: Stream the Main Output Into an Existing Virtual Input (Task 21-002A)
+
+> **Status: Plan v1.2, approved 2026-12-08 ("everything else seems fine") with the monitor-to-device addition (§10).** v1.1 applies the answers: D1 confirm-on-click for recording devices, D2 Rust lists all host APIs, D4 stereo/directional moved to Task 21-005, D6 monitor + cable + recording run together. Splits Task 21-002: **21-002A** (this plan) uses a virtual cable the user already has; **21-002B** (bundled VB-Cable silent installer) is deferred.
+> **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m21&tab=plan` (data: `docs/deck_data/plans/m21.json`).
+> **User decisions already taken (2026-12-08)**: no installer; auto-detect VB-Audio cables; **＋ Add a new virtual input…** lets the user flag any other device; the list shows everything with a large notice that a "virtual input" is really a playback device that forwards our stream; virtual inputs are excluded from the AEC loopback reference list (Q1); the default destination is **None** (Q2).
+> **References** (audio I/O, not a new DSP stage; drift correction reuses the researched loopback ASRC):
+> - `docs/dsp_research/loopback_clock_sync.md` (clock drift / ASRC already used by `LoopbackReferenceService`)
+> - python-sounddevice `OutputStream`: https://python-sounddevice.readthedocs.io/en/latest/api/streams.html#sounddevice.OutputStream
+> - PortAudio callback rules (no blocking, no allocation): https://www.portaudio.com/docs/v19-doxydocs/writing_a_callback.html
+> - VB-Audio Virtual Cable (endpoint names `CABLE Input` / `CABLE Output`): https://vb-audio.com/Cable/
+> - VB-Audio Voicemeeter (endpoint names `VoiceMeeter Input`, `VoiceMeeter Aux Input`, `VoiceMeeter VAIO3 Input`): https://vb-audio.com/Voicemeeter/
+
+---
+
+## 0. Problem
+
+The server never sends the processed audio to a device. `VirtualOutputNode`'s `dest` parameter (`'VB-Cable In'`) is only a label, so apps such as Discord or OBS cannot receive the cleaned voice. The browser monitor (Task 6-004) can be pointed at `CABLE Input`, but it is mono through the browser, stops when the tab closes, mutes during Rec A/B and adds about 60–110 ms.
+
+**Terminology used in the UI.** A *virtual input* is the input side of a virtual cable. Windows lists it as a **playback** device (`CABLE Input`). ResonantAudio plays into it; the driver forwards the audio to the matching **recording** device (`CABLE Output`), which the other app selects as its microphone.
+
+## 1. Behaviour After the Fix
+
+1. The **Virtual Cable** node popup (`output`) gets a **Destination** dropdown:
+   ```
+   None (no hardware output)                   ← default
+   ── Virtual inputs ──
+   CABLE Input (VB-Audio Virtual Cable)        [auto-detected]
+   VoiceMeeter Input (VB-Audio VoiceMeeter)    [auto-detected]
+   My Loopback Device                          [added by you]  ✕
+   ＋ Add a new virtual input…
+   ```
+2. **＋ Add a new virtual input…** opens a dialog with a large yellow notice (text in §6) and lists **every** WASAPI device not already recognised: playback devices and recording devices. Clicking a **recording** device opens a confirmation explaining why it will not work ("This is a recording device. Windows does not let applications play audio into it, so nothing will be sent and the destination will show an error.") with **Cancel** / **I know what I'm doing**; confirming flags it like any other device and the stream reports `error` with that reason. Picking a playback device flags it as a user virtual input, saves it and selects it. ✕ removes the flag (and resets Destination to None if it was selected).
+3. Choosing a destination opens a server-side output stream into that device. The **master** output (post-`output` node, not the solo audition) plays continuously, including during Rec A/B and with the browser closed, until Destination is set back to None or the engine stops.
+3a. **Browser monitor, cable output and Rec A/B run at the same time (D6).** Today starting Rec A/B mutes the browser monitor (server branch `if recorder … elif monitor` in `Audio_Process_Engine_Block`, and `toggleRecord()` stops the player). Both mutes are removed: the recorder, the browser monitor and the cable sink each receive every block. With open speakers this can put monitor audio into the recording (`KD-002`); the Rec button tooltip and `KD-002` workaround text say to use headphones while recording.
+4. Missing device (unplugged, renamed): no output, a warning on the node popup and card, and the stream re-opens automatically when `POST /api/devices/refresh` finds it again.
+5. Virtual inputs (auto and user) never appear in the AEC **Speaker Loopback Reference** list.
+
+## 2. Classes, Modules & Signatures
+
+| Item | Kind | Change | File |
+|---|---|---|---|
+| `VirtualCableConstants` | constants | new | `src/audio/virtual_cable_constants/virtual_cable_constants.py` |
+| `VirtualOutputSource` | enum | new | `src/audio/enums.py` (`AUTO`, `USER`) |
+| `VirtualCableDetector` | class | new | `src/audio/virtual_cable_detector/virtual_cable_detector.py` |
+| `MasterOutputConstants` | constants | new | `src/audio/master_output_constants/master_output_constants.py` |
+| `HardwareOutputStreamService` | class | new | `src/audio/hardware_output_stream_service/hardware_output_stream_service.py` |
+| `IAudioStreamFactory` | interface | edit | `+ m_open_output_stream(...)` |
+| `SoundDeviceStreamFactory` | class | edit | implements `m_open_output_stream` (`sounddevice.OutputStream`, float32) |
+| `MockAudioBackendProvider` / mock factory | test support | edit | `tests/support/...` output stream double |
+| `Audio_Process_Engine_Block` | function | edit | `src/audio/audio_engine_service/utils.py`: `+ master_sink` push |
+| `AudioEngineService` | class | edit | owns/injects the sink, stop/reconfigure lifecycle (file is 495/500 lines: the sink wiring moves `Audio_Reset_Engine_Buffers`-style helpers into `utils.py` to stay under the limit) |
+| `DeviceController` | class | edit | `is_virtual` / `virtual_source` on outputs, `virtual_outputs` list, AEC list filter |
+| `GlobalSettingsModel` | class | edit | `+ user_virtual_outputs: tuple[str, ...]` (additive, default `()`, no schema bump) |
+| `SettingsJsonKeys` / `SettingsValueDomainConstants` | constants | edit | `user_virtual_outputs` key + import domain (list of text) |
+| `IoNodeConstants.DEFAULT_OUTPUT_DEST` | constant | edit | `'VB-Cable In'` → `''` (None); legacy `'VB-Cable In'` read as `''` |
+| `GraphController` / `SettingsRuntimeHydrator` | class | edit | apply `output.dest` to the sink after a successful node update / hydrate |
+| `OutputDestinationPicker.vue` | SFC | new | `frontend/webapp/src/components/panels/OutputDestinationPicker.vue` |
+| `AddVirtualInputDialog.vue` | SFC | new | `frontend/webapp/src/components/panels/AddVirtualInputDialog.vue` |
+| `wsVirtualOutputs.ts` | module | new | `frontend/webapp/src/workstation/wsVirtualOutputs.ts` |
+| `PanelIo.vue`, `wsBridge.ts`, `types/pipeline.ts`, `pipelineDefaults.ts` | edit | webapp wiring, `dest: ''` default |
+| `wsTransport.ts` (`toggleRecord`, `monitorButton`), `WorkstationHeader.vue` | edit | D6: no monitor pause during recording, `MUTED (REC)` state removed, headphones hint |
+| `RUST_MIGRATION_GUIDE.md` | docs | D2: Rust lists devices from all `cpal` hosts (done 2026-12-08) |
+
+```python
+# src/audio/virtual_cable_constants/virtual_cable_constants.py
+class VirtualCableConstants:
+    NAME_PATTERN: str = r"^(CABLE(-[A-D])?|VoiceMeeter( Aux| VAIO3)?) Input\b"   # re.IGNORECASE
+    VENDOR_HINT: str = "VB-Audio"
+    LEGACY_DEFAULT_DEST: str = "VB-Cable In"                                    # pre-21-002A label, read as None
+
+# src/audio/virtual_cable_detector/virtual_cable_detector.py
+class VirtualCableDetector:
+    def m_is_auto_virtual(self, device_name: str) -> bool: ...                  # NAME_PATTERN or VENDOR_HINT in name
+    def m_classify(self, outputs: list[AudioDeviceInfo],
+                   user_flagged: tuple[str, ...]) -> dict[str, VirtualOutputSource]: ...  # name -> AUTO | USER
+    def m_is_virtual(self, device_name: str, user_flagged: tuple[str, ...]) -> bool: ...
+
+# src/audio/master_output_constants/master_output_constants.py
+class MasterOutputConstants:
+    OUTPUT_CHANNELS: int = 2               # mono master duplicated to L/R
+    RING_CAPACITY_MS: float = 200.0
+    TARGET_FILL_MS: float = 15.0           # added latency budget (see §5)
+    DEVICE_BLOCK_FRAMES: int = 0           # 0 = PortAudio/WASAPI default period
+
+# src/audio/hardware_output_stream_service/hardware_output_stream_service.py
+class HardwareOutputStreamService:
+    def __init__(self, factory: IAudioStreamFactory, discovery: DeviceDiscoveryService) -> None: ...
+    def m_set_target(self, device_name: str, engine_rate: int) -> ServiceResult[bool]: ...  # '' closes; resolve name -> index; open + start
+    def m_push_master_block(self, block: np.ndarray) -> bool: ...   # DSP worker: non-blocking ring write, drop-oldest on overflow
+    def m_update_sample_rate(self, engine_rate: int) -> bool: ...
+    def m_stop(self) -> bool: ...
+    def m_get_status_dict(self) -> dict[str, object]: ...           # device, state(none|streaming|missing|error), drift_ppm, fill_ms, underruns, overruns
+    def __m_on_output_callback(self, outdata: np.ndarray, frames: int, time_info: object, status: object) -> None: ...
+        # pre-allocated only: ClockDriftController.m_update -> VariableRateResampler.m_synthesize_into(scratch)
+        # -> outdata[:, ch] = scratch for each channel; underrun -> zero-fill + counter; never blocks
+```
+
+```ts
+// webapp
+interface VirtualOutputEntry { name: string; source: 'auto' | 'user'; present: boolean; }
+// wsVirtualOutputs.ts
+export const virtualOutputs = reactive({ entries: [] as VirtualOutputEntry[], playback: [] as AudioDeviceItem[],
+                                         recording: [] as AudioDeviceItem[], status: {} as Record<string, unknown> });
+export async function refreshVirtualOutputs(): Promise<boolean>;            // GET /api/devices
+export async function flagVirtualOutput(name: string): Promise<boolean>;    // PUT /api/global { user_virtual_outputs: [...] }
+export async function unflagVirtualOutput(name: string): Promise<boolean>;
+export function addableDevices(): { playback: AudioDeviceItem[]; recording: AudioDeviceItem[] };  // minus recognised
+```
+
+## 3. Sequences
+
+**Pick destination**: `OutputDestinationPicker` → `PUT /api/nodes/output { dest }` (existing node update) → `GraphController.update_node` applies on the DSP worker → on success `HardwareOutputStreamService.m_set_target(dest, rate)` (HTTP thread; opening a device must not run on the DSP worker) → status in `GET /api/state` (`master_output`).
+
+**Per block (DSP worker)**: `Audio_Process_Engine_Block` → `pipeline.m_process_block()` → recorder push (if recording) **and** browser monitor push (if enabled) **and** `master_sink.m_push_master_block(block_out.m_get_master_buffer())` — three independent consumers (D6).
+
+**Device callback (PortAudio thread)**: ring fill → `ClockDriftController.m_update()` → ratio → `VariableRateResampler.m_synthesize_into()` → duplicate to channels.
+
+**Add a virtual input**: dialog → `flagVirtualOutput(name)` → `PUT /api/global { user_virtual_outputs }` → `GlobalSettingsModel` patch + persist → `GET /api/devices` now marks it `virtual_source: 'user'` → picker selects it (same path as above).
+
+**Startup / hydrate**: `SettingsRuntimeHydrator` applies `output.dest` → `m_set_target`; `'VB-Cable In'` (legacy) → `''`.
+
+## 4. API & Persistence
+
+- `GET /api/devices`: each `outputs[]` item gains `is_virtual: bool` and `virtual_source: 'auto' | 'user' | null`; new top-level `virtual_outputs: [{ name, source, present }]` (includes flagged devices that are currently absent); `playback_outputs` (AEC reference list) excludes every virtual input (Q1).
+- `PUT /api/global`: accepts `user_virtual_outputs: string[]` (trimmed, de-duplicated, max 16 entries); stored in `settings.json` `global.user_virtual_outputs`.
+- `GET /api/state`: adds `master_output` = `HardwareOutputStreamService.m_get_status_dict()`.
+- `output.dest` stays a text node parameter holding the device **name** (same persistence as today). Default `''` = None.
+
+## 5. Real-Time & Latency
+
+- No allocation or locking in the DSP push or the device callback: ring, scratch and resampler state are allocated in `m_set_target` / `m_update_sample_rate`.
+- The device runs on its own clock; the existing loopback ASRC pair (`ClockDriftController` + `VariableRateResampler`) keeps the ring near `TARGET_FILL_MS`.
+- Added latency ≈ ring target 15 ms + WASAPI shared period (~10 ms) ≈ 25 ms, inside the 80–160 ms end-to-end target (memory entries 20261208-011/012).
+- Opening/closing a device happens on the HTTP thread with the engine running; the DSP worker only sees an atomic swap of the active sink.
+
+## 6. UI Text
+
+**Notice in the Add dialog (large, yellow, `ra-callout-warning`)**:
+> ⚠ **Virtual inputs are really playback (output) devices.** ResonantAudio plays its processed voice into the device you pick here. A virtual cable then forwards that audio to its own recording side (for example `CABLE Input` → `CABLE Output`), and that recording side is what you select as the microphone in Discord, OBS or your game. Picking real speakers or headphones here will simply play your voice through them.
+
+**Missing device line (node popup)**: `⚠ "<name>" is not connected. No audio is being sent. It reconnects automatically when the device returns.`
+
+## 7. Steps
+
+| Step | Work | Gate |
+|---|---|---|
+| S1 | `VirtualCableConstants`, `VirtualOutputSource`, `VirtualCableDetector` + unit tests | `pytest tests/test_audio -q` |
+| S2 | `IAudioStreamFactory.m_open_output_stream`, `SoundDeviceStreamFactory`, mock output stream | `pytest tests/test_audio -q` |
+| S3 | `MasterOutputConstants`, `HardwareOutputStreamService` + unit tests (lifecycle, drift, underrun, no-alloc) | `pytest tests/test_audio -q` |
+| S4 | Engine wiring (`utils.py` push, `AudioEngineService` lifecycle, ≤ 500 lines) | `pytest tests/test_audio tests/architecture -q` |
+| S5 | `GlobalSettingsModel` + keys/domains; `IoNodeConstants` default + legacy read; `GraphController` / hydrator apply; `DeviceController` payload + AEC filter + API tests | `pytest tests/test_api tests/test_config -q` |
+| S6 | Webapp: `wsVirtualOutputs.ts`, `OutputDestinationPicker.vue`, `AddVirtualInputDialog.vue`, `PanelIo.vue`, defaults, styles | `check:standards`, `typecheck`, `build` |
+| S7 | Docs: POC Task 21-002 split, ARCHITECTURE, GUI spec, MANUAL_TESTING_PLAN Test Case 20, deck data; restart `main.py` | full gate |
+
+## 8. Tests
+
+| ID | File | Verifies |
+|---|---|---|
+| T-VCD-01 | `tests/test_audio/test_virtual_cable_detector.py` | `CABLE Input (VB-Audio Virtual Cable)`, `CABLE-A Input`, `VoiceMeeter Input`, `VoiceMeeter Aux Input`, `VoiceMeeter VAIO3 Input` → AUTO; `Speakers (Realtek)`, `CABLE Output` (recording side) → not virtual |
+| T-VCD-02 | same | user-flagged names → USER; auto wins over user for the same name |
+| T-HOS-01 | `tests/test_audio/test_hardware_output_stream_service.py` | `m_set_target('')` = no stream; valid name opens + starts stereo stream at engine rate; unknown name → `missing` |
+| T-HOS-02 | same | mono block arrives identical on both channels (after resampler warm-up) |
+| T-HOS-03 | same | consumer faster/slower by ±200 ppm keeps fill within ±5 ms of target over 60 s simulated |
+| T-HOS-04 | same | underrun zero-fills and counts; overflow drops oldest and counts; callback never raises |
+| T-HOS-05 | same | `tracemalloc` shows no allocation in push + callback after warm-up |
+| T-ENG-01 | `tests/test_audio/test_engine_master_output.py` | master buffer (not audition) is pushed every block, including while recording |
+| T-ENG-02 | same | while recording with Monitor on, the browser stream and the recorder both receive every block (D6) |
+| T-API-01 | `tests/test_api/test_virtual_outputs_api.py` | `/api/devices` flags; `virtual_outputs` lists absent user entries; `playback_outputs` excludes virtual |
+| T-API-02 | same | `PUT /api/global user_virtual_outputs` persists, de-dupes, caps at 16; `PUT output.dest` opens the sink; `''` closes it |
+| T-API-03 | same | legacy `dest = 'VB-Cable In'` hydrates as None |
+| T-SMK-01 | `tests/smoke/test_smoke_master_output.py` | engine start → set dest → 1 s of blocks → stop with the mock backend |
+| MT-21002A | `MANUAL_TESTING_PLAN.md` Test Case 20 | Discord/OBS hear the cleaned voice from `CABLE Output` / Voicemeeter; Add dialog notice; unplug/replug; AEC list excludes cables |
+
+Golden vectors are unaffected (no DSP change).
+
+## 9. Decisions (answered 2026-12-08)
+
+- **D1** Recording devices are shown in the Add dialog. Clicking one explains why it cannot work and asks the user to confirm they know what they are doing; if confirmed it is flagged and the stream reports `error`.
+- **D2** The POC lists WASAPI devices only (de-duplicated by name). The Rust build must list devices from **all** host APIs (`cpal::available_hosts()`), recorded in `RUST_MIGRATION_GUIDE.md`.
+- **D3** Approved: the destination plays the **master** output, never the solo audition, and keeps playing during Rec A/B.
+- **D4** POC: mono master duplicated to stereo, engine rate when supported, else device default through the resampler. True stereo output and directional (spatial) input/output are **Task 21-005** in Phase 5.
+- **D5** Agreed: `user_virtual_outputs` is additive (no schema bump); legacy `dest = 'VB-Cable In'` reads as None.
+- **D6** Browser monitor, cable output and Rec A/B run **at the same time**; the record-time monitor mute is removed (§1.3a). One cable destination at a time.
+- **D7** Agreed: Task 21-002 split into 21-002A (this) and 21-002B (installer, deferred) in `POC_DEVELOPMENT_PLAN.md` (done).
+
+---
+
+## 10. Monitor Directly to a Hardware Device (v1.2, user note 2026-12-08)
+
+> "Also make sure that the monitor can be also directed into a different device than just browser."
+
+Task 6-004 lets the **browser** monitor pick its output device. v1.2 adds a second monitor path that does not go through the browser at all: the **server** plays the monitor mix (the solo-audition / monitor buffer, unlike the cable which always gets the master) straight into a hardware device. `MonitorOutputTarget.HARDWARE_DEVICE` already exists in `src/audio/enums.py` but nothing implements it.
+
+**Settings → Monitor Output Target** becomes two groups:
+
+```
+── Through this browser page ──                (Task 6-004, browser setSinkId)
+Browser Page Output (Active OS Output Device)
+Headphones (Sony INZONE H9)
+…
+── Directly from the server (lower latency, works with the tab closed) ──
+Headphones (Sony INZONE H9)  [server]
+Focusrite Scarlett 2i2       [server]
+…
+```
+
+- Persistence: new additive global `monitor_target` (`'browser'` default | `'hardware'`) next to the existing `monitor_device_name`. No schema bump.
+- Server path: a **second** `HardwareOutputStreamService` instance (`AudioEngineService.m_get_monitor_output()`), fed with `block_out.m_get_monitor_buffer()` when monitoring is enabled and `monitor_target == HARDWARE_DEVICE`. Same allocation-free callback and drift correction as the cable sink.
+- **🎧 Monitor** button: with a server target it calls `POST /api/monitor` as today; the server opens/closes the device sink and the browser player is not started. The start toast names the server device.
+- The browser monitor and the server monitor are exclusive (one monitor target at a time); the cable sink and Rec A/B run alongside either (D6).
+- Devices listed in the server group are the WASAPI playback devices from `GET /api/devices` (`outputs`), virtual inputs included (they are playback devices).
+- Added tests: T-HOS-06 (monitor sink receives the monitor/audition buffer, cable sink the master, in the same block), T-API-04 (`PUT /api/global { monitor_target: 'hardware', monitor_device_name }` + `POST /api/monitor` opens the server sink; `'browser'` closes it), MT-21002A step for server monitoring with the browser tab closed.
+- Files added to the plan: `src/audio/audio_engine_config/audio_engine_config.py` (target already modelled), `src/api/engine_control_controller/engine_control_controller.py` (honour the target instead of hard-coding `BROWSER_PAGE`), `GlobalSettingsModel` (`monitor_target`), `GlobalSettingsModal.vue` (two groups), `wsMonitorOutput.ts` / `wsTransport.ts` (skip the browser player for a server target).

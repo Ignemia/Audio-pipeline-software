@@ -319,6 +319,7 @@ Detailed Markdown Specifications & Living Records:
     - [x] Black box testing
     - [ ] Manual testing (Select mic, click Enable Monitoring in browser, verify live audio plays through your OS output device; switch `64`/`128`/`256` cleanly)
 
+
 ### Task 6-004: Monitor Output Device Selection (`frontend/webapp/src/audio/MonitorOutputDeviceCatalog.ts`, `MonitorRingWorklet.ts`, `wsMonitorOutput.ts`) — fixes `KD-006`
 - [x] Route the live browser monitor to the device chosen in **Settings → Monitor Output Target**: list real `audiooutput` devices (`enumerateDevices()`, one-click "Show device names" permission), apply `AudioContext.setSinkId()` on every context creation and on OK, persist the device label (`phones` / `monitor_device_name`), fall back to the OS default with a notice when the device is missing or the browser lacks `setSinkId` (Firefox, Safari)
   - [x] Plan ([`docs/plans/m06_monitor_output_device_plan.md`](./docs/plans/m06_monitor_output_device_plan.md), deck `#/milestone?m=m06&tab=plan`)
@@ -779,8 +780,20 @@ Detailed Markdown Specifications & Living Records:
     - [ ] Black box testing
     - [ ] Manual testing
 
-### Task 21-002: Bundled Virtual Cable Auto-Detection & Silent Installer (`installer/setup_virtual_cable.py`)
-- [ ] Detect `CABLE Input (VB-Audio Virtual Cable)`, report driver status in the Global Settings badge, wire `POST /api/devices/install-virtual-cable` to launch `VBCABLE_Setup_x64.exe -i -h` with UAC elevation and refresh devices on completion, and route master output to the hardware Virtual Cable sink for Discord/OBS
+### Task 21-002A: Stream the Main Output Into an Existing Virtual Input (`src/audio/hardware_output_stream_service/`, `src/audio/virtual_cable_detector/`) *(split from 21-002, 2026-12-08: no installer)*
+- [ ] Auto-detect installed VB-Audio cables / Voicemeeter inputs, let the user flag any other device as a virtual input (**＋ Add a new virtual input…**, persisted in `global.user_virtual_outputs`), and stream the master output into the selected one through a drift-corrected, allocation-free server-side output stream; virtual inputs hidden from the AEC reference list; default destination None; browser monitor, cable output and Rec A/B run at the same time
+  - [x] Plan ([`docs/plans/m21_virtual_input_output_plan.md`](./docs/plans/m21_virtual_input_output_plan.md), deck `#/milestone?m=m21&tab=plan`)
+  - [x] Plan review (approved 2026-12-08, v1.2 incl. server-side monitor to a hardware device)
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests (detector patterns, output stream lifecycle / drift / underrun / no-alloc, engine master push, virtual outputs API, smoke)
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Manual testing (Test Case 20: Discord / OBS receive the voice from `CABLE Output` or Voicemeeter)
+
+### Task 21-002B: Bundled Virtual Cable Silent Installer (`installer/setup_virtual_cable.py`) *(deferred, 2026-12-08)*
+- [ ] Report driver status in the Global Settings badge and wire `POST /api/devices/install-virtual-cable` to launch `VBCABLE_Setup_x64.exe -i -h` with UAC elevation and refresh devices on completion (detection and routing ship in 21-002A)
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
@@ -789,6 +802,17 @@ Detailed Markdown Specifications & Living Records:
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
+    - [ ] Manual testing
+
+### Task 21-005: Stereo Output & Directional (Spatial) Input / Output *(added 2026-12-08 at user request)*
+- [ ] Offer a true stereo master path (stereo node processing and stereo `VirtualOutput` / virtual-input stream instead of mono duplicated to L/R) and investigate directional input (multi-mic / beamformed capture) and directional output (panning / binaural placement)
+  - [ ] Research (`docs/dsp_research/` dossier: stereo DSP cost, beamforming, binaural/HRTF rendering)
+  - [ ] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests
+  - [ ] Testing
     - [ ] Manual testing
 
 ### Task 21-003: Standalone Windows Bundle & App-Mode Launcher (`installer/build_package.py`)

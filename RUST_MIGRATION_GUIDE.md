@@ -83,6 +83,10 @@ For multi-parameter updates (e.g., updating 18 EQ band gains simultaneously with
 
 ---
 
+### Device Enumeration: All Host APIs (user requirement, 2026-12-08)
+
+The Python POC lists only WASAPI devices (`DeviceDiscoveryService` filters to the preferred host API). The Rust build must **list devices from every available host**: iterate `cpal::available_hosts()` (WASAPI, ASIO when the `asio` feature is enabled, CoreAudio, ALSA, JACK, PulseAudio/PipeWire through ALSA) and show each device with its host label, for the mic input, the browser/native monitor, the AEC loopback reference and the virtual-input destination (Task 21-002A). Selection persists the pair `(host, device name)`; a device present on several hosts is shown once per host.
+
 ## 4. Cross-Platform Virtual Audio Driver Strategy
 
 A major long-term objective is delivering a unified experience across Windows, macOS, and Linux without requiring users to hunt for external drivers.
