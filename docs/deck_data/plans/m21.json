@@ -1,0 +1,691 @@
+{
+  "schema": 1,
+  "milestone_id": "m21",
+  "task_id": "21-002A",
+  "version": "1.2",
+  "status": "approved",
+  "title": "Stream the Main Output Into an Existing Virtual Input",
+  "summary": "Detect installed VB-Audio cables, let the user flag any other playback device as a virtual input, and stream the master output into the chosen one through a drift-corrected, allocation-free server-side output stream. No installer (21-002B deferred). Virtual inputs are hidden from the AEC reference list; default destination None. v1.1: recording devices confirm-on-click; monitor, cable and Rec A/B run together; stereo/directional -> Task 21-005; Rust lists all host APIs. v1.2: monitor can also play directly from the server into a hardware device (MonitorOutputTarget.HARDWARE_DEVICE, second output sink).",
+  "source_md": "docs/plans/m21_virtual_input_output_plan.md",
+  "research": [
+    {
+      "id": "LCS",
+      "label": "docs/dsp_research/loopback_clock_sync.md (reused ASRC)",
+      "url": "docs/dsp_research/loopback_clock_sync.md"
+    },
+    {
+      "id": "SD",
+      "label": "python-sounddevice OutputStream",
+      "url": "https://python-sounddevice.readthedocs.io/en/latest/api/streams.html#sounddevice.OutputStream"
+    },
+    {
+      "id": "PA",
+      "label": "PortAudio: writing a callback",
+      "url": "https://www.portaudio.com/docs/v19-doxydocs/writing_a_callback.html"
+    },
+    {
+      "id": "VBC",
+      "label": "VB-Audio Virtual Cable",
+      "url": "https://vb-audio.com/Cable/"
+    },
+    {
+      "id": "VM",
+      "label": "VB-Audio Voicemeeter",
+      "url": "https://vb-audio.com/Voicemeeter/"
+    }
+  ],
+  "classes": [
+    {
+      "name": "VirtualCableConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "audio",
+      "module": "src/audio/virtual_cable_constants/virtual_cable_constants.py",
+      "doc": "Name pattern / vendor hint for VB-Audio cables; legacy dest label.",
+      "attributes": [
+        "NAME_PATTERN",
+        "VENDOR_HINT = 'VB-Audio'",
+        "LEGACY_DEFAULT_DEST = 'VB-Cable In'"
+      ],
+      "methods": []
+    },
+    {
+      "name": "VirtualOutputSource",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "audio",
+      "module": "src/audio/enums.py",
+      "doc": "How a device became a virtual input.",
+      "attributes": [
+        "AUTO = 'auto'",
+        "USER = 'user'"
+      ],
+      "methods": []
+    },
+    {
+      "name": "VirtualCableDetector",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "audio",
+      "module": "src/audio/virtual_cable_detector/virtual_cable_detector.py",
+      "doc": "Classifies output devices as auto-detected or user-flagged virtual inputs.",
+      "attributes": [],
+      "methods": [
+        "m_is_auto_virtual(device_name) -> bool",
+        "m_classify(outputs, user_flagged) -> dict[str, VirtualOutputSource]",
+        "m_is_virtual(device_name, user_flagged) -> bool"
+      ]
+    },
+    {
+      "name": "MasterOutputConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "audio",
+      "module": "src/audio/master_output_constants/master_output_constants.py",
+      "doc": "Output stream sizing and latency budget.",
+      "attributes": [
+        "OUTPUT_CHANNELS = 2",
+        "RING_CAPACITY_MS = 200.0",
+        "TARGET_FILL_MS = 15.0",
+        "DEVICE_BLOCK_FRAMES = 0"
+      ],
+      "methods": []
+    },
+    {
+      "name": "HardwareOutputStreamService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "audio",
+      "module": "src/audio/hardware_output_stream_service/hardware_output_stream_service.py",
+      "doc": "Streams the master output into the selected device with drift-corrected, allocation-free callback.",
+      "attributes": [],
+      "methods": [
+        "m_set_target(device_name, engine_rate) -> ServiceResult[bool]",
+        "m_push_master_block(block) -> bool",
+        "m_update_sample_rate(engine_rate) -> bool",
+        "m_stop() -> bool",
+        "m_get_status_dict() -> dict",
+        "__m_on_output_callback(outdata, frames, time_info, status)"
+      ]
+    },
+    {
+      "name": "IAudioStreamFactory",
+      "stereotype": "interface",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/i_audio_stream_factory/i_audio_stream_factory.py",
+      "doc": "Adds output stream creation.",
+      "attributes": [],
+      "methods": [
+        "m_open_output_stream(device_index, sample_rate, block_size, channels, callback) -> ServiceResult[IManagedAudioStream]"
+      ]
+    },
+    {
+      "name": "SoundDeviceStreamFactory",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/sound_device_stream_factory/sound_device_stream_factory.py",
+      "doc": "Implements output streams via sounddevice.OutputStream (float32).",
+      "attributes": [],
+      "methods": [
+        "m_open_output_stream(...)"
+      ]
+    },
+    {
+      "name": "ClockDriftController",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/clock_drift_controller/clock_drift_controller.py",
+      "doc": "Reused fill-level drift controller.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "VariableRateResampler",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/variable_rate_resampler/variable_rate_resampler.py",
+      "doc": "Reused ASRC.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpscRingBuffer",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/spsc_ring_buffer/spsc_ring_buffer.py",
+      "doc": "Reused pre-allocated ring.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "AudioEngineService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/audio_engine_service/audio_engine_service.py",
+      "doc": "Owns the master sink lifecycle (stop / reconfigure); stays <= 500 lines.",
+      "attributes": [],
+      "methods": [
+        "m_get_master_output() -> HardwareOutputStreamService"
+      ]
+    },
+    {
+      "name": "DeviceController",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/device_controller/device_controller.py",
+      "doc": "is_virtual / virtual_source flags, virtual_outputs list, AEC reference filter.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GlobalSettingsModel",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "config",
+      "module": "src/config/global_settings_model/global_settings_model.py",
+      "doc": "Additive user_virtual_outputs tuple.",
+      "attributes": [
+        "user_virtual_outputs: tuple[str, ...] = ()"
+      ],
+      "methods": [
+        "m_get_user_virtual_outputs() -> tuple[str, ...]"
+      ]
+    },
+    {
+      "name": "GraphController",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/graph_controller/graph_controller.py",
+      "doc": "Applies output.dest to the sink after a successful node update.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "OutputDestinationPicker",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/panels/OutputDestinationPicker.vue",
+      "doc": "Destination dropdown: None, virtual inputs (auto/user), Add.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "AddVirtualInputDialog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/panels/AddVirtualInputDialog.vue",
+      "doc": "All remaining WASAPI devices with the large notice; recording devices disabled.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "wsVirtualOutputs",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/workstation/wsVirtualOutputs.ts",
+      "doc": "Reactive virtual output list and flag/unflag calls.",
+      "attributes": [],
+      "methods": [
+        "refreshVirtualOutputs()",
+        "flagVirtualOutput(name)",
+        "unflagVirtualOutput(name)",
+        "addableDevices()"
+      ]
+    },
+    {
+      "name": "wsTransport",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/workstation/wsTransport.ts",
+      "doc": "D6: toggleRecord no longer pauses the monitor; MUTED (REC) state removed.",
+      "attributes": [],
+      "methods": [
+        "toggleRecord() (edit)",
+        "monitorButton (edit)"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "VirtualCableDetector",
+      "dst": "VirtualCableConstants",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VirtualCableDetector",
+      "dst": "VirtualOutputSource",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HardwareOutputStreamService",
+      "dst": "IAudioStreamFactory",
+      "kind": "uses",
+      "label": "open output"
+    },
+    {
+      "src": "SoundDeviceStreamFactory",
+      "dst": "IAudioStreamFactory",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "HardwareOutputStreamService",
+      "dst": "ClockDriftController",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "HardwareOutputStreamService",
+      "dst": "VariableRateResampler",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "HardwareOutputStreamService",
+      "dst": "SpscRingBuffer",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "HardwareOutputStreamService",
+      "dst": "MasterOutputConstants",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "AudioEngineService",
+      "dst": "HardwareOutputStreamService",
+      "kind": "composes",
+      "label": "master sink"
+    },
+    {
+      "src": "DeviceController",
+      "dst": "VirtualCableDetector",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DeviceController",
+      "dst": "GlobalSettingsModel",
+      "kind": "uses",
+      "label": "user flags"
+    },
+    {
+      "src": "GraphController",
+      "dst": "AudioEngineService",
+      "kind": "uses",
+      "label": "set dest"
+    },
+    {
+      "src": "OutputDestinationPicker",
+      "dst": "wsVirtualOutputs",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "OutputDestinationPicker",
+      "dst": "AddVirtualInputDialog",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "AddVirtualInputDialog",
+      "dst": "wsVirtualOutputs",
+      "kind": "uses",
+      "label": "flag"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "pick",
+      "title": "Pick destination",
+      "participants": [
+        "OutputDestinationPicker",
+        "GraphController",
+        "AudioEngineService",
+        "HardwareOutputStreamService"
+      ],
+      "messages": [
+        {
+          "from": "OutputDestinationPicker",
+          "to": "GraphController",
+          "text": "PUT /api/nodes/output { dest }",
+          "note": "existing node update"
+        },
+        {
+          "from": "GraphController",
+          "to": "AudioEngineService",
+          "text": "m_get_master_output()",
+          "note": "after DSP-worker apply succeeded"
+        },
+        {
+          "from": "GraphController",
+          "to": "HardwareOutputStreamService",
+          "text": "m_set_target(dest, rate)",
+          "note": "HTTP thread; '' closes"
+        }
+      ]
+    },
+    {
+      "id": "block",
+      "title": "Per block and device callback",
+      "participants": [
+        "AudioEngineService",
+        "HardwareOutputStreamService",
+        "ClockDriftController",
+        "VariableRateResampler"
+      ],
+      "messages": [
+        {
+          "from": "AudioEngineService",
+          "to": "HardwareOutputStreamService",
+          "text": "m_push_master_block(master_buffer)",
+          "note": "every block, incl. during Rec A/B"
+        },
+        {
+          "from": "HardwareOutputStreamService",
+          "to": "ClockDriftController",
+          "text": "m_update(fill)",
+          "note": "PortAudio callback"
+        },
+        {
+          "from": "HardwareOutputStreamService",
+          "to": "VariableRateResampler",
+          "text": "m_synthesize_into(scratch)",
+          "note": "then copy to L/R"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "VirtualCableConstants, VirtualOutputSource, VirtualCableDetector",
+      "layer": "audio",
+      "files": [
+        "src/audio/virtual_cable_constants/virtual_cable_constants.py",
+        "src/audio/virtual_cable_detector/virtual_cable_detector.py",
+        "src/audio/enums.py"
+      ],
+      "tests": [
+        "T-VCD-01",
+        "T-VCD-02"
+      ],
+      "gate": "pytest tests/test_audio -q"
+    },
+    {
+      "id": "S2",
+      "title": "Output stream factory + mock",
+      "layer": "audio",
+      "files": [
+        "src/audio/i_audio_stream_factory/i_audio_stream_factory.py",
+        "src/audio/sound_device_stream_factory/sound_device_stream_factory.py"
+      ],
+      "tests": [],
+      "gate": "pytest tests/test_audio -q"
+    },
+    {
+      "id": "S3",
+      "title": "HardwareOutputStreamService",
+      "layer": "audio",
+      "files": [
+        "src/audio/master_output_constants/master_output_constants.py",
+        "src/audio/hardware_output_stream_service/hardware_output_stream_service.py"
+      ],
+      "tests": [
+        "T-HOS-01",
+        "T-HOS-02",
+        "T-HOS-03",
+        "T-HOS-04",
+        "T-HOS-05"
+      ],
+      "gate": "pytest tests/test_audio -q"
+    },
+    {
+      "id": "S4",
+      "title": "Engine wiring",
+      "layer": "audio",
+      "files": [
+        "src/audio/audio_engine_service/audio_engine_service.py",
+        "src/audio/audio_engine_service/utils.py"
+      ],
+      "tests": [
+        "T-ENG-01",
+        "T-ENG-02",
+        "T-HOS-06"
+      ],
+      "gate": "pytest tests/test_audio tests/architecture -q"
+    },
+    {
+      "id": "S5",
+      "title": "Settings, node default, controllers, API",
+      "layer": "api",
+      "files": [
+        "src/config/global_settings_model/global_settings_model.py",
+        "src/dsp_nodes/io_common/io_node_constants/io_node_constants.py",
+        "src/api/graph_controller/graph_controller.py",
+        "src/api/device_controller/device_controller.py",
+        "src/api/engine_control_controller/engine_control_controller.py",
+        "src/audio/audio_engine_config/audio_engine_config.py"
+      ],
+      "tests": [
+        "T-API-01",
+        "T-API-02",
+        "T-API-03",
+        "T-SMK-01",
+        "T-API-04"
+      ],
+      "gate": "pytest tests/test_api tests/test_config -q"
+    },
+    {
+      "id": "S6",
+      "title": "Webapp picker, dialog, wiring",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/workstation/wsVirtualOutputs.ts",
+        "frontend/webapp/src/components/panels/OutputDestinationPicker.vue",
+        "frontend/webapp/src/components/panels/AddVirtualInputDialog.vue",
+        "frontend/webapp/src/components/panels/PanelIo.vue",
+        "frontend/webapp/src/workstation/wsTransport.ts",
+        "frontend/webapp/src/components/GlobalSettingsModal.vue",
+        "frontend/webapp/src/workstation/wsMonitorOutput.ts"
+      ],
+      "tests": [
+        "MT-21002A"
+      ],
+      "gate": "check:standards, typecheck, build"
+    },
+    {
+      "id": "S7",
+      "title": "Docs sync, restart main.py",
+      "layer": "docs",
+      "files": [
+        "POC_DEVELOPMENT_PLAN.md",
+        "ARCHITECTURE.md",
+        "GUI_SPECIFICATION.md",
+        "MANUAL_TESTING_PLAN.md",
+        "RUST_MIGRATION_GUIDE.md"
+      ],
+      "tests": [],
+      "gate": "full gate"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-VCD-01",
+      "file": "tests/test_audio/test_virtual_cable_detector.py",
+      "name": "t-vcd-01",
+      "verifies": "VB-Audio names -> AUTO; speakers / CABLE Output -> not virtual",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-VCD-02",
+      "file": "tests/test_audio/test_virtual_cable_detector.py",
+      "name": "t-vcd-02",
+      "verifies": "user flags -> USER; auto wins",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-HOS-01",
+      "file": "tests/test_audio/test_hardware_output_stream_service.py",
+      "name": "t-hos-01",
+      "verifies": "set_target lifecycle; unknown -> missing",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-HOS-02",
+      "file": "tests/test_audio/test_hardware_output_stream_service.py",
+      "name": "t-hos-02",
+      "verifies": "mono duplicated to both channels",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-HOS-03",
+      "file": "tests/test_audio/test_hardware_output_stream_service.py",
+      "name": "t-hos-03",
+      "verifies": "+-200 ppm drift keeps fill within +-5 ms over 60 s",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-HOS-04",
+      "file": "tests/test_audio/test_hardware_output_stream_service.py",
+      "name": "t-hos-04",
+      "verifies": "underrun zero-fill / overflow drop-oldest counted; callback never raises",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-HOS-05",
+      "file": "tests/test_audio/test_hardware_output_stream_service.py",
+      "name": "t-hos-05",
+      "verifies": "no allocation in push + callback after warm-up",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-ENG-01",
+      "file": "tests/test_audio/test_engine_master_output.py",
+      "name": "t-eng-01",
+      "verifies": "master (not audition) pushed every block, incl. recording",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-API-01",
+      "file": "tests/test_api/test_virtual_outputs_api.py",
+      "name": "t-api-01",
+      "verifies": "/api/devices flags; absent user entries; AEC list excludes virtual",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-API-02",
+      "file": "tests/test_api/test_virtual_outputs_api.py",
+      "name": "t-api-02",
+      "verifies": "user_virtual_outputs persist/dedupe/cap; dest opens/closes sink",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-API-03",
+      "file": "tests/test_api/test_virtual_outputs_api.py",
+      "name": "t-api-03",
+      "verifies": "legacy 'VB-Cable In' hydrates as None",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-SMK-01",
+      "file": "tests/smoke/test_smoke_master_output.py",
+      "name": "t-smk-01",
+      "verifies": "engine + dest + 1 s blocks + stop on mock backend",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "MT-21002A",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "mt-21002a",
+      "verifies": "Discord/OBS receive voice via CABLE Output / Voicemeeter; notice; unplug/replug; AEC list",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-ENG-02",
+      "file": "tests/test_audio/test_engine_master_output.py",
+      "name": "t-eng-02",
+      "verifies": "recording + monitor + cable all receive every block (D6)",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-HOS-06",
+      "file": "tests/test_audio/test_engine_master_output.py",
+      "name": "t-hos-06",
+      "verifies": "monitor sink gets monitor buffer, cable sink gets master, same block",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-API-04",
+      "file": "tests/test_api/test_virtual_outputs_api.py",
+      "name": "t-api-04",
+      "verifies": "monitor_target hardware + POST /api/monitor opens server sink; browser closes it",
+      "threshold": "",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Recording devices shown; clicking one explains why it cannot work and asks for confirmation; confirmed -> flagged, stream reports error."
+    },
+    {
+      "id": "D2",
+      "text": "POC: WASAPI only, de-duplicated. Rust: list devices from all cpal hosts (RUST_MIGRATION_GUIDE.md)."
+    },
+    {
+      "id": "D3",
+      "text": "Approved: master output, never solo audition; plays during Rec A/B."
+    },
+    {
+      "id": "D4",
+      "text": "POC mono duplicated to stereo; true stereo + directional in/out = Task 21-005 (Phase 5)."
+    },
+    {
+      "id": "D5",
+      "text": "Agreed: additive user_virtual_outputs; legacy 'VB-Cable In' -> None."
+    },
+    {
+      "id": "D6",
+      "text": "Browser monitor, cable output and Rec A/B run at the same time; record-time monitor mute removed. One cable destination."
+    },
+    {
+      "id": "D7",
+      "text": "Agreed: 21-002 split into 21-002A and 21-002B (done in POC plan)."
+    },
+    {
+      "id": "D8",
+      "text": "v1.2: monitor target 'hardware' plays the monitor mix from the server into a chosen device (second HardwareOutputStreamService); browser and server monitor are exclusive; cable + Rec run alongside."
+    }
+  ]
+}
