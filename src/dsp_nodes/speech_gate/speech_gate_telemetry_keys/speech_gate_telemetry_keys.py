@@ -17,3 +17,5 @@ class SpeechGateTelemetryKeys:
     FRAMES_DROPPED: str = "frames_dropped"
     MODEL_LOADED: str = "model_loaded"
     WARMUP_REMAINING: str = "warmup_remaining"
+    INPUT_LEVEL_DBFS: str = "input_level_dbfs"
+    LEVEL_GATE_OPEN: str = "level_gate_open"

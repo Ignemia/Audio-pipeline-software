@@ -13,7 +13,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import DspValueValidator, ScratchBuffer
+from src.dsp_math import CircularDelayLine, DspValueValidator, ScratchBuffer
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
 from src.dsp_nodes.gate.enums import GateDetectMode, GateState
 from src.dsp_nodes.gate.gate_constants import GateConstants
@@ -21,6 +21,7 @@ from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
 from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
 from src.dsp_nodes.gate.gate_parameter_config import GateParameterConfig
 from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
+from src.dsp_nodes.gate.gate_telemetry_keys import GateTelemetryKeys
 from src.dsp_nodes.gate.noise_gate_node.dsp import Gate_Reconfigure_Engines, Gate_Run_Block
 from src.dsp_nodes.gate.noise_gate_node.utils import (
     Gate_Batch_Preserves_Close_Thresh,
@@ -78,6 +79,12 @@ class NoiseGateNode(AudioNode, ICalibratable):
             self.__m_env_db_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_gain_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_out_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_delayed_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_delay_line: CircularDelayLine = CircularDelayLine(
+                NoiseGateNode.c_MaxDelaySamples(sample_rate)
+            )
+            self.__m_delay_samples: int = 0
+            self.__m_latency_published: bool = False
             if not self.__m_init_default_parameters():
                 raise RuntimeError("Failed initializing NoiseGateNode default parameters")
         except Exception as exc:
@@ -95,9 +102,42 @@ class NoiseGateNode(AudioNode, ICalibratable):
         finally:
             pass
 
-    def __m_reconfigure_engines(self) -> bool:
-        """Sync sidechain filter, floor tracker, detector, and state machine."""
+    @staticmethod
+    def c_MaxDelaySamples(sample_rate: int) -> int:
+        """Delay-line capacity covering MAX_LOOKAHEAD_MS at sample_rate."""
         try:
+            return max(1, round(GateConstants.MAX_LOOKAHEAD_MS * float(sample_rate) / 1000.0))
+        except Exception:
+            return 1
+        finally:
+            pass
+
+    def __m_sync_lookahead(self) -> bool:
+        """Recompute D; a changed D restarts the delay line from silence."""
+        try:
+            new_d = self.__m_cfg.m_get_lookahead_samples(self.m_sample_rate)
+            if new_d != self.__m_delay_samples:
+                self.__m_delay_line.m_reset()
+                self.__m_delay_samples = new_d
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_latency_samples(self) -> int:
+        """Return the look-ahead delay D added to the audio path in samples."""
+        try:
+            return self.__m_delay_samples
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def __m_reconfigure_engines(self) -> bool:
+        """Sync sidechain filter, floor tracker, detector, state machine and look-ahead."""
+        try:
+            self.__m_sync_lookahead()
             return Gate_Reconfigure_Engines(
                 self.m_sample_rate,
                 self.__m_sidechain_filter,
@@ -110,7 +150,7 @@ class NoiseGateNode(AudioNode, ICalibratable):
                 self.__m_cfg.m_active_detect_mode(self.m_config_mode),
                 self.__m_cfg.m_rms_window_ms,
                 self.__m_cfg.m_attack_ms,
-                self.__m_cfg.m_hold_ms,
+                self.__m_cfg.m_get_effective_hold_ms(),
                 self.__m_cfg.m_release_ms,
                 self.__m_cfg.m_floor_db,
             )
@@ -127,6 +167,7 @@ class NoiseGateNode(AudioNode, ICalibratable):
             self.__m_env_db_buf = ScratchBuffer.s_Ensure(self.__m_env_db_buf, block_len)
             self.__m_gain_buf = ScratchBuffer.s_Ensure(self.__m_gain_buf, block_len)
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_len)
+            self.__m_delayed_buf = ScratchBuffer.s_Ensure(self.__m_delayed_buf, block_len)
             return True
         except Exception:
             return False
@@ -247,6 +288,8 @@ class NoiseGateNode(AudioNode, ICalibratable):
         try:
             res = super().m_set_sample_rate(sample_rate)
             if res.m_is_ok():
+                self.__m_delay_line.m_configure(NoiseGateNode.c_MaxDelaySamples(self.m_sample_rate))
+                self.__m_delay_samples = 0
                 self.__m_reconfigure_engines()
             return res
         except Exception as exc:
@@ -326,6 +369,7 @@ class NoiseGateNode(AudioNode, ICalibratable):
                 GateParamKeys.SIDECHAIN_HPF_HZ,
                 GateParamKeys.SIDECHAIN_LPF_HZ,
                 GateParamKeys.RMS_WINDOW_MS,
+                GateParamKeys.LOOKAHEAD_MS,
             ):
                 parsed = Gate_Parse_Float_Param(param_name, value)
                 numeric = parsed.m_get_data()
@@ -370,6 +414,7 @@ class NoiseGateNode(AudioNode, ICalibratable):
             self.__m_floor_tracker.m_reset()
             self.__m_detector.m_reset()
             self.__m_state_machine.m_reset()
+            self.__m_delay_line.m_reset()
             self.__m_pending_cal_persist = None
             return True
         except Exception:
@@ -410,7 +455,17 @@ class NoiseGateNode(AudioNode, ICalibratable):
                 self.__m_cfg.m_active_detect_mode(self.m_config_mode),
                 self.m_sample_rate,
                 self.__m_cfg.m_sidechain_enabled,
+                self.__m_delay_line,
+                self.__m_delayed_buf,
+                self.__m_delay_samples,
             )
+            if self.__m_delay_samples > 0 or self.__m_latency_published:
+                # Published only once a look-ahead was set: D = 0 keeps the telemetry key set
+                # (and golden vectors) identical to the gate without look-ahead.
+                self.m_telemetry.m_set_custom_metric(
+                    GateTelemetryKeys.LATENCY_SAMPLES, self.__m_delay_samples
+                )
+                self.__m_latency_published = True
             if calibrated_pair is not None:
                 self.__m_cfg.m_thresh_db = calibrated_pair[0]
                 self.__m_cfg.m_close_thresh_db = calibrated_pair[1]

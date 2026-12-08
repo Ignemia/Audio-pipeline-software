@@ -27,6 +27,7 @@ class SpeechGateParameterConfig:
         P.RELEASE_MS: (C.MIN_RELEASE_MS, C.MAX_RELEASE_MS),
         P.SMOOTH_MS: (C.MIN_SMOOTH_MS, C.MAX_SMOOTH_MS),
         P.FLOOR_DB: (C.MIN_FLOOR_DB, C.MAX_FLOOR_DB),
+        P.MIN_LEVEL_DB: (C.MIN_LEVEL_OFF_DB, C.MAX_LEVEL_DB),
     }
     BOOL_KEYS: frozenset[str] = frozenset({P.SINGING_OPENS_GATE, P.PTT_RELEASE_ALIGN})
 
@@ -71,6 +72,7 @@ class SpeechGateParameterConfig:
                 P.RELEASE_MS: C.DEFAULT_RELEASE_MS,
                 P.SMOOTH_MS: C.DEFAULT_SMOOTH_MS,
                 P.FLOOR_DB: C.DEFAULT_FLOOR_DB,
+                P.MIN_LEVEL_DB: C.DEFAULT_MIN_LEVEL_DB,
                 P.MODEL_PATH: C.DEFAULT_MODEL_PATH,
             }
         except Exception:
@@ -171,11 +173,12 @@ class SpeechGateParameterConfig:
 
     @staticmethod
     def c_ParseLookahead(value: object) -> ServiceResult[object]:
-        """Accept only the discrete lookahead choices (int or integral float)."""
+        """Accept an integral number of ms in [MIN_LOOKAHEAD_MS, MAX_LOOKAHEAD_MS]."""
         try:
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 return ServiceResult.s_Err(C.MSG_INVALID_LOOKAHEAD, StatusCode.INVALID_PARAMETER)
-            if float(value) not in C.LOOKAHEAD_CHOICES_MS:
+            ms = float(value)
+            if not ms.is_integer() or not C.MIN_LOOKAHEAD_MS <= ms <= C.MAX_LOOKAHEAD_MS:
                 return ServiceResult.s_Err(C.MSG_INVALID_LOOKAHEAD, StatusCode.INVALID_PARAMETER)
             return ServiceResult.s_Ok(int(value))
         except Exception as exc:

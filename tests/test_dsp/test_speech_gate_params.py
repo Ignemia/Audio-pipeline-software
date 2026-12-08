@@ -12,12 +12,12 @@ class TestSpeechGateParams:
     """Validate-then-commit, ranges, macro mapping, presets, geometry-change safety."""
 
     def test_defaults_match_the_plan_table(self) -> None:
-        """Defaults: conversation preset, 0.50/0.35, lookahead 150, singing off, fail-open, gate."""
+        """Defaults: conversation preset, 0.50/0.35, lookahead 120, singing off, fail-open, gate."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
             g = lambda k: node.m_get_parameter(k).m_get_data()  # noqa: E731
             assert g(K.KEY_ON) == K.DEFAULT_ON and g(K.KEY_OFF) == K.DEFAULT_OFF
-            assert g(K.KEY_LOOKAHEAD) == K.DEFAULT_LOOKAHEAD_MS and g(K.KEY_ONSET) == 0
+            assert g(K.KEY_LOOKAHEAD) == K.DEFAULT_LOOKAHEAD_MS and g(K.KEY_ONSET) == 40
             assert g(K.KEY_HANGOVER) == 300 and g(K.KEY_MIN_HOLD) == 150
             assert g(K.KEY_ATTACK) == 5 and g(K.KEY_RELEASE) == 40 and g(K.KEY_FLOOR) == -120
             assert g(K.KEY_SINGING) is False and g(K.KEY_PTT_ALIGN) is True
@@ -35,8 +35,9 @@ class TestSpeechGateParams:
             for key, bad in (
                 (K.KEY_ON, 0.05),
                 (K.KEY_OFF, 0.009),
-                (K.KEY_LOOKAHEAD, 75),
-                (K.KEY_LOOKAHEAD, 300),
+                (K.KEY_LOOKAHEAD, 10),
+                (K.KEY_LOOKAHEAD, 4001),
+                (K.KEY_LOOKAHEAD, 75.5),
                 (K.KEY_SENSITIVITY, 101),
                 (K.KEY_RELEASE, 1.0),
                 (K.KEY_GATE_MODE, "sideways"),
@@ -44,7 +45,7 @@ class TestSpeechGateParams:
             ):
                 assert node.m_set_parameter(key, bad).m_is_err(), key
             assert node.m_get_param_version() == v
-            for key, ok in ((K.KEY_ON, 0.06), (K.KEY_OFF, 0.01), (K.KEY_LOOKAHEAD, 250)):
+            for key, ok in ((K.KEY_ON, 0.06), (K.KEY_OFF, 0.01), (K.KEY_LOOKAHEAD, 4000)):
                 assert node.m_set_parameter(key, ok).m_is_ok(), key
         except Exception:
             raise
@@ -94,10 +95,10 @@ class TestSpeechGateParams:
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
             expected = {
-                "conversation": (0.50, 0.35, 300, 150, 150),
-                "noisy_desk": (0.65, 0.45, 350, 200, 150),
+                "conversation": (0.50, 0.35, 300, 150, 120),
+                "noisy_desk": (0.65, 0.45, 350, 200, 120),
                 "whisper_sensitive": (0.35, 0.22, 450, 200, 200),
-                "fast_ptt": (0.50, 0.35, 150, 100, 100),
+                "fast_ptt": (0.50, 0.35, 150, 100, 60),
             }
             for name, (on, off, hang, hold, look) in expected.items():
                 assert node.m_set_parameter(K.KEY_PRESET, name).m_is_ok(), name
@@ -129,17 +130,20 @@ class TestSpeechGateParams:
             pass
 
     def test_failed_backend_switch_keeps_old_runner(self) -> None:
-        """backend=silero_onnx with a bad modelPath returns an error and the node keeps working."""
+        """silero_onnx + bad modelPath never replaces the running runner; audio keeps flowing."""
         try:
             node = H.s_Make(
                 ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS),
                 {K.KEY_BACKEND: K.BACKEND_HEURISTIC},
             )
+            H.s_Run(node, H.s_Tone(0.1))
+            backend_before = H.s_Metric(node, "vad_backend")
             res = node.m_apply_parameter_batch(
                 {K.KEY_BACKEND: K.BACKEND_SILERO, K.KEY_MODEL_PATH: "Z:/nope.onnx"}
             )
-            assert res.m_is_err() or H.s_Metric(node, K.TEL_MODEL_LOADED) in (False, 0)
             out = H.s_Run(node, H.s_Tone(1.0))
+            # Errors (no onnxruntime) or succeeds via fallback; the pinned runner is kept.
+            assert res.m_is_err() or H.s_Metric(node, "vad_backend") == backend_before
             assert np.isfinite(out).all() and float(np.max(np.abs(out[-4800:]))) > 0.05
         except Exception:
             raise

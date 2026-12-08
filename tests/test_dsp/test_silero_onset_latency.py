@@ -13,7 +13,7 @@ class TestSileroOnsetLatency:
     """Informative distribution check; hard-fails only above the product ceiling."""
 
     def test_onset_detection_delay_fits_default_lookahead(self) -> None:
-        """Hop count to first P >= 0.5 after each energy onset: p95 delay + safety <= 150 ms."""
+        """Time from the end of the last quiet 10 ms frame (noise floor + 6 dB) to P >= 0.5."""
         try:
             runner = F.s_Make(K.BACKEND_SILERO)
             rs = StreamingResampler()
@@ -23,14 +23,19 @@ class TestSileroOnsetLatency:
             hop_ms = 1000.0 * K.HOP_SILERO / K.MODEL_RATE
             above = probs >= K.DEFAULT_ON
             onsets = np.flatnonzero(above[1:] & ~above[:-1]) + 1
-            win = int(0.5 * K.MODEL_RATE)
+            frame = K.MODEL_RATE // 100
+            n_frames = sig.shape[0] // frame
+            rms = np.sqrt(np.mean(sig[: n_frames * frame].reshape(n_frames, frame) ** 2, axis=1))
+            rms_db = 20.0 * np.log10(np.maximum(rms, 1e-9))
+            quiet_db = float(np.percentile(rms_db, 20)) + 6.0
+            win_frames = 50
             delays = []
             for k in onsets:
-                a = k * K.HOP_SILERO
-                seg = np.abs(sig[max(0, a - win) : a + K.HOP_SILERO])
-                lead = np.flatnonzero(seg > 0.05)
-                if lead.size:
-                    delays.append(((seg.shape[0] - lead[0]) / K.MODEL_RATE) * 1000.0)
+                end = ((k + 1) * K.HOP_SILERO) // frame
+                lo = max(0, end - win_frames)
+                quiet = np.flatnonzero(rms_db[lo:end] < quiet_db)
+                if quiet.size:
+                    delays.append((end - (lo + quiet[-1] + 1)) * 10.0)
             if not delays:
                 pytest.skip("no speech onsets found in sample")
             p95 = float(np.percentile(delays, 95))

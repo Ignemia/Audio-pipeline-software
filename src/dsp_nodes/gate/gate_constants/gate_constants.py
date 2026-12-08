@@ -16,6 +16,10 @@ class GateConstants:
     MIN_HOLD_MS: float = 0.0
     MAX_HOLD_MS: float = 500.0
     DEFAULT_HOLD_MS: float = 150.0
+    MIN_LOOKAHEAD_MS: float = 0.0
+    MAX_LOOKAHEAD_MS: float = 50.0
+    DEFAULT_LOOKAHEAD_MS: float = 0.0  # 0 = no delay line (golden parity); chain default 20
+    CHAIN_DEFAULT_LOOKAHEAD_MS: float = 20.0  # plan 13-001c O1
     MIN_RELEASE_MS: float = 10.0
     MAX_RELEASE_MS: float = 1000.0
     DEFAULT_RELEASE_MS: float = 200.0
@@ -74,6 +78,7 @@ class GateConstants:
     )
     MSG_INVALID_ATTACK: str = "Gate attack time must be a finite number in [0.5, 50.0] ms"
     MSG_INVALID_HOLD: str = "Gate hold time must be a finite number in [0.0, 500.0] ms"
+    MSG_INVALID_LOOKAHEAD: str = "Gate lookahead must be a finite number in [0.0, 50.0] ms"
     MSG_INVALID_RELEASE: str = "Gate release time must be a finite number in [10.0, 1000.0] ms"
     MSG_INVALID_FLOOR: str = "Gate attenuation floor must be a finite number in [-96.0, 0.0] dB"
     MSG_INVALID_DETECT_MODE: str = "Gate detectMode must be 'RMS' or 'Peak'"

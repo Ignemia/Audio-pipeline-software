@@ -74,13 +74,13 @@ export function createDefaultNodeStates(): NodeStateMap {
     gate: {
       mode: 'basic', thresh: -48.0, closeThresh: -54.0, attack: 2.0, hold: 150, release: 200, floor: -40,
       detectMode: 'RMS', rmsWindowMs: 15.0, sidechainEnabled: true, sidechainHpfHz: 250.0, sidechainLpfHz: 4500.0,
-      autoFloorMargin: true, bypassed: false,
+      autoFloorMargin: true, lookaheadMs: 20, bypassed: false,
     },
     speech_gate: {
       mode: 'basic', preset: 'conversation', sensitivity: 50, gateMode: 'gate', failPolicy: 'fail_open',
-      backend: 'silero_onnx', onThresh: 0.5, offThresh: 0.35, onsetMs: 0, hangoverMs: 300, minHoldMs: 150,
-      singingOpensGate: false, pttReleaseAlign: true, lookaheadMs: 150, attackMs: 5, releaseMs: 40,
-      smoothMs: 20, floorDb: -120, modelPath: '', bypassed: false,
+      backend: 'silero_onnx', onThresh: 0.5, offThresh: 0.35, onsetMs: 40, hangoverMs: 300, minHoldMs: 150,
+      singingOpensGate: false, pttReleaseAlign: true, lookaheadMs: 120, attackMs: 5, releaseMs: 40,
+      smoothMs: 20, floorDb: -120, minLevelDb: -50, modelPath: '', bypassed: false,
     },
     denoise: {
       mode: 'basic', model: 'RNNoise', limit: 28, quality: 'float32', hopSize: '10 ms (480 spl)',

@@ -36,6 +36,7 @@ from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGatePar
 from src.dsp_nodes.speech_gate.speech_gate_preset_catalog import SpeechGatePresetCatalog
 from src.dsp_nodes.speech_gate.speech_gate_state_machine import SpeechGateStateMachine
 from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys
+from src.dsp_nodes.speech_gate.speech_level_gate import SpeechLevelGate
 from src.dsp_nodes.speech_gate.speech_probability_smoother import SpeechProbabilitySmoother
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
@@ -55,6 +56,7 @@ __all__ = [
     "SpeechGateParameterConfig",
     "SpeechGateStateMachine",
     "SpeechProbabilitySmoother",
+    "SpeechLevelGate",
     "GateFadeEnvelope",
     "SpeechGateEventRing",
     "VadEdgePublisher",

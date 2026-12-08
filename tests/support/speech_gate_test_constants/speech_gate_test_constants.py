@@ -54,8 +54,8 @@ class SpeechGateTestConstants:
     BACKEND_HEURISTIC: str = "heuristic"
     BACKEND_SILERO: str = "silero_onnx"
     PRESET_CUSTOM: str = "custom"
-    LOOKAHEAD_CHOICES_MS: tuple = (20, 40, 60, 100, 150, 200, 250)
-    DEFAULT_LOOKAHEAD_MS: int = 150
+    LOOKAHEAD_CHOICES_MS: tuple = (20, 40, 60, 75, 100, 150, 250, 1000, 4000)  # samples of 20-4000
+    DEFAULT_LOOKAHEAD_MS: int = 120
     DEFAULT_ON: float = 0.50
     DEFAULT_OFF: float = 0.35
     OFF_FLOOR: float = 0.01

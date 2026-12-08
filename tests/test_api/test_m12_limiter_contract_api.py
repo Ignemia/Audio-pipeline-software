@@ -170,6 +170,9 @@ class TestLimiterContractApi:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         feeder = LiveAudioFeeder(h)
         try:
+            # speech_gate (default chain, ahead of comp) would mute the test tone as non-speech.
+            observe: dict[str, object] = {SettingsJsonKeys.PARAMS: {"gateMode": "observe"}}
+            assert h.m_request_json("PUT", "/api/nodes/speech_gate", observe)[0] == c.HTTP_OK
             assert h.m_request_json("POST", c.SETTINGS_SAVE_PATH, {})[0] == c.HTTP_OK
             time.sleep(c.SETTLE_S)
             _, state0 = h.m_request_json("GET", c.STATE_PATH)

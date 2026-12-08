@@ -98,6 +98,9 @@ class SettingsValueDomainConstants:
             GateConstants.MIN_SIDECHAIN_LPF_HZ, GateConstants.MAX_SIDECHAIN_LPF_HZ
         ),
         GateParamKeys.AUTO_FLOOR_MARGIN: ImportFieldDomain.s_Boolean(),
+        GateParamKeys.LOOKAHEAD_MS: ImportFieldDomain.s_FloatRange(
+            GateConstants.MIN_LOOKAHEAD_MS, GateConstants.MAX_LOOKAHEAD_MS
+        ),
     }
     SPEECH_GATE_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
         SpeechGateParamKeys.PRESET: ImportFieldDomain.s_OfEnum(SpeechGatePresetId),
@@ -122,10 +125,13 @@ class SettingsValueDomainConstants:
         SpeechGateParamKeys.MIN_HOLD_MS: ImportFieldDomain.s_FloatRange(
             SpeechGateConstants.MIN_HOLD_MS, SpeechGateConstants.MAX_HOLD_MS
         ),
+        SpeechGateParamKeys.MIN_LEVEL_DB: ImportFieldDomain.s_FloatRange(
+            SpeechGateConstants.MIN_LEVEL_OFF_DB, SpeechGateConstants.MAX_LEVEL_DB
+        ),
         SpeechGateParamKeys.SINGING_OPENS_GATE: ImportFieldDomain.s_Boolean(),
         SpeechGateParamKeys.PTT_RELEASE_ALIGN: ImportFieldDomain.s_Boolean(),
-        SpeechGateParamKeys.LOOKAHEAD_MS: ImportFieldDomain.s_Enumerated(
-            SpeechGateConstants.LOOKAHEAD_CHOICES_MS
+        SpeechGateParamKeys.LOOKAHEAD_MS: ImportFieldDomain.s_IntRange(
+            SpeechGateConstants.MIN_LOOKAHEAD_MS, SpeechGateConstants.MAX_LOOKAHEAD_MS
         ),
         SpeechGateParamKeys.ATTACK_MS: ImportFieldDomain.s_FloatRange(
             SpeechGateConstants.MIN_ATTACK_MS, SpeechGateConstants.MAX_ATTACK_MS

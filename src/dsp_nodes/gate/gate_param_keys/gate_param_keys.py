@@ -16,4 +16,5 @@ class GateParamKeys:
     SIDECHAIN_LPF_HZ: str = "sidechainLpfHz"
     RMS_WINDOW_MS: str = "rmsWindowMs"
     AUTO_FLOOR_MARGIN: str = "autoFloorMargin"
+    LOOKAHEAD_MS: str = "lookaheadMs"
 

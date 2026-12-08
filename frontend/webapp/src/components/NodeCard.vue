@@ -100,6 +100,7 @@ function onCardClick(ev: MouseEvent): void {
       'is-dragging': dragging,
       'ra-node-faulted': faultState !== 'ok',
       'ra-node-fault-bypassed': faultState === 'bypassed',
+      'has-meter': Boolean(view.meter),
     }"
     :data-name="meta.title"
     :data-node-id="meta.id"

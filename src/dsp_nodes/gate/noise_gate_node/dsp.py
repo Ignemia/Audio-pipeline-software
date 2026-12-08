@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import NodeTelemetry
-from src.dsp_math import DspUnitConverter
+from src.dsp_math import CircularDelayLine, DspUnitConverter
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
 from src.dsp_nodes.gate.enums import GateDetectMode
 from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
@@ -74,8 +74,15 @@ def Gate_Run_Block(
     detect_mode: GateDetectMode,
     sample_rate: int,
     sidechain_enabled: bool,
+    delay_line: CircularDelayLine,
+    delayed_buf: np.ndarray,
+    delay_samples: int,
 ) -> tuple[float, float] | None:
-    """Execute Noise Gate DSP block, populate telemetry, and return optional calibration result."""
+    """Execute Noise Gate DSP block, populate telemetry, and return optional calibration result.
+
+    With delay_samples D > 0 the gain multiplies the input delayed by D (look-ahead /
+    pre-open, plan 13-001c); D = 0 keeps the original zero-latency path bit-identical.
+    """
     try:
         n = int(audio_buffer.shape[0])
         DspUnitConverter.s_SanitizeInto(audio_buffer, sanitized_buf)
@@ -95,7 +102,11 @@ def Gate_Run_Block(
         end_state = state_machine.m_compute_gain_envelope(
             env_db_buf, open_eff, close_eff, gain_buf, n
         )
-        np.multiply(sanitized_buf[:n], gain_buf[:n], out=out_buf[:n])
+        if delay_samples > 0:
+            delay_line.m_write_and_read(sanitized_buf[:n], delayed_buf[:n], delay_samples)
+            np.multiply(delayed_buf[:n], gain_buf[:n], out=out_buf[:n])
+        else:
+            np.multiply(sanitized_buf[:n], gain_buf[:n], out=out_buf[:n])
         Gate_Publish_Telemetry(
             telemetry,
             end_state,

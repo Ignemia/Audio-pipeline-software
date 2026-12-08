@@ -10,6 +10,11 @@ const props = defineProps<{ s: NodeBaseState }>();
 const pct = (p: number): number => Math.max(0, Math.min(100, p * 100));
 const onPct = computed(() => pct(Number(props.s.onThresh ?? 0.5)).toFixed(1));
 const offPct = computed(() => pct(Number(props.s.offThresh ?? 0.35)).toFixed(1));
+// Input level meter spans -80 .. 0 dBFS; the hysteresis mirrors SpeechGateConstants.LEVEL_HYSTERESIS_DB.
+const LEVEL_HYSTERESIS_DB = 6;
+const dbPct = (db: number): number => Math.max(0, Math.min(100, ((db + 80) / 80) * 100));
+const minLevel = computed(() => Number(props.s.minLevelDb ?? -50));
+const levelOn = computed(() => minLevel.value > -80);
 
 const live = computed(() => {
   const m = nodeCustomMetrics(bridge.latestTelemetry, 'speech_gate');
@@ -26,6 +31,8 @@ const live = computed(() => {
     modelLoaded: m.model_loaded !== false,
     warmup: num(m.warmup_remaining) ?? 0,
     clipRisk: Boolean(m.onset_clip_risk),
+    levelDb: num(m.input_level_dbfs),
+    levelOpen: typeof m.level_gate_open === 'boolean' ? m.level_gate_open : null,
   };
 });
 
@@ -62,18 +69,33 @@ const pillText = computed(() => {
       <div class="ra-gate-close-marker" :style="{ left: `${offPct}%` }" title="Close Threshold (probability)"></div>
       <div class="ra-gate-thresh-marker" :style="{ left: `${onPct}%` }" title="Open Threshold (probability)"></div>
     </div>
+    <div class="ra-gate-live-header" style="margin-top:10px;">
+      <span>Live Input Level</span>
+      <span id="sgate-live-level" style="font-family:var(--font-mono); color:var(--text-muted);">{{ live && live.levelDb !== null ? `${live.levelDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
+      <span style="font-family:var(--font-mono); color:var(--text-dim);">{{ levelOn ? `min ${Math.round(minLevel)} dBFS` : 'level check off' }}</span>
+      <span id="sgate-live-level-state" class="ra-gate-state-pill" :class="live && levelOn && live.levelOpen !== null ? (live.levelOpen ? 'ra-state-open' : 'ra-state-closed') : {}">
+        {{ !live || live.levelOpen === null ? 'NO DATA' : !levelOn ? 'OFF' : live.levelOpen ? 'LOUD ENOUGH' : 'TOO QUIET' }}
+      </span>
+    </div>
+    <div class="ra-gate-live-track">
+      <div id="sgate-live-level-bar" class="ra-gate-live-fill" :style="live && live.levelDb !== null ? { width: `${dbPct(live.levelDb).toFixed(1)}%` } : undefined"></div>
+      <template v-if="levelOn">
+        <div class="ra-gate-close-marker" :style="{ left: `${dbPct(minLevel - LEVEL_HYSTERESIS_DB).toFixed(1)}%` }" title="Stays open down to this level"></div>
+        <div class="ra-gate-thresh-marker" :style="{ left: `${dbPct(minLevel).toFixed(1)}%` }" title="Minimum Voice Level (opens above)"></div>
+      </template>
+    </div>
     <div class="ra-gate-live-foot">
       <span>Decision latency: <strong id="sgate-live-latency">{{ live && live.latencyMs !== null ? `${live.latencyMs.toFixed(1)} ms` : '-- ms' }}</strong></span>
       <span>Inference: <strong id="sgate-live-infer">{{ live && live.inferUs !== null ? `${Math.round(live.inferUs)} µs` : '-- µs' }}</strong></span>
     </div>
     <div v-if="live && live.fault" class="ra-aec-loop-warning" style="margin-top:8px;">
-      ⚠️ Speech detector fault: the gate follows its fail policy ({{ s.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Reset by toggling bypass or restarting audio.
+      <span>⚠️ Speech detector fault: the gate follows its fail policy ({{ s.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Reset by toggling bypass or restarting audio.</span>
     </div>
     <div v-else-if="live && !live.modelLoaded && s.backend !== 'heuristic'" class="ra-aec-loop-warning" style="margin-top:8px;">
-      ℹ️ Silero model not loaded, so the heuristic detector is in use. Install <code>onnxruntime</code> and run <code>py tools/model_fetcher/__init__.py</code>.
+      <span>ℹ️ Silero model not loaded, so the heuristic detector is in use. Install <code>onnxruntime</code> and run <code>py tools/model_fetcher/__init__.py</code>.</span>
     </div>
     <div v-else-if="live && live.clipRisk" class="ra-aec-loop-warning" style="margin-top:8px;">
-      ⚠️ Detector decides later than the lookahead: word onsets may be clipped. Increase Lookahead.
+      <span>⚠️ Detector decides later than the lookahead: word onsets may be clipped. Increase Lookahead.</span>
     </div>
   </div>
 </template>

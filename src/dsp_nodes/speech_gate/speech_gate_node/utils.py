@@ -26,10 +26,14 @@ def Sgate_Onset_Clip_Risk(
     inference_us: float,
     block_ms: float,
     is_async: bool,
+    onset_ms: float = 0.0,
 ) -> bool:
-    """True when L < estimated T_det + ONSET_SAFETY_MS (plan G1 budget, diagnostic only)."""
+    """True when L < estimated T_det + ONSET_SAFETY_MS (plan G1 budget, diagnostic only).
+
+    T_det includes the minimum speech time (onsetMs): longer onsets clip word starts.
+    """
     try:
-        t_det = C.ONSET_RISK_HOPS * hop_ms + inference_us / 1000.0 + block_ms
+        t_det = C.ONSET_RISK_HOPS * hop_ms + inference_us / 1000.0 + block_ms + onset_ms
         if is_async:
             t_det += C.WORKER_IDLE_SLEEP_MS
         return lookahead_ms < t_det + C.ONSET_SAFETY_MS

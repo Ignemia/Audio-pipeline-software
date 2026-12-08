@@ -24,6 +24,7 @@ PANEL_STATE: dict[str, object] = {
     "releaseMs": 40,
     "smoothMs": 20,
     "floorDb": -120,
+    "minLevelDb": -42,
     "modelPath": "",
     "bypassed": False,
     "_activePreset": None,
@@ -98,6 +99,7 @@ class TestSpeechGateNodeApi:
             assert params["backend"] == "heuristic"
             assert params["lookaheadMs"] == 100
             assert params["singingOpensGate"] is True
+            assert float(params["minLevelDb"]) == -42.0
             assert abs(float(params["onThresh"]) - 0.38) < 1e-6
             assert abs(float(params["offThresh"]) - 0.23) < 1e-6
         except Exception:

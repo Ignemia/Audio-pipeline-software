@@ -90,6 +90,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 - **CI & Pre-Commit SCA Gate**: Ruff (`ruff check .`), Pyrefly (`pyrefly check --enabled-ignores pyre .`), `pytest tests/architecture/ -q`, `pytest -q`, AST docs drift check, and frontend `check:standards` + `typecheck` + `build` must all pass with **0 errors and 0 warnings**.
 - **Commit messages**: standard commit format with a **subject line only**: one line (`type(scope): imperative summary`, ideally 72 characters or fewer). No body, no bullet lists, no footers or trailers (no `Co-Authored-By`, no `Generated with` lines). Commit only when the user asks.
 - **Rust is documentation only.** No Rust code, Cargo files, FFI shims, or Rust CI may be added (`RUST_MIGRATION_GUIDE.md` section 6).
+- **Restart the running server after every server change** (user rule, 2026-12-08): the webapp is served by `main.py`, so a browser reload picks up a rebuilt `frontend/webapp/dist` but **never** new Python code. After any change to server-side code (`src/`, `main.py`, settings defaults) or a webapp rebuild, the agent itself stops the running `main.py` process(es) and starts it again **with the same command-line flags** (e.g. `main.py -w 8765 -hl --test-env`), waits until the HTTP port answers, and tells the user to reload the page. Do not ask first and do not leave a stale server running; a stale backend shows up as missing telemetry or ignored parameters.
 
 ---
 

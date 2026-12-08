@@ -137,6 +137,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier):
         rows: [
           { label: 'Threshold:', value: `${num(s.thresh).toFixed(1)} dB`, id: 'stat-gate-thresh' },
           { label: 'Release:', value: `${s.release} ms`, id: 'stat-gate-rel' },
+          { label: 'Pre-Open:', value: num(s.lookaheadMs) > 0 ? `${num(s.lookaheadMs)} ms` : 'Off', id: 'stat-gate-lookahead' },
         ],
       };
     case 'speech_gate':
@@ -146,7 +147,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier):
         badgeId: 'stat-sgate-badge',
         rows: [
           { label: 'Detector:', value: s.backend === 'heuristic' ? 'Heuristic' : 'Silero', id: 'stat-sgate-backend' },
-          { label: 'Lookahead:', value: `${num(s.lookaheadMs, 150)} ms`, id: 'stat-sgate-lookahead' },
+          { label: 'Lookahead:', value: `${num(s.lookaheadMs, 120)} ms`, id: 'stat-sgate-lookahead' },
         ],
         meter: { kind: 'gate', open: s.bypassed ? true : null },
       };
@@ -239,6 +240,9 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseSt
   if (type === 'input' || type === 'output') view.meter = { kind: 'level', percent: levelPercent(telem, type) };
   if (type === 'speech_gate' && metrics.speech_gate && !s.bypassed) {
     const custom = (metrics.speech_gate.custom_metrics as Record<string, unknown>) || {};
+    const active = typeof custom.vad_backend === 'string' ? custom.vad_backend : '';
+    const detRow = view.rows.find((r) => r.id === 'stat-sgate-backend');
+    if (detRow && active) detRow.value = active === 'heuristic' ? 'Heuristic' : active.startsWith('silero') ? 'Silero' : active;
     if (custom.vad_fault) view.badge = 'FAULT';
     else if (typeof custom.speech_active === 'boolean') view.badge = custom.speech_active ? 'SPEECH' : 'SILENT';
     if (typeof custom.speech_active === 'boolean') view.meter = { kind: 'gate', open: custom.speech_active };

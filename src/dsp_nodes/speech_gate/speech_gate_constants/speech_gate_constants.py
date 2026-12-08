@@ -42,9 +42,9 @@ class SpeechGateConstants:
 
     # Engine geometry.
     SAMPLE_RING_CAPACITY: int = 16384
-    MAX_LOOKAHEAD_MS: int = 250
-    LOOKAHEAD_CHOICES_MS: tuple[int, ...] = (20, 40, 60, 100, 150, 200, 250)
-    DEFAULT_LOOKAHEAD_MS: int = 150
+    MIN_LOOKAHEAD_MS: int = 20
+    MAX_LOOKAHEAD_MS: int = 4000  # plan 13-001c: user range 20 ms - 4 s
+    DEFAULT_LOOKAHEAD_MS: int = 120  # plan 13-001c: no clipped soft onsets
     INITIAL_SCRATCH_CAPACITY: int = 4096
     SYNC_RESULT_CAPACITY: int = 64
     WARMUP_HOPS: int = 10
@@ -74,8 +74,8 @@ class SpeechGateConstants:
     MAX_OFF_THRESH: float = 0.90
     DEFAULT_OFF_THRESH: float = 0.35
     MIN_ONSET_MS: float = 0.0
-    MAX_ONSET_MS: float = 200.0
-    DEFAULT_ONSET_MS: float = 0.0
+    MAX_ONSET_MS: float = 3000.0
+    DEFAULT_ONSET_MS: float = 40.0
     MIN_HANGOVER_MS: float = 0.0
     MAX_HANGOVER_MS: float = 1500.0
     DEFAULT_HANGOVER_MS: float = 300.0
@@ -94,6 +94,15 @@ class SpeechGateConstants:
     MIN_FLOOR_DB: float = -120.0
     MAX_FLOOR_DB: float = 0.0
     DEFAULT_FLOOR_DB: float = -120.0
+    # Minimum input level (plan 13-001b): MIN_LEVEL_OFF_DB disables the level condition.
+    MIN_LEVEL_OFF_DB: float = -80.0
+    MAX_LEVEL_DB: float = -10.0
+    DEFAULT_MIN_LEVEL_DB: float = -50.0
+    LEVEL_HYSTERESIS_DB: float = 6.0
+    LEVEL_ATTACK_MS: float = 5.0
+    LEVEL_RELEASE_MS: float = 120.0
+    LEVEL_FLOOR_DB: float = -120.0
+    LEVEL_FLOOR_POWER: float = 1e-12
     DEFAULT_SINGING_OPENS_GATE: bool = False
     DEFAULT_PTT_RELEASE_ALIGN: bool = True
     DEFAULT_MODEL_PATH: str = ""
@@ -101,7 +110,7 @@ class SpeechGateConstants:
     MSG_INVALID_FLOAT: str = "Speech gate parameter out of range"
     MSG_INVALID_BOOL: str = "Speech gate flag must be a boolean"
     MSG_INVALID_CHOICE: str = "Speech gate option not recognised"
-    MSG_INVALID_LOOKAHEAD: str = "lookaheadMs must be one of 20/40/60/100/150/200/250"
+    MSG_INVALID_LOOKAHEAD: str = "lookaheadMs must be a whole number of ms in [20, 4000]"
     MSG_INVALID_PATH: str = "modelPath must be a string"
     MSG_UNKNOWN_PARAM: str = "Unknown speech gate parameter"
     MSG_MODEL_MISSING: str = "VAD model file not found (fetch it with tools/model_fetcher)"
