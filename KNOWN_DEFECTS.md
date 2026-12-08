@@ -62,7 +62,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 #### Observed Behavior
 - When **live Monitor** is enabled and routed to desktop speakers that are audible to the microphone (`Mic Input -> Noise Gate -> Echo Cancellation -> Output -> Browser Monitor -> Speakers -> Mic`), speaking into the microphone causes the **cleaned vocal output** playing from the speakers to be picked back up by the microphone and **feedback-loop onto itself** (audible echo/re-circulation on top of live speech).
-- During **Dual-Track A/B Recording** (`⏺ Rec Solo A/B`), live browser monitoring is automatically muted so no feedback loop occurs, causing live monitor output and recorded output to sound noticeably different when using open speakers.
+- During **Dual-Track A/B Recording** (`⏺ Rec Solo A/B`), live browser monitoring was automatically muted so no feedback loop occurred, causing live monitor output and recorded output to sound noticeably different when using open speakers. **Since Task 21-002A (D6, 2026-12-08) the monitor keeps playing while recording**, so on open speakers the take now contains the same echo the monitor produces. Use headphones (or the server monitor on a headset) while recording until this defect is closed.
 - Commit `2aa4654` fixed the 100% false-DTD freeze under positive mic trim (`+5 dB`) and the 128-sample DTD coherence lag, significantly improving stability and preventing runaway full-scale howling, but live vocal self-monitoring over audible speakers still exhibits residual vocal feedback-looping.
 
 #### Technical Root-Cause Hypotheses

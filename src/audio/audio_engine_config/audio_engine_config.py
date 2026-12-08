@@ -122,6 +122,22 @@ class AudioEngineConfig:
         finally:
             pass
 
+    def m_with_monitor_target(self, target: MonitorOutputTarget) -> "AudioEngineConfig":
+        """Return a new AudioEngineConfig routing the monitor to target (browser or hardware)."""
+        try:
+            return AudioEngineConfig(
+                input_device_index=self.__m_input_device_index,
+                sample_rate=self.__m_sample_rate,
+                input_sample_rate=self.__m_input_sample_rate,
+                buffer_size=self.__m_buffer_size,
+                monitor_target=target,
+                monitor_enabled=self.__m_monitor_enabled,
+            )
+        except Exception:
+            return self
+        finally:
+            pass
+
     def m_equals_engine_settings(self, other: "AudioEngineConfig") -> bool:
         """Return True if all real-time stream configuration fields match other."""
         try:

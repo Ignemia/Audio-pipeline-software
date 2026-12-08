@@ -18,6 +18,9 @@ class MockAudioStreamFactory(IAudioStreamFactory):
             self.m_fail_device_indices: set[int] = set()
             self.m_last_stream: MockManagedStream | None = None
             self.m_open_count: int = 0
+            self.m_output_opens: list[tuple[int, int, int, int]] = []
+            self.m_output_callback: Callable[[np.ndarray, int, object, object], bool] | None = None
+            self.m_last_output_stream: MockManagedStream | None = None
         except Exception:
             raise
         finally:
@@ -41,6 +44,30 @@ class MockAudioStreamFactory(IAudioStreamFactory):
             stream = MockManagedStream(callback)
             self.m_last_stream = stream
             return ServiceResult.s_Ok(stream, "Mock stream opened")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_open_output_stream(
+        self,
+        device_index: int,
+        sample_rate: int,
+        block_size: int,
+        channels: int,
+        callback: Callable[[np.ndarray, int, object, object], bool],
+    ) -> ServiceResult[IManagedAudioStream]:
+        """Record the output open, keep the callback, or fail for configured indices."""
+        try:
+            self.m_output_opens.append((device_index, sample_rate, block_size, channels))
+            if device_index in self.m_fail_device_indices:
+                return ServiceResult.s_Err(
+                    f"Simulated output open error for index {device_index}", StatusCode.ERROR
+                )
+            self.m_output_callback = callback
+            stream = MockManagedStream(callback)
+            self.m_last_output_stream = stream
+            return ServiceResult.s_Ok(stream, "Mock output stream opened")
         except Exception:
             raise
         finally:

@@ -15,6 +15,7 @@ from src.api import (
     GraphController,
     HealthController,
     HttpControlServerService,
+    OutputRoutingController,
     RecordingController,
     SettingsController,
     TelemetryController,
@@ -125,6 +126,11 @@ class ApplicationLauncher:
                 browser_stream=self.__m_browser_stream,
                 discovery=self.__m_discovery,
             )
+            self.__m_output_routing: OutputRoutingController = OutputRoutingController(
+                engine=self.__m_engine,
+                discovery=self.__m_discovery,
+                state_store=self.__m_state_store,
+            )
             self.__m_wire_api_controllers()
 
             self.__m_http_server: HttpControlServerService | None = None
@@ -142,7 +148,9 @@ class ApplicationLauncher:
             DeviceController(
                 discovery=self.__m_discovery,
                 loopback_service=self.__m_engine.m_get_loopback_service(),
+                virtual_classifier=self.__m_output_routing.m_classify,
             ).m_register_routes(self.__m_api_router)
+            self.__m_output_routing.m_register_routes(self.__m_api_router)
             EngineControlController(
                 engine=self.__m_engine,
                 discovery=self.__m_discovery,
@@ -240,6 +248,7 @@ class ApplicationLauncher:
                 if isinstance(raw_warnings, list):
                     for warn in raw_warnings:
                         self.__m_state_store.m_add_warning(str(warn))
+            self.__m_output_routing.m_apply_saved()
             storage_loc = self.__m_settings_repo.m_get_location_descriptor()
             print(
                 f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}"
@@ -285,6 +294,7 @@ class ApplicationLauncher:
                 self.m_recorder.m_stop_recording()
             if self.__m_engine.m_is_running():
                 self.__m_engine.m_stop()
+            self.__m_engine.m_output_bus.m_close_all()
             stop_res: ServiceResult[bool] | None = None
             if self.__m_http_server is not None and self.__m_http_server.m_is_running():
                 stop_res = self.__m_http_server.m_stop()

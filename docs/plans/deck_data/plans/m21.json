@@ -3,7 +3,7 @@
   "milestone_id": "m21",
   "task_id": "21-002A",
   "version": "1.2",
-  "status": "approved",
+  "status": "implementing",
   "title": "Stream the Main Output Into an Existing Virtual Input",
   "summary": "Detect installed VB-Audio cables, let the user flag any other playback device as a virtual input, and stream the master output into the chosen one through a drift-corrected, allocation-free server-side output stream. No installer (21-002B deferred). Virtual inputs are hidden from the AEC reference list; default destination None. v1.1: recording devices confirm-on-click; monitor, cable and Rec A/B run together; stereo/directional -> Task 21-005; Rust lists all host APIs. v1.2: monitor can also play directly from the server into a hardware device (MonitorOutputTarget.HARDWARE_DEVICE, second output sink).",
   "source_md": "docs/plans/m21_virtual_input_output_plan.md",
@@ -531,7 +531,7 @@
       "name": "t-vcd-01",
       "verifies": "VB-Audio names -> AUTO; speakers / CABLE Output -> not virtual",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-VCD-02",
@@ -539,7 +539,7 @@
       "name": "t-vcd-02",
       "verifies": "user flags -> USER; auto wins",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-HOS-01",
@@ -547,7 +547,7 @@
       "name": "t-hos-01",
       "verifies": "set_target lifecycle; unknown -> missing",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-HOS-02",
@@ -555,15 +555,15 @@
       "name": "t-hos-02",
       "verifies": "mono duplicated to both channels",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-HOS-03",
-      "file": "tests/test_audio/test_hardware_output_stream_service.py",
+      "file": "tests/test_dsp_math/test_fill_level_drift_controller.py",
       "name": "t-hos-03",
-      "verifies": "+-200 ppm drift keeps fill within +-5 ms over 60 s",
+      "verifies": "200 ppm skewed consumer: fill converges to the 20 ms target, drift estimate ~200 ppm over 60 s",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-HOS-04",
@@ -571,7 +571,7 @@
       "name": "t-hos-04",
       "verifies": "underrun zero-fill / overflow drop-oldest counted; callback never raises",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-HOS-05",
@@ -579,7 +579,7 @@
       "name": "t-hos-05",
       "verifies": "no allocation in push + callback after warm-up",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-ENG-01",
@@ -587,31 +587,31 @@
       "name": "t-eng-01",
       "verifies": "master (not audition) pushed every block, incl. recording",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-API-01",
-      "file": "tests/test_api/test_virtual_outputs_api.py",
+      "file": "tests/test_api/test_output_routing_api.py",
       "name": "t-api-01",
       "verifies": "/api/devices flags; absent user entries; AEC list excludes virtual",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-API-02",
-      "file": "tests/test_api/test_virtual_outputs_api.py",
+      "file": "tests/test_api/test_output_routing_api.py",
       "name": "t-api-02",
       "verifies": "user_virtual_outputs persist/dedupe/cap; dest opens/closes sink",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-API-03",
-      "file": "tests/test_api/test_virtual_outputs_api.py",
+      "file": "tests/test_api/test_output_routing_api.py",
       "name": "t-api-03",
       "verifies": "legacy 'VB-Cable In' hydrates as None",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-SMK-01",
@@ -619,7 +619,7 @@
       "name": "t-smk-01",
       "verifies": "engine + dest + 1 s blocks + stop on mock backend",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "MT-21002A",
@@ -635,7 +635,7 @@
       "name": "t-eng-02",
       "verifies": "recording + monitor + cable all receive every block (D6)",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-HOS-06",
@@ -643,15 +643,15 @@
       "name": "t-hos-06",
       "verifies": "monitor sink gets monitor buffer, cable sink gets master, same block",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-API-04",
-      "file": "tests/test_api/test_virtual_outputs_api.py",
+      "file": "tests/test_api/test_output_routing_api.py",
       "name": "t-api-04",
       "verifies": "monitor_target hardware + POST /api/monitor opens server sink; browser closes it",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     }
   ],
   "decisions": [
@@ -686,6 +686,10 @@
     {
       "id": "D8",
       "text": "v1.2: monitor target 'hardware' plays the monitor mix from the server into a chosen device (second HardwareOutputStreamService); browser and server monitor are exclusive; cable + Rec run alongside."
+    },
+    {
+      "id": "D9",
+      "text": "As built 2026-12-08: detection narrowed to virtual-mic feeds (Sonar Microphone, Steam Streaming Microphone, VB-Audio, VoiceMeeter, Virtual Cable/Mic); Sonar Chat/Gaming/Media and Steam Streaming Speakers are listening sinks and stay AEC references. Routing lives in global settings (master_output_device, monitor_output_target, user_virtual_outputs) behind PUT /api/output-routing; FillLevelDriftController (dsp_math) + HardwareOutputBus added; 20 ms target fill."
     }
   ]
 }

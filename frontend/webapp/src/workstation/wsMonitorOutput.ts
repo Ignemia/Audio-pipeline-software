@@ -3,6 +3,7 @@ import { reactive } from 'vue';
 import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import type { MonitorOutputDevice } from '../types/monitorOutput';
 import { showToast } from './wsBridge';
+import { isServerMonitor } from './wsOutputRouting';
 import { globalState } from './wsState';
 import { player } from './wsTransport';
 
@@ -35,7 +36,7 @@ export async function grantMonitorOutputLabels(): Promise<boolean> {
 }
 
 export async function applyMonitorOutput(label: string): Promise<boolean> {
-  if (!monitorOutput.routingSupported) return false;
+  if (!monitorOutput.routingSupported || isServerMonitor()) return false; // server monitor: no browser sink
   await refreshMonitorOutputs();
   const sinkId = catalog.resolveSinkId(label, monitorOutput.devices);
   const found = catalog.isDefaultLabel(label) || sinkId !== MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;

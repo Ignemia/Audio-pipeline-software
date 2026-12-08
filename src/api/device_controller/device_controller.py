@@ -1,5 +1,7 @@
 """Hardware microphone and WASAPI loopback device discovery controller."""
 
+from collections.abc import Callable
+
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
@@ -7,7 +9,14 @@ from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
-from src.audio import DeviceDiscoveryService, LoopbackReferenceService
+from src.api.output_routing_constants import OutputRoutingConstants
+from src.audio import (
+    DeviceDiscoveryService,
+    DeviceJsonKeys,
+    LoopbackReferenceService,
+    VirtualOutputSource,
+    WasapiLoopbackConstants,
+)
 from src.dsp_core import ServiceResult
 
 
@@ -18,11 +27,15 @@ class DeviceController(BaseApiController):
         self,
         discovery: DeviceDiscoveryService,
         loopback_service: LoopbackReferenceService | None = None,
+        virtual_classifier: Callable[[str], VirtualOutputSource | None] | None = None,
     ) -> None:
-        """Store hardware device discovery and optional WASAPI loopback reference service."""
+        """Store discovery, optional loopback service and optional virtual-input classifier."""
         try:
             self.__m_discovery: DeviceDiscoveryService = discovery
             self.__m_loopback: LoopbackReferenceService | None = loopback_service
+            self.__m_classify: Callable[[str], VirtualOutputSource | None] | None = (
+                virtual_classifier
+            )
         except Exception:
             raise
         finally:
@@ -51,13 +64,44 @@ class DeviceController(BaseApiController):
         """Return mic/output PortAudio endpoints plus optional WASAPI render loopback list."""
         try:
             payload = self.__m_discovery.m_build_api_payload()
+            virtual_names: set[str] = set()
+            if self.__m_classify is not None:
+                virtual_names = self.__m_annotate_outputs(payload)
             if self.__m_loopback is not None:
+                # Task 21-002A: a virtual input never carries far-end audio, so AEC skips it.
                 payload[ApiResponseKeys.PLAYBACK_OUTPUTS] = [
-                    dev.m_to_dict() for dev in self.__m_loopback.m_list_devices()
+                    dev.m_to_dict()
+                    for dev in self.__m_loopback.m_list_devices()
+                    if dev.m_to_dict().get(WasapiLoopbackConstants.KEY_NAME) not in virtual_names
                 ]
             return payload
         except Exception:
             return {}
+        finally:
+            pass
+
+    def __m_annotate_outputs(self, payload: dict[str, object]) -> set[str]:
+        """Tag outputs with is_virtual/virtual_source, add virtual_outputs; return virtual names."""
+        try:
+            names: set[str] = set()
+            classify = self.__m_classify
+            outputs = payload.get(DeviceJsonKeys.OUTPUTS)
+            if classify is None or not isinstance(outputs, list):
+                return names
+            virtual: list[object] = []
+            for dev in outputs:
+                if not isinstance(dev, dict):
+                    continue
+                src = classify(str(dev.get(DeviceJsonKeys.NAME, "")))
+                dev[OutputRoutingConstants.KEY_IS_VIRTUAL] = src is not None
+                dev[OutputRoutingConstants.KEY_VIRTUAL_SOURCE] = src.value if src else None
+                if src is not None:
+                    names.add(str(dev.get(DeviceJsonKeys.NAME, "")))
+                    virtual.append(dev)
+            payload[OutputRoutingConstants.KEY_VIRTUAL_OUTPUTS] = virtual
+            return names
+        except Exception:
+            return set()
         finally:
             pass
 

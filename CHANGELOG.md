@@ -11,6 +11,15 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## M21 · Task 21-002A: stream the main output into an existing virtual input (2026-12-08)
+
+- **Virtual inputs**: `VirtualCableDetector` auto-detects virtual-mic feeds (VB-Audio CABLE/Hi-Fi, VoiceMeeter inputs, Virtual (Audio) Cable, Virtual Mic, SteelSeries Sonar Microphone, Steam Streaming Microphone). Listening sinks (Sonar Chat/Gaming/Media, Steam Streaming Speakers) are not flagged. Users can flag any other device (`user_virtual_outputs`, max 16). Virtual inputs are dropped from the AEC loopback reference list.
+- **Server-side output**: `HardwareOutputStreamService` streams the master output into the chosen device. A PI fill-level loop (`FillLevelDriftController`, `src/dsp_math/`) drives the `VariableRateResampler` on the DSP worker. The PortAudio callback only copies (mono → every channel, no allocation) and primes to a 20 ms fill. `HardwareOutputBus` holds the master sink and a server **monitor** sink (`MonitorOutputTarget.HARDWARE_DEVICE`).
+- **API**: `GET/PUT /api/output-routing` (`master_output_device`, `monitor_output_target`, `monitor_device_name`, `user_virtual_outputs`, live status). `/api/devices` outputs gain `is_virtual` / `virtual_source` and a `virtual_outputs` list. Routing persists in global settings and is applied at startup. The default destination is None, and the legacy `VB-Cable In` value reads as None.
+- **D6**: the monitor is no longer muted during Rec A/B. Browser or server monitor, the cable stream and recording run together.
+- **Webapp**: Output node **Stream Into Virtual Input** picker with live status; **＋ Add a new virtual input…** dialog with a large notice and confirm-on-click for recording devices; Settings monitor dropdown split into *Through this browser page* / *Directly from the server*.
+- **Tests**: 23 new tests (detector, drift loop, output service including no-allocation, bus, engine master/monitor during recording, routing API, smoke). Manual Test Case 20 added (hardware run pending).
+
 ## M10 · High-Pass Filter node (`hpf`) — implemented 2026-12-07
 
 - **New node** `HighPassFilterNode` (`src/dsp_nodes/highpass/`): Butterworth 6 / 12 / 18 / 24 dB/oct with exact −3.01 dB at the cutoff, cutoff 20–300 Hz, Advanced-mode `qFactor` 0.5–2.0 using a dominant-stage law (|H(f_c)| = Q), zero latency, float64 coefficients and state. Presets `close` (85 Hz, 18 dB/oct, default), `far` (65 Hz, 12 dB/oct) and `heavy_desk` (110 Hz, 24 dB/oct).

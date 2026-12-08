@@ -471,3 +471,25 @@ Run the DSP contract test suite:
 ### Observed Verification Notes
 - **Automated Companion (2026-12-08)**: `check:standards`, `typecheck` and `build` pass; the webapp has no JS unit-test runner.
 - **Live Result**: pending (to be run by the user on hardware).
+
+---
+
+## 🧪 Test Case 20: Task 21-002A — Stream the Main Output Into a Virtual Input
+
+**Objective**: Verify that the master output reaches another app through an existing virtual cable, that devices can be added as virtual inputs, that the monitor can play straight from the server, and that monitor, cable and Rec A/B run together.
+
+### Steps
+1. Start `python main.py -w 8765 -hl --test-env` and open the workstation. Open the **Output** node.
+2. **Stream Into Virtual Input** shows `None` by default. The list contains only virtual-mic feeds (for example `CABLE Input`, `VoiceMeeter Input`, `SteelSeries Sonar - Microphone`, `Speakers (Steam Streaming Microphone)`), not Sonar Chat/Gaming/Media or Steam Streaming Speakers.
+3. Select the cable. The status turns `Streaming · buffer ≈20 ms · drift … · dropouts 0`. In Discord, OBS or Zoom (or Windows Sound → Recording → the cable's virtual microphone → Listen), select the matching virtual microphone and speak: the processed voice arrives.
+4. Speak for 5 minutes. `dropouts` stays at 0 or near 0 and the drift settles to a small constant.
+5. Click **＋ Add a new virtual input…**. The large yellow notice is shown. Click a recording device: the red explanation and confirm button appear. Cancel. Click a playback device: it is flagged, selected, and shown as a chip with ✕. Click ✕: it disappears and the destination returns to None if it was selected.
+6. **Settings → Monitor Output Target → Directly from the server**: pick your headphones and press 🎧 Monitor. The button shows `ON (SERVER)` and you hear yourself on the headphones. Close the browser tab: the monitor keeps playing.
+7. With the browser monitor on and the cable streaming, start **⏺ Rec A/B**. The monitor keeps playing, the cable keeps streaming, and the take saves normally.
+8. Unplug the cable device (or disable it in Windows), then restart the server: the status shows `Device not found`. Re-enable the device and re-select it: streaming resumes.
+9. AEC → reference device list: virtual inputs are not offered.
+
+### Observed Verification Notes
+- **Automated Companion (2026-12-08)**: Ruff, Pyrefly and pytest are clean. A live probe streamed into `Speakers (Steam Streaming Microphone)` at 19.2 ms fill with 0 under- or overruns.
+- **Live Result**: pending (to be run by the user on hardware).
+

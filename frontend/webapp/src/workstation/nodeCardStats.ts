@@ -1,6 +1,7 @@
 // Port of legacy updateNodeCardStats + the static node-card markup: badge text/class and
 // parameter rows for each canvas node, derived from the committed node state.
 import type { HardwareTier, NodeBaseState, NodeId } from '../types/pipeline';
+import { outputRouting } from './wsOutputRouting';
 
 export interface CardRow {
   label: string;
@@ -199,11 +200,13 @@ export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier):
     case 'output': {
       const outGain = typeof s.gain === 'number' ? s.gain : typeof s.trim === 'number' ? s.trim : 0.0;
       const cap = typeof s.outputCap === 'number' && s.outputCap < 0 ? ` · Cap ${s.outputCap.toFixed(1)}` : '';
+      const dest = outputRouting.masterDevice;
+      const live = Boolean(dest) && outputRouting.master?.state === 'streaming';
       return {
-        badge: 'DISCORD',
-        badgeClass: 'ra-badge-active',
+        badge: live ? 'VIRTUAL IN' : dest ? 'NOT CONNECTED' : 'NO STREAM',
+        badgeClass: live ? 'ra-badge-active' : '',
         rows: [
-          { label: 'Destination:', value: 'VB-Cable In' },
+          { label: 'Destination:', value: dest ? dest.split(' (')[0] : 'None' },
           { label: 'Master Out:', value: `${signed(outGain)} dB${cap}`, id: 'stat-out-gain' },
         ],
         meter: { kind: 'level', percent: 0 },

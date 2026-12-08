@@ -17,6 +17,7 @@ class ApiRouteConstants:
     ROUTE_MONITOR: str = "/api/monitor"
     ROUTE_DEVICES: str = "/api/devices"
     ROUTE_DEVICES_REFRESH: str = "/api/devices/refresh"
+    ROUTE_OUTPUT_ROUTING: str = "/api/output-routing"
     ROUTE_AUDIO_LOOPBACK: str = "/api/audio/loopback"
     ROUTE_GRAPH: str = "/api/graph"
     ROUTE_GRAPH_EDGES: str = "/api/graph/edges"

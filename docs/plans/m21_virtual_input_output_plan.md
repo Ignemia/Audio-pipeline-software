@@ -1,6 +1,6 @@
 # M21 Plan v1.2: Stream the Main Output Into an Existing Virtual Input (Task 21-002A)
 
-> **Status: Plan v1.2, approved 2026-12-08 ("everything else seems fine") with the monitor-to-device addition (§10).** v1.1 applies the answers: D1 confirm-on-click for recording devices, D2 Rust lists all host APIs, D4 stereo/directional moved to Task 21-005, D6 monitor + cable + recording run together. Splits Task 21-002: **21-002A** (this plan) uses a virtual cable the user already has; **21-002B** (bundled VB-Cable silent installer) is deferred.
+> **Status: implemented 2026-12-08 (automated gates green; manual Test Case 20 and code review pending). As-built notes and deviations: §11.** Plan v1.2, approved 2026-12-08 ("everything else seems fine") with the monitor-to-device addition (§10).** v1.1 applies the answers: D1 confirm-on-click for recording devices, D2 Rust lists all host APIs, D4 stereo/directional moved to Task 21-005, D6 monitor + cable + recording run together. Splits Task 21-002: **21-002A** (this plan) uses a virtual cable the user already has; **21-002B** (bundled VB-Cable silent installer) is deferred.
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m21&tab=plan` (data: `docs/deck_data/plans/m21.json`).
 > **User decisions already taken (2026-12-08)**: no installer; auto-detect VB-Audio cables; **＋ Add a new virtual input…** lets the user flag any other device; the list shows everything with a large notice that a "virtual input" is really a playback device that forwards our stream; virtual inputs are excluded from the AEC loopback reference list (Q1); the default destination is **None** (Q2).
 > **References** (audio I/O, not a new DSP stage; drift correction reuses the researched loopback ASRC):
@@ -211,3 +211,27 @@ Focusrite Scarlett 2i2       [server]
 - Devices listed in the server group are the WASAPI playback devices from `GET /api/devices` (`outputs`), virtual inputs included (they are playback devices).
 - Added tests: T-HOS-06 (monitor sink receives the monitor/audition buffer, cable sink the master, in the same block), T-API-04 (`PUT /api/global { monitor_target: 'hardware', monitor_device_name }` + `POST /api/monitor` opens the server sink; `'browser'` closes it), MT-21002A step for server monitoring with the browser tab closed.
 - Files added to the plan: `src/audio/audio_engine_config/audio_engine_config.py` (target already modelled), `src/api/engine_control_controller/engine_control_controller.py` (honour the target instead of hard-coding `BROWSER_PAGE`), `GlobalSettingsModel` (`monitor_target`), `GlobalSettingsModal.vue` (two groups), `wsMonitorOutput.ts` / `wsTransport.ts` (skip the browser player for a server target).
+
+## 11. As Built (2026-12-08) & Deviations
+
+The plan was built as approved, with these adjustments. They change no decision above.
+
+| # | Plan said | As built | Why |
+| :--- | :--- | :--- | :--- |
+| A1 | Auto-detect VB-Audio cables and Voicemeeter inputs | Patterns also match `Virtual Cable`, `Virtual Audio Cable`, `Virtual Mic(rophone)`, `Sonar - Microphone` and `Steam Streaming Microphone` (`VirtualCableConstants.NAME_PATTERNS`) | These endpoints feed a virtual microphone. A broader first draft (`Virtual Audio Device`, `Steam Streaming`) also caught SteelSeries Sonar Chat/Gaming/Media and Steam Streaming Speakers. Those are listening sinks, and hiding them from the AEC reference list would break AEC for Sonar users. |
+| A2 | Drift correction reuses the loopback ASRC (`ClockDriftController` + DLL) | New `FillLevelDriftController` (`src/dsp_math/`) uses the same PI law (`kp = √2·ωn/fs`, `ki = ωn²/fs`, 0.25 → 0.05 Hz bandwidth, ±0.5 % clamp) on the smoothed ring fill. `VariableRateResampler` renders on the DSP worker. | The output side has no packet timestamps for a DLL. The ring fill is the error signal, so the producer resamples and the device callback only copies. |
+| A3 | `AudioEngineService.m_get_monitor_output()` and a cable sink on the engine | `HardwareOutputBus` (`m_output_bus`) owns the master and monitor sinks. `Audio_Process_Engine_Block` pushes the master every block, and the monitor only when the target is `HARDWARE_DEVICE`. | Keeps `audio_engine_service.py` under the 500-line limit (+3 lines) |
+| A4 | Destination stored in the Output node `dest`; `monitor_target` global | Routing lives in global settings: `master_output_device` (`''` = None; legacy `VB-Cable In` reads as None), `monitor_output_target` (`browser` / `hardware`) and `user_virtual_outputs` (≤ 16), all modelled by `OutputRoutingSettings` (`src/config/`). It is served by `GET/PUT /api/output-routing` (`OutputRoutingController`) and applied at startup after hydration. | One store for the stream state, independent of graph hydration. No schema bump (additive keys, `TEXT_LIST` import domain). |
+| A5 | Target fill | 20 ms (`MasterOutputConstants.TARGET_FILL_MS`, at least one block); the callback stays silent until primed and re-primes after an underrun | Measured on WASAPI shared mode: fill held at 19.2 ms with 0 under- or overruns, streaming into `Speakers (Steam Streaming Microphone)` |
+| A6 | `IAudioStreamFactory.m_open_output_stream` | Non-abstract default returning Err (existing mocks unchanged). The `SoundDeviceStreamFactory` stream is float32 with `latency='low'`, uses `WasapiSettings(auto_convert=True)` on WASAPI and falls back from stereo to mono. | |
+| A7 | D6: monitor, cable and recording together | `RecordingController` no longer mutes the browser monitor (`monitor_muted_for_recording` is now always `false`), the engine's recorder/monitor `elif` became two `if`s, and `wsTransport` no longer pauses the player or shows `MUTED (REC)` | |
+
+**Files**:
+- `src/audio/{virtual_cable_constants, virtual_cable_detector, master_output_constants, hardware_output_stream_service, hardware_output_bus}/`
+- `src/dsp_math/fill_level_drift_controller/`
+- `src/config/output_routing_settings/`
+- `src/api/{output_routing_constants, output_routing_controller}/`
+- Webapp: `wsOutputRouting.ts`, `OutputDestinationPicker.vue`, `AddVirtualInputDialog.vue`, `ws-7-output-routing.styl`, plus the Settings monitor groups
+
+**Tests**: `test_virtual_cable_detector.py`, `test_fill_level_drift_controller.py`, `test_hardware_output_stream_service.py` (including T-HOS-05, no allocation in the callback), `test_hardware_output_bus.py`, `test_engine_master_output.py`, `test_output_routing_api.py`, `tests/smoke/test_smoke_master_output.py`.
+

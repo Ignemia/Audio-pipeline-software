@@ -13,5 +13,6 @@ class ImportDomainMessages:
     BOOLEAN_EXPECTED: str = "Expected true or false"
     STRING_EXPECTED: str = "Expected a text string"
     LIST_EXPECTED: str = "Expected a non-empty list of finite numbers"
+    TEXT_LIST_EXPECTED: str = "Expected a list of strings"
     ENUM_EXPECTED: str = "Expected one of the supported values"
 

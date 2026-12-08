@@ -239,3 +239,4 @@ class ImportFieldKind(Enum):
     ENUM = "enum"
     STRING = "string"
     NUMBER_LIST = "number_list"
+    TEXT_LIST = "text_list"

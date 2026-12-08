@@ -20,6 +20,7 @@ from src.audio.audio_engine_service.utils import (
 )
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.enums import AudioEngineStatus
+from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.i_node_command_executor import INodeCommandExecutor
@@ -68,6 +69,7 @@ class AudioEngineService:
             self.__m_config: AudioEngineConfig = (
                 config if config is not None else AudioEngineConfig()
             )
+            self.m_output_bus: HardwareOutputBus = HardwareOutputBus(self.__m_stream_factory)
             self.__m_loopback: LoopbackReferenceService = (
                 loopback_service
                 if loopback_service is not None
@@ -480,6 +482,7 @@ class AudioEngineService:
                         self.__m_pipeline,
                         self.__m_recorder,
                         self.m_browser_stream,
+                        self.m_output_bus,
                         self.m_telemetry,
                         self.m_get_ring_metrics(),
                     )

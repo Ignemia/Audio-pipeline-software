@@ -26,6 +26,7 @@ from src.config.local_json_settings_repository import LocalJsonSettingsRepositor
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.numeric_clamp_helper import NumericClampHelper
+from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
@@ -74,6 +75,7 @@ __all__ = [
     "NodePosition2D",
     "UiWindowSettings",
     "GlobalSettingsModel",
+    "OutputRoutingSettings",
     "NodeSettingsModel",
     "UserSettingsDocument",
     "DefaultSettingsFactory",

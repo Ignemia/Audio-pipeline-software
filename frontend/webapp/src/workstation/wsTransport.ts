@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { AecEchoTestBurstPlayer } from '../audio/AecEchoBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
 import { refreshRecordingCount, showToast } from './wsBridge';
+import { isServerMonitor, monitorTargetLabel } from './wsOutputRouting';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { bridge, globalState, reviewHref } from './wsState';
 
@@ -20,7 +21,7 @@ export const burstPlayer = new AecEchoTestBurstPlayer({
     syncPlayerFlag();
   },
   resumeMonitorIfAllowed: async () => {
-    if (bridge.monitorEnabled && !bridge.isRecording && !player.isPlaying()) {
+    if (bridge.monitorEnabled && !isServerMonitor() && !player.isPlaying()) {
       await player.start('/api/audio/monitor/stream', (reason) => handleMonitorStreamEnded(reason));
       syncPlayerFlag();
     }
@@ -31,7 +32,8 @@ export const burstPlayer = new AecEchoTestBurstPlayer({
 });
 
 export const monitorButton = computed(() => {
-  if (bridge.isRecording) return { cls: 'is-muted-note', label: 'MUTED (REC)' };
+  // D6 (Task 21-002A): monitoring keeps playing during A/B recording.
+  if (bridge.monitorEnabled && isServerMonitor()) return { cls: 'is-active', label: 'ON (SERVER)' };
   if (bridge.monitorEnabled && bridge.playerPlaying) return { cls: 'is-active', label: 'ON' };
   if (bridge.monitorEnabled && !bridge.playerPlaying) return { cls: 'is-muted-note', label: 'CLICK TO LISTEN' };
   return { cls: '', label: 'OFF' };
@@ -59,13 +61,10 @@ export async function toggleMonitor(): Promise<boolean> {
     showToast('Start the Python backend (python main.py -w 8765 -hl) for live browser monitoring.', 'error');
     return false;
   }
-  if (bridge.isRecording) {
-    showToast('Live monitoring is muted while Dual-Track A/B Recording is active. Stop recording first.', 'error');
-    return false;
-  }
-  const nextEnabled = !(bridge.monitorEnabled && player.isPlaying());
+  const server = isServerMonitor();
+  const nextEnabled = server ? !bridge.monitorEnabled : !(bridge.monitorEnabled && player.isPlaying());
   try {
-    if (nextEnabled) await player.prepareAudioContext();
+    if (nextEnabled && !server) await player.prepareAudioContext();
     const res = await apiCall('POST', '/api/monitor', { enabled: nextEnabled });
     if (!res.ok || !isSuccess(res)) {
       if (nextEnabled) await player.stop();
@@ -75,7 +74,9 @@ export async function toggleMonitor(): Promise<boolean> {
       return false;
     }
     bridge.monitorEnabled = nextEnabled;
-    if (nextEnabled) {
+    if (server) {
+      showToast(nextEnabled ? `🎧 Server monitoring active → ${monitorTargetLabel()}` : 'Monitoring paused', nextEnabled ? 'success' : '');
+    } else if (nextEnabled) {
       const data = dataOf(res);
       const streamUrl = (data && typeof data.stream_url === 'string' && data.stream_url) || '/api/audio/monitor/stream';
       await player.start(streamUrl, (reason) => handleMonitorStreamEnded(reason));
@@ -118,11 +119,6 @@ export async function toggleRecord(): Promise<boolean> {
     return false;
   }
   if (!bridge.isRecording) {
-    bridge.wasMonitorBeforeRec = bridge.monitorEnabled;
-    if (player.isPlaying()) {
-      await player.stop();
-      syncPlayerFlag();
-    }
     try {
       const res = await apiCall('POST', '/api/recordings/start', {});
       if (!res.ok || !isSuccess(res)) {
@@ -135,7 +131,7 @@ export async function toggleRecord(): Promise<boolean> {
       const data = dataOf(res);
       const aud = data && (data.audition as Record<string, unknown> | undefined);
       const label = (aud && typeof aud.label === 'string' && aud.label) || 'Selected Monitor';
-      showToast(`⏺ Recording Raw Mic + ${label} (live monitoring muted)`, 'success');
+      showToast(`⏺ Recording Raw Mic + ${label} (monitor keeps playing)`, 'success');
       return true;
     } catch (err) {
       showToast(`Recording failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
@@ -147,9 +143,6 @@ export async function toggleRecord(): Promise<boolean> {
     bridge.isRecording = false;
     stopRecTimer();
     await refreshRecordingCount();
-    if (bridge.wasMonitorBeforeRec && bridge.monitorEnabled) {
-      await player.start('/api/audio/monitor/stream', (reason) => handleMonitorStreamEnded(reason));
-    }
     syncPlayerFlag();
     const d = dataOf(res);
     if (res.ok && isSuccess(res) && d) {

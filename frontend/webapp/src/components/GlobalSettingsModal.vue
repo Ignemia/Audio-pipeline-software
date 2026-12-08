@@ -1,12 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
-import { applyGlobalPopup, cancelGlobalPopup, globalTemp, onSelectGlobalOverarching, selectGlobalMode } from '../workstation/wsGlobalPopup';
+import {
+  applyGlobalPopup,
+  cancelGlobalPopup,
+  globalTemp,
+  MONITOR_BROWSER_PREFIX,
+  MONITOR_SERVER_PREFIX,
+  onSelectGlobalOverarching,
+  selectGlobalMode,
+} from '../workstation/wsGlobalPopup';
 import { showToast } from '../workstation/wsBridge';
 import { exportSettings, importSettingsFile, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
 import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import { micOptionsFor } from '../workstation/micOptions';
 import { grantMonitorOutputLabels, monitorOutput } from '../workstation/wsMonitorOutput';
+import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge, ui } from '../workstation/wsState';
 import { resetAllSettings } from '../workstation/wsSync';
 
@@ -23,15 +32,28 @@ const OVERARCHING_OPTIONS = [
 const fileInputRef = ref<HTMLInputElement | null>(null);
 
 const micOptions = computed(() => micOptionsFor(bridge.inputDevices));
-const phonesOptions = computed(() => {
-  const opts = [{ value: MonitorOutputDeviceCatalog.DEFAULT_LABEL, label: 'Browser Page Output (Active OS Output Device)' }];
-  for (const d of monitorOutput.devices) opts.push({ value: d.label, label: d.label });
-  const saved = globalTemp.phones;
-  if (saved && !opts.some((o) => o.value === saved)) {
-    opts.push({ value: saved, label: `${saved} (${monitorOutput.labelsHidden ? 'names hidden' : 'not connected'})` });
+const B = MONITOR_BROWSER_PREFIX;
+const S = MONITOR_SERVER_PREFIX;
+const browserMonitorOptions = computed(() => {
+  const opts = [{ value: B + MonitorOutputDeviceCatalog.DEFAULT_LABEL, label: 'Browser Page Output (Active OS Output Device)' }];
+  if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: B + d.label, label: d.label });
+  const saved = globalTemp.monitorChoice;
+  if (saved.startsWith(B) && !opts.some((o) => o.value === saved)) {
+    const name = saved.slice(B.length);
+    opts.push({ value: saved, label: `${name} (${monitorOutput.labelsHidden ? 'names hidden' : 'not connected'})` });
   }
   return opts;
 });
+const serverMonitorOptions = computed(() => {
+  const opts = [{ value: S, label: 'Server default output device' }];
+  for (const d of outputRouting.serverOutputs) if (!d.is_virtual) opts.push({ value: S + d.name, label: d.name });
+  const saved = globalTemp.monitorChoice;
+  if (saved.startsWith(S) && !opts.some((o) => o.value === saved)) {
+    opts.push({ value: saved, label: `${saved.slice(S.length)} (not connected)` });
+  }
+  return opts;
+});
+const isServerChoice = computed(() => globalTemp.monitorChoice.startsWith(S));
 const summary = computed(() => OVERARCHING_PRESETS[globalTemp.overarching]?.summary ?? '');
 const transferTitle = computed(() => (bridge.online ? SettingsTransferConstants.EXPORT_HINT : SettingsTransferConstants.OFFLINE_HINT));
 
@@ -97,11 +119,20 @@ function onFileChange(ev: Event): void {
           </select>
         </div>
         <div class="ra-form-group">
-          <label class="ra-form-label">Monitor Output Target (Browser Web Audio)</label>
-          <select id="cfg-phones" v-model="globalTemp.phones" class="ra-form-select" :disabled="!monitorOutput.routingSupported">
-            <option v-for="o in phonesOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+          <label class="ra-form-label">Monitor Output Target</label>
+          <select id="cfg-phones" v-model="globalTemp.monitorChoice" class="ra-form-select">
+            <optgroup label="Through this browser page">
+              <option v-for="o in browserMonitorOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+            </optgroup>
+            <optgroup v-if="bridge.online" label="Directly from the server (no browser needed)">
+              <option v-for="o in serverMonitorOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+            </optgroup>
           </select>
-          <div v-if="!monitorOutput.routingSupported" class="ra-form-hint">
+          <div v-if="isServerChoice" class="ra-form-hint">
+            The server plays the monitor straight into this device, with lower latency and no browser tab needed.
+            🎧 Monitor in the top bar still switches it on and off.
+          </div>
+          <div v-else-if="!monitorOutput.routingSupported" class="ra-form-hint">
             Choosing a monitor device needs Chrome or Edge. This browser plays the monitor on the OS default output.
           </div>
           <div v-else-if="monitorOutput.labelsHidden" class="ra-form-hint">
@@ -122,7 +153,8 @@ function onFileChange(ev: Event): void {
           <b style="color: #11cdef;">✓ IN-BROWSER MONITOR &amp; A/B RECORDER READY</b><br>
           <span style="color: var(--text-muted);">Toggle <b>🎧 Monitor</b> in the top bar to hear live 48 kHz
             audio directly through this browser tab, or use <b>⏺ Rec A/B</b> to capture synchronized Raw Mic vs.
-            Filter WAV tracks (Virtual Cable routing moves to Phase 5).</span>
+            Filter WAV tracks while you keep listening. To feed Discord, OBS or Zoom, open the
+            <b>Output</b> node and pick a virtual input under <b>Stream Into Virtual Input</b>.</span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:8px; padding:8px 10px; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:6px; font-size:11px;">
           <div style="min-width:0;">
