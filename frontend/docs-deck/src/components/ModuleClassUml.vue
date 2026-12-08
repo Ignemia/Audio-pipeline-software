@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import type { ClassBox, InnerLink } from './moduleCanvasLayout';
+
+defineProps<{
+  classes: ClassBox[];
+  links: InnerLink[];
+}>();
+
+const emit = defineEmits<{
+  (e: 'open-class', classId: number): void;
+}>();
+</script>
+
+<template>
+  <g class="ra-modcanvas-uml">
+    <path
+      v-for="link in links"
+      :key="link.key"
+      :d="link.d"
+      class="ra-modcanvas-uml__link"
+      :class="{ 'is-inherits': link.kind === 'inherits' }"
+      :marker-end="link.kind === 'inherits' ? 'url(#ra-mc-arrow-inherit)' : 'url(#ra-mc-arrow-uses)'"
+    />
+    <g
+      v-for="box in classes"
+      :key="box.cls.id"
+      class="ra-modcanvas-uml__class"
+      @click.stop="emit('open-class', box.cls.id)"
+    >
+      <title>{{ box.cls.name }}{{ box.cls.bases.length ? ` (${box.cls.bases.join(', ')})` : '' }} — open UML & CFG</title>
+      <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="6" class="ra-modcanvas-uml__box" />
+      <rect :x="box.x" :y="box.y" :width="box.w" height="24" rx="6" class="ra-modcanvas-uml__head" />
+      <text :x="box.x + 10" :y="box.y + 16" class="ra-modcanvas-uml__name">{{ box.title }}</text>
+      <text
+        v-for="(method, idx) in box.methods"
+        :key="method + idx"
+        :x="box.x + 10"
+        :y="box.y + 40 + idx * 14"
+        class="ra-modcanvas-uml__method"
+      >
+        {{ method }}
+      </text>
+      <text v-if="box.more > 0" :x="box.x + 10" :y="box.y + 40 + box.methods.length * 14" class="ra-modcanvas-uml__more">
+        +{{ box.more }} more
+      </text>
+    </g>
+  </g>
+</template>
