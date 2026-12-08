@@ -185,6 +185,56 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     suggestions: 'Leave On for live vocals (Default); turn Off only when replicating a fixed hardware behaviour'
   },
 
+  sgate_sensitivity: {
+    title: 'Speech Sensitivity',
+    desc: 'How readily the neural detector decides you are speaking. Sets the open threshold (0.80 → 0.20 speech probability) and the close threshold 0.15 below it.',
+    higher: 'Opens for softer or more distant speech and whispers, but may let some loud non-speech sounds through.',
+    lower: 'Only clear, confident speech opens the gate; very quiet words may be missed.',
+    suggestions: 'Normal speaking: 50 (Default) | Whispering / far mic: 65 – 80 | Very noisy room: 30 – 40'
+  },
+  sgate_singing: {
+    title: 'Singing Opens Gate',
+    desc: 'Whether singing counts as speaking. Off by default: only speech opens the gate.',
+    higher: 'On: humming and singing also open the gate (needs a detector with a singing head; Silero tends to treat singing as speech anyway).',
+    lower: 'Off: the gate is tuned for spoken words only.',
+    suggestions: 'Off for gaming / calls (Default) | On for karaoke or music streams'
+  },
+  sgate_lookahead: {
+    title: 'Lookahead (Pre-Roll)',
+    desc: 'How far the audio is delayed so the detector can decide before the first syllable reaches the output. Prevents clipped word onsets.',
+    higher: 'Safer onsets (no clipped first consonant) at the cost of more latency.',
+    lower: 'Less latency, but the first few milliseconds of a word may be faded in.',
+    suggestions: '150 ms (Default) | 100 ms for fast push-to-talk | ≤ 250 ms is the accepted budget'
+  },
+  sgate_hangover: {
+    title: 'Hangover',
+    desc: 'How long the gate stays open after speech probability drops, so pauses between words do not chop the sentence.',
+    higher: 'Smoother sentences with natural pauses, but more trailing room noise after you stop.',
+    lower: 'Tighter muting between phrases; very short pauses may close the gate.',
+    suggestions: 'Conversation: 300 ms (Default) | Fast PTT: 150 ms | Whispering: 450 ms'
+  },
+  sgate_thresholds: {
+    title: 'Open / Close Probability',
+    desc: 'Hysteresis on the smoothed speech probability: the gate opens above the open threshold and closes below the close threshold. Close is always kept at least 0.05 below open.',
+    higher: 'Higher thresholds reject more non-speech but can miss soft speech.',
+    lower: 'Lower thresholds catch soft speech but admit more false triggers.',
+    suggestions: 'Open 0.50 / Close 0.35 (Default)'
+  },
+  sgate_fail_policy: {
+    title: 'Fail Policy',
+    desc: 'What the gate does while the detector is warming up, missing its model, stalled or faulted.',
+    higher: 'Fail Open: your voice always passes (gate behaves as bypass) — safest for calls.',
+    lower: 'Fail Closed: audio stays muted until the detector works — safest for privacy.',
+    suggestions: 'Fail Open (Default)'
+  },
+  sgate_backend: {
+    title: 'Detector Backend',
+    desc: 'Silero VAD (ONNX neural network) or the built-in spectral heuristic. If the Silero model is not installed the node falls back to the heuristic.',
+    higher: 'Silero: far better speech vs. noise separation; needs onnxruntime and the downloaded model.',
+    lower: 'Heuristic: no dependencies, but keyboard clicks and tonal noise can trigger it.',
+    suggestions: 'Silero (Default) | install: py tools/model_fetcher/__init__.py'
+  },
+
   hpf_cutoff: {
     title: 'Cutoff Frequency',
     desc: 'Eliminates sub-audible low rumble, mechanical desk bumps, and plosive wind ("P", "B" pops) below this frequency.',

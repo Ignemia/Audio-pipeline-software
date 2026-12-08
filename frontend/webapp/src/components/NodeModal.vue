@@ -16,6 +16,7 @@ import PanelGate from './panels/PanelGate.vue';
 import PanelHpf from './panels/PanelHpf.vue';
 import PanelIo from './panels/PanelIo.vue';
 import PanelLimiter from './panels/PanelLimiter.vue';
+import PanelSpeechGate from './panels/PanelSpeechGate.vue';
 
 const PANELS: Record<NodeId, Component> = {
   input: PanelIo,
@@ -24,6 +25,7 @@ const PANELS: Record<NodeId, Component> = {
   anc_filter: PanelAncFilter,
   aec: PanelAec,
   gate: PanelGate,
+  speech_gate: PanelSpeechGate,
   denoise: PanelDenoise,
   hpf: PanelHpf,
   comp: PanelComp,

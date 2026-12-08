@@ -27,11 +27,12 @@ class CompLimiterApiConstants:
     LIMITER_PATH: str = f"/api/nodes/{NodeIds.LIMITER}"
     V4_CHAIN: tuple[str, ...] = (
         NodeIds.INPUT,
-        NodeIds.AEC,
         NodeIds.GATE,
+        NodeIds.AEC,
         NodeIds.HPF,
-        NodeIds.COMP,
+        NodeIds.SPEECH_GATE,
         NodeIds.LIMITER,
+        NodeIds.COMP,
         NodeIds.OUTPUT,
     )
     OUT_OF_RANGE_STEP: float = 1.0

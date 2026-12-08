@@ -34,7 +34,7 @@ export const nodeStates = reactive(createDefaultNodeStates());
 export const globalState = reactive(createDefaultGlobalState());
 export const nodePositions = reactive<NodePositionMap>(createDefaultNodePositions());
 export const activeNodes = reactive<Set<NodeId>>(
-  new Set<NodeId>(['input', 'gate', 'aec', 'denoise', 'hpf', 'comp', 'eq', 'limiter', 'output'])
+  new Set<NodeId>(['input', 'gate', 'aec', 'denoise', 'hpf', 'speech_gate', 'eq', 'limiter', 'comp', 'output'])
 );
 export const graphEdges = ref<GraphEdge[]>(createDefaultGraphEdges());
 
@@ -100,11 +100,11 @@ export const bridge = reactive({
 export const reviewHref = ref('review.html');
 
 export const ALL_CANVAS_NODES: readonly NodeId[] = [
-  'input', 'anc_input', 'anc_filter', 'aec', 'gate', 'denoise', 'hpf', 'comp', 'eq', 'limiter', 'output',
+  'input', 'anc_input', 'anc_filter', 'aec', 'gate', 'speech_gate', 'denoise', 'hpf', 'comp', 'eq', 'limiter', 'output',
 ];
 
 export const CANONICAL_MAIN_CHAIN: readonly NodeId[] = [
-  'input', 'anc_filter', 'aec', 'gate', 'denoise', 'hpf', 'comp', 'eq', 'limiter', 'output',
+  'input', 'anc_filter', 'gate', 'aec', 'denoise', 'hpf', 'speech_gate', 'eq', 'limiter', 'comp', 'output',
 ];
 
 export function toDomNodeId(canonicalId: string): string {

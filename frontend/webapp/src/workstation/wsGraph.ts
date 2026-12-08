@@ -72,7 +72,7 @@ export function resetDefaultWiring(): void {
 
 function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
   let next = edges;
-  const firstDownstream: NodeId = isNodeActive('aec') ? 'aec' : isNodeActive('gate') ? 'gate' : 'output';
+  const firstDownstream: NodeId = isNodeActive('gate') ? 'gate' : isNodeActive('aec') ? 'aec' : 'output';
   if (!next.some((e) => e.toNode === 'anc_filter' && e.toPin === 'pin-in-main')) {
     next = next.filter((e) => !(e.fromNode === 'input' && e.toNode === firstDownstream));
     next.push(edge(`e_${Date.now()}_1`, 'input', 'anc_filter', 'pin-in-main'));
@@ -151,7 +151,7 @@ export function removeNode(type: NodeId): void {
   if (type === 'anc_input' && isNodeActive('anc_filter')) {
     activeNodes.delete('anc_filter');
     next = next.filter((e) => e.fromNode !== 'anc_filter' && e.toNode !== 'anc_filter');
-    const target: NodeId = isNodeActive('aec') ? 'aec' : isNodeActive('gate') ? 'gate' : 'output';
+    const target: NodeId = isNodeActive('gate') ? 'gate' : isNodeActive('aec') ? 'aec' : 'output';
     if (isNodeActive('input') && !next.some((e) => e.fromNode === 'input')) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
   }
   graphEdges.value = next;

@@ -28,13 +28,13 @@ class TestPhase3EnvAndRecordingApi:
             assert env[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
             assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
                 "input",
-                "aec",
                 "gate",
+                "aec",
                 "hpf",
-                "comp",
-                "limiter",
-                "output",
                 "speech_gate",
+                "limiter",
+                "comp",
+                "output",
             ]
             assert "eq" in env[EnvironmentJsonKeys.LOCKED_NODES]
             assert "comp" not in env[EnvironmentJsonKeys.LOCKED_NODES]
@@ -44,11 +44,12 @@ class TestPhase3EnvAndRecordingApi:
             assert code == 200
             assert graph_resp["data"]["ordered_ids"] == [
                 "input",
-                "aec",
                 "gate",
+                "aec",
                 "hpf",
-                "comp",
+                "speech_gate",
                 "limiter",
+                "comp",
                 "output",
             ]
 

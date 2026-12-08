@@ -9,12 +9,27 @@ export interface CardRow {
   color?: string;
 }
 
+// Bottom-of-card live strip: a peak level bar (input/output) or a solid gate open/closed bar.
+export type CardMeter = { kind: 'level'; percent: number } | { kind: 'gate'; open: boolean | null };
+
 export interface CardView {
   badge: string;
   badgeClass: string;
   badgeId?: string;
   badgeColor?: string;
   rows: CardRow[];
+  meter?: CardMeter;
+}
+
+const LEVEL_FLOOR_DBFS = -80.0;
+
+// Same peak source and -80..0 dBFS scale as the popup IoLiveMeter.
+function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): number {
+  const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
+  const m = map[key] || {};
+  const fallback = telem[`${key}_peak_dbfs`];
+  const peakDb = typeof m.peak_dbfs === 'number' ? m.peak_dbfs : typeof fallback === 'number' ? fallback : -120.0;
+  return Math.max(0, Math.min(100, ((peakDb - LEVEL_FLOOR_DBFS) / -LEVEL_FLOOR_DBFS) * 100));
 }
 
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -86,6 +101,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier):
           { label: 'Device:', value: dev, id: 'stat-input-dev' },
           { label: 'Gain Trim:', value: `${signed(num(s.trim))} dB`, id: 'stat-input-trim' },
         ],
+        meter: { kind: 'level', percent: 0 },
       };
     }
     case 'anc_input': {
@@ -122,6 +138,17 @@ export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier):
           { label: 'Threshold:', value: `${num(s.thresh).toFixed(1)} dB`, id: 'stat-gate-thresh' },
           { label: 'Release:', value: `${s.release} ms`, id: 'stat-gate-rel' },
         ],
+      };
+    case 'speech_gate':
+      return {
+        badge: s.bypassed ? 'BYPASS' : s.gateMode === 'observe' ? 'OBSERVE' : 'VAD',
+        badgeClass: s.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
+        badgeId: 'stat-sgate-badge',
+        rows: [
+          { label: 'Detector:', value: s.backend === 'heuristic' ? 'Heuristic' : 'Silero', id: 'stat-sgate-backend' },
+          { label: 'Lookahead:', value: `${num(s.lookaheadMs, 150)} ms`, id: 'stat-sgate-lookahead' },
+        ],
+        meter: { kind: 'gate', open: s.bypassed ? true : null },
       };
     case 'denoise':
       return denoiseView(s, hw);
@@ -178,6 +205,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier):
           { label: 'Destination:', value: 'VB-Cable In' },
           { label: 'Master Out:', value: `${signed(outGain)} dB${cap}`, id: 'stat-out-gain' },
         ],
+        meter: { kind: 'level', percent: 0 },
       };
     }
     default:
@@ -207,6 +235,13 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseSt
       else if (g === 'HOLD') view.badge = 'HOLD';
       else if (g === 'CLOSED' || g === 'RELEASE') view.badge = 'GATED';
     }
+  }
+  if (type === 'input' || type === 'output') view.meter = { kind: 'level', percent: levelPercent(telem, type) };
+  if (type === 'speech_gate' && metrics.speech_gate && !s.bypassed) {
+    const custom = (metrics.speech_gate.custom_metrics as Record<string, unknown>) || {};
+    if (custom.vad_fault) view.badge = 'FAULT';
+    else if (typeof custom.speech_active === 'boolean') view.badge = custom.speech_active ? 'SPEECH' : 'SILENT';
+    if (typeof custom.speech_active === 'boolean') view.meter = { kind: 'gate', open: custom.speech_active };
   }
   return view;
 }

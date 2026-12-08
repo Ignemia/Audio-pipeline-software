@@ -146,7 +146,7 @@ class TestSettingsPersistenceApi:
             reset_glob = reset_settings[SettingsJsonKeys.GLOBAL]
             reset_graph = reset_settings[SettingsJsonKeys.GRAPH]
             assert reset_glob[SettingsJsonKeys.BUFFER_SIZE] == 128
-            assert len(reset_graph[SettingsJsonKeys.EDGES]) == 8
+            assert len(reset_graph[SettingsJsonKeys.EDGES]) == 9
             eq_live = h2.m_graph.m_get_node("eq").m_get_data()
             assert eq_live is not None and "trim" not in eq_live.m_get_all_parameters()
 
