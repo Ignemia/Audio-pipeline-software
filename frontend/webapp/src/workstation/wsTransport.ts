@@ -4,7 +4,7 @@ import { AecEchoTestBurstPlayer } from '../audio/AecEchoBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
 import { refreshRecordingCount, showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
-import { bridge, reviewHref } from './wsState';
+import { bridge, globalState, reviewHref } from './wsState';
 
 export const player = new BrowserAudioMonitorPlayer();
 let recTimerId: number | null = null;
@@ -79,7 +79,8 @@ export async function toggleMonitor(): Promise<boolean> {
       const data = dataOf(res);
       const streamUrl = (data && typeof data.stream_url === 'string' && data.stream_url) || '/api/audio/monitor/stream';
       await player.start(streamUrl, (reason) => handleMonitorStreamEnded(reason));
-      showToast('🎧 Live browser monitoring active (48 kHz mono → active browser output)', 'success');
+      const target = player.getOutputDevice() ? globalState.phones : 'active browser output';
+      showToast(`🎧 Live browser monitoring active (48 kHz mono → ${target})`, 'success');
     } else {
       await player.stop();
       showToast('Monitoring paused');

@@ -5,6 +5,7 @@ import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, Hardware
 import { syncAuditionStateFromServer } from './wsAudition';
 import { setWindowSize } from './wsGraph';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
+import { applyMonitorOutput, initMonitorOutputWatcher } from './wsMonitorOutput';
 import {
   activeNodes,
   ALL_CANVAS_NODES,
@@ -27,6 +28,7 @@ export const DSP_HEALTH_POLL_MS = 5000;
 let toastTimerId: number | null = null;
 let telemetryTimerId: number | null = null;
 let healthTimerId: number | null = null;
+let stopDeviceWatch: (() => void) | null = null;
 
 export function showToast(message: string, variant = '', durationMs = 3600, link: ToastLink | null = null): boolean {
   ui.toast.message = String(message);
@@ -94,6 +96,7 @@ export function applyHydratedSettings(settings: Record<string, unknown> | null, 
     }
     if (g.buffer_size) globalState.buffer = String(g.buffer_size);
     if (typeof g.monitor_device_name === 'string' && g.monitor_device_name) globalState.phones = g.monitor_device_name;
+    void applyMonitorOutput(globalState.phones);
     resolveHydratedMic(g);
 
     const savedNodes = (settings.nodes as Record<string, Record<string, unknown>>) || {};
@@ -253,6 +256,7 @@ export async function initBridge(): Promise<boolean> {
     const res = await apiCall('GET', '/api/health');
     if (!res.ok || !isSuccess(res)) throw new Error('Backend unhealthy');
     bridge.online = true;
+    if (!stopDeviceWatch) stopDeviceWatch = initMonitorOutputWatcher();
     await loadDevices();
     await loadInitialState();
     await refreshRecordingCount();
@@ -277,5 +281,7 @@ export function disposeBridge(): boolean {
   if (healthTimerId) window.clearInterval(healthTimerId);
   telemetryTimerId = null;
   healthTimerId = null;
+  if (stopDeviceWatch) stopDeviceWatch();
+  stopDeviceWatch = null;
   return true;
 }

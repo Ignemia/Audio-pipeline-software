@@ -1,3 +1,4 @@
+import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import { CompressorUiConstants, LimiterUiConstants } from './dspUiConstants';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline';
 
@@ -132,7 +133,7 @@ export function createDefaultGlobalState(): GlobalState {
     hardwareTier: 'high',
     mic: 'Shure MV7 (USB Audio Device)',
     inputDeviceIndex: null,
-    phones: 'Headphones (Sony INZONE H9)',
+    phones: MonitorOutputDeviceCatalog.DEFAULT_LABEL,
     buffer: '128',
   };
 }

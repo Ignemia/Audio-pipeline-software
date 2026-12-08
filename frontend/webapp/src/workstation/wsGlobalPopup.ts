@@ -3,6 +3,7 @@ import { reactive } from 'vue';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import type { ConfigMode, NodeId } from '../types/pipeline';
 import { micDeviceIndex } from './wsBridge';
+import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
 import { globalState, nodeStates, popup, ui } from './wsState';
 
@@ -27,6 +28,7 @@ export function openGlobalPopup(): void {
   globalTemp.mic = globalState.mic;
   globalTemp.phones = globalState.phones;
   globalTemp.buffer = globalState.buffer;
+  void refreshMonitorOutputs();
   ui.globalOpen = true;
 }
 
@@ -58,6 +60,7 @@ export function applyGlobalPopup(): void {
   globalState.inputDeviceIndex = micDeviceIndex(globalTemp.mic);
   nodeStates.input.dev = globalState.mic;
   globalState.phones = globalTemp.phones;
+  void applyMonitorOutput(globalState.phones);
   globalState.buffer = globalTemp.buffer;
 
   if (shouldApplyPreset) {

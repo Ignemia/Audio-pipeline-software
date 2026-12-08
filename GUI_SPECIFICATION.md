@@ -268,6 +268,17 @@ Implemented across M08–M09 to turn the interactive mockup into a live hardware
 
 ---
 
+### 9.0 Monitor Output Target (`#cfg-phones`, Task 6-004)
+
+The **Monitor Output Target (Browser Web Audio)** dropdown in the ⚙ Application Settings popup (`#global-modal`) chooses where the live browser monitor plays.
+
+- **Options**: first `Browser Page Output (Active OS Output Device)` (value `MonitorOutputDeviceCatalog.DEFAULT_LABEL` = `Browser Page Output (OS Default)`, the server default), then every `audiooutput` device from `navigator.mediaDevices.enumerateDevices()` except Chromium's `default` / `communications` aliases. A saved device that is absent stays listed as `<name> (not connected)` or `<name> (names hidden)`.
+- **Device names**: Chromium hides output names until the page has microphone permission (the server, not the page, captures the mic). A `.ra-form-hint` note with a **Show device names** button then appears; the click calls `getUserMedia({ audio: true })` once and stops the tracks at once. The prompt never appears without that click.
+- **Apply**: **OK** stores the device **label** in `phones` / `monitor_device_name` and calls `applyMonitorOutput()` (`wsMonitorOutput.ts`), which resolves the label to the browser `deviceId` and calls `BrowserAudioMonitorPlayer.setOutputDevice()` (`AudioContext.setSinkId()`), live if Monitor is on, otherwise on the next start. The label is re-applied on settings load, import, reset and every `devicechange`.
+- **Fallbacks**: a missing device or a rejected `setSinkId` plays on the OS default with one toast. Browsers without `AudioContext.setSinkId` (Firefox, Safari) or non-secure origins disable the dropdown with a note.
+- **Monitor toast**: `🎧 Live browser monitoring active (48 kHz mono → <device>)` names the routed device.
+- **Out of scope**: the AEC echo-test burst and the AEC loopback reference device (`refDevice`) do not follow this setting.
+
 ### 9.1 Local Settings Storage Row — Export, Import & Import Report (M03 surface, Task 21-001A shipped)
 
 The **💾 Local Settings Storage** strip at the foot of the ⚙ Application Settings popup (`#global-modal`) carries

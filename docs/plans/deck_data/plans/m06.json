@@ -1,0 +1,418 @@
+{
+  "schema": 1,
+  "milestone_id": "m06",
+  "task_id": "6-004",
+  "version": "1.1",
+  "status": "implementing",
+  "title": "Monitor Output Device Selection (fixes KD-006)",
+  "summary": "Route the live browser monitor to the device chosen in Settings. List real audiooutput devices (enumerateDevices), apply AudioContext.setSinkId on every context creation and on OK, persist the device label, fall back to the OS default with a notice when the device is missing or the browser lacks setSinkId. Webapp only; no server, schema or DSP change.",
+  "source_md": "docs/plans/m06_monitor_output_device_plan.md",
+  "research": [
+    {
+      "id": "WA-1",
+      "label": "W3C Web Audio API 1.1: AudioContext.setSinkId",
+      "url": "https://www.w3.org/TR/webaudio-1.1/#dom-audiocontext-setsinkid"
+    },
+    {
+      "id": "AO-1",
+      "label": "W3C Audio Output Devices API",
+      "url": "https://www.w3.org/TR/audio-output/"
+    },
+    {
+      "id": "MC-1",
+      "label": "W3C Media Capture and Streams: enumerateDevices",
+      "url": "https://www.w3.org/TR/mediacapture-streams/#dom-mediadevices-enumeratedevices"
+    },
+    {
+      "id": "MDN-1",
+      "label": "MDN AudioContext.setSinkId (browser support)",
+      "url": "https://developer.mozilla.org/docs/Web/API/AudioContext/setSinkId"
+    }
+  ],
+  "classes": [
+    {
+      "name": "MonitorOutputDevice",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/types/monitorOutput.ts",
+      "doc": "One browser audiooutput device.",
+      "attributes": [
+        "deviceId: string",
+        "label: string",
+        "groupId: string",
+        "MonitorOutputListing { devices, labelsHidden } (same file)"
+      ],
+      "methods": []
+    },
+    {
+      "name": "MonitorOutputDeviceCatalog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/audio/MonitorOutputDeviceCatalog.ts",
+      "doc": "Stateless wrapper over navigator.mediaDevices for monitor output devices.",
+      "attributes": [
+        "static DEFAULT_LABEL = 'Browser Page Output (OS Default)'",
+        "static DEFAULT_SINK_ID = ''",
+        "static PSEUDO_IDS = ['default', 'communications']"
+      ],
+      "methods": [
+        "isRoutingSupported(): boolean",
+        "listOutputs(): Promise<MonitorOutputListing>",
+        "requestLabels(): Promise<boolean>",
+        "isDefaultLabel(label: string): boolean",
+        "resolveSinkId(label: string, devices: MonitorOutputDevice[]): string",
+        "onDeviceChange(handler: () => void): () => void"
+      ]
+    },
+    {
+      "name": "BrowserAudioMonitorPlayer",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/audio/MonitorRingWorklet.ts",
+      "doc": "Live monitor player; gains a stored sink id applied after every AudioContext creation.",
+      "attributes": [
+        "private sinkId: string = ''",
+        "private onSinkFallback: ((requestedId: string) => void) | null"
+      ],
+      "methods": [
+        "setOutputDevice(sinkId: string): Promise<boolean>",
+        "getOutputDevice(): string",
+        "setSinkFallbackHandler(handler): boolean",
+        "private applySinkId(): Promise<boolean>",
+        "prepareAudioContext(preferredRate): Promise<boolean> (edit: calls applySinkId)"
+      ]
+    },
+    {
+      "name": "wsMonitorOutput",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/workstation/wsMonitorOutput.ts",
+      "doc": "Reactive device list and apply/refresh/watch functions for the monitor output.",
+      "attributes": [
+        "monitorOutput: { devices, labelsHidden, routingSupported, missingLabel }"
+      ],
+      "methods": [
+        "refreshMonitorOutputs(): Promise<boolean>",
+        "grantMonitorOutputLabels(): Promise<boolean>",
+        "applyMonitorOutput(label: string): Promise<boolean>",
+        "initMonitorOutputWatcher(): () => void"
+      ]
+    },
+    {
+      "name": "wsGlobalPopup",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/workstation/wsGlobalPopup.ts",
+      "doc": "openGlobalPopup refreshes the device list; applyGlobalPopup applies the chosen output.",
+      "attributes": [],
+      "methods": [
+        "openGlobalPopup(): void (edit)",
+        "applyGlobalPopup(): void (edit)"
+      ]
+    },
+    {
+      "name": "wsBridge",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/workstation/wsBridge.ts",
+      "doc": "Applies the hydrated monitor device and owns the devicechange watcher lifetime.",
+      "attributes": [],
+      "methods": [
+        "applyHydratedSettings(...) (edit)",
+        "initBridge() (edit)",
+        "disposeBridge() (edit)"
+      ]
+    },
+    {
+      "name": "GlobalSettingsModal",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/GlobalSettingsModal.vue",
+      "doc": "#cfg-phones lists real devices; Show device names button; unsupported-browser note.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "pipelineDefaults.ts",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/constants/pipelineDefaults.ts",
+      "doc": "Default phones becomes MonitorOutputDeviceCatalog.DEFAULT_LABEL (was the INZONE mock string).",
+      "attributes": [
+        "phones: MonitorOutputDeviceCatalog.DEFAULT_LABEL"
+      ],
+      "methods": []
+    },
+    {
+      "name": "ws-3-eq-forms.styl",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/styles/ws-3-eq-forms.styl",
+      "doc": "Adds .ra-form-hint for the device-names and unsupported-browser notes.",
+      "attributes": [
+        ".ra-form-hint",
+        ".ra-form-hint .ra-btn-secondary"
+      ],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "MonitorOutputDeviceCatalog",
+      "dst": "MonitorOutputDevice",
+      "kind": "uses",
+      "label": "lists"
+    },
+    {
+      "src": "wsMonitorOutput",
+      "dst": "MonitorOutputDeviceCatalog",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "wsMonitorOutput",
+      "dst": "BrowserAudioMonitorPlayer",
+      "kind": "uses",
+      "label": "setOutputDevice"
+    },
+    {
+      "src": "wsGlobalPopup",
+      "dst": "wsMonitorOutput",
+      "kind": "uses",
+      "label": "apply / refresh"
+    },
+    {
+      "src": "wsBridge",
+      "dst": "wsMonitorOutput",
+      "kind": "uses",
+      "label": "hydrate / watch"
+    },
+    {
+      "src": "GlobalSettingsModal",
+      "dst": "wsMonitorOutput",
+      "kind": "uses",
+      "label": "device list"
+    },
+    {
+      "src": "GlobalSettingsModal",
+      "dst": "wsGlobalPopup",
+      "kind": "uses",
+      "label": "OK"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "apply",
+      "title": "Apply on OK",
+      "participants": [
+        "GlobalSettingsModal",
+        "wsGlobalPopup",
+        "wsMonitorOutput",
+        "MonitorOutputDeviceCatalog",
+        "BrowserAudioMonitorPlayer"
+      ],
+      "messages": [
+        {
+          "from": "GlobalSettingsModal",
+          "to": "wsGlobalPopup",
+          "text": "applyGlobalPopup()",
+          "note": "phones synced to server as before"
+        },
+        {
+          "from": "wsGlobalPopup",
+          "to": "wsMonitorOutput",
+          "text": "applyMonitorOutput(globalState.phones)",
+          "note": ""
+        },
+        {
+          "from": "wsMonitorOutput",
+          "to": "MonitorOutputDeviceCatalog",
+          "text": "resolveSinkId(label, devices)",
+          "note": "'' if default or missing"
+        },
+        {
+          "from": "wsMonitorOutput",
+          "to": "BrowserAudioMonitorPlayer",
+          "text": "setOutputDevice(id)",
+          "note": "toast once if label missing"
+        },
+        {
+          "from": "BrowserAudioMonitorPlayer",
+          "to": "BrowserAudioMonitorPlayer",
+          "text": "audioCtx.setSinkId(id) if context open",
+          "note": "reject -> '' (OS default)"
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "title": "Monitor start",
+      "participants": [
+        "BrowserAudioMonitorPlayer"
+      ],
+      "messages": [
+        {
+          "from": "BrowserAudioMonitorPlayer",
+          "to": "BrowserAudioMonitorPlayer",
+          "text": "prepareAudioContext(): new AudioContext()",
+          "note": ""
+        },
+        {
+          "from": "BrowserAudioMonitorPlayer",
+          "to": "BrowserAudioMonitorPlayer",
+          "text": "applySinkId()",
+          "note": "before worklet connect"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "MonitorOutputDevice type + MonitorOutputDeviceCatalog",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/types/monitorOutput.ts",
+        "frontend/webapp/src/audio/MonitorOutputDeviceCatalog.ts"
+      ],
+      "tests": [],
+      "gate": "npm run typecheck"
+    },
+    {
+      "id": "S2",
+      "title": "BrowserAudioMonitorPlayer.setOutputDevice / applySinkId",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/audio/MonitorRingWorklet.ts"
+      ],
+      "tests": [],
+      "gate": "npm run typecheck"
+    },
+    {
+      "id": "S3",
+      "title": "wsMonitorOutput; hook into wsGlobalPopup and wsBridge",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/workstation/wsMonitorOutput.ts",
+        "frontend/webapp/src/workstation/wsGlobalPopup.ts",
+        "frontend/webapp/src/workstation/wsBridge.ts"
+      ],
+      "tests": [],
+      "gate": "npm run typecheck"
+    },
+    {
+      "id": "S4",
+      "title": "Settings dropdown with real devices; default label",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/components/GlobalSettingsModal.vue",
+        "frontend/webapp/src/constants/pipelineDefaults.ts",
+        "frontend/webapp/src/styles/ws-3-eq-forms.styl",
+        "frontend/webapp/src/workstation/wsTransport.ts"
+      ],
+      "tests": [
+        "MT-6004-01",
+        "MT-6004-02",
+        "MT-6004-03",
+        "MT-6004-04",
+        "MT-6004-05",
+        "MT-6004-06"
+      ],
+      "gate": "check:standards, typecheck, build"
+    },
+    {
+      "id": "S5",
+      "title": "Docs sync: KD-006 resolved, Task 6-004, GUI spec, manual tests; restart main.py",
+      "layer": "docs",
+      "files": [
+        "KNOWN_DEFECTS.md",
+        "POC_DEVELOPMENT_PLAN.md",
+        "GUI_SPECIFICATION.md",
+        "MANUAL_TESTING_PLAN.md"
+      ],
+      "tests": [],
+      "gate": "full gate"
+    }
+  ],
+  "tests": [
+    {
+      "id": "MT-6004-01",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "real device list",
+      "verifies": "Dropdown lists real devices after Show device names.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "MT-6004-02",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "live switch",
+      "verifies": "Monitor ON, choose INZONE, OK: audio moves without toggling Monitor.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "MT-6004-03",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "persistence",
+      "verifies": "Monitor OFF->ON and page reload keep the chosen device.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "MT-6004-04",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "unplug fallback",
+      "verifies": "Unplug: OS default + one toast; replug: audio returns.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "MT-6004-05",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "unsupported browser",
+      "verifies": "Firefox: dropdown disabled with note; OS default playback.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "MT-6004-06",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "resume after Rec A/B",
+      "verifies": "Monitor resumes on the chosen device after recording stops.",
+      "threshold": "",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Persist the device label in phones/monitor_device_name, not the per-origin deviceId; duplicate labels resolve to the first match."
+    },
+    {
+      "id": "D2",
+      "text": "Microphone permission (needed for device names) is requested only after an explicit Show device names click."
+    },
+    {
+      "id": "D3",
+      "text": "AEC echo-test burst and AEC loopback reference device stay independent of the monitor device (out of scope)."
+    },
+    {
+      "id": "D4",
+      "text": "No <audio>-element fallback for Firefox/Safari; the dropdown is disabled there."
+    },
+    {
+      "id": "D5",
+      "text": "On approval, Task 6-004 is added to Milestone 06 in POC_DEVELOPMENT_PLAN.md, reopening M06 until done."
+    }
+  ]
+}

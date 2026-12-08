@@ -4,7 +4,9 @@ import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import { applyGlobalPopup, cancelGlobalPopup, globalTemp, onSelectGlobalOverarching, selectGlobalMode } from '../workstation/wsGlobalPopup';
 import { showToast } from '../workstation/wsBridge';
 import { exportSettings, importSettingsFile, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
+import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
 import { micOptionsFor } from '../workstation/micOptions';
+import { grantMonitorOutputLabels, monitorOutput } from '../workstation/wsMonitorOutput';
 import { bridge, ui } from '../workstation/wsState';
 import { resetAllSettings } from '../workstation/wsSync';
 
@@ -21,6 +23,15 @@ const OVERARCHING_OPTIONS = [
 const fileInputRef = ref<HTMLInputElement | null>(null);
 
 const micOptions = computed(() => micOptionsFor(bridge.inputDevices));
+const phonesOptions = computed(() => {
+  const opts = [{ value: MonitorOutputDeviceCatalog.DEFAULT_LABEL, label: 'Browser Page Output (Active OS Output Device)' }];
+  for (const d of monitorOutput.devices) opts.push({ value: d.label, label: d.label });
+  const saved = globalTemp.phones;
+  if (saved && !opts.some((o) => o.value === saved)) {
+    opts.push({ value: saved, label: `${saved} (${monitorOutput.labelsHidden ? 'names hidden' : 'not connected'})` });
+  }
+  return opts;
+});
 const summary = computed(() => OVERARCHING_PRESETS[globalTemp.overarching]?.summary ?? '');
 const transferTitle = computed(() => (bridge.online ? SettingsTransferConstants.EXPORT_HINT : SettingsTransferConstants.OFFLINE_HINT));
 
@@ -87,12 +98,17 @@ function onFileChange(ev: Event): void {
         </div>
         <div class="ra-form-group">
           <label class="ra-form-label">Monitor Output Target (Browser Web Audio)</label>
-          <select id="cfg-phones" v-model="globalTemp.phones" class="ra-form-select">
-            <option value="Browser Page Output (OS Default)">Browser Page Output (Active OS Output
-              Device)</option>
-            <option value="Headphones (Sony INZONE H9)">Headphones (Sony INZONE H9)</option>
-            <option value="Focusrite Scarlett 2i2">Focusrite Scarlett 2i2 (Headphone Out)</option>
+          <select id="cfg-phones" v-model="globalTemp.phones" class="ra-form-select" :disabled="!monitorOutput.routingSupported">
+            <option v-for="o in phonesOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
           </select>
+          <div v-if="!monitorOutput.routingSupported" class="ra-form-hint">
+            Choosing a monitor device needs Chrome or Edge. This browser plays the monitor on the OS default output.
+          </div>
+          <div v-else-if="monitorOutput.labelsHidden" class="ra-form-hint">
+            The browser hides device names until this page has microphone permission. The server still captures your mic;
+            the page only asks so it can list outputs.
+            <button type="button" class="ra-btn-secondary" @click="grantMonitorOutputLabels()">Show device names</button>
+          </div>
         </div>
         <div class="ra-form-group">
           <label class="ra-form-label">Buffer Size (Latency)</label>
