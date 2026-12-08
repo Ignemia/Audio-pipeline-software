@@ -1,11 +1,39 @@
 # syntax=docker/dockerfile:1
-# Multi-stage image: `base` (runtime deps) -> `test` (pytest env) / `runtime` (headless app).
+# Multi-stage image: `rust-wheels` (compiles DeepFilterLib) -> `base` (runtime deps)
+# -> `test` (pytest env) / `runtime` (headless app).
 #
 # All dependencies are installed into a virtual environment at /opt/venv (put first on PATH).
 # The heavy AI-denoise packages (deepfilternet pulls in PyTorch, onnxruntime) are installed by
 # default to match requirements.txt; build with --build-arg INSTALL_AI=false for a lean image.
 
 ARG PYTHON_VERSION=3.12
+
+# ---------------------------------------------------------------------------
+# Rust wheel builder: DeepFilterLib (pulled in by deepfilternet) ships no wheel for Python 3.12,
+# so pip must compile its Rust extension. The toolchain lives only in this stage; later stages
+# install the finished wheel from /wheels and never contain Rust.
+# ---------------------------------------------------------------------------
+FROM python:${PYTHON_VERSION}-slim AS rust-wheels
+
+ARG INSTALL_AI=true
+ARG RUST_TOOLCHAIN=stable
+ARG DEEPFILTERLIB_VERSION=0.5.6
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    CARGO_HOME=/opt/cargo \
+    RUSTUP_HOME=/opt/rustup \
+    PATH="/opt/cargo/bin:$PATH"
+
+RUN mkdir -p /wheels \
+    && if [ "$INSTALL_AI" = "true" ]; then \
+        apt-get update \
+        && apt-get install -y --no-install-recommends build-essential curl ca-certificates pkg-config \
+        && rm -rf /var/lib/apt/lists/* \
+        && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" \
+        && pip wheel --no-deps "deepfilterlib==${DEEPFILTERLIB_VERSION}" "deepfilternet==${DEEPFILTERLIB_VERSION}" -w /wheels; \
+    fi
 
 FROM python:${PYTHON_VERSION}-slim AS base
 
@@ -26,10 +54,17 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY requirements.txt requirements-dev.txt ./
+COPY --from=rust-wheels /wheels /wheels
+# deepfilternet 0.5.6 declares numpy<2.0 / packaging<24, which would downgrade the numpy 2.x stack
+# the project is developed and golden-vector-tested on. Its prebuilt wheels are therefore installed
+# with --no-deps and only its unpinned runtime deps (appdirs, loguru, requests, sympy) are added.
 RUN python -m venv "$VIRTUAL_ENV" \
     && pip install --upgrade pip \
     && if [ "$INSTALL_AI" = "true" ]; then \
-        pip install -r requirements.txt; \
+        grep -v -E '^deepfilternet' requirements.txt > /tmp/requirements.core.txt \
+        && pip install -r /tmp/requirements.core.txt \
+        && pip install --no-deps /wheels/*.whl \
+        && pip install "appdirs>=1.4,<2.0" "loguru>=0.5" "requests>=2.27,<3.0" "sympy>=1.6"; \
     else \
         grep -v -E '^(deepfilternet|onnxruntime)' requirements.txt > /tmp/requirements.lean.txt \
         && pip install -r /tmp/requirements.lean.txt; \
