@@ -92,6 +92,11 @@ def Gate_Parse_Float_Param(param_name: str, value: object) -> ServiceResult[floa
                 GateConstants.MAX_RMS_WINDOW_MS,
                 GateConstants.MSG_INVALID_RMS_WINDOW,
             ),
+            GateParamKeys.LOOKAHEAD_MS: (
+                GateConstants.MIN_LOOKAHEAD_MS,
+                GateConstants.MAX_LOOKAHEAD_MS,
+                GateConstants.MSG_INVALID_LOOKAHEAD,
+            ),
         }
         spec = bounds.get(param_name)
         if spec is None:

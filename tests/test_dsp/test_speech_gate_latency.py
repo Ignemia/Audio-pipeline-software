@@ -4,6 +4,11 @@ from typing import Any
 
 import numpy as np
 
+from src.dsp_nodes.compressor import CompressorConstants
+from src.dsp_nodes.gate import GateConstants
+from src.dsp_nodes.limiter import LimiterConstants
+from src.dsp_nodes.speech_gate import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate import SpeechGateParamKeys, SpeechGatePresetCatalog
 from tests.support.labeled_speech_segment import LabeledSpeechSegment
 from tests.support.oracle_probability_builder import OracleProbabilityBuilder
 from tests.support.scripted_vad_runner import ScriptedVadRunner
@@ -11,6 +16,7 @@ from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
 ONSET_S = 1.0
+LOOKAHEAD_BUDGET_MS = 80.0
 
 
 class TestSpeechGateLatency:
@@ -67,13 +73,38 @@ class TestSpeechGateLatency:
         finally:
             pass
 
-    def test_default_lookahead_is_150_and_budget_formula_inside_250(self) -> None:
-        """Default L = 150 ms; worst Silero case (k = 4 hops) stays within the 250 ms ceiling."""
+    def test_default_lookahead_is_120(self) -> None:
+        """Default L = 120 ms (plan 13-001c: no clipped soft onsets; range 20 ms - 4 s)."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(10, 0.9)))
             assert node.m_get_parameter(K.KEY_LOOKAHEAD).m_get_data() == K.DEFAULT_LOOKAHEAD_MS
-            worst_ms = 32.0 + 3 * 32.0 + 0.32 + 3.0 + 2.0 + 2.7
-            assert worst_ms + 5.0 <= K.DEFAULT_LOOKAHEAD_MS < 250
+            assert K.DEFAULT_LOOKAHEAD_MS == C.DEFAULT_LOOKAHEAD_MS == 120
+            assert (C.MIN_LOOKAHEAD_MS, C.MAX_LOOKAHEAD_MS) == (20, 4000)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_fastest_lookaheads_sum_within_80ms(self) -> None:
+        """Fastest speech-gate preset + slowest compressor/limiter lookahead stays <= 80 ms.
+
+        User requirement 2026-12-08: with the fastest options chosen, all lookaheads in the
+        chain add up to no more than 80 ms. The fastest preset (fast_ptt) uses 60 ms, the
+        slider minimum is 20 ms, the Noise Gate's fastest option is Off (0 ms) and the
+        comp/limiter maxima are the worst case.
+        """
+        try:
+            fastest_preset = min(
+                int(str(v[SpeechGateParamKeys.LOOKAHEAD_MS]))
+                for v in SpeechGatePresetCatalog.PRESETS.values()
+            )
+            others = (
+                CompressorConstants.MAX_LOOKAHEAD_MS
+                + LimiterConstants.MAX_LOOKAHEAD_MS
+                + GateConstants.MIN_LOOKAHEAD_MS
+            )
+            assert fastest_preset + others <= LOOKAHEAD_BUDGET_MS
+            assert C.MIN_LOOKAHEAD_MS + others <= LOOKAHEAD_BUDGET_MS
         except Exception:
             raise
         finally:

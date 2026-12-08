@@ -24,6 +24,7 @@ class GateParameterConfig:
             self.m_sidechain_lpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_LPF_HZ
             self.m_rms_window_ms: float = GateConstants.RMS_WINDOW_MS
             self.m_auto_floor_margin: bool = GateConstants.DEFAULT_AUTO_FLOOR_MARGIN
+            self.m_lookahead_ms: float = GateConstants.DEFAULT_LOOKAHEAD_MS
         except Exception as exc:
             raise RuntimeError(f"Failed initializing GateParameterConfig: {exc}") from exc
         finally:
@@ -44,6 +45,7 @@ class GateParameterConfig:
             self.m_sidechain_lpf_hz = GateConstants.DEFAULT_SIDECHAIN_LPF_HZ
             self.m_rms_window_ms = GateConstants.RMS_WINDOW_MS
             self.m_auto_floor_margin = GateConstants.DEFAULT_AUTO_FLOOR_MARGIN
+            self.m_lookahead_ms = GateConstants.DEFAULT_LOOKAHEAD_MS
             target_params.update(
                 {
                     GateParamKeys.THRESH: self.m_thresh_db,
@@ -58,6 +60,7 @@ class GateParameterConfig:
                     GateParamKeys.SIDECHAIN_LPF_HZ: self.m_sidechain_lpf_hz,
                     GateParamKeys.RMS_WINDOW_MS: self.m_rms_window_ms,
                     GateParamKeys.AUTO_FLOOR_MARGIN: self.m_auto_floor_margin,
+                    GateParamKeys.LOOKAHEAD_MS: self.m_lookahead_ms,
                 }
             )
             return True
@@ -114,6 +117,7 @@ class GateParameterConfig:
                 GateParamKeys.SIDECHAIN_HPF_HZ: "m_sidechain_hpf_hz",
                 GateParamKeys.SIDECHAIN_LPF_HZ: "m_sidechain_lpf_hz",
                 GateParamKeys.RMS_WINDOW_MS: "m_rms_window_ms",
+                GateParamKeys.LOOKAHEAD_MS: "m_lookahead_ms",
             }
             attr = attr_map.get(param_name)
             if attr is not None:
@@ -124,3 +128,20 @@ class GateParameterConfig:
         finally:
             pass
 
+    def m_get_lookahead_samples(self, sample_rate: int) -> int:
+        """Return the lookahead D in samples (0 disables the delay line)."""
+        try:
+            return max(0, round(self.m_lookahead_ms * float(sample_rate) / 1000.0))
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_effective_hold_ms(self) -> float:
+        """Return hold + lookahead so the delayed tail is not released early (plan 13-001c)."""
+        try:
+            return self.m_hold_ms + self.m_lookahead_ms
+        except Exception:
+            return self.m_hold_ms
+        finally:
+            pass

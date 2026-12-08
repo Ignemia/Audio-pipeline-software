@@ -29,10 +29,10 @@ export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
   },
   // 1:1 mirror of SpeechGatePresetCatalog.PRESETS (src/dsp_nodes/speech_gate/speech_gate_preset_catalog)
   speech_gate: {
-    conversation: { label: '💬 Conversation · Balanced Speech Detection', values: { preset: 'conversation', onThresh: 0.5, offThresh: 0.35, hangoverMs: 300, minHoldMs: 150, lookaheadMs: 150, releaseMs: 40 } },
-    noisy_desk: { label: '⌨️ Noisy Desk · Keyboard & Fans Rejected', values: { preset: 'noisy_desk', onThresh: 0.65, offThresh: 0.45, hangoverMs: 350, minHoldMs: 200, lookaheadMs: 150, releaseMs: 40 } },
+    conversation: { label: '💬 Conversation · Balanced Speech Detection', values: { preset: 'conversation', onThresh: 0.5, offThresh: 0.35, hangoverMs: 300, minHoldMs: 150, lookaheadMs: 120, releaseMs: 40 } },
+    noisy_desk: { label: '⌨️ Noisy Desk · Keyboard & Fans Rejected', values: { preset: 'noisy_desk', onThresh: 0.65, offThresh: 0.45, hangoverMs: 350, minHoldMs: 200, lookaheadMs: 120, releaseMs: 40 } },
     whisper_sensitive: { label: '🌙 Whisper Sensitive · Quiet Late-Night Speech', values: { preset: 'whisper_sensitive', onThresh: 0.35, offThresh: 0.22, hangoverMs: 450, minHoldMs: 200, lookaheadMs: 200, releaseMs: 60 } },
-    fast_ptt: { label: '🎮 Fast Push-to-Talk · Low Latency Callouts', values: { preset: 'fast_ptt', onThresh: 0.5, offThresh: 0.35, hangoverMs: 150, minHoldMs: 100, lookaheadMs: 100, releaseMs: 25 } }
+    fast_ptt: { label: '🎮 Fast Push-to-Talk · Low Latency Callouts', values: { preset: 'fast_ptt', onThresh: 0.5, offThresh: 0.35, hangoverMs: 150, minHoldMs: 100, lookaheadMs: 60, releaseMs: 25 } }
   },
   hpf: {
     close: { label: 'Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)', values: { cutoff: 85, slope: '18 dB/oct' } },

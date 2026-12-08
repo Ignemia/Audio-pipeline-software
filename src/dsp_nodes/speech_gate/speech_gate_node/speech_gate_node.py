@@ -28,6 +28,7 @@ from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
 )
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
+from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys as T
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 
 
@@ -435,9 +436,17 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
             inference_us = worker.m_get_last_inference_us()
             block_ms = C.MS_PER_S * n / self.m_sample_rate
             clip_risk = Sgate_Onset_Clip_Risk(
-                float(cfg.m_lookahead_ms), hop_ms, inference_us, block_ms, eng.m_is_async()
+                float(cfg.m_lookahead_ms),
+                hop_ms,
+                inference_us,
+                block_ms,
+                eng.m_is_async(),
+                cfg.m_get(P.ONSET_MS),
             )
             decision_ms = hop_ms + inference_us / 1000.0 + worker.m_get_resampler_delay_ms()
+            level_db = round(eng.m_get_input_level_db(), 1)
+            self.m_telemetry.m_set_custom_metric(T.INPUT_LEVEL_DBFS, level_db)
+            self.m_telemetry.m_set_custom_metric(T.LEVEL_GATE_OPEN, eng.m_is_level_open())
             return Sgate_Publish_Telemetry(
                 self.m_telemetry,
                 eng.m_get_probability(),

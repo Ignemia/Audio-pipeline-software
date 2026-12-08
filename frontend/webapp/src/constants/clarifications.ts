@@ -78,6 +78,13 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     lower: 'Gate begins closing immediately when you pause, risking premature sentence cutoffs.',
     suggestions: 'Conversational speech: 40 – 80 ms (Default: 60 ms)'
   },
+  gate_lookahead: {
+    title: 'Pre-Open (Lookahead)',
+    desc: 'Delays the audio by this much so the gate is already open when your voice crosses the threshold. Keeps the quiet build-up of the first syllable instead of jumping straight to full loudness. The gate also stays open this much longer at the end of a word.',
+    higher: 'Longer soft word starts survive, at the cost of that much extra delay.',
+    lower: 'Less delay; quiet starts of words below the threshold are muted. Off = no delay.',
+    suggestions: '20 ms (Default) | 40 ms with a high threshold or slow word starts | Off when every millisecond counts'
+  },
   gate_release: {
     title: 'Release Time',
     desc: 'How long the gate takes to smoothly fade to silence after the hold period expires.',
@@ -204,11 +211,25 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     desc: 'How far the audio is delayed so the detector can decide before the first syllable reaches the output. Prevents clipped word onsets.',
     higher: 'Safer onsets (no clipped first consonant) at the cost of more latency.',
     lower: 'Less latency, but the first few milliseconds of a word may be faded in.',
-    suggestions: '150 ms (Default) | 100 ms for fast push-to-talk | ≤ 250 ms is the accepted budget'
+    suggestions: '120 ms (Default, keeps soft word starts) | 60 ms for fast push-to-talk | Range 20 ms – 4 s: every extra ms is extra delay'
+  },
+  sgate_min_level: {
+    title: 'Minimum Voice Level',
+    desc: 'The input must be at least this loud (dBFS, watch the Live Input Level meter) before detected speech can open the gate. Rejects quiet voices from another room, a call on speakers or a TV, even though they are real speech. Once open, the gate tolerates dips 6 dB below this level.',
+    higher: 'Only close, loud speech opens the gate; soft talkers or low mic gain may be cut.',
+    lower: 'Quieter and more distant speech opens the gate too. -80 turns the level check off.',
+    suggestions: 'Set it a few dB below your own speaking level on the meter | Default: -50 dBFS'
+  },
+  sgate_min_speech: {
+    title: 'Minimum Speech Time',
+    desc: 'Speech must be detected continuously for at least this long before the gate opens. Finger snaps, key clicks and door knocks are shorter than a syllable, so they are ignored even when they are loud.',
+    higher: 'Ignores longer noises too, but the gate opens later: anything above the Lookahead (pre-roll) cuts the start of your first word.',
+    lower: 'Opens almost instantly on the first syllable, but short loud clicks can slip through.',
+    suggestions: '40 – 80 ms against clicks and typing (Default 40 ms) | Keep it below the Lookahead to avoid clipped word starts'
   },
   sgate_hangover: {
-    title: 'Hangover',
-    desc: 'How long the gate stays open after speech probability drops, so pauses between words do not chop the sentence.',
+    title: 'Close Delay (Hangover)',
+    desc: 'How long speech must be absent before the gate closes, so pauses between words do not chop the sentence.',
     higher: 'Smoother sentences with natural pauses, but more trailing room noise after you stop.',
     lower: 'Tighter muting between phrases; very short pauses may close the gate.',
     suggestions: 'Conversation: 300 ms (Default) | Fast PTT: 150 ms | Whispering: 450 ms'

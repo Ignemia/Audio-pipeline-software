@@ -162,7 +162,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
 | `minHoldMs` | float | 0–1000 | 150 | Adv | |
 | `singingOpensGate` | bool | true / false | **false** | **Basic (top, prominent)** | Q5; honoured exactly only by backends with `m_supports_singing()` (13-002 CNN); with Silero/heuristic the panel shows "singing detection needs ResonantVAD-CNN" (Silero tends to treat singing as speech) |
 | `pttReleaseAlign` | bool | true / false | true | Adv | delay `active:false` by L + releaseMs (§2.3) |
-| `lookaheadMs` | int | 20/40/60/100/150/200/250 | **150** | Adv | Q4: ≤ 250 ms acceptable, reliability first; geometry change |
+| `lookaheadMs` | int | 20–4000 ms (plan 13-001c) | **120** (was 150, then 60) | Basic + Adv log slider | Q4: ≤ 250 ms acceptable; superseded 2026-12-08 by the 80–160 ms end-to-end budget (fastest lookaheads ≤ 80 ms); geometry change |
 | `attackMs` / `releaseMs` | float | 1–20 / 5–300 | 5 / 40 | Adv | |
 | `smoothMs` | float | 0–100 | 20 | Adv | per-hop α (G1) |
 | `floorDb` | float | −120–0 | −120 | Adv | |
@@ -172,7 +172,25 @@ Presets (hypotheses calibrated by the 13-002 benchmark): conversation 0.50/0.35,
 
 Telemetry (`SpeechGateTelemetryKeys`): `speech_probability`, `speech_active`, `vad_state`, `vad_backend`, `vad_decision_latency_ms`, `vad_inference_us`, `vad_fault`, `latency_samples` (shared key), `gain_linear`, `onset_clip_risk`, `frames_dropped`, `model_loaded`, `warmup_remaining`.
 
-Constants (`SpeechGateConstants`): `MODEL_SAMPLE_RATE = 16000`, `SILERO_HOP_SAMPLES = 512`, `SILERO_CONTEXT_SAMPLES = 64`, `SILERO_STATE_SHAPE = (2, 1, 128)`, `SILERO_SHA256 = "F6F4407B…09B31"`, `HEURISTIC_HOP_SAMPLES = 320`, `SAMPLE_RING_CAPACITY = 16384` (power of two, ≈ 341 ms @ 48 kHz), `MAX_LOOKAHEAD_MS = 250`, `LOOKAHEAD_CHOICES_MS = (20, 40, 60, 100, 150, 200, 250)`, `DEFAULT_LOOKAHEAD_MS = 150`, `SILERO_UPSTREAM_URL` / `SILERO_UPSTREAM_COMMIT` (fetch pin), `WARMUP_HOPS = 10`, `STALL_MS = 500`, `WORKER_IDLE_SLEEP_MS = 2`, `EVENT_RING_CAPACITY = 64`, `ONSET_SAFETY_MS = 5`, `THRESH_GAP_MIN = 0.05`, `OFF_THRESH_FLOOR = 0.01`, `MSG_*`.
+Constants (`SpeechGateConstants`): `MODEL_SAMPLE_RATE = 16000`, `SILERO_HOP_SAMPLES = 512`, `SILERO_CONTEXT_SAMPLES = 64`, `SILERO_STATE_SHAPE = (2, 1, 128)`, `SILERO_SHA256 = "F6F4407B…09B31"`, `HEURISTIC_HOP_SAMPLES = 320`, `SAMPLE_RING_CAPACITY = 16384` (power of two, ≈ 341 ms @ 48 kHz), `MIN_LOOKAHEAD_MS = 20`, `MAX_LOOKAHEAD_MS = 4000`, `DEFAULT_LOOKAHEAD_MS = 120` (plan 13-001c), `SILERO_UPSTREAM_URL` / `SILERO_UPSTREAM_COMMIT` (fetch pin), `WARMUP_HOPS = 10`, `STALL_MS = 500`, `WORKER_IDLE_SLEEP_MS = 2`, `EVENT_RING_CAPACITY = 64`, `ONSET_SAFETY_MS = 5`, `THRESH_GAP_MIN = 0.05`, `OFF_THRESH_FLOOR = 0.01`, `MSG_*`.
+
+## 4b. Amendment 13-001b: minimum voice level + Basic close delay (approved 2026-12-08)
+
+User report: the gate opened on a voice call heard from another room and closed again at once. Approved plan (default **−50 dBFS**):
+
+| Item | Detail |
+|---|---|
+| `SpeechLevelGate` (`src/dsp_nodes/speech_gate/speech_level_gate/`) | `m_configure(sample_rate, min_level_db)`, `m_set_threshold`, `m_update(buf, n) -> float` (dBFS), `m_is_level_open(gate_open)`, `m_apply(p, gate_open) -> float`, `m_get_level_db`, `m_reset` |
+| `LevelMeter.s_MeanSquare(samples, n)` | allocation-free `dot(x, x) / n` in `dsp_math` |
+| Parameter `minLevelDb` | −80 (Off) … −10 dBFS, default −50; not owned by presets (depends on mic gain) |
+| Constants | `LEVEL_HYSTERESIS_DB = 6`, `LEVEL_ATTACK_MS = 5`, `LEVEL_RELEASE_MS = 120`, `LEVEL_FLOOR_DB = −120` |
+| Algorithm | power envelope `e = a^n·e + (1 − a^n)·ms` (attack/release coefficient by direction); `p' = p` if `level ≥ minLevelDb − (6 dB if open)` else `0`, applied before the smoother/FSM |
+| Telemetry | `input_level_dbfs`, `level_gate_open` |
+| UI | Basic: Minimum Voice Level, Close Delay (`hangoverMs` 100–1500 ms); popup second meter "Live Input Level" |
+| Tests | `tests/test_dsp/test_speech_gate_level.py`, API test extended |
+| Follow-up (approved 2026-12-08) | Basic **Minimum Speech Time** = `onsetMs`, range `0–3000 ms` (UI 20 ms – 3 s), default `40 ms`; `Sgate_Onset_Clip_Risk` includes `onsetMs`; card shows the active detector. Silero installed locally (`onnxruntime` + `tools/model_fetcher`) |
+| Latency (user requirement 2026-12-08) | End-to-end delay `80–160 ms`; fastest lookaheads ≤ `80 ms`. `DEFAULT_LOOKAHEAD_MS` 150 → `60`, presets 60/60/100/40 ms, Basic choices 40/60/100 ms, browser monitor worklet queue target 1024 → 768 samples, cap 3072 → 1536 |
+| Onset protection (plan 13-001c, approved 2026-12-08) | Noise Gate look-ahead `lookaheadMs` 0–50 ms (chain default 20); speech gate lookahead any 20–4000 ms, default `120`, presets 120/120/200/60. See `docs/plans/m13_001c_onset_protection_plan.md` |
 
 ## 5. Algorithms (corrected)
 

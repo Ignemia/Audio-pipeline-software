@@ -8,6 +8,9 @@ import HelpBtn from './HelpBtn.vue';
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const n = (v: unknown, d = 0): number => (v === undefined || v === null ? d : Number(v));
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
+// Plan 13-001c: mirrors GateConstants Basic look-ahead choices (0 = Off).
+const LOOKAHEAD_BASIC_MS = [0, 5, 10, 20, 40];
+const lookaheadLabel = (ms: number): string => (ms <= 0 ? 'Off' : `${ms} ms`);
 
 function onBasicThresh(ev: Event): void {
   props.s.thresh = parseFloat(val(ev));
@@ -42,6 +45,15 @@ function onBasicThresh(ev: Event): void {
           <button class="ra-seg-opt-btn" :class="{ 'is-active': s.floor === -80 }" @click="applyPopupToggle('floor', -80, 'basic')">Hard Mute (-80 dB)</button>
         </div>
       </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn k="gate_lookahead" /></span>
+          <span id="val-gate-lookahead" class="ra-param-val">{{ lookaheadLabel(n(s.lookaheadMs)) }}</span>
+        </div>
+        <div class="ra-seg-options">
+          <button v-for="ms in LOOKAHEAD_BASIC_MS" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': n(s.lookaheadMs) === ms }" @click="applyPopupToggle('lookaheadMs', ms, 'basic')">{{ lookaheadLabel(ms) }}</button>
+        </div>
+      </div>
     </template>
     <template v-else>
       <div class="ra-param-card">
@@ -64,6 +76,13 @@ function onBasicThresh(ev: Event): void {
           <span id="val-attack" class="ra-param-val">{{ n(s.attack).toFixed(1) }} ms</span>
         </div>
         <input type="range" class="ra-param-slider" min="0.5" max="50" step="0.5" :value="s.attack" @input="s.attack = parseFloat(val($event))">
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn k="gate_lookahead" /></span>
+          <span id="val-gate-lookahead-adv" class="ra-param-val">{{ n(s.lookaheadMs).toFixed(1) }} ms</span>
+        </div>
+        <input type="range" class="ra-param-slider" min="0" max="50" step="0.5" :value="n(s.lookaheadMs)" @input="s.lookaheadMs = parseFloat(val($event))">
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">

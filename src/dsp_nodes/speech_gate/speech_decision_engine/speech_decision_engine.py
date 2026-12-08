@@ -10,6 +10,7 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants 
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_state_machine import SpeechGateStateMachine
+from src.dsp_nodes.speech_gate.speech_level_gate import SpeechLevelGate
 from src.dsp_nodes.speech_gate.speech_probability_smoother import SpeechProbabilitySmoother
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
@@ -35,6 +36,7 @@ class SpeechDecisionEngine:
             self.__m_worker: VadInferenceWorker = VadInferenceWorker()
             self.__m_smoother: SpeechProbabilitySmoother = SpeechProbabilitySmoother()
             self.__m_fsm: SpeechGateStateMachine = SpeechGateStateMachine()
+            self.__m_level: SpeechLevelGate = SpeechLevelGate()
             self.__m_sample_rate: int = 0
             self.__m_warmup: int = C.WARMUP_HOPS
             self.__m_last_seq: int = 0
@@ -49,6 +51,7 @@ class SpeechDecisionEngine:
         """Point the worker resampler at sample_rate (worker restarted if running)."""
         try:
             self.__m_sample_rate = sample_rate
+            self.__m_level.m_configure(sample_rate, cfg.m_get(P.MIN_LEVEL_DB))
             return self.m_install_runner(self.__m_runner, cfg)
         except Exception:
             return False
@@ -66,6 +69,7 @@ class SpeechDecisionEngine:
                 cfg.m_get(P.HANGOVER_MS),
             )
             self.__m_smoother.m_configure(cfg.m_get(P.SMOOTH_MS), self.m_get_hop_ms())
+            self.__m_level.m_set_threshold(cfg.m_get(P.MIN_LEVEL_DB))
             return self.__m_worker.m_set_singing_opens_gate(cfg.m_singing_opens_gate)
         except Exception:
             return False
@@ -132,6 +136,7 @@ class SpeechDecisionEngine:
         try:
             self.__m_smoother.m_reset(0.0)
             self.__m_fsm.m_reset()
+            self.__m_level.m_reset()
             self.__m_warmup = C.WARMUP_HOPS
             self.__m_last_seq = self.__m_worker.m_get_slot().m_read()[1]
             self.__m_since_seq = 0
@@ -204,6 +209,7 @@ class SpeechDecisionEngine:
     def m_run(self, buf: np.ndarray, n: int) -> int:
         """DSP thread: feed the worker and step smoother/FSM for each new hop decision."""
         try:
+            self.__m_level.m_update(buf, n)
             if not self.__m_async:
                 count = self.__m_worker.m_step_sync(buf, n)
                 results = self.__m_worker.m_get_sync_results()
@@ -226,9 +232,10 @@ class SpeechDecisionEngine:
             pass
 
     def __m_on_hop(self, p_raw: float, hops: int) -> bool:
-        """Smooth, then step the FSM unless still warming up."""
+        """Apply the level condition, smooth, then step the FSM unless still warming up."""
         try:
-            self.__m_last_p = self.__m_smoother.m_step(p_raw)
+            p_level = self.__m_level.m_apply(p_raw, self.__m_fsm.m_is_open())
+            self.__m_last_p = self.__m_smoother.m_step(p_level)
             if self.__m_warmup > 0:
                 self.__m_warmup = max(0, self.__m_warmup - hops)
                 return True
@@ -236,6 +243,24 @@ class SpeechDecisionEngine:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_input_level_db(self) -> float:
+        """Return the input level envelope in dBFS (what minLevelDb is compared with)."""
+        try:
+            return self.__m_level.m_get_level_db()
+        except Exception:
+            return C.LEVEL_FLOOR_DB
+        finally:
+            pass
+
+    def m_is_level_open(self) -> bool:
+        """Return True while the input level satisfies minLevelDb (with hysteresis)."""
+        try:
+            return self.__m_level.m_is_level_open(self.__m_fsm.m_is_open())
+        except Exception:
+            return True
         finally:
             pass
 

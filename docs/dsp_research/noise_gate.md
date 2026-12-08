@@ -9,13 +9,13 @@
 
 | # | Authors / Authority | Title & Venue | Verified DOI / Canonical URL |
 | :- | :--- | :--- | :--- |
-| **[NG-1]** | D. Giannoulis, M. Massberg, J. D. Reiss (2012) | *Digital Dynamic Range Compressor Design—A Tutorial and Analysis*, **Journal of the Audio Engineering Society (JAES)**, vol. 60, no. 6, pp. 399–408 | [doi.org/10.17743/jaes.2012.0001](https://doi.org/10.17743/jaes.2012.0001) |
-| **[NG-2]** | U. Zölzer (Ed.) (2011) | *DAFX: Digital Audio Effects* (2nd ed.), **John Wiley & Sons**, Ch. 4 (*Dynamic Range Control*: noise gates, hysteresis, hold/hangover, sidechain filtering) | ISBN 978-0-470-66599-2 |
-| **[NG-3]** | J. D. Reiss, A. P. McPherson (2014) | *Audio Effects: Theory, Implementation and Application*, **CRC Press**, Ch. 6 (*Dynamic Range Control*: causal IIR RMS window vs. ripple trade-off, expanders & noise gates) | ISBN 978-1-4665-6028-4 |
+| **[NG-1]** | D. Giannoulis, M. Massberg, J. D. Reiss (2012) | *Digital Dynamic Range Compressor Design—A Tutorial and Analysis*, **Journal of the Audio Engineering Society (JAES)**, vol. 60, no. 6, pp. 399–408 | AES E-Library [elib=16354](https://www.aes.org/e-lib/browse.cfm?elib=16354) (2026-12-08: the former DOI `10.17743/jaes.2012.0001` does not resolve, HTTP 404) |
+| **[NG-2]** | U. Zölzer (Ed.) (2011) | *DAFX: Digital Audio Effects* (2nd ed.), **John Wiley & Sons**, Ch. 4 (*Dynamic Range Control*: noise gates, hysteresis, hold/hangover, sidechain filtering, look-ahead) | ISBN 978-0-470-66599-2 · [doi.org/10.1002/9781119991298](https://doi.org/10.1002/9781119991298) (verified 2026-12-08) |
+| **[NG-3]** | J. D. Reiss, A. P. McPherson (2014) | *Audio Effects: Theory, Implementation and Application*, **CRC Press**, Ch. 6 (*Dynamic Range Control*: causal IIR RMS window vs. ripple trade-off, expanders & noise gates, look-ahead) | ISBN 978-1-4665-6028-4 · [doi.org/10.1201/b17593](https://doi.org/10.1201/b17593) (verified 2026-12-08) |
 | **[NG-4]** | R. Martin (2001) | *Noise Power Spectral Density Estimation Based on Optimal Smoothing and Minimum Statistics*, **IEEE Trans. Speech and Audio Processing**, vol. 9, no. 5, pp. 504–512 | [doi.org/10.1109/89.928915](https://doi.org/10.1109/89.928915) |
 | **[NG-5]** | I. Cohen, B. Berdugo (2002) | *Noise Estimation by Minima Controlled Recursive Averaging for Robust Speech Enhancement* (MCRA), **IEEE Signal Processing Letters**, vol. 9, no. 1, pp. 12–15 | [doi.org/10.1109/97.988717](https://doi.org/10.1109/97.988717) |
 | **[NG-6]** | ITU-T Rec. P.340 / G.712 | *Transmission Parameters and Objective Test Methods for Hands-Free Terminals* (vocal speech intelligibility passband `300–3400 Hz` narrowband / `250–4500 Hz` wideband core) | [itu.int/rec/T-REC-P.340](https://www.itu.int/rec/T-REC-P.340) |
-| **[NG-7]** | FabFilter Software Instruments | *FabFilter Pro-G Official User Manual* (Vocal Style, Hysteresis, Hold, Range, and Internal Sidechain HPF/LPF filtering) | [fabfilter.com/help/pro-g/](https://www.fabfilter.com/help/pro-g/) · [Expert/Sidechain](https://www.fabfilter.com/help/pro-g/using/expert) |
+| **[NG-7]** | FabFilter Software Instruments | *FabFilter Pro-G Official User Manual* (Vocal Style, Hysteresis, Hold, Range, and Internal Sidechain HPF/LPF filtering) | [fabfilter.com/help/pro-g/](https://www.fabfilter.com/help/pro-g/) · [Expert/Sidechain](https://www.fabfilter.com/help/pro-g/using/expert) · [Time controls / Lookahead (pre-open, up to 10 ms)](https://www.fabfilter.com/help/pro-g/using/timecontrols) |
 | **[NG-8]** | iZotope & Shure Engineering / *Sound On Sound* | *iZotope Nectar Gate Guide*, *Shure Broadcast Vocal Guidelines*, *Sound On Sound: Gate Expectations* (consonant-safe attack, natural vocal range `-10` to `-20 dB` vs. hard mute) | [izotope.com](https://www.izotope.com/) · [shure.com/en-US/insights](https://www.shure.com/en-US/insights) |
 
 ---
@@ -83,3 +83,20 @@
 - `GateLevelDetector`: Implements **[NG-1, NG-3]** `15.0 ms` causal IIR RMS via `scipy.signal.lfilter` (`float64` `zi`).
 - `AmbientNoiseFloorTracker`: Implements **[NG-4, NG-5]** stationarity-gated sub-window Minimum Statistics (`12 × 200 ms = 2.4 s`, spread `< 9.0 dB`, `<= -30 dBFS`) + startup ramp guard + anti-latch margin guard + 1.5 s P95 room calibration.
 - `NoiseGateStateMachine` & `NoiseGateNode`: Implement **[NG-1, NG-2, NG-7, NG-8]** 5-state hysteresis FSM and specialist Muting Styles (`-18 / -40 / -80 dB`).
+
+---
+
+## Addendum 2026-12-08: Look-ahead (pre-open), plan 13-001c
+
+**Problem measured on user audio**: without look-ahead the gate opens only after the sidechain crosses the threshold, so the quieter syllable build-up before it (10–40 ms on the user's take) is muted at the floor. A downstream speech gate then also hears the word late.
+
+**Technique** `[NG-1, NG-2, NG-3, NG-7]`: feed-forward look-ahead. The detector, sidechain filter, floor tracker and state machine run on the undelayed input $x[n]$; the gain is applied to the audio delayed by $D$ samples:
+
+$$y[n] = x[n - D]\,g[n], \qquad D = \mathrm{round}(L_{\text{ms}} \cdot f_s / 1000)$$
+
+so the gate is open $D$ samples before the first above-threshold sample reaches the output. FabFilter Pro-G calls this *pre-open* and offers up to `10 ms` `[NG-7]`; ResonantAudio allows `0–50 ms` because spoken onsets build up over tens of milliseconds.
+
+**Tail rule**: the close decision is also made $D$ samples early relative to the delayed audio, so the effective hold is $N_{\text{hold}} + D$ (no extra audio delay).
+
+**Cost**: $D$ samples of added latency, reported as `latency_samples`. $D = 0$ is bit-identical to the gate without look-ahead.
+

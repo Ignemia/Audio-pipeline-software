@@ -10,12 +10,33 @@ const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const n = (v: unknown, d = 0): number => (v === undefined || v === null ? d : Number(v));
 const val = (ev: Event): number => parseFloat((ev.target as HTMLInputElement).value);
 
-const LOOKAHEAD_CHOICES = [20, 40, 60, 100, 150, 200, 250];
+// Lookahead (pre-roll), plan 13-001c: log-scaled 20 ms .. 4 s, default 120 ms (SpeechGateConstants).
+const LOOKAHEAD_MIN_MS = 20;
+const LOOKAHEAD_MAX_MS = 4000;
+const LOOKAHEAD_DEFAULT_MS = 120;
 // Mirrors SpeechGateConstants: on = 0.80 - 0.60 s/100 (clamped 0.06..0.95), off = max(0.01, on - 0.15).
 const SENS_ON_AT_ZERO = 0.8;
 const SENS_ON_SPAN = 0.6;
 const SENS_OFF_GAP = 0.15;
 const THRESH_GAP_MIN = 0.05;
+// Minimum Speech Time (onsetMs): log-scaled 20 ms .. 3 s so the short end stays precise.
+const ONSET_MIN_MS = 20;
+const ONSET_MAX_MS = 3000;
+const ONSET_STEPS = 1000;
+const onsetToPos = (ms: number): number =>
+  Math.round((Math.log(Math.max(ONSET_MIN_MS, ms) / ONSET_MIN_MS) / Math.log(ONSET_MAX_MS / ONSET_MIN_MS)) * ONSET_STEPS);
+const posToOnset = (pos: number): number => {
+  const ms = ONSET_MIN_MS * Math.pow(ONSET_MAX_MS / ONSET_MIN_MS, pos / ONSET_STEPS);
+  return Math.min(ONSET_MAX_MS, Math.max(ONSET_MIN_MS, ms < 200 ? Math.round(ms / 5) * 5 : Math.round(ms / 10) * 10));
+};
+const lookaheadToPos = (ms: number): number =>
+  Math.round((Math.log(Math.max(LOOKAHEAD_MIN_MS, ms) / LOOKAHEAD_MIN_MS) / Math.log(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS)) * ONSET_STEPS);
+const posToLookahead = (pos: number): number => {
+  const ms = LOOKAHEAD_MIN_MS * Math.pow(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS, pos / ONSET_STEPS);
+  const step = ms < 200 ? 5 : ms < 1000 ? 10 : 50;
+  return Math.min(LOOKAHEAD_MAX_MS, Math.max(LOOKAHEAD_MIN_MS, Math.round(ms / step) * step));
+};
+const onsetText = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
 
 function markCustom(): void {
   props.s.preset = 'custom';
@@ -36,16 +57,21 @@ function onSensitivity(ev: Event): void {
   markCustom();
 }
 
+function onOnset(ev: Event): void {
+  props.s.onsetMs = posToOnset(val(ev));
+}
+
+// Applied on release (change), not while dragging: every new lookahead re-arms the delay line.
+function onLookahead(ev: Event): void {
+  setOwned('lookaheadMs', posToLookahead(val(ev)));
+}
+
 function onOnThresh(ev: Event): void {
   setOwned('onThresh', val(ev));
   const maxOff = Math.max(0.01, n(props.s.onThresh) - THRESH_GAP_MIN);
   if (n(props.s.offThresh) > maxOff) props.s.offThresh = Math.round(maxOff * 100) / 100;
 }
 
-function toggleOwned(key: string, value: number): void {
-  markCustom();
-  applyPopupToggle(key, value);
-}
 </script>
 
 <template>
@@ -77,6 +103,36 @@ function toggleOwned(key: string, value: number): void {
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Minimum Voice Level</span><HelpBtn k="sgate_min_level" /></span>
+          <span id="val-sgate-min-level" class="ra-param-val">{{ n(s.minLevelDb, -50) <= -80 ? 'Off' : `${Math.round(n(s.minLevelDb, -50))} dBFS` }}</span>
+        </div>
+        <input id="slider-sgate-min-level" type="range" class="ra-param-slider" min="-80" max="-10" step="1" :value="n(s.minLevelDb, -50)" @input="s.minLevelDb = val($event)">
+        <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+          <span>Off (-80)</span><span>Ignore Far Voices (-50)</span><span>Close Mic Only (-10)</span>
+        </div>
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Minimum Speech Time</span><HelpBtn k="sgate_min_speech" /></span>
+          <span id="val-sgate-min-speech" class="ra-param-val">{{ onsetText(n(s.onsetMs, 40)) }}</span>
+        </div>
+        <input id="slider-sgate-min-speech" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="onsetToPos(n(s.onsetMs, 40))" @input="onOnset">
+        <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+          <span>20 ms</span><span>Ignore Clicks (40–80 ms)</span><span>3 s</span>
+        </div>
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Close Delay</span><HelpBtn k="sgate_hangover" /></span>
+          <span id="val-sgate-close-delay" class="ra-param-val">{{ Math.round(n(s.hangoverMs, 300)) }} ms</span>
+        </div>
+        <input id="slider-sgate-close-delay" type="range" class="ra-param-slider" min="100" max="1500" step="10" :value="n(s.hangoverMs, 300)" @input="setOwned('hangoverMs', val($event))">
+        <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+          <span>Snappy (100 ms)</span><span>Natural Pauses</span><span>Very Smooth (1.5 s)</span>
+        </div>
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Gate Output</span></span>
         </div>
         <div class="ra-seg-options">
@@ -87,10 +143,11 @@ function toggleOwned(key: string, value: number): void {
       <div class="ra-param-card">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Lookahead (Pre-Roll)</span><HelpBtn k="sgate_lookahead" /></span>
-          <span class="ra-param-val">{{ n(s.lookaheadMs, 150) }} ms</span>
+          <span id="val-sgate-lookahead" class="ra-param-val">{{ onsetText(n(s.lookaheadMs, LOOKAHEAD_DEFAULT_MS)) }}</span>
         </div>
-        <div class="ra-seg-options">
-          <button v-for="ms in [100, 150, 200]" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': n(s.lookaheadMs) === ms }" @click="toggleOwned('lookaheadMs', ms)">{{ ms }} ms</button>
+        <input id="slider-sgate-lookahead" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="lookaheadToPos(n(s.lookaheadMs, LOOKAHEAD_DEFAULT_MS))" @change="onLookahead">
+        <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+          <span>Fast (20 ms)</span><span>Safe Onsets (120 ms)</span><span>Max (4 s)</span>
         </div>
       </div>
     </template>
@@ -121,15 +178,23 @@ function toggleOwned(key: string, value: number): void {
       <div class="ra-param-card">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Lookahead (Pre-Roll)</span><HelpBtn k="sgate_lookahead" /></span>
-          <span class="ra-param-val">{{ n(s.lookaheadMs, 150) }} ms</span>
+          <span id="val-sgate-lookahead-adv" class="ra-param-val">{{ onsetText(n(s.lookaheadMs, LOOKAHEAD_DEFAULT_MS)) }}</span>
         </div>
-        <div class="ra-seg-options">
-          <button v-for="ms in LOOKAHEAD_CHOICES" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': n(s.lookaheadMs) === ms }" @click="toggleOwned('lookaheadMs', ms)">{{ ms }}</button>
+        <input id="slider-sgate-lookahead-adv" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="lookaheadToPos(n(s.lookaheadMs, LOOKAHEAD_DEFAULT_MS))" @change="onLookahead">
+        <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+          <span>Fast (20 ms)</span><span>Safe Onsets (120 ms)</span><span>Max (4 s)</span>
         </div>
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Hangover</span><HelpBtn k="sgate_hangover" /></span>
+          <span class="ra-param-name-wrap"><span>Minimum Voice Level</span><HelpBtn k="sgate_min_level" /></span>
+          <span class="ra-param-val">{{ n(s.minLevelDb, -50) <= -80 ? 'Off' : `${Math.round(n(s.minLevelDb, -50))} dBFS` }}</span>
+        </div>
+        <input type="range" class="ra-param-slider" min="-80" max="-10" step="1" :value="n(s.minLevelDb, -50)" @input="s.minLevelDb = val($event)">
+      </div>
+      <div class="ra-param-card">
+        <div class="ra-param-label-row">
+          <span class="ra-param-name-wrap"><span>Close Delay (Hangover)</span><HelpBtn k="sgate_hangover" /></span>
           <span class="ra-param-val">{{ Math.round(n(s.hangoverMs, 300)) }} ms</span>
         </div>
         <input type="range" class="ra-param-slider" min="0" max="1500" step="10" :value="n(s.hangoverMs, 300)" @input="setOwned('hangoverMs', val($event))">
@@ -143,10 +208,10 @@ function toggleOwned(key: string, value: number): void {
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Onset Debounce</span></span>
-          <span class="ra-param-val">{{ Math.round(n(s.onsetMs)) }} ms</span>
+          <span class="ra-param-name-wrap"><span>Minimum Speech Time</span><HelpBtn k="sgate_min_speech" /></span>
+          <span class="ra-param-val">{{ onsetText(n(s.onsetMs, 40)) }}</span>
         </div>
-        <input type="range" class="ra-param-slider" min="0" max="200" step="5" :value="n(s.onsetMs)" @input="s.onsetMs = val($event)">
+        <input type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="onsetToPos(n(s.onsetMs, 40))" @input="onOnset">
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">

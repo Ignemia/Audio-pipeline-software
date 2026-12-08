@@ -15,7 +15,7 @@ class SpeechGatePresetCatalog:
             P.OFF_THRESH: 0.35,
             P.HANGOVER_MS: 300.0,
             P.MIN_HOLD_MS: 150.0,
-            P.LOOKAHEAD_MS: 150,
+            P.LOOKAHEAD_MS: 120,
             P.RELEASE_MS: 40.0,
         },
         SpeechGatePresetId.NOISY_DESK.value: {
@@ -23,7 +23,7 @@ class SpeechGatePresetCatalog:
             P.OFF_THRESH: 0.45,
             P.HANGOVER_MS: 350.0,
             P.MIN_HOLD_MS: 200.0,
-            P.LOOKAHEAD_MS: 150,
+            P.LOOKAHEAD_MS: 120,
             P.RELEASE_MS: 40.0,
         },
         SpeechGatePresetId.WHISPER_SENSITIVE.value: {
@@ -39,7 +39,7 @@ class SpeechGatePresetCatalog:
             P.OFF_THRESH: 0.35,
             P.HANGOVER_MS: 150.0,
             P.MIN_HOLD_MS: 100.0,
-            P.LOOKAHEAD_MS: 100,
+            P.LOOKAHEAD_MS: 60,
             P.RELEASE_MS: 25.0,
         },
     }

@@ -22,6 +22,20 @@ class LevelMeter:
             pass
 
     @staticmethod
+    def s_MeanSquare(samples: np.ndarray, n: int) -> float:
+        """Mean square of samples[:n] via a dot product (no temporary array; RT-safe)."""
+        try:
+            count = min(n, int(samples.shape[0]))
+            if count <= 0:
+                return 0.0
+            block = samples[:count]
+            return float(np.dot(block, block)) / count
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    @staticmethod
     def s_RmsPerChannel(samples: np.ndarray, dtype: type = np.float32) -> np.ndarray:
         """RMS of each column of an (N, C) block."""
         try:
