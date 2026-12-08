@@ -784,12 +784,12 @@ Detailed Markdown Specifications & Living Records:
 - [ ] Auto-detect installed VB-Audio cables / Voicemeeter inputs, let the user flag any other device as a virtual input (**＋ Add a new virtual input…**, persisted in `global.user_virtual_outputs`), and stream the master output into the selected one through a drift-corrected, allocation-free server-side output stream; virtual inputs hidden from the AEC reference list; default destination None; browser monitor, cable output and Rec A/B run at the same time
   - [x] Plan ([`docs/plans/m21_virtual_input_output_plan.md`](./docs/plans/m21_virtual_input_output_plan.md), deck `#/milestone?m=m21&tab=plan`)
   - [x] Plan review (approved 2026-12-08, v1.2 incl. server-side monitor to a hardware device)
-  - [ ] Implement
+  - [x] Implement (2026-12-08; as-built notes and deviations in plan §11)
   - [ ] Implementation code review
-  - [ ] Write unit tests (detector patterns, output stream lifecycle / drift / underrun / no-alloc, engine master push, virtual outputs API, smoke)
+  - [x] Write unit tests (detector patterns, output stream lifecycle / drift / underrun / no-alloc, engine master push, output routing API, smoke)
   - [ ] Testing
-    - [ ] Integration testing
-    - [ ] Smoke tests
+    - [x] Integration testing (`tests/test_audio/test_engine_master_output.py`, `tests/test_api/test_output_routing_api.py`)
+    - [x] Smoke tests (`tests/smoke/test_smoke_master_output.py`)
     - [ ] Manual testing (Test Case 20: Discord / OBS receive the voice from `CABLE Output` or Voicemeeter)
 
 ### Task 21-002B: Bundled Virtual Cable Silent Installer (`installer/setup_virtual_cable.py`) *(deferred, 2026-12-08)*

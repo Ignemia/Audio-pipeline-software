@@ -6,6 +6,7 @@ import { syncAuditionStateFromServer } from './wsAudition';
 import { setWindowSize } from './wsGraph';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import { applyMonitorOutput, initMonitorOutputWatcher } from './wsMonitorOutput';
+import { refreshOutputRouting } from './wsOutputRouting';
 import {
   activeNodes,
   ALL_CANVAS_NODES,
@@ -258,6 +259,7 @@ export async function initBridge(): Promise<boolean> {
     bridge.online = true;
     if (!stopDeviceWatch) stopDeviceWatch = initMonitorOutputWatcher();
     await loadDevices();
+    await refreshOutputRouting(); // before state: a server monitor skips browser sink routing
     await loadInitialState();
     await refreshRecordingCount();
     if (telemetryTimerId) window.clearInterval(telemetryTimerId);

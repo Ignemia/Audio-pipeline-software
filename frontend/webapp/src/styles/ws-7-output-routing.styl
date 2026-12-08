@@ -1,0 +1,143 @@
+/* =========================================================================
+ * Task 21-002A: Virtual-input destination picker and "Add a new virtual input" dialog
+ * ========================================================================= */
+
+.ra-vout-status {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.ra-vout-status.is-ok {
+  color: #2dce89;
+}
+
+.ra-vout-status.is-warn {
+  color: #f5b700;
+}
+
+.ra-vout-status.is-err {
+  color: #f5365c;
+}
+
+.ra-vout-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.ra-vout-add-btn {
+  padding: 3px 10px;
+  font-size: 11px;
+}
+
+.ra-vout-hint {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.ra-vout-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.ra-vout-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-muted);
+}
+
+.ra-vout-flag-x {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 10px;
+  padding: 0;
+}
+
+.ra-vout-notice {
+  background: rgba(245, 183, 0, 0.14);
+  border: 2px solid #f5b700;
+  border-radius: 8px;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ffe39a;
+}
+
+.ra-vout-notice b {
+  display: block;
+  font-size: 15px;
+  color: #f5b700;
+  margin-bottom: 4px;
+}
+
+.ra-vout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.ra-vout-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-main);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ra-vout-item:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ra-vout-item.is-recording {
+  opacity: 0.7;
+}
+
+.ra-vout-item-tag {
+  font-size: 10px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.ra-vout-confirm {
+  background: rgba(245, 54, 92, 0.1);
+  border: 1px solid rgba(245, 54, 92, 0.5);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.ra-vout-confirm b {
+  display: block;
+  color: #f5365c;
+  margin-bottom: 4px;
+}
+
+.ra-vout-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}

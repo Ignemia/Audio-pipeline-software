@@ -15,6 +15,7 @@ from src.dsp_math.dsp_unit_converter import DspUnitConverter
 from src.dsp_math.dsp_value_validator import DspValueValidator
 from src.dsp_math.enums import FilterKind, InputSampleType
 from src.dsp_math.fft_engine import FftEngine
+from src.dsp_math.fill_level_drift_controller import FillLevelDriftController
 from src.dsp_math.high_pass_slope_crossfader import HighPassSlopeCrossfader
 from src.dsp_math.high_pass_sos_designer import HighPassSosDesigner
 from src.dsp_math.k_weighting_loudness_meter import KWeightingLoudnessMeter
@@ -76,6 +77,7 @@ __all__ = [
     "ClockDriftConstants",
     "PacketTimingDll",
     "ClockDriftController",
+    "FillLevelDriftController",
     "VariableRateResampler",
     "HighPassSosDesigner",
     "ParametricCrossfader",

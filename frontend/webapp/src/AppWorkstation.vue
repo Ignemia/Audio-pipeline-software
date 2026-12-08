@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import AddNodeDropup from './components/AddNodeDropup.vue';
+import AddVirtualInputDialog from './components/AddVirtualInputDialog.vue';
 import GlobalSettingsModal from './components/GlobalSettingsModal.vue';
 import HelpPopover from './components/HelpPopover.vue';
 import ImportReportModal from './components/ImportReportModal.vue';
@@ -129,6 +130,7 @@ onBeforeUnmount(() => {
           <NodeModal />
           <GlobalSettingsModal />
           <ImportReportModal />
+          <AddVirtualInputDialog />
           <div id="live-toast" class="ra-live-toast" :class="[{ 'is-visible': ui.toast.visible }, ui.toast.variant ? `ra-toast-${ui.toast.variant}` : '']">
             {{ ui.toast.message }}<template v-if="ui.toast.link"> — <a :href="ui.toast.link.href">{{ ui.toast.link.text }}</a></template>
           </div>

@@ -8,6 +8,7 @@ from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.enums import MonitorOutputTarget
+from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.loopback_reference_service import LoopbackReferenceService
 from src.audio.ring_buffer_metrics import RingBufferMetrics
@@ -28,6 +29,7 @@ def Audio_Process_Engine_Block(
     pipeline: AudioPipelineService,
     recorder: DualTrackRecorderService | None,
     browser_stream: object,
+    output_bus: HardwareOutputBus,
     telemetry: TelemetryCollectorService,
     ring_metrics: dict[str, RingBufferMetrics],
 ) -> np.ndarray:
@@ -53,15 +55,19 @@ def Audio_Process_Engine_Block(
         total_ns = time.perf_counter_ns() - t_start
         monitor_buf = block_out.m_get_monitor_buffer()
 
+        monitor_on = cfg.m_is_monitor_enabled()
+        target = cfg.m_get_monitor_target()
+        # D6 (Task 21-002A): recording, browser monitor and hardware outputs run concurrently.
         if recorder is not None and recorder.m_is_recording():
             recorder.m_push_aligned_pair(raw_norm, monitor_buf)
-        elif (
-            cfg.m_is_monitor_enabled()
-            and cfg.m_get_monitor_target() == MonitorOutputTarget.BROWSER_PAGE
-        ):
+        if monitor_on and target == MonitorOutputTarget.BROWSER_PAGE:
             push_fn = getattr(browser_stream, "m_push_monitor_block", None)
             if callable(push_fn):
                 push_fn(monitor_buf)
+        hw_monitor = (
+            monitor_buf if monitor_on and target == MonitorOutputTarget.HARDWARE_DEVICE else None
+        )
+        output_bus.m_push(block_out.m_get_master_buffer(), hw_monitor)
 
         telemetry.m_collect_cycle(
             input_buffer=raw_norm,

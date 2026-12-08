@@ -1,1 +1,1 @@
-{"class_id":295,"class_name":"LimiterConstants","file":"src/dsp_nodes/limiter/limiter_constants/limiter_constants.py","methods":{}}
+{"class_id":295,"class_name":"HpfParamKeys","file":"src/dsp_nodes/highpass/hpf_param_keys/hpf_param_keys.py","methods":{}}

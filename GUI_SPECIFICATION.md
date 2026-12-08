@@ -281,6 +281,13 @@ The **Monitor Output Target (Browser Web Audio)** dropdown in the ⚙ Applicatio
 - **Monitor toast**: `🎧 Live browser monitoring active (48 kHz mono → <device>)` names the routed device.
 - **Out of scope**: the AEC echo-test burst and the AEC loopback reference device (`refDevice`) do not follow this setting.
 
+### 9.0a Stream Into Virtual Input & Server Monitor (Task 21-002A)
+
+- **Output node → Stream Into Virtual Input** (`OutputDestinationPicker.vue`, `#output-dest-select`): `None (do not stream into a virtual input)` is the default, followed by every virtual input from `GET /api/output-routing` (`virtual_outputs`). Devices the user added show `(added by you)`, and a saved device that is gone shows `(not connected)`. The status text reads `Streaming · buffer <ms> · drift <ppm> · dropouts <n>`, `Device not found: <name>` or the open error, polled every 2 s while the panel is open. Added devices appear as chips with ✕ (un-flag).
+- **＋ Add a new virtual input…** opens `AddVirtualInputDialog.vue` (`#add-virtual-input-modal`). A large yellow notice explains that a "virtual input" is really a playback device whose audio reappears as a virtual microphone. **Playback devices** not already recognised are listed first; clicking one flags it (`user_virtual_outputs`) and selects it. **Recording devices** follow. Clicking one shows why it cannot receive audio and offers *I know what I'm doing, add it* (D1).
+- **Settings → Monitor Output Target** has two groups. *Through this browser page* covers the browser devices from §9.0. *Directly from the server (no browser needed)* lists `Server default output device` and every non-virtual server playback device. A server choice sends `PUT /api/output-routing { monitor_output_target: 'hardware', monitor_device_name }`. The 🎧 Monitor button then only toggles `POST /api/monitor` and shows `ON (SERVER)`.
+- **D6**: Rec A/B no longer mutes the monitor, and `MUTED (REC)` is gone. The output node card shows `Destination: <device>` / `None` with a `VIRTUAL IN` / `NOT CONNECTED` / `NO STREAM` badge.
+
 ### 9.1 Local Settings Storage Row — Export, Import & Import Report (M03 surface, Task 21-001A shipped)
 
 The **💾 Local Settings Storage** strip at the foot of the ⚙ Application Settings popup (`#global-modal`) carries

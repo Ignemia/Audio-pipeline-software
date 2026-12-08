@@ -19,7 +19,10 @@ from src.audio.enums import (
     MonitorOutputTarget,
     RecorderStatus,
     TrackKind,
+    VirtualOutputSource,
 )
+from src.audio.hardware_output_bus import HardwareOutputBus
+from src.audio.hardware_output_stream_service import HardwareOutputStreamService
 from src.audio.i_audio_backend_provider import IAudioBackendProvider
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_loopback_stream import ILoopbackStream
@@ -33,6 +36,7 @@ from src.audio.loopback_packet import LoopbackPacket
 from src.audio.loopback_reference_service import LoopbackReferenceService
 from src.audio.loopback_target import LoopbackTarget
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
+from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.pending_command import PendingCommand
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
@@ -44,6 +48,8 @@ from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
 from src.audio.spsc_ring_buffer import SpscRingBuffer
+from src.audio.virtual_cable_constants import VirtualCableConstants
+from src.audio.virtual_cable_detector import VirtualCableDetector
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_guid_struct import WasapiGuidStruct
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
@@ -74,6 +80,8 @@ __all__ = [
     "DeviceDiscoveryService",
     "DeviceJsonKeys",
     "DualTrackRecorderService",
+    "HardwareOutputBus",
+    "HardwareOutputStreamService",
     "HostApiType",
     "IAudioBackendProvider",
     "IAudioStreamFactory",
@@ -88,6 +96,7 @@ __all__ = [
     "LoopbackReferenceService",
     "LoopbackTarget",
     "LoopbackTargetResolver",
+    "MasterOutputConstants",
     "MonitorOutputTarget",
     "PendingCommand",
     "RecorderConstants",
@@ -103,6 +112,9 @@ __all__ = [
     "SpscRingBuffer",
     "T",
     "TrackKind",
+    "VirtualCableConstants",
+    "VirtualCableDetector",
+    "VirtualOutputSource",
     "WasapiComVtableCaller",
     "WasapiGuidStruct",
     "WasapiLoopbackConstants",

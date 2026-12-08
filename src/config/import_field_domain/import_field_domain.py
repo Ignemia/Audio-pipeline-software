@@ -99,6 +99,16 @@ class ImportFieldDomain:
             pass
 
     @staticmethod
+    def s_TextList() -> "ImportFieldDomain":
+        """Build a list-of-strings domain (user-flagged virtual input names); may be empty."""
+        try:
+            return ImportFieldDomain(kind=ImportFieldKind.TEXT_LIST)
+        except Exception as exc:
+            raise RuntimeError("Failed to construct text list domain") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_Enumerated(members: tuple[object, ...]) -> "ImportFieldDomain":
         """Build a discrete domain that rejects anything outside its member set."""
         try:
@@ -171,6 +181,7 @@ class ImportFieldDomain:
                 ImportFieldKind.ENUM,
                 ImportFieldKind.STRING,
                 ImportFieldKind.NUMBER_LIST,
+                ImportFieldKind.TEXT_LIST,
             )
         except Exception:
             return True
@@ -223,6 +234,8 @@ class ImportFieldDomain:
                 return raw.strip() if isinstance(raw, str) else None
             if self.__m_kind == ImportFieldKind.NUMBER_LIST:
                 return self.__m_parse_number_list(raw)
+            if self.__m_kind == ImportFieldKind.TEXT_LIST:
+                return self.__m_parse_text_list(raw)
             return self.__m_parse_member(raw)
         except Exception:
             return None
@@ -240,6 +253,22 @@ class ImportFieldDomain:
                 if parsed is None:
                     return None
                 values.append(parsed)
+            return values
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def __m_parse_text_list(self, raw: object) -> list[str] | None:
+        """Parse a list of strings (empty allowed), refusing any non-string element."""
+        try:
+            if not isinstance(raw, (list, tuple)):
+                return None
+            values: list[str] = []
+            for item in raw:
+                if not isinstance(item, str):
+                    return None
+                values.append(item.strip())
             return values
         except Exception:
             return None
@@ -332,6 +361,8 @@ class ImportFieldDomain:
                 return ImportDomainMessages.STRING_EXPECTED
             if self.__m_kind == ImportFieldKind.NUMBER_LIST:
                 return ImportDomainMessages.LIST_EXPECTED
+            if self.__m_kind == ImportFieldKind.TEXT_LIST:
+                return ImportDomainMessages.TEXT_LIST_EXPECTED
             return ImportDomainMessages.ENUM_EXPECTED
         except Exception:
             return ImportDomainMessages.STRING_EXPECTED

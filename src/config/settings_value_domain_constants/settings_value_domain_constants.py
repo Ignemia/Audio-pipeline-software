@@ -5,6 +5,7 @@ from typing import ClassVar
 from src.audio import BufferSizePreset
 from src.config.enums import HardwareTier, OverarchingPresetId
 from src.config.import_field_domain import ImportFieldDomain
+from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
@@ -61,6 +62,11 @@ class SettingsValueDomainConstants:
             minimum=DspBaseConstants.MIN_SAMPLE_RATE,
             maximum=DspBaseConstants.MAX_SAMPLE_RATE,
         ),
+        SettingsJsonKeys.MASTER_OUTPUT_DEVICE: ImportFieldDomain.s_Text(),
+        SettingsJsonKeys.MONITOR_OUTPUT_TARGET: ImportFieldDomain.s_Enumerated(
+            OutputRoutingSettings.MONITOR_TARGETS
+        ),
+        SettingsJsonKeys.USER_VIRTUAL_OUTPUTS: ImportFieldDomain.s_TextList(),
         SettingsJsonKeys.MIC_ALIAS: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.PHONES_ALIAS: ImportFieldDomain.s_Text(),
         SettingsJsonKeys.BUFFER_ALIAS: ImportFieldDomain.s_OfEnum(BufferSizePreset),

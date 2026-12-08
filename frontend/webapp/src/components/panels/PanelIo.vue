@@ -7,6 +7,7 @@ import { bridge, globalState } from '../../workstation/wsState';
 import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
 import HelpBtn from './HelpBtn.vue';
 import IoLiveMeter from './IoLiveMeter.vue';
+import OutputDestinationPicker from './OutputDestinationPicker.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
@@ -42,6 +43,7 @@ function onGain(ev: Event): void {
   <div class="ra-param-grid">
     <AecSoloGuardBanner v-if="!isOut" />
     <IoLiveMeter :is-out="isOut" />
+    <OutputDestinationPicker v-if="isOut" />
     <div v-if="!isOut" class="ra-param-card" style="grid-column: span 2;">
       <div class="ra-param-label-row">
         <span class="ra-param-name-wrap"><span>Recording Input Microphone</span></span>

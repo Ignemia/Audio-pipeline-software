@@ -3,6 +3,7 @@
 from src.audio import BufferSizePreset
 from src.config.enums import HardwareTier, OverarchingPresetId
 from src.config.numeric_clamp_helper import NumericClampHelper
+from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
@@ -22,6 +23,7 @@ class GlobalSettingsModel:
         monitor_device_name: str = SettingsSchemaConstants.DEFAULT_MONITOR_DEVICE_NAME,
         buffer_size: BufferSizePreset = BufferSizePreset.BALANCED,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+        output_routing: OutputRoutingSettings | None = None,
     ) -> None:
         """Initialize global workstation settings snapshot."""
         try:
@@ -34,6 +36,9 @@ class GlobalSettingsModel:
             self.__m_monitor_device_name: str = monitor_device_name
             self.__m_buffer_size: BufferSizePreset = buffer_size
             self.m_sample_rate: int = sample_rate
+            self.__m_routing: OutputRoutingSettings = (
+                output_routing if output_routing is not None else OutputRoutingSettings()
+            )
         except Exception as exc:
             raise ValueError("Failed to initialize GlobalSettingsModel") from exc
         finally:
@@ -120,6 +125,15 @@ class GlobalSettingsModel:
         finally:
             pass
 
+    def m_get_output_routing(self) -> OutputRoutingSettings:
+        """Return master-output destination, monitor target and flagged virtual inputs."""
+        try:
+            return self.__m_routing
+        except Exception:
+            return OutputRoutingSettings()
+        finally:
+            pass
+
     def m_clone(self) -> "GlobalSettingsModel":
         """Return an independent copy of this GlobalSettingsModel."""
         try:
@@ -133,6 +147,7 @@ class GlobalSettingsModel:
                 monitor_device_name=self.__m_monitor_device_name,
                 buffer_size=self.__m_buffer_size,
                 sample_rate=self.m_sample_rate,
+                output_routing=self.__m_routing,
             )
         except Exception:
             return GlobalSettingsModel()
@@ -267,6 +282,13 @@ class GlobalSettingsModel:
                     )
                 next_rate = parsed_rate
 
+            routing_res = self.__m_routing.m_with_updates(patch)
+            next_routing = routing_res.m_get_data()
+            if routing_res.m_is_err() or next_routing is None:
+                return ServiceResult.s_Err(
+                    routing_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                )
+
             return ServiceResult.s_Ok(
                 GlobalSettingsModel(
                     app_mode=next_mode,
@@ -278,6 +300,7 @@ class GlobalSettingsModel:
                     monitor_device_name=next_monitor,
                     buffer_size=next_buf,
                     sample_rate=next_rate,
+                    output_routing=next_routing,
                 )
             )
         except Exception as exc:
@@ -301,6 +324,7 @@ class GlobalSettingsModel:
                 SettingsJsonKeys.MONITOR_DEVICE_NAME: self.__m_monitor_device_name,
                 SettingsJsonKeys.BUFFER_SIZE: self.__m_buffer_size.value,
                 SettingsJsonKeys.SAMPLE_RATE: self.m_sample_rate,
+                **self.__m_routing.m_to_dict(),
             }
         except Exception:
             return {}

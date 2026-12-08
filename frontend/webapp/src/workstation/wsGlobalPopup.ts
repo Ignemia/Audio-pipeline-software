@@ -4,6 +4,7 @@ import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import type { ConfigMode, NodeId } from '../types/pipeline';
 import { micDeviceIndex } from './wsBridge';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
+import { outputRouting, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
 import { syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
 import { globalState, nodeStates, popup, ui } from './wsState';
 
@@ -13,6 +14,7 @@ export const globalTemp = reactive({
   presetChanged: false,
   mic: '',
   phones: '',
+  monitorChoice: '', // 'browser|<label>' or 'server|<device name>' (Task 21-002A)
   buffer: '128',
   snapshotMode: 'basic' as ConfigMode,
   snapshotOverarching: 'close_balanced',
@@ -27,9 +29,28 @@ export function openGlobalPopup(): void {
   globalTemp.presetChanged = false;
   globalTemp.mic = globalState.mic;
   globalTemp.phones = globalState.phones;
+  globalTemp.monitorChoice = monitorChoiceOf(outputRouting.monitorTarget === 'hardware', globalState.phones);
   globalTemp.buffer = globalState.buffer;
   void refreshMonitorOutputs();
+  void refreshOutputRouting();
   ui.globalOpen = true;
+}
+
+export const MONITOR_BROWSER_PREFIX = 'browser|';
+export const MONITOR_SERVER_PREFIX = 'server|';
+
+export function monitorChoiceOf(server: boolean, name: string): string {
+  return (server ? MONITOR_SERVER_PREFIX : MONITOR_BROWSER_PREFIX) + name;
+}
+
+async function applyMonitorChoice(choice: string): Promise<boolean> {
+  const server = choice.startsWith(MONITOR_SERVER_PREFIX);
+  const name = choice.slice((server ? MONITOR_SERVER_PREFIX : MONITOR_BROWSER_PREFIX).length);
+  globalState.phones = name;
+  const wasServer = outputRouting.monitorTarget === 'hardware';
+  if (server || wasServer) await setMonitorRoute(server ? 'hardware' : 'browser', name);
+  if (!server) await applyMonitorOutput(name);
+  return true;
 }
 
 export function selectGlobalMode(mode: ConfigMode): void {
@@ -59,10 +80,13 @@ export function applyGlobalPopup(): void {
   globalState.mic = globalTemp.mic;
   globalState.inputDeviceIndex = micDeviceIndex(globalTemp.mic);
   nodeStates.input.dev = globalState.mic;
-  globalState.phones = globalTemp.phones;
-  void applyMonitorOutput(globalState.phones);
   globalState.buffer = globalTemp.buffer;
+  const choice = globalTemp.monitorChoice || monitorChoiceOf(false, globalTemp.phones);
+  void applyMonitorChoice(choice).then(() => finishGlobalApply(shouldApplyPreset));
+  ui.globalOpen = false;
+}
 
+function finishGlobalApply(shouldApplyPreset: boolean): void {
   if (shouldApplyPreset) {
     void syncFullSettingsSnapshot();
   } else {
@@ -76,7 +100,6 @@ export function applyGlobalPopup(): void {
       buffer: parseInt(globalState.buffer, 10),
     });
   }
-  ui.globalOpen = false;
 }
 
 export function cancelGlobalPopup(): void {

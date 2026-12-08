@@ -133,7 +133,8 @@ class RecordingController(BaseApiController):
             if isinstance(payload.get(ApiResponseKeys.NOTE), str):
                 params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
 
-            self.__m_browser_stream.m_set_recording_mute(True)
+            # D6 (Task 21-002A): the live monitor keeps playing while A/B recording runs.
+            self.__m_browser_stream.m_set_recording_mute(False)
             audition = self.__m_pipeline.m_get_audition_selection()
             res = self.__m_recorder.m_start_recording(
                 audition=audition,
@@ -150,7 +151,7 @@ class RecordingController(BaseApiController):
                 {
                     ApiResponseKeys.RECORDING_ID: rec_id,
                     ApiResponseKeys.AUDITION: audition.m_to_dict(),
-                    ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: True,
+                    ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: False,
                 },
                 res.m_get_message(),
             )

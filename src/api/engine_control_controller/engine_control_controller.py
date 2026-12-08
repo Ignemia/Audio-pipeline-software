@@ -17,7 +17,6 @@ from src.audio import (
     DeviceDiscoveryService,
     DualTrackRecorderService,
     INodeCommandExecutor,
-    MonitorOutputTarget,
     WasapiLoopbackConstants,
 )
 from src.config import (
@@ -220,7 +219,7 @@ class EngineControlController(BaseApiController):
                 sample_rate=cur.m_get_sample_rate(),
                 input_sample_rate=in_rate,
                 buffer_size=buffer_preset,
-                monitor_target=MonitorOutputTarget.BROWSER_PAGE,
+                monitor_target=cur.m_get_monitor_target(),
                 monitor_enabled=mon_enabled,
             )
 

@@ -1,1 +1,1 @@
-{"class_id":84,"class_name":"WaveFormatExStruct","file":"src/audio/wave_format_ex_struct/wave_format_ex_struct.py","methods":{}}
+{"class_id":84,"class_name":"WasapiLoopbackConstants","file":"src/audio/wasapi_loopback_constants/wasapi_loopback_constants.py","methods":{}}

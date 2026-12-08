@@ -88,8 +88,19 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
 | :--- | :--- | :--- | :--- |
 | **Audio In Callback** | Pulls frames directly from hardware mic buffer. Writes to input ring buffer. | **CRITICAL** (Hard real-time) | Every buffer (~2.6ms @ 128 samples, 48kHz) |
 | **DSP Worker** | Pops frames from ring buffer, runs sequential DSP node chain, pushes to output ring buffer, pushes telemetry. Drains the node command queue between blocks (single writer of live DSP state) and survives a failing block by counting it (`dsp_error_count`). | **CRITICAL** (Soft real-time) | Matches buffer cadence |
-| **Audio Out Callback**| Pops processed frames from output ring buffer, delivers to virtual audio cable sink. | **CRITICAL** (Hard real-time) | Matches buffer cadence |
+| **Audio Out Callback**| `HardwareOutputStreamService.m_audio_callback` (one per open sink in `HardwareOutputBus`: master → virtual input, optional server monitor). Copies drift-corrected mono from its SPSC ring into every device channel; silent until primed to 20 ms; no allocation, no locks (Task 21-002A). | **CRITICAL** (Hard real-time) | Device clock (WASAPI shared) |
 | **HTTP API & GUI Server Thread** | Serves `design/mockup/` as an impromptu live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and streams SSE telemetry (`/api/telemetry/stream`). It never mutates live nodes directly: it submits commands through `INodeCommandExecutor` (`src/audio/command_executor.py`), which the DSP worker applies between blocks (inline when the engine is stopped). | Non-critical | On-demand REST + 30–60 FPS telemetry stream |
+
+### Server-Side Output Routing (Task 21-002A)
+
+| Class | File | Responsibility |
+| :--- | :--- | :--- |
+| `VirtualCableDetector` / `VirtualCableConstants` | `src/audio/virtual_cable_detector/`, `src/audio/virtual_cable_constants/` | Name patterns for virtual-mic feeds plus user-flagged names → `VirtualOutputSource.AUTO` / `USER` |
+| `HardwareOutputStreamService` | `src/audio/hardware_output_stream_service/` | One output device: DSP-worker `m_push_block` (PI ratio → `VariableRateResampler` → ring), allocation-free callback, status (`state`, `fill_ms`, `drift_ppm`, xruns) |
+| `HardwareOutputBus` | `src/audio/hardware_output_bus/` | `AudioEngineService.m_output_bus`: master sink (fed every block) and server monitor sink (fed when `monitor_target == HARDWARE_DEVICE`) |
+| `FillLevelDriftController` | `src/dsp_math/fill_level_drift_controller/` | PI loop on the smoothed ring fill → resampling step ratio, ±0.5 % clamp |
+| `OutputRoutingSettings` | `src/config/output_routing_settings/` | Persisted `master_output_device`, `monitor_output_target`, `user_virtual_outputs` inside `GlobalSettingsModel` |
+| `OutputRoutingController` | `src/api/output_routing_controller/` | `GET/PUT /api/output-routing`; resolves names to device indices, opens/closes sinks, applied at startup; supplies the virtual classifier to `DeviceController` (AEC list filtering) |
 
 ### Single-Writer Node Command Path (`INodeCommandExecutor`)
 

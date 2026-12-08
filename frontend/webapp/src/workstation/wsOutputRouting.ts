@@ -1,0 +1,128 @@
+// Server-side output routing (Task 21-002A): virtual-input destination, user flags, server monitor.
+import { reactive } from 'vue';
+import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
+import { showToast } from './wsBridge';
+import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+
+const ROUTE = '/api/output-routing';
+const TOAST_MS = 5200;
+
+export const outputRouting = reactive({
+  loaded: false,
+  masterDevice: '', // '' = None (default, D5)
+  monitorTarget: 'browser' as MonitorTarget,
+  monitorDevice: '',
+  userFlags: [] as string[],
+  virtualOutputs: [] as ServerAudioDevice[],
+  serverOutputs: [] as ServerAudioDevice[],
+  serverInputs: [] as ServerAudioDevice[],
+  master: null as SinkStatus | null,
+  monitor: null as SinkStatus | null,
+  addOpen: false,
+});
+
+function asDevices(raw: unknown): ServerAudioDevice[] {
+  return Array.isArray(raw) ? (raw as ServerAudioDevice[]) : [];
+}
+
+function asSink(raw: unknown): SinkStatus | null {
+  return raw && typeof raw === 'object' ? (raw as SinkStatus) : null;
+}
+
+function applyRouting(data: Record<string, unknown>): boolean {
+  outputRouting.masterDevice = typeof data.master_output_device === 'string' ? data.master_output_device : '';
+  outputRouting.monitorTarget = data.monitor_output_target === 'hardware' ? 'hardware' : 'browser';
+  outputRouting.monitorDevice = typeof data.monitor_device_name === 'string' ? data.monitor_device_name : '';
+  outputRouting.userFlags = Array.isArray(data.user_virtual_outputs) ? (data.user_virtual_outputs as string[]) : [];
+  outputRouting.virtualOutputs = asDevices(data.virtual_outputs);
+  const status = (data.status as Record<string, unknown> | undefined) || {};
+  outputRouting.master = asSink(status.master);
+  outputRouting.monitor = asSink(status.monitor);
+  outputRouting.loaded = true;
+  return true;
+}
+
+export async function loadOutputRouting(): Promise<boolean> {
+  try {
+    const res = await apiCall('GET', ROUTE);
+    const data = dataOf(res);
+    return isSuccess(res) && data ? applyRouting(data) : false;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadServerDevices(): Promise<boolean> {
+  try {
+    const res = await apiCall('GET', '/api/devices');
+    const data = dataOf(res);
+    if (!isSuccess(res) || !data) return false;
+    outputRouting.serverOutputs = asDevices(data.outputs);
+    outputRouting.serverInputs = asDevices(data.inputs);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boolean> {
+  try {
+    const res = await apiCall('PUT', ROUTE, patch);
+    const data = dataOf(res);
+    if (!res.ok || !isSuccess(res) || !data) {
+      showToast(`Output routing error: ${messageOf(res, 'Unable to update output routing')}`, 'error', TOAST_MS);
+      return false;
+    }
+    applyRouting(data);
+    return true;
+  } catch (err) {
+    showToast(`Output routing failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_MS);
+    return false;
+  }
+}
+
+export async function setMasterDestination(name: string): Promise<boolean> {
+  const ok = await putOutputRouting({ master_output_device: name });
+  if (!ok) return false;
+  const state = outputRouting.master ? outputRouting.master.state : 'none';
+  if (!name) showToast('Master output no longer streams into a virtual input.');
+  else if (state === 'streaming') showToast(`Streaming the master output into "${name}"`, 'success');
+  else showToast(`Could not open "${name}": ${outputRouting.master?.message || state}`, 'error', TOAST_MS);
+  return state === 'streaming' || !name;
+}
+
+export async function flagVirtualInput(name: string, select: boolean): Promise<boolean> {
+  const flags = outputRouting.userFlags.includes(name) ? outputRouting.userFlags : [...outputRouting.userFlags, name];
+  const ok = await putOutputRouting({ user_virtual_outputs: flags });
+  if (!ok) return false;
+  await loadServerDevices();
+  return select ? setMasterDestination(name) : true;
+}
+
+export async function unflagVirtualInput(name: string): Promise<boolean> {
+  const flags = outputRouting.userFlags.filter((n) => n !== name);
+  const patch: OutputRoutingPayload = { user_virtual_outputs: flags };
+  if (outputRouting.masterDevice === name) patch.master_output_device = '';
+  const ok = await putOutputRouting(patch);
+  if (ok) await loadServerDevices();
+  return ok;
+}
+
+export async function setMonitorRoute(target: MonitorTarget, deviceName: string): Promise<boolean> {
+  const patch: OutputRoutingPayload = { monitor_output_target: target };
+  if (target === 'hardware') patch.monitor_device_name = deviceName;
+  return putOutputRouting(patch);
+}
+
+export function isServerMonitor(): boolean {
+  return outputRouting.monitorTarget === 'hardware';
+}
+
+export function monitorTargetLabel(): string {
+  return outputRouting.monitor?.device || outputRouting.monitorDevice || 'server default output';
+}
+
+export async function refreshOutputRouting(): Promise<boolean> {
+  const [a, b] = await Promise.all([loadOutputRouting(), loadServerDevices()]);
+  return a && b;
+}

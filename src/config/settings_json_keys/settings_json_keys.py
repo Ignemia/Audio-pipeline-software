@@ -22,6 +22,9 @@ class SettingsJsonKeys:
     MONITOR_DEVICE_NAME: str = "monitor_device_name"
     BUFFER_SIZE: str = "buffer_size"
     SAMPLE_RATE: str = "sample_rate"
+    MASTER_OUTPUT_DEVICE: str = "master_output_device"
+    MONITOR_OUTPUT_TARGET: str = "monitor_output_target"
+    USER_VIRTUAL_OUTPUTS: str = "user_virtual_outputs"
 
     MIC_ALIAS: str = "mic"
     PHONES_ALIAS: str = "phones"

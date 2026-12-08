@@ -78,6 +78,13 @@ class MonitorOutputTarget(Enum):
     DISABLED = "disabled"
 
 
+class VirtualOutputSource(Enum):
+    """How a playback endpoint became a virtual input (Task 21-002A)."""
+
+    AUTO = "auto"
+    USER = "user"
+
+
 __all__ = [
     "AudioDeviceDirection",
     "HostApiType",
@@ -86,4 +93,5 @@ __all__ = [
     "AudioEngineStatus",
     "BufferSizePreset",
     "MonitorOutputTarget",
+    "VirtualOutputSource",
 ]
