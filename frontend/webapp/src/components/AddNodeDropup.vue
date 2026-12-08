@@ -25,6 +25,7 @@ const AEC: DropupEntry = {
 };
 const CHAIN: DropupEntry[] = [
   { id: 'gate', icon: '⚡', color: '#a78bfa', name: 'Noise Gate', desc: 'Mutes low room floor and breathing between spoken phrases.' },
+  { id: 'speech_gate', icon: '🗣️', color: '#4ade80', name: 'Speech Gate (VAD)', desc: 'Neural voice activity detection: opens only for speech, mutes keyboard, fans and background noise. Publishes speaking on/off for push-to-talk.' },
   { id: 'denoise', icon: '🧠', color: '#4ade80', name: 'AI Denoise', desc: 'DeepFilterNet / RNNoise deep learning noise suppression.' },
   { id: 'hpf', icon: '〰️', color: '#38bdf8', name: 'High-Pass Filter', desc: 'Removes desk bumps, AC sub-bass rumble, and mic boom.' },
   { id: 'comp', icon: '🎙️', color: '#fb923c', name: 'Vocal Compressor', desc: 'Normalizes vocal volume: boosts whispers and caps screams.' },

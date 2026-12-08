@@ -27,10 +27,11 @@ class SmokeConstants:
     MESSAGE: str = "x"
     V4_CHAIN: tuple = (
         NodeIds.INPUT,
-        NodeIds.AEC,
         NodeIds.GATE,
+        NodeIds.AEC,
         NodeIds.HPF,
-        NodeIds.COMP,
+        NodeIds.SPEECH_GATE,
         NodeIds.LIMITER,
+        NodeIds.COMP,
         NodeIds.OUTPUT,
     )

@@ -18,6 +18,7 @@ export const ALL_CANVAS_NODES: readonly NodeId[] = [
   'anc_filter',
   'aec',
   'gate',
+  'speech_gate',
   'denoise',
   'hpf',
   'comp',
@@ -29,13 +30,14 @@ export const ALL_CANVAS_NODES: readonly NodeId[] = [
 export const CANONICAL_MAIN_CHAIN: readonly NodeId[] = [
   'input',
   'anc_filter',
-  'aec',
   'gate',
+  'aec',
   'denoise',
   'hpf',
-  'comp',
+  'speech_gate',
   'eq',
   'limiter',
+  'comp',
   'output',
 ];
 
@@ -45,6 +47,7 @@ export const NODE_CATALOG_META: Record<NodeId, NodeMeta> = {
   anc_filter: { id: 'anc_filter', domId: 'node-anc-filter', title: 'ANC Filter', cardTitle: 'ANC Filter', dot: 'dot-anc', pins: 'two-in', removable: true, removeTitle: 'Remove ANC Filter' },
   aec: { id: 'aec', domId: 'node-aec', title: 'Echo Cancellation', cardTitle: 'Echo Cancellation', dot: 'dot-aec', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
   gate: { id: 'gate', domId: 'node-gate', title: 'Noise Gate', cardTitle: 'Noise Gate', dot: 'dot-dynamics', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
+  speech_gate: { id: 'speech_gate', domId: 'node-speech-gate', title: 'Speech Gate (VAD)', cardTitle: 'Speech Gate', dot: 'dot-ai', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
   denoise: { id: 'denoise', domId: 'node-denoise', title: 'AI Denoise', cardTitle: 'AI Denoise', dot: 'dot-ai', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
   hpf: { id: 'hpf', domId: 'node-hpf', title: 'High-Pass Filter', cardTitle: 'High-Pass', dot: 'dot-filter', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
   comp: { id: 'comp', domId: 'node-comp', title: 'Compressor', cardTitle: 'Compressor', dot: 'dot-dynamics', pins: 'in-out', removable: true, removeTitle: 'Remove from pipeline' },
@@ -71,6 +74,12 @@ export function createDefaultNodeStates(): NodeStateMap {
       mode: 'basic', thresh: -48.0, closeThresh: -54.0, attack: 2.0, hold: 150, release: 200, floor: -40,
       detectMode: 'RMS', rmsWindowMs: 15.0, sidechainEnabled: true, sidechainHpfHz: 250.0, sidechainLpfHz: 4500.0,
       autoFloorMargin: true, bypassed: false,
+    },
+    speech_gate: {
+      mode: 'basic', preset: 'conversation', sensitivity: 50, gateMode: 'gate', failPolicy: 'fail_open',
+      backend: 'silero_onnx', onThresh: 0.5, offThresh: 0.35, onsetMs: 0, hangoverMs: 300, minHoldMs: 150,
+      singingOpensGate: false, pttReleaseAlign: true, lookaheadMs: 150, attackMs: 5, releaseMs: 40,
+      smoothMs: 20, floorDb: -120, modelPath: '', bypassed: false,
     },
     denoise: {
       mode: 'basic', model: 'RNNoise', limit: 28, quality: 'float32', hopSize: '10 ms (480 spl)',
@@ -131,28 +140,30 @@ export function createDefaultGlobalState(): GlobalState {
 export function createDefaultNodePositions(): NodePositionMap {
   return {
     input: { x: 40, y: 70 },
-    aec: { x: 260, y: 70 },
-    gate: { x: 480, y: 70 },
-    denoise: { x: 700, y: 70 },
-    hpf: { x: 920, y: 70 },
-    anc_input: { x: 40, y: 225 },
-    anc_filter: { x: 260, y: 225 },
-    comp: { x: 40, y: 380 },
-    eq: { x: 260, y: 380 },
-    limiter: { x: 480, y: 380 },
-    output: { x: 700, y: 380 },
+    gate: { x: 300, y: 70 },
+    aec: { x: 520, y: 70 },
+    hpf: { x: 745, y: 70 },
+    speech_gate: { x: 975, y: 70 },
+    limiter: { x: 895, y: 235 },
+    comp: { x: 655, y: 235 },
+    output: { x: 400, y: 235 },
+    anc_input: { x: 40, y: 390 },
+    anc_filter: { x: 260, y: 390 },
+    denoise: { x: 480, y: 390 },
+    eq: { x: 700, y: 390 },
   };
 }
 
 export function createDefaultGraphEdges(): GraphEdge[] {
   return [
-    { id: 'def_1', fromNode: 'input', fromPin: 'pin-out', toNode: 'aec', toPin: 'pin-in', isAnc: false },
-    { id: 'def_2', fromNode: 'aec', fromPin: 'pin-out', toNode: 'gate', toPin: 'pin-in', isAnc: false },
-    { id: 'def_3', fromNode: 'gate', fromPin: 'pin-out', toNode: 'denoise', toPin: 'pin-in', isAnc: false },
+    { id: 'def_1', fromNode: 'input', fromPin: 'pin-out', toNode: 'gate', toPin: 'pin-in', isAnc: false },
+    { id: 'def_2', fromNode: 'gate', fromPin: 'pin-out', toNode: 'aec', toPin: 'pin-in', isAnc: false },
+    { id: 'def_3', fromNode: 'aec', fromPin: 'pin-out', toNode: 'denoise', toPin: 'pin-in', isAnc: false },
     { id: 'def_4', fromNode: 'denoise', fromPin: 'pin-out', toNode: 'hpf', toPin: 'pin-in', isAnc: false },
-    { id: 'def_5', fromNode: 'hpf', fromPin: 'pin-out', toNode: 'comp', toPin: 'pin-in', isAnc: false },
-    { id: 'def_6', fromNode: 'comp', fromPin: 'pin-out', toNode: 'eq', toPin: 'pin-in', isAnc: false },
+    { id: 'def_5', fromNode: 'hpf', fromPin: 'pin-out', toNode: 'speech_gate', toPin: 'pin-in', isAnc: false },
+    { id: 'def_6', fromNode: 'speech_gate', fromPin: 'pin-out', toNode: 'eq', toPin: 'pin-in', isAnc: false },
     { id: 'def_7', fromNode: 'eq', fromPin: 'pin-out', toNode: 'limiter', toPin: 'pin-in', isAnc: false },
-    { id: 'def_8', fromNode: 'limiter', fromPin: 'pin-out', toNode: 'output', toPin: 'pin-in', isAnc: false },
+    { id: 'def_8', fromNode: 'limiter', fromPin: 'pin-out', toNode: 'comp', toPin: 'pin-in', isAnc: false },
+    { id: 'def_9', fromNode: 'comp', fromPin: 'pin-out', toNode: 'output', toPin: 'pin-in', isAnc: false },
   ];
 }

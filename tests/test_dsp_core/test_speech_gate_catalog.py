@@ -1,4 +1,4 @@
-"""Catalog / registry wiring for speech_gate (placement per user decision D9)."""
+"""Catalog / registry wiring for speech_gate (D9 placement, default chain per 2026-12-08)."""
 
 from src.dsp_core import NodeImplementationStatus
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
@@ -24,8 +24,7 @@ class TestSpeechGateCatalog:
             if meta.m_default_order is None:
                 assert meta.m_optional is True
             else:
-                assert ids.index("aec") < ids.index("gate") < ids.index("speech_gate")
-                assert ids.index("speech_gate") == ids.index("gate") + 1
+                assert ids.index("speech_gate") > max(ids.index("aec"), ids.index("gate"))
             assert ids[0] == "input" and ids[-1] == "output"
         except Exception:
             raise

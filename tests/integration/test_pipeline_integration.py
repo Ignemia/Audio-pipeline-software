@@ -11,6 +11,7 @@ from src.dsp_nodes.gate import NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.speech_gate import SpeechGateNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.integration.integration_constants import IntegrationConstants
 from tests.integration.scenario import Scenario
@@ -58,19 +59,22 @@ class TestFullPipeline:
                 MicInputNode(sample_rate=IntegrationConstants.RATE), mic
             )
             chain = Integration_Run_Node(
-                EchoCancellationNode(sample_rate=IntegrationConstants.RATE), chain, ref
+                NoiseGateNode(sample_rate=IntegrationConstants.RATE), chain
             )
             chain = Integration_Run_Node(
-                NoiseGateNode(sample_rate=IntegrationConstants.RATE), chain
+                EchoCancellationNode(sample_rate=IntegrationConstants.RATE), chain, ref
             )
             chain = Integration_Run_Node(
                 HighPassFilterNode(sample_rate=IntegrationConstants.RATE), chain
             )
             chain = Integration_Run_Node(
-                CompressorNode(sample_rate=IntegrationConstants.RATE), chain
+                SpeechGateNode(sample_rate=IntegrationConstants.RATE), chain
             )
             chain = Integration_Run_Node(
                 PeakLimiterNode(sample_rate=IntegrationConstants.RATE), chain
+            )
+            chain = Integration_Run_Node(
+                CompressorNode(sample_rate=IntegrationConstants.RATE), chain
             )
             chain = Integration_Run_Node(
                 VirtualOutputNode(sample_rate=IntegrationConstants.RATE), chain

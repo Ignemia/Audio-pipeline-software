@@ -6,7 +6,7 @@ import pytest
 
 from src.api import ApiResponseKeys
 from src.config import EnvironmentJsonKeys, SettingsJsonKeys
-from src.dsp_core import NodeConfigMode, NodeIds
+from src.dsp_core import NodeConfigMode
 from src.dsp_graph import GraphJsonKeys
 from src.dsp_nodes.compressor import CompressorConstants, CompressorParamKeys
 from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
@@ -32,7 +32,7 @@ class TestCompAndLimiterApi:
             code, state = h.m_request_json("GET", c.STATE_PATH)
             assert code == c.HTTP_OK
             env = state[c.DATA][ApiResponseKeys.ENVIRONMENT]
-            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [*c.V4_CHAIN, NodeIds.SPEECH_GATE]
+            assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == list(c.V4_CHAIN)
 
             expectations = (
                 (c.COMP_PATH, NodeApiAsserts.c_CompDefaults()),

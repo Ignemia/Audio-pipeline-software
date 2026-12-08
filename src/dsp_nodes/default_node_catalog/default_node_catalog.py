@@ -35,11 +35,11 @@ class DefaultNodeCatalog:
                     MicInputNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.AEC, "Echo Cancellation", impl, 1, False, AecParamKeys),
+                    NodeMeta(NodeIds.AEC, "Echo Cancellation", impl, 2, False, AecParamKeys),
                     EchoCancellationNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.GATE, "Noise Gate", impl, 2, False, GateParamKeys),
+                    NodeMeta(NodeIds.GATE, "Noise Gate", impl, 1, False, GateParamKeys),
                     NoiseGateNode,
                 ),
                 CatalogEntry(
@@ -55,7 +55,7 @@ class DefaultNodeCatalog:
                         NodeIds.COMP,
                         CompressorConstants.DEFAULT_NAME,
                         impl,
-                        5,
+                        8,
                         False,
                         CompressorParamKeys,
                     ),
@@ -77,7 +77,7 @@ class DefaultNodeCatalog:
                     PeakLimiterNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.OUTPUT, "Virtual Output", impl, 8, False, IoNodeParamKeys),
+                    NodeMeta(NodeIds.OUTPUT, "Virtual Output", impl, 9, False, IoNodeParamKeys),
                     VirtualOutputNode,
                 ),
                 CatalogEntry(
@@ -85,8 +85,8 @@ class DefaultNodeCatalog:
                         NodeIds.SPEECH_GATE,
                         SpeechGateConstants.DEFAULT_NAME,
                         impl,
-                        None,
-                        True,
+                        5,
+                        False,
                         SpeechGateParamKeys,
                     ),
                     SpeechGateNode,

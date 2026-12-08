@@ -7,6 +7,7 @@ export type NodeId =
   | 'anc_filter'
   | 'aec'
   | 'gate'
+  | 'speech_gate'
   | 'denoise'
   | 'hpf'
   | 'comp'

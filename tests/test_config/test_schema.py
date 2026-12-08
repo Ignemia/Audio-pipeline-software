@@ -29,12 +29,12 @@ class TestSettingsSchema:
             nodes = doc.m_get_nodes()
             active = doc.m_get_active_nodes()
             assert len(nodes) == 12
-            assert len(active) == 9
+            assert len(active) == 10
             assert "aec" in active
-            assert active.index("aec") < active.index("gate")
+            assert active.index("gate") < active.index("aec") < active.index("speech_gate")
             assert "anc_input" not in active
             assert "anc_filter" not in active
-            assert len(doc.m_get_edges()) == 8
+            assert len(doc.m_get_edges()) == 9
             assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.BALANCED
             assert doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.BASIC
             assert (
@@ -207,9 +207,9 @@ class TestSettingsSchema:
                 ("comp", "limiter"),
                 ("limiter", "output"),
             ]
-            assert doc_te.m_get_node_positions()["node-aec"].m_get_x() == 260.0
+            assert doc_te.m_get_node_positions()["node-aec"].m_get_x() == 520.0
             assert doc_te.m_get_node_positions()["node-aec"].m_get_y() == 70.0
-            assert doc_te.m_get_node_positions()["node-gate"].m_get_x() == 480.0
+            assert doc_te.m_get_node_positions()["node-gate"].m_get_x() == 300.0
             assert doc_te.m_get_node_positions()["node-gate"].m_get_y() == 70.0
 
             v1_full: dict[str, object] = {
@@ -228,9 +228,9 @@ class TestSettingsSchema:
             assert res_full.m_is_ok()
             doc_full = UserSettingsDocument.s_FromDict(res_full.m_get_data()).m_get_data()
             assert doc_full is not None
-            assert len(doc_full.m_get_active_nodes()) == 9
+            assert len(doc_full.m_get_active_nodes()) == 10
             assert "aec" in doc_full.m_get_active_nodes()
-            assert len(doc_full.m_get_edges()) == 8
+            assert len(doc_full.m_get_edges()) == 9
 
             v1_custom: dict[str, object] = {
                 SettingsJsonKeys.SCHEMA_VERSION: 1,
@@ -316,8 +316,8 @@ class TestSettingsSchema:
                 ("comp", "limiter"),
                 ("limiter", "output"),
             ]
-            assert doc_def.m_get_node_positions()["node-aec"].m_get_x() == 260.0
-            assert doc_def.m_get_node_positions()["node-gate"].m_get_x() == 480.0
+            assert doc_def.m_get_node_positions()["node-aec"].m_get_x() == 520.0
+            assert doc_def.m_get_node_positions()["node-gate"].m_get_x() == 300.0
             gate_params = doc_def.m_get_nodes()["gate"].m_get_params()
             assert gate_params["thresh"] == -48.0
             assert gate_params["floor"] == -40

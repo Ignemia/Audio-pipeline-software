@@ -22,40 +22,42 @@ class DefaultSettingsFactory:
 
     DEFAULT_ACTIVE_NODE_IDS: ClassVar[tuple[str, ...]] = (
         "input",
-        "aec",
         "gate",
+        "aec",
         "denoise",
         "hpf",
-        "comp",
+        "speech_gate",
         "eq",
         "limiter",
+        "comp",
         "output",
     )
 
     DEFAULT_EDGE_CHAIN: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "aec"),
-        ("aec", "gate"),
-        ("gate", "denoise"),
+        ("input", "gate"),
+        ("gate", "aec"),
+        ("aec", "denoise"),
         ("denoise", "hpf"),
-        ("hpf", "comp"),
-        ("comp", "eq"),
+        ("hpf", "speech_gate"),
+        ("speech_gate", "eq"),
         ("eq", "limiter"),
-        ("limiter", "output"),
+        ("limiter", "comp"),
+        ("comp", "output"),
     )
 
     DEFAULT_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
         "node-input": (40.0, 70.0),
-        "node-aec": (260.0, 70.0),
-        "node-gate": (480.0, 70.0),
-        "node-speech-gate": (480.0, 225.0),
-        "node-denoise": (700.0, 70.0),
-        "node-hpf": (920.0, 70.0),
-        "node-anc-input": (40.0, 225.0),
-        "node-anc-filter": (260.0, 225.0),
-        "node-comp": (40.0, 380.0),
-        "node-eq": (260.0, 380.0),
-        "node-limiter": (480.0, 380.0),
-        "node-output": (700.0, 380.0),
+        "node-gate": (300.0, 70.0),
+        "node-aec": (520.0, 70.0),
+        "node-hpf": (745.0, 70.0),
+        "node-speech-gate": (975.0, 70.0),
+        "node-limiter": (895.0, 235.0),
+        "node-comp": (655.0, 235.0),
+        "node-output": (400.0, 235.0),
+        "node-anc-input": (40.0, 390.0),
+        "node-anc-filter": (260.0, 390.0),
+        "node-denoise": (480.0, 390.0),
+        "node-eq": (700.0, 390.0),
     }
 
     DEFAULT_NODE_PARAMS: ClassVar[dict[str, dict[str, object]]] = {

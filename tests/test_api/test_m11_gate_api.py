@@ -29,11 +29,12 @@ class TestM11NoiseGateApi:
             assert code_g == 200
             assert graph_resp["data"]["ordered_ids"] == [
                 "input",
-                "aec",
                 "gate",
+                "aec",
                 "hpf",
-                "comp",
+                "speech_gate",
                 "limiter",
+                "comp",
                 "output",
             ]
 
@@ -42,13 +43,13 @@ class TestM11NoiseGateApi:
             env = state_resp["data"][ApiResponseKeys.ENVIRONMENT]
             assert env[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
                 "input",
-                "aec",
                 "gate",
+                "aec",
                 "hpf",
-                "comp",
-                "limiter",
-                "output",
                 "speech_gate",
+                "limiter",
+                "comp",
+                "output",
             ]
 
             code_n, node_resp = h.m_request_json("GET", "/api/nodes/gate")
@@ -150,6 +151,10 @@ class TestM11NoiseGateApi:
         """Live mock stream suppresses -70 dBFS idle noise (~ -40 dB) and passes speech."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
+            # The default chain now runs speech_gate after the noise gate; a sine tone is not
+            # speech, so observe mode (bit-exact, zero latency) keeps this a noise-gate test.
+            observe: dict[str, object] = {"params": {"gateMode": "observe"}}
+            assert h.m_request_json("PUT", "/api/nodes/speech_gate", observe)[0] == 200
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_stream_factory.m_last_stream is not None
 

@@ -343,3 +343,36 @@
 .ra-import-action.ra-import-skipped {
   color: #11cdef;
 }
+
+/* Node card live strip: peak level (input/output) or speech gate open/closed */
+
+.ra-node-meter {
+  height: 4px;
+  margin: 0 10px 9px;
+  border-radius: 2px;
+  background: var(--bg-input);
+  overflow: hidden;
+}
+
+.ra-node-meter__fill {
+  width: 100%;
+  height: 100%;
+}
+
+.ra-node-meter--level .ra-node-meter__fill {
+  background: linear-gradient(90deg, #2dce89 0%, #2dce89 60%, #facc15 80%, #f5365c 100%);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.08s linear;
+}
+
+.ra-node-meter--gate .ra-node-meter__fill {
+  background: transparent;
+}
+
+.ra-node-meter--gate.is-open .ra-node-meter__fill {
+  background: var(--success);
+}
+
+.ra-node-meter--gate.is-closed .ra-node-meter__fill {
+  background: var(--danger);
+}

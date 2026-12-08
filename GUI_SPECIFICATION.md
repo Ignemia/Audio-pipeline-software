@@ -240,6 +240,13 @@ A circular floating `+` button in the bottom-left canvas corner opens a glassmor
   - **`📐 Auto-Arrange`**: Automatically aligns nodes into clean, logical signal tiers with standardized spacing.
   - **`🔄 Reset Wires`**: Restores optimal default DAG patch cables with zero spaghetti crossing.
 
+### 8.1 As-Built: Speech Gate (VAD) Node (M13 Task 13-001)
+
+- **Catalog entry**: `🗣️ Speech Gate (VAD)` in *Vocal Processing Chain*, directly after `Noise Gate`. Since 2026-12-08 it is **in the default chain** (user-requested base flow `input → gate → aec → hpf → speech_gate → limiter → comp → output`, default layout: top row input · gate · aec · hpf · speech gate, second row output · comp · limiter, read right to left); when removed, `+ Add` splices it back after `hpf` (canonical order `… gate → aec → denoise → hpf → speech_gate → eq → limiter → comp → output`). Card `#node-speech-gate`, default position `(975, 70)`, badge `VAD` / `OBSERVE` / `BYPASS`, switched live by telemetry to `SPEECH` / `SILENT` / `FAULT`; rows show the detector (Silero / Heuristic) and lookahead.
+- **Popup (`PanelSpeechGate.vue`)**: the **"Singing Opens Gate"** toggle is the first card in both modes (Q5). Basic: live card, `Speech Sensitivity` 0–100 (mirrors the backend macro `on = 0.80 − 0.60·s/100`, `off = max(0.01, on − 0.15)`), `Mute Non-Speech` / `Detect Only (Pass Audio)` and lookahead 100/150/200 ms. Advanced: detector backend, open/close probability (close capped at open − 0.05), lookahead 20–250 ms, hangover, minimum hold, onset debounce, fade in/out, smoothing, closed floor, fail policy and push-to-talk release alignment. Editing a preset-owned value sets `preset: 'custom'`.
+- **Presets**: `Conversation`, `Noisy Desk`, `Whisper Sensitive`, `Fast Push-to-Talk`, a 1:1 mirror of `SpeechGatePresetCatalog`.
+- **Live card (`SpeechGateLiveCard.vue`)**: speech-probability bar with open/close markers, FSM state pill (`SILENT` / `ONSET` / `ACTIVE` / `HANGOVER` / `WARM-UP` / `FAULT`), backend, decision latency, inference time, and banners for a detector fault, a missing Silero model (heuristic fallback, with the `tools/model_fetcher` hint) and onset-clip risk. An in-panel "Download Silero model" button waits for the health/model API.
+
 ---
 
 ## 9. Live Audition Monitoring, Optional Speaker AEC (`#node-aec`) & `--test-env` Controls

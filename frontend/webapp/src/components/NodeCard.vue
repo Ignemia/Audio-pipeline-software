@@ -66,6 +66,21 @@ const monitorTitle = computed(() => {
     : 'Not applied to monitor — Click to include in general monitor';
 });
 
+// Level bars reveal a fixed green-yellow-red gradient from the left, so colour tracks loudness.
+const meterFillStyle = computed((): Record<string, string> | undefined => {
+  const m = props.view.meter;
+  if (!m || m.kind !== 'level') return undefined;
+  return { clipPath: `inset(0 ${(100 - m.percent).toFixed(1)}% 0 0)` };
+});
+
+const meterTitle = computed((): string => {
+  const m = props.view.meter;
+  if (!m) return '';
+  if (m.kind === 'level') return 'Live peak level';
+  if (m.open === null) return 'Gate state: no data';
+  return m.open ? 'Gate open' : 'Gate closed';
+});
+
 function onCardClick(ev: MouseEvent): void {
   emit('open', ev.shiftKey);
 }
@@ -138,6 +153,19 @@ function onCardClick(ev: MouseEvent): void {
       <div v-for="row in view.rows" :key="row.label" class="ra-node-param-row">
         <span>{{ row.label }}</span><span class="ra-node-param-val" :id="row.id" :style="row.color ? { color: row.color } : undefined">{{ row.value }}</span>
       </div>
+    </div>
+    <div
+      v-if="view.meter"
+      class="ra-node-meter"
+      :class="{
+        'ra-node-meter--level': view.meter.kind === 'level',
+        'ra-node-meter--gate': view.meter.kind === 'gate',
+        'is-open': view.meter.kind === 'gate' && view.meter.open === true,
+        'is-closed': view.meter.kind === 'gate' && view.meter.open === false,
+      }"
+      :title="meterTitle"
+    >
+      <div class="ra-node-meter__fill" :style="meterFillStyle"></div>
     </div>
   </div>
 </template>

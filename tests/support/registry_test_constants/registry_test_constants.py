@@ -9,16 +9,17 @@ class RegistryTestConstants:
     EXPECTED_ENTRIES: int = 12
     DEFAULT_CHAIN: tuple = (
         "input",
-        "aec",
         "gate",
+        "aec",
         "denoise",
         "hpf",
-        "comp",
+        "speech_gate",
         "eq",
         "limiter",
+        "comp",
         "output",
     )
-    OPTIONAL: tuple = ("speech_gate", "anc_input", "anc_filter")
+    OPTIONAL: tuple = ("anc_input", "anc_filter")
     IMPLEMENTED: frozenset = frozenset(
         {"input", "aec", "gate", "hpf", "comp", "limiter", "output", "speech_gate"}
     )
