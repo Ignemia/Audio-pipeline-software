@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m21",
   "task_id": "21-002A",
-  "version": "1.1",
-  "status": "plan_review",
+  "version": "1.2",
+  "status": "approved",
   "title": "Stream the Main Output Into an Existing Virtual Input",
-  "summary": "Detect installed VB-Audio cables, let the user flag any other playback device as a virtual input, and stream the master output into the chosen one through a drift-corrected, allocation-free server-side output stream. No installer (21-002B deferred). Virtual inputs are hidden from the AEC reference list; default destination None. v1.1: recording devices confirm-on-click; monitor, cable and Rec A/B run together; stereo/directional -> Task 21-005; Rust lists all host APIs.",
+  "summary": "Detect installed VB-Audio cables, let the user flag any other playback device as a virtual input, and stream the master output into the chosen one through a drift-corrected, allocation-free server-side output stream. No installer (21-002B deferred). Virtual inputs are hidden from the AEC reference list; default destination None. v1.1: recording devices confirm-on-click; monitor, cable and Rec A/B run together; stereo/directional -> Task 21-005; Rust lists all host APIs. v1.2: monitor can also play directly from the server into a hardware device (MonitorOutputTarget.HARDWARE_DEVICE, second output sink).",
   "source_md": "docs/plans/m21_virtual_input_output_plan.md",
   "research": [
     {
@@ -465,7 +465,8 @@
       ],
       "tests": [
         "T-ENG-01",
-        "T-ENG-02"
+        "T-ENG-02",
+        "T-HOS-06"
       ],
       "gate": "pytest tests/test_audio tests/architecture -q"
     },
@@ -477,13 +478,16 @@
         "src/config/global_settings_model/global_settings_model.py",
         "src/dsp_nodes/io_common/io_node_constants/io_node_constants.py",
         "src/api/graph_controller/graph_controller.py",
-        "src/api/device_controller/device_controller.py"
+        "src/api/device_controller/device_controller.py",
+        "src/api/engine_control_controller/engine_control_controller.py",
+        "src/audio/audio_engine_config/audio_engine_config.py"
       ],
       "tests": [
         "T-API-01",
         "T-API-02",
         "T-API-03",
-        "T-SMK-01"
+        "T-SMK-01",
+        "T-API-04"
       ],
       "gate": "pytest tests/test_api tests/test_config -q"
     },
@@ -496,7 +500,9 @@
         "frontend/webapp/src/components/panels/OutputDestinationPicker.vue",
         "frontend/webapp/src/components/panels/AddVirtualInputDialog.vue",
         "frontend/webapp/src/components/panels/PanelIo.vue",
-        "frontend/webapp/src/workstation/wsTransport.ts"
+        "frontend/webapp/src/workstation/wsTransport.ts",
+        "frontend/webapp/src/components/GlobalSettingsModal.vue",
+        "frontend/webapp/src/workstation/wsMonitorOutput.ts"
       ],
       "tests": [
         "MT-21002A"
@@ -630,6 +636,22 @@
       "verifies": "recording + monitor + cable all receive every block (D6)",
       "threshold": "",
       "status": "pending"
+    },
+    {
+      "id": "T-HOS-06",
+      "file": "tests/test_audio/test_engine_master_output.py",
+      "name": "t-hos-06",
+      "verifies": "monitor sink gets monitor buffer, cable sink gets master, same block",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-API-04",
+      "file": "tests/test_api/test_virtual_outputs_api.py",
+      "name": "t-api-04",
+      "verifies": "monitor_target hardware + POST /api/monitor opens server sink; browser closes it",
+      "threshold": "",
+      "status": "pending"
     }
   ],
   "decisions": [
@@ -660,6 +682,10 @@
     {
       "id": "D7",
       "text": "Agreed: 21-002 split into 21-002A and 21-002B (done in POC plan)."
+    },
+    {
+      "id": "D8",
+      "text": "v1.2: monitor target 'hardware' plays the monitor mix from the server into a chosen device (second HardwareOutputStreamService); browser and server monitor are exclusive; cable + Rec run alongside."
     }
   ]
 }
