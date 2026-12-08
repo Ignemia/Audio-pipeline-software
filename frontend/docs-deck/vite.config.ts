@@ -1,24 +1,53 @@
-import { cpSync, existsSync, mkdirSync } from 'fs';
-import { resolve } from 'path';
+import { cpSync, createReadStream, existsSync, mkdirSync, statSync } from 'fs';
+import type { IncomingMessage, ServerResponse } from 'http';
+import { resolve, sep } from 'path';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+
+const DECK_DATA_DIR = resolve(__dirname, '../../docs/deck_data');
+const DECK_DATA_PREFIX = '/deck_data/';
 
 function copyDeckDataPlugin(): Plugin {
   return {
     name: 'copy-deck-data',
     closeBundle() {
-      const src = resolve(__dirname, '../../docs/deck_data');
       const dst = resolve(__dirname, '../../docs/plans/deck_data');
-      if (existsSync(src)) {
+      if (existsSync(DECK_DATA_DIR)) {
         mkdirSync(dst, { recursive: true });
-        cpSync(src, dst, { recursive: true });
+        cpSync(DECK_DATA_DIR, dst, { recursive: true });
       }
     },
   };
 }
 
+function serveDeckData(req: IncomingMessage, res: ServerResponse): void {
+  const urlPath = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
+  const filePath = resolve(DECK_DATA_DIR, '.' + sep + urlPath);
+  const isInside = filePath.startsWith(DECK_DATA_DIR + sep);
+  if (!isInside || !existsSync(filePath) || !statSync(filePath).isFile()) {
+    res.statusCode = 404;
+    res.end(`deck_data file not found: ${urlPath}`);
+    return;
+  }
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  createReadStream(filePath).pipe(res);
+}
+
+/** Serves docs/deck_data at ./deck_data/ in `vite dev` / `vite preview` (otherwise the SPA fallback returns index.html). */
+function serveDeckDataPlugin(): Plugin {
+  return {
+    name: 'serve-deck-data',
+    configureServer(server) {
+      server.middlewares.use(DECK_DATA_PREFIX, serveDeckData);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(DECK_DATA_PREFIX, serveDeckData);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [vue(), copyDeckDataPlugin()],
+  plugins: [vue(), copyDeckDataPlugin(), serveDeckDataPlugin()],
   base: './',
   resolve: {
     alias: {

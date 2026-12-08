@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { RaPillBadge } from '@shared/index';
-import type { DecodedClass, DeckPageId, ModuleEntry } from '../types/deck';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import ModuleNodeBox from '../components/ModuleNodeBox.vue';
+import { buildModuleCanvasLayout, isHiddenModule, type ModuleBox } from '../components/moduleCanvasLayout';
+import { useCanvasPanZoom } from '../composables/useCanvasPanZoom';
+import type { DecodedClass, DecodedEdge, DeckPageId, ModuleEntry } from '../types/deck';
 
 const props = defineProps<{
   modules: ModuleEntry[];
   classes: DecodedClass[];
+  edges: DecodedEdge[];
   selectedMod?: string;
 }>();
 
@@ -13,71 +16,163 @@ const emit = defineEmits<{
   (e: 'navigate', target: { page: DeckPageId; mod?: string; cls?: number }): void;
 }>();
 
-const activeMod = computed(
-  () => props.modules.find((m) => m.module === props.selectedMod) ?? props.modules[0] ?? null
+const svgRef = ref<SVGSVGElement | null>(null);
+const expanded = ref<Set<string>>(new Set());
+const hovered = ref<string | null>(null);
+const search = ref('');
+const { transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy } = useCanvasPanZoom(svgRef);
+
+const visibleModules = computed(() => props.modules.filter((m) => !isHiddenModule(m)));
+const layout = computed(() => buildModuleCanvasLayout(props.modules, props.classes, props.edges, expanded.value));
+
+const hotSet = computed(() => {
+  const name = hovered.value;
+  if (!name) return null;
+  const hot = new Set<string>([name]);
+  for (const link of layout.value.links) {
+    if (link.from === name) hot.add(link.to);
+    if (link.to === name) hot.add(link.from);
+  }
+  return hot;
+});
+
+function toneOf(box: ModuleBox): 'normal' | 'hot' | 'dim' {
+  if (!hotSet.value) return 'normal';
+  return hotSet.value.has(box.mod.module) ? 'hot' : 'dim';
+}
+
+function linkTone(from: string, to: string): string {
+  if (!hovered.value) return '';
+  if (from === hovered.value) return 'is-out';
+  if (to === hovered.value) return 'is-in';
+  return 'is-dim';
+}
+
+function fitAll(): void {
+  fitTo(layout.value.bounds);
+}
+
+async function focusModule(name: string): Promise<void> {
+  if (!visibleModules.value.some((m) => m.module === name)) return;
+  expanded.value = new Set([...expanded.value, name]);
+  await nextTick();
+  const box = layout.value.boxes.find((b) => b.mod.module === name);
+  if (box) fitTo({ x: box.x - 160, y: box.y - 60, w: box.w + 320, h: box.h + 120 }, 30, 1);
+}
+
+function toggle(name: string): void {
+  if (wasDrag()) return;
+  const next = new Set(expanded.value);
+  if (next.has(name)) next.delete(name);
+  else next.add(name);
+  expanded.value = next;
+}
+
+function openClass(classId: number): void {
+  if (wasDrag()) return;
+  emit('navigate', { page: 'uml', cls: classId });
+}
+
+function setAllExpanded(open: boolean): void {
+  expanded.value = open ? new Set(visibleModules.value.map((m) => m.module)) : new Set();
+  void nextTick(fitAll);
+}
+
+function onSearch(): void {
+  const q = search.value.trim().toLowerCase();
+  if (!q) return;
+  const hit =
+    visibleModules.value.find((m) => m.module.toLowerCase() === q) ??
+    visibleModules.value.find((m) => m.module.toLowerCase().includes(q));
+  if (hit) emit('navigate', { page: 'module', mod: hit.module });
+}
+
+watch(
+  () => props.selectedMod,
+  (name) => {
+    if (name) void focusModule(name);
+  }
 );
 
-const moduleClasses = computed(() =>
-  activeMod.value ? props.classes.filter((c) => activeMod.value!.class_ids.includes(c.id)) : []
-);
+onMounted(async () => {
+  await nextTick();
+  if (props.selectedMod) await focusModule(props.selectedMod);
+  else fitAll();
+});
 </script>
 
 <template>
-  <div class="ra-uml-split">
-    <aside class="ra-uml-sidebar">
-      <strong>Modules ({{ modules.length }})</strong>
-      <div
-        v-for="mod in modules"
-        :key="mod.module"
-        class="ra-uml-list-item"
-        :class="{ 'is-selected': activeMod?.module === mod.module }"
-        @click="emit('navigate', { page: 'module', mod: mod.module })"
-      >
-        <strong class="ra-mono">{{ mod.module }}</strong>
-        <span class="ra-text-dim">{{ mod.layer }} · {{ mod.class_ids.length }} classes</span>
-      </div>
-    </aside>
+  <section class="ra-modcanvas">
+    <div class="ra-modcanvas__toolbar">
+      <strong>Module Flow</strong>
+      <span class="ra-text-dim">{{ visibleModules.length }} modules · drag to pan · scroll to zoom · click a module for its UML</span>
+      <span class="ra-modcanvas__spacer" />
+      <input
+        v-model="search"
+        class="ra-modcanvas__search"
+        list="ra-modcanvas-modules"
+        placeholder="Find module…"
+        @keydown.enter="onSearch"
+        @change="onSearch"
+      />
+      <datalist id="ra-modcanvas-modules">
+        <option v-for="m in visibleModules" :key="m.module" :value="m.module" />
+      </datalist>
+      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(1.25)">+</button>
+      <button type="button" class="ra-btn ra-btn--sm" @click="zoomBy(0.8)">−</button>
+      <button type="button" class="ra-btn ra-btn--sm" @click="fitAll">Fit</button>
+      <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(true)">Expand all</button>
+      <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(false)">Collapse all</button>
+    </div>
 
-    <section v-if="activeMod" class="ra-uml-canvas-wrap">
-      <div class="ra-flex-row" style="justify-content: space-between">
-        <div>
-          <h3 class="ra-mono">{{ activeMod.module }}</h3>
-          <span class="ra-text-dim">{{ activeMod.layer }}</span>
-        </div>
-        <div class="ra-flex-row">
-          <RaPillBadge :label="`${activeMod.inputs.length} Inputs`" tone="accent" />
-          <RaPillBadge :label="`${activeMod.class_ids.length} Classes`" tone="ok" />
-          <RaPillBadge :label="`${activeMod.outputs.length} Outputs`" tone="neutral" />
-        </div>
-      </div>
-
-      <svg class="ra-uml-svg" viewBox="0 0 840 340">
-        <text x="24" y="24" fill="#38bdf8" font-size="11" font-weight="700">INPUTS / DEPENDENCIES</text>
-        <text x="340" y="24" fill="#2dce89" font-size="11" font-weight="700">INTERNAL CLASSES</text>
-        <text x="650" y="24" fill="#fb6340" font-size="11" font-weight="700">CONSUMERS / OUTPUTS</text>
-
-        <g v-for="(inp, idx) in activeMod.inputs.slice(0, 8)" :key="inp" style="cursor: pointer" @click="emit('navigate', { page: 'module', mod: inp })">
-          <line :x1="210" :y1="56 + idx * 34" x2="310" y2="165" stroke="#38bdf8" stroke-width="1.4" opacity="0.65" />
-          <rect x="20" :y="40 + idx * 34" width="190" height="28" rx="6" fill="#12151d" stroke="#262c3b" />
-          <text x="30" :y="58 + idx * 34" fill="#e2e8f0" font-size="10" font-family="monospace">{{ inp }}</text>
+    <svg ref="svgRef" class="ra-modcanvas__svg" @wheel.prevent="onWheel" @pointerdown="onPointerDown">
+      <defs>
+        <marker id="ra-mc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" class="ra-modcanvas__arrow" />
+        </marker>
+        <marker id="ra-mc-arrow-uses" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" class="ra-modcanvas__arrow-uses" />
+        </marker>
+        <marker id="ra-mc-arrow-inherit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" class="ra-modcanvas__arrow-inherit" />
+        </marker>
+      </defs>
+      <g :transform="transform">
+        <g v-if="layout.group">
+          <rect
+            :x="layout.group.x"
+            :y="layout.group.y"
+            :width="layout.group.w"
+            :height="layout.group.h"
+            rx="14"
+            class="ra-modcanvas__group"
+          />
         </g>
-
-        <g
-          v-for="(cls, idx) in moduleClasses.slice(0, 8)"
-          :key="cls.id"
-          style="cursor: pointer"
-          @click="emit('navigate', { page: 'uml', cls: cls.id })"
-        >
-          <rect x="310" :y="40 + idx * 34" width="210" height="28" rx="6" fill="#1f2533" stroke="#2dce89" />
-          <text x="320" :y="58 + idx * 34" fill="#ffffff" font-size="11" font-weight="700">{{ cls.name }}</text>
-        </g>
-
-        <g v-for="(outMod, idx) in activeMod.outputs.slice(0, 8)" :key="outMod" style="cursor: pointer" @click="emit('navigate', { page: 'module', mod: outMod })">
-          <line x1="520" y1="165" :x2="630" :y2="56 + idx * 34" stroke="#fb6340" stroke-width="1.4" opacity="0.65" />
-          <rect x="630" :y="40 + idx * 34" width="190" height="28" rx="6" fill="#12151d" stroke="#262c3b" />
-          <text x="640" :y="58 + idx * 34" fill="#e2e8f0" font-size="10" font-family="monospace">{{ outMod }}</text>
-        </g>
-      </svg>
-    </section>
-  </div>
+        <text v-for="label in layout.labels" :key="label.label" :x="label.x" :y="label.y" class="ra-modcanvas__col-label">
+          {{ label.label }}
+        </text>
+        <path
+          v-for="link in layout.links"
+          :key="link.key"
+          :d="link.d"
+          class="ra-modcanvas__link"
+          :class="linkTone(link.from, link.to)"
+          marker-end="url(#ra-mc-arrow)"
+        />
+        <ModuleNodeBox
+          v-for="box in layout.boxes"
+          :key="box.mod.module"
+          :box="box"
+          :tone="toneOf(box)"
+          :selected="box.mod.module === selectedMod"
+          @toggle="toggle"
+          @hover="hovered = $event"
+          @open-class="openClass"
+        />
+      </g>
+    </svg>
+    <div class="ra-modcanvas__legend ra-text-dim">
+      Arrow A → B: B imports A · inside a module: solid = uses, cyan = inherits · click a class for its CFG
+    </div>
+  </section>
 </template>

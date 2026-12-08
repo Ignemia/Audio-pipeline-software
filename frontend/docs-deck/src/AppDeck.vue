@@ -27,7 +27,7 @@ onMounted(async () => {
   try {
     envelope.value = await loadDeckEnvelope();
   } catch (err) {
-    loadError.value = `Serve docs/plans/ via HTTP to load JSON bundles (${String(err)}).`;
+    loadError.value = `Failed to load deck bundles: ${String(err)}`;
   }
 });
 </script>
@@ -61,7 +61,7 @@ onMounted(async () => {
         <PageMilestones v-else-if="nav.page === 'milestones'" :milestones="envelope.milestones" @navigate="navigate" />
         <PageMilestoneDetail v-else-if="nav.page === 'milestone'" :milestones="envelope.milestones" :selected-id="nav.m" :tab="nav.tab" :classes="envelope.classes" @navigate="navigate" />
         <PageUmlGraph v-else-if="nav.page === 'uml'" :classes="envelope.classes" :edges="envelope.edges" :selected-class-id="nav.cls" :selected-fn-name="nav.fn" @navigate="navigate" />
-        <PageModuleFlow v-else :modules="envelope.modules" :classes="envelope.classes" :selected-mod="nav.mod" @navigate="navigate" />
+        <PageModuleFlow v-else :modules="envelope.modules" :classes="envelope.classes" :edges="envelope.edges" :selected-mod="nav.mod" @navigate="navigate" />
       </template>
     </main>
   </div>
