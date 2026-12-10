@@ -1,0 +1,88 @@
+"""Unit tests for TelemetryStreamService (30 Hz publisher thread and client lifecycle)."""
+
+import threading
+import time
+
+from src.api import SseClientRegistry, TelemetryStreamConstants, TelemetryStreamService
+from tests.support.fake_telemetry_source import FakeTelemetrySource
+
+
+class TestTelemetryStreamService:
+    """T-M04-06 / T-M04-07: cadence, de-duplication, shutdown."""
+
+    def test_publishes_at_stream_rate_and_dedupes(self) -> None:
+        """Injected clock: 30 Hz cadence; an unchanged timestamp_ns is not re-sent."""
+        try:
+            now = [0.0]
+
+            def clock() -> float:
+                return now[0]
+
+            def wait_fn(delay_s: float) -> bool:
+                now[0] += max(0.0, delay_s)
+                return now[0] >= 1.0
+
+            source = FakeTelemetrySource(fresh=True)
+            registry = SseClientRegistry()
+            svc = TelemetryStreamService(source, registry, clock=clock, wait_fn=wait_fn)
+            channel = svc.m_open_client().m_get_data()
+            assert channel is not None
+            svc.m_run_loop()
+            status = svc.m_get_status_dict()
+            sent = int(str(status["seq"]))
+            assert 27 <= sent <= 33
+            assert channel.m_get_dropped_count() >= sent - 3
+
+            stale = FakeTelemetrySource(fresh=False)
+            stale.m_stamp = 5
+            svc2 = TelemetryStreamService(stale, SseClientRegistry())
+            for _ in range(10):
+                svc2.m_publish_once()
+            assert svc2.m_get_status_dict()["seq"] == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stop_joins_thread_and_closes_clients(self) -> None:
+        """m_stop returns True, the thread is gone within 1 s and every channel is closed."""
+        try:
+            source = FakeTelemetrySource(fresh=True)
+            svc = TelemetryStreamService(source, SseClientRegistry())
+            assert svc.m_start()
+            assert svc.m_start()
+            channel = svc.m_open_client().m_get_data()
+            assert channel is not None
+            time.sleep(0.1)
+            t0 = time.perf_counter()
+            assert svc.m_stop()
+            assert time.perf_counter() - t0 < 1.0
+            assert channel.m_is_closed()
+            names = [t.name for t in threading.enumerate()]
+            assert TelemetryStreamConstants.THREAD_NAME not in names
+            assert svc.m_get_status_dict()["clients"] == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_open_client_gets_latest_packet_and_respects_cap(self) -> None:
+        """A new client receives the newest frame immediately; the cap yields an ERROR result."""
+        try:
+            source = FakeTelemetrySource(fresh=False)
+            source.m_stamp = 9
+            svc = TelemetryStreamService(source, SseClientRegistry(1))
+            ch = svc.m_open_client().m_get_data()
+            assert ch is not None
+            first = ch.m_pop(0.05).m_get_data()
+            assert first is not None and b"event: telemetry" in first
+            assert svc.m_open_client().m_is_err()
+            assert svc.m_close_client(ch)
+            assert svc.m_get_status_dict()["clients"] == 0
+            headers = svc.m_get_stream_headers()
+            assert headers["Content-Type"] == TelemetryStreamConstants.CONTENT_TYPE
+            assert "no-cache" in headers["Cache-Control"]
+        except Exception:
+            raise
+        finally:
+            pass

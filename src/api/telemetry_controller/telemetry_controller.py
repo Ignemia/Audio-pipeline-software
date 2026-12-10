@@ -6,6 +6,9 @@ from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
+from src.api.host_origin_guard import HostOriginGuard
+from src.api.telemetry_stream_constants import TelemetryStreamConstants
+from src.api.telemetry_stream_service import TelemetryStreamService
 from src.dsp_core import ServiceResult
 from src.visualizer import TelemetryCollectorService
 
@@ -13,25 +16,41 @@ from src.visualizer import TelemetryCollectorService
 class TelemetryController(BaseApiController):
     """Exposes GET /api/telemetry/snapshot for live browser meter and latency polling."""
 
-    def __init__(self, telemetry: TelemetryCollectorService) -> None:
-        """Bind TelemetryCollectorService snapshot producer."""
+    def __init__(
+        self,
+        telemetry: TelemetryCollectorService,
+        stream: TelemetryStreamService | None = None,
+        guard: HostOriginGuard | None = None,
+    ) -> None:
+        """Bind the snapshot producer and the optional SSE stream service and Host guard."""
         try:
             self.m_telemetry: TelemetryCollectorService = telemetry
+            self.__m_stream: TelemetryStreamService | None = stream
+            self.__m_guard: HostOriginGuard | None = guard
         except Exception:
             raise
         finally:
             pass
 
     def m_register_routes(self, router: ApiRouter) -> bool:
-        """Register telemetry snapshot route."""
+        """Register the telemetry snapshot route and, when a stream is bound, its status route."""
         try:
-            return router.m_register_route(
+            ok = router.m_register_route(
                 ApiRoute(
                     HttpMethod.GET,
                     ApiRouteConstants.ROUTE_TELEMETRY_SNAPSHOT,
                     self.m_get_snapshot,
                 )
             )
+            if self.__m_stream is not None:
+                ok = ok and router.m_register_route(
+                    ApiRoute(
+                        HttpMethod.GET,
+                        TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM_STATUS,
+                        self.m_get_stream_status,
+                    )
+                )
+            return ok
         except Exception:
             return False
         finally:
@@ -50,5 +69,23 @@ class TelemetryController(BaseApiController):
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Telemetry query failed: {exc}")
+        finally:
+            pass
+
+    def m_get_stream_status(
+        self,
+        _params: dict[str, str],
+        _payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """Return stream clients, seq, dropped frames, rate and the Host allow-list."""
+        try:
+            if self.__m_stream is None:
+                return ServiceResult.s_Err("Telemetry stream unavailable")
+            status = self.__m_stream.m_get_status_dict()
+            if self.__m_guard is not None:
+                status["allowed_hosts"] = sorted(self.__m_guard.m_get_allowed_hosts())
+            return ServiceResult.s_Ok(status, "Telemetry stream status")
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Telemetry stream status failed: {exc}")
         finally:
             pass

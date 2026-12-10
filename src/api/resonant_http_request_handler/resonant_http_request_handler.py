@@ -2,6 +2,7 @@
 
 import http.server
 import json
+import socket
 import threading
 import time
 from typing import Any, ClassVar
@@ -10,11 +11,17 @@ from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.audio_stream_constants import AudioStreamConstants
 from src.api.browser_audio_stream_service import BrowserAudioStreamService
+from src.api.debug_route_constants import DebugRouteConstants
 from src.api.enums import HttpMethod
+from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_server_constants import HttpServerConstants
 from src.api.i_recording_file_resolver import IRecordingFileResolver
 from src.api.mime_type_catalog import MimeTypeCatalog
+from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.static_asset_service import StaticAssetService
+from src.api.telemetry_stream_constants import TelemetryStreamConstants
+from src.api.telemetry_stream_service import TelemetryStreamService
+from src.diagnostics import ApiActionLogger
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -30,6 +37,8 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     browser_audio_stream: ClassVar[BrowserAudioStreamService | None] = None
     recording_controller: ClassVar[IRecordingFileResolver | None] = None
     shutdown_flag: ClassVar[threading.Event | None] = None
+    telemetry_stream: ClassVar[TelemetryStreamService | None] = None
+    origin_guard: ClassVar[HostOriginGuard | None] = None
 
     def handle_one_request(self) -> Any:
         """Handle one HTTP/1.1 request, closing cleanly on client disconnect or idle timeout."""
@@ -69,10 +78,25 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                         "API router not initialized", StatusCode.ERROR
                     ).m_to_dict(),
                 )
+            is_debug = self.path.startswith(DebugRouteConstants.ROUTE_PREFIX)
+            if is_debug and not self.__m_is_origin_allowed():
+                return self.__m_send_stream_error(
+                    TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
+                )
+            started = time.perf_counter()
             body = self.__m_read_request_body()
             status_code, payload = self.api_router.m_dispatch(method, self.path, body)
+            ApiActionLogger.s_LogDispatch(
+                method.name,
+                self.path,
+                status_code,
+                (time.perf_counter() - started) * 1000.0,
+                body,
+                payload,
+            )
             return self.m_send_json_response(status_code=status_code, payload=payload)
         except Exception as exc:
+            ApiActionLogger.s_LogFailure(method.name, self.path, exc)
             return self.m_send_json_response(
                 HttpServerConstants.HTTP_INTERNAL_ERROR,
                 ServiceResult.s_Err(f"API dispatch failed: {exc}", StatusCode.ERROR).m_to_dict(),
@@ -133,6 +157,94 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         finally:
             stream_svc.m_unregister_client()
 
+    def __m_is_origin_allowed(self) -> bool:
+        """Return True when no guard is bound or the Host/Origin headers pass the allow-list."""
+        try:
+            if self.origin_guard is None:
+                return True
+            return self.origin_guard.m_is_allowed(
+                self.headers.get("Host"), self.headers.get("Origin")
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_send_stream_error(self, status_code: int, message: str) -> bool:
+        """Send a small JSON error for a streaming route without any CORS header."""
+        try:
+            body = json.dumps(ServiceResult.s_Err(message).m_to_dict()).encode("utf-8")
+            self.send_response(status_code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+            self.close_connection = True
+            return True
+        except Exception:
+            self.close_connection = True
+            return False
+        finally:
+            pass
+
+    def __m_stream_telemetry_sse(self) -> bool:
+        """Stream versioned telemetry frames as Server-Sent Events until the client leaves."""
+        stream = self.telemetry_stream
+        try:
+            if stream is None:
+                return self.__m_send_stream_error(
+                    HttpServerConstants.HTTP_NOT_FOUND, "Telemetry stream unavailable"
+                )
+            if not self.__m_is_origin_allowed():
+                return self.__m_send_stream_error(
+                    TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
+                )
+        except Exception:
+            self.close_connection = True
+            return False
+        finally:
+            pass
+        channel = None
+        try:
+            if stream is None:
+                return False
+            open_res = stream.m_open_client()
+            channel = open_res.m_get_data()
+            if open_res.m_is_err() or channel is None:
+                return self.__m_send_stream_error(
+                    TelemetryStreamConstants.HTTP_SERVICE_UNAVAILABLE,
+                    TelemetryStreamConstants.MSG_CAPACITY,
+                )
+            self.send_response(TelemetryStreamConstants.HTTP_OK)
+            for header_k, header_v in stream.m_get_stream_headers().items():
+                self.send_header(header_k, header_v)
+            self.end_headers()
+            self.close_connection = True
+            self.connection.settimeout(TelemetryStreamConstants.SLOW_CLIENT_TIMEOUT_S)
+            self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            self.wfile.write(SsePacketSerializer.s_RetryPreamble(TelemetryStreamConstants.RETRY_MS))
+            self.wfile.flush()
+            while self.shutdown_flag is None or not self.shutdown_flag.is_set():
+                res = channel.m_pop(TelemetryStreamConstants.KEEPALIVE_S)
+                frame = res.m_get_data()
+                if res.m_is_ok() and frame is not None:
+                    self.wfile.write(frame)
+                elif res.m_get_code() == StatusCode.WARNING:
+                    self.wfile.write(
+                        SsePacketSerializer.s_Comment(TelemetryStreamConstants.KEEPALIVE_COMMENT)
+                    )
+                else:
+                    break
+                self.wfile.flush()
+            return True
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            return True
+        finally:
+            if stream is not None and channel is not None:
+                stream.m_close_client(channel)
+
     def __m_serve_recording_wav(self, clean_path: str) -> bool:
         """Serve GET /api/recordings/<rec_id>/audio/<track> as audio/wav."""
         try:
@@ -185,6 +297,9 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         """Handle HTTP GET requests across PCM audio stream, WAV recordings, API, and GUI."""
         try:
             clean_path = self.path.split("?")[0].split("#")[0].rstrip("/") or "/"
+
+            if clean_path == TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM:
+                return self.__m_stream_telemetry_sse()
 
             if clean_path == AudioStreamConstants.ROUTE_MONITOR_STREAM:
                 return self.__m_stream_browser_monitor_pcm()
