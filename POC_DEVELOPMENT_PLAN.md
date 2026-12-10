@@ -25,7 +25,7 @@ Hierarchy:
 - **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4); Rust stages S5/S6 are intentionally documentation only (`RUST_MIGRATION_GUIDE.md` section 6). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
 - **Test status**: `867` passed / `6` skipped on `main` (2026-12-10, Windows Python 3.12); Ruff and Pyrefly clean; docs deck `--verify` in sync; golden vectors byte-identical (append-only). Every implemented Phase 1–3 plan lists only test files that exist (audit 2026-12-10).
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13, 16, 17 verified; 14, 15, 18, 19, 20, 21, 22, 24 pending; 23 planned).
-- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`/`KD-002` In Progress; `KD-003`–`KD-005` resolved (KD-005 live re-test pending); `KD-006` Fix Implemented, live check pending; `KD-007`–`KD-014` see register).
+- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`/`KD-002` In Progress; `KD-003`–`KD-005` resolved (KD-005 live re-test pending); `KD-006` Fix Implemented, live check pending; `KD-007`–`KD-015` see register).
 - **Plans**: every milestone M01–M13 now has a plan document and a docs-deck **Plan tab** (`docs/deck_data/plans/<id>.json`, `docs/plans/<id>*.md`); original HTML decks are archived in [`docs/plans/_legacy/`](./docs/plans/_legacy/index.html).
 
 > **Session Resume Rule**: start from this pointer, then `agent_memory/memories/current_state.md`. Next steps in order: (1) code review of the M04 range and fix findings, (2) hardware verification checklist (TC22, TC24 and the TC17 restart leg close Phase 1), (3) user plan review of 12-003, 13-001d, 13-002, 13-003, then implement bottom-up (13-003 reuses the M04 SSE layer and `HostOriginGuard`).
@@ -884,3 +884,9 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [ ] Testing
     - [ ] Smoke tests
     - [ ] Manual testing
+
+---
+
+## Future Ideas (Planning Backlog — Not Yet Scheduled)
+
+- **"Debug My Audio" guided diagnostic button** *(logged 2026-12-10 at user request)*: A one-click workstation action that listens to live input and output audio alongside engine/ring-buffer diagnostics (DSP deadline headroom, input/output overruns & underruns, noise floor, 50/60 Hz hum, clipping, AEC loopback health, gate/VAD state) and suggests concrete settings changes (e.g., increasing buffer size, enabling HPF/gate, adjusting gain or node order) to fix detected audio issues. Planning-only note for now; not scheduled for immediate implementation.

@@ -64,7 +64,10 @@ export async function toggleMonitor(): Promise<boolean> {
   const server = isServerMonitor();
   const nextEnabled = server ? !bridge.monitorEnabled : !(bridge.monitorEnabled && player.isPlaying());
   try {
-    if (nextEnabled && !server) await player.prepareAudioContext();
+    if (nextEnabled && !server) {
+      player.setEngineBufferSize(parseInt(globalState.buffer, 10));
+      await player.prepareAudioContext();
+    }
     const res = await apiCall('POST', '/api/monitor', { enabled: nextEnabled });
     if (!res.ok || !isSuccess(res)) {
       if (nextEnabled) await player.stop();

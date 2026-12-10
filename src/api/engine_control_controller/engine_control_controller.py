@@ -204,9 +204,12 @@ class EngineControlController(BaseApiController):
                         code=StatusCode.INVALID_PARAMETER,
                     )
 
-            dev_idx, in_rate, dev_name, host_api = Api_Resolve_Input_Device(
+            dev_idx, in_rate, dev_name, host_api, recommended_buf = Api_Resolve_Input_Device(
                 self.__m_discovery, cur, payload
             )
+            device_changed = dev_idx != cur.m_get_input_device_index()
+            if not has_buf and device_changed and recommended_buf is not None:
+                buffer_preset = recommended_buf
             mon_enabled = (
                 bool(payload[ApiResponseKeys.MONITOR_ENABLED])
                 if ApiResponseKeys.MONITOR_ENABLED in payload

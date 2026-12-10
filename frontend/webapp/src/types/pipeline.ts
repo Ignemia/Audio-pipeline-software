@@ -77,6 +77,8 @@ export interface AudioDeviceItem {
   host_api?: string;
   rates?: number[];
   supported_rates?: number[];
+  default_input_latency_ms?: number | null;
+  recommended_buffer_size?: number | null;
 }
 
 export interface DspHealthState {

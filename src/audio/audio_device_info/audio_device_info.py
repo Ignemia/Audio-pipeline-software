@@ -1,7 +1,8 @@
 """Immutable descriptor representing a single hardware audio endpoint."""
 
 from src.audio.device_json_keys import DeviceJsonKeys
-from src.audio.enums import AudioDeviceDirection, HostApiType
+from src.audio.enums import AudioDeviceDirection, BufferSizePreset, HostApiType
+from src.dsp_core import DspBaseConstants
 
 
 class AudioDeviceInfo:
@@ -17,6 +18,8 @@ class AudioDeviceInfo:
         max_out_channels: int,
         supported_rates: tuple[int, ...],
         is_default: bool = False,
+        default_low_input_latency_s: float = 0.0,
+        default_high_input_latency_s: float = 0.0,
     ) -> None:
         """Initialize endpoint descriptor fields."""
         try:
@@ -28,6 +31,8 @@ class AudioDeviceInfo:
             self.__m_max_out_channels: int = max_out_channels
             self.__m_supported_rates: tuple[int, ...] = supported_rates
             self.__m_is_default: bool = is_default
+            self.__m_default_low_input_latency_s: float = max(0.0, default_low_input_latency_s)
+            self.__m_default_high_input_latency_s: float = max(0.0, default_high_input_latency_s)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing AudioDeviceInfo: {exc}") from exc
         finally:
@@ -132,10 +137,37 @@ class AudioDeviceInfo:
         finally:
             pass
 
+    def m_get_default_input_latency_s(self) -> float:
+        """Return preferred native input latency period in seconds (0.0 if unreported)."""
+        try:
+            if self.__m_default_high_input_latency_s > 0.0:
+                return self.__m_default_high_input_latency_s
+            return self.__m_default_low_input_latency_s
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_get_recommended_buffer_size(
+        self,
+        sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
+    ) -> BufferSizePreset | None:
+        """Return smallest BufferSizePreset covering this input device's native period."""
+        try:
+            if not self.m_is_input_capable():
+                return None
+            return BufferSizePreset.s_ForLatency(
+                self.m_get_default_input_latency_s(), sample_rate
+            )
+        except Exception:
+            return None
+        finally:
+            pass
+
     def m_to_dict(self) -> dict[str, object]:
         """Serialize device metadata to a JSON-safe dictionary."""
         try:
-            return {
+            payload: dict[str, object] = {
                 DeviceJsonKeys.INDEX: self.__m_index,
                 DeviceJsonKeys.NAME: self.m_name,
                 DeviceJsonKeys.HOST_API: self.__m_host_api.value,
@@ -145,6 +177,16 @@ class AudioDeviceInfo:
                 DeviceJsonKeys.SUPPORTED_RATES: list(self.__m_supported_rates),
                 DeviceJsonKeys.IS_DEFAULT: self.__m_is_default,
             }
+            if self.m_is_input_capable():
+                lat_s = self.m_get_default_input_latency_s()
+                rec = self.m_get_recommended_buffer_size()
+                payload[DeviceJsonKeys.DEFAULT_INPUT_LATENCY_MS] = (
+                    round(lat_s * 1000.0, 2) if lat_s > 0.0 else None
+                )
+                payload[DeviceJsonKeys.RECOMMENDED_BUFFER_SIZE] = (
+                    rec.value if rec is not None else None
+                )
+            return payload
         except Exception:
             return {}
         finally:

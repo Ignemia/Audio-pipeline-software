@@ -69,7 +69,7 @@ class AudioEngineConfig:
             pass
 
     def m_get_buffer_size_samples(self) -> int:
-        """Return block size in samples (64, 128, or 256)."""
+        """Return block size in samples (power of two from 64 to 8192)."""
         try:
             return self.__m_buffer_size.value
         except Exception:

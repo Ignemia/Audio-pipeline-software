@@ -42,11 +42,19 @@ from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 class PersistentApiHarness:
     """In-process live HTTP harness wired with local settings persistence in tmp_path."""
 
-    def __init__(self, config_dir: Path, rec_dir: Path) -> None:
+    def __init__(
+        self,
+        config_dir: Path,
+        rec_dir: Path,
+        backend: MockAudioBackendProvider | None = None,
+    ) -> None:
         """Boot HTTP control server with persistent LocalJsonSettingsRepository."""
         try:
+            self.m_backend: MockAudioBackendProvider = (
+                backend if backend is not None else MockAudioBackendProvider()
+            )
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(
-                backend=MockAudioBackendProvider()
+                backend=self.m_backend
             )
             self.m_discovery.m_scan_devices(force_refresh=False)
             self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildDefaultGraph()

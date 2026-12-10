@@ -18,15 +18,16 @@ export class BrowserAudioMonitorPlayer {
 class MonitorRingProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
-    this.cap = 16384;
+    this.cap = 65536;
     this.mask = this.cap - 1;
     this.ring = new Float32Array(this.cap);
     this.writePos = 0;
     this.readPos = 0;
     this.primed = false;
-    this.primeSamples = 768;
-    this.maxQueued = 1536;
-    this.targetQueued = 768;
+    const initBuf = (options && options.processorOptions && options.processorOptions.engineBufferSize) || 128;
+    this.primeSamples = Math.max(768, initBuf);
+    this.targetQueued = Math.max(768, initBuf);
+    this.maxQueued = Math.min(this.cap - 1024, Math.max(1536, initBuf * 2 + 1024));
     this.lastOut = 0.0;
     this.srcRate = (options && options.processorOptions && options.processorOptions.streamSampleRate) || sampleRate;
     this.fracPhase = 0.0;
@@ -35,6 +36,13 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
       if (!msg) return;
       if (msg.type === 'rate' && Number.isFinite(msg.sampleRate)) {
         this.srcRate = msg.sampleRate;
+        return;
+      }
+      if (msg.type === 'bufferSize' && Number.isFinite(msg.bufferSize) && msg.bufferSize > 0) {
+        const b = Math.round(msg.bufferSize);
+        this.primeSamples = Math.max(768, b);
+        this.targetQueued = Math.max(768, b);
+        this.maxQueued = Math.min(this.cap - 1024, Math.max(1536, b * 2 + 1024));
         return;
       }
       if (msg.type === 'reset') {
@@ -136,9 +144,19 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   private nextPlayTime = 0;
   private active = false;
   private streamSampleRate = BrowserAudioMonitorPlayer.SAMPLE_RATE;
+  private engineBufferSize = 128;
   private onStreamEnded: StreamEndedHandler | null = null;
   private sinkId = '';
   private onSinkFallback: SinkFallbackHandler | null = null;
+
+  public setEngineBufferSize(samples: number): boolean {
+    if (!Number.isFinite(samples) || samples <= 0) return false;
+    this.engineBufferSize = Math.round(samples);
+    if (this.workletReady && this.workletNode) {
+      this.workletNode.port.postMessage({ type: 'bufferSize', bufferSize: this.engineBufferSize });
+    }
+    return true;
+  }
 
   public isPlaying(): boolean {
     return this.active;
@@ -212,7 +230,10 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
           numberOfInputs: 0,
           numberOfOutputs: 1,
           outputChannelCount: [1],
-          processorOptions: { streamSampleRate: this.streamSampleRate || targetRate },
+          processorOptions: {
+            streamSampleRate: this.streamSampleRate || targetRate,
+            engineBufferSize: this.engineBufferSize,
+          },
         });
         if (this.gainNode) this.workletNode.connect(this.gainNode);
         this.workletReady = true;
@@ -324,7 +345,8 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     src.buffer = buf;
     src.connect(this.gainNode);
     const now = this.audioCtx.currentTime;
-    if (this.nextPlayTime < now || this.nextPlayTime - now > BrowserAudioMonitorPlayer.MAX_LAG_SEC) {
+    const maxLagSec = Math.max(BrowserAudioMonitorPlayer.MAX_LAG_SEC, (this.engineBufferSize / sampleRate) * 3);
+    if (this.nextPlayTime < now || this.nextPlayTime - now > maxLagSec) {
       this.nextPlayTime = now + BrowserAudioMonitorPlayer.JITTER_CUSHION_SEC;
     }
     src.start(this.nextPlayTime);

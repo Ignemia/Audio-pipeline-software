@@ -70,6 +70,18 @@ export function micDeviceIndex(name: string): number | null {
   return dev ? dev.index : null;
 }
 
+export function micRecommendedBufferSize(name: string): number | null {
+  const dev = bridge.inputDevices.find((d) => d.name === name);
+  const rec = dev?.recommended_buffer_size;
+  return typeof rec === 'number' && Number.isFinite(rec) && rec > 0 ? rec : null;
+}
+
+export function micDefaultLatencyMs(name: string): number | null {
+  const dev = bridge.inputDevices.find((d) => d.name === name);
+  const lat = dev?.default_input_latency_ms;
+  return typeof lat === 'number' && Number.isFinite(lat) && lat > 0 ? lat : null;
+}
+
 function resolveHydratedMic(g: Record<string, unknown>, engineInputIndex: number | null = null): void {
   const devices = bridge.inputDevices;
   if (devices.length === 0) return;
@@ -106,7 +118,10 @@ export function applyHydratedSettings(
     if (typeof g.hardware_tier === 'string' && ['budget', 'mid', 'high'].includes(g.hardware_tier)) {
       globalState.hardwareTier = g.hardware_tier as HardwareTier;
     }
-    if (g.buffer_size) globalState.buffer = String(g.buffer_size);
+    if (g.buffer_size) {
+      globalState.buffer = String(g.buffer_size);
+      player.setEngineBufferSize(Number(g.buffer_size));
+    }
     if (typeof g.monitor_device_name === 'string' && g.monitor_device_name) globalState.phones = g.monitor_device_name;
     void applyMonitorOutput(globalState.phones);
 
@@ -195,7 +210,10 @@ export async function loadInitialState(): Promise<boolean> {
     const data = dataOf(res);
     if (!isSuccess(res) || !data) return false;
     const cfg = (data.engine_config as Record<string, unknown>) || {};
-    if (cfg.buffer_size) globalState.buffer = String(cfg.buffer_size);
+    if (cfg.buffer_size) {
+      globalState.buffer = String(cfg.buffer_size);
+      player.setEngineBufferSize(Number(cfg.buffer_size));
+    }
     bridge.monitorEnabled = Boolean(cfg.monitor_enabled);
     if (!bridge.monitorEnabled && player.isPlaying()) await player.stop();
     if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
@@ -206,6 +224,10 @@ export async function loadInitialState(): Promise<boolean> {
         (data.settings_status as Record<string, unknown>) || null,
         engineInputIdx,
       );
+    }
+    if (cfg.buffer_size) {
+      globalState.buffer = String(cfg.buffer_size);
+      player.setEngineBufferSize(Number(cfg.buffer_size));
     }
     const aud = data.audition as Record<string, unknown> | undefined;
     if (aud && Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);

@@ -366,6 +366,30 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 #### Planned Direction
 - Apply `HostOriginGuard` (already built in M04) to the remaining `/api/*` and stream routes and drop the wildcard header, keeping a configurable allow-list only if a legitimate cross-origin client appears. Needs a regression test that the Vue webapp, the docs deck dev server and the Docker port mapping still work.
 
+### `KD-015` — Electrical-Wiring-Like Static and Crackle on Workbench Mic Input (`in_ring` Overruns at 128-Sample Blocks)
+
+- **Status**: `Fix Implemented (2026-12-12)`. Live re-test on the workbench PC is still pending: run Test Case 5 at `512`, then `1024` or `2048` if needed.
+- **Severity**: `High` (about 29% of mic audio was dropped before recording or audition, so every take was unusable on the affected PC)
+- **Component**: `BufferSizePreset` (`src/audio/enums.py`), `AudioEngineService` input ring (`src/audio/audio_engine_service/`), `DeviceDiscoveryService` / `AudioDeviceInfo` (`src/audio/`), `EngineControlController` (`src/api/engine_control_controller/`), `SettingsRuntimeHydrator` (`src/config/settings_runtime_hydrator/`), `GlobalSettingsModal.vue` (`frontend/webapp/src/components/`)
+- **Reported During**: Workbench PC live run (HyperX QuadCast, Windows 11, Ryzen 5 4600G, Python 3.11.9, `origin/main` `0d93de4`, 2026-12-10)
+
+#### Observed Behavior
+- The mic sounded clean in Teams and in the Windows "Listen to this device" test. In ResonantAudio it had a harsh hum or buzz, like faulty wiring, plus rhythmic crackle and choppy speech.
+- Telemetry at `buffer_size = 128` (deadline `2666.67 us`): median DSP time `3172 us`, p95 `5580 us`, **78%** of blocks over the deadline, and about **110 `in_ring` overruns per second**.
+- `raw.wav` showed 303 step discontinuities exactly at `idx % 128 == 127`.
+
+#### Root Cause
+- The Python DSP chain has a fixed cost per block, so at 128 samples it cannot keep up on this CPU. The input ring overflows and drops about 224 samples from each 10 ms WASAPI burst.
+- Each drop cuts out the zero crossing of the quiet 50 Hz room floor (`-46.6 dBFS`) and splices `+0.007` directly onto `-0.007`. This turns an inaudible smooth hum into a square-wave buzz with strong broadband harmonics.
+- The UI only offered `64`, `128` and `256` samples, so the user could not pick a block size the CPU could sustain.
+
+#### Resolution
+- `BufferSizePreset` now covers all 8 powers of two from `64` to `8192`. The webapp shows them on an 8-step slider (`#cfg-buffer`) with a per-value *Choose when / Avoid when* card.
+- Rings now scale with block size so that large blocks cannot overrun or deadlock: `in_ring = max(4096, 4 × block)`, hardware output `32768` at `8192`, browser monitor `32768`, loopback `65536`, and `MonitorRingWorklet` `65536`.
+- When the input device changes, the app applies that microphone's recommended buffer size, taken from its PortAudio input latency via `BufferSizePreset.s_ForLatency` (a 10 ms WASAPI mic gets `512`). This happens on `PUT /api/global` without an explicit `buffer`, in the Settings and Mic Input pickers, and on a fresh install. A manual choice always takes precedence afterwards.
+- Tests: `tests/test_audio/test_buffer_size_presets.py` and `tests/integration/test_buffer_size_auto_match_integration.py`. The integration test runs the full default chain at `512` and `8192` and checks for zero overruns.
+- **Landing note**: the fix was committed on 2026-12-10 as `e85f58f` on the local worktree branch `feat/buffer-size-slider`. It was never merged or pushed, so the workbench PC still had only the 3 old options after pulling. On 2026-12-12 the commit was rebased onto `main` with regenerated deck data and webapp build, and then pushed.
+
 ---
 
 ## Defect Log Template

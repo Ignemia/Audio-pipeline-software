@@ -11,6 +11,15 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Buffer size slider (64–8192) & per-microphone auto-matching (2026-12-10)
+
+- **Expanded buffer size presets**: `BufferSizePreset` (`src/audio/enums.py`) now supports all 8 power-of-two block sizes (`64, 128, 256, 512, 1024, 2048, 4096, 8192`, `1.33 ms`–`170.67 ms` at 48 kHz).
+- **Dynamic ring scaling for large blocks**: `AudioEngineService` (`in_ring` sized to `max(4096, 4 × block_size)`), `HardwareOutputStreamService` (`32768` for `8192`-sample pushes), `BrowserAudioStreamService` (`MONITOR_RING_CAPACITY = 32768`), `LoopbackReferenceService` (`RING_CAPACITY = 65536`), and `MonitorRingWorklet` (`cap = 65536` with dynamic prime/max-queue scaling) now operate cleanly at up to `8192`-sample blocks without overruns or deadlocks.
+- **Per-microphone automatic buffer matching**: `DeviceDiscoveryService` and `AudioDeviceInfo` parse PortAudio input latency periods (`default_low_input_latency` / `default_high_input_latency`), compute `recommended_buffer_size` via `BufferSizePreset.s_ForLatency` (e.g. `512` samples for a `10 ms` WASAPI shared-mode mic), and expose `default_input_latency_ms` / `recommended_buffer_size` on `GET /api/devices`. Switching the microphone in Global Settings (`#cfg-mic`), the Mic Input panel (`#input-mic-select`), or via `PUT /api/global` (without an explicit `buffer`) automatically adopts that microphone's recommended buffer size while preserving full manual override afterward.
+- **Buffer Size slider UI**: replaced the 3-item dropdown in `GlobalSettingsModal.vue` with an 8-step discrete slider (`#cfg-buffer`), clickable step ticks, and a per-value **Choose when / Avoid when** trade-off card (`bufferSizePresets.ts`).
+- **Fixes `KD-015`** (workbench mic static and crackle from `in_ring` overruns at 128-sample blocks). Landed on `main` and pushed on 2026-12-12; until then it existed only on the local branch `feat/buffer-size-slider`.
+- **Backlog note**: recorded the future **"Debug My Audio"** interactive diagnostic assistant idea in `POC_DEVELOPMENT_PLAN.md`.
+
 ## M04 · Live telemetry stream, static runtime log and `--dev` / `--telemetry` debug probes (2026-12-10, plans `m04_telemetry_stream_plan.md` v3.0 and `m04_003_debug_probes_plan.md` v1.2)
 
 - **Telemetry stream (Tasks 4-001/4-002)**: `GET /api/telemetry/stream` pushes the snapshot packet at 30 Hz in a versioned SSE envelope (`TelemetryStreamService`, `SseClientRegistry`/`SseClientChannel`, `SsePacketSerializer`; max 8 clients, 5 s write timeout, 15 s keep-alive), plus `GET /api/telemetry/stream/status`. `HostOriginGuard` (`localhost`/`127.0.0.1`/`::1`/`--http-host`) answers 403 to foreign `Host`/`Origin`; the stream sends no CORS header. The webapp's `TelemetryStreamClient` uses one `EventSource` per page (closed while hidden), applies packets once per animation frame and falls back to the 160 ms snapshot poll after 3 errors, retrying every 10 s. Wildcard CORS on the older routes is logged as `KD-014`.

@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import {
+  BUFFER_SIZE_OPTIONS,
+  bufferOptionFor,
+  bufferSizeToIndex,
+  indexToBufferSize,
+} from '../constants/bufferSizePresets';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import {
   applyGlobalPopup,
@@ -7,8 +13,10 @@ import {
   globalTemp,
   MONITOR_BROWSER_PREFIX,
   MONITOR_SERVER_PREFIX,
+  onSelectGlobalMic,
   onSelectGlobalOverarching,
   selectGlobalMode,
+  setGlobalTempBuffer,
 } from '../workstation/wsGlobalPopup';
 import { showToast } from '../workstation/wsBridge';
 import { exportSettings, importSettingsFile, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
@@ -54,8 +62,23 @@ const serverMonitorOptions = computed(() => {
   return opts;
 });
 const isServerChoice = computed(() => globalTemp.monitorChoice.startsWith(S));
+const bufferSliderIndex = computed(() => bufferSizeToIndex(globalTemp.buffer));
+const activeBufferOption = computed(() => bufferOptionFor(globalTemp.buffer));
 const summary = computed(() => OVERARCHING_PRESETS[globalTemp.overarching]?.summary ?? '');
 const transferTitle = computed(() => (bridge.online ? SettingsTransferConstants.EXPORT_HINT : SettingsTransferConstants.OFFLINE_HINT));
+
+function onBufferSliderInput(ev: Event): void {
+  const idx = parseInt((ev.target as HTMLInputElement).value, 10);
+  setGlobalTempBuffer(indexToBufferSize(idx));
+}
+
+function selectBufferPreset(samples: number): void {
+  setGlobalTempBuffer(String(samples));
+}
+
+function onMicChange(ev: Event): void {
+  onSelectGlobalMic((ev.target as HTMLSelectElement).value);
+}
 
 function openImport(): void {
   if (!bridge.online) {
@@ -113,8 +136,8 @@ function onFileChange(ev: Event): void {
 
         <div class="ra-settings-section-title">Hardware Audio Endpoints</div>
         <div class="ra-form-group">
-          <label class="ra-form-label">Microphone Hardware Input</label>
-          <select id="cfg-mic" v-model="globalTemp.mic" class="ra-form-select">
+          <label class="ra-form-label" for="cfg-mic">Microphone Hardware Input</label>
+          <select id="cfg-mic" class="ra-form-select" :value="globalTemp.mic" @change="onMicChange">
             <option v-for="o in micOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
           </select>
         </div>
@@ -142,12 +165,48 @@ function onFileChange(ev: Event): void {
           </div>
         </div>
         <div class="ra-form-group">
-          <label class="ra-form-label">Buffer Size (Latency)</label>
-          <select id="cfg-buffer" v-model="globalTemp.buffer" class="ra-form-select">
-            <option value="64">64 samples (1.33 ms — Ultra Low)</option>
-            <option value="128">128 samples (2.67 ms — Recommended)</option>
-            <option value="256">256 samples (5.33 ms — High Stability)</option>
-          </select>
+          <div class="ra-buf-header">
+            <label class="ra-form-label" for="cfg-buffer">Buffer Size (Latency)</label>
+            <span class="ra-buf-badge">
+              {{ activeBufferOption.samples }} samples · {{ activeBufferOption.latencyMs }} · {{ activeBufferOption.tier }}
+            </span>
+          </div>
+          <div class="ra-buf-slider-wrap">
+            <input
+              id="cfg-buffer"
+              type="range"
+              class="ra-buf-range"
+              :min="0"
+              :max="BUFFER_SIZE_OPTIONS.length - 1"
+              step="1"
+              :value="bufferSliderIndex"
+              :aria-valuetext="`${activeBufferOption.samples} samples (${activeBufferOption.latencyMs})`"
+              @input="onBufferSliderInput"
+            >
+            <div class="ra-buf-ticks">
+              <button
+                v-for="(opt, idx) in BUFFER_SIZE_OPTIONS"
+                :key="opt.samples"
+                type="button"
+                class="ra-buf-tick"
+                :class="{ 'is-active': idx === bufferSliderIndex }"
+                @click="selectBufferPreset(opt.samples)"
+              >{{ opt.samples }}</button>
+            </div>
+          </div>
+          <div class="ra-buf-desc">
+            <div class="ra-buf-desc-row">
+              <span class="ra-buf-desc-tag ra-buf-desc-tag--pro">Choose when:</span>
+              <span>{{ activeBufferOption.chooseWhen }}</span>
+            </div>
+            <div class="ra-buf-desc-row">
+              <span class="ra-buf-desc-tag ra-buf-desc-tag--con">Avoid when:</span>
+              <span>{{ activeBufferOption.avoidWhen }}</span>
+            </div>
+          </div>
+          <div v-if="globalTemp.bufferAutoMatched" class="ra-buf-auto-note">
+            ⚡ {{ globalTemp.bufferAutoNote }}
+          </div>
         </div>
         <div style="background: rgba(17, 205, 239, 0.1); border: 1px solid rgba(17, 205, 239, 0.3); border-radius: 6px; padding: 10px; font-size: 11px; line-height: 1.45;">
           <b style="color: #11cdef;">✓ IN-BROWSER MONITOR &amp; A/B RECORDER READY</b><br>
