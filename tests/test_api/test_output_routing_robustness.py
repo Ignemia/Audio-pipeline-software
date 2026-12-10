@@ -145,6 +145,9 @@ class TestOutputRoutingRobustness:
                 assert stream is not None
                 stream.m_stop()
                 sink = rig.m_engine.m_output_bus.m_get_master()
+                for _ in range(K.STOPPED_CONFIRM_CHECKS - 1):
+                    assert not sink.m_check_stream()
+                    assert not stream.m_closed and not sink.m_is_retryable()
                 assert sink.m_check_stream()
                 assert not sink.m_check_stream()
                 assert stream.m_closed
@@ -172,6 +175,8 @@ class TestOutputRoutingRobustness:
                 assert stream is not None
                 stream.m_stop()
                 opens = len(rig.m_factory.m_output_opens)
+                for _ in range(K.STOPPED_CONFIRM_CHECKS - 1):
+                    assert rig.m_ctrl.m_retry_failed() == 0
                 assert rig.m_ctrl.m_retry_failed() == 1
                 assert len(rig.m_factory.m_output_opens) == opens + 1
                 assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING

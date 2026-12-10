@@ -32,8 +32,8 @@ class HardwareOutputStreamService:
     Stability guards follow docs/dsp_research/loopback_clock_sync.md section 4. The callback primes
     once target + half a device period + half a push is queued and trims any excess, so the loop
     starts at its target. The integrator is held while unprimed (anti-windup), a ring over-filled
-    past max(4096, 8 pushes) is trimmed back in one step (hard skip), and the smoothed fill is
-    re-seeded after every underrun or hard skip.
+    past max(4096, 8 pushes), clamped below the ring capacity, is trimmed back in one step (hard
+    skip), and the smoothed fill is re-seeded after every underrun or hard skip.
     """
 
     def __init__(
@@ -77,6 +77,7 @@ class HardwareOutputStreamService:
             self.__m_state: str = MasterOutputConstants.STATE_NONE
             self.__m_message: str = ""
             self.__m_retryable: bool = False
+            self.__m_stop_checks: int = 0
         except Exception as exc:
             raise RuntimeError(f"Failed initializing HardwareOutputStreamService: {exc}") from exc
         finally:
@@ -97,12 +98,8 @@ class HardwareOutputStreamService:
                 self.__m_device_name = device_name
                 self.__m_device_index = device_index
                 self.__m_rate = sample_rate
-                self.__m_target = max(
-                    block_size,
-                    int(
-                        sample_rate * MasterOutputConstants.TARGET_FILL_MS / DspConstants.MS_PER_SEC
-                    ),
-                )
+                self.__m_target = self.c_TargetFill(sample_rate, block_size)
+                self.__m_stop_checks = 0
                 self.__m_ctrl.m_configure(sample_rate, float(self.__m_target))
                 self.__m_estimator.m_configure(sample_rate)
                 self.__m_read_frames = 0
@@ -134,6 +131,17 @@ class HardwareOutputStreamService:
                 return ServiceResult.s_Ok(True, MasterOutputConstants.MSG_OPENED)
         except Exception as exc:
             return ServiceResult.s_Err(f"Failed opening output: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    @staticmethod
+    def c_TargetFill(sample_rate: int, block_size: int) -> int:
+        """Return the ring fill target in samples: max(block_size, TARGET_FILL_MS at the rate)."""
+        try:
+            ms_fill = sample_rate * MasterOutputConstants.TARGET_FILL_MS / DspConstants.MS_PER_SEC
+            return max(block_size, int(ms_fill))
+        except Exception as exc:
+            raise RuntimeError(f"Failed computing output fill target: {exc}") from exc
         finally:
             pass
 
@@ -222,15 +230,26 @@ class HardwareOutputStreamService:
     def m_check_stream(self) -> bool:
         """Turn a stream the device stopped on its own into a retryable error; True if it did.
 
-        Closes the dead stream outside the audio callback and keeps the device name, so pushes
-        stop and the reconnect pass knows to re-open it (unplugged, disabled, taken over).
+        Only a confirmed stop counts: the stream must read inactive on STOPPED_CONFIRM_CHECKS
+        consecutive calls (one failed PortAudio/COM query also reads inactive); an active read
+        resets the count. Then the dead stream is closed outside the audio callback and the
+        device name kept, so pushes stop and the reconnect pass re-opens it (unplugged, disabled,
+        taken over). Called only by the reconnect pass, never by the status getter.
         """
         try:
             k = MasterOutputConstants
             with self.__m_lock:
                 stream = self.__m_stream
-                if self.__m_state != k.STATE_STREAMING or stream is None or stream.m_is_active():
+                if self.__m_state != k.STATE_STREAMING or stream is None:
+                    self.__m_stop_checks = 0
                     return False
+                if stream.m_is_active():
+                    self.__m_stop_checks = 0
+                    return False
+                self.__m_stop_checks += 1
+                if self.__m_stop_checks < k.STOPPED_CONFIRM_CHECKS:
+                    return False
+                self.__m_stop_checks = 0
                 self.__m_close_locked()
                 self.__m_state = k.STATE_ERROR
                 self.__m_message = k.MSG_STREAM_STOPPED
@@ -259,8 +278,10 @@ class HardwareOutputStreamService:
         finally:
             pass
 
-    def m_is_open_on(self, device_index: int, sample_rate: int) -> bool:
-        """Return True while a running stream is open on device_index at sample_rate."""
+    def m_is_open_on(self, device_index: int, sample_rate: int, block_size: int) -> bool:
+        """Return True while a running stream on device_index at sample_rate has the fill target
+        block_size implies, so an engine buffer change re-opens it with the new target.
+        """
         try:
             stream = self.__m_stream
             return (
@@ -268,6 +289,7 @@ class HardwareOutputStreamService:
                 and stream is not None
                 and self.__m_device_index == device_index
                 and self.__m_rate == sample_rate
+                and self.__m_target == self.c_TargetFill(sample_rate, block_size)
                 and stream.m_is_active()
             )
         except Exception:
@@ -350,6 +372,26 @@ class HardwareOutputStreamService:
         finally:
             pass
 
+    def __m_emergency_limit(self, n: int, push: int, level: int) -> int:
+        """Return the ring fill above which the callback hard-skips back to level.
+
+        base = n + max(EMERGENCY_MIN_FRAMES, EMERGENCY_PUSH_FACTOR * push) is clamped to
+        ceiling = capacity - push, so the ring trims while the next push still fits instead of
+        overrunning (base alone exceeds the 16384-sample ring once push >= ~2048). It never drops
+        below floor = level + push + n: the normal peak seen by a callback is the priming level
+        plus one push, and one device period covers pushes landing in a burst, so a healthy
+        stream never false-triggers. floor wins only when a push is too long for the ring.
+        """
+        try:
+            k = MasterOutputConstants
+            base = n + max(k.EMERGENCY_MIN_FRAMES, k.EMERGENCY_PUSH_FACTOR * push)
+            ceiling = self.__m_ring.m_get_capacity() - push
+            return max(min(base, ceiling), level + push + n)
+        except Exception:
+            return self.__m_ring.m_get_capacity()
+        finally:
+            pass
+
     def m_audio_callback(
         self, outdata: np.ndarray, frames: int, time_info: object, status: object
     ) -> bool:
@@ -364,7 +406,6 @@ class HardwareOutputStreamService:
             _ = (time_info, status)
             n = frames
             ring = self.__m_ring
-            k = MasterOutputConstants
             if n > self.__m_cb_scratch.shape[0]:
                 outdata.fill(DspConstants.ZERO)
                 return False
@@ -378,7 +419,7 @@ class HardwareOutputStreamService:
             if not self.__m_primed:
                 ring.m_skip(avail - level)
                 self.__m_primed = True
-            elif avail > n + max(k.EMERGENCY_MIN_FRAMES, k.EMERGENCY_PUSH_FACTOR * push):
+            elif avail > self.__m_emergency_limit(n, push, level):
                 ring.m_skip(avail - level)
                 self.__m_hard_skips += 1
             mono = self.__m_cb_scratch[:n]
@@ -401,18 +442,24 @@ class HardwareOutputStreamService:
             pass
 
     def m_get_status_dict(self) -> dict[str, Any]:
-        """Return device, state, drift, fill and xrun counters for the API.
+        """Return device, state, drift, fill, xrun counters and retryable for the API.
 
-        A stream the device stopped on its own is first turned into a sticky error (m_check_stream).
+        Read-only: a streaming sink whose stream reads inactive is reported as error /
+        MSG_STREAM_STOPPED and retryable, but stays open until the reconnect pass confirms the
+        stop (m_check_stream), so one failed device query never closes a healthy stream.
         """
         try:
             k = MasterOutputConstants
-            self.m_check_stream()
+            state, message, retryable = self.__m_state, self.__m_message, self.__m_retryable
+            stream = self.__m_stream
+            if state == k.STATE_STREAMING and stream is not None and not stream.m_is_active():
+                state, message, retryable = k.STATE_ERROR, k.MSG_STREAM_STOPPED, True
             return {
                 k.KEY_DEVICE: self.__m_device_name,
                 k.KEY_DEVICE_INDEX: self.__m_device_index,
-                k.KEY_STATE: self.__m_state,
-                k.KEY_MESSAGE: self.__m_message,
+                k.KEY_STATE: state,
+                k.KEY_MESSAGE: message,
+                k.KEY_RETRYABLE: retryable,
                 k.KEY_DRIFT_PPM: round(self.__m_ctrl.m_get_drift_ppm(), 2),
                 k.KEY_FILL_MS: round(self.__m_ctrl.m_get_fill_ms(), 2),
                 k.KEY_UNDERRUNS: self.__m_ring.m_get_underrun_count(),

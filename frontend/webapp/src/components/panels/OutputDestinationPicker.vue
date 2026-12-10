@@ -29,9 +29,15 @@ const status = computed(() => {
 
 const userFlags = computed(() => outputRouting.userFlags);
 const isMissing = computed(() => Boolean(outputRouting.masterDevice) && outputRouting.master?.state === 'missing');
-const canReconnect = computed(() => {
-  const state = outputRouting.master?.state;
-  return Boolean(outputRouting.masterDevice) && (state === 'error' || state === 'missing');
+// Prefix of MSG_RECORDING_DEVICE (master_output_constants): reopening a capture-only device never helps.
+const RECORDING_DEVICE_PREFIX = 'This is a recording device';
+// Reconnect only when a reopen can help. Older servers omit `retryable`: fall back to any error except the
+// recording-device one; `missing` never qualifies (the device list is frozen until a server restart, KD-007).
+const canReconnect = computed((): boolean => {
+  const m = outputRouting.master;
+  if (!outputRouting.masterDevice || !m) return false;
+  if (typeof m.retryable === 'boolean') return m.retryable;
+  return m.state === 'error' && !(m.message ?? '').startsWith(RECORDING_DEVICE_PREFIX);
 });
 
 function onSelect(ev: Event): void {
@@ -67,7 +73,7 @@ onUnmounted(() => {
       <button v-if="canReconnect" id="output-dest-reconnect" type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="reconnect">↻ Reconnect</button>
       <span v-if="outputRouting.virtualOutputs.length === 0" class="ra-vout-hint">No virtual cable detected (VB-Cable, VoiceMeeter, Sonar Microphone, Steam Streaming Microphone…).</span>
     </div>
-    <div v-if="isMissing" class="ra-vout-hint">Nothing is being sent. Connect the device and press ↻ Reconnect; a device that was absent when ResonantAudio started appears only after a server restart.</div>
+    <div v-if="isMissing" class="ra-vout-hint">Nothing is being sent. ResonantAudio only sees devices that were present when the server started: connect the device, then restart ResonantAudio.</div>
     <div v-if="userFlags.length > 0" class="ra-vout-flags">
       <span v-for="n in userFlags" :key="n" class="ra-vout-flag">{{ n }}<button type="button" class="ra-vout-flag-x" :title="`Stop treating ${n} as a virtual input`" @click="unflagVirtualInput(n)">✕</button></span>
     </div>

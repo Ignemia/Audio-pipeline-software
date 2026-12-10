@@ -308,7 +308,9 @@ class ApplicationLauncher:
                 self.m_recorder.m_stop_recording()
             if self.__m_engine.m_is_running():
                 self.__m_engine.m_stop()
-            self.__m_engine.m_output_bus.m_close_all()
+            # Under the write gate: waits for a reconnect pass still in flight (a timed-out
+            # supervisor stop) and makes every later reopen a no-op.
+            self.__m_output_routing.m_shutdown()
             stop_res: ServiceResult[bool] | None = None
             if self.__m_http_server is not None and self.__m_http_server.m_is_running():
                 stop_res = self.__m_http_server.m_stop()

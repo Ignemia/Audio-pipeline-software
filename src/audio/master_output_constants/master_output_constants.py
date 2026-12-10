@@ -10,6 +10,8 @@ class MasterOutputConstants:
     HOST_PERIOD_FRAMES: int = 0
     EMERGENCY_MIN_FRAMES: int = 4096
     EMERGENCY_PUSH_FACTOR: int = 8
+    STOPPED_CONFIRM_CHECKS: int = 2
+    STOPPED_CONFIRM_CHECKS: int = 2
     READ_SEQ_ATTEMPTS: int = 3
     RING_CAPACITY: int = 16384
     CALLBACK_SCRATCH_FRAMES: int = 8192
@@ -31,6 +33,8 @@ class MasterOutputConstants:
     KEY_UNDERRUNS: str = "underruns"
     KEY_OVERRUNS: str = "overruns"
     KEY_HARD_SKIPS: str = "hard_skips"
+    KEY_RETRYABLE: str = "retryable"
+    KEY_RETRYABLE: str = "retryable"
     KEY_MASTER: str = "master"
     KEY_MONITOR: str = "monitor"
     MSG_OPENED: str = "Hardware output stream opened"

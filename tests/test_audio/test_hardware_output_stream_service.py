@@ -206,13 +206,13 @@ class TestHardwareOutputStreamService:
         """m_is_open_on is True only for the open device index at the open sample rate."""
         try:
             svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=CLOCK.m_now)
-            assert not svc.m_is_open_on(3, RATE)
+            assert not svc.m_is_open_on(3, RATE, BLOCK)
             svc.m_open(3, "Dev", RATE, BLOCK)
-            assert svc.m_is_open_on(3, RATE)
-            assert not svc.m_is_open_on(4, RATE)
-            assert not svc.m_is_open_on(3, 44100)
+            assert svc.m_is_open_on(3, RATE, BLOCK)
+            assert not svc.m_is_open_on(4, RATE, BLOCK)
+            assert not svc.m_is_open_on(3, 44100, BLOCK)
             svc.m_close()
-            assert not svc.m_is_open_on(3, RATE)
+            assert not svc.m_is_open_on(3, RATE, BLOCK)
         except Exception:
             raise
         finally:
@@ -231,7 +231,7 @@ class TestHardwareOutputStreamService:
             assert status[MasterOutputConstants.KEY_MESSAGE] == (
                 MasterOutputConstants.MSG_STREAM_STOPPED
             )
-            assert not svc.m_is_open_on(3, RATE)
+            assert not svc.m_is_open_on(3, RATE, BLOCK)
         except Exception:
             raise
         finally:

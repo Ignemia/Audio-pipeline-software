@@ -20,6 +20,8 @@ export interface SinkStatus {
   underruns: number;
   overruns: number;
   hard_skips?: number;
+  /** True when reopening can help (failed open, stopped stream). Absent on servers before the 21-002A fixes. */
+  retryable?: boolean;
 }
 
 export interface OutputRoutingPayload {

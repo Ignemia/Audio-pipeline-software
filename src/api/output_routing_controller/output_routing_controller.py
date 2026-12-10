@@ -50,6 +50,7 @@ class OutputRoutingController(BaseApiController):
             self.__m_detector: VirtualCableDetector = VirtualCableDetector()
             self.__m_routing: OutputRoutingSettings = OutputRoutingSettings()
             self.__m_monitor_name: str = ""
+            self.__m_shut_down: bool = False
             self.m_reload_from_store()
         except Exception:
             raise
@@ -148,20 +149,21 @@ class OutputRoutingController(BaseApiController):
                     return sink.m_set_error(name, MasterOutputConstants.MSG_RECORDING_DEVICE)
                 return sink.m_set_missing(name)
             cfg = self.__m_engine.m_get_config()
-            if sink.m_is_open_on(idx, cfg.m_get_sample_rate()):
+            rate, block = cfg.m_get_sample_rate(), cfg.m_get_buffer_size_samples()
+            if sink.m_is_open_on(idx, rate, block):
                 return True
             label = next((n for i, n in self.__m_output_names() if i == idx), name)
-            return sink.m_open(
-                idx, label, cfg.m_get_sample_rate(), cfg.m_get_buffer_size_samples()
-            ).m_is_ok()
+            return sink.m_open(idx, label, rate, block).m_is_ok()
         except Exception:
             return False
         finally:
             pass
 
     def m_apply_master(self) -> bool:
-        """Open, close or mark missing the master-output destination stream."""
+        """Open, close or mark missing the master-output stream; a no-op after m_shutdown."""
         try:
+            if self.__m_shut_down:
+                return False
             sink = self.__m_engine.m_output_bus.m_get_master()
             dest = self.__m_routing.m_get_master_output_device()
             if not dest:
@@ -173,8 +175,10 @@ class OutputRoutingController(BaseApiController):
             pass
 
     def m_apply_monitor(self) -> bool:
-        """Point the engine monitor at the browser page or a server-opened device."""
+        """Point the engine monitor at the browser page or a server device; no-op after shutdown."""
         try:
+            if self.__m_shut_down:
+                return False
             target = self.__m_routing.m_get_monitor_output_target()
             cfg = self.__m_engine.m_get_config()
             if cfg.m_get_monitor_target() != target:
@@ -244,10 +248,14 @@ class OutputRoutingController(BaseApiController):
         """Reconnect pass: mark stopped sinks, re-open retryable ones; return how many needed it.
 
         A sink needs it when its open failed or its device stopped the stream. A recording
-        device, a missing device or no destination is never retried. Returns 0 when all is well.
+        device, a missing device or no destination is never retried. Returns 0 when all is well
+        and after m_shutdown, so a pass that was blocked on the gate never reopens a sink.
+        The count is of attempts, not failures: a successful reopen still counts as 1.
         """
         try:
             with self.__m_lock:
+                if self.__m_shut_down:
+                    return 0
                 bus = self.__m_engine.m_output_bus
                 attempted = 0
                 pairs = (
@@ -262,6 +270,30 @@ class OutputRoutingController(BaseApiController):
                 return attempted
         except Exception:
             return 0
+        finally:
+            pass
+
+    def m_shutdown(self) -> bool:
+        """Close both sinks under the write gate and refuse every later reopen; idempotent.
+
+        Waits for any routing write, refresh or reconnect pass in flight, so none of them can
+        reopen a sink after the launcher has shut the outputs down.
+        """
+        try:
+            with self.__m_lock:
+                self.__m_shut_down = True
+                return self.__m_engine.m_output_bus.m_close_all()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_shut_down(self) -> bool:
+        """Return True once m_shutdown has run."""
+        try:
+            return self.__m_shut_down
+        except Exception:
+            return False
         finally:
             pass
 

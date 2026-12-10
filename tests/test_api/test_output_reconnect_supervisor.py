@@ -6,10 +6,10 @@ from src.api import OutputReconnectSupervisor
 
 
 class TestOutputReconnectSupervisor:
-    """Backoff doubles while sinks fail, resets after a quiet pass; start/stop join promptly."""
+    """Backoff doubles after a pass with attempts, resets after a quiet one; start/stop join."""
 
     def test_backoff_doubles_to_max_and_resets(self) -> None:
-        """2 -> 4 -> 8 -> 16 -> 30 -> 30 while failing; back to 2 after a quiet pass."""
+        """2 -> 4 -> 8 -> 16 -> 30 -> 30 while passes attempt; back to 2 after a quiet pass."""
         try:
             results = [1, 1, 1, 1, 1, 1, 0, 1]
             sup = OutputReconnectSupervisor(lambda: results.pop(0), 2.0, 30.0)
