@@ -2,6 +2,7 @@
 // telemetry and DSP-health polling (design/mockup_legacy/mockup.js).
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
+import { pickDefaultInputDevice } from './micOptions';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { setWindowSize } from './wsGraph';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
@@ -65,7 +66,7 @@ export function micDeviceIndex(name: string): number | null {
   return dev ? dev.index : null;
 }
 
-function resolveHydratedMic(g: Record<string, unknown>): void {
+function resolveHydratedMic(g: Record<string, unknown>, engineInputIndex: number | null = null): void {
   const devices = bridge.inputDevices;
   if (devices.length === 0) return;
   const targetName = typeof g.input_device_name === 'string' ? g.input_device_name.trim().toLowerCase() : '';
@@ -73,13 +74,19 @@ function resolveHydratedMic(g: Record<string, unknown>): void {
   let match: AudioDeviceItem | undefined;
   if (targetName) match = devices.find((d) => d.name.toLowerCase() === targetName);
   if (!match && !targetName && targetIdx !== null) match = devices.find((d) => d.index === targetIdx);
-  if (!match) match = devices.find((d) => d.is_default) ?? devices[0];
+  if (!match && !targetName && engineInputIndex !== null) match = devices.find((d) => d.index === engineInputIndex);
+  if (!match) match = pickDefaultInputDevice(devices);
+  if (!match) return;
   globalState.mic = match.name;
   globalState.inputDeviceIndex = match.index;
   nodeStates.input.dev = match.name;
 }
 
-export function applyHydratedSettings(settings: Record<string, unknown> | null, status: Record<string, unknown> | null): boolean {
+export function applyHydratedSettings(
+  settings: Record<string, unknown> | null,
+  status: Record<string, unknown> | null,
+  engineInputIndex: number | null = null,
+): boolean {
   if (!settings || typeof settings !== 'object') return false;
   if (Number.isInteger(settings.schema_version) && Number(settings.schema_version) > 0) {
     bridge.settingsSchemaVersion = Number(settings.schema_version);
@@ -98,7 +105,6 @@ export function applyHydratedSettings(settings: Record<string, unknown> | null, 
     if (g.buffer_size) globalState.buffer = String(g.buffer_size);
     if (typeof g.monitor_device_name === 'string' && g.monitor_device_name) globalState.phones = g.monitor_device_name;
     void applyMonitorOutput(globalState.phones);
-    resolveHydratedMic(g);
 
     const savedNodes = (settings.nodes as Record<string, Record<string, unknown>>) || {};
     for (const [nid, saved] of Object.entries(savedNodes)) {
@@ -111,6 +117,7 @@ export function applyHydratedSettings(settings: Record<string, unknown> | null, 
       if (saved.active_preset) nodeStates[key]._activePreset = String(saved.active_preset);
       else delete nodeStates[key]._activePreset;
     }
+    resolveHydratedMic(g, engineInputIndex);
 
     const graphSec = (settings.graph as Record<string, unknown>) || {};
     if (Array.isArray(graphSec.active_nodes) && graphSec.active_nodes.length > 0) {
@@ -161,8 +168,8 @@ export async function loadDevices(): Promise<boolean> {
     const inputs = (data.inputs as AudioDeviceItem[]) || [];
     bridge.inputDevices = inputs;
     if (inputs.length === 0) return false;
-    const defaults = inputs.filter((d) => d.is_default);
-    const active = defaults.length > 0 ? defaults[defaults.length - 1] : inputs[0];
+    const active = pickDefaultInputDevice(inputs);
+    if (!active) return false;
     globalState.mic = active.name;
     globalState.inputDeviceIndex = active.index;
     nodeStates.input.dev = active.name;
@@ -189,7 +196,12 @@ export async function loadInitialState(): Promise<boolean> {
     if (!bridge.monitorEnabled && player.isPlaying()) await player.stop();
     if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
     if (data.settings) {
-      applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
+      const engineInputIdx = typeof cfg.input_device_index === 'number' ? cfg.input_device_index : null;
+      applyHydratedSettings(
+        data.settings as Record<string, unknown>,
+        (data.settings_status as Record<string, unknown>) || null,
+        engineInputIdx,
+      );
     }
     const aud = data.audition as Record<string, unknown> | undefined;
     if (aud && Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);

@@ -62,7 +62,7 @@ class DefaultSettingsFactory:
 
     DEFAULT_NODE_PARAMS: ClassVar[dict[str, dict[str, object]]] = {
         "input": {
-            "dev": "Shure MV7",
+            "dev": "",
             "trim": 0.0,
             "dcBlock": True,
             "phaseInvert": False,

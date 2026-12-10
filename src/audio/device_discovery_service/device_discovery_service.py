@@ -11,6 +11,7 @@ from src.audio.device_json_keys import DeviceJsonKeys
 from src.audio.enums import AudioDeviceDirection, HostApiType
 from src.audio.i_audio_backend_provider import IAudioBackendProvider
 from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
+from src.audio.virtual_cable_detector import VirtualCableDetector
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -32,6 +33,7 @@ class DeviceDiscoveryService:
             self.__m_active_host_api_name: str = preferred_api.value
             self.__m_default_input_index: int = DeviceConstants.INVALID_DEVICE_INDEX
             self.__m_default_output_index: int = DeviceConstants.INVALID_DEVICE_INDEX
+            self.__m_virtual_detector: VirtualCableDetector = VirtualCableDetector()
         except Exception as exc:
             raise RuntimeError(f"Failed initializing DeviceDiscoveryService: {exc}") from exc
         finally:
@@ -144,7 +146,14 @@ class DeviceDiscoveryService:
             in_devs = [d for d in discovered if d.m_is_input_capable()]
             has_def_in = any(d.m_get_index() == self.__m_default_input_index for d in in_devs)
             if in_devs and not has_def_in:
-                self.__m_default_input_index = in_devs[0].m_get_index()
+                physical_in = [
+                    d
+                    for d in in_devs
+                    if not self.__m_virtual_detector.m_is_virtual_input(d.m_get_name())
+                ]
+                self.__m_default_input_index = (
+                    physical_in[0].m_get_index() if physical_in else in_devs[0].m_get_index()
+                )
 
             self.__m_cached_devices = discovered
             return ServiceResult.s_Ok(list(discovered), DeviceConstants.MSG_SCAN_OK)
@@ -224,17 +233,23 @@ class DeviceDiscoveryService:
             pass
 
     def m_get_default_input(self) -> ServiceResult[AudioDeviceInfo]:
-        """Return default input microphone descriptor if available."""
+        """Return default physical (non-virtual) input microphone descriptor if available."""
         try:
             in_devs = self.m_get_input_devices()
-            for dev in in_devs:
+            if not in_devs:
+                return ServiceResult.s_Err(
+                    DeviceConstants.MSG_NO_DEFAULT_INPUT, code=StatusCode.WARNING
+                )
+            physical = [
+                d
+                for d in in_devs
+                if not self.__m_virtual_detector.m_is_virtual_input(d.m_get_name())
+            ]
+            candidates = physical if physical else in_devs
+            for dev in candidates:
                 if dev.m_get_index() == self.__m_default_input_index or dev.m_is_default():
                     return ServiceResult.s_Ok(dev)
-            if in_devs:
-                return ServiceResult.s_Ok(in_devs[0])
-            return ServiceResult.s_Err(
-                DeviceConstants.MSG_NO_DEFAULT_INPUT, code=StatusCode.WARNING
-            )
+            return ServiceResult.s_Ok(candidates[0])
         except Exception as exc:
             return ServiceResult.s_Err(f"Default input lookup error: {exc}")
         finally:

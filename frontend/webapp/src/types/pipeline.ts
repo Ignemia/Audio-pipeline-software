@@ -69,6 +69,7 @@ export interface AudioDeviceItem {
   id?: string | number;
   endpoint_id?: string;
   is_default?: boolean;
+  is_virtual?: boolean;
   channels?: number;
   sample_rate?: number;
   is_loopback?: boolean;

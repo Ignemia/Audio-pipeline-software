@@ -73,3 +73,29 @@ class TestVirtualCableDetector:
             raise
         finally:
             pass
+
+    def test_virtual_input_classification_distinguishes_virtual_and_physical_mics(self) -> None:
+        """Virtual capture devices match m_is_virtual_input while physical mics do not."""
+        try:
+            det = VirtualCableDetector()
+            for name in (
+                "CABLE Output (VB-Audio Virtual Cable)",
+                "VoiceMeeter Output (VB-Audio VoiceMeeter VAIO)",
+                "SteelSeries Sonar - Microphone (SteelSeries Sonar Virtual Audio Device)",
+                "Microphone (Steam Streaming Microphone)",
+                "Stereo Mix (Realtek High Definition Audio)",
+                "Line 1 (Virtual Audio Cable)",
+            ):
+                assert det.m_is_virtual_input(name), name
+            for name in (
+                "Microphone (USB microphone)",
+                "Line 1/2 (M-Audio M-Track Solo and Duo)",
+                "Headset Microphone (INZONE H9 II - Chat)",
+                "Shure MV7",
+                "",
+            ):
+                assert not det.m_is_virtual_input(name), name
+        except Exception:
+            raise
+        finally:
+            pass

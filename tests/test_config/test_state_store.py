@@ -321,3 +321,64 @@ class TestStateStoreAndHydrator:
             raise
         finally:
             pass
+
+    def test_fresh_install_defaults_have_no_stub_mic_and_pick_physical_input(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Fresh default settings must not stub 'Shure MV7' and must pick a non-virtual mic."""
+        try:
+            doc = DefaultSettingsFactory.s_CreateDefaultDocument()
+            input_node_cfg = doc.m_get_nodes()["input"]
+            assert input_node_cfg.m_get_params()["dev"] == ""
+            assert doc.m_get_global_settings().m_get_input_device_name() == ""
+
+            backend = MockAudioBackendProvider()
+            backend.m_host_apis = [
+                {"name": "Windows WASAPI", "default_input_device": 0, "default_output_device": -1},
+            ]
+            backend.m_devices = [
+                {
+                    "name": "CABLE Output (VB-Audio Virtual Cable)",
+                    "hostapi": 0,
+                    "max_input_channels": 2,
+                    "max_output_channels": 0,
+                    "default_samplerate": 48000.0,
+                },
+                {
+                    "name": "Line 1/2 (M-Audio M-Track Solo and Duo)",
+                    "hostapi": 0,
+                    "max_input_channels": 2,
+                    "max_output_channels": 0,
+                    "default_samplerate": 48000.0,
+                },
+            ]
+            backend.m_default_indices = (0, -1)
+            discovery = DeviceDiscoveryService(backend=backend)
+            discovery.m_scan_devices(force_refresh=False)
+            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            pipeline = AudioPipelineService(graph_service=graph)
+            engine = AudioEngineService(
+                pipeline=pipeline,
+                telemetry=TelemetryCollectorService(),
+                browser_stream=BrowserAudioStreamService(),
+                recorder=DualTrackRecorderService(storage_dir=tmp_path),
+                stream_factory=MockAudioStreamFactory(),
+            )
+            hydrator = SettingsRuntimeHydrator(discovery, graph, pipeline, engine)
+
+            hyd_res = hydrator.m_hydrate_runtime(doc)
+            assert hyd_res.m_is_ok()
+            hyd_data = hyd_res.m_get_data()
+            assert hyd_data is not None
+            assert hyd_data[StateStoreJsonKeys.RESOLVED_INPUT_INDEX] == 1
+            in_node = graph.m_get_node("input").m_get_data()
+            assert in_node is not None
+            assert (
+                in_node.m_get_parameter("dev").m_get_data()
+                == "Line 1/2 (M-Audio M-Track Solo and Duo)"
+            )
+        except Exception:
+            raise
+        finally:
+            pass
