@@ -1,5 +1,10 @@
 """GET/PUT /api/output-routing: master-output destination, server monitor, virtual inputs."""
 
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
@@ -11,6 +16,7 @@ from src.audio import (
     DeviceDiscoveryService,
     DeviceJsonKeys,
     HardwareOutputStreamService,
+    MasterOutputConstants,
     MonitorOutputTarget,
     VirtualCableDetector,
     VirtualOutputSource,
@@ -27,9 +33,17 @@ class OutputRoutingController(BaseApiController):
         engine: AudioEngineService,
         discovery: DeviceDiscoveryService,
         state_store: PipelineStateStoreService | None = None,
+        write_lock: threading.RLock | None = None,
     ) -> None:
-        """Bind engine output bus, device discovery and the settings store."""
+        """Bind engine output bus, device discovery, the settings store and the write gate.
+
+        write_lock is shared with SettingsController so routing writes, settings replace/reset/
+        import, device refresh and reconnect never interleave; None makes a private lock.
+        """
         try:
+            self.__m_lock: threading.RLock = (
+                write_lock if write_lock is not None else threading.RLock()
+            )
             self.__m_engine: AudioEngineService = engine
             self.__m_discovery: DeviceDiscoveryService = discovery
             self.__m_store: PipelineStateStoreService | None = state_store
@@ -109,16 +123,34 @@ class OutputRoutingController(BaseApiController):
         finally:
             pass
 
+    def __m_is_recording_device(self, name: str) -> bool:
+        """Return True when name is a capture-only endpoint (D1: cannot receive audio)."""
+        try:
+            outputs = {d.m_get_name() for d in self.__m_discovery.m_get_output_devices()}
+            inputs = {d.m_get_name() for d in self.__m_discovery.m_get_input_devices()}
+            return bool(name) and name in inputs and name not in outputs
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_open_sink(
         self, sink: HardwareOutputStreamService, name: str, allow_default: bool
     ) -> bool:
-        """Open sink on the named device at the engine rate/block, or mark it missing."""
+        """Open sink on the named device at the engine rate/block; keep it if already open there.
+
+        A capture-only device reports error with the reason (D1); an absent one reports missing.
+        """
         try:
             idx = self.__m_resolve_index(name, allow_default)
             if idx is None:
+                if self.__m_is_recording_device(name):
+                    return sink.m_set_error(name, MasterOutputConstants.MSG_RECORDING_DEVICE)
                 return sink.m_set_missing(name)
-            label = next((n for i, n in self.__m_output_names() if i == idx), name)
             cfg = self.__m_engine.m_get_config()
+            if sink.m_is_open_on(idx, cfg.m_get_sample_rate()):
+                return True
+            label = next((n for i, n in self.__m_output_names() if i == idx), name)
             return sink.m_open(
                 idx, label, cfg.m_get_sample_rate(), cfg.m_get_buffer_size_samples()
             ).m_is_ok()
@@ -159,12 +191,77 @@ class OutputRoutingController(BaseApiController):
     def m_apply_saved(self) -> bool:
         """Reload the persisted routing (after settings hydration) and apply it at startup."""
         try:
-            self.m_reload_from_store()
+            with self.__m_lock:
+                self.m_reload_from_store()
+                a = self.m_apply_master()
+                b = self.m_apply_monitor()
+                return a and b
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_suspend_for_refresh(self) -> bool:
+        """Close both sinks before PortAudio is re-initialised (it would free their streams)."""
+        try:
+            return self.__m_engine.m_output_bus.m_close_all()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_resume_after_refresh(self) -> bool:
+        """Re-open the saved routing on the refreshed device list (indices may have moved)."""
+        try:
             a = self.m_apply_master()
             b = self.m_apply_monitor()
             return a and b
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_run_refresh(self, fn_scan: Callable[[], object]) -> object:
+        """Close the sinks, run the forced device scan and re-open them as one gated step.
+
+        The sinks re-open even when the scan raises; the exception still reaches the caller.
+        """
+        try:
+            with self.__m_lock:
+                self.m_suspend_for_refresh()
+                try:
+                    return fn_scan()
+                except Exception:
+                    raise
+                finally:
+                    self.m_resume_after_refresh()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_retry_failed(self) -> int:
+        """Reconnect pass: mark stopped sinks, re-open retryable ones; return how many needed it.
+
+        A sink needs it when its open failed or its device stopped the stream. A recording
+        device, a missing device or no destination is never retried. Returns 0 when all is well.
+        """
+        try:
+            with self.__m_lock:
+                bus = self.__m_engine.m_output_bus
+                attempted = 0
+                pairs = (
+                    (bus.m_get_master(), self.m_apply_master),
+                    (bus.m_get_monitor(), self.m_apply_monitor),
+                )
+                for sink, fn_apply in pairs:
+                    sink.m_check_stream()
+                    if sink.m_is_retryable():
+                        attempted += 1
+                        fn_apply()
+                return attempted
+        except Exception:
+            return 0
         finally:
             pass
 
@@ -210,7 +307,19 @@ class OutputRoutingController(BaseApiController):
     def m_put_routing(
         self, _params: dict[str, str], payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
-        """PUT /api/output-routing: validate, persist, then (re)open only what changed."""
+        """PUT /api/output-routing under the write gate."""
+        try:
+            with self.__m_lock:
+                return self.__m_put_routing_locked(payload)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Output routing update failed: {exc}")
+        finally:
+            pass
+
+    def __m_put_routing_locked(
+        self, payload: dict[str, object]
+    ) -> ServiceResult[dict[str, object]]:
+        """Validate, persist, then (re)open only what changed (caller holds the gate)."""
         try:
             keys = (
                 SettingsJsonKeys.MASTER_OUTPUT_DEVICE,

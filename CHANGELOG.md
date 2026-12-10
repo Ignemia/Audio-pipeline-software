@@ -11,6 +11,29 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## M21 · Output routing robustness (2026-12-09, plan `m21_output_routing_robustness_plan.md`)
+
+- **Write gate**: settings replace/reset/import, `PUT /api/output-routing`, device refresh and reconnect share one lock, so a settings save can no longer write back a stale routing snapshot over a concurrent routing change.
+- **Atomic refresh**: `DeviceController(refresh_guard=OutputRoutingController.m_run_refresh)` closes the sinks, rescans and re-opens them as one step, re-opening even when the scan fails.
+- **Sticky stop**: a stream the device stopped is closed and kept as a retryable `error` (`m_check_stream`), and pushes stop until it re-opens.
+- **Automatic reconnect**: `OutputReconnectSupervisor` re-opens failed or stopped sinks every 2 s, backing off to 30 s. A device first plugged in after startup still needs a restart (`KD-007`).
+- **Tests**: T-ORR-01 – T-ORR-06 (`test_output_routing_robustness.py`, `test_output_reconnect_supervisor.py`).
+
+## M21 · KD-010 sawtooth-free output fill estimate (2026-12-09, plan `m21_output_fill_estimator_plan.md`)
+
+- The output ASRC now feeds its PI loop a fill corrected by the elapsed fraction of the device period (`ConsumerPhaseFillEstimator`, Adriaensen 2012). The callback publishes its read time under a seqlock; the service takes an injectable clock.
+- Simulation with 10 ms mic and device periods: worst drift error 4–7 ppm (was up to 1453 ppm), minimum post-read margin ≥ 10.3 ms (was 5.2 ms), 0 xruns.
+- **Tests**: T-CPF-01 – T-CPF-03, T-HOS-13; existing output simulations run on `VirtualClock`.
+
+## M21 · Task 21-002A verification fixes (2026-12-09, plan v1.3 §12)
+
+- **Low-rate mics**: the output push renders any block length in chunks of at most 256 samples, so a 16 kHz or 8 kHz mic (384–1536 samples per engine block) no longer breaks the sink.
+- **Stall guards** (`loopback_clock_sync.md` §4): the callback primes at the target plus half a device period and push and trims any excess. The PI integrator is held while unprimed, the smoothed fill is re-seeded after underruns and hard skips, and a ring over-filled past max(4096, 8 pushes) is trimmed back (`hard_skips`, counted as dropouts). The device stream asks for the WASAPI period (`blocksize` 0). Live, the start-up drift excursion fell from −5000 ppm held for 10–20 s to −850 ppm settling within 10 s, and a producer stall now costs one re-prime.
+- **Routing consistency**: settings saves without routing keys keep the routing, reset and import re-apply it to the open sinks, re-applying keeps an open stream, and a device refresh closes and re-opens the sinks around the PortAudio re-init.
+- **Status**: a recording device reports `error` with the reason, and so does a stream stopped by the device. The picker gains **↻ Reconnect** and an accurate hint for missing devices.
+- **Tests**: T-HOS-07 – T-HOS-12, T-FLD-01, T-API-05 – T-API-07 (new `test_hardware_output_stream_guards.py`, `test_output_routing_sync.py`).
+- **Known defect**: `KD-007` (`POST /api/devices/refresh` stops the microphone stream).
+
 ## M21 · Task 21-002A: stream the main output into an existing virtual input (2026-12-08)
 
 - **Virtual inputs**: `VirtualCableDetector` auto-detects virtual-mic feeds (VB-Audio CABLE/Hi-Fi, VoiceMeeter inputs, Virtual (Audio) Cable, Virtual Mic, SteelSeries Sonar Microphone, Steam Streaming Microphone). Listening sinks (Sonar Chat/Gaming/Media, Steam Streaming Speakers) are not flagged. Users can flag any other device (`user_virtual_outputs`, max 16). Virtual inputs are dropped from the AEC loopback reference list.

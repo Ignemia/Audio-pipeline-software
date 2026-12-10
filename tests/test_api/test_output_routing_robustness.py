@@ -1,0 +1,214 @@
+"""T-ORR-01..05: write gate, atomic refresh, recording devices, sticky stop, reconnect pass."""
+
+import threading
+
+import numpy as np
+import pytest
+
+from src.api import OutputRoutingConstants
+from src.audio import MasterOutputConstants
+from src.config import OutputRoutingSettings, SettingsJsonKeys
+from tests.support.output_routing_rig import OutputRoutingRig
+
+CABLE = OutputRoutingRig.CABLE
+SCARLETT = OutputRoutingRig.SCARLETT
+MIC = OutputRoutingRig.MIC
+K = MasterOutputConstants
+
+
+class TestOutputRoutingRobustness:
+    """Plan m21_output_routing_robustness_plan.md §3."""
+
+    @staticmethod
+    def s_Master(rig: OutputRoutingRig) -> dict[str, object]:
+        """Return the master sink's status dictionary from GET /api/output-routing."""
+        try:
+            data = rig.m_ctrl.m_get_routing({}, {}).m_get_data()
+            assert data is not None
+            status = data[OutputRoutingConstants.KEY_STATUS]
+            assert isinstance(status, dict)
+            sink = status[K.KEY_MASTER]
+            assert isinstance(sink, dict)
+            return sink
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_SavedMaster(rig: OutputRoutingRig) -> str:
+        """Return the persisted master-output destination."""
+        try:
+            glob = rig.m_store.m_get_document_snapshot().m_get_global_settings()
+            return glob.m_get_output_routing().m_get_master_output_device()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_routing_put_waits_for_settings_replace(self) -> None:
+        """T-ORR-01: a routing PUT issued during a settings replace lands after it, not lost."""
+        try:
+            rig = OutputRoutingRig()
+            try:
+                doc = rig.m_store.m_get_document_snapshot().m_to_dict()
+                raw_glob = doc[SettingsJsonKeys.GLOBAL]
+                assert isinstance(raw_glob, dict)
+                glob = dict(raw_glob)
+                for key in OutputRoutingSettings.KEYS:
+                    glob.pop(key, None)
+                doc[SettingsJsonKeys.GLOBAL] = glob
+                put_done = threading.Event()
+
+                def fn_put() -> bool:
+                    rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+                    put_done.set()
+                    return True
+
+                worker = threading.Thread(target=fn_put, daemon=True)
+                with rig.m_lock:
+                    worker.start()
+                    assert not put_done.wait(0.2), "routing PUT must wait for the gate"
+                    res = rig.m_settings.m_replace_settings({}, {"settings": doc})
+                    assert res.m_is_ok(), res.m_get_message()
+                    assert self.s_SavedMaster(rig) == ""
+                worker.join(5.0)
+                assert put_done.is_set()
+                assert self.s_SavedMaster(rig) == CABLE
+                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING
+            finally:
+                rig.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_refresh_reopens_sinks_when_scan_raises(self) -> None:
+        """T-ORR-02: a failing scan inside the refresh guard still re-opens the sinks."""
+        try:
+            rig = OutputRoutingRig()
+            try:
+                rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+                first = rig.m_factory.m_last_output_stream
+
+                def fn_scan() -> object:
+                    raise RuntimeError("scan failed")
+
+                with pytest.raises(RuntimeError):
+                    rig.m_ctrl.m_run_refresh(fn_scan)
+                assert first is not None and first.m_closed
+                assert rig.m_factory.m_last_output_stream is not first
+                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING
+            finally:
+                rig.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("name", "flag", "state"),
+        [
+            (SCARLETT, False, K.STATE_STREAMING),
+            (MIC, True, K.STATE_ERROR),
+            ("No Such Device", True, K.STATE_MISSING),
+        ],
+    )
+    def test_destination_classification(self, name: str, flag: bool, state: str) -> None:
+        """T-ORR-03: both directions -> streaming; input-only -> error; unknown -> missing."""
+        try:
+            rig = OutputRoutingRig()
+            try:
+                payload: dict[str, object] = {SettingsJsonKeys.MASTER_OUTPUT_DEVICE: name}
+                if flag:
+                    payload[SettingsJsonKeys.USER_VIRTUAL_OUTPUTS] = [name]
+                rig.m_put(payload)
+                master = self.s_Master(rig)
+                assert master[K.KEY_STATE] == state
+                assert master[K.KEY_DEVICE] == name
+                sink = rig.m_engine.m_output_bus.m_get_master()
+                assert not sink.m_is_retryable()
+            finally:
+                rig.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stopped_stream_is_sticky_and_stops_pushes(self) -> None:
+        """T-ORR-04: a device-stopped stream becomes a closed, retryable error; push is a no-op."""
+        try:
+            rig = OutputRoutingRig()
+            try:
+                rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+                stream = rig.m_factory.m_last_output_stream
+                assert stream is not None
+                stream.m_stop()
+                sink = rig.m_engine.m_output_bus.m_get_master()
+                assert sink.m_check_stream()
+                assert not sink.m_check_stream()
+                assert stream.m_closed
+                assert sink.m_is_retryable()
+                master = self.s_Master(rig)
+                assert master[K.KEY_STATE] == K.STATE_ERROR
+                assert master[K.KEY_MESSAGE] == K.MSG_STREAM_STOPPED
+                assert master[K.KEY_DEVICE] == CABLE
+                assert sink.m_push_block(np.zeros(256, dtype=np.float32)) == 0
+            finally:
+                rig.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_retry_pass_reopens_stopped_sink_only(self) -> None:
+        """T-ORR-05: reconnect re-opens a stopped sink; recording devices are never retried."""
+        try:
+            rig = OutputRoutingRig()
+            try:
+                assert rig.m_ctrl.m_retry_failed() == 0
+                rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+                stream = rig.m_factory.m_last_output_stream
+                assert stream is not None
+                stream.m_stop()
+                opens = len(rig.m_factory.m_output_opens)
+                assert rig.m_ctrl.m_retry_failed() == 1
+                assert len(rig.m_factory.m_output_opens) == opens + 1
+                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING
+                assert rig.m_ctrl.m_retry_failed() == 0
+                rig.m_put(
+                    {
+                        SettingsJsonKeys.USER_VIRTUAL_OUTPUTS: [MIC],
+                        SettingsJsonKeys.MASTER_OUTPUT_DEVICE: MIC,
+                    }
+                )
+                assert rig.m_ctrl.m_retry_failed() == 0
+                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_ERROR
+            finally:
+                rig.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_failed_open_is_retried_until_it_succeeds(self) -> None:
+        """T-ORR-05b: an open failure is retryable and the pass recovers once the device opens."""
+        try:
+            rig = OutputRoutingRig()
+            try:
+                cable_idx = len(rig.m_backend.m_devices) - 1
+                rig.m_factory.m_fail_device_indices.add(cable_idx)
+                rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_ERROR
+                assert rig.m_ctrl.m_retry_failed() == 1
+                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_ERROR
+                rig.m_factory.m_fail_device_indices.discard(cable_idx)
+                assert rig.m_ctrl.m_retry_failed() == 1
+                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING
+                assert rig.m_ctrl.m_retry_failed() == 0
+            finally:
+                rig.m_close()
+        except Exception:
+            raise
+        finally:
+            pass

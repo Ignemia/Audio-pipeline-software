@@ -6,7 +6,6 @@ from src.audio import (
     DeviceDiscoveryService,
     INodeCommandExecutor,
     LoopbackTargetResolver,
-    MonitorOutputTarget,
 )
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.node_settings_model import NodeSettingsModel
@@ -218,7 +217,7 @@ class SettingsRuntimeHydrator:
                 sample_rate=global_cfg.m_get_sample_rate(),
                 input_sample_rate=in_rate,
                 buffer_size=global_cfg.m_get_buffer_size(),
-                monitor_target=MonitorOutputTarget.BROWSER_PAGE,
+                monitor_target=global_cfg.m_get_output_routing().m_get_monitor_output_target(),
                 monitor_enabled=target_monitor,
             )
             if not engine_cfg.m_equals_engine_settings(cur_engine_cfg):

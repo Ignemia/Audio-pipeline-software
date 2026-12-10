@@ -13,6 +13,11 @@ class OutputRoutingSettings:
         MonitorOutputTarget.BROWSER_PAGE.value,
         MonitorOutputTarget.HARDWARE_DEVICE.value,
     )
+    KEYS: tuple[str, ...] = (
+        SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
+        SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
+        SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
+    )
 
     def __init__(
         self,

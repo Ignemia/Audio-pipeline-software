@@ -2,6 +2,7 @@
 
 import signal
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import ClassVar
@@ -15,6 +16,7 @@ from src.api import (
     GraphController,
     HealthController,
     HttpControlServerService,
+    OutputReconnectSupervisor,
     OutputRoutingController,
     RecordingController,
     SettingsController,
@@ -126,10 +128,17 @@ class ApplicationLauncher:
                 browser_stream=self.__m_browser_stream,
                 discovery=self.__m_discovery,
             )
+            # One write gate for routing writes, settings replace/reset/import, device refresh
+            # and reconnect, so they never interleave across HTTP request threads.
+            self.__m_write_lock: threading.RLock = threading.RLock()
             self.__m_output_routing: OutputRoutingController = OutputRoutingController(
                 engine=self.__m_engine,
                 discovery=self.__m_discovery,
                 state_store=self.__m_state_store,
+                write_lock=self.__m_write_lock,
+            )
+            self.__m_reconnect: OutputReconnectSupervisor = OutputReconnectSupervisor(
+                self.__m_output_routing.m_retry_failed
             )
             self.__m_wire_api_controllers()
 
@@ -149,6 +158,7 @@ class ApplicationLauncher:
                 discovery=self.__m_discovery,
                 loopback_service=self.__m_engine.m_get_loopback_service(),
                 virtual_classifier=self.__m_output_routing.m_classify,
+                refresh_guard=self.__m_output_routing.m_run_refresh,
             ).m_register_routes(self.__m_api_router)
             self.__m_output_routing.m_register_routes(self.__m_api_router)
             EngineControlController(
@@ -175,6 +185,8 @@ class ApplicationLauncher:
                 hydrator=self.__m_hydrator,
                 graph=self.__m_graph,
                 env_policy=self.__m_env_policy,
+                on_hydrated=self.__m_output_routing.m_apply_saved,
+                write_lock=self.__m_write_lock,
             ).m_register_routes(self.__m_api_router)
             self.__m_recording_controller.m_register_routes(self.__m_api_router)
             return True
@@ -249,6 +261,7 @@ class ApplicationLauncher:
                     for warn in raw_warnings:
                         self.__m_state_store.m_add_warning(str(warn))
             self.__m_output_routing.m_apply_saved()
+            self.__m_reconnect.m_start()
             storage_loc = self.__m_settings_repo.m_get_location_descriptor()
             print(
                 f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}"
@@ -290,6 +303,7 @@ class ApplicationLauncher:
         """Gracefully stop recordings, audio engine, HTTP server, and flush settings."""
         try:
             self.__m_running = False
+            self.__m_reconnect.m_stop()
             if self.m_recorder.m_is_recording():
                 self.m_recorder.m_stop_recording()
             if self.__m_engine.m_is_running():

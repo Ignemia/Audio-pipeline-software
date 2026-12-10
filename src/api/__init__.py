@@ -22,6 +22,7 @@ from src.api.http_status_mapper import HttpStatusMapper
 from src.api.i_recording_file_resolver import IRecordingFileResolver
 from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.node_id_normalizer import NodeIdNormalizer
+from src.api.output_reconnect_supervisor import OutputReconnectSupervisor
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.api.output_routing_controller import OutputRoutingController
 from src.api.recording_controller import RecordingController
@@ -54,6 +55,7 @@ __all__ = [
     "IRecordingFileResolver",
     "MimeTypeCatalog",
     "NodeIdNormalizer",
+    "OutputReconnectSupervisor",
     "OutputRoutingConstants",
     "OutputRoutingController",
     "RecordingController",

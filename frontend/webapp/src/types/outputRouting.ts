@@ -19,6 +19,7 @@ export interface SinkStatus {
   fill_ms: number;
   underruns: number;
   overruns: number;
+  hard_skips?: number;
 }
 
 export interface OutputRoutingPayload {

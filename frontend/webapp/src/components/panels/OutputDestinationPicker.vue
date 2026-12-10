@@ -21,16 +21,25 @@ const status = computed(() => {
   const m = outputRouting.master;
   if (!outputRouting.masterDevice || !m || m.state === 'none') return { cls: '', text: 'Not streaming' };
   if (m.state === 'streaming') {
-    return { cls: 'is-ok', text: `Streaming · buffer ${m.fill_ms.toFixed(1)} ms · drift ${m.drift_ppm.toFixed(0)} ppm · dropouts ${m.underruns}` };
+    return { cls: 'is-ok', text: `Streaming · buffer ${m.fill_ms.toFixed(1)} ms · drift ${m.drift_ppm.toFixed(0)} ppm · dropouts ${m.underruns + (m.hard_skips ?? 0)}` };
   }
   if (m.state === 'missing') return { cls: 'is-warn', text: `Device not found: ${m.device}` };
   return { cls: 'is-err', text: m.message || 'Could not open the device' };
 });
 
 const userFlags = computed(() => outputRouting.userFlags);
+const isMissing = computed(() => Boolean(outputRouting.masterDevice) && outputRouting.master?.state === 'missing');
+const canReconnect = computed(() => {
+  const state = outputRouting.master?.state;
+  return Boolean(outputRouting.masterDevice) && (state === 'error' || state === 'missing');
+});
 
 function onSelect(ev: Event): void {
   void setMasterDestination((ev.target as HTMLSelectElement).value);
+}
+
+function reconnect(): void {
+  void setMasterDestination(outputRouting.masterDevice);
 }
 
 onMounted(() => {
@@ -55,8 +64,10 @@ onUnmounted(() => {
     </select>
     <div class="ra-vout-row">
       <button type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="outputRouting.addOpen = true">＋ Add a new virtual input…</button>
+      <button v-if="canReconnect" id="output-dest-reconnect" type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="reconnect">↻ Reconnect</button>
       <span v-if="outputRouting.virtualOutputs.length === 0" class="ra-vout-hint">No virtual cable detected (VB-Cable, VoiceMeeter, Sonar Microphone, Steam Streaming Microphone…).</span>
     </div>
+    <div v-if="isMissing" class="ra-vout-hint">Nothing is being sent. Connect the device and press ↻ Reconnect; a device that was absent when ResonantAudio started appears only after a server restart.</div>
     <div v-if="userFlags.length > 0" class="ra-vout-flags">
       <span v-for="n in userFlags" :key="n" class="ra-vout-flag">{{ n }}<button type="button" class="ra-vout-flag-x" :title="`Stop treating ${n} as a virtual input`" @click="unflagVirtualInput(n)">✕</button></span>
     </div>
