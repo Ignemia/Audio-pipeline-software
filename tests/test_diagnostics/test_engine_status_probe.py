@@ -1,0 +1,144 @@
+"""Unit tests for EngineStatusProbe (audio-side visibility through public engine getters)."""
+
+import gc
+from pathlib import Path
+
+from src.audio import AudioEngineStatus
+from src.diagnostics import EngineStatusProbe, ProcessLoadProbe, RuntimeLog
+from tests.support.fake_engine_status_view import FakeEngineStatusView
+from tests.support.fake_telemetry_source import FakeTelemetrySource
+
+
+class TestEngineStatusProbe:
+    """T-4003-08: DSP errors are always logged; transitions only with --dev."""
+
+    @staticmethod
+    def c_Text(logs: Path) -> str:
+        """Return all log text written so far."""
+        try:
+            return "".join(p.read_text(encoding="utf-8") for p in sorted(logs.glob("run-*.log*")))
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def __m_script(self, view: FakeEngineStatusView) -> bool:
+        """Apply +1 DSP error, a status change and +3 overruns."""
+        try:
+            view.m_errors = 1
+            view.m_last_error = "ValueError: gate exploded"
+            view.m_status = AudioEngineStatus.RECONFIGURING
+            view.m_overruns = 3
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_errors_always_transitions_only_with_dev(self, tmp_path: Path) -> None:
+        """Without dev only the DSP error is kept; with dev the transitions and overruns too."""
+        try:
+            for dev, folder in ((False, "a"), (True, "b")):
+                logs = tmp_path / folder
+                RuntimeLog.s_Configure(dev, logs, flush_interval_s=300.0)
+                view = FakeEngineStatusView()
+                probe = EngineStatusProbe(view)
+                assert probe.m_poll_once() == 0
+                self.__m_script(view)
+                probe.m_poll_once()
+                assert probe.m_poll_once() == 0
+                RuntimeLog.s_Flush()
+                text = self.c_Text(logs)
+                assert "gate exploded" in text and "ERROR" in text
+                if dev:
+                    assert "engine status RUNNING -> RECONFIGURING" in text
+                    assert "overrun" in text
+                else:
+                    assert "RECONFIGURING" not in text
+                    assert "overrun" not in text
+                RuntimeLog.s_Shutdown()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_thread_start_and_stop_are_clean(self, tmp_path: Path) -> None:
+        """The probe thread starts once and joins within a second."""
+        try:
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            probe = EngineStatusProbe(FakeEngineStatusView(), interval_s=0.02)
+            assert probe.m_start()
+            assert probe.m_start()
+            assert probe.m_stop()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_output_sink_underruns_deadline_misses_and_device_changes_are_logged(
+        self, tmp_path: Path
+    ) -> None:
+        """Output-bus counters, DSP deadline misses and device-fact changes reach the log."""
+        try:
+            logs = tmp_path / "logs"
+            RuntimeLog.s_Configure(True, logs, flush_interval_s=300.0)
+            sinks: dict[str, dict[str, object]] = {
+                "master": {
+                    "device": "CABLE Input",
+                    "state": "streaming",
+                    "underruns": 0,
+                    "overruns": 0,
+                    "hard_skips": 0,
+                    "fill_ms": 20.0,
+                    "drift_ppm": 1.5,
+                    "message": "",
+                }
+            }
+            facts: dict[str, object] = {"input_device_name": "Mic A", "buffer_size": 256}
+            telemetry = FakeTelemetrySource(fresh=True)
+            probe = EngineStatusProbe(FakeEngineStatusView())
+            probe.m_set_output_status(lambda: {k: dict(v) for k, v in sinks.items()})
+            probe.m_set_facts_provider(lambda: dict(facts))
+            probe.m_set_telemetry_source(telemetry)
+            assert probe.m_poll_once() == 0
+            sinks["master"]["underruns"] = 3
+            sinks["master"]["state"] = "error"
+            sinks["master"]["message"] = "stream stopped"
+            facts["input_device_name"] = "Mic B"
+            telemetry.m_misses = 4
+            assert probe.m_poll_once() == 4
+            RuntimeLog.s_Flush()
+            text = self.c_Text(logs)
+            assert "engine baseline" in text and "audio devices" in text
+            assert "output sink master" in text and "CABLE Input" in text
+            assert "output master underruns +3" in text and "fill_ms=20.0" in text
+            assert "output master error: stream stopped" in text
+            assert "DSP deadline missed 4 time(s)" in text and "worst_block_us=6400.0" in text
+            assert "audio devices changed" in text and "Mic B" in text
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_gc_pause_and_cpu_saturation_are_logged(self, tmp_path: Path) -> None:
+        """A GC pause above the threshold and a saturated process produce warnings once."""
+        try:
+            logs = tmp_path / "logs"
+            RuntimeLog.s_Configure(True, logs, flush_interval_s=300.0)
+            load = ProcessLoadProbe(gc_warn_ms=0.0, cpu_warn_pct=0.0)
+            assert load.m_start()
+            probe = EngineStatusProbe(FakeEngineStatusView())
+            probe.m_set_load_probe(load)
+            assert probe.m_poll_once() == 0
+            gc.collect()
+            assert probe.m_poll_once() >= 2
+            RuntimeLog.s_Flush()
+            text = self.c_Text(logs)
+            assert "garbage collector paused all Python threads" in text
+            assert "generation=" in text and "process CPU high" in text
+            assert text.count("process CPU high") == 1
+            load.m_stop()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()

@@ -20,6 +20,7 @@ class StandardsConfig:
             "connector.py",
             "dsp.py",
             "constants.py",
+            "conftest.py",
         }
     )
 
@@ -68,6 +69,7 @@ class StandardsConfig:
         "src/mcp",
         "src/scripting",
         "src/visualizer",
+        "src/diagnostics",
         "src/config",
         "src/audio",
         "src/api",

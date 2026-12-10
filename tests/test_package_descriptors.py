@@ -8,6 +8,7 @@ from src.api import ApiPackageInfo
 from src.app import AppPackageInfo
 from src.audio import AudioPackageInfo
 from src.config import ConfigPackageInfo
+from src.diagnostics import DiagnosticsPackageInfo
 from src.dsp_graph import DspPackageInfo
 from src.hardware import HardwarePackageInfo
 from src.mcp import McpPackageInfo
@@ -28,6 +29,7 @@ class TestPackageDescriptors(unittest.TestCase):
                 (AudioPackageInfo(), "src.audio"),
                 (DspPackageInfo(), "src.dsp_graph"),
                 (VisualizerPackageInfo(), "src.visualizer"),
+                (DiagnosticsPackageInfo(), "src.diagnostics"),
                 (HardwarePackageInfo(), "src.hardware"),
                 (ScriptingPackageInfo(), "src.scripting"),
                 (McpPackageInfo(), "src.mcp"),

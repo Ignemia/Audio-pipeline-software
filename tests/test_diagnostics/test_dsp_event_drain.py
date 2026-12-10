@@ -1,0 +1,160 @@
+"""Unit tests for DspEventDrain (ring events become rate-limited runtime log entries)."""
+
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+from src.diagnostics import DspEventDrain, RuntimeLog, RuntimeLogTailReader
+from src.dsp_core import DspEventCode, DspLog, DspLogSeverity
+from tests.support.raising_node import RaisingNode
+
+
+class TestDspEventDrain:
+    """T-4003-30 / 31: full node tracebacks reach the log; floods are limited with a summary."""
+
+    @staticmethod
+    def c_Text(logs: Path) -> str:
+        """Return all log text written so far."""
+        try:
+            return "".join(p.read_text(encoding="utf-8") for p in sorted(logs.glob("run-*.log*")))
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def test_node_exception_reaches_log_with_full_traceback(self, tmp_path: Path) -> None:
+        """A raising node yields an ERROR with its traceback, then a breaker-trip entry."""
+        try:
+            DspLog.s_GetEventRing().m_drain(100_000)
+            RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
+            drain = DspEventDrain()
+            node = RaisingNode("gate")
+            block = np.zeros(32, dtype=np.float32)
+            node.m_process(block)
+            assert drain.m_drain_once() >= 1
+            RuntimeLog.s_Flush()
+            text = self.c_Text(tmp_path / "logs")
+            assert "ERROR" in text and "gate" in text
+            assert "exception in m_process" in text
+            assert "RuntimeError: node exploded" in text
+            assert "m_process_core" in text and "raising_node.py" in text
+            for _ in range(10):
+                node.m_process(block)
+            drain.m_drain_once()
+            RuntimeLog.s_Flush()
+            assert "circuit breaker tripped" in self.c_Text(tmp_path / "logs")
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_rate_limit_and_suppressed_summary(self, tmp_path: Path) -> None:
+        """10 000 identical events in one second give at most 10 entries plus one summary."""
+        try:
+            ring = DspLog.s_GetEventRing()
+            ring.m_drain(100_000)
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            drain = DspEventDrain(max_per_second=10)
+            slot = DspLog.s_RegisterComponent("flood")
+            code = int(DspEventCode.SCRATCH_REALLOCATED)
+            base = 1_000_000_000_000
+            for batch in range(5):
+                for i in range(2000):
+                    t_ns = base + (batch * 2000 + i) * 90_000
+                    ring.m_push(code, slot, 1.0, 2.0, t_ns)
+                drain.m_drain_once(now_ns=base + 900_000_000)
+            ring.m_push(code, slot, 1.0, 2.0, base + 2_000_000_000)
+            drain.m_drain_once(now_ns=base + 2_100_000_000)
+            RuntimeLog.s_Flush()
+            lines = [
+                ln
+                for ln in self.c_Text(tmp_path / "logs").split("\n")
+                if "flood" in ln and ln and not ln.startswith(" ")
+            ]
+            summaries = [ln for ln in lines if "suppressed" in ln]
+            plain = [ln for ln in lines if "suppressed" not in ln]
+            assert len(summaries) == 1 and "9990" in summaries[0]
+            assert len(plain) <= 11
+            assert DspLogSeverity.WARNING.value == 30
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_GetEventRing().m_drain(100_000)
+
+    def test_only_exception_events_consume_parked_objects(self, tmp_path: Path) -> None:
+        """A NODE_TRIPPED event whose b field equals a slot index must not steal that exception."""
+        try:
+            ring = DspLog.s_GetEventRing()
+            ring.m_drain(100_000)
+            RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
+            slot = DspLog.s_RegisterComponent("keeper")
+            index = DspLog.s_GetObjectRing().m_put(RuntimeError("keep me"))
+            assert index >= 0
+            ring.m_push(int(DspEventCode.NODE_TRIPPED), slot, 8.0, float(index), 1_000)
+            ring.m_push(int(DspEventCode.NODE_EXCEPTION), slot, 1.0, float(index), 2_000)
+            DspEventDrain().m_drain_once(now_ns=3_000)
+            RuntimeLog.s_Flush()
+            text = self.c_Text(tmp_path / "logs")
+            assert "circuit breaker tripped" in text
+            assert "RuntimeError: keep me" in text
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_GetEventRing().m_drain(100_000)
+
+    def test_concurrent_drains_never_duplicate_events(self, tmp_path: Path) -> None:
+        """Several threads draining at once write every event exactly once."""
+        try:
+            ring = DspLog.s_GetEventRing()
+            ring.m_drain(100_000)
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            drain = DspEventDrain(max_per_second=100_000)
+            slot = DspLog.s_RegisterComponent("racer")
+            for i in range(400):
+                ring.m_push(int(DspEventCode.SCRATCH_REALLOCATED), slot, 1.0, 2.0, 1_000 + i)
+            totals: list[int] = []
+
+            def worker() -> None:
+                total = 0
+                for _ in range(50):
+                    total += drain.m_drain_once(now_ns=2_000)
+                totals.append(total)
+
+            threads = [threading.Thread(target=worker) for _ in range(4)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(10.0)
+            assert sum(totals) == 400
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_GetEventRing().m_drain(100_000)
+
+    def test_drained_events_keep_the_time_they_happened(self, tmp_path: Path) -> None:
+        """An event pushed 5 s ago is logged 5 s in the past, not at the drain time."""
+        try:
+            ring = DspLog.s_GetEventRing()
+            ring.m_drain(100_000)
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            slot = DspLog.s_RegisterComponent("stamped")
+            happened = time.perf_counter_ns() - 5_000_000_000
+            ring.m_push(int(DspEventCode.GATE_OPENED), slot, -20.0, -30.0, happened)
+            assert DspEventDrain().m_drain_once() == 1
+            RuntimeLog.s_Flush()
+            line = next(ln for ln in self.c_Text(tmp_path / "logs").split("\n") if "stamped" in ln)
+            logged_ns = RuntimeLogTailReader.c_ParseTimestampNs(
+                line.split(" ")[0] + " " + line.split(" ")[1]
+            )
+            age_s = time.time() - logged_ns / 1e9
+            assert 4.5 < age_s < 6.0, age_s
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_GetEventRing().m_drain(100_000)
