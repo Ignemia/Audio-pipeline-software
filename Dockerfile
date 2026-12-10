@@ -46,12 +46,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:$PATH"
 
-# PortAudio is required by the `sounddevice` wheel; libsndfile for audio file helpers;
-# libasound2-plugins + /etc/asound.conf bridge ALSA to PulseAudio/WSLg when PULSE_SERVER is set.
+# PortAudio is required by the `sounddevice` wheel; libsndfile for audio file helpers.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libportaudio2 libsndfile1 libasound2-plugins \
-    && rm -rf /var/lib/apt/lists/* \
-    && printf 'pcm.!default {\n  type pulse\n  fallback "sysdefault"\n}\nctl.!default {\n  type pulse\n  fallback "sysdefault"\n}\npcm.pulse {\n  type pulse\n}\nctl.pulse {\n  type pulse\n}\n' > /etc/asound.conf
+    && apt-get install -y --no-install-recommends libportaudio2 libsndfile1 \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -84,16 +82,27 @@ COPY . .
 CMD ["python", "-m", "pytest"]
 
 # ---------------------------------------------------------------------------
-# Runtime (non-test) environment: headless app + HTTP control API / web mockup GUI.
+# Runtime (non-test) environment: headless app + HTTP control API / Vue webapp GUI.
 # ---------------------------------------------------------------------------
 FROM base AS runtime
+
+# Optional ALSA -> PulseAudio bridge (WSLg). The pulse config is staged here and copied to the
+# user's ~/.asoundrc by the entrypoint only when PULSE_SERVER is set (docker-compose.wslg.yml),
+# so containers without a pulse server keep plain ALSA and no libpulse connect errors.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libasound2-plugins \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /etc/resonant \
+    && printf 'pcm.!default {\n  type pulse\n  fallback "sysdefault"\n}\nctl.!default {\n  type pulse\n  fallback "sysdefault"\n}\npcm.pulse {\n  type pulse\n}\nctl.pulse {\n  type pulse\n}\n' > /etc/resonant/asound-pulse.conf
 
 COPY pyproject.toml main.py ./
 COPY src ./src
 COPY frontend/webapp/dist ./frontend/webapp/dist
 
+# Recordings are written to <repo root>/recordings (/app/recordings); compose mounts the
+# resonant-recordings volume there so takes survive container rebuilds.
 RUN useradd --create-home --shell /usr/sbin/nologin resonant \
-    && mkdir -p /data/config /data/recordings \
+    && mkdir -p /data/config /app/recordings \
     && chown -R resonant:resonant /data /app
 USER resonant
 
@@ -102,5 +111,5 @@ EXPOSE 8765
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import socket,sys; s=socket.create_connection(('127.0.0.1',8765),3); s.close()" || exit 1
 
-ENTRYPOINT ["python", "main.py"]
+ENTRYPOINT ["/bin/sh", "-c", "if [ -n \"${PULSE_SERVER:-}\" ]; then cp /etc/resonant/asound-pulse.conf \"$HOME/.asoundrc\"; fi; exec python main.py \"$@\"", "resonant"]
 CMD ["--headless", "--http", "8765", "--http-host", "0.0.0.0", "--config-dir", "/data/config"]

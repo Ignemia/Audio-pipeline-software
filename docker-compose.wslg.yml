@@ -1,0 +1,20 @@
+# WSL2 / WSLg audio override: routes the container's ALSA default device through the WSLg
+# PulseAudio server, so Windows input/output devices shared with WSLg become visible.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-test-env
+#
+# The runtime image's entrypoint installs the ALSA pulse bridge (~/.asoundrc) only when
+# PULSE_SERVER is set, which this file does. Requires WSLg (Windows 11) and /mnt/wslg.
+
+services:
+  app:
+    environment:
+      PULSE_SERVER: unix:/mnt/wslg/PulseServer
+    volumes:
+      - /mnt/wslg:/mnt/wslg
+
+  app-test-env:
+    environment:
+      PULSE_SERVER: unix:/mnt/wslg/PulseServer
+    volumes:
+      - /mnt/wslg:/mnt/wslg

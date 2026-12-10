@@ -4,9 +4,12 @@
 #   docker compose run --rm sca             # run Ruff + Pyrefly SCA and write reports/ findings files
 #   docker compose run --rm tests pytest tests/test_dsp -k gate   # custom pytest invocation
 #   docker compose up --build app-test-env  # app in implemented-only test environment (:8766)
+#   docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-test-env
+#                                           # WSL2: route audio through the WSLg PulseAudio server
 #
-# Note: Docker containers (esp. on Windows/macOS) have no access to host audio hardware, so the
-# containerised app exposes the control API / web GUI but device discovery will be empty.
+# Note: without the WSLg override (or a `--device /dev/snd` passthrough on a Linux host) the
+# container has no access to host audio hardware: the control API / web GUI work, but device
+# discovery is empty.
 
 services:
   tests:
@@ -21,7 +24,6 @@ services:
     volumes:
       - ./src:/app/src
       - ./tests:/app/tests
-      - ./design:/app/design
       - ./main.py:/app/main.py:ro
       - ./pyproject.toml:/app/pyproject.toml:ro
     command: ["python", "-m", "pytest"]
@@ -64,7 +66,7 @@ services:
       - "${RESONANT_HTTP_PORT:-8765}:8765"
     volumes:
       - resonant-config:/data/config
-      - resonant-recordings:/data/recordings
+      - resonant-recordings:/app/recordings
 
   # Same runtime image, launched with --test-env (locks unimplemented DSP stubs, isolated settings).
   app-test-env:
