@@ -57,7 +57,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 - **Status**: `In Progress (M11.2 Steps 1–4 Implemented; Live -6.0 dB Verified, Pending Live 0.0 dB Check)`
 - **Severity**: `Medium` (Echo handled live up to `-6.0 dB` input trim after `511dcb8`; Steps 2–4 targeting `0.0 dB` unity trim implemented & verified in offline suite)
-- **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) + `LoopbackReferenceService` (`src/audio/loopback_reference_service/loopback_reference_service.py`) + `BrowserAudioMonitorPlayer` (`design/mockup/mockup.js`)
+- **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) + `LoopbackReferenceService` (`src/audio/loopback_reference_service/loopback_reference_service.py`) + browser monitor playback (`frontend/webapp/src/audio/MonitorRingWorklet.ts`, `frontend/webapp/src/workstation/wsMonitorOutput.ts`; originally `design/mockup/mockup.js`)
 - **Reported During**: Post-Milestone 11 Live Monitor & Speaker Feedback Hardware Testing (2026-12-01)
 
 #### Observed Behavior

@@ -8,7 +8,10 @@
 > - **Placeholder Name**: *ResonantAudio* is just an AI-generated working title used for prototyping so there is something concrete to reference. An original, creative name will be chosen during the Rust migration.  
 > - **How This Is Built**: This project is mostly **vibecoded with Google Gemini**. My role as the developer is primarily **reviewing the interactive UML diagrams, architecture specs, and milestone plans** (in `docs/plans/` and `POC_DEVELOPMENT_PLAN.md`) to keep the design coherent and prevent the codebase from turning into spaghetti slop.
 
-ResonantAudio is an audio processing application designed to capture raw microphone input, route it through a flexible, user-reorderable DSP pipeline (featuring AI noise suppression, noise gate, compressor, limiter, high-pass filter, and a real-time spectrum-visualized graphic EQ), and output the enhanced signal to an OS virtual audio device for use in Discord, OBS, games, and streaming software.
+ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor; graphic EQ with live spectrum and AI denoise are planned), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
+
+> [!IMPORTANT]
+> **Status (2026-12-10):** Python POC, Phases 1–3 of 5. Phase 1 and 2 are implemented except the M04 telemetry stream (snapshot polling works; the SSE stream plan is in review). Phase 3 nodes `mic_input`, `virtual_output`, `aec`, `hpf`, `gate`, `comp`, `limiter` and `speech_gate` are implemented; M12 Task 12-003 and M13 Tasks 13-001d, 13-002 and 13-003 are planned, not built. Several hardware checks are still manual and pending. Live status: [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) and the docs deck (`docs/plans/index.html`).
 
 ---
 
@@ -43,156 +46,153 @@ ResonantAudio was born out of frustration with the current state of consumer and
 
 ## 🎛️ Pipeline Features
 
-- **Audio Engine**:
-  - Default: 48 kHz @ 32-bit floating point.
-  - Hardware fallback presets (16 kHz, 44.1 kHz, 16/24-bit PCM) for gaming headsets and legacy hardware.
-  - User-configurable buffer sizes (64 to 1024 samples) with live latency indicators.
-  - Strict mono signal path for maximum efficiency.
-- **Dynamic Reorderable DSP Chain**:
-  - **Basic vs. Advanced Mode Control**: Global Settings sets the default mode across all pipeline nodes; switching a specific node to Advanced inside its popup overrides the mode for that node only.
-  - **Mic Input & Virtual Output Conditioning *(Implemented in M09)***: 5 Hz `float64` DC offset blocker, zipper-free smoothed `±24 dB` trim/gain, `180°` polarity invert, and smoothed `outputCap` brickwall safety guard with Clip/Cap LED telemetry.
-  - **Optional Speaker Echo Cancellation (AEC) & Room Dereverb *(Implemented in M09)***: Pure-`ctypes` Windows Core Audio speaker loopback capture feeding a GCC-PHAT + Dual-Filter PBFDAF echo canceller + shared-STFT Wiener post-filter and late-reverb room suppressor.
-  - **Noise Gate *(Next Milestone — M11)***: Dual-mode (Basic: threshold/floor macro; Advanced: 5-state hysteresis & hold).
-  - **AI Noise Removal**: Selectable models (DeepFilterNet, RNNoise, or Off) with clear CPU impact and gaming suitability ratings adapted to the detected hardware tier.
-  - **Peak Limiter**: Fast-attack brickwall peak protection to prevent clipping.
-  - **Compressor & Limiter Uniform Vocal Leveler**: Dual-mode vocal leveling designed to "Boost Whispers" (upward expansion) and "Limit Yells" (downward clamping) to a uniform target loudness.
-  - **High-Pass Filter**: Configurable cut-off frequency (Butterworth 2nd/4th order) to eliminate desk rumble and plosives.
-  - **Customizable Graphic EQ (7 / 10 / 15 / Custom Bands)**: Biquad peaking filter bank with customizable center frequencies, horizontal & vertical axis locks, selectable curve interpolation (Cubic Bezier, B-Spline, Polyline, Catmull-Rom), and real-time FFT spectrum overlay behind the faders.
-  - **Active Noise Cancellation (ANC) Dual-Mic Subtraction**: Secondary ambient room microphone input feeding a 2-in / 1-out adaptive acoustic subtraction filter.
-  - **Multi-Instance Node Spawning**: Add any number of existing node types into the graph, each with its own isolated state and Node Settings Editor.
-  - **Custom Programmable Node API**: Write custom Python DSP scripts with access to built-in filter/envelope/FFT primitives and auto-generated UI sliders.
-  - **MCP Server Connector**: Built-in Model Context Protocol server enabling AI agents to inspect live audio telemetry, rewire nodes, tune EQ/dynamics, and inject custom DSP scripts in real time.
-- **Visual Node Graph Canvas (Web Mockup GUI + Python HTTP Control API)**:
-  - Interactive browser GUI (`design/mockup/`) served and controlled live via the Python HTTP API server (`src/api/`).
-  - Free 2D drag-and-drop persistent node placement and interactive patch cable rewiring.
-  - **Geometric Pin Sockets**: Square Inputs ($\square$) and Circular Outputs ($\bigcirc$) providing instant visual signal flow readability.
-  - **Adaptive Multi-Edge Docking**: Sockets dynamically dock to top, bottom, left, or right edges based on relative node displacement to eliminate awkward diagonal wires.
-  - **Co-Edge Pin Separation**: Automatically spaces multiple pins sharing the same edge to prevent stacking or overlap.
-  - **Smooth $C^\infty$ Bezier Cable Routing**: Tangent-aligned physical cable curves with clamped tension (zero pretzel knots) and inter-row channel routing.
-  - Bottom-left circular `+` button opening a glassmorphic drop-up catalog with auto-arrange tools.
-  - Hardware Tier Environment Simulator (`⚡ Budget PC`, `⚖️ Mid-Tier PC`, `🚀 High-Tier Rig`) in the preview ribbon with adaptive denoise recommendations.
-- **Real-Time Visuals & Meters**:
-  - Filter-interactive RTA spectrum analyzer integrated into the Graphic EQ canvas responding directly to EQ boosts/cuts.
-  - Responsive Input & Output VU / Peak meters.
-  - Compressor gain-reduction & makeup meters.
-  - Per-node processing latency telemetry (in microseconds/milliseconds).
-- **Virtual Audio Device**:
-  - Bundled automated setup for Windows virtual audio routing (e.g. VB-Audio Cable silent provisioning).
+Status legend: ✅ implemented · 🟡 partial / manual check pending · ⚪ planned.
+
+### Audio engine
+- ✅ Mono float32 path at the device rate (48 kHz default), lock-free SPSC ring buffers, streaming resampler, buffer sizes 64–1024 samples with per-node latency telemetry.
+- ✅ Device discovery (`GET /api/devices`) that prefers a real, non-virtual microphone on a fresh install.
+- ✅ The engine starts with the server, so outputs get audio immediately.
+- ✅ Server-side output routing: the master output streams into an existing virtual input (VB-Audio CABLE, VoiceMeeter, Sonar Microphone, Steam Streaming Microphone, …) with drift-corrected resampling, plus an optional server-side monitor on a hardware device (Task 21-002A; manual check TC20 pending).
+- 🟡 In-browser monitor with output device selection (`setSinkId`, Task 6-004; manual check TC19 pending).
+
+### DSP nodes (default chain `input → gate → aec → hpf → speech_gate → limiter → comp → output`, fully rewirable)
+- ✅ **Mic Input / Virtual Output conditioning** (M09): 5 Hz DC blocker, smoothed ±24 dB trim/gain, polarity invert, `outputCap` safety ceiling with clip/cap LEDs.
+- ✅ **Speaker echo cancellation and room dereverb** (M09, M11.2): `ctypes` WASAPI loopback reference, GCC-PHAT delay search, dual-filter PBFDAF echo canceller, shared-STFT Wiener post-filter and late-reverb suppressor (Windows).
+- ✅ **High-pass filter** (M10): 6/12/18/24 dB/oct Butterworth and variable-Q RBJ, click-free coefficient ramp and slope crossfade.
+- ✅ **Noise gate** (M11): Basic macro and Advanced 5-state hysteresis/hold gate, idle-room calibration, 0–50 ms lookahead.
+- ✅ **Peak limiter and compressor** (M12): "boost whispers, limit yells" leveler, soft-knee compressor, lookahead true-peak limiter.
+- ✅ **Neural speech gate** (M13): Silero v5 ONNX (heuristic fallback) on an async worker, minimum voice level, close delay, onset protection, 20–4000 ms lookahead. The model is downloaded on request, never bundled.
+- ⚪ Multi-client VAD hook for push-to-talk (13-003), own causal CNN detector (13-002), graphic EQ with live RTA (M14/M15), RNNoise / DeepFilterNet denoise (M16), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
+
+### Workstation GUI (`frontend/webapp/`, served by `main.py`)
+- ✅ Vue 3 + Vite + TypeScript + Stylus node-graph canvas: drag-and-drop nodes, adaptive pin docking, Bezier patch cables, Basic/Advanced popups for every node.
+- ✅ Click-to-audition: input, output, single-node solo and shift-click multi-node chains with 5 ms crossfades.
+- ✅ Dual-track A/B recorder (raw vs. processed) with a side-by-side review page.
+- ✅ Live meters (peak/RMS, gain reduction, gate state, speech probability) polled from `/api/telemetry/snapshot`.
+- ✅ Settings persistence (atomic `settings.json`, schema migration, export/import) and an isolated `--test-env` mode that locks unimplemented nodes.
+
+### Documentation deck (`frontend/docs-deck/` → `docs/plans/`)
+- ✅ Six-page Vue deck: phases, milestones, per-milestone **Plan tab**, an interactive UML graph whose methods open AST-derived flowcharts, and a module data-flow canvas. Generated by `tools/docs_extractor/` and drift-checked in CI.
 
 ---
 
 ## 🏗️ Architecture At A Glance
 
 ```
- [Hardware Mic]                 [ANC Reference Mic]
-        │                                │
-        ▼ (WASAPI / PortAudio)           ▼ (WASAPI / PortAudio)
- [Audio I/O Callback]            [ANC Aux I/O Callback]
-        │ (Lock-Free SPSC)               │ (Lock-Free SPSC)
-        ▼                                ▼
- [DSP Pipeline Worker] ─── (Telemetry & FFT) ───► [HTTP API Server & Web Mockup GUI]
-        │                                                       │
-   [Reorderable Nodes]                                     [RTA Curve & Sliders]
-   ┌─────────────────────────────────────────────────────┐
-   │ Input Resample ──► ANC Filter ──► Gate ──► Denoise │
-   │ ──► High-Pass ──► Compressor ──► EQ ──► Limiter     │
-   └─────────────────────────────────────────────────────┘
-        │ (Lock-Free SPSC Ring Buffer)
-        ▼
- [Audio Output Callback]
-        │ (WASAPI / PortAudio)
-        ▼
- [Virtual Audio Cable] ──► [Discord / OBS / Games]
+ [Hardware Mic]                         [Speaker loopback (WASAPI, Windows)]
+        │ PortAudio / WASAPI                          │ AEC reference
+        ▼                                             ▼
+ [Audio In Callback] ─(lock-free SPSC)─► [DSP Worker: AudioPipelineService over the DAG]
+                                           input → gate → aec → hpf → speech_gate
+                                           → limiter → comp → output   (user-rewirable)
+        ┌───────────────────────────────────────┼──────────────────────────────┐
+        ▼ telemetry snapshots                    ▼ SPSC + drift-corrected ASRC   ▼ PCM stream
+ [HTTP control server + Vue webapp]     [Virtual input, e.g. CABLE Input]  [Browser monitor]
+   REST: /api/nodes, /api/global,         └─► Discord / OBS / games
+   /api/devices, /api/output-routing, …
 ```
+
+Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` ← `dsp_output_controls` ← `dsp_nodes`; `dsp_graph` and `dsp_cli` on top; host code (`api`, `audio`, `config`, `visualizer`, `app`, `main.py`) reaches nodes only through `NodeRegistry` and capability interfaces. Details: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ---
 
 ## 📚 Project Documentation
 
-- [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md): Comprehensive UI/UX guide, node graph canvas, geometric sockets, adaptive edge docking, cable routing, EQ visualizer, and hardware tier simulator.
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md): Concurrency model, ring buffers, DAG microservices, audition matrix, ANC topology, and the DSP library set with its dependency rules.
-- [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md): Mathematical formulations, algorithms, and parameters for all audio nodes (including uniform vocal leveling and ANC subtraction).
-- [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md): Phased roadmap from milestone 1 (audio loopback) to full packaging.
-- [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md): Hardware manual verification steps (Test Cases 1–13) and `--test-env` testing guide.
-- [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md): Active defect log (`KD-001`, `KD-002`, `KD-003`) and deferred room-for-improvement items.
-- [`docs/plans/index.html`](./docs/plans/index.html): Interactive 2-axis UML & pseudocode architecture presentations.
-- [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md): Tabula-rasa code review briefing for Milestone 09 & audio stabilization changes.
-- [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md): Migration blueprint (documentation only; the Rust port has not started): component mappings, library-to-crate table, numerics to reproduce, verification assets.
-- [`AGENTS.md`](./AGENTS.md): Operational instructions and guidelines for AI coding agents.
-- [`CONTRIBUTING.md`](./CONTRIBUTING.md): Code style, environment setup, and pull request workflows.
+| File | Content |
+| :--- | :--- |
+| [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) | Roadmap: 5 phases / 21 milestones, task checklists, hardware verification checklist, session pointer |
+| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Threads, ring buffers, DAG services, audition matrix, output routing, source tree and library rules |
+| [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) | Algorithms, equations and parameters of every node |
+| [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md) | Workstation UI, node canvas, popups, REST routes used by the webapp |
+| [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) | Research grounding (DOIs/URLs) required before any DSP stage is planned |
+| [`docs/plans/`](./docs/plans/) | Plan documents per milestone/task (as-built and in-review); deck data in `docs/deck_data/plans/` |
+| [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC23) and the `--test-env` guide |
+| [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-012`) and deferred improvements |
+| [`CHANGELOG.md`](./CHANGELOG.md) | Change history |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Setup, quality gates, test-writing rules, commit signing |
+| [`AGENTS.md`](./AGENTS.md) | Binding rules for AI coding agents (architecture, naming, plan gate) |
+| [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md) | Rust blueprint (documentation only; the port has not started) |
 
 ---
 
 ## 🚀 Quickstart (Python POC)
 
 ### Prerequisites
-- Python 3.12 (64-bit)
-- Windows 10/11 (for initial POC)
+- Python 3.12–3.14, 64-bit (CI-gated on Windows; Python 3.15 runs without Silero because onnxruntime has no wheel yet, see `KD-012`).
+- Windows 10/11 for the full feature set (WASAPI loopback for AEC). Linux works without AEC loopback.
+- Node.js 22 only if you change the frontend (the built webapp in `frontend/webapp/dist/` is committed).
+- Optional: a virtual audio cable (e.g. VB-Audio Virtual Cable) to send the processed voice to other apps.
 
 ### Installation
-```bash
-# Clone the repository
-git clone https://github.com/your-org/resonant-audio.git
-cd resonant-audio
-
-# Create and activate virtual environment
-python -m venv .venv
-.venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
+```powershell
+git clone https://github.com/Ignemia/Audio-pipeline-software.git
+cd Audio-pipeline-software
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt        # runtime
+pip install -r requirements-dev.txt    # tests, ruff, pyrefly
+python tools/model_fetcher/__init__.py # optional: Silero VAD model for the speech gate
 ```
+`deepfilternet` has no prebuilt wheel for Python 3.12+ and needs a Rust toolchain to install; it is not used by the current code, so remove that line from `requirements.txt` if the install fails (`KD-012`).
 
-### Running the Application
-```bash
-# Run with desktop GUI window (default)
-python main.py
+### Running
+```powershell
+# Start the engine and the HTTP server, then open http://127.0.0.1:8765/
+python main.py -w 8765 -hl
 
-# Run in background daemon / headless mode with HTTP Control API server
-python main.py --http 8765 --no-gui
+# Implemented-only test environment with isolated settings (recommended while testing)
+python main.py -w 8765 -hl --test-env
 
-# Launch isolated Implemented-Only Testing Environment (recommended during POC)
-.venv\Scripts\python.exe main.py -w 8765 -hl --test-env
-
-# Run the full automated suite (unit, golden vectors, smoke, integration, architecture, API)
-.venv\Scripts\pytest.exe -q
-
-# Fast per-module checks on the real vocal sample / multi-module integration checks
-.venv\Scripts\pytest.exe -m smoke -q
-.venv\Scripts\pytest.exe -m integration -q
+# Other flags: --http-host 0.0.0.0, --config-dir <dir>, --no-persist   (python main.py --help)
 ```
+There is no desktop window yet: the GUI is the browser workstation served by the HTTP server (`-hl` only suppresses the startup hint).
 
-### Offline Node Testing (no audio device, no GUI)
-
-Every implemented node can be run on a recording from its package `__init__.py`:
-
-```bash
-# Echo cancellation with the speaker loopback as reference
-python src/dsp_nodes/aec/__init__.py -i recording-1.wav -o recording-1_aec.wav -p aec_settings.json -r speaker_loopback.wav
-
-# Other nodes: gate, mic_input, virtual_output (settings file: flat parameters, a per-node object, or the app settings.json)
-python src/dsp_nodes/gate/__init__.py -i recording-1.wav -o recording-1_gate.wav -p gate_settings.json --report gate_report.json
+### Offline node runner (no audio device, no GUI)
+Every implemented node runs on a recording from its package `__init__.py`:
+```powershell
+python src/dsp_nodes/aec/__init__.py -i take.wav -o take_aec.wav -p aec_settings.json -r speaker_loopback.wav
+python src/dsp_nodes/gate/__init__.py -i take.wav -o take_gate.wav -p gate_settings.json --report gate_report.json
 ```
-
 Flags: `-i/--input`, `-o/--output`, `-p/--params`, `-r/--reference`, `--block` (default 128), `--bit-depth` (16, 24, 32f), `--report`, `--overwrite`. Exit codes: `0` OK, `2` usage, `3` settings, `4` audio I/O, `5` processing.
 
-### Continuous Integration
-
-`.github/workflows/tests.yml` runs on every push and pull request (Python 3.12): ruff checks, the smoke tests, then the full suite with coverage. Windows is the required job; Ubuntu is informational.
+### Docker
+```bash
+docker compose up --build app                       # headless app on :8765 (no host audio)
+docker compose run --rm tests                       # full pytest suite
+docker compose run --rm sca                         # Ruff + Pyrefly reports in reports/
+docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-test-env
+                                                    # WSL2: audio through the WSLg PulseAudio server (:8766)
+```
 
 ---
 
-## 🗺️ Roadmap to Rust
+## ✅ Quality Gates
 
-| Phase | Technology | Target | Status |
-| :--- | :--- | :--- | :--- |
-| **Phase 1** | Python HTTP API + Web Mockup GUI + NumPy | Windows POC | 🟡 In Progress |
-| **Phase 2** | Python + ONNX/DeepFilterNet | DSP Tuning & UX validation | ⚪ Planned |
-| **Phase 3** | Rust (`cpal` + `rtrb` + `egui`) | Native Windows MVP & Original Name / Rebrand | ⚪ Planned (documentation only; not started) |
-| **Phase 4** | Rust Cross-Platform | Windows, macOS (CoreAudio), Linux (PipeWire) | ⚪ Planned |
+Every change must pass with 0 errors and 0 warnings:
+```powershell
+ruff check .
+pyrefly check --enabled-ignores pyre .
+pytest tests/architecture/ -q     # one class per file, naming, return types, layering, line limits
+pytest -q                         # unit, golden vectors, smoke, integration, API (751 passed / 6 skipped, 2026-12-10)
+python tools/docs_extractor/__init__.py --verify   # docs deck in sync with the code
+npm --prefix frontend run check:standards; npm --prefix frontend run typecheck; npm --prefix frontend run build
+```
+CI: `.github/workflows/tests.yml` (lint; Windows Python 3.12–3.14 required, Windows 3.15 and Ubuntu informational; docs drift; frontend on Windows 3.12) and `.gitlab-ci.yml` (SCA + tests).
+
+---
+
+## 🗺️ Roadmap
+
+| Track | Scope | Status |
+| :--- | :--- | :--- |
+| **POC Phase 1** | Scaffolding, HTTP server, settings store, telemetry endpoint (M01–M04) | 🟡 M04 SSE stream in plan review |
+| **POC Phase 2** | Devices, ring buffers, monitor, telemetry, DAG, audition, A/B recorder (M05–M08) | 🟡 Implemented; 6-004 code review + TC19 pending |
+| **POC Phase 3** | Core vocal DSP nodes (M09–M13) | 🟡 Nodes implemented; 12-003, 13-001d, 13-002, 13-003 planned |
+| **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC (M14–M17) | ⚪ Pending |
+| **POC Phase 5** | Multi-instance nodes, script node, MCP server, presets, packaging (M18–M21) | 🟡 21-001A and 21-002A landed |
+| **Rust** | `cpal` + `rtrb` native MVP, then cross-platform | ⚪ Documentation only ([`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md)) |
 
 ---
 
 ## 📄 License
-Licensed under Apache 2.0 / MIT Dual License.
-
+Dual-licensed under Apache-2.0 OR MIT (declared in `pyproject.toml`).

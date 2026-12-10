@@ -1,6 +1,6 @@
 # ResonantAudio GUI Specification & Interaction Guide
 
-This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **ResonantAudio**, establishing the reference specification for the **HTTP API-backed Web Mockup GUI** (`design/mockup/`) in the Python Proof of Concept and the production Rust implementation (`egui` / `egui_node_graph`).
+This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **ResonantAudio**, establishing the reference specification for the **HTTP API-backed Vue 3 workstation GUI** (`frontend/webapp/`, ported from the archived `design/mockup_legacy/`) in the Python Proof of Concept and the production Rust implementation (`egui` / `egui_node_graph`).
 
 ---
 

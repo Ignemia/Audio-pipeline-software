@@ -15,16 +15,16 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-*(Rewritten 2026-12-09 by the Phase 1–3 gap-closure review; branch `docs/phase1-3-gap-closure`, uncommitted. Statuses below are derived from the code and `MANUAL_TESTING_PLAN.md`.)*
+*(Rewritten 2026-12-09 by the Phase 1–3 gap-closure review, merged into `main` and re-audited 2026-12-10. Statuses below are derived from the code and `MANUAL_TESTING_PLAN.md`.)*
 
 - **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes)` — M09, M10, M11, M12 implemented; M13 core implemented; Phase 1 and 2 implemented except M04 (stream) and pending hardware checks.
 - **Implemented, manual hardware check pending**: M10 HPF (TC18), M11 Noise Gate (TC14, KD-001/KD-002 live re-test), M12 residual A/B captures + KD-005 live re-test, M06 Task 6-004 monitor output (TC19, code review, unit tests), M13 speech gate (TC21), M03 restart persistence, M11.2 0 dB / +10 dB speaker checks. See the **Phase 1–3 Hardware Verification Checklist** below.
-- **Plan review pending (written 2026-12-09, no code yet)**: M04 Tasks 4-001/4-002 ([`docs/plans/m04_telemetry_stream_plan.md`](./docs/plans/m04_telemetry_stream_plan.md)), M12 Task 12-003 ([`docs/plans/m12_003_kd004_residual_plan.md`](./docs/plans/m12_003_kd004_residual_plan.md)), M13 Tasks 13-001d, 13-002, 13-003 ([`m13_001d_health_model_api_plan.md`](./docs/plans/m13_001d_health_model_api_plan.md), [`m13_002_causal_cnn_plan.md`](./docs/plans/m13_002_causal_cnn_plan.md), [`m13_003_vad_hook_plan.md`](./docs/plans/m13_003_vad_hook_plan.md)). Task 13-004 stays unscheduled.
-- **Active Phase 5 slice**: M21 Task 21-002A (virtual-input output) implemented and being verified in a separate session; 21-001A landed 2026-12-04; 21-001B–21-005 pending. *(Not touched by this review.)*
+- **Plan review pending (written 2026-12-09, no code yet; open questions of M04, 12-003, 13-001d and 13-003 decided by the user 2026-12-10, implementation approval still pending; 13-002 O1–O3 still open)**: M04 Tasks 4-001/4-002 ([`docs/plans/m04_telemetry_stream_plan.md`](./docs/plans/m04_telemetry_stream_plan.md)), M12 Task 12-003 ([`docs/plans/m12_003_kd004_residual_plan.md`](./docs/plans/m12_003_kd004_residual_plan.md)), M13 Tasks 13-001d, 13-002, 13-003 ([`m13_001d_health_model_api_plan.md`](./docs/plans/m13_001d_health_model_api_plan.md), [`m13_002_causal_cnn_plan.md`](./docs/plans/m13_002_causal_cnn_plan.md), [`m13_003_vad_hook_plan.md`](./docs/plans/m13_003_vad_hook_plan.md)). Task 13-004 stays unscheduled.
+- **Active Phase 5 slice**: M21 Task 21-002A (virtual-input output) implemented, verification fixes and output-routing robustness landed 2026-12-09/10 (manual TC20 pending); 21-001A landed 2026-12-04; 21-001B–21-005 pending.
 - **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4); Rust stages S5/S6 are intentionally documentation only (`RUST_MIGRATION_GUIDE.md` section 6). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
-- **Test status**: `698` passed / `11` skipped on this branch (2026-12-09); Ruff and Pyrefly clean; golden vectors byte-identical (append-only).
+- **Test status**: `751` passed / `6` skipped on `main` (2026-12-10, Windows Python 3.12); Ruff and Pyrefly clean; docs deck `--verify` in sync; golden vectors byte-identical (append-only). Every implemented Phase 1–3 plan lists only test files that exist (audit 2026-12-10).
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13, 16, 17 verified; 14, 15, 18, 19, 20, 21 pending; 22, 23 planned).
-- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`/`KD-002` In Progress; `KD-003`–`KD-005` resolved (KD-005 live re-test pending); `KD-006` Fix Implemented, live check pending).
+- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`/`KD-002` In Progress; `KD-003`–`KD-005` resolved (KD-005 live re-test pending); `KD-006` Fix Implemented, live check pending; `KD-007`–`KD-012` see register).
 - **Plans**: every milestone M01–M13 now has a plan document and a docs-deck **Plan tab** (`docs/deck_data/plans/<id>.json`, `docs/plans/<id>*.md`); original HTML decks are archived in [`docs/plans/_legacy/`](./docs/plans/_legacy/index.html).
 
 > **Session Resume Rule**: start from this pointer, then `agent_memory/memories/current_state.md`. Next steps in order: (1) user plan review of the five new plan packages above (open decisions are listed at the end of each plan), (2) hardware verification checklist, (3) implement approved plans bottom-up (M04 first, because 13-003 reuses its SSE layer).
@@ -325,7 +325,7 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [x] Plan review (approved 2026-12-08, decisions D1–D5)
   - [x] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests (webapp has no JS test runner; covered by `check:standards` / `typecheck` / `build` and manual `Test Case 19`)
+  - [ ] Write unit tests (no JS test runner by user decision 2026-12-10, M04 plan O3; covered by `check:standards` / `typecheck` / `build` and manual `Test Case 19`)
   - [ ] Testing
     - [ ] Manual testing (`MANUAL_TESTING_PLAN.md` Test Case 19, MT-6004-01..06: INZONE H9 / Scarlett 2i2 routing, live switch, reload, unplug fallback, Firefox, resume after Rec A/B)
 

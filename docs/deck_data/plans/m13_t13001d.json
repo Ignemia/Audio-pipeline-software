@@ -466,11 +466,11 @@
     },
     {
       "id": "O1",
-      "text": "OPEN: show an automatic one-time hint (not a download) in the speech gate panel when the heuristic runner is active? Proposed yes (banner only)."
+      "text": "DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active."
     },
     {
       "id": "O2",
-      "text": "OPEN: add a CLI/setup-step in the installer plan (M21) that offers the download; deferred to M21."
+      "text": "DECIDED 2026-12-10 (user): deferred: the installer download step belongs to M21."
     }
   ]
 }

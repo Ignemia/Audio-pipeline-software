@@ -368,11 +368,11 @@
     },
     {
       "id": "O1",
-      "text": "OPEN: limiter `reactionMode` echo heuristic (a mode change carrying timing identical to the current timing is treated as an echo). Recommendation: keep as a documented limitation (very rare; only affects saved custom timing equal to the previous mode's defaults). Alternative: pass an explicit update source (UI vs hydrate/import) through `m_apply_parameter_batch`, which touches every node signature; not recommended now."
+      "text": "DECIDED 2026-12-10 (user): keep the limiter `reactionMode` echo heuristic as a documented limitation."
     },
     {
       "id": "O2",
-      "text": "OPEN: should the contract test (T-M12-003-05) become a standing architecture-level gate for every new node (recommended yes)."
+      "text": "DECIDED 2026-12-10 (user): yes: T-M12-003-05 becomes a standing gate for every new node."
     }
   ]
 }

@@ -600,11 +600,11 @@
     },
     {
       "id": "O2",
-      "text": "OPEN (virtual PTT key): build the optional PttKeySender (SendInput)? SendInput is subject to UIPI: it cannot press keys into elevated apps and fails without a distinguishing error. Recommendation: ship the hook first (S1-S4), decide the sender after real-app testing."
+      "text": "DECIDED 2026-12-10 (user): ship the hook (S1-S4) without `PttKeySender`; decide the sender after real-app testing."
     },
     {
       "id": "O3",
-      "text": "OPEN: should the webapp show the connected hook-client count in the speech gate panel (plan v2.1 says yes)?"
+      "text": "DECIDED 2026-12-10 (user): yes: the speech gate panel shows the connected hook-client count."
     }
   ]
 }
