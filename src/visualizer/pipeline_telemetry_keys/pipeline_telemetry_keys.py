@@ -17,4 +17,6 @@ class PipelineTelemetryKeys:
     UNDERRUN_COUNT: str = "underrun_count"
     AUDITION_LABEL: str = "audition_label"
     DROPPED_PACKETS: str = "dropped_packets"
+    DEADLINE_MISS_COUNT: str = "deadline_miss_count"
+    MAX_DSP_US: str = "max_dsp_us"
 

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
+from src.visualizer.i_telemetry_packet_source import ITelemetryPacketSource
 from src.visualizer.meter_ballistics_calculator import MeterBallisticsCalculator
 from src.visualizer.pipeline_telemetry_packet import PipelineTelemetryPacket
 from src.visualizer.telemetry_constants import TelemetryConstants
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
     from src.audio import RingBufferMetrics
 
 
-class TelemetryCollectorService:
+class TelemetryCollectorService(ITelemetryPacketSource):
     """Aggregates per-node timings, dBFS ballistics, and deadline headroom at ~60 FPS."""
 
     def __init__(
@@ -37,6 +38,10 @@ class TelemetryCollectorService:
             self.__m_out_meter: MeterBallisticsCalculator = MeterBallisticsCalculator()
             self.__m_queue: TelemetrySpscQueue = TelemetrySpscQueue(max_packets=queue_capacity)
             self.__m_latest_packet: PipelineTelemetryPacket | None = None
+            self.__m_deadline_misses: int = 0
+            self.__m_window_start_ns: int = 0
+            self.__m_window_max_us: float = 0.0
+            self.__m_prev_window_max_us: float = 0.0
         except Exception as exc:
             raise RuntimeError(f"Failed initializing TelemetryCollectorService: {exc}") from exc
         finally:
@@ -84,6 +89,16 @@ class TelemetryCollectorService:
             out_peak, out_rms = self.__m_out_meter.m_update(output_buffer, dt_sec)
 
             now_ns = time.perf_counter_ns()
+            block_us = float(max(0, total_dsp_ns)) / TelemetryConstants.NS_PER_US
+            if block_us > dt_sec * TelemetryConstants.US_PER_SEC:
+                self.__m_deadline_misses += 1
+            if now_ns - self.__m_window_start_ns >= TelemetryConstants.MAX_WINDOW_NS:
+                long_gap = now_ns - self.__m_window_start_ns >= 2 * TelemetryConstants.MAX_WINDOW_NS
+                self.__m_prev_window_max_us = 0.0 if long_gap else self.__m_window_max_us
+                self.__m_window_max_us = 0.0
+                self.__m_window_start_ns = now_ns
+            if block_us > self.__m_window_max_us:
+                self.__m_window_max_us = block_us
             if (
                 not force_emit
                 and self.__m_last_emit_ns != 0
@@ -133,6 +148,8 @@ class TelemetryCollectorService:
                 underrun_count=underruns,
                 audition_label=audition_label,
                 dropped_packets=self.__m_queue.m_get_dropped_count(),
+                deadline_miss_count=self.__m_deadline_misses,
+                max_dsp_us=max(self.__m_window_max_us, self.__m_prev_window_max_us),
             )
             self.__m_latest_packet = packet
             return self.__m_queue.m_push_drop_oldest(packet)
@@ -195,6 +212,10 @@ class TelemetryCollectorService:
             self.__m_queue.m_clear()
             self.__m_last_emit_ns = 0
             self.__m_latest_packet = None
+            self.__m_deadline_misses = 0
+            self.__m_window_start_ns = 0
+            self.__m_window_max_us = 0.0
+            self.__m_prev_window_max_us = 0.0
             return True
         except Exception:
             return False
