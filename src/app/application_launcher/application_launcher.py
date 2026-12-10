@@ -30,6 +30,7 @@ from src.audio import (
     AudioEngineService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
+    IAudioStreamFactory,
     RecorderConstants,
 )
 from src.config import (
@@ -57,8 +58,13 @@ class ApplicationLauncher:
         self,
         options: AppLaunchOptions,
         discovery: DeviceDiscoveryService | None = None,
+        stream_factory: IAudioStreamFactory | None = None,
     ) -> None:
-        """Compose discovery, graph, pipeline, engine, state store, controllers, and server."""
+        """Compose discovery, graph, pipeline, engine, state store, controllers, and server.
+
+        stream_factory replaces the sounddevice factory (tests pass a mock, because m_start opens
+        the microphone stream).
+        """
         try:
             self.__m_options: AppLaunchOptions = options
             self.__m_discovery: DeviceDiscoveryService = (
@@ -95,6 +101,7 @@ class ApplicationLauncher:
                 telemetry=self.m_telemetry,
                 browser_stream=self.__m_browser_stream,
                 recorder=self.m_recorder,
+                stream_factory=stream_factory,
                 config=AudioEngineConfig(),
             )
             effective_config_dir = options.m_get_config_dir()
@@ -240,8 +247,39 @@ class ApplicationLauncher:
         finally:
             pass
 
+    def m_is_engine_running(self) -> bool:
+        """Return True while the audio engine (microphone stream and DSP worker) runs."""
+        try:
+            return self.__m_engine.m_is_running()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_start_engine(self) -> bool:
+        """Open the saved microphone and run the DSP engine as soon as the server starts.
+
+        Every output (virtual input, server monitor, browser monitor, recording) is fed from a
+        running engine, so it starts after settings hydration and routing, not on first use.
+        A failure (no microphone) is a settings warning, not a startup failure.
+        """
+        try:
+            if self.__m_engine.m_is_running():
+                return True
+            start_res = self.__m_engine.m_start()
+            if start_res.m_is_ok():
+                return True
+            warn_msg = f"{LauncherConstants.MSG_ENGINE_START_ERR}: {start_res.m_get_message()}"
+            self.__m_state_store.m_add_warning(warn_msg)
+            print(f"[{AppMetadata.NAME}] {warn_msg}", file=sys.stderr)
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_start(self) -> ServiceResult[bool]:
-        """Scan devices, hydrate saved user settings, and start HTTP control server."""
+        """Scan devices, hydrate saved settings, apply routing, start the engine and HTTP server."""
         try:
             self.__m_discovery.m_scan_devices(force_refresh=False)
             init_res = self.__m_state_store.m_initialize()
@@ -262,6 +300,7 @@ class ApplicationLauncher:
                         self.__m_state_store.m_add_warning(str(warn))
             self.__m_output_routing.m_apply_saved()
             self.__m_reconnect.m_start()
+            self.__m_start_engine()
             storage_loc = self.__m_settings_repo.m_get_location_descriptor()
             print(
                 f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}"

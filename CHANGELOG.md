@@ -11,6 +11,10 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## App start: the audio engine runs from startup (2026-12-10)
+
+- `ApplicationLauncher.m_start` starts the audio engine after settings hydration and routing, so the microphone is read and every enabled output (virtual input, server monitor) gets audio the moment the server starts. Before, the engine started only when the monitor or a recording was first enabled. A failed start (no microphone) is a settings warning, not a startup failure. The launcher takes an optional `stream_factory` (tests pass a mock). Live: `engine_status` RUNNING 8 s after start, master streaming into `CABLE Input`.
+
 ## M21 · Output routing robustness (2026-12-09, plan `m21_output_routing_robustness_plan.md`)
 
 - **Write gate**: settings replace/reset/import, `PUT /api/output-routing`, device refresh and reconnect share one lock, so a settings save can no longer write back a stale routing snapshot over a concurrent routing change.
