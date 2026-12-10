@@ -1,9 +1,10 @@
-# Lean dependency set for CI: everything the test suite needs, without the heavy AI-denoise packages
-# (onnxruntime / deepfilternet are optional at runtime and not imported by the tests).
+# CI dependency set: core test/lint deps plus onnxruntime for Silero VAD tests on Python < 3.15
+# (deepfilternet is excluded; onnxruntime does not yet publish Python 3.15 wheels — see KD-012).
 numpy>=1.24.0
 scipy>=1.10.0
 sounddevice>=0.4.6
 psutil>=5.9.0
+onnxruntime>=1.15.0; python_version < "3.15"
 pytest>=7.4.0
 pytest-cov>=4.1.0
 ruff>=0.3.0

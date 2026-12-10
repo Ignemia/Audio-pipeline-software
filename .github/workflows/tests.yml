@@ -37,8 +37,8 @@ jobs:
     name: test (${{ matrix.os }}, py${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
-    # Windows is the product's target (WASAPI loopback) and must pass.
-    # Linux jobs are informational until they have run green on the repository once.
+    # Windows Python 3.12-3.14 are mandatory and must pass.
+    # Python 3.15 (no onnxruntime/Silero support yet) and Linux jobs are optional / informational.
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
@@ -47,9 +47,35 @@ jobs:
           - os: windows-latest
             python: "3.12"
             experimental: false
+            silero_vad: true
+          - os: windows-latest
+            python: "3.13"
+            experimental: false
+            silero_vad: true
+          - os: windows-latest
+            python: "3.14"
+            experimental: false
+            silero_vad: true
+          - os: windows-latest
+            python: "3.15"
+            experimental: true
+            silero_vad: false
           - os: ubuntu-latest
             python: "3.12"
             experimental: true
+            silero_vad: true
+          - os: ubuntu-latest
+            python: "3.13"
+            experimental: true
+            silero_vad: true
+          - os: ubuntu-latest
+            python: "3.14"
+            experimental: true
+            silero_vad: true
+          - os: ubuntu-latest
+            python: "3.15"
+            experimental: true
+            silero_vad: false
     steps:
       - uses: actions/checkout@v5
 
@@ -66,16 +92,28 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements-ci.txt
 
+      - name: Cache Silero VAD model
+        if: matrix.silero_vad
+        id: cache-silero
+        uses: actions/cache@v4
+        with:
+          path: assets/models
+          key: silero-vad-${{ hashFiles('src/dsp_nodes/speech_gate/speech_gate_constants/speech_gate_constants.py') }}
+
+      - name: Fetch Silero VAD model
+        if: matrix.silero_vad && steps.cache-silero.outputs.cache-hit != 'true'
+        run: python tools/model_fetcher/__init__.py
+
       - name: Verify AST/CFG documentation deck sync
         run: python tools/docs_extractor/__init__.py --verify
 
       - uses: actions/setup-node@v4
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && matrix.python == '3.12'
         with:
           node-version: "22"
 
       - name: Frontend standards, typecheck, and build (Windows)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && matrix.python == '3.12'
         run: |
           npm --prefix frontend ci
           npm --prefix frontend run check:standards
@@ -88,6 +126,9 @@ jobs:
       - name: Smoke tests (per-module, real vocal sample)
         run: python -m pytest -m smoke -q
 
+      # On Python 3.15 (silero_vad=false), onnxruntime is omitted via requirements-ci.txt
+      # and the Silero model is not fetched, so the Silero/ONNX speech detection tests
+      # auto-skip while heuristic/FSM/node speech-gate tests still run.
       - name: Full suite with coverage (unit, golden vectors, API, integration, architecture)
         run: python -m pytest -q --cov=src --cov-report=term-missing:skip-covered --cov-report=xml
 
