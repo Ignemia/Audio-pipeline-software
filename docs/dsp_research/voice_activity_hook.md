@@ -1,6 +1,8 @@
 # DSP Research Dossier: Real-Time Voice Activity Detection (VAD) & Low-Latency Event Hook Broadcasting
 
-> **Target ResonantAudio Node**: `VoiceActivityHookNode` (`vad_hook`, `src/dsp_nodes/vad_hook/node.py`) + `IVoiceActivitySource` (`src/dsp_core/voice_activity_source.py`) + `VadHookBroadcasterService` (`src/api/vad_hook_stream.py`) — Milestone 13 (`Task 13-001`)  
+> **SUPERSEDED (2026-12-09)**: the standalone `vad_hook` node described below was never built. Voice-activity detection shipped as the `speech_gate` node (`src/dsp_nodes/speech_gate/`, research: [`neural_vad_gate.md`](./neural_vad_gate.md)). This file stays as the heuristic-runner / FSM / hangover bibliography (VAD-1..7); code paths below predate the one-class-per-directory refactor and are historical. The multi-client hook is planned as Task 13-003 (SSE layer shared with M04, see [`telemetry_streaming_and_metering.md`](./telemetry_streaming_and_metering.md)).
+
+> **Target ResonantAudio Node**: `VoiceActivityHookNode` (`vad_hook`, `src/dsp_nodes/vad_hook/node.py`) + `IVoiceActivitySource` (`src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`) + `VadHookBroadcasterService` (`src/api/vad_hook_stream.py`) — Milestone 13 (`Task 13-001`)  
 > **Status**: Complete · Imperative Reference for Implementation, Presets & Fail-Safe Broadcast Semantics
 
 ---
@@ -27,7 +29,7 @@
 - It adds **zero samples of audio latency** to the vocal signal path and never mutates the audio buffer. Users can place it anywhere in the DAG (recommended downstream of `aec → gate → hpf` so speaker echo, room hum, and desk thumps are already suppressed before speech detection).
 
 ### 2.2 Multi-Feature Real-Time Speech Detector — **[VAD-1, VAD-3, VAD-4, VAD-6]**
-A pure amplitude threshold (like a basic noise gate) fails for **Push-to-Talk (PTT) key-press emulation** because mechanical keyboard clicks, desk bumps, breath pops, and PC fan surges cross amplitude thresholds and trigger spurious key presses. Following **ITU-T G.729B [VAD-1]** and **Moattar & Homayounpour [VAD-3]**, we combine **three complementary zero-allocation features** computed over a speech-band sidechain (`300–3400 Hz`, 4th-order Butterworth HPF + 2nd-order Butterworth LPF via `src/dsp_math/biquad_designer.py` & `BiquadSosCascade`, **[VAD-6]**):
+A pure amplitude threshold (like a basic noise gate) fails for **Push-to-Talk (PTT) key-press emulation** because mechanical keyboard clicks, desk bumps, breath pops, and PC fan surges cross amplitude thresholds and trigger spurious key presses. Following **ITU-T G.729B [VAD-1]** and **Moattar & Homayounpour [VAD-3]**, we combine **three complementary zero-allocation features** computed over a speech-band sidechain (`300–3400 Hz`, 4th-order Butterworth HPF + 2nd-order Butterworth LPF via `src/dsp_math/biquad_designer/biquad_designer.py` & `BiquadSosCascade`, **[VAD-6]**):
 
 1. **Speech-Band Energy & Adaptive SNR ($\text{SNR}_{\text{sb}}$)** — **[VAD-1, VAD-4]**:
    - Compute full-band RMS $L_{\text{full}}$ and speech-band (`300–3400 Hz`) RMS $L_{\text{sb}}$ in dBFS using `LevelMeter` (`src/dsp_math/`).
@@ -93,9 +95,9 @@ For triggering external button presses (e.g., holding a Push-to-Talk key in game
 ## 5. Direct Mapping to ResonantAudio Classes
 
 - **Contracts (`src/dsp_core/`)**:
-  - `NodeIds.VAD_HOOK = "vad_hook"` (`src/dsp_core/node_ids.py`)
-  - `VoiceActivityEvent` (`src/dsp_core/voice_activity_event.py`) — immutable event DTO (`active`, `state`, `confidence`, `snr_db`, `level_dbfs`, `reason`, `seq`, `timestamp_ns`, `node_id`)
-  - `IVoiceActivitySource(ABC)` (`src/dsp_core/voice_activity_source.py`) — DIP capability interface (`consume_vad_events() -> list[VoiceActivityEvent]`, `get_vad_snapshot() -> VoiceActivityEvent`)
+  - `NodeIds.VAD_HOOK = "vad_hook"` (`src/dsp_core/node_ids/node_ids.py`)
+  - `VoiceActivityEvent` (`src/dsp_core/voice_activity_event/voice_activity_event.py`) — immutable event DTO (`active`, `state`, `confidence`, `snr_db`, `level_dbfs`, `reason`, `seq`, `timestamp_ns`, `node_id`)
+  - `IVoiceActivitySource(ABC)` (`src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`) — DIP capability interface (`consume_vad_events() -> list[VoiceActivityEvent]`, `get_vad_snapshot() -> VoiceActivityEvent`)
 - **DSP Node Package (`src/dsp_nodes/vad_hook/`)** (one class per file per S4 library rules):
   - `VadState(Enum)` & `VadPresetId(Enum)` & `VadEventReason(Enum)` (`enums.py`)
   - `VadHookConstants` & `VadHookParamKeys` & `VadPresetCatalog` (`constants.py`)

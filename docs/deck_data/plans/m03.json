@@ -1,0 +1,744 @@
+{
+  "schema": 1,
+  "milestone_id": "m03",
+  "task_id": "3-001..3-004",
+  "version": "1.0",
+  "status": "done",
+  "title": "Local Settings Storage, State Store & UI Sync (As-Built)",
+  "summary": "Versioned settings schema (now V4) with migrator, factory defaults, atomic local JSON repository with crash recovery, thread-safe PipelineStateStoreService, runtime hydrator and REST settings API. Task 3-004 manual restart-persistence check is still pending.",
+  "source_md": "docs/plans/m03_settings_store_asbuilt.md",
+  "research": [
+    {
+      "id": "PY-4",
+      "label": "Python os.replace (atomic rename)",
+      "url": "https://docs.python.org/3/library/os.html#os.replace"
+    },
+    {
+      "id": "PY-5",
+      "label": "Python json module",
+      "url": "https://docs.python.org/3/library/json.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "SettingsSchemaConstants",
+      "stereotype": "constants",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_schema_constants/settings_schema_constants.py",
+      "doc": "Centralized schema versions, filenames, bounds, defaults, and diagnostic messages.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SettingsSchemaMigrator",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_schema_migrator/settings_schema_migrator.py",
+      "doc": "Upgrades older settings dictionaries to CURRENT_SCHEMA_VERSION sequentially.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_NeedsMigration",
+          "signature": "(raw: dict[str, object]) -> bool",
+          "doc": "Return True if raw payload has a schema_version older than current."
+        },
+        {
+          "name": "s_Migrate",
+          "signature": "(raw: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Upgrade legacy schema payloads sequentially or reject invalid/future versions."
+        }
+      ]
+    },
+    {
+      "name": "DefaultSettingsFactory",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/default_settings_factory/default_settings_factory.py",
+      "doc": "Single source of truth for factory-default node params, positions, and topology.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_UtcNowIso",
+          "signature": "() -> str",
+          "doc": "Return current UTC ISO-8601 timestamp string."
+        },
+        {
+          "name": "s_ToDomNodeId",
+          "signature": "(raw_id: str) -> str",
+          "doc": "Convert canonical node_id (e.g. 'anc_input') into DOM ID ('node-anc-input')."
+        },
+        {
+          "name": "s_CreateDefaultNodes",
+          "signature": "() -> dict[str, NodeSettingsModel]",
+          "doc": "Build all default NodeSettingsModel objects matching UI schema."
+        },
+        {
+          "name": "s_CreateDefaultActiveNodes",
+          "signature": "() -> list[str]",
+          "doc": "Return default active canvas node IDs."
+        },
+        {
+          "name": "s_CreateDefaultEdges",
+          "signature": "() -> list[GraphEdge]",
+          "doc": "Return default linear GraphEdge objects."
+        },
+        {
+          "name": "s_CreateDefaultPositions",
+          "signature": "() -> dict[str, NodePosition2D]",
+          "doc": "Return default 2D canvas positions for all nodes."
+        },
+        {
+          "name": "s_CreateDefaultDocument",
+          "signature": "() -> 'UserSettingsDocument'",
+          "doc": "Build complete factory-default UserSettingsDocument."
+        }
+      ]
+    },
+    {
+      "name": "GlobalSettingsModel",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/global_settings_model/global_settings_model.py",
+      "doc": "Validated global workstation settings snapshot.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_app_mode",
+          "signature": "() -> NodeConfigMode",
+          "doc": "Return primary workstation config mode (BASIC or ADVANCED)."
+        },
+        {
+          "name": "m_get_active_overarching",
+          "signature": "() -> OverarchingPresetId",
+          "doc": "Return active overarching pipeline preset identifier."
+        },
+        {
+          "name": "m_get_hardware_tier",
+          "signature": "() -> HardwareTier",
+          "doc": "Return active PC hardware tier policy."
+        },
+        {
+          "name": "m_get_input_device_name",
+          "signature": "() -> str",
+          "doc": "Return saved hardware microphone name."
+        },
+        {
+          "name": "m_get_input_device_host_api",
+          "signature": "() -> str",
+          "doc": "Return saved host API name (e.g. Windows WASAPI)."
+        },
+        {
+          "name": "m_get_input_device_index",
+          "signature": "() -> int | None",
+          "doc": "Return last known hardware device index or None."
+        },
+        {
+          "name": "m_get_monitor_device_name",
+          "signature": "() -> str",
+          "doc": "Return saved monitor output target label."
+        },
+        {
+          "name": "m_get_buffer_size",
+          "signature": "() -> BufferSizePreset",
+          "doc": "Return configured block buffer size preset."
+        }
+      ]
+    },
+    {
+      "name": "NodeSettingsModel",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/node_settings_model/node_settings_model.py",
+      "doc": "Per-node configuration snapshot.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_node_id",
+          "signature": "() -> str",
+          "doc": "Return canonical node identifier."
+        },
+        {
+          "name": "m_is_enabled",
+          "signature": "() -> bool",
+          "doc": "Return True if node is active (not bypassed)."
+        },
+        {
+          "name": "m_is_bypassed",
+          "signature": "() -> bool",
+          "doc": "Return True if node is bypassed."
+        },
+        {
+          "name": "m_get_mode",
+          "signature": "() -> NodeConfigMode",
+          "doc": "Return node configuration mode (BASIC or ADVANCED)."
+        },
+        {
+          "name": "m_get_active_preset",
+          "signature": "() -> str | None",
+          "doc": "Return active per-node preset key or None."
+        },
+        {
+          "name": "m_get_params",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return deep copy of node parameter dictionary."
+        },
+        {
+          "name": "m_clone",
+          "signature": "() -> 'NodeSettingsModel'",
+          "doc": "Return an independent copy of this NodeSettingsModel."
+        },
+        {
+          "name": "m_with_updates",
+          "signature": "(enabled: bool | None=None, mode: NodeConfigMode | None=None, params: dict[str, object] | None=None, active_preset: str | None=None, clear_active_preset: bool=False) -> 'NodeSettingsModel'",
+          "doc": "Return updated NodeSettingsModel merging supplied fields."
+        }
+      ]
+    },
+    {
+      "name": "UserSettingsDocument",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/user_settings_document/user_settings_document.py",
+      "doc": "Aggregate root holding the complete serializable workstation configuration.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_schema_version",
+          "signature": "() -> int",
+          "doc": "Return settings schema version."
+        },
+        {
+          "name": "m_get_app_version",
+          "signature": "() -> str",
+          "doc": "Return application SemVer string."
+        },
+        {
+          "name": "m_get_saved_at_iso",
+          "signature": "() -> str",
+          "doc": "Return UTC ISO-8601 timestamp of last persistence."
+        },
+        {
+          "name": "m_get_global_settings",
+          "signature": "() -> GlobalSettingsModel",
+          "doc": "Return global settings snapshot."
+        },
+        {
+          "name": "m_get_nodes",
+          "signature": "() -> dict[str, NodeSettingsModel]",
+          "doc": "Return cloned map of node_id -> NodeSettingsModel."
+        },
+        {
+          "name": "m_get_active_nodes",
+          "signature": "() -> list[str]",
+          "doc": "Return ordered list of active canvas node IDs."
+        },
+        {
+          "name": "m_get_edges",
+          "signature": "() -> list[GraphEdge]",
+          "doc": "Return list of directed graph edges."
+        },
+        {
+          "name": "m_get_node_positions",
+          "signature": "() -> dict[str, NodePosition2D]",
+          "doc": "Return copy of 2D canvas positions keyed by DOM node ID."
+        }
+      ]
+    },
+    {
+      "name": "ISettingsRepository",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/i_settings_repository/i_settings_repository.py",
+      "doc": "Abstract repository contract decoupling state store from storage medium.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_load",
+          "signature": "() -> ServiceResult[SettingsLoadOutcome]",
+          "doc": "Load settings document from storage, recovering or defaulting safely."
+        },
+        {
+          "name": "m_save",
+          "signature": "(document: UserSettingsDocument) -> ServiceResult[Path | None]",
+          "doc": "Persist settings document cleanly and atomically."
+        },
+        {
+          "name": "m_exists",
+          "signature": "() -> bool",
+          "doc": "Return True if a persisted settings payload currently exists."
+        },
+        {
+          "name": "m_delete",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Delete persisted settings payload from storage."
+        },
+        {
+          "name": "m_get_location_descriptor",
+          "signature": "() -> str",
+          "doc": "Return human-readable storage path or URI."
+        }
+      ]
+    },
+    {
+      "name": "LocalJsonSettingsRepository",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/local_json_settings_repository/local_json_settings_repository.py",
+      "doc": "Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_settings_path",
+          "signature": "() -> Path",
+          "doc": "Return primary settings.json path."
+        },
+        {
+          "name": "m_get_backup_path",
+          "signature": "() -> Path",
+          "doc": "Return backup settings.json.bak path."
+        },
+        {
+          "name": "m_get_location_descriptor",
+          "signature": "() -> str",
+          "doc": "Return string representation of primary settings.json path."
+        },
+        {
+          "name": "m_exists",
+          "signature": "() -> bool",
+          "doc": "Return True if primary settings.json exists on disk."
+        },
+        {
+          "name": "m_load",
+          "signature": "() -> ServiceResult[SettingsLoadOutcome]",
+          "doc": "Load primary settings.json, quarantining corruption and recovering from .bak."
+        },
+        {
+          "name": "m_save",
+          "signature": "(document: UserSettingsDocument) -> ServiceResult[Path | None]",
+          "doc": "Atomically persist document to settings.json while rotating valid prior to .bak."
+        },
+        {
+          "name": "m_delete",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Remove primary, backup, and temporary settings files from disk."
+        }
+      ]
+    },
+    {
+      "name": "InMemorySettingsRepository",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/in_memory_settings_repository/in_memory_settings_repository.py",
+      "doc": "Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_load",
+          "signature": "() -> ServiceResult[SettingsLoadOutcome]",
+          "doc": "Return saved in-memory clone or factory defaults."
+        },
+        {
+          "name": "m_save",
+          "signature": "(document: UserSettingsDocument) -> ServiceResult[Path | None]",
+          "doc": "Store a cloned snapshot in memory."
+        },
+        {
+          "name": "m_exists",
+          "signature": "() -> bool",
+          "doc": "Return True if an in-memory settings snapshot has been saved."
+        },
+        {
+          "name": "m_delete",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Clear saved in-memory snapshot."
+        },
+        {
+          "name": "m_get_location_descriptor",
+          "signature": "() -> str",
+          "doc": "Return memory URI descriptor."
+        }
+      ]
+    },
+    {
+      "name": "SettingsPathResolver",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_path_resolver/settings_path_resolver.py",
+      "doc": "Resolves OS-appropriate local user configuration paths with CLI & env overrides.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ResolveConfigDir",
+          "signature": "(override_dir: Path | None=None) -> Path",
+          "doc": "Resolve config directory: override_dir > RESONANT_AUDIO_CONFIG_DIR > OS AppData."
+        },
+        {
+          "name": "s_ResolveSettingsFile",
+          "signature": "(override_dir: Path | None=None) -> Path",
+          "doc": "Resolve full path to settings.json."
+        },
+        {
+          "name": "s_EnsureDirectoryExists",
+          "signature": "(config_dir: Path) -> ServiceResult[Path]",
+          "doc": "Create configuration directory tree if missing."
+        }
+      ]
+    },
+    {
+      "name": "PipelineStateStoreService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/pipeline_state_store_service/pipeline_state_store_service.py",
+      "doc": "Thread-safe workstation state store with debounced layout persistence (zero RT locks).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_initialize",
+          "signature": "() -> ServiceResult[SettingsLoadOutcome]",
+          "doc": "Load persisted settings, healing primary disk file on migration or .bak recovery."
+        },
+        {
+          "name": "m_add_warning",
+          "signature": "(message: str) -> bool",
+          "doc": "Append a non-fatal startup warning if not already recorded."
+        },
+        {
+          "name": "m_get_document_snapshot",
+          "signature": "() -> UserSettingsDocument",
+          "doc": "Return an isolated deep copy of the active UserSettingsDocument."
+        },
+        {
+          "name": "m_get_state_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return serialized settings dictionary."
+        },
+        {
+          "name": "m_get_sync_status",
+          "signature": "() -> SettingsSyncStatus",
+          "doc": "Return current persistence status and counters."
+        },
+        {
+          "name": "m_on_debounce_timer",
+          "signature": "(expected_gen: int) -> bool",
+          "doc": "Flush pending changes only if generation matches and store is not shut down."
+        },
+        {
+          "name": "m_update_global_settings",
+          "signature": "(patch: dict[str, object], propagate_mode: bool=True) -> ServiceResult[GlobalSettingsModel]",
+          "doc": "Update global settings, optionally propagate app_mode to all nodes, and flush."
+        },
+        {
+          "name": "m_update_node_settings",
+          "signature": "(node_id: str, enabled: bool | None=None, mode: NodeConfigMode | None=None, params: dict[str, object] | None=None, active_preset: str | None=None, clear_active_preset: bool=False) -> ServiceResult[NodeSettingsModel]",
+          "doc": "Update a single node's local settings (never affects siblings) and flush."
+        }
+      ]
+    },
+    {
+      "name": "SettingsRuntimeHydrator",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_runtime_hydrator/settings_runtime_hydrator.py",
+      "doc": "Applies a UserSettingsDocument onto live discovery, graph, pipeline, and engine.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_apply_node_settings",
+          "signature": "(doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode) -> ServiceResult[bool]",
+          "doc": "Reset and re-apply every live node from the document (runs on the DSP worker)."
+        },
+        {
+          "name": "m_hydrate_runtime",
+          "signature": "(document: UserSettingsDocument, preserve_monitor: bool=False) -> ServiceResult[dict[str, object]]",
+          "doc": "Apply graph edges, node params/modes/bypass, audition, and engine config safely."
+        }
+      ]
+    },
+    {
+      "name": "SettingsController",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/settings_controller/settings_controller.py",
+      "doc": "Exposes /api/settings* and /api/layout for full local settings persistence and reset.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_register_routes",
+          "signature": "(router: ApiRouter) -> bool",
+          "doc": "Register settings and layout endpoints onto ApiRouter."
+        },
+        {
+          "name": "m_get_settings",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Return full serialized UserSettingsDocument and persistence status."
+        },
+        {
+          "name": "m_replace_settings",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Validate strictly, replace document, re-hydrate runtime, and persist immediately."
+        },
+        {
+          "name": "m_save_settings",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Force immediate flush of any pending debounced writes to disk."
+        },
+        {
+          "name": "m_reset_settings",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Restore factory default settings, re-hydrate runtime, and persist immediately."
+        },
+        {
+          "name": "m_export_settings",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Return the audio-only export document plus server-built download metadata."
+        },
+        {
+          "name": "m_import_settings",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Tolerantly merge an exported or hand-edited file onto current settings."
+        },
+        {
+          "name": "m_apply_imported_document",
+          "signature": "(document: UserSettingsDocument) -> ServiceResult[dict[str, object]]",
+          "doc": "Apply a merged document to the live runtime first, persist to disk second (KD-004-6)."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "LocalJsonSettingsRepository",
+      "dst": "ISettingsRepository",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "InMemorySettingsRepository",
+      "dst": "ISettingsRepository",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "LocalJsonSettingsRepository",
+      "dst": "ISettingsRepository",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "InMemorySettingsRepository",
+      "dst": "ISettingsRepository",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "PipelineStateStoreService",
+      "dst": "ISettingsRepository",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PipelineStateStoreService",
+      "dst": "UserSettingsDocument",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "UserSettingsDocument",
+      "dst": "GlobalSettingsModel",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "UserSettingsDocument",
+      "dst": "NodeSettingsModel",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "LocalJsonSettingsRepository",
+      "dst": "SettingsPathResolver",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "LocalJsonSettingsRepository",
+      "dst": "SettingsSchemaMigrator",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsRuntimeHydrator",
+      "dst": "PipelineStateStoreService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsController",
+      "dst": "PipelineStateStoreService",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "load-hydrate",
+      "title": "Start-up load, migrate and hydrate",
+      "participants": [
+        "SettingsPathResolver",
+        "LocalJsonSettingsRepository",
+        "SettingsSchemaMigrator",
+        "PipelineStateStoreService",
+        "SettingsRuntimeHydrator"
+      ],
+      "messages": [
+        {
+          "from": "LocalJsonSettingsRepository",
+          "to": "SettingsPathResolver",
+          "text": "resolve path",
+          "note": "per-OS settings.json"
+        },
+        {
+          "from": "LocalJsonSettingsRepository",
+          "to": "SettingsSchemaMigrator",
+          "text": "migrate(document)",
+          "note": "V1..V3 -> V4"
+        },
+        {
+          "from": "PipelineStateStoreService",
+          "to": "LocalJsonSettingsRepository",
+          "text": "load()",
+          "note": "atomic read, backup on corruption"
+        },
+        {
+          "from": "SettingsRuntimeHydrator",
+          "to": "PipelineStateStoreService",
+          "text": "snapshot()",
+          "note": "apply to live graph"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Schema constants, models, factory defaults, migrator",
+      "layer": "config",
+      "files": [
+        "src/config/settings_schema_constants/settings_schema_constants.py",
+        "src/config/settings_schema_migrator/settings_schema_migrator.py",
+        "src/config/default_settings_factory/default_settings_factory.py"
+      ],
+      "tests": [
+        "T-M03-01"
+      ],
+      "gate": "pytest tests/test_config/test_schema.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "Atomic JSON repository + path resolver (+ in-memory test double)",
+      "layer": "config",
+      "files": [
+        "src/config/local_json_settings_repository/local_json_settings_repository.py",
+        "src/config/settings_path_resolver/settings_path_resolver.py"
+      ],
+      "tests": [
+        "T-M03-02"
+      ],
+      "gate": "pytest tests/test_config/test_storage.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "PipelineStateStoreService and SettingsRuntimeHydrator",
+      "layer": "config",
+      "files": [
+        "src/config/pipeline_state_store_service/pipeline_state_store_service.py",
+        "src/config/settings_runtime_hydrator/settings_runtime_hydrator.py"
+      ],
+      "tests": [
+        "T-M03-03"
+      ],
+      "gate": "pytest tests/test_config/test_state_store.py -q"
+    },
+    {
+      "id": "S4",
+      "title": "REST settings API and browser hydration",
+      "layer": "api",
+      "files": [
+        "src/api/settings_controller/settings_controller.py"
+      ],
+      "tests": [
+        "T-M03-04"
+      ],
+      "gate": "pytest tests/test_api/test_settings_api.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M03-01",
+      "file": "tests/test_config/test_schema.py",
+      "name": "test_schema",
+      "verifies": "Schema and migration",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M03-02",
+      "file": "tests/test_config/test_storage.py",
+      "name": "test_storage",
+      "verifies": "Atomic storage and recovery",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M03-03",
+      "file": "tests/test_config/test_state_store.py",
+      "name": "test_state_store",
+      "verifies": "State store",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M03-04",
+      "file": "tests/test_api/test_settings_api.py",
+      "name": "test_settings_api",
+      "verifies": "Settings REST API",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M03-05",
+      "file": "tests/test_config/test_environment.py",
+      "name": "test_environment",
+      "verifies": "Environment policy",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Atomic write via temp file + os.replace; corrupt files are backed up and defaults restored."
+    },
+    {
+      "id": "D2",
+      "text": "Schema is now V4 (see M10/M12 schema work); older versions migrate forward only."
+    },
+    {
+      "id": "D3",
+      "text": "Open: manual persistence-across-restart check (Task 3-004) is pending the user (hardware checklist)."
+    }
+  ]
+}

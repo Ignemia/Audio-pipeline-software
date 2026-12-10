@@ -1,0 +1,364 @@
+{
+  "schema": 1,
+  "milestone_id": "m05",
+  "task_id": "5-001",
+  "version": "1.0",
+  "status": "done",
+  "title": "Hardware Audio Device Enumeration (As-Built)",
+  "summary": "DeviceDiscoveryService enumerates input/output devices through an IAudioBackendProvider (sounddevice/PortAudio), exposes them via GET /api/devices, and powers the browser device dropdowns; loopback and virtual-cable detection were added later (M09, M21).",
+  "source_md": "docs/plans/m05_device_enumeration_asbuilt.md",
+  "research": [
+    {
+      "id": "SD-1",
+      "label": "python-sounddevice documentation",
+      "url": "https://python-sounddevice.readthedocs.io/"
+    },
+    {
+      "id": "PA-1",
+      "label": "PortAudio documentation",
+      "url": "https://www.portaudio.com/docs/v19-doxydocs/"
+    }
+  ],
+  "classes": [
+    {
+      "name": "DeviceDiscoveryService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/device_discovery_service/device_discovery_service.py",
+      "doc": "Microservice discovering, filtering, probing, and caching hardware audio endpoints.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_scan_devices",
+          "signature": "(force_refresh: bool=False) -> ServiceResult[list[AudioDeviceInfo]]",
+          "doc": "Query backend, filter to preferred host API, probe sample rates, and cache."
+        },
+        {
+          "name": "m_get_cached_devices",
+          "signature": "() -> list[AudioDeviceInfo]",
+          "doc": "Return shallow copy of all cached hardware endpoints."
+        },
+        {
+          "name": "m_get_input_devices",
+          "signature": "() -> list[AudioDeviceInfo]",
+          "doc": "Return all input-capable endpoints."
+        },
+        {
+          "name": "m_get_output_devices",
+          "signature": "() -> list[AudioDeviceInfo]",
+          "doc": "Return all output-capable endpoints."
+        },
+        {
+          "name": "m_find_device_by_index",
+          "signature": "(device_index: int) -> ServiceResult[AudioDeviceInfo]",
+          "doc": "Look up a cached device by its backend index."
+        },
+        {
+          "name": "m_find_device_by_name",
+          "signature": "(name: str, direction: AudioDeviceDirection=AudioDeviceDirection.INPUT) -> ServiceResult[AudioDeviceInfo]",
+          "doc": "Find first matching device by exact or substring name for direction."
+        },
+        {
+          "name": "m_get_default_input",
+          "signature": "() -> ServiceResult[AudioDeviceInfo]",
+          "doc": "Return default input microphone descriptor if available."
+        },
+        {
+          "name": "m_build_api_payload",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize input/output hardware endpoints for GET /api/devices."
+        }
+      ]
+    },
+    {
+      "name": "AudioDeviceInfo",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/audio_device_info/audio_device_info.py",
+      "doc": "Immutable descriptor representing a single hardware audio endpoint.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_index",
+          "signature": "() -> int",
+          "doc": "Return backend device index."
+        },
+        {
+          "name": "m_get_name",
+          "signature": "() -> str",
+          "doc": "Return human-readable endpoint name."
+        },
+        {
+          "name": "m_get_host_api",
+          "signature": "() -> HostApiType",
+          "doc": "Return normalized host API enum."
+        },
+        {
+          "name": "m_get_direction",
+          "signature": "() -> AudioDeviceDirection",
+          "doc": "Return INPUT, OUTPUT, or DUPLEX direction."
+        },
+        {
+          "name": "m_get_max_input_channels",
+          "signature": "() -> int",
+          "doc": "Return maximum supported input channel count."
+        },
+        {
+          "name": "m_get_max_output_channels",
+          "signature": "() -> int",
+          "doc": "Return maximum supported output channel count."
+        },
+        {
+          "name": "m_get_supported_rates",
+          "signature": "() -> tuple[int, ...]",
+          "doc": "Return probed supported sample rates in Hz."
+        },
+        {
+          "name": "m_is_default",
+          "signature": "() -> bool",
+          "doc": "Return True if this device is the OS default for its direction."
+        }
+      ]
+    },
+    {
+      "name": "SoundDeviceBackendProvider",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/sound_device_backend_provider/sound_device_backend_provider.py",
+      "doc": "Concrete PortAudio / WASAPI adapter backed by the sounddevice package.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_query_host_apis",
+          "signature": "() -> list[dict[str, object]]",
+          "doc": "Return PortAudio host API records."
+        },
+        {
+          "name": "m_query_devices",
+          "signature": "() -> list[dict[str, object]]",
+          "doc": "Return PortAudio device records."
+        },
+        {
+          "name": "m_get_default_indices",
+          "signature": "() -> tuple[int, int]",
+          "doc": "Return PortAudio default (input, output) device indices."
+        },
+        {
+          "name": "m_check_settings",
+          "signature": "(device_index: int, channels: int, sample_rate: int, is_input: bool) -> bool",
+          "doc": "Probe whether PortAudio accepts specified device, channel count, and rate."
+        },
+        {
+          "name": "m_refresh_backend",
+          "signature": "() -> bool",
+          "doc": "Terminate and re-initialize PortAudio to pick up newly attached hardware."
+        }
+      ]
+    },
+    {
+      "name": "DeviceConstants",
+      "stereotype": "constants",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/device_constants/device_constants.py",
+      "doc": "Encapsulated probing rates, channel limits, and host API priority constants.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "LoopbackDeviceInfo",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/loopback_device_info/loopback_device_info.py",
+      "doc": "Descriptor of a Windows playback endpoint eligible for WASAPI loopback capture.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_endpoint_id",
+          "signature": "() -> str",
+          "doc": "Return Windows MMDevice endpoint string ID."
+        },
+        {
+          "name": "m_get_name",
+          "signature": "() -> str",
+          "doc": "Return friendly endpoint name."
+        },
+        {
+          "name": "m_get_sample_rate",
+          "signature": "() -> int",
+          "doc": "Return native mix sample rate in Hz."
+        },
+        {
+          "name": "m_get_channels",
+          "signature": "() -> int",
+          "doc": "Return native mix channel count."
+        },
+        {
+          "name": "m_is_default",
+          "signature": "() -> bool",
+          "doc": "Return True if this is the OS default render endpoint."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize descriptor for GET /api/devices playback_outputs array."
+        }
+      ]
+    },
+    {
+      "name": "DeviceController",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/device_controller/device_controller.py",
+      "doc": "Exposes GET /api/devices and POST /api/devices/refresh for device discovery.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_register_routes",
+          "signature": "(router: ApiRouter) -> bool",
+          "doc": "Register hardware device endpoints."
+        },
+        {
+          "name": "m_get_devices",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Scan devices if cache is empty and return API payload."
+        },
+        {
+          "name": "m_refresh_devices",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Force PortAudio refresh and return updated endpoint list."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "DeviceDiscoveryService",
+      "dst": "SoundDeviceBackendProvider",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DeviceDiscoveryService",
+      "dst": "AudioDeviceInfo",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DeviceController",
+      "dst": "DeviceDiscoveryService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DeviceDiscoveryService",
+      "dst": "LoopbackDeviceInfo",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "list-devices",
+      "title": "GET /api/devices",
+      "participants": [
+        "DeviceController",
+        "DeviceDiscoveryService",
+        "SoundDeviceBackendProvider"
+      ],
+      "messages": [
+        {
+          "from": "DeviceController",
+          "to": "DeviceDiscoveryService",
+          "text": "m_list_devices()",
+          "note": "ServiceResult"
+        },
+        {
+          "from": "DeviceDiscoveryService",
+          "to": "SoundDeviceBackendProvider",
+          "text": "query_devices()",
+          "note": "PortAudio host APIs"
+        },
+        {
+          "from": "DeviceDiscoveryService",
+          "to": "DeviceController",
+          "text": "list[AudioDeviceInfo]",
+          "note": "filtered, JSON-ready"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "AudioDeviceInfo / DeviceConstants models",
+      "layer": "audio",
+      "files": [
+        "src/audio/audio_device_info/audio_device_info.py",
+        "src/audio/device_constants/device_constants.py"
+      ],
+      "tests": [
+        "T-M05-01"
+      ],
+      "gate": "pytest tests/test_audio/test_devices.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "Backend provider and DeviceDiscoveryService",
+      "layer": "audio",
+      "files": [
+        "src/audio/sound_device_backend_provider/sound_device_backend_provider.py",
+        "src/audio/device_discovery_service/device_discovery_service.py"
+      ],
+      "tests": [
+        "T-M05-01"
+      ],
+      "gate": "pytest tests/test_audio/test_devices.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "DeviceController (/api/devices)",
+      "layer": "api",
+      "files": [
+        "src/api/device_controller/device_controller.py"
+      ],
+      "tests": [
+        "T-M05-02"
+      ],
+      "gate": "pytest tests/test_api/test_phase2_api.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M05-01",
+      "file": "tests/test_audio/test_devices.py",
+      "name": "test_devices",
+      "verifies": "Device discovery",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M05-02",
+      "file": "tests/test_api/test_phase2_api.py",
+      "name": "test_phase2_api",
+      "verifies": "Devices endpoint (phase 2 API)",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Backend access is behind IAudioBackendProvider so tests inject fake devices."
+    },
+    {
+      "id": "D2",
+      "text": "Open: manual real-device dropdown check is TC7 step 5; POC checkbox ticked per MTP TC7 verified note."
+    }
+  ]
+}

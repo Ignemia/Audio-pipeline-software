@@ -10,7 +10,7 @@
 
 | # | Authors / Authority | Title & Venue | Verified DOI / Canonical URL |
 | :- | :--- | :--- | :--- |
-| **[CL-1]** | D. Giannoulis, M. Massberg, J. D. Reiss (2012) | *Digital Dynamic Range Compressor Design—A Tutorial and Analysis*, **Journal of the Audio Engineering Society (JAES)**, vol. 60, no. 6, pp. 399–408 | [doi.org/10.17743/jaes.2012.0001](https://doi.org/10.17743/jaes.2012.0001) |
+| **[CL-1]** | D. Giannoulis, M. Massberg, J. D. Reiss (2012) | *Digital Dynamic Range Compressor Design—A Tutorial and Analysis*, **Journal of the Audio Engineering Society (JAES)**, vol. 60, no. 6, pp. 399–408 | AES E-Library [elib=16354](https://www.aes.org/e-lib/browse.cfm?elib=16354) *(the DOI `10.17743/jaes.2012.0001` previously listed here does not resolve (404 via doi.org handle API, 2026-12-09); no DOI registered for this paper was found)* |
 | **[CL-2]** | D. Giannoulis, M. Massberg, J. D. Reiss (2013) | *Parameter Automation in a Dynamic Range Compressor*, **JAES**, vol. 61, no. 10, pp. 716–726 | [aes.org/e-lib/browse.cfm?elib=16965](https://www.aes.org/e-lib/browse.cfm?elib=16965) |
 | **[CL-3]** | G. W. McNally (1984) | *Dynamic Range Control of Digital Audio Signals*, **JAES**, vol. 32, no. 5, pp. 316–327 | [aes.org/e-lib](https://www.aes.org/e-lib/) |
 | **[CL-4]** | J. S. Abel, D. P. Berners (2003) | *On Peak-Detecting and RMS Feedback and Feedforward Compressors*, **JAES**, vol. 51, no. 10 | [Semantic Scholar CorpusID: 109885560](https://api.semanticscholar.org/CorpusID:109885560) |
@@ -404,7 +404,7 @@ Evaluated with the exact Section 3.4 & 3.6 static equations followed by the pair
 
 ## 8. Direct Mapping to ResonantAudio S3/S4 Architecture
 
-This section maps the peer-reviewed mathematics and preset audits in Sections 2–7 onto ResonantAudio's layered S3/S4 library architecture (see [`docs/plans/m12_compressor_and_limiter_plan.html`](../plans/m12_compressor_and_limiter_plan.html)):
+This section maps the peer-reviewed mathematics and preset audits in Sections 2–7 onto ResonantAudio's layered S3/S4 library architecture (see [`docs/plans/m12_compressor_and_limiter_plan.html`](../plans/_legacy/m12_compressor_and_limiter_plan.html)):
 
 ### 8.1 Implementation Refinements Derived From Equations & Standards
 
@@ -419,12 +419,12 @@ This section maps the peer-reviewed mathematics and preset audits in Sections 2�
 
 | Research Spec (§) | ResonantAudio Library / Package | Class / Component | Key Contract / Constraint |
 | :--- | :--- | :--- | :--- |
-| **§3.2 / §4.3** Log-lin arrays | `src/dsp_math/unit_converter.py` | `DspUnitConverter.db_to_linear_into()` | Single home for vectorized $10^{\text{dB}/20}$; uses `DspConstants` |
-| **§4.3** Lookahead min | `src/dsp_math/sliding_window_min.py` | `SlidingWindowMin` | Hybrid van Herk-Gil-Werman (`minimum_filter1d`) block fast path + Lemire $O(1)$ scalar ring-deque, distinct from STFT `SubWindowMinimum` |
-| **§4.3 / §6** Drift-free 3-box FIR | `src/dsp_math/cascaded_box_smoother.py` | `CascadedBoxSmoother` | Fixed-point `int64` (`1 << 32`) + vectorized `cumsum`, $K=3$ box stages ($C^2$ S-curve), conservative `// L` negative floor |
-| **§4.2** 4× BS.1770 True-Peak | `src/dsp_math/true_peak_oversampler.py` | `TruePeakOversampler` | Unmodified normative 48-tap BS.1770-4/5 Table 3 polyphase FIR (`lfilter`) + aligned `\|x[n - 6]\|` impulse guard, delay `6` smp (see [`dynamics_primitives.md`](./dynamics_primitives.md)) |
-| **§3.7** BS.1770 K-Weighting | `src/dsp_math/k_weighting_loudness_meter.py` | `KWeightingLoudnessMeter` | 2-stage K-weighting `BiquadSosCascade` + `400 ms` sliding MS $\to$ Momentary LUFS |
-| **§4.1–4.3** Reusable brickwall core | `src/dsp_output_controls/safety_limiter.py` | `SafetyLimiter(ILevelStage)` | Fulfills reserved `SafetyLimiter` slot in `dsp_output_controls`; 4-stage Signalsmith zero-overshoot |
+| **§3.2 / §4.3** Log-lin arrays | `src/dsp_math/dsp_unit_converter/dsp_unit_converter.py` | `DspUnitConverter.db_to_linear_into()` | Single home for vectorized $10^{\text{dB}/20}$; uses `DspConstants` |
+| **§4.3** Lookahead min | `src/dsp_math/sliding_window_min/sliding_window_min.py` | `SlidingWindowMin` | Hybrid van Herk-Gil-Werman (`minimum_filter1d`) block fast path + Lemire $O(1)$ scalar ring-deque, distinct from STFT `SubWindowMinimum` |
+| **§4.3 / §6** Drift-free 3-box FIR | `src/dsp_math/cascaded_box_smoother/cascaded_box_smoother.py` | `CascadedBoxSmoother` | Fixed-point `int64` (`1 << 32`) + vectorized `cumsum`, $K=3$ box stages ($C^2$ S-curve), conservative `// L` negative floor |
+| **§4.2** 4× BS.1770 True-Peak | `src/dsp_math/true_peak_oversampler/true_peak_oversampler.py` | `TruePeakOversampler` | Unmodified normative 48-tap BS.1770-4/5 Table 3 polyphase FIR (`lfilter`) + aligned `\|x[n - 6]\|` impulse guard, delay `6` smp (see [`dynamics_primitives.md`](./dynamics_primitives.md)) |
+| **§3.7** BS.1770 K-Weighting | `src/dsp_math/k_weighting_loudness_meter/k_weighting_loudness_meter.py` | `KWeightingLoudnessMeter` | 2-stage K-weighting `BiquadSosCascade` + `400 ms` sliding MS $\to$ Momentary LUFS |
+| **§4.1–4.3** Reusable brickwall core | `src/dsp_output_controls/safety_limiter/safety_limiter.py` | `SafetyLimiter(ILevelStage)` | Fulfills reserved `SafetyLimiter` slot in `dsp_output_controls`; 4-stage Signalsmith zero-overshoot |
 | **§3.1–3.6 / §7.2–7.3** Compressor | `src/dsp_nodes/compressor/` | `CompressorNode`, `SoftKneeGainComputer`, `CompressorBallisticsSmoother`, `CompressorSidechainFilter`, `CompressorLevelDetector`, `CompressorMacroMapper`, `EffectiveCompressorProfile`, `CompressorConstants`, `CompressorPresetCatalog`, `keys.py`, `modes.py` | One class per file (`keys.py` & `modes.py` allow-listed); Basic decoupled macros vs. pure Advanced downward curve; `100 Hz` SC-HPF; `10 ms` / `28 ms` dual RMS; CLI `__init__.py` |
 | **§4.1–4.3 / §7.4** Limiter | `src/dsp_nodes/limiter/` | `PeakLimiterNode`, `LimiterConstants`, `LimiterPresetCatalog`, `keys.py`, `modes.py` | Composes `SafetyLimiter` + `HeadroomMeter` from `dsp_output_controls`; CLI `__init__.py` |
-| **§7.1–7.5** Registry, V4 & UI | `src/dsp_nodes/default_node_catalog.py`, `src/config/schema.py`, `design/mockup/` | `DefaultNodeCatalog`, `SettingsSchemaMigrator` (V4), `mockup.js`, `index.html` | Unlocks `comp` & `limiter` in `--test-env`; V3 $\to$ V4 topology & preset migration; decoupled Basic UI + live LUFS / True-Peak / GR telemetry |
+| **§7.1–7.5** Registry, V4 & UI | `src/dsp_nodes/default_node_catalog/default_node_catalog.py`, `src/config/settings_schema_constants/settings_schema_constants.py`, `design/mockup/` | `DefaultNodeCatalog`, `SettingsSchemaMigrator` (V4), `mockup.js`, `index.html` | Unlocks `comp` & `limiter` in `--test-env`; V3 $\to$ V4 topology & preset migration; decoupled Basic UI + live LUFS / True-Peak / GR telemetry |

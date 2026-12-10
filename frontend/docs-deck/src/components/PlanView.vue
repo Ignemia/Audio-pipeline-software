@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { RaPillBadge } from '@shared/index';
-import { loadPlanDocLazy } from '../api/planLoader';
+import { loadPlanDocsLazy } from '../api/planLoader';
 import type { DecodedClass } from '../types/deck';
 import type { PlanDoc } from '../types/plan';
 import PlanClassCard from './PlanClassCard.vue';
@@ -19,23 +19,45 @@ const emit = defineEmits<{
   (e: 'open-uml', classId: number): void;
 }>();
 
-const doc = ref<PlanDoc | null>(null);
+const docs = ref<PlanDoc[]>([]);
+const failedFiles = ref<string[]>([]);
+const activeTask = ref<string | undefined>(undefined);
+const doc = computed<PlanDoc | null>(
+  () => docs.value.find((d) => d.task_id === activeTask.value) ?? docs.value[0] ?? null
+);
 const state = ref<'loading' | 'ready' | 'none' | 'error'>('loading');
 const selected = ref<string | undefined>(undefined);
 const activeStep = ref<string | undefined>(undefined);
 
+function resetSelection(): void {
+  selected.value = doc.value?.classes.find((c) => c.change === 'new')?.name ?? doc.value?.classes[0]?.name;
+  activeStep.value = undefined;
+}
+
+function pickTask(taskId: string): void {
+  activeTask.value = taskId;
+  resetSelection();
+}
+
 watch(
   () => props.milestoneId,
   async (id) => {
+    const isCurrent = (): boolean => props.milestoneId === id;
     state.value = 'loading';
+    failedFiles.value = [];
     selected.value = undefined;
     activeStep.value = undefined;
     try {
-      doc.value = await loadPlanDocLazy(id);
-      state.value = doc.value ? 'ready' : 'none';
-      selected.value = doc.value?.classes.find((c) => c.change === 'new')?.name;
+      const result = await loadPlanDocsLazy(id);
+      if (!isCurrent()) return;
+      docs.value = result.docs;
+      failedFiles.value = result.failed;
+      activeTask.value = docs.value[0]?.task_id;
+      state.value = docs.value.length > 0 ? 'ready' : result.failed.length > 0 ? 'error' : 'none';
+      resetSelection();
     } catch {
-      doc.value = null;
+      if (!isCurrent()) return;
+      docs.value = [];
       state.value = 'error';
     }
   },
@@ -57,6 +79,19 @@ const statusTone = computed(() => (doc.value?.status === 'done' ? 'ok' : doc.val
   <div v-else-if="state === 'none'" class="ra-deck-card">No plan data for this milestone (docs/deck_data/plans/).</div>
   <div v-else-if="state === 'error' || !doc" class="ra-deck-card">Plan data failed to load.</div>
   <div v-else class="ra-ctrl-stack">
+    <div v-if="failedFiles.length > 0" class="ra-deck-card ra-text-dim">Some plan files failed to load: {{ failedFiles.join(', ') }}</div>
+    <div v-if="docs.length > 1" class="ra-plan-chip-row">
+      <button
+        v-for="d in docs"
+        :key="d.task_id"
+        type="button"
+        class="ra-btn ra-btn--sm"
+        :class="{ 'ra-btn--primary': d.task_id === doc.task_id }"
+        @click="pickTask(d.task_id)"
+      >
+        {{ d.task_id }} · {{ d.status }}
+      </button>
+    </div>
     <section class="ra-deck-card">
       <div class="ra-flex-row" style="justify-content: space-between">
         <strong>{{ doc.task_id }} · {{ doc.title }}</strong>

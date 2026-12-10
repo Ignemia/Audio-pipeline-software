@@ -1,0 +1,587 @@
+{
+  "schema": 1,
+  "milestone_id": "m02",
+  "task_id": "2-001/2-002",
+  "version": "1.0",
+  "status": "done",
+  "title": "Embedded HTTP API Server & Static Host (As-Built)",
+  "summary": "Stdlib ThreadingHTTPServer-based control server: request handler, route table/router, static asset serving with MIME catalog and path-traversal guard, base controller + health/engine controllers, application launcher and CLI parser. Now serves frontend/webapp/dist.",
+  "source_md": "docs/plans/m02_http_server_asbuilt.md",
+  "research": [
+    {
+      "id": "RFC-9112",
+      "label": "RFC 9112 HTTP/1.1",
+      "url": "https://www.rfc-editor.org/rfc/rfc9112"
+    },
+    {
+      "id": "PY-3",
+      "label": "Python http.server",
+      "url": "https://docs.python.org/3/library/http.server.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "HttpControlServerService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/http_control_server_service/http_control_server_service.py",
+      "doc": "Microservice managing embedded HTTP server lifecycle, socket binding, and daemon thread.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_host",
+          "signature": "() -> str",
+          "doc": "Return server host IP."
+        },
+        {
+          "name": "m_get_port",
+          "signature": "() -> int",
+          "doc": "Return server listening port."
+        },
+        {
+          "name": "m_get_status",
+          "signature": "() -> HttpServerStatus",
+          "doc": "Return current server lifecycle status."
+        },
+        {
+          "name": "m_is_running",
+          "signature": "() -> bool",
+          "doc": "Return True if server is in RUNNING state."
+        },
+        {
+          "name": "m_get_server_url",
+          "signature": "() -> str",
+          "doc": "Return complete HTTP base URL."
+        },
+        {
+          "name": "m_get_static_service",
+          "signature": "() -> StaticAssetService",
+          "doc": "Return static asset service."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Bind port, configure handler, and launch server on a background daemon thread."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Gracefully shut down server, abort active audio streams, and join daemon thread."
+        }
+      ]
+    },
+    {
+      "name": "ResonantHttpRequestHandler",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+      "doc": "HTTP request handler routing requests to static files, REST endpoints, and live PCM stream.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_send_bytes_response",
+          "signature": "(status_code: int, content_type: str, data: bytes) -> bool",
+          "doc": "Send a binary HTTP response with standard CORS and no-cache headers."
+        },
+        {
+          "name": "m_send_json_response",
+          "signature": "(status_code: int, payload: dict[str, object]) -> bool",
+          "doc": "Send a JSON HTTP response."
+        }
+      ]
+    },
+    {
+      "name": "ApiRouter",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/api_router/api_router.py",
+      "doc": "Central REST route registry and dispatcher returning (http_status, response_dict).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_register_route",
+          "signature": "(route: ApiRoute) -> bool",
+          "doc": "Register an ApiRoute into the routing table."
+        },
+        {
+          "name": "m_get_routes",
+          "signature": "() -> list[ApiRoute]",
+          "doc": "Return shallow copy of registered ApiRoute entries."
+        },
+        {
+          "name": "m_get_route_count",
+          "signature": "() -> int",
+          "doc": "Return number of registered API routes."
+        },
+        {
+          "name": "m_has_path",
+          "signature": "(clean_path: str) -> bool",
+          "doc": "Return True if any registered route matches clean_path under any HTTP method."
+        },
+        {
+          "name": "m_dispatch",
+          "signature": "(method: HttpMethod, raw_path: str, body_bytes: bytes=b'') -> tuple[int, dict[str, object]]",
+          "doc": "Match route, parse JSON payload, invoke controller, and map result to HTTP status."
+        }
+      ]
+    },
+    {
+      "name": "ApiRoute",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/api_route/api_route.py",
+      "doc": "Immutable route binding an HTTP verb, parameterized path regex, and controller callable.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_method",
+          "signature": "() -> HttpMethod",
+          "doc": "Return HTTP verb."
+        },
+        {
+          "name": "m_get_template",
+          "signature": "() -> str",
+          "doc": "Return route template string."
+        },
+        {
+          "name": "m_matches_path",
+          "signature": "(clean_path: str) -> bool",
+          "doc": "Return True if clean_path matches this route's path regex regardless of verb."
+        },
+        {
+          "name": "m_match",
+          "signature": "(method: HttpMethod, clean_path: str) -> dict[str, str] | None",
+          "doc": "Return extracted path parameter dictionary if method and path match, else None."
+        },
+        {
+          "name": "m_invoke",
+          "signature": "(path_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Execute bound controller handler and return its ServiceResult."
+        }
+      ]
+    },
+    {
+      "name": "StaticAssetService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/static_asset_service/static_asset_service.py",
+      "doc": "Resolves, sanitizes, and reads static assets safely within root_dir.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_root_dir",
+          "signature": "() -> Path",
+          "doc": "Return the resolved root directory."
+        },
+        {
+          "name": "m_resolve_asset_path",
+          "signature": "(url_path: str) -> Path | None",
+          "doc": "Sanitize url_path and resolve to an absolute path within root_dir, or return None."
+        },
+        {
+          "name": "m_read_asset_bytes",
+          "signature": "(asset_path: Path) -> bytes | None",
+          "doc": "Read and return asset binary content, or None on error."
+        },
+        {
+          "name": "m_get_mime_type",
+          "signature": "(asset_path: Path) -> str",
+          "doc": "Return authoritative MIME type based on file suffix."
+        },
+        {
+          "name": "m_asset_exists",
+          "signature": "(url_path: str) -> bool",
+          "doc": "Check whether an asset exists without loading its contents."
+        }
+      ]
+    },
+    {
+      "name": "MimeTypeCatalog",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/mime_type_catalog/mime_type_catalog.py",
+      "doc": "Authoritative mapping of file extensions to HTTP MIME types.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_GetMimeForExtension",
+          "signature": "(extension: str) -> str",
+          "doc": "Return MIME Content-Type string for given extension (e.g. '.html')."
+        }
+      ]
+    },
+    {
+      "name": "HttpStatusMapper",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/http_status_mapper/http_status_mapper.py",
+      "doc": "Maps domain ServiceResult status codes & messages into HTTP status integers.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_MapStatus",
+          "signature": "(result: ServiceResult[dict[str, object]]) -> int",
+          "doc": "Translate a ServiceResult into 200, 400, 404, or 500."
+        }
+      ]
+    },
+    {
+      "name": "BaseApiController",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/base_api_controller/base_api_controller.py",
+      "doc": "Abstract contract for domain REST controllers registering onto ApiRouter.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_register_routes",
+          "signature": "(router: ApiRouter) -> bool",
+          "doc": "Bind all controller endpoints onto router."
+        }
+      ]
+    },
+    {
+      "name": "HealthController",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/health_controller/health_controller.py",
+      "doc": "Exposes GET /api/health returning app version, uptime, and audio engine status.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_register_routes",
+          "signature": "(router: ApiRouter) -> bool",
+          "doc": "Register GET /api/health."
+        },
+        {
+          "name": "m_get_health",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Return server version, uptime in seconds, and engine status."
+        }
+      ]
+    },
+    {
+      "name": "EngineControlController",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/engine_control_controller/engine_control_controller.py",
+      "doc": "Exposes GET /api/state, PUT /api/global, POST /api/monitor, POST /api/audio/loopback.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_register_routes",
+          "signature": "(router: ApiRouter) -> bool",
+          "doc": "Register state, global settings, and monitoring toggle endpoints."
+        },
+        {
+          "name": "m_get_state",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Return unified engine, graph, audition, monitor stream, recorder, and settings state."
+        },
+        {
+          "name": "m_apply_global_node_settings",
+          "signature": "(dev_name: str | None, target_mode: NodeConfigMode | None) -> ServiceResult[bool]",
+          "doc": "Apply input device name and app mode onto live nodes (runs on the DSP worker)."
+        },
+        {
+          "name": "m_update_global",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Update global settings and reconfigure audio engine if stream settings changed."
+        },
+        {
+          "name": "m_set_monitor",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Enable or disable live in-browser monitoring; boots audio engine if needed."
+        },
+        {
+          "name": "m_set_loopback",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Switch or toggle speaker loopback capture target via POST /api/audio/loopback."
+        }
+      ]
+    },
+    {
+      "name": "ApplicationLauncher",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "app",
+      "module": "src/app/application_launcher/application_launcher.py",
+      "doc": "Application boot sequence manager, composition root, and signal lifecycle handler.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_http_server",
+          "signature": "() -> HttpControlServerService | None",
+          "doc": "Return the HTTP server service instance if initiated."
+        },
+        {
+          "name": "m_get_audio_engine",
+          "signature": "() -> AudioEngineService",
+          "doc": "Return composed real-time AudioEngineService."
+        },
+        {
+          "name": "m_get_state_store",
+          "signature": "() -> PipelineStateStoreService",
+          "doc": "Return composed PipelineStateStoreService."
+        },
+        {
+          "name": "m_get_environment_policy",
+          "signature": "() -> RuntimeEnvironmentPolicy",
+          "doc": "Return active RuntimeEnvironmentPolicy."
+        },
+        {
+          "name": "m_is_running",
+          "signature": "() -> bool",
+          "doc": "Return True if application event loop is running."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Scan devices, hydrate saved user settings, and start HTTP control server."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Gracefully stop recordings, audio engine, HTTP server, and flush settings."
+        },
+        {
+          "name": "m_signal_handler",
+          "signature": "(signum: int, _frame: object) -> bool",
+          "doc": "Handle POSIX/Windows interrupt signal by stopping cleanly."
+        }
+      ]
+    },
+    {
+      "name": "CliArgumentParserService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "app",
+      "module": "src/app/cli_argument_parser_service/cli_argument_parser_service.py",
+      "doc": "Parses and validates CLI arguments into an AppLaunchOptions container.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ParseArguments",
+          "signature": "(args: list[str]) -> ServiceResult[AppLaunchOptions]",
+          "doc": "Parse raw argv strings into structured AppLaunchOptions."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "HealthController",
+      "dst": "BaseApiController",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "EngineControlController",
+      "dst": "BaseApiController",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "HttpControlServerService",
+      "dst": "ResonantHttpRequestHandler",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "ResonantHttpRequestHandler",
+      "dst": "ApiRouter",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ApiRouter",
+      "dst": "ApiRoute",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "ResonantHttpRequestHandler",
+      "dst": "StaticAssetService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "StaticAssetService",
+      "dst": "MimeTypeCatalog",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ResonantHttpRequestHandler",
+      "dst": "HttpStatusMapper",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ApplicationLauncher",
+      "dst": "HttpControlServerService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ApplicationLauncher",
+      "dst": "CliArgumentParserService",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "request",
+      "title": "Handle an HTTP request",
+      "participants": [
+        "ResonantHttpRequestHandler",
+        "ApiRouter",
+        "HealthController",
+        "StaticAssetService",
+        "HttpStatusMapper"
+      ],
+      "messages": [
+        {
+          "from": "ResonantHttpRequestHandler",
+          "to": "ApiRouter",
+          "text": "match(method, path)",
+          "note": "route table lookup"
+        },
+        {
+          "from": "ApiRouter",
+          "to": "HealthController",
+          "text": "handle(request)",
+          "note": "API route hit"
+        },
+        {
+          "from": "ResonantHttpRequestHandler",
+          "to": "StaticAssetService",
+          "text": "resolve(path)",
+          "note": "no API route: static file, path-traversal guarded"
+        },
+        {
+          "from": "ResonantHttpRequestHandler",
+          "to": "HttpStatusMapper",
+          "text": "map(ServiceResult)",
+          "note": "status code from result"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "ApiRoute / ApiRouter / HttpStatusMapper",
+      "layer": "api",
+      "files": [
+        "src/api/api_router/api_router.py",
+        "src/api/api_route/api_route.py",
+        "src/api/http_status_mapper/http_status_mapper.py"
+      ],
+      "tests": [
+        "T-M02-01"
+      ],
+      "gate": "pytest tests/test_api/test_http_server_status_and_mime.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "StaticAssetService + MimeTypeCatalog (path-traversal guard)",
+      "layer": "api",
+      "files": [
+        "src/api/static_asset_service/static_asset_service.py",
+        "src/api/mime_type_catalog/mime_type_catalog.py"
+      ],
+      "tests": [
+        "T-M02-02"
+      ],
+      "gate": "pytest tests/test_api/test_static_asset_service.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "Base/Health/Engine controllers and request handler",
+      "layer": "api",
+      "files": [
+        "src/api/base_api_controller/base_api_controller.py",
+        "src/api/health_controller/health_controller.py",
+        "src/api/resonant_http_request_handler/resonant_http_request_handler.py"
+      ],
+      "tests": [
+        "T-M02-03"
+      ],
+      "gate": "pytest tests/test_api/test_server.py -q"
+    },
+    {
+      "id": "S4",
+      "title": "HttpControlServerService, CLI parser and launcher",
+      "layer": "api",
+      "files": [
+        "src/api/http_control_server_service/http_control_server_service.py",
+        "src/app/cli_argument_parser_service/cli_argument_parser_service.py",
+        "src/app/application_launcher/application_launcher.py"
+      ],
+      "tests": [
+        "T-M02-04"
+      ],
+      "gate": "pytest tests/test_api/test_cli_argument_parser_service.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M02-01",
+      "file": "tests/test_api/test_http_server_status_and_mime.py",
+      "name": "test_http_server_status_and_mime",
+      "verifies": "Status codes and MIME mapping",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M02-02",
+      "file": "tests/test_api/test_static_asset_service.py",
+      "name": "test_static_asset_service",
+      "verifies": "Static assets and traversal guard",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M02-03",
+      "file": "tests/test_api/test_server.py",
+      "name": "test_server",
+      "verifies": "Server lifecycle and routes",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M02-04",
+      "file": "tests/test_api/test_cli_argument_parser_service.py",
+      "name": "test_cli_argument_parser_service",
+      "verifies": "CLI flags",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Stdlib http.server (ThreadingHTTPServer) is kept; no web framework (one class per directory, minimal dependencies)."
+    },
+    {
+      "id": "D2",
+      "text": "Static root is frontend/webapp/dist (was design/mockup, archived to design/mockup_legacy)."
+    },
+    {
+      "id": "D3",
+      "text": "Legacy flat files server.py/routes.py/controllers.py were split into per-class directories."
+    }
+  ]
+}

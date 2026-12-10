@@ -1,0 +1,327 @@
+{
+  "schema": 1,
+  "milestone_id": "m11",
+  "task_id": "11-002",
+  "version": "1.0",
+  "status": "done",
+  "title": "Idle-Room Gate Hardening, KD-001 & KD-002 (As-Built, Tasks 11-002A..D)",
+  "summary": "Idle-room calibration (1.5 s), adaptive floor with autoFloorMargin, hysteresis hardening and recording behaviour fixes for open-speaker use. KD-001/KD-002 stay In Progress pending live speaker re-test.",
+  "source_md": "docs/plans/m11_1_idle_room_asbuilt.md",
+  "research": [
+    {
+      "id": "MS-1",
+      "label": "Martin 2001 minimum statistics",
+      "url": "https://doi.org/10.1109/89.928915"
+    }
+  ],
+  "classes": [
+    {
+      "name": "NoiseGateNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py",
+      "doc": "Real-time vocal Noise Gate with voice-band sidechain, floor guard, and 5-state FSM.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "Return the look-ahead delay D added to the audio path in samples."
+        },
+        {
+          "name": "m_get_sidechain_filter",
+          "signature": "() -> GateSidechainFilter",
+          "doc": "Return backing GateSidechainFilter instance."
+        },
+        {
+          "name": "m_get_floor_tracker",
+          "signature": "() -> AmbientNoiseFloorTracker",
+          "doc": "Return backing AmbientNoiseFloorTracker instance."
+        },
+        {
+          "name": "m_get_detector",
+          "signature": "() -> GateLevelDetector",
+          "doc": "Return backing GateLevelDetector instance."
+        },
+        {
+          "name": "m_get_state_machine",
+          "signature": "() -> NoiseGateStateMachine",
+          "doc": "Return backing NoiseGateStateMachine instance."
+        },
+        {
+          "name": "m_get_effective_close_thresh_db",
+          "signature": "() -> float",
+          "doc": "Return active close threshold clamped so close_thresh <= open_thresh."
+        },
+        {
+          "name": "m_get_effective_thresholds_db",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Return active open/close thresholds with optional stationarity floor guard."
+        },
+        {
+          "name": "m_get_gate_state",
+          "signature": "() -> GateState",
+          "doc": "Return current 5-state machine phase."
+        }
+      ]
+    },
+    {
+      "name": "AmbientNoiseFloorTracker",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/ambient_noise_floor_tracker/ambient_noise_floor_tracker.py",
+      "doc": "Stationarity-gated Minimum Statistics floor estimator & 1.5 s room calibrator.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Update sub-window lengths and startup guard cleanly for sample_rate."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset minimum-statistics ring, ambient floor estimate, and pending calibration."
+        },
+        {
+          "name": "m_start_calibration",
+          "signature": "(duration_ms: float=GateConstants.CAL_DEFAULT_MS) -> bool",
+          "doc": "Begin non-blocking room-floor P95 calibration over duration_ms on audio thread."
+        },
+        {
+          "name": "m_is_calibrating",
+          "signature": "() -> bool",
+          "doc": "Return True while audio-thread room calibration window is collecting samples."
+        },
+        {
+          "name": "m_consume_calibrated_thresholds",
+          "signature": "() -> tuple[float, float] | None",
+          "doc": "Return and clear calibrated (open_db, close_db) pair once calibration finishes."
+        },
+        {
+          "name": "m_get_floor_dbfs",
+          "signature": "() -> float",
+          "doc": "Return currently tracked stationary ambient noise floor in dBFS."
+        },
+        {
+          "name": "m_update_block",
+          "signature": "(env_db: np.ndarray, count: int) -> float",
+          "doc": "Track stationary ambient noise floor and advance optional calibration."
+        },
+        {
+          "name": "m_compute_effective_thresholds",
+          "signature": "(user_open_db: float, user_close_db: float, auto_margin: bool) -> tuple[float, float]",
+          "doc": "Compute hysteresis thresholds guarded against stationary noise latch-up."
+        }
+      ]
+    },
+    {
+      "name": "GateParameterConfig",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/gate_parameter_config/gate_parameter_config.py",
+      "doc": "Mutable Noise Gate parameter configuration state.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_restore_defaults",
+          "signature": "(target_params: dict[str, object]) -> bool",
+          "doc": "Reset all fields to factory defaults and write them to target_params."
+        },
+        {
+          "name": "m_active_detect_mode",
+          "signature": "(config_mode: NodeConfigMode) -> GateDetectMode",
+          "doc": "Return RMS in BASIC mode or configured detect_mode in ADVANCED mode."
+        },
+        {
+          "name": "m_get_effective_close_thresh_db",
+          "signature": "() -> float",
+          "doc": "Return close threshold clamped so close_thresh <= thresh_db."
+        },
+        {
+          "name": "m_apply_float_param",
+          "signature": "(param_name: str, numeric: float, config_mode: NodeConfigMode, batch_preserves_close: bool, target_params: dict[str, object]) -> bool",
+          "doc": "Store validated float parameter and return True when engines need reconfigure."
+        },
+        {
+          "name": "m_get_lookahead_samples",
+          "signature": "(sample_rate: int) -> int",
+          "doc": "Return the lookahead D in samples (0 disables the delay line)."
+        },
+        {
+          "name": "m_get_effective_hold_ms",
+          "signature": "() -> float",
+          "doc": "Return hold + lookahead so the delayed tail is not released early (plan 13-001c)."
+        }
+      ]
+    },
+    {
+      "name": "GatePresetCatalog",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/gate_preset_catalog/gate_preset_catalog.py",
+      "doc": "Five literature-backed Noise Gate presets matching docs/dsp_research/noise_gate.md.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "NoiseGateStateMachine",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/noise_gate_state_machine/noise_gate_state_machine.py",
+      "doc": "Sample-accurate 5-state hysteresis Noise Gate envelope generator.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure_ballistics",
+          "signature": "(sample_rate: int, attack_ms: float, hold_ms: float, release_ms: float, floor_db: float) -> bool",
+          "doc": "Update attack/release coefficients, hold sample count, and attenuation floor."
+        },
+        {
+          "name": "m_compute_gain_envelope",
+          "signature": "(env_db: np.ndarray, open_db: float, close_db: float, out_gain: np.ndarray, count: int) -> GateState",
+          "doc": "Generate per-sample linear gain envelope into out_gain[:count] and return end state."
+        },
+        {
+          "name": "m_get_state",
+          "signature": "() -> GateState",
+          "doc": "Return current gate state."
+        },
+        {
+          "name": "m_get_current_gain",
+          "signature": "() -> float",
+          "doc": "Return current linear gain scalar."
+        },
+        {
+          "name": "m_get_floor_linear",
+          "signature": "() -> float",
+          "doc": "Return configured linear attenuation floor."
+        },
+        {
+          "name": "m_get_hold_remaining_samples",
+          "signature": "() -> int",
+          "doc": "Return remaining hold countdown in samples."
+        },
+        {
+          "name": "m_is_open",
+          "signature": "() -> bool",
+          "doc": "Return True when gate is in ATTACK, OPEN, or HOLD."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset state machine cleanly to CLOSED at configured floor."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "NoiseGateNode",
+      "dst": "AmbientNoiseFloorTracker",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NoiseGateNode",
+      "dst": "NoiseGateStateMachine",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NoiseGateNode",
+      "dst": "GateParameterConfig",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GatePresetCatalog",
+      "dst": "GateParameterConfig",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "calibrate",
+      "title": "Idle-room calibration",
+      "participants": [
+        "NoiseGateNode",
+        "AmbientNoiseFloorTracker"
+      ],
+      "messages": [
+        {
+          "from": "NoiseGateNode",
+          "to": "AmbientNoiseFloorTracker",
+          "text": "start calibration (1.5 s)",
+          "note": "API-triggered"
+        },
+        {
+          "from": "AmbientNoiseFloorTracker",
+          "to": "NoiseGateNode",
+          "text": "floor_db",
+          "note": "threshold = floor + autoFloorMargin"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Floor tracker and calibration",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/gate/ambient_noise_floor_tracker/ambient_noise_floor_tracker.py"
+      ],
+      "tests": [
+        "T-M111-01"
+      ],
+      "gate": "pytest tests/test_dsp/test_gate_m111_upgrades.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "Gate upgrades and rewire/calibrate API",
+      "layer": "api",
+      "files": [
+        "src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py"
+      ],
+      "tests": [
+        "T-M111-02"
+      ],
+      "gate": "pytest tests/test_api/test_m11_gate_rewire_and_calibrate_api.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M111-01",
+      "file": "tests/test_dsp/test_gate_m111_upgrades.py",
+      "name": "test_gate_m111_upgrades",
+      "verifies": "M11.1 gate upgrades",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M111-02",
+      "file": "tests/test_api/test_m11_gate_rewire_and_calibrate_api.py",
+      "name": "test_m11_gate_rewire_and_calibrate_api",
+      "verifies": "Rewire and calibrate API",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Calibration window 1.5 s; adaptive floor via autoFloorMargin (research: noise_gate.md, Martin 2001 / MCRA)."
+    },
+    {
+      "id": "D2",
+      "text": "Open: KD-001 and KD-002 live open-speaker re-test (Task 11-002D manual)."
+    }
+  ]
+}

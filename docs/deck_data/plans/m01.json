@@ -1,0 +1,472 @@
+{
+  "schema": 1,
+  "milestone_id": "m01",
+  "task_id": "1-001/1-002",
+  "version": "1.0",
+  "status": "done",
+  "title": "Project Scaffolding, Toolchain & Base Contracts (As-Built)",
+  "summary": "Repository package layout, Ruff + Pyrefly + pytest toolchain and the base DSP contracts: AudioNode lifecycle/parameters, ServiceResult[T], node telemetry and fault state, NodeRegistry/INodeFactory.",
+  "source_md": "docs/plans/m01_scaffold_contracts_asbuilt.md",
+  "research": [
+    {
+      "id": "PY-1",
+      "label": "Python abc module",
+      "url": "https://docs.python.org/3/library/abc.html"
+    },
+    {
+      "id": "PY-2",
+      "label": "Python typing module",
+      "url": "https://docs.python.org/3/library/typing.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "AudioNode",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/audio_node/audio_node.py",
+      "doc": "Base contract and lifecycle management for all DSP audio processing nodes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_node_id",
+          "signature": "() -> str",
+          "doc": "Return unique node instance identifier."
+        },
+        {
+          "name": "m_get_name",
+          "signature": "() -> str",
+          "doc": "Return human-readable node name."
+        },
+        {
+          "name": "m_get_implementation_status",
+          "signature": "() -> NodeImplementationStatus",
+          "doc": "Return implementation status classification for this node."
+        },
+        {
+          "name": "m_is_implemented",
+          "signature": "() -> bool",
+          "doc": "Return True if this node has a real implemented DSP processor."
+        },
+        {
+          "name": "m_set_implementation_status",
+          "signature": "(status: NodeImplementationStatus) -> bool",
+          "doc": "Update node implementation status classification."
+        },
+        {
+          "name": "m_get_param_version",
+          "signature": "() -> int",
+          "doc": "Return monotonic parameter version used for O(1) shadow clone sync."
+        },
+        {
+          "name": "m_bump_param_version",
+          "signature": "() -> int",
+          "doc": "Increment and return parameter version counter after any observable mutation."
+        },
+        {
+          "name": "m_apply_parameter_batch",
+          "signature": "(params: dict[str, object], enabled: bool | None=None, mode: NodeConfigMode | None=None) -> ServiceResult[bool]",
+          "doc": "Atomically apply enabled, mode, and params with a single final version bump."
+        }
+      ]
+    },
+    {
+      "name": "ServiceResult",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/service_result/service_result.py",
+      "doc": "Encapsulates operation outcome, payload, message, and status code.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Ok",
+          "signature": "(data: T, message: str='') -> 'ServiceResult[T]'",
+          "doc": "Factory for successful service operations."
+        },
+        {
+          "name": "s_Err",
+          "signature": "(message: str, code: StatusCode=StatusCode.ERROR, data: T | None=None) -> 'ServiceResult[T]'",
+          "doc": "Factory for failed service operations."
+        },
+        {
+          "name": "m_is_ok",
+          "signature": "() -> bool",
+          "doc": "Return True if operation succeeded."
+        },
+        {
+          "name": "m_is_err",
+          "signature": "() -> bool",
+          "doc": "Return True if operation failed."
+        },
+        {
+          "name": "m_get_data",
+          "signature": "() -> T | None",
+          "doc": "Return encapsulated payload or None."
+        },
+        {
+          "name": "m_get_message",
+          "signature": "() -> str",
+          "doc": "Return result message or error description."
+        },
+        {
+          "name": "m_get_code",
+          "signature": "() -> StatusCode",
+          "doc": "Return status code enum."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize result to a dictionary."
+        }
+      ]
+    },
+    {
+      "name": "NodeRegistry",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/node_registry/node_registry.py",
+      "doc": "Open/closed node catalog: new nodes register themselves, nothing else changes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_register",
+          "signature": "(meta: NodeMeta, factory: INodeFactory) -> ServiceResult[bool]",
+          "doc": "Add a node kind; duplicate ids are rejected."
+        },
+        {
+          "name": "m_has",
+          "signature": "(node_id: str) -> bool",
+          "doc": "Return True when node_id is registered."
+        },
+        {
+          "name": "m_get_meta",
+          "signature": "(node_id: str) -> ServiceResult[NodeMeta]",
+          "doc": "Return metadata for node_id or an error."
+        },
+        {
+          "name": "m_list_meta",
+          "signature": "() -> tuple[NodeMeta, ...]",
+          "doc": "Return all metadata in registration order."
+        },
+        {
+          "name": "m_create",
+          "signature": "(node_id: str, sample_rate: int) -> ServiceResult[AudioNode]",
+          "doc": "Build a new node instance for node_id."
+        }
+      ]
+    },
+    {
+      "name": "NodeTelemetry",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/node_telemetry/node_telemetry.py",
+      "doc": "Thread-safe storage and calculation of per-node micro-benchmarks.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_update_timing",
+          "signature": "(execution_time_ns: int) -> bool",
+          "doc": "Update last execution time in nanoseconds."
+        },
+        {
+          "name": "m_update_levels",
+          "signature": "(peak_dbfs: float, rms_dbfs: float) -> bool",
+          "doc": "Update signal amplitude levels in dBFS."
+        },
+        {
+          "name": "m_set_bypassed",
+          "signature": "(bypassed: bool) -> bool",
+          "doc": "Set whether the node is currently in bypass."
+        },
+        {
+          "name": "m_set_custom_metric",
+          "signature": "(key: str, value: float | str | bool) -> bool",
+          "doc": "Add or update an algorithm-specific custom metric."
+        },
+        {
+          "name": "m_get_execution_time_ns",
+          "signature": "() -> int",
+          "doc": "Return last execution time in nanoseconds."
+        },
+        {
+          "name": "m_get_execution_time_us",
+          "signature": "() -> float",
+          "doc": "Return last execution time in microseconds."
+        },
+        {
+          "name": "m_get_execution_time_ms",
+          "signature": "() -> float",
+          "doc": "Return last execution time in milliseconds."
+        },
+        {
+          "name": "m_is_bypassed",
+          "signature": "() -> bool",
+          "doc": "Return True if node was bypassed on the last processing cycle."
+        }
+      ]
+    },
+    {
+      "name": "NodeFaultState",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/node_fault_state/node_fault_state.py",
+      "doc": "Counts consecutive process failures of one node and trips it at the limit.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_is_bypassing",
+          "signature": "(param_version: int) -> bool",
+          "doc": "Return True while tripped; a changed param_version re-arms to half-open."
+        },
+        {
+          "name": "m_record_failure",
+          "signature": "(exc: BaseException, param_version: int) -> bool",
+          "doc": "Count one failed block; return True when this failure tripped the breaker."
+        },
+        {
+          "name": "m_record_success",
+          "signature": "() -> bool",
+          "doc": "Reset the consecutive-failure run after a clean block."
+        },
+        {
+          "name": "m_clear",
+          "signature": "() -> bool",
+          "doc": "Close the breaker on explicit reset; totals and last error are preserved."
+        },
+        {
+          "name": "m_is_tripped",
+          "signature": "() -> bool",
+          "doc": "Return True if the node is currently auto-bypassed."
+        },
+        {
+          "name": "m_get_consecutive_failures",
+          "signature": "() -> int",
+          "doc": "Return the current run of consecutive failed blocks."
+        },
+        {
+          "name": "m_get_total_failures",
+          "signature": "() -> int",
+          "doc": "Return cumulative failed blocks since construction."
+        },
+        {
+          "name": "m_get_last_error",
+          "signature": "() -> str",
+          "doc": "Return the newest bounded error line (empty if none)."
+        }
+      ]
+    },
+    {
+      "name": "INodeFactory",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_node_factory/i_node_factory.py",
+      "doc": "Creates AudioNode instances for one registered node kind.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_create",
+          "signature": "(meta: NodeMeta, sample_rate: int) -> AudioNode",
+          "doc": "Build a fresh node from metadata at the given sample rate."
+        }
+      ]
+    },
+    {
+      "name": "DspBaseConstants",
+      "stereotype": "constants",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/dsp_base_constants/dsp_base_constants.py",
+      "doc": "Centralized repository of default DSP audio settings and conversion factors.",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "NodeRegistry",
+      "dst": "INodeFactory",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "NodeRegistry",
+      "dst": "AudioNode",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "AudioNode",
+      "dst": "NodeTelemetry",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "AudioNode",
+      "dst": "NodeFaultState",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "AudioNode",
+      "dst": "ServiceResult",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "register-create",
+      "title": "Register a node factory and create a node",
+      "participants": [
+        "NodeRegistry",
+        "INodeFactory",
+        "AudioNode"
+      ],
+      "messages": [
+        {
+          "from": "NodeRegistry",
+          "to": "INodeFactory",
+          "text": "create(node_id)",
+          "note": "factory resolved by id"
+        },
+        {
+          "from": "INodeFactory",
+          "to": "AudioNode",
+          "text": "construct",
+          "note": "returns configured node"
+        },
+        {
+          "from": "NodeRegistry",
+          "to": "AudioNode",
+          "text": "m_set_parameter(...)",
+          "note": "returns ServiceResult[bool]"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Package skeleton and toolchain config (pyproject, ruff, pyrefly, pytest)",
+      "layer": "scaffold",
+      "files": [
+        "pyproject.toml",
+        "tests/test_toolchain.py"
+      ],
+      "tests": [
+        "T-M01-01"
+      ],
+      "gate": "pytest tests/test_toolchain.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "ServiceResult[T] and StatusCode contract",
+      "layer": "dsp_core",
+      "files": [
+        "src/dsp_core/service_result/service_result.py"
+      ],
+      "tests": [
+        "T-M01-02"
+      ],
+      "gate": "pytest tests/test_dsp_core/test_service_result.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "AudioNode base contract, node telemetry and fault state",
+      "layer": "dsp_core",
+      "files": [
+        "src/dsp_core/audio_node/audio_node.py",
+        "src/dsp_core/node_telemetry/node_telemetry.py",
+        "src/dsp_core/node_fault_state/node_fault_state.py"
+      ],
+      "tests": [
+        "T-M01-03",
+        "T-M01-04"
+      ],
+      "gate": "pytest tests/test_dsp_core -q"
+    },
+    {
+      "id": "S4",
+      "title": "NodeRegistry and INodeFactory",
+      "layer": "dsp_core",
+      "files": [
+        "src/dsp_core/node_registry/node_registry.py",
+        "src/dsp_core/i_node_factory/i_node_factory.py"
+      ],
+      "tests": [
+        "T-M01-05"
+      ],
+      "gate": "pytest tests/test_dsp_core/test_registry.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M01-01",
+      "file": "tests/test_toolchain.py",
+      "name": "test_toolchain",
+      "verifies": "Toolchain sanity",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M01-02",
+      "file": "tests/test_dsp_core/test_service_result.py",
+      "name": "test_service_result",
+      "verifies": "ServiceResult ok/err semantics",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M01-03",
+      "file": "tests/test_dsp_core/test_base.py",
+      "name": "test_base",
+      "verifies": "AudioNode base contract",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M01-04",
+      "file": "tests/test_dsp_core/test_node_telemetry.py",
+      "name": "test_node_telemetry",
+      "verifies": "NodeTelemetry",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M01-05",
+      "file": "tests/test_dsp_core/test_registry.py",
+      "name": "test_registry",
+      "verifies": "NodeRegistry",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M01-06",
+      "file": "tests/test_packages.py",
+      "name": "test_packages",
+      "verifies": "Package import smoke",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Every method returns a typed non-None value (ServiceResult[T] at service boundaries); enforced later by tests/architecture."
+    },
+    {
+      "id": "D2",
+      "text": "Toolchain moved from the planned mypy/black to Ruff + Pyrefly (see CHANGELOG baseline)."
+    },
+    {
+      "id": "D3",
+      "text": "Original flat files (src/audio/*.py, src/dsp/*.py) were later split to one class per directory; this document describes the current layout."
+    }
+  ]
+}

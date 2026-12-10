@@ -1,9 +1,9 @@
-# ResonantAudio — Manual Testing Plan (Phase 1 & Phase 2)
+# ResonantAudio — Manual Testing Plan (Phases 1–3)
 
-This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M02)** and **Phase 2 (M05–M08)**:
-1. Virtual environment and the full automated pytest suite (`522` tests as of 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
+This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M04)**, **Phase 2 (M05–M08)** and **Phase 3 (M09–M13)** (a consolidated pending-items list is in `POC_DEVELOPMENT_PLAN.md`, *Phase 1–3 Hardware Verification Checklist*):
+1. Virtual environment and the full automated pytest suite (`698` passed / `11` skipped as of 2026-12-09 on branch `docs/phase1-3-gap-closure`, was `522` on 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
-3. Embedded HTTP server serving the live interactive web GUI (`design/mockup/`) and `/review.html`.
+3. Embedded HTTP server serving the live Vue workstation GUI (`frontend/webapp/dist/`) and `/review.html`.
 4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and buffer preset switching (`64`/`128`/`256`).
 5. Dynamic DAG rewiring, cycle rejection, 4-mode Click-to-Audition (incl. Shift-Click multi-node).
 6. Dual-Track A/B Recording (auto-muting live monitoring) and side-by-side waveform review on `/review.html`.
@@ -23,7 +23,7 @@ This document provides step-by-step manual testing verification procedures cover
 
 ## 🧪 Test Case 1: Automated Test Suite Sanity Check
 
-**Objective**: Verify all `522` automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on `main` @ `7fdac30` on 2026-12-04).
+**Objective**: Verify all (currently `698` passed, `11` skipped) automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on 2026-12-09 on branch docs/phase1-3-gap-closure).
 
 ### Steps:
 ```powershell
@@ -31,7 +31,7 @@ This document provides step-by-step manual testing verification procedures cover
 ```
 
 ### Expected Results:
-- Output shows `522 passed`.
+- Output shows `698 passed, 11 skipped` (counts as of 2026-12-09; skips are tests waiting for unbuilt features such as the 13-003 hook, or for local samples/models).
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
   - `tests/test_audio/test_devices.py`, `test_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
@@ -125,7 +125,7 @@ This document provides step-by-step manual testing verification procedures cover
 **Objective**: Verify the server blocks directory traversal attempts and returns HTTP 404.
 
 ### Steps:
-In PowerShell, execute requests attempting to escape `design/mockup/`:
+In PowerShell, execute requests attempting to escape `frontend/webapp/dist/`:
 ```powershell
 try {
     Invoke-WebRequest -Uri "http://127.0.0.1:9090/../../pyproject.toml"
@@ -215,7 +215,7 @@ Run the DSP contract test suite:
 ### Steps:
 1. Select an individual filter (or Master Output). Optional: open `Mic Input` or `Graphic EQ` and tweak gain/trim or bypass state so A and B differ audibly, then click **OK**.
 2. Click **⏺ Rec A/B** in the top bar.
-3. Observe that **🎧 Monitor** automatically shows `MUTED (REC)` and live monitor playback stops.
+3. Observe that live monitoring **keeps playing** while recording (since Task 21-002A the monitor is no longer muted during a recording; older notes saying `MUTED (REC)` are obsolete).
 4. Speak a 3–5 second test phrase into your microphone.
 5. Click **⏹ Stop 0:0X** in the top bar.
 6. Click the **Open Side-by-Side A/B Review ↗** link in the toast (or click **📊 Review A/B** in the top bar to open `http://127.0.0.1:8765/review.html`).
@@ -240,7 +240,7 @@ Run the DSP contract test suite:
 ### Steps:
 1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
 2. Open `http://127.0.0.1:8765/` and inspect the top bar and canvas.
-3. Click **`+` Add Node** (bottom-left) and try clicking any locked node (`Noise Gate`, `High-Pass Filter`, etc.).
+3. Click **`+` Add Node** (bottom-left) and try clicking any node that is still locked (as of 2026-12-09 `Noise Gate`, `High-Pass Filter` and `Speech Gate` are implemented and unlocked; `Graphic EQ`, `AI Denoise`, `ANC` stay locked).
 4. Open **`Mic Input`** (`input`), verify the **5 Hz DC Offset Blocker** and **Polarity (180° Phase Invert)** controls appear, drag the Gain slider, then click **Cancel**.
 5. Re-open **`Virtual Cable`** (`output`) or **`Mic Input`** (`input`), enable monitoring or adjust Gain, click **⏺ Rec Solo A/B** *inside the popup header*, speak for 3 seconds, click **⏹ Stop** inside the popup, then click **📊 Review ↗**.
 
@@ -276,7 +276,7 @@ Run the DSP contract test suite:
 **Objective**: Verify the optional **`Echo Cancellation`** node (`aec`) stays hidden by default, unlocks in `--test-env`, captures real Windows speaker playback via pure-`ctypes` WASAPI loopback, displays live ERLE/Delay/DTD telemetry, suppresses speaker acoustic feedback & room echo, and supports A/B comparison on `/review.html`.
 
 ### Steps:
-1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and confirm **only** `Mic Input → Virtual Cable` are visible on canvas (`Echo Cancellation` is hidden).
+1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`. *(Note 2026-12-09: this step describes the original M09 environment with only `Mic Input → Virtual Cable`; the current default chain already contains `Echo Cancellation`, so if it is visible skip the add steps 2-3 and start at step 4.)*
 2. Click **`+` Add Filter** (bottom-left) and confirm **`Echo Cancellation`** is unlocked (`+ Add`), while unimplemented nodes (e.g. `Noise Gate`) remain `🔒 Locked`.
 3. Click **`+ Add`** on **Echo Cancellation**: confirm the `#node-aec` card appears and auto-splices downstream of `Mic Input` (`Mic Input → Echo Cancellation → Virtual Cable`), and notice its top-left **Headphones** toggle button (`#mon-btn-aec`).
 4. Open **`Echo Cancellation`** (auto-soloing `input → aec`).
@@ -296,17 +296,17 @@ Run the DSP contract test suite:
 ### Observed Hardware Verification Notes (`2026-11-29`) & Known Defect (`KD-001`)
 - **Live Result**: `Mic Input → Echo Cancellation` was verified on real Windows hardware and works decently across normal operating trim (`<= -8 dB`), continuous `AudioWorklet` monitoring (`MonitorRingProcessor`), and `44.1 kHz` / `96 kHz` audio endpoints.
 - **Known Defect (`KD-001` — Deferred Room for Improvement)**: When **`Mic Input` gain (`trim`) is raised above `-8.0 dB`** during live `input → aec` monitoring over open speakers, ambient room noise triggers an audible acoustic feedback tail even without external audio playback. See [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) for workaround and planned follow-up alongside **Milestone 11 (`Noise Gate`)**.
-- **Browser Cache Tip**: After pulling frontend updates to `design/mockup/mockup.js`, perform a hard refresh (`Ctrl+Shift+R`) so the latest inline `MonitorRingProcessor` `AudioWorklet` loads cleanly.
+- **Browser Cache Tip**: After pulling frontend updates to `the webapp (rebuild `frontend/webapp/dist/` first)`, perform a hard refresh (`Ctrl+Shift+R`) so the latest inline `MonitorRingProcessor` `AudioWorklet` loads cleanly.
 
 ---
 
-## 🧪 Test Case 14: Milestone 11 — 5-State Noise Gate & Default `input → aec → gate → output` Chain
+## 🧪 Test Case 14: Milestone 11 — 5-State Noise Gate & Default Chain (`input → gate → aec → …`)
 
-**Objective**: Verify `NoiseGateNode` (`src/dsp_nodes/gate/node.py`) in live hardware operation, its default placement in the canonical `input → aec → gate → output` chain, dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
+**Objective**: Verify `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) in live hardware operation, its default placement in the current default chain `input → gate → aec → hpf → speech_gate → limiter → comp → output` (user decision 20261208-003), dual-threshold popup meter, Basic vs. Advanced hysteresis, optional remove/re-add splicing, and `KD-001` idle ambient feedback suppression.
 
 ### Steps:
 1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
-2. Confirm the canvas boots with **4 active nodes / 3 edges** in exact order: **`Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`**.
+2. Confirm the canvas boots with **at least 4 active nodes** (the current default chain also contains `hpf`, `speech_gate`, `limiter`, `comp`; only the first four are checked here) in exact order: **`Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`**.
 3. Enable **🎧 Monitor: ON** in the top bar and click **`Noise Gate`** (`#node-gate`) to open its modal (auto-soloing `input → gate`).
 4. **Basic Mode & Dual-Threshold Live Meter**:
    - Stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`-80.0 dB`**.
@@ -321,7 +321,7 @@ Run the DSP contract test suite:
    - Click `+ Add Filter` → **`+ Add`** on **Noise Gate**: confirm it re-splices cleanly back to `Mic Input → Noise Gate → Echo Cancellation → Virtual Cable`.
    - Repeat `×` and `+ Add` on **`Echo Cancellation`** to confirm `Mic Input → Noise Gate → Virtual Cable` bridging and restoration.
 7. **`KD-001` Idle Ambient Feedback Check**:
-   - Click **`Virtual Cable`** (`output`) to monitor the full `input → aec → gate → output` chain over open speakers and gradually raise `Mic Input` trim above `-8.0 dB` while silent.
+   - Click **`Virtual Cable`** (`output`) to monitor the full default chain (`input → gate → aec → …`) over open speakers and gradually raise `Mic Input` trim above `-8.0 dB` while silent.
    - Verify idle room noise stays clamped at `-80 dB` when `Noise Gate` is `CLOSED` without self-oscillating, and that speaking + speaker echo playback still cancels cleanly without AEC weight washout.
 
 ### Expected Results:
@@ -380,6 +380,7 @@ Run the DSP contract test suite:
 ### Observed Verification Notes (`2026-12-04`)
 - **Live Result**: **Verified by the user on the running server** (`.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`) — `comp` / `limiter` unlocked and ran in the live graph, presets, sliders and ceiling chips matched the backend catalogs, the new `holdMs` / `autoRelease` / `detectMode` / `rmsWindowMs` / `sidechainHpfHz` controls responded, the LUFS and true-peak/headroom readouts updated live, the limiter reaction toggle switched modes, and the `dsp_health` pill displayed correctly. Reported outcome: *"working all perfectly"*.
 - **Automated Companion**: `470 / 470` pytest passing on `main` at the same commit, including the `6` black-box `tests/test_api/test_m12_comp_and_limiter_api.py` contract tests, the `84`-array golden archive (`tests/golden/golden_vectors.npz`), the full-V4-chain CLI parity test, and the `--test-env` V4 chain smoke test.
+- **Pending (2026-12-09)**: restart persistence (also Task 3-004) and a true `file://` open remain on the hardware checklist.
 - **Not Yet Covered by This Pass**: the `comp` / `limiter` **Raw vs. Filtered A/B capture on `/review.html`** (Test Case 10 flow repeated with the M12 nodes in the chain), the `Scream Blocked` badge (`#scream-blocked-badge`) flipping against live peaks, and the **`KD-005`** timing-geometry-under-flowing-audio re-test (blocked until Task 12-002B Part 3b lands — now landed, `6b12047`).
 
 ---
@@ -407,7 +408,7 @@ Run the DSP contract test suite:
    and import again. Expect `nodes.gate.params.thresh` → **clamped** to `-80.0` with the bound quoted in the reason, `nodes.gate.params.bass` → **rejected** (unrecognised key), `nodes.eq` → **rejected** (unrecognised node id for this build), and the gate's *other* parameters untouched.
 8. **Out-of-scope content is skipped, not applied**: import a copy of the raw `settings.json` (or re-add `"ui": { "window_width": 3000 }` and `"graph": { "audition": { "selected_ids": ["gate"] } }` to the file). Expect **skipped** rows for `ui` and `graph.audition` — and verify the browser window is *not* resized and your monitor/audition selection did **not** change.
 9. **Future schema refusal**: set `"schema_version": 5` in a file and import it. Expect an error toast (`↑ Import refused: this file was written by a newer settings version.`), HTTP `400`, the report showing a single `rejected` `schema_version` row, and — critically — **nothing else changed**: re-read `GET /api/settings` and confirm the document and the store revision (`revision` / `save_count`) are exactly what they were before the attempt.
-10. **Offline state**: close the server (or open `design/mockup/index.html` directly via `file://`) and reload ⚙. Both new buttons are **disabled** with the tooltip `Start the Python backend (python main.py) to export or import settings files.`; clicking does nothing, no exception, no fake download.
+10. **Offline state**: close the server (or open `frontend/webapp/dist/index.html` directly via `file://`) and reload ⚙. Both new buttons are **disabled** with the tooltip `Start the Python backend (python main.py) to export or import settings files.`; clicking does nothing, no exception, no fake download.
 
 ### Expected Results:
 - The export is a shareable, **audio-only** document; a re-import of an unedited export reports `clamped: 0` and `rejected: 0` and leaves the document identical apart from `exported_at_iso`.
@@ -496,3 +497,49 @@ Run the DSP contract test suite:
 - **Verification (2026-12-09)**: The live loopback into `Speakers (Steam Streaming Microphone)`, recorded from its capture side for four runs (100 s in total), settled at a 20 ± 1 ms fill within 10 s with no hard skips and a median 50–51 dB SNR over 50 ms windows. There were two underruns from stalls of the test's own producer thread, each recovered with one re-prime. Seven defects were fixed (plan §12).
 - **Live Result**: pending (to be run by the user on hardware).
 
+---
+
+## 🧪 Test Case 21: Speech Gate `speech_gate` (Tasks 13-001, 13-001b, 13-001c) with a Real Microphone
+
+**Objective**: Verify the neural speech gate in live use: speech opens it without clipping the first syllable, keyboard/finger transients do not, distant voice is rejected by the level gate, and a missing model degrades to the heuristic runner.
+
+### Steps
+1. Start `python main.py -w 8765 -hl --test-env`; confirm `Speech Gate` is on the canvas after the `High-Pass Filter`. Open its popup (Basic mode).
+2. With the Silero model present (`assets/models/silero_vad.onnx`), speak a sentence: the card strip turns green and the first syllable is audible (lookahead default 120 ms; check Basic presets 60/120/200 ms choices).
+3. Type loudly, snap fingers, click a mouse: the gate stays closed (Minimum Speech Time `onsetMs` default 40 ms; raise it if a transient opens the gate).
+4. Speak from far away or quietly: with `minLevelDb` at −50 dBFS the gate stays closed; lower the value and confirm it then opens (Live Input Level meter).
+5. **T-LAT-1**: record a take with Rec A/B and open `/review.html`; confirm the first onset is not cut (target: 0-5 ms cut) at lookahead 120 ms.
+6. Toggle **Singing opens gate**: with the heuristic/Silero runner the UI states the limitation (no singing output until Task 13-002).
+7. Rename `assets/models/silero_vad.onnx` and restart: the panel shows the heuristic runner / fault banner and audio keeps flowing (fail-open). *(The in-panel "Download Silero model" button is planned, Task 13-001d.)*
+
+### Expected Results
+- No audible clipping of speech onsets, no clicks at gate edges, downstream nodes see silence when closed (GATE mode).
+- End-to-end delay stays within the 80–160 ms budget with the fastest lookahead options (sum of lookaheads ≤ 80 ms).
+
+### Observed Verification Notes
+- **Automated Companion (2026-12-09)**: speech-gate unit, integration and API tests pass (698 passed / 11 skipped suite).
+- **Live Result**: pending (to be run by the user on hardware).
+
+---
+
+## 🧪 Test Case 22 (PLANNED, Task 4-001/4-002): Live Telemetry Stream in the Browser
+
+**Objective**: Verify the SSE telemetry stream feeds the meters at ~30 Hz and falls back to polling. *Not runnable until the M04 plan (`docs/plans/m04_telemetry_stream_plan.md`) is approved and implemented.*
+
+### Steps (draft)
+1. Open the workstation; in DevTools → Network confirm one `GET /api/telemetry/stream` (type `eventsource`) and no 160 ms `/api/telemetry/snapshot` polling.
+2. Speak: meters move smoothly (30–60 FPS render); background the tab and return: meters resume without a burst.
+3. Stop the stream server-side (or block the request): the client falls back to polling within ~3 errors and retries the stream every 10 s.
+4. Open 8 tabs, then a 9th: the 9th receives HTTP 503 for the stream and still works through polling.
+
+---
+
+## 🧪 Test Case 23 (PLANNED, Task 13-003): VAD Push Hook for External Push-to-Talk
+
+**Objective**: Verify multi-client SSE edges, release alignment and fail-safe release. *Not runnable until Task 13-003 is approved and implemented (`docs/plans/m13_003_vad_hook_plan.md`).*
+
+### Steps (draft)
+1. `curl -N http://127.0.0.1:8765/api/hooks/vad/stream` in two terminals; speak: both receive identical edges (same `seq`), `active:true` at decision time, `active:false` after lookahead + release.
+2. `POST /api/hooks/vad/test` with `{active:true, holdMs:500}`: both clients receive the synthetic edge.
+3. Bypass or remove the speech gate while a client is connected: an `active:false` frame arrives (a push-to-talk key never sticks); same on server shutdown.
+4. Request with a foreign `Host` header or cross-site `Origin`: refused (403).

@@ -44,6 +44,24 @@ once Phase 3 is fully implemented.
 - **Tests**: T-HOS-07 – T-HOS-12, T-FLD-01, T-API-05 – T-API-07 (new `test_hardware_output_stream_guards.py`, `test_output_routing_sync.py`).
 - **Known defect**: `KD-007` (`POST /api/devices/refresh` stops the microphone stream).
 
+## Docs, research & plan closure for Phases 1–3 (2026-12-09)
+
+- **Plans**: as-built plan documents and deck Plan-tab data for M01, M02, M03, M05, M06 (6-001..6-003), M07, M08, M09, M11 (11-001, 11-002, 11-003), M12 and M13 (13-001/b/c); new plans in review for M04 (SSE telemetry), M12 Task 12-003 (KD-004 residuals), M13 13-001d (health/model API), 13-002 (own CNN) and 13-003 (VAD hook); Task 6-004 plan v1.2 (implemented, close-out open). Index: `docs/deck_data/plans/index.json`.
+- **Research**: new `docs/dsp_research/` files (telemetry streaming & metering, ring buffer & resampling, DAG & audition crossfade, mic/virtual-output conditioning); DOI/URL/code-path audit of the AEC, loopback, gate, dynamics, metering and VAD files (wrong DOIs fixed for Soo & Pang 1990 and Habets 2009, unresolvable JAES DOI replaced by the AES library entry, 40+ stale code paths corrected, dead links removed).
+- **Specs & registers**: DSP/ARCHITECTURE/GUI specifications, KNOWN_DEFECTS and MANUAL_TESTING_PLAN (Test Cases 21–23, test count 698/11) brought in line with the code; SSE streams documented as planned, not existing.
+- **Docs deck tooling**: roadmap status parser (yellow marker = in progress, no 12-item cap), `--verify` also checks `milestones.json`/`phases.json` against the POC plan and the `docs/plans/deck_data` copy, stricter `PlanDataValidator`, several plans per milestone with task chips in the Plan tab.
+
+## M13 · Neural Speech Gate `speech_gate` — implemented 2026-12-06..08 (commits 17d8359, 6a858fb, 585e8b3)
+
+- **Node**: Silero v5 ONNX and heuristic runners on an async worker, probability smoother, 5-state gate with click-free fades, default-chain placement after `hpf`, webapp panel with live card; model is fetched, never bundled.
+- **13-001b**: minimum voice level (`minLevelDb` −50 dBFS, 6 dB hysteresis), close delay, input level meter, Minimum Speech Time (`onsetMs`).
+- **13-001c**: onset protection — gate lookahead 0–50 ms (chain default 20), speech-gate lookahead 20–4000 ms (default 120); latency budget 80–160 ms.
+- **Not built yet**: health/model API (13-001d), own CNN (13-002), multi-client hook (13-003).
+
+## M06 · Task 6-004: monitor output device selection (commit e96452e)
+
+- Webapp monitor output routing (`setSinkId`) fixing KD-006; live check (Test Case 19) and code review pending.
+
 ## M21 · Task 21-002A: stream the main output into an existing virtual input (2026-12-08)
 
 - **Virtual inputs**: `VirtualCableDetector` auto-detects virtual-mic feeds (VB-Audio CABLE/Hi-Fi, VoiceMeeter inputs, Virtual (Audio) Cable, Virtual Mic, SteelSeries Sonar Microphone, Steam Streaming Microphone). Listening sinks (Sonar Chat/Gaming/Media, Steam Streaming Speakers) are not flagged. Users can flag any other device (`user_virtual_outputs`, max 16). Virtual inputs are dropped from the AEC loopback reference list.

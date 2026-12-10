@@ -1,0 +1,378 @@
+{
+  "schema": 1,
+  "milestone_id": "m12",
+  "task_id": "12-003",
+  "version": "1.0",
+  "status": "plan_review",
+  "title": "KD-004 Residual Hardening: Atomic Batches for Gate and AEC, Engine Race Audit",
+  "summary": "Make gate and AEC parameter batches truly atomic by implementing their parameter validation, audit the engine paths KD-004 left unchecked (reconfigure, update_sample_rate, calibration, loopback arming, HTTP-thread reads) with live race probes, and fix only what the probes prove.",
+  "source_md": "docs/plans/m12_003_kd004_residual_plan.md",
+  "research": [
+    {
+      "id": "PY-Q",
+      "label": "Python queue.SimpleQueue (worker command hand-off)",
+      "url": "https://docs.python.org/3/library/queue.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "AudioNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/audio_node/audio_node.py",
+      "doc": "Base node. `m_apply_parameter_batch` already calls `m_validate_parameter_batch` first, but the base `m_validate_parameter` returns OK for every key (no schema).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "NoiseGateNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py",
+      "doc": "Adds a side-effect-free `m_validate_parameter` mirroring `m_set_parameter` so a rejected batch applies nothing (KD-004 residual 1).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_validate_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Key known, type/range per GateParameterConfig, no mutation."
+        }
+      ]
+    },
+    {
+      "name": "EchoCancellationNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py",
+      "doc": "Same for AEC (tailMs, stepSize, DTD sensitivity, RES depth, strengths, reference device).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_validate_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Key known, type/range per AecParameterConfig, no mutation."
+        }
+      ]
+    },
+    {
+      "name": "GateParameterConfig",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/gate_parameter_config/gate_parameter_config.py",
+      "doc": "Existing bounds/clamps; reused by the new validator (no duplicate ranges).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "AecParameterConfig",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/aec_parameter_config/aec_parameter_config.py",
+      "doc": "Existing bounds/clamps; reused by the new validator.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "PeakLimiterNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/limiter/peak_limiter_node/peak_limiter_node.py",
+      "doc": "Reference implementation of the pattern (validates before applying). Residual reactionMode echo heuristic stays unless O1 is decided otherwise.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "AudioEngineService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/audio_engine_service/audio_engine_service.py",
+      "doc": "Audit targets: `m_reconfigure`, loopback arming (`m_arm_loopback_target`, `m_set_loopback_target`); fixes only if the stress probe proves a race.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_reconfigure",
+          "signature": "(new_config: AudioEngineConfig) -> ServiceResult[bool]",
+          "doc": "Audited for races against the DSP worker; routed through the command executor if needed."
+        }
+      ]
+    },
+    {
+      "name": "LoopbackReferenceService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "audio",
+      "module": "src/audio/loopback_reference_service/loopback_reference_service.py",
+      "doc": "Audit target `m_update_sample_rate` and arming state transitions.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_update_sample_rate",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Audited; thread-safety documented or fixed."
+        }
+      ]
+    },
+    {
+      "name": "AudioPipelineService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py",
+      "doc": "Audit target `m_update_sample_rate` (graph-wide) and `m_consume_calibration_result` flow via ICalibratable.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "INodeCommandExecutor",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/i_node_command_executor/i_node_command_executor.py",
+      "doc": "Single-writer boundary used for every confirmed fix.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "WorkerCommandExecutor",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/worker_command_executor/worker_command_executor.py",
+      "doc": "Hands commands to the DSP worker over a SimpleQueue; reused, not changed.",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "NoiseGateNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "PeakLimiterNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "NoiseGateNode",
+      "dst": "GateParameterConfig",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "AecParameterConfig",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "AudioEngineService",
+      "dst": "INodeCommandExecutor",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "WorkerCommandExecutor",
+      "dst": "INodeCommandExecutor",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "AudioEngineService",
+      "dst": "LoopbackReferenceService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "AudioEngineService",
+      "dst": "AudioPipelineService",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "batch",
+      "title": "Atomic batch with pre-validation",
+      "participants": [
+        "AudioNode",
+        "NoiseGateNode",
+        "GateParameterConfig"
+      ],
+      "messages": [
+        {
+          "from": "AudioNode",
+          "to": "NoiseGateNode",
+          "text": "m_validate_parameter_batch(params)",
+          "note": "every key, no mutation"
+        },
+        {
+          "from": "NoiseGateNode",
+          "to": "GateParameterConfig",
+          "text": "bounds(key)",
+          "note": "type/range check"
+        },
+        {
+          "from": "AudioNode",
+          "to": "NoiseGateNode",
+          "text": "m_set_parameter(k, v)",
+          "note": "only after the whole batch validated"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Audit report: static read of the five audit targets, recorded in KNOWN_DEFECTS.md KD-004 (no code)",
+      "layer": "docs",
+      "files": [
+        "KNOWN_DEFECTS.md"
+      ],
+      "tests": [],
+      "gate": "manual review"
+    },
+    {
+      "id": "S2",
+      "title": "Cross-node atomicity contract test (all registered nodes) written first",
+      "layer": "tests",
+      "files": [
+        "tests/test_dsp/test_parameter_batch_atomicity_contract.py"
+      ],
+      "tests": [
+        "T-M12-003-01",
+        "T-M12-003-02"
+      ],
+      "gate": "pytest tests/test_dsp/test_parameter_batch_atomicity_contract.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "NoiseGateNode.m_validate_parameter",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py"
+      ],
+      "tests": [
+        "T-M12-003-01"
+      ],
+      "gate": "pytest tests/test_dsp/test_gate.py tests/test_dsp/test_atomic_parameter_updates.py -q"
+    },
+    {
+      "id": "S4",
+      "title": "EchoCancellationNode.m_validate_parameter",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py"
+      ],
+      "tests": [
+        "T-M12-003-02"
+      ],
+      "gate": "pytest tests/test_dsp/test_aec.py tests/test_dsp/test_atomic_parameter_updates.py -q"
+    },
+    {
+      "id": "S5",
+      "title": "Live race probes for the audit targets; fix only confirmed races via INodeCommandExecutor",
+      "layer": "audio",
+      "files": [
+        "src/audio/audio_engine_service/audio_engine_service.py",
+        "src/audio/loopback_reference_service/loopback_reference_service.py"
+      ],
+      "tests": [
+        "T-M12-003-03",
+        "T-M12-003-04"
+      ],
+      "gate": "pytest tests/test_api/test_live_engine_reconfigure_race_api.py tests/test_audio/test_command_executors.py -q"
+    },
+    {
+      "id": "S6",
+      "title": "Docs sync: KD-004 final status, CHANGELOG, MANUAL_TESTING_PLAN",
+      "layer": "docs",
+      "files": [
+        "KNOWN_DEFECTS.md",
+        "CHANGELOG.md"
+      ],
+      "tests": [],
+      "gate": "py tools/docs_extractor/__init__.py --verify"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M12-003-01",
+      "file": "tests/test_dsp/test_parameter_batch_atomicity_contract.py",
+      "name": "test_gate_rejected_batch_applies_nothing",
+      "verifies": "A batch whose last key is invalid leaves every gate parameter unchanged and does not reset DSP state.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-M12-003-02",
+      "file": "tests/test_dsp/test_parameter_batch_atomicity_contract.py",
+      "name": "test_aec_rejected_batch_applies_nothing",
+      "verifies": "Same for AEC (including tailMs, which resizes partitions).",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-M12-003-03",
+      "file": "tests/test_api/test_live_engine_reconfigure_race_api.py",
+      "name": "test_reconfigure_under_live_audio_loses_no_blocks",
+      "verifies": "Repeated reconfigure while audio flows: dsp_error_count stays 0, no worker death.",
+      "threshold": "0 lost blocks",
+      "status": "pending"
+    },
+    {
+      "id": "T-M12-003-04",
+      "file": "tests/test_audio/test_command_executors.py",
+      "name": "test_loopback_arming_and_sample_rate_update_are_single_writer",
+      "verifies": "Arm/disarm and update_sample_rate during processing never raise in the worker.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-M12-003-05",
+      "file": "tests/test_dsp/test_parameter_batch_atomicity_contract.py",
+      "name": "test_all_registered_nodes_follow_the_contract",
+      "verifies": "Parametrized over NodeRegistry: every implemented node rejects an invalid batch atomically.",
+      "threshold": "all nodes",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Root cause of residual 1: base `AudioNode.m_validate_parameter` accepts every key, so gate and AEC (which do not override it) get no pre-validation and a rejected batch briefly applies earlier keys before the value-only restore. Fix = implement side-effect-free `m_validate_parameter` in both nodes using their existing parameter configs; compressor, limiter, hpf and speech_gate already do this."
+    },
+    {
+      "id": "D2",
+      "text": "Reads (`get_node`, telemetry) staying on HTTP threads is accepted if they only read immutable or snapshot values; the audit must record each read path and its justification instead of moving all reads onto the worker."
+    },
+    {
+      "id": "D3",
+      "text": "Audit-first: S5 fixes are made only where a live probe reproduces a failure (same method that exposed KD-004)."
+    },
+    {
+      "id": "O1",
+      "text": "OPEN: limiter `reactionMode` echo heuristic (a mode change carrying timing identical to the current timing is treated as an echo). Recommendation: keep as a documented limitation (very rare; only affects saved custom timing equal to the previous mode's defaults). Alternative: pass an explicit update source (UI vs hydrate/import) through `m_apply_parameter_batch`, which touches every node signature; not recommended now."
+    },
+    {
+      "id": "O2",
+      "text": "OPEN: should the contract test (T-M12-003-05) become a standing architecture-level gate for every new node (recommended yes)."
+    }
+  ]
+}

@@ -16,6 +16,15 @@ class ExtractorConstants:
     MILESTONES_FILE: str = "milestones.json"
     METADATA_FILE: str = "metadata.json"
     PLAN_MD_FILE: str = "POC_DEVELOPMENT_PLAN.md"
+    DECK_COPY_REL: str = "docs/plans/deck_data"
+    STATUS_DONE: str = "done"
+    STATUS_IN_PROGRESS: str = "in_progress"
+    STATUS_PENDING: str = "pending"
+    STATUS_PENDING_EMOJI: tuple[str, ...] = ("\u26aa",)
+    STATUS_PROGRESS_EMOJI: tuple[str, ...] = ("\U0001f7e1",)
+    STATUS_DONE_EMOJI: tuple[str, ...] = ("\U0001f7e2",)
+    STATUS_PROGRESS_KEYWORDS: tuple[str, ...] = ("Partial", "Review", "In Progress")
+    STATUS_DONE_KEYWORDS: tuple[str, ...] = ("Completed", "Implemented")
 
     LAYER_MAP: ClassVar[dict[str, str]] = {
         "src.dsp_core": "DSP Contracts",

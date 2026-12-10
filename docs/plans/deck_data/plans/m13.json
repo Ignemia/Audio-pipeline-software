@@ -1,0 +1,976 @@
+{
+  "schema": 1,
+  "milestone_id": "m13",
+  "task_id": "13-001/13-001b/13-001c",
+  "version": "1.0",
+  "status": "done",
+  "title": "Neural Speech Gate `speech_gate` (As-Built: 13-001 core, 13-001b level gate, 13-001c onset protection)",
+  "summary": "Speech_gate node in the default chain: Silero v5 ONNX and heuristic runners on an async worker, probability smoother, 5-state gate with click-free fades, minLevelDb level gate (-50 dBFS, 6 dB hysteresis), close delay, onsetMs and lookahead 20-4000 ms (default 120), VadEdgePublisher/SpeechGateEventRing ready for the hook. Not built: 13-001d health/model API, 13-002 CNN, 13-003 hook (separate plans).",
+  "source_md": "docs/plans/m13_neural_speech_gate_plan.md",
+  "research": [
+    {
+      "id": "SIL",
+      "label": "Silero VAD",
+      "url": "https://github.com/snakers4/silero-vad"
+    },
+    {
+      "id": "MARB",
+      "label": "MarbleNet (Jia et al. 2021)",
+      "url": "https://arxiv.org/abs/2010.13886"
+    },
+    {
+      "id": "SSE",
+      "label": "WHATWG Server-sent events",
+      "url": "https://html.spec.whatwg.org/multipage/server-sent-events.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "SpeechGateNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py",
+      "doc": "Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_validate_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Side-effect-free domain check used by validate-then-commit batches."
+        },
+        {
+          "name": "m_set_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Validate, commit (presets/macro/effective off) and reconfigure engines."
+        },
+        {
+          "name": "m_clear_parameters",
+          "signature": "() -> bool",
+          "doc": "Restore every key to its default (backend rebuilt when it differs)."
+        },
+        {
+          "name": "m_set_sample_rate",
+          "signature": "(sample_rate: int) -> ServiceResult[bool]",
+          "doc": "Reconfigure delay capacity, resampler and fades for the new rate."
+        },
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "Lookahead L in samples in GATE mode, 0 in OBSERVE."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear detector, delay, fades and latched faults; warm-up restarts."
+        },
+        {
+          "name": "m_sync_from",
+          "signature": "(source: AudioNode) -> bool",
+          "doc": "Copy parameters only; detector state is not copied, so warm-up restarts (D10)."
+        },
+        {
+          "name": "m_create_audition_clone",
+          "signature": "() -> AudioNode",
+          "doc": "Shadow clone: own runner, never broadcasts, lazy worker when the primary is async."
+        }
+      ]
+    },
+    {
+      "name": "SpeechDecisionEngine",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py",
+      "doc": "Owns the VAD runner and turns hop probabilities into a gate decision.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure_rate",
+          "signature": "(sample_rate: int, cfg: SpeechGateParameterConfig) -> bool",
+          "doc": "Point the worker resampler at sample_rate (worker restarted if running)."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(cfg: SpeechGateParameterConfig) -> bool",
+          "doc": "Push thresholds, timers, smoothing and the singing toggle."
+        },
+        {
+          "name": "m_install_runner",
+          "signature": "(runner: Any, cfg: SpeechGateParameterConfig) -> bool",
+          "doc": "Swap the backend; the detector restarts (warm-up) and the worker is restarted."
+        },
+        {
+          "name": "m_switch_backend",
+          "signature": "(key: str, value: object, cfg: SpeechGateParameterConfig) -> ServiceResult[bool]",
+          "doc": "Build the backend for a backend/modelPath edit; errors keep the old runner (G6)."
+        },
+        {
+          "name": "m_rebuild_if_changed",
+          "signature": "(previous: tuple[VadBackendId, str], cfg: SpeechGateParameterConfig) -> bool",
+          "doc": "After a defaults restore, rebuild an unpinned runner whose backend/path changed."
+        },
+        {
+          "name": "m_restart",
+          "signature": "() -> bool",
+          "doc": "Reset smoother, FSM and hop bookkeeping; warm-up restarts."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear the worker (latched fault included) and restart the detector."
+        },
+        {
+          "name": "m_start_async",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Start the inference thread and read decisions from its slot."
+        }
+      ]
+    },
+    {
+      "name": "SpeechGateStateMachine",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_state_machine/speech_gate_state_machine.py",
+      "doc": "SILENT -> ONSET_DEBOUNCE -> ACTIVE -> HANGOVER with min-hold and hangover timers.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(on: float, off: float, onset_ms: float, min_hold_ms: float, hangover_ms: float) -> bool",
+          "doc": "Set thresholds (off is clamped <= on) and timers; keeps the current state."
+        },
+        {
+          "name": "m_step",
+          "signature": "(p_hat: float, hop_ms: float) -> VoiceActivityState",
+          "doc": "Advance one hop of hop_ms with smoothed probability p_hat (NaN/inf -> 0)."
+        },
+        {
+          "name": "m_get_state",
+          "signature": "() -> VoiceActivityState",
+          "doc": "Return the current phase."
+        },
+        {
+          "name": "m_is_open",
+          "signature": "() -> bool",
+          "doc": "ACTIVE and HANGOVER keep the gate open."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Return to SILENT and clear every timer."
+        }
+      ]
+    },
+    {
+      "name": "SpeechLevelGate",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_level_gate/speech_level_gate.py",
+      "doc": "Forces P(speech) to 0 while the input level is below minLevelDb.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, min_level_db: float) -> bool",
+          "doc": "Derive the per-sample envelope coefficients and set the threshold."
+        },
+        {
+          "name": "m_set_threshold",
+          "signature": "(min_level_db: float) -> bool",
+          "doc": "Set the minimum level in dBFS (MIN_LEVEL_OFF_DB or lower disables it)."
+        },
+        {
+          "name": "m_is_enabled",
+          "signature": "() -> bool",
+          "doc": "Return True when a level condition is active."
+        },
+        {
+          "name": "m_update",
+          "signature": "(buf: np.ndarray, n: int) -> float",
+          "doc": "DSP thread: fold one block into the power envelope; returns the level in dBFS."
+        },
+        {
+          "name": "m_is_level_open",
+          "signature": "(gate_open: bool) -> bool",
+          "doc": "True when the level passes the threshold (lowered by the hysteresis while open)."
+        },
+        {
+          "name": "m_apply",
+          "signature": "(probability: float, gate_open: bool) -> float",
+          "doc": "Return probability, or 0.0 while the input is too quiet."
+        },
+        {
+          "name": "m_get_level_db",
+          "signature": "() -> float",
+          "doc": "Return the current envelope level in dBFS."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Drop the envelope back to silence."
+        }
+      ]
+    },
+    {
+      "name": "SpeechProbabilitySmoother",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_probability_smoother/speech_probability_smoother.py",
+      "doc": "Exponential smoothing of the detector output at the hop rate; NaN never poisons it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(smooth_ms: float, hop_ms: float) -> bool",
+          "doc": "Derive alpha from the time constant and hop; smooth_ms <= 0 means pass-through."
+        },
+        {
+          "name": "m_step",
+          "signature": "(p_raw: float) -> float",
+          "doc": "Advance one hop; non-finite input keeps the previous value; output in [0, 1]."
+        },
+        {
+          "name": "m_get_value",
+          "signature": "() -> float",
+          "doc": "Return the last smoothed probability."
+        },
+        {
+          "name": "m_reset",
+          "signature": "(p0: float) -> bool",
+          "doc": "Restart from p0 (clamped to [0, 1])."
+        }
+      ]
+    },
+    {
+      "name": "GateFadeEnvelope",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/gate_fade_envelope/gate_fade_envelope.py",
+      "doc": "phase in [0, 1] ramps linearly; g = floor + (1 - floor) * 0.5 * (1 - cos(pi * phase)).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, attack_ms: float, release_ms: float, floor_db: float) -> bool",
+          "doc": "Per-sample phase steps from the ramp times; floor gain from floor_db."
+        },
+        {
+          "name": "m_ensure_capacity",
+          "signature": "(n: int) -> bool",
+          "doc": "Grow the ramp index (non-real-time; call from configuration paths)."
+        },
+        {
+          "name": "m_fill_gain",
+          "signature": "(gain: np.ndarray, n: int, target_open: bool) -> int",
+          "doc": "Write n gains into gain[:n] moving toward target_open (or a forced target)."
+        },
+        {
+          "name": "m_force",
+          "signature": "(open_: bool) -> bool",
+          "doc": "Fade (never step) toward open_ regardless of the decision until reached."
+        },
+        {
+          "name": "m_get_gain",
+          "signature": "() -> float",
+          "doc": "Return the gain at the current phase."
+        },
+        {
+          "name": "m_is_unity",
+          "signature": "() -> bool",
+          "doc": "Return True when the gain rests at exactly 1 (fully up)."
+        },
+        {
+          "name": "m_is_closed",
+          "signature": "() -> bool",
+          "doc": "Return True when the gain rests at the floor."
+        },
+        {
+          "name": "m_reset",
+          "signature": "(open_: bool) -> bool",
+          "doc": "Jump to fully open or closed (only for fresh state, never mid-stream)."
+        }
+      ]
+    },
+    {
+      "name": "VadInferenceWorker",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/vad_inference_worker/vad_inference_worker.py",
+      "doc": "Runs a VadModelRunner per hop either inline (m_step_sync) or on its own thread.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(host_rate: int, runner: Any) -> ServiceResult[bool]",
+          "doc": "Bind runner and resample host_rate -> model rate; call only while stopped."
+        },
+        {
+          "name": "m_set_singing_opens_gate",
+          "signature": "(enabled: bool) -> bool",
+          "doc": "Toggle p_eff = max(speech, singing) for runners with a singing head (Q5)."
+        },
+        {
+          "name": "m_push",
+          "signature": "(buf: np.ndarray, n: int) -> int",
+          "doc": "DSP thread: copy buf[:n] into the ring; overflow drops newest and is counted."
+        },
+        {
+          "name": "m_step_sync",
+          "signature": "(buf: np.ndarray, n: int) -> int",
+          "doc": "SYNCHRONOUS mode: run every completed hop inline; returns hops run this call."
+        },
+        {
+          "name": "m_get_sync_results",
+          "signature": "() -> np.ndarray",
+          "doc": "Return the p_eff values produced by the last m_step_sync (view, do not keep)."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Start the worker thread (idempotent)."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Signal and join the worker thread (idempotent)."
+        },
+        {
+          "name": "m_is_running",
+          "signature": "() -> bool",
+          "doc": "Return True while the thread is alive."
+        }
+      ]
+    },
+    {
+      "name": "VadRunnerFactory",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/vad_runner_factory/vad_runner_factory.py",
+      "doc": "Backend id + model path -> ready runner.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Create",
+          "signature": "(backend: VadBackendId | None, model_path: str) -> ServiceResult[VadModelRunner]",
+          "doc": "Return a ready runner, or an error (unknown backend, missing model, no ORT)."
+        },
+        {
+          "name": "s_CreateWithFallback",
+          "signature": "(backend: VadBackendId | None, model_path: str) -> VadModelRunner",
+          "doc": "Return the requested runner, or the always-available heuristic one."
+        }
+      ]
+    },
+    {
+      "name": "SileroVadRunner",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/silero_vad_runner/silero_vad_runner.py",
+      "doc": "x = [context64 | hop512] -> run(input, state[2,1,128], sr) -> p; state carried.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_load",
+          "signature": "(model_path: str) -> ServiceResult[bool]",
+          "doc": "Verify the pinned model, open the session and validate the I/O names."
+        },
+        {
+          "name": "m_get_backend_id",
+          "signature": "() -> VadBackendId",
+          "doc": "Return SILERO_ONNX."
+        },
+        {
+          "name": "m_get_model_sample_rate",
+          "signature": "() -> int",
+          "doc": "Return 16000."
+        },
+        {
+          "name": "m_get_hop_samples",
+          "signature": "() -> int",
+          "doc": "Return 512."
+        },
+        {
+          "name": "m_get_hop_ms",
+          "signature": "() -> float",
+          "doc": "Return 32 ms."
+        },
+        {
+          "name": "m_is_ready",
+          "signature": "() -> bool",
+          "doc": "Return True once the verified model session is loaded."
+        },
+        {
+          "name": "m_supports_singing",
+          "signature": "() -> bool",
+          "doc": "Silero has a single speech head (it tends to treat singing as speech)."
+        },
+        {
+          "name": "m_infer_into",
+          "signature": "(hop: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Run one 512-sample hop; raises on session failure (the worker records a fault)."
+        }
+      ]
+    },
+    {
+      "name": "HeuristicVadRunner",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/heuristic_vad_runner/heuristic_vad_runner.py",
+      "doc": "Pseudo-probability p = tonality(SFM, 300-3400 Hz) * snr_term(band power vs floor).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_backend_id",
+          "signature": "() -> VadBackendId",
+          "doc": "Return HEURISTIC."
+        },
+        {
+          "name": "m_get_model_sample_rate",
+          "signature": "() -> int",
+          "doc": "Return 16000."
+        },
+        {
+          "name": "m_get_hop_samples",
+          "signature": "() -> int",
+          "doc": "Return 320 (20 ms)."
+        },
+        {
+          "name": "m_get_hop_ms",
+          "signature": "() -> float",
+          "doc": "Return 20 ms."
+        },
+        {
+          "name": "m_is_ready",
+          "signature": "() -> bool",
+          "doc": "Always ready: needs no model file and no onnxruntime."
+        },
+        {
+          "name": "m_supports_singing",
+          "signature": "() -> bool",
+          "doc": "No singing head."
+        },
+        {
+          "name": "m_infer_into",
+          "signature": "(hop: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Score one 320-sample hop into out[0]; out[1] = NaN."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Forget the noise floor."
+        }
+      ]
+    },
+    {
+      "name": "OnnxSessionHost",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/onnx_session_host/onnx_session_host.py",
+      "doc": "Single-threaded CPU inference session loaded on demand via importlib.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_IsRuntimeAvailable",
+          "signature": "() -> bool",
+          "doc": "Return True when onnxruntime can be imported."
+        },
+        {
+          "name": "m_load",
+          "signature": "(model_path: str) -> ServiceResult[bool]",
+          "doc": "Create a 1-thread sequential CPU session; errors are returned, never raised."
+        },
+        {
+          "name": "m_is_loaded",
+          "signature": "() -> bool",
+          "doc": "Return True when a session exists."
+        },
+        {
+          "name": "m_get_input_names",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return the model input names (empty when not loaded)."
+        },
+        {
+          "name": "m_run",
+          "signature": "(feeds: dict[str, Any]) -> list[Any]",
+          "doc": "Run the session; raises when not loaded (callers convert to a fault)."
+        },
+        {
+          "name": "m_unload",
+          "signature": "() -> bool",
+          "doc": "Drop the session."
+        }
+      ]
+    },
+    {
+      "name": "ModelAssetLocator",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/model_asset_locator/model_asset_locator.py",
+      "doc": "Path override or the git-ignored assets/models default, checked against the pin.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_DefaultModelPath",
+          "signature": "() -> str",
+          "doc": "Return <repo>/assets/models/silero_vad.onnx (repo = folder with pyproject.toml)."
+        },
+        {
+          "name": "s_Sha256",
+          "signature": "(path: str) -> str",
+          "doc": "Return the upper-case SHA-256 hex digest of a file."
+        },
+        {
+          "name": "m_resolve",
+          "signature": "(model_path: str) -> ServiceResult[str]",
+          "doc": "Return the verified absolute model path, or an error (missing / hash mismatch)."
+        }
+      ]
+    },
+    {
+      "name": "VadEdgePublisher",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/vad_edge_publisher/vad_edge_publisher.py",
+      "doc": "active:true is published at decision time (L ms of free pre-roll before the audio);",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_enabled",
+          "signature": "(enabled: bool) -> bool",
+          "doc": "Enable/disable publishing (disabled publishers never queue events)."
+        },
+        {
+          "name": "m_is_enabled",
+          "signature": "() -> bool",
+          "doc": "Return True when events are queued for the broadcaster."
+        },
+        {
+          "name": "m_update",
+          "signature": "(active: bool, probability: float, state: VoiceActivityState, block_samples: int, release_hold_samples: int, backend: str) -> bool",
+          "doc": "Advance one DSP block; queue at most the edges that became due."
+        },
+        {
+          "name": "m_force_inactive",
+          "signature": "(reason: VoiceActivityReason) -> bool",
+          "doc": "Immediately publish active:false (bypass, fault, stop) if currently active."
+        },
+        {
+          "name": "m_make_event",
+          "signature": "(reason: VoiceActivityReason) -> VoiceActivityEvent",
+          "doc": "Build an event for the currently published state."
+        },
+        {
+          "name": "m_consume",
+          "signature": "(out: list[VoiceActivityEvent], max_n: int) -> int",
+          "doc": "Broadcaster thread: pop queued edges."
+        },
+        {
+          "name": "m_is_published_active",
+          "signature": "() -> bool",
+          "doc": "Return the last published hook state."
+        },
+        {
+          "name": "m_get_dropped",
+          "signature": "() -> int",
+          "doc": "Return edges dropped because the broadcaster lagged."
+        }
+      ]
+    },
+    {
+      "name": "SpeechGateEventRing",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_event_ring/speech_gate_event_ring.py",
+      "doc": "Fixed-capacity FIFO; when full the newest event is dropped and counted.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_capacity",
+          "signature": "() -> int",
+          "doc": "Return the slot count."
+        },
+        {
+          "name": "m_push",
+          "signature": "(event: VoiceActivityEvent) -> bool",
+          "doc": "Producer: enqueue event; False (and counted) when the ring is full."
+        },
+        {
+          "name": "m_pop_into",
+          "signature": "(out: list[VoiceActivityEvent], max_n: int) -> int",
+          "doc": "Consumer: append up to max_n events to out in FIFO order; returns the count."
+        },
+        {
+          "name": "m_get_pending",
+          "signature": "() -> int",
+          "doc": "Return queued events."
+        },
+        {
+          "name": "m_get_dropped",
+          "signature": "() -> int",
+          "doc": "Return events dropped because the consumer lagged."
+        },
+        {
+          "name": "m_clear",
+          "signature": "() -> bool",
+          "doc": "Drop queued events (counter kept)."
+        }
+      ]
+    },
+    {
+      "name": "SileroModelFetcher",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "model_fetcher",
+      "module": "tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py",
+      "doc": "Downloads one pinned file, verifies SHA-256 and writes it atomically into dest_dir.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_UrlOpen",
+          "signature": "(url: str) -> bytes",
+          "doc": "HTTP GET with a timeout (urllib imported lazily: no network at import)."
+        },
+        {
+          "name": "m_fetch",
+          "signature": "(dest_dir: str | Path) -> ServiceResult[str]",
+          "doc": "Download, verify and atomically write; nothing is written on any error."
+        },
+        {
+          "name": "s_Main",
+          "signature": "() -> int",
+          "doc": "CLI: fetch silero_vad.onnx + its MIT LICENSE into the git-ignored assets/models."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "SpeechGateNode",
+      "dst": "SpeechDecisionEngine",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "SpeechGateStateMachine",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "SpeechLevelGate",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "SpeechProbabilitySmoother",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "GateFadeEnvelope",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "VadInferenceWorker",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "VadEdgePublisher",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "VadEdgePublisher",
+      "dst": "SpeechGateEventRing",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadInferenceWorker",
+      "dst": "VadRunnerFactory",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadRunnerFactory",
+      "dst": "SileroVadRunner",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadRunnerFactory",
+      "dst": "HeuristicVadRunner",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SileroVadRunner",
+      "dst": "OnnxSessionHost",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SileroVadRunner",
+      "dst": "ModelAssetLocator",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SileroModelFetcher",
+      "dst": "ModelAssetLocator",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "decide",
+      "title": "Speech decision for one hop",
+      "participants": [
+        "SpeechGateNode",
+        "VadInferenceWorker",
+        "SileroVadRunner",
+        "SpeechProbabilitySmoother",
+        "SpeechLevelGate",
+        "SpeechGateStateMachine",
+        "GateFadeEnvelope"
+      ],
+      "messages": [
+        {
+          "from": "SpeechGateNode",
+          "to": "VadInferenceWorker",
+          "text": "submit 16 kHz hop",
+          "note": "non-blocking, latest-value slot"
+        },
+        {
+          "from": "VadInferenceWorker",
+          "to": "SileroVadRunner",
+          "text": "infer(hop)",
+          "note": "ONNX, off the audio thread"
+        },
+        {
+          "from": "SpeechGateNode",
+          "to": "SpeechProbabilitySmoother",
+          "text": "smooth(prob)",
+          "note": "hysteresis thresholds"
+        },
+        {
+          "from": "SpeechGateNode",
+          "to": "SpeechLevelGate",
+          "text": "input level vs minLevelDb",
+          "note": "13-001b"
+        },
+        {
+          "from": "SpeechGateNode",
+          "to": "SpeechGateStateMachine",
+          "text": "decide open/close",
+          "note": "onset, close delay"
+        },
+        {
+          "from": "SpeechGateNode",
+          "to": "GateFadeEnvelope",
+          "text": "apply gain",
+          "note": "lookahead delay + click-free fade"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Core logic: smoother, FSM, decision engine, fade envelope",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/speech_gate/speech_probability_smoother/speech_probability_smoother.py",
+        "src/dsp_nodes/speech_gate/speech_gate_state_machine/speech_gate_state_machine.py",
+        "src/dsp_nodes/speech_gate/gate_fade_envelope/gate_fade_envelope.py"
+      ],
+      "tests": [
+        "T-M13-02",
+        "T-M13-06"
+      ],
+      "gate": "pytest tests/test_dsp/test_speech_gate_fsm.py tests/test_dsp/test_gate_fade_envelope.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "VAD runners, ONNX host, model locator, factory",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/speech_gate/silero_vad_runner/silero_vad_runner.py",
+        "src/dsp_nodes/speech_gate/heuristic_vad_runner/heuristic_vad_runner.py",
+        "src/dsp_nodes/speech_gate/onnx_session_host/onnx_session_host.py"
+      ],
+      "tests": [
+        "T-M13-04",
+        "T-M13-05"
+      ],
+      "gate": "pytest tests/test_dsp/test_silero_vad_runner.py tests/test_dsp/test_heuristic_vad_runner.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "Async worker lifecycle, edge publisher, event ring",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/speech_gate/vad_inference_worker/vad_inference_worker.py",
+        "src/dsp_nodes/speech_gate/vad_edge_publisher/vad_edge_publisher.py",
+        "src/dsp_nodes/speech_gate/speech_gate_event_ring/speech_gate_event_ring.py"
+      ],
+      "tests": [
+        "T-M13-07"
+      ],
+      "gate": "pytest tests/test_dsp/test_speech_gate_event_ring.py -q"
+    },
+    {
+      "id": "S4",
+      "title": "13-001b level gate and 13-001c onset/lookahead",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/speech_gate/speech_level_gate/speech_level_gate.py",
+        "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py"
+      ],
+      "tests": [
+        "T-M13-01",
+        "T-M13-03"
+      ],
+      "gate": "pytest tests/test_dsp/test_speech_level_gate.py tests/test_dsp/test_speech_gate_node.py -q"
+    },
+    {
+      "id": "S5",
+      "title": "Model fetcher, webapp node API and integration",
+      "layer": "api",
+      "files": [
+        "tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py"
+      ],
+      "tests": [
+        "T-M13-08",
+        "T-M13-09",
+        "T-M13-10"
+      ],
+      "gate": "pytest tests/test_api/test_m13_speech_gate_node_api.py tests/integration/test_speech_gate_integration.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M13-01",
+      "file": "tests/test_dsp/test_speech_gate_node.py",
+      "name": "test_speech_gate_node",
+      "verifies": "Speech gate node",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M13-02",
+      "file": "tests/test_dsp/test_speech_gate_fsm.py",
+      "name": "test_speech_gate_fsm",
+      "verifies": "State machine",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M13-03",
+      "file": "tests/test_dsp/test_speech_level_gate.py",
+      "name": "test_speech_level_gate",
+      "verifies": "Level gate (13-001b)",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M13-04",
+      "file": "tests/test_dsp/test_silero_vad_runner.py",
+      "name": "test_silero_vad_runner",
+      "verifies": "Silero runner",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M13-05",
+      "file": "tests/test_dsp/test_heuristic_vad_runner.py",
+      "name": "test_heuristic_vad_runner",
+      "verifies": "Heuristic runner",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M13-06",
+      "file": "tests/test_dsp/test_gate_fade_envelope.py",
+      "name": "test_gate_fade_envelope",
+      "verifies": "Fade envelope",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M13-07",
+      "file": "tests/test_dsp/test_speech_gate_event_ring.py",
+      "name": "test_speech_gate_event_ring",
+      "verifies": "Event ring",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M13-08",
+      "file": "tests/test_api/test_m13_speech_gate_node_api.py",
+      "name": "test_m13_speech_gate_node_api",
+      "verifies": "Speech gate API",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M13-09",
+      "file": "tests/integration/test_speech_gate_integration.py",
+      "name": "test_speech_gate_integration",
+      "verifies": "Integration",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M13-10",
+      "file": "tests/test_tools/test_silero_model_fetcher.py",
+      "name": "test_silero_model_fetcher",
+      "verifies": "Model fetcher",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "O1",
+      "text": "RESOLVED 2026-12-08 (entry 002): speech_gate is in the default chain after hpf."
+    },
+    {
+      "id": "O2",
+      "text": "OPEN: built-in virtual PTT key. Research: SendInput is subject to UIPI (see M13 dossier)."
+    },
+    {
+      "id": "D1",
+      "text": "13-001b amendment (minLevelDb -50, close delay, meter) approved 2026-12-08 (entry 006); 13-001c (onset protection, lookahead 20-4000 default 120) approved 2026-12-08 (entry 015)."
+    },
+    {
+      "id": "D2",
+      "text": "Silero model is fetched from upstream with a pinned SHA-256 and never bundled (entry 015 of 2026-12-06)."
+    },
+    {
+      "id": "D3",
+      "text": "Not built (own plans): 13-001d health/model API, 13-002 causal CNN, 13-003 multi-client hook, 13-004 speaker recognition."
+    }
+  ]
+}

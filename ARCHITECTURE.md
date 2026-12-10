@@ -71,11 +71,11 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
    ┌─────────────────────────────────┐   ┌───────────────────────────────┐
    │ Output Lock-Free Ring Buffer    │   │ Telemetry Stream Queue (SPSC) │
    └────────────────┬────────────────┘   └───────────────┬───────────────┘
-                    │ read()                             │ read() / SSE
+                    │ read()                             │ read() / snapshot (SSE planned, M04)
                     ▼                                    ▼
 ┌──────────────────────────────────┐     ┌───────────────────────────────┐
 │     Audio Output Callback        │     │  HTTP Control & API Server    │
-│  (Sends audio to Virtual Cable)  │     │  (Serves design/mockup/ GUI)  │
+│  (Sends audio to Virtual Cable)  │     │  (Serves webapp/dist/ GUI)   │
 └──────────────────────────────────┘     │  - REST State & Node Control  │
                                          │  - Live RTA & Meter Streaming │
                                          │  - Dynamic DAG & Audition API │
@@ -89,7 +89,7 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
 | **Audio In Callback** | Pulls frames directly from hardware mic buffer. Writes to input ring buffer. | **CRITICAL** (Hard real-time) | Every buffer (~2.6ms @ 128 samples, 48kHz) |
 | **DSP Worker** | Pops frames from ring buffer, runs sequential DSP node chain, pushes to output ring buffer, pushes telemetry. Drains the node command queue between blocks (single writer of live DSP state) and survives a failing block by counting it (`dsp_error_count`). | **CRITICAL** (Soft real-time) | Matches buffer cadence |
 | **Audio Out Callback**| `HardwareOutputStreamService.m_audio_callback` (one per open sink in `HardwareOutputBus`: master → virtual input, optional server monitor). Copies drift-corrected mono from its SPSC ring into every device channel. One call per WASAPI period (`blocksize` 0); silent until primed at 20 ms + half a period and push (excess trimmed), and a ring over-filled by a stall is trimmed back (hard skip). No allocation, no locks (Task 21-002A). | **CRITICAL** (Hard real-time) | Device clock (WASAPI shared) |
-| **HTTP API & GUI Server Thread** | Serves `design/mockup/` as an impromptu live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and streams SSE telemetry (`/api/telemetry/stream`). It never mutates live nodes directly: it submits commands through `INodeCommandExecutor` (`src/audio/command_executor.py`), which the DSP worker applies between blocks (inline when the engine is stopped). | Non-critical | On-demand REST + 30–60 FPS telemetry stream |
+| **HTTP API & GUI Server Thread** | Serves `frontend/webapp/dist/` (the Vue workstation) as the live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and serves telemetry snapshots (`GET /api/telemetry/snapshot`, polled by the webapp every 160 ms; the SSE stream `/api/telemetry/stream` is **planned**, Task 4-001, see `docs/plans/m04_telemetry_stream_plan.md`). It never mutates live nodes directly: it submits commands through `INodeCommandExecutor` (`src/audio/i_node_command_executor/i_node_command_executor.py`), which the DSP worker applies between blocks (inline when the engine is stopped). | Non-critical | On-demand REST + 30–60 FPS telemetry stream |
 
 ### Server-Side Output Routing (Task 21-002A)
 
@@ -109,11 +109,11 @@ Live DSP state has exactly **one writer**: the DSP worker thread. Control thread
 
 | Class | File | Responsibility |
 | :--- | :--- | :--- |
-| `INodeCommandExecutor` | `src/audio/command_executor.py` | `execute(command, timeout_s=None) -> ServiceResult[T]` contract (DIP seam for every control-plane writer) |
-| `WorkerCommandExecutor` | `src/audio/worker_command_executor.py` | `queue.SimpleQueue` hand-off plus `drain()`, `attach_worker()` / `detach_worker()` / `is_attached_worker()` |
-| `InlineCommandExecutor` | `src/audio/inline_command_executor.py` | Runs the command in the calling thread when no worker owns DSP state |
-| `PendingCommand` | `src/audio/pending_command.py` | One queued command: one-shot non-blocking claim token, result slot, completion `Event` |
-| `CommandExecutorConstants` | `src/audio/command_executor_constants.py` | `DEFAULT_TIMEOUT_S = 0.25`, `CLAIMED_GRACE_S = 2.0`, and the timeout / detached diagnostics messages |
+| `INodeCommandExecutor` | `src/audio/i_node_command_executor/i_node_command_executor.py` | `execute(command, timeout_s=None) -> ServiceResult[T]` contract (DIP seam for every control-plane writer) |
+| `WorkerCommandExecutor` | `src/audio/worker_command_executor/worker_command_executor.py` | `queue.SimpleQueue` hand-off plus `drain()`, `attach_worker()` / `detach_worker()` / `is_attached_worker()` |
+| `InlineCommandExecutor` | `src/audio/inline_command_executor/inline_command_executor.py` | Runs the command in the calling thread when no worker owns DSP state |
+| `PendingCommand` | `src/audio/pending_command/pending_command.py` | One queued command: one-shot non-blocking claim token, result slot, completion `Event` |
+| `CommandExecutorConstants` | `src/audio/command_executor_constants/command_executor_constants.py` | `DEFAULT_TIMEOUT_S = 0.25`, `CLAIMED_GRACE_S = 2.0`, and the timeout / detached diagnostics messages |
 
 - **The worker never blocks**: `drain()` uses `get_nowait()` plus `PendingCommand.try_claim()` (a `threading.Lock` acquired with `blocking=False` and never released, so exactly one side owns the command), and it is called at the top of *every* loop iteration — before each processed block and on idle iterations. Only the submitting HTTP thread waits, and only on the command's own `Event`.
 - **Timeouts**: a submitter waits `DEFAULT_TIMEOUT_S = 0.25 s` unless it passes its own bound. An unclaimed command is then cancelled (`MSG_TIMEOUT`); a command the worker already claimed gets `CLAIMED_GRACE_S = 2.0 s` more before the submitter gives up with `MSG_STILL_RUNNING`. `SettingsRuntimeHydrator.hydrate_runtime` bounds *every* executor call with `StateStoreConstants.NODE_APPLY_TIMEOUT_S = 2.0 s`.
@@ -131,7 +131,7 @@ Persisted settings are only ever written **after** the live nodes accepted the c
 | `PUT /api/nodes/<id>` | Snapshot → `apply_parameter_batch()` on the worker → persist (skipped when `"preview": true`) → `_sync_aec_loopback()` | Value-only rollback via `restore_parameter_snapshot()` (no `clear_parameters()` / `reset()`, so filter and adaptive state survives); rejected batch → HTTP `400`, executor timeout → HTTP `500` |
 | `PUT /api/global` | Engine `reconfigure()` → live node apply on the worker → persist document | A failed node apply reverts the reconfigure best-effort (`_revert_engine_config`) and leaves the persisted document untouched |
 | `PUT /api/settings`, `POST /api/settings/reset` | Replace / reset document → `hydrate_runtime()` on the worker | Responds with `hydration.nodes_applied = false` + `warnings` and HTTP `500`; the document stays persisted so the client can retry |
-| `POST /api/settings/import` | Tolerant merge onto the current document → `hydrate_runtime()` on the worker → **then** `replace_document()` | **Stricter than `PUT /api/settings`:** if the worker refuses or times out, nothing is persisted and the store revision is untouched (HTTP `500` **with the per-field report still in `data`**), so retrying is safe. A `schema_version` newer than `SettingsSchemaConstants.CURRENT_SCHEMA_VERSION` is the only whole-file refusal (HTTP `400`, nothing applied or persisted). Plan: [`docs/plans/settings_export_import_plan.html`](./docs/plans/settings_export_import_plan.html) |
+| `POST /api/settings/import` | Tolerant merge onto the current document → `hydrate_runtime()` on the worker → **then** `replace_document()` | **Stricter than `PUT /api/settings`:** if the worker refuses or times out, nothing is persisted and the store revision is untouched (HTTP `500` **with the per-field report still in `data`**), so retrying is safe. A `schema_version` newer than `SettingsSchemaConstants.CURRENT_SCHEMA_VERSION` is the only whole-file refusal (HTTP `400`, nothing applied or persisted). Plan: [`docs/plans/settings_export_import_plan.html`](./docs/plans/_legacy/settings_export_import_plan.html) |
 | `GET /api/settings/export` | Read-only: `get_document_snapshot()` → `SettingsExportService.build_export_document()` | Never mutates, never dirties and never flushes the store (revision and save count are asserted unchanged). Answers `200` with the document *and* the server-built filename / `Content-Disposition` as **data**, because `ApiRouter` serializes through `send_json_response()` with a fixed header set |
 
 ### Settings Transfer Microservices (Task 21-001A, `src/config/`)
@@ -162,10 +162,10 @@ pin this: `test_reasons_never_leak_the_http_404_sniff_token` and `test_export_me
 
 A misbehaving node costs at most one block of audio, never the worker thread:
 
-- **Containment (`AudioNode.process`, `src/dsp_core/audio_node.py`)**: `process()` is a template method that times and guards the subclass `_process_core()`. An exception is recorded on the node's `NodeFaultState` and that block returns `_fault_fallback(audio_buffer)` — **fail-open pass-through** by default, and a **fail-safe hard clamp** for `PeakLimiterNode` (`sanitize_into` + `np.clip` to `LevelStageConstants.SAFETY_LIMIT = 1.0`, no lookahead and no gain smoothing), so a faulted limiter never passes unprotected peaks. A faulted block is reported as bypassed with `0` execution time.
-- **Per-node circuit breaker (`NodeFaultState`, `src/dsp_core/node_fault_state.py`)**: trips after `NodeFaultConstants.CONSECUTIVE_FAILURE_LIMIT = 8` consecutive failed blocks (≈ `21 ms` at `128` samples / `48 kHz`), after which the node is auto-bypassed. There is no timer, because a deterministic fault only clears through a parameter change, an enable toggle, or an explicit reset: a changed `_param_version` re-arms the breaker to half-open (`consecutive = limit - 1`, so one further failure re-trips) and `reset()` closes it while cumulative totals and the last error are kept. The state is plain ints — written by the worker, read by the HTTP thread without locks.
+- **Containment (`AudioNode.process`, `src/dsp_core/audio_node/audio_node.py`)**: `process()` is a template method that times and guards the subclass `_process_core()`. An exception is recorded on the node's `NodeFaultState` and that block returns `_fault_fallback(audio_buffer)` — **fail-open pass-through** by default, and a **fail-safe hard clamp** for `PeakLimiterNode` (`sanitize_into` + `np.clip` to `LevelStageConstants.SAFETY_LIMIT = 1.0`, no lookahead and no gain smoothing), so a faulted limiter never passes unprotected peaks. A faulted block is reported as bypassed with `0` execution time.
+- **Per-node circuit breaker (`NodeFaultState`, `src/dsp_core/node_fault_state/node_fault_state.py`)**: trips after `NodeFaultConstants.CONSECUTIVE_FAILURE_LIMIT = 8` consecutive failed blocks (≈ `21 ms` at `128` samples / `48 kHz`), after which the node is auto-bypassed. There is no timer, because a deterministic fault only clears through a parameter change, an enable toggle, or an explicit reset: a changed `_param_version` re-arms the breaker to half-open (`consecutive = limit - 1`, so one further failure re-trips) and `reset()` closes it while cumulative totals and the last error are kept. The state is plain ints — written by the worker, read by the HTTP thread without locks.
 - **Worker-level guard (`AudioEngineService._dsp_worker_loop`)**: an exception that escapes the nodes drops only the current block, increments `_dsp_error_count` / `_dsp_consecutive_errors`, keeps one bounded error line (`NodeFaultConstants.MAX_ERROR_TEXT_CHARS = 200` via `DspErrorText.format`) and sleeps `WORKER_IDLE_SLEEP_S = 0.5 ms`; the next clean block zeroes the consecutive count. Nothing is logged from the audio thread.
-- **Aggregation & exposure**: `PipelineFaultSummary` (`src/dsp_graph/pipeline_fault_summary.py`) folds every node's breaker into totals, newest error, tripped ids, and failing ids. `GET /api/state` returns `dsp_errors = {count, last_error}` — contained node failures **plus** whole blocks dropped by an uncontained exception — and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}`, where `degraded` means audio is still flowing with reduced processing. The mockup does not render `dsp_health` yet (M12 Task 12-002B **Part B pending**).
+- **Aggregation & exposure**: `PipelineFaultSummary` (`src/dsp_graph/pipeline_fault_summary/pipeline_fault_summary.py`) folds every node's breaker into totals, newest error, tripped ids, and failing ids. `GET /api/state` returns `dsp_errors = {count, last_error}` — contained node failures **plus** whole blocks dropped by an uncontained exception — and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}`, where `degraded` means audio is still flowing with reduced processing. The mockup does not render `dsp_health` yet (M12 Task 12-002B **Part B pending**).
 
 ---
 
@@ -181,7 +181,7 @@ To avoid audio dropouts (glitches, pops, xruns), data moving between threads use
 
 ## 4. Visual Node Graph Canvas, HTTP Control API & DAG Architecture
 
-The pipeline interface uses the interactive HTML/JS/CSS **Node Graph Canvas** in [`design/mockup/`](./design/mockup/index.html) connected directly to the Python **HTTP Control API Server** (`src/api/`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees. Complete UI/UX interactions, socket shapes, docking algorithms, and cable routing physics are specified in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
+The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 workstation in [`frontend/webapp/`](./frontend/webapp) (legacy HTML mockup archived in `design/mockup_legacy/`) connected directly to the Python **HTTP Control API Server** (`src/api/`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees. Complete UI/UX interactions, socket shapes, docking algorithms, and cable routing physics are specified in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 
 ```
  [Mic Input] ──────► [ANC Filter] ──► [Noise Gate] ──► [AI Denoise] ──► [High Pass] ──► [Compressor] ──► [Graphic EQ] ──► [Limiter] ──► [Output]
@@ -250,9 +250,9 @@ A signature capability of ResonantAudio is the **Selection Audition Engine**: us
   2. **Local Monitor (Headphones)**: Streams the dynamically auditioned node or sub-chain with zero pops or clicks.
 - If headphone monitoring is disabled, the audition state directly switches the preview to the active audition sub-graph.
 - **Far-End Speaker Loopback (`LoopbackReferenceService` + `IReferenceAwareNode`)**:
-  - `src/audio/loopback.py` captures shared-mode Windows speaker audio via pure-`ctypes` Core Audio COM (`AUDCLNT_STREAMFLAGS_LOOPBACK`), applies ITU 6ch/8ch virtual-surround mono mixdown without stereo level dilution, resamples to $48\text{ kHz}$, and writes into an SPSC ring buffer trimmed strictly on the consumer thread (zero-filling non-blockingly when speakers are silent or disabled).
+  - `src/audio/loopback_reference_service/loopback_reference_service.py` captures shared-mode Windows speaker audio via pure-`ctypes` Core Audio COM (`AUDCLNT_STREAMFLAGS_LOOPBACK`), applies ITU 6ch/8ch virtual-surround mono mixdown without stereo level dilution, resamples to $48\text{ kHz}$, and writes into an SPSC ring buffer trimmed strictly on the consumer thread (zero-filling non-blockingly when speakers are silent or disabled).
   - `AudioEngineService._dsp_worker_loop()` executes a **single non-blocking pop** per audio block and passes `far_end_reference` to `AudioPipelineService`, which broadcasts the same array cleanly to Master and `AuditionShadowPool` clones of `IReferenceAwareNode` (`EchoCancellationNode`).
-  - `BrowserAudioMonitorPlayer` (`design/mockup/mockup.js`) uses a $48\text{ kHz}$ `AudioContext` + inline `MonitorRingProcessor` `AudioWorklet` circular ring buffer (with `AudioBufferSourceNode` fallback) for click-free continuous playback even on $96\text{ kHz}$ Windows audio devices.
+  - `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/MonitorRingWorklet.ts`) uses a $48\text{ kHz}$ `AudioContext` + inline `MonitorRingProcessor` `AudioWorklet` circular ring buffer (with `AudioBufferSourceNode` fallback) for click-free continuous playback even on $96\text{ kHz}$ Windows audio devices.
   - REST endpoints: `GET /api/devices` exposes `playback_outputs`, `POST /api/audio/loopback` switches/toggles the loopback target, `PUT /api/nodes/<id>` executes atomic `apply_parameter_batch()` updates preserving shadow DSP filter states via in-place `sync_from()`, and `GraphController._sync_aec_loopback()` auto-arms capture iff `aec.is_loopback_required()` is true.
 
 ---
@@ -272,7 +272,7 @@ Every cycle produces a `PipelineTelemetry` packet:
 
 ---
 
-## 6. Real-Time Analyzer (RTA) Spectrum Visualization Pipeline
+## 6b. Real-Time Analyzer (RTA) Spectrum Visualization Pipeline (planned, M15)
 
 A core requirement is displaying the user's voice spectrum **directly over the Graphic EQ**:
 
@@ -291,7 +291,7 @@ A core requirement is displaying the user's voice spectrum **directly over the G
          ▼
 [Frequency Bin Grouping / Smoothing (Exponential Moving Average)]
          │
-         ▼ (Streamed via /api/telemetry/stream to Browser Canvas)
+         ▼ (Planned: streamed to the browser canvas via /api/telemetry/stream once M04/M15 land)
 [EQ Overlay Plot: Frequencies vs dB with interactive EQ Faders]
 ```
 
@@ -364,6 +364,8 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 ---
 
+> **Current default chain (2026-12-09, user decision 20261208-002/003, not re-litigated):** `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output`; the pipeline is user-rewirable. Per-milestone as-built plans: `docs/plans/m*_asbuilt.md` (deck Plan tab).
+
 ## 11. Directory Structure
 
 ```
@@ -420,25 +422,29 @@ resonant-audio/
 │   └── build_package.py
 └── src/
     ├── __init__.py
-    ├── api/
-    │   ├── server.py           # OOP HTTP server hosting mockup & REST API
-    │   ├── routes.py           # Route definitions & request dispatching
-    │   ├── controllers.py      # State, node, graph, device, recording & preset handlers
-    │   ├── audio_stream.py     # Chunked f32le PCM monitor stream for browser Web Audio
-    │   └── telemetry_stream.py # Real-time SSE / snapshot telemetry streaming
-    ├── audio/
-    │   ├── com_guard.py        # Windows COM MTA scope for worker-thread PortAudio WASAPI calls
-    │   ├── command_executor.py # INodeCommandExecutor contract (single-writer node mutation)
-    │   ├── worker_command_executor.py # Queue + non-blocking claim token drained by the DSP worker
-    │   ├── inline_command_executor.py # Runs commands in place when no worker owns DSP state
-    │   ├── pending_command.py  # One queued command: claim token, result slot, completion event
-    │   ├── command_executor_constants.py # Timeouts and messages for the executors
-    │   ├── engine.py           # sounddevice/WASAPI stream management & browser monitor feed
-    │   ├── loopback.py         # Pure-ctypes Windows WASAPI loopback capture & drift-regulated SPSC ref
-    │   ├── loopback_target_resolver.py # Decides loopback endpoint + run flag from the AEC node state
-    │   ├── ring_buffer.py      # SPSC ring buffer implementation
-    │   ├── recorder.py         # Dual-track (Raw + Selected Monitor) lock-free WAV recorder
-    │   └── devices.py          # Device enumeration and virtual cable detection
+    ├── api/                    # one class per directory (27): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers, SSE/stream services
+    │   api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, base_api_controller,
+    │   browser_audio_stream_service, controller_constants, device_controller, engine_control_controller,
+    │   graph_controller, graph_edge_parser, graph_edge_parser_constants, health_controller,
+    │   http_control_server_service, http_server_constants, http_status_mapper, i_recording_file_resolver,
+    │   mime_type_catalog, node_id_normalizer, output_routing_constants, output_routing_controller,
+    │   recording_controller, resonant_http_request_handler, settings_controller, static_asset_service,
+    │   telemetry_controller
+    │   # planned (M04/M13): telemetry_stream_service, sse_client_registry, sse_client_channel, sse_packet_serializer, vad_hook_*
+    ├── audio/                  # one class per directory (53): engine, devices, ring/stream, loopback, recorder, hardware output bus
+    │   audio_device_info, audio_engine_config, audio_engine_constants, audio_engine_service, com_guard_constants,
+    │   command_executor_constants, device_constants, device_discovery_service, device_json_keys,
+    │   dual_track_recorder_service, hardware_output_bus, hardware_output_stream_service, i_audio_backend_provider,
+    │   i_audio_stream_factory, i_loopback_stream, i_loopback_stream_factory, i_managed_audio_stream,
+    │   i_node_command_executor, inline_command_executor, loopback_device_info, loopback_diagnostics, loopback_packet,
+    │   loopback_reference_service, loopback_target, loopback_target_resolver, master_output_constants,
+    │   pending_command, recorder_constants, recording_manifest, recording_manifest_keys, ring_buffer_constants,
+    │   ring_buffer_keys, ring_buffer_metrics, sound_device_backend_provider, sound_device_managed_stream,
+    │   sound_device_stream_factory, spsc_ring_buffer, virtual_cable_constants, virtual_cable_detector,
+    │   wasapi_com_vtable_caller, wasapi_guid_struct, wasapi_loopback_constants, wasapi_loopback_enumerator,
+    │   wasapi_loopback_stream, wasapi_loopback_stream_factory, wasapi_prop_variant_struct,
+    │   wasapi_property_key_struct, wasapi_silent_render_keeper, wav_track_writer, wave_format_ex_struct,
+    │   wave_format_extensible_struct, windows_com_apartment_scope, worker_command_executor
     ├── dsp_core/               # Contracts: StatusCode, ServiceResult, AudioNode, NodeTelemetry, capability interfaces,
     │   │                       #   NodeRegistry, NodeIds, NodeMeta, NodeFaultState circuit breaker (no dependencies)
     │   └── (one class per file: audio_node.py, service_result.py, node_registry.py, calibratable.py,
@@ -450,46 +456,55 @@ resonant-audio/
     │   │                       #   SmoothedHighPassCascade, HighPassSlopeCrossfader, ParametricCrossfader (depends on dsp_core)
     │   └── (one class per file)
     ├── dsp_output_controls/    # Level stages: GainStage, CeilingCap, HeadroomMeter, SafetyLimiter behind ILevelStage
-    ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI)
-    │   ├── aec/                # constants, keys, modes, presets, bulk_delay_estimator, double_talk_detector,
-    │   │                       #   pbfdaf_echo_canceller, stationary_psd_tracker, closed_loop_howl_suppressor,
-    │   │                       #   spectral_post_filter, node (EchoCancellationNode)
-    │   ├── gate/               # constants, keys, modes, presets, gate_sidechain_filter, ambient_noise_floor_tracker,
-    │   │                       #   gate_level_detector, noise_gate_state_machine, node (NoiseGateNode)
-    │   ├── compressor/         # constants, keys, modes, presets, effective_profile, gain_computer, macro_mapper,
-    │   │                       #   sidechain_hpf, level_detector, ballistics_smoother, node (CompressorNode)
-    │   ├── limiter/            # constants, keys, modes, presets, node (PeakLimiterNode wrapping SafetyLimiter)
-    │   ├── highpass/           # enums, hpf_constants, hpf_param_keys, hpf_telemetry_keys, hpf_preset_catalog,
-    │   │                       #   hpf_parameter_config, high_pass_filter_node (HighPassFilterNode; DSP in dsp_math)
-    │   ├── mic_input/          # MicInputNode
-    │   ├── virtual_output/     # VirtualOutputNode
-    │   ├── io_common/          # Constants/keys/presets shared by the two I/O nodes
-    │   ├── passthrough/        # PassthroughAudioNode stub used for unimplemented filters
-    │   ├── class_node_factory.py, default_node_catalog.py   # the single list of nodes (NodeRegistry entries)
-    │   └── (planned: vad_hook/, eq/, denoise/, anc_input/, anc_filter/, custom_node/)
+    ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI); one class per sub-directory
+    │   ├── aec/            # aec_constants, aec_param_keys, aec_parameter_config, aec_preset_catalog,
+    │   │                          aec_telemetry_keys, bulk_delay_estimator, closed_loop_howl_suppressor,
+    │   │                          delay_lock_supervisor, double_talk_detector, echo_cancellation_node,
+    │   │                          pbfdaf_echo_canceller, spectral_post_filter_service, stationary_psd_tracker
+    │   ├── gate/           # ambient_noise_floor_tracker, gate_constants, gate_level_detector, gate_param_keys,
+    │   │                          gate_parameter_config, gate_preset_catalog, gate_sidechain_filter,
+    │   │                          gate_telemetry_keys, noise_gate_node, noise_gate_state_machine
+    │   ├── compressor/     # compressor_ballistics_smoother, compressor_constants, compressor_level_detector,
+    │   │                          compressor_macro_mapper, compressor_node, compressor_param_keys,
+    │   │                          compressor_parameter_config, compressor_preset_catalog,
+    │   │                          compressor_sidechain_filter, compressor_telemetry_keys,
+    │   │                          effective_compressor_profile, soft_knee_gain_computer
+    │   ├── limiter/        # limiter_constants, limiter_param_keys, limiter_preset_catalog,
+    │   │                          limiter_telemetry_keys, peak_limiter_node
+    │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
+    │   │                          hpf_preset_catalog, hpf_telemetry_keys
+    │   ├── speech_gate/    # gate_fade_envelope, heuristic_vad_runner, model_asset_locator, onnx_session_host,
+    │   │                          silero_vad_runner, speech_decision_engine, speech_gate_constants,
+    │   │                          speech_gate_event_ring, speech_gate_node, speech_gate_param_keys,
+    │   │                          speech_gate_parameter_config, speech_gate_preset_catalog,
+    │   │                          speech_gate_state_machine, speech_gate_telemetry_keys, speech_level_gate,
+    │   │                          speech_probability_smoother, vad_edge_publisher, vad_inference_worker,
+    │   │                          vad_model_runner, vad_runner_factory
+    │   ├── mic_input/      # mic_input_node
+    │   ├── virtual_output/ # virtual_output_node
+    │   ├── io_common/      # io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog
+    │   ├── passthrough/    # passthrough_audio_node, passthrough_constants
+    │   ├── class_node_factory/, default_node_catalog/, catalog_entry/   # the single list of nodes (NodeRegistry entries)
+    │   └── (planned: eq/, denoise/, anc_input/, anc_filter/, custom_node/)
     ├── dsp_graph/              # AudioGraphService (DAG, Kahn sort), AudioPipelineService (audition, crossfade),
     │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state)
     │   └── (one class per file)
     ├── dsp_cli/                # Offline per-node runner (arguments, settings loader, WAV I/O, block renderer, report writer)
-    ├── hardware/
-    │   └── profiler.py         # Hardware tier detection & AI engine policy service
-    ├── scripting/
-    │   └── api.py              # User script sandbox & DSP helper API
-    ├── mcp/
-    │   └── server.py           # Embedded Model Context Protocol (MCP) server
-    ├── config/
-    │   ├── schema.py           # Versioned settings schema, defaults & migration
-    │   ├── environment.py      # Implemented-only testing environment guard (--test-env)
-    │   ├── storage.py          # OS-local atomic JSON repository & .bak crash recovery
-    │   ├── state_store.py      # Centralized thread-safe pipeline state store & hydrator
-    │   ├── export_service.py   # Audio-only settings export document + filename (21-001A)
-    │   ├── import_report.py    # Import action/entry/report vocabulary, bounded (21-001A)
-    │   ├── import_domains.py   # Value domains referenced from owning node constants (21-001A)
-    │   ├── import_service.py   # Tolerant merge → clamp/reject → report → apply-then-persist (21-001A)
-    │   └── presets.py          # Shareable named JSON preset libraries (Phase 5)
-    └── visualizer/
-        ├── rta/                # RtaAnalyzer one-class-per-dir module
-        └── telemetry/          # TelemetryCollector & meter ballistics one-class-per-dir modules
+    ├── (planned, not yet created) hardware/ profiler, scripting/ sandbox API, mcp/ server
+    ├── app/                    # app_launch_options, application_launcher, cli_argument_parser_service, default_pipeline_catalog, launcher_constants, main_entry_point
+    ├── config/                 # one class per directory (43):
+    │   default_settings_factory, environment_constants, environment_json_keys, global_settings_model,
+    │   i_settings_repository, import_classification, import_domain_messages, import_field_domain,
+    │   import_report_constants, import_report_json_keys, import_report_paths, in_memory_settings_repository,
+    │   local_json_settings_repository, node_position2_d, node_settings_model, numeric_clamp_helper,
+    │   output_routing_settings, pipeline_state_store_service, report_value_formatter, runtime_environment_policy,
+    │   settings_export_constants, settings_export_service, settings_graph_merger, settings_import_constants,
+    │   settings_import_entry, settings_import_report, settings_import_service, settings_json_keys,
+    │   settings_load_outcome, settings_path_resolver, settings_runtime_hydrator, settings_schema_constants,
+    │   settings_schema_migrator, settings_sync_status, settings_value_domain_constants,
+    │   settings_value_domain_resolver, state_store_constants, state_store_json_keys, storage_constants,
+    │   storage_json_keys, tolerant_settings_loader, ui_window_settings, user_settings_document
+    └── visualizer/             # meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue  (RTA analyzer planned, M15)
 
 frontend/
     ├── shared/                 # @resonant/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
