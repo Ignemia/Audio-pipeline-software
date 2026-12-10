@@ -53,6 +53,7 @@ Desktop.ini
 
 # Audio test recordings & local dev settings
 recordings/
+debug_probes/
 user_data/
 debug.log
 coverage.xml

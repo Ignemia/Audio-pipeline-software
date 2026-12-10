@@ -1,0 +1,67 @@
+"""Flags, directory names, caps and rates of the runtime log and the debug probes."""
+
+
+class DiagnosticsConstants:
+    """Flags, directory names, caps and rates of the runtime log and the debug probes."""
+
+    FLAG_DEV: str = "--dev"
+    FLAG_TELEMETRY: str = "--telemetry"
+    FLAG_DEBUG_DIR: str = "--debug-dir"
+    DEST_DEV: str = "dev"
+    DEST_TELEMETRY: str = "telemetry"
+    DEST_DEBUG_DIR: str = "debug_dir"
+    ENV_DEBUG_DIR: str = "RESONANT_AUDIO_DEBUG_DIR"
+    DEFAULT_DIR_NAME: str = "debug_probes"
+    LOGS_SUBDIR: str = "logs"
+    TELEMETRY_SUBDIR: str = "telemetry"
+    SAMPLES_SUBDIR: str = "samples"
+
+    TELEMETRY_RISK_NOTICE: str = "EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK"
+    HELP_DEV: str = (
+        "Developer mode: keep every log severity (default keeps only DEBUG, ERROR and CRITICAL) "
+        "and enable /api/debug status, log tail and mark"
+    )
+    HELP_TELEMETRY: str = (
+        f"[{TELEMETRY_RISK_NOTICE}] Write a 10 Hz telemetry trace and allow agent-requested "
+        "audio captures into the untracked debug directory; adds work to the audio path and "
+        "stores recordings of your voice and room unencrypted. Development machines only"
+    )
+    HELP_DEBUG_DIR: str = (
+        "Directory for debug logs, telemetry traces and captures (default: ./debug_probes)"
+    )
+
+    FLUSH_INTERVAL_S: float = 10.0
+    BUFFER_CAPACITY: int = 100_000
+    EARLY_FLUSH_THRESHOLD: int = 20_000
+    STACK_MAX_FRAMES: int = 16
+    FIELD_MAX_CHARS: int = 4096
+    LOG_MAX_BYTES: int = 10_485_760
+    LOG_BACKUP_COUNT: int = 4
+
+    TRACE_RATE_HZ: float = 10.0
+    TRACE_MAX_BYTES: int = 52_428_800
+    TRACE_RECENT_CAPACITY: int = 300
+
+    CAPTURE_MIN_SECONDS: float = 1.0
+    CAPTURE_MAX_SECONDS: float = 30.0
+    CAPTURE_MAX_TAPS: int = 8
+    CAPTURE_RAW_TAP_ID: str = "raw"
+    CAPTURE_TIMEOUT_MARGIN_S: float = 5.0
+    CAPTURE_POLL_S: float = 0.05
+    CAPTURE_LOG_PREROLL_S: float = 30.0
+    GC_PAUSE_WARN_MS: float = 2.0
+    CPU_WARN_PCT: float = 90.0
+    SAMPLES_MAX_TOTAL_BYTES: int = 524_288_000
+
+    LIBRARIES: tuple[str, ...] = ("numpy", "scipy", "sounddevice", "onnxruntime")
+    TAIL_DEFAULT_LINES: int = 200
+    TAIL_MAX_LINES: int = 2000
+    ENGINE_PROBE_INTERVAL_S: float = 0.25
+    RT_EVENT_MAX_PER_S: int = 10
+    UNLOGGED_GET_ROUTES: tuple[str, ...] = (
+        "/api/telemetry/snapshot",
+        "/api/state",
+        "/api/telemetry/stream/status",
+        "/api/debug/status",
+        "/api/debug/log/tail",
+    )

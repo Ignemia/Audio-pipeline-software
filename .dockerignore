@@ -11,6 +11,7 @@ venv
 coverage.xml
 htmlcov
 recordings
+debug_probes
 user_data
 debug.log
 Dockerfile

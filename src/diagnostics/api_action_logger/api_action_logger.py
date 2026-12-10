@@ -1,0 +1,89 @@
+"""Writes one runtime log entry per API request (INFO with --dev, 5xx always as ERROR)."""
+
+import json
+from collections.abc import Mapping
+
+from src.diagnostics.enums import RuntimeLogSeverity
+from src.diagnostics.runtime_event_categorizer import RuntimeEventCategorizer
+from src.diagnostics.runtime_log import RuntimeLog
+
+
+class ApiActionLogger:
+    """Keeps the HTTP handler small: all request logging decisions live here."""
+
+    HTTP_SERVER_ERROR: int = 500
+    HTTP_CLIENT_ERROR: int = 400
+    MS_FORMAT: str = ".1f"
+
+    @staticmethod
+    def c_DecodeBody(body: bytes) -> object:
+        """Return the JSON value of a request body, or its text when it is not JSON."""
+        try:
+            if not body:
+                return None
+            text = body.decode("utf-8", errors="replace")
+            try:
+                return json.loads(text)
+            except ValueError:
+                return text
+        except Exception:
+            return None
+        finally:
+            pass
+
+    @staticmethod
+    def s_LogDispatch(
+        method: str,
+        path: str,
+        status: int,
+        duration_ms: float,
+        body: bytes,
+        response: Mapping[str, object],
+    ) -> bool:
+        """Log one dispatched request; returns True when an entry was kept."""
+        try:
+            category = RuntimeEventCategorizer.s_FromApiPath(path)
+            clean = RuntimeEventCategorizer.c_Clean(path)
+            message = f"{method} {clean} {status} ({duration_ms:{ApiActionLogger.MS_FORMAT}} ms)"
+            fields: dict[str, object] = {}
+            if status >= ApiActionLogger.HTTP_SERVER_ERROR:
+                fields["response_message"] = response.get("message")
+                fields["body"] = ApiActionLogger.c_DecodeBody(body)
+                return RuntimeLog.s_Write(
+                    RuntimeLogSeverity.ERROR, message, category, fields, None, 1
+                )
+            if not RuntimeLog.s_IsEnabled(RuntimeLogSeverity.INFO):
+                return False
+            if not RuntimeEventCategorizer.s_IsLogged(method, path):
+                return False
+            decoded = ApiActionLogger.c_DecodeBody(body)
+            if decoded is not None:
+                fields["body"] = decoded
+            severity = RuntimeLogSeverity.INFO
+            if status >= ApiActionLogger.HTTP_CLIENT_ERROR:
+                severity = RuntimeLogSeverity.WARNING
+                fields["response_message"] = response.get("message")
+            return RuntimeLog.s_Write(severity, message, category, fields, None, 1)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_LogFailure(method: str, path: str, exc: BaseException) -> bool:
+        """Log an exception that escaped the API dispatch (always written, with traceback)."""
+        try:
+            category = RuntimeEventCategorizer.s_FromApiPath(path)
+            clean = RuntimeEventCategorizer.c_Clean(path)
+            return RuntimeLog.s_Write(
+                RuntimeLogSeverity.ERROR,
+                f"{method} {clean} dispatch failed",
+                category,
+                {},
+                exc,
+                1,
+            )
+        except Exception:
+            return False
+        finally:
+            pass
