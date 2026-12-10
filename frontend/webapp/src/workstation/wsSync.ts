@@ -5,6 +5,7 @@ import { onGraphTopologyChanged } from './wsAudition';
 import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
 import { openGlobalPopup } from './wsGlobalPopup';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import { refreshOutputRouting } from './wsOutputRouting';
 import {
   activeNodes,
   bridge,
@@ -153,6 +154,7 @@ export async function resetAllSettings(): Promise<boolean> {
     bridge.monitorEnabled = false;
     updateTransportAfterStateLoad();
     applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
+    await refreshOutputRouting(); // reset closes the virtual-input stream and the server monitor
     openGlobalPopup();
     showToast('↺ Settings reset to factory defaults', 'success', 2800);
     return true;

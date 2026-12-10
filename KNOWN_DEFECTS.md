@@ -188,6 +188,99 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ---
 
+### `KD-007` — `POST /api/devices/refresh` Stops the Microphone Stream Without Telling the Engine
+
+- **Status**: `Open — deferred` (user, 2026-12-09: "note it and skip"; found by code review during the Task 21-002A verification; live reproduction pending; the webapp does not call the endpoint)
+- **Severity**: `Medium` (the engine would keep reporting running while no audio flows; only scripts or tools that call the endpoint can trigger it)
+- **Component**: `SoundDeviceBackendProvider.m_refresh_backend` (`src/audio/sound_device_backend_provider/`), `DeviceController.m_refresh_devices`, `AudioEngineService`
+- **Reported During**: Task 21-002A verification (plan `docs/plans/m21_virtual_input_output_plan.md` §12)
+
+#### Observed Behavior
+- After `POST /api/devices/refresh` the device list is re-scanned, but the engine's microphone input stream has been freed by PortAudio. The engine state does not change.
+
+#### Technical Root-Cause Hypotheses
+1. `m_refresh_backend` calls `sd._terminate()` / `sd._initialize()` to re-enumerate devices. `Pa_Terminate` closes every open PortAudio stream, including the engine's input stream.
+2. Task 21-002A closes and re-opens the output sinks around the refresh (`before_refresh` / `after_refresh`), but nothing does the same for the input stream.
+
+#### Workaround
+- Stop and start the engine after a device refresh, or restart the server to pick up newly connected devices.
+
+#### Planned Resolution Path
+- Stop the engine's input stream before the re-scan and restart it afterwards (an engine hook like the output-routing one), or refuse the refresh while the engine runs. Then the webapp can call refresh, so newly connected devices and ↻ Reconnect work without a server restart.
+
+---
+
+### `KD-008` — Low-Rate (8/16 kHz) Microphones: Output Sink Start-Up Excursion and Extra Latency With Long Blocks
+
+- **Status**: `Deferred until Phase 5 is complete` (user, 2026-12-09). Mitigated 2026-12-09: the chunked push removed the constant dropouts (plan m21 §12 V1, T-HOS-07).
+- **Severity**: `Low` (no dropouts in simulation; brief pitch drift after start, a few ms of extra latency, not yet checked on hardware)
+- **Component**: `HardwareOutputStreamService` (`src/audio/hardware_output_stream_service/`), `FillLevelDriftController` (`src/dsp_math/fill_level_drift_controller/`), `MasterOutputConstants.TARGET_FILL_MS`
+- **Reported During**: Task 21-002A verification (2026-12-09)
+
+#### Observed Behavior
+- A 16 kHz or 8 kHz mic is upsampled to the engine rate, so 384–1536 samples reach the output sink per engine block. In simulation, 768–1536-sample blocks start with a 1.5–5k ppm drift excursion that settles in 10–20 s. With 384-sample blocks, the live run started at −3000 ppm and settled within 10 s.
+- The loop holds the pre-push fill at 20 ms, so the average latency grows by about half a block (up to +16 ms with 1536-sample blocks).
+- No live test with a real Bluetooth Hands-Free or other low-rate mic yet.
+
+#### Technical Root-Cause Hypotheses
+1. Priming cannot know the producer phase, so the loop starts up to half a block off target and the 0.25 Hz acquisition bandwidth turns that into an integrator excursion.
+2. The 20 ms target does not scale with the block length.
+
+#### Workaround
+- Use a 48 kHz / 44.1 kHz mic, or a 64/128-sample buffer with a 16 kHz mic.
+
+#### Planned Resolution Path
+- After Phase 5: live test with Bluetooth HFP mics (Test Case 20 step 10), scale the priming level and target with the push length, and re-measure once `KD-010` lands.
+
+---
+
+### `KD-009` — Output Sink Start-Up and Stall Transients (Drift Excursion, Slow Settling, ~15 ms Stall Tolerance)
+
+- **Status**: `Deferred until Phase 5 is complete` (user, 2026-12-09). Mitigated 2026-12-09 by the `loopback_clock_sync.md` §4 guards (plan m21 §12 V7, T-HOS-09 – T-HOS-12).
+- **Severity**: `Low` (no audible artefacts measured; slight pitch drift for seconds after a start or a hiccup, and a short dropout after a long DSP stall)
+- **Component**: `FillLevelDriftController`, `HardwareOutputStreamService`, `MasterOutputConstants.TARGET_FILL_MS`
+- **Reported During**: Task 21-002A verification (2026-12-09)
+
+#### Observed Behavior
+- Live (WASAPI shared, Steam Streaming Speakers → Steam Streaming Microphone): the start-up drift excursion is −850 ppm with 128-sample pushes and −3000 ppm with 384-sample pushes, settling within ~10 s.
+- Simulation: a 150 ms device stall winds the integrator by ~350 ppm, which decays over ~10 s.
+- With the 20 ms target, a DSP-worker stall longer than ~15 ms (GIL, scheduling) causes a 10–20 ms dropout that recovers in one device period.
+
+#### Technical Root-Cause Hypotheses
+1. The 0.25 Hz acquisition bandwidth turns any priming offset into an integrator excursion that the 0.05 Hz loop then unwinds slowly.
+2. The integrator keeps integrating while the device is stalled (no conditional integration).
+3. The 20 ms target (plan decision A5) leaves ~15 ms of stall tolerance; more costs latency.
+
+#### Workaround
+- None needed for speech. Avoid heavy CPU load on the server while streaming.
+
+#### Planned Resolution Path
+- After Phase 5: P-only acquisition or conditional integration, a target calibrated per device period and push length, and a latency/tolerance decision on the 20 ms target. Re-measure once `KD-010` lands.
+
+---
+
+### `KD-010` — Output Fill Loop Aliases the Device Period When Mic and Device Periods Match (Thinner Safety Margin)
+
+- **Status**: `Resolved 2026-12-09 (simulation-verified; live confirmation in manual Test Case 20 pending)`. Fix: plan `docs/plans/m21_output_fill_estimator_plan.md`, research `docs/dsp_research/output_fill_estimator.md`.
+- **Severity**: `Medium` (no dropouts in simulation, but the minimum post-read margin can fall to ~5 ms)
+- **Component**: `FillLevelDriftController` (`src/dsp_math/fill_level_drift_controller/`), `HardwareOutputStreamService.m_push_block` / `m_audio_callback`
+- **Reported During**: Task 21-002A verification (2026-12-09)
+
+#### Observed Behavior
+- On WASAPI the mic and the output device usually both run 10 ms periods. The loop samples the ring fill at push time, so the device's read sawtooth aliases into its error signal. As the clocks slip, the measured fill drifts with a beat period of about N/(skew·fs) (50 s at 200 ppm), and the loop tracks the alias.
+- Simulation: the drift estimate is off by up to the true skew, the fill swings by up to half a device period, and the minimum post-read margin is 5–16 ms, with no xruns.
+
+#### Technical Root-Cause Hypotheses
+1. `FillLevelDriftController` smooths `ring.m_available_read()` sampled at push time (EMA 0.2 s) instead of the timestamped sawtooth-free estimate the research prescribes (`docs/dsp_research/loopback_clock_sync.md` §3.4, Adriaensen 2012).
+
+#### Workaround
+- None needed; the margin stays positive in simulation.
+
+#### Planned Resolution Path
+- Done: `ConsumerPhaseFillEstimator` (est = fill + (0.5 − φ)·N from the timestamp of the last device read, published under a seqlock) feeds the PI loop. Simulation: worst drift error 4–7 ppm (was up to 1453), minimum post-read margin ≥ 10.3 ms (was 5.2), 0 xruns at 0/±50/±200/±500 ppm. Tests T-CPF-01 – 03, T-HOS-13.
+
+---
+
 ## Defect Log Template
 
 ```markdown

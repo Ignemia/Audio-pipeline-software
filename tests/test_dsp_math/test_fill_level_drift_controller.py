@@ -59,3 +59,21 @@ class TestFillLevelDriftController:
             raise
         finally:
             pass
+
+    def test_hold_ratio_and_reseed_keep_drift(self) -> None:
+        """Hold ratio = 1 + integrator, without advancing it; reseed puts the fill on target."""
+        try:
+            ctrl = FillLevelDriftController(48000, 960.0)
+            assert ctrl.m_get_hold_ratio() == 1.0
+            for _ in range(300):
+                ctrl.m_update(1500, 128)
+            drift = ctrl.m_get_drift_ppm()
+            assert drift > 0.0
+            assert abs(ctrl.m_get_hold_ratio() - (1.0 + drift * 1e-6)) < 1e-12
+            assert ctrl.m_get_drift_ppm() == drift
+            assert ctrl.m_reseed_fill() and abs(ctrl.m_get_fill_ms() - 20.0) < 1e-9
+            assert ctrl.m_get_drift_ppm() == drift
+        except Exception:
+            raise
+        finally:
+            pass

@@ -46,7 +46,7 @@ class FillLevelDriftController:
         finally:
             pass
 
-    def m_update(self, fill_samples: int, block_frames: int) -> float:
+    def m_update(self, fill_samples: float, block_frames: int) -> float:
         """Return the step ratio for the next producer block given the current ring fill."""
         try:
             tb = float(max(1, block_frames)) / self.__m_rate
@@ -68,6 +68,25 @@ class FillLevelDriftController:
             return DspConstants.UNITY + delta
         except Exception:
             return DspConstants.UNITY
+        finally:
+            pass
+
+    def m_get_hold_ratio(self) -> float:
+        """Return the drift-only ratio (1 + integrator) without advancing the loop (anti-windup)."""
+        try:
+            return DspConstants.UNITY + self.__m_z_int
+        except Exception:
+            return DspConstants.UNITY
+        finally:
+            pass
+
+    def m_reseed_fill(self) -> bool:
+        """Re-seed the smoothed fill at the target after a resync, keeping the drift estimate."""
+        try:
+            self.__m_fill_ema = self.__m_target
+            return True
+        except Exception:
+            return False
         finally:
             pass
 

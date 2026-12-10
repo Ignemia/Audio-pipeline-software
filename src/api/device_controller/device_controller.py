@@ -28,13 +28,21 @@ class DeviceController(BaseApiController):
         discovery: DeviceDiscoveryService,
         loopback_service: LoopbackReferenceService | None = None,
         virtual_classifier: Callable[[str], VirtualOutputSource | None] | None = None,
+        refresh_guard: Callable[[Callable[[], object]], object] | None = None,
     ) -> None:
-        """Store discovery, optional loopback service and optional virtual-input classifier."""
+        """Store discovery, loopback service, virtual-input classifier and refresh guard.
+
+        refresh_guard wraps the forced rescan (PortAudio re-initialisation frees every open
+        stream): it closes the output sinks, runs the scan and re-opens them as one step.
+        """
         try:
             self.__m_discovery: DeviceDiscoveryService = discovery
             self.__m_loopback: LoopbackReferenceService | None = loopback_service
             self.__m_classify: Callable[[str], VirtualOutputSource | None] | None = (
                 virtual_classifier
+            )
+            self.__m_refresh_guard: Callable[[Callable[[], object]], object] | None = (
+                refresh_guard
             )
         except Exception:
             raise
@@ -130,7 +138,15 @@ class DeviceController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Force PortAudio refresh and return updated endpoint list."""
         try:
-            self.__m_discovery.m_scan_devices(force_refresh=True)
+            discovery = self.__m_discovery
+
+            def fn_scan() -> object:
+                return discovery.m_scan_devices(force_refresh=True)
+
+            if self.__m_refresh_guard is not None:
+                self.__m_refresh_guard(fn_scan)
+            else:
+                fn_scan()
             return ServiceResult.s_Ok(
                 self.__m_build_device_payload(),
                 ControllerConstants.MSG_DEVICES_REFRESHED,

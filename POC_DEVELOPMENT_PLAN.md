@@ -785,8 +785,8 @@ Detailed Markdown Specifications & Living Records:
   - [x] Plan ([`docs/plans/m21_virtual_input_output_plan.md`](./docs/plans/m21_virtual_input_output_plan.md), deck `#/milestone?m=m21&tab=plan`)
   - [x] Plan review (approved 2026-12-08, v1.2 incl. server-side monitor to a hardware device)
   - [x] Implement (2026-12-08; as-built notes and deviations in plan §11)
-  - [ ] Implementation code review
-  - [x] Write unit tests (detector patterns, output stream lifecycle / drift / underrun / no-alloc, engine master push, output routing API, smoke)
+  - [x] Implementation code review (verification 2026-12-09, v1.3: seven defects fixed, plan §12; `KD-007` logged)
+  - [x] Write unit tests (detector patterns, output stream lifecycle / drift / underrun / no-alloc, low-rate blocks, stall guards, routing sync, engine master push, output routing API, smoke)
   - [ ] Testing
     - [x] Integration testing (`tests/test_audio/test_engine_master_output.py`, `tests/test_api/test_output_routing_api.py`)
     - [x] Smoke tests (`tests/smoke/test_smoke_master_output.py`)

@@ -2,7 +2,9 @@
 
 from src.api.controller_constants import ControllerConstants
 from src.config import (
+    GlobalSettingsModel,
     NumericClampHelper,
+    OutputRoutingSettings,
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
     SettingsJsonKeys,
@@ -10,6 +12,33 @@ from src.config import (
 )
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService
+
+
+def Api_Keep_Omitted_Routing(
+    raw_doc: dict[str, object],
+    current: GlobalSettingsModel,
+) -> dict[str, object]:
+    """Return raw_doc with server output-routing keys its global section omits kept from current.
+
+    A full PUT /api/settings from a client that does not manage routing (master destination,
+    monitor target, flagged virtual inputs) must not silently reset it to None/browser.
+    """
+    try:
+        raw_global = raw_doc.get(SettingsJsonKeys.GLOBAL)
+        if not isinstance(raw_global, dict):
+            return raw_doc
+        saved = current.m_get_output_routing().m_to_dict()
+        merged: dict[str, object] = dict(raw_global)
+        for key in OutputRoutingSettings.KEYS:
+            if key not in merged and key in saved:
+                merged[key] = saved[key]
+        out: dict[str, object] = dict(raw_doc)
+        out[SettingsJsonKeys.GLOBAL] = merged
+        return out
+    except Exception:
+        return raw_doc
+    finally:
+        pass
 
 
 def Api_Validate_Document_Against_Graph(

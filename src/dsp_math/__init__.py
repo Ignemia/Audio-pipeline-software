@@ -8,6 +8,7 @@ from src.dsp_math.cascaded_box_smoother import CascadedBoxSmoother
 from src.dsp_math.circular_delay_line import CircularDelayLine
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.clock_drift_controller import ClockDriftController
+from src.dsp_math.consumer_phase_fill_estimator import ConsumerPhaseFillEstimator
 from src.dsp_math.dc_blocker_filter import DcBlockerFilter
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
@@ -77,6 +78,7 @@ __all__ = [
     "ClockDriftConstants",
     "PacketTimingDll",
     "ClockDriftController",
+    "ConsumerPhaseFillEstimator",
     "FillLevelDriftController",
     "VariableRateResampler",
     "HighPassSosDesigner",

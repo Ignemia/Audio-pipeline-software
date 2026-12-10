@@ -486,10 +486,13 @@ Run the DSP contract test suite:
 5. Click **＋ Add a new virtual input…**. The large yellow notice is shown. Click a recording device: the red explanation and confirm button appear. Cancel. Click a playback device: it is flagged, selected, and shown as a chip with ✕. Click ✕: it disappears and the destination returns to None if it was selected.
 6. **Settings → Monitor Output Target → Directly from the server**: pick your headphones and press 🎧 Monitor. The button shows `ON (SERVER)` and you hear yourself on the headphones. Close the browser tab: the monitor keeps playing.
 7. With the browser monitor on and the cable streaming, start **⏺ Rec A/B**. The monitor keeps playing, the cable keeps streaming, and the take saves normally.
-8. Unplug the cable device (or disable it in Windows), then restart the server: the status shows `Device not found`. Re-enable the device and re-select it: streaming resumes.
+8. While streaming, disable the cable device in Windows (Sound → Playback → Disable). Within about 2 s the status turns red (`The device stopped the stream…`). Re-enable it and wait without pressing anything: streaming resumes on its own within about 30 s (automatic reconnect; **↻ Reconnect** does it at once). Disable it again and restart the server: the status shows `Device not found` with the restart hint. Re-enable it and restart the server: streaming resumes on its own.
 9. AEC → reference device list: virtual inputs are not offered.
+10. Low-rate microphone: select a 16 kHz input (for example a Bluetooth headset's Hands-Free mic) and stream into the cable for 2 minutes. `dropouts` stays at 0 and the buffer at about 20 ms.
+11. Save any global setting (for example toggle a node and press OK in Settings), then reload the page: the destination is unchanged and still streaming. Reset all settings: the destination returns to None and streaming stops.
 
 ### Observed Verification Notes
 - **Automated Companion (2026-12-08)**: Ruff, Pyrefly and pytest are clean. A live probe streamed into `Speakers (Steam Streaming Microphone)` at 19.2 ms fill with 0 under- or overruns.
+- **Verification (2026-12-09)**: The live loopback into `Speakers (Steam Streaming Microphone)`, recorded from its capture side for four runs (100 s in total), settled at a 20 ± 1 ms fill within 10 s with no hard skips and a median 50–51 dB SNR over 50 ms windows. There were two underruns from stalls of the test's own producer thread, each recovered with one re-prime. Seven defects were fixed (plan §12).
 - **Live Result**: pending (to be run by the user on hardware).
 

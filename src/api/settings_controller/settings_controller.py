@@ -1,5 +1,9 @@
 """Settings persistence, reset, export/import, and UI layout REST controller."""
 
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
 from datetime import datetime, timezone
 
 from src.api.api_response_keys import ApiResponseKeys
@@ -11,6 +15,7 @@ from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.settings_controller.utils import (
     Api_Apply_Ui_Layout_Update,
+    Api_Keep_Omitted_Routing,
     Api_Validate_Document_Against_Graph,
 )
 from src.config import (
@@ -41,9 +46,21 @@ class SettingsController(BaseApiController):
         env_policy: RuntimeEnvironmentPolicy | None = None,
         exporter: SettingsExportService | None = None,
         importer: SettingsImportService | None = None,
+        on_hydrated: Callable[[], bool] | None = None,
+        write_lock: threading.RLock | None = None,
     ) -> None:
-        """Bind state store, hydrator, graph, environment policy, exporter, and importer."""
+        """Bind store, hydrator, graph, policy, exporter, importer and the post-hydration hook.
+
+        on_hydrated runs after a replace, reset or import has been hydrated and persisted, so
+        services holding their own runtime copy (server-side output routing) re-sync to it.
+        write_lock (shared with OutputRoutingController) serialises replace, reset and import
+        against routing writes, so a replace cannot write back a stale routing snapshot.
+        """
         try:
+            self.__m_lock: threading.RLock = (
+                write_lock if write_lock is not None else threading.RLock()
+            )
+            self.__m_on_hydrated: Callable[[], bool] | None = on_hydrated
             self.__m_state_store: PipelineStateStoreService = state_store
             self.__m_hydrator: SettingsRuntimeHydrator = hydrator
             self.__m_graph: AudioGraphService | None = graph
@@ -62,6 +79,17 @@ class SettingsController(BaseApiController):
             )
         except Exception:
             raise
+        finally:
+            pass
+
+    def __m_notify_hydrated(self) -> bool:
+        """Run the post-hydration hook (output routing re-sync) when one is bound."""
+        try:
+            if self.__m_on_hydrated is None:
+                return False
+            return self.__m_on_hydrated()
+        except Exception:
+            return False
         finally:
             pass
 
@@ -134,6 +162,20 @@ class SettingsController(BaseApiController):
 
     def m_replace_settings(
         self,
+        params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """PUT /api/settings under the write gate."""
+        try:
+            with self.__m_lock:
+                return self.__m_replace_settings_locked(params, payload)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Settings replace failed: {exc}")
+        finally:
+            pass
+
+    def __m_replace_settings_locked(
+        self,
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
@@ -150,6 +192,10 @@ class SettingsController(BaseApiController):
                     SettingsSchemaConstants.MSG_INVALID_ROOT,
                     code=StatusCode.INVALID_PARAMETER,
                 )
+            raw_doc = Api_Keep_Omitted_Routing(
+                raw_doc,
+                self.__m_state_store.m_get_document_snapshot().m_get_global_settings(),
+            )
 
             val_res = Api_Validate_Document_Against_Graph(
                 self.__m_graph, self.__m_env_policy, raw_doc
@@ -163,6 +209,7 @@ class SettingsController(BaseApiController):
                 return ServiceResult.s_Err(rep_res.m_get_message(), code=rep_res.m_get_code())
 
             hyd_res = self.__m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True)
+            self.__m_notify_hydrated()
             replace_data: dict[str, object] = {
                 ApiResponseKeys.SETTINGS: doc.m_to_dict(),
                 ApiResponseKeys.SETTINGS_STATUS: (
@@ -209,6 +256,20 @@ class SettingsController(BaseApiController):
 
     def m_reset_settings(
         self,
+        params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """POST /api/settings/reset under the write gate."""
+        try:
+            with self.__m_lock:
+                return self.__m_reset_settings_locked(params, payload)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Settings reset failed: {exc}")
+        finally:
+            pass
+
+    def __m_reset_settings_locked(
+        self,
         _params: dict[str, str],
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
@@ -222,6 +283,7 @@ class SettingsController(BaseApiController):
                 )
 
             hyd_res = self.__m_hydrator.m_hydrate_runtime(fresh_doc, preserve_monitor=False)
+            self.__m_notify_hydrated()
             reset_data: dict[str, object] = {
                 ApiResponseKeys.SETTINGS: fresh_doc.m_to_dict(),
                 ApiResponseKeys.SETTINGS_STATUS: (
@@ -281,6 +343,20 @@ class SettingsController(BaseApiController):
 
     def m_import_settings(
         self,
+        params: dict[str, str],
+        payload: dict[str, object],
+    ) -> ServiceResult[dict[str, object]]:
+        """POST /api/settings/import under the write gate."""
+        try:
+            with self.__m_lock:
+                return self.__m_import_settings_locked(params, payload)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Settings import failed: {exc}")
+        finally:
+            pass
+
+    def __m_import_settings_locked(
+        self,
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
@@ -329,6 +405,7 @@ class SettingsController(BaseApiController):
                         ApiResponseKeys.PERSISTED: False,
                     },
                 )
+            self.__m_notify_hydrated()
             return ServiceResult.s_Ok(
                 {
                     ApiResponseKeys.SETTINGS: stored.m_to_dict(),

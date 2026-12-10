@@ -6,7 +6,9 @@ import numpy as np
 
 from src.audio import HardwareOutputStreamService, MasterOutputConstants
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.virtual_clock import VirtualClock
 
+CLOCK = VirtualClock()
 RATE = 48000
 BLOCK = 128
 
@@ -28,12 +30,13 @@ class TestHardwareOutputStreamService:
             pass
 
     def test_open_requests_stereo_at_engine_rate(self) -> None:
-        """m_open asks the factory for OUTPUT_CHANNELS at the engine rate and block."""
+        """m_open asks the factory for OUTPUT_CHANNELS at the engine rate and the host period."""
         try:
             fac = MockAudioStreamFactory()
-            svc = HardwareOutputStreamService(fac)
+            svc = HardwareOutputStreamService(fac, clock=CLOCK.m_now)
             assert svc.m_open(7, "CABLE Input (VB-Audio Virtual Cable)", RATE, BLOCK).m_is_ok()
-            assert fac.m_output_opens == [(7, RATE, BLOCK, MasterOutputConstants.OUTPUT_CHANNELS)]
+            k = MasterOutputConstants
+            assert fac.m_output_opens == [(7, RATE, k.HOST_PERIOD_FRAMES, k.OUTPUT_CHANNELS)]
             status = svc.m_get_status_dict()
             assert status[MasterOutputConstants.KEY_STATE] == MasterOutputConstants.STATE_STREAMING
             assert status[MasterOutputConstants.KEY_DEVICE_INDEX] == 7
@@ -47,7 +50,7 @@ class TestHardwareOutputStreamService:
         """Before the target fill the callback writes silence; then mono fills every channel."""
         try:
             fac = MockAudioStreamFactory()
-            svc = HardwareOutputStreamService(fac)
+            svc = HardwareOutputStreamService(fac, clock=CLOCK.m_now)
             svc.m_open(3, "Dev", RATE, BLOCK)
             out = np.ones((BLOCK, 2), dtype=np.float32)
             assert svc.m_audio_callback(out, BLOCK, None, None) is False
@@ -64,7 +67,7 @@ class TestHardwareOutputStreamService:
     def test_underrun_counts_and_reprimes(self) -> None:
         """Draining past the queue counts an underrun and returns to silent priming."""
         try:
-            svc = HardwareOutputStreamService(MockAudioStreamFactory())
+            svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=CLOCK.m_now)
             svc.m_open(3, "Dev", RATE, BLOCK)
             self.s_Push(svc, 9, 0.25)
             out = np.zeros((BLOCK, 2), dtype=np.float32)
@@ -82,7 +85,7 @@ class TestHardwareOutputStreamService:
         try:
             fac = MockAudioStreamFactory()
             fac.m_fail_device_indices.add(9)
-            svc = HardwareOutputStreamService(fac)
+            svc = HardwareOutputStreamService(fac, clock=CLOCK.m_now)
             assert svc.m_open(9, "Broken", RATE, BLOCK).m_is_err()
             assert svc.m_get_status_dict()[MasterOutputConstants.KEY_STATE] == (
                 MasterOutputConstants.STATE_ERROR
@@ -97,7 +100,7 @@ class TestHardwareOutputStreamService:
         """m_close returns to none and closes the stream; m_set_missing reports missing."""
         try:
             fac = MockAudioStreamFactory()
-            svc = HardwareOutputStreamService(fac)
+            svc = HardwareOutputStreamService(fac, clock=CLOCK.m_now)
             svc.m_open(3, "Dev", RATE, BLOCK)
             assert svc.m_close()
             assert fac.m_last_output_stream is not None and fac.m_last_output_stream.m_closed
@@ -116,7 +119,7 @@ class TestHardwareOutputStreamService:
     def test_callback_allocates_no_audio_buffers(self) -> None:
         """T-HOS-05: after warm-up, 200 x 1024-frame callbacks allocate < 1 frame buffer total."""
         try:
-            svc = HardwareOutputStreamService(MockAudioStreamFactory())
+            svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=CLOCK.m_now)
             svc.m_open(3, "Dev", RATE, BLOCK)
             out = np.zeros((1024, 2), dtype=np.float32)
             self.s_Push(svc, 80, 0.1)
@@ -131,6 +134,122 @@ class TestHardwareOutputStreamService:
             finally:
                 tracemalloc.stop()
             assert peak < 1024 * 4, f"callback allocated {peak} bytes"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Simulate(
+        svc: HardwareOutputStreamService, push_len: int, dev_frames: int, ppm: float, seconds: float
+    ) -> int:
+        """Interleave DSP pushes (engine clock) with skewed-clock device callbacks; return calls."""
+        try:
+            out = np.zeros((dev_frames, 2), dtype=np.float32)
+            t_push, t_cb, pos, calls = 0.0, 0.0, 0, 0
+            dev_rate = RATE * (1.0 + ppm * 1e-6)
+            while t_push < seconds:
+                if t_push <= t_cb:
+                    CLOCK.m_set(t_push)
+                    idx = np.arange(pos, pos + push_len)
+                    tone = 0.5 * np.sin(2.0 * np.pi * 440.0 * idx / RATE)
+                    svc.m_push_block(tone.astype(np.float32))
+                    pos += push_len
+                    t_push += push_len / RATE
+                else:
+                    CLOCK.m_set(t_cb)
+                    svc.m_audio_callback(out, dev_frames, None, None)
+                    t_cb += dev_frames / dev_rate
+                    calls += 1
+            return calls
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_long_blocks_from_low_rate_mic_stream_without_xruns(self) -> None:
+        """A 16 kHz mic upsampled to 48 kHz gives 384/768-sample blocks: no xruns, fill held."""
+        try:
+            for push_len, open_block in ((384, 128), (768, 256), (384, 64)):
+                svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=CLOCK.m_now)
+                svc.m_open(3, "Dev", RATE, open_block)
+                assert self.s_Simulate(svc, push_len, 480, 0.0, 8.0) > 0
+                status = svc.m_get_status_dict()
+                assert status[MasterOutputConstants.KEY_UNDERRUNS] == 0, (push_len, status)
+                assert status[MasterOutputConstants.KEY_OVERRUNS] == 0, (push_len, status)
+                fill = float(status[MasterOutputConstants.KEY_FILL_MS])
+                assert abs(fill - MasterOutputConstants.TARGET_FILL_MS) < 5.0, (push_len, status)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_tracks_device_clock_skew(self) -> None:
+        """T-HOS-03: a device clock +/-200 ppm off the engine keeps the fill on target, no xruns."""
+        try:
+            for ppm in (200.0, -200.0):
+                svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=CLOCK.m_now)
+                svc.m_open(3, "Dev", RATE, BLOCK)
+                self.s_Simulate(svc, BLOCK, 480, ppm, 30.0)
+                status = svc.m_get_status_dict()
+                assert status[MasterOutputConstants.KEY_UNDERRUNS] == 0, (ppm, status)
+                assert status[MasterOutputConstants.KEY_OVERRUNS] == 0, (ppm, status)
+                fill = float(status[MasterOutputConstants.KEY_FILL_MS])
+                assert abs(fill - MasterOutputConstants.TARGET_FILL_MS) < 5.0, (ppm, status)
+                assert abs(float(status[MasterOutputConstants.KEY_DRIFT_PPM]) + ppm) < 60.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_is_open_on_tracks_device_and_rate(self) -> None:
+        """m_is_open_on is True only for the open device index at the open sample rate."""
+        try:
+            svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=CLOCK.m_now)
+            assert not svc.m_is_open_on(3, RATE)
+            svc.m_open(3, "Dev", RATE, BLOCK)
+            assert svc.m_is_open_on(3, RATE)
+            assert not svc.m_is_open_on(4, RATE)
+            assert not svc.m_is_open_on(3, 44100)
+            svc.m_close()
+            assert not svc.m_is_open_on(3, RATE)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stopped_device_stream_reports_error(self) -> None:
+        """A stream the device stopped (unplugged/disabled) reports error and is not 'open'."""
+        try:
+            fac = MockAudioStreamFactory()
+            svc = HardwareOutputStreamService(fac, clock=CLOCK.m_now)
+            svc.m_open(3, "Dev", RATE, BLOCK)
+            assert fac.m_last_output_stream is not None
+            fac.m_last_output_stream.m_stop()
+            status = svc.m_get_status_dict()
+            assert status[MasterOutputConstants.KEY_STATE] == MasterOutputConstants.STATE_ERROR
+            assert status[MasterOutputConstants.KEY_MESSAGE] == (
+                MasterOutputConstants.MSG_STREAM_STOPPED
+            )
+            assert not svc.m_is_open_on(3, RATE)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_set_error_closes_and_reports_reason(self) -> None:
+        """m_set_error closes the stream and reports the device and the reason."""
+        try:
+            fac = MockAudioStreamFactory()
+            svc = HardwareOutputStreamService(fac, clock=CLOCK.m_now)
+            svc.m_open(3, "Dev", RATE, BLOCK)
+            assert svc.m_set_error("Mic (USB)", "Recording device")
+            assert fac.m_last_output_stream is not None and fac.m_last_output_stream.m_closed
+            status = svc.m_get_status_dict()
+            assert status[MasterOutputConstants.KEY_STATE] == MasterOutputConstants.STATE_ERROR
+            assert status[MasterOutputConstants.KEY_DEVICE] == "Mic (USB)"
+            assert status[MasterOutputConstants.KEY_MESSAGE] == "Recording device"
+            assert not svc.m_is_active()
         except Exception:
             raise
         finally:

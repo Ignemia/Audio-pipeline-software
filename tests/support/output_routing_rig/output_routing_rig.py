@@ -1,26 +1,39 @@
 """Hardware-free OutputRoutingController rig: mock engine, VB-Cable discovery, in-memory store."""
 
+import threading
+
 from main import DefaultPipelineCatalog
-from src.api import BrowserAudioStreamService, OutputRoutingController
+from src.api import (
+    BrowserAudioStreamService,
+    DeviceController,
+    OutputRoutingController,
+    SettingsController,
+)
 from src.audio import AudioEngineConfig, AudioEngineService, DeviceDiscoveryService
-from src.config import InMemorySettingsRepository, PipelineStateStoreService
-from src.dsp_graph import AudioPipelineService
+from src.config import (
+    InMemorySettingsRepository,
+    PipelineStateStoreService,
+    SettingsRuntimeHydrator,
+)
+from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.visualizer import TelemetryCollectorService
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
 
 class OutputRoutingRig:
-    """Hardware-free engine, discovery with a VB-Cable output, and an in-memory store."""
+    """Hardware-free engine, discovery with a VB-Cable output, in-memory store, launcher wiring."""
 
     CABLE: str = "CABLE Input (VB-Audio Virtual Cable)"
     PHONES: str = "Sony INZONE H9 Headphones"
     SCARLETT: str = "Scarlett 2i2 Duplex"
+    MIC: str = "Legacy Headset Mic"
 
     def __init__(self) -> None:
         """Compose the routing controller over mocks."""
         try:
             backend = MockAudioBackendProvider()
+            self.m_backend: MockAudioBackendProvider = backend
             backend.m_devices.append(
                 {
                     "name": OutputRoutingRig.CABLE,
@@ -34,9 +47,8 @@ class OutputRoutingRig:
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(backend=backend)
             self.m_discovery.m_scan_devices(force_refresh=True)
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
-            pipeline = AudioPipelineService(
-                graph_service=DefaultPipelineCatalog.s_BuildDefaultGraph()
-            )
+            self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            pipeline = AudioPipelineService(graph_service=self.m_graph)
             self.m_engine: AudioEngineService = AudioEngineService(
                 pipeline=pipeline,
                 telemetry=TelemetryCollectorService(),
@@ -48,8 +60,27 @@ class OutputRoutingRig:
                 repository=InMemorySettingsRepository(), debounce_sec=0.01
             )
             self.m_store.m_initialize()
+            self.m_lock: threading.RLock = threading.RLock()
             self.m_ctrl: OutputRoutingController = OutputRoutingController(
-                engine=self.m_engine, discovery=self.m_discovery, state_store=self.m_store
+                engine=self.m_engine,
+                discovery=self.m_discovery,
+                state_store=self.m_store,
+                write_lock=self.m_lock,
+            )
+            self.m_hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(
+                self.m_discovery, self.m_graph, pipeline, self.m_engine
+            )
+            self.m_settings: SettingsController = SettingsController(
+                self.m_store,
+                self.m_hydrator,
+                graph=self.m_graph,
+                on_hydrated=self.m_ctrl.m_apply_saved,
+                write_lock=self.m_lock,
+            )
+            self.m_devices: DeviceController = DeviceController(
+                self.m_discovery,
+                virtual_classifier=self.m_ctrl.m_classify,
+                refresh_guard=self.m_ctrl.m_run_refresh,
             )
         except Exception:
             raise

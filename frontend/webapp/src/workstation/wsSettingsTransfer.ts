@@ -2,6 +2,7 @@
 // (as a view model consumed by ImportReportModal.vue).
 import { applyHydratedSettings, showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import { refreshOutputRouting } from './wsOutputRouting';
 import { bridge, ui } from './wsState';
 
 export class SettingsTransferConstants {
@@ -179,6 +180,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       return false;
     }
     applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
+    void refreshOutputRouting(); // an imported file may carry its own destination / server monitor
     const summary = ((data.report as Record<string, unknown>)?.summary as Record<string, unknown>) || {};
     showToast(
       T.imported
