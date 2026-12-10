@@ -23,12 +23,24 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     """
 
     protocol_version = "HTTP/1.1"
+    timeout: ClassVar[float | None] = HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS
 
     static_service: ClassVar[StaticAssetService | None] = None
     api_router: ClassVar[ApiRouter | None] = None
     browser_audio_stream: ClassVar[BrowserAudioStreamService | None] = None
     recording_controller: ClassVar[IRecordingFileResolver | None] = None
     shutdown_flag: ClassVar[threading.Event | None] = None
+
+    def handle_one_request(self) -> Any:
+        """Handle one HTTP/1.1 request, closing cleanly on client disconnect or idle timeout."""
+        try:
+            super().handle_one_request()
+            return True
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError, TimeoutError):
+            self.close_connection = True
+            return False
+        finally:
+            pass
 
     def __m_read_request_body(self) -> bytes:
         """Read bounded request body bytes based on Content-Length header."""
@@ -213,6 +225,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 data=content_bytes,
             )
         except Exception:
+            self.close_connection = True
             return False
         finally:
             pass
@@ -222,6 +235,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             return self.__m_handle_api_dispatch(HttpMethod.POST)
         except Exception:
+            self.close_connection = True
             return False
         finally:
             pass
@@ -231,6 +245,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             return self.__m_handle_api_dispatch(HttpMethod.PUT)
         except Exception:
+            self.close_connection = True
             return False
         finally:
             pass
@@ -240,6 +255,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             return self.__m_handle_api_dispatch(HttpMethod.DELETE)
         except Exception:
+            self.close_connection = True
             return False
         finally:
             pass
@@ -265,9 +281,11 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", mime_type)
             self.send_header("Content-Length", str(asset_path.stat().st_size))
             self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
             self.end_headers()
             return True
         except Exception:
+            self.close_connection = True
             return False
         finally:
             pass
@@ -283,6 +301,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return True
         except Exception:
+            self.close_connection = True
             return False
         finally:
             pass
@@ -301,6 +320,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(data)
             return True
         except Exception:
+            self.close_connection = True
             return False
         finally:
             pass

@@ -26,6 +26,7 @@ class HttpControlServerService:
         api_router: ApiRouter | None = None,
         browser_audio_stream: BrowserAudioStreamService | None = None,
         recording_controller: IRecordingFileResolver | None = None,
+        keep_alive_timeout_s: float = HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS,
     ) -> None:
         """Configure bind address, static asset root, router, stream, and resolver."""
         try:
@@ -45,6 +46,7 @@ class HttpControlServerService:
             self.__m_api_router: ApiRouter | None = api_router
             self.__m_browser_audio_stream: BrowserAudioStreamService | None = browser_audio_stream
             self.__m_recording_controller: IRecordingFileResolver | None = recording_controller
+            self.__m_keep_alive_timeout_s: float = max(0.05, float(keep_alive_timeout_s))
             self.__m_shutdown_flag: threading.Event = threading.Event()
             self.__m_server: http.server.ThreadingHTTPServer | None = None
             self.__m_thread: threading.Thread | None = None
@@ -119,6 +121,7 @@ class HttpControlServerService:
                     "browser_audio_stream": self.__m_browser_audio_stream,
                     "recording_controller": self.__m_recording_controller,
                     "shutdown_flag": self.__m_shutdown_flag,
+                    "timeout": self.__m_keep_alive_timeout_s,
                 },
             )
             return cast(type[ResonantHttpRequestHandler], bound_cls)

@@ -6,6 +6,7 @@ class HttpServerConstants:
 
     DEFAULT_HOST: str = "127.0.0.1"
     DEFAULT_PORT: int = 8765
+    KEEP_ALIVE_TIMEOUT_SECONDS: float = 15.0
     SHUTDOWN_TIMEOUT_SECONDS: float = 2.0
     SERVER_THREAD_NAME: str = "ResonantAudioHttpServerThread"
     MOCKUP_REL_DIR: str = "frontend/webapp/dist"
