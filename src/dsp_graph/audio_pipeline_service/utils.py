@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_core import AudioNode, IReferenceAwareNode
+from src.dsp_core import AudioNode, IAudioTapSink, IReferenceAwareNode
 from src.dsp_math import LevelMeter
 
 
@@ -32,8 +32,9 @@ def Pipeline_Inject_Reference(
 def Pipeline_Evaluate_Chain(
     raw_input: np.ndarray,
     nodes: tuple[AudioNode, ...],
+    tap: IAudioTapSink | None = None,
 ) -> np.ndarray:
-    """Run an ordered tuple of AudioNodes sequentially and record dBFS."""
+    """Run an ordered tuple of AudioNodes sequentially, record dBFS, offer outputs to a tap."""
     try:
         signal = raw_input
         for node in nodes:
@@ -42,6 +43,8 @@ def Pipeline_Evaluate_Chain(
                 peak_dbfs=LevelMeter.s_PeakDbfs(signal),
                 rms_dbfs=LevelMeter.s_RmsDbfs(signal),
             )
+            if tap is not None:
+                tap.m_offer(node.m_get_node_id(), signal)
         return signal
     except Exception as exc:
         raise RuntimeError("Pipeline_Evaluate_Chain failed") from exc

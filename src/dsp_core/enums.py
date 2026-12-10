@@ -1,6 +1,6 @@
 """Core enumerations shared across ResonantAudio DSP libraries."""
 
-from enum import Enum
+from enum import Enum, IntEnum
 
 
 class StatusCode(Enum):
@@ -44,3 +44,25 @@ class VoiceActivityReason(Enum):
     FAULT = "fault"
     STOP = "stop"
     TEST = "test"
+
+
+class DspLogSeverity(IntEnum):
+    """Severity of DSP-library log entries (stdlib logging values, host-independent)."""
+
+    DEBUG = 10
+    INFO = 20
+    WARNING = 30
+    ERROR = 40
+    CRITICAL = 50
+
+
+class DspEventCode(IntEnum):
+    """Real-time event codes pushed from the audio thread (append-only; see DspEventCatalog)."""
+
+    NODE_EXCEPTION = 1
+    NODE_TRIPPED = 2
+    SCRATCH_REALLOCATED = 3
+    GATE_OPENED = 4
+    GATE_CLOSED = 5
+    SPEECH_GATE_OPENED = 6
+    SPEECH_GATE_CLOSED = 7

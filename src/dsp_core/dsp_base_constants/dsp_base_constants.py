@@ -8,6 +8,7 @@ class DspBaseConstants:
     MIN_SAMPLE_RATE: int = 8000
     MAX_SAMPLE_RATE: int = 192000
     DEFAULT_BUFFER_SIZE: int = 128
+    TAP_RAW_ID: str = "raw"
     NS_PER_US: float = 1000.0
     NS_PER_MS: float = 1_000_000.0
     SILENCE_DBFS: float = -120.0

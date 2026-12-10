@@ -3,8 +3,15 @@
 from src.dsp_core.audio_node import AudioNode
 from src.dsp_core.calibration_result import CalibrationResult
 from src.dsp_core.dsp_base_constants import DspBaseConstants
+from src.dsp_core.dsp_component_registry import DspComponentRegistry
 from src.dsp_core.dsp_error_text import DspErrorText
+from src.dsp_core.dsp_event_catalog import DspEventCatalog
+from src.dsp_core.dsp_event_ring import DspEventRing
+from src.dsp_core.dsp_log import DspLog
+from src.dsp_core.dsp_object_ring import DspObjectRing
 from src.dsp_core.enums import (
+    DspEventCode,
+    DspLogSeverity,
     NodeConfigMode,
     NodeImplementationStatus,
     StatusCode,
@@ -12,7 +19,9 @@ from src.dsp_core.enums import (
     VoiceActivityState,
 )
 from src.dsp_core.i_async_worker_node import IAsyncWorkerNode
+from src.dsp_core.i_audio_tap_sink import IAudioTapSink
 from src.dsp_core.i_calibratable import ICalibratable
+from src.dsp_core.i_dsp_log_sink import IDspLogSink
 from src.dsp_core.i_loopback_consumer import ILoopbackConsumer
 from src.dsp_core.i_node_factory import INodeFactory
 from src.dsp_core.i_reference_aware_node import IReferenceAwareNode
@@ -29,6 +38,15 @@ from src.dsp_core.telemetry_keys import TelemetryKeys
 from src.dsp_core.voice_activity_event import VoiceActivityEvent
 
 __all__ = [
+    "DspComponentRegistry",
+    "DspEventCatalog",
+    "DspEventCode",
+    "DspEventRing",
+    "DspObjectRing",
+    "DspLog",
+    "DspLogSeverity",
+    "IAudioTapSink",
+    "IDspLogSink",
     "INodeFactory",
     "NodeIds",
     "NodeMeta",

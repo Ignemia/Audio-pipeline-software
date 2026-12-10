@@ -7,6 +7,8 @@ import numpy as np
 from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
+    DspEventCode,
+    DspLog,
     IAsyncWorkerNode,
     IVoiceActivitySource,
     NodeIds,
@@ -64,6 +66,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
             self.__m_active_delay: int = 0
             self.__m_active_mode: GateOutputMode = GateOutputMode.GATE
             self.__m_pending_geometry: bool = False
+            self.__m_last_target_open: bool = True
             self.__m_processed: int = 0
             if not self.__m_configure_rate() or not self.m_reset():
                 raise RuntimeError("SpeechGateNode configuration failed")
@@ -370,7 +373,21 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
             self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
             self.__m_engine.m_run(audio_buffer, n)
             faulted = self.__m_engine.m_is_faulted()
-            self.__m_fade.m_fill_gain(gain, n, self.__m_gate_target(faulted))
+            target_open = self.__m_gate_target(faulted)
+            if target_open != self.__m_last_target_open:
+                self.__m_last_target_open = target_open
+                edge_code = (
+                    DspEventCode.SPEECH_GATE_OPENED
+                    if target_open
+                    else DspEventCode.SPEECH_GATE_CLOSED
+                )
+                DspLog.s_RtEvent(
+                    edge_code,
+                    self.m_log_slot,
+                    self.__m_engine.m_get_probability(),
+                    self.__m_engine.m_get_input_level_db(),
+                )
+            self.__m_fade.m_fill_gain(gain, n, target_open)
             if self.__m_pending_geometry and self.__m_fade.m_is_closed():
                 self.__m_apply_geometry()
             if self.__m_active_mode == GateOutputMode.GATE:

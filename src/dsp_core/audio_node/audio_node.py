@@ -8,7 +8,8 @@ import numpy as np
 
 from src.dsp_core.audio_node.utils import Params_Diff_Changed, Params_Prune_Obsolete
 from src.dsp_core.dsp_base_constants import DspBaseConstants
-from src.dsp_core.enums import NodeConfigMode, NodeImplementationStatus, StatusCode
+from src.dsp_core.dsp_log import DspLog
+from src.dsp_core.enums import DspEventCode, NodeConfigMode, NodeImplementationStatus, StatusCode
 from src.dsp_core.node_fault_state import NodeFaultState
 from src.dsp_core.node_telemetry import NodeTelemetry
 from src.dsp_core.service_result import ServiceResult
@@ -37,6 +38,7 @@ class AudioNode(ABC):
             self.m_parameters: dict[str, object] = {}
             self.m_telemetry: NodeTelemetry = NodeTelemetry(node_id=node_id)
             self.__m_fault: NodeFaultState = NodeFaultState()
+            self.m_log_slot: int = DspLog.s_RegisterComponent(node_id)
         except Exception as exc:
             raise ValueError(f"Failed to initialize AudioNode '{node_id}'") from exc
         finally:
@@ -403,7 +405,12 @@ class AudioNode(ABC):
             self.m_telemetry.m_update_timing(t_elapsed)
             return processed
         except Exception as exc:
-            self.__m_fault.m_record_failure(exc, self.m_param_version)
+            tripped = self.__m_fault.m_record_failure(exc, self.m_param_version)
+            failures = float(self.__m_fault.m_get_total_failures())
+            DspLog.s_RtException(self.m_log_slot, exc, failures)
+            if tripped:
+                consecutive = float(self.__m_fault.m_get_consecutive_failures())
+                DspLog.s_RtEvent(DspEventCode.NODE_TRIPPED, self.m_log_slot, consecutive)
             return self.m_contain_fault(audio_buffer)
         finally:
             pass

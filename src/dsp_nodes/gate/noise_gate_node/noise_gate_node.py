@@ -6,6 +6,8 @@ from src.dsp_core import (
     AudioNode,
     CalibrationResult,
     DspBaseConstants,
+    DspEventCode,
+    DspLog,
     ICalibratable,
     NodeConfigMode,
     NodeIds,
@@ -437,6 +439,7 @@ class NoiseGateNode(AudioNode, ICalibratable):
             n = int(audio_buffer.shape[0])
             if n <= 0 or not self.__m_ensure_scratch_capacity(n):
                 return audio_buffer
+            was_open = self.__m_state_machine.m_is_open()
             calibrated_pair = Gate_Run_Block(
                 audio_buffer,
                 self.__m_sanitized_buf,
@@ -459,6 +462,14 @@ class NoiseGateNode(AudioNode, ICalibratable):
                 self.__m_delayed_buf,
                 self.__m_delay_samples,
             )
+            is_open = self.__m_state_machine.m_is_open()
+            if is_open != was_open:
+                DspLog.s_RtEvent(
+                    DspEventCode.GATE_OPENED if is_open else DspEventCode.GATE_CLOSED,
+                    self.m_log_slot,
+                    float(self.__m_env_db_buf[n - 1]),
+                    self.__m_cfg.m_thresh_db,
+                )
             if self.__m_delay_samples > 0 or self.__m_latency_published:
                 # Published only once a look-ahead was set: D = 0 keeps the telemetry key set
                 # (and golden vectors) identical to the gate without look-ahead.

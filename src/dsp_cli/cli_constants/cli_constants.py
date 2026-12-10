@@ -15,6 +15,7 @@ class CliConstants:
     FLAG_BIT_DEPTH: str = "--bit-depth"
     FLAG_REPORT: str = "--report"
     FLAG_OVERWRITE: str = "--overwrite"
+    FLAG_VERBOSE: str = "--verbose"
     HELP_INPUT: str = "Input WAV file"
     HELP_OUTPUT: str = "Output WAV file (refuses to overwrite unless --overwrite)"
     HELP_PARAMS: str = (
@@ -25,6 +26,7 @@ class CliConstants:
     HELP_BIT_DEPTH: str = "Output encoding: 16, 24 or 32f"
     HELP_REPORT: str = "Write a JSON report (levels, telemetry, settings used)"
     HELP_OVERWRITE: str = "Allow replacing an existing output file"
+    HELP_VERBOSE: str = "Print every DSP log entry and real-time event to stderr"
     DEFAULT_BLOCK: int = 128
     MIN_BLOCK: int = 16
     MAX_BLOCK: int = 8192

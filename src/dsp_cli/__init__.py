@@ -4,6 +4,7 @@ from src.dsp_cli.argparse_exit_error import ArgparseExitError
 from src.dsp_cli.audio_clip import AudioClip
 from src.dsp_cli.cli_argument_parser import CliArgumentParser
 from src.dsp_cli.cli_constants import CliConstants
+from src.dsp_cli.cli_dsp_log_sink import CliDspLogSink
 from src.dsp_cli.cli_report_writer import CliReportWriter
 from src.dsp_cli.cli_request import CliRequest
 from src.dsp_cli.configured_node_factory import ConfiguredNodeFactory
@@ -24,6 +25,7 @@ __all__ = [
     "BitDepth",
     "CliArgumentParser",
     "CliConstants",
+    "CliDspLogSink",
     "CliExitCode",
     "CliReportWriter",
     "CliRequest",
