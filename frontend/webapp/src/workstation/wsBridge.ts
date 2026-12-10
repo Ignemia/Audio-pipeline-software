@@ -4,6 +4,7 @@ import { DspHealthUiConstants } from '../constants/dspUiConstants';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
 import { syncAuditionStateFromServer } from './wsAudition';
+import { TelemetryStreamClient } from './telemetryStreamClient';
 import { setWindowSize } from './wsGraph';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import { applyMonitorOutput, initMonitorOutputWatcher } from './wsMonitorOutput';
@@ -31,6 +32,9 @@ let toastTimerId: number | null = null;
 let telemetryTimerId: number | null = null;
 let healthTimerId: number | null = null;
 let stopDeviceWatch: (() => void) | null = null;
+const telemetryStream = new TelemetryStreamClient();
+let pendingPacket: Record<string, unknown> | null = null;
+let packetFrameId: number | null = null;
 
 export function showToast(message: string, variant = '', durationMs = 3600, link: ToastLink | null = null): boolean {
   ui.toast.message = String(message);
@@ -239,23 +243,59 @@ export async function refreshDspHealth(): Promise<boolean> {
   }
 }
 
+export function applyTelemetryPacket(d: Record<string, unknown>): boolean {
+  bridge.latestTelemetry = d;
+  const peakDb = typeof d.output_peak_dbfs === 'number' ? d.output_peak_dbfs.toFixed(1) : '-120.0';
+  const dspUs = typeof d.total_dsp_us === 'number' ? d.total_dsp_us : 0;
+  const dspText = dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
+  if (bridge.isRecording) bridge.backendDot = 'dot-recording';
+  else if (bridge.monitorEnabled) bridge.backendDot = 'dot-running';
+  else bridge.backendDot = 'dot-online';
+  bridge.telemetryText = `${peakDb} dB · ${dspText}`;
+  return true;
+}
+
 async function pollTelemetry(): Promise<boolean> {
   try {
     const res = await apiCall('GET', '/api/telemetry/snapshot');
     const d = dataOf(res);
     if (!res.ok || !isSuccess(res) || !d) return false;
-    bridge.latestTelemetry = d;
-    const peakDb = typeof d.output_peak_dbfs === 'number' ? d.output_peak_dbfs.toFixed(1) : '-120.0';
-    const dspUs = typeof d.total_dsp_us === 'number' ? d.total_dsp_us : 0;
-    const dspText = dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
-    if (bridge.isRecording) bridge.backendDot = 'dot-recording';
-    else if (bridge.monitorEnabled) bridge.backendDot = 'dot-running';
-    else bridge.backendDot = 'dot-online';
-    bridge.telemetryText = `${peakDb} dB · ${dspText}`;
-    return true;
+    return applyTelemetryPacket(d);
   } catch {
     return false;
   }
+}
+
+export function startTelemetryPolling(): boolean {
+  if (telemetryTimerId) return true;
+  telemetryTimerId = window.setInterval(() => void pollTelemetry(), TELEMETRY_POLL_MS);
+  void pollTelemetry();
+  return true;
+}
+
+export function stopTelemetryPolling(): boolean {
+  if (telemetryTimerId) window.clearInterval(telemetryTimerId);
+  telemetryTimerId = null;
+  return true;
+}
+
+// Stream packets arrive at 30 Hz; render at most once per animation frame so Vue never queues stale frames.
+function onStreamPacket(d: Record<string, unknown>): boolean {
+  stopTelemetryPolling();
+  pendingPacket = d;
+  if (packetFrameId !== null) return true;
+  packetFrameId = window.requestAnimationFrame(() => {
+    packetFrameId = null;
+    if (pendingPacket !== null) applyTelemetryPacket(pendingPacket);
+    pendingPacket = null;
+  });
+  return true;
+}
+
+function startTelemetryTransport(): boolean {
+  stopTelemetryPolling();
+  if (!telemetryStream.start(onStreamPacket, () => void startTelemetryPolling())) return startTelemetryPolling();
+  return true;
 }
 
 export async function initBridge(): Promise<boolean> {
@@ -274,9 +314,7 @@ export async function initBridge(): Promise<boolean> {
     await refreshOutputRouting(); // before state: a server monitor skips browser sink routing
     await loadInitialState();
     await refreshRecordingCount();
-    if (telemetryTimerId) window.clearInterval(telemetryTimerId);
-    telemetryTimerId = window.setInterval(() => void pollTelemetry(), TELEMETRY_POLL_MS);
-    void pollTelemetry();
+    startTelemetryTransport();
     if (healthTimerId) window.clearInterval(healthTimerId);
     healthTimerId = window.setInterval(() => void refreshDspHealth(), DSP_HEALTH_POLL_MS);
     return true;
@@ -291,9 +329,12 @@ export async function initBridge(): Promise<boolean> {
 }
 
 export function disposeBridge(): boolean {
-  if (telemetryTimerId) window.clearInterval(telemetryTimerId);
+  telemetryStream.stop();
+  stopTelemetryPolling();
+  if (packetFrameId !== null) window.cancelAnimationFrame(packetFrameId);
+  packetFrameId = null;
+  pendingPacket = null;
   if (healthTimerId) window.clearInterval(healthTimerId);
-  telemetryTimerId = null;
   healthTimerId = null;
   if (stopDeviceWatch) stopDeviceWatch();
   stopDeviceWatch = null;
