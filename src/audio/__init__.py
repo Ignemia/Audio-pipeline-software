@@ -21,6 +21,7 @@ from src.audio.enums import (
     TrackKind,
     VirtualOutputSource,
 )
+from src.audio.float32_wav_file_writer import Float32WavFileWriter
 from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.hardware_output_stream_service import HardwareOutputStreamService
 from src.audio.i_audio_backend_provider import IAudioBackendProvider
@@ -66,6 +67,7 @@ from src.audio.windows_com_apartment_scope import WindowsComApartmentScope
 from src.audio.worker_command_executor import WorkerCommandExecutor
 
 __all__ = [
+    "Float32WavFileWriter",
     "AudioDeviceDirection",
     "AudioDeviceInfo",
     "AudioEngineConfig",
