@@ -6,6 +6,7 @@ from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
     IAsyncWorkerNode,
+    IAudioTapSink,
     ServiceResult,
     StatusCode,
 )
@@ -45,8 +46,19 @@ class AudioPipelineService:
             self.__m_prev_selection: AuditionSelection = AuditionSelection()
             self.__m_scratch_monitor: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_scratch_silence: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
+            self.__m_tap_sink: IAudioTapSink | None = None
         except Exception as exc:
             raise RuntimeError("Failed to initialize AudioPipelineService") from exc
+        finally:
+            pass
+
+    def m_set_tap_sink(self, sink: IAudioTapSink | None) -> bool:
+        """Install (or with None remove) the debug audio tap offered the master-chain outputs."""
+        try:
+            self.__m_tap_sink = sink
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -258,6 +270,10 @@ class AudioPipelineService:
         """Compute Master DAG output and crossfaded Monitor output for one block."""
         try:
             n = int(raw_input.shape[0])
+            tap = self.__m_tap_sink
+            active_tap = tap if tap is not None and tap.m_is_armed() else None
+            if active_tap is not None:
+                active_tap.m_offer(DspBaseConstants.TAP_RAW_ID, raw_input)
             self.__m_scratch_monitor = ScratchBuffer.s_Ensure(self.__m_scratch_monitor, n)
             self.__m_scratch_silence = ScratchBuffer.s_Ensure(self.__m_scratch_silence, n)
             plan = self.__m_graph.m_get_active_plan()
@@ -271,7 +287,7 @@ class AudioPipelineService:
                     self.__m_scratch_silence,
                     n,
                 )
-                master = Pipeline_Evaluate_Chain(raw_input, ordered_nodes)
+                master = Pipeline_Evaluate_Chain(raw_input, ordered_nodes, active_tap)
             else:
                 master = self.__m_scratch_silence[:n]
             next_mon, active_audition_nodes = self.__m_render_selection(

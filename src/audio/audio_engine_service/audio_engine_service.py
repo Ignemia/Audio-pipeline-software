@@ -30,12 +30,7 @@ from src.audio.ring_buffer_metrics import RingBufferMetrics
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
 from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.worker_command_executor import WorkerCommandExecutor
-from src.dsp_core import (
-    DspErrorText,
-    NodeFaultConstants,
-    ServiceResult,
-    StatusCode,
-)
+from src.dsp_core import DspErrorText, DspLog, NodeFaultConstants, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler
 from src.visualizer import TelemetryCollectorService
@@ -462,6 +457,7 @@ class AudioEngineService:
         """Apply queued node commands between blocks, then pull and process mic blocks."""
         block_size = self.__m_config.m_get_buffer_size_samples()
         this_worker = threading.current_thread()
+        DspLog.s_MarkRealtimeThread()
         try:
             while (
                 not self.__m_stop_event.is_set()
@@ -495,4 +491,5 @@ class AudioEngineService:
         except Exception:
             return self.__m_blocks_processed
         finally:
+            DspLog.s_MarkRealtimeThread(clear=True)
             self.m_command_executor.m_detach_worker(this_worker)

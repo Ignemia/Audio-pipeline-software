@@ -48,6 +48,9 @@ class CliArgumentParser:
             parser.add_argument(
                 CliConstants.FLAG_OVERWRITE, action="store_true", help=CliConstants.HELP_OVERWRITE
             )
+            parser.add_argument(
+                CliConstants.FLAG_VERBOSE, action="store_true", help=CliConstants.HELP_VERBOSE
+            )
             return parser
         except Exception as exc:
             raise RuntimeError("Failed to build CLI parser") from exc
@@ -119,6 +122,7 @@ class CliArgumentParser:
                 bit_depth=depth,
                 report_path=Path(ns.report) if ns.report else None,
                 overwrite=ns.overwrite,
+                verbose=bool(ns.verbose),
             )
             return ServiceResult.s_Ok(request)
         except Exception as exc:
