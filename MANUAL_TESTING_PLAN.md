@@ -1,7 +1,7 @@
 # ResonantAudio — Manual Testing Plan (Phases 1–3)
 
 This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M04)**, **Phase 2 (M05–M08)** and **Phase 3 (M09–M13)** (a consolidated pending-items list is in `POC_DEVELOPMENT_PLAN.md`, *Phase 1–3 Hardware Verification Checklist*):
-1. Virtual environment and the full automated pytest suite (`698` passed / `11` skipped as of 2026-12-09 on branch `docs/phase1-3-gap-closure`, was `522` on 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
+1. Virtual environment and the full automated pytest suite (`751` passed / `6` skipped as of 2026-12-10 on `main`, was `522` on 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
 3. Embedded HTTP server serving the live Vue workstation GUI (`frontend/webapp/dist/`) and `/review.html`.
 4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and buffer preset switching (`64`/`128`/`256`).
@@ -23,7 +23,7 @@ This document provides step-by-step manual testing verification procedures cover
 
 ## 🧪 Test Case 1: Automated Test Suite Sanity Check
 
-**Objective**: Verify all (currently `698` passed, `11` skipped) automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on 2026-12-09 on branch docs/phase1-3-gap-closure).
+**Objective**: Verify all (currently `751` passed, `6` skipped) automated unit, golden-vector, smoke, integration, architecture, concurrency, CLI, and black-box API tests pass cleanly with zero warnings (count as observed on 2026-12-10 on `main`).
 
 ### Steps:
 ```powershell
@@ -31,7 +31,7 @@ This document provides step-by-step manual testing verification procedures cover
 ```
 
 ### Expected Results:
-- Output shows `698 passed, 11 skipped` (counts as of 2026-12-09; skips are tests waiting for unbuilt features such as the 13-003 hook, or for local samples/models).
+- Output shows `751 passed, 6 skipped` (counts as of 2026-12-10; skips are tests waiting for unbuilt features such as the 13-003 hook, or for local samples/models).
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
   - `tests/test_audio/test_devices.py`, `test_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
@@ -362,7 +362,7 @@ Run the DSP contract test suite:
 **Objective**: Verify the Task 12-002B mockup sync on real running hardware: `CompressorNode` (`comp`) and `PeakLimiterNode` (`limiter`) unlock and run in the live `--test-env` V4 graph (`input → aec → gate → comp → limiter → output`), the browser preset catalogs match the backend `CompressorPresetCatalog` / `LimiterPresetCatalog` values, the previously missing popup controls (`holdMs` / `autoRelease` on the limiter, `detectMode` / `rmsWindowMs` / `sidechainHpfHz` / `autoRelease` on the compressor) drive the real DSP, the live LUFS / dBTP / headroom readouts track `GET /api/state` telemetry, and the `dsp_health` pill reflects engine health.
 
 ### Steps:
-1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser with `Ctrl+Shift+R` so the updated `design/mockup/mockup.js` loads.
+1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser with `Ctrl+Shift+R` so the rebuilt webapp (`frontend/webapp/dist`) loads.
 2. Confirm the canvas boots with **6 active nodes / 5 edges** in exact order: **`Mic Input → Echo Cancellation → Noise Gate → Compressor → Peak Limiter → Virtual Cable`**.
 3. **Compressor Basic popup parity**: click **`Compressor`** (`#node-comp`) and verify the preset bar lists all **`6`** presets (`⚖️ Balanced Streamer`, `🎙️ Uniform Vocal`, `🌙 Boost Whispers`, `🛡️ Limit Yells`, `📻 Pro Broadcast Radio`, `🍃 Gentle Natural Voice`) with `balanced` as the default, then sweep **🌙 Boost Whispers (Quiet Speech)** and **🛡️ Limit Yells & Screams (Ear Saver)**, and click the **🔊 Target Output Volume** pills (`Soft (-6 dB)` / `Discord / Stream (0 dB)` / `YouTube Loud (+3 dB)` / `Max Broadcast (+6 dB)`) while speaking. Basic mode uses the ported quadratic `CompressorMacroUiMapper.resolveBasic()`, so the audible change must stay smooth and monotonic, and the **Whisper Lift** / **Scream Tamed** / **Target Vocal Level** telemetry pills must track the sliders.
 4. **Compressor Advanced controls**: switch to **Advanced** and toggle **Level Detector Mode** (`RMS Envelope (Vocal Smooth)` ↔ `Peak Detector (Transient Fast)`), drag **RMS Integration Window (`rmsWindowMs`)** and **Sidechain High-Pass (`sidechainHpfHz`)**, and flip **Adaptive Release (PDR)** (`On (Adaptive)` ↔ `Off (Fixed)`). Click **Cancel** on the last change to confirm the rollback.

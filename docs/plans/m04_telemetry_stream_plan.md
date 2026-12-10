@@ -237,9 +237,9 @@ sequenceDiagram
 - **D4**: SseClientChannel capacity is per use: telemetry uses 2 (coalescing, latest wins, deviation from the legacy deck's 30-packet queue because stale telemetry has no value); the M13 hook (13-003) uses 30 because events must not be lost silently.
 - **D5**: The webapp opens exactly ONE EventSource per page (HTTP/1.1 allows ~6 connections per origin; the monitor PCM stream and REST also need slots). The webapp never opens the VAD hook stream.
 - **D6**: The 160 ms poller remains as fallback and for file:// / offline mode; after 3 consecutive EventSource errors the client switches to polling and retries the stream every 10 s.
-- **O1**: OPEN (security): existing PCM stream sends `Access-Control-Allow-Origin: *`. Recommendation: no ACAO header for the telemetry stream (same-origin only) plus a Host-header allow-list shared with 13-003 (Chrome Private Network Access + DNS rebinding concerns, see M13 dossier). Needs your decision.
-- **O2**: OPEN: expose true-peak in the packet (requires limiter-side oversampling output)? Proposed: no for v1 (sample-peak/RMS only).
-- **O3**: OPEN: JS unit-test runner (e.g. vitest) as a devDependency vs Python-side API tests only; the allowed-library rule currently excludes it. Shared decision with Task 6-004.
+- **O1**: DECIDED 2026-12-10 (user): same-origin only: no `Access-Control-Allow-Origin` header on the telemetry stream, plus a Host-header allow-list shared with 13-003. *(Was open: (security): existing PCM stream sends `Access-Control-Allow-Origin: *`. Recommendation: no ACAO header for the telemetry stream (same-origin only) plus a Host-header allow-list shared with 13-003 (Chrome Private Network Access + DNS rebinding concerns, see M13 dossier). Needs your decision.)*
+- **O2**: DECIDED 2026-12-10 (user): no true-peak in the v1 packet (sample-peak/RMS only). *(Was open: expose true-peak in the packet (requires limiter-side oversampling output)? Proposed: no for v1 (sample-peak/RMS only).)*
+- **O3**: DECIDED 2026-12-10 (user): no JS unit-test runner; behaviour is covered by Python-side API tests (also applies to Task 6-004). *(Was open: JS unit-test runner (e.g. vitest) as a devDependency vs Python-side API tests only; the allowed-library rule currently excludes it. Shared decision with Task 6-004.)*
 
 ## 10. Risks
 - Thread cost: 8 idle SSE handlers on ThreadingHTTPServer (not yet measured; T-M04-09/10 cover cleanup, a load test is part of S4).

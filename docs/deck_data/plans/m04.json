@@ -710,15 +710,15 @@
     },
     {
       "id": "O1",
-      "text": "OPEN (security): existing PCM stream sends `Access-Control-Allow-Origin: *`. Recommendation: no ACAO header for the telemetry stream (same-origin only) plus a Host-header allow-list shared with 13-003 (Chrome Private Network Access + DNS rebinding concerns, see M13 dossier). Needs your decision."
+      "text": "DECIDED 2026-12-10 (user): same-origin only: no `Access-Control-Allow-Origin` header on the telemetry stream, plus a Host-header allow-list shared with 13-003."
     },
     {
       "id": "O2",
-      "text": "OPEN: expose true-peak in the packet (requires limiter-side oversampling output)? Proposed: no for v1 (sample-peak/RMS only)."
+      "text": "DECIDED 2026-12-10 (user): no true-peak in the v1 packet (sample-peak/RMS only)."
     },
     {
       "id": "O3",
-      "text": "OPEN: JS unit-test runner (e.g. vitest) as a devDependency vs Python-side API tests only; the allowed-library rule currently excludes it. Shared decision with Task 6-004."
+      "text": "DECIDED 2026-12-10 (user): no JS unit-test runner; behaviour is covered by Python-side API tests (also applies to Task 6-004)."
     }
   ]
 }

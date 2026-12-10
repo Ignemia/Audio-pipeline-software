@@ -360,7 +360,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 **Adding a node**: add one `CatalogEntry` in `src/dsp_nodes/default_node_catalog.py` (id from `NodeIds`, metadata, `*ParamKeys` class), create `src/dsp_nodes/<node>/` with `__init__.py` (re-exports plus the guarded CLI entry), add golden-vector cases, a smoke test and unit tests; no other file needs editing.
 
-**Testing layers**: unit tests per class, golden vectors (`tests/golden`, regenerate only on intentional behaviour change with `python -m tests.golden.golden_vectors --record`), per-library smoke tests (`pytest -m smoke`), integration smokes (`pytest -m integration`), architecture guards, HTTP API tests, and a GUI contract test (`tests/test_api/test_gui_contract.py`) asserting every `/api/...` path used by `design/mockup/` is served by the backend.
+**Testing layers**: unit tests per class, golden vectors (`tests/golden`, regenerate only on intentional behaviour change with `python -m tests.golden.golden_vectors --record`), per-library smoke tests (`pytest -m smoke`), integration smokes (`pytest -m integration`), architecture guards, HTTP API tests, and a GUI contract test (`tests/test_api/test_gui_contract.py`) asserting every `/api/...` path used by `frontend/webapp/src` is served by the backend.
 
 ---
 
@@ -375,51 +375,45 @@ resonant-audio/
 ├── ARCHITECTURE.md
 ├── DSP_SPECIFICATION.md
 ├── POC_DEVELOPMENT_PLAN.md
-├── MANUAL_TESTING_PLAN.md      # Hardware verification checklist (TC 1–13)
-├── KNOWN_DEFECTS.md            # Active defect register & deferred improvements (KD-001)
-├── RUST_MIGRATION_GUIDE.md
-├── AGENTS.md
+├── MANUAL_TESTING_PLAN.md      # Hardware test cases TC1–TC23 + --test-env guide
+├── KNOWN_DEFECTS.md            # Defect register (KD-001 … KD-012) & deferred improvements
+├── CHANGELOG.md
+├── RUST_MIGRATION_GUIDE.md     # Rust blueprint (documentation only)
+├── AGENTS.md                   # Binding agent/architecture rules
 ├── CONTRIBUTING.md
-├── requirements.txt
-├── main.py                     # Entry point (starts HTTP API server & audio engine)
+├── requirements*.txt           # runtime, dev, CI, training
+├── pyproject.toml              # Ruff / Pyrefly / pytest config
+├── Dockerfile                  # rust-wheels -> base -> test / runtime stages
+├── docker-compose.yml          # app, app-test-env, tests, sca services
+├── docker-compose.wslg.yml     # opt-in WSLg PulseAudio bridge (PULSE_SERVER + /mnt/wslg)
+├── .github/workflows/tests.yml # CI: lint, Windows py3.12–3.14 required (3.15 + Ubuntu informational), docs drift, frontend
+├── .gitlab-ci.yml              # SCA + test stages
+├── main.py                     # Entry point (starts the audio engine and the HTTP server)
+├── frontend/
+│   ├── shared/                 # Shared Stylus tokens/mixins and UI primitives
+│   ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation; built dist/ is served by main.py
+│   └── docs-deck/              # 6-page documentation deck; builds into docs/plans/
 ├── design/
-│   └── mockup/                 # Interactive Web GUI served by Python HTTP API
-│       ├── index.html
-│       ├── mockup.js           # Includes MonitorRingProcessor AudioWorklet & AecEchoTestBurstPlayer
-│       ├── review.html         # Side-by-side Raw vs. Selected Filter A/B review page
-│       ├── review.js           # Synchronized dual-waveform & seamless A/B playback
-│       └── style.css
+│   └── mockup_legacy/          # Archived original HTML/JS mockup (reference only, not served)
 ├── docs/
-│   ├── plans/                  # Interactive HTML slide-deck plan presentations (UML & pseudocode)
-│   │   ├── index.html          # Presentation hub linking roadmap and phase plan decks
-│   │   ├── overarching_plan.html
-│   │   ├── phase1_implemented.html
-│   │   ├── phase2_plan.html
-│   │   ├── phase3_plan.html      # Phase 3 Architecture Plan (9-000, M09, M11, M11.1 Done; M10, M12 & M13 Review)
-│   │   ├── dsp_library_set_plan.html # Library-set refactor plan (S0-S4 implemented; Rust stages out of scope)
-│   │   ├── s3_dsp_core_plan.html     # S3: dsp_core, capabilities, NodeRegistry, architecture guard
-│   │   ├── s4_library_split_plan.html # S4: output controls, dsp_graph, module splits, cleanups
-│   │   ├── m09_io_and_aec_plan.html # M09 Deep Plan (Primitives, I/O Conditioning, Loopback & AEC)
-│   │   ├── m11_noise_gate_plan.html # M11 Deep Plan (5-State Noise Gate)
-│   │   ├── m11_1_idle_room_fix_plan.html # M11.1 Idle-Room Anti-Latch & KD-001/KD-002 Fix Plan
-│   │   ├── m11_2_loopback_aec_fix_plan.html # M11.2 Loopback Clock Sync, Delay Lock & Howl/RES Plan
-│   │   ├── m12_compressor_and_limiter_plan.html # M12 Deep Plan (12-000–002 Done; 12-002B Approved)
-│   │   ├── settings_storage_plan.html # M03: versioned settings.json, atomic store, hydration & browser sync
-│   │   ├── settings_export_import_plan.html # 21-001A: audio-only export + tolerant import (pulled forward)
-│   │   └── shared/             # Shared dark-DAW slide engine (deck.css, deck.js)
-│   └── reviews/                # Tabula-rasa code review handoff briefings & engineering rationale
-│       └── m09_io_and_aec_review_notes.md
-├── .github/workflows/tests.yml # CI: ruff, smoke tests, full suite with coverage (Python 3.12)
+│   ├── plans/                  # Plan documents (*.md), built docs deck (index.html, assets/), _legacy/ HTML decks
+│   ├── deck_data/              # Generated UML/module bundles, per-method CFGs, phases/milestones JSON, plans/<id>.json
+│   ├── dsp_research/           # Research grounding (DOIs/URLs) required before a DSP plan
+│   └── reviews/                # Code/plan review briefings
+├── tools/
+│   ├── docs_extractor/         # AST/CFG + roadmap extractor for the docs deck (--verify drift gate)
+│   ├── check_frontend_standards/ # NPM check:standards bridge
+│   ├── model_fetcher/          # Explicit Silero VAD model download (SHA-pinned)
+│   └── vad_training/           # 13-002 training scaffold (README only)
+├── assets/models/              # Downloaded models (Silero VAD; not committed)
 ├── tests/                      # unit, golden vectors, smoke, integration, architecture, API tests
 │   ├── golden/                 # Deterministic golden-vector baseline (npz) and recorder
 │   ├── smoke/                  # Per-library smoke tests on tests/samples/real_vocal_raw_48k.wav
 │   ├── integration/            # Pipeline, CLI-chain equivalence, app-settings acceptance
-│   ├── architecture/           # Dependency rules, one-class-per-file layout guards
-│   ├── support/                # Shared helpers (sample audio loader)
+│   ├── architecture/           # Standards validator: layering, one class per file, naming, returns, line limits
+│   ├── support/                # Shared helpers (sample audio loader, API harnesses)
 │   └── test_*/                 # Per-library unit tests (dsp_core, dsp_math, dsp_output_controls, dsp_graph, dsp_cli, ...)
-├── installer/                  # Bundled virtual audio cable & packaging
-│   ├── setup_virtual_cable.py
-│   └── build_package.py
+├── installer/                  # Packaging placeholder (M21)
 └── src/
     ├── __init__.py
     ├── api/                    # one class per directory (27): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers, SSE/stream services

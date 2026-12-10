@@ -195,8 +195,8 @@ sequenceDiagram
 - **D3**: Release alignment: active=true is published at decision time (free pre-roll); active=false is held back by lookahead + release so a PTT key is not released during the gated tail (`pttReleaseAlign`, default on).
 - **D4**: Security: bind 127.0.0.1 only; HostOriginGuard checks Host and Origin; no wildcard ACAO. Chrome Private Network Access preflights apply to cross-origin web pages (M13 dossier). The OWASP DNS-rebinding link previously cited is dead and is not used.
 - **D5**: Audition shadow clones never broadcast.
-- **O2**: OPEN (virtual PTT key): build the optional PttKeySender (SendInput)? SendInput is subject to UIPI: it cannot press keys into elevated apps and fails without a distinguishing error. Recommendation: ship the hook first (S1-S4), decide the sender after real-app testing.
-- **O3**: OPEN: should the webapp show the connected hook-client count in the speech gate panel (plan v2.1 says yes)?
+- **O2**: DECIDED 2026-12-10 (user): ship the hook (S1-S4) without `PttKeySender`; decide the sender after real-app testing. *(Was open: (virtual PTT key): build the optional PttKeySender (SendInput)? SendInput is subject to UIPI: it cannot press keys into elevated apps and fails without a distinguishing error. Recommendation: ship the hook first (S1-S4), decide the sender after real-app testing.)*
+- **O3**: DECIDED 2026-12-10 (user): yes: the speech gate panel shows the connected hook-client count. *(Was open: should the webapp show the connected hook-client count in the speech gate panel (plan v2.1 says yes)?)*
 
 ## 10. Risks
 - A sticky PTT key if a client misses the release: forced-inactive on every non-decision path and on reconnect (T-13003-05).

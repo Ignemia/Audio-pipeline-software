@@ -11,6 +11,14 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Docker audio bridge review fixes & docs refresh (2026-12-10)
+
+- **Docker**: the ALSA → PulseAudio bridge is now opt-in. The runtime image stages the pulse config in `/etc/resonant/asound-pulse.conf`, and the entrypoint copies it to `~/.asoundrc` only when `PULSE_SERVER` is set. Without a pulse server (default compose, CI, test image) there is no global `/etc/asound.conf` and no libpulse connect noise. `libasound2-plugins` moved from `base` to `runtime`, so the test image no longer pulls in its ffmpeg/JACK dependencies.
+- **WSLg override**: new `docker-compose.wslg.yml` sets `PULSE_SERVER=unix:/mnt/wslg/PulseServer` and mounts `/mnt/wslg` for `app` and `app-test-env`. Before this, the bridge never activated under `docker compose up`.
+- **Recordings volume**: the `resonant-recordings` volume is now mounted at `/app/recordings`, where the app actually writes takes. Before, it was mounted at the unused `/data/recordings` and takes were lost on rebuild.
+- **Cleanup**: the runtime stage comment now names the Vue webapp, and the `tests` service no longer mounts the legacy `./design` directory.
+- **Docs**: README rewritten (status, implemented vs. planned features, real CLI flags, Docker, quality gates, roadmap); CONTRIBUTING updated (Python 3.12–3.14, repo URL, CI matrix, subject-only signed commits, PR checklist). Phase 1–3 plan/research/deck gap closure (branch `docs/phase1-3-gap-closure`) merged into `main`. Open questions of the M04, 12-003, 13-001d and 13-003 plans decided (implementation approval still pending).
+
 ## App start: the audio engine runs from startup (2026-12-10)
 
 - `ApplicationLauncher.m_start` starts the audio engine after settings hydration and routing, so the microphone is read and every enabled output (virtual input, server monitor) gets audio the moment the server starts. Before, the engine started only when the monitor or a recording was first enabled. A failed start (no microphone) is a settings warning, not a startup failure. The launcher takes an optional `stream_factory` (tests pass a mock). Live: `engine_status` RUNNING 8 s after start, master streaming into `CABLE Input`.

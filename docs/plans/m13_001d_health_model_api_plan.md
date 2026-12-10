@@ -161,8 +161,8 @@ sequenceDiagram
 - **D2**: Download runs in a single-flight background thread; the UI polls status (1 s). No SSE needed.
 - **D3**: The health block is additive: existing keys and HTTP 200 stay; a missing model is 'degraded', not a failure (the heuristic runner takes over, fail policy unchanged).
 - **D4**: The pinned SHA-256 and URL live in the fetcher constants (one home); the API never accepts a URL from the client.
-- **O1**: OPEN: show an automatic one-time hint (not a download) in the speech gate panel when the heuristic runner is active? Proposed yes (banner only).
-- **O2**: OPEN: add a CLI/setup-step in the installer plan (M21) that offers the download; deferred to M21.
+- **O1**: DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. *(Was open: show an automatic one-time hint (not a download) in the speech gate panel when the heuristic runner is active? Proposed yes (banner only).)*
+- **O2**: DECIDED 2026-12-10 (user): deferred: the installer download step belongs to M21. *(Was open: add a CLI/setup-step in the installer plan (M21) that offers the download; deferred to M21.)*
 
 ## 10. Risks
 - Network failure or upstream URL change: FAILED state with a clear error; model stays absent and the heuristic runner continues.

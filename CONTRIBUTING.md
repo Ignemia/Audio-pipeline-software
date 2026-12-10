@@ -7,7 +7,8 @@ Thank you for contributing to ResonantAudio! Please follow these guidelines to e
 ## 🛠️ Development Setup
 
 ### 1. Prerequisites
-- **Python 3.12** (64-bit recommended; the POC and CI target 3.12)
+- **Python 3.12–3.14** (64-bit; CI requires Windows 3.12–3.14; 3.15 is informational because onnxruntime/Silero has no wheel yet, `KD-012`)
+- **Node.js 22** (only for frontend changes in `frontend/webapp/` or `frontend/docs-deck/`)
 - **Git**
 - A working microphone and headphones (to prevent audio feedback loops during testing)
 - A virtual audio cable driver (e.g. VB-Audio Virtual Cable) installed on your system
@@ -15,8 +16,8 @@ Thank you for contributing to ResonantAudio! Please follow these guidelines to e
 ### 2. Environment Initialization
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/resonant-audio.git
-cd resonant-audio
+git clone https://github.com/Ignemia/Audio-pipeline-software.git
+cd Audio-pipeline-software
 
 # Create a virtual environment
 python -m venv .venv
@@ -53,7 +54,7 @@ pytest -m smoke          # fast per-module checks on the real vocal sample
 pytest -m integration    # multi-module end-to-end checks
 ```
 
-CI (`.github/workflows/tests.yml`) runs ruff, the smoke tests and the full suite on every push (Python 3.12).
+CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift check (`tools/docs_extractor/__init__.py --verify`), the architecture tests, the smoke tests and the full suite with coverage on every push: Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. The frontend gate runs on Windows 3.12. `.gitlab-ci.yml` mirrors the SCA and test stages.
 
 ### Writing Tests
 - Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, and node tests in `tests/test_dsp/`.
@@ -202,13 +203,16 @@ git reset --hard origin/main   # discards local commits — cherry-pick anything
    - `feature/<feature-name>` (e.g. `feature/http-telemetry-sse`)
    - `fix/<bug-description>` (e.g. `fix/gate-hysteresis-chatter`)
    - `dsp/<node-name>` (e.g. `dsp/compressor-soft-knee`)
-2. **Commit Messages**:
-   - Use clear, imperative commit messages:
-     - `feat: implement biquad graphic eq engine`
-     - `fix: resolve race condition in SPSC ring buffer`
-     - `docs: update DSP specification with soft knee equation`
+2. **Commit Messages** (binding rules in `AGENTS.md`):
+   - One subject line only, `type(scope): imperative summary`, ideally 72 characters or fewer; no body, no trailers, no co-author or AI attribution lines:
+     - `feat(m14): implement biquad graphic eq engine`
+     - `fix(dsp_math): resolve race condition in SPSC ring buffer`
+     - `docs(dsp): update DSP specification with soft knee equation`
+   - Every commit is SSH-signed (see above); never pass `--no-gpg-sign`.
 3. **Pull Request Checklist**:
    - [ ] Branch is rebased against `main`.
    - [ ] All tests pass cleanly.
-   - [ ] Relevant documentation files (`DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, etc.) have been updated.
+   - [ ] Ruff, Pyrefly, `pytest tests/architecture/`, `pytest -q` and the frontend gate pass with 0 errors / 0 warnings.
+   - [ ] `python tools/docs_extractor/__init__.py` was re-run and `--verify` reports no drift.
+   - [ ] Relevant documentation files (`DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md`, etc.) have been updated.
 
