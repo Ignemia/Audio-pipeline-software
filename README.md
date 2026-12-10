@@ -106,7 +106,7 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 | [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md) | Workstation UI, node canvas, popups, REST routes used by the webapp |
 | [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) | Research grounding (DOIs/URLs) required before any DSP stage is planned |
 | [`docs/plans/`](./docs/plans/) | Plan documents per milestone/task (as-built and in-review); deck data in `docs/deck_data/plans/` |
-| [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC23) and the `--test-env` guide |
+| [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC24) and the `--test-env` guide |
 | [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-012`) and deferred improvements |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Change history |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Setup, quality gates, test-writing rules, commit signing |
@@ -145,6 +145,16 @@ python main.py -w 8765 -hl --test-env
 
 # Other flags: --http-host 0.0.0.0, --config-dir <dir>, --no-persist   (python main.py --help)
 ```
+
+#### Debug flags (development only)
+| Flag | Effect |
+| :--- | :--- |
+| *(none)* | `RuntimeLog` keeps only DEBUG, ERROR and CRITICAL entries (with call stacks), written every 10 s and at exit to `debug_probes/logs/`; a clean run writes nothing. |
+| `--dev` | Keeps every log severity (timestamps carry the UTC offset) and enables `/api/debug/status`, `/api/debug/log/tail` and `/api/debug/mark`. The log records devices, API actions, output-sink underruns, DSP deadline misses, gate and speech-gate edges, GC pauses, CPU load and node faults (see CONTRIBUTING). |
+| `--telemetry` | **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK.** Adds a 10 Hz telemetry trace and agent-requested bit-exact audio captures (`POST /api/debug/samples`) in `debug_probes/`. It adds work to the audio path while a capture is armed and stores recordings of your voice and room **unencrypted** on disk. Use it only on a development machine, never during a live broadcast or call. |
+| `--debug-dir <dir>` | Moves the output (also `RESONANT_AUDIO_DEBUG_DIR`); default `./debug_probes/` (git- and docker-ignored). |
+
+See [`CONTRIBUTING.md`](./CONTRIBUTING.md) (*Logging and debugging with probes*) and [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md).
 There is no desktop window yet: the GUI is the browser workstation served by the HTTP server (`-hl` only suppresses the startup hint).
 
 ### Offline node runner (no audio device, no GUI)
@@ -173,7 +183,7 @@ Every change must pass with 0 errors and 0 warnings:
 ruff check .
 pyrefly check --enabled-ignores pyre .
 pytest tests/architecture/ -q     # one class per file, naming, return types, layering, line limits
-pytest -q                         # unit, golden vectors, smoke, integration, API (751 passed / 6 skipped, 2026-12-10)
+pytest -q                         # unit, golden vectors, smoke, integration, API (867 passed / 6 skipped, 2026-12-10)
 python tools/docs_extractor/__init__.py --verify   # docs deck in sync with the code
 npm --prefix frontend run check:standards; npm --prefix frontend run typecheck; npm --prefix frontend run build
 ```
@@ -185,7 +195,7 @@ CI: `.github/workflows/tests.yml` (lint; Windows Python 3.12–3.14 required, Wi
 
 | Track | Scope | Status |
 | :--- | :--- | :--- |
-| **POC Phase 1** | Scaffolding, HTTP server, settings store, telemetry endpoint (M01–M04) | 🟡 M04 SSE stream in plan review |
+| **POC Phase 1** | Scaffolding, HTTP server, settings store, telemetry endpoint (M01–M04) | 🟡 M04 stream and debug probes implemented 2026-12-10; manual TC22/TC24 pending |
 | **POC Phase 2** | Devices, ring buffers, monitor, telemetry, DAG, audition, A/B recorder (M05–M08) | 🟡 Implemented; 6-004 code review + TC19 pending |
 | **POC Phase 3** | Core vocal DSP nodes (M09–M13) | 🟡 Nodes implemented; 12-003, 13-001d, 13-002, 13-003 planned |
 | **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC (M14–M17) | ⚪ Pending |
