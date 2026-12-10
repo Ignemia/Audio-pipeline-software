@@ -1,6 +1,6 @@
 # ResonantAudio Proof of Concept (POC) — 21-Milestone Granular Development Plan
 
-> **Note**: *ResonantAudio* is a temporary, AI-generated placeholder name used for prototyping—an original name will be chosen during the Rust migration. Because this codebase is mostly vibecoded with Google Gemini, this plan and the interactive UML/plan-review gates exist so the developer can review architecture and UML before implementation, keeping the project structured rather than letting it become spaghetti slop.
+> **Note**: *ResonantAudio* is a temporary, AI-generated placeholder name used for prototyping—an original name will be chosen during the Rust migration. The codebase is built via **agentic coding** (primarily Google Gemini, with occasional help from Claude and Qwen); this plan and the interactive UML/plan-review gates anchor hands-on developer oversight so the architecture stays structured and clean.
 
 This document is the single source of truth for tracking implementation progress across sessions.
 Work is structured into **5 Phases (21 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python serving the Vue 3 + Vite + TypeScript + Stylus workstation frontend (`frontend/webapp/dist/`, migrated from the archived `design/mockup_legacy/`), turning it into a live GUI backed by a functional real-time Python audio and DSP implementation.

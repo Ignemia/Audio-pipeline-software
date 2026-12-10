@@ -1,6 +1,6 @@
 # ResonantAudio Architecture & System Design
 
-> **Note**: *ResonantAudio* is a temporary, AI-generated working title used for the Python POC so there is something concrete to work with; an original name will be chosen during the Rust migration. The implementation is mostly vibecoded with Google Gemini, which is why the strict SOLID OOP, UML, and plan-review workflow below is enforced—human review of the UML and plans keeps the architecture coherent instead of turning into spaghetti slop.
+> **Note**: *ResonantAudio* is a temporary, AI-generated working title used for the Python POC; an original name will be chosen during the Rust migration. The codebase is built via **agentic coding** (primarily Google Gemini, with occasional help from Claude and Qwen) under hands-on developer oversight—the strict SOLID OOP standards, plan-review gates, and interactive UML/CFG review below keep the architecture clean and coherent.
 
 ## 1. Overview & Architectural Principles
 

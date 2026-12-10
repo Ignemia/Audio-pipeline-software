@@ -6,7 +6,7 @@
 > [!NOTE]
 > **About the Name & Development Workflow**  
 > - **Placeholder Name**: *ResonantAudio* is just an AI-generated working title used for prototyping so there is something concrete to reference. An original, creative name will be chosen during the Rust migration.  
-> - **How This Is Built**: This project is mostly **vibecoded with Google Gemini**. My role as the developer is primarily **reviewing the interactive UML diagrams, architecture specs, and milestone plans** (in `docs/plans/` and `POC_DEVELOPMENT_PLAN.md`) to keep the design coherent and prevent the codebase from turning into spaghetti slop.
+> - **How This Is Built**: Built via **agentic coding**—primarily **Google Gemini**, with **Claude** and **Qwen** helping occasionally (especially when Gemini tokens run low). I stay hands-on across the pipeline, enforcing strict code-quality standards and reviewing plans and UML diagrams (`docs/plans/`) so it stays clean.
 
 ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor; graphic EQ with live spectrum and AI denoise are planned), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
 

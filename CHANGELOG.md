@@ -648,7 +648,7 @@ Other standing decisions:
 | **Testing strategy** | Per-milestone unit + smoke | Golden-vector baseline (append-only), architecture guards, GUI↔API contract tests, offline CLI parity, a dedicated `MANUAL_TESTING_PLAN.md` hardware harness, `--test-env`; plus a **drift guard** on the import domain table (`21-001A`): a new node parameter with no value domain fails the build rather than becoming an unclamped hole |
 | **Rust** | Migration blueprint as a POC deliverable + Rust parity columns in every deck + refactor stages S5/S6 | **Documentation only**; writing Rust in the POC is prohibited; S5/S6 dropped |
 | **Name** | *ResonantAudio* assumed | Confirmed placeholder, rebrand at the Rust migration (`abc3c1a`) |
-| **Workflow** | Conventional human-authored project | Documented as AI-vibecoded (Gemini) with human UML/plan review as the control mechanism; parallel agent worktrees labelled `unverified agent: worktree <id>:` until reviewed |
+| **Workflow** | Conventional human-authored project | Built via **agentic coding** (primarily Gemini, with occasional Claude and Qwen) under hands-on developer oversight, strict quality standards, and UML/plan-review gates; parallel agent worktrees labelled `unverified agent: worktree <id>:` until reviewed |
 
 ---
 
