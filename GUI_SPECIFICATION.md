@@ -348,7 +348,7 @@ Deck: [`docs/plans/settings_export_import_plan.html`](./docs/plans/_legacy/setti
 
 ## 10. GUI to Backend Contract
 
-The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the legacy HTML mockup is archived in `design/mockup_legacy/`) is a live GUI served by the embedded HTTP server and talks to the backend only through the REST paths below. Server-Sent-Events paths (`/api/telemetry/stream`, `/api/hooks/vad/stream`) are **planned** (Tasks 4-001 and 13-003) and do not exist yet. The DSP library refactor (`src/dsp_core`, `src/dsp_math`, `src/dsp_output_controls`, `src/dsp_nodes`, `src/dsp_graph`) did **not** change any path, payload key or node id, so no GUI code change was required.
+The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the legacy HTML mockup is archived in `design/mockup_legacy/`) is a live GUI served by the embedded HTTP server and talks to the backend only through the REST paths below. The Server-Sent-Events path `/api/telemetry/stream` exists since M04 (Task 4-001/4-002); `/api/hooks/vad/stream` is **planned** (Task 13-003). The DSP library refactor (`src/dsp_core`, `src/dsp_math`, `src/dsp_output_controls`, `src/dsp_nodes`, `src/dsp_graph`) did **not** change any path, payload key or node id, so no GUI code change was required.
 
 | GUI feature | Endpoint(s) |
 | :--- | :--- |
@@ -357,7 +357,8 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the
 | Node parameters and mode | `/api/nodes/<node_id>` |
 | Noise gate room calibration (any node implementing `ICalibratable`) | `/api/nodes/gate/calibrate` |
 | Cabling and audition | `/api/graph/edges`, `/api/audition` |
-| Meters and telemetry | `/api/telemetry/snapshot` (polled every 160 ms; SSE `/api/telemetry/stream` planned, M04) |
+| Meters and telemetry | `/api/telemetry/stream` (Server-Sent Events, 30 Hz; packets also carry `deadline_miss_count` and `max_dsp_us`, one `EventSource` per page, closed while the tab is hidden, same-origin only) with `/api/telemetry/snapshot` (polled every 160 ms) as fallback after 3 stream errors or when the stream is refused (retry every 10 s); `/api/telemetry/stream/status` |
+| Developer debug probes (only with `--dev` / `--telemetry`; not used by the GUI) | `/api/debug/status`, `/api/debug/log/tail[/<lines>]`, `/api/debug/mark`, `/api/debug/samples[/<capture_id>]` |
 | Speech gate model & health (planned, 13-001d) | `/api/models/silero`, `/api/models/silero/download`, `/api/health` `vad` block |
 | VAD push hook for external PTT (planned, 13-003) | `/api/hooks/vad/stream`, `/api/hooks/vad/status`, `/api/hooks/vad/test` |
 | Dual-track A/B recording and review page | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |

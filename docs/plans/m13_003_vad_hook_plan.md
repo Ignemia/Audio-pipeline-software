@@ -25,7 +25,7 @@ The node already publishes edge events into a lock-free ring (`VadEdgePublisher`
 | `VadHookConstants` | constants | **new** | api | `src/api/vad_hook_constants/vad_hook_constants.py` |
 | `VadHookBroadcasterService` | class | **new** | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` |
 | `VadHookController` | class | **new** | api | `src/api/vad_hook_controller/vad_hook_controller.py` |
-| `HostOriginGuard` | class | **new** | api | `src/api/host_origin_guard/host_origin_guard.py` |
+| `HostOriginGuard` | class | existing (delivered by M04 S1, plan v3.0) | api | `src/api/host_origin_guard/host_origin_guard.py` |
 | `ResonantHttpRequestHandler` | class | **edit** | api | `src/api/resonant_http_request_handler/resonant_http_request_handler.py` |
 | `AudioPipelineService` | class | **edit** | dsp_graph | `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py` |
 | `PttKeySender` | class | **new** | api | `src/api/ptt_key_sender/ptt_key_sender.py` |
@@ -107,7 +107,7 @@ GET status and POST test handlers.
 - `m_post_test(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: POST /api/hooks/vad/test with strict validation (active bool, holdMs 0-5000).
 
 ### `HostOriginGuard` (new, api)
-Allow-list check of the Host and Origin headers for streaming endpoints (DNS-rebinding and cross-site protection).
+Delivered by M04 Task 4-001 (plan v3.0, S1) and reused unchanged here. Allow-list check of the Host and Origin headers for streaming endpoints (DNS-rebinding and cross-site protection).
 
 - allowed_hosts
 - allowed_origins
@@ -177,7 +177,7 @@ sequenceDiagram
 ## 8. TDD Test Contract (all pending; tests are written before implementation)
 | Id | File | Test | Verifies | Threshold |
 |---|---|---|---|---|
-| T-13003-01 | `tests/test_api/test_host_origin_guard.py` | `test_rejects_foreign_host_and_origin` | Foreign Host (DNS rebinding) and cross-site Origin are refused; localhost allowed. |  |
+| T-13003-01 | `tests/test_api/test_host_origin_guard.py` | `test_rejects_foreign_host_and_origin` | Covered by T-M04-13 (written in M04 S1); 13-003 adds only the hook-route check. Foreign Host (DNS rebinding) and cross-site Origin are refused; localhost allowed. |  |
 | T-13003-02 | `tests/test_api/test_sse_packet_serializer.py` | `test_vad_frame_shape` | s_VadFrame emits event vad with the documented JSON keys. |  |
 | T-13003-03 | `tests/test_dsp_graph/test_voice_activity_sources.py` | `test_shadow_clones_are_not_sources` | Only primary speech_gate nodes are returned. |  |
 | T-13003-04 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_edge_reaches_all_clients_with_same_seq` | Two clients receive identical edges with identical seq. |  |

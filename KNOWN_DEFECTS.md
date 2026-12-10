@@ -353,6 +353,19 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - Set `self.close_connection = True` on exception paths in `do_GET`, `do_POST`, `do_PUT`, `do_DELETE`, `do_HEAD`, `do_OPTIONS`, and `m_send_bytes_response`, and added `Cache-Control: no-cache, no-store, must-revalidate` to `do_HEAD`.
 - Verified by regression tests in `tests/test_api/test_server.py` (`test_abrupt_keep_alive_disconnect_emits_no_stderr_traceback`, `test_idle_keep_alive_connection_times_out_cleanly`, `test_handler_disconnect_and_write_failure_close_connection`, and `HEAD` no-store check).
 
+### `KD-014` — Wildcard `Access-Control-Allow-Origin: *` on REST, Monitor PCM and Static Responses
+
+- **Status**: `Open` (found while building M04 Task 4-001; the new telemetry stream and `/api/debug/*` are same-origin only and guarded by `HostOriginGuard`, the older routes were left unchanged on purpose)
+- **Severity**: `Low` (loopback bind by default; matters when a browser page from another origin or a DNS-rebinding host talks to `127.0.0.1:8765`)
+- **Component**: `ResonantHttpRequestHandler` (`m_send_json_response`, `m_send_bytes_response`, `do_OPTIONS`, `__m_stream_browser_monitor_pcm`, recording WAV delivery)
+- **Reported During**: M04 plan review, 2026-12-10 (`docs/plans/m04_telemetry_stream_plan.md` decision D7)
+
+#### Observed Behavior
+- Every REST JSON response, the static assets, the PCM monitor stream and the recording downloads send `Access-Control-Allow-Origin: *`, and `do_OPTIONS` answers pre-flights for any origin. Any web page open in the user's browser can therefore read state or control the pipeline through `fetch()` while the app runs.
+
+#### Planned Direction
+- Apply `HostOriginGuard` (already built in M04) to the remaining `/api/*` and stream routes and drop the wildcard header, keeping a configurable allow-list only if a legitimate cross-origin client appears. Needs a regression test that the Vue webapp, the docs deck dev server and the Docker port mapping still work.
+
 ---
 
 ## Defect Log Template

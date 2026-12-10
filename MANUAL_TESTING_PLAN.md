@@ -1,7 +1,7 @@
 # ResonantAudio — Manual Testing Plan (Phases 1–3)
 
 This document provides step-by-step manual testing verification procedures covering **Phase 1 (M01–M04)**, **Phase 2 (M05–M08)** and **Phase 3 (M09–M13)** (a consolidated pending-items list is in `POC_DEVELOPMENT_PLAN.md`, *Phase 1–3 Hardware Verification Checklist*):
-1. Virtual environment and the full automated pytest suite (`751` passed / `6` skipped as of 2026-12-10 on `main`, was `522` on 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
+1. Virtual environment and the full automated pytest suite (`867` passed / `6` skipped as of 2026-12-10 on `main`, was `522` on 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
 3. Embedded HTTP server serving the live Vue workstation GUI (`frontend/webapp/dist/`) and `/review.html`.
 4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and buffer preset switching (`64`/`128`/`256`).
@@ -522,15 +522,17 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 22 (PLANNED, Task 4-001/4-002): Live Telemetry Stream in the Browser
+## 🧪 Test Case 22 (PENDING — implemented 2026-12-10, Task 4-001/4-002): Live Telemetry Stream in the Browser
 
-**Objective**: Verify the SSE telemetry stream feeds the meters at ~30 Hz and falls back to polling. *Not runnable until the M04 plan (`docs/plans/m04_telemetry_stream_plan.md`) is approved and implemented.*
+**Objective**: Verify the SSE telemetry stream feeds the meters at ~30 Hz and falls back to polling. *Implemented 2026-12-10 (`docs/plans/m04_telemetry_stream_plan.md` v3.0, automated tests green, `curl` smoke verified); the browser behaviour below is not yet verified on your machine.*
 
-### Steps (draft)
-1. Open the workstation; in DevTools → Network confirm one `GET /api/telemetry/stream` (type `eventsource`) and no 160 ms `/api/telemetry/snapshot` polling.
+### Steps
+1. Restart `main.py` and hard-reload the page (Ctrl+F5). Open the workstation; in DevTools → Network confirm one `GET /api/telemetry/stream` (type `eventsource`) and no 160 ms `/api/telemetry/snapshot` polling.
 2. Speak: meters move smoothly (30–60 FPS render); background the tab and return: meters resume without a burst.
 3. Stop the stream server-side (or block the request): the client falls back to polling within ~3 errors and retries the stream every 10 s.
 4. Open 8 tabs, then a 9th: the 9th receives HTTP 503 for the stream and still works through polling.
+5. `curl -sS -o NUL -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8765/api/telemetry/stream` prints `403`; the normal stream response carries no `Access-Control-Allow-Origin` header.
+6. Stop `main.py` (Ctrl+C) with the page open: the server exits within ~1 s, the page falls back to the offline badge.
 
 ---
 
@@ -543,3 +545,23 @@ Run the DSP contract test suite:
 2. `POST /api/hooks/vad/test` with `{active:true, holdMs:500}`: both clients receive the synthetic edge.
 3. Bypass or remove the speech gate while a client is connected: an `active:false` frame arrives (a push-to-talk key never sticks); same on server shutdown.
 4. Request with a foreign `Host` header or cross-site `Origin`: refused (403).
+
+---
+
+## 🧪 Test Case 24 (PENDING — implemented 2026-12-10, Task 4-003): Static Runtime Log & Debug Probes on Live Hardware
+
+**Objective**: Verify the static `RuntimeLog` (RAM buffer, 10 s sync, final push at exit; severity filter with and without `--dev`), DSP-library entries reaching it, and the `--telemetry` trace and on-request captures in the untracked `debug_probes/` directory. *Implemented 2026-12-10 (`docs/plans/m04_003_debug_probes_plan.md` v1.2, automated tests green, live smoke on a scratch instance: capture of `raw`/`input`/`output` with real microphone audio); the full procedure below is not yet verified by you.*
+
+> ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path, uses up to ~46 MB RAM per capture and writes recordings of your voice and room unencrypted to disk. Run this test only on a development machine.
+
+### Steps
+1. Start `py main.py -w 8765 -hl --test-env --dev --telemetry`. The console shows the telemetry risk banner and one line per active probe with its path; `GET /api/debug/status` lists the flags, the log path, `telemetry_warning` and the allowed hosts.
+2. In the workstation change a gate threshold, rewire one edge and solo a node. Within ~10 s `debug_probes/logs/run-*.log` contains `INFO` lines for `NODE`, `GRAPH` and `AUDITION` in the standard layout (`time.ms LEVEL [thread] CATEGORY location - message | fields`), in time order; telemetry snapshot polling does not appear. `GET /api/debug/log/tail/20` shows them immediately (forces a sync).
+3. Unplug and replug the input device (or switch it in the UI): `ENGINE` / `DEVICE` entries appear after the next sync.
+4. `POST /api/debug/mark {"note":"repro start"}`, speak for 5 s, then `POST /api/debug/samples {"taps":["raw","gate","output"],"seconds":5,"label":"tc24"}`. `GET /api/debug/samples/<id>` turns `DONE`; `debug_probes/samples/<id>/` holds `raw.wav`, `gate.wav`, `output.wav` (float32, play correctly) and `manifest.json` with settings, telemetry, the log window including the mark, and the risk notice.
+5. During the capture, audio has no new dropouts (ring overrun/underrun counters unchanged in `/api/telemetry/snapshot`).
+6. `debug_probes/telemetry/run-*.jsonl` grows at about 10 lines per second.
+6b. Quality of the evidence: in the log find `engine baseline`, `audio devices` (your input device, host API, master and monitor output, buffer, sample rate) and one `output sink master` / `monitor` line; every timestamp ends with the UTC offset (e.g. `+0100`) and matches the trace's UTC `t` after conversion. Switch the input device in the UI: an `audio devices changed` entry shows old and new. Open and close the gate by speaking: `gate opened` / `gate closed` and `speech gate opened` / `speech gate closed` INFO entries appear with the envelope, threshold and speech probability, each stamped with the time it happened (not all with the same drain time). Run a GC-heavy action or a busy browser tab: `garbage collector paused all Python threads` (2 ms or more) and `process CPU high` warnings appear, and each trace line has a `load` block. Under heavy load (e.g. a browser video) any `DSP deadline missed` entry lists the worst block and headroom; `max_dsp_us` and `deadline_miss_count` are in the trace and `GET /api/telemetry/snapshot`. Request a capture, then check the manifest's `log_excerpt` includes your earlier parameter changes (30 s pre-roll) and the log has a `capture DONE: <id>` entry.
+6a. *(Optional, developer only)* make a node fail: temporarily add `raise RuntimeError("manual fault")` at the top of a node's `m_process_core`, restart, and use the workstation: within ~10 s the log holds a `DSP` `ERROR` entry with the node id and the full traceback, a breaker-trip entry after 8 failed blocks, and a 'suppressed N similar events' line instead of a flood. Remove the line afterwards. The same path is covered by `tests/test_diagnostics/test_dsp_event_drain.py`.
+7. Press Ctrl+C: the last entries (including the shutdown) are in the log file (final push).
+8. Restart without flags and use the app normally: no new log file appears unless an error or debug entry is written; `/api/debug/status` returns 404; `git status` shows `debug_probes/` ignored.

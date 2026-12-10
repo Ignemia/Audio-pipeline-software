@@ -112,6 +112,41 @@ Rust is documentation only for now: do not add Rust code or FFI; see `RUST_MIGRA
 
 ---
 
+## 🪵 Logging and debugging with probes
+
+**Which logger where** (`ARCHITECTURE.md` section 6c):
+
+| Code | Use |
+| :--- | :--- |
+| Host layer (`src/api`, `src/audio`, `src/config`, `src/app`, `main.py`) | `RuntimeLog.s_Debug / s_Info / s_Warning / s_Error / s_Critical(message, RuntimeEventCategory.X, **fields)`; pass `exc=` to errors. Never `print` or the stdlib `logging` module for diagnostics. |
+| DSP libraries, control paths (parameter changes, reset, design maths, workers) | `DspLog.s_*` from `src.dsp_core` (silent unless the host installed a sink). |
+| DSP libraries, audio path (`m_process`, `m_process_core`, helpers they call) | **Only** `DspLog.s_RtEvent(DspEventCode.X, slot, a, b)` / `s_RtException(...)`. Blocking calls fail `tests/architecture/test_rt_logging_rule.py`. Add a code to `DspEventCode` and `DspEventCatalog` (append-only). |
+
+Without `--dev` only DEBUG, ERROR and CRITICAL are written, so keep DEBUG for rare diagnostic events (it is always kept and carries a call stack). Never call `RuntimeLog` from an audio callback. `message` and `category` (and `component` for `DspLog`) are positional-only, so they may be used as `**fields` keys; only `exc` is a keyword parameter of the error/critical methods and cannot be a field name.
+
+**Starting the app with probes** (an agent asks you to do this when debugging a live problem):
+
+```powershell
+python main.py -w 8765 -hl --test-env --dev                 # log every severity
+python main.py -w 8765 -hl --test-env --dev --telemetry     # plus trace and audio captures
+```
+
+> ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path while a capture is armed, can use about 46 MB of RAM per capture and writes recordings of your voice and room unencrypted to `debug_probes/`. Use it only on a development machine, never during a live broadcast or call. The directory is untracked (git and docker ignored); delete it when you are done.
+
+Output (`--debug-dir` or `RESONANT_AUDIO_DEBUG_DIR` moves it):
+
+```
+debug_probes/logs/run-<utc>.log[.1-.4]   standard log layout with UTC offset (2026-12-10 16:52:29.116+0100), 10 MB x 5, written every 10 s and at exit
+debug_probes/telemetry/run-<utc>.jsonl   --telemetry, 10 Hz JSON lines
+debug_probes/samples/<id>/{raw,<node>}.wav + manifest.json   --telemetry, on request, float32 mono
+```
+
+**What a log contains** (with `--dev`): the boot facts (versions of Python, numpy, scipy, sounddevice, onnxruntime), `engine baseline`, `audio devices` and `output sink <name>` at start, every API action with its full body, device changes, output-sink underruns / overruns / state changes, ring overruns, DSP deadline misses (count, worst block, headroom), gate and speech-gate open/close edges (stamped with the time they happened), garbage-collector pauses of 2 ms or more, a process CPU above 90 % of one core, node exceptions with tracebacks and breaker trips. The 10 Hz trace adds per-node metrics, a `load` block (`cpu_pct`, `threads`, `gc_pauses`, `gc_max_pause_ms`) and the cumulative `deadline_miss_count`, `max_dsp_us`, `overrun_count` and `underrun_count`; a capture manifest adds the settings, engine configuration, 30 s of log before the request and a completion entry in the log.
+
+**Agent workflow**: `POST /api/debug/mark {"note":"repro start"}`, reproduce the problem, `GET /api/debug/log/tail/200` (forces a sync), and for audio `POST /api/debug/samples {"taps":["raw","gate","output"],"seconds":5,"label":"gate cuts onset"}` then `GET /api/debug/samples/<capture_id>` until `DONE`. Capture limits: 1-30 s, at most 8 taps, 500 MB kept (oldest deleted first), one at a time. All `/api/debug/*` routes exist only with their flag, answer 403 to a foreign `Host`/`Origin`, and are loopback-oriented. Details: [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md), manual Test Case 24.
+
+---
+
 ## ✍️ Git Identity, Attribution & Commit Signing
 
 **GitHub links a commit to your account solely by matching its author email against the

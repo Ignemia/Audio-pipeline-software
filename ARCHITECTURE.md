@@ -71,7 +71,7 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
    ┌─────────────────────────────────┐   ┌───────────────────────────────┐
    │ Output Lock-Free Ring Buffer    │   │ Telemetry Stream Queue (SPSC) │
    └────────────────┬────────────────┘   └───────────────┬───────────────┘
-                    │ read()                             │ read() / snapshot (SSE planned, M04)
+                    │ read()                             │ snapshot + SSE stream (M04)
                     ▼                                    ▼
 ┌──────────────────────────────────┐     ┌───────────────────────────────┐
 │     Audio Output Callback        │     │  HTTP Control & API Server    │
@@ -89,7 +89,7 @@ The entire codebase adheres to a strict **Object-Oriented Microservices** patter
 | **Audio In Callback** | Pulls frames directly from hardware mic buffer. Writes to input ring buffer. | **CRITICAL** (Hard real-time) | Every buffer (~2.6ms @ 128 samples, 48kHz) |
 | **DSP Worker** | Pops frames from ring buffer, runs sequential DSP node chain, pushes to output ring buffer, pushes telemetry. Drains the node command queue between blocks (single writer of live DSP state) and survives a failing block by counting it (`dsp_error_count`). | **CRITICAL** (Soft real-time) | Matches buffer cadence |
 | **Audio Out Callback**| `HardwareOutputStreamService.m_audio_callback` (one per open sink in `HardwareOutputBus`: master → virtual input, optional server monitor). Copies drift-corrected mono from its SPSC ring into every device channel. One call per WASAPI period (`blocksize` 0); silent until primed at 20 ms + half a period and push (excess trimmed), and a ring over-filled by a stall is trimmed back (hard skip). No allocation, no locks (Task 21-002A). | **CRITICAL** (Hard real-time) | Device clock (WASAPI shared) |
-| **HTTP API & GUI Server Thread** | Serves `frontend/webapp/dist/` (the Vue workstation) as the live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and serves telemetry snapshots (`GET /api/telemetry/snapshot`, polled by the webapp every 160 ms; the SSE stream `/api/telemetry/stream` is **planned**, Task 4-001, see `docs/plans/m04_telemetry_stream_plan.md`). It never mutates live nodes directly: it submits commands through `INodeCommandExecutor` (`src/audio/i_node_command_executor/i_node_command_executor.py`), which the DSP worker applies between blocks (inline when the engine is stopped). | Non-critical | On-demand REST + 30–60 FPS telemetry stream |
+| **HTTP API & GUI Server Thread** | Serves `frontend/webapp/dist/` (the Vue workstation) as the live GUI, handles REST control mutations (`PUT /api/nodes/<id>`, `PUT /api/global`), and serves telemetry snapshots (`GET /api/telemetry/snapshot`, polled by the webapp every 160 ms as the fallback, and the SSE stream `GET /api/telemetry/stream`, 30 Hz, max 8 clients, same-origin only behind `HostOriginGuard`; see section 6a and `docs/plans/m04_telemetry_stream_plan.md`). It never mutates live nodes directly: it submits commands through `INodeCommandExecutor` (`src/audio/i_node_command_executor/i_node_command_executor.py`), which the DSP worker applies between blocks (inline when the engine is stopped). | Non-critical | On-demand REST + 30–60 FPS telemetry stream |
 
 ### Server-Side Output Routing (Task 21-002A)
 
@@ -269,6 +269,35 @@ Every cycle produces a `PipelineTelemetry` packet:
 - `total_dsp_latency`: Cumulative processing time.
 - `buffer_headroom`: Remaining time before deadline ($T_{\text{deadline}} = \frac{N_{\text{samples}}}{f_s}$).
 - `underrun_count`: Cumulative count of buffer underruns.
+- `deadline_miss_count`: Cumulative count of blocks whose DSP time exceeded their deadline (spikes between the 10 Hz trace samples are therefore never lost).
+- `max_dsp_us`: Slowest block of the last one to two seconds (tumbling 1 s windows, current and previous).
+
+---
+
+## 6a. Live Telemetry Stream (M04, Server-Sent Events)
+
+`GET /api/telemetry/stream` pushes the newest `PipelineTelemetryPacket` (the unchanged `/api/telemetry/snapshot` dictionary) at 30 Hz inside a versioned envelope `{"v":1,"seq","t_ns","data":{...},"rta":null}` (RTA stays `null` until M15).
+
+- **Publisher**: `TelemetryStreamService` runs one daemon thread; it reads the collector through the read-only `ITelemetryPacketSource` (a non-consuming peek, so it coexists with the snapshot endpoint), skips duplicate `timestamp_ns`, serializes once (`SsePacketSerializer`) and broadcasts through `SseClientRegistry` into per-client `SseClientChannel` queues (capacity 2, drop-oldest, never blocking the publisher).
+- **Clients**: one handler thread per connection (max 8, the 9th gets HTTP 503), `: ping` keep-alive every 15 s, 5 s socket write timeout drops stalled clients; `HttpControlServerService.m_stop` stops the stream first, which wakes every blocked handler.
+- **Security**: the stream sends no `Access-Control-Allow-Origin` header and `HostOriginGuard` (allowed hostnames: `localhost`, `127.0.0.1`, `::1` and the configured `--http-host`, port ignored) answers 403 for any other `Host` or cross-site `Origin` (so a LAN IP or machine name is refused unless it is the configured `--http-host`; the launcher prints a note when bound to all interfaces). The guard also protects `/api/debug/*`.
+- **Webapp**: `TelemetryStreamClient` opens one `EventSource` per page, closes it while the tab is hidden, applies packets at most once per animation frame, and falls back to the 160 ms snapshot poll after 3 errors (or at once when the server refuses the stream), retrying every 10 s.
+
+---
+
+## 6c. Logging and Debug Probes (Task 4-003)
+
+Two logging lanes, one log. Nothing in `src/` used `logging` before this task.
+
+| Layer | API | Rules |
+| :--- | :--- | :--- |
+| Host (`src/api`, `src/audio`, `src/config`, `src/app`, `main.py`) | `RuntimeLog.s_Debug / s_Info / s_Warning / s_Error / s_Critical` (static, `src/diagnostics`) | Never from audio callbacks or `m_process` (short lock, allocates). |
+| DSP libraries, control paths (parameter changes, reset, design maths, workers, CLI) | `DspLog.s_Debug..s_Critical` (`src/dsp_core`) forwarding to an `IDspLogSink` installed by the host (`RuntimeLogDspSink`), silent without a sink | A call that lands on the marked real-time thread is parked and delivered by the drain, without a stack. |
+| DSP libraries, audio path (`m_process`, `m_process_core` and their `self.` helpers) | `DspLog.s_RtEvent(code, slot, a, b)` / `s_RtException(slot, exc)` into preallocated rings (`DspEventRing`, `DspObjectRing`) | No locks, formatting or allocation; `tests/architecture/test_rt_logging_rule.py` (`RtLogCallScanner`) fails the build otherwise. |
+
+`RuntimeLog` keeps entries in RAM (`RuntimeLogBuffer`, main list plus a staging list while a write runs), writes them in the standard logging text layout every 10 s from a daemon thread (`RuntimeLogFileWriter`, `debug_probes/logs/run-<utc>.log`, 10 MB x 5, created lazily), sorts each batch by time added, and makes the final push at graceful exit (`ApplicationLauncher.m_stop`, last). Without `--dev` only DEBUG, ERROR and CRITICAL are kept (with call stacks); `--dev` keeps everything and enables `/api/debug` status, log tail and mark. `EngineStatusProbe` (every 250 ms) and `DspEventDrain` turn audio-thread problems (node exceptions with full tracebacks, breaker trips, scratch reallocations, gate and speech-gate open/close edges) into log entries, each stamped with the time the event happened (not the drain time), rate-limited per (event, node). The probe also logs the engine and audio-device baseline at start (`engine baseline`, `audio devices`, `output sink <name>`), device changes, every output-sink underrun / overrun / hard skip / state change of the `HardwareOutputBus`, ring overruns and DSP deadline misses (count, worst block, headroom). Log timestamps carry the UTC offset (`2026-12-10 16:52:29.116+0100`) so they line up with the UTC `t` of the trace and the manifests, and the boot entry lists the library versions. Capture manifests include 30 s of log before the request and every capture writes a completion entry. `message`, `category` (and `component` for `DspLog`) are positional-only, so any field name is accepted except `exc`. With `--dev` or `--telemetry`, `ProcessLoadProbe` adds the process CPU share and garbage-collector pauses (a pause above 2 ms is logged because it can cause a deadline miss) and every trace line carries a `load` block.
+
+`--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds a 10 Hz telemetry trace and agent-requested bit-exact float32 captures (`DebugSampleCaptureService`, an `IAudioTapSink` offered the master-chain outputs; one allocation-free slice copy per tapped node while a capture is armed). Captures are your voice and room, stored unencrypted in the untracked `debug_probes/samples/`. See `CONTRIBUTING.md` (debugging with probes) and `docs/plans/m04_003_debug_probes_plan.md`.
 
 ---
 
@@ -416,16 +445,19 @@ resonant-audio/
 ├── installer/                  # Packaging placeholder (M21)
 └── src/
     ├── __init__.py
-    ├── api/                    # one class per directory (27): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers, SSE/stream services
+    ├── api/                    # one class per directory (38): HttpControlServerService, ResonantHttpRequestHandler, ApiRouter, controllers, SSE/stream services, HostOriginGuard, DebugController
     │   api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, base_api_controller,
     │   browser_audio_stream_service, controller_constants, device_controller, engine_control_controller,
     │   graph_controller, graph_edge_parser, graph_edge_parser_constants, health_controller,
     │   http_control_server_service, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   mime_type_catalog, node_id_normalizer, output_routing_constants, output_routing_controller,
     │   recording_controller, resonant_http_request_handler, settings_controller, static_asset_service,
-    │   telemetry_controller
-    │   # planned (M04/M13): telemetry_stream_service, sse_client_registry, sse_client_channel, sse_packet_serializer, vad_hook_*
-    ├── audio/                  # one class per directory (53): engine, devices, ring/stream, loopback, recorder, hardware output bus
+    │   telemetry_controller,
+    │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service,
+    │   sse_client_registry, sse_client_channel, sse_packet_serializer, host_origin_guard,
+    │   debug_controller, debug_route_constants
+    │   # planned (M13): vad_hook_*
+    ├── audio/                  # one class per directory (55): engine, devices, ring/stream, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
     │   audio_device_info, audio_engine_config, audio_engine_constants, audio_engine_service, com_guard_constants,
     │   command_executor_constants, device_constants, device_discovery_service, device_json_keys,
     │   dual_track_recorder_service, hardware_output_bus, hardware_output_stream_service, i_audio_backend_provider,
@@ -441,6 +473,8 @@ resonant-audio/
     │   wave_format_extensible_struct, windows_com_apartment_scope, worker_command_executor
     ├── dsp_core/               # Contracts: StatusCode, ServiceResult, AudioNode, NodeTelemetry, capability interfaces,
     │   │                       #   NodeRegistry, NodeIds, NodeMeta, NodeFaultState circuit breaker (no dependencies)
+    │   │                       #   DspLog facade, IDspLogSink, DspEventRing, DspObjectRing, DspEventCatalog,
+    │   │                       #   DspComponentRegistry, IAudioTapSink (logging lanes and debug tap, section 6c)
     │   └── (one class per file: audio_node.py, service_result.py, node_registry.py, calibratable.py,
     │       node_fault_state.py, node_fault_constants.py, dsp_error_text.py, ...)
     ├── dsp_math/               # Single source of DSP math: constants, unit conversion, LevelMeter, one-pole blend,
@@ -484,8 +518,13 @@ resonant-audio/
     │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state)
     │   └── (one class per file)
     ├── dsp_cli/                # Offline per-node runner (arguments, settings loader, WAV I/O, block renderer, report writer)
+    ├── diagnostics/            # one class per directory: RuntimeLog (static, RAM buffer, 10 s sync), RuntimeLogBuffer/Record/
+    │                           #   Formatter/FileWriter/TailReader, RuntimeEventCategorizer, ApiActionLogger, EngineStatusProbe,
+    │                           #   DspEventDrain, RuntimeLogDspSink, DebugDirectoryResolver, DiagnosticsOptions,
+    │                           #   TelemetryTraceRecorder, DebugSampleCaptureService, DebugSampleManifest, DebugRetentionPolicy
+    │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     ├── (planned, not yet created) hardware/ profiler, scripting/ sandbox API, mcp/ server
-    ├── app/                    # app_launch_options, application_launcher, cli_argument_parser_service, default_pipeline_catalog, launcher_constants, main_entry_point
+    ├── app/                    # app_launch_options, application_launcher, cli_argument_parser_service, default_pipeline_catalog, diagnostics_bootstrapper, launcher_constants, main_entry_point
     ├── config/                 # one class per directory (43):
     │   default_settings_factory, environment_constants, environment_json_keys, global_settings_model,
     │   i_settings_repository, import_classification, import_domain_messages, import_field_domain,

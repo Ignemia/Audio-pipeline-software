@@ -104,6 +104,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 2. **Modular DSP Node Architecture**: Every audio effect adheres strictly to `AudioNode` in `src/dsp_core/`, resolved dynamically via the DAG service.
 3. **Visual-First Priority**: Preserve real-time RTA and telemetry responsiveness with minimal UI latency.
 4. **Rust-Ready Code Structure**: Strict SOLID classes, explicit return types (`bool` / `ServiceResult`), and decoupled microservice boundaries map 1:1 to Rust structs, traits, and enums.
+5. **Logging & Live Debugging**: Host code logs through `RuntimeLog`, DSP libraries through `DspLog` (control paths) or `DspLog.s_RtEvent` / `s_RtException` (audio path only; enforced by `RtLogCallScanner`); never `print`/`logging` for diagnostics and never log from audio callbacks. To debug a live issue, ask the user to start the app with `--dev` (and `--telemetry` only on a development machine: **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**), then read `debug_probes/logs/*.log` and use `/api/debug/*` (mark, log tail, samples); see `CONTRIBUTING.md`. `debug_probes/` is untracked: never commit it.
 
 ---
 
