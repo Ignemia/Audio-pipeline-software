@@ -1,0 +1,127 @@
+"""Unit tests for DiagnosticsBootstrapper (wiring of log, DSP sink and engine probe)."""
+
+import threading
+from pathlib import Path
+
+import pytest
+
+from src.api import ApiRouter, HostOriginGuard
+from src.app import AppLaunchOptions, DiagnosticsBootstrapper
+from src.diagnostics import DiagnosticsConstants, RuntimeLog
+from src.dsp_core import DspLog, DspLogSeverity
+from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
+from tests.support.dummy_gain_node import DummyGainNode
+from tests.support.fake_engine_status_view import FakeEngineStatusView
+from tests.support.fake_telemetry_source import FakeTelemetrySource
+
+
+class TestDiagnosticsBootstrapper:
+    """T-4003-03 and wiring: a clean run without flags creates nothing on disk."""
+
+    def test_no_flags_creates_nothing_on_a_clean_run(self, tmp_path: Path) -> None:
+        """Without flags: log configured (dev off), no debug directory, no extra threads."""
+        try:
+            boot = DiagnosticsBootstrapper(AppLaunchOptions(), tmp_path, {})
+            assert boot.m_configure().m_is_ok()
+            assert RuntimeLog.s_GetStatusDict()["dev_mode"] is False
+            assert DspLog.s_IsEnabled(DspLogSeverity.ERROR)
+            assert not DspLog.s_IsEnabled(DspLogSeverity.INFO)
+            assert boot.m_attach_engine(FakeEngineStatusView())
+            assert boot.m_start()
+            names = [t.name for t in threading.enumerate()]
+            assert not any("Telemetry" in n and "Trace" in n for n in names)
+            RuntimeLog.s_Info("filtered out without --dev")
+            assert boot.m_stop()
+            assert not (tmp_path / DiagnosticsConstants.DEFAULT_DIR_NAME).exists()
+            assert not RuntimeLog.s_Error("disabled after shutdown")
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)
+
+    def test_dev_flag_enables_info_and_uses_debug_dir_override(self, tmp_path: Path) -> None:
+        """--dev keeps INFO; --debug-dir moves the log; the final push happens in m_stop."""
+        try:
+            target = tmp_path / "custom"
+            options = AppLaunchOptions(dev_mode=True, debug_dir=target)
+            boot = DiagnosticsBootstrapper(options, tmp_path, {})
+            assert boot.m_configure().m_is_ok()
+            assert boot.m_start()
+            assert RuntimeLog.s_Info("dev entry")
+            assert boot.m_stop()
+            logs = list((target / DiagnosticsConstants.LOGS_SUBDIR).glob("run-*.log"))
+            assert logs and "dev entry" in logs[0].read_text(encoding="utf-8")
+            boot_text = logs[0].read_text(encoding="utf-8")
+            assert "boot" in boot_text and "libraries=" in boot_text and "numpy" in boot_text
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)
+
+    def test_telemetry_flag_prints_risk_banner_and_registers_capture_routes(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """--telemetry: banner on stderr, log entry, trace/capture threads, tap sink, routes."""
+        try:
+            graph = AudioGraphService()
+            graph.m_register_node(DummyGainNode("input", "In", 1.0))
+            graph.m_register_node(DummyGainNode("output", "Out", 1.0))
+            graph.m_replace_edges([GraphEdge("input", "output")])
+            pipeline = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=64)
+            options = AppLaunchOptions(telemetry_trace=True, debug_dir=tmp_path / "probes")
+            boot = DiagnosticsBootstrapper(options, tmp_path, {})
+            assert boot.m_configure().m_is_ok()
+            router = ApiRouter()
+            attached = boot.m_attach_probes(
+                FakeTelemetrySource(fresh=True),
+                pipeline,
+                lambda: {},
+                lambda: 48000,
+                router,
+                HostOriginGuard.s_Build("127.0.0.1"),
+            )
+            assert attached
+            err = capsys.readouterr().err
+            assert DiagnosticsConstants.TELEMETRY_RISK_NOTICE in err
+            assert "UNENCRYPTED" in err
+            paths = {r.m_get_template() for r in router.m_routes}
+            assert any(p.endswith("/api/debug/samples") for p in paths)
+            assert not any(p.endswith("/api/debug/mark") for p in paths)
+            assert boot.m_start()
+            names = [t.name for t in threading.enumerate()]
+            assert "TelemetryTraceRecorder" in names and "DebugSampleCaptureWriter" in names
+            assert boot.m_stop()
+            logs = list((tmp_path / "probes" / DiagnosticsConstants.LOGS_SUBDIR).glob("run-*.log"))
+            assert logs
+            assert DiagnosticsConstants.TELEMETRY_RISK_NOTICE in logs[0].read_text(encoding="utf-8")
+            assert (tmp_path / "probes" / DiagnosticsConstants.SAMPLES_SUBDIR).is_dir()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)
+
+    def test_stopping_an_older_instance_keeps_the_newer_log_alive(self, tmp_path: Path) -> None:
+        """Only the instance that installed the current log setup may tear it down."""
+        try:
+            one = AppLaunchOptions(debug_dir=tmp_path / "one")
+            first = DiagnosticsBootstrapper(one, tmp_path, {})
+            second = DiagnosticsBootstrapper(
+                AppLaunchOptions(dev_mode=True, debug_dir=tmp_path / "two"), tmp_path, {}
+            )
+            assert first.m_configure().m_is_ok()
+            assert second.m_configure().m_is_ok()
+            assert second.m_start()
+            assert first.m_stop()
+            assert RuntimeLog.s_GetStatusDict()["configured"] is True
+            assert RuntimeLog.s_Info("second instance still logs")
+            assert DspLog.s_IsEnabled(DspLogSeverity.INFO)
+            assert second.m_stop()
+            assert not RuntimeLog.s_Info("now it is off")
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)

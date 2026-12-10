@@ -1,7 +1,12 @@
 """Unit tests verifying CliArgumentParserService flags and aliases."""
 
+from pathlib import Path
+
+import pytest
+
 from main import CliArgumentParserService
 from src.api import HttpServerConstants
+from src.diagnostics import DiagnosticsConstants
 
 
 class TestCliArgumentParserService:
@@ -75,6 +80,43 @@ class TestCliArgumentParserService:
             assert res.m_is_ok()
             assert res.m_get_data() is None
             assert res.m_get_message() == "Help requested and displayed"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_dev_telemetry_debug_dir_flags_parse(self) -> None:
+        """Verify --dev, --telemetry, --debug-dir parse; defaults off; -h stays --http."""
+        try:
+            default = CliArgumentParserService.s_ParseArguments([]).m_get_data()
+            assert default is not None
+            assert not default.m_is_dev_mode()
+            assert not default.m_is_telemetry_trace()
+            assert default.m_get_debug_dir() is None
+            res = CliArgumentParserService.s_ParseArguments(
+                ["--dev", "--telemetry", "--debug-dir", "probe_out", "-h", "9001"]
+            )
+            assert res.m_is_ok()
+            options = res.m_get_data()
+            assert options is not None
+            assert options.m_is_dev_mode()
+            assert options.m_is_telemetry_trace()
+            assert options.m_get_debug_dir() == Path("probe_out")
+            assert options.m_get_http_port() == 9001
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_help_text_carries_the_telemetry_risk_notice(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """--help documents --telemetry as experimental and use-at-your-own-risk."""
+        try:
+            CliArgumentParserService.s_ParseArguments(["--help"])
+            out = " ".join(capsys.readouterr().out.split())
+            assert DiagnosticsConstants.TELEMETRY_RISK_NOTICE in out
+            assert "--telemetry" in out and "--dev" in out
         except Exception:
             raise
         finally:

@@ -1,0 +1,302 @@
+"""Builds and owns the runtime log, DSP log sink and debug probes from the launch options."""
+
+import importlib.metadata
+import os
+import platform
+import sys
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
+from src import AppMetadata
+from src.api import ApiRouter, DebugController, HostOriginGuard
+from src.app.app_launch_options import AppLaunchOptions
+from src.audio import Float32WavFileWriter
+from src.diagnostics import (
+    DebugDirectoryResolver,
+    DebugSampleCaptureService,
+    DiagnosticsConstants,
+    DiagnosticsOptions,
+    DspEventDrain,
+    EngineStatusProbe,
+    IEngineStatusView,
+    ProcessLoadProbe,
+    RuntimeEventCategory,
+    RuntimeLog,
+    RuntimeLogDspSink,
+    RuntimeLogTailReader,
+    TelemetryTraceRecorder,
+)
+from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_graph import AudioPipelineService
+from src.visualizer import ITelemetryPacketSource
+
+
+class DiagnosticsBootstrapper:
+    """Keeps the launcher small: configure first (boot errors are logged), shut down last."""
+
+    def __init__(
+        self,
+        options: AppLaunchOptions,
+        repo_root: Path,
+        env: Mapping[str, str] | None = None,
+    ) -> None:
+        """Resolve the probe root; nothing is created on disk or started yet."""
+        try:
+            self.__m_options: AppLaunchOptions = options
+            root = DebugDirectoryResolver.s_Resolve(
+                options.m_get_debug_dir(), env if env is not None else os.environ, repo_root
+            )
+            self.__m_diag: DiagnosticsOptions = DiagnosticsOptions(
+                options.m_is_dev_mode(), options.m_is_telemetry_trace(), root
+            )
+            self.__m_probe: EngineStatusProbe | None = None
+            self.__m_drain: DspEventDrain = DspEventDrain()
+            self.__m_load: ProcessLoadProbe = ProcessLoadProbe()
+            self.__m_trace: TelemetryTraceRecorder | None = None
+            self.__m_capture: DebugSampleCaptureService | None = None
+            self.__m_pipeline: AudioPipelineService | None = None
+            self.__m_started: bool = False
+            self.__m_generation: int = -1
+            self.__m_allowed_hosts: list[str] = []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_options(self) -> DiagnosticsOptions:
+        """Return the resolved probe switches and root directory."""
+        try:
+            return self.__m_diag
+        except Exception:
+            return DiagnosticsOptions(False, False, Path(DiagnosticsConstants.DEFAULT_DIR_NAME))
+        finally:
+            pass
+
+    def m_configure(self) -> ServiceResult[DiagnosticsOptions]:
+        """Configure RuntimeLog (always) and install the DSP log sink; creates no files yet."""
+        try:
+            logs_dir = self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR
+            res = RuntimeLog.s_Configure(self.__m_diag.m_is_dev_enabled(), logs_dir)
+            if res.m_is_err():
+                return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.ERROR)
+            DspLog.s_InstallSink(RuntimeLogDspSink())
+            RuntimeLog.s_SetPreFlushHook(self.__m_drain.m_drain_once)
+            self.__m_generation = RuntimeLog.s_GetGeneration()
+            return ServiceResult.s_Ok(self.__m_diag)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Diagnostics configure failed: {exc}")
+        finally:
+            pass
+
+    def m_attach_engine(
+        self,
+        view: IEngineStatusView,
+        output_status: Callable[[], dict[str, Any]] | None = None,
+        device_facts: Callable[[], dict[str, Any]] | None = None,
+    ) -> bool:
+        """Create the engine status probe (always on, it only logs through RuntimeLog)."""
+        try:
+            self.__m_probe = EngineStatusProbe(view, drain=self.__m_drain)
+            self.__m_probe.m_set_output_status(output_status)
+            self.__m_probe.m_set_facts_provider(device_facts)
+            self.__m_probe.m_set_load_probe(self.__m_load)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def c_LibraryVersions() -> dict[str, str]:
+        """Return installed versions of the audio-relevant libraries ('not installed' if absent)."""
+        try:
+            versions: dict[str, str] = {}
+            for name in DiagnosticsConstants.LIBRARIES:
+                try:
+                    versions[name] = importlib.metadata.version(name)
+                except importlib.metadata.PackageNotFoundError:
+                    versions[name] = "not installed"
+            return versions
+        except Exception:
+            return {}
+        finally:
+            pass
+
+    @staticmethod
+    def c_LogWindow(start_wall_ns: int, end_wall_ns: int) -> list[str]:
+        """Return the log entries written between two wall-clock marks (for capture manifests)."""
+        try:
+            RuntimeLog.s_Flush()
+            path = RuntimeLog.s_GetLogPath()
+            if path is None:
+                return []
+            res = RuntimeLogTailReader.s_ReadWindow(path, start_wall_ns, end_wall_ns, 500)
+            return res.m_get_data() or []
+        except Exception:
+            return []
+        finally:
+            pass
+
+    def __m_print_telemetry_banner(self) -> bool:
+        """Print the multi-line use-at-your-own-risk banner for --telemetry to stderr."""
+        try:
+            root = self.__m_diag.m_get_root_dir()
+            bar = "=" * 78
+            lines = (
+                bar,
+                f"[{AppMetadata.NAME}] --telemetry: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
+                "  - adds work to the audio path while a capture is armed (copies tapped nodes)",
+                "  - writes your voice and room audio UNENCRYPTED to disk, up to 500 MB",
+                f"  - output directory: {root}",
+                "  - development machines only; never use during a live broadcast or call",
+                bar,
+            )
+            sys.stderr.write("\n".join(lines) + "\n")
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_attach_probes(
+        self,
+        telemetry: ITelemetryPacketSource,
+        pipeline: AudioPipelineService,
+        context: Callable[[], dict[str, Any]],
+        sample_rate: Callable[[], int],
+        router: ApiRouter,
+        guard: HostOriginGuard | None,
+    ) -> bool:
+        """Create the --telemetry services and register the /api/debug routes for active flags."""
+        try:
+            root = self.__m_diag.m_get_root_dir()
+            if guard is not None:
+                self.__m_allowed_hosts = sorted(guard.m_get_allowed_hosts())
+            if self.__m_probe is not None:
+                self.__m_probe.m_set_telemetry_source(telemetry)
+            if self.__m_diag.m_is_telemetry_enabled():
+                subdirs = (
+                    DiagnosticsConstants.TELEMETRY_SUBDIR,
+                    DiagnosticsConstants.SAMPLES_SUBDIR,
+                )
+                layout = DebugDirectoryResolver.s_EnsureLayout(root, subdirs)
+                if layout.m_is_err():
+                    RuntimeLog.s_Error(layout.m_get_message(), RuntimeEventCategory.PROBE)
+                else:
+                    self.__m_trace = TelemetryTraceRecorder(
+                        telemetry,
+                        root / DiagnosticsConstants.TELEMETRY_SUBDIR,
+                        extra=self.__m_load.m_get_last,
+                    )
+                    self.__m_capture = DebugSampleCaptureService(
+                        root / DiagnosticsConstants.SAMPLES_SUBDIR, Float32WavFileWriter.s_Write
+                    )
+                    self.__m_capture.m_set_providers(
+                        self.__m_trace.m_get_recent_packets, self.c_LogWindow
+                    )
+                    pipeline.m_set_tap_sink(self.__m_capture)
+                    self.__m_pipeline = pipeline
+                    self.__m_print_telemetry_banner()
+                    RuntimeLog.s_Debug(
+                        f"--telemetry enabled: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
+                        RuntimeEventCategory.PROBE,
+                        root=str(root),
+                    )
+
+            def known_taps() -> frozenset[str]:
+                """Return node ids of the active master chain."""
+                try:
+                    plan = pipeline.m_get_graph().m_get_active_plan()
+                    return frozenset(n.m_get_node_id() for n in plan.m_get_ordered_nodes())
+                except Exception:
+                    return frozenset()
+                finally:
+                    pass
+
+            return DebugController(
+                options=self.__m_diag,
+                capture=self.__m_capture,
+                trace=self.__m_trace,
+                known_taps=known_taps,
+                sample_rate=sample_rate,
+                context=context,
+                guard=guard,
+            ).m_register_routes(router)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_start(self) -> bool:
+        """Start the log sync thread and probes, log the boot facts."""
+        try:
+            if self.__m_started:
+                return True
+            RuntimeLog.s_Start()
+            if self.__m_diag.m_is_any_enabled():
+                self.__m_load.m_start()
+            if self.__m_probe is not None:
+                self.__m_probe.m_start()
+            if self.__m_capture is not None:
+                self.__m_capture.m_start()
+            if self.__m_trace is not None:
+                self.__m_trace.m_start()
+            RuntimeLog.s_Info(
+                "boot",
+                RuntimeEventCategory.LIFECYCLE,
+                app=f"{AppMetadata.NAME} {AppMetadata.VERSION}",
+                python=sys.version.split()[0],
+                platform=platform.platform(),
+                dev=self.__m_diag.m_is_dev_enabled(),
+                telemetry=self.__m_diag.m_is_telemetry_enabled(),
+                http=f"{self.__m_options.m_get_http_host()}:{self.__m_options.m_get_http_port()}",
+                test_env=self.__m_options.m_is_test_env(),
+                allowed_hosts=self.__m_allowed_hosts,
+                libraries=self.c_LibraryVersions(),
+            )
+            if self.__m_options.m_get_http_host() in HostOriginGuard.WILDCARD_HOSTS:
+                print(
+                    f"[{AppMetadata.NAME}] Bound to all interfaces: the live telemetry stream and "
+                    f"/api/debug accept only the Host names {', '.join(self.__m_allowed_hosts)} "
+                    "(pass --http-host <ip> to allow one more)."
+                )
+            if self.__m_diag.m_is_dev_enabled():
+                print(
+                    f"[{AppMetadata.NAME}] Runtime log (--dev, every severity): "
+                    f"{self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR}"
+                )
+            self.__m_started = True
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_stop(self) -> bool:
+        """Stop probes, make the final log push (drains DSP events), then remove sink and hook.
+
+        The shared log, sink and hook are only torn down when this instance installed the current
+        setup; a newer launcher in the same process keeps its logging.
+        """
+        try:
+            self.__m_load.m_stop()
+            if self.__m_capture is not None:
+                self.__m_capture.m_stop()
+            if self.__m_pipeline is not None:
+                self.__m_pipeline.m_set_tap_sink(None)
+            if self.__m_trace is not None:
+                self.__m_trace.m_stop()
+            if self.__m_probe is not None:
+                self.__m_probe.m_stop()
+            self.__m_started = False
+            if RuntimeLog.s_GetGeneration() != self.__m_generation:
+                return True
+            res = RuntimeLog.s_Shutdown()
+            RuntimeLog.s_SetPreFlushHook(None)
+            DspLog.s_InstallSink(None)
+            return res.m_is_ok()
+        except Exception:
+            return False
+        finally:
+            pass
