@@ -59,7 +59,7 @@ export const NODE_CATALOG_META: Record<NodeId, NodeMeta> = {
 
 export function createDefaultNodeStates(): NodeStateMap {
   return {
-    input: { dev: 'Shure MV7', trim: 0.0, bypassed: false, dcBlock: true, phaseInvert: false, gainSmoothMs: 5.0 },
+    input: { dev: '', trim: 0.0, bypassed: false, dcBlock: true, phaseInvert: false, gainSmoothMs: 5.0 },
     aec: {
       mode: 'basic', cancelSpeakerLoop: true, refDevice: 'default', aecStrength: 75, tailMs: 128,
       delayMode: 'auto', manualDelayMs: 0, stepSize: 0.45, dtdSensitivity: 0.55, resDepthDb: 18,
@@ -131,7 +131,7 @@ export function createDefaultGlobalState(): GlobalState {
     appMode: 'basic',
     activeOverarching: 'close_balanced',
     hardwareTier: 'high',
-    mic: 'Shure MV7 (USB Audio Device)',
+    mic: '',
     inputDeviceIndex: null,
     phones: MonitorOutputDeviceCatalog.DEFAULT_LABEL,
     buffer: '128',

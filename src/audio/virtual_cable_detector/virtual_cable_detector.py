@@ -15,6 +15,10 @@ class VirtualCableDetector:
             self.__m_patterns: tuple[re.Pattern[str], ...] = tuple(
                 re.compile(pat, re.IGNORECASE) for pat in VirtualCableConstants.NAME_PATTERNS
             )
+            self.__m_input_patterns: tuple[re.Pattern[str], ...] = self.__m_patterns + tuple(
+                re.compile(pat, re.IGNORECASE)
+                for pat in VirtualCableConstants.INPUT_VIRTUAL_PATTERNS
+            )
         except Exception as exc:
             raise RuntimeError(f"Failed initializing VirtualCableDetector: {exc}") from exc
         finally:
@@ -25,6 +29,16 @@ class VirtualCableDetector:
         try:
             name = device_name or ""
             return any(pat.search(name) is not None for pat in self.__m_patterns)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_virtual_input(self, device_name: str) -> bool:
+        """Return True when a capture/input device name matches a known virtual audio device."""
+        try:
+            name = device_name or ""
+            return any(pat.search(name) is not None for pat in self.__m_input_patterns)
         except Exception:
             return False
         finally:

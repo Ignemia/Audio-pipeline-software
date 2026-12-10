@@ -3,12 +3,17 @@ import type { AudioDeviceItem } from '../types/pipeline';
 
 export interface MicOption { value: string; label: string }
 
-// Static #cfg-mic options used while the backend has not reported any input devices.
+// Fallback #cfg-mic option used while the backend has not reported any input devices.
 export const STATIC_MICS: MicOption[] = [
-  { value: 'Shure MV7 (USB Audio Device)', label: 'Shure MV7 (USB Audio Device)' },
-  { value: 'Focusrite Scarlett 2i2', label: 'Focusrite Scarlett 2i2 (WASAPI Exclusive)' },
-  { value: 'Sony INZONE H9', label: 'Sony INZONE H9 Headset Microphone' },
+  { value: '', label: 'No input devices detected' },
 ];
+
+export function pickDefaultInputDevice(devices: AudioDeviceItem[]): AudioDeviceItem | undefined {
+  if (devices.length === 0) return undefined;
+  const physical = devices.filter((d) => !d.is_virtual);
+  const candidates = physical.length > 0 ? physical : devices;
+  return candidates.find((d) => d.is_default) ?? candidates[0];
+}
 
 export function micDeviceLabel(dev: AudioDeviceItem): string {
   const devRates = Array.isArray(dev.rates) ? dev.rates : Array.isArray(dev.supported_rates) ? dev.supported_rates : [];

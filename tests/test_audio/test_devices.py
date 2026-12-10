@@ -111,3 +111,91 @@ class TestDeviceDiscoveryService:
             raise
         finally:
             pass
+
+    def test_default_input_skips_virtual_os_default_and_picks_physical(self) -> None:
+        """Default input skips virtual devices even when one is OS default or first in list."""
+        try:
+            backend = MockAudioBackendProvider()
+            backend.m_host_apis = [
+                {"name": "Windows WASAPI", "default_input_device": 1, "default_output_device": -1},
+            ]
+            backend.m_devices = [
+                {
+                    "name": "CABLE Output (VB-Audio Virtual Cable)",
+                    "hostapi": 0,
+                    "max_input_channels": 2,
+                    "max_output_channels": 0,
+                    "default_samplerate": 48000.0,
+                },
+                {
+                    "name": (
+                        "SteelSeries Sonar - Microphone "
+                        "(SteelSeries Sonar Virtual Audio Device)"
+                    ),
+                    "hostapi": 0,
+                    "max_input_channels": 2,
+                    "max_output_channels": 0,
+                    "default_samplerate": 48000.0,
+                },
+                {
+                    "name": "Microphone (USB microphone)",
+                    "hostapi": 0,
+                    "max_input_channels": 1,
+                    "max_output_channels": 0,
+                    "default_samplerate": 48000.0,
+                },
+                {
+                    "name": "Microphone (Steam Streaming Microphone)",
+                    "hostapi": 0,
+                    "max_input_channels": 1,
+                    "max_output_channels": 0,
+                    "default_samplerate": 48000.0,
+                },
+            ]
+            backend.m_default_indices = (1, -1)
+
+            svc = DeviceDiscoveryService(backend=backend)
+            assert svc.m_scan_devices(force_refresh=False).m_is_ok()
+            def_in = svc.m_get_default_input().m_get_data()
+            assert def_in is not None
+            assert def_in.m_get_index() == 2
+            assert def_in.m_get_name() == "Microphone (USB microphone)"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_default_input_falls_back_to_virtual_when_no_physical_devices(self) -> None:
+        """If only virtual input devices exist, m_get_default_input falls back to OS default."""
+        try:
+            backend = MockAudioBackendProvider()
+            backend.m_host_apis = [
+                {"name": "Windows WASAPI", "default_input_device": 1, "default_output_device": -1},
+            ]
+            backend.m_devices = [
+                {
+                    "name": "CABLE Output (VB-Audio Virtual Cable)",
+                    "hostapi": 0,
+                    "max_input_channels": 2,
+                    "max_output_channels": 0,
+                    "default_samplerate": 48000.0,
+                },
+                {
+                    "name": "Microphone (Steam Streaming Microphone)",
+                    "hostapi": 0,
+                    "max_input_channels": 1,
+                    "max_output_channels": 0,
+                    "default_samplerate": 48000.0,
+                },
+            ]
+            backend.m_default_indices = (1, -1)
+
+            svc = DeviceDiscoveryService(backend=backend)
+            assert svc.m_scan_devices(force_refresh=False).m_is_ok()
+            def_in = svc.m_get_default_input().m_get_data()
+            assert def_in is not None
+            assert def_in.m_get_index() == 1
+        except Exception:
+            raise
+        finally:
+            pass

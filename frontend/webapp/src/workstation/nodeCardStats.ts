@@ -94,7 +94,7 @@ function denoiseView(s: NodeBaseState, hw: HardwareTier): CardView {
 export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier): CardView {
   switch (type) {
     case 'input': {
-      const dev = typeof s.dev === 'string' && s.dev.trim() ? s.dev.trim().split(' ').slice(0, 2).join(' ') : 'Shure MV7';
+      const dev = typeof s.dev === 'string' && s.dev.trim() ? s.dev.trim().split(' ').slice(0, 2).join(' ') : 'No Device';
       return {
         badge: 'SOURCE',
         badgeClass: '',

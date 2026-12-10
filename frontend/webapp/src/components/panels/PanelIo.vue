@@ -20,17 +20,17 @@ const smoothMs = computed(() => num(props.s.gainSmoothMs, 5.0));
 const dcOn = computed(() => props.s.dcBlock !== false);
 const phaseInv = computed(() => Boolean(props.s.phaseInvert));
 const selectedMic = computed(() =>
-  typeof props.s.dev === 'string' && props.s.dev.trim() ? props.s.dev.trim() : globalState.mic || 'Default Microphone'
+  typeof props.s.dev === 'string' && props.s.dev.trim() ? props.s.dev.trim() : globalState.mic || ''
 );
 const micOptions = computed(() => {
   const live = bridge.inputDevices;
   const opts = micOptionsFor(live);
-  if (live.length > 0 && !live.some((d) => d.name === selectedMic.value) && selectedMic.value) {
+  if (live.length > 0 && selectedMic.value && !live.some((d) => d.name === selectedMic.value)) {
     return [{ value: selectedMic.value, label: selectedMic.value }, ...opts];
   }
   return opts.length > 0 ? opts : STATIC_MICS;
 });
-const micBadge = computed(() => selectedMic.value.split(' ').slice(0, 3).join(' '));
+const micBadge = computed(() => (selectedMic.value ? selectedMic.value.split(' ').slice(0, 3).join(' ') : 'No Device'));
 
 function onGain(ev: Event): void {
   const v = parseFloat(val(ev));

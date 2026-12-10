@@ -19,5 +19,17 @@ class VirtualCableConstants:
         r"\bSonar - Microphone\b",
         r"\bSteam Streaming Microphone\b",
     )
+    INPUT_VIRTUAL_PATTERNS: tuple[str, ...] = (
+        r"\bCABLE(-[A-D])? Output\b",
+        r"\bVoiceMeeter( Aux| VAIO3)? Output\b",
+        r"\bVirtual Audio Device\b",
+        r"\bVirtual Audio\b",
+        r"\bStereo Mix\b",
+        r"\bBlackHole\b",
+        r"\bLoopback\b",
+        r"\bWave Out Mix\b",
+        r"\bOBS Virtual\b",
+        r"\bVoicemod Virtual\b",
+    )
     LEGACY_DEFAULT_DEST: str = "VB-Cable In"
     MAX_USER_FLAGGED: int = 16

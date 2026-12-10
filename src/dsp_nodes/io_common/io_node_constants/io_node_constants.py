@@ -11,7 +11,7 @@ class IoNodeConstants:
     DEFAULT_SMOOTH_MS: float = 5.0
     DC_CUTOFF_HZ: float = 5.0
     INITIAL_SCRATCH_CAPACITY: int = 1024
-    DEFAULT_INPUT_DEV: str = "Shure MV7"
+    DEFAULT_INPUT_DEV: str = ""
     DEFAULT_OUTPUT_DEST: str = "VB-Cable In"
     MSG_INVALID_GAIN: str = "Gain/trim must be a finite number in [-24.0, +24.0] dB"
     MSG_INVALID_CAP: str = "Output cap ceiling must be a finite number in [-36.0, 0.0] dBFS"

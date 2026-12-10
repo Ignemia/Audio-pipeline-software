@@ -14,6 +14,7 @@ from src.audio import (
     DeviceDiscoveryService,
     DeviceJsonKeys,
     LoopbackReferenceService,
+    VirtualCableDetector,
     VirtualOutputSource,
     WasapiLoopbackConstants,
 )
@@ -44,6 +45,7 @@ class DeviceController(BaseApiController):
             self.__m_refresh_guard: Callable[[Callable[[], object]], object] | None = (
                 refresh_guard
             )
+            self.__m_virtual_detector: VirtualCableDetector = VirtualCableDetector()
         except Exception:
             raise
         finally:
@@ -72,6 +74,7 @@ class DeviceController(BaseApiController):
         """Return mic/output PortAudio endpoints plus optional WASAPI render loopback list."""
         try:
             payload = self.__m_discovery.m_build_api_payload()
+            self.__m_annotate_inputs(payload)
             virtual_names: set[str] = set()
             if self.__m_classify is not None:
                 virtual_names = self.__m_annotate_outputs(payload)
@@ -85,6 +88,25 @@ class DeviceController(BaseApiController):
             return payload
         except Exception:
             return {}
+        finally:
+            pass
+
+    def __m_annotate_inputs(self, payload: dict[str, object]) -> bool:
+        """Tag input devices with is_virtual so clients skip virtual capture devices by default."""
+        try:
+            inputs = payload.get(DeviceJsonKeys.INPUTS)
+            if not isinstance(inputs, list):
+                return False
+            for dev in inputs:
+                if not isinstance(dev, dict):
+                    continue
+                name = str(dev.get(DeviceJsonKeys.NAME, ""))
+                dev[OutputRoutingConstants.KEY_IS_VIRTUAL] = (
+                    self.__m_virtual_detector.m_is_virtual_input(name)
+                )
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
