@@ -9,6 +9,8 @@ from src.api.audio_stream_constants import AudioStreamConstants
 from src.api.base_api_controller import BaseApiController
 from src.api.browser_audio_stream_service import BrowserAudioStreamService
 from src.api.controller_constants import ControllerConstants
+from src.api.debug_controller import DebugController
+from src.api.debug_route_constants import DebugRouteConstants
 from src.api.device_controller import DeviceController
 from src.api.engine_control_controller import EngineControlController
 from src.api.enums import HttpMethod, HttpServerStatus
@@ -16,6 +18,7 @@ from src.api.graph_controller import GraphController
 from src.api.graph_edge_parser import GraphEdgeParser
 from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
 from src.api.health_controller import HealthController
+from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_control_server_service import HttpControlServerService
 from src.api.http_server_constants import HttpServerConstants
 from src.api.http_status_mapper import HttpStatusMapper
@@ -28,8 +31,14 @@ from src.api.output_routing_controller import OutputRoutingController
 from src.api.recording_controller import RecordingController
 from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
 from src.api.settings_controller import SettingsController
+from src.api.sse_client_channel import SseClientChannel
+from src.api.sse_client_registry import SseClientRegistry
+from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_controller import TelemetryController
+from src.api.telemetry_stream_constants import TelemetryStreamConstants
+from src.api.telemetry_stream_packet_keys import TelemetryStreamPacketKeys
+from src.api.telemetry_stream_service import TelemetryStreamService
 
 __all__ = [
     "ApiPackageInfo",
@@ -41,12 +50,15 @@ __all__ = [
     "BaseApiController",
     "BrowserAudioStreamService",
     "ControllerConstants",
+    "DebugController",
+    "DebugRouteConstants",
     "DeviceController",
     "EngineControlController",
     "GraphController",
     "GraphEdgeParser",
     "GraphEdgeParserConstants",
     "HealthController",
+    "HostOriginGuard",
     "HttpControlServerService",
     "HttpMethod",
     "HttpServerConstants",
@@ -61,6 +73,12 @@ __all__ = [
     "RecordingController",
     "ResonantHttpRequestHandler",
     "SettingsController",
+    "SseClientChannel",
+    "SseClientRegistry",
+    "SsePacketSerializer",
     "StaticAssetService",
     "TelemetryController",
+    "TelemetryStreamConstants",
+    "TelemetryStreamPacketKeys",
+    "TelemetryStreamService",
 ]

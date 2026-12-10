@@ -1,0 +1,101 @@
+"""Unit tests for SsePacketSerializer (WHATWG-valid Server-Sent-Events frames)."""
+
+import json
+
+from src.api import SsePacketSerializer, TelemetryStreamConstants, TelemetryStreamPacketKeys
+
+
+class TestSsePacketSerializer:
+    """T-M04-01: frame bytes, comments, retry preamble and the v1 telemetry envelope."""
+
+    def test_frame_has_id_event_data_and_blank_line(self) -> None:
+        """A frame carries id, event, data lines and ends with a blank line."""
+        try:
+            frame = SsePacketSerializer.s_Frame("telemetry", '{"a":1}', 7)
+            assert frame == b'id: 7\nevent: telemetry\ndata: {"a":1}\n\n'
+            assert frame.endswith(b"\n\n")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_multiline_data_becomes_multiple_data_lines(self) -> None:
+        """Embedded newlines must never terminate the frame early."""
+        try:
+            frame = SsePacketSerializer.s_Frame("telemetry", "line1\nline2\r\nline3", None)
+            assert frame == b"event: telemetry\ndata: line1\ndata: line2\ndata: line3\n\n"
+            assert frame.count(b"\n\n") == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_event_name_cannot_inject_fields(self) -> None:
+        """A newline inside the event name is stripped, not honoured."""
+        try:
+            frame = SsePacketSerializer.s_Frame("tele\nmetry", "{}", None)
+            assert b"event: telemetry\n" in frame
+            assert frame.count(b"\n\n") == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_comment_and_retry_frames(self) -> None:
+        """Keep-alive comment and the retry preamble match the SSE grammar."""
+        try:
+            assert SsePacketSerializer.s_Comment("ping") == b": ping\n\n"
+            assert SsePacketSerializer.s_Comment("a\nb") == b": ab\n\n"
+            assert SsePacketSerializer.s_RetryPreamble(1000) == b"retry: 1000\n\n"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_telemetry_frame_wraps_snapshot_in_v1_envelope(self) -> None:
+        """The data field carries the v1 envelope around the unchanged snapshot dict."""
+        try:
+            snap: dict[str, object] = {"output_peak_dbfs": -12.5, "total_dsp_us": 340.0}
+            frame = SsePacketSerializer.s_TelemetryFrame(snap, 123456789, 42)
+            text = frame.decode("utf-8")
+            prefix = "id: 42\nevent: " + TelemetryStreamConstants.EVENT_NAME + "\ndata: "
+            assert text.startswith(prefix)
+            data_line = next(ln for ln in text.split("\n") if ln.startswith("data: "))
+            env = json.loads(data_line.removeprefix("data: "))
+            assert env[TelemetryStreamPacketKeys.V] == TelemetryStreamConstants.PACKET_VERSION
+            assert env[TelemetryStreamPacketKeys.SEQ] == 42
+            assert env[TelemetryStreamPacketKeys.T_NS] == 123456789
+            assert env[TelemetryStreamPacketKeys.DATA] == snap
+            assert env[TelemetryStreamPacketKeys.RTA] is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_non_finite_numbers_become_null_not_a_dropped_frame(self) -> None:
+        """NaN and infinity are sent as null so the frame stays valid JSON for the browser."""
+        try:
+            nan, inf = float("nan"), float("inf")
+            snap: dict[str, object] = {"peak": inf, "nested": {"rms": nan, "list": [1.0, -inf]}}
+            frame = SsePacketSerializer.s_TelemetryFrame(snap, 5, 9)
+            text = frame.decode("utf-8")
+            data_line = next(ln for ln in text.split("\n") if ln.startswith("data: "))
+            env = json.loads(data_line.removeprefix("data: "))
+            assert env[TelemetryStreamPacketKeys.DATA] == {
+                "peak": None,
+                "nested": {"rms": None, "list": [1.0, None]},
+            }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_unserializable_packet_returns_empty_bytes(self) -> None:
+        """A packet that cannot be JSON-encoded yields b'' instead of raising."""
+        try:
+            bad: dict[str, object] = {"x": object()}
+            assert SsePacketSerializer.s_TelemetryFrame(bad, 1, 1) == b""
+        except Exception:
+            raise
+        finally:
+            pass

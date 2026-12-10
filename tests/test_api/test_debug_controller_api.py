@@ -1,0 +1,183 @@
+"""Integration tests for the /api/debug routes (flag gating, Host guard, tail, mark, samples)."""
+
+import json
+import socket
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from src.api import (
+    ApiRouter,
+    DebugController,
+    HostOriginGuard,
+    HttpControlServerService,
+)
+from src.audio import Float32WavFileWriter
+from src.diagnostics import (
+    DebugSampleCaptureService,
+    DiagnosticsConstants,
+    DiagnosticsOptions,
+    RuntimeLog,
+    TelemetryTraceRecorder,
+)
+from tests.support.fake_telemetry_source import FakeTelemetrySource
+
+
+class TestDebugControllerApi:
+    """T-4003-15 / 16 / 25 against a live HttpControlServerService."""
+
+    def __m_start(
+        self, tmp_path: Path, dev: bool, telemetry: bool
+    ) -> tuple[HttpControlServerService, int]:
+        """Start a server with a DebugController for the given flags."""
+        try:
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", 0))
+                port = int(s.getsockname()[1])
+            options = DiagnosticsOptions(dev, telemetry, tmp_path / "root")
+            RuntimeLog.s_Configure(dev, tmp_path / "root" / "logs", flush_interval_s=300.0)
+            capture = DebugSampleCaptureService(
+                tmp_path / "root" / "samples", Float32WavFileWriter.s_Write
+            )
+            trace = TelemetryTraceRecorder(
+                FakeTelemetrySource(fresh=True), tmp_path / "root" / "telemetry"
+            )
+            guard = HostOriginGuard.s_Build("127.0.0.1")
+            router = ApiRouter()
+            DebugController(
+                options=options,
+                capture=capture if telemetry else None,
+                trace=trace if telemetry else None,
+                known_taps=lambda: frozenset({"input", "gate", "output"}),
+                sample_rate=lambda: 48000,
+                context=lambda: {"unit": "test"},
+                guard=guard,
+            ).m_register_routes(router)
+            server = HttpControlServerService(
+                host="127.0.0.1", port=port, api_router=router, origin_guard=guard
+            )
+            assert server.m_start().m_is_ok()
+            return server, port
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_call(
+        self,
+        port: int,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        host: str | None = None,
+    ) -> tuple[int, dict[str, Any]]:
+        """Issue a request and return (status, parsed JSON)."""
+        try:
+            data = json.dumps(body).encode() if body is not None else None
+            req = urllib.request.Request(  # noqa: S310
+                f"http://127.0.0.1:{port}{path}", data=data, method=method
+            )
+            if data is not None:
+                req.add_header("Content-Type", "application/json")
+            if host is not None:
+                req.add_header("Host", host)
+            try:
+                with urllib.request.urlopen(req, timeout=3) as resp:  # noqa: S310
+                    return resp.status, json.loads(resp.read())
+            except urllib.error.HTTPError as err:
+                raw = err.read()
+                return err.code, json.loads(raw) if raw else {}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_routes_gated_by_flag_and_host(self, tmp_path: Path) -> None:
+        """--dev exposes status/tail/mark only; --telemetry exposes samples only; bad Host: 403."""
+        try:
+            server, port = self.__m_start(tmp_path / "a", True, False)
+            try:
+                assert self.__m_call(port, "GET", "/api/debug/status")[0] == 200
+                assert self.__m_call(port, "GET", "/api/debug/log/tail/5")[0] == 200
+                assert self.__m_call(port, "POST", "/api/debug/mark", {"note": "n"})[0] == 200
+                assert self.__m_call(port, "GET", "/api/debug/samples")[0] == 404
+                forbidden = self.__m_call(port, "GET", "/api/debug/status", host="evil.example")
+                assert forbidden[0] == 403
+            finally:
+                server.m_stop()
+                RuntimeLog.s_Shutdown()
+            server, port = self.__m_start(tmp_path / "b", False, True)
+            try:
+                assert self.__m_call(port, "GET", "/api/debug/status")[0] == 200
+                assert self.__m_call(port, "GET", "/api/debug/samples")[0] == 200
+                assert self.__m_call(port, "GET", "/api/debug/log/tail")[0] == 404
+                assert self.__m_call(port, "POST", "/api/debug/mark", {"note": "n"})[0] == 404
+            finally:
+                server.m_stop()
+                RuntimeLog.s_Shutdown()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_tail_flushes_and_mark_roundtrip(self, tmp_path: Path) -> None:
+        """POST mark then GET tail returns the mark entry last without waiting for the sync."""
+        try:
+            server, port = self.__m_start(tmp_path, True, False)
+            try:
+                status, doc = self.__m_call(
+                    port, "POST", "/api/debug/mark", {"note": "repro start"}
+                )
+                assert status == 200
+                assert self.__m_call(port, "POST", "/api/debug/mark", {})[0] == 400
+                status, doc = self.__m_call(port, "GET", "/api/debug/log/tail/10")
+                entries = doc["data"]["entries"]
+                assert status == 200
+                marks = [e for e in entries if "repro start" in e]
+                assert marks and "PROBE" in marks[0]
+            finally:
+                server.m_stop()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_telemetry_risk_notice_in_status_and_capture_request(self, tmp_path: Path) -> None:
+        """/api/debug/status carries the risk notice; a capture request returns a manifest."""
+        try:
+            server, port = self.__m_start(tmp_path, False, True)
+            try:
+                _status, doc = self.__m_call(port, "GET", "/api/debug/status")
+                data = doc["data"]
+                assert (
+                    data["flags"]["telemetry_warning"] == DiagnosticsConstants.TELEMETRY_RISK_NOTICE
+                )
+                code, created = self.__m_call(
+                    port,
+                    "POST",
+                    "/api/debug/samples",
+                    {"taps": ["raw", "gate"], "seconds": 2, "label": "api test"},
+                )
+                assert code == 200
+                manifest = created["data"]
+                assert manifest["state"] == "ARMED" and manifest["taps"] == ["raw", "gate"]
+                assert manifest["warning"] == DiagnosticsConstants.TELEMETRY_RISK_NOTICE
+                assert manifest["context"] == {"unit": "test"}
+                bad = self.__m_call(port, "POST", "/api/debug/samples", {"taps": ["nope"]})
+                assert bad[0] == 400
+                again = self.__m_call(
+                    port, "POST", "/api/debug/samples", {"taps": ["raw"], "seconds": 2}
+                )
+                assert again[0] == 400
+                code, listing = self.__m_call(port, "GET", "/api/debug/samples")
+                assert code == 200 and len(listing["data"]["captures"]) == 1
+                cid = manifest["capture_id"]
+                assert self.__m_call(port, "GET", f"/api/debug/samples/{cid}")[0] == 200
+                assert self.__m_call(port, "GET", "/api/debug/samples/missing-id")[0] == 404
+            finally:
+                server.m_stop()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()

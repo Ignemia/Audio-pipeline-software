@@ -1,0 +1,21 @@
+"""Routes and messages of the /api/debug endpoints (only present with --dev / --telemetry)."""
+
+
+class DebugRouteConstants:
+    """Routes and messages of the /api/debug endpoints."""
+
+    ROUTE_PREFIX: str = "/api/debug"
+    ROUTE_STATUS: str = "/api/debug/status"
+    ROUTE_LOG_TAIL: str = "/api/debug/log/tail"
+    ROUTE_LOG_TAIL_LINES: str = "/api/debug/log/tail/<lines>"
+    ROUTE_MARK: str = "/api/debug/mark"
+    ROUTE_SAMPLES: str = "/api/debug/samples"
+    ROUTE_SAMPLE: str = "/api/debug/samples/<capture_id>"
+    MARK_MAX_CHARS: int = 500
+    DEFAULT_CAPTURE_SECONDS: float = 5.0
+    MSG_STATUS: str = "Debug probe status"
+    MSG_MARK_REQUIRED: str = "note is required (1-500 characters)"
+    MSG_TAPS_REQUIRED: str = "taps must be a list of node ids (plus optional 'raw')"
+    MSG_SECONDS_NUMBER: str = "seconds must be a number"
+    MSG_CAPTURE_ARMED: str = "Capture armed; poll GET /api/debug/samples/<capture_id>"
+    MSG_NO_LOG: str = "No log file has been written yet"
