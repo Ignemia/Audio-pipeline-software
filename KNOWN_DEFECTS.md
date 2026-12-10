@@ -331,6 +331,30 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ---
 
+### `KD-013` — Unhandled `WinError 10053`/`10054` Tracebacks & Unbounded Keep-Alive Threads on Browser Disconnect
+
+- **Status**: `Resolved (2026-12-10)`
+- **Severity**: `Low` (stderr noise and lingering idle worker threads; server process stayed up and continued serving new connections)
+- **Component**: `ResonantHttpRequestHandler` (`src/api/resonant_http_request_handler/resonant_http_request_handler.py`), `HttpControlServerService` (`src/api/http_control_server_service/http_control_server_service.py`), `HttpServerConstants` (`src/api/http_server_constants/http_server_constants.py`)
+- **Reported During**: Workbench PC live run (`main.py -w 8765 -hl --test-env`, Windows + Zen Browser, 2026-12-10)
+
+#### Observed Behavior
+- Closing the browser window while tabs were connected to `http://127.0.0.1:8765` printed unhandled `ConnectionAbortedError: [WinError 10053]` and `ConnectionResetError: [WinError 10054]` tracebacks to `stderr` from `socketserver.py` → `http/server.py` (`BaseHTTPRequestHandler.handle` → `handle_one_request` → `rfile.readline(65537)`).
+- Idle HTTP/1.1 keep-alive connections also held `ThreadingHTTPServer` worker threads blocked indefinitely because no socket timeout was set.
+- `do_*` and `m_send_bytes_response` error handlers caught exceptions without setting `self.close_connection = True`, risking HTTP/1.1 keep-alive reuse of a broken/partially-written socket.
+
+#### Technical Root-Cause Hypotheses
+1. `ResonantHttpRequestHandler` sets `protocol_version = "HTTP/1.1"`, so `BaseHTTPRequestHandler` leaves `close_connection = False` and loops in `handle()` waiting on `rfile.readline(65537)` with `timeout = None`.
+2. When a browser window closes abruptly, it tears down open loopback keep-alive sockets with TCP RST/abort (`WinError 10054`/`10053`). Stdlib `BaseHTTPRequestHandler.handle_one_request()` only catches `TimeoutError`, so `ConnectionError` propagates to `socketserver.BaseServer.handle_error()`.
+
+#### Resolution
+- Added `HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS = 15.0` and bound `timeout` (`ClassVar[float | None]`) on `ResonantHttpRequestHandler` and via `HttpControlServerService(keep_alive_timeout_s=...)` so idle keep-alive sockets close cleanly instead of parking threads indefinitely.
+- Overrode `ResonantHttpRequestHandler.handle_one_request()` (added `"handle_one_request"` to `StandardsConfig.EXEMPT_STDLIB_OVERRIDES`) to catch `(BrokenPipeError, ConnectionAbortedError, ConnectionResetError, TimeoutError)` and set `self.close_connection = True` silently.
+- Set `self.close_connection = True` on exception paths in `do_GET`, `do_POST`, `do_PUT`, `do_DELETE`, `do_HEAD`, `do_OPTIONS`, and `m_send_bytes_response`, and added `Cache-Control: no-cache, no-store, must-revalidate` to `do_HEAD`.
+- Verified by regression tests in `tests/test_api/test_server.py` (`test_abrupt_keep_alive_disconnect_emits_no_stderr_traceback`, `test_idle_keep_alive_connection_times_out_cleanly`, `test_handler_disconnect_and_write_failure_close_connection`, and `HEAD` no-store check).
+
+---
+
 ## Defect Log Template
 
 ```markdown

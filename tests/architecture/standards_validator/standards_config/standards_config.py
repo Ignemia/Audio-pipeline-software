@@ -31,6 +31,7 @@ class StandardsConfig:
             "do_DELETE",
             "do_HEAD",
             "do_OPTIONS",
+            "handle_one_request",
             "log_message",
             "format_message",
             "run",
