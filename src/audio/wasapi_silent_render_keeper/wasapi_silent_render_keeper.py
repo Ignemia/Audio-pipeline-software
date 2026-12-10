@@ -40,7 +40,6 @@ class WasapiSilentRenderKeeper:
 
     def m_start(self) -> ServiceResult[bool]:
         """Initialize and start shared-mode silent render client on target render endpoint."""
-        enum_ptr: ctypes.c_void_p | None = None
         try:
             if sys.platform != ComGuardConstants.PLATFORM_WIN32:
                 return ServiceResult.s_Err(
@@ -50,43 +49,49 @@ class WasapiSilentRenderKeeper:
                 return ServiceResult.s_Ok(True, WasapiLoopbackConstants.MSG_SILENT_KEEPER_STARTED)
 
             with WindowsComApartmentScope():
-                enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
-                enum_ptr = enum_res.m_get_data()
-                if enum_res.m_is_err() or enum_ptr is None:
-                    return ServiceResult.s_Err(
-                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                enum_ptr: ctypes.c_void_p | None = None
+                try:
+                    enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
+                    enum_ptr = enum_res.m_get_data()
+                    if enum_res.m_is_err() or enum_ptr is None:
+                        return ServiceResult.s_Err(
+                            WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                        )
+                    client_ptr, render_ptr, buf_frames = Audio_Resolve_Render_Client(
+                        enum_ptr, self.__m_endpoint_id
                     )
-                client_ptr, render_ptr, buf_frames = Audio_Resolve_Render_Client(
-                    enum_ptr, self.__m_endpoint_id
-                )
-                if client_ptr is None or render_ptr is None or buf_frames <= 0:
-                    return ServiceResult.s_Err(
-                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                    if client_ptr is None or render_ptr is None or buf_frames <= 0:
+                        return ServiceResult.s_Err(
+                            WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                        )
+                    self.__m_audio_client = client_ptr
+                    self.__m_render_client = render_ptr
+                    self.__m_buffer_frames = buf_frames
+                    self.__m_active = True
+                    self.m_pump_silence()
+                    hr_start = WasapiComVtableCaller.s_CallHr(
+                        client_ptr,
+                        WasapiLoopbackConstants.SLOT_AC_START,
+                        [],
+                        [],
                     )
-                self.__m_audio_client = client_ptr
-                self.__m_render_client = render_ptr
-                self.__m_buffer_frames = buf_frames
-                self.__m_active = True
-                self.m_pump_silence()
-                hr_start = WasapiComVtableCaller.s_CallHr(
-                    client_ptr,
-                    WasapiLoopbackConstants.SLOT_AC_START,
-                    [],
-                    [],
-                )
-                if hr_start < 0:
-                    self.m_stop()
-                    return ServiceResult.s_Err(
-                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                    if hr_start < 0:
+                        self.m_stop()
+                        return ServiceResult.s_Err(
+                            WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
+                        )
+                    return ServiceResult.s_Ok(
+                        True, WasapiLoopbackConstants.MSG_SILENT_KEEPER_STARTED
                     )
-                return ServiceResult.s_Ok(True, WasapiLoopbackConstants.MSG_SILENT_KEEPER_STARTED)
+                finally:
+                    WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
         except Exception:
             self.m_stop()
             return ServiceResult.s_Err(
                 WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
             )
         finally:
-            WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
+            pass
 
     def m_pump_silence(self) -> bool:
         """Top up render buffer with zero-cost AUDCLNT_BUFFERFLAGS_SILENT frames."""

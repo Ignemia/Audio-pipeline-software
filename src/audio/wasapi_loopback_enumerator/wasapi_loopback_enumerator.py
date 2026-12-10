@@ -21,87 +21,92 @@ class WasapiLoopbackEnumerator:
 
     def m_enumerate_render_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
         """Query active Windows render endpoints safely inside WindowsComApartmentScope."""
-        coll_ptr = ctypes.c_void_p()
-        def_dev_ptr = ctypes.c_void_p()
-        enum_ptr: ctypes.c_void_p | None = None
         try:
             if sys.platform != ComGuardConstants.PLATFORM_WIN32:
                 return ServiceResult.s_Ok([])
 
             with WindowsComApartmentScope():
-                enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
-                enum_ptr = enum_res.m_get_data()
-                if enum_res.m_is_err() or enum_ptr is None:
-                    return ServiceResult.s_Err(enum_res.m_get_message(), data=[])
+                coll_ptr = ctypes.c_void_p()
+                def_dev_ptr = ctypes.c_void_p()
+                enum_ptr: ctypes.c_void_p | None = None
+                try:
+                    enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
+                    enum_ptr = enum_res.m_get_data()
+                    if enum_res.m_is_err() or enum_ptr is None:
+                        return ServiceResult.s_Err(enum_res.m_get_message(), data=[])
 
-                default_id = ""
-                hr_def = WasapiComVtableCaller.s_CallHr(
-                    enum_ptr,
-                    WasapiLoopbackConstants.SLOT_GET_DEFAULT_ENDPOINT,
-                    [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)],
-                    [
-                        WasapiLoopbackConstants.E_DATA_FLOW_RENDER,
-                        WasapiLoopbackConstants.E_ROLE_CONSOLE,
-                        ctypes.byref(def_dev_ptr),
-                    ],
-                )
-                if hr_def >= 0 and def_dev_ptr.value:
-                    default_id = Audio_Read_Device_Id(def_dev_ptr)
-
-                hr_col = WasapiComVtableCaller.s_CallHr(
-                    enum_ptr,
-                    WasapiLoopbackConstants.SLOT_ENUM_ENDPOINTS,
-                    [ctypes.c_int, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
-                    [
-                        WasapiLoopbackConstants.E_DATA_FLOW_RENDER,
-                        WasapiLoopbackConstants.DEVICE_STATE_ACTIVE,
-                        ctypes.byref(coll_ptr),
-                    ],
-                )
-                if hr_col < 0 or not coll_ptr.value:
-                    return ServiceResult.s_Ok([])
-
-                count = ctypes.c_uint32(0)
-                WasapiComVtableCaller.s_CallHr(
-                    coll_ptr,
-                    WasapiLoopbackConstants.SLOT_COLL_GET_COUNT,
-                    [ctypes.POINTER(ctypes.c_uint32)],
-                    [ctypes.byref(count)],
-                )
-
-                devices: list[LoopbackDeviceInfo] = []
-                for idx in range(count.value):
-                    item_ptr = ctypes.c_void_p()
-                    hr_item = WasapiComVtableCaller.s_CallHr(
-                        coll_ptr,
-                        WasapiLoopbackConstants.SLOT_COLL_ITEM,
-                        [ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
-                        [idx, ctypes.byref(item_ptr)],
+                    default_id = ""
+                    hr_def = WasapiComVtableCaller.s_CallHr(
+                        enum_ptr,
+                        WasapiLoopbackConstants.SLOT_GET_DEFAULT_ENDPOINT,
+                        [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)],
+                        [
+                            WasapiLoopbackConstants.E_DATA_FLOW_RENDER,
+                            WasapiLoopbackConstants.E_ROLE_CONSOLE,
+                            ctypes.byref(def_dev_ptr),
+                        ],
                     )
-                    if hr_item < 0 or not item_ptr.value:
-                        continue
-                    try:
-                        dev_id = Audio_Read_Device_Id(item_ptr)
-                        name = Audio_Read_Friendly_Name(item_ptr)
-                        sr, ch = Audio_Probe_Mix_Format(item_ptr)
-                        devices.append(
-                            LoopbackDeviceInfo(
-                                endpoint_id=dev_id,
-                                name=name,
-                                sample_rate=sr,
-                                channels=ch,
-                                is_default=bool(default_id and dev_id == default_id),
-                            )
-                        )
-                    finally:
-                        WasapiComVtableCaller.s_ReleaseCom(item_ptr)
+                    if hr_def >= 0 and def_dev_ptr.value:
+                        default_id = Audio_Read_Device_Id(def_dev_ptr)
 
-                devices.sort(key=lambda d: (0 if d.m_is_default() else 1, d.m_get_name().lower()))
-                return ServiceResult.s_Ok(devices)
+                    hr_col = WasapiComVtableCaller.s_CallHr(
+                        enum_ptr,
+                        WasapiLoopbackConstants.SLOT_ENUM_ENDPOINTS,
+                        [ctypes.c_int, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
+                        [
+                            WasapiLoopbackConstants.E_DATA_FLOW_RENDER,
+                            WasapiLoopbackConstants.DEVICE_STATE_ACTIVE,
+                            ctypes.byref(coll_ptr),
+                        ],
+                    )
+                    if hr_col < 0 or not coll_ptr.value:
+                        return ServiceResult.s_Ok([])
+
+                    count = ctypes.c_uint32(0)
+                    WasapiComVtableCaller.s_CallHr(
+                        coll_ptr,
+                        WasapiLoopbackConstants.SLOT_COLL_GET_COUNT,
+                        [ctypes.POINTER(ctypes.c_uint32)],
+                        [ctypes.byref(count)],
+                    )
+
+                    devices: list[LoopbackDeviceInfo] = []
+                    for idx in range(count.value):
+                        item_ptr = ctypes.c_void_p()
+                        hr_item = WasapiComVtableCaller.s_CallHr(
+                            coll_ptr,
+                            WasapiLoopbackConstants.SLOT_COLL_ITEM,
+                            [ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
+                            [idx, ctypes.byref(item_ptr)],
+                        )
+                        if hr_item < 0 or not item_ptr.value:
+                            continue
+                        try:
+                            dev_id = Audio_Read_Device_Id(item_ptr)
+                            name = Audio_Read_Friendly_Name(item_ptr)
+                            sr, ch = Audio_Probe_Mix_Format(item_ptr)
+                            devices.append(
+                                LoopbackDeviceInfo(
+                                    endpoint_id=dev_id,
+                                    name=name,
+                                    sample_rate=sr,
+                                    channels=ch,
+                                    is_default=bool(default_id and dev_id == default_id),
+                                )
+                            )
+                        finally:
+                            WasapiComVtableCaller.s_ReleaseCom(item_ptr)
+
+                    devices.sort(
+                        key=lambda d: (0 if d.m_is_default() else 1, d.m_get_name().lower())
+                    )
+                    return ServiceResult.s_Ok(devices)
+                finally:
+                    WasapiComVtableCaller.s_ReleaseCom(def_dev_ptr)
+                    WasapiComVtableCaller.s_ReleaseCom(coll_ptr)
+                    WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
         except Exception as exc:
             return ServiceResult.s_Err(f"WASAPI render scan error: {exc}", data=[])
         finally:
-            WasapiComVtableCaller.s_ReleaseCom(def_dev_ptr)
-            WasapiComVtableCaller.s_ReleaseCom(coll_ptr)
-            WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
+            pass
 
