@@ -11,6 +11,7 @@ This document details the mathematical models, parameter ranges, operational equ
 - **Data Format**: 32-bit floating point (`float32`), single-channel **mono**.
 - **Nominal Range**: $[-1.0, +1.0]$ corresponding to $[-\infty\text{ dBFS}, 0\text{ dBFS}]$.
 - **Internal Sample Rate ($f_s$)**: $48{,}000\text{ Hz}$.
+- **Engine Block Size (`BufferSizePreset`)**: Power-of-two block sizes `64, 128, 256, 512, 1024, 2048, 4096, 8192` samples (`1.33 ms`–`170.67 ms` at $48\text{ kHz}$). Automatically matched to the selected microphone's native host period (`BufferSizePreset.s_ForLatency`, e.g. `512` samples for a `10 ms` WASAPI shared-mode mic) on fresh install and ad hoc whenever the input device changes, while always allowing manual override via the Settings slider. Engine, browser monitor, hardware output, and loopback SPSC rings scale cleanly up to `8192`-sample blocks.
 - **Node Configuration Hierarchy**: Every node supports **Basic Mode** (safe, constrained macro-controls) and **Advanced Mode** (unrestricted low-level DSP parameters). Switching modes in the global Settings dialog propagates to all nodes in the pipeline; switching modes within an individual node popup applies exclusively to that specific node instance.
 
 ### 1.1 Live Parameter Application, Atomic Batches & Fault Containment (All Nodes)

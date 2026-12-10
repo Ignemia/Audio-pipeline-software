@@ -1,0 +1,112 @@
+// Discrete power-of-two buffer size presets matching backend BufferSizePreset (src/audio/enums.py).
+
+export interface BufferSizeOption {
+  samples: number;
+  latencyMs: string;
+  tier: string;
+  chooseWhen: string;
+  avoidWhen: string;
+}
+
+export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = [
+  {
+    samples: 64,
+    latencyMs: '1.33 ms',
+    tier: 'Ultra Low',
+    chooseWhen:
+      'You have a very fast CPU, a minimal filter chain, and need the absolute tightest live monitoring latency.',
+    avoidWhen:
+      'Running full Python DSP chains (AEC, True-Peak limiter, compressor) — the 1.33 ms deadline easily overruns and causes static/crackles.',
+  },
+  {
+    samples: 128,
+    latencyMs: '2.67 ms',
+    tier: 'Low Latency',
+    chooseWhen:
+      'You want snappy real-time response on a fast desktop CPU with plenty of single-thread headroom.',
+    avoidWhen:
+      'DSP load approaches or exceeds 2.67 ms on mid-range CPUs, which drops input packets and introduces buzz or chopped speech.',
+  },
+  {
+    samples: 256,
+    latencyMs: '5.33 ms',
+    tier: 'Balanced',
+    chooseWhen:
+      'You want low latency with roughly double the CPU deadline while keeping live headphone monitoring tight.',
+    avoidWhen:
+      'Heavy chains (AEC + dereverb + True-Peak limiter) still spike over 5.33 ms under background load.',
+  },
+  {
+    samples: 512,
+    latencyMs: '10.67 ms',
+    tier: 'Stable',
+    chooseWhen:
+      'Running the full Python DSP chain on typical desktops or laptops — aligns closely with Windows WASAPI 10 ms periods for clean, dropout-free audio.',
+    avoidWhen:
+      'You monitor your own voice live in closed-back headphones and are sensitive to ~11 ms of extra block delay.',
+  },
+  {
+    samples: 1024,
+    latencyMs: '21.33 ms',
+    tier: 'High Stability',
+    chooseWhen:
+      'You want generous CPU headroom for full processing on older, power-saving, or multitasking systems during calls, streaming, or recording.',
+    avoidWhen:
+      'You rely on real-time self-monitoring (21 ms block delay starts feeling noticeably detached in headphones).',
+  },
+  {
+    samples: 2048,
+    latencyMs: '42.67 ms',
+    tier: 'Heavy Load',
+    chooseWhen:
+      'Your PC is heavily loaded (gaming, encoding, compiling) or struggling to keep smaller buffers glitch-free.',
+    avoidWhen:
+      'Live self-monitoring or rapid meter/RTA feedback matters — 43 ms block delay feels echo-like in headphones.',
+  },
+  {
+    samples: 4096,
+    latencyMs: '85.33 ms',
+    tier: 'Max Stability',
+    chooseWhen:
+      'Running on very slow hardware, VMs, or testing to rule out CPU starvation and buffer-overrun static completely.',
+    avoidWhen:
+      'In fast two-way voice calls or live monitoring — 85 ms of block latency creates noticeable conversational lag.',
+  },
+  {
+    samples: 8192,
+    latencyMs: '170.67 ms',
+    tier: 'Extreme / Diagnostic',
+    chooseWhen:
+      'Recording non-interactive voiceovers under extreme CPU contention or diagnosing whether static comes from hardware vs. DSP overruns.',
+    avoidWhen:
+      'Using live calls, streaming with lip-sync, or live monitoring — 171 ms block latency causes obvious delay.',
+  },
+] as const;
+
+export const DEFAULT_BUFFER_INDEX = 1; // 128 samples
+
+export function bufferSizeToIndex(value: string | number): number {
+  const num = typeof value === 'number' ? value : parseInt(String(value), 10);
+  if (!Number.isFinite(num)) return DEFAULT_BUFFER_INDEX;
+  const exact = BUFFER_SIZE_OPTIONS.findIndex((opt) => opt.samples === num);
+  if (exact >= 0) return exact;
+  let nearestIdx = DEFAULT_BUFFER_INDEX;
+  let nearestDiff = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < BUFFER_SIZE_OPTIONS.length; i++) {
+    const diff = Math.abs(BUFFER_SIZE_OPTIONS[i].samples - num);
+    if (diff < nearestDiff) {
+      nearestDiff = diff;
+      nearestIdx = i;
+    }
+  }
+  return nearestIdx;
+}
+
+export function indexToBufferSize(index: number): string {
+  const clamped = Math.max(0, Math.min(BUFFER_SIZE_OPTIONS.length - 1, Math.round(index)));
+  return String(BUFFER_SIZE_OPTIONS[clamped].samples);
+}
+
+export function bufferOptionFor(value: string | number): BufferSizeOption {
+  return BUFFER_SIZE_OPTIONS[bufferSizeToIndex(value)];
+}

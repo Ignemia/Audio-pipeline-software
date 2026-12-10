@@ -14,6 +14,7 @@ class MasterOutputConstants:
     STOPPED_CONFIRM_CHECKS: int = 2
     READ_SEQ_ATTEMPTS: int = 3
     RING_CAPACITY: int = 16384
+    RING_BLOCK_MULTIPLIER: int = 4
     CALLBACK_SCRATCH_FRAMES: int = 8192
     OUT_SCRATCH_MARGIN: int = 64
     PUSH_CHUNK_FRAMES: int = 256

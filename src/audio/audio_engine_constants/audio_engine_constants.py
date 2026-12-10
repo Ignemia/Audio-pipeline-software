@@ -9,6 +9,7 @@ class AudioEngineConstants:
     CHANNEL_COUNT: int = 1
     FALLBACK_STEREO_CHANNELS: int = 2
     FALLBACK_AUTO_BLOCKSIZE: int = 0
+    INPUT_RING_BLOCK_MULTIPLIER: int = 4
     FLOAT32_DTYPE: str = "float32"
     WORKER_IDLE_SLEEP_S: float = 0.0005
     STOP_JOIN_TIMEOUT_S: float = 2.0

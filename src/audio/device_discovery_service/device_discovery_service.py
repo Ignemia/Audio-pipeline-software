@@ -39,6 +39,20 @@ class DeviceDiscoveryService:
         finally:
             pass
 
+    @staticmethod
+    def c_ParseLatencySeconds(raw: dict[str, object], key: str) -> float:
+        """Extract a finite non-negative latency in seconds from a raw backend device dict."""
+        try:
+            val = raw.get(key)
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                return 0.0
+            parsed = float(val)
+            return parsed if parsed > 0.0 else 0.0
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
     def __m_probe_supported_rates(
         self,
         device_index: int,
@@ -130,6 +144,13 @@ class DeviceDiscoveryService:
                 rates = self.__m_probe_supported_rates(idx, direction, default_sr)
                 is_def = (max_in > 0 and idx == def_in) or (max_out > 0 and idx == def_out)
 
+                low_lat = DeviceDiscoveryService.c_ParseLatencySeconds(
+                    raw, DeviceJsonKeys.DEFAULT_LOW_INPUT_LATENCY
+                )
+                high_lat = DeviceDiscoveryService.c_ParseLatencySeconds(
+                    raw, DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY
+                )
+
                 discovered.append(
                     AudioDeviceInfo(
                         index=idx,
@@ -140,6 +161,8 @@ class DeviceDiscoveryService:
                         max_out_channels=max_out,
                         supported_rates=rates,
                         is_default=is_def,
+                        default_low_input_latency_s=low_lat,
+                        default_high_input_latency_s=high_lat,
                     )
                 )
 

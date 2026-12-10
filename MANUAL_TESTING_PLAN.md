@@ -4,7 +4,7 @@ This document provides step-by-step manual testing verification procedures cover
 1. Virtual environment and the full automated pytest suite (`867` passed / `6` skipped as of 2026-12-10 on `main`, was `522` on 2026-12-04: unit, golden vectors, smoke, integration, architecture, concurrency, CLI, and black-box API).
 2. CLI launcher flags (`--http`, `-w`, `-h`, `--http-host`, `-hh`, `--headless`, `--no-gui`, `-hl`).
 3. Embedded HTTP server serving the live Vue workstation GUI (`frontend/webapp/dist/`) and `/review.html`.
-4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and buffer preset switching (`64`/`128`/`256`).
+4. Real WASAPI microphone discovery, live in-browser Web Audio monitoring, and 8-step buffer slider switching (`64`–`8192` samples, with per-microphone automatic matching and manual override).
 5. Dynamic DAG rewiring, cycle rejection, 4-mode Click-to-Audition (incl. Shift-Click multi-node).
 6. Dual-Track A/B Recording (auto-muting live monitoring) and side-by-side waveform review on `/review.html`.
 7. Manual settings **export / import** — an audio-only JSON document out of the workbench and a hand-edited partial file back in, with a per-field report (Task 21-001A, M21 scope pulled forward; Test Case 17).
@@ -169,10 +169,11 @@ Run the DSP contract test suite:
 3. Observe the top-bar telemetry pill changes from `Offline` to a blue/green dot showing live dBFS and DSP latency (`-120.0 dB · 0 µs`).
 4. Click the bottom-right **⚙️ Settings** button.
 5. Inspect **Microphone Hardware Input** — verify your real system microphones appear with `[Windows WASAPI]` tags and probed sample rates.
-6. Select your microphone, switch **Buffer Size** (`64`, `128`, or `256` samples), and click **OK**.
+6. Select your microphone and confirm the **Buffer Size** slider (`64`, `128`, `256`, `512`, `1024`, `2048`, `4096`, `8192` samples) auto-matches the microphone's native period with per-value **Choose when / Avoid when** descriptions; optionally drag the slider or click a tick to override it manually, then click **OK**.
 
 ### Expected Results:
-- Toast confirms `Audio engine configured (128 samples)` (or chosen size).
+- Selecting a different microphone snaps the slider to that mic's recommended buffer size and displays the *Auto-matched to microphone* note until overridden.
+- Toast confirms `Settings saved (512 samples)` (or chosen size).
 - `Mic Input` node card updates with your chosen microphone name.
 
 ---

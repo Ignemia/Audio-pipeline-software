@@ -1,5 +1,6 @@
 """Audio subsystem enumerations for devices, presets, monitor targets, and recording."""
 
+import math
 from enum import Enum
 
 
@@ -50,11 +51,16 @@ class AudioEngineStatus(Enum):
 
 
 class BufferSizePreset(Enum):
-    """Supported block sizes matching the browser workstation Settings dropdown."""
+    """Supported block sizes matching the browser workstation Settings buffer slider."""
 
     ULTRA_LOW = 64
     BALANCED = 128
     STABLE = 256
+    SAFE = 512
+    HIGH_STABILITY = 1024
+    VERY_HIGH = 2048
+    MAX_STABILITY = 4096
+    EXTREME = 8192
 
     @staticmethod
     def s_FromInt(value: int) -> "BufferSizePreset | None":
@@ -64,6 +70,26 @@ class BufferSizePreset(Enum):
                 if member.value == value:
                     return member
             return None
+        except Exception:
+            return None
+        finally:
+            pass
+
+    @staticmethod
+    def s_ForLatency(latency_sec: float, sample_rate: int) -> "BufferSizePreset | None":
+        """Return smallest BufferSizePreset covering latency_sec at sample_rate, or None."""
+        try:
+            if (
+                not math.isfinite(latency_sec)
+                or latency_sec <= 0.0
+                or sample_rate <= 0
+            ):
+                return None
+            required = math.ceil(latency_sec * float(sample_rate))
+            for member in BufferSizePreset:
+                if member.value >= required:
+                    return member
+            return BufferSizePreset.EXTREME
         except Exception:
             return None
         finally:

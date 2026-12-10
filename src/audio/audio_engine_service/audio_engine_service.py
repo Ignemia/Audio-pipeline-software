@@ -15,6 +15,7 @@ from src.audio.audio_engine_service.utils import (
     Audio_Build_Dsp_Health_Dict,
     Audio_Clean_Endpoint_Id,
     Audio_Close_Stream_Handles,
+    Audio_Ensure_Input_Ring,
     Audio_Process_Engine_Block,
     Audio_Reset_Engine_Buffers,
 )
@@ -25,7 +26,6 @@ from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.i_node_command_executor import INodeCommandExecutor
 from src.audio.loopback_reference_service import LoopbackReferenceService
-from src.audio.ring_buffer_constants import RingBufferConstants
 from src.audio.ring_buffer_metrics import RingBufferMetrics
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
 from src.audio.spsc_ring_buffer import SpscRingBuffer
@@ -77,8 +77,8 @@ class AudioEngineService:
             self.__m_loopback_endpoint: str = self.__m_loopback.m_get_active_endpoint_id()
             self.__m_status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
             self.__m_lifecycle_lock: threading.RLock = threading.RLock()
-            self.__m_in_ring: SpscRingBuffer = SpscRingBuffer(
-                capacity=RingBufferConstants.DEFAULT_CAPACITY
+            self.__m_in_ring: SpscRingBuffer = Audio_Ensure_Input_Ring(
+                None, self.__m_config.m_get_buffer_size_samples()
             )
             self.__m_resampler: StreamingResampler = StreamingResampler(
                 src_rate=self.__m_config.m_get_input_sample_rate(),
@@ -294,16 +294,11 @@ class AudioEngineService:
     def __m_reallocate_buffers(self, cfg: AudioEngineConfig) -> bool:
         """Re-initialize pre-allocated buffers, resampler, and timing metadata."""
         try:
-            self.__m_scratch_in, self.__m_scratch_ref = Audio_Reset_Engine_Buffers(
-                cfg,
-                self.__m_in_ring,
-                self.m_browser_stream,
-                self.__m_loopback,
-                self.__m_resampler,
-                self.__m_pipeline,
-                self.m_telemetry,
-                self.__m_recorder,
+            ring, s_in, s_ref = Audio_Reset_Engine_Buffers(
+                cfg, self.__m_in_ring, self.m_browser_stream, self.__m_loopback,
+                self.__m_resampler, self.__m_pipeline, self.m_telemetry, self.__m_recorder,
             )
+            self.__m_in_ring, self.__m_scratch_in, self.__m_scratch_ref = ring, s_in, s_ref
             return True
         except Exception:
             return False

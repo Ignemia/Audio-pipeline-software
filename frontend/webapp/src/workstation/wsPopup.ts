@@ -9,7 +9,9 @@ import { micDeviceIndex, showToast } from './wsBridge';
 import { generateLogFrequencies, resampleGains } from './eqMath';
 import { cancelNodePreview, scheduleNodePreview, syncGlobalSettings, syncLoopbackDevice, syncNodeParams } from './wsSync';
 import { bridge, deepCopy, globalState, isNodeLocked, nodeStates, popup, ui } from './wsState';
-import { burstPlayer } from './wsTransport';
+import { burstPlayer, player } from './wsTransport';
+
+let inputPopupPriorBuffer: string | null = null;
 
 export function closeHelp(): void {
   ui.help = null;
@@ -180,6 +182,7 @@ export function openNodePopup(type: NodeId, shiftKey = false): void {
   ui.selectedNodeId = type;
   popup.nodeType = type;
   popup.snapshot = deepCopy(nodeStates[type]);
+  inputPopupPriorBuffer = type === 'input' ? globalState.buffer : null;
   const temp = deepCopy(nodeStates[type]);
   popup.configMode = (nodeStates[type].mode as ConfigMode) || globalState.appMode;
   temp.mode = popup.configMode;
@@ -238,9 +241,20 @@ export function cancelNodePopup(): void {
       globalState.mic = String(snap.dev);
       globalState.inputDeviceIndex = micDeviceIndex(globalState.mic);
       nodeStates.input.dev = snap.dev;
-      void syncGlobalSettings({ mic: String(snap.dev), input_device_index: micDeviceIndex(String(snap.dev)), silent: true });
+      const restoreBuf = inputPopupPriorBuffer ? parseInt(inputPopupPriorBuffer, 10) : undefined;
+      if (restoreBuf) {
+        globalState.buffer = String(restoreBuf);
+        player.setEngineBufferSize(restoreBuf);
+      }
+      void syncGlobalSettings({
+        mic: String(snap.dev),
+        input_device_index: micDeviceIndex(String(snap.dev)),
+        ...(restoreBuf ? { buffer: restoreBuf } : {}),
+        silent: true,
+      });
     }
   }
+  inputPopupPriorBuffer = null;
   if (type) closeNodeModal();
 }
 

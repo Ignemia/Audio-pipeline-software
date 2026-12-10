@@ -11,6 +11,7 @@ from src.audio.enums import MonitorOutputTarget
 from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.loopback_reference_service import LoopbackReferenceService
+from src.audio.ring_buffer_constants import RingBufferConstants
 from src.audio.ring_buffer_metrics import RingBufferMetrics
 from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
@@ -129,6 +130,27 @@ def Audio_Build_Dsp_Health_Dict(
         pass
 
 
+def Audio_Ensure_Input_Ring(
+    in_ring: SpscRingBuffer | None,
+    block_size: int,
+) -> SpscRingBuffer:
+    """Return an input ring buffer sized for at least 4 full engine blocks."""
+    try:
+        required = SpscRingBuffer.c_NextPowerOfTwo(
+            max(
+                RingBufferConstants.DEFAULT_CAPACITY,
+                block_size * AudioEngineConstants.INPUT_RING_BLOCK_MULTIPLIER,
+            )
+        )
+        if in_ring is not None and in_ring.m_get_capacity() == required:
+            return in_ring
+        return SpscRingBuffer(capacity=required)
+    except Exception:
+        return SpscRingBuffer(capacity=RingBufferConstants.DEFAULT_CAPACITY)
+    finally:
+        pass
+
+
 def Audio_Reset_Engine_Buffers(
     cfg: AudioEngineConfig,
     in_ring: SpscRingBuffer,
@@ -138,12 +160,13 @@ def Audio_Reset_Engine_Buffers(
     pipeline: AudioPipelineService,
     telemetry: TelemetryCollectorService,
     recorder: DualTrackRecorderService | None,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Re-initialize pre-allocated engine buffers, resampler, and timing metadata."""
+) -> tuple[SpscRingBuffer, np.ndarray, np.ndarray]:
+    """Re-initialize pre-allocated buffers, resampler, and timing metadata."""
     n = cfg.m_get_buffer_size_samples()
     sr = cfg.m_get_sample_rate()
     try:
-        in_ring.m_reset()
+        sized_ring = Audio_Ensure_Input_Ring(in_ring, n)
+        sized_ring.m_reset()
         set_sr = getattr(browser_stream, "m_set_sample_rate", None)
         if callable(set_sr):
             set_sr(sr)
@@ -155,9 +178,9 @@ def Audio_Reset_Engine_Buffers(
         telemetry.m_update_stream_timing(sample_rate=sr, buffer_size=n)
         if recorder is not None:
             recorder.m_set_sample_rate(sr)
-        return (scratch_in, scratch_ref)
+        return (sized_ring, scratch_in, scratch_ref)
     except Exception:
-        return (np.zeros(n, dtype=np.float32), np.zeros(n * 2, dtype=np.float32))
+        return (in_ring, np.zeros(n, dtype=np.float32), np.zeros(n * 2, dtype=np.float32))
     finally:
         pass
 

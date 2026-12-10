@@ -195,9 +195,19 @@ class SettingsRuntimeHydrator:
             if dev_warning is not None:
                 warnings.append(dev_warning)
 
+            effective_buffer = global_cfg.m_get_buffer_size()
             if dev_idx is not None:
                 resolved_dev = self.__m_discovery.m_find_device_by_index(dev_idx).m_get_data()
                 if resolved_dev is not None:
+                    if (
+                        not global_cfg.m_get_input_device_name()
+                        and global_cfg.m_get_input_device_index() is None
+                    ):
+                        rec_buf = resolved_dev.m_get_recommended_buffer_size(
+                            global_cfg.m_get_sample_rate()
+                        )
+                        if rec_buf is not None:
+                            effective_buffer = rec_buf
                     dev_name = resolved_dev.m_get_name()
                     dev_res = self.m_executor.m_execute(
                         lambda: self.__m_apply_input_device_name(dev_name),
@@ -216,7 +226,7 @@ class SettingsRuntimeHydrator:
                 input_device_index=dev_idx,
                 sample_rate=global_cfg.m_get_sample_rate(),
                 input_sample_rate=in_rate,
-                buffer_size=global_cfg.m_get_buffer_size(),
+                buffer_size=effective_buffer,
                 monitor_target=global_cfg.m_get_output_routing().m_get_monitor_output_target(),
                 monitor_enabled=target_monitor,
             )
@@ -239,6 +249,7 @@ class SettingsRuntimeHydrator:
             hydration: dict[str, object] = {
                 StateStoreJsonKeys.RESOLVED_INPUT_INDEX: dev_idx,
                 StateStoreJsonKeys.INPUT_SAMPLE_RATE: in_rate,
+                StateStoreJsonKeys.RESOLVED_BUFFER_SIZE: effective_buffer.value,
                 StateStoreJsonKeys.NODES_APPLIED: nodes_applied,
                 StateStoreJsonKeys.WARNINGS: warnings,
             }

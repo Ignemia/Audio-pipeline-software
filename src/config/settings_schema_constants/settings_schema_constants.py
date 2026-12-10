@@ -56,7 +56,9 @@ class SettingsSchemaConstants:
         "Settings file was created by a newer ResonantAudio schema version"
     )
     MSG_INVALID_ROOT: str = "Settings payload root must be a JSON object"
-    MSG_INVALID_BUFFER: str = "Unsupported buffer size; expected 64, 128, or 256"
+    MSG_INVALID_BUFFER: str = (
+        "Unsupported buffer size; expected 64, 128, 256, 512, 1024, 2048, 4096, or 8192"
+    )
     MSG_INVALID_SAMPLE_RATE: str = "Sample rate outside supported DSP bounds"
     MSG_INVALID_APP_MODE: str = "Unsupported app_mode; expected 'basic' or 'adv'"
     MSG_INVALID_HARDWARE_TIER: str = "Unsupported hardware_tier; expected budget, mid, or high"

@@ -53,8 +53,24 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
       showToast(`Audio config error: ${messageOf(res, 'undefined')}`, 'error');
       return false;
     }
+    const prevBuf = globalState.buffer;
+    const data = dataOf(res);
+    const engineCfg = data && (data.engine_config as Record<string, unknown> | undefined);
+    const serverBuf =
+      engineCfg && typeof engineCfg.buffer_size === 'number' && Number.isFinite(engineCfg.buffer_size)
+        ? engineCfg.buffer_size
+        : null;
+    const autoAdjusted = serverBuf !== null && payload.buffer === undefined && String(serverBuf) !== prevBuf;
+    if (serverBuf !== null) {
+      globalState.buffer = String(serverBuf);
+      player.setEngineBufferSize(serverBuf);
+    }
     if (!payload.silent) {
-      showToast(payload.buffer ? `Settings saved (${payload.buffer} samples)` : 'Global settings saved', 'success', 2400);
+      if (autoAdjusted) {
+        showToast(`Microphone switched · buffer auto-set to ${serverBuf} samples`, 'success', 2800);
+      } else {
+        showToast(payload.buffer ? `Settings saved (${payload.buffer} samples)` : 'Global settings saved', 'success', 2400);
+      }
     }
     return true;
   } catch {
@@ -154,6 +170,11 @@ export async function resetAllSettings(): Promise<boolean> {
     bridge.monitorEnabled = false;
     updateTransportAfterStateLoad();
     applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
+    const hyd = data.hydration as Record<string, unknown> | undefined;
+    if (hyd && typeof hyd.buffer_size === 'number' && Number.isFinite(hyd.buffer_size)) {
+      globalState.buffer = String(hyd.buffer_size);
+      player.setEngineBufferSize(hyd.buffer_size);
+    }
     await refreshOutputRouting(); // reset closes the virtual-input stream and the server monitor
     openGlobalPopup();
     showToast('↺ Settings reset to factory defaults', 'success', 2800);

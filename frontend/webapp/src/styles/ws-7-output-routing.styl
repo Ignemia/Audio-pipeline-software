@@ -141,3 +141,115 @@
   gap: 8px;
   margin-top: 10px;
 }
+
+/* =========================================================================
+ * Global Settings Buffer Size Discrete Slider & Per-Value Trade-off Guide
+ * ========================================================================= */
+
+.ra-buf-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ra-buf-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #11cdef;
+  background: rgba(17, 205, 239, 0.12);
+  border: 1px solid rgba(17, 205, 239, 0.35);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+.ra-buf-slider-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px 4px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.ra-buf-range {
+  width: 100%;
+  accent-color: #11cdef;
+  cursor: pointer;
+  margin: 0;
+}
+
+.ra-buf-ticks {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+}
+
+.ra-buf-tick {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 0;
+  text-align: center;
+  cursor: pointer;
+}
+
+.ra-buf-tick:hover {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ra-buf-tick.is-active {
+  color: #11cdef;
+  font-weight: 700;
+  background: rgba(17, 205, 239, 0.14);
+  border-color: rgba(17, 205, 239, 0.35);
+}
+
+.ra-buf-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.ra-buf-desc-row {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.ra-buf-desc-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ra-buf-desc-tag--pro {
+  color: #2dce89;
+}
+
+.ra-buf-desc-tag--con {
+  color: #fb6340;
+}
+
+.ra-buf-auto-note {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #2dce89;
+  font-weight: 600;
+}

@@ -52,7 +52,7 @@ class WasapiLoopbackConstants:
     DEFAULT_ENDPOINT_ID: str = "default"
     DEFAULT_FRIENDLY_NAME: str = "OS Default Speaker Output"
     FALLBACK_CHANNELS: int = 2
-    RING_CAPACITY: int = 16384
+    RING_CAPACITY: int = 65536
     MAX_PACKET_FRAMES: int = 1920
     MIN_BLOCK_SIZE: int = 32
     DEFAULT_BLOCK_ALIGN: int = 8

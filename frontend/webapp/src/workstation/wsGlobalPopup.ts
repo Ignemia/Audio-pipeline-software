@@ -2,10 +2,11 @@
 import { reactive } from 'vue';
 import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import type { ConfigMode, NodeId } from '../types/pipeline';
-import { micDeviceIndex } from './wsBridge';
+import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize } from './wsBridge';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { outputRouting, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
 import { syncFullSettingsSnapshot, syncGlobalSettings } from './wsSync';
+import { player } from './wsTransport';
 import { globalState, nodeStates, popup, ui } from './wsState';
 
 export const globalTemp = reactive({
@@ -16,6 +17,8 @@ export const globalTemp = reactive({
   phones: '',
   monitorChoice: '', // 'browser|<label>' or 'server|<device name>' (Task 21-002A)
   buffer: '128',
+  bufferAutoMatched: false,
+  bufferAutoNote: '',
   snapshotMode: 'basic' as ConfigMode,
   snapshotOverarching: 'close_balanced',
 });
@@ -31,6 +34,8 @@ export function openGlobalPopup(): void {
   globalTemp.phones = globalState.phones;
   globalTemp.monitorChoice = monitorChoiceOf(outputRouting.monitorTarget === 'hardware', globalState.phones);
   globalTemp.buffer = globalState.buffer;
+  globalTemp.bufferAutoMatched = false;
+  globalTemp.bufferAutoNote = '';
   void refreshMonitorOutputs();
   void refreshOutputRouting();
   ui.globalOpen = true;
@@ -62,6 +67,29 @@ export function onSelectGlobalOverarching(presetKey: string): void {
   globalTemp.presetChanged = true;
 }
 
+export function onSelectGlobalMic(micName: string): void {
+  globalTemp.mic = micName;
+  const rec = micRecommendedBufferSize(micName);
+  if (rec !== null) {
+    globalTemp.buffer = String(rec);
+    const latMs = micDefaultLatencyMs(micName);
+    globalTemp.bufferAutoMatched = true;
+    globalTemp.bufferAutoNote =
+      latMs !== null
+        ? `Auto-matched to microphone (${latMs.toFixed(1)} ms native period) — adjust slider anytime`
+        : 'Auto-matched to microphone — adjust slider anytime';
+  } else {
+    globalTemp.bufferAutoMatched = false;
+    globalTemp.bufferAutoNote = '';
+  }
+}
+
+export function setGlobalTempBuffer(bufferSamples: string): void {
+  globalTemp.buffer = bufferSamples;
+  globalTemp.bufferAutoMatched = false;
+  globalTemp.bufferAutoNote = '';
+}
+
 export function applyGlobalPopup(): void {
   globalState.appMode = globalTemp.mode;
   popup.configMode = globalTemp.mode;
@@ -81,6 +109,7 @@ export function applyGlobalPopup(): void {
   globalState.inputDeviceIndex = micDeviceIndex(globalTemp.mic);
   nodeStates.input.dev = globalState.mic;
   globalState.buffer = globalTemp.buffer;
+  player.setEngineBufferSize(parseInt(globalState.buffer, 10));
   const choice = globalTemp.monitorChoice || monitorChoiceOf(false, globalTemp.phones);
   void applyMonitorChoice(choice).then(() => finishGlobalApply(shouldApplyPreset));
   ui.globalOpen = false;

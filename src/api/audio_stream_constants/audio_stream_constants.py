@@ -4,7 +4,7 @@
 class AudioStreamConstants:
     """Buffer sizes, headers, and framing constants for in-browser audio monitoring."""
 
-    MONITOR_RING_CAPACITY: int = 8192
+    MONITOR_RING_CAPACITY: int = 32768
     STREAM_CHUNK_FRAMES: int = 256
     CHANNEL_COUNT: int = 1
     SAMPLE_FORMAT: str = "f32le"
