@@ -70,6 +70,10 @@
       "file": "plans/m04.json"
     },
     {
+      "milestone_id": "m04",
+      "file": "plans/m04_t4003.json"
+    },
+    {
       "milestone_id": "m12",
       "file": "plans/m12_t12003.json"
     },
