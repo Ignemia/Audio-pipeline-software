@@ -21,3 +21,4 @@ class LauncherConstants:
     MSG_SETTINGS_LOAD_ERR: str = "Settings load warning"
     MSG_SETTINGS_STORAGE: str = "Settings storage"
     MSG_ENV_MODE: str = "Environment mode"
+    MSG_ENGINE_START_ERR: str = "Audio engine did not start"

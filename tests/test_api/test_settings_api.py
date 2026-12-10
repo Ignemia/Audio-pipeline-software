@@ -11,6 +11,7 @@ from src.api import ApiResponseKeys
 from src.audio import DeviceDiscoveryService
 from src.config import SettingsJsonKeys
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.persistent_api_harness import PersistentApiHarness
 
 
@@ -209,9 +210,11 @@ class TestSettingsPersistenceApi:
                     no_persist=True,
                 ),
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+                stream_factory=MockAudioStreamFactory(),
             )
             try:
                 assert launcher.m_start().m_is_ok()
+                assert launcher.m_is_engine_running(), "engine must run from startup"
                 assert launcher.m_get_state_store().m_update_ui_window(720, 480).m_is_ok()
             finally:
                 assert launcher.m_stop().m_is_ok()
