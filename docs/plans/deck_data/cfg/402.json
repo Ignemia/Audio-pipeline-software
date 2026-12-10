@@ -1,0 +1,1 @@
+{"class_id":402,"class_name":"ITelemetryPacketSource","file":"src/visualizer/i_telemetry_packet_source/i_telemetry_packet_source.py","methods":{"m_pop_latest":{"fn":"m_pop_latest","start_line":13,"end_line":15,"nodes":[[0,"entry","enter m_pop_latest()"],[1,"raise","raise NotImplementedError"],[2,"exit","end"]],"edges":[[0,1,"next"]]}}}

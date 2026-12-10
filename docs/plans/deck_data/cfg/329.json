@@ -1,1 +1,1 @@
-{"class_id":329,"class_name":"SpeechGateParamKeys","file":"src/dsp_nodes/speech_gate/speech_gate_param_keys/speech_gate_param_keys.py","methods":{}}
+{"class_id":329,"class_name":"GateConstants","file":"src/dsp_nodes/gate/gate_constants/gate_constants.py","methods":{}}

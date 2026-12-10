@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m04",
   "task_id": "4-001/4-002",
-  "version": "2.0",
-  "status": "plan_review",
+  "version": "3.0",
+  "status": "done",
   "title": "Real-Time Telemetry SSE Stream (Tasks 4-001 server, 4-002 webapp)",
-  "summary": "Server-Sent-Events telemetry stream (GET /api/telemetry/stream) at 30 Hz with a shared multi-client layer (registry, bounded channels, serializer) reused by the M13 VAD hook, plus a webapp EventSource client that falls back to the existing 160 ms poll.",
+  "summary": "Server-Sent-Events telemetry stream (GET /api/telemetry/stream) at 30 Hz on a shared multi-client layer (registry, bounded channels, serializer, HostOriginGuard) reused by the M13 VAD hook and the 4-003 debug routes, plus a webapp EventSource client with the 160 ms poll kept as fallback. Approved 2026-12-10.",
   "source_md": "docs/plans/m04_telemetry_stream_plan.md",
   "research": [
     {
@@ -32,9 +32,55 @@
       "id": "TS-6",
       "label": "Python http.server",
       "url": "https://docs.python.org/3/library/http.server.html"
+    },
+    {
+      "id": "TS-8",
+      "label": "RFC 6454: The Web Origin Concept",
+      "url": "https://www.rfc-editor.org/rfc/rfc6454"
+    },
+    {
+      "id": "TS-9",
+      "label": "RFC 9110 section 7.2: Host and :authority",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110#section-7.2"
     }
   ],
   "classes": [
+    {
+      "name": "ITelemetryPacketSource",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "visualizer",
+      "module": "src/visualizer/i_telemetry_packet_source/i_telemetry_packet_source.py",
+      "doc": "Read-only source of the newest telemetry packet (DIP boundary between the stream service and the collector). TelemetryCollectorService.m_pop_latest already exists and already peeks (m_peek_latest() or the cached latest packet), so this step only declares the interface.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_pop_latest",
+          "signature": "() -> ServiceResult[PipelineTelemetryPacket]",
+          "doc": "Newest packet without consuming it (multiple readers are safe)."
+        }
+      ]
+    },
+    {
+      "name": "TelemetryCollectorService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "visualizer",
+      "module": "src/visualizer/telemetry_collector_service/telemetry_collector_service.py",
+      "doc": "Existing collector; now declared as implementing ITelemetryPacketSource (no behaviour change).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "PipelineTelemetryPacket",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "visualizer",
+      "module": "src/visualizer/pipeline_telemetry_packet/pipeline_telemetry_packet.py",
+      "doc": "Existing immutable packet (timestamp_ns, levels, node metrics, counters); serialized by m_to_dict().",
+      "attributes": [],
+      "methods": []
+    },
     {
       "name": "TelemetryStreamConstants",
       "stereotype": "constants",
@@ -52,7 +98,9 @@
         "SLOW_CLIENT_TIMEOUT_S: float = 5.0",
         "EVENT_NAME: str = 'telemetry'",
         "PACKET_VERSION: int = 1",
-        "CONTENT_TYPE: str = 'text/event-stream; charset=utf-8'"
+        "CONTENT_TYPE: str = 'text/event-stream; charset=utf-8'",
+        "ROUTE_TELEMETRY_STREAM_STATUS: str = '/api/telemetry/stream/status'",
+        "HTTP_FORBIDDEN: int = 403, HTTP_SERVICE_UNAVAILABLE: int = 503"
       ],
       "methods": []
     },
@@ -98,8 +146,8 @@
         },
         {
           "name": "s_TelemetryFrame",
-          "signature": "(packet: PipelineTelemetryPacket, seq: int) -> bytes",
-          "doc": "Versioned v1 packet (seq, t_ns, data=packet dict, rta=null) as one frame."
+          "signature": "(packet_dict: dict[str, object], timestamp_ns: int, seq: int) -> bytes",
+          "doc": "Versioned v1 envelope {v, seq, t_ns, data, rta: null}; data is exactly PipelineTelemetryPacket.m_to_dict(), the same dict GET /api/telemetry/snapshot returns, so the webapp renders both through one function."
         }
       ]
     },
@@ -181,42 +229,6 @@
       ]
     },
     {
-      "name": "ITelemetryPacketSource",
-      "stereotype": "interface",
-      "change": "new",
-      "layer": "visualizer",
-      "module": "src/visualizer/i_telemetry_packet_source/i_telemetry_packet_source.py",
-      "doc": "Read-only source of the newest telemetry packet (DIP boundary between the stream service and the collector).",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_pop_latest",
-          "signature": "() -> ServiceResult[PipelineTelemetryPacket]",
-          "doc": "Newest packet without consuming it (multiple readers are safe)."
-        }
-      ]
-    },
-    {
-      "name": "TelemetryCollectorService",
-      "stereotype": "class",
-      "change": "edit",
-      "layer": "visualizer",
-      "module": "src/visualizer/telemetry_collector_service/telemetry_collector_service.py",
-      "doc": "Existing collector; now declared as implementing ITelemetryPacketSource (no behaviour change).",
-      "attributes": [],
-      "methods": []
-    },
-    {
-      "name": "PipelineTelemetryPacket",
-      "stereotype": "class",
-      "change": "existing",
-      "layer": "visualizer",
-      "module": "src/visualizer/pipeline_telemetry_packet/pipeline_telemetry_packet.py",
-      "doc": "Existing immutable packet (timestamp_ns, levels, node metrics, counters); serialized by m_to_dict().",
-      "attributes": [],
-      "methods": []
-    },
-    {
       "name": "TelemetryStreamService",
       "stereotype": "class",
       "change": "new",
@@ -262,20 +274,64 @@
       ]
     },
     {
+      "name": "HostOriginGuard",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/host_origin_guard/host_origin_guard.py",
+      "doc": "Allow-list check of the Host and Origin headers for the streaming and debug endpoints (DNS-rebinding and cross-site protection). Built in M04, reused unchanged by 13-003. Hostname-only match: the port is ignored so Docker port mappings keep working.",
+      "attributes": [
+        "allowed_hosts: frozenset[str]  # localhost, 127.0.0.1, ::1 + configured --http-host unless it is 0.0.0.0 / ::"
+      ],
+      "methods": [
+        {
+          "name": "s_Build",
+          "signature": "(http_host: str) -> HostOriginGuard",
+          "doc": "Loopback names plus the configured bind host (wildcard binds add nothing)."
+        },
+        {
+          "name": "c_ParseHostname",
+          "signature": "(value: str) -> str",
+          "doc": "Lower-cased hostname from 'host:port', '[::1]:port' or an Origin URL; '' when unparsable."
+        },
+        {
+          "name": "m_is_allowed",
+          "signature": "(host: str | None, origin: str | None) -> bool",
+          "doc": "Host must be present and allowed; Origin absent (curl, same-origin GET) or its hostname allowed."
+        },
+        {
+          "name": "m_get_allowed_hosts",
+          "signature": "() -> frozenset[str]",
+          "doc": "For /api/telemetry/stream/status and the debug status."
+        }
+      ]
+    },
+    {
       "name": "ResonantHttpRequestHandler",
       "stereotype": "class",
       "change": "edit",
       "layer": "api",
       "module": "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
-      "doc": "Adds the SSE branch `__m_stream_telemetry_sse` (same pattern as `__m_stream_browser_monitor_pcm`) before the API dispatch in do_GET; sets the socket write timeout.",
+      "doc": "Adds ClassVars telemetry_stream and origin_guard and the SSE branch __m_stream_telemetry_sse, modelled on __m_stream_browser_monitor_pcm but without the wildcard CORS header and without chunked encoding (HTTP/1.0 response, Connection: close, EOF-delimited, which EventSource accepts).",
       "attributes": [
-        "telemetry_stream: TelemetryStreamService | None"
+        "telemetry_stream: ClassVar[TelemetryStreamService | None] = None",
+        "origin_guard: ClassVar[HostOriginGuard | None] = None"
       ],
       "methods": [
         {
           "name": "do_GET",
           "signature": "() -> bool",
-          "doc": "Routes ROUTE_TELEMETRY_STREAM to the SSE loop."
+          "doc": "Routes ROUTE_TELEMETRY_STREAM to the SSE loop before the monitor-PCM, recording and API branches."
+        },
+        {
+          "name": "__m_is_origin_allowed",
+          "signature": "() -> bool",
+          "doc": "origin_guard.m_is_allowed(self.headers['Host'], self.headers.get('Origin')); True when no guard is bound."
+        },
+        {
+          "name": "__m_stream_telemetry_sse",
+          "signature": "() -> bool",
+          "doc": "403 if the guard refuses, 503 if m_open_client fails (cap), else: send headers, settimeout(SLOW_CLIENT_TIMEOUT_S), TCP_NODELAY, then loop ch.m_pop(KEEPALIVE_S): OK -> write+flush, WARNING -> ': ping' comment, ERROR (closed) -> end; exits on shutdown_flag or socket error; finally m_close_client."
         }
       ]
     },
@@ -285,9 +341,15 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/http_control_server_service/http_control_server_service.py",
-      "doc": "Receives the TelemetryStreamService, injects it into the handler class attributes, starts/stops it with the server.",
+      "doc": "Constructor gains telemetry_stream and origin_guard (both optional); __m_create_bound_handler_class injects them; m_start starts the stream after the socket binds; m_stop stops the stream first (closes channels, wakes blocked handler threads) and then shuts the server down (daemon_threads is already True).",
       "attributes": [],
-      "methods": []
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(..., telemetry_stream: TelemetryStreamService | None = None, origin_guard: HostOriginGuard | None = None) -> None",
+          "doc": "Store the two new optional dependencies."
+        }
+      ]
     },
     {
       "name": "TelemetryController",
@@ -295,7 +357,7 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/telemetry_controller/telemetry_controller.py",
-      "doc": "Adds GET /api/telemetry/stream/status (JSON); /api/telemetry/snapshot unchanged.",
+      "doc": "Constructor gains stream: TelemetryStreamService | None; registers GET /api/telemetry/stream/status only when a stream is bound; /api/telemetry/snapshot unchanged.",
       "attributes": [],
       "methods": [
         {
@@ -306,13 +368,26 @@
       ]
     },
     {
+      "name": "ApplicationLauncher",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "app",
+      "module": "src/app/application_launcher/application_launcher.py",
+      "doc": "Builds TelemetryStreamService(source=self.m_telemetry) and HostOriginGuard.s_Build(options.m_get_http_host()) and passes them to TelemetryController and HttpControlServerService (about 12 added lines; file is 409 lines).",
+      "attributes": [],
+      "methods": []
+    },
+    {
       "name": "TelemetryStreamClient",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
       "module": "frontend/webapp/src/workstation/telemetryStreamClient.ts",
-      "doc": "EventSource wrapper: start/stop, packet callback, visibility handling, fallback trigger after N errors.",
-      "attributes": [],
+      "doc": "EventSource wrapper for '/api/telemetry/stream': parses the v1 envelope and hands envelope.data to onPacket; closes on document.hidden and reopens on visible; after STREAM_ERROR_LIMIT consecutive errors closes and calls onFallback.",
+      "attributes": [
+        "STREAM_ERROR_LIMIT = 3",
+        "STREAM_RETRY_MS = 10000"
+      ],
       "methods": [
         {
           "name": "start",
@@ -337,13 +412,23 @@
       "change": "edit",
       "layer": "webapp",
       "module": "frontend/webapp/src/workstation/wsBridge.ts",
-      "doc": "initBridge starts TelemetryStreamClient; the 160 ms pollTelemetry stays as fallback and as the file:// / offline path.",
+      "doc": "applyTelemetryPacket is extracted from pollTelemetry (wsBridge.ts lines 242-259) so stream and poll share one render path; initBridge starts the stream on http(s) and the 160 ms poller only as fallback (file:// or after STREAM_ERROR_LIMIT errors), retrying the stream every STREAM_RETRY_MS and stopping the poller on the first stream packet.",
       "attributes": [],
       "methods": [
         {
           "name": "applyTelemetryPacket",
           "signature": "(d: TelemetryPacket): boolean",
           "doc": "Shared render path for stream and poll (extracted from pollTelemetry)."
+        },
+        {
+          "name": "startTelemetryPolling",
+          "signature": "(): boolean",
+          "doc": "Start the 160 ms poll interval (idempotent) and schedule a stream retry."
+        },
+        {
+          "name": "stopTelemetryPolling",
+          "signature": "(): boolean",
+          "doc": "Clear the poll interval once the stream delivers again."
         }
       ]
     }
@@ -420,6 +505,30 @@
       "dst": "TelemetryStreamClient",
       "kind": "composes",
       "label": ""
+    },
+    {
+      "src": "ResonantHttpRequestHandler",
+      "dst": "HostOriginGuard",
+      "kind": "uses",
+      "label": "stream requests"
+    },
+    {
+      "src": "HttpControlServerService",
+      "dst": "HostOriginGuard",
+      "kind": "uses",
+      "label": "injects"
+    },
+    {
+      "src": "ApplicationLauncher",
+      "dst": "TelemetryStreamService",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "ApplicationLauncher",
+      "dst": "HostOriginGuard",
+      "kind": "composes",
+      "label": ""
     }
   ],
   "sequences": [
@@ -465,33 +574,40 @@
       "title": "Client connects, streams, disconnects",
       "participants": [
         "ResonantHttpRequestHandler",
+        "HostOriginGuard",
         "TelemetryStreamService",
         "SseClientChannel"
       ],
       "messages": [
         {
           "from": "ResonantHttpRequestHandler",
+          "to": "HostOriginGuard",
+          "text": "m_is_allowed(Host, Origin)",
+          "note": "False -> 403"
+        },
+        {
+          "from": "ResonantHttpRequestHandler",
           "to": "TelemetryStreamService",
           "text": "m_open_client()",
-          "note": "503 when 8 clients are connected"
+          "note": "cap reached -> 503"
         },
         {
           "from": "TelemetryStreamService",
           "to": "SseClientChannel",
           "text": "retry preamble + latest packet",
-          "note": "first frames"
+          "note": ""
         },
         {
           "from": "ResonantHttpRequestHandler",
           "to": "SseClientChannel",
-          "text": "m_pop(keepalive_s)",
-          "note": "write frame, or ': ping' comment on timeout"
+          "text": "m_pop(KEEPALIVE_S)",
+          "note": "timeout -> ': ping'"
         },
         {
           "from": "ResonantHttpRequestHandler",
           "to": "TelemetryStreamService",
           "text": "m_close_client(ch)",
-          "note": "BrokenPipe / write timeout / shutdown"
+          "note": "finally"
         }
       ]
     }
@@ -499,17 +615,19 @@
   "steps": [
     {
       "id": "S1",
-      "title": "Constants, packet keys and SsePacketSerializer",
+      "title": "Constants, packet keys, SsePacketSerializer, HostOriginGuard",
       "layer": "api",
       "files": [
         "src/api/telemetry_stream_constants/telemetry_stream_constants.py",
         "src/api/telemetry_stream_packet_keys/telemetry_stream_packet_keys.py",
-        "src/api/sse_packet_serializer/sse_packet_serializer.py"
+        "src/api/sse_packet_serializer/sse_packet_serializer.py",
+        "src/api/host_origin_guard/host_origin_guard.py"
       ],
       "tests": [
-        "T-M04-01"
+        "T-M04-01",
+        "T-M04-13"
       ],
-      "gate": "pytest tests/test_api/test_sse_packet_serializer.py -q"
+      "gate": "pytest tests/test_api/test_sse_packet_serializer.py tests/test_api/test_host_origin_guard.py -q"
     },
     {
       "id": "S2",
@@ -530,11 +648,11 @@
     {
       "id": "S3",
       "title": "ITelemetryPacketSource and TelemetryStreamService (publisher thread)",
-      "layer": "api",
+      "layer": "visualizer + api",
       "files": [
         "src/visualizer/i_telemetry_packet_source/i_telemetry_packet_source.py",
-        "src/api/telemetry_stream_service/telemetry_stream_service.py",
-        "src/visualizer/telemetry_collector_service/telemetry_collector_service.py"
+        "src/visualizer/telemetry_collector_service/telemetry_collector_service.py",
+        "src/api/telemetry_stream_service/telemetry_stream_service.py"
       ],
       "tests": [
         "T-M04-06",
@@ -544,20 +662,24 @@
     },
     {
       "id": "S4",
-      "title": "HTTP route: SSE branch in the request handler, server wiring, status endpoint",
-      "layer": "api",
+      "title": "SSE route + guard in the handler, server and launcher wiring, status endpoint",
+      "layer": "api + app",
       "files": [
         "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
         "src/api/http_control_server_service/http_control_server_service.py",
-        "src/api/telemetry_controller/telemetry_controller.py"
+        "src/api/telemetry_controller/telemetry_controller.py",
+        "src/app/application_launcher/application_launcher.py"
       ],
       "tests": [
         "T-M04-08",
         "T-M04-09",
         "T-M04-10",
-        "T-M04-11"
+        "T-M04-11",
+        "T-M04-14",
+        "T-M04-15",
+        "T-M04-16"
       ],
-      "gate": "pytest tests/test_api/test_telemetry_stream_api.py -q"
+      "gate": "pytest tests/test_api/test_telemetry_stream_api.py -q; then full gate; restart main.py"
     },
     {
       "id": "S5",
@@ -570,19 +692,23 @@
       "tests": [
         "T-M04-12"
       ],
-      "gate": "npm run check:standards; npm run typecheck; npm run build (in frontend/)"
+      "gate": "npm run check:standards; npm run typecheck; npm run build (frontend/webapp); restart main.py"
     },
     {
       "id": "S6",
-      "title": "Docs sync and manual test case TC22",
+      "title": "Docs sync (with Task 4-003 D6)",
       "layer": "docs",
       "files": [
         "ARCHITECTURE.md",
         "GUI_SPECIFICATION.md",
-        "MANUAL_TESTING_PLAN.md"
+        "MANUAL_TESTING_PLAN.md",
+        "POC_DEVELOPMENT_PLAN.md",
+        "CHANGELOG.md"
       ],
-      "tests": [],
-      "gate": "py tools/docs_extractor/__init__.py --verify"
+      "tests": [
+        "T-M04-12"
+      ],
+      "gate": "py tools/docs_extractor/__init__.py; py tools/docs_extractor/__init__.py --verify"
     }
   ],
   "tests": [
@@ -592,7 +718,7 @@
       "name": "test_frame_has_id_event_data_and_blank_line",
       "verifies": "SSE frame bytes are WHATWG-valid; multi-line JSON becomes multiple data lines; comment and retry frames.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-02",
@@ -600,7 +726,7 @@
       "name": "test_channel_drops_oldest_when_full",
       "verifies": "Capacity 2: pushing 3 frames keeps the newest 2 and reports dropped == 1.",
       "threshold": "dropped == 1",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-03",
@@ -608,7 +734,7 @@
       "name": "test_channel_pop_times_out_with_warning",
       "verifies": "m_pop(0.05) returns WARNING when empty.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-04",
@@ -616,7 +742,7 @@
       "name": "test_registry_rejects_ninth_client",
       "verifies": "9th m_register returns ERROR; count stays 8.",
       "threshold": "max 8",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-05",
@@ -624,15 +750,15 @@
       "name": "test_close_all_wakes_blocked_pop",
       "verifies": "m_close_all releases a thread blocked in m_pop within 100 ms.",
       "threshold": "< 100 ms",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-06",
       "file": "tests/test_api/test_telemetry_stream_service.py",
       "name": "test_publishes_at_stream_rate_and_dedupes",
-      "verifies": "Fake source + injected clock: 30 Hz cadence, duplicate timestamp_ns not re-sent.",
+      "verifies": "Fake source + injected clock: 30 Hz cadence; a packet with an unchanged timestamp_ns is not re-sent.",
       "threshold": "30 Hz +-10 %",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-07",
@@ -640,7 +766,7 @@
       "name": "test_stop_joins_thread_and_closes_clients",
       "verifies": "m_stop returns True, thread not alive, all channels closed.",
       "threshold": "join < 1 s",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-08",
@@ -648,7 +774,7 @@
       "name": "test_stream_headers_and_first_packet",
       "verifies": "GET /api/telemetry/stream: text/event-stream, no-cache, retry preamble and first data frame within 150 ms.",
       "threshold": "< 150 ms",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-09",
@@ -656,7 +782,7 @@
       "name": "test_disconnect_unregisters_client",
       "verifies": "After the client closes, status clients returns to 0.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-10",
@@ -664,7 +790,7 @@
       "name": "test_slow_client_is_disconnected",
       "verifies": "A client that stops reading is dropped after SLOW_CLIENT_TIMEOUT_S (test uses a short timeout).",
       "threshold": "<= timeout + 1 s",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-11",
@@ -672,15 +798,47 @@
       "name": "test_snapshot_endpoint_unchanged",
       "verifies": "GET /api/telemetry/snapshot output is unchanged (regression).",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M04-12",
       "file": "MANUAL_TESTING_PLAN.md",
       "name": "TC22 live telemetry in the browser",
-      "verifies": "Manual: meters update smoothly via the stream; stopping the stream falls back to polling.",
+      "verifies": "Manual: meters update smoothly via the stream; killing the stream falls back to polling; stream resumes within 10 s.",
       "threshold": "30-60 FPS render",
       "status": "pending"
+    },
+    {
+      "id": "T-M04-13",
+      "file": "tests/test_api/test_host_origin_guard.py",
+      "name": "test_allows_loopback_names_with_any_port",
+      "verifies": "localhost/127.0.0.1/[::1] with any port and the configured --http-host pass; evil.example Host or Origin is refused; 0.0.0.0 bind adds nothing; missing Host is refused.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M04-14",
+      "file": "tests/test_api/test_telemetry_stream_api.py",
+      "name": "test_foreign_host_gets_403_and_no_cors_header",
+      "verifies": "Raw socket GET with Host: evil.example -> 403; allowed request carries no Access-Control-Allow-Origin header.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M04-15",
+      "file": "tests/test_api/test_telemetry_stream_api.py",
+      "name": "test_second_client_gets_503_and_status_reports_fields",
+      "verifies": "With MAX_CLIENTS patched to 1, the 2nd connection gets 503; /api/telemetry/stream/status reports clients, seq, dropped, rate_hz, allowed_hosts.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M04-16",
+      "file": "tests/test_api/test_telemetry_stream_api.py",
+      "name": "test_server_stop_ends_open_streams",
+      "verifies": "HttpControlServerService.m_stop with an open stream client returns within 1 s and the client reads EOF.",
+      "threshold": "< 1 s",
+      "status": "written"
     }
   ],
   "decisions": [
@@ -709,16 +867,60 @@
       "text": "The 160 ms poller remains as fallback and for file:// / offline mode; after 3 consecutive EventSource errors the client switches to polling and retries the stream every 10 s."
     },
     {
-      "id": "O1",
-      "text": "DECIDED 2026-12-10 (user): same-origin only: no `Access-Control-Allow-Origin` header on the telemetry stream, plus a Host-header allow-list shared with 13-003."
+      "id": "D7",
+      "text": "O1 decided 2026-12-10: same-origin only. The telemetry stream sends no Access-Control-Allow-Origin header and is guarded by HostOriginGuard (built here, reused by 13-003 and the 4-003 debug routes). Existing wildcard CORS on other routes is out of scope and logged for later."
     },
     {
-      "id": "O2",
-      "text": "DECIDED 2026-12-10 (user): no true-peak in the v1 packet (sample-peak/RMS only)."
+      "id": "D8",
+      "text": "Allow-list decided 2026-12-10: localhost, 127.0.0.1, ::1 plus the configured --http-host; hostname-only match so Docker port mappings (host port != 8765) still work."
     },
     {
-      "id": "O3",
-      "text": "DECIDED 2026-12-10 (user): no JS unit-test runner; behaviour is covered by Python-side API tests (also applies to Task 6-004)."
+      "id": "D9",
+      "text": "O2 decided 2026-12-10: no true-peak in the v1 packet (sample-peak and RMS only)."
+    },
+    {
+      "id": "D10",
+      "text": "O3 decided 2026-12-10: no JS unit-test runner; webapp behaviour is covered by Python API tests, check:standards/typecheck/build and manual TC22."
+    },
+    {
+      "id": "D11",
+      "text": "Stream framing: HTTP/1.0 response with Connection: close and no Content-Length (EOF-delimited), not chunked; data is the unchanged snapshot dict inside a v1 envelope."
+    },
+    {
+      "id": "V1",
+      "text": "Deviation (implementation 2026-12-10): The retry preamble is written by the HTTP handler directly, not queued in the 2-frame channel (the next packet would evict it); `m_open_client` seeds the channel with the newest frame only."
+    },
+    {
+      "id": "V2",
+      "text": "Deviation (implementation 2026-12-10): Stream responses are HTTP/1.1 close-delimited (`Connection: close`, no chunking) because the handler's `protocol_version` is HTTP/1.1 (the plan text said HTTP/1.0); D11 unchanged otherwise."
+    },
+    {
+      "id": "V3",
+      "text": "Deviation (implementation 2026-12-10): `TelemetryStreamService` takes an injectable clock and wait function and exposes `m_publish_once` / `m_run_loop`, so the 30 Hz cadence test is deterministic."
+    },
+    {
+      "id": "V4",
+      "text": "Deviation (implementation 2026-12-10): `GET /api/telemetry/stream/status` is a normal router route returning a `ServiceResult` (router convention, not a tuple); `TelemetryController` gained optional `stream` and `guard` parameters and the status adds `allowed_hosts`."
+    },
+    {
+      "id": "V5",
+      "text": "Deviation (implementation 2026-12-10): Stream refusals (403 foreign Host/Origin, 503 client cap) are written by `__m_send_stream_error` without any CORS header."
+    },
+    {
+      "id": "V6",
+      "text": "Deviation (implementation 2026-12-10): Test helpers live in `tests/support/<name>/` (`FakeTelemetrySource`); `tests/test_api/test_gui_contract.py` now knows the stream routes."
+    },
+    {
+      "id": "V7",
+      "text": "Deviation (implementation 2026-12-10): Webapp: stream packets are applied at most once per animation frame; the 160 ms poll stops on the first stream packet and is the fallback after 3 errors or a refused stream. Not browser-verified by the agent (manual TC22)."
+    },
+    {
+      "id": "V8",
+      "text": "Deviation (implementation 2026-12-10): `ResonantHttpRequestHandler` grew to about 470 lines (limit 500); no extraction was needed."
+    },
+    {
+      "id": "V9",
+      "text": "Addition (2026-12-10, debug quality fixes): the snapshot / stream packet gained `deadline_miss_count` (cumulative blocks slower than their deadline) and `max_dsp_us` (slowest block of the last 1-2 s); existing keys are unchanged."
     }
   ]
 }

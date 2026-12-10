@@ -1,1 +1,1 @@
-{"class_id":221,"class_name":"FilterKind","file":"src/dsp_math/enums.py","methods":{}}
+{"class_id":221,"class_name":"IDspLogSink","file":"src/dsp_core/i_dsp_log_sink/i_dsp_log_sink.py","methods":{"m_is_enabled":{"fn":"m_is_enabled","start_line":13,"end_line":15,"nodes":[[0,"entry","enter m_is_enabled()"],[1,"raise","raise NotImplementedError"],[2,"exit","end"]],"edges":[[0,1,"next"]]},"m_write":{"fn":"m_write","start_line":18,"end_line":28,"nodes":[[0,"entry","enter m_write()"],[1,"raise","raise NotImplementedError"],[2,"exit","end"]],"edges":[[0,1,"next"]]}}}

@@ -1,1 +1,1 @@
-{"class_id":56,"class_name":"MonitorOutputTarget","file":"src/audio/enums.py","methods":{}}
+{"class_id":56,"class_name":"DeviceConstants","file":"src/audio/device_constants/device_constants.py","methods":{}}
