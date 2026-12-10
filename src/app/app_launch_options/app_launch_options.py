@@ -18,6 +18,9 @@ class AppLaunchOptions:
         config_dir: Path | None = None,
         no_persist: bool = False,
         environment_mode: RuntimeEnvironmentMode = EnvironmentConstants.DEFAULT_MODE,
+        dev_mode: bool = False,
+        telemetry_trace: bool = False,
+        debug_dir: Path | None = None,
     ) -> None:
         """Store immutable CLI launch flags and runtime persistence options."""
         try:
@@ -28,6 +31,9 @@ class AppLaunchOptions:
             self.__m_config_dir: Path | None = config_dir
             self.__m_no_persist: bool = no_persist
             self.__m_environment_mode: RuntimeEnvironmentMode = environment_mode
+            self.__m_dev_mode: bool = dev_mode
+            self.__m_telemetry_trace: bool = telemetry_trace
+            self.__m_debug_dir: Path | None = debug_dir
         except Exception:
             raise
         finally:
@@ -102,5 +108,32 @@ class AppLaunchOptions:
             return self.__m_environment_mode == RuntimeEnvironmentMode.IMPLEMENTED_ONLY
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_is_dev_mode(self) -> bool:
+        """Return True when --dev was given (every log severity, /api/debug status/tail/mark)."""
+        try:
+            return self.__m_dev_mode
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_telemetry_trace(self) -> bool:
+        """Return True when --telemetry was given (experimental trace and sample capture)."""
+        try:
+            return self.__m_telemetry_trace
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_debug_dir(self) -> Path | None:
+        """Return the --debug-dir override if provided."""
+        try:
+            return self.__m_debug_dir
+        except Exception:
+            return None
         finally:
             pass

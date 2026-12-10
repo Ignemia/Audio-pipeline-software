@@ -15,15 +15,18 @@ from src.api import (
     EngineControlController,
     GraphController,
     HealthController,
+    HostOriginGuard,
     HttpControlServerService,
     OutputReconnectSupervisor,
     OutputRoutingController,
     RecordingController,
     SettingsController,
     TelemetryController,
+    TelemetryStreamService,
 )
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
+from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.launcher_constants import LauncherConstants
 from src.audio import (
     AudioEngineConfig,
@@ -67,6 +70,10 @@ class ApplicationLauncher:
         """
         try:
             self.__m_options: AppLaunchOptions = options
+            self.__m_diagnostics: DiagnosticsBootstrapper = DiagnosticsBootstrapper(
+                options, Path(__file__).resolve().parents[3]
+            )
+            self.__m_diagnostics.m_configure()
             self.__m_discovery: DeviceDiscoveryService = (
                 discovery if discovery is not None else DeviceDiscoveryService()
             )
@@ -81,6 +88,12 @@ class ApplicationLauncher:
                 graph_service=self.__m_graph
             )
             self.m_telemetry: TelemetryCollectorService = TelemetryCollectorService()
+            self.__m_telemetry_stream: TelemetryStreamService = TelemetryStreamService(
+                source=self.m_telemetry
+            )
+            self.__m_origin_guard: HostOriginGuard = HostOriginGuard.s_Build(
+                options.m_get_http_host()
+            )
             self.__m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
             repo_root = Path(__file__).resolve().parents[3]
             recordings_dir = (
@@ -103,6 +116,11 @@ class ApplicationLauncher:
                 recorder=self.m_recorder,
                 stream_factory=stream_factory,
                 config=AudioEngineConfig(),
+            )
+            self.__m_diagnostics.m_attach_engine(
+                self.__m_engine,
+                self.__m_engine.m_output_bus.m_get_status_dict,
+                self.__m_device_facts,
             )
             effective_config_dir = options.m_get_config_dir()
             if effective_config_dir is None and options.m_is_test_env():
@@ -148,12 +166,44 @@ class ApplicationLauncher:
                 self.__m_output_routing.m_retry_failed
             )
             self.__m_wire_api_controllers()
+            self.__m_diagnostics.m_attach_probes(
+                self.m_telemetry,
+                self.__m_pipeline,
+                lambda: {
+                    "settings": self.__m_state_store.m_get_state_dict(),
+                    "engine": self.__m_engine.m_get_config().m_to_dict(),
+                    "test_env": options.m_is_test_env(),
+                },
+                lambda: self.__m_engine.m_get_config().m_get_sample_rate(),
+                self.__m_api_router,
+                self.__m_origin_guard,
+            )
 
             self.__m_http_server: HttpControlServerService | None = None
             self.__m_running: bool = False
             ApplicationLauncher.ACTIVE_INSTANCE = self
         except Exception:
             raise
+        finally:
+            pass
+
+    def __m_device_facts(self) -> dict[str, object]:
+        """Return the audio device facts of the stored global settings (for the debug log)."""
+        try:
+            raw = self.__m_state_store.m_get_state_dict().get("global", {})
+            keys = (
+                "input_device_name",
+                "input_device_host_api",
+                "master_output_device",
+                "monitor_output_target",
+                "monitor_device_name",
+                "user_virtual_outputs",
+                "sample_rate",
+                "buffer_size",
+            )
+            return {k: raw.get(k) for k in keys} if isinstance(raw, dict) else {}
+        except Exception:
+            return {}
         finally:
             pass
 
@@ -184,9 +234,11 @@ class ApplicationLauncher:
                 env_policy=self.__m_env_policy,
                 engine=self.__m_engine,
             ).m_register_routes(self.__m_api_router)
-            TelemetryController(telemetry=self.m_telemetry).m_register_routes(
-                self.__m_api_router
-            )
+            TelemetryController(
+                telemetry=self.m_telemetry,
+                stream=self.__m_telemetry_stream,
+                guard=self.__m_origin_guard,
+            ).m_register_routes(self.__m_api_router)
             SettingsController(
                 state_store=self.__m_state_store,
                 hydrator=self.__m_hydrator,
@@ -281,6 +333,7 @@ class ApplicationLauncher:
     def m_start(self) -> ServiceResult[bool]:
         """Scan devices, hydrate saved settings, apply routing, start the engine and HTTP server."""
         try:
+            self.__m_diagnostics.m_start()
             self.__m_discovery.m_scan_devices(force_refresh=False)
             init_res = self.__m_state_store.m_initialize()
             if init_res.m_is_err():
@@ -319,6 +372,8 @@ class ApplicationLauncher:
                     api_router=self.__m_api_router,
                     browser_audio_stream=self.__m_browser_stream,
                     recording_controller=self.__m_recording_controller,
+                    telemetry_stream=self.__m_telemetry_stream,
+                    origin_guard=self.__m_origin_guard,
                 )
                 start_res = self.__m_http_server.m_start()
                 if start_res.m_is_err():
@@ -362,7 +417,7 @@ class ApplicationLauncher:
         except Exception as exc:
             return ServiceResult.s_Err(f"Application stop error: {exc}", data=False)
         finally:
-            pass
+            self.__m_diagnostics.m_stop()
 
     def m_signal_handler(self, signum: int, _frame: object) -> bool:
         """Handle POSIX/Windows interrupt signal by stopping cleanly."""

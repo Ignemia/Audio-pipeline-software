@@ -8,6 +8,7 @@ from src.api import HttpServerConstants
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.launcher_constants import LauncherConstants
 from src.config import RuntimeEnvironmentMode
+from src.diagnostics import DiagnosticsConstants
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -91,9 +92,32 @@ class CliArgumentParserService:
                 help=LauncherConstants.HELP_TEST_ENV,
             )
 
+            parser.add_argument(
+                DiagnosticsConstants.FLAG_DEV,
+                dest=DiagnosticsConstants.DEST_DEV,
+                action="store_true",
+                help=DiagnosticsConstants.HELP_DEV,
+            )
+
+            parser.add_argument(
+                DiagnosticsConstants.FLAG_TELEMETRY,
+                dest=DiagnosticsConstants.DEST_TELEMETRY,
+                action="store_true",
+                help=DiagnosticsConstants.HELP_TELEMETRY,
+            )
+
+            parser.add_argument(
+                DiagnosticsConstants.FLAG_DEBUG_DIR,
+                dest=DiagnosticsConstants.DEST_DEBUG_DIR,
+                type=str,
+                default=None,
+                help=DiagnosticsConstants.HELP_DEBUG_DIR,
+            )
+
             try:
                 parsed = parser.parse_args(args)
                 cfg_dir = Path(parsed.config_dir) if parsed.config_dir else None
+                dbg_dir = Path(parsed.debug_dir) if parsed.debug_dir else None
                 env_mode = (
                     RuntimeEnvironmentMode.IMPLEMENTED_ONLY
                     if bool(parsed.test_env)
@@ -107,6 +131,9 @@ class CliArgumentParserService:
                     config_dir=cfg_dir,
                     no_persist=bool(parsed.no_persist),
                     environment_mode=env_mode,
+                    dev_mode=bool(parsed.dev),
+                    telemetry_trace=bool(parsed.telemetry),
+                    debug_dir=dbg_dir,
                 )
                 return ServiceResult.s_Ok(options, "Arguments parsed successfully")
             except SystemExit as exc:
