@@ -11,6 +11,7 @@ class TelemetryConstants:
     NS_PER_US: float = 1000.0
     NS_PER_MS: float = 1_000_000.0
     US_PER_SEC: float = 1_000_000.0
+    MAX_WINDOW_NS: int = 1_000_000_000
     PERCENT_MAX: float = 100.0
     PERCENT_MIN: float = 0.0
     ZERO_FLOAT: float = 0.0

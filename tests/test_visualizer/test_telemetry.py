@@ -48,6 +48,23 @@ class TestTelemetryQueueAndCollector:
         finally:
             pass
 
+    def test_collector_counts_deadline_misses_and_reports_worst_block(self) -> None:
+        """Blocks slower than their deadline are counted; max_dsp_us carries the worst block."""
+        try:
+            collector = TelemetryCollectorService(sample_rate=48000, buffer_size=128)
+            buf = np.zeros(128, dtype=np.float32)
+            for dsp_ns in (500_000, 3_000_000, 4_000_000, 1_000_000):
+                assert collector.m_collect_cycle(buf, buf, dsp_ns, (), force_emit=True)
+            snap = collector.m_get_snapshot_dict()
+            assert snap[PipelineTelemetryKeys.DEADLINE_MISS_COUNT] == 2
+            assert abs(float(snap[PipelineTelemetryKeys.MAX_DSP_US]) - 4000.0) < 0.1  # type: ignore[arg-type]
+            assert collector.m_reset()
+            assert collector.m_get_snapshot_dict()[PipelineTelemetryKeys.DEADLINE_MISS_COUNT] == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_collector_computes_headroom_and_node_metrics(self) -> None:
         """Verify collector computes headroom percentage and captures node metrics."""
         try:

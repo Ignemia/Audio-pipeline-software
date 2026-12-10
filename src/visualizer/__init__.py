@@ -1,5 +1,6 @@
 """ResonantAudio visualizer, RTA spectrum, and telemetry collection package."""
 
+from src.visualizer.i_telemetry_packet_source import ITelemetryPacketSource
 from src.visualizer.meter_ballistics_calculator import MeterBallisticsCalculator
 from src.visualizer.pipeline_telemetry_keys import PipelineTelemetryKeys
 from src.visualizer.pipeline_telemetry_packet import PipelineTelemetryPacket
@@ -10,6 +11,7 @@ from src.visualizer.visualizer_package_info import VisualizerPackageInfo
 
 __all__ = [
     "VisualizerPackageInfo",
+    "ITelemetryPacketSource",
     "TelemetryConstants",
     "PipelineTelemetryKeys",
     "PipelineTelemetryPacket",
