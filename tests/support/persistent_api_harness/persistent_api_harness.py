@@ -25,6 +25,7 @@ from src.audio import (
     AudioEngineService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
+    LoopbackReferenceService,
 )
 from src.config import (
     LocalJsonSettingsRepository,
@@ -33,6 +34,7 @@ from src.config import (
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.visualizer import TelemetryCollectorService
+from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
@@ -58,12 +60,16 @@ class PersistentApiHarness:
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
                 storage_dir=rec_dir
             )
+            self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(
+                factory=ApiMockLoopbackFactory()
+            )
             self.m_stream_factory: MockAudioStreamFactory = MockAudioStreamFactory()
             self.m_engine: AudioEngineService = AudioEngineService(
                 pipeline=self.m_pipeline,
                 telemetry=self.m_telemetry,
                 browser_stream=self.m_browser_stream,
                 recorder=self.m_recorder,
+                loopback_service=self.m_loopback_service,
                 stream_factory=self.m_stream_factory,
                 config=AudioEngineConfig(input_device_index=1),
             )
@@ -170,6 +176,7 @@ class PersistentApiHarness:
         """Stop engine, HTTP server, and state store."""
         try:
             self.m_engine.m_stop()
+            self.m_loopback_service.m_stop()
             self.m_server.m_stop()
             self.m_state_store.m_shutdown()
             return True

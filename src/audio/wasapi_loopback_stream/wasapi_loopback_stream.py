@@ -87,97 +87,102 @@ class WasapiLoopbackStream(ILoopbackStream):
 
     def m_open(self) -> ServiceResult[bool]:
         """Initialize shared-mode WASAPI loopback with fallback and QPC period probe."""
-        dev_ptr: ctypes.c_void_p | None = None
-        fmt_ptr = ctypes.c_void_p()
-        enum_ptr: ctypes.c_void_p | None = None
         try:
             if sys.platform != ComGuardConstants.PLATFORM_WIN32:
                 return ServiceResult.s_Err(
                     WasapiLoopbackConstants.MSG_LOOPBACK_NON_WIN, data=False
                 )
             with WindowsComApartmentScope():
-                enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
-                enum_ptr = enum_res.m_get_data()
-                if enum_res.m_is_err() or enum_ptr is None:
-                    return ServiceResult.s_Err(enum_res.m_get_message(), data=False)
+                dev_ptr: ctypes.c_void_p | None = None
+                fmt_ptr = ctypes.c_void_p()
+                enum_ptr: ctypes.c_void_p | None = None
+                try:
+                    enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
+                    enum_ptr = enum_res.m_get_data()
+                    if enum_res.m_is_err() or enum_ptr is None:
+                        return ServiceResult.s_Err(enum_res.m_get_message(), data=False)
 
-                dev_ptr = Audio_Resolve_Device_Ptr(enum_ptr, self.__m_endpoint_id)
-                if dev_ptr is None:
-                    return ServiceResult.s_Err(
-                        WasapiLoopbackConstants.MSG_OPEN_ENDPOINT_FAIL, data=False
-                    )
-
-                client_ptr = Audio_Activate_Audio_Client(dev_ptr)
-                if client_ptr is None:
-                    return ServiceResult.s_Err(
-                        WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL, data=False
-                    )
-
-                hr_fmt = WasapiComVtableCaller.s_CallHr(
-                    client_ptr,
-                    WasapiLoopbackConstants.SLOT_AC_GET_MIX_FORMAT,
-                    [ctypes.POINTER(ctypes.c_void_p)],
-                    [ctypes.byref(fmt_ptr)],
-                )
-                if hr_fmt < 0 or not fmt_ptr.value:
-                    WasapiComVtableCaller.s_ReleaseCom(client_ptr)
-                    return ServiceResult.s_Err(
-                        WasapiLoopbackConstants.MSG_READ_MIX_FMT_FAIL, data=False
-                    )
-
-                (
-                    self.m_sample_rate,
-                    self.__m_channels,
-                    self.__m_bits_per_sample,
-                    self.__m_block_align,
-                    self.__m_is_float,
-                ) = Audio_Parse_Wave_Format(fmt_ptr)
-                self.__m_period_frames = Audio_Query_Period_Frames(client_ptr, self.m_sample_rate)
-
-                init_client, ev_handle, ev_driven, init_hr = Audio_Init_Event_Or_Polling_Client(
-                    dev_ptr, client_ptr, fmt_ptr
-                )
-                if init_client is None:
-                    msg = (
-                        WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL
-                        if init_hr == -1
-                        else (
-                            "IAudioClient::Initialize loopback failed: "
-                            f"0x{init_hr & 0xFFFFFFFF:08X}"
+                    dev_ptr = Audio_Resolve_Device_Ptr(enum_ptr, self.__m_endpoint_id)
+                    if dev_ptr is None:
+                        return ServiceResult.s_Err(
+                            WasapiLoopbackConstants.MSG_OPEN_ENDPOINT_FAIL, data=False
                         )
-                    )
-                    return ServiceResult.s_Err(msg, data=False)
 
-                self.__m_audio_client = init_client
-                self.__m_event_handle = ev_handle
-                self.__m_event_driven = ev_driven
+                    client_ptr = Audio_Activate_Audio_Client(dev_ptr)
+                    if client_ptr is None:
+                        return ServiceResult.s_Err(
+                            WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL, data=False
+                        )
 
-                cap_ptr = ctypes.c_void_p()
-                iid_cap = WasapiGuidStruct.s_FromUuidStr(
-                    WasapiLoopbackConstants.IID_IAUDIO_CAPTURE_CLIENT
-                )
-                hr_svc = WasapiComVtableCaller.s_CallHr(
-                    init_client,
-                    WasapiLoopbackConstants.SLOT_AC_GET_SERVICE,
-                    [ctypes.POINTER(WasapiGuidStruct), ctypes.POINTER(ctypes.c_void_p)],
-                    [ctypes.byref(iid_cap), ctypes.byref(cap_ptr)],
-                )
-                if hr_svc < 0 or not cap_ptr.value:
-                    self.m_close()
-                    return ServiceResult.s_Err(
-                        WasapiLoopbackConstants.MSG_GET_CAPTURE_SVC_FAIL, data=False
+                    hr_fmt = WasapiComVtableCaller.s_CallHr(
+                        client_ptr,
+                        WasapiLoopbackConstants.SLOT_AC_GET_MIX_FORMAT,
+                        [ctypes.POINTER(ctypes.c_void_p)],
+                        [ctypes.byref(fmt_ptr)],
                     )
-                self.__m_capture_client = cap_ptr
-                return ServiceResult.s_Ok(True, WasapiLoopbackConstants.MSG_LOOPBACK_OPENED)
+                    if hr_fmt < 0 or not fmt_ptr.value:
+                        WasapiComVtableCaller.s_ReleaseCom(client_ptr)
+                        return ServiceResult.s_Err(
+                            WasapiLoopbackConstants.MSG_READ_MIX_FMT_FAIL, data=False
+                        )
+
+                    (
+                        self.m_sample_rate,
+                        self.__m_channels,
+                        self.__m_bits_per_sample,
+                        self.__m_block_align,
+                        self.__m_is_float,
+                    ) = Audio_Parse_Wave_Format(fmt_ptr)
+                    self.__m_period_frames = Audio_Query_Period_Frames(
+                        client_ptr, self.m_sample_rate
+                    )
+
+                    init_client, ev_handle, ev_driven, init_hr = (
+                        Audio_Init_Event_Or_Polling_Client(dev_ptr, client_ptr, fmt_ptr)
+                    )
+                    if init_client is None:
+                        msg = (
+                            WasapiLoopbackConstants.MSG_ACTIVATE_CLIENT_FAIL
+                            if init_hr == -1
+                            else (
+                                "IAudioClient::Initialize loopback failed: "
+                                f"0x{init_hr & 0xFFFFFFFF:08X}"
+                            )
+                        )
+                        return ServiceResult.s_Err(msg, data=False)
+
+                    self.__m_audio_client = init_client
+                    self.__m_event_handle = ev_handle
+                    self.__m_event_driven = ev_driven
+
+                    cap_ptr = ctypes.c_void_p()
+                    iid_cap = WasapiGuidStruct.s_FromUuidStr(
+                        WasapiLoopbackConstants.IID_IAUDIO_CAPTURE_CLIENT
+                    )
+                    hr_svc = WasapiComVtableCaller.s_CallHr(
+                        init_client,
+                        WasapiLoopbackConstants.SLOT_AC_GET_SERVICE,
+                        [ctypes.POINTER(WasapiGuidStruct), ctypes.POINTER(ctypes.c_void_p)],
+                        [ctypes.byref(iid_cap), ctypes.byref(cap_ptr)],
+                    )
+                    if hr_svc < 0 or not cap_ptr.value:
+                        self.m_close()
+                        return ServiceResult.s_Err(
+                            WasapiLoopbackConstants.MSG_GET_CAPTURE_SVC_FAIL, data=False
+                        )
+                    self.__m_capture_client = cap_ptr
+                    return ServiceResult.s_Ok(True, WasapiLoopbackConstants.MSG_LOOPBACK_OPENED)
+                finally:
+                    if fmt_ptr.value:
+                        with contextlib.suppress(Exception):
+                            ctypes.windll.ole32.CoTaskMemFree(fmt_ptr)
+                    WasapiComVtableCaller.s_ReleaseCom(dev_ptr)
+                    WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
         except Exception as exc:
             self.m_close()
             return ServiceResult.s_Err(f"WASAPI loopback open error: {exc}", data=False)
         finally:
-            if fmt_ptr.value:
-                with contextlib.suppress(Exception):
-                    ctypes.windll.ole32.CoTaskMemFree(fmt_ptr)
-            WasapiComVtableCaller.s_ReleaseCom(dev_ptr)
-            WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
+            pass
 
     def m_start(self) -> bool:
         """Start IAudioClient capture and companion silent render keeper."""

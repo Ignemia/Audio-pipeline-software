@@ -9,7 +9,12 @@ from src.api import (
     OutputRoutingController,
     SettingsController,
 )
-from src.audio import AudioEngineConfig, AudioEngineService, DeviceDiscoveryService
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    DeviceDiscoveryService,
+    LoopbackReferenceService,
+)
 from src.config import (
     InMemorySettingsRepository,
     PipelineStateStoreService,
@@ -17,6 +22,7 @@ from src.config import (
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.visualizer import TelemetryCollectorService
+from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
@@ -49,10 +55,14 @@ class OutputRoutingRig:
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
             self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildDefaultGraph()
             pipeline = AudioPipelineService(graph_service=self.m_graph)
+            self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(
+                factory=ApiMockLoopbackFactory()
+            )
             self.m_engine: AudioEngineService = AudioEngineService(
                 pipeline=pipeline,
                 telemetry=TelemetryCollectorService(),
                 browser_stream=BrowserAudioStreamService(chunk_frames=256),
+                loopback_service=self.m_loopback_service,
                 stream_factory=self.m_factory,
                 config=AudioEngineConfig(input_device_index=1),
             )
@@ -104,6 +114,7 @@ class OutputRoutingRig:
         """Release streams and the store."""
         try:
             self.m_engine.m_output_bus.m_close_all()
+            self.m_loopback_service.m_stop()
             self.m_store.m_shutdown()
             return True
         except Exception:
