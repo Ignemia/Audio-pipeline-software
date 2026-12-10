@@ -281,6 +281,55 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ---
 
+### `KD-011` — No Refresh Button Next to the Output Device List
+
+- **Status**: `Open` (user, 2026-12-10)
+- **Severity**: `Low`
+- **Component**: Webapp output device list (`frontend/webapp`), `POST /api/devices/refresh` (see `KD-007`)
+- **Reported During**: Test environment session (2026-12-10)
+
+#### Observed Behavior
+- The output device list has no refresh control. A device connected after page load (for example a virtual cable) does not appear until the page or server is restarted.
+
+#### Technical Root-Cause Hypotheses
+1. The webapp never calls `POST /api/devices/refresh`, and the endpoint is unsafe while the engine runs (`KD-007`).
+
+#### Workaround
+- Reload the page, or restart the server, after connecting a device.
+
+#### Planned Resolution Path
+- Add a refresh button next to the output device list that re-fetches the devices. Resolve `KD-007` first, or have the button refuse or stop the engine safely, since the re-scan frees the input stream.
+
+---
+
+### `KD-012` — Install Fails on Clean Python 3.12+ (`deepfilternet`); Silero VAD Unavailable on Python 3.15 (`onnxruntime`)
+
+- **Status**: `Open` (user, 2026-12-10: "good enough for now", fix later)
+- **Severity**: `Medium`
+- **Component**: `requirements.txt`, `pyproject.toml` (`requires-python`, dependencies, ruff/mypy/black targets), `Dockerfile` (`rust-wheels` stage), CI matrices (`.github/workflows/tests.yml`, `.gitlab-ci.yml`), `src/dsp_nodes/speech_gate/vad_runner_factory/`
+- **Reported During**: Python version support research, scratch venvs 3.12.16 / 3.13.18 / 3.14.10 / 3.15.2, wheel-only installs (2026-12-10)
+- **Target support range**: Python 3.12.0 to 3.14.x required; 3.15.x preferred.
+
+#### Observed Behavior
+- `pip install -r requirements.txt` fails without a Rust toolchain on **every** supported Python version: `deepfilternet 0.5.6` needs `DeepFilterLib 0.5.6` (last release 2023-08), which ships Windows wheels only for cp38 to cp311. It also pins `numpy<2.0` and `packaging<24`, which conflict with the numpy 2.x stack.
+- On Python 3.15, `onnxruntime` (1.32.0, latest) has no `cp315` wheel, so it cannot be installed. `VadRunnerFactory.s_CreateWithFallback` then silently uses `HeuristicVadRunner` instead of Silero (verified: 3.12.10 / 3.14.10 load Silero, 3.15.2 falls back to heuristic). Only the node card shows the active detector.
+- Everything else works: the test suite passes on 3.13 (742 passed, 6 skipped), 3.14 (742 passed, 6 skipped) and 3.15 (736 passed, 12 skipped: Silero tests skip without `onnxruntime`); ruff, pyrefly and the docs drift check are clean on 3.15. All other runtime, dev and training packages have 3.15 wheels.
+- `pyproject.toml` still declares `requires-python = ">=3.10"`, but numpy 2.5 and scipy 1.18 need 3.12 or newer.
+
+#### Technical Root-Cause Hypotheses
+1. `deepfilternet` upstream is unmaintained and is not imported anywhere in `src/`; it is a dead dependency.
+2. Microsoft has not published ONNX Runtime wheels for CPython 3.15 yet (neither PyPI nor the nightly feed).
+
+#### Workaround
+- Use Python 3.12 to 3.14 and install `requirements.txt` without `deepfilternet` (as the Dockerfile and `requirements-ci.txt` already do).
+
+#### Planned Resolution Path
+1. Remove `deepfilternet` from `requirements.txt` and `pyproject.toml`, and drop the Dockerfile `rust-wheels` stage (reverses the 2026-12-08 "keep deepfilternet, build in Docker" decision; needs user sign-off). Future AI denoise: run a DeepFilterNet3 ONNX export through `onnxruntime`.
+2. Set `requires-python` to `>=3.12`, ruff target `py312`, mypy `3.12`, black targets `py312`-`py314`; add 3.13 and 3.14 to both CI matrices.
+3. Python 3.15, pending a user decision: either block it (`<3.15` + installer message) or allow it with `onnxruntime; python_version < "3.15"` and a startup/UI warning that Silero is unavailable. Close this item once ONNX Runtime ships `cp315` wheels and Silero loads on 3.15.
+
+---
+
 ## Defect Log Template
 
 ```markdown
