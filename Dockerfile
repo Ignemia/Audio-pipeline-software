@@ -46,10 +46,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:$PATH"
 
-# PortAudio is required by the `sounddevice` wheel; libsndfile for audio file helpers.
+# PortAudio is required by the `sounddevice` wheel; libsndfile for audio file helpers;
+# libasound2-plugins + /etc/asound.conf bridge ALSA to PulseAudio/WSLg when PULSE_SERVER is set.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libportaudio2 libsndfile1 \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends libportaudio2 libsndfile1 libasound2-plugins \
+    && rm -rf /var/lib/apt/lists/* \
+    && printf 'pcm.!default {\n  type pulse\n  fallback "sysdefault"\n}\nctl.!default {\n  type pulse\n  fallback "sysdefault"\n}\npcm.pulse {\n  type pulse\n}\nctl.pulse {\n  type pulse\n}\n' > /etc/asound.conf
 
 WORKDIR /app
 
@@ -88,7 +90,7 @@ FROM base AS runtime
 
 COPY pyproject.toml main.py ./
 COPY src ./src
-COPY design ./design
+COPY frontend/webapp/dist ./frontend/webapp/dist
 
 RUN useradd --create-home --shell /usr/sbin/nologin resonant \
     && mkdir -p /data/config /data/recordings \
