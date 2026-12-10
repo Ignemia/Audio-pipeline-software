@@ -1,6 +1,6 @@
 # DSP Research Dossier: Acoustic Echo Cancellation (AEC), Room Dereverberation & Howling Control
 
-> **Target ResonantAudio Node**: `EchoCancellationNode` (`aec`, `src/dsp_nodes/aec/node.py` + `src/audio/loopback.py`) — Milestones 09 & 11.1  
+> **Target ResonantAudio Node**: `EchoCancellationNode` (`aec`, `src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py` + `src/audio/loopback_reference_service/loopback_reference_service.py`) — Milestones 09 & 11.1  
 > **Status**: Complete · Imperative Reference for Implementation, Topology & Presets
 
 ---
@@ -9,13 +9,13 @@
 
 | # | Authors / Authority | Title & Venue | Verified DOI / Canonical URL |
 | :- | :--- | :--- | :--- |
-| **[AEC-1]** | J.-S. Soo, K. K. Pang (1990) | *Multidelay Block Frequency Domain Adaptive Filter* (MDF / PBFDAF), **IEEE Trans. Acoustics, Speech, and Signal Processing**, vol. 38, no. 2, pp. 373–376 | [doi.org/10.1109/29.45638](https://doi.org/10.1109/29.45638) |
+| **[AEC-1]** | J.-S. Soo, K. K. Pang (1990) | *Multidelay Block Frequency Domain Adaptive Filter* (MDF / PBFDAF), **IEEE Trans. Acoustics, Speech, and Signal Processing**, vol. 38, no. 2, pp. 373–376 | [doi.org/10.1109/29.103078](https://doi.org/10.1109/29.103078) |
 | **[AEC-2]** | K. Ochiai, T. Araseki, T. Ogihara (1977) | *Echo Canceler with Two Echo Path Models* (Dual Foreground/Shadow Architecture), **IEEE Trans. Communications**, vol. 25, no. 6, pp. 589–595 | [doi.org/10.1109/TCOM.1977.1093869](https://doi.org/10.1109/TCOM.1977.1093869) |
 | **[AEC-3]** | J.-M. Valin (2007) | *On Adjusting the Learning Rate in Frequency Domain Echo Cancellation With Double-Talk* (SpeexDSP MDF), **IEEE Trans. Audio, Speech, and Language Processing**, vol. 15, no. 3, pp. 1030–1034 | [doi.org/10.1109/TASL.2006.885935](https://doi.org/10.1109/TASL.2006.885935) |
 | **[AEC-4]** | C. H. Knapp, G. C. Carter (1976) | *The Generalized Correlation Method for Estimation of Time Delay* (GCC-PHAT), **IEEE Trans. ASSP**, vol. 24, no. 4, pp. 320–327 | [doi.org/10.1109/TASSP.1976.1162830](https://doi.org/10.1109/TASSP.1976.1162830) |
 | **[AEC-5]** | J. Benesty, D. R. Morgan, J. H. Cho (2000) | *A New Class of Doubletalk Detectors Based on Cross-Correlation*, **IEEE Trans. Speech and Audio Processing**, vol. 8, no. 2, pp. 168–172 | [doi.org/10.1109/89.824701](https://doi.org/10.1109/89.824701) |
 | **[AEC-6]** | K. Lebart, J.-M. Boucher, P. N. Denbigh (2001) | *A New Method Based on Spectral Subtraction for Speech Dereverberation*, **Acta Acustica united with Acustica**, vol. 87, no. 3, pp. 359–366 | Polack Statistical Late-Reverb Model |
-| **[AEC-7]** | E. A. P. Habets, S. Gannot, I. Cohen (2009) | *Late Reverberant Spectral Variance Estimation Based on a Statistical Model*, **IEEE Signal Processing Letters**, vol. 16, no. 9, pp. 770–773 | [doi.org/10.1109/LSP.2009.2025360](https://doi.org/10.1109/LSP.2009.2025360) |
+| **[AEC-7]** | E. A. P. Habets, S. Gannot, I. Cohen (2009) | *Late Reverberant Spectral Variance Estimation Based on a Statistical Model*, **IEEE Signal Processing Letters**, vol. 16, no. 9, pp. 770–773 | [doi.org/10.1109/LSP.2009.2024791](https://doi.org/10.1109/LSP.2009.2024791) |
 | **[AEC-8]** | T. Nakatani, T. Yoshioka, K. Kinoshita, M. Miyoshi, B.-H. Juang (2010) | *Speech Dereverberation Based on Variance-Normalized Delayed Linear Prediction* (WPE), **IEEE Trans. ASLP**, vol. 18, no. 7, pp. 1717–1731 | [doi.org/10.1109/TASL.2010.2052251](https://doi.org/10.1109/TASL.2010.2052251) |
 | **[AEC-9]** | T. van Waterschoot, M. Moonen (2011) | *Fifty Years of Acoustic Feedback Control: State of the Art and Future Challenges*, **Proceedings of the IEEE**, vol. 99, no. 2, pp. 288–327 | [doi.org/10.1109/JPROC.2010.2090998](https://doi.org/10.1109/JPROC.2010.2090998) |
 | **[AEC-10]** | Google WebRTC APM | *WebRTC AEC3 Reference Implementation (`EchoCanceller3Config`, `echo_canceller3_config.h`, `residual_echo_estimator.cc`)* | [webrtc.googlesource.com/src/.../aec3/](https://webrtc.googlesource.com/src/+/refs/heads/main/modules/audio_processing/aec3/) |
@@ -123,7 +123,7 @@
 
 ---
 
-## 4. Direct Mapping to ResonantAudio Classes (`src/dsp_nodes/aec/node.py` & Control/UI Topology)
+## 4. Direct Mapping to ResonantAudio Classes (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py` & Control/UI Topology)
 
 - `BulkDelayEstimator`: Implements **[AEC-4]** 32,768-pt GCC-PHAT with asymmetric PSR re-lock hysteresis (`4.5/2` unlocked, `5.5/3` locked), near-field `< 512 spl` zero-delay fast zone, and in-tail coverage protection.
 - `DoubleTalkDetector`: Implements **[AEC-5]** zero-lag gain-adaptive Geigel + normalized echo coherence DTD (`2aa4654` public contract preserved) for telemetry (`dtd_active`), cold-start path-gain seeding, and howl speech gating.

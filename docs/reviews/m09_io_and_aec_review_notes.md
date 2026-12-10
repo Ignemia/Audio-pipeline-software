@@ -1,5 +1,7 @@
 # Milestone 09 + Live Audio Stabilization — Tabula-Rasa Review Notes & Intent Guide
 
+> **HISTORICAL (2026-12-09)**: written for the then-uncommitted M09 working tree (base `60251a6`); M09 has long been committed and the code was refactored to one class per directory, so file paths and commands below are historical. Current as-built description: [`docs/plans/m09_io_and_aec_asbuilt.md`](../plans/m09_io_and_aec_asbuilt.md).
+
 > **Audience**: Reviewer Agent inspecting the uncommitted changes on branch `main` (relative to commit `60251a6`).  
 > **Purpose**: Explain *what* changed, *why* each structural and DSP decision was made, *what invariants* the code relies on, and *what known limitation* (`KD-001`) was explicitly accepted for post-M09 follow-up so you can audit the diff accurately from first principles without guessing prior debugging context.
 

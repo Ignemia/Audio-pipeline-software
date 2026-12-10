@@ -1,6 +1,6 @@
 # DSP Research Dossier: WASAPI Loopback Synchronization, Asynchronous Clock-Drift Control & Adaptive Resampling
 
-> **Target ResonantAudio Subsystem**: `LoopbackReferenceService` + `WasapiLoopbackStream` + `WasapiSilentRenderKeeper` (`src/audio/loopback.py`) and `src/dsp_math/` ASRC/DLL Primitives (`ClockDriftConstants`, `PacketTimingDll`, `ClockDriftController`, `VariableRateResampler`) feeding `EchoCancellationNode` (`aec`) — **Milestone M11.2 (Step 1)**  
+> **Target ResonantAudio Subsystem**: `LoopbackReferenceService` + `WasapiLoopbackStream` + `WasapiSilentRenderKeeper` (`src/audio/loopback_reference_service/loopback_reference_service.py`) and `src/dsp_math/` ASRC/DLL Primitives (`ClockDriftConstants`, `PacketTimingDll`, `ClockDriftController`, `VariableRateResampler`) feeding `EchoCancellationNode` (`aec`) — **Milestone M11.2 (Step 1)**  
 > **Status**: Complete · Imperative Reference for Implementation, Loopback Stability & Clock-Drift Immunity
 
 ---
@@ -172,9 +172,9 @@ Strictly conforms to `tests/architecture/dependency_rules.py` (`src.dsp_math` im
 
 | Planned File Path | Class Name | Role / Responsibility | Literature Mapping |
 | :--- | :--- | :--- | :--- |
-| `src/dsp_math/clock_drift_constants.py` | `ClockDriftConstants` | Encapsulated Smith-Gossett table dims, Kaiser $\beta$, DLL/PI bandwidths, ppm bounds, jitter guard | **[LB-4, LB-5, LB-6]** |
-| `src/dsp_math/packet_timing_dll.py` | `PacketTimingDll` | 2nd-order Adriaensen DLL filtering packet timestamps (`QPC`/monotonic) with discontinuity reset | **[LB-4]** |
-| `src/dsp_math/clock_drift_controller.py` | `ClockDriftController` | Sawtooth-free continuous fill estimator & dual-bandwidth critically-damped PI drift controller | **[LB-5]** |
-| `src/dsp_math/variable_rate_resampler.py` | `VariableRateResampler` | Smith-Gossett (`P=256, K=16`) variable-ratio FIR resampler with `float64` phase & pre-allocated scratch | **[LB-6, LB-1]** |
-| `src/audio/loopback.py` | `LoopbackPacket`, `LoopbackDiagnostics`, `WasapiSilentRenderKeeper`, `WasapiLoopbackStream`, `LoopbackReferenceService` | Event-driven WASAPI capture + silent render keeper + consumer-side ASRC pull + diagnostic snapshot | **[LB-8, LB-9]** |
-| `src/api/controllers.py` | `StateController` *(via `loopback.get_status_dict()`)* | Surfaces `drift_ppm`, `fill_ms`, `target_fill_ms`, `underrun_count`, `hard_skip_count`, `discontinuity_count`, `event_driven`, `silent_keeper_active`, `primed` cleanly on `GET /api/state` | Observability |
+| `src/dsp_math/clock_drift_constants/clock_drift_constants.py` | `ClockDriftConstants` | Encapsulated Smith-Gossett table dims, Kaiser $\beta$, DLL/PI bandwidths, ppm bounds, jitter guard | **[LB-4, LB-5, LB-6]** |
+| `src/dsp_math/packet_timing_dll/packet_timing_dll.py` | `PacketTimingDll` | 2nd-order Adriaensen DLL filtering packet timestamps (`QPC`/monotonic) with discontinuity reset | **[LB-4]** |
+| `src/dsp_math/clock_drift_controller/clock_drift_controller.py` | `ClockDriftController` | Sawtooth-free continuous fill estimator & dual-bandwidth critically-damped PI drift controller | **[LB-5]** |
+| `src/dsp_math/variable_rate_resampler/variable_rate_resampler.py` | `VariableRateResampler` | Smith-Gossett (`P=256, K=16`) variable-ratio FIR resampler with `float64` phase & pre-allocated scratch | **[LB-6, LB-1]** |
+| `src/audio/loopback_reference_service/loopback_reference_service.py` | `LoopbackPacket`, `LoopbackDiagnostics`, `WasapiSilentRenderKeeper`, `WasapiLoopbackStream`, `LoopbackReferenceService` | Event-driven WASAPI capture + silent render keeper + consumer-side ASRC pull + diagnostic snapshot | **[LB-8, LB-9]** |
+| `src/api/engine_control_controller/engine_control_controller.py` | `StateController` *(via `loopback.get_status_dict()`)* | Surfaces `drift_ppm`, `fill_ms`, `target_fill_ms`, `underrun_count`, `hard_skip_count`, `discontinuity_count`, `event_driven`, `silent_keeper_active`, `primed` cleanly on `GET /api/state` | Observability |

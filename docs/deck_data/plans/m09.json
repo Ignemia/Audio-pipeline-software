@@ -1,0 +1,893 @@
+{
+  "schema": 1,
+  "milestone_id": "m09",
+  "task_id": "9-000..9-003",
+  "version": "1.0",
+  "status": "done",
+  "title": "Mic Input, Virtual Output, Loopback & Speaker AEC + Dereverb (As-Built, incl. Task 9-000 test env)",
+  "summary": "I/O conditioning nodes (DC blocker, smoothed trim/gain, outputCap), pure-ctypes WASAPI loopback reference, dual-filter PBFDAF AEC with GCC-PHAT delay lock, double-talk detection, shared-STFT Wiener dereverb and howl/RES guards, plus the --test-env implemented-only environment (Task 9-000). KD-001 (open-speaker residual echo) remains In Progress.",
+  "source_md": "docs/plans/m09_io_and_aec_asbuilt.md",
+  "research": [
+    {
+      "id": "SP-1",
+      "label": "Speex manual (MDF echo canceller)",
+      "url": "https://www.speex.org/docs/manual/speex-manual/node7.html"
+    },
+    {
+      "id": "WASAPI-1",
+      "label": "Microsoft Learn: Loopback Recording",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording"
+    },
+    {
+      "id": "DC-1",
+      "label": "J. O. Smith, DC Blocker",
+      "url": "https://ccrma.stanford.edu/~jos/fp/DC_Blocker.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "MicInputNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/mic_input/mic_input_node/mic_input_node.py",
+      "doc": "Pre-chain vocal conditioning: 5 Hz DC blocker, smoothed +-24 dB trim, and 180 deg invert.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_dc_filter",
+          "signature": "() -> DcBlockerFilter",
+          "doc": "Return backing DcBlockerFilter instance."
+        },
+        {
+          "name": "m_get_last_output_buffer",
+          "signature": "() -> np.ndarray",
+          "doc": "Return backing output scratch buffer holding the last processed block."
+        },
+        {
+          "name": "m_set_sample_rate",
+          "signature": "(sample_rate: int) -> ServiceResult[bool]",
+          "doc": "Reconfigure DC blocker and smoother coefficients on sample rate change."
+        },
+        {
+          "name": "m_clear_parameters",
+          "signature": "() -> bool",
+          "doc": "Reset cached conditioning fields and parameter map back to defaults before hydration."
+        },
+        {
+          "name": "m_set_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Validate and apply trim, dcBlock, phaseInvert, gainSmoothMs, or device label."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset DC blocker state and snap gain smoother cleanly to target."
+        },
+        {
+          "name": "m_create_audition_clone",
+          "signature": "() -> AudioNode",
+          "doc": "Create an isolated stateful clone for AuditionShadowPool."
+        },
+        {
+          "name": "m_process_core",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "Scrub NaN/Inf, apply 5 Hz DC blocker, multiply by smoothed signed gain ramp."
+        }
+      ]
+    },
+    {
+      "name": "VirtualOutputNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/virtual_output/virtual_output_node/virtual_output_node.py",
+      "doc": "Post-chain master gain (+-24 dB) with smoothed outputCap and hard [-1, +1] guard.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_gain_stage",
+          "signature": "() -> GainStage",
+          "doc": "Return backing GainStage instance."
+        },
+        {
+          "name": "m_get_clipped_samples",
+          "signature": "() -> int",
+          "doc": "Return cumulative sample count clipped at +-1.0 hardware boundary."
+        },
+        {
+          "name": "m_set_sample_rate",
+          "signature": "(sample_rate: int) -> ServiceResult[bool]",
+          "doc": "Reconfigure gain and ceiling smoothers on sample rate change."
+        },
+        {
+          "name": "m_clear_parameters",
+          "signature": "() -> bool",
+          "doc": "Restore factory defaults cleanly prior to hydration or rollback."
+        },
+        {
+          "name": "m_set_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Validate and apply master gain, outputCap ceiling, gainSmoothMs, or dest."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset clip counter and snap smoothers cleanly."
+        },
+        {
+          "name": "m_create_audition_clone",
+          "signature": "() -> AudioNode",
+          "doc": "Create an independent clone for AuditionShadowPool."
+        },
+        {
+          "name": "m_process_core",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "Apply smoothed master gain, enforce outputCap & +-1.0 guard, emit telemetry."
+        }
+      ]
+    },
+    {
+      "name": "EchoCancellationNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py",
+      "doc": "Combined Speaker-to-Mic AEC (WASAPI Loopback PBFDAF) and toggleable Room Dereverb node.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_delay_estimator",
+          "signature": "() -> BulkDelayEstimator",
+          "doc": "Return backing BulkDelayEstimator instance."
+        },
+        {
+          "name": "m_set_reference_buffer",
+          "signature": "(ref_buffer: np.ndarray, has_signal: bool) -> bool",
+          "doc": "Bind single-popped speaker loopback buffer without allocating on RT path."
+        },
+        {
+          "name": "m_has_reference_signal",
+          "signature": "() -> bool",
+          "doc": "Return True when active speaker loopback audio was supplied for current block."
+        },
+        {
+          "name": "m_set_sample_rate",
+          "signature": "(sample_rate: int) -> ServiceResult[bool]",
+          "doc": "Propagate sample rate updates to delay estimator, PBFDAF, and STFT post-filter."
+        },
+        {
+          "name": "m_clear_parameters",
+          "signature": "() -> bool",
+          "doc": "Reset all AEC fields and adaptive buffers before re-hydration or rollback."
+        },
+        {
+          "name": "m_is_aec_effective",
+          "signature": "() -> bool",
+          "doc": "Return True when speaker cancellation is enabled and Basic strength > 0%."
+        },
+        {
+          "name": "m_is_dereverb_effective",
+          "signature": "() -> bool",
+          "doc": "Return True when Room Dereverb is enabled with non-zero strength."
+        },
+        {
+          "name": "m_get_reference_device",
+          "signature": "() -> str",
+          "doc": "Return the loopback endpoint identifier this node wants to capture."
+        }
+      ]
+    },
+    {
+      "name": "PbfdafEchoCanceller",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py",
+      "doc": "Dual-filter (shadow/foreground) 50% overlap-save PBFDAF NLMS with non-amplifying guard.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, tail_ms: float) -> bool",
+          "doc": "Compute partition count P for tail_ms cleanly and preserve compatible partitions."
+        },
+        {
+          "name": "m_get_partitions",
+          "signature": "() -> int",
+          "doc": "Return active partition count P."
+        },
+        {
+          "name": "m_get_erle_db",
+          "signature": "() -> float",
+          "doc": "Return smoothed Echo Return Loss Enhancement in dB."
+        },
+        {
+          "name": "m_get_divergence_resets",
+          "signature": "() -> int",
+          "doc": "Return cumulative divergence guard recovery count."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear frequency-domain histories, dual adaptive weights, and ERLE telemetry."
+        },
+        {
+          "name": "m_process_block",
+          "signature": "(mic_blk: np.ndarray, aligned_ref: np.ndarray, step_size: float, alpha_dtd: float, divergence_guard: bool, err_out: np.ndarray, echo_out: np.ndarray, dtd: DoubleTalkDetector | None=None, has_ref: bool=True) -> float",
+          "doc": "Run PBFDAF across arbitrary multiples/sub-multiples of 128 samples cleanly."
+        }
+      ]
+    },
+    {
+      "name": "DoubleTalkDetector",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/double_talk_detector/double_talk_detector.py",
+      "doc": "Combines Geigel tail-max ratio and echo/ref coherence to protect near-end speech.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_sensitivity",
+          "signature": "(sensitivity: float) -> bool",
+          "doc": "Set double-talk protection sensitivity in [0.10, 0.90]."
+        },
+        {
+          "name": "m_is_double_talk",
+          "signature": "() -> bool",
+          "doc": "Return True when near-end vocal talk was detected over speaker echo."
+        },
+        {
+          "name": "m_get_path_gain_estimate",
+          "signature": "() -> float",
+          "doc": "Return tracked acoustic + input-trim echo-path power gain (>= 1.0)."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset energy trackers, adaptive path gain, and hold counter."
+        },
+        {
+          "name": "m_evaluate",
+          "signature": "(mic_blk: np.ndarray, ref_blk: np.ndarray, echo_est_blk: np.ndarray, has_ref: bool, erle_db: float=DspConstants.ZERO) -> float",
+          "doc": "Compute adaptation scaling alpha_dtd in [0.0, 1.0] with gain-invariant echo tracking."
+        }
+      ]
+    },
+    {
+      "name": "BulkDelayEstimator",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/bulk_delay_estimator/bulk_delay_estimator.py",
+      "doc": "GCC-PHAT cross-correlator estimating speaker-to-mic delay with lock hysteresis.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Resize circular delay bounds cleanly for sample_rate."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear correlation history, lock supervisor, and delay estimate."
+        },
+        {
+          "name": "m_consume_delay_jump",
+          "signature": "() -> bool",
+          "doc": "Return True once if auto delay jumped > 1 block on lock acquisition."
+        },
+        {
+          "name": "m_get_estimated_delay_ms",
+          "signature": "() -> float",
+          "doc": "Return raw GCC-PHAT estimated bulk delay in milliseconds."
+        },
+        {
+          "name": "m_get_applied_delay_samples",
+          "signature": "() -> int",
+          "doc": "Return delay currently applied to reference before PBFDAF."
+        },
+        {
+          "name": "m_is_locked",
+          "signature": "() -> bool",
+          "doc": "Return True once consecutive GCC-PHAT peaks agree cleanly."
+        },
+        {
+          "name": "m_get_unlock_count",
+          "signature": "() -> int",
+          "doc": "Return cumulative adaptive Tier-2 delay unlock transitions."
+        },
+        {
+          "name": "m_get_psr_score",
+          "signature": "() -> float",
+          "doc": "Return latest GCC-PHAT peak-to-sidelobe ratio."
+        }
+      ]
+    },
+    {
+      "name": "SpectralPostFilterService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py",
+      "doc": "Combines WebRTC RES, MCRA Habets Dereverb & Howl Guard in one 512/128 STFT.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure_sample_rate",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Update sample rate used for RT60 and early-reflection frame delay math."
+        },
+        {
+          "name": "m_configure_post_params",
+          "signature": "(res_depth_db: float, gain_floor_db: float, dereverb_enabled: bool, dereverb_strength: float, room_rt60_ms: float, early_reflect_ms: float) -> bool",
+          "doc": "Update RES and Room Dereverberation spectral parameters cleanly."
+        },
+        {
+          "name": "m_get_dereverb_reduction_db",
+          "signature": "() -> float",
+          "doc": "Return smoothed Room Dereverb late-tail attenuation in positive dB."
+        },
+        {
+          "name": "m_get_howl_bins_attenuated",
+          "signature": "() -> int",
+          "doc": "Return count of narrowband howling bins notched on latest hop."
+        },
+        {
+          "name": "m_notify_linear_reset",
+          "signature": "() -> bool",
+          "doc": "Arm post-reset non-linear render-envelope RES hold after PBFDAF resets."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear STFT analysis/synthesis histories, PSD smoothers, MCRA, howl, and reverb."
+        },
+        {
+          "name": "m_process_block",
+          "signature": "(err_blk: np.ndarray, echo_est: np.ndarray, aec_active: bool, out_blk: np.ndarray, stft_required: bool | None=None, dtd_active: bool=False, aligned_ref: np.ndarray | None=None, linear_erle_db: float=DspConstants.ZERO) -> float",
+          "doc": "Apply single-STFT post-filter (or passthrough if neither RES nor Dereverb needed)."
+        }
+      ]
+    },
+    {
+      "name": "ClosedLoopHowlSuppressor",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py",
+      "doc": "PNPR + PAPR + IPMP narrowband feedback suppressor.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(bins: int) -> bool",
+          "doc": "Pre-allocate cumulative-sum, harmonic PHPR index bounds, and persistence arrays."
+        },
+        {
+          "name": "m_get_howl_bins_attenuated",
+          "signature": "() -> int",
+          "doc": "Return count of spectral bins actively notched on the latest hop."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset standard and emergency feedback persistence counters and previous PSD."
+        },
+        {
+          "name": "m_compute_gain",
+          "signature": "(psd_raw: np.ndarray, has_ref: bool, dtd_active: bool, gain_floor: float, out_gain: np.ndarray) -> int",
+          "doc": "Compute per-bin howl notch gain via standard and DTD-independent 5-criteria path."
+        }
+      ]
+    },
+    {
+      "name": "DcBlockerFilter",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/dc_blocker_filter/dc_blocker_filter.py",
+      "doc": "Reusable 1st-order Smith 5 Hz DC blocker maintaining float64 IIR state.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, cutoff_hz: float=DspPrimitiveConstants.DC_BLOCK_DEFAULT_HZ) -> bool",
+          "doc": "Compute float64 Smith DC-blocker coefficients for sample_rate and cutoff_hz."
+        },
+        {
+          "name": "m_get_dc_estimate",
+          "signature": "() -> float",
+          "doc": "Return estimated removed DC offset from the most recent block."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Zero out IIR delay register."
+        },
+        {
+          "name": "m_process_into",
+          "signature": "(src: np.ndarray, dst: np.ndarray) -> int",
+          "doc": "Filter src[:n] in float64 precision and store float32 output into dst[:n]."
+        }
+      ]
+    },
+    {
+      "name": "ParameterSmoother",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/parameter_smoother/parameter_smoother.py",
+      "doc": "Zipper-free per-sample exponential smoother using vectorized C-level lfilter.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, smooth_ms: float) -> bool",
+          "doc": "Update sample rate and smoothing time constant cleanly."
+        },
+        {
+          "name": "m_set_target",
+          "signature": "(target: float, immediate: bool=False) -> bool",
+          "doc": "Set target scalar value, optionally snapping current state immediately."
+        },
+        {
+          "name": "m_get_current",
+          "signature": "() -> float",
+          "doc": "Return most recent smoothed output sample value."
+        },
+        {
+          "name": "m_get_target",
+          "signature": "() -> float",
+          "doc": "Return target scalar value."
+        },
+        {
+          "name": "m_get_smooth_ms",
+          "signature": "() -> float",
+          "doc": "Return configured smoothing time constant in milliseconds."
+        },
+        {
+          "name": "m_reset",
+          "signature": "(value: float=DspConstants.UNITY) -> bool",
+          "doc": "Reset current and target state immediately to value."
+        },
+        {
+          "name": "m_advance",
+          "signature": "(count: int) -> float",
+          "doc": "Advance the smoother by count samples in closed form and return the new current value."
+        },
+        {
+          "name": "m_fill_ramp",
+          "signature": "(dst: np.ndarray, count: int) -> bool",
+          "doc": "Populate dst[:count] with smoothed per-sample gain/ceiling trajectory."
+        }
+      ]
+    },
+    {
+      "name": "LoopbackReferenceService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/loopback_reference_service/loopback_reference_service.py",
+      "doc": "Manages event-driven WASAPI loopback capture and lock-free consumer-pull ASRC sync.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_list_devices",
+          "signature": "() -> list[LoopbackDeviceInfo]",
+          "doc": "Return render endpoints eligible for loopback reference."
+        },
+        {
+          "name": "m_is_enabled",
+          "signature": "() -> bool",
+          "doc": "Return True when loopback capture is armed."
+        },
+        {
+          "name": "m_get_active_endpoint_id",
+          "signature": "() -> str",
+          "doc": "Return currently configured speaker endpoint ID or 'default'."
+        },
+        {
+          "name": "m_get_active_device_name",
+          "signature": "() -> str",
+          "doc": "Return friendly name of active loopback speaker device."
+        },
+        {
+          "name": "m_get_loopback_level_dbfs",
+          "signature": "() -> float",
+          "doc": "Return most recent loopback RMS level in dBFS."
+        },
+        {
+          "name": "m_has_live_signal",
+          "signature": "() -> bool",
+          "doc": "Return True if non-silent speaker audio was recently captured."
+        },
+        {
+          "name": "m_update_sample_rate",
+          "signature": "(sample_rate: int, block_size: int) -> bool",
+          "doc": "Update DSP sample rate and block size cleanly without racing capture thread."
+        },
+        {
+          "name": "m_set_target_device",
+          "signature": "(endpoint_id: str=WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID, enabled: bool=True) -> ServiceResult[bool]",
+          "doc": "Start, retarget, or stop WASAPI loopback capture safely."
+        }
+      ]
+    },
+    {
+      "name": "WasapiLoopbackStream",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/wasapi_loopback_stream/wasapi_loopback_stream.py",
+      "doc": "Shared-mode WASAPI loopback capture stream with event wakeups and silent keeper.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_DecodePcmBytes",
+          "signature": "(raw: bytes, frames: int, channels: int, bits_per_sample: int, is_float: bool) -> np.ndarray",
+          "doc": "Decode raw interleaved PCM/float bytes into normalized mono float32 frames."
+        },
+        {
+          "name": "m_open",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Initialize shared-mode WASAPI loopback with fallback and QPC period probe."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Start IAudioClient capture and companion silent render keeper."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Stop IAudioClient capture and silent render keeper."
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": "Stop and release all Core Audio COM handles, silent keeper, and OS event handle."
+        },
+        {
+          "name": "m_get_native_sample_rate",
+          "signature": "() -> int",
+          "doc": "Return native playback endpoint mix sample rate."
+        },
+        {
+          "name": "m_get_device_period_frames",
+          "signature": "() -> int",
+          "doc": "Return queried hardware mix period in source frames."
+        },
+        {
+          "name": "m_is_event_driven",
+          "signature": "() -> bool",
+          "doc": "Return True when WAIT_OBJECT_0 event signaling is active."
+        }
+      ]
+    },
+    {
+      "name": "DefaultPipelineCatalog",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "app",
+      "module": "src/app/default_pipeline_catalog/default_pipeline_catalog.py",
+      "doc": "Builds the default audio graph from the node registry and runtime environment policy.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_BuildRegistry",
+          "signature": "() -> NodeRegistry",
+          "doc": "Create a registry populated with every default node kind."
+        },
+        {
+          "name": "s_BuildGraph",
+          "signature": "(env_mode: RuntimeEnvironmentMode=RuntimeEnvironmentMode.FULL_WORKSTATION, env_policy: RuntimeEnvironmentPolicy | None=None) -> AudioGraphService",
+          "doc": "Instantiate an AudioGraphService for full workstation or implemented-only testing."
+        },
+        {
+          "name": "s_BuildDefaultGraph",
+          "signature": "() -> AudioGraphService",
+          "doc": "Instantiate an AudioGraphService populated with the full default linear vocal chain."
+        }
+      ]
+    },
+    {
+      "name": "RuntimeEnvironmentPolicy",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/runtime_environment_policy/runtime_environment_policy.py",
+      "doc": "Enforces implemented-only usability rules across graph, API, audition, and UI.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_mode",
+          "signature": "() -> RuntimeEnvironmentMode",
+          "doc": "Return active RuntimeEnvironmentMode."
+        },
+        {
+          "name": "m_is_implemented_only",
+          "signature": "() -> bool",
+          "doc": "Return True when unimplemented passthrough stubs are locked out."
+        },
+        {
+          "name": "m_clear_catalog_tracking",
+          "signature": "() -> bool",
+          "doc": "Reset tracked catalog and locked-node metadata prior to catalog build."
+        },
+        {
+          "name": "m_register_catalog_node",
+          "signature": "(node_id: str, name: str, implementation_status: NodeImplementationStatus) -> bool",
+          "doc": "Record a workstation catalog entry and mark it locked when omitted in test mode."
+        },
+        {
+          "name": "m_is_node_usable",
+          "signature": "(node: AudioNode) -> bool",
+          "doc": "Return True if node is permitted to operate in the current environment."
+        },
+        {
+          "name": "m_is_node_id_usable",
+          "signature": "(node_id: str, graph: AudioGraphService) -> bool",
+          "doc": "Return True if node_id is registered and permitted in the active environment."
+        },
+        {
+          "name": "m_validate_node_id",
+          "signature": "(node_id: str, graph: AudioGraphService) -> ServiceResult[bool]",
+          "doc": "Validate single node access for API endpoints."
+        },
+        {
+          "name": "m_validate_edges",
+          "signature": "(edges: list[GraphEdge], graph: AudioGraphService) -> ServiceResult[bool]",
+          "doc": "Validate every edge endpoint against active environment rules."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "EchoCancellationNode",
+      "dst": "PbfdafEchoCanceller",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "DoubleTalkDetector",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "BulkDelayEstimator",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "SpectralPostFilterService",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "ClosedLoopHowlSuppressor",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "MicInputNode",
+      "dst": "DcBlockerFilter",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "MicInputNode",
+      "dst": "ParameterSmoother",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "VirtualOutputNode",
+      "dst": "ParameterSmoother",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "LoopbackReferenceService",
+      "dst": "WasapiLoopbackStream",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "LoopbackReferenceService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DefaultPipelineCatalog",
+      "dst": "RuntimeEnvironmentPolicy",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "aec-block",
+      "title": "Per-block AEC with loopback reference",
+      "participants": [
+        "LoopbackReferenceService",
+        "EchoCancellationNode",
+        "BulkDelayEstimator",
+        "PbfdafEchoCanceller",
+        "SpectralPostFilterService"
+      ],
+      "messages": [
+        {
+          "from": "LoopbackReferenceService",
+          "to": "EchoCancellationNode",
+          "text": "reference block",
+          "note": "SPSC single-pop, consumer-trimmed"
+        },
+        {
+          "from": "EchoCancellationNode",
+          "to": "BulkDelayEstimator",
+          "text": "estimate delay",
+          "note": "GCC-PHAT, PSR-gated lock"
+        },
+        {
+          "from": "EchoCancellationNode",
+          "to": "PbfdafEchoCanceller",
+          "text": "filter block",
+          "note": "128-sample block, 256 FFT"
+        },
+        {
+          "from": "EchoCancellationNode",
+          "to": "SpectralPostFilterService",
+          "text": "residual suppression + dereverb",
+          "note": "RES depth, gain floor"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Shared primitives: DC blocker, parameter smoother",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/dc_blocker_filter/dc_blocker_filter.py",
+        "src/dsp_math/parameter_smoother/parameter_smoother.py"
+      ],
+      "tests": [
+        "T-M09-01"
+      ],
+      "gate": "pytest tests/test_dsp/test_io_nodes.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "MicInputNode and VirtualOutputNode",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/mic_input/mic_input_node/mic_input_node.py",
+        "src/dsp_nodes/virtual_output/virtual_output_node/virtual_output_node.py"
+      ],
+      "tests": [
+        "T-M09-01"
+      ],
+      "gate": "pytest tests/test_dsp/test_io_nodes.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "WASAPI loopback reference",
+      "layer": "audio",
+      "files": [
+        "src/audio/loopback_reference_service/loopback_reference_service.py",
+        "src/audio/wasapi_loopback_stream/wasapi_loopback_stream.py"
+      ],
+      "tests": [
+        "T-M09-04"
+      ],
+      "gate": "pytest tests/test_audio/test_loopback.py -q"
+    },
+    {
+      "id": "S4",
+      "title": "AEC node and its parts",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py",
+        "src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py",
+        "src/dsp_nodes/aec/double_talk_detector/double_talk_detector.py"
+      ],
+      "tests": [
+        "T-M09-02"
+      ],
+      "gate": "pytest tests/test_dsp/test_aec.py -q"
+    },
+    {
+      "id": "S5",
+      "title": "Test environment (Task 9-000) and API",
+      "layer": "api",
+      "files": [
+        "src/app/default_pipeline_catalog/default_pipeline_catalog.py",
+        "src/config/runtime_environment_policy/runtime_environment_policy.py"
+      ],
+      "tests": [
+        "T-M09-03",
+        "T-M09-05",
+        "T-M09-06"
+      ],
+      "gate": "pytest tests/test_api/test_m09_io_and_aec_api.py tests/test_api/test_phase3_env_and_recording.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M09-01",
+      "file": "tests/test_dsp/test_io_nodes.py",
+      "name": "test_io_nodes",
+      "verifies": "Mic input / virtual output nodes",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M09-02",
+      "file": "tests/test_dsp/test_aec.py",
+      "name": "test_aec",
+      "verifies": "AEC node",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M09-03",
+      "file": "tests/test_api/test_m09_io_and_aec_api.py",
+      "name": "test_m09_io_and_aec_api",
+      "verifies": "I/O and AEC API",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M09-04",
+      "file": "tests/test_audio/test_loopback.py",
+      "name": "test_loopback",
+      "verifies": "Loopback reference",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M09-05",
+      "file": "tests/test_api/test_phase3_env_and_recording.py",
+      "name": "test_phase3_env_and_recording",
+      "verifies": "Test env and recording",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M09-06",
+      "file": "tests/test_api/test_m09_aec_lifecycle_api.py",
+      "name": "test_m09_aec_lifecycle_api",
+      "verifies": "AEC lifecycle API",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "DC blocker 5 Hz and 5 ms gain smoothing are project defaults (research: mic_input_virtual_output_conditioning.md)."
+    },
+    {
+      "id": "D2",
+      "text": "AEC: block 128, FFT 256, tail 128 ms, step 0.45, DTD 0.55, RES depth 18 dB (AecConstants)."
+    },
+    {
+      "id": "D3",
+      "text": "Default chain order is the user's decision (entries 20261208-002/003): input > gate > aec > hpf > speech_gate > limiter > comp > output; not re-litigated."
+    },
+    {
+      "id": "D4",
+      "text": "Open: KD-001 0 dB live speaker check; TC13 verified with KD-001 notes."
+    }
+  ]
+}

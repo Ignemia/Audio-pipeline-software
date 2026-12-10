@@ -13,13 +13,29 @@ export function loadPlanIndex(): Promise<PlanIndex> {
   return indexPromise;
 }
 
-export async function loadPlanDocLazy(milestoneId: string): Promise<PlanDoc | null> {
-  const hit = docCache.get(milestoneId);
+async function loadPlanFile(file: string): Promise<PlanDoc> {
+  const hit = docCache.get(file);
   if (hit) return hit;
-  const index = await loadPlanIndex();
-  const entry = index.plans.find((p) => p.milestone_id === milestoneId);
-  if (!entry) return null;
-  const doc = await sharedHttpClient.get<PlanDoc>(`./deck_data/${entry.file}`);
-  docCache.set(milestoneId, doc);
+  const doc = await sharedHttpClient.get<PlanDoc>(`./deck_data/${file}`);
+  docCache.set(file, doc);
   return doc;
+}
+
+export interface PlanLoadResult {
+  docs: PlanDoc[];
+  failed: string[];
+}
+
+/** Every plan document of a milestone, in index order (several task-level plans per milestone are allowed). Files that fail to load are reported, not fatal. */
+export async function loadPlanDocsLazy(milestoneId: string): Promise<PlanLoadResult> {
+  const index = await loadPlanIndex();
+  const entries = index.plans.filter((p) => p.milestone_id === milestoneId);
+  const settled = await Promise.allSettled(entries.map((e) => loadPlanFile(e.file)));
+  const docs: PlanDoc[] = [];
+  const failed: string[] = [];
+  settled.forEach((r, i) => {
+    if (r.status === 'fulfilled') docs.push(r.value);
+    else failed.push(entries[i].file);
+  });
+  return { docs, failed };
 }

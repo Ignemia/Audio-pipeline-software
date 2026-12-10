@@ -1,0 +1,474 @@
+{
+  "schema": 1,
+  "milestone_id": "m11",
+  "task_id": "11-001",
+  "version": "1.0",
+  "status": "done",
+  "title": "5-State Noise Gate (As-Built)",
+  "summary": "Five-state hysteresis/hold noise gate with level detector, sidechain filter, ambient floor tracking and Basic/Advanced presets; since 13-001c an optional 0-50 ms lookahead (node default 0, chain default 20 ms). Research: docs/dsp_research/noise_gate.md.",
+  "source_md": "docs/plans/m11_noise_gate_asbuilt.md",
+  "research": [
+    {
+      "id": "FF-1",
+      "label": "FabFilter Pro-G Help",
+      "url": "https://www.fabfilter.com/help/pro-g/"
+    },
+    {
+      "id": "MS-1",
+      "label": "Martin 2001 minimum statistics",
+      "url": "https://doi.org/10.1109/89.928915"
+    }
+  ],
+  "classes": [
+    {
+      "name": "NoiseGateNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py",
+      "doc": "Real-time vocal Noise Gate with voice-band sidechain, floor guard, and 5-state FSM.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "Return the look-ahead delay D added to the audio path in samples."
+        },
+        {
+          "name": "m_get_sidechain_filter",
+          "signature": "() -> GateSidechainFilter",
+          "doc": "Return backing GateSidechainFilter instance."
+        },
+        {
+          "name": "m_get_floor_tracker",
+          "signature": "() -> AmbientNoiseFloorTracker",
+          "doc": "Return backing AmbientNoiseFloorTracker instance."
+        },
+        {
+          "name": "m_get_detector",
+          "signature": "() -> GateLevelDetector",
+          "doc": "Return backing GateLevelDetector instance."
+        },
+        {
+          "name": "m_get_state_machine",
+          "signature": "() -> NoiseGateStateMachine",
+          "doc": "Return backing NoiseGateStateMachine instance."
+        },
+        {
+          "name": "m_get_effective_close_thresh_db",
+          "signature": "() -> float",
+          "doc": "Return active close threshold clamped so close_thresh <= open_thresh."
+        },
+        {
+          "name": "m_get_effective_thresholds_db",
+          "signature": "() -> tuple[float, float]",
+          "doc": "Return active open/close thresholds with optional stationarity floor guard."
+        },
+        {
+          "name": "m_get_gate_state",
+          "signature": "() -> GateState",
+          "doc": "Return current 5-state machine phase."
+        }
+      ]
+    },
+    {
+      "name": "NoiseGateStateMachine",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/noise_gate_state_machine/noise_gate_state_machine.py",
+      "doc": "Sample-accurate 5-state hysteresis Noise Gate envelope generator.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure_ballistics",
+          "signature": "(sample_rate: int, attack_ms: float, hold_ms: float, release_ms: float, floor_db: float) -> bool",
+          "doc": "Update attack/release coefficients, hold sample count, and attenuation floor."
+        },
+        {
+          "name": "m_compute_gain_envelope",
+          "signature": "(env_db: np.ndarray, open_db: float, close_db: float, out_gain: np.ndarray, count: int) -> GateState",
+          "doc": "Generate per-sample linear gain envelope into out_gain[:count] and return end state."
+        },
+        {
+          "name": "m_get_state",
+          "signature": "() -> GateState",
+          "doc": "Return current gate state."
+        },
+        {
+          "name": "m_get_current_gain",
+          "signature": "() -> float",
+          "doc": "Return current linear gain scalar."
+        },
+        {
+          "name": "m_get_floor_linear",
+          "signature": "() -> float",
+          "doc": "Return configured linear attenuation floor."
+        },
+        {
+          "name": "m_get_hold_remaining_samples",
+          "signature": "() -> int",
+          "doc": "Return remaining hold countdown in samples."
+        },
+        {
+          "name": "m_is_open",
+          "signature": "() -> bool",
+          "doc": "Return True when gate is in ATTACK, OPEN, or HOLD."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset state machine cleanly to CLOSED at configured floor."
+        }
+      ]
+    },
+    {
+      "name": "GateLevelDetector",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/gate_level_detector/gate_level_detector.py",
+      "doc": "Zero-allocation Peak and one-pole exponential RMS sidechain level detector.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, mode: GateDetectMode, rms_window_ms: float=GateConstants.RMS_WINDOW_MS) -> bool",
+          "doc": "Configure sample rate, detector mode, and one-pole RMS averaging coefficients."
+        },
+        {
+          "name": "m_get_mode",
+          "signature": "() -> GateDetectMode",
+          "doc": "Return currently configured level detection mode."
+        },
+        {
+          "name": "m_get_last_mean_dbfs",
+          "signature": "() -> float",
+          "doc": "Return mean sidechain envelope level in dBFS from the latest processed block."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear RMS power integrator state."
+        },
+        {
+          "name": "m_detect_dbfs_into",
+          "signature": "(samples: np.ndarray, out_db: np.ndarray, count: int) -> float",
+          "doc": "Compute per-sample level in dBFS into out_db[:count] and return block peak dBFS."
+        }
+      ]
+    },
+    {
+      "name": "GateSidechainFilter",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/gate_sidechain_filter/gate_sidechain_filter.py",
+      "doc": "Configurable 4th-order HPF + 2nd-order LPF Butterworth bandpass on detection path only.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, enabled: bool, hpf_hz: float, lpf_hz: float) -> bool",
+          "doc": "Design float64 Butterworth SOS cascade for vocal sidechain detection."
+        },
+        {
+          "name": "m_is_enabled",
+          "signature": "() -> bool",
+          "doc": "Return True when vocal-band sidechain filtering is active."
+        },
+        {
+          "name": "m_get_hpf_hz",
+          "signature": "() -> float",
+          "doc": "Return configured sidechain high-pass corner frequency in Hz."
+        },
+        {
+          "name": "m_get_lpf_hz",
+          "signature": "() -> float",
+          "doc": "Return configured sidechain low-pass corner frequency in Hz."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Zero out internal DF2T biquad delay registers cleanly."
+        },
+        {
+          "name": "m_process_into",
+          "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
+          "doc": "Filter src[:count] into dst[:count] for detection (or pass raw when disabled)."
+        }
+      ]
+    },
+    {
+      "name": "AmbientNoiseFloorTracker",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/ambient_noise_floor_tracker/ambient_noise_floor_tracker.py",
+      "doc": "Stationarity-gated Minimum Statistics floor estimator & 1.5 s room calibrator.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Update sub-window lengths and startup guard cleanly for sample_rate."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset minimum-statistics ring, ambient floor estimate, and pending calibration."
+        },
+        {
+          "name": "m_start_calibration",
+          "signature": "(duration_ms: float=GateConstants.CAL_DEFAULT_MS) -> bool",
+          "doc": "Begin non-blocking room-floor P95 calibration over duration_ms on audio thread."
+        },
+        {
+          "name": "m_is_calibrating",
+          "signature": "() -> bool",
+          "doc": "Return True while audio-thread room calibration window is collecting samples."
+        },
+        {
+          "name": "m_consume_calibrated_thresholds",
+          "signature": "() -> tuple[float, float] | None",
+          "doc": "Return and clear calibrated (open_db, close_db) pair once calibration finishes."
+        },
+        {
+          "name": "m_get_floor_dbfs",
+          "signature": "() -> float",
+          "doc": "Return currently tracked stationary ambient noise floor in dBFS."
+        },
+        {
+          "name": "m_update_block",
+          "signature": "(env_db: np.ndarray, count: int) -> float",
+          "doc": "Track stationary ambient noise floor and advance optional calibration."
+        },
+        {
+          "name": "m_compute_effective_thresholds",
+          "signature": "(user_open_db: float, user_close_db: float, auto_margin: bool) -> tuple[float, float]",
+          "doc": "Compute hysteresis thresholds guarded against stationary noise latch-up."
+        }
+      ]
+    },
+    {
+      "name": "GatePresetCatalog",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/gate_preset_catalog/gate_preset_catalog.py",
+      "doc": "Five literature-backed Noise Gate presets matching docs/dsp_research/noise_gate.md.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GateParameterConfig",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/gate_parameter_config/gate_parameter_config.py",
+      "doc": "Mutable Noise Gate parameter configuration state.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_restore_defaults",
+          "signature": "(target_params: dict[str, object]) -> bool",
+          "doc": "Reset all fields to factory defaults and write them to target_params."
+        },
+        {
+          "name": "m_active_detect_mode",
+          "signature": "(config_mode: NodeConfigMode) -> GateDetectMode",
+          "doc": "Return RMS in BASIC mode or configured detect_mode in ADVANCED mode."
+        },
+        {
+          "name": "m_get_effective_close_thresh_db",
+          "signature": "() -> float",
+          "doc": "Return close threshold clamped so close_thresh <= thresh_db."
+        },
+        {
+          "name": "m_apply_float_param",
+          "signature": "(param_name: str, numeric: float, config_mode: NodeConfigMode, batch_preserves_close: bool, target_params: dict[str, object]) -> bool",
+          "doc": "Store validated float parameter and return True when engines need reconfigure."
+        },
+        {
+          "name": "m_get_lookahead_samples",
+          "signature": "(sample_rate: int) -> int",
+          "doc": "Return the lookahead D in samples (0 disables the delay line)."
+        },
+        {
+          "name": "m_get_effective_hold_ms",
+          "signature": "() -> float",
+          "doc": "Return hold + lookahead so the delayed tail is not released early (plan 13-001c)."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "NoiseGateNode",
+      "dst": "NoiseGateStateMachine",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NoiseGateNode",
+      "dst": "GateLevelDetector",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NoiseGateNode",
+      "dst": "GateSidechainFilter",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NoiseGateNode",
+      "dst": "AmbientNoiseFloorTracker",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NoiseGateNode",
+      "dst": "GateParameterConfig",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GatePresetCatalog",
+      "dst": "GateParameterConfig",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "gate-block",
+      "title": "Per-block gating",
+      "participants": [
+        "NoiseGateNode",
+        "GateSidechainFilter",
+        "GateLevelDetector",
+        "NoiseGateStateMachine"
+      ],
+      "messages": [
+        {
+          "from": "NoiseGateNode",
+          "to": "GateSidechainFilter",
+          "text": "filter detector input",
+          "note": "HPF/LPF on sidechain"
+        },
+        {
+          "from": "NoiseGateNode",
+          "to": "GateLevelDetector",
+          "text": "level_db",
+          "note": "fast attack, slow release"
+        },
+        {
+          "from": "NoiseGateNode",
+          "to": "NoiseGateStateMachine",
+          "text": "step(level)",
+          "note": "closed/opening/open/hold/closing with hysteresis"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Level detector and sidechain filter",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/gate/gate_level_detector/gate_level_detector.py",
+        "src/dsp_nodes/gate/gate_sidechain_filter/gate_sidechain_filter.py"
+      ],
+      "tests": [
+        "T-M11-02"
+      ],
+      "gate": "pytest tests/test_dsp/test_gate_level_detector.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "5-state machine and noise gate node",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/gate/noise_gate_state_machine/noise_gate_state_machine.py",
+        "src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py"
+      ],
+      "tests": [
+        "T-M11-01",
+        "T-M11-03"
+      ],
+      "gate": "pytest tests/test_dsp/test_gate.py tests/test_dsp/test_gate_contracts.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "Presets/config and API",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/gate/gate_preset_catalog/gate_preset_catalog.py",
+        "src/dsp_nodes/gate/gate_parameter_config/gate_parameter_config.py"
+      ],
+      "tests": [
+        "T-M11-04",
+        "T-M11-05"
+      ],
+      "gate": "pytest tests/test_api/test_m11_gate_api.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M11-01",
+      "file": "tests/test_dsp/test_gate.py",
+      "name": "test_gate",
+      "verifies": "Gate behaviour",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M11-02",
+      "file": "tests/test_dsp/test_gate_level_detector.py",
+      "name": "test_gate_level_detector",
+      "verifies": "Level detector",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M11-03",
+      "file": "tests/test_dsp/test_gate_contracts.py",
+      "name": "test_gate_contracts",
+      "verifies": "Gate contracts",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M11-04",
+      "file": "tests/test_api/test_m11_gate_api.py",
+      "name": "test_m11_gate_api",
+      "verifies": "Gate API",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M11-05",
+      "file": "tests/test_dsp/test_noise_gate_lookahead.py",
+      "name": "test_noise_gate_lookahead",
+      "verifies": "Lookahead (13-001c)",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Gate precedes AEC in the default chain (user decision 20261208-003; KD-001/002 rationale noted, not re-litigated)."
+    },
+    {
+      "id": "D2",
+      "text": "Lookahead 0-50 ms: node default 0 (golden vectors unchanged), chain default 20 ms."
+    },
+    {
+      "id": "D3",
+      "text": "Open: manual TC14 (noise gate) pending the user."
+    }
+  ]
+}

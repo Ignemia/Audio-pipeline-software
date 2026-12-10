@@ -1,6 +1,6 @@
 # DSP Research Dossier: Adaptive AEC Delay Re-Unlock & Echo-Path Shift Recovery
 
-> **Target ResonantAudio Subsystems**: `DelayLockSupervisor` (`src/dsp_nodes/aec/delay_lock_supervisor.py`), `BulkDelayEstimator` (`src/dsp_nodes/aec/bulk_delay_estimator.py`), `AecConstants` (`src/dsp_nodes/aec/constants.py`), and `EchoCancellationNode` (`src/dsp_nodes/aec/node.py`) — Milestone M11.2 (Step 2)  
+> **Target ResonantAudio Subsystems**: `DelayLockSupervisor` (`src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py`), `BulkDelayEstimator` (`src/dsp_nodes/aec/bulk_delay_estimator/bulk_delay_estimator.py`), `AecConstants` (`src/dsp_nodes/aec/aec_constants/aec_constants.py`), and `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) — Milestone M11.2 (Step 2)  
 > **Status**: Complete · Imperative Reference for Implementation, Constants & Verification
 
 ---
@@ -100,7 +100,7 @@ To resolve all 3 bugs while guaranteeing **zero** regression during genuine huma
 
 ## 5. Direct Mapping to ResonantAudio Classes
 
-- [`DelayLockSupervisor`](../../src/dsp_nodes/aec/delay_lock_supervisor.py) *(new single-class internal helper module, intentionally kept out of `aec/__init__.py` `__all__` to honor `LayoutRules.AEC_NAMES`)*: Encapsulates sample-rate-invariant hop conversion, dual-tier escalation `(allow_dtd_probe, trigger_unlock)`, healthy decay forgiveness, cooldown hysteresis, and in-tail confirmation reset (Rust 1:1 equivalent: `struct DelayLockSupervisor`).
-- [`AecConstants`](../../src/dsp_nodes/aec/constants.py): Declares all 9 Step 2 threshold/timing constants cleanly with zero inline magic numbers.
-- [`BulkDelayEstimator`](../../src/dsp_nodes/aec/bulk_delay_estimator.py): Composes `DelayLockSupervisor`, restores read-only probing under `allow_dtd_probe`, uses `target_delay = self._applied_delay` non-destructive hold during re-unlock, enforces `has_ref` gating, and applies the dual-regime `in_tail` guard + `on_in_tail_confirmed` callback.
-- [`EchoCancellationNode`](../../src/dsp_nodes/aec/node.py): Passes `has_ref=self._ref_active` and `divergence_resets=self._pbfdaf.get_divergence_resets()` inside `_run_128_hop_pipeline()`, keeping `AecTelemetryKeys` unchanged so frozen golden vectors remain untouched.
+- [`DelayLockSupervisor`](../../src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py) *(new single-class internal helper module, intentionally kept out of `aec/__init__.py` `__all__` to honor `LayoutRules.AEC_NAMES`)*: Encapsulates sample-rate-invariant hop conversion, dual-tier escalation `(allow_dtd_probe, trigger_unlock)`, healthy decay forgiveness, cooldown hysteresis, and in-tail confirmation reset (Rust 1:1 equivalent: `struct DelayLockSupervisor`).
+- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): Declares all 9 Step 2 threshold/timing constants cleanly with zero inline magic numbers.
+- [`BulkDelayEstimator`](../../src/dsp_nodes/aec/bulk_delay_estimator/bulk_delay_estimator.py): Composes `DelayLockSupervisor`, restores read-only probing under `allow_dtd_probe`, uses `target_delay = self._applied_delay` non-destructive hold during re-unlock, enforces `has_ref` gating, and applies the dual-regime `in_tail` guard + `on_in_tail_confirmed` callback.
+- [`EchoCancellationNode`](../../src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py): Passes `has_ref=self._ref_active` and `divergence_resets=self._pbfdaf.get_divergence_resets()` inside `_run_128_hop_pipeline()`, keeping `AecTelemetryKeys` unchanged so frozen golden vectors remain untouched.

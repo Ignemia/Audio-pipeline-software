@@ -13,6 +13,8 @@ class PlanDataValidator:
     SCHEMA_VERSION: int = 1
     PLANS_SUBDIR: str = "docs/deck_data/plans"
     INDEX_FILE: str = "index.json"
+    MILESTONES_FILE: str = "docs/deck_data/milestones.json"
+    RESEARCH_KEYS: ClassVar[tuple[str, ...]] = ("id", "label", "url")
     STATUSES: frozenset = frozenset({"plan", "plan_review", "approved", "implementing", "done"})
     STEREOTYPES: frozenset = frozenset({"class", "enum", "interface", "constants"})
     CHANGES: frozenset = frozenset({"new", "edit", "existing"})
@@ -56,6 +58,8 @@ class PlanDataValidator:
             errors: list[str] = []
             if index.get("schema") != self.SCHEMA_VERSION:
                 errors.append(f"{self.INDEX_FILE}: schema must be {self.SCHEMA_VERSION}")
+            known_milestones = self.__m_load_milestone_ids()
+            seen_tasks: set[tuple[str, str]] = set()
             for entry in index.get("plans", []):
                 rel = str(entry.get("file", ""))
                 path = self.__m_root / "docs/deck_data" / rel
@@ -63,8 +67,15 @@ class PlanDataValidator:
                     errors.append(f"{self.INDEX_FILE}: missing plan file '{rel}'")
                     continue
                 doc = json.loads(path.read_text(encoding="utf-8"))
-                if doc.get("milestone_id") != entry.get("milestone_id"):
+                milestone_id = str(entry.get("milestone_id", ""))
+                if doc.get("milestone_id") != milestone_id:
                     errors.append(f"{rel}: milestone_id does not match index entry")
+                if known_milestones and milestone_id not in known_milestones:
+                    errors.append(f"{rel}: unknown milestone '{milestone_id}'")
+                task_key = (milestone_id, str(doc.get("task_id", "")))
+                if task_key in seen_tasks:
+                    errors.append(f"{rel}: duplicate plan for {task_key[0]} task {task_key[1]}")
+                seen_tasks.add(task_key)
                 errors.extend(f"{rel}: {err}" for err in self.m_validate_doc(doc))
             return ServiceResult.s_Ok(errors)
         except Exception as exc:
@@ -82,6 +93,10 @@ class PlanDataValidator:
                 errors.append(f"schema must be {self.SCHEMA_VERSION}")
             if doc["status"] not in self.STATUSES:
                 errors.append(f"unknown status '{doc['status']}'")
+            source_md = str(doc["source_md"])
+            if not source_md or not (self.__m_root / source_md).is_file():
+                errors.append(f"source_md '{source_md}' does not exist")
+            self.__m_check_research(doc["research"], errors)
             names = self.__m_check_classes(doc["classes"], errors)
             self.__m_check_relations(doc["relations"], names, errors)
             self.__m_check_sequences(doc["sequences"], names, errors)
@@ -90,6 +105,41 @@ class PlanDataValidator:
             return errors
         except Exception as exc:
             return [f"malformed plan document: {exc}"]
+        finally:
+            pass
+
+    def __m_load_milestone_ids(self) -> set[str]:
+        """Return the milestone ids in milestones.json (empty when the file is absent)."""
+        try:
+            path = self.__m_root / self.MILESTONES_FILE
+            if not path.is_file():
+                return set()
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, list):
+                return set()
+            return {str(item.get("id", "")) for item in data if isinstance(item, dict)}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_research(self, research: list[dict[str, Any]], errors: list[str]) -> bool:
+        """Every research reference carries a non-empty id, label and url string."""
+        try:
+            if not isinstance(research, list):
+                errors.append("research must be a list")
+                return False
+            for ref in research:
+                if not isinstance(ref, dict):
+                    errors.append("research entry must be an object")
+                    continue
+                for key in self.RESEARCH_KEYS:
+                    value = ref.get(key)
+                    if not isinstance(value, str) or not value.strip():
+                        errors.append(f"research '{ref.get('id')}': missing {key}")
+            return True
+        except Exception:
+            raise
         finally:
             pass
 

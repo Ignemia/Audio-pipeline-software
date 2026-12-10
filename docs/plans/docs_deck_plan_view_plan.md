@@ -1,6 +1,6 @@
 # Docs Deck: Milestone "Plan" View (planned UML, interfaces, steps, TDD tests)
 
-> **Status: Plan review (not approved for implementation).** Requested 2026-12-07 (memory `20261207-012`): the M10 plan documentation page lives in the Vue docs deck, reusable for every future milestone.
+> **Status (2026-12-09): approved 2026-12-07 (memory `20261207-013`) and SHIPPED (commit 84beb85); extended 2026-12-09 with several plans per milestone (task chips).** Originally: Plan review. Requested 2026-12-07 (memory `20261207-012`): the M10 plan documentation page lives in the Vue docs deck, reusable for every future milestone.
 > **Scope**: `frontend/docs-deck/` (Vue 3 + Vite + TS + Stylus; no new libraries), `tools/docs_extractor/` (validator), `docs/deck_data/plans/` (hand-authored plan data), `tests/architecture/`.
 
 ---

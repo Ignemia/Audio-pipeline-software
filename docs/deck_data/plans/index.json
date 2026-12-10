@@ -12,6 +12,78 @@
     {
       "milestone_id": "m21",
       "file": "plans/m21.json"
+    },
+    {
+      "milestone_id": "m01",
+      "file": "plans/m01.json"
+    },
+    {
+      "milestone_id": "m02",
+      "file": "plans/m02.json"
+    },
+    {
+      "milestone_id": "m03",
+      "file": "plans/m03.json"
+    },
+    {
+      "milestone_id": "m05",
+      "file": "plans/m05.json"
+    },
+    {
+      "milestone_id": "m06",
+      "file": "plans/m06_t6001.json"
+    },
+    {
+      "milestone_id": "m07",
+      "file": "plans/m07.json"
+    },
+    {
+      "milestone_id": "m08",
+      "file": "plans/m08.json"
+    },
+    {
+      "milestone_id": "m09",
+      "file": "plans/m09.json"
+    },
+    {
+      "milestone_id": "m11",
+      "file": "plans/m11.json"
+    },
+    {
+      "milestone_id": "m11",
+      "file": "plans/m11_t11002.json"
+    },
+    {
+      "milestone_id": "m11",
+      "file": "plans/m11_t11003.json"
+    },
+    {
+      "milestone_id": "m12",
+      "file": "plans/m12.json"
+    },
+    {
+      "milestone_id": "m13",
+      "file": "plans/m13.json"
+    },
+    {
+      "milestone_id": "m04",
+      "file": "plans/m04.json"
+    },
+    {
+      "milestone_id": "m12",
+      "file": "plans/m12_t12003.json"
+    },
+    {
+      "milestone_id": "m13",
+      "file": "plans/m13_t13001d.json"
+    },
+    {
+      "milestone_id": "m13",
+      "file": "plans/m13_t13002.json"
+    },
+    {
+      "milestone_id": "m13",
+      "file": "plans/m13_t13003.json"
     }
   ]
 }

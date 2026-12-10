@@ -1,0 +1,434 @@
+{
+  "schema": 1,
+  "milestone_id": "m06",
+  "task_id": "6-001..6-003",
+  "version": "1.0",
+  "status": "done",
+  "title": "SPSC Ring Buffer, Resampler & In-Browser Monitor (As-Built, Tasks 6-001..6-003)",
+  "summary": "Lock-free single-producer/single-consumer ring buffer, streaming resampler with format adapter, and the audio engine + browser PCM monitor stream (AudioWorklet consumer). Research: docs/dsp_research/ring_buffer_and_resampling.md. Task 6-004 (monitor output device) has its own plan.",
+  "source_md": "docs/plans/m06_ring_buffer_monitor_asbuilt.md",
+  "research": [
+    {
+      "id": "RB-1",
+      "label": "Bencina, Real-time audio programming 101",
+      "url": "http://www.rossbencina.com/code/real-time-audio-programming-101-time-waits-for-nothing"
+    },
+    {
+      "id": "RB-2",
+      "label": "J. O. Smith, Digital Audio Resampling",
+      "url": "https://ccrma.stanford.edu/~jos/resample/"
+    },
+    {
+      "id": "RB-5",
+      "label": "W3C Web Audio API",
+      "url": "https://www.w3.org/TR/webaudio/"
+    }
+  ],
+  "classes": [
+    {
+      "name": "SpscRingBuffer",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/spsc_ring_buffer/spsc_ring_buffer.py",
+      "doc": "Zero-allocation power-of-two float32 circular ring buffer (Rust rtrb parity).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_capacity",
+          "signature": "() -> int",
+          "doc": "Return power-of-two buffer capacity in samples."
+        },
+        {
+          "name": "m_available_read",
+          "signature": "() -> int",
+          "doc": "Return number of unread samples currently available to consumer."
+        },
+        {
+          "name": "m_available_write",
+          "signature": "() -> int",
+          "doc": "Return number of free sample slots available to producer."
+        },
+        {
+          "name": "m_write",
+          "signature": "(samples: np.ndarray) -> int",
+          "doc": "Write contiguous float32 samples without blocking or allocating."
+        },
+        {
+          "name": "m_read_into",
+          "signature": "(out_buffer: np.ndarray) -> int",
+          "doc": "Copy available samples into pre-allocated out_buffer; zero-fills on underrun."
+        },
+        {
+          "name": "m_skip",
+          "signature": "(count: int) -> int",
+          "doc": "Advance read cursor by up to available unread samples without allocation."
+        },
+        {
+          "name": "m_get_overrun_count",
+          "signature": "() -> int",
+          "doc": "Return cumulative producer overrun count."
+        },
+        {
+          "name": "m_get_underrun_count",
+          "signature": "() -> int",
+          "doc": "Return cumulative consumer underrun count."
+        }
+      ]
+    },
+    {
+      "name": "StreamingResampler",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/streaming_resampler/streaming_resampler.py",
+      "doc": "Stateful rational polyphase FIR resampler preserving phase continuity.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(src_rate: int, dst_rate: int) -> ServiceResult[bool]",
+          "doc": "Build polyphase Kaiser-windowed FIR filter bank for src_rate -> dst_rate."
+        },
+        {
+          "name": "m_get_ratio",
+          "signature": "() -> tuple[int, int]",
+          "doc": "Return reduced rational (up_factor L, down_factor M) tuple."
+        },
+        {
+          "name": "m_is_identity",
+          "signature": "() -> bool",
+          "doc": "Return True when source and destination rates match (zero-copy bypass)."
+        },
+        {
+          "name": "m_get_group_delay_samples",
+          "signature": "() -> float",
+          "doc": "Return filter group delay in input samples."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear filter overlap history and polyphase phase accumulator."
+        },
+        {
+          "name": "m_process",
+          "signature": "(chunk: np.ndarray) -> np.ndarray",
+          "doc": "Resample incoming 1D float32 audio chunk with seamless boundary state."
+        }
+      ]
+    },
+    {
+      "name": "AudioFormatAdapter",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/audio_format_adapter/audio_format_adapter.py",
+      "doc": "Converts hardware int16/int24/stereo audio into sanitized mono float32.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_SanitizeNonFinite",
+          "signature": "(samples: np.ndarray) -> np.ndarray",
+          "doc": "Replace any NaN or +/-Inf values with 0.0 and clamp within [-1.0, +1.0]."
+        },
+        {
+          "name": "s_DownmixToMono",
+          "signature": "(samples: np.ndarray) -> np.ndarray",
+          "doc": "Downmix multi-channel (N, C) audio to 1D mono float32 by channel averaging."
+        },
+        {
+          "name": "s_Int24BytesToFloat32",
+          "signature": "(raw_bytes: bytes) -> np.ndarray",
+          "doc": "Decode packed little-endian 24-bit signed PCM bytes into mono float32."
+        },
+        {
+          "name": "s_ToFloat32Mono",
+          "signature": "(raw_samples: np.ndarray, sample_type: InputSampleType=InputSampleType.FLOAT32) -> np.ndarray",
+          "doc": "Convert integer or float multi-channel buffer into sanitized mono float32."
+        }
+      ]
+    },
+    {
+      "name": "AudioEngineService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/audio_engine_service/audio_engine_service.py",
+      "doc": "Real-time audio engine orchestrating capture, SPSC transport, DSP worker, and monitoring.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_status",
+          "signature": "() -> AudioEngineStatus",
+          "doc": "Return current engine lifecycle status."
+        },
+        {
+          "name": "m_is_running",
+          "signature": "() -> bool",
+          "doc": "Return True when input stream and DSP worker are actively running."
+        },
+        {
+          "name": "m_get_config",
+          "signature": "() -> AudioEngineConfig",
+          "doc": "Return active immutable AudioEngineConfig."
+        },
+        {
+          "name": "m_get_blocks_processed",
+          "signature": "() -> int",
+          "doc": "Return cumulative number of audio blocks processed by the DSP worker."
+        },
+        {
+          "name": "m_get_negotiated_input_block_size",
+          "signature": "() -> int",
+          "doc": "Return frames per block actually delivered by hardware callback."
+        },
+        {
+          "name": "m_get_command_executor",
+          "signature": "() -> INodeCommandExecutor",
+          "doc": "Return executor applying node mutations on the DSP worker between blocks."
+        },
+        {
+          "name": "m_get_dsp_error_count",
+          "signature": "() -> int",
+          "doc": "Return contained node failures plus whole blocks dropped by escaped exceptions."
+        },
+        {
+          "name": "m_get_last_dsp_error",
+          "signature": "() -> str",
+          "doc": "Return most recent DSP error (node or worker) as one bounded line."
+        }
+      ]
+    },
+    {
+      "name": "SoundDeviceStreamFactory",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/sound_device_stream_factory/sound_device_stream_factory.py",
+      "doc": "Concrete sounddevice stream factory producing float32 PortAudio input streams.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_open_input_stream",
+          "signature": "(device_index: int | None, sample_rate: int, block_size: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]",
+          "doc": "Instantiate sounddevice.InputStream with mono/stereo and host-blocksize fallbacks."
+        },
+        {
+          "name": "m_open_output_stream",
+          "signature": "(device_index: int, sample_rate: int, block_size: int, channels: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]",
+          "doc": "Open sounddevice.OutputStream, falling back from the requested channels to mono."
+        }
+      ]
+    },
+    {
+      "name": "BrowserAudioStreamService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/browser_audio_stream_service/browser_audio_stream_service.py",
+      "doc": "Feeds monitor audio from the DSP worker to the browser page over chunked f32le HTTP.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_sample_rate",
+          "signature": "() -> int",
+          "doc": "Return configured stream sample rate in Hz."
+        },
+        {
+          "name": "m_set_sample_rate",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Update advertised sample rate and flush ring buffer."
+        },
+        {
+          "name": "m_get_chunk_frames",
+          "signature": "() -> int",
+          "doc": "Return default frame count per HTTP PCM chunk."
+        },
+        {
+          "name": "m_set_recording_mute",
+          "signature": "(muted: bool) -> bool",
+          "doc": "Suppress live monitor playback while A/B recording is active."
+        },
+        {
+          "name": "m_is_muted_for_recording",
+          "signature": "() -> bool",
+          "doc": "Return True when live browser monitor playback is muted for recording."
+        },
+        {
+          "name": "m_begin_session",
+          "signature": "() -> int",
+          "doc": "Start a new single-consumer HTTP stream session, superseding any stale listener."
+        },
+        {
+          "name": "m_is_session_current",
+          "signature": "(session_id: int) -> bool",
+          "doc": "Return True if session_id is still the active monitor listener."
+        },
+        {
+          "name": "m_invalidate_sessions",
+          "signature": "() -> int",
+          "doc": "Invalidate any active HTTP stream listeners so idle threads terminate promptly."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "AudioEngineService",
+      "dst": "SpscRingBuffer",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "AudioEngineService",
+      "dst": "StreamingResampler",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "AudioEngineService",
+      "dst": "AudioFormatAdapter",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "AudioEngineService",
+      "dst": "SoundDeviceStreamFactory",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "BrowserAudioStreamService",
+      "dst": "SpscRingBuffer",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "capture-monitor",
+      "title": "Capture to browser monitor",
+      "participants": [
+        "SoundDeviceStreamFactory",
+        "AudioEngineService",
+        "SpscRingBuffer",
+        "StreamingResampler",
+        "BrowserAudioStreamService"
+      ],
+      "messages": [
+        {
+          "from": "SoundDeviceStreamFactory",
+          "to": "AudioEngineService",
+          "text": "callback(block)",
+          "note": "audio thread, no allocation"
+        },
+        {
+          "from": "AudioEngineService",
+          "to": "SpscRingBuffer",
+          "text": "m_push(block)",
+          "note": "lock-free producer"
+        },
+        {
+          "from": "AudioEngineService",
+          "to": "StreamingResampler",
+          "text": "resample to 48 kHz",
+          "note": "only when rates differ"
+        },
+        {
+          "from": "BrowserAudioStreamService",
+          "to": "SpscRingBuffer",
+          "text": "m_pop(...)",
+          "note": "HTTP thread consumer, PCM to AudioWorklet"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "SpscRingBuffer (pre-allocated, wait-free)",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/spsc_ring_buffer/spsc_ring_buffer.py"
+      ],
+      "tests": [
+        "T-M06-01"
+      ],
+      "gate": "pytest tests/test_audio/test_ring_buffer.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "StreamingResampler and AudioFormatAdapter",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/streaming_resampler/streaming_resampler.py",
+        "src/dsp_math/audio_format_adapter/audio_format_adapter.py"
+      ],
+      "tests": [
+        "T-M06-02"
+      ],
+      "gate": "pytest tests/test_dsp_math -q"
+    },
+    {
+      "id": "S3",
+      "title": "AudioEngineService, stream factory and browser monitor stream",
+      "layer": "audio",
+      "files": [
+        "src/audio/audio_engine_service/audio_engine_service.py",
+        "src/api/browser_audio_stream_service/browser_audio_stream_service.py"
+      ],
+      "tests": [
+        "T-M06-03"
+      ],
+      "gate": "pytest tests/test_audio/test_engine.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M06-01",
+      "file": "tests/test_audio/test_ring_buffer.py",
+      "name": "test_ring_buffer",
+      "verifies": "Ring buffer behaviour",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M06-02",
+      "file": "tests/test_dsp_math/test_spsc_ring_buffer_relocation.py",
+      "name": "test_spsc_ring_buffer_relocation",
+      "verifies": "Ring buffer relocation to dsp_math",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M06-03",
+      "file": "tests/test_audio/test_engine.py",
+      "name": "test_engine",
+      "verifies": "Audio engine",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M06-04",
+      "file": "tests/test_audio/test_engine_command_path.py",
+      "name": "test_engine_command_path",
+      "verifies": "Engine command path",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "SpscRingBuffer lives in dsp_math (relocated from audio, M13 entry 20261206-014) and is re-exported from src.audio."
+    },
+    {
+      "id": "D2",
+      "text": "Numeric resampler/DLL values are project choices, only the design families are literature-backed (see research doc)."
+    },
+    {
+      "id": "D3",
+      "text": "Open: manual monitor check (POC L320) ticked per MTP TC7/TC8 verified notes."
+    }
+  ]
+}

@@ -50,15 +50,7 @@ class DeckBundleWriter:
                 self.__m_out_dir / ExtractorConstants.MILESTONES_FILE,
                 plan_data["milestones"],
             )
-            uml = ast_data["uml_bundle"]
-            mods = ast_data["modules_bundle"]
-            meta = dict(plan_data["metadata"]) if isinstance(plan_data["metadata"], dict) else {}
-            if isinstance(uml, dict) and isinstance(uml.get("classes"), list):
-                meta["class_count"] = len(uml["classes"])
-            if isinstance(uml, dict) and isinstance(uml.get("edges"), list):
-                meta["edge_count"] = len(uml["edges"])
-            if isinstance(mods, dict) and isinstance(mods.get("modules"), list):
-                meta["module_count"] = len(mods["modules"])
+            meta = self.__m_build_metadata(ast_data, plan_data)
             self.__m_write_json(self.__m_out_dir / ExtractorConstants.METADATA_FILE, meta)
 
             cfg_raw = ast_data["cfg_by_cls"]
@@ -106,6 +98,59 @@ class DeckBundleWriter:
             return drifts
         except Exception as exc:
             return [f"Verification error: {exc}"]
+        finally:
+            pass
+
+    def m_verify_plan_sync(
+        self,
+        plan_data: dict[str, object],
+        ast_data: dict[str, object],
+    ) -> list[str]:
+        """Return drift entries when phases, milestones or metadata JSON differ from live data."""
+        drifts: list[str] = []
+        try:
+            self.__m_compare_file(
+                self.__m_out_dir / ExtractorConstants.PHASES_FILE,
+                plan_data.get("phases", []),
+                drifts,
+            )
+            self.__m_compare_file(
+                self.__m_out_dir / ExtractorConstants.MILESTONES_FILE,
+                plan_data.get("milestones", []),
+                drifts,
+            )
+            self.__m_compare_file(
+                self.__m_out_dir / ExtractorConstants.METADATA_FILE,
+                self.__m_build_metadata(ast_data, plan_data),
+                drifts,
+            )
+            return drifts
+        except Exception as exc:
+            return [f"Plan verification error: {exc}"]
+        finally:
+            pass
+
+    def __m_build_metadata(
+        self,
+        ast_data: dict[str, object],
+        plan_data: dict[str, object],
+    ) -> dict[str, object]:
+        """Merge plan metadata with class/edge/module counts from the AST data."""
+        meta: dict[str, object] = {}
+        try:
+            uml = ast_data["uml_bundle"]
+            mods = ast_data["modules_bundle"]
+            raw_meta = plan_data["metadata"]
+            meta = dict(raw_meta) if isinstance(raw_meta, dict) else {}
+            if isinstance(uml, dict) and isinstance(uml.get("classes"), list):
+                meta["class_count"] = len(uml["classes"])
+            if isinstance(uml, dict) and isinstance(uml.get("edges"), list):
+                meta["edge_count"] = len(uml["edges"])
+            if isinstance(mods, dict) and isinstance(mods.get("modules"), list):
+                meta["module_count"] = len(mods["modules"])
+            return meta
+        except Exception:
+            raise
         finally:
             pass
 

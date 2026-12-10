@@ -1,6 +1,6 @@
 # DSP Research Dossier: DTD-Independent Emergency Howl Override & Render-Envelope RES Fallback
 
-> **Target ResonantAudio Subsystems**: `ClosedLoopHowlSuppressor` (`src/dsp_nodes/aec/closed_loop_howl_suppressor.py`), `SpectralPostFilterService` (`src/dsp_nodes/aec/spectral_post_filter.py`), `AecConstants` (`src/dsp_nodes/aec/constants.py`), and `EchoCancellationNode` (`src/dsp_nodes/aec/node.py`) — Milestone M11.2 (Step 3)  
+> **Target ResonantAudio Subsystems**: `ClosedLoopHowlSuppressor` (`src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py`), `SpectralPostFilterService` (`src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py`), `AecConstants` (`src/dsp_nodes/aec/aec_constants/aec_constants.py`), and `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) — Milestone M11.2 (Step 3)  
 > **Status**: Complete · Imperative Reference for Implementation, Constants & Verification
 
 ---
@@ -88,7 +88,7 @@
 
 ## 5. Direct Mapping to ResonantAudio Classes
 
-- [`ClosedLoopHowlSuppressor`](../../src/dsp_nodes/aec/closed_loop_howl_suppressor.py): Adds pre-allocated vectorized `_h2_*` harmonic indices, `_prev_psd`, and `_emergency_streak` implementing 5-criteria DTD-independent emergency feedback notching (`active = (_streak >= 6) | (_emergency_streak >= 18)`).
-- [`SpectralPostFilterService`](../../src/dsp_nodes/aec/spectral_post_filter.py): Adds `notify_linear_reset() -> bool`, pre-allocated `self._ref_stft` / `self._psd_ref_hold`, and back-compatible `aligned_ref` / `linear_erle_db` arguments on `process_block()` implementing WebRTC `NonLinearEstimate` fallback seamlessly alongside linear RES.
-- [`AecConstants`](../../src/dsp_nodes/aec/constants.py): Declares all 13 Step 3 constants with zero inline magic numbers.
-- [`EchoCancellationNode`](../../src/dsp_nodes/aec/node.py): Calls `self._post.notify_linear_reset()` on delay jump and passes `aligned_ref=aligned_128, linear_erle_db=erle_db` into `self._post.process_block(...)`.
+- [`ClosedLoopHowlSuppressor`](../../src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py): Adds pre-allocated vectorized `_h2_*` harmonic indices, `_prev_psd`, and `_emergency_streak` implementing 5-criteria DTD-independent emergency feedback notching (`active = (_streak >= 6) | (_emergency_streak >= 18)`).
+- [`SpectralPostFilterService`](../../src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py): Adds `notify_linear_reset() -> bool`, pre-allocated `self._ref_stft` / `self._psd_ref_hold`, and back-compatible `aligned_ref` / `linear_erle_db` arguments on `process_block()` implementing WebRTC `NonLinearEstimate` fallback seamlessly alongside linear RES.
+- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): Declares all 13 Step 3 constants with zero inline magic numbers.
+- [`EchoCancellationNode`](../../src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py): Calls `self._post.notify_linear_reset()` on delay jump and passes `aligned_ref=aligned_128, linear_erle_db=erle_db` into `self._post.process_block(...)`.

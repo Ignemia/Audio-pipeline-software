@@ -12,7 +12,7 @@
 | :-: | :--- | :--- | :--- |
 | **[LV-1]** | **ITU-R BS.1770** & **EBU R 128** | Defines minimum **4× oversampling** (`48 kHz -> 192 kHz`) for True-Peak detection and mandates **`-1.0 dBTP`** maximum broadcast ceiling. | Grounds `gamer_scream` and `broadcast_master` (`-1.0 dBTP`, `truePeak=True`) via `SafetyLimiter`'s `TruePeakOversampler`. |
 | **[LV-2]** | **S. H. Nielsen & T. Lund** (TC Electronic / AES, *"0 dBFS+ Levels in Digital Mastering"*) | Demonstrated commercial masters produce `+1` to `+3 dBFS` inter-sample peaks (`0 dBFS+`) that clip consumer DACs and **lossy codecs (Opus, AAC, MP3)** via phase shift and requantization. | Grounds `opus_discord_safe` (**`-1.5 dBTP`** extra headroom for Discord/Opus MDCT transcoding) and `loud_max` (`-0.3 dBTP` instead of `0.0 dBFS`). |
-| **[LV-3]** | **G. Luff / Signalsmith Audio** (*"Designing a Straightforward Limiter"*) | Combines audio lookahead delay, moving-minimum peak-hold, **pre-smooth release** (rounding turnaround corners), finite cascaded-box smoothing, and oversampled true-peak detection for zero-overshoot brickwall limiting without hard clipping. | Directly realized by `SafetyLimiter(ILevelStage)` in `src/dsp_output_controls/safety_limiter.py`, wrapped cleanly by `PeakLimiterNode`. |
+| **[LV-3]** | **G. Luff / Signalsmith Audio** (*"Designing a Straightforward Limiter"*) | Combines audio lookahead delay, moving-minimum peak-hold, **pre-smooth release** (rounding turnaround corners), finite cascaded-box smoothing, and oversampled true-peak detection for zero-overshoot brickwall limiting without hard clipping. | Directly realized by `SafetyLimiter(ILevelStage)` in `src/dsp_output_controls/safety_limiter/safety_limiter.py`, wrapped cleanly by `PeakLimiterNode`. |
 | **[LV-4]** | **ACX / Audible** Technical Submission Standard | Automated audiobook QC requires maximum peak **$\le -3.0\text{ dB}$**, average RMS `-23` to `-18 dB`, and noise floor $\le -60\text{ dB}$. | Grounds `headphone_safe` (**`-3.0 dBTP`** ceiling, `2.0 ms` lookahead, `1.0 ms` hold, `50 ms` release). |
 | **[LV-5]** | **FabFilter Pro-L 2** Official Engineering Manual | Documents trade-off between **shorter lookahead / faster release** (live punch, low latency) vs. **longer lookahead / slower release** (clean transparency, minimal pumping), plus true-peak metering. | Grounds Basic-mode `reactionMode`: **`fast`** (`1.5 ms` lookahead / `0.5 ms` hold / `35 ms` release) vs. **`smooth`** (`3.0 ms` lookahead / `1.0 ms` hold / `75 ms` release). |
 
@@ -20,7 +20,7 @@
 
 ## 2. Empirical Preset Verification on Live `SafetyLimiter` (`48 kHz`, `128`-Sample Blocks)
 
-Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimiter` (`src/dsp_output_controls/safety_limiter.py`) and measured with an independent fresh `TruePeakOversampler` probe on:
+Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`) and measured with an independent fresh `TruePeakOversampler` probe on:
 1. `+12 dBFS` single-sample impulse (`x[200] = 4.0`)
 2. `+6 dBFS` `12 kHz` $45^\circ$-phase inter-sample peak sine
 3. `+18 dB` boosted `tests/samples/real_vocal_raw_48k.wav` (`3.0 s`)
@@ -57,7 +57,7 @@ Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimi
 
 ### 4.2 Thread model (implemented, Part 3a)
 
-1. **Single writer for live DSP state.** `GraphController.update_node` (including rollback), `SettingsRuntimeHydrator.hydrate_runtime`, and the `PUT /api/global` mode and device propagation no longer call `set_parameter`, `apply_parameter_batch`, `clear_parameters`, `reset`, `set_enabled`, or `set_config_mode` from HTTP threads. They submit a command to an `INodeCommandExecutor` (`src/audio/command_executor.py`).
+1. **Single writer for live DSP state.** `GraphController.update_node` (including rollback), `SettingsRuntimeHydrator.hydrate_runtime`, and the `PUT /api/global` mode and device propagation no longer call `set_parameter`, `apply_parameter_batch`, `clear_parameters`, `reset`, `set_enabled`, or `set_config_mode` from HTTP threads. They submit a command to an `INodeCommandExecutor` (`src/audio/worker_command_executor/worker_command_executor.py`).
 2. **No lock on the worker.** `WorkerCommandExecutor` queues commands on a `queue.SimpleQueue`; the DSP worker drains it with `get_nowait` before every block and on every idle iteration. Ownership of a command is decided by a non-blocking one-shot claim token, so a submitter that times out can cancel an unstarted command without ever blocking the worker. Submitters wait on an event with a `250 ms` timeout.
 3. **Fallbacks.** With no worker attached (engine stopped or not yet started), or when called from the worker thread itself, commands run inline. On `detach_worker` the remaining queue is drained so no submitter is left waiting.
 4. **Exception guard.** The worker loop wraps each block in `try/except Exception`, counts the failure (`dsp_error_count`, bounded single-line `last_error`), and continues; no logging happens in the loop.

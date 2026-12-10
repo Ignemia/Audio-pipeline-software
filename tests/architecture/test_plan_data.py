@@ -68,3 +68,28 @@ class TestPlanData:
             raise
         finally:
             pass
+
+    def test_missing_source_md_is_rejected(self) -> None:
+        """Verify a plan whose source_md file does not exist is reported."""
+        try:
+            doc = copy.deepcopy(self.m_load_m10())
+            doc["source_md"] = "docs/plans/does_not_exist.md"
+            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            assert any("source_md" in err for err in errors)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_malformed_research_entry_is_rejected(self) -> None:
+        """Verify a research reference without a url is reported."""
+        try:
+            doc = copy.deepcopy(self.m_load_m10())
+            doc["research"].append({"id": "X-1", "label": "No url"})
+            errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
+            assert any("missing url" in err for err in errors)
+        except Exception:
+            raise
+        finally:
+            pass
+

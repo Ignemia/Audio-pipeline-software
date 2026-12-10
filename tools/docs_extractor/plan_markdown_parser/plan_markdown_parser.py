@@ -65,11 +65,7 @@ class PlanMarkdownParser:
                     continue
                 m_num = int(m.group(2))
                 raw_status = m.group(5).strip()
-                norm = "pending"
-                if "Completed" in raw_status or "Implemented" in raw_status:
-                    norm = "done"
-                elif "Partial" in raw_status or "Review" in raw_status or "12-" in raw_status:
-                    norm = "in_progress"
+                norm = self.__m_normalize_status(raw_status)
                 status_by_num[m_num] = {
                     "title": m.group(3).strip(),
                     "focus": m.group(4).strip(),
@@ -79,6 +75,28 @@ class PlanMarkdownParser:
             return status_by_num
         except Exception:
             return status_by_num
+        finally:
+            pass
+
+    def __m_normalize_status(self, raw_status: str) -> str:
+        """Map a status label to done / in_progress / pending; emoji decide before keywords."""
+        result: str = ExtractorConstants.STATUS_PENDING
+        try:
+            consts = ExtractorConstants
+            ordered: tuple[tuple[tuple[str, ...], str], ...] = (
+                (consts.STATUS_PENDING_EMOJI, consts.STATUS_PENDING),
+                (consts.STATUS_PROGRESS_EMOJI, consts.STATUS_IN_PROGRESS),
+                (consts.STATUS_DONE_EMOJI, consts.STATUS_DONE),
+                (consts.STATUS_PROGRESS_KEYWORDS, consts.STATUS_IN_PROGRESS),
+                (consts.STATUS_DONE_KEYWORDS, consts.STATUS_DONE),
+            )
+            for marks, status in ordered:
+                if any(mark in raw_status for mark in marks):
+                    result = status
+                    return result
+            return result
+        except Exception:
+            return ExtractorConstants.STATUS_PENDING
         finally:
             pass
 
@@ -151,7 +169,7 @@ class PlanMarkdownParser:
                 if im and cur_task is not None:
                     checked = im.group(1).lower() == "x"
                     deliv = cur_task["deliverables"]
-                    if isinstance(deliv, list) and len(deliv) < 12:
+                    if isinstance(deliv, list):
                         deliv.append({"done": checked, "text": im.group(2).strip()})
                     cur_task["total"] = int(str(cur_task["total"])) + 1
                     if checked:
@@ -188,7 +206,7 @@ class PlanMarkdownParser:
                     if isinstance(mids, list):
                         mids.append(ms["id"])
                     p["total_count"] = int(str(p["total_count"])) + 1
-                    if ms.get("status") == "done":
+                    if ms.get("status") == ExtractorConstants.STATUS_DONE:
                         p["done_count"] = int(str(p["done_count"])) + 1
             return True
         except Exception:

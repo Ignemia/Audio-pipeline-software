@@ -21,7 +21,7 @@
 
 ## 2. Mathematical & Algorithmic Foundations + Empirical Verification Benchmarks
 
-### 2.1 `TruePeakOversampler` (`src/dsp_math/true_peak_oversampler.py`)
+### 2.1 `TruePeakOversampler` (`src/dsp_math/true_peak_oversampler/true_peak_oversampler.py`)
 
 Uses the normative **ITU-R BS.1770-4 / BS.1770-5 Annex 2 Table 3** 48-tap 4-phase polyphase interpolating FIR (`float64`, 12 taps/phase, 4 persistent `scipy.signal.lfilter` state vectors $\mathbf{z}_{i,p} \in \mathbb{R}^{11}$):
 - **Interleaved Prototype Symmetry Verified**: Reconstructing the 48-tap prototype `h[4k + p] = phase_p[k]` yields `max|h - h[::-1]| = 0.0` (exact linear-phase group delay $23.5 / 4 = 5.875$ base samples), `0..20 kHz` passband ripple `[-0.111, +0.101] dB`, and `28..96 kHz` stopband attenuation `<= -39.852 dB`.
@@ -45,7 +45,7 @@ Uses the normative **ITU-R BS.1770-4 / BS.1770-5 Annex 2 Table 3** 48-tap 4-phas
   - `+6 dBFS` `12 kHz` $45^\circ$ ISP sine: `out_TP = -1.0000 dBTP`, `sample_pk = -4.0768 dBFS`.
   - Real speech `real_vocal_raw_48k.wav` (`+18 dB` boost, `3 s`): `out_TP = -0.9999 dBTP`, `sample_pk = -1.0051 dBFS`, `0.00e+00` block-split diff (`64` vs `128`).
 
-### 2.2 `KWeightingLoudnessMeter` (`src/dsp_math/k_weighting_loudness_meter.py`)
+### 2.2 `KWeightingLoudnessMeter` (`src/dsp_math/k_weighting_loudness_meter/k_weighting_loudness_meter.py`)
 
 Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSosCascade`, `float64` DF2T state) and a drift-free `400 ms` momentary mean-square window (`[DP-2]`):
 - **Critical Empirical Finding #3 — Arbitrary Sample Rate Bilinear Transform (`[DP-3]`)**:
@@ -59,13 +59,13 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
   - **Calibration Verification (`997 Hz` `0 dBFS` Sine)**: Because K-weighting exhibits `+0.6910 dB` gain at `997 Hz`, BS.1770's `-0.691` offset cancels it so a `0 dBFS` sine (RMS `-3.0103 dBFS`) measures **`-3.0103 LUFS`** (verified: `-3.0079` @ `44.1 kHz`, `-3.0107` @ `48 kHz`, `-3.0281` @ `96 kHz`).
   - **Drift-Free `400 ms` Window**: Fixed-point `int64` energy ring buffer of length $N_{400} = \max(1, \operatorname{round}(0.4 \cdot f_s))$ (`SCALE = 1 << 30`, exact running subtraction/addition with zero cumulative `float` drift).
 
-### 2.3 `SlidingWindowMin` (`src/dsp_math/sliding_window_min.py`)
+### 2.3 `SlidingWindowMin` (`src/dsp_math/sliding_window_min/sliding_window_min.py`)
 
 - **Critical Empirical Finding #4 — Hybrid van Herk-Gil-Werman + Lemire Architecture (`[DP-5, DP-6]`)**:
   - **`process_block_into(src, dst, count)` (Block Fast Path)**: Copies `[(W-1) carried history, src[:count]]` into pre-allocated scratch and runs C-speed `scipy.ndimage.minimum_filter1d(work, size=W)` sliced at `[W // 2 : W // 2 + count]`. Empirically verified **bit-exact** against brute-force causal minima $\min_{0 \le k < W} x[n-k]$ for both even and odd window lengths (`W = 4, 5, 72, 73, 96, 97`), executing at **`2.22 µs/block`** (`128` samples, `W = 97`).
   - **`push_and_min(value)` (Scalar Path)**: Implements Lemire's (2006) $O(1)$ monotonic increasing ring-deque (`_idx: int64`, `_val: float64`, $\le 3$ comparisons/sample), sharing synchronized history with block calls.
 
-### 2.4 `CascadedBoxSmoother` (`src/dsp_math/cascaded_box_smoother.py`) & `SafetyLimiter` (`src/dsp_output_controls/safety_limiter.py`)
+### 2.4 `CascadedBoxSmoother` (`src/dsp_math/cascaded_box_smoother/cascaded_box_smoother.py`) & `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`)
 
 - **Cascaded `int64` Fixed-Point Box Smoother (`[DP-4]`)**:
   Splits span $S = L_{\text{sm}} - 1$ across $K=3$ stages ($s_1 = S // 3$, $s_2 = (S - s_1) // 2$, $s_3 = S - s_1 - s_2$, $L_i = s_i + 1$) to form a $C^2$ quadratic B-spline FIR kernel (`-18 dB/oct` sideband rolloff, non-negative weights summing to `1.0`). Each stage quantizes inputs to `int64` (`FIXED_SCALE = 1 << 32`) and computes exact block sliding averages via `np.cumsum` over carried `(L_i - 1)`-sample integer history (`box = (cs[L:] - cs[:n]) // L`).

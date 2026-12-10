@@ -1,0 +1,610 @@
+{
+  "schema": 1,
+  "milestone_id": "m13",
+  "task_id": "13-003",
+  "version": "1.0",
+  "status": "plan_review",
+  "title": "Multi-Client VAD Push Hook (SSE) for External Push-to-Talk",
+  "summary": "Broadcast speech-gate edges to any number of local clients over SSE (/api/hooks/vad/stream, /status, /test) with release alignment, fail-safe forced-inactive events, Host/Origin protection and an optional built-in virtual PTT key.",
+  "source_md": "docs/plans/m13_003_vad_hook_plan.md",
+  "research": [
+    {
+      "id": "SSE",
+      "label": "WHATWG Server-sent events",
+      "url": "https://html.spec.whatwg.org/multipage/server-sent-events.html"
+    },
+    {
+      "id": "PNA",
+      "label": "Chrome: Private Network Access preflights",
+      "url": "https://developer.chrome.com/blog/private-network-access-preflight"
+    },
+    {
+      "id": "CORS",
+      "label": "MDN: CORS",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS"
+    },
+    {
+      "id": "SI",
+      "label": "Microsoft: SendInput (UIPI)",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput"
+    }
+  ],
+  "classes": [
+    {
+      "name": "VoiceActivityEvent",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/voice_activity_event/voice_activity_event.py",
+      "doc": "Existing immutable event (active, probability, state, reason, backend, seq, timestamp_ns, node_id, speaker_id).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "IVoiceActivitySource",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_voice_activity_source/i_voice_activity_source.py",
+      "doc": "Existing: m_get_vad_snapshot, m_consume_vad_events, m_is_vad_broadcast_enabled.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpeechGateEventRing",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_event_ring/speech_gate_event_ring.py",
+      "doc": "Existing lock-free ring the audio thread pushes edge events into.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "VadEdgePublisher",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/vad_edge_publisher/vad_edge_publisher.py",
+      "doc": "Existing edge detector with release alignment (inactive held back by lookahead + release).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SseClientRegistry",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/sse_client_registry/sse_client_registry.py",
+      "doc": "Defined in the M04 plan (m04_telemetry_stream_plan.md); reused here with capacity 30 per channel.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SseClientChannel",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/sse_client_channel/sse_client_channel.py",
+      "doc": "Defined in the M04 plan; per-client bounded queue, drop-oldest.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SsePacketSerializer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/sse_packet_serializer/sse_packet_serializer.py",
+      "doc": "Defined in the M04 plan; adds s_VadFrame(event) for hook events.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_VadFrame",
+          "signature": "(event: VoiceActivityEvent) -> bytes",
+          "doc": "SSE frame `event: vad`, JSON data with active/probability/state/reason/seq/node_id/timestamp."
+        }
+      ]
+    },
+    {
+      "name": "VadHookConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/vad_hook_constants/vad_hook_constants.py",
+      "doc": "Routes, polling and heartbeat constants of the hook.",
+      "attributes": [
+        "ROUTE_VAD_STREAM = '/api/hooks/vad/stream'",
+        "ROUTE_VAD_STATUS = '/api/hooks/vad/status'",
+        "ROUTE_VAD_TEST = '/api/hooks/vad/test'",
+        "POLL_MS = 2",
+        "HEARTBEAT_S = 5.0",
+        "CHANNEL_CAPACITY = 30",
+        "MAX_CLIENTS = 8",
+        "EVENT_NAME = 'vad'"
+      ],
+      "methods": []
+    },
+    {
+      "name": "VadHookBroadcasterService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py",
+      "doc": "Own broadcaster thread: polls every primary speech_gate node's event ring (<= 2 ms), fans each edge to all clients, sends heartbeats and a forced inactive on disable/bypass/fault/stop/shutdown/client reconnect so a virtual PTT key never sticks.",
+      "attributes": [
+        "sources: list[IVoiceActivitySource]",
+        "registry: SseClientRegistry"
+      ],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Start the daemon thread (idempotent)."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> bool",
+          "doc": "Stop, send forced inactive, close clients."
+        },
+        {
+          "name": "m_open_client",
+          "signature": "() -> ServiceResult[SseClientChannel]",
+          "doc": "Register a client; first frame = current state snapshot."
+        },
+        {
+          "name": "m_close_client",
+          "signature": "(channel: SseClientChannel) -> bool",
+          "doc": "Unregister."
+        },
+        {
+          "name": "m_inject_test_event",
+          "signature": "(active: bool, hold_ms: int) -> ServiceResult[bool]",
+          "doc": "Test endpoint: synthetic edge for PTT wiring tests."
+        },
+        {
+          "name": "m_get_status_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "nodes, clients, last_event_age_ms, dropped."
+        }
+      ]
+    },
+    {
+      "name": "VadHookController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/vad_hook_controller/vad_hook_controller.py",
+      "doc": "GET status and POST test handlers.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_status",
+          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "GET /api/hooks/vad/status."
+        },
+        {
+          "name": "m_post_test",
+          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "POST /api/hooks/vad/test with strict validation (active bool, holdMs 0-5000)."
+        }
+      ]
+    },
+    {
+      "name": "HostOriginGuard",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/host_origin_guard/host_origin_guard.py",
+      "doc": "Allow-list check of the Host and Origin headers for streaming endpoints (DNS-rebinding and cross-site protection).",
+      "attributes": [
+        "allowed_hosts",
+        "allowed_origins"
+      ],
+      "methods": [
+        {
+          "name": "m_is_allowed",
+          "signature": "(host: str, origin: str | None) -> bool",
+          "doc": "True for 127.0.0.1/localhost with the server port; Origin absent or same-origin."
+        }
+      ]
+    },
+    {
+      "name": "ResonantHttpRequestHandler",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+      "doc": "SSE branch for /api/hooks/vad/stream (TCP_NODELAY, blocks on its channel, writes immediately), HostOriginGuard check.",
+      "attributes": [
+        "vad_hook: VadHookBroadcasterService | None"
+      ],
+      "methods": []
+    },
+    {
+      "name": "AudioPipelineService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py",
+      "doc": "Exposes the primary speech_gate nodes as list[IVoiceActivitySource] (audition shadow clones never broadcast).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_voice_activity_sources",
+          "signature": "() -> list[IVoiceActivitySource]",
+          "doc": "Primary nodes only."
+        }
+      ]
+    },
+    {
+      "name": "PttKeySender",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/ptt_key_sender/ptt_key_sender.py",
+      "doc": "OPTIONAL (decision O2): presses a configured virtual key via Windows SendInput on edges; fail-safe release on stop. Limited by UIPI (cannot inject into elevated apps).",
+      "attributes": [
+        "vk_code: int"
+      ],
+      "methods": [
+        {
+          "name": "m_press",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "SendInput key down."
+        },
+        {
+          "name": "m_release",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "SendInput key up; also called on any forced inactive."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "VadHookBroadcasterService",
+      "dst": "IVoiceActivitySource",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadHookBroadcasterService",
+      "dst": "SseClientRegistry",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SseClientRegistry",
+      "dst": "SseClientChannel",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "VadHookBroadcasterService",
+      "dst": "SsePacketSerializer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadHookBroadcasterService",
+      "dst": "VadHookConstants",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadHookController",
+      "dst": "VadHookBroadcasterService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ResonantHttpRequestHandler",
+      "dst": "VadHookBroadcasterService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ResonantHttpRequestHandler",
+      "dst": "HostOriginGuard",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadEdgePublisher",
+      "dst": "SpeechGateEventRing",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "AudioPipelineService",
+      "dst": "IVoiceActivitySource",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadHookBroadcasterService",
+      "dst": "PttKeySender",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SsePacketSerializer",
+      "dst": "VoiceActivityEvent",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "edge",
+      "title": "Speech edge to all clients",
+      "participants": [
+        "VadEdgePublisher",
+        "SpeechGateEventRing",
+        "VadHookBroadcasterService",
+        "SseClientRegistry",
+        "SseClientChannel"
+      ],
+      "messages": [
+        {
+          "from": "VadEdgePublisher",
+          "to": "SpeechGateEventRing",
+          "text": "push(event)",
+          "note": "audio thread, no allocation"
+        },
+        {
+          "from": "VadHookBroadcasterService",
+          "to": "SpeechGateEventRing",
+          "text": "m_consume_vad_events()",
+          "note": "poll <= 2 ms"
+        },
+        {
+          "from": "VadHookBroadcasterService",
+          "to": "SseClientRegistry",
+          "text": "m_broadcast(frame)",
+          "note": "capacity 30, drop-oldest"
+        },
+        {
+          "from": "SseClientRegistry",
+          "to": "SseClientChannel",
+          "text": "m_push(frame)",
+          "note": "slow client never delays others"
+        }
+      ]
+    },
+    {
+      "id": "connect",
+      "title": "Client connects with security checks",
+      "participants": [
+        "ResonantHttpRequestHandler",
+        "HostOriginGuard",
+        "VadHookBroadcasterService"
+      ],
+      "messages": [
+        {
+          "from": "ResonantHttpRequestHandler",
+          "to": "HostOriginGuard",
+          "text": "m_is_allowed(Host, Origin)",
+          "note": "403 when rejected"
+        },
+        {
+          "from": "ResonantHttpRequestHandler",
+          "to": "VadHookBroadcasterService",
+          "text": "m_open_client()",
+          "note": "503 at 8 clients"
+        },
+        {
+          "from": "VadHookBroadcasterService",
+          "to": "ResonantHttpRequestHandler",
+          "text": "snapshot frame then edges",
+          "note": "forced inactive on reconnect/disable"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "VadHookConstants, SsePacketSerializer.s_VadFrame, HostOriginGuard",
+      "layer": "api",
+      "files": [
+        "src/api/vad_hook_constants/vad_hook_constants.py",
+        "src/api/sse_packet_serializer/sse_packet_serializer.py",
+        "src/api/host_origin_guard/host_origin_guard.py"
+      ],
+      "tests": [
+        "T-13003-01",
+        "T-13003-02"
+      ],
+      "gate": "pytest tests/test_api/test_host_origin_guard.py -q"
+    },
+    {
+      "id": "S2",
+      "title": "AudioPipelineService.m_get_voice_activity_sources (primary nodes only)",
+      "layer": "dsp_graph",
+      "files": [
+        "src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py"
+      ],
+      "tests": [
+        "T-13003-03"
+      ],
+      "gate": "pytest tests/test_dsp_graph -q"
+    },
+    {
+      "id": "S3",
+      "title": "VadHookBroadcasterService (thread, heartbeat, forced inactive)",
+      "layer": "api",
+      "files": [
+        "src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py"
+      ],
+      "tests": [
+        "T-13003-04",
+        "T-13003-05",
+        "T-13003-06"
+      ],
+      "gate": "pytest tests/test_api/test_vad_hook_broadcaster_service.py -q"
+    },
+    {
+      "id": "S4",
+      "title": "VadHookController, routes, SSE branch and server wiring",
+      "layer": "api",
+      "files": [
+        "src/api/vad_hook_controller/vad_hook_controller.py",
+        "src/api/resonant_http_request_handler/resonant_http_request_handler.py",
+        "src/api/api_route_constants/api_route_constants.py"
+      ],
+      "tests": [
+        "T-13003-07",
+        "T-13003-08",
+        "T-13003-09",
+        "T-13003-10"
+      ],
+      "gate": "pytest tests/test_api/test_m13_vad_hook_api.py -q"
+    },
+    {
+      "id": "S5",
+      "title": "Optional PttKeySender (only if O2 = yes)",
+      "layer": "api",
+      "files": [
+        "src/api/ptt_key_sender/ptt_key_sender.py"
+      ],
+      "tests": [
+        "T-13003-11"
+      ],
+      "gate": "pytest tests/test_api/test_ptt_key_sender.py -q"
+    },
+    {
+      "id": "S6",
+      "title": "Docs: DSP_SPECIFICATION 13, GUI hook-client count, MANUAL_TESTING_PLAN TC23",
+      "layer": "docs",
+      "files": [
+        "DSP_SPECIFICATION.md",
+        "GUI_SPECIFICATION.md",
+        "MANUAL_TESTING_PLAN.md"
+      ],
+      "tests": [],
+      "gate": "py tools/docs_extractor/__init__.py --verify"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-13003-01",
+      "file": "tests/test_api/test_host_origin_guard.py",
+      "name": "test_rejects_foreign_host_and_origin",
+      "verifies": "Foreign Host (DNS rebinding) and cross-site Origin are refused; localhost allowed.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-02",
+      "file": "tests/test_api/test_sse_packet_serializer.py",
+      "name": "test_vad_frame_shape",
+      "verifies": "s_VadFrame emits event vad with the documented JSON keys.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-03",
+      "file": "tests/test_dsp_graph/test_voice_activity_sources.py",
+      "name": "test_shadow_clones_are_not_sources",
+      "verifies": "Only primary speech_gate nodes are returned.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-04",
+      "file": "tests/test_api/test_vad_hook_broadcaster_service.py",
+      "name": "test_edge_reaches_all_clients_with_same_seq",
+      "verifies": "Two clients receive identical edges with identical seq.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-05",
+      "file": "tests/test_api/test_vad_hook_broadcaster_service.py",
+      "name": "test_forced_inactive_on_stop_and_fault",
+      "verifies": "Stop/disable/bypass/fault emit active=false so a PTT key never sticks.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-06",
+      "file": "tests/test_api/test_vad_hook_broadcaster_service.py",
+      "name": "test_slow_client_does_not_delay_others",
+      "verifies": "A non-reading client drops its own frames only.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-07",
+      "file": "tests/test_api/test_m13_vad_hook_api.py",
+      "name": "test_status_shape",
+      "verifies": "EXISTING skipped test: status lists nodes with documented keys (un-skips when the route exists).",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-08",
+      "file": "tests/test_api/test_m13_vad_hook_api.py",
+      "name": "test_fan_out_identical_sequences_and_low_latency",
+      "verifies": "EXISTING: edge to client socket under 20 ms.",
+      "threshold": "< 20 ms",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-09",
+      "file": "tests/test_api/test_m13_vad_hook_api.py",
+      "name": "test_slow_client_does_not_delay_others_and_heartbeat_arrives",
+      "verifies": "EXISTING: heartbeat arrives; slow client isolated.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-10",
+      "file": "tests/test_api/test_m13_vad_hook_api.py",
+      "name": "test_release_is_emitted_on_shutdown",
+      "verifies": "EXISTING: release emitted on shutdown.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "T-13003-11",
+      "file": "tests/test_api/test_ptt_key_sender.py",
+      "name": "test_release_on_forced_inactive",
+      "verifies": "With a fake SendInput backend: press on active, release on inactive and on stop.",
+      "threshold": "",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Push model (user decision 20261206-022): a dedicated broadcaster thread fans out edges; no pull-model SSE."
+    },
+    {
+      "id": "D2",
+      "text": "Reuses the M04 SSE layer (registry, channel, serializer); hook channels use capacity 30 and never drop silently without counting (dropped is in /status)."
+    },
+    {
+      "id": "D3",
+      "text": "Release alignment: active=true is published at decision time (free pre-roll); active=false is held back by lookahead + release so a PTT key is not released during the gated tail (`pttReleaseAlign`, default on)."
+    },
+    {
+      "id": "D4",
+      "text": "Security: bind 127.0.0.1 only; HostOriginGuard checks Host and Origin; no wildcard ACAO. Chrome Private Network Access preflights apply to cross-origin web pages (M13 dossier). The OWASP DNS-rebinding link previously cited is dead and is not used."
+    },
+    {
+      "id": "D5",
+      "text": "Audition shadow clones never broadcast."
+    },
+    {
+      "id": "O2",
+      "text": "OPEN (virtual PTT key): build the optional PttKeySender (SendInput)? SendInput is subject to UIPI: it cannot press keys into elevated apps and fails without a distinguishing error. Recommendation: ship the hook first (S1-S4), decide the sender after real-app testing."
+    },
+    {
+      "id": "O3",
+      "text": "OPEN: should the webapp show the connected hook-client count in the speech gate panel (plan v2.1 says yes)?"
+    }
+  ]
+}

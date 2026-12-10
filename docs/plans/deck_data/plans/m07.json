@@ -1,0 +1,411 @@
+{
+  "schema": 1,
+  "milestone_id": "m07",
+  "task_id": "7-001",
+  "version": "1.0",
+  "status": "done",
+  "title": "Telemetry Collector & Browser Meters (As-Built)",
+  "summary": "Per-node nanosecond timing and Peak/RMS dBFS metering collected off the audio thread into a lock-free telemetry queue, served as snapshots via GET /api/telemetry/snapshot (SSE streaming is planned in M04) and rendered by the webapp meters.",
+  "source_md": "docs/plans/m07_telemetry_meters_asbuilt.md",
+  "research": [
+    {
+      "id": "TS-10",
+      "label": "Microsoft, Acquiring high-resolution time stamps",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/sysinfo/acquiring-high-resolution-time-stamps"
+    },
+    {
+      "id": "TS-7",
+      "label": "EBU Tech 3341",
+      "url": "https://tech.ebu.ch/docs/tech/tech3341.pdf"
+    }
+  ],
+  "classes": [
+    {
+      "name": "TelemetryCollectorService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "visualizer",
+      "module": "src/visualizer/telemetry_collector_service/telemetry_collector_service.py",
+      "doc": "Aggregates per-node timings, dBFS ballistics, and deadline headroom at ~60 FPS.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_update_stream_timing",
+          "signature": "(sample_rate: int, buffer_size: int) -> bool",
+          "doc": "Update sample rate and buffer size used for dt_sec and deadline calculations."
+        },
+        {
+          "name": "m_get_queue",
+          "signature": "() -> TelemetrySpscQueue",
+          "doc": "Return underlying drop-oldest telemetry queue."
+        },
+        {
+          "name": "m_collect_cycle",
+          "signature": "(input_buffer: np.ndarray, output_buffer: np.ndarray, total_dsp_ns: int, executed_nodes: tuple[AudioNode, ...] | list[AudioNode], ring_metrics: dict[str, RingBufferMetrics] | None=None, audition_label: str=TelemetryConstants.DEFAULT_AUDITION_LABEL, force_emit: bool=False, audition_nodes: tuple[AudioNode, ...] | list[AudioNode]=()) -> bool",
+          "doc": "Update meter ballistics on every block and publish throttled packet at ~60 FPS."
+        },
+        {
+          "name": "m_pop_latest",
+          "signature": "() -> ServiceResult[PipelineTelemetryPacket]",
+          "doc": "Return newest available telemetry packet without blocking."
+        },
+        {
+          "name": "m_get_snapshot_dict",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Return JSON-ready snapshot dictionary (returns silence defaults if idle)."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset meters, throttle timer, and telemetry queue."
+        }
+      ]
+    },
+    {
+      "name": "TelemetrySpscQueue",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "visualizer",
+      "module": "src/visualizer/telemetry_spsc_queue/telemetry_spsc_queue.py",
+      "doc": "Bounded non-blocking drop-oldest queue isolating DSP worker from HTTP consumers.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_push_drop_oldest",
+          "signature": "(packet: PipelineTelemetryPacket) -> bool",
+          "doc": "Enqueue packet without blocking; drops oldest entry when full."
+        },
+        {
+          "name": "m_pop_oldest",
+          "signature": "() -> PipelineTelemetryPacket | None",
+          "doc": "Pop and return oldest packet, or None when empty."
+        },
+        {
+          "name": "m_peek_latest",
+          "signature": "() -> PipelineTelemetryPacket | None",
+          "doc": "Return most recent packet without removing it, or None when empty."
+        },
+        {
+          "name": "m_get_dropped_count",
+          "signature": "() -> int",
+          "doc": "Return total packets overwritten due to consumer lag."
+        },
+        {
+          "name": "m_get_size",
+          "signature": "() -> int",
+          "doc": "Return current queued packet count."
+        },
+        {
+          "name": "m_clear",
+          "signature": "() -> bool",
+          "doc": "Empty queue and reset dropped counter."
+        }
+      ]
+    },
+    {
+      "name": "PipelineTelemetryPacket",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "visualizer",
+      "module": "src/visualizer/pipeline_telemetry_packet/pipeline_telemetry_packet.py",
+      "doc": "Immutable snapshot of one pipeline telemetry frame for browser consumption.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_timestamp_ns",
+          "signature": "() -> int",
+          "doc": "Return monotonic capture timestamp in nanoseconds."
+        },
+        {
+          "name": "m_get_total_dsp_us",
+          "signature": "() -> float",
+          "doc": "Return total DSP processing time in microseconds."
+        },
+        {
+          "name": "m_get_deadline_us",
+          "signature": "() -> float",
+          "doc": "Return audio buffer real-time deadline in microseconds."
+        },
+        {
+          "name": "m_get_headroom_pct",
+          "signature": "() -> float",
+          "doc": "Return remaining buffer headroom percentage in [0.0, 100.0]."
+        },
+        {
+          "name": "m_get_input_peak_dbfs",
+          "signature": "() -> float",
+          "doc": "Return smoothed input peak level in dBFS."
+        },
+        {
+          "name": "m_get_input_rms_dbfs",
+          "signature": "() -> float",
+          "doc": "Return smoothed input RMS level in dBFS."
+        },
+        {
+          "name": "m_get_output_peak_dbfs",
+          "signature": "() -> float",
+          "doc": "Return smoothed output peak level in dBFS."
+        },
+        {
+          "name": "m_get_output_rms_dbfs",
+          "signature": "() -> float",
+          "doc": "Return smoothed output RMS level in dBFS."
+        }
+      ]
+    },
+    {
+      "name": "TelemetryConstants",
+      "stereotype": "constants",
+      "change": "existing",
+      "layer": "visualizer",
+      "module": "src/visualizer/telemetry_constants/telemetry_constants.py",
+      "doc": "Encapsulated ballistics, queue capacity, and timing conversion constants.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "MeterBallisticsCalculator",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "visualizer",
+      "module": "src/visualizer/meter_ballistics_calculator/meter_ballistics_calculator.py",
+      "doc": "Computes instantaneous Peak/RMS dBFS and applies instant-attack / decay smoothing.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ComputeInstantDbfs",
+          "signature": "(samples: np.ndarray) -> tuple[float, float]",
+          "doc": "Compute instantaneous (peak_dbfs, rms_dbfs) safely clamped above FLOOR_DBFS."
+        },
+        {
+          "name": "m_update",
+          "signature": "(samples: np.ndarray, dt_sec: float) -> tuple[float, float]",
+          "doc": "Update ballistic peak/RMS levels over dt_sec and return smoothed tuple."
+        },
+        {
+          "name": "m_get_smoothed_peak_dbfs",
+          "signature": "() -> float",
+          "doc": "Return current smoothed peak dBFS."
+        },
+        {
+          "name": "m_get_smoothed_rms_dbfs",
+          "signature": "() -> float",
+          "doc": "Return current smoothed RMS dBFS."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset smoothed levels to digital silence floor."
+        }
+      ]
+    },
+    {
+      "name": "LevelMeter",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/level_meter/level_meter.py",
+      "doc": "Block RMS, per-channel RMS, peak, and dBFS measurements.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Rms",
+          "signature": "(samples: np.ndarray, dtype: type=np.float32) -> float",
+          "doc": "Root-mean-square of a 1-D block, accumulated in dtype."
+        },
+        {
+          "name": "s_MeanSquare",
+          "signature": "(samples: np.ndarray, n: int) -> float",
+          "doc": "Mean square of samples[:n] via a dot product (no temporary array; RT-safe)."
+        },
+        {
+          "name": "s_RmsPerChannel",
+          "signature": "(samples: np.ndarray, dtype: type=np.float32) -> np.ndarray",
+          "doc": "RMS of each column of an (N, C) block."
+        },
+        {
+          "name": "s_Peak",
+          "signature": "(samples: np.ndarray) -> float",
+          "doc": "Maximum absolute sample value."
+        },
+        {
+          "name": "s_PeakDbfs",
+          "signature": "(samples: np.ndarray, floor_db: float=DspBaseConstants.SILENCE_DBFS) -> float",
+          "doc": "Peak expressed in dBFS clamped above floor_db cleanly."
+        },
+        {
+          "name": "s_RmsDbfs",
+          "signature": "(samples: np.ndarray, dtype: type=np.float32, floor_db: float=DspBaseConstants.SILENCE_DBFS) -> float",
+          "doc": "RMS expressed in dBFS using the shared converter."
+        }
+      ]
+    },
+    {
+      "name": "TelemetryController",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/telemetry_controller/telemetry_controller.py",
+      "doc": "Exposes GET /api/telemetry/snapshot for live browser meter and latency polling.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_register_routes",
+          "signature": "(router: ApiRouter) -> bool",
+          "doc": "Register telemetry snapshot route."
+        },
+        {
+          "name": "m_get_snapshot",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Return latest pipeline Peak/RMS dBFS, per-node ns metrics, and headroom."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "TelemetryCollectorService",
+      "dst": "TelemetrySpscQueue",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "TelemetryCollectorService",
+      "dst": "PipelineTelemetryPacket",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "TelemetryCollectorService",
+      "dst": "MeterBallisticsCalculator",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "TelemetryCollectorService",
+      "dst": "LevelMeter",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "TelemetryController",
+      "dst": "TelemetryCollectorService",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "snapshot",
+      "title": "Collect and serve a telemetry snapshot",
+      "participants": [
+        "TelemetryCollectorService",
+        "LevelMeter",
+        "TelemetrySpscQueue",
+        "TelemetryController"
+      ],
+      "messages": [
+        {
+          "from": "TelemetryCollectorService",
+          "to": "LevelMeter",
+          "text": "peak/rms of block",
+          "note": "per node, audio thread"
+        },
+        {
+          "from": "TelemetryCollectorService",
+          "to": "TelemetrySpscQueue",
+          "text": "m_push(packet)",
+          "note": "every EMIT_INTERVAL_MS (16.6)"
+        },
+        {
+          "from": "TelemetryController",
+          "to": "TelemetryCollectorService",
+          "text": "m_get_snapshot_dict()",
+          "note": "HTTP thread reads latest"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "LevelMeter and MeterBallisticsCalculator",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/level_meter/level_meter.py",
+        "src/visualizer/meter_ballistics_calculator/meter_ballistics_calculator.py"
+      ],
+      "tests": [
+        "T-M07-01",
+        "T-M07-02"
+      ],
+      "gate": "pytest tests/test_dsp_math/test_level_meter.py tests/test_visualizer -q"
+    },
+    {
+      "id": "S2",
+      "title": "Telemetry queue, packet and collector",
+      "layer": "visualizer",
+      "files": [
+        "src/visualizer/telemetry_spsc_queue/telemetry_spsc_queue.py",
+        "src/visualizer/pipeline_telemetry_packet/pipeline_telemetry_packet.py",
+        "src/visualizer/telemetry_collector_service/telemetry_collector_service.py"
+      ],
+      "tests": [
+        "T-M07-03"
+      ],
+      "gate": "pytest tests/test_visualizer/test_telemetry.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "TelemetryController (/api/telemetry/snapshot)",
+      "layer": "api",
+      "files": [
+        "src/api/telemetry_controller/telemetry_controller.py"
+      ],
+      "tests": [
+        "T-M07-03"
+      ],
+      "gate": "pytest tests/test_api -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M07-01",
+      "file": "tests/test_dsp_math/test_level_meter.py",
+      "name": "test_level_meter",
+      "verifies": "LevelMeter peak/RMS",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M07-02",
+      "file": "tests/test_visualizer/test_meter_ballistics.py",
+      "name": "test_meter_ballistics",
+      "verifies": "Meter ballistics",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M07-03",
+      "file": "tests/test_visualizer/test_telemetry.py",
+      "name": "test_telemetry",
+      "verifies": "Telemetry collector",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Telemetry is snapshot-polled (160 ms) until M04 delivers the SSE stream."
+    },
+    {
+      "id": "D2",
+      "text": "Level definitions (sample-peak, RMS) are project definitions; standards (AES17/IEC) are paywalled."
+    },
+    {
+      "id": "D3",
+      "text": "Open: manual live-meter check ticked per MTP TC3/TC12 verified notes."
+    }
+  ]
+}

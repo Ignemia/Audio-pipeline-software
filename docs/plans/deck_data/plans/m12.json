@@ -1,0 +1,800 @@
+{
+  "schema": 1,
+  "milestone_id": "m12",
+  "task_id": "12-000..12-002B",
+  "version": "1.0",
+  "status": "done",
+  "title": "Compressor, Vocal Leveler & Lookahead True-Peak Limiter (As-Built, Tasks 12-000..12-002B)",
+  "summary": "Shared dynamics primitives and SafetyLimiter, soft-knee vocal compressor with whisper-boost/yell-tame leveler, lookahead true-peak limiter (fast/smooth reaction modes), KD-005 geometry fade, Schema V4 and the dsp_health UI. KD-004 residual items move to the new Task 12-003 plan.",
+  "source_md": "docs/plans/m12_dynamics_asbuilt.md",
+  "research": [
+    {
+      "id": "BS1770",
+      "label": "ITU-R BS.1770",
+      "url": "https://www.itu.int/rec/R-REC-BS.1770"
+    },
+    {
+      "id": "R128",
+      "label": "EBU R 128",
+      "url": "https://tech.ebu.ch/docs/r/r128.pdf"
+    },
+    {
+      "id": "T3342",
+      "label": "EBU Tech 3342",
+      "url": "https://tech.ebu.ch/docs/tech/tech3342.pdf"
+    }
+  ],
+  "classes": [
+    {
+      "name": "CompressorNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/compressor/compressor_node/compressor_node.py",
+      "doc": "Log-domain feed-forward vocal compressor with SC-HPF, charge-form PDR, and upward lift.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_ballistics",
+          "signature": "() -> CompressorBallisticsSmoother",
+          "doc": "Return backing CompressorBallisticsSmoother instance."
+        },
+        {
+          "name": "m_get_detector",
+          "signature": "() -> CompressorLevelDetector",
+          "doc": "Return backing CompressorLevelDetector instance."
+        },
+        {
+          "name": "m_get_delay",
+          "signature": "() -> CircularDelayLine",
+          "doc": "Return backing CircularDelayLine instance."
+        },
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "Return integer lookahead delay latency in samples (0 at default 0.0 ms)."
+        },
+        {
+          "name": "m_get_transfer_curve",
+          "signature": "() -> list[list[float]]",
+          "doc": "Return static [input_dbfs, output_dbfs] transfer curve for active mode."
+        },
+        {
+          "name": "m_set_config_mode",
+          "signature": "(mode: NodeConfigMode) -> bool",
+          "doc": "Switch between BASIC (decoupled macros + upward lift) and ADVANCED (pure downward)."
+        },
+        {
+          "name": "m_set_sample_rate",
+          "signature": "(sample_rate: int) -> ServiceResult[bool]",
+          "doc": "Update sample rate across sidechain, detector, ballistics, makeup smoother, and LUFS."
+        },
+        {
+          "name": "m_validate_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Side-effect-free validation mirroring m_set_parameter."
+        }
+      ]
+    },
+    {
+      "name": "SoftKneeGainComputer",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/compressor/soft_knee_gain_computer/soft_knee_gain_computer.py",
+      "doc": "Stateless vectorized C1 soft-knee downward gain computer & 3-zone upward booster.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ComputeDownwardGrInto",
+          "signature": "(x_db: np.ndarray, out_gr: np.ndarray, n: int, thresh_db: float, ratio: float, knee_db: float) -> int",
+          "doc": "Compute non-negative downward gain reduction demand x_L[n] >= 0 into out_gr[:n]."
+        },
+        {
+          "name": "s_ComputeUpwardBoostInto",
+          "signature": "(rms_db: np.ndarray, out_up: np.ndarray, n: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float=CompressorConstants.UPWARD_FLOOR_DB, cutoff_db: float=CompressorConstants.UPWARD_CUTOFF_DB) -> int",
+          "doc": "Compute 3-zone noise-safe raised-cosine upward boost (>= 0 dB) into out_up[:n]."
+        },
+        {
+          "name": "s_ComputeNominalGrDb",
+          "signature": "(thresh_db: float, ratio: float, knee_db: float, ref_db: float=CompressorConstants.NOMINAL_SPEECH_REF_DBFS) -> float",
+          "doc": "Compute exact scalar downward gain reduction (dB >= 0) at reference level."
+        },
+        {
+          "name": "s_SampleTransferCurve",
+          "signature": "(profile: EffectiveCompressorProfile, num_points: int=CompressorConstants.CURVE_POINTS) -> list[list[float]]",
+          "doc": "Sample static input->output transfer curve in dBFS for UI visualization."
+        }
+      ]
+    },
+    {
+      "name": "CompressorLevelDetector",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/compressor/compressor_level_detector/compressor_level_detector.py",
+      "doc": "C-speed lfilter RMS/Peak downward detector paired with 28 ms slow-RMS upward detector.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, mode: CompressorDetectMode, rms_window_ms: float) -> bool",
+          "doc": "Update downward RMS/Peak and upward 28 ms RMS one-pole filter coefficients."
+        },
+        {
+          "name": "m_detect_downward_db_into",
+          "signature": "(sc: np.ndarray, out_db: np.ndarray, count: int) -> int",
+          "doc": "Compute per-sample downward level (dBFS) into out_db[:count] via RMS or Peak."
+        },
+        {
+          "name": "m_detect_upward_rms_db_into",
+          "signature": "(sc: np.ndarray, out_db: np.ndarray, count: int) -> int",
+          "doc": "Compute independent 28 ms slow-RMS level (dBFS) into out_db[:count]."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Zero out downward and upward IIR RMS energy states."
+        }
+      ]
+    },
+    {
+      "name": "CompressorBallisticsSmoother",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/compressor/compressor_ballistics_smoother/compressor_ballistics_smoother.py",
+      "doc": "Dual-stage charge-form PDR downward smoother paired with 80/10 ms upward safety smoother.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, attack_ms: float, release_ms: float, auto_release: bool) -> bool",
+          "doc": "Compute one-pole attack, fast/slow PDR, charge, and upward safety coefficients."
+        },
+        {
+          "name": "m_smooth_into",
+          "signature": "(gr_target: np.ndarray, up_target: np.ndarray, out_gr: np.ndarray, out_up: np.ndarray, n: int) -> bool",
+          "doc": "Smooth downward GR (>= 0) and upward boost (>= 0) into out_gr[:n] and out_up[:n]."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Zero out fast/slow release, attack, and upward boost envelope states."
+        }
+      ]
+    },
+    {
+      "name": "CompressorMacroMapper",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/compressor/compressor_macro_mapper/compressor_macro_mapper.py",
+      "doc": "Maps decoupled Basic macros (whisperBoost, yellTame, targetVol) or Advanced params.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ResolveBasic",
+          "signature": "(whisper_boost_db: float, yell_tame_pct: float, target_vol_db: float, knee_db: float=CompressorConstants.DEFAULT_KNEE_DB, release_ms: float=CompressorConstants.DEFAULT_RELEASE_MS) -> EffectiveCompressorProfile",
+          "doc": "Resolve decoupled Basic-mode macros into a monotonic EffectiveCompressorProfile."
+        },
+        {
+          "name": "s_ResolveAdvanced",
+          "signature": "(thresh_db: float, ratio: float, knee_db: float, attack_ms: float, release_ms: float, makeup_db: float) -> EffectiveCompressorProfile",
+          "doc": "Resolve pure Advanced-mode downward compression profile (upward_max_db = 0.0)."
+        }
+      ]
+    },
+    {
+      "name": "PeakLimiterNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/limiter/peak_limiter_node/peak_limiter_node.py",
+      "doc": "Lookahead brickwall True-Peak limiter node delegating DSP to SafetyLimiter.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_safety_limiter",
+          "signature": "() -> SafetyLimiter",
+          "doc": "Return backing SafetyLimiter engine instance."
+        },
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "Return exact integer audio delay alignment in samples."
+        },
+        {
+          "name": "m_set_sample_rate",
+          "signature": "(sample_rate: int) -> ServiceResult[bool]",
+          "doc": "Reconfigure SafetyLimiter for updated sample rate."
+        },
+        {
+          "name": "m_apply_parameter_batch",
+          "signature": "(params: dict[str, object], enabled: bool | None=None, mode: NodeConfigMode | None=None) -> ServiceResult[bool]",
+          "doc": "Apply a parameter batch treating reactionMode as a macro preset."
+        },
+        {
+          "name": "m_validate_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Side-effect-free validation mirroring m_set_parameter."
+        },
+        {
+          "name": "m_set_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Validate and forward limiter parameter to SafetyLimiter."
+        },
+        {
+          "name": "m_clear_parameters",
+          "signature": "() -> bool",
+          "doc": "Restore calibrated default parameters and reset SafetyLimiter before hydration."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset SafetyLimiter delay, detector, smoother, and telemetry states."
+        }
+      ]
+    },
+    {
+      "name": "SafetyLimiter",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_output_controls",
+      "module": "src/dsp_output_controls/safety_limiter/safety_limiter.py",
+      "doc": "Signalsmith 4-stage lookahead brickwall limiter with optional 4x True-Peak guard.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_ParseCeilingDb",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Validate ceiling_db within [-12.0, 0.0]."
+        },
+        {
+          "name": "s_ParseReleaseMs",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Validate release_ms within [10.0, 500.0]."
+        },
+        {
+          "name": "s_ParseLookaheadMs",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Validate lookahead_ms within [0.5, 5.0]."
+        },
+        {
+          "name": "s_ParseHoldMs",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Validate hold_ms within [0.0, 5.0]."
+        },
+        {
+          "name": "m_set_ceiling_db",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Validate and set ceiling target in dB within [-12.0, 0.0]."
+        },
+        {
+          "name": "m_set_release_ms",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Validate and set primary release time constant in ms."
+        },
+        {
+          "name": "m_set_lookahead_ms",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Validate and set lookahead span in ms."
+        },
+        {
+          "name": "m_set_hold_ms",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Validate and set hold duration in ms."
+        }
+      ]
+    },
+    {
+      "name": "GeometryFadeSequencer",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_output_controls",
+      "module": "src/dsp_output_controls/geometry_fade_sequencer/geometry_fade_sequencer.py",
+      "doc": "Pre-allocated linear ramp state machine for live geometry transitions.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, fade_ms: float) -> bool",
+          "doc": "Rebuild ramp tables for rate or duration and cancel running transition."
+        },
+        {
+          "name": "m_request_transition",
+          "signature": "() -> GeometryFadePhase",
+          "doc": "Arm a descending ramp from current gain."
+        },
+        {
+          "name": "m_begin_refill",
+          "signature": "(samples: int) -> GeometryFadePhase",
+          "doc": "Hold restore ramp while emptied delay line refills with silence."
+        },
+        {
+          "name": "m_begin_restore",
+          "signature": "() -> GeometryFadePhase",
+          "doc": "Arm the ascending ramp once owner rebuilt state at the null."
+        },
+        {
+          "name": "m_finish",
+          "signature": "() -> GeometryFadePhase",
+          "doc": "Return to idle unity gain once ascending ramp is consumed."
+        },
+        {
+          "name": "m_apply_ramp_into",
+          "signature": "(buf: np.ndarray, count: int) -> bool",
+          "doc": "Scale buf[:count] by next ramp segment and advance cursor."
+        },
+        {
+          "name": "m_get_phase",
+          "signature": "() -> GeometryFadePhase",
+          "doc": "Return the current transition phase."
+        },
+        {
+          "name": "m_get_samples_remaining",
+          "signature": "() -> int",
+          "doc": "Return how many samples of current phase remain."
+        }
+      ]
+    },
+    {
+      "name": "LimiterGeometryCoordinator",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_output_controls",
+      "module": "src/dsp_output_controls/limiter_geometry_coordinator/limiter_geometry_coordinator.py",
+      "doc": "Owns window sizing, delay alignment, and fade-out/refill/fade-in transitions.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_compute_span",
+          "signature": "() -> int",
+          "doc": "Return box-smoother span for staged lookahead."
+        },
+        {
+          "name": "m_compute_min_len",
+          "signature": "() -> int",
+          "doc": "Return sliding-minimum length for staged lookahead, hold, and truePeak."
+        },
+        {
+          "name": "m_reconfigure_windows",
+          "signature": "() -> bool",
+          "doc": "Rebuild sliding-minimum and box-smoother windows for staged geometry."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Reconfigure rate-dependent fade, windows, and delay line."
+        },
+        {
+          "name": "m_request_change",
+          "signature": "(has_processed: bool, in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool",
+          "doc": "Rebuild immediately when cold; live, arm fade-out transition."
+        },
+        {
+          "name": "m_advance_phase",
+          "signature": "(in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool",
+          "doc": "Advance fade-out -> refill -> fade-in -> idle phase machine."
+        },
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "Return exact integer audio delay alignment in samples."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Reset fade, windows, and delay line."
+        }
+      ]
+    },
+    {
+      "name": "CeilingCap",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_output_controls",
+      "module": "src/dsp_output_controls/ceiling_cap/ceiling_cap.py",
+      "doc": "Clamps audio to a smoothed ceiling bounded by the safety limit.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Reconfigure smoother coefficients and snap to current ceiling."
+        },
+        {
+          "name": "m_restore_defaults",
+          "signature": "() -> bool",
+          "doc": "Return to default ceiling/smoothing, clear counters, snap to safety limit."
+        },
+        {
+          "name": "m_set_cap_db",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Validate and apply ceiling in dBFS; return parsed value."
+        },
+        {
+          "name": "m_set_smooth_ms",
+          "signature": "(ms: float) -> bool",
+          "doc": "Apply validated smoothing time constant."
+        },
+        {
+          "name": "m_get_cap_db",
+          "signature": "() -> float",
+          "doc": "Return configured ceiling in dBFS."
+        },
+        {
+          "name": "m_get_last_clip_hits",
+          "signature": "() -> int",
+          "doc": "Samples over safety limit in the last block."
+        },
+        {
+          "name": "m_get_last_cap_hits",
+          "signature": "() -> int",
+          "doc": "Samples over smoothed cap in the last block."
+        },
+        {
+          "name": "m_get_total_clipped",
+          "signature": "() -> int",
+          "doc": "Cumulative samples over safety limit since last reset."
+        }
+      ]
+    },
+    {
+      "name": "TruePeakOversampler",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/true_peak_oversampler/true_peak_oversampler.py",
+      "doc": "Unmodified BS.1770-4 Table 3 48-tap 4-phase FIR + aligned |x[n - 6]| guard.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_detect_peaks_into",
+          "signature": "(src: np.ndarray, out_peaks: np.ndarray, count: int) -> float",
+          "doc": "Compute per-sample max(|x[n-6]|, |p0..p3[n]|) into out_peaks[:count]."
+        },
+        {
+          "name": "m_get_group_delay_samples",
+          "signature": "() -> int",
+          "doc": "Return integer-sample alignment group delay (6 samples)."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear polyphase filter states and 6-sample integer history."
+        }
+      ]
+    },
+    {
+      "name": "SlidingWindowMin",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/sliding_window_min/sliding_window_min.py",
+      "doc": "Exact causal sliding minimum over W samples via C block path and O(1) deque.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(window_len: int) -> bool",
+          "doc": "Configure window length W >= 1, pre-allocate storage, and reset state."
+        },
+        {
+          "name": "m_push_and_min",
+          "signature": "(value: float) -> float",
+          "doc": "Push one scalar sample and return causal minimum over last W samples."
+        },
+        {
+          "name": "m_process_block_into",
+          "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
+          "doc": "Compute exact causal sliding minimum of src[:count] into dst[:count]."
+        },
+        {
+          "name": "m_get_window_len",
+          "signature": "() -> int",
+          "doc": "Return configured causal window length W."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear carried history and monotonic deque back to +inf sentinel state."
+        }
+      ]
+    },
+    {
+      "name": "CascadedBoxSmoother",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/cascaded_box_smoother/cascaded_box_smoother.py",
+      "doc": "Cascaded K-stage uniform box FIR smoother (C2 quadratic B-spline at K=3).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(span_samples: int, stages: int=DEFAULT_STAGES, initial_value: float=DspConstants.ZERO) -> bool",
+          "doc": "Partition span S across K box stages (L_i = s_i + 1) and reset history."
+        },
+        {
+          "name": "m_process_block_into",
+          "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
+          "doc": "Smooth src[:count] into dst[:count] via drift-free int64 prefix sums."
+        },
+        {
+          "name": "m_get_span_samples",
+          "signature": "() -> int",
+          "doc": "Return smoothing span S = L_sm - 1 in samples."
+        },
+        {
+          "name": "m_get_kernel_length",
+          "signature": "() -> int",
+          "doc": "Return total cascaded FIR kernel length L_sm = S + 1 in samples."
+        },
+        {
+          "name": "m_reset",
+          "signature": "(initial_value: float=DspConstants.ZERO) -> bool",
+          "doc": "Fill every stage delay history with clamped finite quantized initial_value."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "CompressorNode",
+      "dst": "SoftKneeGainComputer",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "CompressorNode",
+      "dst": "CompressorLevelDetector",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "CompressorNode",
+      "dst": "CompressorBallisticsSmoother",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "CompressorNode",
+      "dst": "CompressorMacroMapper",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PeakLimiterNode",
+      "dst": "SafetyLimiter",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SafetyLimiter",
+      "dst": "TruePeakOversampler",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SafetyLimiter",
+      "dst": "SlidingWindowMin",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SafetyLimiter",
+      "dst": "CascadedBoxSmoother",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SafetyLimiter",
+      "dst": "GeometryFadeSequencer",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "PeakLimiterNode",
+      "dst": "LimiterGeometryCoordinator",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SafetyLimiter",
+      "dst": "CeilingCap",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "limit",
+      "title": "Lookahead true-peak limiting",
+      "participants": [
+        "PeakLimiterNode",
+        "SafetyLimiter",
+        "TruePeakOversampler",
+        "SlidingWindowMin",
+        "CascadedBoxSmoother"
+      ],
+      "messages": [
+        {
+          "from": "PeakLimiterNode",
+          "to": "SafetyLimiter",
+          "text": "process(block)",
+          "note": "ceiling, lookahead, hold, release"
+        },
+        {
+          "from": "SafetyLimiter",
+          "to": "TruePeakOversampler",
+          "text": "true peak",
+          "note": "inter-sample peaks"
+        },
+        {
+          "from": "SafetyLimiter",
+          "to": "SlidingWindowMin",
+          "text": "min gain over lookahead",
+          "note": "van Herk / Gil-Werman"
+        },
+        {
+          "from": "SafetyLimiter",
+          "to": "CascadedBoxSmoother",
+          "text": "smooth gain",
+          "note": "click-free"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Dynamics primitives (true-peak, sliding min, box smoother)",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/true_peak_oversampler/true_peak_oversampler.py",
+        "src/dsp_math/sliding_window_min/sliding_window_min.py",
+        "src/dsp_math/cascaded_box_smoother/cascaded_box_smoother.py"
+      ],
+      "tests": [
+        "T-M12-03"
+      ],
+      "gate": "pytest tests/test_dsp_output_controls -q"
+    },
+    {
+      "id": "S2",
+      "title": "SafetyLimiter, ceiling cap, geometry fade (KD-005)",
+      "layer": "dsp_output_controls",
+      "files": [
+        "src/dsp_output_controls/safety_limiter/safety_limiter.py",
+        "src/dsp_output_controls/geometry_fade_sequencer/geometry_fade_sequencer.py",
+        "src/dsp_output_controls/ceiling_cap/ceiling_cap.py"
+      ],
+      "tests": [
+        "T-M12-03",
+        "T-M12-04",
+        "T-M12-05"
+      ],
+      "gate": "pytest tests/test_dsp_output_controls -q"
+    },
+    {
+      "id": "S3",
+      "title": "Compressor node and parts",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/compressor/compressor_node/compressor_node.py",
+        "src/dsp_nodes/compressor/soft_knee_gain_computer/soft_knee_gain_computer.py"
+      ],
+      "tests": [
+        "T-M12-01"
+      ],
+      "gate": "pytest tests/test_dsp/test_compressor.py -q"
+    },
+    {
+      "id": "S4",
+      "title": "Peak limiter node",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/limiter/peak_limiter_node/peak_limiter_node.py"
+      ],
+      "tests": [
+        "T-M12-02",
+        "T-M12-08"
+      ],
+      "gate": "pytest tests/test_dsp/test_limiter.py -q"
+    },
+    {
+      "id": "S5",
+      "title": "API contract tests (comp + limiter)",
+      "layer": "api",
+      "files": [
+        "src/dsp_nodes/limiter/peak_limiter_node/peak_limiter_node.py"
+      ],
+      "tests": [
+        "T-M12-06",
+        "T-M12-07"
+      ],
+      "gate": "pytest tests/test_api/test_m12_comp_and_limiter_api.py -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-M12-01",
+      "file": "tests/test_dsp/test_compressor.py",
+      "name": "test_compressor",
+      "verifies": "Compressor",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M12-02",
+      "file": "tests/test_dsp/test_limiter.py",
+      "name": "test_limiter",
+      "verifies": "Limiter",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M12-03",
+      "file": "tests/test_dsp_output_controls/test_safety_limiter.py",
+      "name": "test_safety_limiter",
+      "verifies": "SafetyLimiter",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M12-04",
+      "file": "tests/test_dsp_output_controls/test_geometry_fade.py",
+      "name": "test_geometry_fade",
+      "verifies": "Geometry fade",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M12-05",
+      "file": "tests/test_dsp_output_controls/test_safety_limiter_live_geometry.py",
+      "name": "test_safety_limiter_live_geometry",
+      "verifies": "Live geometry change (KD-005)",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M12-06",
+      "file": "tests/test_api/test_m12_comp_and_limiter_api.py",
+      "name": "test_m12_comp_and_limiter_api",
+      "verifies": "Comp/limiter API",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M12-07",
+      "file": "tests/test_api/test_m12_limiter_contract_api.py",
+      "name": "test_m12_limiter_contract_api",
+      "verifies": "Limiter contract API",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-M12-08",
+      "file": "tests/test_dsp_core/test_limiter_fail_safe.py",
+      "name": "test_limiter_fail_safe",
+      "verifies": "Limiter fail-safe",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "KD-005 resolved (Part 3b, 6b12047); KD-004 resolved with residuals tracked in Task 12-003."
+    },
+    {
+      "id": "D2",
+      "text": "Giannoulis 2012 DOI in older docs was wrong; cite AES e-lib 16354 (research audit 2026-12-09)."
+    },
+    {
+      "id": "D3",
+      "text": "Open: manual A/B captures on review.html and KD-005 live re-test (hardware checklist)."
+    }
+  ]
+}

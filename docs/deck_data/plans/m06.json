@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m06",
   "task_id": "6-004",
-  "version": "1.1",
+  "version": "1.2",
   "status": "implementing",
   "title": "Monitor Output Device Selection (fixes KD-006)",
-  "summary": "Route the live browser monitor to the device chosen in Settings. List real audiooutput devices (enumerateDevices), apply AudioContext.setSinkId on every context creation and on OK, persist the device label, fall back to the OS default with a notice when the device is missing or the browser lacks setSinkId. Webapp only; no server, schema or DSP change.",
+  "summary": "Implemented (commit e96452e); close-out open: code review, unit tests, TC19. Route the live browser monitor to the device chosen in Settings. List real audiooutput devices (enumerateDevices), apply AudioContext.setSinkId on every context creation and on OK, persist the device label, fall back to the OS default with a notice when the device is missing or the browser lacks setSinkId. Webapp only; no server, schema or DSP change.",
   "source_md": "docs/plans/m06_monitor_output_device_plan.md",
   "research": [
     {

@@ -1,5 +1,7 @@
 # M13 Neural Speech Gate: Plan & Research Validation Review (2026-12-06)
 
+> **HISTORICAL (2026-12-09)**: this review validated plan v2 before implementation. Tasks 13-001, 13-001b and 13-001c are now implemented (plan v3.0 header in [`docs/plans/m13_neural_speech_gate_plan.md`](../plans/m13_neural_speech_gate_plan.md)); open items O1 (resolved) and O2 (open) are tracked there. Several source citations were re-audited in the 2026-12-09 research pass.
+
 > Scope: audit of the M13 plan deck ([`../plans/_legacy/m13_neural_speech_gate_plan.html`](../plans/_legacy/m13_neural_speech_gate_plan.html)), the research dossier ([`../dsp_research/neural_vad_gate.md`](../dsp_research/neural_vad_gate.md)) and the `POC_DEVELOPMENT_PLAN.md` M13 block against
 > (1) the primary sources (PDFs, licences, model cards, Silero source and the ONNX file, downloaded locally 2026-12-06), and
 > (2) the refactored codebase (one class per directory, Extended Hungarian notation, Vue webapp).

@@ -23,7 +23,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 - **Status**: `In Progress (M11.2 Steps 1–4 Implemented & Automated Verified; Live -6.0 dB Verified, Pending Live 0.0 dB Speaker Check)`
 - **Severity**: `Medium` (Stable up to `-6.0 dB` live after Step 1 `511dcb8`; Steps 2–4 implemented & verified across continuous `DOUBLE_TALK` shift, howl override, and fallback RES tests)
-- **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/node.py`) + `MicInputNode` (`src/dsp_nodes/{mic_input,virtual_output}/node.py`) + Live Browser/Speaker Monitor (`Mic Input -> Echo Cancellation -> Monitor`)
+- **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `MicInputNode` (`src/dsp_nodes/mic_input/mic_input_node/mic_input_node.py` / `src/dsp_nodes/virtual_output/virtual_output_node/virtual_output_node.py`) + Live Browser/Speaker Monitor (`Mic Input -> Echo Cancellation -> Monitor`)
 - **Reported During**: Milestone 09 Manual Live Hardware Verification (2026-11-29)
 
 #### Observed Behavior
@@ -31,12 +31,12 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - However, when **`Mic Input` gain (`trim`) is raised above `-8.0 dB`** while actively monitoring `input -> aec` over open desktop speakers (with no external music playing), ambient room noise recirculates through the open acoustic speaker-to-mic loop and becomes **audibly self-oscillating / buzzing** as a feedback tail.
 
 #### Technical Root-Cause Hypotheses
-1. **No Noise Gate Yet (`M11` Prioritized Next)**:
+1. **No Noise Gate Yet (`M11` Prioritized Next)** *(historical hypothesis; as of 2026-12-09 the 5-state noise gate is implemented (M11, M11.1) and in the default chain)*:
    Idle room noise enters the mic unattenuated. Until **Milestone 11 (`5-State Noise Gate`)** is implemented, steady low-level microphone hiss and room ambience flow continuously out to the monitor/speakers and back into the microphone.
 2. **Low-Level Energy Gating Floor in AEC (`DTD_MIN_REF_ENERGY` / `POST_RES_MIN_ECHO_ENERGY`)**:
    Near silence, recirculating ambient noise can hover near or below `DTD_MIN_REF_ENERGY` (`1e-7`) / `POST_RES_MIN_ECHO_ENERGY` (`1e-8`) or exhibit weak temporal autocorrelation compared to broadband room hiss, allowing low-level residual self-loopback energy to rebuild cleanly when open-loop mic gain pushes loop amplification above `1.0`.
 3. **Closed Positive-Feedback Physics on Live Self-Monitoring**:
-   While `PbfdafEchoCanceller`'s per-frame orthogonal projection guard strictly guarantees $E_{\text{out}} \le E_{\text{mic}}$ inside the linear echo canceller (`src/dsp_nodes/aec/node.py`), pushing `MicInputNode` trim above `-8 dB` adds net pre-AEC acoustic gain between the speakers and microphone across every round-trip of the live monitor stream.
+   While `PbfdafEchoCanceller`'s per-frame orthogonal projection guard strictly guarantees $E_{\text{out}} \le E_{\text{mic}}$ inside the linear echo canceller (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`), pushing `MicInputNode` trim above `-8 dB` adds net pre-AEC acoustic gain between the speakers and microphone across every round-trip of the live monitor stream.
 
 #### Workaround
 - Keep `Mic Input` gain (`trim`) at or below **`-8.0 dB`** when auditioning `input -> aec` over open speakers.
@@ -45,11 +45,11 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 #### Planned Resolution Path
 1. **Milestone 11.1 (`Tasks 11-002A..D` — Implemented)**:
    - Reordered canonical default pipeline to `input -> aec -> gate -> ... -> output` (Schema V3 migration) so `EchoCancellationNode` models a strictly linear echo path and `NoiseGateNode` cleanly closes on residual echo tails without gate-modulated nonlinearity.
-   - Added 4th-order `250 Hz` HPF + 2nd-order `4,500 Hz` LPF voice-band sidechain, `15.0 ms` RMS smoothing, `12 × 200 ms` stationarity-gated Min-Stats anti-latch margin guard, and non-blocking `POST /api/nodes/gate/calibrate` P95 room-floor calibration in `src/dsp_nodes/gate/node.py`.
-   - Added Cohen & Berdugo (2002) MCRA stationary-noise-transparent dereverb and DTD-gated narrowband howl suppressor in `src/dsp_nodes/aec/node.py`.
+   - Added 4th-order `250 Hz` HPF + 2nd-order `4,500 Hz` LPF voice-band sidechain, `15.0 ms` RMS smoothing, `12 × 200 ms` stationarity-gated Min-Stats anti-latch margin guard, and non-blocking `POST /api/nodes/gate/calibrate` P95 room-floor calibration in `src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`.
+   - Added Cohen & Berdugo (2002) MCRA stationary-noise-transparent dereverb and DTD-gated narrowband howl suppressor in `src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`.
 2. **Milestone 11.2 (`Loopback Clock Sync & AEC Hardening` — Step 1 Verified Live @ `-6.0 dB`; Steps 2–4 Targeting `0.0 dB` / `+10.0 dB`)**:
-   - **Step 1 (`511dcb8`, Implemented & Verified Live)**: Replaced sleep-jittered loopback polling with event-driven WASAPI capture + Silent Render Keeper + Adriaensen QPC DLL/PI controller + Smith-Gossett ASRC (`src/dsp_math/`, `src/audio/loopback.py`), lifting clean live speaker echo handling from `-8.0 dB` to **`-6.0 dB`** input gain (`trim`).
-   - **Steps 2–4 (Implemented · Automated Verified, Pending Live `0.0 dB` Check)**: Step 2 (`DelayLockSupervisor` adaptive re-unlock in `src/dsp_nodes/aec/delay_lock_supervisor.py` & `bulk_delay_estimator.py`) + Step 3 (5-criteria DTD-independent emergency howl override in `closed_loop_howl_suppressor.py` & render-envelope RES fallback in `spectral_post_filter.py`) + Step 4 (`KD-003` shadow reset, set-based Schema V3 `_matches_topology()`, and DIP-clean per-node `peak_dbfs`/`rms_dbfs`).
+   - **Step 1 (`511dcb8`, Implemented & Verified Live)**: Replaced sleep-jittered loopback polling with event-driven WASAPI capture + Silent Render Keeper + Adriaensen QPC DLL/PI controller + Smith-Gossett ASRC (`src/dsp_math/`, `src/audio/loopback_reference_service/loopback_reference_service.py`), lifting clean live speaker echo handling from `-8.0 dB` to **`-6.0 dB`** input gain (`trim`).
+   - **Steps 2–4 (Implemented · Automated Verified, Pending Live `0.0 dB` Check)**: Step 2 (`DelayLockSupervisor` adaptive re-unlock in `src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py` & `bulk_delay_estimator.py`) + Step 3 (5-criteria DTD-independent emergency howl override in `closed_loop_howl_suppressor.py` & render-envelope RES fallback in `spectral_post_filter_service.py`) + Step 4 (`KD-003` shadow reset, set-based Schema V3 `_matches_topology()`, and DIP-clean per-node `peak_dbfs`/`rms_dbfs`).
 
 ---
 
@@ -57,7 +57,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 - **Status**: `In Progress (M11.2 Steps 1–4 Implemented; Live -6.0 dB Verified, Pending Live 0.0 dB Check)`
 - **Severity**: `Medium` (Echo handled live up to `-6.0 dB` input trim after `511dcb8`; Steps 2–4 targeting `0.0 dB` unity trim implemented & verified in offline suite)
-- **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/node.py`) + `LoopbackReferenceService` (`src/audio/loopback.py`) + `BrowserAudioMonitorPlayer` (`design/mockup/mockup.js`)
+- **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) + `LoopbackReferenceService` (`src/audio/loopback_reference_service/loopback_reference_service.py`) + `BrowserAudioMonitorPlayer` (`design/mockup/mockup.js`)
 - **Reported During**: Post-Milestone 11 Live Monitor & Speaker Feedback Hardware Testing (2026-12-01)
 
 #### Observed Behavior
@@ -68,7 +68,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 #### Technical Root-Cause Hypotheses
 1. **Self-Monitoring Round-Trip Latency & Closed-Loop Vocal Recirculation**:
    Browser Web Audio monitoring (`BrowserAudioStreamService` + `MonitorRingProcessor` buffering + OS/WASAPI output) introduces ~60–110 ms of round-trip latency. While speaking continuously, the delayed cleaned voice from the speakers overlaps with ongoing near-end speech (continuous double-talk), limiting PBFDAF convergence rate and allowing residual vocal energy to re-enter the mic.
-2. **Non-Linear Noise Gate Upstream of AEC (`input -> gate -> aec -> output`)**:
+2. **Non-Linear Noise Gate Upstream of AEC (`input -> gate -> aec -> output`)** *(note 2026-12-09: the current default chain is again `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output`, a user decision (entries 20261208-002/003) that is not re-litigated; this hypothesis stays open for the live re-test)*:
    Because `NoiseGateNode` currently sits upstream of `EchoCancellationNode`, gate `ATTACK`/`RELEASE` gain envelopes non-linearly modulate speaker echo before AEC sees it, and speaker echo above threshold can hold or re-trigger the gate open.
 3. **Click-to-Audition Solo Bypass**:
    Opening a node settings popup (`Mic Input` or `Noise Gate`) while Monitor is ON switches live monitoring to Solo Audition (`input` or `input -> gate`), bypassing `EchoCancellationNode` until the popup is closed.
@@ -80,7 +80,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 #### Planned Resolution Path
 1. **Milestone 11.1 (`Tasks 11-002B..C` — Implemented)**:
-   - Replaced binary shadow freeze with **Valin (2007)** continuous per-bin error-normalized NLMS step, upgraded RES to **WebRTC AEC3** subtractive Wiener filtering, added active-tail non-destructive `BulkDelayEstimator` lock hysteresis + DTD re-lock freeze, and added DTD-gated `ClosedLoopHowlSuppressor` (`src/dsp_nodes/aec/node.py`).
+   - Replaced binary shadow freeze with **Valin (2007)** continuous per-bin error-normalized NLMS step, upgraded RES to **WebRTC AEC3** subtractive Wiener filtering, added active-tail non-destructive `BulkDelayEstimator` lock hysteresis + DTD re-lock freeze, and added DTD-gated `ClosedLoopHowlSuppressor` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`).
    - Promoted canonical `input -> aec -> gate -> ... -> output` default topology (`Schema V3`), tightened HTTP monitor streaming (`512 -> 256` frames, `2 ms` poll) and `MonitorRingProcessor` (`1536/6144/2048 -> 768/3072/1024`), and added `keepAecOnMonitor` Solo-Audition AEC Guard in `design/mockup/mockup.js`.
 2. **Milestone 11.2 (Step 1 Live `-6.0 dB` Verified → Steps 2–4 Targeting `0.0 dB` & `+10.0 dB`)**:
    - Step 1 (`511dcb8`) stabilized loopback timing (`event_driven=True`, QPC DLL/PI, Smith-Gossett ASRC), enabling clean live echo cancellation at `-6.0 dB` `MicInputNode` trim.
@@ -92,7 +92,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 - **Status**: `Resolved (M11.2 Step 4)`
 - **Severity**: `Low`
-- **Component**: `AudioPipelineService` (`src/dsp_graph/audio_pipeline_service.py`)
+- **Component**: `AudioPipelineService` (`src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`)
 - **Reported During**: S4.2 refactor audit (2026-12-02)
 
 #### Observed Behavior
@@ -111,7 +111,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 - **Status**: `Resolved (M12 Task 12-002B Part 3a)`
 - **Severity**: `High` (the DSP worker thread died silently; the engine kept reporting `RUNNING` with no audio output)
-- **Component**: `AudioNode` parameter setters called from `GraphController.update_node` / `SettingsRuntimeHydrator.hydrate_runtime` against live nodes; `SafetyLimiter` (`src/dsp_output_controls/safety_limiter.py`), `SlidingWindowMin` (`src/dsp_math/sliding_window_min.py`), `PbfdafEchoCanceller` (`src/dsp_nodes/aec/pbfdaf_echo_canceller.py`), `AudioEngineService._dsp_worker_loop` (`src/audio/engine.py`)
+- **Component**: `AudioNode` parameter setters called from `GraphController.update_node` / `SettingsRuntimeHydrator.hydrate_runtime` against live nodes; `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`), `SlidingWindowMin` (`src/dsp_math/sliding_window_min/sliding_window_min.py`), `PbfdafEchoCanceller` (`src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py`), `AudioEngineService._dsp_worker_loop` (`src/audio/audio_engine_service/audio_engine_service.py`)
 - **Reported During**: M12 Task 12-002B Part 3 research (2026-12-03), found by stress-probing the live HTTP API while audio flowed
 
 #### Observed Behavior
@@ -122,7 +122,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - Setters executed on the HTTP thread resize window and partition arrays (`SlidingWindowMin.configure`, AEC partition buffers) while `process()` on the worker thread was mid-block, so array shapes diverged between two statements of the same block.
 
 #### Resolution
-- **Fixed in Part 3a**: node mutations now run through an `INodeCommandExecutor` (`src/audio/command_executor.py`). `WorkerCommandExecutor` hands each command to the DSP worker over a `queue.SimpleQueue`; the worker drains it before every block and on idle iterations, so live DSP state has a single writer and no lock is taken on the worker. `GraphController.update_node` (including rollback), `SettingsRuntimeHydrator.hydrate_runtime`, and the `PUT /api/global` mode/device propagation use it; stopped engines run commands inline.
+- **Fixed in Part 3a**: node mutations now run through an `INodeCommandExecutor` (`src/audio/i_node_command_executor/i_node_command_executor.py`). `WorkerCommandExecutor` hands each command to the DSP worker over a `queue.SimpleQueue`; the worker drains it before every block and on idle iterations, so live DSP state has a single writer and no lock is taken on the worker. `GraphController.update_node` (including rollback), `SettingsRuntimeHydrator.hydrate_runtime`, and the `PUT /api/global` mode/device propagation use it; stopped engines run commands inline.
 - The worker loop now catches exceptions per block (`dsp_error_count` / `last_error` in `GET /api/state` → `dsp_errors`), so a failing node costs one block instead of ending audio.
 - Verified by `tests/test_api/test_live_node_updates_api.py` (`0` lost blocks under live limiter/AEC changes; the same test fails with `70` lost blocks when the worker executor is replaced by inline execution), `tests/test_audio/test_command_executors.py`, and `tests/test_audio/test_engine_command_path.py`.
 
@@ -134,7 +134,8 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - **Hydration failures are surfaced (finding 7)**: `StateStoreConstants.NODE_APPLY_TIMEOUT_S = 2.0` bounds every executor call in `hydrate_runtime`; a failure returns `nodes_applied=false` and `PUT /api/settings` / `POST /api/settings/reset` answer HTTP 500 (the document stays persisted so the client can retry). `tests/test_api/test_settings_hydration_failure_api.py`.
 - **Limiter `reactionMode` is a preset (finding 8)**: timing defaults apply only when the mode changes; a full-state echo no longer blocks them (dossier `limiter_node_validation.md` §5). Residual: a mode change carrying timing identical to the current timing is treated as an echo.
 - **Compressor reset and upward detector (finding 9)**: `CompressorNode.reset()` calls `super().reset()` and republishes idle meters; the upward RMS detector now tracks the sidechain every block, removing a late whisper lift of up to `7.1 dB` at `100 ms` after a toggle (dossier `compressor_node_validation.md` §5).
-- **Failing-node containment (finding 10)**: `AudioNode.process` contains node exceptions (limiter falls back to a hard clamp at full scale, others pass through), a per-node circuit breaker trips after `8` consecutive failures, and `GET /api/state` keeps `dsp_errors` and adds `dsp_health`. Before this a deterministic node fault dropped about `950` blocks per second while the engine reported `RUNNING`. `tests/test_dsp_core/test_node_fault_containment.py`, `tests/test_audio/test_engine_fault_containment.py`, `tests/test_api/test_dsp_health_api.py`. Residual: the mockup does not display `dsp_health` yet (Part B).
+- **Failing-node containment (finding 10)**: `AudioNode.process` contains node exceptions (limiter falls back to a hard clamp at full scale, others pass through), a per-node circuit breaker trips after `8` consecutive failures, and `GET /api/state` keeps `dsp_errors` and adds `dsp_health`. Before this a deterministic node fault dropped about `950` blocks per second while the engine reported `RUNNING`. `tests/test_dsp_core/test_node_fault_containment.py`, `tests/test_audio/test_engine_fault_containment.py`, `tests/test_api/test_dsp_health_api.py`. The `dsp_health` display shipped in M12 Task 12-002B Part B (`8433e63`, `PanelComp`/`PanelLimiter` health UI); this residual is closed.
+- **Residuals tracked in Task 12-003** ([`docs/plans/m12_003_kd004_residual_plan.md`](./docs/plans/m12_003_kd004_residual_plan.md), plan review pending; root cause of the gate/AEC residual: the base `AudioNode.m_validate_parameter` accepts every key, so nodes that do not override it get no pre-validation):
 - **Not audited, still open**: `AudioEngineService.reconfigure`, `update_sample_rate`, `consume_calibration_result` and the loopback arming were not checked for the same race, and reads (`get_node`, telemetry) still happen directly on HTTP threads.
 
 ---
@@ -143,7 +144,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 - **Status**: `Resolved (M12 Task 12-002B Part 3b)`
 - **Severity**: `High` (output reached `+4.7 .. +6.2 dBTP` against a `-1.0 dBTP` ceiling, i.e. above digital full scale)
-- **Component**: `SafetyLimiter._reconfigure_windows` (`src/dsp_output_controls/safety_limiter.py`), `PeakLimiterNode` (`src/dsp_nodes/limiter/node.py`)
+- **Component**: `SafetyLimiter._reconfigure_windows` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`), `PeakLimiterNode` (`src/dsp_nodes/limiter/peak_limiter_node/peak_limiter_node.py`)
 - **Reported During**: M12 Task 12-002B Part 3 research (2026-12-03), measured single-threaded with no race
 
 #### Observed Behavior
@@ -154,7 +155,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - A plain reset-and-resume fix is also insufficient: the abrupt cut from full-scale audio to silence rings in the `4x` true-peak filter and measured `-0.85 dBTP` (`180 Hz`) and `-0.40 dBTP` (`11 kHz`) against the `-1.00` ceiling. A fade-in alone gave no improvement; a `>= 0.5 ms` fade-out before the reset plus a fade-in after it held every swept case at `-1.00 dBTP`.
 
 #### Resolution
-- **Fixed in Part 3b**: `SafetyLimiter` now *stages* a window-geometry change (`lookahead`, `holdMs`, `truePeak`, and therefore the `reactionMode` preset that sets all three) and applies it as a transition driven by the new `GeometryFadeSequencer` (`src/dsp_output_controls/geometry_fade.py`, phases in `src/dsp_output_controls/geometry_fade_phase.py`): a `1.0 ms` linear output fade-out (research minimum `0.5 ms`; `LevelStageConstants.LIMITER_GEOMETRY_FADE_MS` / `LIMITER_MIN_GEOMETRY_FADE_MS`), the window, delay-line, release and true-peak rebuild at the exact null (`_apply_staged_geometry`), a silent hold for the new latency while the emptied delay line refills, and a `1.0 ms` fade-in on the re-emerging audio.
+- **Fixed in Part 3b**: `SafetyLimiter` now *stages* a window-geometry change (`lookahead`, `holdMs`, `truePeak`, and therefore the `reactionMode` preset that sets all three) and applies it as a transition driven by the new `GeometryFadeSequencer` (`src/dsp_output_controls/geometry_fade_sequencer/geometry_fade_sequencer.py`, phases in `src/dsp_output_controls/enums.py`): a `1.0 ms` linear output fade-out (research minimum `0.5 ms`; `LevelStageConstants.LIMITER_GEOMETRY_FADE_MS` / `LIMITER_MIN_GEOMETRY_FADE_MS`), the window, delay-line, release and true-peak rebuild at the exact null (`_apply_staged_geometry`), a silent hold for the new latency while the emptied delay line refills, and a `1.0 ms` fade-in on the re-emerging audio.
 - Setters still report the requested value immediately, while `get_latency_samples()` and the active true-peak detector (`get_active_true_peak()`) stay on the old alignment until the null, so no block is ever processed with mismatched windows and delay. Node mutations already arrive on the DSP worker single-writer path (`WorkerCommandExecutor` drains its queue before every block), so the transition is armed between blocks and runs sample-exact inside `process_inplace`; the ramp tables are built in `configure`, so nothing is allocated per block.
 - A request whose derived geometry is unchanged (the GUI's full-state echo, or `holdMs` inside the true-peak floor) never arms a transition, so steady-state processing is untouched: the pre-fix output vectors reproduce byte-for-byte.
 - The refill hold goes beyond the researched fade pair: a restore ramp spent on the silent refill left the first re-emerging sample at full gain, which measured `27x` the tone's own sample-to-sample step at `180 Hz` (an audible click). With the hold the largest step across the whole transition is `0.73x` the pre-change maximum.
@@ -360,9 +361,9 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md)
 - [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md)
 - [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md)
-- [`docs/plans/m09_io_and_aec_plan.html`](./docs/plans/m09_io_and_aec_plan.html)
-- [`docs/plans/m11_1_idle_room_fix_plan.html`](./docs/plans/m11_1_idle_room_fix_plan.html)
-- [`docs/plans/m11_2_loopback_aec_fix_plan.html`](./docs/plans/m11_2_loopback_aec_fix_plan.html)
+- [`docs/plans/_legacy/m09_io_and_aec_plan.html`](./docs/plans/_legacy/m09_io_and_aec_plan.html)
+- [`docs/plans/_legacy/m11_1_idle_room_fix_plan.html`](./docs/plans/_legacy/m11_1_idle_room_fix_plan.html)
+- [`docs/plans/_legacy/m11_2_loopback_aec_fix_plan.html`](./docs/plans/_legacy/m11_2_loopback_aec_fix_plan.html)
 - [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_research/acoustic_echo_cancellation.md)
 - [`docs/dsp_research/loopback_clock_sync.md`](./docs/dsp_research/loopback_clock_sync.md)
 - [`docs/dsp_research/aec_delay_estimation.md`](./docs/dsp_research/aec_delay_estimation.md)
