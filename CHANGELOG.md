@@ -19,6 +19,12 @@ once Phase 3 is fully implemented.
 - **Automatic reconnect**: `OutputReconnectSupervisor` re-opens failed or stopped sinks every 2 s, backing off to 30 s. A device first plugged in after startup still needs a restart (`KD-007`).
 - **Tests**: T-ORR-01 – T-ORR-06 (`test_output_routing_robustness.py`, `test_output_reconnect_supervisor.py`).
 
+## M21 · Review fixes for ce19043 (2026-12-10)
+
+- **Stream service**: a status read no longer closes a stream (a stop is confirmed over 2 reconnect checks); the hard-skip limit is clamped below the ring capacity so pushes of 2048+ samples still trim instead of overrunning; a buffer-size change re-targets the output fill on the next apply; the status exposes `retryable` (T-HOS-14 – T-HOS-20).
+- **Reconnect shutdown**: the supervisor keeps its thread until it exits and never starts a second one beside it; `OutputRoutingController.m_shutdown` closes the sinks under the write gate, so no reconnect pass or routing write re-opens a sink after shutdown (T-ORR-07 – T-ORR-09). Backoff docstrings now state that the wait doubles after any pass with attempts.
+- **Reconnect button**: the picker's **↻ Reconnect** shows only when the server reports the sink `retryable` (failed open or stopped stream), never for missing or recording devices; the missing-device hint now says to connect the device and restart ResonantAudio.
+
 ## M21 · KD-010 sawtooth-free output fill estimate (2026-12-09, plan `m21_output_fill_estimator_plan.md`)
 
 - The output ASRC now feeds its PI loop a fill corrected by the elapsed fraction of the device period (`ConsumerPhaseFillEstimator`, Adriaensen 2012). The callback publishes its read time under a seqlock; the service takes an injectable clock.

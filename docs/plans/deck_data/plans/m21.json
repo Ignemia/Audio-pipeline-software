@@ -117,7 +117,7 @@
       "change": "new",
       "layer": "audio",
       "module": "src/audio/hardware_output_stream_service/hardware_output_stream_service.py",
-      "doc": "One playback device: DSP-worker push (PI ratio once per block, ASRC in <=256-sample chunks, SPSC ring) and a copy-only, allocation-free callback per WASAPI period with the loopback_clock_sync.md section 4 guards (prime and trim, integrator held while unprimed, re-prime after underrun, hard skip). KD-010: the PI loop is fed the sawtooth-free fill (ConsumerPhaseFillEstimator) from the device-read timestamp the callback publishes under a seqlock; the clock is injectable.",
+      "doc": "One playback device: DSP-worker push (PI ratio once per block, ASRC in <=256-sample chunks, SPSC ring) and a copy-only, allocation-free callback per WASAPI period with the loopback_clock_sync.md section 4 guards (prime and trim, integrator held while unprimed, re-prime after underrun, hard skip). KD-010: the PI loop is fed the sawtooth-free fill (ConsumerPhaseFillEstimator) from the device-read timestamp the callback publishes under a seqlock; the clock is injectable. Review fixes: read-only status getter; stop confirmed over STOPPED_CONFIRM_CHECKS (2) reconnect checks; hard-skip limit clamped below ring capacity; open check follows the fill target; status exposes retryable.",
       "attributes": [],
       "methods": [
         "m_open(device_index, device_name, sample_rate, block_size) -> ServiceResult[bool]",
@@ -125,7 +125,7 @@
         "m_set_missing(device_name) -> bool",
         "m_set_error(device_name, message, retryable=False) -> bool",
         "m_is_active() -> bool",
-        "m_is_open_on(device_index, sample_rate) -> bool",
+        "m_is_open_on(device_index, sample_rate, block_size) -> bool",
         "m_push_block(block) -> int",
         "m_audio_callback(outdata, frames, time_info, status) -> bool",
         "m_get_status_dict() -> dict (hard_skips; stopped stream -> error)",
@@ -276,7 +276,9 @@
         "m_suspend_for_refresh() -> bool",
         "m_resume_after_refresh() -> bool",
         "m_run_refresh(fn_scan) -> object",
-        "m_retry_failed() -> int"
+        "m_retry_failed() -> int",
+        "m_shutdown() -> bool",
+        "m_is_shut_down() -> bool"
       ]
     },
     {
@@ -359,13 +361,14 @@
       "change": "new",
       "layer": "api",
       "module": "src/api/output_reconnect_supervisor/output_reconnect_supervisor.py",
-      "doc": "Daemon thread running OutputRoutingController.m_retry_failed every 2 s, doubling to 30 s while sinks keep failing; started after the saved routing is applied, stopped first on shutdown.",
+      "doc": "Daemon thread running OutputRoutingController.m_retry_failed every 2 s; the wait doubles to 30 s after any pass with attempts and resets after a quiet pass. Keeps its thread until it exits (no second thread); the launcher then calls m_shutdown so nothing re-opens during teardown.",
       "attributes": [],
       "methods": [
         "m_tick() -> float",
         "m_start() -> bool",
         "m_stop(timeout_s=2.0) -> bool",
-        "m_is_running() -> bool"
+        "m_is_running() -> bool",
+        "m_is_alive() -> bool"
       ]
     },
     {
@@ -1000,7 +1003,7 @@
       "id": "T-ORR-04",
       "file": "tests/test_api/test_output_routing_robustness.py",
       "name": "test_stopped_stream_is_sticky_and_stops_pushes",
-      "verifies": "a device-stopped stream becomes a closed, retryable error with MSG_STREAM_STOPPED; push returns 0",
+      "verifies": "a device-stopped stream becomes a closed, retryable error with MSG_STREAM_STOPPED; push returns 0 (after STOPPED_CONFIRM_CHECKS consecutive inactive checks)",
       "threshold": "m_check_stream True once; push == 0",
       "status": "written"
     },
@@ -1008,7 +1011,7 @@
       "id": "T-ORR-05",
       "file": "tests/test_api/test_output_routing_robustness.py",
       "name": "test_retry_pass_reopens_stopped_sink_only / test_failed_open_is_retried_until_it_succeeds",
-      "verifies": "reconnect re-opens stopped sinks and failed opens; recording devices never retried",
+      "verifies": "reconnect re-opens stopped sinks and failed opens; recording devices never retried (stop confirmed on the second pass)",
       "threshold": "attempt counts 1 then 0; states as listed",
       "status": "written"
     },
@@ -1016,7 +1019,7 @@
       "id": "T-ORR-06",
       "file": "tests/test_api/test_output_reconnect_supervisor.py",
       "name": "test_backoff_doubles_to_max_and_resets / test_failing_pass_backs_off / test_thread_runs_passes_and_stops",
-      "verifies": "backoff 2 -> 30 s while failing, reset after a quiet pass; thread start/stop",
+      "verifies": "backoff doubles after a pass with attempts (to 30 s) and resets after a quiet pass; thread start/stop",
       "threshold": "waits [4,8,16,30,30,30,2,4]; stop joins within 2 s",
       "status": "written"
     },
@@ -1050,6 +1053,86 @@
       "name": "test_commensurate_periods_track_true_drift",
       "verifies": "KD-010: 10 ms mic bursts vs 10 ms device reads at +200 ppm track the true skew",
       "threshold": "0 xruns; |drift error| < 50 ppm after 15 s (raw ~1300 ppm)",
+      "status": "written"
+    },
+    {
+      "id": "T-HOS-14",
+      "file": "tests/test_audio/test_hardware_output_stream_long_push.py",
+      "name": "test_long_push_stall_hard_skips_instead_of_overrun",
+      "verifies": "push 2048, 250 ms device stall: hard skip instead of ring overrun",
+      "threshold": "1 hard skip, 0 overruns, 0 underruns, fill < 80 ms",
+      "status": "written"
+    },
+    {
+      "id": "T-HOS-15",
+      "file": "tests/test_audio/test_hardware_output_stream_long_push.py",
+      "name": "test_extreme_push_stall_hard_skips",
+      "verifies": "push 4096, 150 ms stall still trims",
+      "threshold": "1 hard skip, 0 overruns, 0 underruns",
+      "status": "written"
+    },
+    {
+      "id": "T-HOS-16",
+      "file": "tests/test_audio/test_hardware_output_stream_long_push.py",
+      "name": "test_long_push_never_false_triggers",
+      "verifies": "push 2048/4096 without a stall",
+      "threshold": "0 hard skips, 0 overruns, 0 underruns",
+      "status": "written"
+    },
+    {
+      "id": "T-HOS-17",
+      "file": "tests/test_audio/test_hardware_output_stream_confirm.py",
+      "name": "test_status_read_is_read_only",
+      "verifies": "status getter never closes; reports error + retryable while inactive",
+      "threshold": "stream stays open; streaming again after restart",
+      "status": "written"
+    },
+    {
+      "id": "T-HOS-18",
+      "file": "tests/test_audio/test_hardware_output_stream_confirm.py",
+      "name": "test_transient_inactive_read_does_not_close",
+      "verifies": "inactive reads separated by an active one never close",
+      "threshold": "stream open",
+      "status": "written"
+    },
+    {
+      "id": "T-HOS-19",
+      "file": "tests/test_audio/test_hardware_output_stream_confirm.py",
+      "name": "test_confirmed_stop_closes_once",
+      "verifies": "confirmed stop closes once; sticky error; push returns 0",
+      "threshold": "m_check_stream True exactly once",
+      "status": "written"
+    },
+    {
+      "id": "T-HOS-20",
+      "file": "tests/test_audio/test_hardware_output_stream_confirm.py",
+      "name": "test_is_open_on_tracks_fill_target",
+      "verifies": "open check follows the fill target",
+      "threshold": "128/512 share 960 (no reopen); 2048 reopens",
+      "status": "written"
+    },
+    {
+      "id": "T-ORR-07",
+      "file": "tests/test_api/test_output_reconnect_shutdown.py",
+      "name": "test_blocked_pass_does_not_reopen_after_shutdown",
+      "verifies": "a reconnect pass blocked on the gate during a timed-out stop cannot reopen after m_shutdown",
+      "threshold": "master not streaming; open count unchanged",
+      "status": "written"
+    },
+    {
+      "id": "T-ORR-08",
+      "file": "tests/test_api/test_output_reconnect_shutdown.py",
+      "name": "test_start_after_timed_out_stop_keeps_one_thread",
+      "verifies": "m_start refuses while a stopped thread is alive",
+      "threshold": "exactly 1 output-reconnect thread",
+      "status": "written"
+    },
+    {
+      "id": "T-ORR-09",
+      "file": "tests/test_api/test_output_reconnect_shutdown.py",
+      "name": "test_shutdown_makes_every_reopen_a_no_op",
+      "verifies": "after m_shutdown, PUT/apply/refresh/retry open nothing; idempotent",
+      "threshold": "0 opens",
       "status": "written"
     }
   ],
@@ -1105,6 +1188,10 @@
     {
       "id": "D13",
       "text": "KD-010 (2026-12-09, m21_output_fill_estimator_plan.md): the PI loop uses the timestamped sawtooth-free fill (ConsumerPhaseFillEstimator, Adriaensen 2012), centred at mid period so the target and section 4 guards keep their calibration; seqlock between callback and producer; injectable clock for simulations."
+    },
+    {
+      "id": "D14",
+      "text": "Review fixes for ce19043 (2026-12-10): read-only status getter with stop confirmed over 2 reconnect checks; hard-skip limit clamped below ring capacity; fill target change re-opens; OutputRoutingController.m_shutdown under the write gate; supervisor keeps its thread until exit; status retryable drives the Reconnect button. Open: buffer-size changes via the engine-control endpoint do not re-apply routing; slow PI convergence with pushes >= 2048 (KD-008/KD-009)."
     }
   ]
 }

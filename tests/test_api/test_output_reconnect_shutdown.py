@@ -1,0 +1,178 @@
+"""T-ORR-07..09: reconnect never reopens after shutdown; no second supervisor thread."""
+
+import threading
+from typing import Any
+
+import pytest
+
+from src.api import OutputReconnectSupervisor, OutputRoutingConstants
+from src.audio import MasterOutputConstants
+from src.config import SettingsJsonKeys
+from tests.support.output_routing_rig import OutputRoutingRig
+
+CABLE = OutputRoutingRig.CABLE
+BLOCKED_STOP_TIMEOUT_S = 0.05
+JOIN_TIMEOUT_S = 2.0
+MAX_STOP_CHECKS = 16
+
+
+class TestOutputReconnectShutdown:
+    """Review fixes for ce19043: shutdown ordering and supervisor thread lifecycle."""
+
+    @staticmethod
+    def s_CountReconnectThreads() -> int:
+        """Return how many live threads carry the reconnect thread name."""
+        try:
+            name = OutputRoutingConstants.RECONNECT_THREAD_NAME
+            return sum(1 for t in threading.enumerate() if t.name == name and t.is_alive())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_MasterStreaming(rig: OutputRoutingRig) -> bool:
+        """Return True while the master sink reports the streaming state."""
+        try:
+            status = rig.m_engine.m_output_bus.m_get_master().m_get_status_dict()
+            return status[MasterOutputConstants.KEY_STATE] == MasterOutputConstants.STATE_STREAMING
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_ConfirmStopped(rig: OutputRoutingRig) -> bool:
+        """Drive the sink's stop confirmation until it marks the stopped stream retryable."""
+        try:
+            sink = rig.m_engine.m_output_bus.m_get_master()
+            for _ in range(MAX_STOP_CHECKS):
+                if sink.m_check_stream():
+                    break
+            return sink.m_is_retryable()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_blocked_pass_does_not_reopen_after_shutdown(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """T-ORR-07: a pass blocked on the gate at stop leaves nothing open after shutdown.
+
+        The pass outlives a timed-out supervisor stop, then is mid-reopen of the stopped master
+        (resolving the device) when m_shutdown runs. Shutdown waits for it on the gate and
+        closes last, so the master ends closed, and a later pass attempts nothing.
+        """
+        try:
+            rig = OutputRoutingRig()
+            try:
+                rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+                stream = rig.m_factory.m_last_output_stream
+                assert stream is not None
+                stream.m_stop()
+                assert self.s_ConfirmStopped(rig)
+                factory = rig.m_factory
+                discovery = rig.m_discovery
+                fn_outputs = discovery.m_get_output_devices
+                in_resolve = threading.Event()
+                release_resolve = threading.Event()
+
+                def fn_slow_outputs(*args: Any, **kwargs: Any) -> Any:
+                    if not in_resolve.is_set():
+                        in_resolve.set()
+                        release_resolve.wait(JOIN_TIMEOUT_S)
+                    return fn_outputs(*args, **kwargs)
+
+                entered = threading.Event()
+
+                def fn_retry() -> int:
+                    entered.set()
+                    return rig.m_ctrl.m_retry_failed()
+
+                sup = OutputReconnectSupervisor(fn_retry, 0.01, 0.05)
+                with rig.m_lock:
+                    monkeypatch.setattr(discovery, "m_get_output_devices", fn_slow_outputs)
+                    assert sup.m_start()
+                    assert entered.wait(JOIN_TIMEOUT_S)
+                    assert not sup.m_stop(BLOCKED_STOP_TIMEOUT_S)
+                    assert sup.m_is_alive()
+                assert in_resolve.wait(JOIN_TIMEOUT_S)
+                shutdown = threading.Thread(target=rig.m_ctrl.m_shutdown)
+                shutdown.start()
+                shutdown.join(BLOCKED_STOP_TIMEOUT_S)
+                assert shutdown.is_alive()
+                release_resolve.set()
+                shutdown.join(JOIN_TIMEOUT_S)
+                assert not shutdown.is_alive()
+                assert sup.m_stop(JOIN_TIMEOUT_S)
+                opens = len(factory.m_output_opens)
+                assert not self.s_MasterStreaming(rig)
+                assert rig.m_ctrl.m_retry_failed() == 0
+                assert len(factory.m_output_opens) == opens
+            finally:
+                rig.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_start_after_timed_out_stop_keeps_one_thread(self) -> None:
+        """T-ORR-08: m_start refuses while the stopped thread is alive; works once it exits."""
+        try:
+            release = threading.Event()
+            entered = threading.Event()
+
+            def fn_retry() -> int:
+                entered.set()
+                release.wait(JOIN_TIMEOUT_S)
+                return 0
+
+            sup = OutputReconnectSupervisor(fn_retry, 0.01, 0.05)
+            try:
+                assert sup.m_start()
+                assert entered.wait(JOIN_TIMEOUT_S)
+                assert not sup.m_stop(BLOCKED_STOP_TIMEOUT_S)
+                assert sup.m_is_alive()
+                assert not sup.m_is_running()
+                assert not sup.m_start()
+                assert self.s_CountReconnectThreads() == 1
+                release.set()
+                assert sup.m_stop(JOIN_TIMEOUT_S)
+                assert not sup.m_is_alive()
+                assert self.s_CountReconnectThreads() == 0
+                assert sup.m_start()
+                assert sup.m_is_running()
+                assert self.s_CountReconnectThreads() == 1
+            finally:
+                release.set()
+                sup.m_stop(JOIN_TIMEOUT_S)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_shutdown_makes_every_reopen_a_no_op(self) -> None:
+        """T-ORR-09: after m_shutdown, apply, PUT, refresh and retry never open a stream."""
+        try:
+            rig = OutputRoutingRig()
+            try:
+                rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+                assert self.s_MasterStreaming(rig)
+                assert rig.m_ctrl.m_shutdown()
+                assert rig.m_ctrl.m_is_shut_down()
+                assert not self.s_MasterStreaming(rig)
+                opens = len(rig.m_factory.m_output_opens)
+                assert not rig.m_ctrl.m_apply_saved()
+                rig.m_ctrl.m_put_routing({}, {SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
+                rig.m_ctrl.m_run_refresh(lambda: None)
+                assert rig.m_ctrl.m_retry_failed() == 0
+                assert rig.m_ctrl.m_shutdown()
+                assert len(rig.m_factory.m_output_opens) == opens
+                assert not self.s_MasterStreaming(rig)
+            finally:
+                rig.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
