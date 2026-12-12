@@ -17,9 +17,9 @@ Hierarchy:
 
 *(Rewritten 2026-12-09 by the Phase 1–3 gap-closure review, merged into `main` and re-audited 2026-12-10. Statuses below are derived from the code and `MANUAL_TESTING_PLAN.md`.)*
 
-- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes)` — M09, M10, M11, M12 implemented; M13 core implemented; Phase 1 and 2 implemented except M04 (stream) and pending hardware checks.
-- **Implemented, manual hardware check pending**: M10 HPF (TC18), M11 Noise Gate (TC14, KD-001/KD-002 live re-test), M12 residual A/B captures + KD-005 live re-test, M06 Task 6-004 monitor output (TC19, code review, unit tests), M13 speech gate (TC21), M03 restart persistence, M11.2 0 dB / +10 dB speaker checks. See the **Phase 1–3 Hardware Verification Checklist** below.
-- **Implemented 2026-12-10 — Phase 1 completion (automated gate green; code review, manual TC22/TC24 and the TC17 restart leg pending)**: M04 Tasks 4-001/4-002 (plan v3.0 + Deviations, [`docs/plans/m04_telemetry_stream_plan.md`](./docs/plans/m04_telemetry_stream_plan.md)) and Task 4-003 static runtime log, DSP-layer logging and `--dev` / `--telemetry` debug probes (plan v1.2 + Deviations, [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md)). `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**.
+- **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes)` — M09, M10, M11, M12 implemented; M13 core implemented; Phase 1 and 2 implemented (M04 finished 2026-12-12; its manual tests are in the backlog) except pending hardware checks.
+- **Implemented, manual hardware check pending**: M10 HPF (TC18), M11 Noise Gate (TC14, KD-001/KD-002 live re-test), M12 residual A/B captures + KD-005 live re-test, M13 speech gate (TC21), M03 restart persistence, M11.2 0 dB / +10 dB speaker checks. See the **Phase 1–3 Hardware Verification Checklist** below.
+- **Finished 2026-12-12 (implemented 2026-12-10, code reviewed, automated gate green; manual TC22/TC24 and the TC17 restart leg moved to the backlog item "Finish testing telemetry and logging")**: M04 Tasks 4-001/4-002 (plan v3.0 + Deviations, [`docs/plans/m04_telemetry_stream_plan.md`](./docs/plans/m04_telemetry_stream_plan.md)) and Task 4-003 static runtime log, DSP-layer logging and `--dev` / `--telemetry` debug probes (plan v1.2 + Deviations, [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md)). `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**.
 - **Plan review pending (written 2026-12-09, no code yet; open questions of 12-003, 13-001d and 13-003 decided by the user 2026-12-10, implementation approval still pending; 13-002 O1–O3 still open)**: M12 Task 12-003 ([`docs/plans/m12_003_kd004_residual_plan.md`](./docs/plans/m12_003_kd004_residual_plan.md)), M13 Tasks 13-001d, 13-002, 13-003 ([`m13_001d_health_model_api_plan.md`](./docs/plans/m13_001d_health_model_api_plan.md), [`m13_002_causal_cnn_plan.md`](./docs/plans/m13_002_causal_cnn_plan.md), [`m13_003_vad_hook_plan.md`](./docs/plans/m13_003_vad_hook_plan.md)). Task 13-004 stays unscheduled.
 - **Active Phase 5 slice**: M21 Task 21-002A (virtual-input output) implemented, verification fixes and output-routing robustness landed 2026-12-09/10 (manual TC20 pending); 21-001A landed 2026-12-04; 21-001B–21-005 pending.
 - **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4); Rust stages S5/S6 are intentionally documentation only (`RUST_MIGRATION_GUIDE.md` section 6). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
@@ -28,7 +28,7 @@ Hierarchy:
 - **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`/`KD-002` In Progress; `KD-003`–`KD-005` resolved (KD-005 live re-test pending); `KD-006` Fix Implemented, live check pending; `KD-007`–`KD-016` see register).
 - **Plans**: every milestone M01–M13 now has a plan document and a docs-deck **Plan tab** (`docs/deck_data/plans/<id>.json`, `docs/plans/<id>*.md`); original HTML decks are archived in [`docs/plans/_legacy/`](./docs/plans/_legacy/index.html).
 
-> **Session Resume Rule**: start from this pointer, then `agent_memory/memories/current_state.md`. Next steps in order: (1) code review of the M04 range and fix findings, (2) hardware verification checklist (TC22, TC24 and the TC17 restart leg close Phase 1), (3) user plan review of 12-003, 13-001d, 13-002, 13-003, then implement bottom-up (13-003 reuses the M04 SSE layer and `HostOriginGuard`).
+> **Session Resume Rule**: start from this pointer, then `agent_memory/memories/current_state.md`. Next steps in order: (1) hardware verification checklist (M04 manual tests TC22, TC24 and the TC17 restart leg are in the backlog: "Finish testing telemetry and logging"), (2) user plan review of 12-003, 13-001d, 13-002, 13-003, then implement bottom-up (13-003 reuses the M04 SSE layer and `HostOriginGuard`).
 
 ---
 
@@ -69,9 +69,9 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 1: Foundation, HTTP Control Server & Live Mockup Bridge** | **01** | Project Scaffolding, Dev Toolchain & Base Contracts | Directories (`src/api`, `src/dsp_core`, `src/dsp_math`, `src/dsp_nodes`, `src/dsp_graph`, etc.), `pytest`/`ruff`/`mypy`, `AudioNode` & `ServiceResult` | 🟢 Completed |
 | **Phase 1** | **02** | Embedded HTTP API Server & Static Host (serves `frontend/webapp/dist/`) | OOP HTTP server hosting the Vue webapp build (originally `design/mockup/`) + REST state & control endpoints | 🟢 Completed |
 | **Phase 1** | **03** | Local User Settings Storage, State Store & Mockup Sync *(Moved to Now)* | OS-local atomic `settings.json`, `PipelineStateStoreService`, runtime hydration & browser sync | 🟢 Completed (Automated Verified) |
-| **Phase 1** | **04** | Real-Time Telemetry & Spectrum Streaming Endpoint | SSE `/api/telemetry/stream` (30 Hz) + shared multi-client SSE layer + Host/Origin guard; `/api/telemetry/snapshot` kept as fallback; Task 4-003 static runtime log + DSP-layer logging + `--dev` / `--telemetry` debug probes | 🟡 Implemented 2026-12-10 (automated gate green); code review + manual TC22/TC24 pending |
+| **Phase 1** | **04** | Real-Time Telemetry & Spectrum Streaming Endpoint | SSE `/api/telemetry/stream` (30 Hz) + shared multi-client SSE layer + Host/Origin guard; `/api/telemetry/snapshot` kept as fallback; Task 4-003 static runtime log + DSP-layer logging + `--dev` / `--telemetry` debug probes | 🟢 Completed 2026-12-12 (automated gate green, code reviewed; manual TC22/TC24 in backlog) |
 | **Phase 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine** | **05** | Hardware Audio Device Enumeration Service | WASAPI scan, rate probing, `GET /api/devices` powering browser mic selectors | 🟢 Completed |
-| **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Browser Web Audio Monitor | 🟡 6-001..6-003 Completed; 6-004 Implemented (monitor output routing, `KD-006`; code review, unit tests and live check TC19 pending) |
+| **Phase 2** | **06** | Lock-Free SPSC Ring Buffers, Resampler & In-Browser Monitor | Pre-allocated ring buffers, format adapter, live Mic $\rightarrow$ Browser Web Audio Monitor | 🟢 Completed 2026-12-12 (6-004 monitor output routing `KD-006`: code reviewed with 5 findings fixed, TC19 verified live by the user) |
 | **Phase 2** | **07** | Live Telemetry Collector & Browser Meter Integration | Nanosecond per-node timing, Peak/RMS dBFS meters, latency readout in mockup UI | 🟢 Completed |
 | **Phase 2** | **08** | Topological DAG, Solo Audition & Dual-Track A/B Recorder | Kahn's topological sort, 4-mode $5\text{ ms}$ crossfade auditioning, Dual-Track Raw vs. Filter recorder & side-by-side `review.html` | 🟢 Completed |
 | **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input, Virtual Output & Optional Speaker AEC + Dereverb | Shared Primitives (`AudioHopFramer`), Smoothed Trim/Gain, $5\text{ Hz}$ DC Blocker, `outputCap`, 7.1-aware `ctypes` WASAPI Loopback Dual-Filter PBFDAF AEC & Room Dereverb | 🟢 Completed (`KD-001` Logged) |
@@ -101,11 +101,11 @@ Everything below is **not** covered by automated tests and has no dated verified
 | 5 | Speaker gain `0 dB` and `+10 dB` verification | M11.2 / 11-003 | live speakers | ⏳ pending |
 | 6 | HPF sweep (cutoff, Q, slope) | M10 / 10-001 | MTP TC18 | ⏳ pending |
 | 7 | comp / limiter Raw-vs-Filtered A/B on `/review.html`, `Scream Blocked` badge, KD-005 geometry re-test | M12 / 12-001, 12-002, 12-002B | MTP TC16 leftovers | ⏳ pending |
-| 8 | Monitor output device routing (KD-006) | M06 / 6-004 | MTP TC19 | ⏳ pending |
+| 8 | Monitor output device routing (KD-006) | M06 / 6-004 | MTP TC19 | ✅ verified live by the user 2026-12-12 |
 | 9 | Speech gate with real mic incl. T-LAT-1 | M13 / 13-001, 13-001b, 13-001c | MTP TC21 | ⏳ pending |
 | 10 | Virtual-input output stream | M21 / 21-002A | MTP TC20 | ⏳ pending (other session) |
-| 11 | Live telemetry stream in the browser, fallback and resume | M04 / 4-001, 4-002 | MTP TC22 | ⏳ pending (implemented 2026-12-10) |
-| 12 | Debug probes on live hardware (`--dev --telemetry`) | M04 / 4-003 | MTP TC24 | ⏳ pending (implemented 2026-12-10) |
+| 11 | Live telemetry stream in the browser, fallback and resume | M04 / 4-001, 4-002 | MTP TC22 | 📋 backlog: "Finish testing telemetry and logging" |
+| 12 | Debug probes on live hardware (`--dev --telemetry`) | M04 / 4-003 | MTP TC24 | 📋 backlog: "Finish testing telemetry and logging" |
 
 ---
 
@@ -247,7 +247,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 - [x] Implement `TelemetryStreamService` exposing `GET /api/telemetry/stream` (Server-Sent Events, 30 Hz, max 8 clients, same-origin only behind `HostOriginGuard`) and `GET /api/telemetry/stream/status`, delivering the unchanged `/api/telemetry/snapshot` packet (Input/Output Peak & RMS dBFS, per-node execution time, gate state, compressor gain reduction) in a versioned envelope; RTA bins stay `rta: null` until M15
   - [x] Plan *(v2 written 2026-12-09; v3.0 2026-12-10 adds `HostOriginGuard`, tests T-M04-13..16, code-audited notes)*
   - [x] Plan review *(approved 2026-12-10: O1 same-origin + Host allow-list `localhost`/`127.0.0.1`/`::1`/`--http-host`, O2 no true-peak, O3 no JS test runner)*
-  - [ ] Implement
+  - [x] Implement
   - [x] Implementation code review *(2026-12-10, /code-review medium: 8 findings, all fixed with regression tests)*
   - [x] Write unit tests (Packet serialization, drop-oldest non-blocking queue behavior, client cap, Host/Origin guard, client disconnect and shutdown cleanup)
   - [x] Testing
@@ -256,7 +256,7 @@ Everything below is **not** covered by automated tests and has no dated verified
     - [x] Black box testing
 
 ### Task 4-002: Webapp Live Telemetry Consumer (`frontend/webapp/src/workstation/{telemetryStreamClient.ts,wsBridge.ts}`; plan v3.0 above)
-- [ ] Switch the Vue webapp's telemetry transport from the 160 ms snapshot poll to the SSE stream (one `EventSource` per page, closed while the tab is hidden), with one shared `applyTelemetryPacket` render path; keep the poll as fallback after 3 stream errors and for `file://`, retrying the stream every 10 s *(scope corrected 2026-12-10: the original `mockup.js` / `Math.random()` wording is obsolete; the webapp already renders real polled telemetry)*
+- [x] Switch the Vue webapp's telemetry transport from the 160 ms snapshot poll to the SSE stream (one `EventSource` per page, closed while the tab is hidden), with one shared `applyTelemetryPacket` render path; keep the poll as fallback after 3 stream errors and for `file://`, retrying the stream every 10 s *(scope corrected 2026-12-10: the original `mockup.js` / `Math.random()` wording is obsolete; the webapp already renders real polled telemetry)*
   - [x] Plan *(v2 written 2026-12-09; v3.0 2026-12-10)*
   - [x] Plan review *(approved 2026-12-10)*
   - [x] Implement
@@ -265,10 +265,10 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
-    - [ ] Manual testing ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 22: live server-driven telemetry updates smoothly at 30–60 FPS; fallback to polling and stream resume)
+    - [x] Manual testing *(deferred 2026-12-12 to backlog "Finish testing telemetry and logging")* ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 22: live server-driven telemetry updates smoothly at 30–60 FPS; fallback to polling and stream resume)
 
 ### Task 4-003: Developer Debug Probes — Static Runtime Log, DSP-Layer Logging & Agent-Requested Sample Capture (`src/diagnostics/`, `src/dsp_core/dsp_log/`, `src/api/debug_controller/`, `src/app/diagnostics_bootstrapper/`; plan v1.2 [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md)) *(added to Phase 1 by the user 2026-12-10)*
-- [ ] One static `RuntimeLog` facade (`s_Debug` / `s_Info` / `s_Warning` / `s_Error` / `s_Critical`) holding entries in RAM and writing them in the standard logging text format every 10 s (staging list during the write, batches sorted by time, final push at graceful exit) to the untracked `debug_probes/logs/` (`--debug-dir` / `RESONANT_AUDIO_DEBUG_DIR` override; 10 MB × 5). Without `--dev` only DEBUG/ERROR/CRITICAL with call stacks are kept; `--dev` keeps every severity and exposes `GET /api/debug/status`, `GET /api/debug/log/tail`, `POST /api/debug/mark`. The DSP libraries log through their own `DspLog` facade in `dsp_core`: control paths forward to `RuntimeLog` through a host-installed sink, and `m_process` may only push numeric events and caught exceptions into a preallocated real-time-safe ring that a host thread drains every 250 ms (full tracebacks, rate-limited; blocking log calls in the audio path fail the architecture tests). `--telemetry` (**EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**) adds a 10 Hz telemetry trace and agent-requested bit-exact float32 captures at any node (`POST /api/debug/samples`, 1–30 s, ≤ 8 taps, 500 MB retention). *Quality fixes after the first live run (2026-12-10)*: output-sink and device facts in the log, DSP deadline-miss counter (`deadline_miss_count`, `max_dsp_us`), gate edge events, UTC-offset timestamps, 30 s capture log pre-roll and capture completion entries, speech-gate edge events, a CPU/GC load probe and collision-free log fields (see `docs/plans/m04_003_debug_probes_plan.md`).
+- [x] One static `RuntimeLog` facade (`s_Debug` / `s_Info` / `s_Warning` / `s_Error` / `s_Critical`) holding entries in RAM and writing them in the standard logging text format every 10 s (staging list during the write, batches sorted by time, final push at graceful exit) to the untracked `debug_probes/logs/` (`--debug-dir` / `RESONANT_AUDIO_DEBUG_DIR` override; 10 MB × 5). Without `--dev` only DEBUG/ERROR/CRITICAL with call stacks are kept; `--dev` keeps every severity and exposes `GET /api/debug/status`, `GET /api/debug/log/tail`, `POST /api/debug/mark`. The DSP libraries log through their own `DspLog` facade in `dsp_core`: control paths forward to `RuntimeLog` through a host-installed sink, and `m_process` may only push numeric events and caught exceptions into a preallocated real-time-safe ring that a host thread drains every 250 ms (full tracebacks, rate-limited; blocking log calls in the audio path fail the architecture tests). `--telemetry` (**EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**) adds a 10 Hz telemetry trace and agent-requested bit-exact float32 captures at any node (`POST /api/debug/samples`, 1–30 s, ≤ 8 taps, 500 MB retention). *Quality fixes after the first live run (2026-12-10)*: output-sink and device facts in the log, DSP deadline-miss counter (`deadline_miss_count`, `max_dsp_us`), gate edge events, UTC-offset timestamps, 30 s capture log pre-roll and capture completion entries, speech-gate edge events, a CPU/GC load probe and collision-free log fields (see `docs/plans/m04_003_debug_probes_plan.md`).
   - [x] Plan *(v1.0 2026-12-10; v1.1 same day: static `RuntimeLog` design by the user, telemetry risk labelling; v1.2: DSP-layer logging, option B + C)*
   - [x] Plan review *(approved 2026-12-10: `./debug_probes`, caps, full payload values; logging redesign by the user)*
   - [x] Implement
@@ -278,7 +278,7 @@ Everything below is **not** covered by automated tests and has no dated verified
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 24: start with `--dev --telemetry`, change nodes, read the 10 s-synced log, request a capture, inspect trace/WAVs; restart without flags: only errors/debug are logged)
+    - [x] Manual testing *(deferred 2026-12-12 to backlog "Finish testing telemetry and logging")* ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 24: start with `--dev --telemetry`, change nodes, read the 10 s-synced log, request a capture, inspect trace/WAVs; restart without flags: only errors/debug are logged)
 
 ---
 
@@ -342,10 +342,10 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [x] Plan ([`docs/plans/m06_monitor_output_device_plan.md`](./docs/plans/m06_monitor_output_device_plan.md), deck `#/milestone?m=m06&tab=plan`)
   - [x] Plan review (approved 2026-12-08, decisions D1–D5)
   - [x] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (no JS test runner by user decision 2026-12-10, M04 plan O3; covered by `check:standards` / `typecheck` / `build` and manual `Test Case 19`)
-  - [ ] Testing
-    - [ ] Manual testing (`MANUAL_TESTING_PLAN.md` Test Case 19, MT-6004-01..06: INZONE H9 / Scarlett 2i2 routing, live switch, reload, unplug fallback, Firefox, resume after Rec A/B)
+  - [x] Implementation code review *(2026-12-12, /code-review high: 5 findings, all fixed; server monitor-ring flush regression tests in `tests/test_api/test_browser_audio_stream_service.py`)*
+  - [x] Write unit tests (no JS test runner by user decision 2026-12-10, M04 plan O3; covered by `check:standards` / `typecheck` / `build` and manual `Test Case 19`)
+  - [x] Testing
+    - [x] Manual testing *(verified live by the user 2026-12-12: audio routes to the selected device)* (`MANUAL_TESTING_PLAN.md` Test Case 19, MT-6004-01..06: INZONE H9 / Scarlett 2i2 routing, live switch, reload, unplug fallback, Firefox, resume after Rec A/B)
 
 ---
 
@@ -889,4 +889,5 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 ## Future Ideas (Planning Backlog — Not Yet Scheduled)
 
+- **Finish testing telemetry and logging** *(logged 2026-12-12 at user request; M04 marked finished)*: run the pending manual checks on live hardware: `MANUAL_TESTING_PLAN.md` Test Case 22 (live SSE telemetry in the browser at 30–60 FPS, polling fallback after 3 errors, stream resume), Test Case 24 (`--dev --telemetry` runtime log, 10 s sync, sample capture, trace/WAVs, restart without flags logs only debug/errors) and the Test Case 17 restart leg. Log any defects in `KNOWN_DEFECTS.md`.
 - **"Debug My Audio" guided diagnostic button** *(logged 2026-12-10 at user request)*: A one-click workstation action that listens to live input and output audio alongside engine/ring-buffer diagnostics (DSP deadline headroom, input/output overruns & underruns, noise floor, 50/60 Hz hum, clipping, AEC loopback health, gate/VAD state) and suggests concrete settings changes (e.g., increasing buffer size, enabling HPF/gate, adjusting gain or node order) to fix detected audio issues. Planning-only note for now; not scheduled for immediate implementation.

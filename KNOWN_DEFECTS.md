@@ -166,7 +166,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-006` — Monitor Output Target Selection Is Ignored; Live Monitor Always Plays on the OS Default Device
 
-- **Status**: `Fix Implemented (Task 6-004, 2026-12-08); pending live hardware check (MANUAL_TESTING_PLAN.md Test Case 19)`
+- **Status**: `Fixed (Task 6-004, 2026-12-08); verified live by the user 2026-12-12 (MANUAL_TESTING_PLAN.md Test Case 19)`
 - **Severity**: `Medium` (no audio loss, but the setting looks functional and is not; users with headphones and speakers can't keep the monitor off the speakers without changing the Windows default device, which also feeds KD-002)
 - **Component**: `GlobalSettingsModal.vue` (`#cfg-phones`), `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/MonitorRingWorklet.ts`), `wsGlobalPopup.ts`, `pipelineDefaults.ts`
 - **Reported During**: User live hardware check, Global Settings → Monitor Output Target = `Headphones (Sony INZONE H9)` (2026-12-08)

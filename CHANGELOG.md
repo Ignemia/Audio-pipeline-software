@@ -11,6 +11,18 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## M06 code review fixes (2026-12-12)
+
+- **Monitor output device (Task 6-004)**: a failed `setSinkId` no longer forgets the chosen device; the next Monitor start retries it, an older failed request can no longer undo a newer choice, and the fallback toast shows once per choice.
+- **Missing monitor device**: the "not found" toast shows once per browser tab instead of on every reload and settings import; it no longer claims "Show device names" will fix a device that is not connected.
+- **Identical output devices**: duplicate names get a ` (2)`, ` (3)` suffix so each one can be picked.
+- **Browser monitor stream (server)**: flushes from the HTTP thread now only raise a flag; the stream thread skips the queued samples itself, so the DSP thread's write position is never reset under it, and a superseded stream session can no longer read samples meant for the new one.
+- **Docs**: `DSP_SPECIFICATION.md` now states the current Worklet limits (target 768 / cap 1536 since the M13 latency requirement).
+
+## M04 marked finished (2026-12-12)
+
+- M04 (Tasks 4-001, 4-002, 4-003) is marked completed in `POC_DEVELOPMENT_PLAN.md`. The manual hardware checks (Test Case 22, Test Case 24 and the Test Case 17 restart leg) moved to the backlog item **"Finish testing telemetry and logging"**.
+
 ## One-command setup and run scripts (2026-12-12)
 
 - **`setup.ps1` / `setup.sh`**: these find Python 3.12–3.14; on Windows they install Python 3.13 with `winget` if none is found. They create or rebuild `.venv` (an unsupported Python such as 3.11 or a broken venv is replaced) and install `requirements.txt` without `deepfilternet` (`KD-012`). They download the Silero model only when no verified copy exists, then check that onnxruntime opens it. They can be run again safely. `--dev` adds the test tools and `--rebuild` forces a new `.venv`.
