@@ -378,7 +378,7 @@ Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_resea
    - **Cohen & Berdugo (2002) MCRA Stationary-Noise-Transparent Dereverb**: Estimates stationary room floor PSD (`MCRA_DELTA = 5.0`, `100`-hop sub-window, `MCRA_EXCESS_GAMMA = 3.0`) so steady ambient room noise is passed cleanly while exponential late-reverb tails remain strongly suppressed.
    - **DTD-Gated Howl Guard (`ClosedLoopHowlSuppressor`)**: van Waterschoot & Moonen (2011) `PNPR > 16.0` AND `PAPR > 16.0` AND `IPMP >= 6` hops narrowband resonance detector (strictly gated off when `dtd_active=True` so harmonic singing/speech is never notched), emitting `howl_bins_suppressed` & `aec_state` telemetry.
 
-> **Known Operational Defects (`KD-001` & `KD-002` — `In Progress` in M11.1)**: Automated DSP, canonical `aec -> gate` ordering, solo-audition AEC guard, and monitor ring tightening (`256`-spl HTTP / `768–3072`-spl Worklet) are implemented and passing (full suite: `280` tests); open-speaker live hardware verification awaits user confirmation in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
+> **Known Operational Defects (`KD-001` & `KD-002` — `In Progress` in M11.1)**: Automated DSP, canonical `aec -> gate` ordering, solo-audition AEC guard, and monitor ring tightening (`256`-spl HTTP / `768–3072`-spl Worklet; since the M13 latency requirement of 2026-12-08 the Worklet targets `768` with a `1536` cap, raised to `buffer` / `2 × buffer + 1024` for larger engine buffers since KD-015) are implemented and passing (full suite: `280` tests); open-speaker live hardware verification awaits user confirmation in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
 
 ---
 

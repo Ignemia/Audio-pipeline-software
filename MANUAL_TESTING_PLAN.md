@@ -452,7 +452,7 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 19: Task 6-004 — Monitor Output Device Selection (`KD-006`)
+## 🧪 Test Case 19 (PASSED — verified live by the user 2026-12-12): Task 6-004 — Monitor Output Device Selection (`KD-006`)
 
 **Objective**: Verify that **Settings → Monitor Output Target** routes the live browser monitor to the chosen device, keeps it across restarts, and falls back cleanly.
 
@@ -523,7 +523,7 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 22 (PENDING — implemented 2026-12-10, Task 4-001/4-002): Live Telemetry Stream in the Browser
+## 🧪 Test Case 22 (BACKLOG "Finish testing telemetry and logging" — M04 finished 2026-12-12, Task 4-001/4-002): Live Telemetry Stream in the Browser
 
 **Objective**: Verify the SSE telemetry stream feeds the meters at ~30 Hz and falls back to polling. *Implemented 2026-12-10 (`docs/plans/m04_telemetry_stream_plan.md` v3.0, automated tests green, `curl` smoke verified); the browser behaviour below is not yet verified on your machine.*
 
@@ -549,7 +549,7 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 24 (PENDING — implemented 2026-12-10, Task 4-003): Static Runtime Log & Debug Probes on Live Hardware
+## 🧪 Test Case 24 (BACKLOG "Finish testing telemetry and logging" — M04 finished 2026-12-12, Task 4-003): Static Runtime Log & Debug Probes on Live Hardware
 
 **Objective**: Verify the static `RuntimeLog` (RAM buffer, 10 s sync, final push at exit; severity filter with and without `--dev`), DSP-library entries reaching it, and the `--telemetry` trace and on-request captures in the untracked `debug_probes/` directory. *Implemented 2026-12-10 (`docs/plans/m04_003_debug_probes_plan.md` v1.2, automated tests green, live smoke on a scratch instance: capture of `raw`/`input`/`output` with real microphone audio); the full procedure below is not yet verified by you.*
 
