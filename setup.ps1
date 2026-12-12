@@ -26,6 +26,7 @@ $VenvPython = Join-Path $VenvDir 'Scripts\python.exe'
 $StateDir = Join-Path $Root '.run'
 $SupportedMinors = @(13, 14, 12)   # preference order; all are CI-gated
 $WingetPythonId = 'Python.Python.3.13'
+$WingetVcRedistId = 'Microsoft.VCRedist.2015+.x64'
 
 $WantDev = $args -contains '--dev'
 $WantRebuild = $args -contains '--rebuild'
@@ -36,6 +37,8 @@ function Write-Warn2([string]$Text) { Write-Host "    $Text" -ForegroundColor Ye
 
 function Get-PyVersion([string[]]$Command) {
     # Returns "3.13" style text, or "" when the interpreter does not run.
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'   # a stderr warning must not hide a working interpreter
     try {
         $exe = $Command[0]
         $pre = @()
@@ -43,7 +46,7 @@ function Get-PyVersion([string[]]$Command) {
         $out = & $exe @pre -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
         if ($LASTEXITCODE -ne 0) { return '' }
         return ("$out").Trim()
-    } catch { return '' }
+    } catch { return '' } finally { $ErrorActionPreference = $old }
 }
 
 function Test-Supported([string]$Version) {
@@ -80,6 +83,36 @@ function Install-PythonWithWinget {
     Write-Step "Installing Python 3.13 with winget (per-user)"
     & winget install -e --id $WingetPythonId --scope user --silent --accept-package-agreements --accept-source-agreements
     if ($LASTEXITCODE -ne 0) { throw "winget failed to install $WingetPythonId (exit $LASTEXITCODE)." }
+}
+
+function Invoke-Captured([string]$Exe, [string[]]$ArgList) {
+    # Runs a native command and returns @{ Code; Text } with stdout+stderr as plain text.
+    # Windows PowerShell 5.1 turns the first stderr line into a terminating error under
+    # ErrorActionPreference=Stop when 2>&1 is used, which would hide the rest of a traceback.
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $lines = & $Exe @ArgList 2>&1 | ForEach-Object { "$_" }
+        return @{ Code = $LASTEXITCODE; Text = (($lines | Where-Object { $_ -ne $null }) -join "`n").Trim() }
+    } finally { $ErrorActionPreference = $old }
+}
+
+function Test-VcRuntime {
+    # onnxruntime needs the Microsoft Visual C++ 2015-2022 runtime; Python ships only part of it.
+    foreach ($dll in @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
+        if (-not (Test-Path (Join-Path "$env:WINDIR\System32" $dll))) { return $false }
+    }
+    return $true
+}
+
+function Install-VcRuntime {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw "The Microsoft Visual C++ runtime that onnxruntime needs is missing and winget is unavailable. Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe and run setup again."
+    }
+    Write-Step 'Installing the Microsoft Visual C++ runtime for onnxruntime (winget; Windows may ask for admin rights)'
+    $r = Invoke-Captured 'winget' @('install', '-e', '--id', $WingetVcRedistId, '--silent', '--accept-package-agreements', '--accept-source-agreements')
+    Write-Host $r.Text
+    # A non-zero code can also mean "already installed"; the caller re-checks onnxruntime.
 }
 
 function Remove-Venv {
@@ -154,9 +187,19 @@ try {
 
     # 5. End-to-end check: onnxruntime must open the verified model
     $verify = "import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator as L; r = L().m_resolve(''); assert r.m_is_ok(), r.m_get_message(); ort.InferenceSession(r.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + r.m_get_data())"
-    $verifyOut = & $VenvPython -c $verify 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "Silero check failed; the speech gate would fall back to the heuristic:`n$verifyOut" }
-    Write-Ok "Silero ready: $verifyOut"
+    if (-not (Test-VcRuntime)) { Install-VcRuntime }
+    $check = Invoke-Captured $VenvPython @('-c', $verify)
+    if ($check.Code -ne 0 -and $check.Text -match 'DLL load failed|onnxruntime_pybind11_state') {
+        Write-Warn2 'onnxruntime cannot load its native DLLs; installing or repairing the Visual C++ runtime'
+        Install-VcRuntime
+        $check = Invoke-Captured $VenvPython @('-c', $verify)
+    }
+    if ($check.Code -ne 0) {
+        $hint = ''
+        if ($check.Text -match 'DLL load failed') { $hint = "`nThe Visual C++ runtime is still missing or broken: install https://aka.ms/vs/17/release/vc_redist.x64.exe, reboot if it asks, then run setup again." }
+        throw "Silero check failed; the speech gate would fall back to the heuristic. Python said:`n$($check.Text)$hint"
+    }
+    Write-Ok "Silero ready: $($check.Text)"
 
     Set-Content (Join-Path $StateDir 'setup.hash') (Get-RequirementsHash)
     Write-Host ''
