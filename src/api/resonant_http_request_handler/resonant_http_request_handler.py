@@ -137,7 +137,9 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 if not stream_svc.m_has_chunk_ready():
                     time.sleep(AudioStreamConstants.IDLE_POLL_SECONDS)
                     continue
-                pcm_bytes = stream_svc.m_read_pcm_chunk()
+                pcm_bytes = stream_svc.m_read_pcm_chunk(session_id=session_id)
+                if not pcm_bytes:
+                    break  # superseded by a newer monitor session
                 chunk_hdr = f"{len(pcm_bytes):X}\r\n".encode("ascii")
                 self.wfile.write(chunk_hdr + pcm_bytes + b"\r\n")
                 self.wfile.flush()

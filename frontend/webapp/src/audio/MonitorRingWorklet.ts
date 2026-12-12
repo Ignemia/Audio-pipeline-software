@@ -146,7 +146,9 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   private streamSampleRate = BrowserAudioMonitorPlayer.SAMPLE_RATE;
   private engineBufferSize = 128;
   private onStreamEnded: StreamEndedHandler | null = null;
-  private sinkId = '';
+  private sinkId = ''; // the device the user chose; kept when setSinkId fails so later contexts retry it
+  private appliedSinkId = ''; // the device the open context actually plays on
+  private failedSinkId = ''; // last choice reported as failed; suppresses repeat fallback toasts
   private onSinkFallback: SinkFallbackHandler | null = null;
 
   public setEngineBufferSize(samples: number): boolean {
@@ -163,7 +165,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   }
 
   public getOutputDevice(): string {
-    return this.sinkId;
+    return this.appliedSinkId;
   }
 
   public setSinkFallbackHandler(handler: SinkFallbackHandler | null): boolean {
@@ -172,6 +174,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   }
 
   public async setOutputDevice(sinkId: string): Promise<boolean> {
+    if (sinkId !== this.sinkId) this.failedSinkId = ''; // a new choice may report its own failure
     this.sinkId = sinkId;
     return this.applySinkId(); // no open context: stored, applied by the next prepareAudioContext()
   }
@@ -179,19 +182,30 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   private async applySinkId(): Promise<boolean> {
     const ctx = this.audioCtx as SinkCapableAudioContext | null;
     if (!ctx || ctx.state === 'closed' || typeof ctx.setSinkId !== 'function') return true;
-    if (ctx.sinkId === this.sinkId) return true;
     const requested = this.sinkId;
+    if (ctx.sinkId === requested) {
+      this.appliedSinkId = requested;
+      return true;
+    }
     try {
       await ctx.setSinkId(requested);
+      if (this.sinkId === requested) {
+        this.appliedSinkId = requested;
+        this.failedSinkId = '';
+      }
       return true;
     } catch {
-      this.sinkId = '';
+      if (this.sinkId !== requested) return false; // superseded by a newer choice: leave its routing alone
+      this.appliedSinkId = '';
       try {
         await ctx.setSinkId('');
       } catch {
         /* already on the default device */
       }
-      if (this.onSinkFallback) this.onSinkFallback(requested);
+      if (this.failedSinkId !== requested) {
+        this.failedSinkId = requested;
+        if (this.onSinkFallback) this.onSinkFallback(requested);
+      }
       return false;
     }
   }

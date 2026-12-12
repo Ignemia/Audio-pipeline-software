@@ -1,0 +1,78 @@
+"""Unit tests for BrowserAudioStreamService consumer-side flushes and session handover."""
+
+import numpy as np
+
+from src.api import BrowserAudioStreamService
+
+
+class TestBrowserAudioStreamService:
+    """Flushes never move the producer cursor; a superseded session cannot consume samples."""
+
+    def test_new_session_drops_queued_samples_on_the_consumer_side(self) -> None:
+        """Samples queued before a new session are skipped by the consumer; later ones play."""
+        try:
+            stream = BrowserAudioStreamService(chunk_frames=128)
+            assert stream.m_push_monitor_block(np.full(256, 0.5, dtype=np.float32)) == 256
+            session_id = stream.m_begin_session()
+            assert stream.m_has_chunk_ready(128) is False  # consumer applies the flush
+            assert stream.m_push_monitor_block(np.full(128, 0.25, dtype=np.float32)) == 128
+            assert stream.m_has_chunk_ready(128) is True
+            pcm = np.frombuffer(stream.m_read_pcm_chunk(128, session_id), dtype="<f4")
+            assert np.allclose(pcm, 0.25)
+            assert stream.m_has_chunk_ready(128) is False
+            assert stream.m_get_ring_metrics().m_get_overrun_count() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_flush_request_does_not_touch_the_producer_cursor(self) -> None:
+        """m_flush_ring only raises a flag: queued samples stay until the consumer skips them."""
+        try:
+            stream = BrowserAudioStreamService(chunk_frames=128)
+            block = np.full(128, 0.1, dtype=np.float32)
+            for _ in range(4):
+                stream.m_push_monitor_block(block)
+            assert stream.m_flush_ring() is True
+            assert stream.m_get_ring_metrics().m_get_unread_samples() == 512
+            assert stream.m_has_chunk_ready(128) is False
+            assert stream.m_get_ring_metrics().m_get_unread_samples() == 0
+            stream.m_push_monitor_block(block)
+            assert stream.m_has_chunk_ready(128) is True
+            assert stream.m_has_chunk_ready(256) is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_samples_written_after_the_flush_request_are_kept(self) -> None:
+        """Only samples written before the request are skipped, even when the consumer is late."""
+        try:
+            stream = BrowserAudioStreamService(chunk_frames=128)
+            stream.m_push_monitor_block(np.full(256, 0.5, dtype=np.float32))
+            assert stream.m_flush_ring() is True
+            stream.m_push_monitor_block(np.full(128, 0.7, dtype=np.float32))
+            assert stream.m_has_chunk_ready(128) is True
+            assert stream.m_get_ring_metrics().m_get_unread_samples() == 128
+            pcm = np.frombuffer(stream.m_read_pcm_chunk(128), dtype="<f4")
+            assert np.allclose(pcm, 0.7)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_superseded_session_reads_nothing(self) -> None:
+        """After a newer session starts, the old session reads b'' and leaves samples queued."""
+        try:
+            stream = BrowserAudioStreamService(chunk_frames=128)
+            old_id = stream.m_begin_session()
+            new_id = stream.m_begin_session()
+            assert stream.m_has_chunk_ready(128) is False
+            stream.m_push_monitor_block(np.full(128, 0.3, dtype=np.float32))
+            assert stream.m_read_pcm_chunk(128, old_id) == b""
+            pcm = np.frombuffer(stream.m_read_pcm_chunk(128, new_id), dtype="<f4")
+            assert np.allclose(pcm, 0.3)
+        except Exception:
+            raise
+        finally:
+            pass
