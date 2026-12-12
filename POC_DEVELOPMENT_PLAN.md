@@ -19,16 +19,16 @@ Hierarchy:
 
 - **Active Phase**: `Phase 3 (Core Real-Time Vocal DSP Nodes)` — M09, M10, M11, M12 implemented; M13 core implemented; Phase 1 and 2 implemented (M04 finished 2026-12-12; its manual tests are in the backlog) except pending hardware checks.
 - **Implemented, manual hardware check pending**: M10 HPF (TC18), M11 Noise Gate (TC14, KD-001/KD-002 live re-test), M12 residual A/B captures + KD-005 live re-test, M13 speech gate (TC21), M03 restart persistence, M11.2 0 dB / +10 dB speaker checks. See the **Phase 1–3 Hardware Verification Checklist** below.
-- **Finished 2026-12-12 (implemented 2026-12-10, code reviewed, automated gate green; manual TC22/TC24 and the TC17 restart leg moved to the backlog item "Finish testing telemetry and logging")**: M04 Tasks 4-001/4-002 (plan v3.0 + Deviations, [`docs/plans/m04_telemetry_stream_plan.md`](./docs/plans/m04_telemetry_stream_plan.md)) and Task 4-003 static runtime log, DSP-layer logging and `--dev` / `--telemetry` debug probes (plan v1.2 + Deviations, [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md)). `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**.
+- **Finished 2026-12-12 (implemented 2026-12-10, code reviewed, automated gate green; manual TC22/TC24 and the TC17 restart leg moved to [`BACKLOG.md`](./BACKLOG.md) "Finish testing telemetry and logging")**: M04 Tasks 4-001/4-002 (plan v3.0 + Deviations, [`docs/plans/m04_telemetry_stream_plan.md`](./docs/plans/m04_telemetry_stream_plan.md)) and Task 4-003 static runtime log, DSP-layer logging and `--dev` / `--telemetry` debug probes (plan v1.2 + Deviations, [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md)). `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**.
 - **Plan review pending (written 2026-12-09, no code yet; open questions of 12-003, 13-001d and 13-003 decided by the user 2026-12-10, implementation approval still pending; 13-002 O1–O3 still open)**: M12 Task 12-003 ([`docs/plans/m12_003_kd004_residual_plan.md`](./docs/plans/m12_003_kd004_residual_plan.md)), M13 Tasks 13-001d, 13-002, 13-003 ([`m13_001d_health_model_api_plan.md`](./docs/plans/m13_001d_health_model_api_plan.md), [`m13_002_causal_cnn_plan.md`](./docs/plans/m13_002_causal_cnn_plan.md), [`m13_003_vad_hook_plan.md`](./docs/plans/m13_003_vad_hook_plan.md)). Task 13-004 stays unscheduled.
 - **Active Phase 5 slice**: M21 Task 21-002A (virtual-input output) implemented, verification fixes and output-routing robustness landed 2026-12-09/10 (manual TC20 pending); 21-001A landed 2026-12-04; 21-001B–21-005 pending.
 - **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4); Rust stages S5/S6 are intentionally documentation only (`RUST_MIGRATION_GUIDE.md` section 6). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
 - **Test status**: `867` passed / `6` skipped on `main` (2026-12-10, Windows Python 3.12); Ruff and Pyrefly clean; docs deck `--verify` in sync; golden vectors byte-identical (append-only). Every implemented Phase 1–3 plan lists only test files that exist (audit 2026-12-10).
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13, 16, 17 verified; 14, 15, 18, 19, 20, 21, 22, 24 pending; 23 planned).
-- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`/`KD-002` In Progress; `KD-003`–`KD-005` resolved (KD-005 live re-test pending); `KD-006` Fixed, verified live 2026-12-12; `KD-007`–`KD-016` see register; `KD-017` mic replug recovery Fix Implemented, live check TC25 pending).
+- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`/`KD-002` In Progress; `KD-003`–`KD-005` resolved (KD-005 live re-test pending); `KD-006` Fixed, verified live 2026-12-12; `KD-007`–`KD-016` see register; `KD-017` mic replug recovery fixed, manual TC25 in [`BACKLOG.md`](./BACKLOG.md)).
 - **Plans**: every milestone M01–M13 now has a plan document and a docs-deck **Plan tab** (`docs/deck_data/plans/<id>.json`, `docs/plans/<id>*.md`); original HTML decks are archived in [`docs/plans/_legacy/`](./docs/plans/_legacy/index.html).
 
-> **Session Resume Rule**: start from this pointer, then `agent_memory/memories/current_state.md`. Next steps in order: (1) hardware verification checklist (M04 manual tests TC22, TC24 and the TC17 restart leg are in the backlog: "Finish testing telemetry and logging"), (2) user plan review of 12-003, 13-001d, 13-002, 13-003, then implement bottom-up (13-003 reuses the M04 SSE layer and `HostOriginGuard`).
+> **Session Resume Rule**: start from this pointer, then `agent_memory/memories/current_state.md`. Next steps in order: (1) hardware verification checklist (deferred manual tests of finished work live in [`BACKLOG.md`](./BACKLOG.md)), (2) user plan review of 12-003, 13-001d, 13-002, 13-003, then implement bottom-up (13-003 reuses the M04 SSE layer and `HostOriginGuard`).
 
 ---
 
@@ -104,8 +104,8 @@ Everything below is **not** covered by automated tests and has no dated verified
 | 8 | Monitor output device routing (KD-006) | M06 / 6-004 | MTP TC19 | ✅ verified live by the user 2026-12-12 |
 | 9 | Speech gate with real mic incl. T-LAT-1 | M13 / 13-001, 13-001b, 13-001c | MTP TC21 | ⏳ pending |
 | 10 | Virtual-input output stream | M21 / 21-002A | MTP TC20 | ⏳ pending (other session) |
-| 11 | Live telemetry stream in the browser, fallback and resume | M04 / 4-001, 4-002 | MTP TC22 | 📋 backlog: "Finish testing telemetry and logging" |
-| 12 | Debug probes on live hardware (`--dev --telemetry`) | M04 / 4-003 | MTP TC24 | 📋 backlog: "Finish testing telemetry and logging" |
+| 11 | Live telemetry stream in the browser, fallback and resume | M04 / 4-001, 4-002 | MTP TC22 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
+| 12 | Debug probes on live hardware (`--dev --telemetry`) | M04 / 4-003 | MTP TC24 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 
 ---
 
@@ -265,7 +265,7 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
-    - [x] Manual testing *(deferred 2026-12-12 to backlog "Finish testing telemetry and logging")* ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 22: live server-driven telemetry updates smoothly at 30–60 FPS; fallback to polling and stream resume)
+    - [x] Manual testing *(deferred 2026-12-12 to [`BACKLOG.md`](./BACKLOG.md) "Finish testing telemetry and logging")* ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 22: live server-driven telemetry updates smoothly at 30–60 FPS; fallback to polling and stream resume)
 
 ### Task 4-003: Developer Debug Probes — Static Runtime Log, DSP-Layer Logging & Agent-Requested Sample Capture (`src/diagnostics/`, `src/dsp_core/dsp_log/`, `src/api/debug_controller/`, `src/app/diagnostics_bootstrapper/`; plan v1.2 [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md)) *(added to Phase 1 by the user 2026-12-10)*
 - [x] One static `RuntimeLog` facade (`s_Debug` / `s_Info` / `s_Warning` / `s_Error` / `s_Critical`) holding entries in RAM and writing them in the standard logging text format every 10 s (staging list during the write, batches sorted by time, final push at graceful exit) to the untracked `debug_probes/logs/` (`--debug-dir` / `RESONANT_AUDIO_DEBUG_DIR` override; 10 MB × 5). Without `--dev` only DEBUG/ERROR/CRITICAL with call stacks are kept; `--dev` keeps every severity and exposes `GET /api/debug/status`, `GET /api/debug/log/tail`, `POST /api/debug/mark`. The DSP libraries log through their own `DspLog` facade in `dsp_core`: control paths forward to `RuntimeLog` through a host-installed sink, and `m_process` may only push numeric events and caught exceptions into a preallocated real-time-safe ring that a host thread drains every 250 ms (full tracebacks, rate-limited; blocking log calls in the audio path fail the architecture tests). `--telemetry` (**EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**) adds a 10 Hz telemetry trace and agent-requested bit-exact float32 captures at any node (`POST /api/debug/samples`, 1–30 s, ≤ 8 taps, 500 MB retention). *Quality fixes after the first live run (2026-12-10)*: output-sink and device facts in the log, DSP deadline-miss counter (`deadline_miss_count`, `max_dsp_us`), gate edge events, UTC-offset timestamps, 30 s capture log pre-roll and capture completion entries, speech-gate edge events, a CPU/GC load probe and collision-free log fields (see `docs/plans/m04_003_debug_probes_plan.md`).
@@ -278,7 +278,7 @@ Everything below is **not** covered by automated tests and has no dated verified
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [x] Manual testing *(deferred 2026-12-12 to backlog "Finish testing telemetry and logging")* ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 24: start with `--dev --telemetry`, change nodes, read the 10 s-synced log, request a capture, inspect trace/WAVs; restart without flags: only errors/debug are logged)
+    - [x] Manual testing *(deferred 2026-12-12 to [`BACKLOG.md`](./BACKLOG.md) "Finish testing telemetry and logging")* ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 24: start with `--dev --telemetry`, change nodes, read the 10 s-synced log, request a capture, inspect trace/WAVs; restart without flags: only errors/debug are logged)
 
 ---
 
@@ -889,5 +889,5 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 ## Future Ideas (Planning Backlog — Not Yet Scheduled)
 
-- **Finish testing telemetry and logging** *(logged 2026-12-12 at user request; M04 marked finished)*: run the pending manual checks on live hardware: `MANUAL_TESTING_PLAN.md` Test Case 22 (live SSE telemetry in the browser at 30–60 FPS, polling fallback after 3 errors, stream resume), Test Case 24 (`--dev --telemetry` runtime log, 10 s sync, sample capture, trace/WAVs, restart without flags logs only debug/errors) and the Test Case 17 restart leg. Log any defects in `KNOWN_DEFECTS.md`.
+- Deferred manual tests of finished work are tracked in [`BACKLOG.md`](./BACKLOG.md).
 - **"Debug My Audio" guided diagnostic button** *(logged 2026-12-10 at user request)*: A one-click workstation action that listens to live input and output audio alongside engine/ring-buffer diagnostics (DSP deadline headroom, input/output overruns & underruns, noise floor, 50/60 Hz hum, clipping, AEC loopback health, gate/VAD state) and suggests concrete settings changes (e.g., increasing buffer size, enabling HPF/gate, adjusting gain or node order) to fix detected audio issues. Planning-only note for now; not scheduled for immediate implementation.

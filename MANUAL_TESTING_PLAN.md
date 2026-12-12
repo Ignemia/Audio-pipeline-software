@@ -523,7 +523,7 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 22 (BACKLOG "Finish testing telemetry and logging" — M04 finished 2026-12-12, Task 4-001/4-002): Live Telemetry Stream in the Browser
+## 🧪 Test Case 22 (BACKLOG.md "Finish testing telemetry and logging" — M04 finished 2026-12-12, Task 4-001/4-002): Live Telemetry Stream in the Browser
 
 **Objective**: Verify the SSE telemetry stream feeds the meters at ~30 Hz and falls back to polling. *Implemented 2026-12-10 (`docs/plans/m04_telemetry_stream_plan.md` v3.0, automated tests green, `curl` smoke verified); the browser behaviour below is not yet verified on your machine.*
 
@@ -549,7 +549,7 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 24 (BACKLOG "Finish testing telemetry and logging" — M04 finished 2026-12-12, Task 4-003): Static Runtime Log & Debug Probes on Live Hardware
+## 🧪 Test Case 24 (BACKLOG.md "Finish testing telemetry and logging" — M04 finished 2026-12-12, Task 4-003): Static Runtime Log & Debug Probes on Live Hardware
 
 **Objective**: Verify the static `RuntimeLog` (RAM buffer, 10 s sync, final push at exit; severity filter with and without `--dev`), DSP-library entries reaching it, and the `--telemetry` trace and on-request captures in the untracked `debug_probes/` directory. *Implemented 2026-12-10 (`docs/plans/m04_003_debug_probes_plan.md` v1.2, automated tests green, live smoke on a scratch instance: capture of `raw`/`input`/`output` with real microphone audio); the full procedure below is not yet verified by you.*
 
@@ -569,7 +569,7 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 25 (PENDING — implemented 2026-12-12, `KD-017`): Microphone Unplug and Replug Recovery
+## 🧪 Test Case 25 (BACKLOG.md — `KD-017` finished 2026-12-12): Microphone Unplug and Replug Recovery
 
 **Setup**: start the app as usual (`.\run.ps1 --test-env`) with a USB microphone selected, open the workstation and start monitoring so you can hear the mic.
 
