@@ -132,3 +132,21 @@ class TestSpscRingBuffer:
             raise
         finally:
             pass
+
+    def test_skip_to_advances_read_cursor_only_up_to_written_data(self) -> None:
+        """m_skip_to drops samples before a write-cursor mark and never passes the write cursor."""
+        try:
+            ring = SpscRingBuffer(capacity=64)
+            ring.m_write(np.arange(10, dtype=np.float32))
+            mark = ring.m_get_write_position()
+            ring.m_write(np.arange(10, 14, dtype=np.float32))
+            assert ring.m_skip_to(mark) == 10
+            assert ring.m_available_read() == 4
+            assert ring.m_skip_to(mark) == 0
+            assert ring.m_skip_to(1000) == 4
+            assert ring.m_available_read() == 0
+            assert ring.m_get_write_position() == 14
+        except Exception:
+            raise
+        finally:
+            pass

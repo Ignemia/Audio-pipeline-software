@@ -150,6 +150,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   private appliedSinkId = ''; // the device the open context actually plays on
   private failedSinkId = ''; // last choice reported as failed; suppresses repeat fallback toasts
   private onSinkFallback: SinkFallbackHandler | null = null;
+  private sinkQueue: Promise<boolean> = Promise.resolve(true); // sink changes run one at a time
 
   public setEngineBufferSize(samples: number): boolean {
     if (!Number.isFinite(samples) || samples <= 0) return false;
@@ -179,7 +180,17 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     return this.applySinkId(); // no open context: stored, applied by the next prepareAudioContext()
   }
 
-  private async applySinkId(): Promise<boolean> {
+  // Serialized so ctx.sinkId is never stale: a pending setSinkId always finishes before the next
+  // request compares against it, and the last queued request always reflects the latest choice.
+  private applySinkId(): Promise<boolean> {
+    this.sinkQueue = this.sinkQueue.then(
+      () => this.applySinkIdNow(),
+      () => this.applySinkIdNow(),
+    );
+    return this.sinkQueue;
+  }
+
+  private async applySinkIdNow(): Promise<boolean> {
     const ctx = this.audioCtx as SinkCapableAudioContext | null;
     if (!ctx || ctx.state === 'closed' || typeof ctx.setSinkId !== 'function') return true;
     const requested = this.sinkId;
@@ -189,19 +200,18 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     }
     try {
       await ctx.setSinkId(requested);
-      if (this.sinkId === requested) {
-        this.appliedSinkId = requested;
-        this.failedSinkId = '';
-      }
+      this.appliedSinkId = requested;
+      if (this.sinkId === requested) this.failedSinkId = '';
       return true;
     } catch {
-      if (this.sinkId !== requested) return false; // superseded by a newer choice: leave its routing alone
-      this.appliedSinkId = '';
+      if (this.sinkId !== requested) return false; // a newer choice is queued behind this one
       try {
         await ctx.setSinkId('');
+        this.appliedSinkId = '';
       } catch {
-        /* already on the default device */
+        /* the context keeps its previous device */
       }
+      if (this.sinkId !== requested) return false; // the user moved on while falling back: no stale toast
       if (this.failedSinkId !== requested) {
         this.failedSinkId = requested;
         if (this.onSinkFallback) this.onSinkFallback(requested);

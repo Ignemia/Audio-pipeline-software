@@ -413,6 +413,27 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ---
 
+### `KD-017` — Backend Does Not Recover When the Microphone Is Unplugged and Plugged Back In
+
+- **Status**: `Open` (logged 2026-12-12; fix planned, awaiting plan approval)
+- **Severity**: `High` (all processing stops until the app is restarted)
+- **Component**: `AudioEngineService` input stream (`src/audio/audio_engine_service/`), `SoundDeviceManagedStream`, `DeviceDiscoveryService` (PortAudio device list), `OutputReconnectSupervisor` (reconnect thread, output side only)
+- **Reported During**: User report, 2026-12-12
+
+#### Observed Behavior
+- Unplugging the microphone and plugging it back in does not bring the audio back. The engine keeps reporting `RUNNING`, but no input arrives, and only restarting the app recovers it.
+
+#### Root Cause
+- Nothing watches the input stream. `AudioEngineService` opens the mic once in `m_start()` and never checks it again. The reconnect pass added for the output sinks (`OutputRoutingController.m_retry_failed`) covers only the master and monitor outputs.
+- The engine config stores only the PortAudio **device index**. After a replug, PortAudio's device list is stale until it is re-initialised (`m_scan_devices(force_refresh=True)`), and the index can change, so reopening the same index would not find the mic either.
+
+#### Resolution / Planned Direction
+- Watch the input: a stream that reads inactive, or delivers no callbacks for a timeout, counts as lost. The engine status should report that the mic is lost instead of `RUNNING`.
+- On the existing reconnect thread: refresh the device list (closing and reopening the output sinks the way `m_run_refresh` already does), find the saved mic **by name**, and restart the engine on its new index. Back off while the mic is absent.
+- Surface the state in `/api/health`, telemetry and a UI toast.
+
+---
+
 ## Defect Log Template
 
 ```markdown

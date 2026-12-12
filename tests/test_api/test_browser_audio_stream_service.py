@@ -76,3 +76,18 @@ class TestBrowserAudioStreamService:
             raise
         finally:
             pass
+
+    def test_ring_counters_restart_at_each_applied_flush(self) -> None:
+        """Overruns from an idle period before a session do not show in that session's metrics."""
+        try:
+            stream = BrowserAudioStreamService(ring_capacity=256, chunk_frames=128)
+            for _ in range(4):
+                stream.m_push_monitor_block(np.full(128, 0.2, dtype=np.float32))
+            assert stream.m_get_ring_metrics().m_get_overrun_count() > 0
+            stream.m_begin_session()
+            assert stream.m_has_chunk_ready(128) is False
+            assert stream.m_get_ring_metrics().m_get_overrun_count() == 0
+        except Exception:
+            raise
+        finally:
+            pass
