@@ -415,7 +415,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-017` — Backend Does Not Recover When the Microphone Is Unplugged and Plugged Back In
 
-- **Status**: `Fix Implemented` (2026-12-12); pending live hardware check (`MANUAL_TESTING_PLAN.md` Test Case 25)
+- **Status**: `Fixed` (2026-12-12). Manual hardware test (Test Case 25) deferred to [`BACKLOG.md`](./BACKLOG.md).
 - **Severity**: `High` (all processing stops until the app is restarted)
 - **Component**: `AudioEngineService` input stream (`src/audio/audio_engine_service/`), `SoundDeviceManagedStream`, `DeviceDiscoveryService` (PortAudio device list), `OutputReconnectSupervisor` (reconnect thread, output side only)
 - **Reported During**: User report, 2026-12-12

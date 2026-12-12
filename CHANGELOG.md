@@ -11,13 +11,18 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Backlog for deferred manual tests (2026-12-12)
+
+- New [`BACKLOG.md`](./BACKLOG.md): finished work whose manual hardware tests the maintainer deferred (M04 telemetry and logging, `KD-017` mic replug recovery). Such work is marked finished; bugs found later are reported as GitHub issues and the item is tagged **Manual testing failed**.
+- README no longer lists pending manual checks.
+
 ## Microphone unplug and replug recovery (2026-12-12, `KD-017`)
 
 - The backend now notices when the microphone stops delivering audio (unplugged, disabled or taken by another app): after two checks in a row without a processed block it stops the engine with the new status `INPUT_LOST` instead of claiming `RUNNING`.
 - A new `InputReconnectPass` on its own reconnect thread then refreshes the device list, finds the microphone again by name (its device index may change) and restarts the engine on it. Checks run every 2 s and back off to 30 s while the mic is away. No app restart is needed.
 - The webapp shows a toast when the mic is lost and when it is back; `/api/health` and `/api/state` report `INPUT_LOST`; the runtime log gets `DEVICE` entries.
 - `AudioEngineService.m_stop()` takes an optional end status, and `m_reconfigure()` restarts an engine whose mic was lost. `OutputReconnectSupervisor` takes an optional thread name.
-- Manual check: `MANUAL_TESTING_PLAN.md` Test Case 25.
+- Manual check: `MANUAL_TESTING_PLAN.md` Test Case 25 (deferred, see `BACKLOG.md`).
 
 ## M06 second review fixes (2026-12-12)
 
