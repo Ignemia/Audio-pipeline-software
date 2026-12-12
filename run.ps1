@@ -1,0 +1,218 @@
+<#
+.SYNOPSIS
+    Start, stop and restart the ResonantAudio server in the background (Windows).
+
+.DESCRIPTION
+    Usage: .\run.ps1 [start|stop|restart|status|logs] [options] [-- extra main.py args]
+
+    Commands
+      start     (default) start the server in the background and wait until it answers
+      stop      stop the server (also one started by hand from this folder)
+      restart   stop, re-run setup if requirements changed or the model is missing, start again
+                with the same flags as last time (or with the flags given now). Use after git pull.
+      status    show whether it runs, its flags, URL and which speech-gate backend is active
+      logs      show the last 60 log lines; --follow keeps streaming
+
+    Options
+      --test-env      the usual test setup: main.py -w 8765 -hl --test-env
+      --port N        HTTP port (default 8765)
+      --dev, --telemetry, --no-persist, --config-dir DIR, --debug-dir DIR are passed to main.py
+      --setup         restart/start: always run setup.ps1 first
+      --follow        logs: keep streaming
+
+    Without --test-env the server runs with all nodes: main.py -w 8765 -hl
+    State and console logs live in the git-ignored .run/ folder.
+
+.EXAMPLE
+    .\run.ps1 --test-env
+    git pull; .\run.ps1 restart
+#>
+
+$ErrorActionPreference = 'Stop'
+$Root = $PSScriptRoot
+$VenvPython = Join-Path $Root '.venv\Scripts\python.exe'
+$MainPy = Join-Path $Root 'main.py'
+$StateDir = Join-Path $Root '.run'
+$StateFile = Join-Path $StateDir 'server.json'
+$OutLog = Join-Path $StateDir 'server.out.log'
+$ErrLog = Join-Path $StateDir 'server.err.log'
+$SetupHashFile = Join-Path $StateDir 'setup.hash'
+$DefaultPort = 8765
+$StartTimeoutS = 45
+$Commands = @('start', 'stop', 'restart', 'status', 'logs')
+$ValueFlags = @('--config-dir', '--debug-dir')
+
+function Write-Info([string]$Text) { Write-Host $Text -ForegroundColor Cyan }
+function Write-Bad([string]$Text) { Write-Host $Text -ForegroundColor Red }
+
+# ---------- argument parsing ----------
+$Command = 'start'
+$Port = 0
+$TestEnv = $false
+$ForceSetup = $false
+$Follow = $false
+$Extra = New-Object System.Collections.Generic.List[string]
+$i = 0
+while ($i -lt $args.Count) {
+    $a = [string]$args[$i]
+    if ($i -eq 0 -and $Commands -contains $a) { $Command = $a }
+    elseif ($a -eq '--test-env') { $TestEnv = $true }
+    elseif ($a -eq '--port') { $i++; $Port = [int]$args[$i] }
+    elseif ($a -eq '--setup') { $ForceSetup = $true }
+    elseif ($a -eq '--follow') { $Follow = $true }
+    elseif ($ValueFlags -contains $a) { $Extra.Add($a); $i++; $Extra.Add([string]$args[$i]) }
+    elseif ($a -ne '--') { $Extra.Add($a) }
+    $i++
+}
+$FlagsGiven = $TestEnv -or ($Port -gt 0) -or ($Extra.Count -gt 0)
+
+# ---------- helpers ----------
+function Read-State {
+    if (-not (Test-Path $StateFile)) { return $null }
+    try { return Get-Content $StateFile -Raw | ConvertFrom-Json } catch { return $null }
+}
+
+function Get-ServerProcesses {
+    # Every python process running this folder's main.py (launcher and real interpreter).
+    $pattern = [regex]::Escape($MainPy)
+    $found = @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -and $_.CommandLine -match $pattern })
+    $state = Read-State
+    if ($state -and $state.pid -and -not ($found | Where-Object { $_.ProcessId -eq $state.pid })) {
+        $p = Get-CimInstance Win32_Process -Filter "ProcessId = $($state.pid)" -ErrorAction SilentlyContinue
+        if ($p -and $p.Name -like 'python*') { $found += $p }
+    }
+    return , $found
+}
+
+function Get-RequirementsHash {
+    $text = ''
+    foreach ($name in @('requirements.txt', 'requirements-dev.txt')) {
+        $file = Join-Path $Root $name
+        if (Test-Path $file) { $text += [IO.File]::ReadAllText($file) }
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $bytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))
+    return ([BitConverter]::ToString($bytes)).Replace('-', '')
+}
+
+function Test-SetupNeeded {
+    if ($ForceSetup -or -not (Test-Path $VenvPython) -or -not (Test-Path $SetupHashFile)) { return $true }
+    if ((Get-Content $SetupHashFile -Raw).Trim() -ne (Get-RequirementsHash)) { return $true }
+    return -not (Test-Path (Join-Path $Root 'assets\models\silero_vad.onnx'))
+}
+
+function Invoke-Setup {
+    Write-Info 'Running setup.ps1 (dependencies or model changed / missing)...'
+    & (Join-Path $Root 'setup.ps1')
+    if ($LASTEXITCODE -ne 0) { throw 'setup.ps1 failed; the server was not started.' }
+}
+
+function Get-Health([int]$P) {
+    try {
+        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://127.0.0.1:$P/api/health"
+        return $r.StatusCode -eq 200
+    } catch { return $false }
+}
+
+function Get-SpeechGateBackend([int]$P) {
+    try {
+        $raw = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 "http://127.0.0.1:$P/api/telemetry/snapshot").Content
+        $m = [regex]::Match($raw, '"vad_backend"\s*:\s*"([^"]+)"')
+        $l = [regex]::Match($raw, '"model_loaded"\s*:\s*(true|false)')
+        if ($m.Success) { return "$($m.Groups[1].Value) (model_loaded: $($l.Groups[1].Value))" }
+        return 'unknown (speech gate not in the chain?)'
+    } catch { return 'unknown (telemetry not reachable)' }
+}
+
+function Stop-Server {
+    $procs = Get-ServerProcesses
+    if ($procs.Count -eq 0) { Write-Info 'Server is not running.'; Remove-Item $StateFile -ErrorAction SilentlyContinue; return }
+    foreach ($p in $procs) {
+        # /T: the venv python.exe is a redirector whose child is the real interpreter.
+        # The child may already be gone with its parent; PowerShell 5.1 would turn that stderr into an error.
+        & "$env:ComSpec" /d /c "taskkill /PID $($p.ProcessId) /T /F >nul 2>&1"
+    }
+    $deadline = (Get-Date).AddSeconds(10)
+    while ((Get-ServerProcesses).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    Remove-Item $StateFile -ErrorAction SilentlyContinue
+    Write-Info "Server stopped ($($procs.Count) process(es))."
+}
+
+function Start-Server([int]$P, [bool]$UseTestEnv, [string[]]$More) {
+    if ((Get-ServerProcesses).Count -gt 0) { Write-Info 'Server is already running. Use: .\run.ps1 restart'; Show-Status; return }
+    if (Test-SetupNeeded) { Invoke-Setup }
+    if (Get-Health $P) { throw "Port $P already answers; another server is running there. Stop it or use --port." }
+
+    $mainArgs = @('-w', "$P", '-hl')
+    if ($UseTestEnv) { $mainArgs += '--test-env' }
+    if ($More) { $mainArgs += $More }
+
+    New-Item -ItemType Directory -Force $StateDir | Out-Null
+    foreach ($log in @($OutLog, $ErrLog)) { if (Test-Path $log) { Move-Item -Force $log "$log.1" } }
+    $quoted = ($mainArgs | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
+    # cmd.exe does the redirection: Start-Process -Redirect* would let the server inherit the
+    # caller's stdout pipe, and anything capturing run.ps1's output would then wait forever.
+    $cmdLine = "/d /s /c `"`"$VenvPython`" `"$MainPy`" $quoted 1>`"$OutLog`" 2>`"$ErrLog`"`""
+    $env:PYTHONUNBUFFERED = '1'
+    $proc = Start-Process -FilePath "$env:ComSpec" -ArgumentList $cmdLine -WorkingDirectory $Root -WindowStyle Hidden -PassThru
+    [pscustomobject]@{ pid = $proc.Id; port = $P; test_env = $UseTestEnv; extra = @($More); args = $mainArgs; started = (Get-Date).ToString('s') } |
+        ConvertTo-Json | Set-Content $StateFile
+
+    Write-Info "Starting: python main.py $($mainArgs -join ' ')"
+    $deadline = (Get-Date).AddSeconds($StartTimeoutS)
+    while ((Get-Date) -lt $deadline) {
+        if (Get-Health $P) { Write-Host "Server is up: http://127.0.0.1:$P" -ForegroundColor Green; Show-Status; return }
+        if ($proc.HasExited) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    Write-Bad "Server did not come up within $StartTimeoutS s. Last log lines:"
+    Get-Content $ErrLog -Tail 30 -ErrorAction SilentlyContinue
+    Stop-Server
+    throw 'Start failed.'
+}
+
+function Show-Status {
+    $procs = Get-ServerProcesses
+    $state = Read-State
+    if ($procs.Count -eq 0) { Write-Host 'Status : stopped'; return }
+    $p = $DefaultPort
+    if ($state -and $state.port) { $p = [int]$state.port }
+    Write-Host "Status : running (pid $(($procs | ForEach-Object { $_.ProcessId }) -join ', '))"
+    if ($state) { Write-Host "Flags  : main.py $($state.args -join ' ')" } else { Write-Host 'Flags  : unknown (started outside run.ps1)' }
+    Write-Host "URL    : http://127.0.0.1:$p  (healthy: $(Get-Health $p))"
+    Write-Host "VAD    : $(Get-SpeechGateBackend $p)"
+    Write-Host "Logs   : .\run.ps1 logs   ($OutLog)"
+}
+
+# ---------- dispatch ----------
+try {
+    Set-Location $Root
+    $state = Read-State
+    switch ($Command) {
+        'start' {
+            $p = $DefaultPort; if ($Port -gt 0) { $p = $Port }
+            Start-Server $p $TestEnv $Extra.ToArray()
+        }
+        'stop' { Stop-Server }
+        'restart' {
+            $p = $DefaultPort; $useTest = $TestEnv; $more = $Extra.ToArray()
+            if (-not $FlagsGiven -and $state) {
+                $p = [int]$state.port; $useTest = [bool]$state.test_env; $more = @($state.extra)
+            } elseif ($Port -gt 0) { $p = $Port }
+            Stop-Server
+            Start-Server $p $useTest $more
+        }
+        'status' { Show-Status }
+        'logs' {
+            foreach ($log in @($ErrLog, $OutLog)) {
+                if (Test-Path $log) { Write-Info "--- $log"; Get-Content $log -Tail 60 }
+            }
+            if ($Follow) { Get-Content $ErrLog -Tail 0 -Wait }
+        }
+    }
+    exit 0
+} catch {
+    Write-Bad "run.ps1: $($_.Exception.Message)"
+    exit 1
+}

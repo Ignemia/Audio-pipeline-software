@@ -388,7 +388,26 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - Rings now scale with block size so that large blocks cannot overrun or deadlock: `in_ring = max(4096, 4 × block)`, hardware output `32768` at `8192`, browser monitor `32768`, loopback `65536`, and `MonitorRingWorklet` `65536`.
 - When the input device changes, the app applies that microphone's recommended buffer size, taken from its PortAudio input latency via `BufferSizePreset.s_ForLatency` (a 10 ms WASAPI mic gets `512`). This happens on `PUT /api/global` without an explicit `buffer`, in the Settings and Mic Input pickers, and on a fresh install. A manual choice always takes precedence afterwards.
 - Tests: `tests/test_audio/test_buffer_size_presets.py` and `tests/integration/test_buffer_size_auto_match_integration.py`. The integration test runs the full default chain at `512` and `8192` and checks for zero overruns.
-- **Landing note**: the fix was committed on 2026-12-10 as `e85f58f` on the local worktree branch `feat/buffer-size-slider`. It was never merged or pushed, so the workbench PC still had only the 3 old options after pulling. On 2026-12-12 the commit was rebased onto `main` with regenerated deck data and webapp build, and then pushed.
+- **Landing note**: the fix was first committed on 2026-12-10 as `e85f58f` on the local worktree branch `feat/buffer-size-slider`. It was never merged or pushed, so the workbench PC still had only the 3 old options after pulling. On 2026-12-12 the commit was rebased onto `main` with regenerated deck data and webapp build, and then pushed.
+
+### `KD-016` — Speech Gate Silently Runs the Loudness Heuristic When the Silero Model Is Missing
+
+- **Status**: `In Progress`. Setup is now automated by `setup.ps1` / `setup.sh`, and `run.ps1` / `run.sh` run setup by themselves on first start (2026-12-12). The UI still does not show that the gate fell back to the heuristic.
+- **Severity**: `Medium` (the speech gate does not do its job: keyboard clicks, snaps and other transients pass as speech)
+- **Component**: `ModelAssetLocator` / `OnnxSessionHost` / `HeuristicVadRunner` (`src/dsp_nodes/speech_gate/`), setup documentation, speech-gate advanced settings in the webapp
+- **Reported During**: Workbench PC (Python 3.11.9) after the KD-015 fix, 2026-12-12; the same symptom on the development PC on 2026-12-08 (agent memory entry 008)
+
+#### Observed Behavior
+- Advanced settings showed Silero VAD as the backend, but keyboard clicks, finger snaps and other loud sounds opened the gate as speech.
+- The workbench telemetry (`worklab_diag.json`) reported `vad_backend: "heuristic"` and `model_loaded: false`.
+
+#### Root Cause
+- The Silero weights are git-ignored and must not be redistributed (M13 Q2). They are downloaded only by `tools/model_fetcher`, and the README listed that step as *optional*.
+- When the model is missing, the gate falls back to a level heuristic that cannot tell a loud transient from speech. Nothing in the UI shows that the fallback is active.
+
+#### Resolution / Planned Direction
+- Done: `setup.ps1` / `setup.sh` download and verify the model and check that onnxruntime opens it. `run.ps1` / `run.sh` run setup by themselves when the model or the venv is missing, or the requirements changed. `run.ps1 status` reports the active speech-gate backend.
+- Open: show a visible warning on the speech-gate node and in its advanced settings when `vad_backend` is `heuristic` while Silero was requested. This needs a planned GUI change.
 
 ---
 

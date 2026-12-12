@@ -19,10 +19,10 @@ Thank you for contributing to ResonantAudio! Please follow these guidelines to e
 git clone https://github.com/Ignemia/Audio-pipeline-software.git
 cd Audio-pipeline-software
 
-# Create a virtual environment
-python -m venv .venv
+# Python 3.12-3.14 .venv, runtime + dev dependencies, Silero VAD model (verified)
+.\setup.ps1 --dev            # Linux/macOS: ./setup.sh --dev
 
-# Activate the virtual environment
+# Activate the virtual environment for pytest / ruff / pyrefly
 # Windows (PowerShell):
 .venv\Scripts\Activate.ps1
 # Windows (cmd.exe):
@@ -30,10 +30,12 @@ python -m venv .venv
 # Linux/macOS:
 source .venv/bin/activate
 
-# Install development and runtime dependencies
-pip install -r requirements.txt
-pip install -r requirements-dev.txt
+# Run the server in the background (main.py -w 8765 -hl --test-env); after git pull or a server change:
+.\run.ps1 --test-env         # ./run.sh --test-env
+.\run.ps1 restart            # same flags; re-runs setup when requirements changed
+.\stop.ps1                   # ./stop.sh
 ```
+Setup can be run again at any time. It rebuilds `.venv` when it is broken or uses an unsupported Python version, and it skips `deepfilternet` (`KD-012`). The full command list is in the README section *Install and run*.
 
 ---
 

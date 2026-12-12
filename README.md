@@ -123,27 +123,39 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 - Node.js 22 only if you change the frontend (the built webapp in `frontend/webapp/dist/` is committed).
 - Optional: a virtual audio cable (e.g. VB-Audio Virtual Cable) to send the processed voice to other apps.
 
-### Installation
+### Install and run (one command)
 ```powershell
 git clone https://github.com/Ignemia/Audio-pipeline-software.git
 cd Audio-pipeline-software
-py -3.12 -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt        # runtime
-pip install -r requirements-dev.txt    # tests, ruff, pyrefly
-python tools/model_fetcher/__init__.py # optional: Silero VAD model for the speech gate
+.\run.ps1 --test-env          # Linux/macOS: ./run.sh --test-env
 ```
-`deepfilternet` has no prebuilt wheel for Python 3.12+ and needs a Rust toolchain to install; it is not used by the current code, so remove that line from `requirements.txt` if the install fails (`KD-012`).
+On the first start, `run.ps1` / `run.sh` calls `setup.ps1` / `setup.sh` for you. Setup takes these steps:
+1. It finds Python 3.12–3.14. On Windows it installs Python 3.13 with `winget` if none is present.
+2. It creates `.venv`, or rebuilds it if `.venv` uses an unsupported Python such as 3.11.
+3. It installs `requirements.txt`. `deepfilternet` is skipped because it is unused and has no wheel for Python 3.12+ (`KD-012`).
+4. It downloads and hash-checks the Silero VAD model.
+5. It confirms that onnxruntime can load the model.
+
+Without the model the speech gate falls back to a loudness heuristic, which lets keyboard clicks and finger snaps through. Setup is safe to repeat. Run `.\setup.ps1 --dev` to also install the test and lint tools, or `.\setup.ps1 --rebuild` to recreate `.venv`.
+
+If Windows PowerShell blocks scripts, allow them once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or run `powershell -ExecutionPolicy Bypass -File .\run.ps1 --test-env`.
 
 ### Running
+The server runs in the background. Its console output goes to the git-ignored `.run/` folder.
+
+| Command | Effect |
+| :--- | :--- |
+| `.\run.ps1 --test-env` | Starts the usual test setup: `main.py -w 8765 -hl --test-env` (implemented-only nodes, isolated settings). Open http://127.0.0.1:8765/ |
+| `.\run.ps1` | Starts with all nodes: `main.py -w 8765 -hl` |
+| `.\run.ps1 restart` | Use after `git pull`. Stops the server, re-runs setup if the requirements changed or the model is missing, then starts again with the previous flags. |
+| `.\stop.ps1` (= `.\run.ps1 stop`) | Stops the background server, including one started by hand from this folder. |
+| `.\run.ps1 status` / `logs [--follow]` | `status` shows the URL, the flags and the speech-gate backend, which should be `silero_onnx (model_loaded: true)`. |
+
+Options: `--port N`, `--setup` (always run setup first), and any `main.py` flag such as `--dev`, `--telemetry`, `--no-persist`, `--config-dir <dir>` or `--debug-dir <dir>`. Use the same commands with `./run.sh` on Linux/macOS. On Windows, `stop` terminates the process, so the runtime log can lose its last 10 s. `run.sh` sends SIGINT first, which allows a clean shutdown.
+
+To start the server by hand instead:
 ```powershell
-# Start the engine and the HTTP server, then open http://127.0.0.1:8765/
-python main.py -w 8765 -hl
-
-# Implemented-only test environment with isolated settings (recommended while testing)
-python main.py -w 8765 -hl --test-env
-
-# Other flags: --http-host 0.0.0.0, --config-dir <dir>, --no-persist   (python main.py --help)
+.venv\Scripts\python.exe main.py -w 8765 -hl --test-env   # flags: python main.py --help
 ```
 
 #### Debug flags (development only)

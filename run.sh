@@ -1,0 +1,198 @@
+#!/bin/sh
+# Start, stop and restart the ResonantAudio server in the background (Linux/macOS).
+#
+# Usage: ./run.sh [start|stop|restart|status|logs] [options] [-- extra main.py args]
+#
+# Commands
+#   start     (default) start the server in the background and wait until it answers
+#   stop      stop the server (SIGINT for a clean shutdown, then SIGTERM/SIGKILL)
+#   restart   stop, re-run setup if requirements changed or the model is missing, start again
+#             with the same flags as last time (or with the flags given now). Use after git pull.
+#   status    show whether it runs, its flags, URL and which speech-gate backend is active
+#   logs      show the last 60 log lines; --follow keeps streaming
+#
+# Options
+#   --test-env      the usual test setup: main.py -w 8765 -hl --test-env
+#   --port N        HTTP port (default 8765)
+#   --dev, --telemetry, --no-persist, --config-dir DIR, --debug-dir DIR are passed to main.py
+#   --setup         restart/start: always run setup.sh first
+#   --follow        logs: keep streaming
+#
+# Without --test-env the server runs with all nodes: main.py -w 8765 -hl
+# State and the console log live in the git-ignored .run/ folder.
+#
+# Example:  git pull && ./run.sh restart
+
+set -u
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+MAIN_PY="$ROOT/main.py"
+STATE_DIR="$ROOT/.run"
+PID_FILE="$STATE_DIR/server.pid"
+ARGS_FILE="$STATE_DIR/server.args"
+LOG_FILE="$STATE_DIR/server.log"
+SETUP_HASH_FILE="$STATE_DIR/setup.hash"
+DEFAULT_PORT=8765
+START_TIMEOUT_S=45
+
+info() { printf '\033[36m%s\033[0m\n' "$1"; }
+bad() { printf '\033[31m%s\033[0m\n' "$1" >&2; }
+die() { bad "run.sh: $1"; exit 1; }
+
+venv_python() {
+    if [ -x "$ROOT/.venv/bin/python" ]; then echo "$ROOT/.venv/bin/python"
+    elif [ -x "$ROOT/.venv/Scripts/python.exe" ]; then echo "$ROOT/.venv/Scripts/python.exe"
+    else echo ""; fi
+}
+
+# ---------- argument parsing ----------
+COMMAND=start
+case "${1:-}" in
+    start|stop|restart|status|logs) COMMAND=$1; shift ;;
+esac
+PORT=""
+TEST_ENV=0
+FORCE_SETUP=0
+FOLLOW=0
+EXTRA=""
+FLAGS_GIVEN=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --test-env) TEST_ENV=1; FLAGS_GIVEN=1 ;;
+        --port) shift; PORT=${1:-}; FLAGS_GIVEN=1 ;;
+        --setup) FORCE_SETUP=1 ;;
+        --follow) FOLLOW=1 ;;
+        --) ;;
+        *) EXTRA="$EXTRA $1"; FLAGS_GIVEN=1 ;;
+    esac
+    shift
+done
+
+# ---------- helpers ----------
+server_pids() {
+    # Every process running this folder's main.py, plus the recorded pid if still alive.
+    {
+        if [ -f "$PID_FILE" ]; then
+            pid=$(cat "$PID_FILE")
+            if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi
+        fi
+        if command -v pgrep >/dev/null 2>&1; then pgrep -f -- "$MAIN_PY" 2>/dev/null; fi
+    } | sort -u
+}
+
+http_get() {
+    if command -v curl >/dev/null 2>&1; then curl -fsS --max-time 3 "$1" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then wget -q -T 3 -O - "$1" 2>/dev/null
+    else "$(venv_python)" -c "import sys, urllib.request; sys.stdout.write(urllib.request.urlopen(sys.argv[1], timeout=3).read().decode())" "$1" 2>/dev/null
+    fi
+}
+
+healthy() { http_get "http://127.0.0.1:$1/api/health" >/dev/null; }
+
+speech_gate_backend() {
+    snap=$(http_get "http://127.0.0.1:$1/api/telemetry/snapshot") || { echo "unknown (telemetry not reachable)"; return; }
+    backend=$(printf '%s' "$snap" | sed -n 's/.*"vad_backend"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+    loaded=$(printf '%s' "$snap" | sed -n 's/.*"model_loaded"[[:space:]]*:[[:space:]]*\([a-z]*\).*/\1/p' | head -n 1)
+    if [ -n "$backend" ]; then echo "$backend (model_loaded: $loaded)"; else echo "unknown (speech gate not in the chain?)"; fi
+}
+
+requirements_hash() {
+    cat "$ROOT/requirements.txt" "$ROOT/requirements-dev.txt" 2>/dev/null | "$1" -c \
+        "import sys, hashlib; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest().upper())"
+}
+
+setup_needed() {
+    vpy=$(venv_python)
+    [ "$FORCE_SETUP" -eq 1 ] && return 0
+    [ -z "$vpy" ] && return 0
+    [ -f "$SETUP_HASH_FILE" ] || return 0
+    [ "$(cat "$SETUP_HASH_FILE")" = "$(requirements_hash "$vpy")" ] || return 0
+    [ -f "$ROOT/assets/models/silero_vad.onnx" ] || return 0
+    return 1
+}
+
+stop_server() {
+    pids=$(server_pids)
+    if [ -z "$pids" ]; then info "Server is not running."; rm -f "$PID_FILE"; return 0; fi
+    for sig in INT TERM KILL; do
+        # shellcheck disable=SC2086
+        kill -s "$sig" $pids 2>/dev/null
+        waited=0
+        while [ -n "$(server_pids)" ] && [ "$waited" -lt 20 ]; do sleep 0.5; waited=$((waited + 1)); done
+        [ -z "$(server_pids)" ] && break
+    done
+    rm -f "$PID_FILE"
+    info "Server stopped."
+}
+
+show_status() {
+    pids=$(server_pids)
+    if [ -z "$pids" ]; then echo "Status : stopped"; return; fi
+    port=$DEFAULT_PORT
+    if [ -f "$ARGS_FILE" ]; then port=$(sed -n 's/^port=//p' "$ARGS_FILE"); fi
+    echo "Status : running (pid $(echo $pids | tr '\n' ' '))"
+    if [ -f "$ARGS_FILE" ]; then echo "Flags  : main.py $(sed -n 's/^args=//p' "$ARGS_FILE")"
+    else echo "Flags  : unknown (started outside run.sh)"; fi
+    if healthy "$port"; then h=True; else h=False; fi
+    echo "URL    : http://127.0.0.1:$port  (healthy: $h)"
+    echo "VAD    : $(speech_gate_backend "$port")"
+    echo "Logs   : ./run.sh logs   ($LOG_FILE)"
+}
+
+start_server() {
+    port=$1; use_test=$2; more=$3
+    if [ -n "$(server_pids)" ]; then info "Server is already running. Use: ./run.sh restart"; show_status; return 0; fi
+    if setup_needed; then
+        info "Running setup.sh (dependencies or model changed / missing)..."
+        "$ROOT/setup.sh" || die "setup.sh failed; the server was not started."
+    fi
+    healthy "$port" && die "Port $port already answers; another server is running there. Stop it or use --port."
+
+    main_args="-w $port -hl"
+    [ "$use_test" -eq 1 ] && main_args="$main_args --test-env"
+    [ -n "$more" ] && main_args="$main_args$more"
+
+    mkdir -p "$STATE_DIR"
+    [ -f "$LOG_FILE" ] && mv -f "$LOG_FILE" "$LOG_FILE.1"
+    cd "$ROOT" || die "cannot enter $ROOT"
+    # shellcheck disable=SC2086
+    PYTHONUNBUFFERED=1 nohup "$(venv_python)" "$MAIN_PY" $main_args > "$LOG_FILE" 2>&1 &
+    pid=$!
+    echo "$pid" > "$PID_FILE"
+    printf 'port=%s\ntest_env=%s\nextra=%s\nargs=%s\n' "$port" "$use_test" "$more" "$main_args" > "$ARGS_FILE"
+
+    info "Starting: python main.py $main_args"
+    waited=0
+    while [ "$waited" -lt $((START_TIMEOUT_S * 2)) ]; do
+        if healthy "$port"; then printf '\033[32mServer is up: http://127.0.0.1:%s\033[0m\n' "$port"; show_status; return 0; fi
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.5; waited=$((waited + 1))
+    done
+    bad "Server did not come up within $START_TIMEOUT_S s. Last log lines:"
+    tail -n 30 "$LOG_FILE" >&2
+    stop_server
+    die "Start failed."
+}
+
+# ---------- dispatch ----------
+case "$COMMAND" in
+    start)
+        start_server "${PORT:-$DEFAULT_PORT}" "$TEST_ENV" "$EXTRA" ;;
+    stop)
+        stop_server ;;
+    restart)
+        port=${PORT:-$DEFAULT_PORT}; use_test=$TEST_ENV; more=$EXTRA
+        if [ "$FLAGS_GIVEN" -eq 0 ] && [ -f "$ARGS_FILE" ]; then
+            port=$(sed -n 's/^port=//p' "$ARGS_FILE")
+            use_test=$(sed -n 's/^test_env=//p' "$ARGS_FILE")
+            more=$(sed -n 's/^extra=//p' "$ARGS_FILE")
+        fi
+        stop_server
+        start_server "$port" "$use_test" "$more" ;;
+    status)
+        show_status ;;
+    logs)
+        [ -f "$LOG_FILE" ] && tail -n 60 "$LOG_FILE"
+        [ "$FOLLOW" -eq 1 ] && tail -n 0 -f "$LOG_FILE" ;;
+esac
+exit 0

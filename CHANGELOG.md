@@ -11,6 +11,13 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## One-command setup and run scripts (2026-12-12)
+
+- **`setup.ps1` / `setup.sh`**: these find Python 3.12–3.14; on Windows they install Python 3.13 with `winget` if none is found. They create or rebuild `.venv` (an unsupported Python such as 3.11 or a broken venv is replaced) and install `requirements.txt` without `deepfilternet` (`KD-012`). They download the Silero model only when no verified copy exists, then check that onnxruntime opens it. They can be run again safely. `--dev` adds the test tools and `--rebuild` forces a new `.venv`.
+- **`run.ps1` / `run.sh`**: `start` (default), `stop`, `restart`, `status` and `logs [--follow]`. `--test-env` starts the usual `main.py -w 8765 -hl --test-env`; without it the server runs `main.py -w 8765 -hl`, as the README describes. `restart` reuses the saved flags and runs setup first if the requirements changed or the model is missing. `status` shows the speech-gate backend. State and console logs are kept in the git-ignored `.run/`. The server runs in the background and its output is not tailed; `stop.ps1` / `stop.sh` stop it. Tested on Windows PowerShell 5.1 and Ubuntu 24.04 (WSL).
+- **Why**: the workbench PC ran the loudness heuristic instead of Silero because the model had never been downloaded there, so snaps and keyboard clicks opened the speech gate (`KD-016`).
+- `.gitattributes` keeps LF line endings for `*.sh`.
+
 ## Buffer size slider (64–8192) & per-microphone auto-matching (2026-12-10)
 
 - **Expanded buffer size presets**: `BufferSizePreset` (`src/audio/enums.py`) now supports all 8 power-of-two block sizes (`64, 128, 256, 512, 1024, 2048, 4096, 8192`, `1.33 ms`–`170.67 ms` at 48 kHz).
