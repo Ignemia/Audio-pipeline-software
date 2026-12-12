@@ -38,13 +38,20 @@ export class MonitorOutputDeviceCatalog {
     }
   }
 
-  // Identical devices share a label; suffix " (2)", " (3)" in enumeration order so each one is selectable.
+  // Identical devices share a label; later ones get the first free " (2)", " (3)" suffix in
+  // enumeration order. Real labels are reserved first so a suffix never collides with one.
   private disambiguateLabels(devices: MonitorOutputDevice[]): boolean {
-    const seen = new Map<string, number>();
+    const taken = new Set<string>();
+    const duplicates: MonitorOutputDevice[] = [];
     for (const device of devices) {
-      const count = (seen.get(device.label) ?? 0) + 1;
-      seen.set(device.label, count);
-      if (count > 1) device.label = `${device.label} (${count})`;
+      if (taken.has(device.label)) duplicates.push(device);
+      else taken.add(device.label);
+    }
+    for (const device of duplicates) {
+      let n = 2;
+      while (taken.has(`${device.label} (${n})`)) n += 1;
+      device.label = `${device.label} (${n})`;
+      taken.add(device.label);
     }
     return true;
   }

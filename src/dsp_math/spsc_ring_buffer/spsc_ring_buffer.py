@@ -138,6 +138,27 @@ class SpscRingBuffer:
         finally:
             pass
 
+    def m_get_write_position(self) -> int:
+        """Return the producer's monotonic write cursor (read-only snapshot for any thread)."""
+        try:
+            return self.__m_write_pos
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_skip_to(self, position: int) -> int:
+        """Consumer only: advance the read cursor up to position (clamped to written data)."""
+        try:
+            target = min(position, self.__m_write_pos)
+            to_skip = max(0, target - self.__m_read_pos)
+            self.__m_read_pos += to_skip
+            return to_skip
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_get_overrun_count(self) -> int:
         """Return cumulative producer overrun count."""
         try:

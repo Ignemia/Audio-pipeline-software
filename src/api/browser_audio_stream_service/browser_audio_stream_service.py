@@ -2,8 +2,9 @@
 
 The SPSC ring has one producer (DSP worker) and one consumer (the current HTTP stream
 thread). Flushes requested from other threads only raise a flag; the consumer applies
-it by advancing its read cursor past the samples written before the request, so the
-producer's write cursor is never touched and newer samples are kept.
+it by advancing its read cursor to the producer's write cursor as it was at the
+request, so the write cursor is never touched and newer samples are kept. Ring
+overrun/underrun counts are reported relative to the last applied flush.
 """
 
 import threading
@@ -33,8 +34,9 @@ class BrowserAudioStreamService:
             self.__m_silence_bytes: bytes = np.zeros(self.__m_chunk_frames, dtype="<f4").tobytes()
             self.__m_is_muted_for_recording: bool = False
             self.__m_flush_requested: bool = False
-            self.__m_flush_mark: int = 0  # producer total at the latest flush request
-            self.__m_pushed_total: int = 0  # samples written by the producer (producer-only)
+            self.__m_flush_mark: int = 0  # ring write cursor at the latest flush request
+            self.__m_overrun_base: int = 0  # counter values at the last applied flush
+            self.__m_underrun_base: int = 0
             self.__m_active_clients: int = 0
             self.__m_session_generation: int = 0
             self.__m_client_lock: threading.Lock = threading.Lock()
@@ -53,7 +55,7 @@ class BrowserAudioStreamService:
             pass
 
     def m_set_sample_rate(self, sample_rate: int) -> bool:
-        """Update advertised sample rate and flush ring buffer."""
+        """Update advertised sample rate and request a consumer-side flush of queued samples."""
         try:
             self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.__m_request_flush()
@@ -166,9 +168,7 @@ class BrowserAudioStreamService:
         try:
             if self.__m_is_muted_for_recording or samples.size == 0:
                 return 0
-            written = self.__m_pcm_ring.m_write(samples)
-            self.__m_pushed_total += written
-            return written
+            return self.__m_pcm_ring.m_write(samples)
         except Exception:
             return 0
         finally:
@@ -192,7 +192,7 @@ class BrowserAudioStreamService:
     def __m_request_flush(self) -> bool:
         """Any thread: mark every sample written so far as stale for the consumer to skip."""
         try:
-            self.__m_flush_mark = self.__m_pushed_total
+            self.__m_flush_mark = self.__m_pcm_ring.m_get_write_position()
             self.__m_flush_requested = True
             return True
         except Exception:
@@ -206,9 +206,9 @@ class BrowserAudioStreamService:
             if not self.__m_flush_requested:
                 return False
             self.__m_flush_requested = False
-            available = self.__m_pcm_ring.m_available_read()
-            newer = max(0, self.__m_pushed_total - self.__m_flush_mark)
-            self.__m_pcm_ring.m_skip(max(0, available - newer))
+            self.__m_pcm_ring.m_skip_to(self.__m_flush_mark)
+            self.__m_overrun_base = self.__m_pcm_ring.m_get_overrun_count()
+            self.__m_underrun_base = self.__m_pcm_ring.m_get_underrun_count()
             return True
         except Exception:
             return False
@@ -269,16 +269,22 @@ class BrowserAudioStreamService:
             pass
 
     def m_get_ring_metrics(self) -> RingBufferMetrics:
-        """Return ring buffer diagnostics for telemetry monitoring."""
+        """Return ring diagnostics; overrun/underrun counts start at the last applied flush."""
         try:
-            return self.__m_pcm_ring.m_get_metrics()
+            raw = self.__m_pcm_ring.m_get_metrics()
+            return RingBufferMetrics(
+                capacity=raw.m_get_capacity(),
+                unread_samples=raw.m_get_unread_samples(),
+                overrun_count=max(0, raw.m_get_overrun_count() - self.__m_overrun_base),
+                underrun_count=max(0, raw.m_get_underrun_count() - self.__m_underrun_base),
+            )
         except Exception:
             return self.__m_pcm_ring.m_get_metrics()
         finally:
             pass
 
     def m_flush_ring(self) -> bool:
-        """Clear queued PCM samples without terminating active HTTP listener sessions."""
+        """Request a consumer-side flush of queued PCM samples; listener sessions stay active."""
         try:
             return self.__m_request_flush()
         except Exception:
@@ -287,7 +293,7 @@ class BrowserAudioStreamService:
             pass
 
     def m_reset(self) -> bool:
-        """Invalidate active stream listeners, flush buffered samples, and clear mute state."""
+        """Invalidate stream listeners, request a consumer-side flush, and clear mute state."""
         try:
             self.m_invalidate_sessions()
             self.__m_is_muted_for_recording = False

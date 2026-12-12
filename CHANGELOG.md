@@ -11,6 +11,14 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## M06 second review fixes (2026-12-12)
+
+- **Monitor output device**: device changes now run one at a time, so switching back to a device while an earlier switch is still pending can no longer leave the monitor on the wrong device. No fallback toast for a device you already left.
+- **Identical output devices**: the " (2)" suffix now skips names already in use.
+- **Browser monitor stream (server)**: the flush mark is the ring's own write cursor (new `SpscRingBuffer.m_get_write_position()` / `m_skip_to()`), so a flush can no longer drop one fresh block or keep one stale block. Overrun/underrun counts restart at each applied flush.
+- **Known defects**: logged `KD-017` (the backend does not recover when the microphone is unplugged and plugged back in).
+- **Not done**: storing the output device ID next to its name so a saved choice survives reordering and unplugging. That changes the settings format and needs a plan.
+
 ## M06 code review fixes (2026-12-12)
 
 - **Monitor output device (Task 6-004)**: a failed `setSinkId` no longer forgets the chosen device; the next Monitor start retries it, an older failed request can no longer undo a newer choice, and the fallback toast shows once per choice.
