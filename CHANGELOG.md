@@ -17,6 +17,7 @@ once Phase 3 is fully implemented.
 - **`run.ps1` / `run.sh`**: `start` (default), `stop`, `restart`, `status` and `logs [--follow]`. `--test-env` starts the usual `main.py -w 8765 -hl --test-env`; without it the server runs `main.py -w 8765 -hl`, as the README describes. `restart` reuses the saved flags and runs setup first if the requirements changed or the model is missing. `status` shows the speech-gate backend. State and console logs are kept in the git-ignored `.run/`. The server runs in the background and its output is not tailed; `stop.ps1` / `stop.sh` stop it. Tested on Windows PowerShell 5.1 and Ubuntu 24.04 (WSL).
 - **Why**: the workbench PC ran the loudness heuristic instead of Silero because the model had never been downloaded there, so snaps and keyboard clicks opened the speech gate (`KD-016`).
 - `.gitattributes` keeps LF line endings for `*.sh`.
+- **Workbench follow-up**: `setup.ps1` used to show only `Traceback (most recent call last):` when the final check failed (a Windows PowerShell 5.1 stderr quirk). It now prints the whole Python error. It also installs the Visual C++ runtime that onnxruntime needs (`Microsoft.VCRedist.2015+.x64` via winget) when the runtime is missing or the import fails with `DLL load failed`, then runs the check again.
 
 ## Buffer size slider (64–8192) & per-microphone auto-matching (2026-12-10)
 

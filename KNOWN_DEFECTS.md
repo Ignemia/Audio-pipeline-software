@@ -407,6 +407,8 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 #### Resolution / Planned Direction
 - Done: `setup.ps1` / `setup.sh` download and verify the model and check that onnxruntime opens it. `run.ps1` / `run.sh` run setup by themselves when the model or the venv is missing, or the requirements changed. `run.ps1 status` reports the active speech-gate backend.
+- Follow-up (2026-12-12): on the workbench, `setup.ps1` stopped at the final check with only `Traceback (most recent call last):`. Windows PowerShell 5.1 turns the first stderr line of a native command into a terminating error when `2>&1` is used under `ErrorActionPreference=Stop`, so the rest of the message was lost. Setup now captures native output with a temporary `Continue` and prints the whole traceback.
+- The likely root cause on that PC is a missing Microsoft Visual C++ runtime. onnxruntime needs `msvcp140.dll`, which Python does not ship, so the import fails with `DLL load failed while importing onnxruntime_pybind11_state`. Setup now checks for the runtime DLLs and installs `Microsoft.VCRedist.2015+.x64` with `winget` when they are missing or when that error appears, then runs the check again. To be confirmed on the workbench.
 - Open: show a visible warning on the speech-gate node and in its advanced settings when `vad_backend` is `heuristic` while Silero was requested. This needs a planned GUI change.
 
 ---

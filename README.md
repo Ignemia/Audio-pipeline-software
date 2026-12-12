@@ -134,7 +134,7 @@ On the first start, `run.ps1` / `run.sh` calls `setup.ps1` / `setup.sh` for you.
 2. It creates `.venv`, or rebuilds it if `.venv` uses an unsupported Python such as 3.11.
 3. It installs `requirements.txt`. `deepfilternet` is skipped because it is unused and has no wheel for Python 3.12+ (`KD-012`).
 4. It downloads and hash-checks the Silero VAD model.
-5. It confirms that onnxruntime can load the model.
+5. It confirms that onnxruntime can load the model. On Windows it first installs the Visual C++ runtime that onnxruntime needs if it is missing, using winget. Windows may ask for admin rights.
 
 Without the model the speech gate falls back to a loudness heuristic, which lets keyboard clicks and finger snaps through. Setup is safe to repeat. Run `.\setup.ps1 --dev` to also install the test and lint tools, or `.\setup.ps1 --rebuild` to recreate `.venv`.
 
