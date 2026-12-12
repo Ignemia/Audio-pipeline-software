@@ -20,6 +20,7 @@ from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.echo_cancellation_node.utils import (
     Aec_Apply_Validated_Param,
+    Aec_Parse_Param,
     Aec_Publish_Active_Telemetry,
     Aec_Publish_Idle_Telemetry,
 )
@@ -286,6 +287,20 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Side-effect-free check mirroring m_set_parameter (plan 12-003 batch contract)."""
+        try:
+            parsed = Aec_Parse_Param(param_name, value)
+            if parsed.m_is_err():
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
+                )
+            return super().m_validate_parameter(param_name, value)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.INVALID_PARAMETER, data=False)
         finally:
             pass
 

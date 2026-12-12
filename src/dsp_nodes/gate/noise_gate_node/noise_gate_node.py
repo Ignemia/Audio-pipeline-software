@@ -27,7 +27,7 @@ from src.dsp_nodes.gate.gate_telemetry_keys import GateTelemetryKeys
 from src.dsp_nodes.gate.noise_gate_node.dsp import Gate_Reconfigure_Engines, Gate_Run_Block
 from src.dsp_nodes.gate.noise_gate_node.utils import (
     Gate_Batch_Preserves_Close_Thresh,
-    Gate_Parse_Float_Param,
+    Gate_Parse_Param,
 )
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
 
@@ -334,61 +334,46 @@ class NoiseGateNode(AudioNode, ICalibratable):
         finally:
             self.__m_batch_preserves_close_thresh = prev_flag
 
+    def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Side-effect-free check mirroring m_set_parameter (plan 12-003 batch contract)."""
+        try:
+            parsed = Gate_Parse_Param(param_name, value)
+            if parsed.m_is_err():
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
+                )
+            return super().m_validate_parameter(param_name, value)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.INVALID_PARAMETER, data=False)
+        finally:
+            pass
+
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and apply all Basic/Advanced Noise Gate and sidechain parameters."""
         try:
+            parsed = Gate_Parse_Param(param_name, value)
+            canonical = parsed.m_get_data()
+            if parsed.m_is_err():
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
+                )
             if param_name == GateParamKeys.DETECT_MODE:
-                parsed_mode = GateDetectMode.try_from_str(value)
-                if parsed_mode is None:
-                    return ServiceResult.s_Err(
-                        GateConstants.MSG_INVALID_DETECT_MODE,
-                        code=StatusCode.INVALID_PARAMETER,
-                        data=False,
-                    )
-                self.__m_cfg.m_detect_mode = parsed_mode
+                self.__m_cfg.m_detect_mode = GateDetectMode(canonical)
                 self.__m_reconfigure_engines()
-                return super().m_set_parameter(GateParamKeys.DETECT_MODE, parsed_mode.value)
-            if param_name in (GateParamKeys.SIDECHAIN_ENABLED, GateParamKeys.AUTO_FLOOR_MARGIN):
-                parsed_b = DspValueValidator.s_ParseBool(value, GateConstants.MSG_INVALID_BOOL)
-                flag = parsed_b.m_get_data()
-                if parsed_b.m_is_err() or flag is None:
-                    return ServiceResult.s_Err(
-                        parsed_b.m_get_message(), code=parsed_b.m_get_code(), data=False
-                    )
-                if param_name == GateParamKeys.SIDECHAIN_ENABLED:
-                    self.__m_cfg.m_sidechain_enabled = flag
-                    self.__m_reconfigure_engines()
-                else:
-                    self.__m_cfg.m_auto_floor_margin = flag
-                return super().m_set_parameter(param_name, flag)
-            if param_name in (
-                GateParamKeys.THRESH,
-                GateParamKeys.CLOSE_THRESH,
-                GateParamKeys.ATTACK,
-                GateParamKeys.HOLD,
-                GateParamKeys.RELEASE,
-                GateParamKeys.FLOOR,
-                GateParamKeys.SIDECHAIN_HPF_HZ,
-                GateParamKeys.SIDECHAIN_LPF_HZ,
-                GateParamKeys.RMS_WINDOW_MS,
-                GateParamKeys.LOOKAHEAD_MS,
+            elif param_name == GateParamKeys.SIDECHAIN_ENABLED:
+                self.__m_cfg.m_sidechain_enabled = canonical is True
+                self.__m_reconfigure_engines()
+            elif param_name == GateParamKeys.AUTO_FLOOR_MARGIN:
+                self.__m_cfg.m_auto_floor_margin = canonical is True
+            elif isinstance(canonical, float) and self.__m_cfg.m_apply_float_param(
+                param_name,
+                canonical,
+                self.m_config_mode,
+                self.__m_batch_preserves_close_thresh,
+                self.m_parameters,
             ):
-                parsed = Gate_Parse_Float_Param(param_name, value)
-                numeric = parsed.m_get_data()
-                if parsed.m_is_err() or numeric is None:
-                    return ServiceResult.s_Err(
-                        parsed.m_get_message(), code=parsed.m_get_code(), data=False
-                    )
-                if self.__m_cfg.m_apply_float_param(
-                    param_name,
-                    numeric,
-                    self.m_config_mode,
-                    self.__m_batch_preserves_close_thresh,
-                    self.m_parameters,
-                ):
-                    self.__m_reconfigure_engines()
-                return super().m_set_parameter(param_name, numeric)
-            return super().m_set_parameter(param_name, value)
+                self.__m_reconfigure_engines()
+            return super().m_set_parameter(param_name, canonical)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"Failed setting NoiseGate parameter: {exc}", code=StatusCode.ERROR, data=False

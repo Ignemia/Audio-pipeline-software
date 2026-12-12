@@ -116,6 +116,57 @@ def Gate_Parse_Float_Param(param_name: str, value: object) -> ServiceResult[floa
         pass
 
 
+def Gate_Parse_Param(param_name: str, value: object) -> ServiceResult[object]:
+    """Side-effect-free parse of one gate parameter into its canonical stored value.
+
+    Unknown keys pass through unchanged, matching m_set_parameter (plan 12-003).
+    """
+    try:
+        if param_name == GateParamKeys.DETECT_MODE:
+            parsed_mode = GateDetectMode.try_from_str(value)
+            if parsed_mode is None:
+                return ServiceResult.s_Err(
+                    GateConstants.MSG_INVALID_DETECT_MODE,
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=value,
+                )
+            return ServiceResult.s_Ok(parsed_mode.value)
+        if param_name in (GateParamKeys.SIDECHAIN_ENABLED, GateParamKeys.AUTO_FLOOR_MARGIN):
+            parsed_b = DspValueValidator.s_ParseBool(value, GateConstants.MSG_INVALID_BOOL)
+            flag = parsed_b.m_get_data()
+            if parsed_b.m_is_err() or flag is None:
+                return ServiceResult.s_Err(
+                    parsed_b.m_get_message(), code=parsed_b.m_get_code(), data=value
+                )
+            return ServiceResult.s_Ok(flag)
+        if param_name in (
+            GateParamKeys.THRESH,
+            GateParamKeys.CLOSE_THRESH,
+            GateParamKeys.ATTACK,
+            GateParamKeys.HOLD,
+            GateParamKeys.RELEASE,
+            GateParamKeys.FLOOR,
+            GateParamKeys.SIDECHAIN_HPF_HZ,
+            GateParamKeys.SIDECHAIN_LPF_HZ,
+            GateParamKeys.RMS_WINDOW_MS,
+            GateParamKeys.LOOKAHEAD_MS,
+        ):
+            parsed = Gate_Parse_Float_Param(param_name, value)
+            numeric = parsed.m_get_data()
+            if parsed.m_is_err() or numeric is None:
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=parsed.m_get_code(), data=value
+                )
+            return ServiceResult.s_Ok(numeric)
+        return ServiceResult.s_Ok(value)
+    except Exception as exc:
+        return ServiceResult.s_Err(
+            f"Parameter parse error: {exc}", code=StatusCode.INVALID_PARAMETER, data=value
+        )
+    finally:
+        pass
+
+
 def Gate_Publish_Telemetry(
     telemetry: NodeTelemetry,
     end_state: GateState,

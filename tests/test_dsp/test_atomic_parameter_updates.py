@@ -1,7 +1,8 @@
 """A rejected parameter batch leaves parameters AND live DSP state untouched (M12 finding #5).
 
 Covers the validate-then-commit split in AudioNode.m_apply_parameter_batch (compressor, limiter)
-and the value-only restore fallback (noise gate, which cannot pre-validate) used by HTTP rollback.
+and the value-only restore used by HTTP rollback (the noise gate pre-validates since Task 12-003;
+the whole-catalog contract lives in test_parameter_batch_atomicity_contract.py).
 """
 
 from collections.abc import Callable

@@ -89,15 +89,24 @@ class CeilingCap(ILevelStage):
         finally:
             pass
 
-    def m_set_cap_db(self, value: object) -> ServiceResult[float]:
-        """Validate and apply ceiling in dBFS; return parsed value."""
+    def m_validate_cap_db(self, value: object) -> ServiceResult[float]:
+        """Side-effect-free ceiling check; return the parsed dBFS value."""
         try:
-            parsed = DspValueValidator.s_ParseFiniteFloat(
+            return DspValueValidator.s_ParseFiniteFloat(
                 value,
                 LevelStageConstants.MIN_CAP_DB,
                 LevelStageConstants.MAX_CAP_DB,
                 self.__m_invalid_cap_message,
             )
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc))
+        finally:
+            pass
+
+    def m_set_cap_db(self, value: object) -> ServiceResult[float]:
+        """Validate and apply ceiling in dBFS; return parsed value."""
+        try:
+            parsed = self.m_validate_cap_db(value)
             cap_db = parsed.m_get_data()
             if parsed.m_is_err() or cap_db is None:
                 return ServiceResult.s_Err(

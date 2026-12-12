@@ -85,15 +85,24 @@ class GainStage(ILevelStage):
         finally:
             pass
 
-    def m_set_gain_db(self, value: object) -> ServiceResult[float]:
-        """Validate and apply gain in dB; return parsed value."""
+    def m_validate_gain_db(self, value: object) -> ServiceResult[float]:
+        """Side-effect-free gain check; return the parsed dB value."""
         try:
-            parsed = DspValueValidator.s_ParseFiniteFloat(
+            return DspValueValidator.s_ParseFiniteFloat(
                 value,
                 self.__m_config.m_min_db,
                 self.__m_config.m_max_db,
                 self.__m_config.m_invalid_gain_message,
             )
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc))
+        finally:
+            pass
+
+    def m_set_gain_db(self, value: object) -> ServiceResult[float]:
+        """Validate and apply gain in dB; return parsed value."""
+        try:
+            parsed = self.m_validate_gain_db(value)
             numeric = parsed.m_get_data()
             if parsed.m_is_err() or numeric is None:
                 return ServiceResult.s_Err(
@@ -122,15 +131,24 @@ class GainStage(ILevelStage):
         finally:
             pass
 
-    def m_set_smooth_ms(self, value: object) -> ServiceResult[float]:
-        """Validate and apply smoothing time constant; return parsed value."""
+    def m_validate_smooth_ms(self, value: object) -> ServiceResult[float]:
+        """Side-effect-free smoothing-time check; return the parsed ms value."""
         try:
-            parsed = DspValueValidator.s_ParseFiniteFloat(
+            return DspValueValidator.s_ParseFiniteFloat(
                 value,
                 DspConstants.ZERO,
                 self.__m_config.m_max_smooth_ms,
                 self.__m_config.m_invalid_smooth_message,
             )
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc))
+        finally:
+            pass
+
+    def m_set_smooth_ms(self, value: object) -> ServiceResult[float]:
+        """Validate and apply smoothing time constant; return parsed value."""
+        try:
+            parsed = self.m_validate_smooth_ms(value)
             ms_val = parsed.m_get_data()
             if parsed.m_is_err() or ms_val is None:
                 return ServiceResult.s_Err(
