@@ -15,6 +15,59 @@ from src.dsp_nodes.aec.pbfdaf_echo_canceller import PbfdafEchoCanceller
 from src.dsp_nodes.aec.spectral_post_filter_service import SpectralPostFilterService
 
 
+def Aec_Parse_Param(param_name: str, value: object) -> ServiceResult[object]:
+    """Side-effect-free parse of one AEC parameter into its canonical stored value.
+
+    Unknown keys pass through unchanged, matching m_set_parameter (plan 12-003).
+    """
+    try:
+        float_specs = AecParameterConfig.s_FloatParamSpecs()
+        if param_name in float_specs:
+            lo, hi, msg, _attr = float_specs[param_name]
+            parsed = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, msg)
+            num = parsed.m_get_data()
+            if parsed.m_is_err() or num is None:
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=parsed.m_get_code(), data=value
+                )
+            return ServiceResult.s_Ok(num)
+        if param_name in AecParameterConfig.s_BoolParamAttrs():
+            parsed_b = DspValueValidator.s_ParseBool(value, AecConstants.MSG_INVALID_BOOL)
+            flag = parsed_b.m_get_data()
+            if parsed_b.m_is_err() or flag is None:
+                return ServiceResult.s_Err(
+                    parsed_b.m_get_message(), code=parsed_b.m_get_code(), data=value
+                )
+            return ServiceResult.s_Ok(flag)
+        if param_name == AecParamKeys.REF_DEVICE:
+            if not isinstance(value, str):
+                return ServiceResult.s_Err(
+                    AecConstants.MSG_INVALID_REF_DEVICE,
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=value,
+                )
+            return ServiceResult.s_Ok(value.strip() or AecConstants.DEFAULT_REF_DEVICE)
+        if param_name == AecParamKeys.DELAY_MODE:
+            parsed_m = DspValueValidator.s_ParseStrChoice(
+                value,
+                (AecDelayMode.AUTO.value, AecDelayMode.MANUAL.value),
+                AecConstants.MSG_INVALID_DELAY_MODE,
+            )
+            mode_str = parsed_m.m_get_data()
+            if parsed_m.m_is_err() or mode_str is None:
+                return ServiceResult.s_Err(
+                    parsed_m.m_get_message(), code=parsed_m.m_get_code(), data=value
+                )
+            return ServiceResult.s_Ok(mode_str)
+        return ServiceResult.s_Ok(value)
+    except Exception as exc:
+        return ServiceResult.s_Err(
+            f"Failed validating AEC parameter: {exc}", code=StatusCode.ERROR, data=value
+        )
+    finally:
+        pass
+
+
 def Aec_Apply_Validated_Param(
     cfg: AecParameterConfig,
     param_name: str,
@@ -28,19 +81,17 @@ def Aec_Apply_Validated_Param(
 ) -> tuple[ServiceResult[bool], object]:
     """Validate and apply one AEC parameter; return (result, normalized_value_to_commit)."""
     try:
+        parsed = Aec_Parse_Param(param_name, value)
+        norm = parsed.m_get_data()
+        if parsed.m_is_err():
+            return (
+                ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code(), data=False),
+                value,
+            )
         float_specs = AecParameterConfig.s_FloatParamSpecs()
-        if param_name in float_specs:
-            lo, hi, msg, attr = float_specs[param_name]
-            parsed = DspValueValidator.s_ParseFiniteFloat(value, lo, hi, msg)
-            num = parsed.m_get_data()
-            if parsed.m_is_err() or num is None:
-                return (
-                    ServiceResult.s_Err(
-                        parsed.m_get_message(), code=parsed.m_get_code(), data=False
-                    ),
-                    value,
-                )
-            setattr(cfg, attr, num)
+        bool_attrs = AecParameterConfig.s_BoolParamAttrs()
+        if param_name in float_specs and isinstance(norm, float):
+            setattr(cfg, float_specs[param_name][3], norm)
             if (
                 param_name == AecParamKeys.AEC_STRENGTH
                 and config_mode == NodeConfigMode.BASIC
@@ -48,74 +99,20 @@ def Aec_Apply_Validated_Param(
             ):
                 apply_basic_cb()
             elif param_name == AecParamKeys.TAIL_MS:
-                pbfdaf.m_configure(sample_rate, num)
+                pbfdaf.m_configure(sample_rate, norm)
             elif param_name == AecParamKeys.DTD_SENSITIVITY:
-                dtd.m_set_sensitivity(num)
-            elif (
-                param_name
-                in (
-                    AecParamKeys.RES_DEPTH_DB,
-                    AecParamKeys.GAIN_FLOOR_DB,
-                    AecParamKeys.DEREVERB_STRENGTH,
-                    AecParamKeys.ROOM_RT60_MS,
-                    AecParamKeys.EARLY_REFLECT_MS,
-                )
-                and callable(sync_post_cb)
-            ):
+                dtd.m_set_sensitivity(norm)
+            elif param_name in AecParameterConfig.s_PostFilterKeys() and callable(sync_post_cb):
                 sync_post_cb()
-            return (ServiceResult.s_Ok(True), num)
-
-        bool_map = {
-            AecParamKeys.CANCEL_SPEAKER_LOOP: "m_cancel_speaker_loop",
-            AecParamKeys.DEREVERB_ENABLED: "m_dereverb_enabled",
-            AecParamKeys.DIVERGENCE_GUARD: "m_divergence_guard",
-        }
-        if param_name in bool_map:
-            parsed_b = DspValueValidator.s_ParseBool(value, AecConstants.MSG_INVALID_BOOL)
-            flag = parsed_b.m_get_data()
-            if parsed_b.m_is_err() or flag is None:
-                return (
-                    ServiceResult.s_Err(
-                        parsed_b.m_get_message(), code=parsed_b.m_get_code(), data=False
-                    ),
-                    value,
-                )
-            setattr(cfg, bool_map[param_name], flag)
+        elif param_name in bool_attrs:
+            setattr(cfg, bool_attrs[param_name], norm is True)
             if param_name == AecParamKeys.DEREVERB_ENABLED and callable(sync_post_cb):
                 sync_post_cb()
-            return (ServiceResult.s_Ok(True), flag)
-
-        if param_name == AecParamKeys.REF_DEVICE:
-            if not isinstance(value, str):
-                return (
-                    ServiceResult.s_Err(
-                        AecConstants.MSG_INVALID_REF_DEVICE,
-                        code=StatusCode.INVALID_PARAMETER,
-                        data=False,
-                    ),
-                    value,
-                )
-            cfg.m_ref_device = value.strip() or AecConstants.DEFAULT_REF_DEVICE
-            return (ServiceResult.s_Ok(True), cfg.m_ref_device)
-
-        if param_name == AecParamKeys.DELAY_MODE:
-            parsed_m = DspValueValidator.s_ParseStrChoice(
-                value,
-                (AecDelayMode.AUTO.value, AecDelayMode.MANUAL.value),
-                AecConstants.MSG_INVALID_DELAY_MODE,
-            )
-            mode_str = parsed_m.m_get_data()
-            if parsed_m.m_is_err() or mode_str is None:
-                return (
-                    ServiceResult.s_Err(
-                        parsed_m.m_get_message(), code=parsed_m.m_get_code(), data=False
-                    ),
-                    value,
-                )
-            cfg.m_delay_mode = AecDelayMode(mode_str)
-            return (ServiceResult.s_Ok(True), mode_str)
-
-        return (ServiceResult.s_Ok(True), value)
+        elif param_name == AecParamKeys.REF_DEVICE and isinstance(norm, str):
+            cfg.m_ref_device = norm
+        elif param_name == AecParamKeys.DELAY_MODE and isinstance(norm, str):
+            cfg.m_delay_mode = AecDelayMode(norm)
+        return (ServiceResult.s_Ok(True), norm)
     except Exception as exc:
         return (
             ServiceResult.s_Err(

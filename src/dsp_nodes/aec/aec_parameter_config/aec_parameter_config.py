@@ -198,3 +198,32 @@ class AecParameterConfig:
         finally:
             pass
 
+    @staticmethod
+    def s_BoolParamAttrs() -> dict[str, str]:
+        """Return the attr name for each boolean AEC parameter key."""
+        try:
+            return {
+                AecParamKeys.CANCEL_SPEAKER_LOOP: "m_cancel_speaker_loop",
+                AecParamKeys.DEREVERB_ENABLED: "m_dereverb_enabled",
+                AecParamKeys.DIVERGENCE_GUARD: "m_divergence_guard",
+            }
+        except Exception as exc:
+            raise RuntimeError(f"Failed returning AEC bool attrs: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_PostFilterKeys() -> tuple[str, ...]:
+        """Return the float keys that require a spectral post-filter resync."""
+        try:
+            return (
+                AecParamKeys.RES_DEPTH_DB,
+                AecParamKeys.GAIN_FLOOR_DB,
+                AecParamKeys.DEREVERB_STRENGTH,
+                AecParamKeys.ROOM_RT60_MS,
+                AecParamKeys.EARLY_REFLECT_MS,
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Failed returning AEC post-filter keys: {exc}") from exc
+        finally:
+            pass
