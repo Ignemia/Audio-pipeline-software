@@ -281,6 +281,7 @@ The **Monitor Output Target (Browser Web Audio)** dropdown in the ⚙ Applicatio
 - **Apply**: **OK** stores the device **label** in `phones` / `monitor_device_name` and calls `applyMonitorOutput()` (`wsMonitorOutput.ts`), which resolves the label to the browser `deviceId` and calls `BrowserAudioMonitorPlayer.setOutputDevice()` (`AudioContext.setSinkId()`), live if Monitor is on, otherwise on the next start. The label is re-applied on settings load, import, reset and every `devicechange`.
 - **Fallbacks**: a missing device or a rejected `setSinkId` plays on the OS default with one toast. Browsers without `AudioContext.setSinkId` (Firefox, Safari) or non-secure origins disable the dropdown with a note.
 - **Monitor toast**: `🎧 Live browser monitoring active (48 kHz mono → <device>)` names the routed device.
+- **Microphone loss toast (`KD-017`)**: the 5 s `/api/state` poll watches `engine_status`. On a change to `INPUT_LOST` an error toast says `🎙️ Microphone disconnected. Waiting for it to come back…` (8 s); when it returns to `RUNNING` a success toast says `🎙️ Microphone reconnected`.
 - **Out of scope**: the AEC echo-test burst and the AEC loopback reference device (`refDevice`) do not follow this setting.
 
 ### 9.0a Stream Into Virtual Input & Server Monitor (Task 21-002A)

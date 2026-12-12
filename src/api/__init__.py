@@ -23,6 +23,8 @@ from src.api.http_control_server_service import HttpControlServerService
 from src.api.http_server_constants import HttpServerConstants
 from src.api.http_status_mapper import HttpStatusMapper
 from src.api.i_recording_file_resolver import IRecordingFileResolver
+from src.api.input_reconnect_constants import InputReconnectConstants
+from src.api.input_reconnect_pass import InputReconnectPass
 from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.node_id_normalizer import NodeIdNormalizer
 from src.api.output_reconnect_supervisor import OutputReconnectSupervisor
@@ -59,6 +61,8 @@ __all__ = [
     "GraphEdgeParserConstants",
     "HealthController",
     "HostOriginGuard",
+    "InputReconnectConstants",
+    "InputReconnectPass",
     "HttpControlServerService",
     "HttpMethod",
     "HttpServerConstants",

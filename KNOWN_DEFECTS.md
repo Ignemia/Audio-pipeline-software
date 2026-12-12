@@ -415,7 +415,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-017` — Backend Does Not Recover When the Microphone Is Unplugged and Plugged Back In
 
-- **Status**: `Open` (logged 2026-12-12; fix planned, awaiting plan approval)
+- **Status**: `Fix Implemented` (2026-12-12); pending live hardware check (`MANUAL_TESTING_PLAN.md` Test Case 25)
 - **Severity**: `High` (all processing stops until the app is restarted)
 - **Component**: `AudioEngineService` input stream (`src/audio/audio_engine_service/`), `SoundDeviceManagedStream`, `DeviceDiscoveryService` (PortAudio device list), `OutputReconnectSupervisor` (reconnect thread, output side only)
 - **Reported During**: User report, 2026-12-12
@@ -431,6 +431,12 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - Watch the input: a stream that reads inactive, or delivers no callbacks for a timeout, counts as lost. The engine status should report that the mic is lost instead of `RUNNING`.
 - On the existing reconnect thread: refresh the device list (closing and reopening the output sinks the way `m_run_refresh` already does), find the saved mic **by name**, and restart the engine on its new index. Back off while the mic is absent.
 - Surface the state in `/api/health`, telemetry and a UI toast.
+
+#### Fix (2026-12-12)
+- New engine status `AudioEngineStatus.INPUT_LOST`; `AudioEngineService.m_stop(end_status)` ends in it, and `m_reconfigure` also restarts an engine whose mic was lost.
+- `InputReconnectPass` (`src/api/input_reconnect_pass/`) runs on its own `OutputReconnectSupervisor` thread (`input-reconnect`, every 2 s, backing off to 30 s while attempts continue). While the engine runs, two passes in a row without a new processed block mean the stream died: the engine stops with `INPUT_LOST` and the mic's name is kept. While lost, each pass re-initialises PortAudio through `OutputRoutingController.m_run_refresh` (output sinks closed and reopened around the scan), finds the mic by name and restarts the engine on its new index. A failed reopen goes back to `INPUT_LOST`; a manual Stop or a new mic choice ends the wait.
+- `/api/health` and `/api/state` report `engine_status: "INPUT_LOST"`; the webapp shows a toast when the mic is lost and when it is back. The runtime log gets `DEVICE` entries for both.
+- Tests: `tests/test_api/test_input_reconnect_pass.py` (healthy mic, stall detection, absent mic, replug on a shifted index, failed reopen, manual stop and shutdown).
 
 ---
 

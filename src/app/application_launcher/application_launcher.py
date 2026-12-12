@@ -17,6 +17,8 @@ from src.api import (
     HealthController,
     HostOriginGuard,
     HttpControlServerService,
+    InputReconnectConstants,
+    InputReconnectPass,
     OutputReconnectSupervisor,
     OutputRoutingController,
     RecordingController,
@@ -164,6 +166,17 @@ class ApplicationLauncher:
             )
             self.__m_reconnect: OutputReconnectSupervisor = OutputReconnectSupervisor(
                 self.__m_output_routing.m_retry_failed
+            )
+            self.__m_input_reconnect: OutputReconnectSupervisor = OutputReconnectSupervisor(
+                InputReconnectPass(
+                    engine=self.__m_engine,
+                    discovery=self.__m_discovery,
+                    state_store=self.__m_state_store,
+                    fn_run_refresh=self.__m_output_routing.m_run_refresh,
+                    fn_is_shut_down=self.__m_output_routing.m_is_shut_down,
+                    write_lock=self.__m_write_lock,
+                ).m_run,
+                thread_name=InputReconnectConstants.THREAD_NAME,
             )
             self.__m_wire_api_controllers()
             self.__m_diagnostics.m_attach_probes(
@@ -354,6 +367,7 @@ class ApplicationLauncher:
             self.__m_output_routing.m_apply_saved()
             self.__m_reconnect.m_start()
             self.__m_start_engine()
+            self.__m_input_reconnect.m_start()
             storage_loc = self.__m_settings_repo.m_get_location_descriptor()
             print(
                 f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}"
@@ -397,6 +411,7 @@ class ApplicationLauncher:
         """Gracefully stop recordings, audio engine, HTTP server, and flush settings."""
         try:
             self.__m_running = False
+            self.__m_input_reconnect.m_stop()
             self.__m_reconnect.m_stop()
             if self.m_recorder.m_is_recording():
                 self.m_recorder.m_stop_recording()

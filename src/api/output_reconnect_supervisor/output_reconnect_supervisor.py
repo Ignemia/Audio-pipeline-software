@@ -26,9 +26,11 @@ class OutputReconnectSupervisor:
         fn_retry: Callable[[], int],
         base_interval_s: float = OutputRoutingConstants.RECONNECT_BASE_INTERVAL_S,
         max_interval_s: float = OutputRoutingConstants.RECONNECT_MAX_INTERVAL_S,
+        thread_name: str = OutputRoutingConstants.RECONNECT_THREAD_NAME,
     ) -> None:
-        """Bind the reconnect pass and the backoff bounds."""
+        """Bind the reconnect pass, the backoff bounds and the thread name."""
         try:
+            self.__m_thread_name: str = thread_name
             self.__m_fn_retry: Callable[[], int] = fn_retry
             self.__m_base_s: float = max(0.01, float(base_interval_s))
             self.__m_max_s: float = max(self.__m_base_s, float(max_interval_s))
@@ -89,7 +91,7 @@ class OutputReconnectSupervisor:
                 self.__m_wait_s = self.__m_base_s
                 thread = threading.Thread(
                     target=self.__m_run,
-                    name=OutputRoutingConstants.RECONNECT_THREAD_NAME,
+                    name=self.__m_thread_name,
                     daemon=True,
                 )
                 thread.start()
