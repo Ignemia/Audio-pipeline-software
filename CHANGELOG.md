@@ -11,6 +11,13 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## KD-004 residual hardening (2026-12-12, M12 Task 12-003)
+
+- **Atomic parameter batches for every node**: a settings batch with one bad value is now rejected before anything changes, for the noise gate, echo cancellation, mic input and virtual output too (compressor, limiter, high-pass and speech gate already did this). Before, the earlier values in the batch applied for a moment and were then restored.
+- **Standing contract test**: `tests/test_dsp/test_parameter_batch_atomicity_contract.py` runs over every implemented node in the catalog; a new node must add a row or the test fails.
+- **Engine race audit**: mic/buffer reconfigure, loopback arming and retargeting, loopback sample-rate changes and gate calibration were probed under live audio (`tests/test_api/test_live_engine_reconfigure_race_api.py`, `tests/test_audio/test_loopback_rearm_race.py`). No race reproduced, so no engine code changed. Findings are recorded under `KD-004` in `KNOWN_DEFECTS.md`.
+- The limiter `reactionMode` echo heuristic stays as a documented limitation.
+
 ## Backlog for deferred manual tests (2026-12-12)
 
 - New [`BACKLOG.md`](./BACKLOG.md): finished work whose manual hardware tests the maintainer deferred (M04 telemetry and logging, `KD-017` mic replug recovery). Such work is marked finished; bugs found later are reported as GitHub issues and the item is tagged **Manual testing failed**.

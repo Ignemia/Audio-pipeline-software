@@ -1,6 +1,6 @@
-# M12 Plan v1.0: KD-004 Residual Hardening: Atomic Batches for Gate and AEC, Engine Race Audit
+# M12 Plan v1.1: KD-004 Residual Hardening: Atomic Batches for Gate and AEC, Engine Race Audit
 
-> **Status: Plan review (not approved for implementation).** New task created by the Phase 1-3 gap-closure review; closes the residual items listed under KD-004 in KNOWN_DEFECTS.md.
+> **Status: Implemented 2026-12-12** (approved by the user 2026-12-12, agent_memory 20261212-008; automated gate green; no manual test needed). See Deviations. New task created by the Phase 1-3 gap-closure review; closes the residual items listed under KD-004 in KNOWN_DEFECTS.md.
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m12&tab=plan` (data: `docs/deck_data/plans/m12_t12003.json`).
 > **Research**: no literature applies to these items (engineering design decisions); inputs are in `KNOWN_DEFECTS.md` KD-004 and the local m12 dossier section 5.
 
@@ -99,13 +99,13 @@ sequenceDiagram
 | S5 | Live race probes for the audit targets; fix only confirmed races via INodeCommandExecutor | audio | `src/audio/audio_engine_service/audio_engine_service.py`, `src/audio/loopback_reference_service/loopback_reference_service.py` | `pytest tests/test_api/test_live_engine_reconfigure_race_api.py tests/test_audio/test_command_executors.py -q` |
 | S6 | Docs sync: KD-004 final status, CHANGELOG, MANUAL_TESTING_PLAN | docs | `KNOWN_DEFECTS.md`, `CHANGELOG.md` | `py tools/docs_extractor/__init__.py --verify` |
 
-## 8. TDD Test Contract (all pending; tests are written before implementation)
+## 8. TDD Test Contract (all written; T-M12-003-04 moved, see D5)
 | Id | File | Test | Verifies | Threshold |
 |---|---|---|---|---|
 | T-M12-003-01 | `tests/test_dsp/test_parameter_batch_atomicity_contract.py` | `test_gate_rejected_batch_applies_nothing` | A batch whose last key is invalid leaves every gate parameter unchanged and does not reset DSP state. |  |
 | T-M12-003-02 | `tests/test_dsp/test_parameter_batch_atomicity_contract.py` | `test_aec_rejected_batch_applies_nothing` | Same for AEC (including tailMs, which resizes partitions). |  |
 | T-M12-003-03 | `tests/test_api/test_live_engine_reconfigure_race_api.py` | `test_reconfigure_under_live_audio_loses_no_blocks` | Repeated reconfigure while audio flows: dsp_error_count stays 0, no worker death. | 0 lost blocks |
-| T-M12-003-04 | `tests/test_audio/test_command_executors.py` | `test_loopback_arming_and_sample_rate_update_are_single_writer` | Arm/disarm and update_sample_rate during processing never raise in the worker. |  |
+| T-M12-003-04 | `tests/test_audio/test_loopback_rearm_race.py` | `test_loopback_arming_and_sample_rate_update_are_single_writer` | Arm/disarm and update_sample_rate during processing never raise in the worker. |  |
 | T-M12-003-05 | `tests/test_dsp/test_parameter_batch_atomicity_contract.py` | `test_all_registered_nodes_follow_the_contract` | Parametrized over NodeRegistry: every implemented node rejects an invalid batch atomically. | all nodes |
 
 ## 9. Decisions & Open Questions
@@ -122,3 +122,10 @@ sequenceDiagram
 
 ## 11. Sync After Implementation
 Regenerate deck bundles (`py tools/docs_extractor/__init__.py`), set this plan's status to `done`, flip the tests to `written`, update `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `GUI_SPECIFICATION.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` and `CHANGELOG.md`.
+
+## Deviations (implementation 2026-12-12)
+- **D4 — input and output nodes**: the contract test (T-M12-003-05) failed for `MicInputNode` and `VirtualOutputNode` too; both now pre-validate. To keep them side-effect free, `GainStage` gained `m_validate_gain_db` / `m_validate_smooth_ms` and `CeilingCap` gained `m_validate_cap_db` (their setters reuse them). In every validator, unknown keys still pass through, exactly as each setter stores them, so hydration of extra keys is unchanged.
+- **Shared parsers instead of mirrored code**: gate and AEC validation lives in side-effect-free `Gate_Parse_Param` / `Aec_Parse_Param` (`utils.py` next to each node); the setters call the same parser before applying, so the validator cannot drift from the setter (Risk 1). `AecParameterConfig` gained `s_BoolParamAttrs` / `s_PostFilterKeys`.
+- **D5 — T-M12-003-04 file**: own file `tests/test_audio/test_loopback_rearm_race.py` (one class per test file). New helpers `tests/support/tone_loopback_stream`, `tone_loopback_factory`, `reconfigure_race_constants`, `batch_contract_constants`.
+- **D6 — audit result, no engine change**: neither probe reproduced a failure, so `AudioEngineService` and `LoopbackReferenceService` are unchanged (D3). The per-target findings are in `KNOWN_DEFECTS.md` KD-004.
+- `GUI_SPECIFICATION.md`, `DSP_SPECIFICATION.md` and `ARCHITECTURE.md`: no behaviour or layout change beyond the contract note in `ARCHITECTURE.md`.
