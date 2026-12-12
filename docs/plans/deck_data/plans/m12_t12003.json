@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m12",
   "task_id": "12-003",
-  "version": "1.0",
-  "status": "plan_review",
+  "version": "1.1",
+  "status": "done",
   "title": "KD-004 Residual Hardening: Atomic Batches for Gate and AEC, Engine Race Audit",
-  "summary": "Make gate and AEC parameter batches truly atomic by implementing their parameter validation, audit the engine paths KD-004 left unchecked (reconfigure, update_sample_rate, calibration, loopback arming, HTTP-thread reads) with live race probes, and fix only what the probes prove.",
+  "summary": "Implemented 2026-12-12. Every implemented node now pre-validates parameter batches (gate, AEC, mic input and virtual output gained side-effect-free validators; a standing contract test covers the whole catalog). Live race probes of engine reconfigure, loopback arming/retargeting, loopback sample-rate updates and gate calibration reproduced no failure, so no engine code changed (audit-first, D3).",
   "source_md": "docs/plans/m12_003_kd004_residual_plan.md",
   "research": [
     {
@@ -90,10 +90,10 @@
     {
       "name": "AudioEngineService",
       "stereotype": "class",
-      "change": "edit",
+      "change": "existing",
       "layer": "audio",
       "module": "src/audio/audio_engine_service/audio_engine_service.py",
-      "doc": "Audit targets: `m_reconfigure`, loopback arming (`m_arm_loopback_target`, `m_set_loopback_target`); fixes only if the stress probe proves a race.",
+      "doc": "Audit targets: `m_reconfigure`, loopback arming (`m_arm_loopback_target`, `m_set_loopback_target`); fixes only if the stress probe proves a race. Audited 2026-12-12: probe found no race, unchanged (D6).",
       "attributes": [],
       "methods": [
         {
@@ -106,10 +106,10 @@
     {
       "name": "LoopbackReferenceService",
       "stereotype": "class",
-      "change": "edit",
+      "change": "existing",
       "layer": "audio",
       "module": "src/audio/loopback_reference_service/loopback_reference_service.py",
-      "doc": "Audit target `m_update_sample_rate` and arming state transitions.",
+      "doc": "Audit target `m_update_sample_rate` and arming state transitions. Audited 2026-12-12: probe found no race, unchanged (D6).",
       "attributes": [],
       "methods": [
         {
@@ -148,6 +148,75 @@
       "doc": "Hands commands to the DSP worker over a SimpleQueue; reused, not changed.",
       "attributes": [],
       "methods": []
+    },
+    {
+      "name": "MicInputNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/mic_input/mic_input_node/mic_input_node.py",
+      "doc": "Deviation D4: side-effect-free m_validate_parameter (trim aliases, dcBlock, phaseInvert, gainSmoothMs).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_validate_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Mirror of m_set_parameter via GainStage validators; no mutation."
+        }
+      ]
+    },
+    {
+      "name": "VirtualOutputNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/virtual_output/virtual_output_node/virtual_output_node.py",
+      "doc": "Deviation D4: side-effect-free m_validate_parameter (gain aliases, outputCap, gainSmoothMs).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_validate_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Mirror of m_set_parameter via GainStage/CeilingCap validators; no mutation."
+        }
+      ]
+    },
+    {
+      "name": "GainStage",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_output_controls",
+      "module": "src/dsp_output_controls/gain_stage/gain_stage.py",
+      "doc": "Gains side-effect-free validators reused by its setters.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_validate_gain_db",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Parse gain within config bounds."
+        },
+        {
+          "name": "m_validate_smooth_ms",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Parse smoothing time."
+        }
+      ]
+    },
+    {
+      "name": "CeilingCap",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_output_controls",
+      "module": "src/dsp_output_controls/ceiling_cap/ceiling_cap.py",
+      "doc": "Gains a side-effect-free cap validator reused by m_set_cap_db.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_validate_cap_db",
+          "signature": "(value: object) -> ServiceResult[float]",
+          "doc": "Parse ceiling in dBFS."
+        }
+      ]
     }
   ],
   "relations": [
@@ -204,6 +273,30 @@
       "dst": "AudioPipelineService",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "MicInputNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "VirtualOutputNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "MicInputNode",
+      "dst": "GainStage",
+      "kind": "uses",
+      "label": "validate"
+    },
+    {
+      "src": "VirtualOutputNode",
+      "dst": "CeilingCap",
+      "kind": "uses",
+      "label": "validate"
     }
   ],
   "sequences": [
@@ -271,7 +364,7 @@
       "tests": [
         "T-M12-003-01"
       ],
-      "gate": "pytest tests/test_dsp/test_gate.py tests/test_dsp/test_atomic_parameter_updates.py -q"
+      "gate": "pytest tests/test_dsp/test_gate.py tests/test_dsp/test_atomic_parameter_updates.py -q (+ tests/test_dsp/test_parameter_batch_atomicity_contract.py)"
     },
     {
       "id": "S4",
@@ -283,7 +376,7 @@
       "tests": [
         "T-M12-003-02"
       ],
-      "gate": "pytest tests/test_dsp/test_aec.py tests/test_dsp/test_atomic_parameter_updates.py -q"
+      "gate": "pytest tests/test_dsp/test_aec.py tests/test_dsp/test_atomic_parameter_updates.py -q (+ tests/test_dsp/test_parameter_batch_atomicity_contract.py)"
     },
     {
       "id": "S5",
@@ -297,7 +390,7 @@
         "T-M12-003-03",
         "T-M12-003-04"
       ],
-      "gate": "pytest tests/test_api/test_live_engine_reconfigure_race_api.py tests/test_audio/test_command_executors.py -q"
+      "gate": "pytest tests/test_api/test_live_engine_reconfigure_race_api.py tests/test_audio/test_loopback_rearm_race.py -q"
     },
     {
       "id": "S6",
@@ -318,7 +411,7 @@
       "name": "test_gate_rejected_batch_applies_nothing",
       "verifies": "A batch whose last key is invalid leaves every gate parameter unchanged and does not reset DSP state.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M12-003-02",
@@ -326,7 +419,7 @@
       "name": "test_aec_rejected_batch_applies_nothing",
       "verifies": "Same for AEC (including tailMs, which resizes partitions).",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M12-003-03",
@@ -334,15 +427,15 @@
       "name": "test_reconfigure_under_live_audio_loses_no_blocks",
       "verifies": "Repeated reconfigure while audio flows: dsp_error_count stays 0, no worker death.",
       "threshold": "0 lost blocks",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M12-003-04",
-      "file": "tests/test_audio/test_command_executors.py",
+      "file": "tests/test_audio/test_loopback_rearm_race.py",
       "name": "test_loopback_arming_and_sample_rate_update_are_single_writer",
       "verifies": "Arm/disarm and update_sample_rate during processing never raise in the worker.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-M12-003-05",
@@ -350,7 +443,7 @@
       "name": "test_all_registered_nodes_follow_the_contract",
       "verifies": "Parametrized over NodeRegistry: every implemented node rejects an invalid batch atomically.",
       "threshold": "all nodes",
-      "status": "pending"
+      "status": "written"
     }
   ],
   "decisions": [
@@ -373,6 +466,18 @@
     {
       "id": "O2",
       "text": "DECIDED 2026-12-10 (user): yes: T-M12-003-05 becomes a standing gate for every new node."
+    },
+    {
+      "id": "D4",
+      "text": "Deviation: the contract test (T-M12-003-05) showed MicInputNode and VirtualOutputNode had no pre-validation either; both now pre-validate through new GainStage.m_validate_gain_db / m_validate_smooth_ms and CeilingCap.m_validate_cap_db. Unknown keys still pass through in every validator, matching each node's setter (hydration of extra keys keeps working)."
+    },
+    {
+      "id": "D5",
+      "text": "Deviation: T-M12-003-04 lives in its own file tests/test_audio/test_loopback_rearm_race.py (one test class per file; test_command_executors.py covers the executor queue). It adds tone-producing loopback mocks (ToneLoopbackStream / ToneLoopbackFactory) and traps exceptions the service would otherwise contain."
+    },
+    {
+      "id": "D6",
+      "text": "Audit result: no race reproduced (T-M12-003-03 8 HTTP reconfigure/loopback/calibration cycles under live audio with 0 DSP errors; T-M12-003-04 plus an exploratory 2.9 M lock-free reads vs 45 retarget/rate cycles with no hidden exception). AudioEngineService and LoopbackReferenceService unchanged; findings recorded under KD-004."
     }
   ]
 }

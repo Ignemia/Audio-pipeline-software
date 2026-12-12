@@ -60,7 +60,7 @@ CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift chec
 
 ### Writing Tests
 - Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, and node tests in `tests/test_dsp/`.
-- Every new node also needs: golden-vector cases in `tests/golden/golden_vectors.py` (record them before refactoring existing behaviour), a smoke test in `tests/smoke/`, and coverage in an integration test when it joins the default chain.
+- Every new node also needs: golden-vector cases in `tests/golden/golden_vectors.py` (record them before refactoring existing behaviour), a smoke test in `tests/smoke/`, coverage in an integration test when it joins the default chain, and a row in `tests/support/batch_contract_constants/` (valid key, invalid key) with a side-effect-free `m_validate_parameter` so `tests/test_dsp/test_parameter_batch_atomicity_contract.py` passes (standing gate, Task 12-003).
 - Do not re-record golden vectors to make a failing test pass; re-record only after an intentional, reviewed behaviour change.
 - Use `tests/support/sample_audio.py` for the real recording instead of reading the WAV directly.
 - Respect the architecture tests in `tests/architecture/` (library import rules, one class per file, no node-to-node imports).
