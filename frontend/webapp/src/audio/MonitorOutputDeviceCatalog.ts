@@ -18,6 +18,7 @@ export class MonitorOutputDeviceCatalog {
       const devices = outputs
         .filter((d) => d.deviceId !== '' && d.label !== '' && !MonitorOutputDeviceCatalog.PSEUDO_IDS.includes(d.deviceId))
         .map((d) => ({ deviceId: d.deviceId, label: d.label, groupId: d.groupId }));
+      this.disambiguateLabels(devices);
       return { devices, labelsHidden: outputs.length > 0 && outputs.every((d) => d.label === '') };
     } catch {
       return empty;
@@ -35,6 +36,17 @@ export class MonitorOutputDeviceCatalog {
       // the caller re-lists and checks labelsHidden rather than trusting this result.
       return false;
     }
+  }
+
+  // Identical devices share a label; suffix " (2)", " (3)" in enumeration order so each one is selectable.
+  private disambiguateLabels(devices: MonitorOutputDevice[]): boolean {
+    const seen = new Map<string, number>();
+    for (const device of devices) {
+      const count = (seen.get(device.label) ?? 0) + 1;
+      seen.set(device.label, count);
+      if (count > 1) device.label = `${device.label} (${count})`;
+    }
+    return true;
   }
 
   public isDefaultLabel(label: string): boolean {

@@ -9,12 +9,31 @@ import { player } from './wsTransport';
 
 const catalog = new MonitorOutputDeviceCatalog();
 const TOAST_MS = 5200;
+const MISSING_KEY = 'ra.monitorOutput.missingLabel'; // per-tab: a reload must not repeat the same missing-device toast
+
+function readReportedMissing(): string {
+  try {
+    return window.sessionStorage.getItem(MISSING_KEY) ?? '';
+  } catch {
+    return ''; // storage blocked: fall back to the in-memory flag
+  }
+}
+
+function writeReportedMissing(label: string): boolean {
+  try {
+    if (label) window.sessionStorage.setItem(MISSING_KEY, label);
+    else window.sessionStorage.removeItem(MISSING_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const monitorOutput = reactive({
   devices: [] as MonitorOutputDevice[],
   labelsHidden: false,
   routingSupported: catalog.isRoutingSupported(),
-  missingLabel: '', // label already reported as missing; suppresses repeat toasts
+  missingLabel: readReportedMissing(), // label already reported as missing; suppresses repeat toasts across reloads
 });
 
 export async function refreshMonitorOutputs(): Promise<boolean> {
@@ -42,11 +61,12 @@ export async function applyMonitorOutput(label: string): Promise<boolean> {
   const found = catalog.isDefaultLabel(label) || sinkId !== MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
   if (!found && monitorOutput.missingLabel !== label) {
     const msg = monitorOutput.labelsHidden
-      ? `Monitor plays on the OS default. Open Settings → Show device names to route it to "${label}".`
+      ? `Monitor plays on the OS default. If "${label}" is connected, open Settings → Show device names to route to it.`
       : `Monitor device "${label}" not found; playing on the OS default.`;
     showToast(msg, 'error', TOAST_MS);
   }
   monitorOutput.missingLabel = found ? '' : label;
+  writeReportedMissing(monitorOutput.missingLabel);
   return player.setOutputDevice(sinkId);
 }
 

@@ -1,4 +1,10 @@
-"""Lock-free HTTP f32le PCM monitor audio stream service for browser Web Audio playback."""
+"""Lock-free HTTP f32le PCM monitor audio stream service for browser Web Audio playback.
+
+The SPSC ring has one producer (DSP worker) and one consumer (the current HTTP stream
+thread). Flushes requested from other threads only raise a flag; the consumer applies
+it by advancing its read cursor past the samples written before the request, so the
+producer's write cursor is never touched and newer samples are kept.
+"""
 
 import threading
 
@@ -26,6 +32,9 @@ class BrowserAudioStreamService:
             self.__m_read_scratch: np.ndarray = np.zeros(self.__m_chunk_frames, dtype=np.float32)
             self.__m_silence_bytes: bytes = np.zeros(self.__m_chunk_frames, dtype="<f4").tobytes()
             self.__m_is_muted_for_recording: bool = False
+            self.__m_flush_requested: bool = False
+            self.__m_flush_mark: int = 0  # producer total at the latest flush request
+            self.__m_pushed_total: int = 0  # samples written by the producer (producer-only)
             self.__m_active_clients: int = 0
             self.__m_session_generation: int = 0
             self.__m_client_lock: threading.Lock = threading.Lock()
@@ -47,7 +56,7 @@ class BrowserAudioStreamService:
         """Update advertised sample rate and flush ring buffer."""
         try:
             self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.__m_pcm_ring.m_reset()
+            self.__m_request_flush()
             return True
         except Exception:
             return False
@@ -68,7 +77,7 @@ class BrowserAudioStreamService:
         try:
             self.__m_is_muted_for_recording = muted
             if muted:
-                self.__m_pcm_ring.m_reset()
+                self.__m_request_flush()
             return True
         except Exception:
             return False
@@ -90,7 +99,7 @@ class BrowserAudioStreamService:
             with self.__m_client_lock:
                 self.__m_session_generation += 1
                 self.__m_active_clients += 1
-                self.__m_pcm_ring.m_reset()
+                self.__m_request_flush()
                 return self.__m_session_generation
         except Exception:
             return 0
@@ -124,7 +133,7 @@ class BrowserAudioStreamService:
             with self.__m_client_lock:
                 self.__m_active_clients += 1
                 if self.__m_active_clients == 1:
-                    self.__m_pcm_ring.m_reset()
+                    self.__m_request_flush()
                 return self.__m_active_clients
         except Exception:
             return 0
@@ -157,7 +166,9 @@ class BrowserAudioStreamService:
         try:
             if self.__m_is_muted_for_recording or samples.size == 0:
                 return 0
-            return self.__m_pcm_ring.m_write(samples)
+            written = self.__m_pcm_ring.m_write(samples)
+            self.__m_pushed_total += written
+            return written
         except Exception:
             return 0
         finally:
@@ -167,6 +178,8 @@ class BrowserAudioStreamService:
         """Return True when frame_count samples are queued or recording mute is active."""
         try:
             target = self.__m_chunk_frames if frame_count is None else max(1, frame_count)
+            with self.__m_client_lock:  # HTTP threads only; the DSP producer never takes it
+                self.__m_apply_pending_flush()
             return (
                 self.__m_is_muted_for_recording
                 or self.__m_pcm_ring.m_available_read() >= target
@@ -176,10 +189,55 @@ class BrowserAudioStreamService:
         finally:
             pass
 
-    def m_read_pcm_chunk(self, frame_count: int | None = None) -> bytes:
-        """Pop frame_count f32le PCM bytes (silence while muted for recording)."""
+    def __m_request_flush(self) -> bool:
+        """Any thread: mark every sample written so far as stale for the consumer to skip."""
+        try:
+            self.__m_flush_mark = self.__m_pushed_total
+            self.__m_flush_requested = True
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_apply_pending_flush(self) -> bool:
+        """Consumer side: skip samples written before the flush request (read cursor only)."""
+        try:
+            if not self.__m_flush_requested:
+                return False
+            self.__m_flush_requested = False
+            available = self.__m_pcm_ring.m_available_read()
+            newer = max(0, self.__m_pushed_total - self.__m_flush_mark)
+            self.__m_pcm_ring.m_skip(max(0, available - newer))
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_read_pcm_chunk(
+        self, frame_count: int | None = None, session_id: int | None = None
+    ) -> bytes:
+        """Pop frame_count f32le PCM bytes (silence while muted for recording).
+
+        With session_id, a superseded session reads nothing, so an old stream
+        thread never consumes samples meant for the new session.
+        """
         try:
             target = self.__m_chunk_frames if frame_count is None else max(1, frame_count)
+            with self.__m_client_lock:  # HTTP threads only; the DSP producer never takes it
+                if session_id is not None and session_id != self.__m_session_generation:
+                    return b""
+                return self.__m_read_pcm_bytes(target)
+        except Exception:
+            return self.__m_silence_bytes
+        finally:
+            pass
+
+    def __m_read_pcm_bytes(self, target: int) -> bytes:
+        """Consumer read of target samples as f32le bytes, applying any pending flush first."""
+        try:
+            self.__m_apply_pending_flush()
             if self.__m_is_muted_for_recording:
                 if target == self.__m_chunk_frames:
                     return self.__m_silence_bytes
@@ -222,7 +280,7 @@ class BrowserAudioStreamService:
     def m_flush_ring(self) -> bool:
         """Clear queued PCM samples without terminating active HTTP listener sessions."""
         try:
-            return self.__m_pcm_ring.m_reset()
+            return self.__m_request_flush()
         except Exception:
             return False
         finally:
@@ -233,7 +291,8 @@ class BrowserAudioStreamService:
         try:
             self.m_invalidate_sessions()
             self.__m_is_muted_for_recording = False
-            return self.__m_pcm_ring.m_reset()
+            self.__m_request_flush()
+            return True
         except Exception:
             return False
         finally:
