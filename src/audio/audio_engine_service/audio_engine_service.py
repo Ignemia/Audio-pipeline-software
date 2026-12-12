@@ -369,8 +369,10 @@ class AudioEngineService:
         finally:
             pass
 
-    def m_stop(self) -> ServiceResult[bool]:
-        """Stop hardware input callbacks, terminate DSP worker, and release resources."""
+    def m_stop(
+        self, end_status: AudioEngineStatus = AudioEngineStatus.STOPPED
+    ) -> ServiceResult[bool]:
+        """Stop callbacks and the DSP worker; end in end_status (INPUT_LOST: mic died, KD-017)."""
         try:
             with self.__m_lifecycle_lock:
                 if self.__m_status in (AudioEngineStatus.NOT_INITIATED, AudioEngineStatus.STOPPED):
@@ -392,7 +394,7 @@ class AudioEngineService:
                 self.__m_pipeline.m_stop_async_workers()
 
                 self.__m_loopback.m_stop()
-                self.__m_status = AudioEngineStatus.STOPPED
+                self.__m_status = end_status
                 return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = AudioEngineStatus.ERROR
@@ -408,7 +410,9 @@ class AudioEngineService:
                 if val_res.m_is_err():
                     return val_res
                 prev_config = self.__m_config
-                was_running = self.m_is_running()
+                was_running = self.m_is_running() or (  # a lost mic restarts on the new one
+                    self.__m_status == AudioEngineStatus.INPUT_LOST
+                )
                 self.__m_status = AudioEngineStatus.RECONFIGURING
                 if was_running:
                     self.m_stop()

@@ -31,6 +31,8 @@ export const DSP_HEALTH_POLL_MS = 5000;
 let toastTimerId: number | null = null;
 let telemetryTimerId: number | null = null;
 let healthTimerId: number | null = null;
+let lastEngineStatus = ''; // KD-017: toast when the mic is lost and when it comes back
+const ENGINE_INPUT_LOST = 'INPUT_LOST';
 let stopDeviceWatch: (() => void) | null = null;
 const telemetryStream = new TelemetryStreamClient();
 let pendingPacket: Record<string, unknown> | null = null;
@@ -253,12 +255,24 @@ export async function refreshRecordingCount(): Promise<number> {
   }
 }
 
+function noteEngineStatus(raw: unknown): boolean {
+  const status = typeof raw === 'string' ? raw : '';
+  if (status === ENGINE_INPUT_LOST && lastEngineStatus !== ENGINE_INPUT_LOST) {
+    showToast('🎙️ Microphone disconnected. Waiting for it to come back…', 'error', 8000);
+  } else if (status === 'RUNNING' && lastEngineStatus === ENGINE_INPUT_LOST) {
+    showToast('🎙️ Microphone reconnected', 'success');
+  }
+  lastEngineStatus = status;
+  return true;
+}
+
 export async function refreshDspHealth(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
     const res = await apiCall('GET', '/api/state');
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) return false;
+    noteEngineStatus(data.engine_status);
     return applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
   } catch {
     return false;

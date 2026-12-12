@@ -48,6 +48,7 @@ class AudioEngineStatus(Enum):
     STOPPING = "STOPPING"
     STOPPED = "STOPPED"
     ERROR = "ERROR"
+    INPUT_LOST = "INPUT_LOST"  # mic stream died; the reconnect pass reopens it (KD-017)
 
 
 class BufferSizePreset(Enum):

@@ -566,3 +566,17 @@ Run the DSP contract test suite:
 6a. *(Optional, developer only)* make a node fail: temporarily add `raise RuntimeError("manual fault")` at the top of a node's `m_process_core`, restart, and use the workstation: within ~10 s the log holds a `DSP` `ERROR` entry with the node id and the full traceback, a breaker-trip entry after 8 failed blocks, and a 'suppressed N similar events' line instead of a flood. Remove the line afterwards. The same path is covered by `tests/test_diagnostics/test_dsp_event_drain.py`.
 7. Press Ctrl+C: the last entries (including the shutdown) are in the log file (final push).
 8. Restart without flags and use the app normally: no new log file appears unless an error or debug entry is written; `/api/debug/status` returns 404; `git status` shows `debug_probes/` ignored.
+
+---
+
+## 🧪 Test Case 25 (PENDING — implemented 2026-12-12, `KD-017`): Microphone Unplug and Replug Recovery
+
+**Setup**: start the app as usual (`.\run.ps1 --test-env`) with a USB microphone selected, open the workstation and start monitoring so you can hear the mic.
+
+1. Unplug the microphone. Within about 6 s an error toast says "Microphone disconnected. Waiting for it to come back…", and `GET /api/health` shows `engine_status: "INPUT_LOST"`.
+2. Wait 30 s with the mic unplugged: the app stays responsive, the output devices keep working, and no error dialog or traceback appears.
+3. Plug the microphone back in, into a different USB port if possible (Windows may give it a new device index). Within about 30 s (the retry interval grows to 30 s while the mic is away) a toast says "Microphone reconnected", `engine_status` is `RUNNING` again, and the meters and monitor show your voice without restarting the app.
+4. Repeat steps 1 and 3 twice in a row: each cycle recovers.
+5. Unplug the mic, then press **Stop** in the workstation: the engine stays stopped after you plug the mic back in (a manual stop ends the wait).
+6. With `--dev`, the runtime log shows `Microphone stopped delivering audio` and `Microphone reconnected` `DEVICE` entries with the device name and new index.
+

@@ -11,6 +11,14 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Microphone unplug and replug recovery (2026-12-12, `KD-017`)
+
+- The backend now notices when the microphone stops delivering audio (unplugged, disabled or taken by another app): after two checks in a row without a processed block it stops the engine with the new status `INPUT_LOST` instead of claiming `RUNNING`.
+- A new `InputReconnectPass` on its own reconnect thread then refreshes the device list, finds the microphone again by name (its device index may change) and restarts the engine on it. Checks run every 2 s and back off to 30 s while the mic is away. No app restart is needed.
+- The webapp shows a toast when the mic is lost and when it is back; `/api/health` and `/api/state` report `INPUT_LOST`; the runtime log gets `DEVICE` entries.
+- `AudioEngineService.m_stop()` takes an optional end status, and `m_reconfigure()` restarts an engine whose mic was lost. `OutputReconnectSupervisor` takes an optional thread name.
+- Manual check: `MANUAL_TESTING_PLAN.md` Test Case 25.
+
 ## M06 second review fixes (2026-12-12)
 
 - **Monitor output device**: device changes now run one at a time, so switching back to a device while an earlier switch is still pending can no longer leave the monitor on the wrong device. No fallback toast for a device you already left.
