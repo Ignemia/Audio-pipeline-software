@@ -15,10 +15,20 @@ once Phase 3 is fully implemented.
 
 - `KD-018`: the speech gate stays closed on quiet speech and whispers, so they never reach the compressor. Open; the cause is to be measured before a fix is planned.
 
+## M12 code review fixes (2026-12-13)
+
+- **Peak limiter fails safe again**: if the limiter's safety stage hits an internal error, the block is now hard-clamped to full scale and the fault is counted. Before, the error was swallowed and unlimited audio reached the output with DSP health showing healthy. The virtual output, mic input and passthrough gain/cap stages got the same fix.
+- **Saved settings**: `PUT /api/settings` rejects a document with an invalid node parameter (`400`) instead of saving it. Loading an older saved file with one bad value keeps that node's other settings, its on/off state and mode, and lists the rejected key in the hydration warnings.
+- **No parameter race while the engine restarts**: node changes made while the engine is stopped or reconfiguring are serialized with the engine's own buffer and sample-rate reset, and a new DSP worker waits for them before taking over (`KD-004` follow-up).
+- **DSP health**: resetting the echo canceller, mic input or virtual output now clears a tripped fault state; disabled nodes no longer keep the pill "degraded"; faults in the node copies used for solo/audition monitoring now show as `<node> (audition)`.
+- **Health tooltip wording corrected**: the error count is contained node failures plus dropped blocks (the 2026-12-13 tooltip change described it as dropped blocks only).
+- **Fewer audio-thread allocations**: the compressor's gain computer works in preallocated scratch (bit-identical output, golden vectors unchanged), and the limiter's fail-safe output reuses its output buffer.
+- **Test fix**: the `KD-004` reconfigure race test no longer hides an engine-start failure or leaves its server running.
+
 ## Milestone 12 finished (2026-12-13)
 
 - Task 12-002B code review closed. The archived mockup changes were reviewed in their live Vue form; compressor and limiter presets, ranges, Basic macros and telemetry keys match the backend.
-- Fix: the top-bar DSP health pill tooltip no longer calls dropped audio blocks "contained node failures" (`dsp_errors.count` counts blocks lost to errors no node contained).
+- Reworded the top-bar DSP health pill tooltip (the new wording was still wrong; corrected in "M12 code review fixes" above).
 - New `MANUAL_TESTING_PLAN.md` Test Case 26 (compressor and limiter A/B captures, `Scream Blocked` badge, `KD-005` live re-test), deferred to `BACKLOG.md` "Finish testing compressor and limiter (M12)".
 
 ## KD-004 residual hardening (2026-12-12, M12 Task 12-003)

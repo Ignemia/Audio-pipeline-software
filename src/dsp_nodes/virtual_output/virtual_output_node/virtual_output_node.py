@@ -204,6 +204,7 @@ class VirtualOutputNode(AudioNode):
     def m_reset(self) -> bool:
         """Reset clip counter and snap smoothers cleanly."""
         try:
+            super().m_reset()
             self.__m_gain.m_reset()
             self.__m_cap.m_reset()
             return True
@@ -230,8 +231,10 @@ class VirtualOutputNode(AudioNode):
             if not self.__m_ensure_scratch_capacity(n):
                 return audio_buffer
             DspUnitConverter.s_SanitizeInto(audio_buffer, self.__m_out_buf)
-            self.__m_gain.m_process_inplace(self.__m_out_buf, n)
-            self.__m_cap.m_process_inplace(self.__m_out_buf, n)
+            if not self.__m_gain.m_process_inplace(self.__m_out_buf, n):
+                raise RuntimeError("GainStage.m_process_inplace reported failure")
+            if not self.__m_cap.m_process_inplace(self.__m_out_buf, n):
+                raise RuntimeError("CeilingCap.m_process_inplace reported failure")
 
             headroom_db = HeadroomMeter.s_HeadroomDb(self.__m_out_buf, n)
             self.m_telemetry.m_set_custom_metric(

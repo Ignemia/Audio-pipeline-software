@@ -12,7 +12,13 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class WorkerCommandExecutor(INodeCommandExecutor):
-    """Single-writer command path: submitters enqueue and wait, worker drains lock-free."""
+    """Single-writer command path: submitters enqueue and wait, worker drains lock-free.
+
+    With no worker attached, commands run inline under one re-entrant inline lock, which
+    the engine lifecycle also takes (m_run_exclusive, m_attach_worker, detach drain), so
+    node state has exactly one writer in every engine state. Lock order: engine
+    lifecycle lock -> inline lock; commands must never take the engine lifecycle lock.
+    """
 
     def __init__(
         self,
@@ -24,6 +30,7 @@ class WorkerCommandExecutor(INodeCommandExecutor):
             self.__m_worker: threading.Thread | None = None
             self.__m_active: bool = False
             self.__m_ownership_lock: threading.Lock = threading.Lock()
+            self.__m_inline_lock: threading.RLock = threading.RLock()
             self.__m_default_timeout_s: float = default_timeout_s
         except Exception as exc:
             raise RuntimeError(f"Failed initializing WorkerCommandExecutor: {exc}") from exc
@@ -31,9 +38,9 @@ class WorkerCommandExecutor(INodeCommandExecutor):
             pass
 
     def m_attach_worker(self, worker: threading.Thread) -> bool:
-        """Route commands to worker; call before the worker thread starts."""
+        """Route commands to worker; waits for in-flight inline commands. Call before start."""
         try:
-            with self.__m_ownership_lock:
+            with self.__m_inline_lock, self.__m_ownership_lock:
                 self.__m_worker = worker
                 self.__m_active = True
             return True
@@ -51,7 +58,8 @@ class WorkerCommandExecutor(INodeCommandExecutor):
                 self.__m_active = False
                 self.__m_worker = None
             if worker is threading.current_thread() or not worker.is_alive():
-                self.m_drain()
+                with self.__m_inline_lock:
+                    self.m_drain()
             else:
                 self.__m_cancel_queued()
             return True
@@ -120,10 +128,16 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         """Queue command for worker and wait; run inline when no worker owns state."""
         try:
             pending: PendingCommand[T] = PendingCommand(command)
-            if not self.__m_active or threading.current_thread() is self.__m_worker:
+            if self.__m_active and threading.current_thread() is self.__m_worker:
                 pending.m_try_claim()
                 pending.m_run_claimed()
                 return pending.m_get_result()
+            if not self.__m_active:
+                with self.__m_inline_lock:
+                    if not self.__m_active:
+                        pending.m_try_claim()
+                        pending.m_run_claimed()
+                        return pending.m_get_result()
 
             self.m_queue.put(pending)
             limit = self.__m_default_timeout_s if timeout_s is None else timeout_s
@@ -140,7 +154,8 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         try:
             if pending.m_try_claim():
                 if not self.__m_active:
-                    pending.m_run_claimed()
+                    with self.__m_inline_lock:
+                        pending.m_run_claimed()
                     return pending.m_get_result()
                 return ServiceResult.s_Err(
                     CommandExecutorConstants.MSG_TIMEOUT,
@@ -154,5 +169,15 @@ class WorkerCommandExecutor(INodeCommandExecutor):
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Command timeout resolution failed: {exc}")
+        finally:
+            pass
+
+    def m_run_exclusive(self, command: Callable[[], T]) -> T:
+        """Run a lifecycle mutation (no worker attached) serialized with inline commands."""
+        try:
+            with self.__m_inline_lock:
+                return command()
+        except Exception as exc:
+            raise RuntimeError(f"Exclusive lifecycle command failed: {exc}") from exc
         finally:
             pass

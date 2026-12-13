@@ -44,6 +44,7 @@ class AudioPipelineService:
             self.__m_shadow_pool: AuditionShadowPool = AuditionShadowPool()
             self.__m_active_selection: AuditionSelection = AuditionSelection()
             self.__m_prev_selection: AuditionSelection = AuditionSelection()
+            self.__m_audition_nodes: tuple[AudioNode, ...] = ()
             self.__m_scratch_monitor: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_scratch_silence: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_tap_sink: IAudioTapSink | None = None
@@ -176,9 +177,11 @@ class AudioPipelineService:
             pass
 
     def m_build_fault_summary(self) -> PipelineFaultSummary:
-        """Summarize contained node faults for health reporting."""
+        """Summarize contained faults of graph nodes and the clones now being auditioned."""
         try:
-            return PipelineFaultSummary(self.__m_graph.m_get_all_nodes())
+            return PipelineFaultSummary(
+                self.__m_graph.m_get_all_nodes(), self.__m_audition_nodes
+            )
         except Exception:
             return PipelineFaultSummary(())
         finally:
@@ -299,6 +302,7 @@ class AudioPipelineService:
                 far_end_reference=far_end_reference,
                 ref_has_signal=ref_has_signal,
             )
+            self.__m_audition_nodes = active_audition_nodes
             if self.__m_crossfader.m_is_transitioning():
                 prev_mon, _ = self.__m_render_selection(
                     raw_input,

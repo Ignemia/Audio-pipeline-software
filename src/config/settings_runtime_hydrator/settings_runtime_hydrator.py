@@ -14,7 +14,7 @@ from src.config.settings_runtime_hydrator.utils import Config_Resolve_Saved_Inpu
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, NodeConfigMode, NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -58,9 +58,14 @@ class SettingsRuntimeHydrator:
         self,
         doc_nodes: dict[str, NodeSettingsModel],
         app_mode: NodeConfigMode,
-    ) -> ServiceResult[bool]:
-        """Reset and re-apply every live node from the document (runs on the DSP worker)."""
+    ) -> ServiceResult[list[str]]:
+        """Reset and re-apply every live node from the document (runs on the DSP worker).
+
+        Returns the rejected "<node>.<key>: <reason>" entries; an invalid saved value
+        no longer discards the node's whole config (all-or-nothing batch validation).
+        """
         try:
+            rejected: list[str] = []
             for live_node in self.__m_graph.m_get_all_nodes():
                 nid = live_node.m_get_node_id()
                 node_cfg = doc_nodes.get(nid)
@@ -70,14 +75,38 @@ class SettingsRuntimeHydrator:
                     live_node.m_set_enabled(True)
                     live_node.m_set_config_mode(app_mode)
                     continue
-                live_node.m_apply_parameter_batch(
-                    dict(node_cfg.m_get_params()),
-                    enabled=node_cfg.m_is_enabled(),
-                    mode=node_cfg.m_get_mode(),
-                )
-            return ServiceResult.s_Ok(True)
+                rejected.extend(self.__m_apply_saved_node(live_node, node_cfg))
+            return ServiceResult.s_Ok(rejected)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=[])
+        finally:
+            pass
+
+    def __m_apply_saved_node(self, live_node: AudioNode, node_cfg: NodeSettingsModel) -> list[str]:
+        """Apply one saved node; on batch rejection drop only the invalid keys and retry."""
+        try:
+            params = dict(node_cfg.m_get_params())
+            enabled = node_cfg.m_is_enabled()
+            mode = node_cfg.m_get_mode()
+            if live_node.m_apply_parameter_batch(params, enabled=enabled, mode=mode).m_is_ok():
+                return []
+            nid = live_node.m_get_node_id()
+            rejected: list[str] = []
+            valid: dict[str, object] = {}
+            for key, value in params.items():
+                check = live_node.m_validate_parameter(key, value)
+                if check.m_is_err():
+                    rejected.append(f"{nid}.{key}: {check.m_get_message()}")
+                else:
+                    valid[key] = value
+            retry = live_node.m_apply_parameter_batch(valid, enabled=enabled, mode=mode)
+            if retry.m_is_err():
+                rejected.append(f"{nid}: {retry.m_get_message()}")
+                live_node.m_set_enabled(enabled)
+                live_node.m_set_config_mode(mode)
+            return rejected
+        except Exception as exc:
+            raise RuntimeError(f"Failed applying saved node settings: {exc}") from exc
         finally:
             pass
 
@@ -156,6 +185,12 @@ class SettingsRuntimeHydrator:
                 warnings.append(
                     f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "
                     f"{nodes_res.m_get_message()}"
+                )
+            rejected_params = nodes_res.m_get_data() or []
+            if rejected_params:
+                warnings.append(
+                    f"{StateStoreConstants.MSG_SAVED_PARAMS_REJECTED}: "
+                    + "; ".join(rejected_params)
                 )
 
             saved_audition = document.m_get_audition()

@@ -224,6 +224,7 @@ class MicInputNode(AudioNode):
     def m_reset(self) -> bool:
         """Reset DC blocker state and snap gain smoother cleanly to target."""
         try:
+            super().m_reset()
             self.__m_dc_filter.m_reset()
             self.__m_gain.m_reset()
             return True
@@ -255,7 +256,8 @@ class MicInputNode(AudioNode):
             else:
                 np.copyto(self.__m_out_buf[:n], self.__m_scratch[:n], casting="unsafe")
 
-            self.__m_gain.m_process_inplace(self.__m_out_buf, n)
+            if not self.__m_gain.m_process_inplace(self.__m_out_buf, n):
+                raise RuntimeError("GainStage.m_process_inplace reported failure")
 
             self.m_telemetry.m_set_custom_metric(
                 IoNodeTelemetryKeys.TRIM_DB, self.__m_gain.m_get_gain_db()

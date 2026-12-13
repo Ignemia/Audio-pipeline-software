@@ -293,9 +293,12 @@ class PeakLimiterNode(AudioNode):
             pass
 
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Return a finite copy hard-clamped to digital full scale on fault."""
+        """Return a finite copy hard-clamped to full scale in the preallocated output scratch."""
         try:
-            safe = np.empty_like(audio_buffer)
+            n = int(audio_buffer.shape[0])
+            if audio_buffer.ndim != 1 or n > self.__m_out_buf.shape[0]:
+                return np.zeros_like(audio_buffer)
+            safe = self.__m_out_buf[:n]
             DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
             np.clip(
                 safe,
@@ -322,7 +325,8 @@ class PeakLimiterNode(AudioNode):
             )
             out_view = self.__m_out_buf[:n]
             DspUnitConverter.s_SanitizeInto(audio_buffer, out_view)
-            self.__m_safety_limiter.m_process_inplace(out_view, n)
+            if not self.__m_safety_limiter.m_process_inplace(out_view, n):
+                raise RuntimeError("SafetyLimiter.m_process_inplace reported failure")
             headroom = HeadroomMeter.s_HeadroomDb(out_view, n)
             Limiter_Publish_Telemetry(
                 self.m_telemetry,

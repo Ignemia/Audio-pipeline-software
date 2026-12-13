@@ -15,6 +15,9 @@ class StateStoreConstants:
     MSG_REPLACED: str = "Settings document replaced and persisted"
     MSG_RESET_OK: str = "Settings reset to factory defaults"
     MSG_NODE_PARAMS_NOT_APPLIED: str = "Node settings could not be applied on the DSP worker"
+    MSG_SAVED_PARAMS_REJECTED: str = (
+        "Saved node parameters rejected (defaults kept for these keys, the rest applied)"
+    )
     MSG_RUNTIME_NOT_APPLIED: str = (
         "Settings were saved but could not be applied to the live audio runtime; retry the request"
     )

@@ -163,10 +163,12 @@ class PassthroughAudioNode(AudioNode):
                 return audio_buffer
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n)
             np.copyto(self.__m_out_buf[:n], audio_buffer, casting="unsafe")
-            if not self.__m_gain.m_is_identity():
-                self.__m_gain.m_process_inplace(self.__m_out_buf, n)
-            if self.__m_cap_enabled:
-                self.__m_cap.m_process_inplace(self.__m_out_buf, n)
+            if not self.__m_gain.m_is_identity() and not self.__m_gain.m_process_inplace(
+                self.__m_out_buf, n
+            ):
+                raise RuntimeError("GainStage.m_process_inplace reported failure")
+            if self.__m_cap_enabled and not self.__m_cap.m_process_inplace(self.__m_out_buf, n):
+                raise RuntimeError("CeilingCap.m_process_inplace reported failure")
             return self.__m_out_buf[:n]
         except Exception as exc:
             raise RuntimeError(f"PassthroughAudioNode processing failed: {exc}") from exc

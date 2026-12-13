@@ -29,5 +29,6 @@ class ControllerConstants:
     MSG_INVALID_UI_OBJ: str = "Field 'ui' must be an object"
     MSG_INVALID_UI_NUMS: str = "UI window width/height must be finite integers"
     MSG_GRAPH_CYCLE_IN_SETTINGS: str = "Settings graph contains a feedback cycle"
+    MSG_INVALID_NODE_PARAM_IN_SETTINGS: str = "Invalid parameter value for node"
     MSG_SELF_LOOP_IN_SETTINGS: str = "Settings graph cannot contain self-loop edges"
     MSG_GATE_CAL_NOT_FOUND: str = "Noise Gate node not found or invalid"
