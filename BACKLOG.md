@@ -23,3 +23,11 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Covers:** the backend notices a microphone that stops delivering audio (`INPUT_LOST`), finds it again by name after a replug (even on a new device index) and restarts the engine without an app restart; webapp toasts for both events
 - **Manual tests:** Test Case 25
 - **Issues:** none
+
+## Finish testing compressor and limiter (M12)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-13, implemented and done, manual testing in backlog (Task 12-002B code review done, Task 12-003 implemented and live-checked 2026-12-12)
+- **Covers:** compressor Raw vs. Compressed and limiter Raw vs. Limited A/B captures on `/review.html`, the Basic-mode `Scream Blocked` badge against real peaks, and the `KD-005` re-test (changing limiter lookahead, hold and reaction mode while audio flows never exceeds the ceiling)
+- **Manual tests:** Test Case 26
+- **Issues:** none

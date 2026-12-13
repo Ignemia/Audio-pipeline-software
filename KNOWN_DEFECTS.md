@@ -145,7 +145,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-005` — Live Limiter `lookahead`/`holdMs`/`reactionMode` Change Lets Peaks Through the Ceiling
 
-- **Status**: `Resolved (M12 Task 12-002B Part 3b)`
+- **Status**: `Resolved (M12 Task 12-002B Part 3b)`; live hardware re-test deferred to `BACKLOG.md` (MANUAL_TESTING_PLAN.md Test Case 26 part D, M12 finished 2026-12-13)
 - **Severity**: `High` (output reached `+4.7 .. +6.2 dBTP` against a `-1.0 dBTP` ceiling, i.e. above digital full scale)
 - **Component**: `SafetyLimiter._reconfigure_windows` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`), `PeakLimiterNode` (`src/dsp_nodes/limiter/peak_limiter_node/peak_limiter_node.py`)
 - **Reported During**: M12 Task 12-002B Part 3 research (2026-12-03), measured single-threaded with no race

@@ -101,7 +101,7 @@ export function healthPillView(summary: DspHealthSummary | null): HealthPillView
       summary.bypassed.length > 0 ? `Auto-bypassed: ${summary.bypassed.join(', ')}` : '',
       summary.failing.length > 0 ? `Failing now: ${summary.failing.join(', ')}` : '',
       `Consecutive worker errors: ${summary.consecutive}`,
-      `Contained node failures: ${summary.errorCount}`,
+      `Blocks dropped by uncontained errors: ${summary.errorCount}`,
       summary.lastError ? `Last error: ${summary.lastError}` : '',
     ];
     return {
@@ -117,8 +117,8 @@ export function healthPillView(summary: DspHealthSummary | null): HealthPillView
       stateClass: 'is-warn',
       label: `${K.LABEL_FAULTS}: ${summary.errorCount}`,
       title: summary.lastError
-        ? `Contained ${summary.errorCount} node failure(s); all nodes recovered.\nLast error: ${summary.lastError}`
-        : `Contained ${summary.errorCount} node failure(s); all nodes recovered.`,
+        ? `${summary.errorCount} audio block(s) dropped by an error no node contained; processing continued.\nLast error: ${summary.lastError}`
+        : `${summary.errorCount} audio block(s) dropped by an error no node contained; processing continued.`,
     };
   }
   return { visible: true, stateClass: 'is-ok', label: K.LABEL_HEALTHY, title: K.TOOLTIP_HEALTHY };
