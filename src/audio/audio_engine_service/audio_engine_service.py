@@ -292,11 +292,13 @@ class AudioEngineService:
             pass
 
     def __m_reallocate_buffers(self, cfg: AudioEngineConfig) -> bool:
-        """Re-initialize pre-allocated buffers, resampler, and timing metadata."""
+        """Re-initialize buffers, resampler and node rates, serialized with inline commands."""
         try:
-            ring, s_in, s_ref = Audio_Reset_Engine_Buffers(
-                cfg, self.__m_in_ring, self.m_browser_stream, self.__m_loopback,
-                self.__m_resampler, self.__m_pipeline, self.m_telemetry, self.__m_recorder,
+            ring, s_in, s_ref = self.m_command_executor.m_run_exclusive(
+                lambda: Audio_Reset_Engine_Buffers(
+                    cfg, self.__m_in_ring, self.m_browser_stream, self.__m_loopback,
+                    self.__m_resampler, self.__m_pipeline, self.m_telemetry, self.__m_recorder,
+                )
             )
             self.__m_in_ring, self.__m_scratch_in, self.__m_scratch_ref = ring, s_in, s_ref
             return True

@@ -98,6 +98,8 @@ class CompressorNode(AudioNode):
             self.__m_total_gain_db_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
             self.__m_gain_lin_buf: np.ndarray = np.ones(cap, dtype=np.float32)
             self.__m_out_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_gc_tmp_buf: np.ndarray = np.zeros(cap, dtype=np.float64)
+            self.__m_gc_mask: np.ndarray = np.zeros(cap, dtype=np.bool_)
             if not self.__m_init_default_parameters():
                 raise RuntimeError("Failed initializing CompressorNode defaults")
         except Exception as exc:
@@ -171,6 +173,8 @@ class CompressorNode(AudioNode):
                 self.__m_gain_lin_buf, cap, fill=DspConstants.UNITY
             )
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, cap, fill=0.0)
+            self.__m_gc_tmp_buf = ScratchBuffer.s_Ensure(self.__m_gc_tmp_buf, cap, fill=0.0)
+            self.__m_gc_mask = ScratchBuffer.s_Ensure(self.__m_gc_mask, cap, fill=0.0)
             return True
         except Exception:
             return False
@@ -415,6 +419,8 @@ class CompressorNode(AudioNode):
                 profile.m_thresh_db,
                 profile.m_ratio,
                 profile.m_knee_db,
+                self.__m_gc_tmp_buf,
+                self.__m_gc_mask,
             )
             self.__m_detector.m_detect_upward_rms_db_into(
                 self.__m_sc_buf, self.__m_up_db_buf, n
@@ -429,6 +435,8 @@ class CompressorNode(AudioNode):
                     profile.m_upward_thresh_db,
                     profile.m_upward_floor_db,
                     profile.m_upward_cutoff_db,
+                    self.__m_gc_tmp_buf,
+                    self.__m_gc_mask,
                 )
             else:
                 self.__m_up_target_buf[:n].fill(DspConstants.ZERO)

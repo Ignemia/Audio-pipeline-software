@@ -6,10 +6,20 @@ from src.dsp_core import AudioNode, NodeFaultConstants
 
 
 class PipelineFaultSummary:
-    """Aggregates NodeFaultState of every node across the pipeline."""
+    """Aggregates NodeFaultState of every graph node and active audition clone."""
 
-    def __init__(self, nodes: Iterable[AudioNode]) -> None:
-        """Scan nodes and capture current fault totals, newest error, and tripped IDs."""
+    AUDITION_ID_SUFFIX: str = " (audition)"
+
+    def __init__(
+        self,
+        nodes: Iterable[AudioNode],
+        audition_nodes: Iterable[AudioNode] = (),
+    ) -> None:
+        """Scan nodes and audition clones for fault totals, newest error, and tripped IDs.
+
+        A disabled node is not processing audio, so its breaker state is reported in
+        faulted_nodes history but never as bypassed or failing (it cannot degrade audio).
+        """
         try:
             self.__m_total_failures: int = 0
             self.__m_last_error: str = NodeFaultConstants.NO_ERROR_TEXT
@@ -18,21 +28,34 @@ class PipelineFaultSummary:
             self.__m_failing_ids: list[str] = []
             self.__m_faulted_nodes: list[dict[str, object]] = []
             for node in nodes:
-                fault = node.m_get_fault_state()
-                if fault.m_get_total_failures() == 0:
-                    continue
-                node_id = node.m_get_node_id()
-                self.__m_total_failures += fault.m_get_total_failures()
-                self.__m_faulted_nodes.append(fault.m_to_dict(node_id))
-                if fault.m_is_tripped():
-                    self.__m_bypassed_ids.append(node_id)
-                if fault.m_get_consecutive_failures() > 0:
-                    self.__m_failing_ids.append(node_id)
-                if fault.m_get_last_error_ns() >= self.__m_last_error_ns:
-                    self.__m_last_error_ns = fault.m_get_last_error_ns()
-                    self.__m_last_error = fault.m_get_last_error()
+                self.__m_scan_node(node, node.m_get_node_id())
+            for clone in audition_nodes:
+                self.__m_scan_node(
+                    clone, clone.m_get_node_id() + PipelineFaultSummary.AUDITION_ID_SUFFIX
+                )
         except Exception as exc:
             raise RuntimeError("Failed to build PipelineFaultSummary") from exc
+        finally:
+            pass
+
+    def __m_scan_node(self, node: AudioNode, node_id: str) -> bool:
+        """Fold one node's fault state into the summary under node_id."""
+        try:
+            fault = node.m_get_fault_state()
+            if fault.m_get_total_failures() == 0:
+                return False
+            self.__m_total_failures += fault.m_get_total_failures()
+            self.__m_faulted_nodes.append(fault.m_to_dict(node_id))
+            if node.m_enabled and fault.m_is_tripped():
+                self.__m_bypassed_ids.append(node_id)
+            if node.m_enabled and fault.m_get_consecutive_failures() > 0:
+                self.__m_failing_ids.append(node_id)
+            if fault.m_get_last_error_ns() >= self.__m_last_error_ns:
+                self.__m_last_error_ns = fault.m_get_last_error_ns()
+                self.__m_last_error = fault.m_get_last_error()
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Failed scanning fault state of {node_id}") from exc
         finally:
             pass
 

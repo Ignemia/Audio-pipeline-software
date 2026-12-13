@@ -45,3 +45,40 @@ class TestLimiterFailSafe:
             raise
         finally:
             pass
+
+    def test_reported_safety_failure_engages_fail_safe_and_is_counted(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Verify a False from SafetyLimiter (contained inside it) still clamps and records."""
+        try:
+            node = PeakLimiterNode()
+
+            def Limiter_Report_Failure(_buf: np.ndarray, _n: int) -> bool:
+                """Simulate the safety stage swallowing an exception and reporting False."""
+                try:
+                    return False
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(
+                node.m_get_safety_limiter(), "m_process_inplace", Limiter_Report_Failure
+            )
+            loud = np.full(
+                FaultTestConstants.BLOCK, FaultTestConstants.LOUD, dtype=np.float32
+            )
+            outputs: list[np.ndarray] = []
+            for _ in range(FaultTestConstants.LIMITER_BLOCKS):
+                out = node.m_process(loud)
+                assert float(np.max(np.abs(out))) <= FaultTestConstants.FULL_SCALE
+                outputs.append(out)
+            assert (
+                node.m_get_fault_state().m_get_total_failures()
+                == FaultTestConstants.LIMITER_BLOCKS
+            )
+            assert np.shares_memory(outputs[0], outputs[-1])
+        except Exception:
+            raise
+        finally:
+            pass

@@ -96,5 +96,8 @@ class TestLiveEngineReconfigureRaceApi:
             raise
         finally:
             stop.set()
-            feeder.join(timeout=C.JOIN_S)
-            h.m_shutdown()
+            try:
+                if feeder.ident is not None:
+                    feeder.join(timeout=C.JOIN_S)
+            finally:
+                h.m_shutdown()

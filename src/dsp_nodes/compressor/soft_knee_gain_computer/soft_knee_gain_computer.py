@@ -22,8 +22,14 @@ class SoftKneeGainComputer:
         thresh_db: float,
         ratio: float,
         knee_db: float,
+        scratch: np.ndarray | None = None,
+        mask: np.ndarray | None = None,
     ) -> int:
-        """Compute non-negative downward gain reduction demand x_L[n] >= 0 into out_gr[:n]."""
+        """Compute downward GR demand x_L[n] >= 0 into out_gr[:n] (0 alloc with scratch/mask).
+
+        out_gr must not alias x_db. scratch (x_db dtype) and mask (bool) need >= n
+        samples; without them the cold path allocates its own work arrays.
+        """
         try:
             if n <= 0:
                 return 0
@@ -31,22 +37,29 @@ class SoftKneeGainComputer:
                 out_gr[:n].fill(DspConstants.ZERO)
                 return n
             inv_slope = DspConstants.UNITY - (DspConstants.UNITY / float(ratio))
-            x_view = x_db[:n]
-            delta = x_view - float(thresh_db)
+            work, tmp, sel = SoftKneeGainComputer.s_ResolveWorkViews(x_db, out_gr, n, scratch, mask)
+            np.subtract(x_db[:n], float(thresh_db), out=work)
             if knee_db <= DspConstants.ZERO:
-                gr = np.where(delta > DspConstants.ZERO, inv_slope * delta, DspConstants.ZERO)
+                np.greater(work, DspConstants.ZERO, out=sel)
+                np.multiply(inv_slope, work, out=work)
+                np.logical_not(sel, out=sel)
+                np.copyto(work, DspConstants.ZERO, where=sel)
             else:
                 half_w = DspConstants.HALF * float(knee_db)
                 two_w = CompressorConstants.TWO_FACTOR * float(knee_db)
-                mid = inv_slope * np.square(delta + half_w) / two_w
-                above = inv_slope * delta
-                gr = np.where(
-                    delta < -half_w,
-                    DspConstants.ZERO,
-                    np.where(delta > half_w, above, mid),
-                )
-            np.maximum(gr, DspConstants.ZERO, out=gr)
-            np.copyto(out_gr[:n], gr, casting="unsafe")
+                np.add(work, half_w, out=tmp)
+                np.square(tmp, out=tmp)
+                np.multiply(inv_slope, tmp, out=tmp)
+                np.divide(tmp, two_w, out=tmp)
+                np.less(work, -half_w, out=sel)
+                np.copyto(tmp, DspConstants.ZERO, where=sel)
+                np.greater(work, half_w, out=sel)
+                np.logical_not(sel, out=sel)
+                np.multiply(inv_slope, work, out=work)
+                np.copyto(work, tmp, where=sel)
+            np.maximum(work, DspConstants.ZERO, out=work)
+            if out_gr.dtype != x_db.dtype:
+                np.copyto(out_gr[:n], work, casting="unsafe")
             return n
         except Exception as exc:
             raise RuntimeError(f"Downward GR calculation failed: {exc}") from exc
@@ -63,8 +76,13 @@ class SoftKneeGainComputer:
         thresh_up_db: float,
         floor_db: float = CompressorConstants.UPWARD_FLOOR_DB,
         cutoff_db: float = CompressorConstants.UPWARD_CUTOFF_DB,
+        scratch: np.ndarray | None = None,
+        mask: np.ndarray | None = None,
     ) -> int:
-        """Compute 3-zone noise-safe raised-cosine upward boost (>= 0 dB) into out_up[:n]."""
+        """Compute 3-zone raised-cosine upward boost (>= 0 dB) into out_up[:n] (0 alloc).
+
+        out_up must not alias rms_db; scratch/mask follow s_ComputeDownwardGrInto.
+        """
         try:
             if n <= 0:
                 return 0
@@ -72,24 +90,55 @@ class SoftKneeGainComputer:
                 out_up[:n].fill(DspConstants.ZERO)
                 return n
             slope_up = DspConstants.UNITY - (DspConstants.UNITY / float(ratio_up))
-            x_view = rms_db[:n]
-            raw = np.minimum(
-                float(max_boost_db),
-                slope_up * np.maximum(DspConstants.ZERO, float(thresh_up_db) - x_view),
+            work, taper, sel = SoftKneeGainComputer.s_ResolveWorkViews(
+                rms_db, out_up, n, scratch, mask
             )
+            x_view = rms_db[:n]
+            np.subtract(float(thresh_up_db), x_view, out=work)
+            np.maximum(DspConstants.ZERO, work, out=work)
+            np.multiply(slope_up, work, out=work)
+            np.minimum(float(max_boost_db), work, out=work)
             span = max(
                 SoftKneeGainComputer.MIN_TAPER_SPAN_DB, float(floor_db) - float(cutoff_db)
             )
-            phase = np.clip(
-                (x_view - float(cutoff_db)) / span, DspConstants.ZERO, DspConstants.UNITY
-            )
-            taper = DspConstants.HALF * (DspConstants.UNITY - np.cos(math.pi * phase))
-            boost = np.where(x_view >= float(thresh_up_db), DspConstants.ZERO, taper * raw)
-            np.maximum(boost, DspConstants.ZERO, out=boost)
-            np.copyto(out_up[:n], boost, casting="unsafe")
+            np.subtract(x_view, float(cutoff_db), out=taper)
+            np.divide(taper, span, out=taper)
+            np.clip(taper, DspConstants.ZERO, DspConstants.UNITY, out=taper)
+            np.multiply(math.pi, taper, out=taper)
+            np.cos(taper, out=taper)
+            np.subtract(DspConstants.UNITY, taper, out=taper)
+            np.multiply(DspConstants.HALF, taper, out=taper)
+            np.multiply(taper, work, out=work)
+            np.greater_equal(x_view, float(thresh_up_db), out=sel)
+            np.copyto(work, DspConstants.ZERO, where=sel)
+            np.maximum(work, DspConstants.ZERO, out=work)
+            if out_up.dtype != rms_db.dtype:
+                np.copyto(out_up[:n], work, casting="unsafe")
             return n
         except Exception as exc:
             raise RuntimeError(f"Upward boost calculation failed: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_ResolveWorkViews(
+        x_db: np.ndarray,
+        out: np.ndarray,
+        n: int,
+        scratch: np.ndarray | None,
+        mask: np.ndarray | None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Return (work, tmp, sel) views; work is out[:n] when dtypes match (0 alloc)."""
+        try:
+            dtype = x_db.dtype
+            work = out[:n] if out.dtype == dtype else np.empty(n, dtype=dtype)
+            has_tmp = scratch is not None and scratch.dtype == dtype and scratch.shape[0] >= n
+            tmp = scratch[:n] if has_tmp and scratch is not None else np.empty(n, dtype=dtype)
+            has_sel = mask is not None and mask.dtype == np.bool_ and mask.shape[0] >= n
+            sel = mask[:n] if has_sel and mask is not None else np.empty(n, dtype=np.bool_)
+            return (work, tmp, sel)
+        except Exception as exc:
+            raise RuntimeError(f"SoftKneeGainComputer work views failed: {exc}") from exc
         finally:
             pass
 

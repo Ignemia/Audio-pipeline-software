@@ -274,6 +274,7 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
     def m_reset(self) -> bool:
         """Reset delay lock, adaptive weights, DTD hold, framer FIFOs, and STFT post-filter."""
         try:
+            super().m_reset()
             self.__m_delay_est.m_reset()
             self.__m_dtd.m_reset()
             self.__m_pbfdaf.m_reset()

@@ -46,7 +46,7 @@ def Api_Validate_Document_Against_Graph(
     env_policy: RuntimeEnvironmentPolicy,
     raw_doc: dict[str, object],
 ) -> ServiceResult[bool]:
-    """Validate graph edges (unknown nodes, self-loops, cycles) and audition targets."""
+    """Validate graph edges, audition targets and every node's parameter values."""
     try:
         if graph is None:
             return ServiceResult.s_Ok(True)
@@ -85,6 +85,19 @@ def Api_Validate_Document_Against_Graph(
             if graph.m_get_node(nid).m_is_err():
                 return ServiceResult.s_Err(
                     f"Unknown node '{nid}' in audition selection",
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
+
+        for nid, node_cfg in doc.m_get_nodes().items():
+            live_node = graph.m_get_node(nid).m_get_data()
+            if live_node is None:
+                continue
+            param_res = live_node.m_validate_parameter_batch(dict(node_cfg.m_get_params()))
+            if param_res.m_is_err():
+                return ServiceResult.s_Err(
+                    f"{ControllerConstants.MSG_INVALID_NODE_PARAM_IN_SETTINGS} "
+                    f"'{nid}': {param_res.m_get_message()}",
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
