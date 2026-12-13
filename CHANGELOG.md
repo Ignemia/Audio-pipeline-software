@@ -11,6 +11,12 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Milestone 12 finished (2026-12-13)
+
+- Task 12-002B code review closed. The archived mockup changes were reviewed in their live Vue form; compressor and limiter presets, ranges, Basic macros and telemetry keys match the backend.
+- Fix: the top-bar DSP health pill tooltip no longer calls dropped audio blocks "contained node failures" (`dsp_errors.count` counts blocks lost to errors no node contained).
+- New `MANUAL_TESTING_PLAN.md` Test Case 26 (compressor and limiter A/B captures, `Scream Blocked` badge, `KD-005` live re-test), deferred to `BACKLOG.md` "Finish testing compressor and limiter (M12)".
+
 ## KD-004 residual hardening (2026-12-12, M12 Task 12-003)
 
 - **Atomic parameter batches for every node**: a settings batch with one bad value is now rejected before anything changes, for the noise gate, echo cancellation, mic input and virtual output too (compressor, limiter, high-pass and speech gate already did this). Before, the earlier values in the batch applied for a moment and were then restored.
