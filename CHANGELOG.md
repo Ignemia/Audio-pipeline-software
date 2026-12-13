@@ -11,6 +11,10 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Known defect logged (2026-12-13, `KD-018`)
+
+- `KD-018`: the speech gate stays closed on quiet speech and whispers, so they never reach the compressor. Open; the cause is to be measured before a fix is planned.
+
 ## Milestone 12 finished (2026-12-13)
 
 - Task 12-002B code review closed. The archived mockup changes were reviewed in their live Vue form; compressor and limiter presets, ranges, Basic macros and telemetry keys match the backend.

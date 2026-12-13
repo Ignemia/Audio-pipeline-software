@@ -443,6 +443,66 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ---
 
+### `KD-018` — Speech Gate Stays Closed on Quiet Speech and Whispers, So They Never Reach the Compressor
+
+- **Status**: `Open`
+- **Severity**: `Medium` (whispered and quiet speech is cut; the compressor's make-up gain and `whisperBoost` cannot lift audio the gate already removed)
+- **Component**: `SileroVadRunner`, `SpeechLevelGate`, `SpeechDecisionEngine` (`src/dsp_nodes/speech_gate/`); upstream `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/`); chain order (`speech_gate` sits before `limiter` and `comp`)
+- **Reported During**: User report, live use with Silero loaded (`backend: silero_onnx`), 2026-12-13
+
+#### Observed Behavior
+- Quiet speech and whispers are not detected as speech, so the speech gate does not open.
+- The intended use (whisper into the mic and let the compressor make it louder) does not work: the compressor sits after the speech gate (`input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output`) and never receives the whisper.
+
+#### Expected Behavior (reference setup: streamer in a room that is not silent)
+The maintainer's saved chain is the reference setup for a streamer without a quiet room. Before AI denoise and EQ exist, it must:
+1. Output whispers, normal speech and yells at the same level.
+2. Let no room noise through outside the gated speech windows.
+3. Keep room noise limited inside those windows too.
+
+#### Reference Settings Snapshot
+`test_env` profile, saved `2026-12-13 16:26 UTC`, every node in Basic mode, `48 kHz`, buffer `2048`:
+
+| Node | Preset | Values that matter here |
+| :--- | :--- | :--- |
+| Mic input | `far` | M-Track Line 1/2, trim `+5 dB` |
+| Noise gate | `far_noisy` | open `-35.8 dBFS` / close `-39.8 dBFS` (Peak), sidechain `280-4500 Hz`, floor `-40 dB`, attack `1.8 ms`, hold `60 ms`, release `120 ms`, lookahead `20 ms`, `autoFloorMargin` on |
+| Echo cancellation | `dereverb_only` | AEC strength `0`, dereverb `55`, RT60 `500 ms` |
+| High-pass | `heavy_desk` | `110 Hz`, `24 dB/oct` |
+| Speech gate | `whisper_sensitive` | Silero, on/off `0.35` / `0.22`, onset `40 ms`, hangover `450 ms`, min hold `200 ms`, lookahead `200 ms`, `minLevelDb -35 dBFS` |
+| Limiter | `broadcast_master` | ceiling `-1 dB`, true peak on |
+| Compressor | `uniform` | `whisperBoost 7 dB`, `yellTame 70 %`, `targetVol 0`, knee `8 dB` |
+| Output | `boost` | gain `+2 dB`, cap `-0.5 dBFS`, to VB-Cable |
+
+#### Technical Root-Cause Hypotheses
+Not yet measured on a capture. In the snapshot above, three stages can each keep a whisper out:
+1. **Silero v5 misses whispers.** Whispered speech has no voicing (no pitch, noise-like spectrum), and Silero is trained mostly on voiced speech. This was accepted on 2026-12-08 until the in-house CNN (Task 13-002, which plans synthetic whisper augmentation and a whisper acceptance check, T-13002-09).
+2. **The speech gate's level condition.** `minLevelDb` is `-35 dBFS` (default `-50`). While the gate is closed, `SpeechLevelGate.m_apply` forces the speech probability to `0.0` below that level, so even a confident Silero hop cannot open the gate. The compressor research puts quiet whisper RMS at `-38` to `-32 dBFS`, so a whisper sits at or under this threshold. The `whisper_sensitive` preset does not change `minLevelDb`.
+3. **The noise gate before it.** The noise gate opens at `-35.8 dBFS` peak (closes at `-39.8`). Its sidechain measures only `280-4500 Hz`, which leaves out much of a whisper's energy. `autoFloorMargin` can raise the threshold further. When closed it attenuates by `40 dB`, so a whisper that does not open it reaches the speech gate about `40 dB` quieter, far under `minLevelDb`, whatever the VAD does.
+4. **Onset timer.** The open threshold is `0.35`, and `onsetMs` `40` needs the probability above it for 40 ms in a row. Whisper probabilities that hover around the threshold may keep resetting the timer.
+
+A second gap stands behind the gate. Even when a whisper gets through, the compressor's Basic macros cannot bring it up to speech level. The estimate below uses the `DSP_SPECIFICATION.md` §6.1 formulas and the snapshot's compressor settings. It has not been measured.
+- Upward compression starts at a fixed `-24 dBFS` and adds at most `whisperBoost` dB (`12` max). A whisper at `-35` to `-40 dBFS` comes out about `9-13 dB` below normal speech (`-18 dBFS` in, about `-17` out). Yells come out within about `3 dB` of speech, so the downward side already meets criterion 1.
+- Raising a whisper also raises the room noise under it by the same gain. Only the upward floor (`UPWARD_FLOOR_DB` `-50 dBFS`, no boost below `-60`) keeps quiet room noise from being lifted. Without AI denoise, that floor is what bounds criterion 3.
+
+#### Workaround
+None meets the reference setup. Each option trades room noise for whispers:
+- Speech gate: set `minLevelDb` to `-80` (level condition off) or near the whisper level, and raise the sensitivity.
+- Noise gate: lower its threshold under the whisper level, or bypass it while whispering.
+- Speech gate in `observe` mode or bypassed: the compressor gets the whisper, but noise between words passes too.
+
+All three break criterion 2, because room noise at whisper level then passes too.
+
+#### Planned Resolution Path
+- Measure first: record whisper, speech and yell takes in the noisy room with `--dev`. Per hop, read the raw Silero probability, the speech gate input level, the noise gate state and the compressor gain. That shows which stage closes the gate and how far the whisper output falls short.
+- Then plan a fix (needs plan approval and the DSP research gate). The acceptance test is the three criteria above, checked on that capture. Candidates:
+  - Gate: a whisper preset that lowers `minLevelDb` and the noise gate threshold together.
+  - Gate: a level-normalised detector input for the VAD only (the audio path unchanged).
+  - Gate: whisper-aware detection in the in-house CNN (Task 13-002).
+  - Compressor: a larger or level-tracking upward range so whispers reach speech level, while the upward floor keeps room noise down.
+
+---
+
 ## Defect Log Template
 
 ```markdown
