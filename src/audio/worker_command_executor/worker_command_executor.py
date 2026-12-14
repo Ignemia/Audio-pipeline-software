@@ -59,7 +59,9 @@ class WorkerCommandExecutor(INodeCommandExecutor):
                 self.__m_worker = None
             if worker is threading.current_thread() or not worker.is_alive():
                 with self.__m_inline_lock:
-                    self.m_drain()
+                    # A new worker may have attached while we waited: the queue is its now.
+                    if not self.__m_active:
+                        self.m_drain()
             else:
                 self.__m_cancel_queued()
             return True

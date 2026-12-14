@@ -63,7 +63,9 @@ export function nodeFaultState(summary: DspHealthSummary | null, nodeId: string)
   if (!summary) return 'ok';
   if (summary.bypassed.includes(nodeId)) return 'bypassed';
   if (summary.failing.includes(nodeId)) return 'failing';
-  if (faultMap(summary).has(nodeId)) return 'recovered';
+  const entry = faultMap(summary).get(nodeId);
+  // Disabled or unchained nodes keep their fault history but are not "recovered".
+  if (entry) return entry[K.KEY_ACTIVE] === false ? 'ok' : 'recovered';
   return 'ok';
 }
 

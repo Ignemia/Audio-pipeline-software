@@ -3,9 +3,13 @@
 import copy
 from pathlib import Path
 
-from src.api import ApiResponseKeys
+import pytest
+
+from src.api import ApiResponseKeys, ApiRouteConstants
 from src.config import SettingsJsonKeys, StateStoreConstants, StateStoreJsonKeys
+from src.config.node_settings_model import NodeSettingsModel
 from src.config.user_settings_document import UserSettingsDocument
+from src.dsp_core import NodeConfigMode, ServiceResult
 from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.review_fix_constants import ReviewFixConstants as C
 
@@ -72,6 +76,125 @@ class TestSettingsParamValidationApi:
             assert params[C.GOOD_KEY] == C.GOOD_VALUE
             assert params.get(C.BAD_KEY) != C.BAD_VALUE
             assert not gate.m_is_enabled()
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_import_stores_no_rejected_value_so_later_saves_work(self, tmp_path: Path) -> None:
+        """Verify an import with a bad value does not lock out the next full PUT."""
+        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            code, exported = h.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)
+            assert code == C.HTTP_OK
+            document = exported["data"][ApiResponseKeys.DOCUMENT]
+            params = document[SettingsJsonKeys.NODES][C.GATE_ID][SettingsJsonKeys.PARAMS]
+            params[C.BAD_KEY] = C.BAD_VALUE
+            code, body = h.m_request_json(
+                "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, document
+            )
+            assert code == C.HTTP_OK, body
+            saved = h.m_state_store.m_get_document_snapshot().m_get_nodes()[C.GATE_ID]
+            assert saved.m_get_params().get(C.BAD_KEY) != C.BAD_VALUE
+            code, resp = h.m_request_json("GET", C.SETTINGS_PATH)
+            assert code == C.HTTP_OK
+            live = resp["data"][ApiResponseKeys.SETTINGS]
+            assert h.m_request_json("PUT", C.SETTINGS_PATH, {"settings": live})[0] == C.HTTP_OK
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_strip_removes_only_rejected_keys(self, tmp_path: Path) -> None:
+        """Verify the startup/import cleanup keeps valid values, enabled and mode."""
+        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            doc = UserSettingsDocument.s_FromDict(self.c_DocWithBadGate(h)).m_get_data()
+            assert doc is not None
+            cleaned, removed = h.m_hydrator.m_strip_invalid_params(doc)
+            gate = cleaned.m_get_nodes()[C.GATE_ID]
+            assert removed == 1 and C.BAD_KEY not in gate.m_get_params()
+            assert gate.m_get_params()[C.GOOD_KEY] == C.GOOD_VALUE
+            assert not gate.m_is_enabled()
+            assert h.m_hydrator.m_strip_invalid_params(cleaned)[1] == 0
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_value_failing_only_on_apply_keeps_the_later_keys(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Verify an apply-time failure drops one key, not every key after it."""
+        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            gate = h.m_graph.m_get_node(C.GATE_ID).m_get_data()
+            assert gate is not None
+            original = gate.m_set_parameter
+
+            def fail_one_key(name: str, value: object) -> ServiceResult[bool]:
+                """Fail APPLY_FAIL_KEY the way a missing model fails a backend switch."""
+                try:
+                    if name == C.APPLY_FAIL_KEY:
+                        return ServiceResult.s_Err(C.BOOM)
+                    return original(name, value)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(gate, "m_set_parameter", fail_one_key)
+            res = h.m_hydrator.m_apply_node_settings(
+                {
+                    C.GATE_ID: NodeSettingsModel(
+                        node_id=C.GATE_ID,
+                        params={
+                            C.APPLY_FAIL_KEY: C.APPLY_FAIL_VALUE,
+                            C.GOOD_KEY: C.GOOD_VALUE,
+                        },
+                    )
+                },
+                NodeConfigMode.BASIC,
+            )
+            assert res.m_is_ok()
+            assert res.m_get_data() == [f"{C.GATE_ID}.{C.APPLY_FAIL_KEY}: {C.BOOM}"]
+            assert gate.m_get_all_parameters()[C.GOOD_KEY] == C.GOOD_VALUE
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_one_failing_node_does_not_stop_the_others(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Verify a raising node is reported and the remaining nodes are still applied."""
+        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            aec = h.m_graph.m_get_node(C.AEC_ID).m_get_data()
+            gate = h.m_graph.m_get_node(C.GATE_ID).m_get_data()
+            assert aec is not None and gate is not None
+
+            def explode() -> bool:
+                """Raise from the node's reset."""
+                try:
+                    raise RuntimeError(C.BOOM)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(aec, "m_reset", explode)
+            res = h.m_hydrator.m_apply_node_settings(
+                {
+                    C.GATE_ID: NodeSettingsModel(
+                        node_id=C.GATE_ID, params={C.GOOD_KEY: C.GOOD_VALUE}
+                    )
+                },
+                NodeConfigMode.BASIC,
+            )
+            assert res.m_is_err()
+            assert res.m_get_data() == [f"{C.AEC_ID}: {C.BOOM}"]
+            assert gate.m_get_all_parameters()[C.GOOD_KEY] == C.GOOD_VALUE
         except Exception:
             raise
         finally:

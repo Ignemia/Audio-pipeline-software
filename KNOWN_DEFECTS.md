@@ -508,6 +508,22 @@ All three break criterion 2, because room noise at whisper level then passes too
 
 ---
 
+### `KD-019` — Milestone 12 Second Code Review: Output Fallback, Settings Lockout, Engine Stop Races, Health Scope
+
+- **Status**: `Resolved` (2026-12-14, automated tests; no hardware check needed)
+- **Severity**: `High` (F1 weakened the last output stage; F4 and F5 allowed two writers of live DSP state)
+- **Component**: `VirtualOutputNode`, `MicInputNode`, `SettingsRuntimeHydrator`, `WorkerCommandExecutor`,
+  `AudioEngineService`, `PipelineFaultSummary`, `PeakLimiterNode`
+- **Reported During**: Code review of `664dc64`, 2026-12-13
+
+Twelve findings (F1-F12) with the fix plan: [`docs/reviews/m12_code_review_2026-12-13.md`](./docs/reviews/m12_code_review_2026-12-13.md).
+
+#### Resolution
+All twelve are fixed, each with a regression test. One accepted trade-off (F5): a DSP worker that never returns
+from a block now needs an app restart, where the engine used to start a second worker beside it.
+
+---
+
 ## Defect Log Template
 
 ```markdown

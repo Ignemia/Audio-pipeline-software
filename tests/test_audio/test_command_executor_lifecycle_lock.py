@@ -1,9 +1,12 @@
 """Inline commands are serialized with engine lifecycle mutations (M12 review item 3)."""
 
 import threading
+import time
 
 from src.audio import WorkerCommandExecutor
+from src.audio.audio_engine_service.utils import Audio_Retire_Worker
 from src.dsp_core import ServiceResult
+from src.dsp_graph import AudioGraphService, AudioPipelineService
 from tests.support.review_fix_constants import ReviewFixConstants as C
 
 
@@ -92,6 +95,84 @@ class TestCommandExecutorLifecycleLock:
             lifecycle.join(C.RELEASE_WAIT_S)
             inline.join(C.RELEASE_WAIT_S)
             assert order == ["realloc"] and results == [True]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_detaching_worker_leaves_the_next_workers_queue_alone(self) -> None:
+        """Verify a self-detach that waited for the lock does not drain for the new worker."""
+        try:
+            executor = WorkerCommandExecutor()
+            go, ran_on = threading.Event(), []
+            old = threading.Thread(
+                target=lambda: (go.wait(C.RELEASE_WAIT_S), executor.m_detach_worker(old)),
+                daemon=True,
+            )
+            new = threading.Thread(target=go.wait, daemon=True)
+            executor.m_attach_worker(old)
+            old.start()
+
+            def command() -> ServiceResult[bool]:
+                """Record the draining thread."""
+                try:
+                    ran_on.append(threading.current_thread())
+                    return ServiceResult.s_Ok(True)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            submitter = threading.Thread(
+                target=lambda: executor.m_execute(command, C.RELEASE_WAIT_S), daemon=True
+            )
+
+            def hand_over() -> bool:
+                """Under the inline lock: let old detach, attach new, queue one command."""
+                try:
+                    go.set()
+                    deadline = time.monotonic() + C.RELEASE_WAIT_S
+                    while executor.m_is_attached() and time.monotonic() < deadline:
+                        time.sleep(C.POLL_S)
+                    executor.m_attach_worker(new)
+                    submitter.start()
+                    while executor.m_queue.empty() and time.monotonic() < deadline:
+                        time.sleep(C.POLL_S)
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            assert executor.m_run_exclusive(hand_over)
+            old.join(C.RELEASE_WAIT_S)
+            assert not old.is_alive() and ran_on == []
+            assert executor.m_drain() == 1
+            submitter.join(C.RELEASE_WAIT_S)
+            assert ran_on == [threading.current_thread()]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_retiring_a_worker_stops_node_workers_under_the_inline_lock(self) -> None:
+        """Verify node worker shutdown never overlaps an in-flight inline command."""
+        try:
+            executor = WorkerCommandExecutor()
+            started, release = threading.Event(), threading.Event()
+            results: list[bool] = []
+            inline = self.c_StartBlockingInline(executor, started, release, results)
+            pipeline = AudioPipelineService(graph_service=AudioGraphService())
+            retire = threading.Thread(
+                target=Audio_Retire_Worker, args=(None, executor, pipeline), daemon=True
+            )
+            retire.start()
+            retire.join(C.BLOCKED_WAIT_S)
+            assert retire.is_alive()
+            release.set()
+            retire.join(C.RELEASE_WAIT_S)
+            inline.join(C.RELEASE_WAIT_S)
+            assert not retire.is_alive() and results == [True]
         except Exception:
             raise
         finally:

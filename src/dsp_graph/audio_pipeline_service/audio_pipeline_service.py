@@ -103,6 +103,7 @@ class AudioPipelineService:
                 return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
             self.__m_prev_selection = self.__m_active_selection
             self.__m_active_selection = selection
+            self.__m_audition_nodes = ()  # the next block lists the new clones
             self.__m_crossfader.m_trigger_transition()
             return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
         except Exception as exc:
@@ -179,8 +180,10 @@ class AudioPipelineService:
     def m_build_fault_summary(self) -> PipelineFaultSummary:
         """Summarize contained faults of graph nodes and the clones now being auditioned."""
         try:
+            plan = self.__m_graph.m_get_active_plan()
+            chain = plan.m_get_ordered_ids() if plan.m_has_complete_path() else ()
             return PipelineFaultSummary(
-                self.__m_graph.m_get_all_nodes(), self.__m_audition_nodes
+                self.__m_graph.m_get_all_nodes(), self.__m_audition_nodes, chain
             )
         except Exception:
             return PipelineFaultSummary(())

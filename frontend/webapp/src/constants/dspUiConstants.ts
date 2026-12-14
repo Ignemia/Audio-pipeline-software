@@ -368,6 +368,7 @@ export class DspHealthUiConstants {
   static KEY_LAST_ERROR = 'last_error';
   static KEY_NODE_ID = 'node_id';
   static KEY_TOTAL_FAILURES = 'total_failures';
+  static KEY_ACTIVE = 'active';
 
   static PILL_ID = 'dsp-health-pill';
   static DOT_ID = 'dsp-health-dot';

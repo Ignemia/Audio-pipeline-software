@@ -355,9 +355,11 @@ class ApplicationLauncher:
                 )
                 self.__m_state_store.m_add_warning(warn_msg)
                 print(f"[{AppMetadata.NAME}] {warn_msg}", file=sys.stderr)
-            hyd_res = self.__m_hydrator.m_hydrate_runtime(
-                self.__m_state_store.m_get_document_snapshot()
-            )
+            saved_doc = self.__m_state_store.m_get_document_snapshot()
+            hyd_res = self.__m_hydrator.m_hydrate_runtime(saved_doc)
+            cleaned_doc, removed = self.__m_hydrator.m_strip_invalid_params(saved_doc)
+            if removed:  # an unstripped bad value would make every later full save fail
+                self.__m_state_store.m_replace_document(cleaned_doc.m_to_dict(), strict=False)
             hyd_data = hyd_res.m_get_data()
             if isinstance(hyd_data, dict):
                 raw_warnings = hyd_data.get(StateStoreJsonKeys.WARNINGS)

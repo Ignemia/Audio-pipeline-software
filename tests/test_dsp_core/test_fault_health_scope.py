@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from src.dsp_core import AudioNode, DspBaseConstants, NodeRegistry
+from src.dsp_core import AudioNode, DspBaseConstants, NodeFaultConstants, NodeRegistry
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -76,6 +76,8 @@ class TestFaultHealthScope:
             summary = PipelineFaultSummary([probe])
             assert summary.m_get_bypassed_ids() == () and summary.m_get_failing_ids() == ()
             assert summary.m_get_total_failures() == FaultTestConstants.LIMIT
+            entry = summary.m_get_faulted_nodes()[0]
+            assert entry[NodeFaultConstants.KEY_ACTIVE] is False
         except Exception:
             raise
         finally:
@@ -107,10 +109,40 @@ class TestFaultHealthScope:
             summary = pipeline.m_build_fault_summary()
             assert summary.m_get_bypassed_ids() == (ReviewFixConstants.AUDITION_PROBE_ID,)
             assert not probe.m_get_fault_state().m_is_tripped()
+            assert summary.m_get_total_failures() == 0
 
             assert pipeline.m_set_audition_selection(AuditionSelection()).m_is_ok()
-            pipeline.m_process_block(block)
             assert pipeline.m_build_fault_summary().m_get_bypassed_ids() == ()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_tripped_node_removed_from_the_chain_stops_degrading_health(self) -> None:
+        """Verify a tripped node outside the active chain is history, not degradation."""
+        try:
+            graph = AudioGraphService()
+            probe = FailingNode()
+            graph.m_register_node(PassthroughAudioNode("input", "Mic Input"))
+            graph.m_register_node(probe)
+            graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
+            graph.m_replace_edges(
+                [
+                    GraphEdge("input", ReviewFixConstants.PROBE_ID),
+                    GraphEdge(ReviewFixConstants.PROBE_ID, "output"),
+                ]
+            )
+            pipeline = AudioPipelineService(graph_service=graph)
+            block = Dsp_Fault_Tone()
+            for _ in range(FaultTestConstants.LIMIT):
+                pipeline.m_process_block(block)
+            assert pipeline.m_build_fault_summary().m_get_bypassed_ids() == (
+                ReviewFixConstants.PROBE_ID,
+            )
+            assert graph.m_replace_edges([GraphEdge("input", "output")]).m_is_ok()
+            summary = pipeline.m_build_fault_summary()
+            assert summary.m_get_bypassed_ids() == () and summary.m_get_failing_ids() == ()
+            assert summary.m_get_total_failures() == FaultTestConstants.LIMIT
         except Exception:
             raise
         finally:

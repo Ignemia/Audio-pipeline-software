@@ -15,6 +15,13 @@ once Phase 3 is fully implemented.
 
 - `KD-018`: the speech gate stays closed on quiet speech and whispers, so they never reach the compressor. Open; the cause is to be measured before a fix is planned.
 
+## M12 second code review fixes (2026-12-14, `KD-019`)
+
+- **Output stays protected on a fault**: if the virtual output or mic input gain stage fails, the block is sanitized, never louder than the gain setting and clipped to full scale (the output also to its `outputCap`). The previous fix passed the raw input through. The limiter's fail-safe now also handles blocks larger than its buffer.
+- **Saved settings**: a bad saved value is removed from the settings file at startup and on import, so saving settings no longer fails afterwards. One failing key or node no longer stops the others from being applied.
+- **Engine restart**: if the audio worker does not stop within 2 seconds, the engine now reports an error and refuses to restart until it has exited, instead of running two workers on the same state. A lost microphone is still retried.
+- **DSP health**: nodes that are disabled or not in the chain no longer mark health as degraded, and the error count no longer drops when audition ends.
+
 ## M12 code review fixes (2026-12-13)
 
 - **Peak limiter fails safe again**: if the limiter's safety stage hits an internal error, the block is now hard-clamped to full scale and the fault is counted. Before, the error was swallowed and unlimited audio reached the output with DSP health showing healthy. The virtual output, mic input and passthrough gain/cap stages got the same fix.

@@ -1,23 +1,24 @@
-"""Stale worker handoff and stop-timeout isolation tests."""
+"""Stuck worker tests: the engine never runs two DSP workers on the same node state."""
 
 import threading
 from pathlib import Path
 
 import pytest
 
-from src.audio import AudioEngineConstants
+from src.audio import AudioEngineConfig, AudioEngineConstants, AudioEngineStatus
 from src.dsp_core import ServiceResult
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.engine_stack import EngineStack
 
 
 class TestEngineStaleWorkerHandoff:
-    """An old worker that outlives the stop() join cannot detach or race its successor."""
+    """A worker that outlives the stop() join blocks restart until it has exited."""
 
-    def test_stale_worker_exit_leaves_the_restarted_worker_attached(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Verify restarting while an old worker finishes never detaches the new worker."""
+    @staticmethod
+    def c_StartGatedStack(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gate: threading.Event
+    ) -> EngineStack:
+        """Start an engine whose worker is held inside its first block by ``gate``."""
         try:
             monkeypatch.setattr(
                 AudioEngineConstants,
@@ -25,72 +26,77 @@ class TestEngineStaleWorkerHandoff:
                 EngineCommandTestConstants.SHORT_JOIN_S,
             )
             stack = EngineStack(tmp_path)
-            executor = stack.m_engine.m_command_executor
-            gate = threading.Event()
             stack.m_probe.m_gate = gate
             assert stack.m_engine.m_start().m_is_ok()
-            old_worker = stack.m_engine.m_worker_thread
-            assert old_worker is not None
-            try:
-                stack.m_stream().m_inject_samples(stack.m_block(0))
-                assert stack.m_probe.m_entered.wait(EngineCommandTestConstants.WAIT_S)
-
-                assert stack.m_engine.m_stop().m_is_ok()
-                assert old_worker.is_alive()
-                assert executor.m_is_attached() is False
-
-                assert stack.m_engine.m_start().m_is_ok()
-                new_worker = stack.m_engine.m_worker_thread
-                assert new_worker is not None and new_worker is not old_worker
-                assert executor.m_is_attached() is True
-
-                gate.set()
-                old_worker.join(timeout=EngineCommandTestConstants.WAIT_S)
-                assert not old_worker.is_alive()
-
-                assert executor.m_is_attached() is True
-                assert executor.m_is_attached_worker(new_worker) is True
-                res = executor.m_execute(
-                    lambda: ServiceResult.s_Ok(threading.current_thread().name),
-                    EngineCommandTestConstants.COMMAND_TIMEOUT_S,
-                )
-                assert res.m_get_data() == AudioEngineConstants.WORKER_THREAD_NAME
-                assert threading.current_thread() is not new_worker
-            finally:
-                gate.set()
-                assert stack.m_engine.m_stop().m_is_ok()
+            stack.m_stream().m_inject_samples(stack.m_block(0))
+            assert stack.m_probe.m_entered.wait(EngineCommandTestConstants.WAIT_S)
+            return stack
         except Exception:
             raise
         finally:
             pass
 
-    def test_stale_worker_stops_even_though_the_restart_cleared_the_stop_event(
+    def test_stuck_worker_refuses_restart_until_it_exits(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Verify stale worker exits cleanly even after m_start resets shared stop event."""
+        """Verify no second worker or reallocation while the old block is still running."""
         try:
-            monkeypatch.setattr(
-                AudioEngineConstants,
-                "STOP_JOIN_TIMEOUT_S",
-                EngineCommandTestConstants.SHORT_JOIN_S,
-            )
-            stack = EngineStack(tmp_path)
             gate = threading.Event()
-            stack.m_probe.m_gate = gate
-            assert stack.m_engine.m_start().m_is_ok()
-            old_worker = stack.m_engine.m_worker_thread
+            stack = self.c_StartGatedStack(tmp_path, monkeypatch, gate)
+            engine = stack.m_engine
+            executor = engine.m_command_executor
+            old_worker = engine.m_worker_thread
             assert old_worker is not None
             try:
-                stack.m_stream().m_inject_samples(stack.m_block(0))
-                assert stack.m_probe.m_entered.wait(EngineCommandTestConstants.WAIT_S)
-                assert stack.m_engine.m_stop().m_is_ok()
-                assert stack.m_engine.m_start().m_is_ok()
+                stop_res = engine.m_stop()
+                assert stop_res.m_get_message() == AudioEngineConstants.MSG_WORKER_STUCK
+                assert engine.m_get_status() == AudioEngineStatus.ERROR
+                assert executor.m_is_attached_worker(old_worker)
+
+                assert engine.m_start().m_is_err()
+                assert engine.m_reconfigure(AudioEngineConfig(input_device_index=1)).m_is_err()
+                assert engine.m_get_status() == AudioEngineStatus.ERROR
+                assert engine.m_worker_thread is old_worker
+
+                gate.set()
+                old_worker.join(timeout=EngineCommandTestConstants.WAIT_S)
+                assert not old_worker.is_alive() and not executor.m_is_attached()
+
+                assert engine.m_start().m_is_ok()
+                assert engine.m_worker_thread is not old_worker
+                res = executor.m_execute(
+                    lambda: ServiceResult.s_Ok(threading.current_thread().name),
+                    EngineCommandTestConstants.COMMAND_TIMEOUT_S,
+                )
+                assert res.m_get_data() == AudioEngineConstants.WORKER_THREAD_NAME
+            finally:
+                gate.set()
+                assert engine.m_stop().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stuck_stop_on_a_lost_mic_stays_input_lost(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Verify the reconnect watcher keeps retrying (KD-017) when the worker is stuck."""
+        try:
+            gate = threading.Event()
+            stack = self.c_StartGatedStack(tmp_path, monkeypatch, gate)
+            engine = stack.m_engine
+            old_worker = engine.m_worker_thread
+            assert old_worker is not None
+            try:
+                assert engine.m_stop(AudioEngineStatus.INPUT_LOST).m_is_err()
+                assert engine.m_get_status() == AudioEngineStatus.INPUT_LOST
                 gate.set()
                 old_worker.join(timeout=EngineCommandTestConstants.WAIT_S)
                 assert not old_worker.is_alive()
+                assert engine.m_stop(AudioEngineStatus.INPUT_LOST).m_is_ok()
             finally:
                 gate.set()
-                assert stack.m_engine.m_stop().m_is_ok()
+                assert engine.m_stop().m_is_ok()
         except Exception:
             raise
         finally:

@@ -390,6 +390,7 @@ class SettingsController(BaseApiController):
                         ApiResponseKeys.PERSISTED: False,
                     },
                 )
+            document = self.__m_hydrator.m_strip_invalid_params(document)[0]
             replace_res = self.__m_state_store.m_replace_document(
                 document.m_to_dict(), strict=True
             )

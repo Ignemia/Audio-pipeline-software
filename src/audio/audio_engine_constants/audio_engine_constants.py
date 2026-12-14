@@ -26,6 +26,7 @@ class AudioEngineConstants:
     MSG_STARTED: str = "Real-time audio engine started"
     MSG_ALREADY_RUNNING: str = "Audio engine is already running"
     MSG_STOPPED: str = "Real-time audio engine stopped"
+    MSG_WORKER_STUCK: str = "The DSP worker has not exited yet; try again in a moment"
     MSG_RECONFIGURED: str = "Audio engine reconfigured cleanly"
     MSG_STAGED: str = "Audio engine config staged while stopped"
     MSG_ROLLBACK: str = "Audio engine reconfiguration failed; rolled back to previous config"

@@ -13,3 +13,4 @@ class NodeFaultConstants:
     KEY_CONSECUTIVE: str = "consecutive_failures"
     KEY_TOTAL: str = "total_failures"
     KEY_LAST_ERROR: str = "last_error"
+    KEY_ACTIVE: str = "active"
