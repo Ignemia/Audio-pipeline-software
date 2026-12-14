@@ -10,7 +10,10 @@ from src.audio import (
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
-from src.config.settings_runtime_hydrator.utils import Config_Resolve_Saved_Input_Device
+from src.config.settings_runtime_hydrator.utils import (
+    Config_Resolve_Saved_Input_Device,
+    Config_Strip_Invalid_Node_Params,
+)
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.user_settings_document import UserSettingsDocument
@@ -61,21 +64,32 @@ class SettingsRuntimeHydrator:
     ) -> ServiceResult[list[str]]:
         """Reset and re-apply every live node from the document (runs on the DSP worker).
 
-        Returns the rejected "<node>.<key>: <reason>" entries; an invalid saved value
-        no longer discards the node's whole config (all-or-nothing batch validation).
+        Returns the rejected "<node>.<key>: <reason>" entries. A bad value or a failing
+        node never discards the rest of that node's, or any other node's, saved config.
         """
         try:
             rejected: list[str] = []
+            failed = False
             for live_node in self.__m_graph.m_get_all_nodes():
                 nid = live_node.m_get_node_id()
-                node_cfg = doc_nodes.get(nid)
-                live_node.m_clear_parameters()
-                live_node.m_reset()
-                if node_cfg is None:
-                    live_node.m_set_enabled(True)
-                    live_node.m_set_config_mode(app_mode)
-                    continue
-                rejected.extend(self.__m_apply_saved_node(live_node, node_cfg))
+                try:
+                    node_cfg = doc_nodes.get(nid)
+                    live_node.m_clear_parameters()
+                    live_node.m_reset()
+                    if node_cfg is None:
+                        live_node.m_set_enabled(True)
+                        live_node.m_set_config_mode(app_mode)
+                        continue
+                    rejected.extend(self.__m_apply_saved_node(live_node, node_cfg))
+                except Exception as exc:
+                    failed = True
+                    rejected.append(f"{nid}: {exc}")
+            if failed:
+                return ServiceResult.s_Err(
+                    StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED,
+                    code=StatusCode.ERROR,
+                    data=rejected,
+                )
             return ServiceResult.s_Ok(rejected)
         except Exception as exc:
             return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=[])
@@ -83,30 +97,42 @@ class SettingsRuntimeHydrator:
             pass
 
     def __m_apply_saved_node(self, live_node: AudioNode, node_cfg: NodeSettingsModel) -> list[str]:
-        """Apply one saved node; on batch rejection drop only the invalid keys and retry."""
+        """Apply one saved node; if the batch is rejected, apply its keys one at a time."""
         try:
             params = dict(node_cfg.m_get_params())
             enabled = node_cfg.m_is_enabled()
             mode = node_cfg.m_get_mode()
             if live_node.m_apply_parameter_batch(params, enabled=enabled, mode=mode).m_is_ok():
                 return []
+            live_node.m_set_enabled(enabled)
+            live_node.m_set_config_mode(mode)
             nid = live_node.m_get_node_id()
             rejected: list[str] = []
-            valid: dict[str, object] = {}
             for key, value in params.items():
-                check = live_node.m_validate_parameter(key, value)
-                if check.m_is_err():
-                    rejected.append(f"{nid}.{key}: {check.m_get_message()}")
-                else:
-                    valid[key] = value
-            retry = live_node.m_apply_parameter_batch(valid, enabled=enabled, mode=mode)
-            if retry.m_is_err():
-                rejected.append(f"{nid}: {retry.m_get_message()}")
-                live_node.m_set_enabled(enabled)
-                live_node.m_set_config_mode(mode)
+                res = live_node.m_validate_parameter(key, value)
+                if res.m_is_ok():
+                    res = live_node.m_set_parameter(key, value)
+                if res.m_is_err():
+                    rejected.append(f"{nid}.{key}: {res.m_get_message()}")
             return rejected
         except Exception as exc:
             raise RuntimeError(f"Failed applying saved node settings: {exc}") from exc
+        finally:
+            pass
+
+    def m_strip_invalid_params(
+        self,
+        document: UserSettingsDocument,
+    ) -> tuple[UserSettingsDocument, int]:
+        """Return the document without saved values the live nodes reject, and their count.
+
+        Validation only (side-effect free). Values that fail just on apply, such as a
+        missing optional model, are kept so the user's preference survives.
+        """
+        try:
+            return Config_Strip_Invalid_Node_Params(self.__m_graph, document)
+        except Exception:
+            return (document, 0)
         finally:
             pass
 

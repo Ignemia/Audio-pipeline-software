@@ -11,6 +11,7 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_math import (
+    DspConstants,
     DspUnitConverter,
     ScratchBuffer,
 )
@@ -19,7 +20,13 @@ from src.dsp_nodes.io_common import (
     IoNodeParamKeys,
     IoNodeTelemetryKeys,
 )
-from src.dsp_output_controls import CeilingCap, GainStage, GainStageConfig, HeadroomMeter
+from src.dsp_output_controls import (
+    CeilingCap,
+    GainStage,
+    GainStageConfig,
+    HeadroomMeter,
+    LevelStageConstants,
+)
 
 
 class VirtualOutputNode(AudioNode):
@@ -219,6 +226,28 @@ class VirtualOutputNode(AudioNode):
             return self.m_clone_by_construction()
         except Exception as exc:
             raise RuntimeError(f"Failed cloning VirtualOutputNode: {exc}") from exc
+        finally:
+            pass
+
+    def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
+        """Fail safe on fault: sanitized, never louder than the gain setting, capped."""
+        try:
+            n = int(audio_buffer.shape[0])
+            if audio_buffer.ndim != 1:
+                return np.zeros_like(audio_buffer)
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n)
+            safe = self.__m_out_buf[:n]
+            DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
+            gain = DspUnitConverter.s_DbToLinear(self.__m_gain.m_get_gain_db())
+            np.multiply(safe, min(DspConstants.UNITY, gain), out=safe)
+            limit = min(
+                LevelStageConstants.SAFETY_LIMIT,
+                DspUnitConverter.s_DbToLinear(self.__m_cap.m_get_cap_db()),
+            )
+            np.clip(safe, -limit, limit, out=safe)
+            return safe
+        except Exception:
+            return np.zeros_like(audio_buffer)
         finally:
             pass
 

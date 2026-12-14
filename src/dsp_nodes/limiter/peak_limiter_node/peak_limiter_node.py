@@ -296,8 +296,9 @@ class PeakLimiterNode(AudioNode):
         """Return a finite copy hard-clamped to full scale in the preallocated output scratch."""
         try:
             n = int(audio_buffer.shape[0])
-            if audio_buffer.ndim != 1 or n > self.__m_out_buf.shape[0]:
+            if audio_buffer.ndim != 1:
                 return np.zeros_like(audio_buffer)
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, n, fill=0.0)
             safe = self.__m_out_buf[:n]
             DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
             np.clip(

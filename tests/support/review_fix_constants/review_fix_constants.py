@@ -35,3 +35,15 @@ class ReviewFixConstants:
     GC_UP_MAX_DB: float = 6.0
     GC_UP_RATIO: float = 2.0
     GC_UP_THRESH_DB: float = -45.0
+
+    LOUD: float = 3.0
+    CAP_DB: float = -6.0
+    CAP_LINEAR: float = 0.5012
+    ATTENUATE_DB: float = -20.0
+    ATTENUATED_PEAK: float = 0.31
+    BIG_BLOCK: int = 16384
+    APPLY_FAIL_KEY: str = GateParamKeys.RELEASE
+    APPLY_FAIL_VALUE: float = 90.0
+    BOOM: str = "boom"
+    AEC_ID: str = NodeIds.AEC
+    POLL_S: float = 0.002

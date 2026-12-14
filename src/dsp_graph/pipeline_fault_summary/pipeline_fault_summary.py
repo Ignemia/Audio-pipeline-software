@@ -14,11 +14,14 @@ class PipelineFaultSummary:
         self,
         nodes: Iterable[AudioNode],
         audition_nodes: Iterable[AudioNode] = (),
+        chain_ids: Iterable[str] | None = None,
     ) -> None:
-        """Scan nodes and audition clones for fault totals, newest error, and tripped IDs.
+        """Scan graph nodes and audition clones for fault totals and tripped IDs.
 
-        A disabled node is not processing audio, so its breaker state is reported in
-        faulted_nodes history but never as bypassed or failing (it cannot degrade audio).
+        Only nodes that can degrade what the user hears (enabled, and in chain_ids when
+        given; every enabled audition clone) are listed as bypassed or failing. Every
+        faulted node stays in faulted_nodes with an "active" flag. Clone failures are not
+        added to the total, which therefore never decreases.
         """
         try:
             self.__m_total_failures: int = 0
@@ -27,28 +30,33 @@ class PipelineFaultSummary:
             self.__m_bypassed_ids: list[str] = []
             self.__m_failing_ids: list[str] = []
             self.__m_faulted_nodes: list[dict[str, object]] = []
+            chain = None if chain_ids is None else frozenset(chain_ids)
             for node in nodes:
-                self.__m_scan_node(node, node.m_get_node_id())
+                node_id = node.m_get_node_id()
+                in_chain = chain is None or node_id in chain
+                self.__m_scan_node(node, node_id, node.m_enabled and in_chain, True)
             for clone in audition_nodes:
-                self.__m_scan_node(
-                    clone, clone.m_get_node_id() + PipelineFaultSummary.AUDITION_ID_SUFFIX
-                )
+                label = clone.m_get_node_id() + PipelineFaultSummary.AUDITION_ID_SUFFIX
+                self.__m_scan_node(clone, label, clone.m_enabled, False)
         except Exception as exc:
             raise RuntimeError("Failed to build PipelineFaultSummary") from exc
         finally:
             pass
 
-    def __m_scan_node(self, node: AudioNode, node_id: str) -> bool:
+    def __m_scan_node(self, node: AudioNode, node_id: str, active: bool, counted: bool) -> bool:
         """Fold one node's fault state into the summary under node_id."""
         try:
             fault = node.m_get_fault_state()
             if fault.m_get_total_failures() == 0:
                 return False
-            self.__m_total_failures += fault.m_get_total_failures()
-            self.__m_faulted_nodes.append(fault.m_to_dict(node_id))
-            if node.m_enabled and fault.m_is_tripped():
+            if counted:
+                self.__m_total_failures += fault.m_get_total_failures()
+            entry = fault.m_to_dict(node_id)
+            entry[NodeFaultConstants.KEY_ACTIVE] = active
+            self.__m_faulted_nodes.append(entry)
+            if active and fault.m_is_tripped():
                 self.__m_bypassed_ids.append(node_id)
-            if node.m_enabled and fault.m_get_consecutive_failures() > 0:
+            if active and fault.m_get_consecutive_failures() > 0:
                 self.__m_failing_ids.append(node_id)
             if fault.m_get_last_error_ns() >= self.__m_last_error_ns:
                 self.__m_last_error_ns = fault.m_get_last_error_ns()

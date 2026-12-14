@@ -1,13 +1,14 @@
 """Diagnostics formatting, endpoint cleanup, and lifecycle helpers for AudioEngineService."""
 
 import contextlib
+import threading
 
 import numpy as np
 
 from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
-from src.audio.enums import MonitorOutputTarget
+from src.audio.enums import AudioEngineStatus, MonitorOutputTarget
 from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.loopback_reference_service import LoopbackReferenceService
@@ -15,6 +16,7 @@ from src.audio.ring_buffer_constants import RingBufferConstants
 from src.audio.ring_buffer_metrics import RingBufferMetrics
 from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.audio.worker_command_executor import WorkerCommandExecutor
 from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 from src.dsp_math import StreamingResampler
 from src.visualizer import TelemetryCollectorService
@@ -197,5 +199,52 @@ def Audio_Close_Stream_Handles(stream: IManagedAudioStream | None) -> bool:
         return True
     except Exception:
         return False
+    finally:
+        pass
+
+
+def Audio_Is_Worker_Alive(worker: threading.Thread | None) -> bool:
+    """Return True while a DSP worker thread still exists and may be mid-block."""
+    try:
+        return worker is not None and worker.is_alive()
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Audio_Retire_Worker(
+    worker: threading.Thread | None,
+    executor: WorkerCommandExecutor,
+    pipeline: AudioPipelineService,
+) -> bool:
+    """Join the stopping worker, detach it and stop node workers; False if it is stuck.
+
+    A stuck worker stays attached, so node state keeps a single writer: it detaches
+    itself (and drains the queue) when its block finishes.
+    """
+    try:
+        if Audio_Is_Worker_Alive(worker) and worker is not None:
+            worker.join(timeout=AudioEngineConstants.STOP_JOIN_TIMEOUT_S)
+        if Audio_Is_Worker_Alive(worker):
+            return False
+        if worker is not None:
+            executor.m_detach_worker(worker)
+        executor.m_run_exclusive(pipeline.m_stop_async_workers)
+        return True
+    except Exception as exc:
+        raise RuntimeError(f"Failed retiring DSP worker: {exc}") from exc
+    finally:
+        pass
+
+
+def Audio_Stuck_Status(end_status: AudioEngineStatus) -> AudioEngineStatus:
+    """Return the status after a stuck stop: keep INPUT_LOST so reconnect retries."""
+    try:
+        if end_status == AudioEngineStatus.INPUT_LOST:
+            return end_status
+        return AudioEngineStatus.ERROR
+    except Exception:
+        return AudioEngineStatus.ERROR
     finally:
         pass

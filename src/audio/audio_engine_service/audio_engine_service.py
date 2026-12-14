@@ -16,8 +16,11 @@ from src.audio.audio_engine_service.utils import (
     Audio_Clean_Endpoint_Id,
     Audio_Close_Stream_Handles,
     Audio_Ensure_Input_Ring,
+    Audio_Is_Worker_Alive,
     Audio_Process_Engine_Block,
     Audio_Reset_Engine_Buffers,
+    Audio_Retire_Worker,
+    Audio_Stuck_Status,
 )
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.enums import AudioEngineStatus
@@ -316,6 +319,8 @@ class AudioEngineService:
                 val_res = self.__m_config.m_validate()
                 if val_res.m_is_err():
                     return val_res
+                if Audio_Is_Worker_Alive(self.m_worker_thread):
+                    return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
 
                 self.__m_status = AudioEngineStatus.STARTING
                 self.__m_reallocate_buffers(self.__m_config)
@@ -354,9 +359,8 @@ class AudioEngineService:
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STARTED)
                 except Exception as exc:
                     self.__m_stop_event.set()
-                    self.__m_pipeline.m_stop_async_workers()
-                    if new_worker is not None:
-                        self.m_command_executor.m_detach_worker(new_worker)
+                    if Audio_Retire_Worker(new_worker, self.m_command_executor, self.__m_pipeline):
+                        self.m_worker_thread = None
                     with contextlib.suppress(Exception):
                         Audio_Close_Stream_Handles(self.__m_input_stream)
                     self.__m_input_stream = None
@@ -386,16 +390,14 @@ class AudioEngineService:
                 Audio_Close_Stream_Handles(self.__m_input_stream)
                 self.__m_input_stream = None
                 self.__m_negotiated_input_block_size = 0
-
-                stopping_worker = self.m_worker_thread
-                if stopping_worker is not None and stopping_worker.is_alive():
-                    stopping_worker.join(timeout=AudioEngineConstants.STOP_JOIN_TIMEOUT_S)
-                self.m_worker_thread = None
-                if stopping_worker is not None:
-                    self.m_command_executor.m_detach_worker(stopping_worker)
-                self.__m_pipeline.m_stop_async_workers()
-
+                retired = Audio_Retire_Worker(
+                    self.m_worker_thread, self.m_command_executor, self.__m_pipeline
+                )
                 self.__m_loopback.m_stop()
+                if not retired:
+                    self.__m_status = Audio_Stuck_Status(end_status)
+                    return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
+                self.m_worker_thread = None
                 self.__m_status = end_status
                 return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
         except Exception as exc:
@@ -415,9 +417,11 @@ class AudioEngineService:
                 was_running = self.m_is_running() or (  # a lost mic restarts on the new one
                     self.__m_status == AudioEngineStatus.INPUT_LOST
                 )
+                if not was_running and Audio_Is_Worker_Alive(self.m_worker_thread):
+                    return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
                 self.__m_status = AudioEngineStatus.RECONFIGURING
-                if was_running:
-                    self.m_stop()
+                if was_running and (stop_res := self.m_stop()).m_is_err():
+                    return stop_res
 
                 self.__m_config = new_config
                 self.__m_reallocate_buffers(new_config)
