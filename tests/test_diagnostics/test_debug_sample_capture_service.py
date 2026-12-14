@@ -118,7 +118,8 @@ class TestDebugSampleCaptureService:
             assert svc.m_request_capture(["nope"], 2.0, "x", KNOWN, 1000, {}).m_is_err()
             assert svc.m_request_capture([], 2.0, "x", KNOWN, 1000, {}).m_is_err()
             assert svc.m_request_capture(ok_taps, 0.5, "x", KNOWN, 1000, {}).m_is_err()
-            assert svc.m_request_capture(ok_taps, 31.0, "x", KNOWN, 1000, {}).m_is_err()
+            too_long = DiagnosticsConstants.CAPTURE_MAX_SECONDS + 1.0
+            assert svc.m_request_capture(ok_taps, too_long, "x", KNOWN, 1000, {}).m_is_err()
             nine = ["raw", "input", "gate", "output", "a", "b", "c", "d", "e"]
             wide = KNOWN | set(nine)
             assert svc.m_request_capture(nine, 2.0, "x", wide, 1000, {}).m_is_err()

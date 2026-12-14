@@ -448,16 +448,17 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ---
 
-### `KD-018` — Speech Gate Stays Closed on Quiet Speech and Whispers, So They Never Reach the Compressor
+### `KD-018` — Speech Gate Misjudges Quiet Sounds: Whispers Stay Out, Random Quiet Noise Gets In and Is Made Loud
 
-- **Status**: `Open`
-- **Severity**: `Medium` (whispered and quiet speech is cut; the compressor's make-up gain and `whisperBoost` cannot lift audio the gate already removed)
+- **Status**: `In Progress` (Minimum Speech Time bypass fixed 2026-12-14; whispers and false opens on short noises remain)
+- **Severity**: `Medium` (whispered and quiet speech is cut, so the compressor's make-up gain and `whisperBoost` cannot lift it; quiet noise that slips through is lifted instead)
 - **Component**: `SileroVadRunner`, `SpeechLevelGate`, `SpeechDecisionEngine` (`src/dsp_nodes/speech_gate/`); upstream `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/`); chain order (`speech_gate` sits before `limiter` and `comp`)
 - **Reported During**: User report, live use with Silero loaded (`backend: silero_onnx`), 2026-12-13
 
 #### Observed Behavior
 - Quiet speech and whispers are not detected as speech, so the speech gate does not open.
 - The intended use (whisper into the mic and let the compressor make it louder) does not work: the compressor sits after the speech gate (`input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output`) and never receives the whisper.
+- The opposite also happens (user report, same day): now and then the gate opens on a quiet non-speech noise, although it is not speech and should fail the Minimum Speech Time (`onsetMs`). The limiter and compressor then make that quiet noise loud.
 
 #### Expected Behavior (reference setup: streamer in a room that is not silent)
 The maintainer's saved chain is the reference setup for a streamer without a quiet room. Before AI denoise and EQ exist, it must:
@@ -466,7 +467,7 @@ The maintainer's saved chain is the reference setup for a streamer without a qui
 3. Keep room noise limited inside those windows too.
 
 #### Reference Settings Snapshot
-`test_env` profile, saved `2026-12-13 16:26 UTC`, every node in Basic mode, `48 kHz`, buffer `2048`:
+`test_env` profile, every node in Basic mode, `48 kHz`, buffer `2048`. Saved `2026-12-13 16:26 UTC`; the speech gate was retuned at `16:38 UTC` (preset `custom`, onset `80 ms`, hangover `300 ms`). Each debug capture's manifest records the exact settings it ran with.
 
 | Node | Preset | Values that matter here |
 | :--- | :--- | :--- |
@@ -474,21 +475,49 @@ The maintainer's saved chain is the reference setup for a streamer without a qui
 | Noise gate | `far_noisy` | open `-35.8 dBFS` / close `-39.8 dBFS` (Peak), sidechain `280-4500 Hz`, floor `-40 dB`, attack `1.8 ms`, hold `60 ms`, release `120 ms`, lookahead `20 ms`, `autoFloorMargin` on |
 | Echo cancellation | `dereverb_only` | AEC strength `0`, dereverb `55`, RT60 `500 ms` |
 | High-pass | `heavy_desk` | `110 Hz`, `24 dB/oct` |
-| Speech gate | `whisper_sensitive` | Silero, on/off `0.35` / `0.22`, onset `40 ms`, hangover `450 ms`, min hold `200 ms`, lookahead `200 ms`, `minLevelDb -35 dBFS` |
+| Speech gate | `custom` (from `whisper_sensitive`) | Silero, on/off `0.35` / `0.22`, onset `80 ms` (was `40`), hangover `300 ms` (was `450`), min hold `200 ms`, lookahead `200 ms`, smoothing `20 ms`, `minLevelDb -35 dBFS` |
 | Limiter | `broadcast_master` | ceiling `-1 dB`, true peak on |
 | Compressor | `uniform` | `whisperBoost 7 dB`, `yellTame 70 %`, `targetVol 0`, knee `8 dB` |
 | Output | `boost` | gain `+2 dB`, cap `-0.5 dBFS`, to VB-Cable |
 
 #### Technical Root-Cause Hypotheses
 Not yet measured on a capture. In the snapshot above, three stages can each keep a whisper out:
-1. **Silero v5 misses whispers.** Whispered speech has no voicing (no pitch, noise-like spectrum), and Silero is trained mostly on voiced speech. This was accepted on 2026-12-08 until the in-house CNN (Task 13-002, which plans synthetic whisper augmentation and a whisper acceptance check, T-13002-09).
+1. **Silero misses whispers.** The pinned model is the Silero v6.3 file (upstream commit `446da2a`, 2026-11-26; the code and several docs still call it "v5"), the newest release, so there is no newer Silero to upgrade to. Whispered speech has no voicing (no pitch, noise-like spectrum), and Silero is trained mostly on voiced speech. This was accepted on 2026-12-08 until the in-house CNN (Task 13-002, which plans synthetic whisper augmentation and a whisper acceptance check, T-13002-09).
 2. **The speech gate's level condition.** `minLevelDb` is `-35 dBFS` (default `-50`). While the gate is closed, `SpeechLevelGate.m_apply` forces the speech probability to `0.0` below that level, so even a confident Silero hop cannot open the gate. The compressor research puts quiet whisper RMS at `-38` to `-32 dBFS`, so a whisper sits at or under this threshold. The `whisper_sensitive` preset does not change `minLevelDb`.
 3. **The noise gate before it.** The noise gate opens at `-35.8 dBFS` peak (closes at `-39.8`). Its sidechain measures only `280-4500 Hz`, which leaves out much of a whisper's energy. `autoFloorMargin` can raise the threshold further. When closed it attenuates by `40 dB`, so a whisper that does not open it reaches the speech gate about `40 dB` quieter, far under `minLevelDb`, whatever the VAD does.
-4. **Onset timer.** The open threshold is `0.35`, and `onsetMs` `40` needs the probability above it for 40 ms in a row. Whisper probabilities that hover around the threshold may keep resetting the timer.
+4. **Onset timer.** The open threshold is `0.35`, and `onsetMs` needs the probability above it for that long in a row. Whisper probabilities that hover around the threshold may keep resetting the timer.
 
 A second gap stands behind the gate. Even when a whisper gets through, the compressor's Basic macros cannot bring it up to speech level. The estimate below uses the `DSP_SPECIFICATION.md` §6.1 formulas and the snapshot's compressor settings. It has not been measured.
 - Upward compression starts at a fixed `-24 dBFS` and adds at most `whisperBoost` dB (`12` max). A whisper at `-35` to `-40 dBFS` comes out about `9-13 dB` below normal speech (`-18 dBFS` in, about `-17` out). Yells come out within about `3 dB` of speech, so the downward side already meets criterion 1.
 - Raising a whisper also raises the room noise under it by the same gain. Only the upward floor (`UPWARD_FLOOR_DB` `-50 dBFS`, no boost below `-60`) keeps quiet room noise from being lifted. Without AI denoise, that floor is what bounds criterion 3.
+
+#### Findings (2026-12-13)
+- **Room noise, measured live** (`/api/nodes/*` telemetry, silence): mic input about `-48` to `-50 dBFS` RMS with peaks near `-39 dBFS`. The noise gate's ambient floor estimate is `-47.8 dBFS`, so its open threshold (`-35.8`) sits only about `4 dB` above the room's peaks. The room noise RMS lies inside the compressor's upward band (above `-50 dBFS`), so any room noise that passes the gates is boosted like a whisper.
+- **Silero on a louder non-speech stretch, measured live**: input about `-35 dBFS` RMS, noise gate open, speech-gate level `-36` to `-38 dBFS`, Silero probability `0.0`. What the sound was is unknown, so this neither confirms nor rules out hypothesis 1.
+- **Confirmed: Minimum Speech Time is bypassed in the live (async) mode.** The live engine runs the VAD on its worker thread (`AudioEngineService` starts it). Each audio block, `SpeechDecisionEngine.m_run` reads only the newest Silero probability but passes the time of every hop finished since the last block (`__m_on_hop(p, hops)` → `fsm.m_step(p, hop_ms * hops)`). With two hops in one block, a single `32 ms` hop counts as `64 ms`, and hops between two block reads are never checked. At buffer `2048` / `48 kHz` every third block carries two hops (`1, 1, 2`). Reproduced with `SpeechGateStateMachine` (onset `40 ms`): one hop whose smoothed probability reaches `0.35` goes to `ACTIVE` in a two-hop block, and to `ONSET_DEBOUNCE` → `SILENT` in a one-hop block. With `smoothMs 20` that takes a raw Silero value of about `0.44` or more in that hop. At onset `80 ms` two such reads are needed, but the hop between them is skipped. The probability smoother also advances only one hop per block. Once open, the gate stays open at least `minHoldMs + hangoverMs` (`500 ms` now), and the `200 ms` lookahead lets the sound before the trigger through as well.
+- **Why the noise comes out loud** (estimate, §6.1 formulas): a noise at `-35 dBFS` gets about `+6 dB` upward boost, `+3 dB` make-up and `+2 dB` output gain, about `+11 dB` in total. The compressor cannot tell such noise from a whisper.
+- A false open still needs the speech-gate level at or above `minLevelDb` (`-35 dBFS`) at that moment. Short, quiet-sounding noises (clicks, rustles) with peaks above both `-35.8 dBFS` thresholds can meet it.
+- **5-minute capture, 2026-12-13 17:39-17:44** (`--dev --telemetry`, taps raw / hpf / speech_gate / output, settings as in the snapshot): 6 openings. Every one began the same way. The noise gate was closed, so the speech gate's input sat near `-85 dBFS`. A short sound then opened the noise gate, the speech-gate input jumped about `60 dB` within one block to `-22` to `-30 dBFS`, and Silero's smoothed value rose to `0.36`-`0.91` for one or two block reads. Four of the six opened at `0.36`-`0.48`, just over the `0.35` threshold. The VAD worker dropped no frames, and its decision latency stayed at `32-33 ms`.
+- **Silero is erratic on these sounds.** The same captured audio was replayed through the app's own detector path (`VadInferenceWorker`: resampler, 512-sample framer, Silero) at 16 hop phases, `2 ms` apart:
+  - With the noise gate (the real speech-gate input), the highest value near one event ranged from `0.05` to `0.87` depending only on the phase; near another, from `0.14` to `0.84`.
+  - Without the noise gate (raw mic through the same high-pass), the same sounds scored `0.5`-`0.98` at most phases.
+  
+  Silero's recurrent state changes the result too: a replay started 4 s before an event did not match the live value. So whether such a sound opens the gate is close to chance. That matches the report that it never repeats on demand.
+- User report: a hiccup, moving the keyboard, putting the phone down and drinking water have each triggered a false open. None of them does it every time.
+- Not a cause: Silero's cold-start outputs (`0.49`, `0.32`, `0.23` on room noise for the first three hops after a reset) fall inside the gate's `10`-hop warm-up.
+
+#### Findings (2026-12-14)
+- **Offline replay of the two 5-minute captures** (16 hop phases per event, the app's detector path; tool and tables in the KD-018 research dossier):
+
+  | Variant | Window 1: opens per 16 phases, events 1-6 | Window 2 (no live opens): mean opens per pass |
+  | :--- | :--- | :--- |
+  | Live code, onset `80 ms` | 11, 9, 15, 16, 3, 9 | 2.69 |
+  | Per-hop fix, onset `80 ms` | 10, 9, 14, 16, 3, 9 | 2.75 |
+  | Per-hop fix, onset `128 ms` | 9, 3, 13, 16, 3, 8 | 2.44 |
+  | Per-hop fix, onset `160 ms` | 6, 0, 13, 16, 1, 7 | 1.50 |
+
+- The per-hop fix alone barely changes the false-open count at onset `80 ms`: most of these sounds keep Silero above the threshold for three hops or more. It is still a real defect, and with it fixed `onsetMs` means what it says.
+- A longer onset cuts false opens (`160 ms`: about `44 %` fewer in window 2), but at buffer `2048` the gate's own onset-clip check needs a lookahead of at least `onset + 2 hops + inference + one block (43 ms) + 7 ms`. For onset `160 ms` that is about `275 ms`, so with the current `200 ms` lookahead word starts would be clipped. Onset therefore stays at `80 ms`, which fits under `200 ms`.
 
 #### Workaround
 None meets the reference setup. Each option trades room noise for whispers:
@@ -500,6 +529,7 @@ All three break criterion 2, because room noise at whisper level then passes too
 
 #### Planned Resolution Path
 - Measure first: record whisper, speech and yell takes in the noisy room with `--dev`. Per hop, read the raw Silero probability, the speech gate input level, the noise gate state and the compressor gain. That shows which stage closes the gate and how far the whisper output falls short.
+- **Done (2026-12-14): Minimum Speech Time bypass.** The VAD worker thread now queues every hop's probability in a preallocated lock-free queue (`HOP_QUEUE_CAPACITY` 256; a full queue drops the new hop and counts it in telemetry `vad_hops_dropped`). Each audio block the decision engine drains the queue and runs the level condition, smoother, warm-up and state machine once per hop with that hop's own probability and duration, as synchronous mode already did. Regression tests (`tests/test_dsp/test_speech_gate_async_hops.py`): one hop above the threshold never opens the gate at onset `80 ms` for block sizes of 1-4 hops and `2048`; two hops (`64 ms`) do not open it and three (`96 ms`) do; the smoother steps once per hop. Against the old engine they fail: a lone spike opened the gate at 3-hop blocks, and a real `96 ms` run was missed at `2048` blocks because skipped hops reset the onset timer.
 - Then plan a fix (needs plan approval and the DSP research gate). The acceptance test is the three criteria above, checked on that capture. Candidates:
   - Gate: a whisper preset that lowers `minLevelDb` and the noise gate threshold together.
   - Gate: a level-normalised detector input for the VAD only (the audio path unchanged).

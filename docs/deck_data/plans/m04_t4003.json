@@ -957,7 +957,7 @@
         {
           "name": "m_request_capture",
           "signature": "(taps: Sequence[str], seconds: float, label: str, known_taps: frozenset[str], sample_rate: int, context: dict[str, object]) -> ServiceResult[DebugSampleManifest]",
-          "doc": "Validate (known tap ids incl. 'raw', 1-30 s, <= 8 taps, none active -> else WARNING/ERROR), allocate, arm."
+          "doc": "Validate (known tap ids incl. 'raw', 1-300 s, <= 8 taps, none active -> else WARNING/ERROR), allocate, arm."
         },
         {
           "name": "m_is_armed",
@@ -2298,7 +2298,7 @@
     },
     {
       "id": "D3",
-      "text": "Caps (user): action log 10 MB x 5 files, samples 500 MB total (oldest capture deleted first), 30 s and 8 taps per capture, one capture at a time; telemetry trace stops at 50 MB per run (agent addition)."
+      "text": "Caps (user): action log 10 MB x 5 files, samples 500 MB total (oldest capture deleted first), 30 s (raised to 300 s by the user on 2026-12-13, KD-018) and 8 taps per capture, one capture at a time; telemetry trace stops at 50 MB per run (agent addition)."
     },
     {
       "id": "D4",

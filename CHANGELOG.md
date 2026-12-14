@@ -11,9 +11,19 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Speech gate counts every VAD hop in live mode (2026-12-14, `KD-018`)
+
+- In the live (async) mode the speech gate now judges every Silero hop: the VAD worker queues each hop's probability, and the gate runs its level check, smoothing and Minimum Speech Time once per hop. Before, it read only the newest hop each audio block and credited it the time of all hops since the last read, so one `32 ms` spike could pass an `80 ms` Minimum Speech Time and real speech hops in between were skipped.
+- New telemetry `vad_hops_dropped` counts hops lost to a full queue (expected `0`).
+- `KD-018` stays in progress: whispers and false opens on short noises remain. Onset `160 ms` would cut false opens by about `44 %` but needs about `275 ms` lookahead at buffer `2048`, so the reference setup keeps `80 ms`.
+
 ## Known defect logged (2026-12-13, `KD-018`)
 
-- `KD-018`: the speech gate stays closed on quiet speech and whispers, so they never reach the compressor. Open; the cause is to be measured before a fix is planned.
+- `KD-018`: the speech gate stays closed on quiet speech and whispers, so they never reach the compressor, and now and then opens on quiet noise that the compressor then makes loud. Open. Found so far: in the live async mode one Silero hop can pass the Minimum Speech Time when two hops land in one audio block.
+
+## Debug audio captures up to 5 minutes (2026-12-13)
+
+- `POST /api/debug/samples` now accepts `1-300 s` (was `1-30 s`), so a capture can wait for rare events such as the `KD-018` false opens. Long windows need RAM: about `58 MB` per tap per 5 minutes at `48 kHz`.
 
 ## M12 second code review fixes (2026-12-14, `KD-019`)
 

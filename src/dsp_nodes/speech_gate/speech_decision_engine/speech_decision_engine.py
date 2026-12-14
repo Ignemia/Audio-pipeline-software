@@ -39,8 +39,8 @@ class SpeechDecisionEngine:
             self.__m_level: SpeechLevelGate = SpeechLevelGate()
             self.__m_sample_rate: int = 0
             self.__m_warmup: int = C.WARMUP_HOPS
-            self.__m_last_seq: int = 0
-            self.__m_since_seq: int = 0
+            self.__m_hop_buf: np.ndarray = np.zeros(C.HOP_QUEUE_CAPACITY, dtype=np.float32)
+            self.__m_since_hop: int = 0
             self.__m_last_p: float = 0.0
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize SpeechDecisionEngine: {exc}") from exc
@@ -138,8 +138,7 @@ class SpeechDecisionEngine:
             self.__m_fsm.m_reset()
             self.__m_level.m_reset()
             self.__m_warmup = C.WARMUP_HOPS
-            self.__m_last_seq = self.__m_worker.m_get_slot().m_read()[1]
-            self.__m_since_seq = 0
+            self.__m_since_hop = 0
             self.__m_last_p = 0.0
             return True
         except Exception:
@@ -164,13 +163,12 @@ class SpeechDecisionEngine:
             pass
 
     def m_start_async(self) -> ServiceResult[bool]:
-        """Start the inference thread and read decisions from its slot."""
+        """Start the inference thread and read decisions from its hop queue."""
         try:
             res = self.__m_worker.m_start()
             if res.m_is_ok():
                 self.__m_async = True
-                self.__m_last_seq = self.__m_worker.m_get_slot().m_read()[1]
-                self.__m_since_seq = 0
+                self.__m_since_hop = 0
             return res
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -207,39 +205,38 @@ class SpeechDecisionEngine:
             pass
 
     def m_run(self, buf: np.ndarray, n: int) -> int:
-        """DSP thread: feed the worker and step smoother/FSM for each new hop decision."""
+        """DSP thread: feed the worker and step smoother/FSM once per hop decision (KD-018 C1)."""
         try:
             self.__m_level.m_update(buf, n)
             if not self.__m_async:
                 count = self.__m_worker.m_step_sync(buf, n)
                 results = self.__m_worker.m_get_sync_results()
                 for i in range(count):
-                    self.__m_on_hop(float(results[i]), 1)
+                    self.__m_on_hop(float(results[i]))
                 return count
             self.__m_worker.m_push(buf, n)
-            p, seq = self.__m_worker.m_get_slot().m_read()
-            if seq == self.__m_last_seq:
-                self.__m_since_seq += n
+            count = self.__m_worker.m_drain_hops(self.__m_hop_buf)
+            if count <= 0:
+                self.__m_since_hop += n
                 return 0
-            hops = seq - self.__m_last_seq if seq > self.__m_last_seq else 1
-            self.__m_last_seq = seq
-            self.__m_since_seq = 0
-            self.__m_on_hop(p, hops)
-            return hops
+            self.__m_since_hop = 0
+            for i in range(count):
+                self.__m_on_hop(float(self.__m_hop_buf[i]))
+            return count
         except Exception:
             return 0
         finally:
             pass
 
-    def __m_on_hop(self, p_raw: float, hops: int) -> bool:
-        """Apply the level condition, smooth, then step the FSM unless still warming up."""
+    def __m_on_hop(self, p_raw: float) -> bool:
+        """One hop: apply the level condition, smooth, then step the FSM unless warming up."""
         try:
             p_level = self.__m_level.m_apply(p_raw, self.__m_fsm.m_is_open())
             self.__m_last_p = self.__m_smoother.m_step(p_level)
             if self.__m_warmup > 0:
-                self.__m_warmup = max(0, self.__m_warmup - hops)
+                self.__m_warmup -= 1
                 return True
-            self.__m_fsm.m_step(self.__m_last_p, self.m_get_hop_ms() * hops)
+            self.__m_fsm.m_step(self.__m_last_p, self.m_get_hop_ms())
             return True
         except Exception:
             return False
@@ -270,7 +267,7 @@ class SpeechDecisionEngine:
             if self.__m_worker.m_has_fault() or not self.__m_runner.m_is_ready():
                 return True
             stall = C.STALL_MS * self.__m_sample_rate / C.MS_PER_S
-            return self.__m_async and self.__m_since_seq > stall
+            return self.__m_async and self.__m_since_hop > stall
         except Exception:
             return True
         finally:

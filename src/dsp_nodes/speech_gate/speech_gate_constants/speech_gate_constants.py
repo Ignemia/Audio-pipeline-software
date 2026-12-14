@@ -47,6 +47,7 @@ class SpeechGateConstants:
     DEFAULT_LOOKAHEAD_MS: int = 120  # plan 13-001c: no clipped soft onsets
     INITIAL_SCRATCH_CAPACITY: int = 4096
     SYNC_RESULT_CAPACITY: int = 64
+    HOP_QUEUE_CAPACITY: int = 256  # KD-018 C1: every async hop decision reaches the FSM
     WARMUP_HOPS: int = 10
     STALL_MS: int = 500
     WORKER_IDLE_SLEEP_MS: int = 2
