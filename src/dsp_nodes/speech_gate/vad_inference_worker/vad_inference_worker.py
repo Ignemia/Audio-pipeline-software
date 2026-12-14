@@ -1,4 +1,4 @@
-"""Off-DSP-thread detector pipeline: ring -> 16 kHz resampler -> hop framer -> runner -> slot."""
+"""Off-DSP-thread detector pipeline: ring -> 16 kHz resampler -> hop framer -> runner -> queue."""
 
 import math
 import threading
@@ -15,10 +15,11 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants 
 class VadInferenceWorker:
     """Runs a VadModelRunner per hop either inline (m_step_sync) or on its own thread.
 
-    The DSP thread only calls m_push (ring write, drop-newest when full). The worker
-    publishes the effective probability (speech, or max(speech, singing) when singing opens
-    the gate) with a sequence number into a LatestValueSlot. Any runner exception latches
-    a fault until m_reset so the node can apply its fail policy.
+    The DSP thread only calls m_push (ring write, drop-newest when full) and m_drain_hops.
+    The thread queues the effective probability (speech, or max(speech, singing) when singing
+    opens the gate) of every hop in a hop queue, so the DSP thread steps the decision once per
+    hop (KD-018 C1), and also publishes it with a sequence number into a LatestValueSlot. Any
+    runner exception latches a fault until m_reset so the node can apply its fail policy.
     """
 
     def __init__(self, ring_capacity: int = C.SAMPLE_RING_CAPACITY) -> None:
@@ -33,6 +34,9 @@ class VadInferenceWorker:
             self.__m_results: np.ndarray = np.zeros(C.SYNC_RESULT_CAPACITY, dtype=np.float32)
             self.__m_result_count: int = 0
             self.__m_slot: LatestValueSlot = LatestValueSlot()
+            self.__m_hop_queue: SpscRingBuffer = SpscRingBuffer(C.HOP_QUEUE_CAPACITY)
+            self.__m_hop_one: np.ndarray = np.zeros(1, dtype=np.float32)
+            self.__m_dropped_hops: int = 0
             self.__m_runner: Any = None
             self.__m_seq: int = 0
             self.__m_fault: bool = False
@@ -94,7 +98,7 @@ class VadInferenceWorker:
         """SYNCHRONOUS mode: run every completed hop inline; returns hops run this call."""
         try:
             self.__m_result_count = 0
-            return self.__m_consume(buf[:n])
+            return self.__m_consume(buf[:n], False)
         except Exception:
             return 0
         finally:
@@ -109,7 +113,19 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def __m_consume(self, samples: np.ndarray) -> int:
+    def m_drain_hops(self, out: np.ndarray) -> int:
+        """DSP thread (ASYNC_WORKER): move queued hop decisions, oldest first, into out."""
+        try:
+            count = min(self.__m_hop_queue.m_available_read(), int(out.shape[0]))
+            if count <= 0:
+                return 0
+            return self.__m_hop_queue.m_read_into(out[:count])
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def __m_consume(self, samples: np.ndarray, queue_hops: bool) -> int:
         """Resample, frame and infer; returns hops processed."""
         try:
             resampled = self.__m_resampler.m_process(samples)
@@ -120,7 +136,7 @@ class VadInferenceWorker:
                 pos += self.__m_framer.m_push(resampled[pos:], total - pos)
                 while self.__m_framer.m_has_hop():
                     self.__m_framer.m_pop_hop(self.__m_hop)
-                    self.__m_run_hop()
+                    self.__m_run_hop(queue_hops)
                     hops += 1
             return hops
         except Exception:
@@ -128,8 +144,8 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def __m_run_hop(self) -> bool:
-        """Infer one hop and publish p_eff; exceptions latch the fault."""
+    def __m_run_hop(self, queue_hops: bool) -> bool:
+        """Infer one hop and publish p_eff (queue it when threaded); exceptions latch the fault."""
         try:
             runner = self.__m_runner
             if runner is None or self.__m_fault or not runner.m_is_ready():
@@ -145,10 +161,25 @@ class VadInferenceWorker:
             p = self.__m_effective_probability(runner)
             self.__m_seq += 1
             self.__m_slot.m_publish(p, self.__m_seq)
+            if queue_hops:
+                return self.__m_queue_hop(p)
             if self.__m_result_count >= self.__m_results.shape[0]:
                 self.__m_results = np.resize(self.__m_results, self.__m_results.shape[0] * 2)
             self.__m_results[self.__m_result_count] = p
             self.__m_result_count += 1
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_queue_hop(self, p: float) -> bool:
+        """Worker thread: append one decision; a full queue drops it and counts the drop."""
+        try:
+            self.__m_hop_one[0] = p
+            if self.__m_hop_queue.m_write(self.__m_hop_one) < 1:
+                self.__m_dropped_hops += 1
+                return False
             return True
         except Exception:
             return False
@@ -180,7 +211,7 @@ class VadInferenceWorker:
                     time.sleep(idle_s)
                     continue
                 self.__m_ring.m_read_into(self.__m_drain[:avail])
-                self.__m_consume(self.__m_drain[:avail])
+                self.__m_consume(self.__m_drain[:avail], True)
             return 0
         except Exception as exc:
             self.__m_fault = True
@@ -196,6 +227,7 @@ class VadInferenceWorker:
                 return ServiceResult.s_Ok(True, C.MSG_WORKER_STARTED)
             self.__m_stop.clear()
             self.__m_ring.m_reset()
+            self.__m_hop_queue.m_reset()
             thread = threading.Thread(
                 target=self.__m_thread_main, name=C.WORKER_THREAD_NAME, daemon=True
             )
@@ -234,9 +266,10 @@ class VadInferenceWorker:
             pass
 
     def m_reset(self) -> bool:
-        """Clear queued audio, resampler/framer/runner state, slot and the latched fault."""
+        """Clear queued audio and hops, resampler/framer/runner state, slot and the fault."""
         try:
             self.__m_ring.m_reset()
+            self.__m_hop_queue.m_reset()
             self.__m_resampler.m_reset()
             self.__m_framer.m_reset()
             if self.__m_runner is not None:
@@ -301,6 +334,15 @@ class VadInferenceWorker:
             return C.MS_PER_S * delay / max(1.0, host_rate)
         except Exception:
             return 0.0
+        finally:
+            pass
+
+    def m_get_dropped_hops(self) -> int:
+        """Return hop decisions dropped because the hop queue was full."""
+        try:
+            return self.__m_dropped_hops
+        except Exception:
+            return 0
         finally:
             pass
 

@@ -570,7 +570,7 @@ Constructs DiagnosticsBootstrapper first (so boot errors are logged), starts it 
 | LOG_MAX_BYTES x files | 10 MB x 5 | - | D3 |
 | TRACE_RATE_HZ | 10 | Hz | EBU minimum meter rate; small files |
 | TRACE_MAX_BYTES | 50 MB | - | per run |
-| CAPTURE seconds | 1-30 | s | D3 |
+| CAPTURE seconds | 1-300 (was 1-30 until 2026-12-13) | s | D3 |
 | CAPTURE_MAX_TAPS | 8 | taps | max ~46 MB RAM at 48 kHz |
 | SAMPLES_MAX_TOTAL_BYTES | 500 MB | - | D3 |
 | ENGINE_PROBE_INTERVAL_S | 0.25 | s | transitions visible within a quarter second |
@@ -704,7 +704,7 @@ sequenceDiagram
 ## 9. Decisions
 - **D1**: Flags (user, 2026-12-10, revised): logging is always on through the static RuntimeLog; --dev only widens it from DEBUG/ERROR/CRITICAL to every severity and enables /api/debug status/tail/mark. --telemetry = 10 Hz telemetry trace + on-request audio capture (agent's design, D10). Neither flag: a clean run writes nothing; errors and debug entries still go to the log. The M04 live stream is always on and unrelated to --telemetry.
 - **D2**: Location (user): <repo>/debug_probes/ (git- and docker-ignored, Docker volume), overridable with --debug-dir or RESONANT_AUDIO_DEBUG_DIR; logs/ is created on the first written entry.
-- **D3**: Caps (user): action log 10 MB x 5 files, samples 500 MB total (oldest capture deleted first), 30 s and 8 taps per capture, one capture at a time; telemetry trace stops at 50 MB per run (agent addition).
+- **D3**: Caps (user): action log 10 MB x 5 files, samples 500 MB total (oldest capture deleted first), 30 s (raised to 300 s by the user on 2026-12-13, KD-018) and 8 taps per capture, one capture at a time; telemetry trace stops at 50 MB per run (agent addition).
 - **D4**: Payloads (user): full parameter values are logged; everything stays local and the app holds no secrets. Free-text fields are truncated at 4096 chars.
 - **D5**: Format (user, revised): the log uses the standard logging text layout (not JSON lines) with category, location, key=value fields and indented stacks; the telemetry trace stays JSON lines; captures are float32 WAV so they are bit-exact.
 - **D6**: Audio-thread safety: RuntimeLog takes a lock and allocates, so it is never called from audio callbacks or m_process. Audio-side problems reach the log through EngineStatusProbe polling the engine's public getters. Captures use buffers allocated on the control thread; the audio thread only copies slices and flips flags; the writer thread polls.
@@ -735,7 +735,7 @@ sequenceDiagram
 - `dsp_core` may import NumPy but no other src package; DspLog, the rings and the catalog therefore live in dsp_core, the sinks in diagnostics and dsp_cli.
 
 ## 11. Risks
-- Capture memory: 8 taps x 30 s x 48 kHz x 4 B is about 46 MB, allocated only on request and freed after writing.
+- Capture memory: 8 taps x 30 s x 48 kHz x 4 B is about 46 MB, allocated only on request and freed after writing. Since the 300 s cap (2026-12-13) a full 8-tap capture is about 460 MB, close to the 500 MB retention cap.
 - A tap adds one memcpy per tapped node per block while armed; it is disarmed automatically when the capture completes.
 - Local data exposure: logs contain device names and parameter values; the directory is untracked and loopback-only (D8).
 - Hard kill (power loss, `taskkill /F`) loses up to 10 s of entries; CRITICAL entries trigger an immediate sync to narrow this for crashes that are caught.

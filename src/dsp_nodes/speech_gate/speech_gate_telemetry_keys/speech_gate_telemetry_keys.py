@@ -19,3 +19,4 @@ class SpeechGateTelemetryKeys:
     WARMUP_REMAINING: str = "warmup_remaining"
     INPUT_LEVEL_DBFS: str = "input_level_dbfs"
     LEVEL_GATE_OPEN: str = "level_gate_open"
+    VAD_HOPS_DROPPED: str = "vad_hops_dropped"

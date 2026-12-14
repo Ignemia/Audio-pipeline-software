@@ -464,6 +464,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
             level_db = round(eng.m_get_input_level_db(), 1)
             self.m_telemetry.m_set_custom_metric(T.INPUT_LEVEL_DBFS, level_db)
             self.m_telemetry.m_set_custom_metric(T.LEVEL_GATE_OPEN, eng.m_is_level_open())
+            self.m_telemetry.m_set_custom_metric(T.VAD_HOPS_DROPPED, worker.m_get_dropped_hops())
             return Sgate_Publish_Telemetry(
                 self.m_telemetry,
                 eng.m_get_probability(),
