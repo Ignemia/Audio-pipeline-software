@@ -63,6 +63,8 @@ CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift chec
 - Every new node also needs: golden-vector cases in `tests/golden/golden_vectors.py` (record them before refactoring existing behaviour), a smoke test in `tests/smoke/`, coverage in an integration test when it joins the default chain, and a row in `tests/support/batch_contract_constants/` (valid key, invalid key) with a side-effect-free `m_validate_parameter` so `tests/test_dsp/test_parameter_batch_atomicity_contract.py` passes (standing gate, Task 12-003).
 - Do not re-record golden vectors to make a failing test pass; re-record only after an intentional, reviewed behaviour change.
 - Use `tests/support/sample_audio.py` for the real recording instead of reading the WAV directly.
+- Never let a test write into the real `assets/models/` (the Silero model): give `ModelDownloadService` / `SpeechGateApiWiring` a `tmp_path` model path. The session fixture `Guard_Real_Model_Assets` in `tests/conftest.py` fails the run when the real file changes.
+- ResonantVAD-CNN tooling tests (`tests/test_tools/`) skip the torch cases in the normal venv. Run them in the training venv: `py -m venv .venv-train; .venv-train\Scripts\pip install -r requirements-training.txt pytest; .venv-train\Scripts\python -m pytest tests/test_tools` (details in `tools/vad_training/README.md`).
 - Respect the architecture tests in `tests/architecture/` (library import rules, one class per file, no node-to-node imports).
 - Ensure tests verify edge cases:
   - Feeding completely silent input (`np.zeros`).

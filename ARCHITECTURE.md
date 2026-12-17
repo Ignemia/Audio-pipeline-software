@@ -436,7 +436,7 @@ resonant-audio/
 │   ├── docs_extractor/         # AST/CFG + roadmap extractor for the docs deck (--verify drift gate)
 │   ├── check_frontend_standards/ # NPM check:standards bridge
 │   ├── model_fetcher/          # Explicit Silero VAD model download (SHA-pinned)
-│   └── vad_training/           # 13-002 training scaffold (README only)
+│   └── vad_training/           # 13-002 ResonantVAD-CNN toolchain (manifest, augmenter, teacher, dataset, model, trainer, ONNX exporter, benchmark, CLI; torch only in the training venv)
 ├── assets/models/              # Downloaded models (Silero VAD; not committed)
 ├── tests/                      # unit, golden vectors, smoke, integration, architecture, API tests
 │   ├── golden/                 # Deterministic golden-vector baseline (npz) and recorder
