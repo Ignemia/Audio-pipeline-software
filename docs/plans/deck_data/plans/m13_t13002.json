@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "13-002",
-  "version": "1.0",
-  "status": "plan_review",
+  "version": "2.0 (as-built)",
+  "status": "done",
   "title": "ResonantVAD-CNN: Own Causal Speech/Singing Model (Training Pipeline + Runner)",
-  "summary": "Train and ship our own small causal CNN (<= 100 K params, 64 log-mel, 20 ms frames, speech + singing heads) distilled from Silero labels on licence-clean data, with a torch-free runtime runner, benchmark and acceptance criteria.",
+  "summary": "As built: torch-free runtime (MelFilterbank, StreamingCmvn, ResonantCnnRunner, 'resonant_cnn' backend with fallback) and the complete training toolchain (licence-aware manifest, augmenter, Silero teacher labels, 22,978-parameter causal CNN, trainer, ONNX exporter with parity gate, benchmark, CLI and a synthetic smoke run). The real training run and the acceptance benchmark T-13002-09 were skipped by the user on 2026-12-17 (BACKLOG.md).",
   "source_md": "docs/plans/m13_002_causal_cnn_plan.md",
   "research": [
     {
@@ -41,7 +41,7 @@
       "change": "existing",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/speech_gate/vad_model_runner/vad_model_runner.py",
-      "doc": "Existing runner ABC; ResonantCnnRunner implements it.",
+      "doc": "Stateful detector consuming fixed 16 kHz hops; never raises from m_infer_into.",
       "attributes": [],
       "methods": []
     },
@@ -51,22 +51,33 @@
       "change": "new",
       "layer": "dsp_math",
       "module": "src/dsp_math/mel_filterbank/mel_filterbank.py",
-      "doc": "64-band log-mel (50 Hz-8 kHz) from a 512-pt Hann FFT at 16 kHz; pre-allocated, one home for mel math (uses FftEngine and WindowFactory).",
-      "attributes": [
-        "n_mels = 64",
-        "f_min = 50.0",
-        "f_max = 8000.0"
-      ],
+      "doc": "64-band log-mel (50 Hz - 8 kHz, HTK scale) of one Hann-windowed 512-sample frame at 16 kHz.",
+      "attributes": [],
       "methods": [
         {
-          "name": "m_process_into",
-          "signature": "(frame: np.ndarray, out: np.ndarray) -> bool",
-          "doc": "Log-mel of one 512-sample frame into a pre-allocated vector."
+          "name": "s_HzToMel",
+          "signature": "(hz: float) -> float",
+          "doc": "HTK mel value of a frequency in Hz."
+        },
+        {
+          "name": "s_MelToHz",
+          "signature": "(mel: np.ndarray) -> np.ndarray",
+          "doc": "Inverse HTK mapping for an array of mel values."
         },
         {
           "name": "m_get_band_count",
           "signature": "() -> int",
-          "doc": "64."
+          "doc": "Return the number of mel bands (64)."
+        },
+        {
+          "name": "m_get_frame_length",
+          "signature": "() -> int",
+          "doc": "Return the analysis frame length in samples (512)."
+        },
+        {
+          "name": "m_process_into",
+          "signature": "(frame: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Write the log-mel vector of one frame into out (len >= n_mels); False on bad input."
         }
       ]
     },
@@ -76,20 +87,23 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/speech_gate/streaming_cmvn/streaming_cmvn.py",
-      "doc": "Running mean/variance normalisation (no peak normalisation, so whisper vs yell loudness stays informative).",
-      "attributes": [
-        "decay: float"
-      ],
+      "doc": "Per-band exponential running mean and variance, bias-corrected during the first frames.",
+      "attributes": [],
       "methods": [
         {
           "name": "m_normalize_into",
           "signature": "(features: np.ndarray, out: np.ndarray) -> bool",
-          "doc": "Update running stats and write the normalised vector."
+          "doc": "Update the running statistics with one frame and write the normalised vector."
+        },
+        {
+          "name": "m_get_frame_count",
+          "signature": "() -> int",
+          "doc": "Return how many frames updated the statistics since the last reset."
         },
         {
           "name": "m_reset",
           "signature": "() -> bool",
-          "doc": "Clear statistics."
+          "doc": "Clear the statistics."
         }
       ]
     },
@@ -99,23 +113,89 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/speech_gate/resonant_cnn_runner/resonant_cnn_runner.py",
-      "doc": "Stateful ONNX causal CNN runner producing P(speech) and P(singing) per 20 ms frame; supports the singing toggle (m_supports_singing() is True).",
+      "doc": "One 20 ms hop in (window 32 ms = 192 overlap + 320 new samples), P(speech), P(singing) out.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_infer",
-          "signature": "(hop: np.ndarray) -> ServiceResult[tuple[float, float]]",
-          "doc": "(p_speech, p_singing) for one hop."
+          "name": "s_DefaultModelPath",
+          "signature": "() -> str",
+          "doc": "Return <repo>/assets/models/resonant_vad_cnn.onnx next to the Silero default."
+        },
+        {
+          "name": "m_load",
+          "signature": "(model_path: str) -> ServiceResult[bool]",
+          "doc": "Open the model ('' = default path), validate the streaming contract, size the state."
+        },
+        {
+          "name": "m_get_backend_id",
+          "signature": "() -> VadBackendId",
+          "doc": "Return RESONANT_CNN."
+        },
+        {
+          "name": "m_get_model_sample_rate",
+          "signature": "() -> int",
+          "doc": "Return 16000."
+        },
+        {
+          "name": "m_get_hop_samples",
+          "signature": "() -> int",
+          "doc": "Return 320 (20 ms)."
+        },
+        {
+          "name": "m_get_hop_ms",
+          "signature": "() -> float",
+          "doc": "Return 20 ms."
+        },
+        {
+          "name": "m_is_ready",
+          "signature": "() -> bool",
+          "doc": "Return True once a session satisfying the streaming contract is loaded."
         },
         {
           "name": "m_supports_singing",
           "signature": "() -> bool",
-          "doc": "True."
+          "doc": "Both heads are real: out[1] is P(singing)."
+        },
+        {
+          "name": "m_infer_into",
+          "signature": "(hop: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Advance the 512-sample window by one hop and run the causal CNN once."
         },
         {
           "name": "m_reset",
           "signature": "() -> bool",
-          "doc": "Zero the recurrent state."
+          "doc": "Clear the window, the CMVN statistics and the recurrent state."
+        }
+      ]
+    },
+    {
+      "name": "ResonantCnnConstants",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/resonant_cnn_constants/resonant_cnn_constants.py",
+      "doc": "The streaming ONNX contract shared by the runtime runner and tools/vad_training.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "OnnxSessionHost",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/onnx_session_host/onnx_session_host.py",
+      "doc": "Single-threaded CPU inference session loaded on demand via importlib.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_input_shape",
+          "signature": "(name: str) -> tuple[int, ...]",
+          "doc": "Return the static input shape (symbolic dims become 1); empty when unknown."
+        },
+        {
+          "name": "m_get_output_names",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return the model output names (empty when not loaded)."
         }
       ]
     },
@@ -125,13 +205,18 @@
       "change": "edit",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/speech_gate/vad_runner_factory/vad_runner_factory.py",
-      "doc": "Registers backend `resonant_cnn` (VadBackendId.RESONANT_CNN) with fallback to Silero then heuristic when the model is missing.",
+      "doc": "Backend id + model path -> ready runner.",
       "attributes": [],
       "methods": [
         {
           "name": "s_Create",
-          "signature": "(backend: VadBackendId, cfg: SpeechGateParameterConfig) -> ServiceResult[VadModelRunner]",
-          "doc": "Adds the new backend."
+          "signature": "(backend: VadBackendId | None, model_path: str) -> ServiceResult[VadModelRunner]",
+          "doc": "Return a ready runner, or an error (unknown backend, missing model, no ORT)."
+        },
+        {
+          "name": "s_CreateWithFallback",
+          "signature": "(backend: VadBackendId | None, model_path: str) -> VadModelRunner",
+          "doc": "Return the requested runner; ResonantCNN falls back to Silero, then the heuristic one."
         }
       ]
     },
@@ -141,12 +226,8 @@
       "change": "edit",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/speech_gate/enums.py",
-      "doc": "Adds RESONANT_CNN.",
-      "attributes": [
-        "HEURISTIC",
-        "SILERO",
-        "RESONANT_CNN"
-      ],
+      "doc": "SILERO_ONNX, RESONANT_CNN (new), HEURISTIC.",
+      "attributes": [],
       "methods": []
     },
     {
@@ -155,13 +236,49 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/torch_module_host/torch_module_host.py",
-      "doc": "Single lazy-import facade (importlib.import_module) for torch/torchaudio so CI type-checks without torch (decision Q3).",
+      "doc": "Imports a module by name on first use and caches it; missing modules are ERROR results.",
       "attributes": [],
       "methods": [
         {
+          "name": "m_is_available",
+          "signature": "(name: str) -> bool",
+          "doc": "Return True when the module can be found without importing it."
+        },
+        {
           "name": "m_get_module",
-          "signature": "(name: str) -> ServiceResult[object]",
-          "doc": "Import on first use; ERROR result if unavailable."
+          "signature": "(name: str) -> ServiceResult[Any]",
+          "doc": "Import (once) and return the module, or an ERROR result when it is unavailable."
+        },
+        {
+          "name": "m_require",
+          "signature": "(name: str) -> Any",
+          "doc": "Return the imported module or raise RuntimeError (code paths past the build check)."
+        }
+      ]
+    },
+    {
+      "name": "ManifestEntry",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/manifest_entry/manifest_entry.py",
+      "doc": "Path, provenance and label role of a clip; shippable only for CC0 / CC-BY licences.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_is_shippable",
+          "signature": "() -> bool",
+          "doc": "Return True when weights trained on this clip may be released (D4)."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, str]",
+          "doc": "Serialize for the manifest JSON."
+        },
+        {
+          "name": "s_FromDict",
+          "signature": "(raw: dict[str, object]) -> 'ManifestEntry'",
+          "doc": "Parse one manifest record; raises ValueError on a missing or unknown field."
         }
       ]
     },
@@ -171,23 +288,48 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/dataset_manifest/dataset_manifest.py",
-      "doc": "Licence-aware manifest: shippable flag per source (CC0/CC-BY only), attribution, per-clip filters (FSD50K CC0+CC-BY; drop human-voice classes as negatives).",
+      "doc": "Collects ManifestEntry rows; release builds only ever see the shippable subset.",
       "attributes": [],
       "methods": [
         {
+          "name": "s_RoleForFsd50kLabels",
+          "signature": "(labels: list[str]) -> ManifestRole | None",
+          "doc": "SINGING for singing classes, None (drop) for any other human voice, else NOISE."
+        },
+        {
+          "name": "m_add",
+          "signature": "(entry: ManifestEntry) -> bool",
+          "doc": "Append one entry."
+        },
+        {
+          "name": "m_add_fsd50k_clip",
+          "signature": "(path: str, licence: str, labels: list[str], attribution: str = '') -> bool",
+          "doc": "Add an FSD50K clip when its licence allows release and it is not a speech negative."
+        },
+        {
           "name": "m_load",
           "signature": "(path: Path) -> ServiceResult[bool]",
-          "doc": "Read manifest."
+          "doc": "Read a manifest JSON file; an error leaves the current entries untouched."
+        },
+        {
+          "name": "m_save",
+          "signature": "(path: Path) -> bool",
+          "doc": "Write the manifest JSON file."
         },
         {
           "name": "m_iter_shippable",
           "signature": "() -> list[ManifestEntry]",
-          "doc": "Entries allowed in release weights."
+          "doc": "Entries allowed in release weights (CC0 / CC-BY only)."
+        },
+        {
+          "name": "m_iter_all",
+          "signature": "() -> list[ManifestEntry]",
+          "doc": "Every entry including evaluation-only (NC / NC-SA) sources."
         },
         {
           "name": "m_write_attribution",
           "signature": "(path: Path) -> bool",
-          "doc": "Generate ATTRIBUTION.md."
+          "doc": "Write ATTRIBUTION.md listing every shippable source, licence and clip count."
         }
       ]
     },
@@ -197,18 +339,28 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/vad_dataset/vad_dataset.py",
-      "doc": "Speaker-disjoint train/val/test frames with speech/singing/non-speech labels.",
+      "doc": "Item i is a pure function of (entries, seed, i): features [T, 64] and labels [T, 2].",
       "attributes": [],
       "methods": [
         {
-          "name": "m_get_item",
-          "signature": "(index: int) -> ServiceResult[tuple[object, object]]",
-          "doc": "Features + labels."
-        },
-        {
           "name": "m_size",
           "signature": "() -> int",
-          "doc": "Number of items."
+          "doc": "Return the number of items of this split."
+        },
+        {
+          "name": "m_get_audio_item",
+          "signature": "(index: int) -> ServiceResult[tuple[np.ndarray, np.ndarray]]",
+          "doc": "Return (augmented 16 kHz audio, labels [T, 2]); any runner can be scored on it."
+        },
+        {
+          "name": "m_get_item",
+          "signature": "(index: int) -> ServiceResult[tuple[np.ndarray, np.ndarray]]",
+          "doc": "Return (features [T, 64] float32, labels [T, 2] float32) for item index."
+        },
+        {
+          "name": "m_compute_features",
+          "signature": "(audio: np.ndarray) -> np.ndarray",
+          "doc": "Causal log-mel + streaming CMVN exactly as ResonantCnnRunner computes them."
         }
       ]
     },
@@ -218,13 +370,43 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/vad_augmenter/vad_augmenter.py",
-      "doc": "SNR -5..+30 dB, RIR, gain +-30 dB, clipping to 12 dB, band-limit 3.4-8 kHz, pitch +-4 st, 5-18 ms clicks, synthetic whisper.",
+      "doc": "Every transform draws only from the supplied Generator, so items are reproducible.",
       "attributes": [],
       "methods": [
         {
           "name": "m_augment",
+          "signature": "(clean: np.ndarray, rng: np.random.Generator, noise: np.ndarray | None = None) -> np.ndarray",
+          "doc": "Return one augmented copy of clean (same length); the labels stay those of clean."
+        },
+        {
+          "name": "m_mix_noise",
+          "signature": "(x: np.ndarray, noise: np.ndarray, snr_db: float, rng: np.random.Generator) -> np.ndarray",
+          "doc": "Add a looped noise excerpt scaled to the requested SNR against x."
+        },
+        {
+          "name": "m_apply_rir",
+          "signature": "(x: np.ndarray, rng: np.random.Generator) -> np.ndarray",
+          "doc": "Convolve with a synthetic exponentially decaying RIR (direct path at t = 0)."
+        },
+        {
+          "name": "m_band_limit",
+          "signature": "(x: np.ndarray, cutoff_hz: float) -> np.ndarray",
+          "doc": "Brick-wall low-pass (telephone-like bandwidth) in the FFT domain."
+        },
+        {
+          "name": "m_add_clicks",
+          "signature": "(x: np.ndarray, rng: np.random.Generator) -> np.ndarray",
+          "doc": "Add 1-4 short decaying clicks (5-18 ms) such as keyboard or mouse noise."
+        },
+        {
+          "name": "m_pitch_shift",
+          "signature": "(clean: np.ndarray, semitones: float) -> np.ndarray",
+          "doc": "Resample-based pitch (and tempo) shift; apply to clean audio BEFORE labelling."
+        },
+        {
+          "name": "m_make_whisper",
           "signature": "(clean: np.ndarray, rng: np.random.Generator) -> np.ndarray",
-          "doc": "One augmented sample (labels from the clean signal)."
+          "doc": "Synthetic whisper: random-phase spectrum of the clip shaped by its own envelope."
         }
       ]
     },
@@ -234,13 +416,13 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/teacher_labeler/teacher_labeler.py",
-      "doc": "Frame labels from Silero posteriors on CLEAN speech (on 0.5, off 0.35) before mixing noise.",
+      "doc": "Runs the teacher at its own hop and maps decisions onto the 20 ms training grid.",
       "attributes": [],
       "methods": [
         {
           "name": "m_label",
           "signature": "(clean: np.ndarray) -> ServiceResult[np.ndarray]",
-          "doc": "Frame-level speech labels."
+          "doc": "Return float32 labels (0/1) per 20 ms frame, or an ERROR when no teacher is available."
         }
       ]
     },
@@ -250,13 +432,28 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/separable_conv_block/separable_conv_block.py",
-      "doc": "Causal depthwise-1D + pointwise block with BN, ReLU, dropout (left padded).",
+      "doc": "One block; the same weights run on whole sequences (training) and frame by frame (stream).",
       "attributes": [],
       "methods": [
         {
+          "name": "m_cache_length",
+          "signature": "() -> int",
+          "doc": "Number of past input frames the block needs: (k - 1) * dilation."
+        },
+        {
+          "name": "m_build",
+          "signature": "(dropout: float) -> ServiceResult[Any]",
+          "doc": "Create the layer container (a torch ModuleDict) and return it for registration."
+        },
+        {
           "name": "m_forward",
-          "signature": "(x: object) -> object",
-          "doc": "Torch forward."
+          "signature": "(x: Any, training: bool = False) -> Any",
+          "doc": "Whole-sequence pass [B, C, T] -> [B, C, T] with causal zero left padding."
+        },
+        {
+          "name": "m_forward_step",
+          "signature": "(x: Any, cache: Any) -> tuple[Any, Any]",
+          "doc": "One frame [B, C, 1] with its cache [B, C, (k-1)*d]; returns (y, new_cache)."
         }
       ]
     },
@@ -266,18 +463,48 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/resonant_vad_cnn/resonant_vad_cnn.py",
-      "doc": "Input conv + 4-5 causal residual blocks (k=5, dilations 1,2,4,8), two sigmoid heads (speech, singing); target <= 100 K params.",
+      "doc": "Streaming-capable detector (plan 13-002): P(speech) and P(singing) per 20 ms frame.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_forward",
-          "signature": "(x: object) -> object",
-          "doc": "Torch forward."
+          "name": "m_build",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Create every layer; an ERROR result when torch is not installed."
+        },
+        {
+          "name": "m_get_config",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return the architecture so a checkpoint can rebuild the identical model."
+        },
+        {
+          "name": "m_get_container",
+          "signature": "() -> Any",
+          "doc": "Return the torch ModuleDict (parameters, train/eval, state_dict)."
         },
         {
           "name": "m_count_parameters",
           "signature": "() -> int",
-          "doc": "Parameter count."
+          "doc": "Return the number of trainable parameters."
+        },
+        {
+          "name": "m_get_state_size",
+          "signature": "() -> int",
+          "doc": "Return the flattened streaming-state width S."
+        },
+        {
+          "name": "m_get_receptive_field",
+          "signature": "() -> int",
+          "doc": "Return the receptive field in frames."
+        },
+        {
+          "name": "m_forward",
+          "signature": "(x: Any, training: bool = False) -> Any",
+          "doc": "Sequence pass: features [B, 64, T] -> logits [B, 2, T] (speech, singing)."
+        },
+        {
+          "name": "m_forward_step",
+          "signature": "(features: Any, state: Any) -> tuple[Any, Any]",
+          "doc": "One frame: features [B, 64], state [B, S] -> (probs [B, 2], state_out [B, S])."
         }
       ]
     },
@@ -287,13 +514,18 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/vad_trainer/vad_trainer.py",
-      "doc": "BCE (+ optional focal) training loop, speaker-disjoint validation, checkpoints.",
+      "doc": "Speaker-disjoint train/val loop; items that fail to load are skipped, never fatal.",
       "attributes": [],
       "methods": [
         {
           "name": "m_train",
           "signature": "(epochs: int) -> ServiceResult[str]",
-          "doc": "Returns checkpoint path."
+          "doc": "Train, validate each epoch and return the path of the best checkpoint."
+        },
+        {
+          "name": "m_validate",
+          "signature": "() -> float",
+          "doc": "Mean loss over the validation split (NaN when it is empty)."
         }
       ]
     },
@@ -303,13 +535,23 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/onnx_exporter/onnx_exporter.py",
-      "doc": "Stateful ONNX export with parity check <= 1e-4 against the torch model.",
+      "doc": "features[1,64] + state_in[1,S] -> probs[1,2] + state_out[1,S] (the runtime contract).",
       "attributes": [],
       "methods": [
         {
+          "name": "m_load_model",
+          "signature": "(ckpt: Path) -> ServiceResult[ResonantVadCnn]",
+          "doc": "Rebuild the architecture stored in the checkpoint and load its weights (eval mode)."
+        },
+        {
           "name": "m_export",
           "signature": "(ckpt: Path, out: Path) -> ServiceResult[float]",
-          "doc": "Returns max abs parity error."
+          "doc": "Write the ONNX file and return the max abs streaming error vs torch (<= 1e-4 to pass)."
+        },
+        {
+          "name": "m_check_parity",
+          "signature": "(model: ResonantVadCnn, onnx_path: Path) -> float",
+          "doc": "Stream random frames through torch and onnxruntime; return the max abs difference."
         }
       ]
     },
@@ -319,13 +561,55 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/vad_benchmark/vad_benchmark.py",
-      "doc": "Frame F1, false-alarm rate at 2 % false-rejection, onset latency, clipped-onset rate, per SNR and vocal style; baselines Silero, WebRTC VAD, heuristic.",
+      "doc": "Scores any VadModelRunner against the dataset labels (speech head = column 0).",
       "attributes": [],
       "methods": [
         {
           "name": "m_run",
-          "signature": "(model: Path, test_set: Path) -> ServiceResult[dict[str, float]]",
-          "doc": "Metrics report."
+          "signature": "(model: Path, test_set: VadDataset) -> ServiceResult[dict[str, float]]",
+          "doc": "Score the ONNX model plus the Silero and heuristic baselines on the test split."
+        },
+        {
+          "name": "m_collect_scores",
+          "signature": "(runner: Any, test_set: VadDataset) -> tuple[np.ndarray, np.ndarray]",
+          "doc": "Run the runner over every test item; return speech scores and labels [N, T]."
+        },
+        {
+          "name": "m_compute_metrics",
+          "signature": "(scores: np.ndarray, labels: np.ndarray) -> dict[str, float]",
+          "doc": "F1, false-alarm rate at 2 % false rejection, onset latency and clipped-onset rate."
+        }
+      ]
+    },
+    {
+      "name": "SyntheticVadCorpus",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/synthetic_vad_corpus/synthetic_vad_corpus.py",
+      "doc": "Harmonic bursts (speech-like), vibrato tones (singing-like) and coloured noise (negatives).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_write",
+          "signature": "(out_dir: Path, per_split: int = 2, seed: int = 3) -> tuple[DatasetManifest, Path]",
+          "doc": "Write voice and noise clips for all three splits; return the manifest and its path."
+        }
+      ]
+    },
+    {
+      "name": "VadTrainingCli",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/vad_training_cli/vad_training_cli.py",
+      "doc": "Thin orchestration only; every step is a unit-tested class.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Main",
+          "signature": "(argv: list[str] | None = None) -> int",
+          "doc": "Run the selected command; returns a process exit code."
         }
       ]
     }
@@ -350,6 +634,18 @@
       "label": ""
     },
     {
+      "src": "ResonantCnnRunner",
+      "dst": "OnnxSessionHost",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ResonantCnnRunner",
+      "dst": "ResonantCnnConstants",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "VadRunnerFactory",
       "dst": "ResonantCnnRunner",
       "kind": "uses",
@@ -368,6 +664,12 @@
       "label": ""
     },
     {
+      "src": "ResonantVadCnn",
+      "dst": "TorchModuleHost",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "VadTrainer",
       "dst": "ResonantVadCnn",
       "kind": "uses",
@@ -380,15 +682,15 @@
       "label": ""
     },
     {
-      "src": "VadTrainer",
-      "dst": "TorchModuleHost",
+      "src": "VadDataset",
+      "dst": "DatasetManifest",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "VadDataset",
-      "dst": "DatasetManifest",
-      "kind": "uses",
+      "src": "DatasetManifest",
+      "dst": "ManifestEntry",
+      "kind": "composes",
       "label": ""
     },
     {
@@ -404,14 +706,62 @@
       "label": ""
     },
     {
+      "src": "VadDataset",
+      "dst": "MelFilterbank",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadDataset",
+      "dst": "StreamingCmvn",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "OnnxExporter",
       "dst": "ResonantVadCnn",
       "kind": "uses",
       "label": ""
     },
     {
+      "src": "OnnxExporter",
+      "dst": "OnnxSessionHost",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "VadBenchmark",
+      "dst": "ResonantCnnRunner",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadBenchmark",
+      "dst": "VadDataset",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadTrainingCli",
+      "dst": "VadTrainer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadTrainingCli",
       "dst": "OnnxExporter",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadTrainingCli",
+      "dst": "VadBenchmark",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadTrainingCli",
+      "dst": "SyntheticVadCorpus",
       "kind": "uses",
       "label": ""
     }
@@ -458,10 +808,11 @@
   "steps": [
     {
       "id": "S1",
-      "title": "Pre-download gates: Common Voice terms (open), dataset licence audit, ATTRIBUTION.md",
+      "title": "Licence-aware DatasetManifest + ManifestEntry + attribution (Common Voice excluded, O1)",
       "layer": "tools",
       "files": [
-        "tools/vad_training/dataset_manifest/dataset_manifest.py"
+        "tools/vad_training/dataset_manifest/dataset_manifest.py",
+        "tools/vad_training/manifest_entry/manifest_entry.py"
       ],
       "tests": [
         "T-13002-01"
@@ -493,33 +844,41 @@
         "tools/vad_training/vad_dataset/vad_dataset.py"
       ],
       "tests": [
-        "T-13002-04"
+        "T-13002-04",
+        "T-13002-10",
+        "T-13002-11",
+        "T-13002-12",
+        "T-13002-13"
       ],
       "gate": "pytest tests/test_tools -q"
     },
     {
       "id": "S4",
-      "title": "Model, trainer, exporter, benchmark; log-mel vs MFCC ablation; train in the separate venv",
+      "title": "Model, trainer, exporter, benchmark, CLI and the synthetic smoke run (training venv)",
       "layer": "tools",
       "files": [
         "tools/vad_training/resonant_vad_cnn/resonant_vad_cnn.py",
         "tools/vad_training/vad_trainer/vad_trainer.py",
         "tools/vad_training/onnx_exporter/onnx_exporter.py",
-        "tools/vad_training/vad_benchmark/vad_benchmark.py"
+        "tools/vad_training/vad_benchmark/vad_benchmark.py",
+        "tools/vad_training/vad_training_cli/vad_training_cli.py"
       ],
       "tests": [
         "T-13002-05",
-        "T-13002-06"
+        "T-13002-06",
+        "T-13002-14",
+        "T-13002-15"
       ],
-      "gate": "python -m tools.vad_training (training venv)"
+      "gate": "py tools/vad_training/__init__.py smoke (training venv)"
     },
     {
       "id": "S5",
-      "title": "ResonantCnnRunner + factory backend + singing support",
+      "title": "ResonantCnnRunner + factory backend + singing support + UI backend button",
       "layer": "dsp_nodes",
       "files": [
         "src/dsp_nodes/speech_gate/resonant_cnn_runner/resonant_cnn_runner.py",
-        "src/dsp_nodes/speech_gate/vad_runner_factory/vad_runner_factory.py"
+        "src/dsp_nodes/speech_gate/vad_runner_factory/vad_runner_factory.py",
+        "src/dsp_nodes/speech_gate/onnx_session_host/onnx_session_host.py"
       ],
       "tests": [
         "T-13002-07",
@@ -529,7 +888,7 @@
     },
     {
       "id": "S6",
-      "title": "Acceptance benchmark and docs sync",
+      "title": "Real training run and acceptance benchmark (skipped by the user, in BACKLOG.md) and docs sync",
       "layer": "docs",
       "files": [
         "docs/dsp_research/neural_vad_gate.md",
@@ -548,71 +907,119 @@
       "name": "test_only_cc0_cc_by_entries_are_shippable",
       "verifies": "NC / NC-SA sources (EARS, LibriVAD) are never shippable; FSD50K keeps CC0+CC-BY clips; human-voice classes are not negatives.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13002-02",
       "file": "tests/test_dsp_math/test_mel_filterbank.py",
-      "name": "test_matches_reference_librosa_values",
-      "verifies": "64-band log-mel equals a reference computation on a fixed frame.",
+      "name": "test_matches_reference_on_fixed_frame",
+      "verifies": "64-band log-mel equals an independent loop reference (librosa is not a dependency).",
       "threshold": "abs err <= 1e-4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13002-03",
       "file": "tests/test_dsp/test_streaming_cmvn.py",
       "name": "test_running_stats_converge_and_reset",
-      "verifies": "Statistics converge on stationary input; reset clears them; no peak normalisation.",
+      "verifies": "Statistics converge on stationary input; reset clears them; a level step stays visible (no peak normalisation).",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13002-04",
       "file": "tests/test_tools/test_torch_module_host.py",
       "name": "test_missing_torch_returns_error_result",
-      "verifies": "Without torch installed the facade returns an ERROR result (CI has no torch).",
+      "verifies": "Without the module the facade returns an ERROR result (CI has no torch).",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13002-05",
       "file": "tests/test_tools/test_resonant_vad_cnn_size.py",
       "name": "test_parameter_budget",
-      "verifies": "Parameter count <= 100 K (skipped when torch is absent).",
+      "verifies": "Default model is 22,978 parameters (<= 100 K), receptive field 61 frames; streaming step equals the sequence forward (skipped without torch).",
       "threshold": "<= 100 K",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13002-06",
       "file": "tests/test_tools/test_onnx_exporter_parity.py",
-      "name": "test_onnx_matches_torch",
-      "verifies": "Stateful ONNX equals the torch model (skipped without torch).",
+      "name": "test_onnx_matches_torch_and_loads_in_the_runtime_runner",
+      "verifies": "Stateful ONNX equals torch (1.2e-7 measured) and the production ResonantCnnRunner streams the file (skipped without torch/onnxscript).",
       "threshold": "<= 1e-4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13002-07",
       "file": "tests/test_dsp/test_resonant_cnn_runner.py",
       "name": "test_runner_contract",
-      "verifies": "Satisfies the VadModelRunner contract (LSP) with a stub ONNX session.",
+      "verifies": "Satisfies the VadModelRunner contract (LSP) with a stub ONNX host; state carry-over, window overlap, wrong I/O rejection and factory fallback.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13002-08",
-      "file": "tests/test_dsp/test_speech_gate_singing.py",
+      "file": "tests/test_dsp/test_resonant_cnn_runner.py",
       "name": "test_singing_toggle_with_cnn_backend",
-      "verifies": "p_eff = max(p_speech, p_singing) only when singingOpensGate; heuristic/Silero keep the documented limitation.",
+      "verifies": "p_eff = max(p_speech, p_singing) only when singingOpensGate is on (runner injected into the node).",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13002-09",
       "file": "tests/validation/test_gate_labeled_corpus.py",
       "name": "test_acceptance_vs_silero",
-      "verifies": "Within 2 F1 points of Silero on LibriSpeech+MUSAN test and better on whisper/yell subsets (needs tests/samples/vad, currently skipped).",
+      "verifies": "Within 2 F1 points of Silero on LibriSpeech+MUSAN test and better on whisper/yell subsets (needs tests/samples/vad and a trained model; skipped until then).",
       "threshold": "F1 delta <= 2 pts",
       "status": "pending"
+    },
+    {
+      "id": "T-13002-10",
+      "file": "tests/test_tools/test_vad_dataset.py",
+      "name": "test_training_features_equal_runtime_features",
+      "verifies": "Dataset (training) features equal the per-hop features the runtime runner feeds the model for the same audio.",
+      "threshold": "abs err <= 1e-4",
+      "status": "written"
+    },
+    {
+      "id": "T-13002-11",
+      "file": "tests/test_tools/test_vad_dataset.py",
+      "name": "test_splits_are_speaker_disjoint_and_stable",
+      "verifies": "A speaker lands in exactly one split, deterministically.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13002-12",
+      "file": "tests/test_tools/test_vad_augmenter.py",
+      "name": "test_noise_mix_hits_requested_snr",
+      "verifies": "Noise mixing hits the requested SNR; seeded output is reproducible; band limit, whisper and pitch shift behave.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13002-13",
+      "file": "tests/test_tools/test_teacher_labeler.py",
+      "name": "test_hysteresis_and_grid_mapping",
+      "verifies": "Teacher on/off hysteresis maps to 20 ms frames; a missing teacher is an ERROR result.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13002-14",
+      "file": "tests/test_tools/test_vad_benchmark.py",
+      "name": "test_late_detector_reports_latency_and_clipping",
+      "verifies": "F1, FAR at 2 % FRR, onset latency and clipped-onset rate on synthetic scores.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13002-15",
+      "file": "tests/test_tools/test_vad_training_cli.py",
+      "name": "test_attribution_command_writes_only_shippable_sources",
+      "verifies": "CLI exit codes and ATTRIBUTION.md contain only shippable sources.",
+      "threshold": "",
+      "status": "written"
     }
   ],
   "decisions": [
@@ -622,27 +1029,47 @@
     },
     {
       "id": "D2",
-      "text": "Two-head output P(speech), P(singing) honours the 'singing is not speaking by default' toggle (Q5)."
+      "text": "Two-head output P(speech), P(singing) honours the 'singing is not speaking by default' toggle (Q5); the existing worker already applies p_eff = max(speech, singing) only for runners with a singing head."
     },
     {
       "id": "D3",
-      "text": "All architecture numbers (64 log-mel, k=5, dilations 1,2,4,8, <= 100 K params) are hypotheses fixed by the log-mel vs MFCC ablation in S4; they move to SpeechGateConstants afterwards."
+      "text": "Architecture numbers are hypotheses: 64 log-mel (50 Hz-8 kHz, HTK, 512-pt Hann), input conv 64->64, 4 causal separable residual blocks k=5 dilations 1,2,4,8 (61-frame field), two sigmoid heads: 22,978 parameters. The log-mel vs MFCC ablation needs real data and stays open with the training run."
     },
     {
       "id": "D4",
-      "text": "Shippable weights use only CC0/CC-BY data; EARS (CC BY-NC) and LibriVAD (CC BY-NC-SA) are evaluation-only."
+      "text": "Shippable weights use only CC0/CC-BY data (DatasetManifest enforces it); EARS (CC BY-NC) and LibriVAD (CC BY-NC-SA) are evaluation-only."
+    },
+    {
+      "id": "D5",
+      "text": "AS-BUILT ONNX contract (ResonantCnnConstants): inputs features[1,64] + state_in[1,S], outputs probs[1,2] + state_out[1,S]; S = 3840 for the default model (flattened per-block conv caches). One 20 ms hop in = one frame (window 512 = 192 old + 320 new samples)."
+    },
+    {
+      "id": "D6",
+      "text": "AS-BUILT: training and runtime share MelFilterbank and StreamingCmvn from src, so features are identical by construction (test T-13002-10)."
+    },
+    {
+      "id": "D7",
+      "text": "AS-BUILT: the torch build available here has no TorchScript tracing, so OnnxExporter exports through the dynamo exporter (needs onnxscript, added to requirements-training.txt) with a dynamically created Module wrapper; parity 1.2e-7."
+    },
+    {
+      "id": "D8",
+      "text": "AS-BUILT: the CLI is py tools/vad_training/__init__.py <attribution|train|export|benchmark|smoke> (repo convention of tools/model_fetcher); `smoke` runs the whole chain on a synthetic corpus and proves plumbing only, not accuracy."
+    },
+    {
+      "id": "D9",
+      "text": "AS-BUILT: backend 'resonant_cnn' falls back to Silero, then the heuristic runner, when the model file is missing; modelPath '' means assets/models/resonant_vad_cnn.onnx (no pinned hash: the file is project-trained)."
     },
     {
       "id": "O1",
-      "text": "OPEN (pre-download check): Mozilla Common Voice terms/licence could not be machine-verified (the pages are JavaScript apps); confirm at download time. Fallback: exclude Common Voice."
+      "text": "DECIDED (plan fallback, agent): Mozilla Common Voice is excluded because its terms could not be machine-verified; add it later only after the licence is confirmed at download time."
     },
     {
       "id": "O2",
-      "text": "OPEN: where training runs (local GPU vs cloud) and how much compute budget you accept; not decided."
+      "text": "DECIDED 2026-12-17 (user): skip the real training run for now, the infrastructure is ready; the run and T-13002-09 are tracked in BACKLOG.md."
     },
     {
       "id": "O3",
-      "text": "OPEN: Git LFS for sample data (tests/samples/vad) - add `.gitattributes` with this task?"
+      "text": "DEFERRED (agent): Git LFS for tests/samples/vad is added together with the first sample corpus; no sample data is committed yet."
     }
   ]
 }
