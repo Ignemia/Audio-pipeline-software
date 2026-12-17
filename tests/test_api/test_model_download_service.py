@@ -1,0 +1,130 @@
+"""ModelDownloadService: single-flight, atomic and never implicit (T-13001D-04..06)."""
+
+import hashlib
+import threading
+from pathlib import Path
+
+from src.api import ModelDownloadService, ModelDownloadState
+from src.dsp_core import ServiceResult
+from src.dsp_nodes.speech_gate import SpeechGateConstants
+from tools.model_fetcher import SileroModelFetcher
+
+
+class TestModelDownloadService:
+    """The fetch runs on a worker thread and only touches the model directory on success."""
+
+    @staticmethod
+    def c_Service(tmp_path: Path, payload: bytes, sha: str | None = None) -> ModelDownloadService:
+        """Service with an injected opener: no network, pinned hash replaced by sha."""
+        try:
+            digest = sha if sha is not None else hashlib.sha256(payload).hexdigest()
+
+            def fetch(dest: Path) -> ServiceResult[str]:
+                """Fetch with a fake opener and a test pin."""
+                return SileroModelFetcher(
+                    url="test://model", expected_sha256=digest, opener=lambda _u: payload
+                ).m_fetch(dest)
+
+            return ModelDownloadService(
+                fetch, str(tmp_path / "models" / SpeechGateConstants.SILERO_FILE_NAME)
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_download_success_with_injected_opener(self, tmp_path: Path) -> None:
+        """Fake opener: file written atomically, state DONE, status reports size."""
+        try:
+            svc = self.c_Service(tmp_path, b"onnx-bytes")
+            assert svc.m_start().m_is_ok()
+            assert svc.m_join(3.0)
+            status = svc.m_get_status_dict()
+            assert status["state"] == ModelDownloadState.DONE.value
+            assert status["present"] is True and status["size_bytes"] == len(b"onnx-bytes")
+            assert not list((tmp_path / "models").glob(".fetch-*"))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_failure_leaves_no_partial_file(self, tmp_path: Path) -> None:
+        """Wrong SHA: state FAILED, error text set, no file in the model directory."""
+        try:
+            svc = self.c_Service(tmp_path, b"onnx-bytes", sha="0" * 64)
+            assert svc.m_start().m_is_ok()
+            assert svc.m_join(3.0)
+            status = svc.m_get_status_dict()
+            assert status["state"] == ModelDownloadState.FAILED.value
+            assert status["error"]
+            assert status["present"] is False
+            models = tmp_path / "models"
+            assert not models.exists() or not list(models.iterdir())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_second_start_while_running_is_rejected(self, tmp_path: Path) -> None:
+        """While a download runs a second m_start returns the 'already running' error."""
+        try:
+            gate = threading.Event()
+
+            def slow_fetch(_dest: Path) -> ServiceResult[str]:
+                """Block until released."""
+                gate.wait(3.0)
+                return ServiceResult.s_Ok("x")
+
+            svc = ModelDownloadService(slow_fetch, str(tmp_path / "m" / "silero_vad.onnx"))
+            assert svc.m_start().m_is_ok()
+            second = svc.m_start()
+            assert second.m_is_err() and "already running" in second.m_get_message().lower()
+            gate.set()
+            assert svc.m_join(3.0)
+            assert svc.m_start().m_is_ok()
+            svc.m_join(3.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_nothing_is_started_implicitly(self, tmp_path: Path) -> None:
+        """Constructing the service and reading status never runs the fetcher."""
+        try:
+            calls: list[Path] = []
+
+            def fetch(dest: Path) -> ServiceResult[str]:
+                """Record any call."""
+                calls.append(dest)
+                return ServiceResult.s_Ok("x")
+
+            svc = ModelDownloadService(fetch, str(tmp_path / "silero_vad.onnx"))
+            assert svc.m_get_status_dict()["state"] == "idle"
+            assert calls == [] and not svc.m_is_running()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_on_complete_runs_only_after_a_successful_download(self, tmp_path: Path) -> None:
+        """The detector reload hook fires once on success and never on failure."""
+        try:
+            calls: list[int] = []
+            ok = ModelDownloadService(
+                lambda _d: ServiceResult.s_Ok("x"),
+                str(tmp_path / "ok" / "silero_vad.onnx"),
+                on_complete=lambda: calls.append(1) or 1,
+            )
+            assert ok.m_start().m_is_ok() and ok.m_join(3.0)
+            bad = ModelDownloadService(
+                lambda _d: ServiceResult.s_Err("boom"),
+                str(tmp_path / "bad" / "silero_vad.onnx"),
+                on_complete=lambda: calls.append(2) or 1,
+            )
+            assert bad.m_start().m_is_ok() and bad.m_join(3.0)
+            assert calls == [1]
+            assert bad.m_get_status_dict()["error"] == "boom"
+        except Exception:
+            raise
+        finally:
+            pass

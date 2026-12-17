@@ -3,6 +3,7 @@
 import json
 
 from src.api import SsePacketSerializer, TelemetryStreamConstants, TelemetryStreamPacketKeys
+from src.dsp_core import VoiceActivityEvent, VoiceActivityReason, VoiceActivityState
 
 
 class TestSsePacketSerializer:
@@ -95,6 +96,56 @@ class TestSsePacketSerializer:
         try:
             bad: dict[str, object] = {"x": object()}
             assert SsePacketSerializer.s_TelemetryFrame(bad, 1, 1) == b""
+        except Exception:
+            raise
+        finally:
+            pass
+
+
+    def test_vad_frame_shape(self) -> None:
+        """s_VadFrame emits 'event: vad', the seq as id and the full JSON payload."""
+        try:
+            event = VoiceActivityEvent(
+                active=True,
+                probability=0.91234,
+                seq=7,
+                state=VoiceActivityState.ACTIVE,
+                reason=VoiceActivityReason.DECISION,
+                backend="silero_onnx",
+                timestamp_ns=5,
+                node_id="speech_gate",
+            )
+            frame = SsePacketSerializer.s_VadFrame(event)
+            lines = frame.decode().split("\n")
+            assert lines[0] == "id: 7" and lines[1] == "event: vad"
+            body = json.loads(lines[2][len("data: ") :])
+            for key in (
+                "active",
+                "probability",
+                "seq",
+                "state",
+                "reason",
+                "backend",
+                "timestamp_ns",
+                "node_id",
+                "speaker_id",
+            ):
+                assert key in body
+            assert body["speaker_id"] is None and body["probability"] == 0.9123
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_snapshot_frame_has_no_id_and_lists_nodes(self) -> None:
+        """The connect-time snapshot is a separate event name and carries every node."""
+        try:
+            event = VoiceActivityEvent(active=False, probability=0.0, seq=0, node_id="a")
+            frame = SsePacketSerializer.s_VadSnapshotFrame([event, event])
+            assert frame.startswith(b"event: snapshot\n")
+            assert b"id:" not in frame
+            data = frame.decode().split("data: ")[1].strip()
+            assert len(json.loads(data)["nodes"]) == 2
         except Exception:
             raise
         finally:

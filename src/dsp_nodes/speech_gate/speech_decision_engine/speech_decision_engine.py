@@ -121,10 +121,20 @@ class SpeechDecisionEngine:
     ) -> bool:
         """After a defaults restore, rebuild an unpinned runner whose backend/path changed."""
         try:
-            current = (cfg.m_backend, cfg.m_model_path)
-            if current == previous or self.__m_pinned:
+            if (cfg.m_backend, cfg.m_model_path) == previous or self.__m_pinned:
                 return True
-            runner = VadRunnerFactory.s_CreateWithFallback(current[0], current[1])
+            return self.m_reload_runner(cfg)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_reload_runner(self, cfg: SpeechGateParameterConfig) -> bool:
+        """Rebuild an unpinned runner from the current backend/path; False when pinned."""
+        try:
+            if self.__m_pinned:
+                return False
+            runner = VadRunnerFactory.s_CreateWithFallback(cfg.m_backend, cfg.m_model_path)
             return self.m_install_runner(runner, cfg)
         except Exception:
             return False

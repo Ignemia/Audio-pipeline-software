@@ -35,6 +35,7 @@ from src.dsp_core.node_registry_constants import NodeRegistryConstants
 from src.dsp_core.node_telemetry import NodeTelemetry
 from src.dsp_core.service_result import ServiceResult
 from src.dsp_core.telemetry_keys import TelemetryKeys
+from src.dsp_core.vad_status_keys import VadStatusKeys
 from src.dsp_core.voice_activity_event import VoiceActivityEvent
 
 __all__ = [
@@ -69,6 +70,7 @@ __all__ = [
     "IReferenceAwareNode",
     "IAsyncWorkerNode",
     "IVoiceActivitySource",
+    "VadStatusKeys",
     "VoiceActivityEvent",
     "VoiceActivityReason",
     "VoiceActivityState",

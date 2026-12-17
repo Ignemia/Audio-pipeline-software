@@ -53,6 +53,7 @@ class VadBackendId(Enum):
     """Detector backends selectable through the backend parameter."""
 
     SILERO_ONNX = "silero_onnx"
+    RESONANT_CNN = "resonant_cnn"
     HEURISTIC = "heuristic"
 
     @classmethod

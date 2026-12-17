@@ -2,7 +2,13 @@
 
 from typing import Any
 
-from src.dsp_core import NodeTelemetry, VoiceActivityState
+from src.dsp_core import (
+    NodeTelemetry,
+    TelemetryKeys,
+    VadStatusKeys,
+    VoiceActivityEvent,
+    VoiceActivityState,
+)
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys as T
 
@@ -77,5 +83,27 @@ def Sgate_Publish_Telemetry(
         return True
     except Exception:
         return False
+    finally:
+        pass
+
+
+def Sgate_Build_Vad_Status(
+    telemetry: NodeTelemetry, event: VoiceActivityEvent
+) -> dict[str, object]:
+    """Merge the published hook state with the node's model and fault telemetry."""
+    try:
+        custom = telemetry.m_to_dict().get(TelemetryKeys.CUSTOM_METRICS, {})
+        status = event.m_to_dict()
+        return {
+            VadStatusKeys.NODE_ID: status["node_id"],
+            VadStatusKeys.ACTIVE: status["active"],
+            VadStatusKeys.PROBABILITY: status["probability"],
+            VadStatusKeys.STATE: status["state"],
+            VadStatusKeys.BACKEND: status["backend"],
+            VadStatusKeys.MODEL_LOADED: bool(custom.get(T.MODEL_LOADED, False)),
+            VadStatusKeys.VAD_FAULT: bool(custom.get(T.VAD_FAULT, False)),
+        }
+    except Exception:
+        return {}
     finally:
         pass

@@ -11,6 +11,7 @@ class ApiResponseKeys:
     ENGINE_CONFIG: str = "engine_config"
     DSP_ERRORS: str = "dsp_errors"
     DSP_HEALTH: str = "dsp_health"
+    VAD: str = "vad"
     LAST_ERROR: str = "last_error"
     LOOPBACK: str = "loopback"
     PLAYBACK_OUTPUTS: str = "playback_outputs"

@@ -3,6 +3,7 @@
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
+from src.dsp_nodes.speech_gate.resonant_cnn_runner import ResonantCnnRunner
 from src.dsp_nodes.speech_gate.silero_vad_runner import SileroVadRunner
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
@@ -23,6 +24,12 @@ class VadRunnerFactory:
                 if loaded.m_is_err():
                     return ServiceResult.s_Err(loaded.m_get_message(), loaded.m_get_code())
                 return ServiceResult.s_Ok(runner, C.MSG_RUNNER_OK)
+            if backend == VadBackendId.RESONANT_CNN:
+                cnn = ResonantCnnRunner()
+                cnn_loaded = cnn.m_load(model_path)
+                if cnn_loaded.m_is_err():
+                    return ServiceResult.s_Err(cnn_loaded.m_get_message(), cnn_loaded.m_get_code())
+                return ServiceResult.s_Ok(cnn, C.MSG_RUNNER_OK)
             return ServiceResult.s_Err(
                 f"{C.MSG_BACKEND_UNKNOWN}: {backend}", StatusCode.INVALID_PARAMETER
             )
@@ -33,12 +40,17 @@ class VadRunnerFactory:
 
     @staticmethod
     def s_CreateWithFallback(backend: VadBackendId | None, model_path: str) -> VadModelRunner:
-        """Return the requested runner, or the always-available heuristic one."""
+        """Return the requested runner; ResonantCNN falls back to Silero, then the heuristic one."""
         try:
             res = VadRunnerFactory.s_Create(backend, model_path)
             runner = res.m_get_data()
             if res.m_is_ok() and runner is not None:
                 return runner
+            if backend == VadBackendId.RESONANT_CNN:
+                silero = VadRunnerFactory.s_Create(VadBackendId.SILERO_ONNX, "")
+                fallback = silero.m_get_data()
+                if silero.m_is_ok() and fallback is not None:
+                    return fallback
             return HeuristicVadRunner()
         except Exception:
             return HeuristicVadRunner()

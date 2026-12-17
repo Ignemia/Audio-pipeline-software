@@ -1,0 +1,116 @@
+"""VadDataset: speaker-disjoint splits, reproducible items and runtime/training feature parity."""
+
+from pathlib import Path
+
+import numpy as np
+
+from src.dsp_nodes.speech_gate import HeuristicVadRunner, ResonantCnnRunner
+from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
+from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
+from tools.vad_training.teacher_labeler import TeacherLabeler
+from tools.vad_training.vad_dataset import VadDataset
+from tools.vad_training.vad_dataset.utils import Vad_Load_Wav16k, Vad_Split_Of
+from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+
+
+class TestVadDataset:
+    """Plumbing guarantees that real data inherits."""
+
+    @staticmethod
+    def c_Sets(tmp_path: Path) -> tuple[list, dict[str, VadDataset]]:
+        """Synthetic corpus plus one dataset per split (heuristic teacher)."""
+        try:
+            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
+            entries = manifest.m_iter_shippable()
+            labeler = TeacherLabeler(HeuristicVadRunner())
+            sets = {s: VadDataset(entries, s, labeler) for s in ("train", "val", "test")}
+            return entries, sets
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_splits_are_speaker_disjoint_and_stable(self, tmp_path: Path) -> None:
+        """A speaker lands in exactly one split, deterministically."""
+        try:
+            entries, sets = self.c_Sets(tmp_path)
+            voices = [e for e in entries if e.m_role.value in ("speech", "singing")]
+            splits = {e.m_speaker_id: Vad_Split_Of(e.m_speaker_id) for e in voices}
+            assert set(splits.values()) == {"train", "val", "test"}
+            assert sum(ds.m_size() for ds in sets.values()) == len(voices)
+            assert Vad_Split_Of("spk5") == Vad_Split_Of("spk5")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_items_are_reproducible_with_documented_shapes(self, tmp_path: Path) -> None:
+        """Same index -> identical features/labels; shapes are [100, 64] and [100, 2]."""
+        try:
+            _, sets = self.c_Sets(tmp_path)
+            first = sets["train"].m_get_item(0).m_get_data()
+            again = sets["train"].m_get_item(0).m_get_data()
+            assert first is not None and again is not None
+            assert first[0].shape == (K.SEGMENT_FRAMES, K.N_MELS)
+            assert first[1].shape == (K.SEGMENT_FRAMES, 2)
+            assert np.array_equal(first[0], again[0]) and np.array_equal(first[1], again[1])
+            assert np.isfinite(first[0]).all()
+            assert sets["train"].m_get_item(10_000).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_labels_follow_the_role(self, tmp_path: Path) -> None:
+        """Speech clips fill the speech column, singing clips the singing column."""
+        try:
+            _, sets = self.c_Sets(tmp_path)
+            seen = {"speech": 0.0, "singing": 0.0}
+            for ds in sets.values():
+                for i in range(ds.m_size()):
+                    item = ds.m_get_item(i).m_get_data()
+                    assert item is not None
+                    seen["speech"] += float(item[1][:, 0].sum())
+                    seen["singing"] += float(item[1][:, 1].sum())
+            assert seen["speech"] > 0.0 and seen["singing"] > 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_training_features_equal_runtime_features(self, tmp_path: Path) -> None:
+        """The runner's per-hop mel+CMVN input equals the dataset features for the same audio."""
+        try:
+            _, sets = self.c_Sets(tmp_path)
+            audio_res = sets["train"].m_get_audio_item(0).m_get_data()
+            assert audio_res is not None
+            audio = audio_res[0]
+            expected = sets["train"].m_compute_features(audio)
+            host = FakeOnnxSessionHost()
+            runner = ResonantCnnRunner(host)
+            assert runner.m_load("fake.onnx").m_is_ok()
+            out = np.zeros(2, dtype=np.float32)
+            for t in range(K.SEGMENT_FRAMES):
+                runner.m_infer_into(audio[t * K.HOP_SAMPLES : (t + 1) * K.HOP_SAMPLES], out)
+            seen = np.stack([f["features"][0] for f in host.m_feeds_seen])
+            np.testing.assert_allclose(seen, expected, atol=1e-4)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_wav_loader_resamples_to_16k(self, tmp_path: Path) -> None:
+        """A 48 kHz int16 file comes back mono at 16 kHz with the right duration."""
+        try:
+            from scipy.io import wavfile
+
+            t = np.arange(48000) / 48000.0
+            path = tmp_path / "tone48.wav"
+            wavfile.write(path, 48000, (0.4 * np.sin(2 * np.pi * 440 * t) * 32000).astype(np.int16))
+            x = Vad_Load_Wav16k(str(path))
+            assert x.dtype == np.float32 and x.shape[0] == 16000
+            assert 0.3 < float(np.max(np.abs(x))) < 0.5
+        except Exception:
+            raise
+        finally:
+            pass

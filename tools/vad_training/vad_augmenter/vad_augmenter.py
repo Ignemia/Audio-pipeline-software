@@ -1,0 +1,138 @@
+"""Seeded waveform augmentation for VAD training: noise, RIR, gain, clipping, whisper."""
+
+import numpy as np
+
+from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+
+
+class VadAugmenter:
+    """Every transform draws only from the supplied Generator, so items are reproducible."""
+
+    RT60_MIN_S: float = 0.1
+    RT60_MAX_S: float = 0.8
+    BAND_LIMIT_MIN_HZ: float = 3400.0
+    CLICK_MIN_S: float = 0.005
+    CLICK_MAX_S: float = 0.018
+    SEMITONE_MAX: float = 4.0
+    ENVELOPE_WINDOW_S: float = 0.02
+    POWER_FLOOR: float = 1e-12
+    REFERENCE_PEAK: float = 0.5
+    GAIN_DB_UP_MAX: float = 6.0
+
+    def m_augment(
+        self, clean: np.ndarray, rng: np.random.Generator, noise: np.ndarray | None = None
+    ) -> np.ndarray:
+        """Return one augmented copy of clean (same length); the labels stay those of clean."""
+        try:
+            x = clean.astype(np.float64)
+            if rng.random() < 0.3:
+                x = self.m_apply_rir(x, rng)
+            x = x / (float(np.max(np.abs(x))) + self.POWER_FLOOR) * self.REFERENCE_PEAK
+            x = x * 10.0 ** (rng.uniform(-K.GAIN_DB_MAX, self.GAIN_DB_UP_MAX) / 20.0)
+            if noise is not None and noise.shape[0] > 0:
+                x = self.m_mix_noise(x, noise, rng.uniform(K.SNR_DB_MIN, K.SNR_DB_MAX), rng)
+            if rng.random() < 0.2:
+                x = self.m_band_limit(x, rng.uniform(self.BAND_LIMIT_MIN_HZ, K.SAMPLE_RATE / 2.0))
+            if rng.random() < 0.3:
+                x = self.m_add_clicks(x, rng)
+            if rng.random() < 0.2:
+                x = np.clip(x * 10.0 ** (rng.uniform(0.0, K.CLIP_DB_MAX) / 20.0), -1.0, 1.0)
+            return np.clip(x, -1.0, 1.0).astype(np.float32)
+        except Exception:
+            return clean.astype(np.float32)
+        finally:
+            pass
+
+    def m_mix_noise(
+        self, x: np.ndarray, noise: np.ndarray, snr_db: float, rng: np.random.Generator
+    ) -> np.ndarray:
+        """Add a looped noise excerpt scaled to the requested SNR against x."""
+        try:
+            reps = int(np.ceil(x.shape[0] / noise.shape[0]))
+            start = int(rng.integers(0, noise.shape[0]))
+            tiled = np.tile(noise.astype(np.float64), reps + 1)[start : start + x.shape[0]]
+            p_x = float(np.mean(x**2)) + self.POWER_FLOOR
+            p_n = float(np.mean(tiled**2)) + self.POWER_FLOOR
+            return x + tiled * np.sqrt(p_x / (p_n * 10.0 ** (snr_db / 10.0)))
+        except Exception:
+            return x
+        finally:
+            pass
+
+    def m_apply_rir(self, x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        """Convolve with a synthetic exponentially decaying RIR (direct path at t = 0)."""
+        try:
+            rt60 = rng.uniform(self.RT60_MIN_S, self.RT60_MAX_S)
+            n = int(rt60 * K.SAMPLE_RATE)
+            t = np.arange(n) / K.SAMPLE_RATE
+            rir = rng.standard_normal(n) * np.exp(-6.9 * t / rt60)
+            rir[0] = 1.0
+            rir /= np.sqrt(np.sum(rir**2))
+            size = x.shape[0] + n
+            wet = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(rir, size), size)[: x.shape[0]]
+            scale = (np.mean(x**2) + self.POWER_FLOOR) / (np.mean(wet**2) + self.POWER_FLOOR)
+            return wet * np.sqrt(scale)
+        except Exception:
+            return x
+        finally:
+            pass
+
+    def m_band_limit(self, x: np.ndarray, cutoff_hz: float) -> np.ndarray:
+        """Brick-wall low-pass (telephone-like bandwidth) in the FFT domain."""
+        try:
+            spec = np.fft.rfft(x)
+            freqs = np.fft.rfftfreq(x.shape[0], 1.0 / K.SAMPLE_RATE)
+            spec[freqs > cutoff_hz] = 0.0
+            return np.fft.irfft(spec, x.shape[0])
+        except Exception:
+            return x
+        finally:
+            pass
+
+    def m_add_clicks(self, x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        """Add 1-4 short decaying clicks (5-18 ms) such as keyboard or mouse noise."""
+        try:
+            out = x.copy()
+            peak = float(np.max(np.abs(x))) + self.POWER_FLOOR
+            for _ in range(int(rng.integers(1, 5))):
+                length = int(rng.uniform(self.CLICK_MIN_S, self.CLICK_MAX_S) * K.SAMPLE_RATE)
+                if length >= out.shape[0]:
+                    continue
+                at = int(rng.integers(0, out.shape[0] - length))
+                burst = rng.standard_normal(length) * np.exp(-np.arange(length) / (length / 4.0))
+                out[at : at + length] += burst * peak * rng.uniform(0.2, 1.0)
+            return out
+        except Exception:
+            return x
+        finally:
+            pass
+
+    def m_pitch_shift(self, clean: np.ndarray, semitones: float) -> np.ndarray:
+        """Resample-based pitch (and tempo) shift; apply to clean audio BEFORE labelling."""
+        try:
+            limit = self.SEMITONE_MAX
+            factor = 2.0 ** (float(np.clip(semitones, -limit, limit)) / 12.0)
+            src = np.arange(0.0, clean.shape[0] - 1.0, factor)
+            return np.interp(src, np.arange(clean.shape[0]), clean).astype(np.float32)
+        except Exception:
+            return clean
+        finally:
+            pass
+
+    def m_make_whisper(self, clean: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        """Synthetic whisper: random-phase spectrum of the clip shaped by its own envelope."""
+        try:
+            x = clean.astype(np.float64)
+            spec = np.fft.rfft(x)
+            phase = np.exp(2j * np.pi * rng.random(spec.shape[0]))
+            noise = np.fft.irfft(np.abs(spec) * phase, x.shape[0])
+            win = max(1, int(self.ENVELOPE_WINDOW_S * K.SAMPLE_RATE))
+            kernel = np.ones(win) / win
+            env = np.convolve(np.abs(x), kernel, mode="same")
+            shaped = noise / (np.max(np.abs(noise)) + self.POWER_FLOOR) * env
+            peak = float(np.max(np.abs(shaped))) + self.POWER_FLOOR
+            return (shaped * (float(np.max(np.abs(x))) / peak) * 0.3).astype(np.float32)
+        except Exception:
+            return clean
+        finally:
+            pass

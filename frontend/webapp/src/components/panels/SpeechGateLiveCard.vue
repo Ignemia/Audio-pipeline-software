@@ -92,7 +92,7 @@ const pillText = computed(() => {
       <span>⚠️ Speech detector fault: the gate follows its fail policy ({{ s.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Reset by toggling bypass or restarting audio.</span>
     </div>
     <div v-else-if="live && !live.modelLoaded && s.backend !== 'heuristic'" class="ra-aec-loop-warning" style="margin-top:8px;">
-      <span>ℹ️ Silero model not loaded, so the heuristic detector is in use. Install <code>onnxruntime</code> and run <code>py tools/model_fetcher/__init__.py</code>.</span>
+      <span>ℹ️ Silero model not loaded, so the heuristic detector is in use. Use “Download Silero Model” below (needs <code>onnxruntime</code> installed).</span>
     </div>
     <div v-else-if="live && live.clipRisk" class="ra-aec-loop-warning" style="margin-top:8px;">
       <span>⚠️ Detector decides later than the lookahead: word onsets may be clipped. Increase Lookahead.</span>

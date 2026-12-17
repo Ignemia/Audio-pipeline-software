@@ -14,6 +14,7 @@ from src.api.i_recording_file_resolver import IRecordingFileResolver
 from src.api.resonant_http_request_handler import ResonantHttpRequestHandler
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_service import TelemetryStreamService
+from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -31,6 +32,7 @@ class HttpControlServerService:
         keep_alive_timeout_s: float = HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS,
         telemetry_stream: TelemetryStreamService | None = None,
         origin_guard: HostOriginGuard | None = None,
+        vad_hook: VadHookBroadcasterService | None = None,
     ) -> None:
         """Configure bind address, static root, router, PCM and telemetry streams, and guard."""
         try:
@@ -53,6 +55,7 @@ class HttpControlServerService:
             self.__m_keep_alive_timeout_s: float = max(0.05, float(keep_alive_timeout_s))
             self.__m_telemetry_stream: TelemetryStreamService | None = telemetry_stream
             self.__m_origin_guard: HostOriginGuard | None = origin_guard
+            self.__m_vad_hook: VadHookBroadcasterService | None = vad_hook
             self.__m_shutdown_flag: threading.Event = threading.Event()
             self.__m_server: http.server.ThreadingHTTPServer | None = None
             self.__m_thread: threading.Thread | None = None
@@ -129,6 +132,7 @@ class HttpControlServerService:
                     "shutdown_flag": self.__m_shutdown_flag,
                     "telemetry_stream": self.__m_telemetry_stream,
                     "origin_guard": self.__m_origin_guard,
+                    "vad_hook": self.__m_vad_hook,
                     "timeout": self.__m_keep_alive_timeout_s,
                 },
             )
@@ -162,6 +166,8 @@ class HttpControlServerService:
             self.__m_thread.start()
             if self.__m_telemetry_stream is not None:
                 self.__m_telemetry_stream.m_start()
+            if self.__m_vad_hook is not None:
+                self.__m_vad_hook.m_start()
 
             self.__m_status = HttpServerStatus.RUNNING
             return ServiceResult.s_Ok(
@@ -187,6 +193,8 @@ class HttpControlServerService:
                 return ServiceResult.s_Ok(True, "Server is not running")
 
             self.__m_status = HttpServerStatus.STOPPING
+            if self.__m_vad_hook is not None:
+                self.__m_vad_hook.m_stop()
             self.__m_shutdown_flag.set()
             if self.__m_telemetry_stream is not None:
                 self.__m_telemetry_stream.m_stop()

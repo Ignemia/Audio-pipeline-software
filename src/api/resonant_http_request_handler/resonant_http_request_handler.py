@@ -16,11 +16,13 @@ from src.api.enums import HttpMethod
 from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_server_constants import HttpServerConstants
 from src.api.i_recording_file_resolver import IRecordingFileResolver
+from src.api.i_sse_stream_service import ISseStreamService
 from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.telemetry_stream_service import TelemetryStreamService
+from src.api.vad_hook_constants import VadHookConstants
 from src.diagnostics import ApiActionLogger
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -39,6 +41,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     shutdown_flag: ClassVar[threading.Event | None] = None
     telemetry_stream: ClassVar[TelemetryStreamService | None] = None
     origin_guard: ClassVar[HostOriginGuard | None] = None
+    vad_hook: ClassVar[ISseStreamService | None] = None
 
     def handle_one_request(self) -> Any:
         """Handle one HTTP/1.1 request, closing cleanly on client disconnect or idle timeout."""
@@ -78,8 +81,14 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                         "API router not initialized", StatusCode.ERROR
                     ).m_to_dict(),
                 )
-            is_debug = self.path.startswith(DebugRouteConstants.ROUTE_PREFIX)
-            if is_debug and not self.__m_is_origin_allowed():
+            is_guarded = self.path.startswith(
+                (
+                    DebugRouteConstants.ROUTE_PREFIX,
+                    VadHookConstants.ROUTE_PREFIX,
+                    ApiRouteConstants.ROUTE_MODEL_PREFIX,
+                )
+            )
+            if is_guarded and not self.__m_is_origin_allowed():
                 return self.__m_send_stream_error(
                     TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
                 )
@@ -191,13 +200,12 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         finally:
             pass
 
-    def __m_stream_telemetry_sse(self) -> bool:
-        """Stream versioned telemetry frames as Server-Sent Events until the client leaves."""
-        stream = self.telemetry_stream
+    def __m_stream_sse(self, stream: ISseStreamService | None, name: str) -> bool:
+        """Stream Server-Sent-Events frames of one broadcaster until the client leaves."""
         try:
             if stream is None:
                 return self.__m_send_stream_error(
-                    HttpServerConstants.HTTP_NOT_FOUND, "Telemetry stream unavailable"
+                    HttpServerConstants.HTTP_NOT_FOUND, f"{name} unavailable"
                 )
             if not self.__m_is_origin_allowed():
                 return self.__m_send_stream_error(
@@ -217,7 +225,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             if open_res.m_is_err() or channel is None:
                 return self.__m_send_stream_error(
                     TelemetryStreamConstants.HTTP_SERVICE_UNAVAILABLE,
-                    TelemetryStreamConstants.MSG_CAPACITY,
+                    stream.m_get_capacity_message(),
                 )
             self.send_response(TelemetryStreamConstants.HTTP_OK)
             for header_k, header_v in stream.m_get_stream_headers().items():
@@ -229,7 +237,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(SsePacketSerializer.s_RetryPreamble(TelemetryStreamConstants.RETRY_MS))
             self.wfile.flush()
             while self.shutdown_flag is None or not self.shutdown_flag.is_set():
-                res = channel.m_pop(TelemetryStreamConstants.KEEPALIVE_S)
+                res = channel.m_pop(stream.m_get_keepalive_s())
                 frame = res.m_get_data()
                 if res.m_is_ok() and frame is not None:
                     self.wfile.write(frame)
@@ -301,7 +309,10 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             clean_path = self.path.split("?")[0].split("#")[0].rstrip("/") or "/"
 
             if clean_path == TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM:
-                return self.__m_stream_telemetry_sse()
+                return self.__m_stream_sse(self.telemetry_stream, "Telemetry stream")
+
+            if clean_path == VadHookConstants.ROUTE_VAD_STREAM:
+                return self.__m_stream_sse(self.vad_hook, VadHookConstants.MSG_UNAVAILABLE)
 
             if clean_path == AudioStreamConstants.ROUTE_MONITOR_STREAM:
                 return self.__m_stream_browser_monitor_pcm()

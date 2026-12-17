@@ -1,0 +1,54 @@
+"""Licence rules, audio geometry and training defaults of the ResonantVAD-CNN toolchain."""
+
+
+class VadTrainingConstants:
+    """Shared literals; the runtime-side geometry lives in ResonantCnnConstants (src)."""
+
+    SAMPLE_RATE: int = 16000
+    HOP_SAMPLES: int = 320
+    FRAME_SAMPLES: int = 512
+    N_MELS: int = 64
+    SEGMENT_FRAMES: int = 100
+    SHIPPABLE_LICENSES: frozenset[str] = frozenset({"CC0-1.0", "CC-BY-4.0", "CC-BY-3.0"})
+    FSD50K_SOURCE: str = "FSD50K"
+    FSD50K_SINGING_CLASSES: frozenset[str] = frozenset(
+        {"Singing", "Male_singing", "Female_singing", "Child_singing", "Choir", "Humming"}
+    )
+    FSD50K_VOICE_CLASSES: frozenset[str] = frozenset(
+        {
+            "Human_voice",
+            "Speech",
+            "Male_speech_and_man_speaking",
+            "Female_speech_and_woman_speaking",
+            "Child_speech_and_kid_speaking",
+            "Conversation",
+            "Narration_and_monologue",
+            "Whispering",
+            "Shout",
+            "Yell",
+            "Screaming",
+            "Laughter",
+            "Crying_and_sobbing",
+            "Speech_synthesizer",
+        }
+    )
+    TEACHER_ON: float = 0.5
+    TEACHER_OFF: float = 0.35
+    SNR_DB_MIN: float = -5.0
+    SNR_DB_MAX: float = 30.0
+    GAIN_DB_MAX: float = 30.0
+    CLIP_DB_MAX: float = 12.0
+    VAL_FRACTION: float = 0.1
+    TEST_FRACTION: float = 0.1
+    SPLIT_BUCKETS: int = 100
+    DEFAULT_CHANNELS: int = 64
+    DEFAULT_KERNEL: int = 5
+    DEFAULT_DILATIONS: tuple[int, ...] = (1, 2, 4, 8)
+    DEFAULT_DROPOUT: float = 0.1
+    DEFAULT_LEARNING_RATE: float = 2e-3
+    DEFAULT_BATCH_SIZE: int = 32
+    PARAMETER_BUDGET: int = 100_000
+    PARITY_TOLERANCE: float = 1e-4
+    MANIFEST_KEY: str = "entries"
+    CHECKPOINT_DIR: str = "data/vad/checkpoints"
+    ATTRIBUTION_TITLE: str = "# ResonantVAD-CNN training data attribution"

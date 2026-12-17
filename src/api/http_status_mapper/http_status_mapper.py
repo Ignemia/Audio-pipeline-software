@@ -9,11 +9,13 @@ class HttpStatusMapper:
 
     @staticmethod
     def s_MapStatus(result: ServiceResult[dict[str, object]]) -> int:
-        """Translate a ServiceResult into 200, 400, 404, or 500."""
+        """Translate a ServiceResult into 200, 400, 404, 409, or 500."""
         try:
             if result.m_is_ok():
                 return ApiRouteConstants.HTTP_OK
             msg_lower = result.m_get_message().lower()
+            if result.m_get_code() == StatusCode.CONFLICT:
+                return ApiRouteConstants.HTTP_CONFLICT
             if ApiRouteConstants.NOT_FOUND_TOKEN in msg_lower:
                 return ApiRouteConstants.HTTP_NOT_FOUND
             if result.m_get_code() == StatusCode.INVALID_PARAMETER:

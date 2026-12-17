@@ -2,7 +2,12 @@
 
 import re
 
-from src.api import ApiRouteConstants, AudioStreamConstants, TelemetryStreamConstants
+from src.api import (
+    ApiRouteConstants,
+    AudioStreamConstants,
+    TelemetryStreamConstants,
+    VadHookConstants,
+)
 from src.config import SettingsSchemaConstants
 from tests.support.gui_contract_constants import GuiContractConstants
 
@@ -22,6 +27,13 @@ class TestGuiBackendContract:
             routes.append(AudioStreamConstants.ROUTE_MONITOR_STREAM)
             routes.append(TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM)
             routes.append(TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM_STATUS)
+            routes.extend(
+                [
+                    VadHookConstants.ROUTE_VAD_STREAM,
+                    VadHookConstants.ROUTE_VAD_STATUS,
+                    VadHookConstants.ROUTE_VAD_TEST,
+                ]
+            )
             return [re.compile("^" + re.sub(r"<[^>]+>", "[^/]+", r) + "$") for r in routes]
         except Exception:
             raise

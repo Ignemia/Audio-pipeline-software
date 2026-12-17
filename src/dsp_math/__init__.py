@@ -22,6 +22,7 @@ from src.dsp_math.high_pass_sos_designer import HighPassSosDesigner
 from src.dsp_math.k_weighting_loudness_meter import KWeightingLoudnessMeter
 from src.dsp_math.latest_value_slot import LatestValueSlot
 from src.dsp_math.level_meter import LevelMeter
+from src.dsp_math.mel_filterbank import MelFilterbank
 from src.dsp_math.mono_hop_framer import MonoHopFramer
 from src.dsp_math.one_pole_smoother import OnePoleSmoother
 from src.dsp_math.packet_timing_dll import PacketTimingDll
@@ -61,6 +62,7 @@ __all__ = [
     "BiquadDesigner",
     "BiquadSosCascade",
     "FftEngine",
+    "MelFilterbank",
     "WindowFactory",
     "StftFrameProcessor",
     "AudioHopFramer",
