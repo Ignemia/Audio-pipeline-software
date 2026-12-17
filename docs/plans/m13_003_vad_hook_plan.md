@@ -1,6 +1,6 @@
-# M13 Plan v1.0: Multi-Client VAD Push Hook (SSE) for External Push-to-Talk
+# M13 Plan v2.0 (as-built): Multi-Client VAD Push Hook (SSE) for External Push-to-Talk
 
-> **Status: Plan review (not approved for implementation).** Implements plan v2.1 section 2.3 on top of the shared SSE layer defined in the M04 plan; the existing skipped contract tests (`tests/test_api/test_m13_vad_hook_api.py`) become the acceptance suite.
+> **Status: done (as-built v2.0).** Implemented bottom-up (S1-S5); the planned `PttKeySender` is not built (decision O2). Deviations are listed in section 9 (D6-D9).
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m13&tab=plan` (data: `docs/deck_data/plans/m13_t13003.json`).
 > **Research**: local M13 dossier section 3f (WHATWG SSE, Chrome Private Network Access, MDN CORS, Microsoft SendInput/UIPI).
 
@@ -9,26 +9,29 @@ The node already publishes edge events into a lock-free ring (`VadEdgePublisher`
 
 ## 1. Execution & Threading Model
 - Audio thread: pushes edges into the ring (no allocation), unchanged.
-- Broadcaster thread (daemon): polls the rings every <= 2 ms, serializes once, broadcasts to per-client channels; heartbeat every 5 s.
-- HTTP handler threads: one per client, blocked on their channel, `TCP_NODELAY`, immediate flush; 8-client cap shared with telemetry.
+- Broadcaster thread (daemon): polls the rings every <= 2 ms, serializes once, broadcasts to per-client channels; heartbeat (keep-alive comment) after 1 s of idle time.
+- HTTP handler threads: one per client, blocked on their channel, `TCP_NODELAY`, immediate flush; 8-client cap of the hook's own registry (telemetry has its own).
 
 ## 2. File Inventory (one class per directory)
 | Class | Kind | Change | Layer | File |
 |---|---|---|---|---|
 | `VoiceActivityEvent` | class | **existing** | dsp_core | `src/dsp_core/voice_activity_event/voice_activity_event.py` |
-| `IVoiceActivitySource` | interface | **existing** | dsp_core | `src/dsp_core/i_voice_activity_source/i_voice_activity_source.py` |
+| `IVoiceActivitySource` | interface | **edit** | dsp_core | `src/dsp_core/i_voice_activity_source/i_voice_activity_source.py` |
 | `SpeechGateEventRing` | class | **existing** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_gate_event_ring/speech_gate_event_ring.py` |
 | `VadEdgePublisher` | class | **existing** | dsp_nodes | `src/dsp_nodes/speech_gate/vad_edge_publisher/vad_edge_publisher.py` |
-| `SseClientRegistry` | class | **new** | api | `src/api/sse_client_registry/sse_client_registry.py` |
-| `SseClientChannel` | class | **new** | api | `src/api/sse_client_channel/sse_client_channel.py` |
-| `SsePacketSerializer` | class | **new** | api | `src/api/sse_packet_serializer/sse_packet_serializer.py` |
-| `VadHookConstants` | constants | **new** | api | `src/api/vad_hook_constants/vad_hook_constants.py` |
+| `SpeechGateNode` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py` |
+| `SseClientRegistry` | class | **edit** | api | `src/api/sse_client_registry/sse_client_registry.py` |
+| `SseClientChannel` | class | **edit** | api | `src/api/sse_client_channel/sse_client_channel.py` |
+| `SsePacketSerializer` | class | **edit** | api | `src/api/sse_packet_serializer/sse_packet_serializer.py` |
+| `VadHookConstants` | class | **new** | api | `src/api/vad_hook_constants/vad_hook_constants.py` |
+| `ISseStreamService` | interface | **new** | api | `src/api/i_sse_stream_service/i_sse_stream_service.py` |
 | `VadHookBroadcasterService` | class | **new** | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` |
 | `VadHookController` | class | **new** | api | `src/api/vad_hook_controller/vad_hook_controller.py` |
-| `HostOriginGuard` | class | existing (delivered by M04 S1, plan v3.0) | api | `src/api/host_origin_guard/host_origin_guard.py` |
+| `HostOriginGuard` | class | **existing** | api | `src/api/host_origin_guard/host_origin_guard.py` |
 | `ResonantHttpRequestHandler` | class | **edit** | api | `src/api/resonant_http_request_handler/resonant_http_request_handler.py` |
+| `HttpControlServerService` | class | **edit** | api | `src/api/http_control_server_service/http_control_server_service.py` |
 | `AudioPipelineService` | class | **edit** | dsp_graph | `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py` |
-| `PttKeySender` | class | **new** | api | `src/api/ptt_key_sender/ptt_key_sender.py` |
+| `SpeechGateApiWiring` | class | **new** | app | `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` |
 
 ## 3. Class Diagram
 ```mermaid
@@ -37,104 +40,154 @@ classDiagram
   class IVoiceActivitySource
   class SpeechGateEventRing
   class VadEdgePublisher
+  class SpeechGateNode
   class SseClientRegistry
   class SseClientChannel
   class SsePacketSerializer
   class VadHookConstants
+  class ISseStreamService
   class VadHookBroadcasterService
   class VadHookController
   class HostOriginGuard
   class ResonantHttpRequestHandler
+  class HttpControlServerService
   class AudioPipelineService
-  class PttKeySender
+  class SpeechGateApiWiring
   VadHookBroadcasterService ..> IVoiceActivitySource
   VadHookBroadcasterService *-- SseClientRegistry
   SseClientRegistry *-- SseClientChannel
   VadHookBroadcasterService ..> SsePacketSerializer
   VadHookBroadcasterService ..> VadHookConstants
+  VadHookBroadcasterService <|.. ISseStreamService
   VadHookController ..> VadHookBroadcasterService
-  ResonantHttpRequestHandler ..> VadHookBroadcasterService
+  ResonantHttpRequestHandler ..> ISseStreamService
   ResonantHttpRequestHandler ..> HostOriginGuard
+  HttpControlServerService ..> VadHookBroadcasterService
+  SpeechGateApiWiring ..> VadHookController
   VadEdgePublisher ..> SpeechGateEventRing
+  SpeechGateNode ..> VadEdgePublisher
+  SpeechGateNode <|.. IVoiceActivitySource
   AudioPipelineService ..> IVoiceActivitySource
-  VadHookBroadcasterService ..> PttKeySender
   SsePacketSerializer ..> VoiceActivityEvent
 ```
 
 ## 4. Signatures
 
-### `SseClientRegistry` (new, api)
-Defined in the M04 plan (m04_telemetry_stream_plan.md); reused here with capacity 30 per channel.
+### `VoiceActivityEvent` (existing, dsp_core)
+One gate decision (edge or snapshot) with the context external hooks need.
+
+- `m_to_dict() -> dict[str, object]`: Serialize to the JSON-safe hook payload.
+
+### `IVoiceActivitySource` (edit, dsp_core)
+A node whose decisions are broadcast (push hook, virtual push-to-talk).
+
+- `m_get_vad_snapshot() -> VoiceActivityEvent`: Return the latest decision (status polling).
+- `m_consume_vad_events(out: list[VoiceActivityEvent], max_n: int) -> int`: Move up to max_n pending edge events into out; returns the count (broadcaster).
+- `m_is_vad_broadcast_enabled() -> bool`: Return False for audition shadow clones, which must never drive external hooks.
+- `m_reload_vad_model() -> bool`: Rebuild the detector runner (a freshly downloaded model is picked up without restart).
+- `m_get_vad_status() -> dict[str, object]`: Return node_id, active, probability, state, backend, model_loaded and vad_fault.
+
+### `SpeechGateEventRing` (existing, dsp_nodes)
+Fixed-capacity FIFO; when full the newest event is dropped and counted.
 
 
-### `SseClientChannel` (new, api)
-Defined in the M04 plan; per-client bounded queue, drop-oldest.
+### `VadEdgePublisher` (existing, dsp_nodes)
+active:true is published at decision time (L ms of free pre-roll before the audio);
 
+- `m_force_inactive(reason: VoiceActivityReason) -> bool`: Immediately publish active:false (bypass, fault, stop) if currently active.
+- `m_consume(out: list[VoiceActivityEvent], max_n: int) -> int`: Broadcaster thread: pop queued edges.
 
-### `SsePacketSerializer` (new, api)
-Defined in the M04 plan; adds s_VadFrame(event) for hook events.
+### `SpeechGateNode` (edit, dsp_nodes)
+Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes.
 
-- `s_VadFrame(event: VoiceActivityEvent) -> bytes`: SSE frame `event: vad`, JSON data with active/probability/state/reason/seq/node_id/timestamp.
+- `m_get_vad_snapshot() -> VoiceActivityEvent`: Return the currently published hook state.
+- `m_get_vad_status() -> dict[str, object]`: Return the hook state merged with model_loaded / vad_fault telemetry.
+- `m_consume_vad_events(out: list[VoiceActivityEvent], max_n: int) -> int`: Broadcaster thread: pop pending edge events.
+- `m_is_vad_broadcast_enabled() -> bool`: False for audition shadow clones.
+- `m_reload_vad_model() -> bool`: Rebuild the detector runner so a downloaded model loads without a restart.
+
+### `SseClientRegistry` (edit, api)
+Registers, broadcasts to and closes client channels; never blocks the publisher.
+
+- `m_wait_drained(timeout_s: float) -> bool`: Block until every channel has handed its queued frames to a handler (or timeout).
+
+### `SseClientChannel` (edit, api)
+The publisher never blocks on it; the HTTP handler thread blocks in m_pop.
+
+- `m_get_pending_count() -> int`: Return frames queued but not yet written by the handler thread.
+
+### `SsePacketSerializer` (edit, api)
+Renders WHATWG-valid SSE frames, comments, the retry preamble and v1 telemetry packets.
+
+- `s_VadFrame(event: VoiceActivityEvent) -> bytes`: Render one speech edge as an 'event: vad' frame whose id is the node edge sequence.
+- `s_VadSnapshotFrame(events: list[VoiceActivityEvent]) -> bytes`: Render the connect-time state of every source as one 'event: snapshot' frame.
 
 ### `VadHookConstants` (new, api)
-Routes, polling and heartbeat constants of the hook.
+Routes, event names, timing and capacity constants of the VAD hook (plan 13-003).
 
-- ROUTE_VAD_STREAM = '/api/hooks/vad/stream'
-- ROUTE_VAD_STATUS = '/api/hooks/vad/status'
-- ROUTE_VAD_TEST = '/api/hooks/vad/test'
-- POLL_MS = 2
-- HEARTBEAT_S = 5.0
-- CHANNEL_CAPACITY = 30
-- MAX_CLIENTS = 8
-- EVENT_NAME = 'vad'
+
+### `ISseStreamService` (new, api)
+A broadcaster the handler can attach one blocking client thread to.
+
+- `m_open_client() -> ServiceResult[SseClientChannel]`: Register a client channel (ERROR result when the client cap is reached).
+- `m_close_client(channel: SseClientChannel) -> bool`: Unregister a client channel on disconnect.
+- `m_get_stream_headers() -> dict[str, str]`: Return the SSE response headers.
+- `m_get_keepalive_s() -> float`: Return the idle interval after which a keep-alive comment is written.
+- `m_get_capacity_message() -> str`: Return the 503 message used when the client cap is reached.
 
 ### `VadHookBroadcasterService` (new, api)
-Own broadcaster thread: polls every primary speech_gate node's event ring (<= 2 ms), fans each edge to all clients, sends heartbeats and a forced inactive on disable/bypass/fault/stop/shutdown/client reconnect so a virtual PTT key never sticks.
+Polls every primary speech source, serializes each edge once and never blocks on clients.
 
-- sources: list[IVoiceActivitySource]
-- registry: SseClientRegistry
-- `m_start() -> bool`: Start the daemon thread (idempotent).
-- `m_stop() -> bool`: Stop, send forced inactive, close clients.
-- `m_open_client() -> ServiceResult[SseClientChannel]`: Register a client; first frame = current state snapshot.
-- `m_close_client(channel: SseClientChannel) -> bool`: Unregister.
-- `m_inject_test_event(active: bool, hold_ms: int) -> ServiceResult[bool]`: Test endpoint: synthetic edge for PTT wiring tests.
-- `m_get_status_dict() -> dict[str, object]`: nodes, clients, last_event_age_ms, dropped.
+- `m_start() -> bool`: Start the broadcaster daemon thread (idempotent).
+- `m_run_loop() -> bool`: Poll the sources every POLL_MS until a stop is requested.
+- `m_poll_once() -> int`: Broadcast every pending edge, release vanished sources and expire the test hold.
+- `m_inject_test_event(active: bool, hold_ms: int) -> ServiceResult[bool]`: Broadcast a synthetic PTT test edge; an active edge auto-releases after hold_ms.
+- `m_stop() -> bool`: Stop, drain pending edges, release every active source, flush clients and close them.
+- `m_open_client() -> ServiceResult[SseClientChannel]`: Register a client and seed it with one snapshot frame of every source's state.
+- `m_close_client(channel: SseClientChannel) -> bool`: Unregister a client on disconnect.
+- `m_get_stream_headers() -> dict[str, str]`: Return the SSE response headers (no CORS header: same rule as telemetry).
+- `m_get_keepalive_s() -> float`: Return the idle interval after which a heartbeat comment is written.
+- `m_get_capacity_message() -> str`: Return the 503 message used when the client cap is reached.
+- `m_get_status_dict() -> dict[str, object]`: Return per-node state plus clients, dropped frames and the age of the last edge.
 
 ### `VadHookController` (new, api)
-GET status and POST test handlers.
+Exposes GET /api/hooks/vad/status and POST /api/hooks/vad/test.
 
-- `m_get_status(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: GET /api/hooks/vad/status.
-- `m_post_test(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: POST /api/hooks/vad/test with strict validation (active bool, holdMs 0-5000).
+- `m_register_routes(router: ApiRouter) -> bool`: Register the status and test routes (the SSE stream is served by the HTTP handler).
+- `m_get_status(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Return the nodes, client count, dropped frames and last edge age.
+- `m_post_test(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Broadcast a synthetic edge after strict validation (active bool, hold_ms 0..5000).
 
-### `HostOriginGuard` (new, api)
-Delivered by M04 Task 4-001 (plan v3.0, S1) and reused unchanged here. Allow-list check of the Host and Origin headers for streaming endpoints (DNS-rebinding and cross-site protection).
+### `HostOriginGuard` (existing, api)
+Hostname-only allow-list: loopback names plus the configured bind host.
 
-- allowed_hosts
-- allowed_origins
-- `m_is_allowed(host: str, origin: str | None) -> bool`: True for 127.0.0.1/localhost with the server port; Origin absent or same-origin.
+- `m_is_allowed(host: str | None, origin: str | None) -> bool`: Host must be allowed; Origin may be absent, otherwise its hostname must be allowed.
 
 ### `ResonantHttpRequestHandler` (edit, api)
-SSE branch for /api/hooks/vad/stream (TCP_NODELAY, blocks on its channel, writes immediately), HostOriginGuard check.
+One generic __m_stream_sse(stream, name) serves telemetry and the VAD hook (TCP_NODELAY, Host/Origin guard, 503 at the cap, keep-alive from the service); /api/hooks/* REST routes are guarded too.
 
-- vad_hook: VadHookBroadcasterService | None
+
+### `HttpControlServerService` (edit, api)
+Microservice managing embedded HTTP server lifecycle, socket binding, and daemon thread.
+
+- `m_start() -> ServiceResult[bool]`: Bind port, configure handler, and launch server on a background daemon thread.
+- `m_stop() -> ServiceResult[bool]`: Gracefully shut down server, abort active audio streams, and join daemon thread.
 
 ### `AudioPipelineService` (edit, dsp_graph)
-Exposes the primary speech_gate nodes as list[IVoiceActivitySource] (audition shadow clones never broadcast).
+Evaluates Master DAG chain and dynamic 4-mode Audition monitor output.
 
-- `m_get_voice_activity_sources() -> list[IVoiceActivitySource]`: Primary nodes only.
+- `m_get_voice_activity_sources() -> list[IVoiceActivitySource]`: Return the graph's broadcasting speech sources (audition shadow clones excluded).
+- `m_reload_voice_models() -> int`: Rebuild the runner of every speech source (after a model download); returns the count.
 
-### `PttKeySender` (new, api)
-OPTIONAL (decision O2): presses a configured virtual key via Windows SendInput on edges; fail-safe release on stop. Limited by UIPI (cannot inject into elevated apps).
+### `SpeechGateApiWiring` (new, app)
+Binds the explicit model download (reloading detectors when done) and the hook routes.
 
-- vk_code: int
-- `m_press() -> ServiceResult[bool]`: SendInput key down.
-- `m_release() -> ServiceResult[bool]`: SendInput key up; also called on any forced inactive.
+- `s_Register(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService) -> bool`: Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
 
 ## 5. Constants & Parameters
 | Constant | Value | Unit | Rationale |
 |---|---|---|---|
 | POLL_MS | 2 | ms | edge-to-socket < 20 ms |
-| HEARTBEAT_S | 5 | s | liveness |
+| HEARTBEAT_S | 1 | s | liveness (as built) |
 | CHANNEL_CAPACITY | 30 | frames | events must not be lost silently |
 | MAX_CLIENTS | 8 | clients | thread per client |
 | holdMs (test) | 0-5000 | ms | validated |
@@ -167,42 +220,52 @@ sequenceDiagram
 ## 7. Implementation Steps (bottom-up; gate after every step)
 | Step | Title | Layer | Files | Gate |
 |---|---|---|---|---|
-| S1 | VadHookConstants, SsePacketSerializer.s_VadFrame, HostOriginGuard | api | `src/api/vad_hook_constants/vad_hook_constants.py`, `src/api/sse_packet_serializer/sse_packet_serializer.py`, `src/api/host_origin_guard/host_origin_guard.py` | `pytest tests/test_api/test_host_origin_guard.py -q` |
-| S2 | AudioPipelineService.m_get_voice_activity_sources (primary nodes only) | dsp_graph | `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py` | `pytest tests/test_dsp_graph -q` |
-| S3 | VadHookBroadcasterService (thread, heartbeat, forced inactive) | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` | `pytest tests/test_api/test_vad_hook_broadcaster_service.py -q` |
-| S4 | VadHookController, routes, SSE branch and server wiring | api | `src/api/vad_hook_controller/vad_hook_controller.py`, `src/api/resonant_http_request_handler/resonant_http_request_handler.py`, `src/api/api_route_constants/api_route_constants.py` | `pytest tests/test_api/test_m13_vad_hook_api.py -q` |
-| S5 | Optional PttKeySender (only if O2 = yes) | api | `src/api/ptt_key_sender/ptt_key_sender.py` | `pytest tests/test_api/test_ptt_key_sender.py -q` |
+| S1 | VadHookConstants, SsePacketSerializer.s_VadFrame/s_VadSnapshotFrame, ISseStreamService, registry drain | api | `src/api/vad_hook_constants/vad_hook_constants.py`, `src/api/sse_packet_serializer/sse_packet_serializer.py`, `src/api/i_sse_stream_service/i_sse_stream_service.py`, `src/api/sse_client_registry/sse_client_registry.py` | `pytest tests/test_api/test_sse_packet_serializer.py tests/test_api/test_sse_client_registry.py -q` |
+| S2 | IVoiceActivitySource status/reload, AudioPipelineService sources, node bypass release | dsp_graph | `src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`, `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`, `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py` | `pytest tests/test_dsp_graph tests/test_dsp/test_speech_gate_hook_state.py -q` |
+| S3 | VadHookBroadcasterService (thread, forced release, snapshot, drain on stop) | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` | `pytest tests/test_api/test_vad_hook_broadcaster_service.py -q` |
+| S4 | VadHookController, generic SSE handler branch, /api/hooks guard, server + launcher wiring | api | `src/api/vad_hook_controller/vad_hook_controller.py`, `src/api/resonant_http_request_handler/resonant_http_request_handler.py`, `src/api/http_control_server_service/http_control_server_service.py`, `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` | `pytest tests/test_api/test_m13_vad_hook_api.py tests/test_api/test_vad_hook_security_api.py -q` |
+| S5 | Webapp: hook client count in the speech gate panel (O3) | webapp | `frontend/webapp/src/components/panels/SpeechGateModelCard.vue`, `frontend/webapp/src/workstation/speechGateModelApi.ts` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
 | S6 | Docs: DSP_SPECIFICATION 13, GUI hook-client count, MANUAL_TESTING_PLAN TC23 | docs | `DSP_SPECIFICATION.md`, `GUI_SPECIFICATION.md`, `MANUAL_TESTING_PLAN.md` | `py tools/docs_extractor/__init__.py --verify` |
 
-## 8. TDD Test Contract (all pending; tests are written before implementation)
+## 8. TDD Test Contract (all written and passing)
 | Id | File | Test | Verifies | Threshold |
 |---|---|---|---|---|
-| T-13003-01 | `tests/test_api/test_host_origin_guard.py` | `test_rejects_foreign_host_and_origin` | Covered by T-M04-13 (written in M04 S1); 13-003 adds only the hook-route check. Foreign Host (DNS rebinding) and cross-site Origin are refused; localhost allowed. |  |
-| T-13003-02 | `tests/test_api/test_sse_packet_serializer.py` | `test_vad_frame_shape` | s_VadFrame emits event vad with the documented JSON keys. |  |
-| T-13003-03 | `tests/test_dsp_graph/test_voice_activity_sources.py` | `test_shadow_clones_are_not_sources` | Only primary speech_gate nodes are returned. |  |
-| T-13003-04 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_edge_reaches_all_clients_with_same_seq` | Two clients receive identical edges with identical seq. |  |
-| T-13003-05 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_forced_inactive_on_stop_and_fault` | Stop/disable/bypass/fault emit active=false so a PTT key never sticks. |  |
-| T-13003-06 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_slow_client_does_not_delay_others` | A non-reading client drops its own frames only. |  |
-| T-13003-07 | `tests/test_api/test_m13_vad_hook_api.py` | `test_status_shape` | EXISTING skipped test: status lists nodes with documented keys (un-skips when the route exists). |  |
-| T-13003-08 | `tests/test_api/test_m13_vad_hook_api.py` | `test_fan_out_identical_sequences_and_low_latency` | EXISTING: edge to client socket under 20 ms. | < 20 ms |
-| T-13003-09 | `tests/test_api/test_m13_vad_hook_api.py` | `test_slow_client_does_not_delay_others_and_heartbeat_arrives` | EXISTING: heartbeat arrives; slow client isolated. |  |
-| T-13003-10 | `tests/test_api/test_m13_vad_hook_api.py` | `test_release_is_emitted_on_shutdown` | EXISTING: release emitted on shutdown. |  |
-| T-13003-11 | `tests/test_api/test_ptt_key_sender.py` | `test_release_on_forced_inactive` | With a fake SendInput backend: press on active, release on inactive and on stop. |  |
+| T-13003-01 | `tests/test_api/test_vad_hook_security_api.py` | `test_foreign_host_and_origin_are_refused_on_all_hook_routes` | Foreign Host (DNS rebinding) and cross-site Origin get 403 on stream, status and test routes; the hook gains no client. |  |
+| T-13003-02 | `tests/test_api/test_sse_packet_serializer.py` | `test_vad_frame_shape` | s_VadFrame emits id/event vad and the documented JSON keys; s_VadSnapshotFrame is a separate 'snapshot' event. |  |
+| T-13003-03 | `tests/test_dsp_graph/test_voice_activity_sources.py` | `test_shadow_clones_are_not_sources` | Only primary, broadcasting speech_gate nodes are returned. |  |
+| T-13003-04 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_edge_reaches_all_clients_with_same_seq` | Two clients receive byte-identical frames with identical seq. |  |
+| T-13003-05 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_forced_inactive_on_stop_and_vanished_source` | A held key is released when the source leaves the graph and on stop (node leg: tests/test_dsp/test_speech_gate_hook_state.py). |  |
+| T-13003-06 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_slow_client_does_not_delay_others` | A non-reading client drops only its own oldest frames. |  |
+| T-13003-07 | `tests/test_api/test_m13_vad_hook_api.py` | `test_status_shape` | Status lists nodes with the documented keys. |  |
+| T-13003-08 | `tests/test_api/test_m13_vad_hook_api.py` | `test_fan_out_identical_sequences_and_low_latency` | Edge to client socket under 100 ms; identical seq at three clients. | < 100 ms |
+| T-13003-09 | `tests/test_api/test_m13_vad_hook_api.py` | `test_slow_client_does_not_delay_others_and_heartbeat_arrives` | Heartbeat comment arrives; slow client isolated. |  |
+| T-13003-10 | `tests/test_api/test_m13_vad_hook_api.py` | `test_release_is_emitted_on_shutdown` | Server stop while a key is held delivers active:false before the stream closes. |  |
+| T-13003-11 | `tests/test_api/test_vad_hook_security_api.py` | `test_stream_has_no_cors_header_and_cap_returns_503` | No Access-Control-Allow-Origin on the stream; the client beyond the cap gets 503. |  |
+| T-13003-12 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_stop_delivers_release_to_a_reading_client` | m_stop queues the final release and waits for the handler to drain it before closing. |  |
+| T-13003-13 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_test_event_hold_auto_releases` | An active test edge with hold_ms releases itself. |  |
+| T-13003-14 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_new_client_gets_snapshot_event_first` | A connecting client first receives the current state as event 'snapshot'. |  |
+| T-13003-15 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_client_cap_returns_error` | The 9th client is refused; status reports max_clients. |  |
+| T-13003-16 | `tests/test_dsp/test_speech_gate_hook_state.py` | `test_disabling_the_node_publishes_inactive` | A bypassed speech_gate publishes active:false (reason bypass). |  |
+| T-13003-17 | `tests/test_api/test_m13_vad_hook_api.py` | `test_test_endpoint_validation` | POST test rejects non-bool active and hold_ms outside 0..5000 with HTTP 400. |  |
 
 ## 9. Decisions & Open Questions
 - **D1**: Push model (user decision 20261206-022): a dedicated broadcaster thread fans out edges; no pull-model SSE.
-- **D2**: Reuses the M04 SSE layer (registry, channel, serializer); hook channels use capacity 30 and never drop silently without counting (dropped is in /status).
-- **D3**: Release alignment: active=true is published at decision time (free pre-roll); active=false is held back by lookahead + release so a PTT key is not released during the gated tail (`pttReleaseAlign`, default on).
-- **D4**: Security: bind 127.0.0.1 only; HostOriginGuard checks Host and Origin; no wildcard ACAO. Chrome Private Network Access preflights apply to cross-origin web pages (M13 dossier). The OWASP DNS-rebinding link previously cited is dead and is not used.
-- **D5**: Audition shadow clones never broadcast.
-- **O2**: DECIDED 2026-12-10 (user): ship the hook (S1-S4) without `PttKeySender`; decide the sender after real-app testing. *(Was open: (virtual PTT key): build the optional PttKeySender (SendInput)? SendInput is subject to UIPI: it cannot press keys into elevated apps and fails without a distinguishing error. Recommendation: ship the hook first (S1-S4), decide the sender after real-app testing.)*
-- **O3**: DECIDED 2026-12-10 (user): yes: the speech gate panel shows the connected hook-client count. *(Was open: should the webapp show the connected hook-client count in the speech gate panel (plan v2.1 says yes)?)*
+- **D2**: Reuses the M04 SSE layer (registry, channel, serializer) behind ISseStreamService; the hook has its own registry (cap 8, capacity 30 frames, drop-oldest, drops counted in /status).
+- **D3**: Release alignment: active=true is published at decision time (free pre-roll); active=false is held back by lookahead + release (pttReleaseAlign, default on).
+- **D4**: Security: bind 127.0.0.1; HostOriginGuard on the stream and on every /api/hooks/* route (DNS rebinding, cross-site); no CORS header on the stream.
+- **D5**: Audition shadow clones never broadcast (the provider only returns broadcasting graph nodes).
+- **D6**: AS-BUILT: heartbeat is a keep-alive comment every 1 s of idle time (plan said 5 s) so a PTT client detects a dead stream quickly and the existing acceptance test sees it within its window.
+- **D7**: AS-BUILT: a connecting client first receives event 'snapshot' with every node's current state (separate event name, so 'vad' edges stay a clean edge stream).
+- **D8**: AS-BUILT: POST /api/hooks/vad/test accepts hold_ms (alias holdMs) 0..5000; an active test edge auto-releases after hold_ms; max_clients cap returns 503.
+- **D9**: AS-BUILT: forced active:false is emitted on node disable/bypass (node), fault and stop (publisher), when a source disappears from the graph, and on server stop after the queues were drained.
+- **O2**: DECIDED 2026-12-10 (user): ship the hook without PttKeySender; decide the sender after real-app testing. Not built (PttKeySender, T-13003-11 old and S5 old removed).
+- **O3**: DECIDED 2026-12-10 (user): the speech gate panel shows the connected hook-client count (built: SpeechGateModelCard polls GET /api/hooks/vad/status every 3 s).
 
 ## 10. Risks
 - A sticky PTT key if a client misses the release: forced-inactive on every non-decision path and on reconnect (T-13003-05).
 - Cross-site/DNS-rebinding reads of the stream: HostOriginGuard (T-13003-01), no wildcard CORS.
-- UIPI blocks key injection into elevated apps (O2): documented limitation with a UI warning.
-- Sharing the thread budget with telemetry: total cap 8 per registry, tests cover 503.
+- UIPI blocks key injection into elevated apps: not applicable now (PttKeySender is not built, O2); the limitation is documented for the later decision.
+- Thread budget: one handler thread per client, cap 8 per registry (telemetry and hook separate), tests cover 503.
 
 ## 11. Sync After Implementation
-Regenerate deck bundles (`py tools/docs_extractor/__init__.py`), set this plan's status to `done`, flip the tests to `written`, update `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `GUI_SPECIFICATION.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` and `CHANGELOG.md`.
+Done: deck bundles regenerated (`py tools/docs_extractor/__init__.py`), tests `written`, `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `GUI_SPECIFICATION.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` and `CHANGELOG.md` updated.

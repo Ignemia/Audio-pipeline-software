@@ -26,7 +26,7 @@
 
 **Conclusion**: No existing open-source model is simultaneously purely convolutional, permissively redistributable, and retrainable for whispers/yells. **Plan: two-track.**
 - **Track A (Task 13-001, day one)**: wrap Silero VAD v5 (MIT) behind `VadModelRunner` + `IVoiceActivitySource` (with `HeuristicVadRunner` fallback when `onnxruntime` or the model file is absent, keeping CI green on `requirements-ci.txt`).
-- **Track B (Task 13-002, primary neural deliverable)**: our own **causal separable-conv net (`ResonantVAD-CNN`) in PyTorch**, trained on FOSS data (section 5), exported to stateful ONNX, and benchmarked against Silero v5 & WebRTC VAD.
+- **Track B (Task 13-002, primary neural deliverable; toolchain built 2026-12-17, weights not trained yet: see `docs/plans/m13_002_causal_cnn_plan.md` v2.0)**: our own **causal separable-conv net (`ResonantVAD-CNN`) in PyTorch**, trained on FOSS data (section 5), exported to stateful ONNX, and benchmarked against Silero v5 & WebRTC VAD.
 
 ## 3. Proposed network ("ResonantVAD-CNN") — derived from MarbleNet
 
@@ -43,6 +43,8 @@
 | Head | `1×1` conv → sigmoid, **one P(speech) per frame** | Binary speaking / not-speaking requirement |
 | Size | Target **≤ 100 K params** | MarbleNet v2.0 (91.5 K [P]) proves feasibility |
 | Loss | BCE (+ optional focal term) on frame-level labels | Standard; handles silence class imbalance |
+
+> **As built (2026-12-17):** 64 log-mel (HTK, 50 Hz-8 kHz, 512-pt Hann), 20 ms hop, input conv + 4 causal separable blocks (k=5, dilations 1,2,4,8; 22,978 parameters, 61-frame field), two sigmoid heads, streaming ONNX parity 1.2e-7. The log-mel vs MFCC ablation still needs the real training run.
 
 > All numeric hyperparameters above are **initial hypotheses fixed by ablation in Task 13-002**, then transferred to `SpeechGateConstants` with the ablation results as rationale.
 

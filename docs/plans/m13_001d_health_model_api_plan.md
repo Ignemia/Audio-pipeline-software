@@ -1,6 +1,6 @@
-# M13 Plan v1.0: Speech Gate Health Block, Model Status & Explicit Model Download
+# M13 Plan v2.0 (as-built): Speech Gate Health Block, Model Status & Explicit Model Download
 
-> **Status: Plan review (not approved for implementation).** Completes the 13-001 residuals listed in plan v2.1 section 2.1 (health API, 'Download Silero model' action, golden vectors, manual test case).
+> **Status: done (as-built v2.0).** Implemented bottom-up (S1-S5); manual TC21 is deferred to `BACKLOG.md`. Deviations are listed in section 9 (D5-D8).
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m13&tab=plan` (data: `docs/deck_data/plans/m13_t13001d.json`).
 > **Research**: [`../dsp_research/neural_vad_gate.md`](../dsp_research/neural_vad_gate.md) (Silero MIT licence, pinned fetch); local M13 dossier section 3d.
 
@@ -15,101 +15,143 @@
 ## 2. File Inventory (one class per directory)
 | Class | Kind | Change | Layer | File |
 |---|---|---|---|---|
-| `ApiRouteConstants` | constants | **edit** | api | `src/api/api_route_constants/api_route_constants.py` |
+| `ApiRouteConstants` | class | **edit** | api | `src/api/api_route_constants/api_route_constants.py` |
+| `HttpStatusMapper` | class | **edit** | api | `src/api/http_status_mapper/http_status_mapper.py` |
 | `ModelDownloadService` | class | **new** | api | `src/api/model_download_service/model_download_service.py` |
 | `ModelDownloadState` | enum | **new** | api | `src/api/model_download_service/enums.py` |
 | `ModelController` | class | **new** | api | `src/api/model_controller/model_controller.py` |
-| `SileroModelFetcher` | class | **existing** | model_fetcher | `tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py` |
-| `ModelAssetLocator` | class | **existing** | dsp_nodes | `src/dsp_nodes/speech_gate/model_asset_locator/model_asset_locator.py` |
-| `SpeechGateNode` | class | **existing** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py` |
-| `AudioEngineService` | class | **edit** | audio | `src/audio/audio_engine_service/audio_engine_service.py` |
+| `VadHealthReporter` | class | **new** | api | `src/api/vad_health_reporter/vad_health_reporter.py` |
 | `HealthController` | class | **edit** | api | `src/api/health_controller/health_controller.py` |
+| `SileroModelFetcher` | class | **edit** | model_fetcher | `tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py` |
+| `ModelAssetLocator` | class | **existing** | dsp_nodes | `src/dsp_nodes/speech_gate/model_asset_locator/model_asset_locator.py` |
+| `SpeechGateNode` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py` |
+| `SpeechDecisionEngine` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py` |
+| `AudioPipelineService` | class | **edit** | dsp_graph | `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py` |
+| `SpeechGateApiWiring` | class | **new** | app | `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` |
 | `SpeechGateModelApi` | class | **new** | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts` |
-| `PanelSpeechGate` | class | **edit** | webapp | `frontend/webapp/src/components/panels/PanelSpeechGate.vue` |
+| `SpeechGateModelCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/SpeechGateModelCard.vue` |
 | `GoldenVectorSuite` | class | **edit** | tests | `tests/golden/golden_vector_suite/golden_vector_suite.py` |
 
 ## 3. Class Diagram
 ```mermaid
 classDiagram
   class ApiRouteConstants
+  class HttpStatusMapper
   class ModelDownloadService
   class ModelDownloadState
   class ModelController
+  class VadHealthReporter
+  class HealthController
   class SileroModelFetcher
   class ModelAssetLocator
   class SpeechGateNode
-  class AudioEngineService
-  class HealthController
+  class SpeechDecisionEngine
+  class AudioPipelineService
+  class SpeechGateApiWiring
   class SpeechGateModelApi
-  class PanelSpeechGate
+  class SpeechGateModelCard
   class GoldenVectorSuite
   ModelController ..> ModelDownloadService
   ModelDownloadService ..> SileroModelFetcher
   ModelDownloadService ..> ModelDownloadState
-  SileroModelFetcher ..> ModelAssetLocator
-  HealthController ..> AudioEngineService
-  AudioEngineService ..> SpeechGateNode
-  ModelController ..> ApiRouteConstants
-  PanelSpeechGate ..> SpeechGateModelApi
+  ModelDownloadService ..> ModelAssetLocator
+  ModelDownloadService ..> AudioPipelineService
+  HealthController ..> VadHealthReporter
+  VadHealthReporter ..> SpeechGateNode
+  VadHealthReporter ..> ModelAssetLocator
+  AudioPipelineService ..> SpeechGateNode
+  SpeechGateNode ..> SpeechDecisionEngine
+  SpeechGateApiWiring ..> ModelController
+  SpeechGateModelCard ..> SpeechGateModelApi
 ```
 
 ## 4. Signatures
 
 ### `ApiRouteConstants` (edit, api)
-Adds ROUTE_MODEL_STATUS = '/api/models/silero' and ROUTE_MODEL_DOWNLOAD = '/api/models/silero/download'.
+Encapsulated route paths, status codes, body size limits, and error strings.
 
+
+### `HttpStatusMapper` (edit, api)
+Maps domain ServiceResult status codes & messages into HTTP status integers.
+
+- `s_MapStatus(result: ServiceResult[dict[str, object]]) -> int`: Translate a ServiceResult into 200, 400, 404, 409, or 500.
 
 ### `ModelDownloadService` (new, api)
-Single-flight background download of the Silero model through SileroModelFetcher; never started implicitly (user decision 20261206-015).
+Never starts implicitly (user decision 20261206-015); the HTTP thread only reads state.
 
-- state: ModelDownloadState
-- error: str
-- `m_start() -> ServiceResult[bool]`: Start the download thread; ERROR result (HTTP 409) when one is already running.
-- `m_get_status_dict() -> dict[str, object]`: state (idle/running/done/failed), present, sha256_ok, size_bytes, error, path.
-- `m_is_running() -> bool`: True while the worker thread is alive.
+- `m_start() -> ServiceResult[bool]`: Start the download thread; ERROR ('already running', HTTP 409) while one is active.
+- `m_is_running() -> bool`: Return True while the worker thread is alive.
+- `m_join(timeout_s: float) -> bool`: Wait for the worker to finish (tests and shutdown); True when it has ended.
+- `m_get_status_dict() -> dict[str, object]`: Return state, present, sha256_ok, size_bytes, error and path.
 
 ### `ModelDownloadState` (new, api)
 IDLE, RUNNING, DONE, FAILED.
 
-- IDLE
-- RUNNING
-- DONE
-- FAILED
 
 ### `ModelController` (new, api)
-HTTP handlers for model status and download.
+Exposes GET /api/models/silero and POST /api/models/silero/download.
 
-- `m_get_status(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: GET /api/models/silero.
-- `m_post_download(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: POST /api/models/silero/download (explicit user action).
+- `m_register_routes(router: ApiRouter) -> bool`: Register the status and download routes.
+- `m_get_status(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Return state, present, sha256_ok, size_bytes, error and path.
+- `m_post_download(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Start the explicit background download (HTTP 409 while one is running).
 
-### `SileroModelFetcher` (existing, model_fetcher)
-Existing: pinned URL + SHA-256, atomic write into git-ignored assets/models/, injected opener for tests.
+### `VadHealthReporter` (new, api)
+Aggregates backend, model_loaded and vad_fault of every primary speech gate node.
 
-- `m_fetch(dest_dir: Path) -> ServiceResult[str]`: Download + verify + atomic write; returns the file path.
-
-### `AudioEngineService` (edit, audio)
-Adds m_get_vad_health aggregating all speech_gate nodes (extends m_get_dsp_health).
-
-- `m_get_vad_health() -> dict[str, object]`: {'nodes': [{'node_id', 'backend', 'model_loaded', 'vad_fault'}], 'any_fault': bool, 'model_present': bool}.
+- `m_get_vad_dict() -> dict[str, object]`: Return nodes, any_fault and model_present (verified against the pinned SHA-256).
 
 ### `HealthController` (edit, api)
-GET /api/health gains an additive `vad` block; status code and existing keys unchanged.
+Exposes GET /api/health: app version, uptime, engine status and the speech gate vad block.
 
-- `m_get_health(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Adds ApiResponseKeys.VAD.
+- `m_get_health(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]`: Return server version, uptime in seconds, and engine status.
+
+### `SileroModelFetcher` (edit, model_fetcher)
+Downloads one pinned file, verifies SHA-256 and writes it atomically into dest_dir.
+
+- `m_fetch(dest_dir: str | Path) -> ServiceResult[str]`: Download, verify and atomically write; nothing is written on any error.
+- `s_FetchModelAndLicense(dest_dir: str | Path, opener: Callable[[str], bytes] | None = None) -> ServiceResult[str]`: Fetch the pinned model and then its MIT LICENSE; returns the model path.
+
+### `ModelAssetLocator` (existing, dsp_nodes)
+Path override or the git-ignored assets/models default, checked against the pin.
+
+- `m_resolve(model_path: str) -> ServiceResult[str]`: Return the verified absolute model path, or an error (missing / hash mismatch).
+
+### `SpeechGateNode` (edit, dsp_nodes)
+Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes.
+
+- `m_get_vad_status() -> dict[str, object]`: Return the hook state merged with model_loaded / vad_fault telemetry.
+- `m_reload_vad_model() -> bool`: Rebuild the detector runner so a downloaded model loads without a restart.
+
+### `SpeechDecisionEngine` (edit, dsp_nodes)
+Owns the VAD runner and turns hop probabilities into a gate decision.
+
+- `m_reload_runner(cfg: SpeechGateParameterConfig) -> bool`: Rebuild an unpinned runner from the current backend/path (new model file, no restart).
+
+### `AudioPipelineService` (edit, dsp_graph)
+Evaluates Master DAG chain and dynamic 4-mode Audition monitor output.
+
+- `m_reload_voice_models() -> int`: Rebuild the runner of every speech source (after a model download); returns the count.
+
+### `SpeechGateApiWiring` (new, app)
+Binds the explicit model download (reloading detectors when done) and the hook routes.
+
+- `s_Register(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService) -> bool`: Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
 
 ### `SpeechGateModelApi` (new, webapp)
-fetchModelStatus(), startModelDownload(), polling until done.
+Reactive speechGateModel state with fetchModelStatus, startModelDownload and fetchHookClients (explicit download only).
 
-- `fetchModelStatus(): Promise<ModelStatus>`: GET /api/models/silero.
-- `startModelDownload(): Promise<boolean>`: POST /api/models/silero/download.
+- `fetchModelStatus() => Promise<boolean>`: GET /api/models/silero.
+- `startModelDownload() => Promise<boolean>`: POST /api/models/silero/download (button only).
+- `fetchHookClients() => Promise<boolean>`: GET /api/hooks/vad/status client count.
 
-### `PanelSpeechGate` (edit, webapp)
-Shows 'Download Silero model' when model_loaded is false (status chip, progress, error); existing fault banner reads the health block.
+### `SpeechGateModelCard` (new, webapp)
+Model status chip, hash-verified download button with progress/error and the push-to-talk hook client count; mounted in PanelSpeechGate.
 
 
 ### `GoldenVectorSuite` (edit, tests)
-Appends heuristic-runner speech_gate vectors (SYNCHRONOUS mode, bit-exact); existing arrays unchanged (append-only).
+Appends the heuristic-runner speech_gate case (out__node_speech_gate_heuristic); existing arrays are untouched.
 
+- `s_SpeechGateCases() -> dict[str, np.ndarray]`: Golden output of the SYNCHRONOUS speech_gate on the heuristic runner (append-only).
 
 ## 5. Constants & Parameters
 | Constant | Value | Rationale |
@@ -122,47 +164,57 @@ Appends heuristic-runner speech_gate vectors (SYNCHRONOUS mode, bit-exact); exis
 ## 6. Sequence: Explicit model download from the panel
 ```mermaid
 sequenceDiagram
-  participant PanelSpeechGate
+  participant SpeechGateModelCard
   participant SpeechGateModelApi
   participant ModelController
   participant ModelDownloadService
   participant SileroModelFetcher
-  PanelSpeechGate->>SpeechGateModelApi: startModelDownload()
+  participant AudioPipelineService
+  SpeechGateModelCard->>SpeechGateModelApi: startModelDownload()
   SpeechGateModelApi->>ModelController: POST /api/models/silero/download
   ModelController->>ModelDownloadService: m_start()
-  ModelDownloadService->>SileroModelFetcher: m_fetch(assets/models)
-  SpeechGateModelApi->>ModelController: GET status (poll 1 s)
+  ModelDownloadService->>SileroModelFetcher: s_FetchModelAndLicense(dir)
+  ModelDownloadService->>AudioPipelineService: m_reload_voice_models()
+  SpeechGateModelApi->>ModelController: GET /api/models/silero
 ```
 
 ## 7. Implementation Steps (bottom-up; gate after every step)
 | Step | Title | Layer | Files | Gate |
 |---|---|---|---|---|
-| S1 | Golden vectors for the heuristic runner (append-only) | tests | `tests/golden/golden_vector_suite/golden_vector_suite.py` | `pytest tests/test_golden -q` |
-| S2 | AudioEngineService.m_get_vad_health and HealthController vad block | audio/api | `src/audio/audio_engine_service/audio_engine_service.py`, `src/api/health_controller/health_controller.py` | `pytest tests/test_api/test_m13_health_vad_api.py -q` |
-| S3 | ModelDownloadState, ModelDownloadService (single-flight) | api | `src/api/model_download_service/model_download_service.py`, `src/api/model_download_service/enums.py` | `pytest tests/test_api/test_model_download_service.py -q` |
-| S4 | ModelController, routes, router registration | api | `src/api/model_controller/model_controller.py`, `src/api/api_route_constants/api_route_constants.py` | `pytest tests/test_api/test_model_api.py -q` |
-| S5 | Webapp download action and health-driven banner | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts`, `frontend/webapp/src/components/panels/PanelSpeechGate.vue` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
-| S6 | Docs: GUI_SPECIFICATION 8.1, MANUAL_TESTING_PLAN TC21 (speech gate incl. T-LAT-1), ARCHITECTURE routes | docs | `MANUAL_TESTING_PLAN.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md` | `py tools/docs_extractor/__init__.py --verify` |
+| S1 | Golden vectors for the heuristic runner (append-only) | tests | `tests/golden/golden_vector_suite/golden_vector_suite.py`, `tests/golden/golden_constants/golden_constants.py` | `pytest tests/test_golden -q` |
+| S2 | IVoiceActivitySource.m_get_vad_status, VadHealthReporter and the HealthController vad block | api | `src/api/vad_health_reporter/vad_health_reporter.py`, `src/api/health_controller/health_controller.py`, `src/dsp_nodes/speech_gate/speech_gate_node/utils.py` | `pytest tests/test_api/test_m13_health_vad_api.py -q` |
+| S3 | ModelDownloadState, ModelDownloadService (single-flight, reload hook), fetcher s_FetchModelAndLicense | api | `src/api/model_download_service/model_download_service.py`, `src/api/model_download_service/enums.py`, `tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py` | `pytest tests/test_api/test_model_download_service.py -q` |
+| S4 | ModelController, routes, HTTP 409 mapping, runner reload chain, composition | api | `src/api/model_controller/model_controller.py`, `src/api/api_route_constants/api_route_constants.py`, `src/api/http_status_mapper/http_status_mapper.py`, `src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py`, `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` | `pytest tests/test_api/test_model_api.py tests/test_dsp/test_speech_gate_reload.py -q` |
+| S5 | Webapp download card, health-driven banner and hook client count | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts`, `frontend/webapp/src/components/panels/SpeechGateModelCard.vue`, `frontend/webapp/src/components/panels/PanelSpeechGate.vue` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
+| S6 | Docs: GUI_SPECIFICATION 8.1, MANUAL_TESTING_PLAN TC21, ARCHITECTURE routes | docs | `MANUAL_TESTING_PLAN.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md` | `py tools/docs_extractor/__init__.py --verify` |
 
-## 8. TDD Test Contract (all pending; tests are written before implementation)
+## 8. TDD Test Contract (all written and passing)
 | Id | File | Test | Verifies | Threshold |
 |---|---|---|---|---|
-| T-13001D-01 | `tests/test_api/test_m13_health_vad_api.py` | `test_health_vad_block_reports_missing_model` | GET /api/health includes vad.model_present false and any_fault false when the model file is absent; existing keys unchanged. |  |
-| T-13001D-02 | `tests/test_api/test_m13_health_vad_api.py` | `test_health_vad_block_reports_fault` | A scripted faulting runner sets vad.any_fault true and the node entry vad_fault true. |  |
-| T-13001D-03 | `tests/test_api/test_model_api.py` | `test_status_reports_present_sha_and_size` | GET /api/models/silero returns present, sha256_ok, size_bytes, state. |  |
-| T-13001D-04 | `tests/test_api/test_model_download_service.py` | `test_second_start_while_running_is_rejected` | Second m_start returns ERROR (HTTP 409 at the API). |  |
-| T-13001D-05 | `tests/test_api/test_model_download_service.py` | `test_download_success_with_injected_opener` | Fake opener (no network): file written atomically, SHA verified, state DONE. |  |
-| T-13001D-06 | `tests/test_api/test_model_download_service.py` | `test_failure_leaves_no_partial_file` | Wrong SHA or opener error: state FAILED, error text set, no file in assets/models. |  |
-| T-13001D-07 | `tests/test_golden/test_speech_gate_heuristic_golden.py` | `test_heuristic_runner_matches_golden_vectors` | SYNCHRONOUS heuristic speech_gate output equals the appended golden arrays; the original arrays are byte-identical. | bit-exact |
-| T-13001D-08 | `MANUAL_TESTING_PLAN.md` | `TC21 speech gate (13-001/b/c) with real mic` | Manual: download button, fault banner, Basic presets, T-LAT-1 Silero onset latency, singing toggle note. |  |
+| T-13001D-01 | `tests/test_api/test_m13_health_vad_api.py` | `test_health_vad_block_reports_missing_model` | GET /api/health includes vad.model_present false and any_fault false with the speech_gate node listed; existing keys unchanged. |  |
+| T-13001D-02 | `tests/test_api/test_m13_health_vad_api.py` | `test_health_vad_block_reports_fault` | A faulting source sets vad.any_fault and its node entry vad_fault. |  |
+| T-13001D-03 | `tests/test_api/test_model_api.py` | `test_status_reports_present_sha_and_size` | GET /api/models/silero returns state, present, sha256_ok, size_bytes, error, path. |  |
+| T-13001D-04 | `tests/test_api/test_model_download_service.py` | `test_second_start_while_running_is_rejected` | Second m_start returns 'already running' (HTTP 409 at the API: tests/test_api/test_model_api.py). |  |
+| T-13001D-05 | `tests/test_api/test_model_download_service.py` | `test_download_success_with_injected_opener` | Fake opener (no network): file written atomically, state DONE. |  |
+| T-13001D-06 | `tests/test_api/test_model_download_service.py` | `test_failure_leaves_no_partial_file` | Wrong SHA: state FAILED, error text set, no file in the model directory. |  |
+| T-13001D-07 | `tests/test_golden/test_speech_gate_heuristic_golden.py` | `test_heuristic_runner_matches_golden_vectors` | SYNCHRONOUS heuristic speech_gate output equals the appended golden array; original arrays untouched (append-only archive). | bit-exact |
+| T-13001D-08 | `MANUAL_TESTING_PLAN.md` | `TC21 speech gate (13-001/b/c/d) with real mic` | Manual: download button, fault banner, Basic presets, T-LAT-1 onset latency, singing toggle note (deferred to BACKLOG.md). |  |
+| T-13001D-09 | `tests/test_api/test_model_download_service.py` | `test_on_complete_runs_only_after_a_successful_download` | The detector reload hook fires once after success and never after a failure. |  |
+| T-13001D-10 | `tests/test_api/test_model_api.py` | `test_download_is_explicit_single_flight_and_updates_status` | POST starts the worker; a second POST while running is 409; status ends DONE. |  |
+| T-13001D-11 | `tests/test_dsp/test_speech_gate_reload.py` | `test_unpinned_node_installs_the_rebuilt_runner` | m_reload_vad_model rebuilds an unpinned runner; an injected (pinned) runner is never replaced. |  |
+| T-13001D-12 | `tests/test_api/test_model_download_service.py` | `test_nothing_is_started_implicitly` | Constructing the service and reading its status never runs the fetcher (D1). |  |
 
 ## 9. Decisions & Open Questions
-- **D1**: The model is downloaded only by an explicit user action (button or `python -m tools.model_fetcher`), never implicitly, never bundled (entry 20261206-015).
+- **D1**: The model is downloaded only by an explicit user action (button or `python tools/model_fetcher/__init__.py`), never implicitly, never bundled (entry 20261206-015).
 - **D2**: Download runs in a single-flight background thread; the UI polls status (1 s). No SSE needed.
 - **D3**: The health block is additive: existing keys and HTTP 200 stay; a missing model is 'degraded', not a failure (the heuristic runner takes over, fail policy unchanged).
 - **D4**: The pinned SHA-256 and URL live in the fetcher constants (one home); the API never accepts a URL from the client.
-- **O1**: DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. *(Was open: show an automatic one-time hint (not a download) in the speech gate panel when the heuristic runner is active? Proposed yes (banner only).)*
-- **O2**: DECIDED 2026-12-10 (user): deferred: the installer download step belongs to M21. *(Was open: add a CLI/setup-step in the installer plan (M21) that offers the download; deferred to M21.)*
+- **D5**: AS-BUILT: the health aggregation lives in VadHealthReporter (new api class, fed by pipeline.m_get_voice_activity_sources) instead of AudioEngineService.m_get_vad_health, because the engine file is at its 500-line limit.
+- **D6**: AS-BUILT: after a successful download the service calls pipeline.m_reload_voice_models, which rebuilds the detector runner of every speech_gate node (SpeechDecisionEngine.m_reload_runner), so the Silero model loads without an audio restart; injected (pinned) runners are never replaced.
+- **D7**: AS-BUILT: the service receives the fetcher as an injected callable (SileroModelFetcher.s_FetchModelAndLicense, which also stores the MIT LICENSE) from SpeechGateApiWiring, so src/api never imports tools/.
+- **D8**: AS-BUILT: HttpStatusMapper maps the 'already running' message to HTTP 409.
+- **O1**: DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of SpeechGateModelCard plus the existing live-card banner.
+- **O2**: DECIDED 2026-12-10 (user): deferred: the installer download step belongs to M21.
 
 ## 10. Risks
 - Network failure or upstream URL change: FAILED state with a clear error; model stays absent and the heuristic runner continues.
@@ -170,4 +222,4 @@ sequenceDiagram
 - Golden vectors must stay append-only (never re-record existing arrays).
 
 ## 11. Sync After Implementation
-Regenerate deck bundles (`py tools/docs_extractor/__init__.py`), set this plan's status to `done`, flip the tests to `written`, update `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `GUI_SPECIFICATION.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` and `CHANGELOG.md`.
+Done: deck bundles regenerated (`py tools/docs_extractor/__init__.py`), tests `written`, `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `GUI_SPECIFICATION.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` and `CHANGELOG.md` updated.

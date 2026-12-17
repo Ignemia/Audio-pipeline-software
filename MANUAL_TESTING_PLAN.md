@@ -500,7 +500,7 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 21: Speech Gate `speech_gate` (Tasks 13-001, 13-001b, 13-001c) with a Real Microphone
+## 🧪 Test Case 21 (BACKLOG.md "Finish testing the speech gate and its hook (M13)"): Speech Gate `speech_gate` (Tasks 13-001, 13-001b, 13-001c, 13-001d) with a Real Microphone
 
 **Objective**: Verify the neural speech gate in live use: speech opens it without clipping the first syllable, keyboard/finger transients do not, distant voice is rejected by the level gate, and a missing model degrades to the heuristic runner.
 
@@ -510,8 +510,10 @@ Run the DSP contract test suite:
 3. Type loudly, snap fingers, click a mouse: the gate stays closed (Minimum Speech Time `onsetMs` default 40 ms; raise it if a transient opens the gate).
 4. Speak from far away or quietly: with `minLevelDb` at −50 dBFS the gate stays closed; lower the value and confirm it then opens (Live Input Level meter).
 5. **T-LAT-1**: record a take with Rec A/B and open `/review.html`; confirm the first onset is not cut (target: 0-5 ms cut) at lookahead 120 ms.
-6. Toggle **Singing opens gate**: with the heuristic/Silero runner the UI states the limitation (no singing output until Task 13-002).
-7. Rename `assets/models/silero_vad.onnx` and restart: the panel shows the heuristic runner / fault banner and audio keeps flowing (fail-open). *(The in-panel "Download Silero model" button is planned, Task 13-001d.)*
+6. Toggle **Singing opens gate**: with the heuristic/Silero runner the UI states the limitation (separate singing detection needs the ResonantVAD backend, whose trained weights are not shipped yet).
+7. Rename `assets/models/silero_vad.onnx` and restart: the panel shows the heuristic runner / fault banner and audio keeps flowing (fail-open); `GET /api/health` shows `vad.model_present: false` and `vad.nodes[].model_loaded: false`.
+8. Press **Download Silero Model** in the panel (Task 13-001d): the row shows `Downloading…`, then `Installed (2.1 MB)`; the card backend switches from `heuristic` to `silero_onnx` **without restarting** audio; `assets/models/LICENSE-silero-vad` exists. Press it again while a download runs (e.g. a second tab): HTTP 409, no second download.
+9. `curl -sS http://127.0.0.1:8765/api/health` contains the additive `vad` block (`nodes`, `any_fault`, `model_present`); existing keys are unchanged.
 
 ### Expected Results
 - No audible clipping of speech onsets, no clicks at gate edges, downstream nodes see silence when closed (GATE mode).
@@ -537,15 +539,16 @@ Run the DSP contract test suite:
 
 ---
 
-## 🧪 Test Case 23 (PLANNED, Task 13-003): VAD Push Hook for External Push-to-Talk
+## 🧪 Test Case 23 (BACKLOG.md "Finish testing the speech gate hook (M13)", Task 13-003): VAD Push Hook for External Push-to-Talk
 
-**Objective**: Verify multi-client SSE edges, release alignment and fail-safe release. *Not runnable until Task 13-003 is approved and implemented (`docs/plans/m13_003_vad_hook_plan.md`).*
+**Objective**: Verify multi-client SSE edges, release alignment and fail-safe release. *Implemented 2026-12-17 (`docs/plans/m13_003_vad_hook_plan.md` v2.0 as-built, automated tests green incl. fan-out latency < 100 ms, slow-client isolation, forced release on shutdown); the live behaviour with your speech and a real push-to-talk client is not yet verified.*
 
-### Steps (draft)
-1. `curl -N http://127.0.0.1:8765/api/hooks/vad/stream` in two terminals; speak: both receive identical edges (same `seq`), `active:true` at decision time, `active:false` after lookahead + release.
-2. `POST /api/hooks/vad/test` with `{active:true, holdMs:500}`: both clients receive the synthetic edge.
-3. Bypass or remove the speech gate while a client is connected: an `active:false` frame arrives (a push-to-talk key never sticks); same on server shutdown.
-4. Request with a foreign `Host` header or cross-site `Origin`: refused (403).
+### Steps
+1. `curl -N http://127.0.0.1:8765/api/hooks/vad/stream` in two terminals: each prints `event: snapshot` first, then (a `: ping` comment every second when idle). Speak: both receive identical `event: vad` frames (same `id`/`seq`), `active:true` at decision time (free pre-roll) and `active:false` after lookahead + release.
+2. `curl -X POST -H "Content-Type: application/json" -d "{\"active\":true,\"hold_ms\":500}" http://127.0.0.1:8765/api/hooks/vad/test`: both clients receive `active:true` (reason `test`) and 500 ms later `active:false`. `hold_ms` outside 0-5000 or a non-boolean `active` returns HTTP 400.
+3. Bypass the speech gate (or remove it) while speaking and a client is connected: an `active:false` frame arrives (reason `bypass`); a push-to-talk key never sticks. Stop `main.py` while `active:true` was last: the client still receives `active:false` before the stream closes.
+4. `GET /api/hooks/vad/status` lists the node with `active, probability, state, backend, model_loaded, vad_fault, clients`; the speech gate panel shows the same client count.
+5. `curl -sS -o NUL -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8765/api/hooks/vad/status` prints `403`; the stream response has no `Access-Control-Allow-Origin` header; a 9th concurrent stream client gets HTTP 503.
 
 ---
 

@@ -11,6 +11,14 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## M13 finished: model download, push-to-talk hook and own CNN toolchain (2026-12-17)
+
+- **13-001d, health and model**: `GET /api/health` gains an additive `vad` block (per-node backend, `model_loaded`, `vad_fault`, `any_fault`, `model_present`). `GET /api/models/silero` and `POST /api/models/silero/download` (explicit, single-flight, hash-verified; HTTP 409 while running, new `StatusCode.CONFLICT`) fetch the Silero model and its licence; the detectors reload without an audio restart. New panel card **Detector Model (Silero)** with the download button. Heuristic-runner golden vector appended (archive stays append-only).
+- **13-003, push-to-talk hook**: `GET /api/hooks/vad/stream` (SSE, up to 8 clients, connect snapshot, edges with increasing ids, 1 s keep-alive), `GET /api/hooks/vad/status`, `POST /api/hooks/vad/test`. `active:false` is sent on bypass, fault, stop, a vanished node and server shutdown so a key never sticks. Every hook route and the model routes refuse a foreign `Host` or `Origin`. The HTTP handler's SSE branch is now one generic function for telemetry and the hook. A built-in PTT key press is not built (decision O2). The panel shows the connected client count.
+- **13-002, own CNN**: runtime `MelFilterbank`, `StreamingCmvn`, `ResonantCnnRunner` and backend `resonant_cnn` (falls back to Silero, then heuristic) with a real singing head; training toolchain `tools/vad_training/` (licence-aware manifest, augmenter, Silero teacher, 22,978-parameter causal CNN, trainer, ONNX exporter with parity 1.2e-7, benchmark, CLI `smoke|train|export|benchmark|attribution`). The real training run and the acceptance benchmark were skipped on request (infrastructure only) and are in `BACKLOG.md`.
+- **Review fixes**: the detector reload runs through the DSP command executor; the hop queue is flushed on the consumer side and `vad_hops_dropped` resets; hook sequence numbers never repeat per node; ONNX outputs are matched by name.
+- **Tests**: 1,029 passed / 3 skipped on `main` (Windows, Python 3.12); the torch tests run in the training venv (32 passed).
+
 ## Speech gate counts every VAD hop in live mode (2026-12-14, `KD-018`)
 
 - In the live (async) mode the speech gate now judges every Silero hop: the VAD worker queues each hop's probability, and the gate runs its level check, smoothing and Minimum Speech Time once per hop. Before, it read only the newest hop each audio block and credited it the time of all hops since the last read, so one `32 ms` spike could pass an `80 ms` Minimum Speech Time and real speech hops in between were skipped.
@@ -169,7 +177,7 @@ once Phase 3 is fully implemented.
 - **Node**: Silero v5 ONNX and heuristic runners on an async worker, probability smoother, 5-state gate with click-free fades, default-chain placement after `hpf`, webapp panel with live card; model is fetched, never bundled.
 - **13-001b**: minimum voice level (`minLevelDb` −50 dBFS, 6 dB hysteresis), close delay, input level meter, Minimum Speech Time (`onsetMs`).
 - **13-001c**: onset protection — gate lookahead 0–50 ms (chain default 20), speech-gate lookahead 20–4000 ms (default 120); latency budget 80–160 ms.
-- **Not built yet**: health/model API (13-001d), own CNN (13-002), multi-client hook (13-003).
+- **Later built**: health/model API (13-001d), own CNN runtime and toolchain (13-002) and the multi-client hook (13-003) landed 2026-12-17 (see Unreleased).
 
 ## M06 · Task 6-004: monitor output device selection (commit e96452e)
 

@@ -31,3 +31,19 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Covers:** compressor Raw vs. Compressed and limiter Raw vs. Limited A/B captures on `/review.html`, the Basic-mode `Scream Blocked` badge against real peaks, and the `KD-005` re-test (changing limiter lookahead, hold and reaction mode while audio flows never exceeds the ceiling)
 - **Manual tests:** Test Case 26
 - **Issues:** none
+
+## Finish testing the speech gate and its hook (M13)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-17 (Tasks 13-001, 13-001b, 13-001c, 13-001d and 13-003 implemented and code reviewed; Task 13-002 infrastructure finished; its training run is the next item)
+- **Covers:** the speech gate with a real microphone (onset not clipped, transients and distant voices rejected, T-LAT-1 take on `/review.html`), the in-panel **Download Silero Model** button (loads without a restart), the additive `vad` block of `GET /api/health`, and the push-to-talk hook for external clients (two-client edges, `hold_ms` test edge, forced release on bypass and shutdown, Host/Origin refusal, client count in the panel)
+- **Manual tests:** Test Case 21 (steps 1-9) and Test Case 23 (steps 1-5)
+- **Issues:** none
+
+## Train the ResonantVAD-CNN (M13 Task 13-002)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-17 as infrastructure; the training run itself was skipped by the maintainer
+- **Covers:** the real training run (`py tools/vad_training/__init__.py train|export|benchmark` in the training venv, LibriSpeech + MUSAN, several GB) and the acceptance benchmark T-13002-09 (`tests/validation/test_gate_labeled_corpus.py`, needs `tests/samples/vad`): within 2 F1 points of Silero, better on whisper/yell. Until trained weights exist, backend `resonant_cnn` falls back to Silero.
+- **Open choices when picked up:** CPU or GPU (CUDA torch in `.venv-train`), dataset download budget, Git LFS for the sample corpus
+- **Issues:** none
