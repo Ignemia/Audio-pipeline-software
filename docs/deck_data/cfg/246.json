@@ -1,1 +1,1 @@
-{"class_id":246,"class_name":"AuditionMode","file":"src/dsp_graph/enums.py","methods":{}}
+{"class_id":246,"class_name":"VadStatusKeys","file":"src/dsp_core/vad_status_keys/vad_status_keys.py","methods":{}}

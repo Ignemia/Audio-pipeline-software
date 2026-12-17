@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "13-001d",
-  "version": "1.0",
-  "status": "plan_review",
+  "version": "2.0 (as-built)",
+  "status": "done",
   "title": "Speech Gate Health Block, Model Status & Explicit Model Download",
-  "summary": "Surface speech-gate model/fault health in GET /api/health, add status + explicit single-flight download endpoints for the Silero model, wire the panel button, append heuristic-runner golden vectors and write manual test case TC21.",
+  "summary": "As built: additive 'vad' health block (per-node backend/model_loaded/vad_fault, any_fault, model_present), GET /api/models/silero status and an explicit single-flight POST download (hash-verified, atomic, reloads the detectors without restart), the webapp model card, and heuristic-runner golden vectors appended to the archive.",
   "source_md": "docs/plans/m13_001d_health_model_api_plan.md",
   "research": [
     {
@@ -22,13 +22,29 @@
   "classes": [
     {
       "name": "ApiRouteConstants",
-      "stereotype": "constants",
+      "stereotype": "class",
       "change": "edit",
       "layer": "api",
       "module": "src/api/api_route_constants/api_route_constants.py",
-      "doc": "Adds ROUTE_MODEL_STATUS = '/api/models/silero' and ROUTE_MODEL_DOWNLOAD = '/api/models/silero/download'.",
+      "doc": "Encapsulated route paths, status codes, body size limits, and error strings.",
       "attributes": [],
       "methods": []
+    },
+    {
+      "name": "HttpStatusMapper",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/http_status_mapper/http_status_mapper.py",
+      "doc": "Maps domain ServiceResult status codes & messages into HTTP status integers.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_MapStatus",
+          "signature": "(result: ServiceResult[dict[str, object]]) -> int",
+          "doc": "Translate a ServiceResult into 200, 400, 404, 409, or 500."
+        }
+      ]
     },
     {
       "name": "ModelDownloadService",
@@ -36,26 +52,28 @@
       "change": "new",
       "layer": "api",
       "module": "src/api/model_download_service/model_download_service.py",
-      "doc": "Single-flight background download of the Silero model through SileroModelFetcher; never started implicitly (user decision 20261206-015).",
-      "attributes": [
-        "state: ModelDownloadState",
-        "error: str"
-      ],
+      "doc": "Never starts implicitly (user decision 20261206-015); the HTTP thread only reads state.",
+      "attributes": [],
       "methods": [
         {
           "name": "m_start",
           "signature": "() -> ServiceResult[bool]",
-          "doc": "Start the download thread; ERROR result (HTTP 409) when one is already running."
-        },
-        {
-          "name": "m_get_status_dict",
-          "signature": "() -> dict[str, object]",
-          "doc": "state (idle/running/done/failed), present, sha256_ok, size_bytes, error, path."
+          "doc": "Start the download thread; ERROR ('already running', HTTP 409) while one is active."
         },
         {
           "name": "m_is_running",
           "signature": "() -> bool",
-          "doc": "True while the worker thread is alive."
+          "doc": "Return True while the worker thread is alive."
+        },
+        {
+          "name": "m_join",
+          "signature": "(timeout_s: float) -> bool",
+          "doc": "Wait for the worker to finish (tests and shutdown); True when it has ended."
+        },
+        {
+          "name": "m_get_status_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return state, present, sha256_ok, size_bytes, error and path."
         }
       ]
     },
@@ -66,12 +84,7 @@
       "layer": "api",
       "module": "src/api/model_download_service/enums.py",
       "doc": "IDLE, RUNNING, DONE, FAILED.",
-      "attributes": [
-        "IDLE",
-        "RUNNING",
-        "DONE",
-        "FAILED"
-      ],
+      "attributes": [],
       "methods": []
     },
     {
@@ -80,70 +93,39 @@
       "change": "new",
       "layer": "api",
       "module": "src/api/model_controller/model_controller.py",
-      "doc": "HTTP handlers for model status and download.",
+      "doc": "Exposes GET /api/models/silero and POST /api/models/silero/download.",
       "attributes": [],
       "methods": [
         {
+          "name": "m_register_routes",
+          "signature": "(router: ApiRouter) -> bool",
+          "doc": "Register the status and download routes."
+        },
+        {
           "name": "m_get_status",
-          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
-          "doc": "GET /api/models/silero."
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Return state, present, sha256_ok, size_bytes, error and path."
         },
         {
           "name": "m_post_download",
-          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
-          "doc": "POST /api/models/silero/download (explicit user action)."
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Start the explicit background download (HTTP 409 while one is running)."
         }
       ]
     },
     {
-      "name": "SileroModelFetcher",
+      "name": "VadHealthReporter",
       "stereotype": "class",
-      "change": "existing",
-      "layer": "model_fetcher",
-      "module": "tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py",
-      "doc": "Existing: pinned URL + SHA-256, atomic write into git-ignored assets/models/, injected opener for tests.",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/vad_health_reporter/vad_health_reporter.py",
+      "doc": "Aggregates backend, model_loaded and vad_fault of every primary speech gate node.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_fetch",
-          "signature": "(dest_dir: Path) -> ServiceResult[str]",
-          "doc": "Download + verify + atomic write; returns the file path."
-        }
-      ]
-    },
-    {
-      "name": "ModelAssetLocator",
-      "stereotype": "class",
-      "change": "existing",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/speech_gate/model_asset_locator/model_asset_locator.py",
-      "doc": "Existing: resolves the model path and verifies SHA-256; never downloads.",
-      "attributes": [],
-      "methods": []
-    },
-    {
-      "name": "SpeechGateNode",
-      "stereotype": "class",
-      "change": "existing",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py",
-      "doc": "Existing telemetry keys vad_fault and model_loaded (SpeechGateTelemetryKeys) are the data source for the health block.",
-      "attributes": [],
-      "methods": []
-    },
-    {
-      "name": "AudioEngineService",
-      "stereotype": "class",
-      "change": "edit",
-      "layer": "audio",
-      "module": "src/audio/audio_engine_service/audio_engine_service.py",
-      "doc": "Adds m_get_vad_health aggregating all speech_gate nodes (extends m_get_dsp_health).",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_get_vad_health",
+          "name": "m_get_vad_dict",
           "signature": "() -> dict[str, object]",
-          "doc": "{'nodes': [{'node_id', 'backend', 'model_loaded', 'vad_fault'}], 'any_fault': bool, 'model_present': bool}."
+          "doc": "Return nodes, any_fault and model_present (verified against the pinned SHA-256)."
         }
       ]
     },
@@ -153,13 +135,119 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/health_controller/health_controller.py",
-      "doc": "GET /api/health gains an additive `vad` block; status code and existing keys unchanged.",
+      "doc": "Exposes GET /api/health: app version, uptime, engine status and the speech gate vad block.",
       "attributes": [],
       "methods": [
         {
           "name": "m_get_health",
-          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
-          "doc": "Adds ApiResponseKeys.VAD."
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Return server version, uptime in seconds, and engine status."
+        }
+      ]
+    },
+    {
+      "name": "SileroModelFetcher",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "model_fetcher",
+      "module": "tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py",
+      "doc": "Downloads one pinned file, verifies SHA-256 and writes it atomically into dest_dir.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_fetch",
+          "signature": "(dest_dir: str | Path) -> ServiceResult[str]",
+          "doc": "Download, verify and atomically write; nothing is written on any error."
+        },
+        {
+          "name": "s_FetchModelAndLicense",
+          "signature": "(dest_dir: str | Path, opener: Callable[[str], bytes] | None = None) -> ServiceResult[str]",
+          "doc": "Fetch the pinned model and then its MIT LICENSE; returns the model path."
+        }
+      ]
+    },
+    {
+      "name": "ModelAssetLocator",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/model_asset_locator/model_asset_locator.py",
+      "doc": "Path override or the git-ignored assets/models default, checked against the pin.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_resolve",
+          "signature": "(model_path: str) -> ServiceResult[str]",
+          "doc": "Return the verified absolute model path, or an error (missing / hash mismatch)."
+        }
+      ]
+    },
+    {
+      "name": "SpeechGateNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py",
+      "doc": "Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_vad_status",
+          "signature": "() -> dict[str, object]",
+          "doc": "Return the hook state merged with model_loaded / vad_fault telemetry."
+        },
+        {
+          "name": "m_reload_vad_model",
+          "signature": "() -> bool",
+          "doc": "Rebuild the detector runner so a downloaded model loads without a restart."
+        }
+      ]
+    },
+    {
+      "name": "SpeechDecisionEngine",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py",
+      "doc": "Owns the VAD runner and turns hop probabilities into a gate decision.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_reload_runner",
+          "signature": "(cfg: SpeechGateParameterConfig) -> bool",
+          "doc": "Rebuild an unpinned runner from the current backend/path (new model file, no restart)."
+        }
+      ]
+    },
+    {
+      "name": "AudioPipelineService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py",
+      "doc": "Evaluates Master DAG chain and dynamic 4-mode Audition monitor output.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_reload_voice_models",
+          "signature": "() -> int",
+          "doc": "Rebuild the runner of every speech source (after a model download); returns the count."
+        }
+      ]
+    },
+    {
+      "name": "SpeechGateApiWiring",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "app",
+      "module": "src/app/speech_gate_api_wiring/speech_gate_api_wiring.py",
+      "doc": "Binds the explicit model download (reloading detectors when done) and the hook routes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Register",
+          "signature": "(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService) -> bool",
+          "doc": "Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes."
         }
       ]
     },
@@ -169,28 +257,33 @@
       "change": "new",
       "layer": "webapp",
       "module": "frontend/webapp/src/workstation/speechGateModelApi.ts",
-      "doc": "fetchModelStatus(), startModelDownload(), polling until done.",
+      "doc": "Reactive speechGateModel state with fetchModelStatus, startModelDownload and fetchHookClients (explicit download only).",
       "attributes": [],
       "methods": [
         {
           "name": "fetchModelStatus",
-          "signature": "(): Promise<ModelStatus>",
+          "signature": "() => Promise<boolean>",
           "doc": "GET /api/models/silero."
         },
         {
           "name": "startModelDownload",
-          "signature": "(): Promise<boolean>",
-          "doc": "POST /api/models/silero/download."
+          "signature": "() => Promise<boolean>",
+          "doc": "POST /api/models/silero/download (button only)."
+        },
+        {
+          "name": "fetchHookClients",
+          "signature": "() => Promise<boolean>",
+          "doc": "GET /api/hooks/vad/status client count."
         }
       ]
     },
     {
-      "name": "PanelSpeechGate",
+      "name": "SpeechGateModelCard",
       "stereotype": "class",
-      "change": "edit",
+      "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/panels/PanelSpeechGate.vue",
-      "doc": "Shows 'Download Silero model' when model_loaded is false (status chip, progress, error); existing fault banner reads the health block.",
+      "module": "frontend/webapp/src/components/panels/SpeechGateModelCard.vue",
+      "doc": "Model status chip, hash-verified download button with progress/error and the push-to-talk hook client count; mounted in PanelSpeechGate.",
       "attributes": [],
       "methods": []
     },
@@ -200,9 +293,15 @@
       "change": "edit",
       "layer": "tests",
       "module": "tests/golden/golden_vector_suite/golden_vector_suite.py",
-      "doc": "Appends heuristic-runner speech_gate vectors (SYNCHRONOUS mode, bit-exact); existing arrays unchanged (append-only).",
+      "doc": "Appends the heuristic-runner speech_gate case (out__node_speech_gate_heuristic); existing arrays are untouched.",
       "attributes": [],
-      "methods": []
+      "methods": [
+        {
+          "name": "s_SpeechGateCases",
+          "signature": "() -> dict[str, np.ndarray]",
+          "doc": "Golden output of the SYNCHRONOUS speech_gate on the heuristic runner (append-only)."
+        }
+      ]
     }
   ],
   "relations": [
@@ -225,31 +324,55 @@
       "label": ""
     },
     {
-      "src": "SileroModelFetcher",
+      "src": "ModelDownloadService",
       "dst": "ModelAssetLocator",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "HealthController",
-      "dst": "AudioEngineService",
+      "src": "ModelDownloadService",
+      "dst": "AudioPipelineService",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "AudioEngineService",
+      "src": "HealthController",
+      "dst": "VadHealthReporter",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadHealthReporter",
       "dst": "SpeechGateNode",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "ModelController",
-      "dst": "ApiRouteConstants",
+      "src": "VadHealthReporter",
+      "dst": "ModelAssetLocator",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "PanelSpeechGate",
+      "src": "AudioPipelineService",
+      "dst": "SpeechGateNode",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "SpeechDecisionEngine",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateApiWiring",
+      "dst": "ModelController",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateModelCard",
       "dst": "SpeechGateModelApi",
       "kind": "uses",
       "label": ""
@@ -260,42 +383,49 @@
       "id": "download",
       "title": "Explicit model download from the panel",
       "participants": [
-        "PanelSpeechGate",
+        "SpeechGateModelCard",
         "SpeechGateModelApi",
         "ModelController",
         "ModelDownloadService",
-        "SileroModelFetcher"
+        "SileroModelFetcher",
+        "AudioPipelineService"
       ],
       "messages": [
         {
-          "from": "PanelSpeechGate",
+          "from": "SpeechGateModelCard",
           "to": "SpeechGateModelApi",
           "text": "startModelDownload()",
-          "note": "user clicks the button"
+          "note": "button press only"
         },
         {
           "from": "SpeechGateModelApi",
           "to": "ModelController",
           "text": "POST /api/models/silero/download",
-          "note": "409 if already running"
+          "note": "Host/Origin guarded"
         },
         {
           "from": "ModelController",
           "to": "ModelDownloadService",
           "text": "m_start()",
-          "note": "background thread"
+          "note": "single-flight, 409 while running"
         },
         {
           "from": "ModelDownloadService",
           "to": "SileroModelFetcher",
-          "text": "m_fetch(assets/models)",
-          "note": "pinned SHA-256, atomic write"
+          "text": "s_FetchModelAndLicense(dir)",
+          "note": "pinned URL + SHA-256, atomic write"
+        },
+        {
+          "from": "ModelDownloadService",
+          "to": "AudioPipelineService",
+          "text": "m_reload_voice_models()",
+          "note": "through the DSP command executor"
         },
         {
           "from": "SpeechGateModelApi",
           "to": "ModelController",
-          "text": "GET status (poll 1 s)",
-          "note": "until done/failed"
+          "text": "GET /api/models/silero",
+          "note": "poll 1 s while running"
         }
       ]
     }
@@ -306,7 +436,8 @@
       "title": "Golden vectors for the heuristic runner (append-only)",
       "layer": "tests",
       "files": [
-        "tests/golden/golden_vector_suite/golden_vector_suite.py"
+        "tests/golden/golden_vector_suite/golden_vector_suite.py",
+        "tests/golden/golden_constants/golden_constants.py"
       ],
       "tests": [
         "T-13001D-07"
@@ -315,11 +446,12 @@
     },
     {
       "id": "S2",
-      "title": "AudioEngineService.m_get_vad_health and HealthController vad block",
-      "layer": "audio/api",
+      "title": "IVoiceActivitySource.m_get_vad_status, VadHealthReporter and the HealthController vad block",
+      "layer": "api",
       "files": [
-        "src/audio/audio_engine_service/audio_engine_service.py",
-        "src/api/health_controller/health_controller.py"
+        "src/api/vad_health_reporter/vad_health_reporter.py",
+        "src/api/health_controller/health_controller.py",
+        "src/dsp_nodes/speech_gate/speech_gate_node/utils.py"
       ],
       "tests": [
         "T-13001D-01",
@@ -329,38 +461,47 @@
     },
     {
       "id": "S3",
-      "title": "ModelDownloadState, ModelDownloadService (single-flight)",
+      "title": "ModelDownloadState, ModelDownloadService (single-flight, reload hook), fetcher s_FetchModelAndLicense",
       "layer": "api",
       "files": [
         "src/api/model_download_service/model_download_service.py",
-        "src/api/model_download_service/enums.py"
+        "src/api/model_download_service/enums.py",
+        "tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py"
       ],
       "tests": [
         "T-13001D-04",
         "T-13001D-05",
-        "T-13001D-06"
+        "T-13001D-06",
+        "T-13001D-09",
+        "T-13001D-12"
       ],
       "gate": "pytest tests/test_api/test_model_download_service.py -q"
     },
     {
       "id": "S4",
-      "title": "ModelController, routes, router registration",
+      "title": "ModelController, routes, HTTP 409 mapping, runner reload chain, composition",
       "layer": "api",
       "files": [
         "src/api/model_controller/model_controller.py",
-        "src/api/api_route_constants/api_route_constants.py"
+        "src/api/api_route_constants/api_route_constants.py",
+        "src/api/http_status_mapper/http_status_mapper.py",
+        "src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py",
+        "src/app/speech_gate_api_wiring/speech_gate_api_wiring.py"
       ],
       "tests": [
-        "T-13001D-03"
+        "T-13001D-03",
+        "T-13001D-10",
+        "T-13001D-11"
       ],
-      "gate": "pytest tests/test_api/test_model_api.py -q"
+      "gate": "pytest tests/test_api/test_model_api.py tests/test_dsp/test_speech_gate_reload.py -q"
     },
     {
       "id": "S5",
-      "title": "Webapp download action and health-driven banner",
+      "title": "Webapp download card, health-driven banner and hook client count",
       "layer": "webapp",
       "files": [
         "frontend/webapp/src/workstation/speechGateModelApi.ts",
+        "frontend/webapp/src/components/panels/SpeechGateModelCard.vue",
         "frontend/webapp/src/components/panels/PanelSpeechGate.vue"
       ],
       "tests": [
@@ -370,7 +511,7 @@
     },
     {
       "id": "S6",
-      "title": "Docs: GUI_SPECIFICATION 8.1, MANUAL_TESTING_PLAN TC21 (speech gate incl. T-LAT-1), ARCHITECTURE routes",
+      "title": "Docs: GUI_SPECIFICATION 8.1, MANUAL_TESTING_PLAN TC21, ARCHITECTURE routes",
       "layer": "docs",
       "files": [
         "MANUAL_TESTING_PLAN.md",
@@ -386,71 +527,103 @@
       "id": "T-13001D-01",
       "file": "tests/test_api/test_m13_health_vad_api.py",
       "name": "test_health_vad_block_reports_missing_model",
-      "verifies": "GET /api/health includes vad.model_present false and any_fault false when the model file is absent; existing keys unchanged.",
+      "verifies": "GET /api/health includes vad.model_present false and any_fault false with the speech_gate node listed; existing keys unchanged.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13001D-02",
       "file": "tests/test_api/test_m13_health_vad_api.py",
       "name": "test_health_vad_block_reports_fault",
-      "verifies": "A scripted faulting runner sets vad.any_fault true and the node entry vad_fault true.",
+      "verifies": "A faulting source sets vad.any_fault and its node entry vad_fault.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13001D-03",
       "file": "tests/test_api/test_model_api.py",
       "name": "test_status_reports_present_sha_and_size",
-      "verifies": "GET /api/models/silero returns present, sha256_ok, size_bytes, state.",
+      "verifies": "GET /api/models/silero returns state, present, sha256_ok, size_bytes, error, path.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13001D-04",
       "file": "tests/test_api/test_model_download_service.py",
       "name": "test_second_start_while_running_is_rejected",
-      "verifies": "Second m_start returns ERROR (HTTP 409 at the API).",
+      "verifies": "Second m_start returns 'already running' (HTTP 409 at the API: tests/test_api/test_model_api.py).",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13001D-05",
       "file": "tests/test_api/test_model_download_service.py",
       "name": "test_download_success_with_injected_opener",
-      "verifies": "Fake opener (no network): file written atomically, SHA verified, state DONE.",
+      "verifies": "Fake opener (no network): file written atomically, state DONE.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13001D-06",
       "file": "tests/test_api/test_model_download_service.py",
       "name": "test_failure_leaves_no_partial_file",
-      "verifies": "Wrong SHA or opener error: state FAILED, error text set, no file in assets/models.",
+      "verifies": "Wrong SHA: state FAILED, error text set, no file in the model directory.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13001D-07",
       "file": "tests/test_golden/test_speech_gate_heuristic_golden.py",
       "name": "test_heuristic_runner_matches_golden_vectors",
-      "verifies": "SYNCHRONOUS heuristic speech_gate output equals the appended golden arrays; the original arrays are byte-identical.",
+      "verifies": "SYNCHRONOUS heuristic speech_gate output equals the appended golden array; original arrays untouched (append-only archive).",
       "threshold": "bit-exact",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-13001D-08",
       "file": "MANUAL_TESTING_PLAN.md",
-      "name": "TC21 speech gate (13-001/b/c) with real mic",
-      "verifies": "Manual: download button, fault banner, Basic presets, T-LAT-1 Silero onset latency, singing toggle note.",
+      "name": "TC21 speech gate (13-001/b/c/d) with real mic",
+      "verifies": "Manual: download button, fault banner, Basic presets, T-LAT-1 onset latency, singing toggle note (deferred to BACKLOG.md).",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
+    },
+    {
+      "id": "T-13001D-09",
+      "file": "tests/test_api/test_model_download_service.py",
+      "name": "test_on_complete_runs_only_after_a_successful_download",
+      "verifies": "The detector reload hook fires once after success and never after a failure.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13001D-10",
+      "file": "tests/test_api/test_model_api.py",
+      "name": "test_download_is_explicit_single_flight_and_updates_status",
+      "verifies": "POST starts the worker; a second POST while running is 409; status ends DONE.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13001D-11",
+      "file": "tests/test_dsp/test_speech_gate_reload.py",
+      "name": "test_unpinned_node_installs_the_rebuilt_runner",
+      "verifies": "m_reload_vad_model rebuilds an unpinned runner; an injected (pinned) runner is never replaced.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13001D-12",
+      "file": "tests/test_api/test_model_download_service.py",
+      "name": "test_nothing_is_started_implicitly",
+      "verifies": "Constructing the service and reading its status never runs the fetcher (D1).",
+      "threshold": "",
+      "status": "written"
     }
   ],
   "decisions": [
     {
       "id": "D1",
-      "text": "The model is downloaded only by an explicit user action (button or `python -m tools.model_fetcher`), never implicitly, never bundled (entry 20261206-015)."
+      "text": "The model is downloaded only by an explicit user action (button or `python tools/model_fetcher/__init__.py`), never implicitly, never bundled (entry 20261206-015)."
     },
     {
       "id": "D2",
@@ -465,8 +638,24 @@
       "text": "The pinned SHA-256 and URL live in the fetcher constants (one home); the API never accepts a URL from the client."
     },
     {
+      "id": "D5",
+      "text": "AS-BUILT: the health aggregation lives in VadHealthReporter (new api class, fed by pipeline.m_get_voice_activity_sources) instead of AudioEngineService.m_get_vad_health, because the engine file is at its 500-line limit."
+    },
+    {
+      "id": "D6",
+      "text": "AS-BUILT: after a successful download the service calls pipeline.m_reload_voice_models, which rebuilds the detector runner of every speech_gate node (SpeechDecisionEngine.m_reload_runner), so the Silero model loads without an audio restart; injected (pinned) runners are never replaced."
+    },
+    {
+      "id": "D7",
+      "text": "AS-BUILT: the service receives the fetcher as an injected callable (SileroModelFetcher.s_FetchModelAndLicense, which also stores the MIT LICENSE) from SpeechGateApiWiring, so src/api never imports tools/."
+    },
+    {
+      "id": "D8",
+      "text": "AS-BUILT: HttpStatusMapper maps the 'already running' message to HTTP 409."
+    },
+    {
       "id": "O1",
-      "text": "DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active."
+      "text": "DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of SpeechGateModelCard plus the existing live-card banner."
     },
     {
       "id": "O2",
