@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.diagnostics import DiagnosticsConstants
+from src.dsp_nodes.speech_gate import ModelAssetLocator
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -24,3 +25,18 @@ def Isolate_Debug_Directory(tmp_path_factory: pytest.TempPathFactory) -> Iterato
             os.environ.pop(DiagnosticsConstants.ENV_DEBUG_DIR, None)
         else:
             os.environ[DiagnosticsConstants.ENV_DEBUG_DIR] = previous
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Guard_Real_Model_Assets() -> Iterator[None]:
+    """Fail the session when a test overwrote the real Silero model in assets/models."""
+    path = Path(ModelAssetLocator.s_DefaultModelPath())
+    before = path.read_bytes() if path.is_file() else None
+    try:
+        yield
+    except Exception:
+        raise
+    finally:
+        after = path.read_bytes() if path.is_file() else None
+        if before is not None and after != before:
+            pytest.fail(f"A test modified the real model file {path}; use tmp_path model paths")

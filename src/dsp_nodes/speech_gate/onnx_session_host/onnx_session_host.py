@@ -16,6 +16,8 @@ class OnnxSessionHost:
         try:
             self.__m_session: Any = None
             self.__m_input_names: tuple[str, ...] = ()
+            self.__m_input_shapes: dict[str, tuple[int, ...]] = {}
+            self.__m_output_names: tuple[str, ...] = ()
         except Exception as exc:
             raise RuntimeError("Failed to initialize OnnxSessionHost") from exc
         finally:
@@ -47,6 +49,11 @@ class OnnxSessionHost:
             )
             self.__m_session = session
             self.__m_input_names = tuple(i.name for i in session.get_inputs())
+            self.__m_input_shapes = {
+                i.name: tuple(d if isinstance(d, int) else 1 for d in i.shape)
+                for i in session.get_inputs()
+            }
+            self.__m_output_names = tuple(o.name for o in session.get_outputs())
             return ServiceResult.s_Ok(True, C.MSG_ONNX_LOADED)
         except Exception as exc:
             self.__m_session = None
@@ -73,6 +80,24 @@ class OnnxSessionHost:
         finally:
             pass
 
+    def m_get_input_shape(self, name: str) -> tuple[int, ...]:
+        """Return the static input shape (symbolic dims become 1); empty when unknown."""
+        try:
+            return self.__m_input_shapes.get(name, ())
+        except Exception:
+            return ()
+        finally:
+            pass
+
+    def m_get_output_names(self) -> tuple[str, ...]:
+        """Return the model output names (empty when not loaded)."""
+        try:
+            return self.__m_output_names
+        except Exception:
+            return ()
+        finally:
+            pass
+
     def m_run(self, feeds: dict[str, Any]) -> list[Any]:
         """Run the session; raises when not loaded (callers convert to a fault)."""
         try:
@@ -89,6 +114,8 @@ class OnnxSessionHost:
         try:
             self.__m_session = None
             self.__m_input_names = ()
+            self.__m_input_shapes = {}
+            self.__m_output_names = ()
             return True
         except Exception:
             return False

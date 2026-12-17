@@ -188,3 +188,21 @@ class TelemetryStreamService:
             return {}
         finally:
             pass
+
+    def m_get_keepalive_s(self) -> float:
+        """Return the idle interval after which the handler writes a keep-alive comment."""
+        try:
+            return TelemetryStreamConstants.KEEPALIVE_S
+        except Exception:
+            return 15.0
+        finally:
+            pass
+
+    def m_get_capacity_message(self) -> str:
+        """Return the 503 message used when the client cap is reached."""
+        try:
+            return TelemetryStreamConstants.MSG_CAPACITY
+        except Exception:
+            return ""
+        finally:
+            pass

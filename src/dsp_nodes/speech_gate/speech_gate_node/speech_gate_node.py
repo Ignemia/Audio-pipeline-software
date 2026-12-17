@@ -25,6 +25,7 @@ from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngin
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
     Sgate_Backend_Name,
+    Sgate_Build_Vad_Status,
     Sgate_Onset_Clip_Risk,
     Sgate_Publish_Telemetry,
 )
@@ -305,6 +306,15 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
         finally:
             pass
 
+    def m_get_vad_status(self) -> dict[str, object]:
+        """Return the hook state merged with model_loaded / vad_fault telemetry."""
+        try:
+            return Sgate_Build_Vad_Status(self.m_telemetry, self.m_get_vad_snapshot())
+        except Exception:
+            return {}
+        finally:
+            pass
+
     def m_consume_vad_events(self, out: list[VoiceActivityEvent], max_n: int) -> int:
         """Broadcaster thread: pop pending edge events."""
         try:
@@ -323,10 +333,10 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
         finally:
             pass
 
-    def m_force_vad_inactive(self, reason: VoiceActivityReason) -> bool:
-        """Publish active:false now (bypass / fault / shutdown) so PTT never sticks."""
+    def m_reload_vad_model(self) -> bool:
+        """Rebuild the detector runner so a downloaded model loads without a restart."""
         try:
-            return self.__m_publisher.m_force_inactive(reason)
+            return self.__m_engine.m_reload_runner(self.__m_cfg)
         except Exception:
             return False
         finally:
@@ -338,6 +348,8 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
             if self.__m_lazy_async and not self.__m_engine.m_is_running():
                 self.__m_lazy_async = False
                 self.m_start_async_worker()
+            if not self.m_enabled:
+                self.__m_publisher.m_force_inactive(VoiceActivityReason.BYPASS)
             return super().m_process(audio_buffer)
         except Exception:
             return audio_buffer

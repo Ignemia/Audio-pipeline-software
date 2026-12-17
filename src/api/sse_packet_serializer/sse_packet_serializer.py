@@ -6,6 +6,8 @@ from typing import Any
 
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.telemetry_stream_packet_keys import TelemetryStreamPacketKeys
+from src.api.vad_hook_constants import VadHookConstants
+from src.dsp_core import VoiceActivityEvent
 
 
 class SsePacketSerializer:
@@ -86,6 +88,35 @@ class SsePacketSerializer:
             }
             data_json = json.dumps(envelope, separators=(",", ":"), allow_nan=False)
             return SsePacketSerializer.s_Frame(TelemetryStreamConstants.EVENT_NAME, data_json, seq)
+        except Exception:
+            return b""
+        finally:
+            pass
+
+    @staticmethod
+    def s_VadFrame(event: VoiceActivityEvent) -> bytes:
+        """Render one speech edge as an 'event: vad' frame whose id is the node edge sequence."""
+        try:
+            data_json = json.dumps(
+                SsePacketSerializer.c_Sanitize(event.m_to_dict()),
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+            return SsePacketSerializer.s_Frame(VadHookConstants.EVENT_NAME, data_json, event.m_seq)
+        except Exception:
+            return b""
+        finally:
+            pass
+
+    @staticmethod
+    def s_VadSnapshotFrame(events: list[VoiceActivityEvent]) -> bytes:
+        """Render the connect-time state of every source as one 'event: snapshot' frame."""
+        try:
+            body = {"nodes": [SsePacketSerializer.c_Sanitize(e.m_to_dict()) for e in events]}
+            data_json = json.dumps(body, separators=(",", ":"), allow_nan=False)
+            return SsePacketSerializer.s_Frame(
+                VadHookConstants.SNAPSHOT_EVENT_NAME, data_json, None
+            )
         except Exception:
             return b""
         finally:

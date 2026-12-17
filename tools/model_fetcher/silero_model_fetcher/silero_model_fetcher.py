@@ -79,19 +79,36 @@ class SileroModelFetcher:
             pass
 
     @staticmethod
+    def s_FetchModelAndLicense(
+        dest_dir: str | Path, opener: Callable[[str], bytes] | None = None
+    ) -> ServiceResult[str]:
+        """Fetch the pinned model and then its MIT LICENSE; returns the model path."""
+        try:
+            model = SileroModelFetcher(opener=opener).m_fetch(dest_dir)
+            if model.m_is_err():
+                return model
+            licence = SileroModelFetcher(
+                SileroModelFetcher.LICENSE_URL,
+                "",
+                opener,
+                SileroModelFetcher.LICENSE_FILE_NAME,
+            ).m_fetch(dest_dir)
+            if licence.m_is_err():
+                return ServiceResult.s_Err(licence.m_get_message(), StatusCode.ERROR, "")
+            return model
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Model fetch failed: {exc}", StatusCode.ERROR, "")
+        finally:
+            pass
+
+    @staticmethod
     def s_Main() -> int:
         """CLI: fetch silero_vad.onnx + its MIT LICENSE into the git-ignored assets/models."""
         try:
             dest = Path(ModelAssetLocator.s_DefaultModelPath()).parent
-            model = SileroModelFetcher().m_fetch(dest)
-            print(model.m_get_message(), model.m_get_data())
-            if model.m_is_err():
-                return 1
-            licence = SileroModelFetcher(
-                SileroModelFetcher.LICENSE_URL, "", None, SileroModelFetcher.LICENSE_FILE_NAME
-            ).m_fetch(dest)
-            print(licence.m_get_message(), licence.m_get_data())
-            return 0 if licence.m_is_ok() else 1
+            result = SileroModelFetcher.s_FetchModelAndLicense(dest)
+            print(result.m_get_message(), result.m_get_data())
+            return 0 if result.m_is_ok() else 1
         except Exception as exc:
             print(f"Model fetch failed: {exc}", file=sys.stderr)
             return 1

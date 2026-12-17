@@ -96,3 +96,13 @@ class SseClientChannel:
             return 0
         finally:
             pass
+
+    def m_get_pending_count(self) -> int:
+        """Return frames queued but not yet written by the handler thread."""
+        try:
+            with self.__m_cond:
+                return len(self.__m_frames)
+        except Exception:
+            return 0
+        finally:
+            pass

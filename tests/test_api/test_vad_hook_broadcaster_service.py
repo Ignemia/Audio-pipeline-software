@@ -1,0 +1,178 @@
+"""Unit tests for VadHookBroadcasterService (fan-out, forced release, slow clients)."""
+
+import threading
+import time
+
+from src.api import SseClientRegistry, VadHookBroadcasterService
+from src.api.vad_hook_constants import VadHookConstants as K
+from tests.support.fake_voice_activity_source import FakeVoiceActivitySource
+from tests.support.vad_hook_test_helpers import VadHookTestHelpers as H
+
+
+class TestVadHookBroadcasterService:
+    """T-13003-04..06: identical fan-out, never-sticky release and slow-client isolation."""
+
+    def test_edge_reaches_all_clients_with_same_seq(self) -> None:
+        """Two clients receive byte-identical frames for one edge."""
+        try:
+            src = FakeVoiceActivitySource()
+            svc = VadHookBroadcasterService(lambda: [src])
+            a = H.s_Open(svc)
+            b = H.s_Open(svc)
+            H.s_Drain(a)
+            H.s_Drain(b)
+            src.m_push_edge(True)
+            assert svc.m_poll_once() == 1
+            fa, fb = H.s_Drain(a), H.s_Drain(b)
+            assert fa == fb and len(fa) == 1
+            assert H.s_Payloads(fa)[0]["seq"] == 1 and H.s_Payloads(fa)[0]["active"] is True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_new_client_gets_snapshot_event_first(self) -> None:
+        """A connecting client first receives the current state as event 'snapshot'."""
+        try:
+            src = FakeVoiceActivitySource()
+            src.m_push_edge(True)
+            svc = VadHookBroadcasterService(lambda: [src])
+            ch = H.s_Open(svc)
+            frame = H.s_Drain(ch)[0]
+            assert frame.startswith(b"event: snapshot\n")
+            assert H.s_Payloads([frame])[0]["nodes"][0]["active"] is True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_forced_inactive_on_stop_and_vanished_source(self) -> None:
+        """A held key is released on stop and when the source leaves the graph."""
+        try:
+            src = FakeVoiceActivitySource()
+            sources = [src]
+            svc = VadHookBroadcasterService(lambda: list(sources))
+            ch = H.s_Open(svc)
+            H.s_Drain(ch)
+            src.m_push_edge(True)
+            svc.m_poll_once()
+            H.s_Drain(ch)
+            sources.clear()
+            svc.m_poll_once()
+            released = H.s_Payloads(H.s_Drain(ch))
+            assert released[-1]["active"] is False and released[-1]["reason"] == "bypass"
+            sources.append(src)
+            src.m_push_edge(True)
+            svc.m_poll_once()
+            H.s_Drain(ch)
+            assert svc.m_stop() is True
+            tail = H.s_Payloads(H.s_Drain(ch))
+            assert not tail or tail[-1]["active"] is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_hook_sequence_stays_strictly_increasing_after_a_forced_release(self) -> None:
+        """A synthetic release uses last+1; the next real edge is renumbered, never reused."""
+        try:
+            src = FakeVoiceActivitySource()
+            sources = [src]
+            svc = VadHookBroadcasterService(lambda: list(sources))
+            ch = H.s_Open(svc)
+            H.s_Drain(ch)
+            src.m_push_edge(True)
+            svc.m_poll_once()
+            sources.clear()
+            svc.m_poll_once()
+            sources.append(src)
+            src.m_push_edge(False)
+            svc.m_poll_once()
+            seqs = [p["seq"] for p in H.s_Payloads(H.s_Drain(ch))]
+            assert seqs == sorted(seqs) and len(set(seqs)) == len(seqs) == 3
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stop_delivers_release_to_a_reading_client(self) -> None:
+        """The final active:false is queued before the channels are closed."""
+        try:
+            src = FakeVoiceActivitySource()
+            reg = SseClientRegistry(K.MAX_CLIENTS)
+            svc = VadHookBroadcasterService(lambda: [src], registry=reg)
+            ch = H.s_Open(svc)
+            H.s_Drain(ch)
+            src.m_push_edge(True)
+            svc.m_poll_once()
+            H.s_Drain(ch)
+            frames: list[bytes] = []
+
+            def _reader() -> None:
+                """Consume frames like the HTTP handler thread does."""
+                while True:
+                    res = ch.m_pop(1.0)
+                    if res.m_is_err() and res.m_get_code().value == "ERROR":
+                        return
+                    data = res.m_get_data()
+                    if res.m_is_ok() and data is not None:
+                        frames.append(data)
+
+            t = threading.Thread(target=_reader, daemon=True)
+            t.start()
+            svc.m_stop()
+            t.join(2.0)
+            assert H.s_Payloads(frames)[-1]["active"] is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_slow_client_does_not_delay_others(self) -> None:
+        """A non-reading client only drops its own oldest frames."""
+        try:
+            src = FakeVoiceActivitySource()
+            svc = VadHookBroadcasterService(lambda: [src])
+            slow = H.s_Open(svc)
+            good = H.s_Open(svc)
+            H.s_Drain(good)
+            for i in range(K.CHANNEL_CAPACITY * 3):
+                src.m_push_edge(i % 2 == 0)
+                svc.m_poll_once()
+            assert slow.m_get_dropped_count() > 0
+            got = H.s_Drain(good)
+            assert len(got) > 0
+            assert int(str(svc.m_get_status_dict()["dropped"])) > 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_test_event_hold_auto_releases(self) -> None:
+        """An active test edge with hold_ms releases itself (never sticks)."""
+        try:
+            svc = VadHookBroadcasterService(lambda: [])
+            ch = H.s_Open(svc)
+            H.s_Drain(ch)
+            assert svc.m_inject_test_event(True, 20).m_is_ok()
+            time.sleep(0.05)
+            svc.m_poll_once()
+            flags = [p["active"] for p in H.s_Payloads(H.s_Drain(ch))]
+            assert flags == [True, False]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_client_cap_returns_error(self) -> None:
+        """The 9th client is refused with the hook capacity result."""
+        try:
+            svc = VadHookBroadcasterService(lambda: [])
+            for _ in range(K.MAX_CLIENTS):
+                assert svc.m_open_client().m_is_ok()
+            assert svc.m_open_client().m_is_err()
+            assert svc.m_get_status_dict()["clients"] == K.MAX_CLIENTS
+        except Exception:
+            raise
+        finally:
+            pass

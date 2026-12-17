@@ -11,6 +11,7 @@ class StatusCode(Enum):
     WARNING = "WARNING"
     INVALID_PARAMETER = "INVALID_PARAMETER"
     BYPASSED = "BYPASSED"
+    CONFLICT = "CONFLICT"
 
 
 class NodeConfigMode(Enum):

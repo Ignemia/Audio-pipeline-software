@@ -1,7 +1,6 @@
 # tools/vad_training - ResonantVAD-CNN training toolchain (Task 13-002)
 
-Status: **scaffold only** - no code until the M13 plan deck is approved
-([`docs/plans/m13_neural_speech_gate_plan.md`](../../docs/plans/m13_neural_speech_gate_plan.md)).
+Status: **toolchain implemented** (2026-12-17, plan [`m13_002_causal_cnn_plan.md`](../../docs/plans/m13_002_causal_cnn_plan.md) v2.0 as-built). The pipeline is verified end to end on a synthetic corpus (`smoke`); the real training run waits for the compute and data decision (plan O2).
 Research: [`docs/dsp_research/neural_vad_gate.md`](../../docs/dsp_research/neural_vad_gate.md).
 Environment: separate venv from `requirements-training.txt` (D7). Runtime never imports `torch`.
 
@@ -20,9 +19,23 @@ Environment: separate venv from `requirements-training.txt` (D7). Runtime never 
 
 Datasets are downloaded to `data/vad/` (git-ignored; never committed).
 
-## Planned layout (plan v2 §2.2)
-One directory per class (`tools/` is a STRICT root): `dataset_manifest/`, `vad_dataset/`, `vad_augmenter/`, `teacher_labeler/`,
-`separable_conv_block/`, `resonant_vad_cnn/`, `vad_trainer/`, `onnx_exporter/`, `vad_benchmark/`; Enums in `enums.py`.
+## Usage (training venv only; the app never imports torch)
+
+```powershell
+py -m venv .venv-train
+.\.venv-train\Scripts\pip install -r requirements-training.txt
+.\.venv-train\Scripts\python tools\vad_training\__init__.py smoke                         # synthetic end-to-end check (CPU, ~10 s)
+.\.venv-train\Scripts\python tools\vad_training\__init__.py attribution --manifest data\vad\manifest.json
+.\.venv-train\Scripts\python tools\vad_training\__init__.py train --manifest data\vad\manifest.json --epochs 30 --device cuda
+.\.venv-train\Scripts\python tools\vad_training\__init__.py export --ckpt data\vad\checkpoints\ckpt_best.pt
+.\.venv-train\Scripts\python tools\vad_training\__init__.py benchmark --model assets\models\resonant_vad_cnn.onnx --manifest data\vad\manifest.json
+```
+
+`train` and `benchmark` use Silero as the teacher (needs `onnxruntime` and the downloaded model). The manifest JSON lists clips with `path, source, licence, role, speaker_id`; only CC0 / CC-BY clips are used for release weights (`DatasetManifest`). The exported ONNX is picked up by backend `resonant_cnn` (Advanced mode of the speech gate) and falls back to Silero when missing.
+
+## Layout (as built)
+One directory per class (`tools/` is a STRICT root): `torch_module_host/`, `manifest_entry/`, `dataset_manifest/`, `vad_dataset/`, `vad_augmenter/`, `teacher_labeler/`,
+`separable_conv_block/`, `resonant_vad_cnn/`, `vad_trainer/`, `onnx_exporter/`, `vad_benchmark/`, `synthetic_vad_corpus/`, `vad_training_cli/`, `vad_training_constants/`; enums in `enums.py`.
 Explicit return types, Hungarian notation, try/except/finally - same rules as `src/`. The code stays type-checked in CI;
 `torch` is reached only through a lazy-import `torch_module_host/` facade (Q3). Sample data (`data/vad/`) is excluded from scans
 and will move to Git LFS (CC0/CC-BY clips with attribution only; never NC/NC-SA sources).

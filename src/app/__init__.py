@@ -8,6 +8,7 @@ from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import MainEntryPoint
+from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 
 __all__ = [
     "AppLaunchOptions",
@@ -18,4 +19,5 @@ __all__ = [
     "DiagnosticsBootstrapper",
     "LauncherConstants",
     "MainEntryPoint",
+    "SpeechGateApiWiring",
 ]

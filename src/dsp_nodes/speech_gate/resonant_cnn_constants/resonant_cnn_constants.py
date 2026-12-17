@@ -1,0 +1,22 @@
+"""Geometry, file names and ONNX I/O contract of the ResonantVAD-CNN (plan 13-002)."""
+
+
+class ResonantCnnConstants:
+    """The streaming ONNX contract shared by the runtime runner and tools/vad_training."""
+
+    MODEL_FILE_NAME: str = "resonant_vad_cnn.onnx"
+    SAMPLE_RATE: int = 16000
+    HOP_SAMPLES: int = 320
+    FRAME_SAMPLES: int = 512
+    N_MELS: int = 64
+    INPUT_FEATURES: str = "features"
+    INPUT_STATE: str = "state_in"
+    OUTPUT_PROBS: str = "probs"
+    OUTPUT_STATE: str = "state_out"
+    PROB_SPEECH_INDEX: int = 0
+    PROB_SINGING_INDEX: int = 1
+    PARAMETER_BUDGET: int = 100_000
+    PARITY_TOLERANCE: float = 1e-4
+    MSG_MODEL_MISSING: str = "ResonantVAD-CNN model file not found"
+    MSG_ONNX_IO: str = "ResonantVAD-CNN ONNX inputs/outputs do not match the streaming contract"
+    MSG_MODEL_OK: str = "ResonantVAD-CNN model loaded"

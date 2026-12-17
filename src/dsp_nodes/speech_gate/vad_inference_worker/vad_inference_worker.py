@@ -228,6 +228,7 @@ class VadInferenceWorker:
             self.__m_stop.clear()
             self.__m_ring.m_reset()
             self.__m_hop_queue.m_reset()
+            self.__m_dropped_hops = 0
             thread = threading.Thread(
                 target=self.__m_thread_main, name=C.WORKER_THREAD_NAME, daemon=True
             )
@@ -269,7 +270,8 @@ class VadInferenceWorker:
         """Clear queued audio and hops, resampler/framer/runner state, slot and the fault."""
         try:
             self.__m_ring.m_reset()
-            self.__m_hop_queue.m_reset()
+            self.__m_hop_queue.m_skip(self.__m_hop_queue.m_available_read())
+            self.__m_dropped_hops = 0
             self.__m_resampler.m_reset()
             self.__m_framer.m_reset()
             if self.__m_runner is not None:

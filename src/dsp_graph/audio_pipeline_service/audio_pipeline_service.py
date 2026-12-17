@@ -7,6 +7,7 @@ from src.dsp_core import (
     DspBaseConstants,
     IAsyncWorkerNode,
     IAudioTapSink,
+    IVoiceActivitySource,
     ServiceResult,
     StatusCode,
 )
@@ -172,6 +173,28 @@ class AudioPipelineService:
                 ):
                     stopped += 1
             return stopped
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_voice_activity_sources(self) -> list[IVoiceActivitySource]:
+        """Return the graph's broadcasting speech sources (audition shadow clones excluded)."""
+        try:
+            return [
+                node
+                for node in self.__m_graph.m_get_all_nodes()
+                if isinstance(node, IVoiceActivitySource) and node.m_is_vad_broadcast_enabled()
+            ]
+        except Exception:
+            return []
+        finally:
+            pass
+
+    def m_reload_voice_models(self) -> int:
+        """Rebuild the runner of every speech source (after a model download); returns the count."""
+        try:
+            return sum(int(s.m_reload_vad_model()) for s in self.m_get_voice_activity_sources())
         except Exception:
             return 0
         finally:

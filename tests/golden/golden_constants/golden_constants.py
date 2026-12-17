@@ -36,6 +36,10 @@ class GoldenConstants:
     MIC_VARIANT_TRIM_DB: float = -6.0
     OUT_VARIANT_GAIN_DB: float = -3.0
     OUT_VARIANT_CAP_DB: float = -12.0
+    SPEECH_GATE_CASE: str = "node_speech_gate_heuristic"
+    SPEECH_GATE_BACKEND_KEY: str = "backend"
+    SPEECH_GATE_BACKEND_VALUE: str = "heuristic"
+    SPEECH_GATE_SEGMENT: int = 8000
     HPF_PRESET_CASE_PREFIX: str = "node_hpf_preset_"
     HPF_RESONANT_CASE: str = "node_hpf_q2_24db"
     HPF_PRESET_IDS: tuple = (

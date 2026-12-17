@@ -3,6 +3,7 @@ import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
 import SpeechGateLiveCard from './SpeechGateLiveCard.vue';
+import SpeechGateModelCard from './SpeechGateModelCard.vue';
 
 // Popup for SpeechGateNode (plan v2.1 §4, Q5): the "Singing opens gate" toggle sits at the top of
 // Basic mode; Advanced exposes every SpeechGateParamKeys value with the backend's ranges.
@@ -86,10 +87,11 @@ function onOnThresh(ev: Event): void {
         <button id="btn-sgate-singing-on" class="ra-seg-opt-btn" :class="{ 'is-active': Boolean(s.singingOpensGate) }" @click="applyPopupToggle('singingOpensGate', true)">Speech + Singing</button>
       </div>
       <div v-if="s.singingOpensGate" style="font-size:9.5px; color:var(--text-dim); margin-top:4px;">
-        Separate singing detection needs the ResonantVAD-CNN detector (13-002). Silero already tends to treat singing as speech.
+        Separate singing detection needs the ResonantVAD (Own CNN) detector backend (Advanced mode). Silero already tends to treat singing as speech.
       </div>
     </div>
     <SpeechGateLiveCard :s="s" />
+    <SpeechGateModelCard />
     <template v-if="!adv">
       <div class="ra-param-card">
         <div class="ra-param-label-row">
@@ -157,7 +159,8 @@ function onOnThresh(ev: Event): void {
           <span class="ra-param-name-wrap"><span>Detector Backend</span><HelpBtn k="sgate_backend" /></span>
         </div>
         <div class="ra-seg-options">
-          <button class="ra-seg-opt-btn" :class="{ 'is-active': s.backend !== 'heuristic' }" @click="applyPopupToggle('backend', 'silero_onnx')">Silero VAD (Neural)</button>
+          <button class="ra-seg-opt-btn" :class="{ 'is-active': s.backend !== 'heuristic' && s.backend !== 'resonant_cnn' }" @click="applyPopupToggle('backend', 'silero_onnx')">Silero VAD (Neural)</button>
+          <button id="btn-sgate-backend-cnn" class="ra-seg-opt-btn" :class="{ 'is-active': s.backend === 'resonant_cnn' }" @click="applyPopupToggle('backend', 'resonant_cnn')">ResonantVAD (Own CNN)</button>
           <button class="ra-seg-opt-btn" :class="{ 'is-active': s.backend === 'heuristic' }" @click="applyPopupToggle('backend', 'heuristic')">Heuristic (Built-in)</button>
         </div>
       </div>

@@ -9,6 +9,7 @@ class ApiRouteConstants:
     HTTP_OK: int = 200
     HTTP_BAD_REQUEST: int = 400
     HTTP_NOT_FOUND: int = 404
+    HTTP_CONFLICT: int = 409
     HTTP_METHOD_NOT_ALLOWED: int = 405
     HTTP_INTERNAL_ERROR: int = 500
     ROUTE_HEALTH: str = "/api/health"
@@ -24,6 +25,8 @@ class ApiRouteConstants:
     ROUTE_AUDITION: str = "/api/audition"
     ROUTE_NODE: str = "/api/nodes/<node_id>"
     ROUTE_GATE_CALIBRATE: str = "/api/nodes/gate/calibrate"
+    ROUTE_MODEL_STATUS: str = "/api/models/silero"
+    ROUTE_MODEL_DOWNLOAD: str = "/api/models/silero/download"
     ROUTE_TELEMETRY_SNAPSHOT: str = "/api/telemetry/snapshot"
     ROUTE_RECORDINGS: str = "/api/recordings"
     ROUTE_RECORDINGS_START: str = "/api/recordings/start"
@@ -44,3 +47,4 @@ class ApiRouteConstants:
     MSG_METHOD_NOT_ALLOWED: str = "HTTP method not allowed for this endpoint"
     MSG_ENDPOINT_NOT_FOUND: str = "API endpoint not found"
     NOT_FOUND_TOKEN: str = "not found"
+    ROUTE_MODEL_PREFIX: str = "/api/models"

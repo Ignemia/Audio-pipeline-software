@@ -22,3 +22,13 @@ class IVoiceActivitySource(ABC):
     def m_is_vad_broadcast_enabled(self) -> bool:
         """Return False for audition shadow clones, which must never drive external hooks."""
         ...
+
+    @abstractmethod
+    def m_reload_vad_model(self) -> bool:
+        """Rebuild the detector runner (a freshly downloaded model is picked up without restart)."""
+        ...
+
+    @abstractmethod
+    def m_get_vad_status(self) -> dict[str, object]:
+        """Return node_id, active, probability, state, backend, model_loaded and vad_fault."""
+        ...

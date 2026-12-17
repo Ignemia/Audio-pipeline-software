@@ -2,6 +2,7 @@
 
 import json
 import socket
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -16,9 +17,14 @@ from src.api import (
     GraphController,
     HealthController,
     HttpControlServerService,
+    ModelController,
+    ModelDownloadService,
     RecordingController,
     SettingsController,
     TelemetryController,
+    VadHealthReporter,
+    VadHookBroadcasterService,
+    VadHookController,
 )
 from src.audio import (
     AudioEngineConfig,
@@ -34,6 +40,7 @@ from src.config import (
     RuntimeEnvironmentPolicy,
     SettingsRuntimeHydrator,
 )
+from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.visualizer import TelemetryCollectorService
 from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
@@ -110,7 +117,13 @@ class M11GateApiHarness:
                 pipeline=self.m_pipeline,
                 browser_stream=self.m_browser_stream,
             )
-            HealthController(self.m_engine).m_register_routes(self.m_router)
+            self.m_missing_model: str = str(cfg_dir / "absent" / "silero_vad.onnx")
+            HealthController(
+                self.m_engine,
+                vad_reporter=VadHealthReporter(
+                    self.m_pipeline.m_get_voice_activity_sources, self.m_missing_model
+                ),
+            ).m_register_routes(self.m_router)
             DeviceController(
                 self.m_discovery, loopback_service=self.m_loopback_service
             ).m_register_routes(self.m_router)
@@ -137,6 +150,16 @@ class M11GateApiHarness:
                 graph=self.m_graph,
                 env_policy=self.m_env_policy,
             ).m_register_routes(self.m_router)
+            self.m_model_gate: threading.Event = threading.Event()
+            self.m_model_gate.set()
+            self.m_model_service: ModelDownloadService = ModelDownloadService(
+                self.m_fake_fetch, self.m_missing_model
+            )
+            ModelController(self.m_model_service).m_register_routes(self.m_router)
+            self.m_vad_hook: VadHookBroadcasterService = VadHookBroadcasterService(
+                self.m_pipeline.m_get_voice_activity_sources
+            )
+            VadHookController(self.m_vad_hook).m_register_routes(self.m_router)
             self.m_recording_ctrl.m_register_routes(self.m_router)
 
             self.m_port: int = self.s_FreePort()
@@ -146,10 +169,24 @@ class M11GateApiHarness:
                 api_router=self.m_router,
                 browser_audio_stream=self.m_browser_stream,
                 recording_controller=self.m_recording_ctrl,
+                vad_hook=self.m_vad_hook,
             )
             assert self.m_server.m_start().m_is_ok()
         except Exception:
             raise
+        finally:
+            pass
+
+    def m_fake_fetch(self, dest: Path) -> ServiceResult[str]:
+        """Test fetcher: wait for the gate, then write a stand-in model file (no network)."""
+        try:
+            self.m_model_gate.wait(3.0)
+            dest.mkdir(parents=True, exist_ok=True)
+            target = dest / "silero_vad.onnx"
+            target.write_bytes(b"fake-model")
+            return ServiceResult.s_Ok(str(target))
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc))
         finally:
             pass
 

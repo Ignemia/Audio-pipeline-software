@@ -25,11 +25,14 @@ from src.api import (
     SettingsController,
     TelemetryController,
     TelemetryStreamService,
+    VadHealthReporter,
+    VadHookBroadcasterService,
 )
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.launcher_constants import LauncherConstants
+from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -92,6 +95,9 @@ class ApplicationLauncher:
             self.m_telemetry: TelemetryCollectorService = TelemetryCollectorService()
             self.__m_telemetry_stream: TelemetryStreamService = TelemetryStreamService(
                 source=self.m_telemetry
+            )
+            self.__m_vad_hook: VadHookBroadcasterService = VadHookBroadcasterService(
+                self.__m_pipeline.m_get_voice_activity_sources
             )
             self.__m_origin_guard: HostOriginGuard = HostOriginGuard.s_Build(
                 options.m_get_http_host()
@@ -223,7 +229,16 @@ class ApplicationLauncher:
     def __m_wire_api_controllers(self) -> bool:
         """Register all REST controllers onto the shared ApiRouter."""
         try:
-            HealthController(engine=self.__m_engine).m_register_routes(self.__m_api_router)
+            HealthController(
+                engine=self.__m_engine,
+                vad_reporter=VadHealthReporter(self.__m_pipeline.m_get_voice_activity_sources),
+            ).m_register_routes(self.__m_api_router)
+            SpeechGateApiWiring.s_Register(
+                self.__m_api_router,
+                self.__m_pipeline,
+                self.__m_vad_hook,
+                self.__m_engine.m_get_command_executor(),
+            )
             DeviceController(
                 discovery=self.__m_discovery,
                 loopback_service=self.__m_engine.m_get_loopback_service(),
@@ -390,6 +405,7 @@ class ApplicationLauncher:
                     recording_controller=self.__m_recording_controller,
                     telemetry_stream=self.__m_telemetry_stream,
                     origin_guard=self.__m_origin_guard,
+                    vad_hook=self.__m_vad_hook,
                 )
                 start_res = self.__m_http_server.m_start()
                 if start_res.m_is_err():

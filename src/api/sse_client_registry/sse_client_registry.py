@@ -1,6 +1,7 @@
 """Thread-safe set of SSE client channels with a hard cap (shared by telemetry and VAD hook)."""
 
 import threading
+import time
 
 from src.api.sse_client_channel import SseClientChannel
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
@@ -95,6 +96,23 @@ class SseClientRegistry:
             for channel in snapshot:
                 channel.m_close()
             return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_wait_drained(self, timeout_s: float) -> bool:
+        """Block until every channel has handed its queued frames to a handler (or timeout)."""
+        try:
+            deadline = time.monotonic() + max(0.0, timeout_s)
+            while True:
+                with self.__m_lock:
+                    snapshot = list(self.__m_channels)
+                if all(channel.m_get_pending_count() == 0 for channel in snapshot):
+                    return True
+                if time.monotonic() >= deadline:
+                    return False
+                time.sleep(0.005)
         except Exception:
             return False
         finally:
