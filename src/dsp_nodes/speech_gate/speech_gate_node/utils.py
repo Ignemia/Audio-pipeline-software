@@ -9,7 +9,10 @@ from src.dsp_core import (
     VoiceActivityEvent,
     VoiceActivityState,
 )
+from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
+from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys as T
 
 
@@ -81,6 +84,55 @@ def Sgate_Publish_Telemetry(
         telemetry.m_set_custom_metric(T.MODEL_LOADED, model_loaded)
         telemetry.m_set_custom_metric(T.WARMUP_REMAINING, warmup)
         return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Sgate_Publish_Block(
+    telemetry: NodeTelemetry,
+    engine: SpeechDecisionEngine,
+    cfg: SpeechGateParameterConfig,
+    decision: tuple[bool, bool, VoiceActivityState, str],
+    gate: tuple[int, float, int],
+    block_ms: float,
+) -> bool:
+    """Publish one block: decision = active, fault, state, backend; gate = latency, gain, warmup."""
+    try:
+        active, fault, state, backend = decision
+        latency, gain, warmup = gate
+        worker = engine.m_get_worker()
+        hop_ms = engine.m_get_hop_ms()
+        inference_us = worker.m_get_last_inference_us()
+        clip_risk = Sgate_Onset_Clip_Risk(
+            float(cfg.m_lookahead_ms),
+            hop_ms,
+            inference_us,
+            block_ms,
+            engine.m_is_async(),
+            cfg.m_get(P.ONSET_MS),
+        )
+        decision_ms = hop_ms + inference_us / 1000.0 + worker.m_get_resampler_delay_ms()
+        telemetry.m_set_custom_metric(T.INPUT_LEVEL_DBFS, round(engine.m_get_input_level_db(), 1))
+        telemetry.m_set_custom_metric(T.LEVEL_GATE_OPEN, engine.m_is_level_open())
+        telemetry.m_set_custom_metric(T.VAD_HOPS_DROPPED, worker.m_get_dropped_hops())
+        return Sgate_Publish_Telemetry(
+            telemetry,
+            engine.m_get_probability(),
+            active,
+            state,
+            backend,
+            decision_ms,
+            inference_us,
+            fault,
+            latency,
+            gain,
+            clip_risk,
+            worker.m_get_dropped_samples(),
+            engine.m_is_model_loaded(backend, cfg),
+            warmup,
+        )
     except Exception:
         return False
     finally:

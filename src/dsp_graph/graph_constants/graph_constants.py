@@ -19,4 +19,12 @@ class GraphConstants:
     MSG_SELF_LOOP: str = "Self-loop edge is forbidden in DAG"
     MSG_CYCLE_DETECTED: str = "Feedback cycle rejected; previous valid topology preserved"
     MSG_PLAN_COMPILED: str = "Audio DAG compiled cleanly"
+    MSG_VOICE_MODELS_LOADED: str = "Detector model loaded"
+    MSG_VOICE_MODELS_UNUSED: str = (
+        "Model downloaded; no speech gate uses it yet (choose it as Detector Backend)"
+    )
+    MSG_VOICE_MODELS_FALLBACK: str = (
+        "The model file is installed, but the speech gate still runs a fallback detector "
+        "(is onnxruntime installed?)"
+    )
 

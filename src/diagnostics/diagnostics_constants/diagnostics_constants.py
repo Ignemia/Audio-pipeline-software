@@ -62,6 +62,8 @@ class DiagnosticsConstants:
         "/api/telemetry/snapshot",
         "/api/state",
         "/api/telemetry/stream/status",
+        "/api/hooks/vad/status",
+        "/api/models/silero",
         "/api/debug/status",
         "/api/debug/log/tail",
     )

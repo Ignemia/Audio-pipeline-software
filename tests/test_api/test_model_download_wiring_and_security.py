@@ -36,7 +36,9 @@ class TestModelDownloadWiringAndSecurity:
             pipeline = AudioPipelineService(graph_service=AudioGraphService())
             reloads: list[int] = []
             monkeypatch.setattr(
-                pipeline, "m_reload_voice_models", lambda: reloads.append(1) or 1
+                pipeline,
+                "m_reload_voice_models",
+                lambda _prepared: ServiceResult.s_Ok(reloads.append(1) is None),
             )
             executor = SpyNodeCommandExecutor()
             source = FakeVoiceActivitySource()
@@ -114,6 +116,31 @@ class TestModelDownloadWiringAndSecurity:
                 assert reloads == [1] and executor.m_calls == 1
             finally:
                 server.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_detectors_are_built_off_the_dsp_thread(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Prepare runs on the caller before the executor gets the (cheap) swap command."""
+        try:
+            pipeline = AudioPipelineService(graph_service=AudioGraphService())
+            executor = SpyNodeCommandExecutor()
+            order: list[tuple[str, int]] = []
+            monkeypatch.setattr(
+                pipeline,
+                "m_prepare_voice_models",
+                lambda _backend: [order.append(("prepare", executor.m_calls))],
+            )
+            monkeypatch.setattr(
+                pipeline,
+                "m_reload_voice_models",
+                lambda _prepared: ServiceResult.s_Ok(
+                    order.append(("swap", executor.m_calls)) is None
+                ),
+            )
+            assert SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor).m_is_ok()
+            assert order == [("prepare", 0), ("swap", 1)]
         except Exception:
             raise
         finally:

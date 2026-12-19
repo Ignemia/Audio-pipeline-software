@@ -99,6 +99,8 @@ class TestVadHookSecurityApi:
                 conns.append(conn)
                 assert resp.status == 200
                 assert resp.getheader("Access-Control-Allow-Origin") is None
+                retry = f"retry: {VadHookConstants.RETRY_MS}".encode()
+                assert resp.readline().strip() == retry
                 code, head = self.__m_request(port, "GET", VadHookConstants.ROUTE_VAD_STREAM, {})
                 assert code == 503
                 assert "access-control-allow-origin" not in head

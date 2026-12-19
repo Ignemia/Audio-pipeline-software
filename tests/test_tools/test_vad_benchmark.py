@@ -1,8 +1,16 @@
 """VadBenchmark metrics on synthetic score/label arrays (no model needed)."""
 
+from pathlib import Path
+
 import numpy as np
 
+from tests.support.scripted_vad_runner import ScriptedVadRunner
+from tools.vad_training.enums import VocalStyle
+from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
+from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
+from tools.vad_training.teacher_labeler import TeacherLabeler
 from tools.vad_training.vad_benchmark import VadBenchmark
+from tools.vad_training.vad_dataset import VadDataset
 
 
 class TestVadBenchmark:
@@ -42,6 +50,64 @@ class TestVadBenchmark:
         try:
             empty = np.zeros((0, 100))
             assert VadBenchmark().m_compute_metrics(empty, empty) == {}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Report(model_f1: float, whisper: float, yell: float) -> dict[str, float]:
+        """Report with Silero at 0.90 overall and 0.50 on whisper and yell."""
+        try:
+            return {
+                "silero.f1": 0.90,
+                "silero.style_whisper.f1": 0.50,
+                "silero.style_yell.f1": 0.50,
+                "resonant_cnn.f1": model_f1,
+                "resonant_cnn.style_whisper.f1": whisper,
+                "resonant_cnn.style_yell.f1": yell,
+            }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_acceptance_gate(self) -> None:
+        """Within 2 F1 points of Silero and better on whisper and yell; otherwise refused."""
+        try:
+            bench = VadBenchmark()
+            assert bench.m_check_acceptance(self.c_Report(0.885, 0.6, 0.6)).m_is_ok()
+            assert bench.m_check_acceptance(self.c_Report(0.87, 0.6, 0.6)).m_is_err()
+            assert bench.m_check_acceptance(self.c_Report(0.95, 0.5, 0.6)).m_is_err()
+            assert bench.m_check_acceptance(self.c_Report(0.95, 0.6, 0.4)).m_is_err()
+            assert bench.m_check_acceptance({"resonant_cnn.f1": 0.9}).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_unloadable_model_is_an_error(self, tmp_path: Path) -> None:
+        """A mistyped model path never ends as 'benchmark done' with baselines only."""
+        try:
+            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=1)
+            test_set = VadDataset(
+                manifest.m_iter_all(), "test", TeacherLabeler(SyntheticEnergyRunner())
+            )
+            res = VadBenchmark().m_run(tmp_path / "missing.onnx", test_set)
+            assert res.m_is_err() and "not found" in res.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_scores_only_use_finished_hops(self) -> None:
+        """A 512-sample detector that fires on the first hop is visible from frame 1 on, not 0."""
+        try:
+            runner = ScriptedVadRunner(np.ones(200, dtype=np.float32), hop_samples=512)
+            audio = np.zeros(32_000, dtype=np.float32)
+            items = [(audio, np.zeros(100, dtype=np.float32), VocalStyle.NORMAL)]
+            scores = VadBenchmark().m_score(runner, items)
+            assert scores[0, 0] == 0.0 and scores[0, 1] == 1.0
         except Exception:
             raise
         finally:

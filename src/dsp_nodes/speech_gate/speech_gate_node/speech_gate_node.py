@@ -26,12 +26,10 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants 
 from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
     Sgate_Backend_Name,
     Sgate_Build_Vad_Status,
-    Sgate_Onset_Clip_Risk,
-    Sgate_Publish_Telemetry,
+    Sgate_Publish_Block,
 )
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
-from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys as T
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 
 
@@ -333,10 +331,29 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
         finally:
             pass
 
-    def m_reload_vad_model(self) -> bool:
-        """Rebuild the detector runner so a downloaded model loads without a restart."""
+    def m_release_vad(self, reason: VoiceActivityReason) -> bool:
+        """Unwired from the chain: release the hook and forget the decision (no stale re-press)."""
         try:
-            return self.__m_engine.m_reload_runner(self.__m_cfg)
+            self.__m_engine.m_restart()
+            return self.__m_publisher.m_force_inactive(reason)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prepare_vad_model(self, backend: str) -> Any:
+        """Off the DSP thread: load the detector when this node is configured for backend."""
+        try:
+            return self.__m_engine.m_prepare_runner(self.__m_cfg, backend)
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_reload_vad_model(self, prepared: Any) -> bool:
+        """DSP thread: install the prepared detector (no restart); True when it runs."""
+        try:
+            return self.__m_engine.m_reload_runner(self.__m_cfg, prepared)
         except Exception:
             return False
         finally:
@@ -460,38 +477,13 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
                 self.__m_publisher.m_update(
                     hook_active, eng.m_get_probability(), state, n, release, backend
                 )
-            worker = eng.m_get_worker()
-            hop_ms = eng.m_get_hop_ms()
-            inference_us = worker.m_get_last_inference_us()
-            block_ms = C.MS_PER_S * n / self.m_sample_rate
-            clip_risk = Sgate_Onset_Clip_Risk(
-                float(cfg.m_lookahead_ms),
-                hop_ms,
-                inference_us,
-                block_ms,
-                eng.m_is_async(),
-                cfg.m_get(P.ONSET_MS),
-            )
-            decision_ms = hop_ms + inference_us / 1000.0 + worker.m_get_resampler_delay_ms()
-            level_db = round(eng.m_get_input_level_db(), 1)
-            self.m_telemetry.m_set_custom_metric(T.INPUT_LEVEL_DBFS, level_db)
-            self.m_telemetry.m_set_custom_metric(T.LEVEL_GATE_OPEN, eng.m_is_level_open())
-            self.m_telemetry.m_set_custom_metric(T.VAD_HOPS_DROPPED, worker.m_get_dropped_hops())
-            return Sgate_Publish_Telemetry(
+            return Sgate_Publish_Block(
                 self.m_telemetry,
-                eng.m_get_probability(),
-                hook_active,
-                state,
-                backend,
-                decision_ms,
-                inference_us,
-                faulted,
-                latency,
-                gain,
-                clip_risk,
-                worker.m_get_dropped_samples(),
-                eng.m_is_model_loaded(backend, cfg),
-                warmup,
+                eng,
+                cfg,
+                (hook_active, faulted, state, backend),
+                (latency, gain, warmup),
+                C.MS_PER_S * n / self.m_sample_rate,
             )
         except Exception:
             return False

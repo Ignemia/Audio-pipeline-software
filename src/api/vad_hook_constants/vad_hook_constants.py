@@ -19,6 +19,7 @@ class VadHookConstants:
     TEST_NODE_ID: str = "test"
     TEST_HOLD_MIN_MS: int = 0
     TEST_HOLD_MAX_MS: int = 5000
+    TEST_HOLD_DEFAULT_MS: int = 500
     DRAIN_TIMEOUT_S: float = 0.5
     STOP_JOIN_TIMEOUT_S: float = 1.0
     THREAD_NAME: str = "ResonantVadHookBroadcaster"
@@ -30,5 +31,4 @@ class VadHookConstants:
     MSG_ACTIVE_BOOL: str = "active must be a boolean"
     MSG_HOLD_RANGE: str = "hold_ms must be an integer from 0 to 5000"
     MSG_CAPACITY: str = "VAD hook client limit reached"
-    MSG_CLOSED: str = "VAD hook channel closed"
     MSG_UNAVAILABLE: str = "VAD hook unavailable"

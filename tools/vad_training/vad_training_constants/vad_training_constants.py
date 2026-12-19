@@ -36,6 +36,8 @@ class VadTrainingConstants:
     TEACHER_OFF: float = 0.35
     SNR_DB_MIN: float = -5.0
     SNR_DB_MAX: float = 30.0
+    BENCHMARK_SNR_DB: tuple[float, ...] = (-5.0, 0.0, 5.0, 10.0, 20.0)
+    MAX_SKIPPED_FRACTION: float = 0.5
     GAIN_DB_MAX: float = 30.0
     CLIP_DB_MAX: float = 12.0
     VAL_FRACTION: float = 0.1

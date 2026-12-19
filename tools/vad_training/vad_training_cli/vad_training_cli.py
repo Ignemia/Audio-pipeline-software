@@ -5,10 +5,10 @@ import json
 import tempfile
 from pathlib import Path
 
-from src.dsp_nodes.speech_gate import HeuristicVadRunner
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.onnx_exporter import OnnxExporter
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
+from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -20,6 +20,8 @@ from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 class VadTrainingCli:
     """Thin orchestration only; every step is a unit-tested class."""
+
+    EXIT_NOT_ACCEPTED: int = 3
 
     @staticmethod
     def s_Main(argv: list[str] | None = None) -> int:
@@ -73,8 +75,14 @@ class VadTrainingCli:
                 labeler = TeacherLabeler()
                 test = VadDataset(manifest.m_iter_all(), "test", labeler)
                 bench = VadBenchmark().m_run(Path(args.model), test)
-                print(json.dumps(bench.m_get_data(), indent=2))
-                return 0 if bench.m_is_ok() else 1
+                report = bench.m_get_data()
+                if bench.m_is_err() or report is None:
+                    print(bench.m_get_message())
+                    return 1
+                print(json.dumps(report, indent=2, sort_keys=True))
+                accepted = VadBenchmark().m_check_acceptance(report)
+                print(f"acceptance: {accepted.m_get_message()}")
+                return 0 if accepted.m_is_ok() else VadTrainingCli.EXIT_NOT_ACCEPTED
             return VadTrainingCli.c_TrainFlow(args)
         except Exception as exc:
             print(f"vad_training failed: {exc}")
@@ -84,7 +92,7 @@ class VadTrainingCli:
 
     @staticmethod
     def c_TrainFlow(args: argparse.Namespace) -> int:
-        """train (real manifest, Silero teacher) or smoke (synthetic corpus, heuristic teacher)."""
+        """train (real manifest, Silero teacher) or smoke (synthetic corpus, energy teacher)."""
         try:
             smoke = args.command == "smoke"
             work = Path(tempfile.mkdtemp(prefix="vad_smoke_")) if smoke else Path(args.out_dir)
@@ -94,7 +102,7 @@ class VadTrainingCli:
             elif manifest.m_load(Path(args.manifest)).m_is_err():
                 return 1
             entries = manifest.m_iter_shippable()
-            labeler = TeacherLabeler(HeuristicVadRunner() if smoke else None)
+            labeler = TeacherLabeler(SyntheticEnergyRunner() if smoke else None)
             host = TorchModuleHost()
             model = ResonantVadCnn(host)
             if model.m_build().m_is_err():

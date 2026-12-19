@@ -24,7 +24,8 @@ class VadHookBroadcasterService:
     """Polls every primary speech source, serializes each edge once and never blocks on clients.
 
     A forced active:false is broadcast whenever a source disappears and on stop, so an
-    external push-to-talk key can never stay pressed.
+    external push-to-talk key can never stay pressed. One re-entrant lock orders edges, test
+    edges and connect snapshots; it is never held while waiting for a client.
     """
 
     def __init__(
@@ -44,7 +45,7 @@ class VadHookBroadcasterService:
             )
             self.__m_stop: threading.Event = threading.Event()
             self.__m_thread: threading.Thread | None = None
-            self.__m_lock: threading.Lock = threading.Lock()
+            self.__m_lock: threading.RLock = threading.RLock()
             self.__m_active: dict[str, bool] = {}
             self.__m_last_seq: dict[str, int] = {}
             self.__m_last_event_s: float = -1.0
@@ -167,12 +168,11 @@ class VadHookBroadcasterService:
                     event = self.c_Renumber(event, last + 1)
                 self.__m_active[event.m_node_id] = event.m_active
                 self.__m_last_seq[event.m_node_id] = event.m_seq
-            frame = SsePacketSerializer.s_VadFrame(event)
-            if not frame:
-                return False
-            with self.__m_lock:
+                frame = SsePacketSerializer.s_VadFrame(event)
+                if not frame:
+                    return False
                 self.__m_last_event_s = time.monotonic()
-            self.__m_registry.m_broadcast(frame)
+                self.__m_registry.m_broadcast(frame)
             return True
         except Exception:
             return False
@@ -204,21 +204,21 @@ class VadHookBroadcasterService:
         try:
             with self.__m_lock:
                 self.__m_test_seq = self.__m_last_seq.get(K.TEST_NODE_ID, 0) + 1
-                seq = self.__m_test_seq
                 self.__m_test_release_s = (
                     time.monotonic() + hold_ms / 1000.0 if active and hold_ms > 0 else -1.0
                 )
-            event = VoiceActivityEvent(
-                active=active,
-                probability=1.0 if active else 0.0,
-                seq=seq,
-                state=VoiceActivityState.ACTIVE if active else VoiceActivityState.SILENT,
-                reason=VoiceActivityReason.TEST,
-                backend="test",
-                timestamp_ns=time.time_ns(),
-                node_id=K.TEST_NODE_ID,
-            )
-            if not self.__m_broadcast_event(event):
+                event = VoiceActivityEvent(
+                    active=active,
+                    probability=1.0 if active else 0.0,
+                    seq=self.__m_test_seq,
+                    state=VoiceActivityState.ACTIVE if active else VoiceActivityState.SILENT,
+                    reason=VoiceActivityReason.TEST,
+                    backend="test",
+                    timestamp_ns=time.time_ns(),
+                    node_id=K.TEST_NODE_ID,
+                )
+                sent = self.__m_broadcast_event(event)
+            if not sent:
                 return ServiceResult.s_Err("Test edge could not be serialized", StatusCode.ERROR)
             return ServiceResult.s_Ok(True, K.MSG_TEST_SENT)
         except Exception as exc:
@@ -251,14 +251,15 @@ class VadHookBroadcasterService:
     def m_open_client(self) -> ServiceResult[SseClientChannel]:
         """Register a client and seed it with one snapshot frame of every source's state."""
         try:
-            res = self.__m_registry.m_register(K.CHANNEL_CAPACITY)
-            channel = res.m_get_data()
-            if res.m_is_err() or channel is None:
-                return res
-            snapshot = [src.m_get_vad_snapshot() for src in self.__m_provider()]
-            frame = SsePacketSerializer.s_VadSnapshotFrame(snapshot)
-            if frame:
-                channel.m_push(frame)
+            with self.__m_lock:
+                res = self.__m_registry.m_register(K.CHANNEL_CAPACITY)
+                channel = res.m_get_data()
+                if res.m_is_err() or channel is None:
+                    return res
+                snapshot = [src.m_get_vad_snapshot() for src in self.__m_provider()]
+                frame = SsePacketSerializer.s_VadSnapshotFrame(snapshot)
+                if frame:
+                    channel.m_push(frame)
             return res
         except Exception as exc:
             return ServiceResult.s_Err(f"VAD hook open failed: {exc}", StatusCode.ERROR)
@@ -294,6 +295,15 @@ class VadHookBroadcasterService:
             return K.HEARTBEAT_S
         except Exception:
             return 1.0
+        finally:
+            pass
+
+    def m_get_retry_ms(self) -> int:
+        """Return the reconnect hint sent to the client as the SSE retry field."""
+        try:
+            return K.RETRY_MS
+        except Exception:
+            return 500
         finally:
             pass
 

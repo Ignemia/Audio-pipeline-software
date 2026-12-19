@@ -49,12 +49,14 @@ class VadHookController(BaseApiController):
     def m_post_test(
         self, _params: dict[str, str], payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
-        """Broadcast a synthetic edge after strict validation (active bool, hold_ms 0..5000)."""
+        """Broadcast a synthetic edge (active bool, hold_ms 0..5000, default 500, 0 = keep held)."""
         try:
             active = payload.get(K.KEY_ACTIVE)
             if not isinstance(active, bool):
                 return ServiceResult.s_Err(K.MSG_ACTIVE_BOOL, StatusCode.INVALID_PARAMETER)
-            hold = payload.get(K.KEY_HOLD_MS, payload.get(K.KEY_HOLD_MS_ALIAS, 0))
+            hold = payload.get(
+                K.KEY_HOLD_MS, payload.get(K.KEY_HOLD_MS_ALIAS, K.TEST_HOLD_DEFAULT_MS)
+            )
             if isinstance(hold, bool) or not isinstance(hold, int):
                 return ServiceResult.s_Err(K.MSG_HOLD_RANGE, StatusCode.INVALID_PARAMETER)
             if hold < K.TEST_HOLD_MIN_MS or hold > K.TEST_HOLD_MAX_MS:

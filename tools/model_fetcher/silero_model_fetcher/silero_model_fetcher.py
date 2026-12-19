@@ -82,11 +82,12 @@ class SileroModelFetcher:
     def s_FetchModelAndLicense(
         dest_dir: str | Path, opener: Callable[[str], bytes] | None = None
     ) -> ServiceResult[str]:
-        """Fetch the pinned model and then its MIT LICENSE; returns the model path."""
+        """Fetch the MIT LICENSE first, then the pinned model; returns the model path.
+
+        Licence first: the model is never installed without it, and a licence failure leaves the
+        download retryable instead of reporting an installed model as failed.
+        """
         try:
-            model = SileroModelFetcher(opener=opener).m_fetch(dest_dir)
-            if model.m_is_err():
-                return model
             licence = SileroModelFetcher(
                 SileroModelFetcher.LICENSE_URL,
                 "",
@@ -95,7 +96,7 @@ class SileroModelFetcher:
             ).m_fetch(dest_dir)
             if licence.m_is_err():
                 return ServiceResult.s_Err(licence.m_get_message(), StatusCode.ERROR, "")
-            return model
+            return SileroModelFetcher(opener=opener).m_fetch(dest_dir)
         except Exception as exc:
             return ServiceResult.s_Err(f"Model fetch failed: {exc}", StatusCode.ERROR, "")
         finally:

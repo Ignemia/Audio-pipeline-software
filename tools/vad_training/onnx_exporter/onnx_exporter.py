@@ -1,5 +1,6 @@
 """Stateful ONNX export of the ResonantVAD-CNN with a streaming parity check against torch."""
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +56,8 @@ class OnnxExporter:
             pass
 
     def m_export(self, ckpt: Path, out: Path) -> ServiceResult[float]:
-        """Write the ONNX file and return the max abs streaming error vs torch (<= 1e-4 to pass)."""
+        """Export, check parity (<= 1e-4) and only then replace the output file atomically."""
+        temp = Path(out).with_name(f".export-{Path(out).name}")
         try:
             loaded = self.m_load_model(ckpt)
             model = loaded.m_get_data()
@@ -70,22 +72,23 @@ class OnnxExporter:
             torch.onnx.export(
                 wrapper,
                 example,
-                str(out),
+                str(temp),
                 input_names=[R.INPUT_FEATURES, R.INPUT_STATE],
                 output_names=[R.OUTPUT_PROBS, R.OUTPUT_STATE],
                 opset_version=self.OPSET,
                 dynamo=True,
                 external_data=False,
             )
-            error = self.m_check_parity(model, Path(out))
+            error = self.m_check_parity(model, temp)
             if error > K.PARITY_TOLERANCE:
                 msg = f"ONNX parity {error:.2e} exceeds 1e-4"
                 return ServiceResult.s_Err(msg, StatusCode.ERROR, error)
+            os.replace(temp, out)
             return ServiceResult.s_Ok(error, f"exported, parity {error:.2e}")
         except Exception as exc:
             return ServiceResult.s_Err(f"ONNX export failed: {exc}", StatusCode.ERROR)
         finally:
-            pass
+            temp.unlink(missing_ok=True)
 
     @staticmethod
     def c_StepModule(torch: Any, model: ResonantVadCnn) -> Any:

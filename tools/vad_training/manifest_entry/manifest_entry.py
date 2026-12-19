@@ -1,13 +1,21 @@
 """One licensed audio clip of the training manifest."""
 
-from tools.vad_training.enums import ManifestRole
+from tools.vad_training.enums import ManifestRole, VocalStyle
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
 class ManifestEntry:
     """Path, provenance and label role of a clip; shippable only for CC0 / CC-BY licences."""
 
-    __slots__ = ("m_path", "m_source", "m_licence", "m_role", "m_speaker_id", "m_attribution")
+    __slots__ = (
+        "m_path",
+        "m_source",
+        "m_licence",
+        "m_role",
+        "m_speaker_id",
+        "m_attribution",
+        "m_style",
+    )
 
     def __init__(
         self,
@@ -17,6 +25,7 @@ class ManifestEntry:
         role: ManifestRole,
         speaker_id: str = "",
         attribution: str = "",
+        style: VocalStyle = VocalStyle.UNSPECIFIED,
     ) -> None:
         """Store the clip metadata."""
         try:
@@ -26,6 +35,7 @@ class ManifestEntry:
             self.m_role: ManifestRole = role
             self.m_speaker_id: str = speaker_id or path
             self.m_attribution: str = attribution
+            self.m_style: VocalStyle = style
         except Exception as exc:
             raise ValueError(f"Invalid ManifestEntry: {exc}") from exc
         finally:
@@ -50,6 +60,7 @@ class ManifestEntry:
                 "role": self.m_role.value,
                 "speaker_id": self.m_speaker_id,
                 "attribution": self.m_attribution,
+                "style": self.m_style.value,
             }
         except Exception:
             return {}
@@ -67,6 +78,7 @@ class ManifestEntry:
                 ManifestRole(str(raw["role"])),
                 str(raw.get("speaker_id", "")),
                 str(raw.get("attribution", "")),
+                VocalStyle(str(raw.get("style", VocalStyle.UNSPECIFIED.value))),
             )
         except Exception as exc:
             raise ValueError(f"Invalid manifest record: {exc}") from exc

@@ -1,55 +1,186 @@
-"""A downloaded model is picked up by rebuilding the detector runner, without a restart."""
+"""A downloaded model is swapped in on the DSP thread without building it there."""
 
+import numpy as np
 import pytest
 
-from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
-from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
+from src.dsp_graph import AudioGraphService, AudioPipelineService
+from src.dsp_nodes.speech_gate import (
+    HeuristicVadRunner,
+    ResonantCnnRunner,
+    SpeechGateNode,
+    VadBackendId,
+    VadExecutionMode,
+    VadRunnerFactory,
+)
+from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
+SILERO = K.BACKEND_SILERO
+
 
 class TestSpeechGateReload:
-    """m_reload_vad_model rebuilds unpinned runners and leaves injected (pinned) runners alone."""
+    """Prepare builds off the DSP thread; reload only installs and reports the outcome."""
 
-    def test_unpinned_node_installs_the_rebuilt_runner(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """After the model appears the factory result replaces the heuristic fallback."""
+    @staticmethod
+    def c_Node(node_id: str = "speech_gate") -> SpeechGateNode:
+        """Unpinned synchronous node (its runner comes from the factory)."""
         try:
-            node = SpeechGateNode(
-                sample_rate=K.RATE, execution_mode=VadExecutionMode.SYNCHRONOUS
+            return SpeechGateNode(
+                node_id=node_id, sample_rate=K.RATE, execution_mode=VadExecutionMode.SYNCHRONOUS
             )
-            built: list[ScriptedVadRunner] = []
-
-            def fake_factory(_backend: object, _path: object) -> ScriptedVadRunner:
-                """Pretend the model file now exists."""
-                runner = ScriptedVadRunner(H.s_Flat(10, 0.9))
-                built.append(runner)
-                return runner
-
-            monkeypatch.setattr(
-                VadRunnerFactory, "s_CreateWithFallback", staticmethod(fake_factory)
-            )
-            assert node.m_reload_vad_model() is True
-            assert len(built) == 1
         except Exception:
             raise
         finally:
             pass
 
-    def test_pinned_runner_is_never_replaced(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Tests and offline tools inject a runner; reloading must keep it."""
+    @staticmethod
+    def c_CountBuilds(monkeypatch: pytest.MonkeyPatch, runner: object) -> list[int]:
+        """Make the factory return runner and count its calls."""
         try:
-            node = H.s_Make(ScriptedVadRunner(H.s_Flat(10, 0.9)))
-            calls: list[int] = []
+            builds: list[int] = []
+
+            def fake_factory(*_args: object) -> object:
+                """Count the builds."""
+                builds.append(1)
+                return runner
+
             monkeypatch.setattr(
-                VadRunnerFactory,
-                "s_CreateWithFallback",
-                staticmethod(lambda *_a: calls.append(1)),
+                VadRunnerFactory, "s_CreateWithFallback", staticmethod(fake_factory)
             )
-            assert node.m_reload_vad_model() is False
-            assert calls == []
+            return builds
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reload_installs_the_prepared_runner_without_building_again(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The factory runs in prepare only; the DSP-side swap never builds."""
+        try:
+            builds = self.c_CountBuilds(monkeypatch, HeuristicVadRunner())
+            node = self.c_Node()
+            builds.clear()
+            prepared = node.m_prepare_vad_model(SILERO)
+            assert prepared is not None and builds == [1]
+            assert node.m_reload_vad_model(prepared) is False
+            assert node.m_reload_vad_model(None) is False
+            assert builds == [1]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stale_preparation_keeps_the_current_runner(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Settings changed between prepare and swap: nothing is built or installed."""
+        try:
+            builds = self.c_CountBuilds(monkeypatch, HeuristicVadRunner())
+            node = self.c_Node()
+            prepared = node.m_prepare_vad_model(SILERO)
+            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
+            builds.clear()
+            assert node.m_reload_vad_model(prepared) is False
+            assert builds == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_other_backends_and_pinned_runners_are_left_alone(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A heuristic node or an injected runner is not touched by a Silero download."""
+        try:
+            heuristic = self.c_Node()
+            assert heuristic.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
+            pinned = H.s_Make(ScriptedVadRunner(H.s_Flat(10, 0.9)))
+            builds = self.c_CountBuilds(monkeypatch, HeuristicVadRunner())
+            assert heuristic.m_prepare_vad_model(SILERO) is None
+            assert pinned.m_prepare_vad_model(SILERO) is None
+            assert builds == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_already_running_detector_is_not_reinstalled(self) -> None:
+        """A node already running the requested, ready backend is not reset by a reload."""
+        try:
+            runner = ResonantCnnRunner(FakeOnnxSessionHost())
+            assert runner.m_load("fake.onnx").m_is_ok()
+            node = self.c_Node()
+            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
+            prepared = node.m_prepare_vad_model(K.BACKEND_HEURISTIC)
+            assert prepared is not None and prepared[2] is None
+            assert node.m_reload_vad_model(prepared) is True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_pipeline_reports_unused_model_and_failed_load(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No Silero node -> 'not used yet'; a fallback detector -> ERROR, never 'loaded'."""
+        try:
+            graph = AudioGraphService()
+            pipe = AudioPipelineService(graph_service=graph)
+            empty = pipe.m_reload_voice_models(pipe.m_prepare_voice_models(SILERO))
+            assert empty.m_is_err() and "no speech gate uses it" in empty.m_get_message()
+            self.c_CountBuilds(monkeypatch, HeuristicVadRunner())
+            assert graph.m_register_node(self.c_Node()).m_is_ok()
+            failed = pipe.m_reload_voice_models(pipe.m_prepare_voice_models(SILERO))
+            assert failed.m_is_err() and "onnxruntime" in failed.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_unwired_node_forgets_its_decision(self) -> None:
+        """After a release the frozen FSM cannot re-press the key when wired back in silence."""
+        try:
+            probs = np.concatenate([H.s_Flat(200, 0.95), H.s_Flat(400, 0.0)])
+            node = H.s_Make(
+                ScriptedVadRunner(probs),
+                {
+                    K.KEY_PRESET: K.PRESET_CUSTOM,
+                    K.KEY_ONSET: 0.0,
+                    K.KEY_HANGOVER: 0.0,
+                    K.KEY_MIN_HOLD: 0.0,
+                    K.KEY_SMOOTH: 0.0,
+                    K.KEY_LOOKAHEAD: 40,
+                },
+            )
+            H.s_Run(node, H.s_Tone(1.0))
+            assert node.m_get_vad_snapshot().m_active is True
+            node.m_release_vad(node.m_get_vad_snapshot().m_reason)
+            pending: list = []
+            node.m_consume_vad_events(pending, 64)
+            H.s_Run(node, np.zeros(K.BLOCK * 4, dtype=np.float32))
+            pending.clear()
+            node.m_consume_vad_events(pending, 64)
+            assert [e.m_active for e in pending] == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_rejected_runner_keeps_the_working_one(self) -> None:
+        """A runner the worker cannot configure (hop 0) never replaces the running detector."""
+        try:
+            node = self.c_Node()
+            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
+            broken = ScriptedVadRunner(H.s_Flat(10, 0.9), hop_samples=0)
+            prepared = (VadBackendId.HEURISTIC, "", broken)
+            assert node.m_reload_vad_model(prepared) is False
+            assert node.m_get_vad_status()["backend"] in ("", "heuristic")
+            out = H.s_Run(node, H.s_Tone(0.2))
+            assert np.isfinite(out).all()
+            assert node.m_reload_vad_model(node.m_prepare_vad_model(K.BACKEND_HEURISTIC))
         except Exception:
             raise
         finally:

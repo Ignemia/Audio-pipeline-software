@@ -40,9 +40,15 @@ class SyntheticVadCorpus:
                     for role in (ManifestRole.SPEECH, ManifestRole.SINGING):
                         clip = self.__m_voice(role, rng)
                         self.__m_add(manifest, out, f"{role.value}_{speaker}", clip, role, speaker)
-            for i in range(max(2, per_split)):
-                clip = self.__m_noise(rng)
-                self.__m_add(manifest, out, f"noise_{i}", clip, ManifestRole.NOISE, f"noise{i}")
+                    candidate, noise_id = self.c_NextSpeaker(candidate, split)
+                    self.__m_add(
+                        manifest,
+                        out,
+                        f"noise_{noise_id}",
+                        self.__m_noise(rng),
+                        ManifestRole.NOISE,
+                        noise_id,
+                    )
             path = out / "manifest.json"
             manifest.m_save(path)
             return manifest, path

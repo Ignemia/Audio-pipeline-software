@@ -113,17 +113,53 @@ class TestModelDownloadService:
             ok = ModelDownloadService(
                 lambda _d: ServiceResult.s_Ok("x"),
                 str(tmp_path / "ok" / "silero_vad.onnx"),
-                on_complete=lambda: calls.append(1) or 1,
+                on_complete=lambda: ServiceResult.s_Ok(calls.append(1) is None),
             )
             assert ok.m_start().m_is_ok() and ok.m_join(3.0)
             bad = ModelDownloadService(
                 lambda _d: ServiceResult.s_Err("boom"),
                 str(tmp_path / "bad" / "silero_vad.onnx"),
-                on_complete=lambda: calls.append(2) or 1,
+                on_complete=lambda: ServiceResult.s_Ok(calls.append(2) is None),
             )
             assert bad.m_start().m_is_ok() and bad.m_join(3.0)
             assert calls == [1]
+            assert ok.m_get_status_dict()["loaded"] is True
             assert bad.m_get_status_dict()["error"] == "boom"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_failed_reload_is_reported_as_downloaded_but_not_loaded(self, tmp_path: Path) -> None:
+        """A missing onnxruntime or a busy DSP thread must not read as 'loaded'."""
+        try:
+            svc = ModelDownloadService(
+                lambda _d: ServiceResult.s_Ok("x"),
+                str(tmp_path / "silero_vad.onnx"),
+                on_complete=lambda: ServiceResult.s_Err("fallback detector still running"),
+            )
+            assert svc.m_start().m_is_ok() and svc.m_join(3.0)
+            status = svc.m_get_status_dict()
+            assert status["state"] == "done" and status["loaded"] is False
+            assert status["error"] == "fallback detector still running"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_licence_failure_installs_nothing_and_stays_retryable(self, tmp_path: Path) -> None:
+        """The licence is fetched first, so no model is installed without it."""
+        try:
+            urls: list[str] = []
+
+            def opener(url: str) -> bytes:
+                """Time out on the licence."""
+                urls.append(url)
+                raise OSError("timeout")
+
+            res = SileroModelFetcher.s_FetchModelAndLicense(tmp_path, opener)
+            assert res.m_is_err() and urls == [SileroModelFetcher.LICENSE_URL]
+            assert list(tmp_path.iterdir()) == []
         except Exception:
             raise
         finally:

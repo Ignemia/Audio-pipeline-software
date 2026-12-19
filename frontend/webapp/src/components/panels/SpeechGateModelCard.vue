@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
     <div v-if="speechGateModel.known && !ready" class="ra-aec-loop-warning" style="margin-top:6px;">
       <span>ℹ️ The built-in heuristic detector is in use. The neural Silero model (MIT licence, about 2 MB) is downloaded from its official repository only when you press the button, and its SHA-256 is verified before it is saved.</span>
     </div>
-    <div v-if="speechGateModel.known && !ready" class="ra-seg-options" style="margin-top:6px;">
+    <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-seg-options" style="margin-top:6px;">
       <button id="btn-sgate-model-download" class="ra-seg-opt-btn" :disabled="running" @click="onDownload">
         {{ running ? 'Downloading…' : status.state === 'failed' ? 'Retry Download' : 'Download Silero Model' }}
       </button>
@@ -58,6 +58,9 @@ onBeforeUnmount(() => {
     </div>
     <div v-else-if="speechGateModel.message" class="ra-aec-loop-warning" style="margin-top:6px;">
       <span>⚠️ {{ speechGateModel.message }}</span>
+    </div>
+    <div v-else-if="status.state === 'done' && ready && !status.loaded" id="sgate-model-not-loaded" class="ra-aec-loop-warning" style="margin-top:6px;">
+      <span>⚠️ Downloaded, but not in use yet: {{ status.error || 'restart audio to load it' }}</span>
     </div>
     <div v-else-if="status.state === 'done' && ready" style="font-size:9.5px; color:var(--text-dim); margin-top:4px;">
       Model downloaded and loaded; no restart needed.

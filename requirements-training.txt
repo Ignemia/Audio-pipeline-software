@@ -9,3 +9,4 @@ soundfile>=0.12
 numpy>=1.24
 scipy>=1.10
 silero-vad>=5.1   # MIT; teacher for frame labels + Track A weights
+webrtcvad-wheels>=2.0.11   # WebRTC VAD benchmark baseline

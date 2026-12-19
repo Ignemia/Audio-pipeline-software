@@ -77,13 +77,16 @@ class SpeechDecisionEngine:
             pass
 
     def m_install_runner(self, runner: Any, cfg: SpeechGateParameterConfig) -> bool:
-        """Swap the backend; the detector restarts (warm-up) and the worker is restarted."""
+        """Swap the backend only when the worker accepts it; the detector restarts (warm-up)."""
         try:
             was_running = self.__m_worker.m_is_running()
             if was_running:
                 self.__m_worker.m_stop()
-            self.__m_runner = runner
             ok = self.__m_worker.m_configure(self.__m_sample_rate, runner).m_is_ok()
+            if ok:
+                self.__m_runner = runner
+            else:
+                self.__m_worker.m_configure(self.__m_sample_rate, self.__m_runner)
             self.m_restart()
             if was_running:
                 self.__m_worker.m_start()
@@ -123,17 +126,54 @@ class SpeechDecisionEngine:
         try:
             if (cfg.m_backend, cfg.m_model_path) == previous or self.__m_pinned:
                 return True
-            return self.m_reload_runner(cfg)
+            return self.__m_rebuild(cfg)
         except Exception:
             return False
         finally:
             pass
 
-    def m_reload_runner(self, cfg: SpeechGateParameterConfig) -> bool:
-        """Rebuild an unpinned runner from the current backend/path; False when pinned."""
+    def m_prepare_runner(
+        self, cfg: SpeechGateParameterConfig, backend: str
+    ) -> tuple[VadBackendId, str, Any] | None:
+        """Off the DSP thread: build the runner for backend (runner None = already running).
+
+        Returns None for a pinned runner or a node configured for another backend. The result is
+        handed to m_reload_runner by the caller, so no state is shared between the threads.
+        """
         try:
-            if self.__m_pinned:
+            if self.__m_pinned or cfg.m_backend.value != backend:
+                return None
+            current = self.__m_runner
+            if current.m_is_ready() and VadRunnerFactory.s_BackendName(current) == backend:
+                return (cfg.m_backend, cfg.m_model_path, None)
+            runner = VadRunnerFactory.s_CreateWithFallback(cfg.m_backend, cfg.m_model_path)
+            return (cfg.m_backend, cfg.m_model_path, runner)
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_reload_runner(
+        self, cfg: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None
+    ) -> bool:
+        """DSP thread: install a prepared runner, never build one; True when the backend runs.
+
+        A missing or stale preparation (settings changed meanwhile) keeps the current runner.
+        """
+        try:
+            if prepared is None or prepared[:2] != (cfg.m_backend, cfg.m_model_path):
                 return False
+            if prepared[2] is not None and not self.m_install_runner(prepared[2], cfg):
+                return False
+            return self.m_is_model_loaded(VadRunnerFactory.s_BackendName(self.__m_runner), cfg)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_rebuild(self, cfg: SpeechGateParameterConfig) -> bool:
+        """Control thread: build and install the runner for the current backend/path."""
+        try:
             runner = VadRunnerFactory.s_CreateWithFallback(cfg.m_backend, cfg.m_model_path)
             return self.m_install_runner(runner, cfg)
         except Exception:
