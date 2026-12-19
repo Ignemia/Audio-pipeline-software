@@ -88,6 +88,10 @@
     {
       "milestone_id": "m13",
       "file": "plans/m13_t13003.json"
+    },
+    {
+      "milestone_id": "m13",
+      "file": "plans/m13_t13005.json"
     }
   ]
 }
