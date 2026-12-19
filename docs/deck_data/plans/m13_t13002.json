@@ -2,7 +2,7 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "13-002",
-  "version": "2.0 (as-built)",
+  "version": "2.1 (as-built)",
   "status": "done",
   "title": "ResonantVAD-CNN: Own Causal Speech/Singing Model (Training Pipeline + Runner)",
   "summary": "As built: torch-free runtime (MelFilterbank, StreamingCmvn, ResonantCnnRunner, 'resonant_cnn' backend with fallback) and the complete training toolchain (licence-aware manifest, augmenter, Silero teacher labels, 22,978-parameter causal CNN, trainer, ONNX exporter with parity gate, benchmark, CLI and a synthetic smoke run). The real training run and the acceptance benchmark T-13002-09 were skipped by the user on 2026-12-17 (BACKLOG.md).",
@@ -339,13 +339,28 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/vad_dataset/vad_dataset.py",
-      "doc": "Item i is a pure function of (entries, seed, i): features [T, 64] and labels [T, 2].",
+      "doc": "Item i is a pure function of (entries, seed, epoch, i): features [T, 64], labels [T, 2].",
       "attributes": [],
       "methods": [
         {
           "name": "m_size",
           "signature": "() -> int",
           "doc": "Return the number of items of this split."
+        },
+        {
+          "name": "m_set_epoch",
+          "signature": "(epoch: int) -> bool",
+          "doc": "Draw new excerpts, noise and augmentation for the next pass over the data."
+        },
+        {
+          "name": "m_set_snr",
+          "signature": "(snr_db: float | None) -> bool",
+          "doc": "Mix noise at one fixed SNR (benchmark passes); None restores the random SNR."
+        },
+        {
+          "name": "m_get_entry",
+          "signature": "(index: int) -> ManifestEntry",
+          "doc": "Return the manifest entry behind item index."
         },
         {
           "name": "m_get_audio_item",
@@ -375,8 +390,8 @@
       "methods": [
         {
           "name": "m_augment",
-          "signature": "(clean: np.ndarray, rng: np.random.Generator, noise: np.ndarray | None = None) -> np.ndarray",
-          "doc": "Return one augmented copy of clean (same length); the labels stay those of clean."
+          "signature": "(clean: np.ndarray, rng: np.random.Generator, noise: np.ndarray | None = None, snr_db: float | None = None) -> np.ndarray",
+          "doc": "Return one augmented copy of clean (same length); snr_db None draws a random SNR."
         },
         {
           "name": "m_mix_noise",
@@ -514,7 +529,7 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/vad_trainer/vad_trainer.py",
-      "doc": "Speaker-disjoint train/val loop; items that fail to load are skipped, never fatal.",
+      "doc": "Speaker-disjoint train/val loop; unusable items are counted, too many are an error.",
       "attributes": [],
       "methods": [
         {
@@ -546,7 +561,7 @@
         {
           "name": "m_export",
           "signature": "(ckpt: Path, out: Path) -> ServiceResult[float]",
-          "doc": "Write the ONNX file and return the max abs streaming error vs torch (<= 1e-4 to pass)."
+          "doc": "Export, check parity (<= 1e-4) and only then replace the output file atomically."
         },
         {
           "name": "m_check_parity",
@@ -561,18 +576,28 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/vad_benchmark/vad_benchmark.py",
-      "doc": "Scores any VadModelRunner against the dataset labels (speech head = column 0).",
+      "doc": "Scores the CNN against Silero, WebRTC VAD and the heuristic on the dataset labels.",
       "attributes": [],
       "methods": [
         {
           "name": "m_run",
           "signature": "(model: Path, test_set: VadDataset) -> ServiceResult[dict[str, float]]",
-          "doc": "Score the ONNX model plus the Silero and heuristic baselines on the test split."
+          "doc": "Score every available runner; ERROR when the requested model cannot be loaded."
         },
         {
-          "name": "m_collect_scores",
-          "signature": "(runner: Any, test_set: VadDataset) -> tuple[np.ndarray, np.ndarray]",
-          "doc": "Run the runner over every test item; return speech scores and labels [N, T]."
+          "name": "m_collect_items",
+          "signature": "(test_set: VadDataset, snr_db: float | None) -> list[tuple[np.ndarray, np.ndarray, VocalStyle]]",
+          "doc": "Render (audio, speech labels, style) once per pass so every runner hears the same."
+        },
+        {
+          "name": "m_score",
+          "signature": "(runner: Any, items: list[tuple[np.ndarray, np.ndarray, VocalStyle]]) -> np.ndarray",
+          "doc": "Speech scores [N, T]; frame t uses the last hop finished by its end (causal)."
+        },
+        {
+          "name": "m_check_acceptance",
+          "signature": "(report: dict[str, float]) -> ServiceResult[bool]",
+          "doc": "Gate T-13002-09: F1 within 2 points of Silero, better on whisper and yell."
         },
         {
           "name": "m_compute_metrics",
@@ -612,6 +637,73 @@
           "doc": "Run the selected command; returns a process exit code."
         }
       ]
+    },
+    {
+      "name": "WebrtcVadRunner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/webrtc_vad_runner/webrtc_vad_runner.py",
+      "doc": "Duck-typed VadModelRunner: a hard 0/1 decision per 20 ms hop, no singing head.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_load",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Create the detector, or an ERROR result when webrtcvad is not installed."
+        },
+        {
+          "name": "m_get_hop_samples",
+          "signature": "() -> int",
+          "doc": "Return 320 (20 ms at 16 kHz)."
+        },
+        {
+          "name": "m_infer_into",
+          "signature": "(hop: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Write 1.0 or 0.0 into out[0] and NaN into out[1]."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Drop the adaptive noise model by creating a fresh detector."
+        }
+      ]
+    },
+    {
+      "name": "SyntheticEnergyRunner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/synthetic_energy_runner/synthetic_energy_runner.py",
+      "doc": "Duck-typed VadModelRunner: p = 1 when a 20 ms hop of the clean clip is loud.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_hop_samples",
+          "signature": "() -> int",
+          "doc": "Return 320 (20 ms at 16 kHz)."
+        },
+        {
+          "name": "m_infer_into",
+          "signature": "(hop: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Write 1.0 for a loud hop, else 0.0; no singing head."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Stateless."
+        }
+      ]
+    },
+    {
+      "name": "VocalStyle",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/enums.py",
+      "doc": "UNSPECIFIED, NORMAL, WHISPER, YELL: optional manifest field that groups benchmark scores.",
+      "attributes": [],
+      "methods": []
     }
   ],
   "relations": [
@@ -764,6 +856,30 @@
       "dst": "SyntheticVadCorpus",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "VadBenchmark",
+      "dst": "WebrtcVadRunner",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ManifestEntry",
+      "dst": "VocalStyle",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VadTrainingCli",
+      "dst": "SyntheticEnergyRunner",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "TeacherLabeler",
+      "dst": "SyntheticEnergyRunner",
+      "kind": "uses",
+      "label": ""
     }
   ],
   "sequences": [
@@ -848,7 +964,8 @@
         "T-13002-10",
         "T-13002-11",
         "T-13002-12",
-        "T-13002-13"
+        "T-13002-13",
+        "T-13002-19"
       ],
       "gate": "pytest tests/test_tools -q"
     },
@@ -867,7 +984,10 @@
         "T-13002-05",
         "T-13002-06",
         "T-13002-14",
-        "T-13002-15"
+        "T-13002-15",
+        "T-13002-16",
+        "T-13002-17",
+        "T-13002-18"
       ],
       "gate": "py tools/vad_training/__init__.py smoke (training venv)"
     },
@@ -967,9 +1087,9 @@
     },
     {
       "id": "T-13002-09",
-      "file": "tests/validation/test_gate_labeled_corpus.py",
-      "name": "test_acceptance_vs_silero",
-      "verifies": "Within 2 F1 points of Silero on LibriSpeech+MUSAN test and better on whisper/yell subsets (needs tests/samples/vad and a trained model; skipped until then).",
+      "file": "BACKLOG.md",
+      "name": "real training run + `benchmark` acceptance gate",
+      "verifies": "Within 2 F1 points of Silero on LibriSpeech+MUSAN test and better on whisper/yell. The gate itself is tested (T-13002-18); the run was skipped by the user.",
       "threshold": "F1 delta <= 2 pts",
       "status": "pending"
     },
@@ -984,8 +1104,8 @@
     {
       "id": "T-13002-11",
       "file": "tests/test_tools/test_vad_dataset.py",
-      "name": "test_splits_are_speaker_disjoint_and_stable",
-      "verifies": "A speaker lands in exactly one split, deterministically.",
+      "name": "test_no_clip_is_shared_between_splits",
+      "verifies": "Voices, noise and music are split by a stable hash; no clip is shared between train, val and test.",
       "threshold": "",
       "status": "written"
     },
@@ -1018,6 +1138,38 @@
       "file": "tests/test_tools/test_vad_training_cli.py",
       "name": "test_attribution_command_writes_only_shippable_sources",
       "verifies": "CLI exit codes and ATTRIBUTION.md contain only shippable sources.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13002-16",
+      "file": "tests/test_tools/test_vad_trainer.py",
+      "name": "test_unreadable_clips_fail_without_a_checkpoint",
+      "verifies": "Unusable data is an ERROR without a checkpoint; an empty validation split keeps the best epoch by training loss (skipped without torch).",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13002-17",
+      "file": "tests/test_tools/test_onnx_exporter_parity.py",
+      "name": "test_failed_parity_keeps_the_installed_model",
+      "verifies": "A failed export neither replaces the installed model nor leaves a temporary file (skipped without torch).",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13002-18",
+      "file": "tests/test_tools/test_vad_benchmark.py",
+      "name": "test_acceptance_gate",
+      "verifies": "F1 within 2 points of Silero and better on whisper and yell; an unloadable model is an ERROR; scores only use finished hops.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-13002-19",
+      "file": "tests/test_tools/test_vad_dataset.py",
+      "name": "test_every_epoch_draws_new_audio_reproducibly",
+      "verifies": "New excerpts and augmentation per epoch, reproducible; noise clips are all-negative items.",
       "threshold": "",
       "status": "written"
     }
@@ -1053,11 +1205,11 @@
     },
     {
       "id": "D8",
-      "text": "AS-BUILT: the CLI is py tools/vad_training/__init__.py <attribution|train|export|benchmark|smoke> (repo convention of tools/model_fetcher); `smoke` runs the whole chain on a synthetic corpus and proves plumbing only, not accuracy."
+      "text": "AS-BUILT: the CLI is py tools/vad_training/__init__.py <attribution|train|export|benchmark|smoke>. `smoke` runs the chain on a synthetic corpus with an energy teacher; held-out F1 rises from 0.27 (2 epochs) to 0.70 (40 epochs), which shows that the chain learns. It says nothing about real speech."
     },
     {
       "id": "D9",
-      "text": "AS-BUILT: backend 'resonant_cnn' falls back to Silero, then the heuristic runner, when the model file is missing; modelPath '' means assets/models/resonant_vad_cnn.onnx (no pinned hash: the file is project-trained)."
+      "text": "AS-BUILT: selecting backend 'resonant_cnn' without the model file is rejected and the running detector stays. Only a runner rebuilt with this backend already configured falls back to Silero, then the heuristic. modelPath '' means assets/models/resonant_vad_cnn.onnx (no pinned hash: the file is project-trained)."
     },
     {
       "id": "O1",
@@ -1070,6 +1222,14 @@
     {
       "id": "O3",
       "text": "DEFERRED (agent): Git LFS for tests/samples/vad is added together with the first sample corpus; no sample data is committed yet."
+    },
+    {
+      "id": "D10",
+      "text": "AS-BUILT: the benchmark reports overall, per SNR (-5, 0, 5, 10, 20 dB) and per vocal style against Silero, WebRTC VAD and the heuristic. Labels come from Silero on the clean clip, so Silero's own score is optimistic; a final claim needs human labels."
+    },
+    {
+      "id": "O4",
+      "text": "OPEN (user, UX): what the 'ResonantVAD (Own CNN)' button does until weights exist. Today the choice is rejected with a toast and reverted. Proposed: disable it with a 'not trained yet' note."
     }
   ]
 }
