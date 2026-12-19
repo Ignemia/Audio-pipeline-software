@@ -234,7 +234,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
             self.connection.settimeout(TelemetryStreamConstants.SLOW_CLIENT_TIMEOUT_S)
             self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            self.wfile.write(SsePacketSerializer.s_RetryPreamble(TelemetryStreamConstants.RETRY_MS))
+            self.wfile.write(SsePacketSerializer.s_RetryPreamble(stream.m_get_retry_ms()))
             self.wfile.flush()
             while self.shutdown_flag is None or not self.shutdown_flag.is_set():
                 res = channel.m_pop(stream.m_get_keepalive_s())

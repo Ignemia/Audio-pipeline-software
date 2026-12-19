@@ -68,14 +68,25 @@ export function handleAecStrengthInput(rawVal: string): void {
   if (popup.configMode !== 'adv') applyAecBasicMacros(s);
 }
 
+// Every PUT sends the whole popup state, so a value the backend rejected must not stay in it:
+// it would make every later edit and Apply fail too.
+function revertRejectedToggle(s: NodeBaseState, key: string, value: unknown, previous: unknown, ok: boolean): boolean {
+  if (ok || !bridge.online || popup.tempState !== s || s[key] !== value) return false;
+  if (previous === undefined) delete s[key];
+  else s[key] = previous;
+  rerender();
+  return true;
+}
+
 export function applyPopupToggle(key: string, value: unknown, nextMode: ConfigMode | null = null): boolean {
   const s = popup.tempState;
   if (!s) return false;
+  const previous = s[key];
   s[key] = value;
   setNodeConfigMode(nextMode || popup.configMode);
   if (popup.nodeType) {
     cancelNodePreview();
-    void syncNodeParams(popup.nodeType, s, true);
+    void syncNodeParams(popup.nodeType, s, true).then((ok) => revertRejectedToggle(s, key, value, previous, ok));
     if (popup.nodeType === 'aec' && key === 'cancelSpeakerLoop') {
       const effectiveOn = Boolean(value) && !(popup.configMode !== 'adv' && Number(s.aecStrength ?? 75) <= 0);
       void syncLoopbackDevice(String(s.refDevice || 'default'), effectiveOn);

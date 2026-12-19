@@ -1,4 +1,4 @@
-"""Frame-level benchmark of VAD runners on the same audio: F1, FAR at 2 % FRR, onset latency."""
+"""Frame-level benchmark of VAD runners on the same audio, overall, per SNR and per vocal style."""
 
 from pathlib import Path
 from typing import Any
@@ -6,70 +6,142 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import (
-    HeuristicVadRunner,
-    ResonantCnnRunner,
-    SileroVadRunner,
-)
+from src.dsp_nodes.speech_gate import HeuristicVadRunner, ResonantCnnRunner, SileroVadRunner
+from tools.vad_training.enums import VocalStyle
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.webrtc_vad_runner import WebrtcVadRunner
 
 
 class VadBenchmark:
-    """Scores any VadModelRunner against the dataset labels (speech head = column 0)."""
+    """Scores the CNN against Silero, WebRTC VAD and the heuristic on the dataset labels.
+
+    The speech labels come from Silero on the clean clip, so Silero's own score is optimistic;
+    use human labels for a final claim.
+    """
 
     THRESHOLD: float = 0.5
     TARGET_FRR: float = 0.02
     CLIP_FRAMES: int = 2
     FRAME_MS: float = 1000.0 * K.HOP_SAMPLES / K.SAMPLE_RATE
+    MODEL_KEY: str = "resonant_cnn"
+    REFERENCE_KEY: str = "silero"
+    ACCEPT_F1_DELTA: float = 0.02
 
     def m_run(self, model: Path, test_set: VadDataset) -> ServiceResult[dict[str, float]]:
-        """Score the ONNX model plus the Silero and heuristic baselines on the test split."""
+        """Score every available runner; ERROR when the requested model cannot be loaded."""
         try:
-            report: dict[str, float] = {"items": float(test_set.m_size())}
             cnn = ResonantCnnRunner()
-            runners: dict[str, Any] = {}
-            if cnn.m_load(str(model)).m_is_ok():
-                runners["resonant_cnn"] = cnn
-            silero = SileroVadRunner()
+            loaded = cnn.m_load(str(model))
+            if loaded.m_is_err():
+                return ServiceResult.s_Err(loaded.m_get_message(), StatusCode.ERROR)
+            runners: dict[str, Any] = {self.MODEL_KEY: cnn, "heuristic": HeuristicVadRunner()}
+            silero, webrtc = SileroVadRunner(), WebrtcVadRunner()
             if silero.m_load("").m_is_ok():
-                runners["silero"] = silero
-            runners["heuristic"] = HeuristicVadRunner()
-            for name, runner in runners.items():
-                scores, labels = self.m_collect_scores(runner, test_set)
-                for key, value in self.m_compute_metrics(scores, labels).items():
-                    report[f"{name}.{key}"] = value
+                runners[self.REFERENCE_KEY] = silero
+            if webrtc.m_load().m_is_ok():
+                runners["webrtc"] = webrtc
+            report: dict[str, float] = {"items": float(test_set.m_size())}
+            for snr in (None, *K.BENCHMARK_SNR_DB):
+                items = self.m_collect_items(test_set, snr)
+                if not items:
+                    return ServiceResult.s_Err("no readable test item", StatusCode.ERROR)
+                if snr is None:
+                    report["speech_frames"] = float(sum(item[1].sum() for item in items))
+                    if report["speech_frames"] == 0.0:
+                        return ServiceResult.s_Err("test set has no speech label", StatusCode.ERROR)
+                suffix = "" if snr is None else f"snr_{snr:g}db."
+                for name, runner in runners.items():
+                    self.__m_report(report, f"{name}.{suffix}", runner, items, snr is None)
             return ServiceResult.s_Ok(report, "benchmark done")
         except Exception as exc:
             return ServiceResult.s_Err(f"Benchmark failed: {exc}", StatusCode.ERROR)
         finally:
             pass
 
-    def m_collect_scores(self, runner: Any, test_set: VadDataset) -> tuple[np.ndarray, np.ndarray]:
-        """Run the runner over every test item; return speech scores and labels [N, T]."""
+    def __m_report(
+        self,
+        report: dict[str, float],
+        prefix: str,
+        runner: Any,
+        items: list[tuple[np.ndarray, np.ndarray, VocalStyle]],
+        with_styles: bool,
+    ) -> bool:
+        """Add one runner's metrics, and its F1 per vocal style on the mixed-SNR pass."""
         try:
-            scores, labels = [], []
-            out = np.zeros(2, dtype=np.float32)
-            hop = int(runner.m_get_hop_samples())
+            scores = self.m_score(runner, items)
+            labels = np.stack([item[1] for item in items])
+            for key, value in self.m_compute_metrics(scores, labels).items():
+                report[prefix + key] = value
+            if with_styles:
+                styles = [item[2] for item in items]
+                for style in {s for s in styles if s != VocalStyle.UNSPECIFIED}:
+                    rows = np.array([s == style for s in styles])
+                    part = self.m_compute_metrics(scores[rows], labels[rows])
+                    report[f"{prefix}style_{style.value}.f1"] = part["f1"]
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Scoring failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_collect_items(
+        self, test_set: VadDataset, snr_db: float | None
+    ) -> list[tuple[np.ndarray, np.ndarray, VocalStyle]]:
+        """Render (audio, speech labels, style) once per pass so every runner hears the same."""
+        try:
+            test_set.m_set_snr(snr_db)
+            items: list[tuple[np.ndarray, np.ndarray, VocalStyle]] = []
             for i in range(test_set.m_size()):
-                res = test_set.m_get_audio_item(i)
-                item = res.m_get_data()
-                if res.m_is_err() or item is None:
-                    continue
-                runner.m_reset()
-                audio, lab = item
-                per_hop = np.zeros(audio.shape[0] // hop, dtype=np.float32)
-                for h in range(per_hop.shape[0]):
-                    runner.m_infer_into(audio[h * hop : (h + 1) * hop], out)
-                    per_hop[h] = 0.0 if np.isnan(out[0]) else out[0]
-                centers = ((np.arange(K.SEGMENT_FRAMES) + 0.5) * K.HOP_SAMPLES // hop).astype(int)
-                scores.append(per_hop[np.clip(centers, 0, per_hop.shape[0] - 1)])
-                labels.append(lab[:, 0])
-            if not scores:
-                return np.zeros((0, K.SEGMENT_FRAMES)), np.zeros((0, K.SEGMENT_FRAMES))
-            return np.stack(scores), np.stack(labels)
+                data = test_set.m_get_audio_item(i).m_get_data()
+                if data is not None:
+                    items.append((data[0], data[1][:, 0], test_set.m_get_entry(i).m_style))
+            return items
         except Exception:
-            return np.zeros((0, K.SEGMENT_FRAMES)), np.zeros((0, K.SEGMENT_FRAMES))
+            return []
+        finally:
+            test_set.m_set_snr(None)
+
+    def m_score(
+        self, runner: Any, items: list[tuple[np.ndarray, np.ndarray, VocalStyle]]
+    ) -> np.ndarray:
+        """Speech scores [N, T]; frame t uses the last hop finished by its end (causal)."""
+        try:
+            hop = int(runner.m_get_hop_samples())
+            ends = (np.arange(K.SEGMENT_FRAMES) + 1) * K.HOP_SAMPLES // hop
+            out = np.zeros(2, dtype=np.float32)
+            rows = []
+            for audio, _, _ in items:
+                runner.m_reset()
+                per_hop = np.zeros(audio.shape[0] // hop + 1, dtype=np.float32)
+                for h in range(per_hop.shape[0] - 1):
+                    runner.m_infer_into(audio[h * hop : (h + 1) * hop], out)
+                    per_hop[h + 1] = 0.0 if np.isnan(out[0]) else out[0]
+                rows.append(per_hop[ends])
+            return np.stack(rows)
+        except Exception as exc:
+            raise RuntimeError(f"Runner failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_check_acceptance(self, report: dict[str, float]) -> ServiceResult[bool]:
+        """Gate T-13002-09: F1 within 2 points of Silero, better on whisper and yell."""
+        try:
+            model, reference = f"{self.MODEL_KEY}.", f"{self.REFERENCE_KEY}."
+            gap = report[f"{reference}f1"] - report[f"{model}f1"]
+            if gap > self.ACCEPT_F1_DELTA:
+                return ServiceResult.s_Err(f"F1 is {gap:.3f} below Silero", StatusCode.ERROR, False)
+            for style in (VocalStyle.WHISPER, VocalStyle.YELL):
+                key = f"style_{style.value}.f1"
+                if report[model + key] <= report[reference + key]:
+                    failed = f"not better than Silero on {style.value}"
+                    return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
+            return ServiceResult.s_Ok(True, "acceptance gate met")
+        except KeyError as exc:
+            missing = f"acceptance needs {exc} (Silero model, whisper and yell clips)"
+            return ServiceResult.s_Err(missing, StatusCode.ERROR, False)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Acceptance failed: {exc}", StatusCode.ERROR, False)
         finally:
             pass
 
@@ -83,25 +155,23 @@ class VadBenchmark:
             tp = float(np.sum(pred & truth))
             fp = float(np.sum(pred & ~truth))
             fn = float(np.sum(~pred & truth))
-            f1 = 2.0 * tp / max(2.0 * tp + fp + fn, 1.0)
             speech = scores[truth]
             silence = scores[~truth]
             thr = float(np.quantile(speech, self.TARGET_FRR)) if speech.size else 1.0
-            far = float(np.mean(silence >= thr)) if silence.size else 0.0
-            latencies, clipped, onsets = [], 0, 0
+            latencies: list[float] = []
+            clipped = 0
             for s_row, t_row in zip(scores, truth, strict=True):
                 starts = np.flatnonzero(t_row & ~np.concatenate(([False], t_row[:-1])))
                 for start in starts:
-                    onsets += 1
                     hits = np.flatnonzero(s_row[start:] >= self.THRESHOLD)
                     delay = int(hits[0]) if hits.size else K.SEGMENT_FRAMES
                     latencies.append(delay * self.FRAME_MS)
                     clipped += int(delay > self.CLIP_FRAMES)
             return {
-                "f1": f1,
-                "far_at_2pct_frr": far,
+                "f1": 2.0 * tp / max(2.0 * tp + fp + fn, 1.0),
+                "far_at_2pct_frr": float(np.mean(silence >= thr)) if silence.size else 0.0,
                 "onset_latency_ms": float(np.mean(latencies)) if latencies else 0.0,
-                "clipped_onset_rate": clipped / onsets if onsets else 0.0,
+                "clipped_onset_rate": clipped / len(latencies) if latencies else 0.0,
             }
         except Exception:
             return {}

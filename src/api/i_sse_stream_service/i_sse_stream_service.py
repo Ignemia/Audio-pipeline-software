@@ -46,6 +46,15 @@ class ISseStreamService(Protocol):
         finally:
             pass
 
+    def m_get_retry_ms(self) -> int:
+        """Return the reconnect hint sent once as the SSE retry field."""
+        try:
+            return 1000
+        except Exception:
+            return 1000
+        finally:
+            pass
+
     def m_get_capacity_message(self) -> str:
         """Return the 503 message used when the client cap is reached."""
         try:

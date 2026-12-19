@@ -38,5 +38,7 @@ def Guard_Real_Model_Assets() -> Iterator[None]:
         raise
     finally:
         after = path.read_bytes() if path.is_file() else None
-        if before is not None and after != before:
+        if after != before:
+            if before is None:
+                path.unlink(missing_ok=True)
             pytest.fail(f"A test modified the real model file {path}; use tmp_path model paths")

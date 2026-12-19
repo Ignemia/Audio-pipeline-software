@@ -1,7 +1,9 @@
 """Capability: nodes that publish speech/no-speech decisions to external hooks."""
 
 from abc import ABC, abstractmethod
+from typing import Any
 
+from src.dsp_core.enums import VoiceActivityReason
 from src.dsp_core.voice_activity_event import VoiceActivityEvent
 
 
@@ -24,8 +26,18 @@ class IVoiceActivitySource(ABC):
         ...
 
     @abstractmethod
-    def m_reload_vad_model(self) -> bool:
-        """Rebuild the detector runner (a freshly downloaded model is picked up without restart)."""
+    def m_release_vad(self, reason: VoiceActivityReason) -> bool:
+        """DSP thread: publish active:false now when the node stops being processed."""
+        ...
+
+    @abstractmethod
+    def m_prepare_vad_model(self, backend: str) -> Any:
+        """Off the DSP thread: load a detector for backend; None when the node does not use it."""
+        ...
+
+    @abstractmethod
+    def m_reload_vad_model(self, prepared: Any) -> bool:
+        """DSP thread: install the prepared detector (never builds); True when it runs."""
         ...
 
     @abstractmethod

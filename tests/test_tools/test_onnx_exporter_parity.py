@@ -49,3 +49,32 @@ class TestOnnxExporterParity:
             raise
         finally:
             pass
+
+    def test_failed_parity_keeps_the_installed_model(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A bad export neither replaces the working file nor leaves a temporary one."""
+        try:
+            host = TorchModuleHost()
+            model = ResonantVadCnn(host, channels=8, dilations=(1,))
+            assert model.m_build().m_is_ok()
+            ckpt = tmp_path / "ckpt.pt"
+            torch.save(
+                {
+                    "state_dict": model.m_get_container().state_dict(),
+                    "config": model.m_get_config(),
+                },
+                ckpt,
+            )
+            installed = tmp_path / "models" / "resonant_vad_cnn.onnx"
+            installed.parent.mkdir()
+            installed.write_bytes(b"working model")
+            exporter = OnnxExporter(host)
+            monkeypatch.setattr(exporter, "m_check_parity", lambda *_a: 1.0)
+            assert exporter.m_export(ckpt, installed).m_is_err()
+            assert installed.read_bytes() == b"working model"
+            assert [p.name for p in installed.parent.iterdir()] == [installed.name]
+        except Exception:
+            raise
+        finally:
+            pass

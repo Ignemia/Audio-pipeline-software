@@ -17,10 +17,11 @@ export interface ModelStatus {
   sha256Ok: boolean;
   sizeBytes: number;
   error: string;
+  loaded: boolean;
 }
 
 export const speechGateModel = reactive({
-  status: { state: 'idle', present: false, sha256Ok: false, sizeBytes: 0, error: '' } as ModelStatus,
+  status: { state: 'idle', present: false, sha256Ok: false, sizeBytes: 0, error: '', loaded: false } as ModelStatus,
   known: false,
   hookClients: 0,
   hookKnown: false,
@@ -37,6 +38,7 @@ function parseStatus(data: Record<string, unknown> | null): ModelStatus | null {
     sha256Ok: Boolean(data.sha256_ok),
     sizeBytes: Number(data.size_bytes) || 0,
     error: typeof data.error === 'string' ? data.error : '',
+    loaded: Boolean(data.loaded),
   };
 }
 

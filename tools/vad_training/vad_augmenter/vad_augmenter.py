@@ -20,9 +20,13 @@ class VadAugmenter:
     GAIN_DB_UP_MAX: float = 6.0
 
     def m_augment(
-        self, clean: np.ndarray, rng: np.random.Generator, noise: np.ndarray | None = None
+        self,
+        clean: np.ndarray,
+        rng: np.random.Generator,
+        noise: np.ndarray | None = None,
+        snr_db: float | None = None,
     ) -> np.ndarray:
-        """Return one augmented copy of clean (same length); the labels stay those of clean."""
+        """Return one augmented copy of clean (same length); snr_db None draws a random SNR."""
         try:
             x = clean.astype(np.float64)
             if rng.random() < 0.3:
@@ -30,7 +34,8 @@ class VadAugmenter:
             x = x / (float(np.max(np.abs(x))) + self.POWER_FLOOR) * self.REFERENCE_PEAK
             x = x * 10.0 ** (rng.uniform(-K.GAIN_DB_MAX, self.GAIN_DB_UP_MAX) / 20.0)
             if noise is not None and noise.shape[0] > 0:
-                x = self.m_mix_noise(x, noise, rng.uniform(K.SNR_DB_MIN, K.SNR_DB_MAX), rng)
+                drawn = rng.uniform(K.SNR_DB_MIN, K.SNR_DB_MAX)
+                x = self.m_mix_noise(x, noise, drawn if snr_db is None else snr_db, rng)
             if rng.random() < 0.2:
                 x = self.m_band_limit(x, rng.uniform(self.BAND_LIMIT_MIN_HZ, K.SAMPLE_RATE / 2.0))
             if rng.random() < 0.3:

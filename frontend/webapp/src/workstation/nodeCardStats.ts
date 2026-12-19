@@ -147,7 +147,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier):
         badgeClass: s.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
         badgeId: 'stat-sgate-badge',
         rows: [
-          { label: 'Detector:', value: s.backend === 'heuristic' ? 'Heuristic' : 'Silero', id: 'stat-sgate-backend' },
+          { label: 'Detector:', value: s.backend === 'heuristic' ? 'Heuristic' : s.backend === 'resonant_cnn' ? 'ResonantVAD' : 'Silero', id: 'stat-sgate-backend' },
           { label: 'Lookahead:', value: `${num(s.lookaheadMs, 120)} ms`, id: 'stat-sgate-lookahead' },
         ],
         meter: { kind: 'gate', open: s.bypassed ? true : null },
@@ -245,7 +245,7 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseSt
     const custom = (metrics.speech_gate.custom_metrics as Record<string, unknown>) || {};
     const active = typeof custom.vad_backend === 'string' ? custom.vad_backend : '';
     const detRow = view.rows.find((r) => r.id === 'stat-sgate-backend');
-    if (detRow && active) detRow.value = active === 'heuristic' ? 'Heuristic' : active.startsWith('silero') ? 'Silero' : active;
+    if (detRow && active) detRow.value = active === 'heuristic' ? 'Heuristic' : active.startsWith('silero') ? 'Silero' : active === 'resonant_cnn' ? 'ResonantVAD' : active;
     if (custom.vad_fault) view.badge = 'FAULT';
     else if (typeof custom.speech_active === 'boolean') view.badge = custom.speech_active ? 'SPEECH' : 'SILENT';
     if (typeof custom.speech_active === 'boolean') view.meter = { kind: 'gate', open: custom.speech_active };

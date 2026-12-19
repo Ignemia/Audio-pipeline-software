@@ -3,8 +3,11 @@
 import threading
 import time
 
+import pytest
+
 from src.api import SseClientRegistry, VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants as K
+from src.dsp_core import VoiceActivityEvent
 from tests.support.fake_voice_activity_source import FakeVoiceActivitySource
 from tests.support.vad_hook_test_helpers import VadHookTestHelpers as H
 
@@ -172,6 +175,59 @@ class TestVadHookBroadcasterService:
                 assert svc.m_open_client().m_is_ok()
             assert svc.m_open_client().m_is_err()
             assert svc.m_get_status_dict()["clients"] == K.MAX_CLIENTS
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_connect_snapshot_can_never_arrive_after_a_newer_edge(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A release racing with a connecting client is delivered after the snapshot, not before."""
+        try:
+            src = FakeVoiceActivitySource()
+            src.m_push_edge(True)
+            svc = VadHookBroadcasterService(lambda: [src])
+            svc.m_poll_once()
+            stale = src.m_get_vad_snapshot()
+            racers: list[threading.Thread] = []
+
+            def racing_snapshot() -> VoiceActivityEvent:
+                """Let another thread broadcast the release while the snapshot is being read."""
+                monkeypatch.undo()
+                src.m_push_edge(False)
+                racers.append(threading.Thread(target=svc.m_poll_once, daemon=True))
+                racers[0].start()
+                racers[0].join(0.2)
+                return stale
+
+            monkeypatch.setattr(src, "m_get_vad_snapshot", racing_snapshot)
+            channel = H.s_Open(svc)
+            racers[0].join(2.0)
+            frames = H.s_Drain(channel)
+            assert frames[0].startswith(b"event: snapshot")
+            assert H.s_Payloads(frames)[-1]["active"] is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_edge_reaches_the_client_queue_within_20_ms(self) -> None:
+        """Median edge-to-queue delay of the running 2 ms poll thread (plan budget 20 ms)."""
+        try:
+            src = FakeVoiceActivitySource()
+            svc = VadHookBroadcasterService(lambda: [src])
+            channel = H.s_Open(svc)
+            H.s_Drain(channel)
+            svc.m_start()
+            delays: list[float] = []
+            for i in range(50):
+                start = time.perf_counter()
+                src.m_push_edge(i % 2 == 0)
+                assert channel.m_pop(1.0).m_is_ok()
+                delays.append(time.perf_counter() - start)
+            svc.m_stop()
+            assert sorted(delays)[len(delays) // 2] < 0.020
         except Exception:
             raise
         finally:

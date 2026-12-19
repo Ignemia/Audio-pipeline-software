@@ -4,12 +4,13 @@ from pathlib import Path
 
 import numpy as np
 
-from src.dsp_nodes.speech_gate import HeuristicVadRunner, ResonantCnnRunner
+from src.dsp_nodes.speech_gate import ResonantCnnRunner
 from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
+from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
 from tools.vad_training.vad_dataset import VadDataset
-from tools.vad_training.vad_dataset.utils import Vad_Load_Wav16k, Vad_Split_Of
+from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k, Vad_Split_Of
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -18,11 +19,11 @@ class TestVadDataset:
 
     @staticmethod
     def c_Sets(tmp_path: Path) -> tuple[list, dict[str, VadDataset]]:
-        """Synthetic corpus plus one dataset per split (heuristic teacher)."""
+        """Synthetic corpus plus one dataset per split (energy teacher)."""
         try:
             manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
             entries = manifest.m_iter_shippable()
-            labeler = TeacherLabeler(HeuristicVadRunner())
+            labeler = TeacherLabeler(SyntheticEnergyRunner())
             sets = {s: VadDataset(entries, s, labeler) for s in ("train", "val", "test")}
             return entries, sets
         except Exception:
@@ -34,10 +35,9 @@ class TestVadDataset:
         """A speaker lands in exactly one split, deterministically."""
         try:
             entries, sets = self.c_Sets(tmp_path)
-            voices = [e for e in entries if e.m_role.value in ("speech", "singing")]
-            splits = {e.m_speaker_id: Vad_Split_Of(e.m_speaker_id) for e in voices}
+            splits = {e.m_speaker_id: Vad_Split_Of(e.m_speaker_id) for e in entries}
             assert set(splits.values()) == {"train", "val", "test"}
-            assert sum(ds.m_size() for ds in sets.values()) == len(voices)
+            assert sum(ds.m_size() for ds in sets.values()) == len(entries)
             assert Vad_Split_Of("spk5") == Vad_Split_Of("spk5")
         except Exception:
             raise
@@ -73,6 +73,12 @@ class TestVadDataset:
                     seen["speech"] += float(item[1][:, 0].sum())
                     seen["singing"] += float(item[1][:, 1].sum())
             assert seen["speech"] > 0.0 and seen["singing"] > 0.0
+            for name, ds in sets.items():
+                total = 0.0
+                for i in range(ds.m_size()):
+                    item = ds.m_get_audio_item(i).m_get_data()
+                    total += 0.0 if item is None else float(item[1][:, 0].sum())
+                assert total > 0.0, f"{name} split has no speech label"
         except Exception:
             raise
         finally:
@@ -107,9 +113,63 @@ class TestVadDataset:
             t = np.arange(48000) / 48000.0
             path = tmp_path / "tone48.wav"
             wavfile.write(path, 48000, (0.4 * np.sin(2 * np.pi * 440 * t) * 32000).astype(np.int16))
-            x = Vad_Load_Wav16k(str(path))
+            x = Vad_Load_Audio16k(str(path))
             assert x.dtype == np.float32 and x.shape[0] == 16000
             assert 0.3 < float(np.max(np.abs(x))) < 0.5
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_no_clip_is_shared_between_splits(self, tmp_path: Path) -> None:
+        """Noise clips are split like voices, so the benchmark never hears training noise."""
+        try:
+            entries, sets = self.c_Sets(tmp_path)
+            assert any(e.m_role.value == "noise" for e in entries)
+            paths = {
+                name: {ds.m_get_entry(i).m_path for i in range(ds.m_size())}
+                for name, ds in sets.items()
+            }
+            assert not paths["train"] & paths["test"]
+            assert not paths["train"] & paths["val"]
+            assert not paths["val"] & paths["test"]
+            for name, ds in sets.items():
+                roles = {ds.m_get_entry(i).m_role.value for i in range(ds.m_size())}
+                assert roles == {"speech", "singing", "noise"}, name
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_noise_items_are_all_negative(self, tmp_path: Path) -> None:
+        """A noise clip is an item of its own with no speech and no singing label."""
+        try:
+            _, sets = self.c_Sets(tmp_path)
+            ds = sets["train"]
+            noise = [i for i in range(ds.m_size()) if ds.m_get_entry(i).m_role.value == "noise"]
+            assert noise
+            for i in noise:
+                item = ds.m_get_audio_item(i).m_get_data()
+                assert item is not None and float(item[1].sum()) == 0.0
+                assert float(np.abs(item[0]).max()) > 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_epoch_draws_new_audio_reproducibly(self, tmp_path: Path) -> None:
+        """Epoch 1 differs from epoch 0, and going back to epoch 0 restores it exactly."""
+        try:
+            _, sets = self.c_Sets(tmp_path)
+            ds = sets["train"]
+            renders = []
+            for epoch in (0, 1, 0):
+                ds.m_set_epoch(epoch)
+                item = ds.m_get_audio_item(0).m_get_data()
+                assert item is not None
+                renders.append(item[0])
+            assert not np.array_equal(renders[0], renders[1])
+            assert np.array_equal(renders[0], renders[2])
         except Exception:
             raise
         finally:

@@ -11,14 +11,21 @@ from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.teacher_labeler import TeacherLabeler
 from tools.vad_training.vad_augmenter import VadAugmenter
-from tools.vad_training.vad_dataset.utils import Vad_Load_Wav16k, Vad_Split_Of
+from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k, Vad_Split_Of
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
 class VadDataset:
-    """Item i is a pure function of (entries, seed, i): features [T, 64] and labels [T, 2]."""
+    """Item i is a pure function of (entries, seed, epoch, i): features [T, 64], labels [T, 2].
+
+    Voice and noise clips are both split by a stable hash, so no clip of any kind is shared
+    between train, val and test. Noise and music clips are mixed into the voices and are also
+    items of their own (all labels 0), because the gate must stay shut on them.
+    """
 
     ENERGY_FLOOR: float = 1e-4
+    PITCH_PROBABILITY: float = 0.3
+    WHISPER_PROBABILITY: float = 0.2
 
     def __init__(
         self,
@@ -26,11 +33,11 @@ class VadDataset:
         split: str,
         labeler: TeacherLabeler,
         augmenter: VadAugmenter | None = None,
-        loader: Callable[[str], np.ndarray] = Vad_Load_Wav16k,
+        loader: Callable[[str], np.ndarray] = Vad_Load_Audio16k,
         seed: int = 20261217,
         items_per_entry: int = 1,
     ) -> None:
-        """Keep the voice entries of this split; noise/music entries feed the mixer."""
+        """Keep only the entries of this split; noise/music entries also feed the mixer."""
         try:
             self.__m_labeler: TeacherLabeler = labeler
             self.__m_aug: VadAugmenter = augmenter if augmenter is not None else VadAugmenter()
@@ -38,12 +45,14 @@ class VadDataset:
             self.__m_seed: int = seed
             self.__m_per_entry: int = max(1, items_per_entry)
             self.__m_mel: MelFilterbank = MelFilterbank()
-            voices = (ManifestRole.SPEECH, ManifestRole.SINGING)
+            self.__m_epoch: int = 0
+            self.__m_is_train: bool = split == "train"
+            self.__m_snr_db: float | None = None
             self.__m_items: list[ManifestEntry] = [
-                e for e in entries if e.m_role in voices and Vad_Split_Of(e.m_speaker_id) == split
+                e for e in entries if Vad_Split_Of(e.m_speaker_id) == split
             ]
             self.__m_noise: list[ManifestEntry] = [
-                e for e in entries if e.m_role in (ManifestRole.NOISE, ManifestRole.MUSIC)
+                e for e in self.__m_items if e.m_role in (ManifestRole.NOISE, ManifestRole.MUSIC)
             ]
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize VadDataset: {exc}") from exc
@@ -59,26 +68,63 @@ class VadDataset:
         finally:
             pass
 
+    def m_set_epoch(self, epoch: int) -> bool:
+        """Draw new excerpts, noise and augmentation for the next pass over the data."""
+        try:
+            self.__m_epoch = max(0, epoch)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_snr(self, snr_db: float | None) -> bool:
+        """Mix noise at one fixed SNR (benchmark passes); None restores the random SNR."""
+        try:
+            self.__m_snr_db = snr_db
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_entry(self, index: int) -> ManifestEntry:
+        """Return the manifest entry behind item index."""
+        try:
+            return self.__m_items[index % len(self.__m_items)]
+        except Exception as exc:
+            raise IndexError(f"No dataset item {index}: {exc}") from exc
+        finally:
+            pass
+
     def m_get_audio_item(self, index: int) -> ServiceResult[tuple[np.ndarray, np.ndarray]]:
         """Return (augmented 16 kHz audio, labels [T, 2]); any runner can be scored on it."""
         try:
             if index < 0 or index >= self.m_size():
                 return ServiceResult.s_Err("index out of range", StatusCode.INVALID_PARAMETER)
-            rng = np.random.default_rng([self.__m_seed, index])
-            entry = self.__m_items[index % len(self.__m_items)]
+            rng = np.random.default_rng([self.__m_seed, self.__m_epoch, index])
+            entry = self.m_get_entry(index)
             seg_samples = K.SEGMENT_FRAMES * K.HOP_SAMPLES
-            clean = self.c_Segment(self.__m_loader(entry.m_path), seg_samples, rng)
+            is_noise = entry.m_role in (ManifestRole.NOISE, ManifestRole.MUSIC)
+            source = self.__m_loader(entry.m_path)
+            if self.__m_is_train and not is_noise and rng.random() < self.PITCH_PROBABILITY:
+                limit = self.__m_aug.SEMITONE_MAX
+                source = self.__m_aug.m_pitch_shift(source, rng.uniform(-limit, limit))
+            clean = self.c_Segment(source, seg_samples, rng)
             labels = np.zeros((K.SEGMENT_FRAMES, 2), dtype=np.float32)
             if entry.m_role == ManifestRole.SPEECH:
                 teacher = self.__m_labeler.m_label(clean)
                 if teacher.m_is_err() or teacher.m_get_data() is None:
                     return ServiceResult.s_Err(teacher.m_get_message(), StatusCode.ERROR)
                 labels[:, 0] = np.asarray(teacher.m_get_data())[: K.SEGMENT_FRAMES]
-            else:
+                if self.__m_is_train and rng.random() < self.WHISPER_PROBABILITY:
+                    clean = self.__m_aug.m_make_whisper(clean, rng)
+            elif entry.m_role == ManifestRole.SINGING:
                 frames = clean.reshape(K.SEGMENT_FRAMES, K.HOP_SAMPLES)
                 loud = np.mean(frames**2, axis=1) > self.ENERGY_FLOOR**2
                 labels[:, 1] = loud.astype(np.float32)
-            mixed = self.__m_aug.m_augment(clean, rng, self.__m_noise_clip(rng))
+            noise = None if is_noise else self.__m_noise_clip(rng)
+            mixed = self.__m_aug.m_augment(clean, rng, noise, self.__m_snr_db)
             return ServiceResult.s_Ok((mixed, labels), "audio item")
         except Exception as exc:
             return ServiceResult.s_Err(f"Dataset audio item failed: {exc}", StatusCode.ERROR)

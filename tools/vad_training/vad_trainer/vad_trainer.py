@@ -13,7 +13,7 @@ from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
 class VadTrainer:
-    """Speaker-disjoint train/val loop; items that fail to load are skipped, never fatal."""
+    """Speaker-disjoint train/val loop; unusable items are counted, too many are an error."""
 
     def __init__(
         self,
@@ -41,6 +41,8 @@ class VadTrainer:
             self.__m_device: str = device
             self.__m_seed: int = seed
             self.m_history: list[dict[str, float]] = []
+            self.m_skipped: int = 0
+            self.m_last_error: str = ""
         except Exception as exc:
             raise RuntimeError("Failed to initialize VadTrainer") from exc
         finally:
@@ -59,26 +61,25 @@ class VadTrainer:
             optimizer = torch.optim.AdamW(container.parameters(), lr=self.__m_lr)
             rng = np.random.default_rng(self.__m_seed)
             self.__m_out.mkdir(parents=True, exist_ok=True)
-            best = float("inf")
+            best: tuple[int, float] = (2, float("inf"))
             path = self.__m_out / "ckpt_best.pt"
+            skipped = 0
             for epoch in range(max(1, epochs)):
-                container.train()
-                order = rng.permutation(self.__m_train.m_size())
-                losses = []
-                for start in range(0, order.shape[0], self.__m_batch):
-                    batch = self.__m_batch_of(self.__m_train, order[start : start + self.__m_batch])
-                    if batch is None:
-                        continue
-                    optimizer.zero_grad()
-                    loss = self.__m_loss(self.__m_model.m_forward(batch[0], True), batch[1])
-                    loss.backward()
-                    optimizer.step()
-                    losses.append(float(loss.item()))
+                self.__m_train.m_set_epoch(epoch)
+                self.m_skipped = 0
+                train_loss = self.__m_run_epoch(container, optimizer, rng)
+                if self.m_skipped > K.MAX_SKIPPED_FRACTION * self.__m_train.m_size():
+                    return ServiceResult.s_Err(
+                        f"{self.m_skipped} of {self.__m_train.m_size()} training items could not "
+                        f"be used, last error: {self.m_last_error}",
+                        StatusCode.ERROR,
+                    )
+                skipped = self.m_skipped
                 val = self.m_validate()
-                train_loss = float(np.mean(losses)) if losses else float("nan")
                 self.m_history.append({"epoch": float(epoch), "train": train_loss, "val": val})
-                if val <= best or epoch == 0:
-                    best = val
+                score = (0, val) if np.isfinite(val) else (1, train_loss)
+                if np.isfinite(score[1]) and score <= best:
+                    best = score
                     torch.save(
                         {
                             "state_dict": container.state_dict(),
@@ -87,9 +88,35 @@ class VadTrainer:
                         },
                         path,
                     )
-            return ServiceResult.s_Ok(str(path), f"best validation loss {best:.4f}")
+            if best[0] == 2:
+                return ServiceResult.s_Err("no epoch had a finite loss", StatusCode.ERROR)
+            kind = "validation" if best[0] == 0 else "training (validation split is empty)"
+            return ServiceResult.s_Ok(
+                str(path), f"best {kind} loss {best[1]:.4f}, {skipped} items skipped"
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Training failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_run_epoch(self, container: Any, optimizer: Any, rng: np.random.Generator) -> float:
+        """One shuffled pass over the training split; returns the mean batch loss (NaN if none)."""
+        try:
+            container.train()
+            order = rng.permutation(self.__m_train.m_size())
+            losses: list[float] = []
+            for start in range(0, order.shape[0], self.__m_batch):
+                batch = self.__m_batch_of(self.__m_train, order[start : start + self.__m_batch])
+                if batch is None:
+                    continue
+                optimizer.zero_grad()
+                loss = self.__m_loss(self.__m_model.m_forward(batch[0], True), batch[1])
+                loss.backward()
+                optimizer.step()
+                losses.append(float(loss.item()))
+            return float(np.mean(losses)) if losses else float("nan")
+        except Exception as exc:
+            raise RuntimeError(f"Epoch failed: {exc}") from exc
         finally:
             pass
 
@@ -121,9 +148,12 @@ class VadTrainer:
             for i in indices:
                 res = dataset.m_get_item(int(i))
                 item = res.m_get_data()
-                if res.m_is_ok() and item is not None:
-                    feats.append(item[0].T)
-                    labels.append(item[1].T)
+                if res.m_is_err() or item is None:
+                    self.m_skipped += 1
+                    self.m_last_error = res.m_get_message()
+                    continue
+                feats.append(item[0].T)
+                labels.append(item[1].T)
             if not feats:
                 return None
             x = torch.from_numpy(np.stack(feats)).to(self.__m_device)

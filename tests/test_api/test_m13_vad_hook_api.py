@@ -130,3 +130,18 @@ class TestM13VadHookApi:
         finally:
             if client is not None:
                 client.m_close()
+
+    def test_test_edge_without_hold_releases_itself(self, tmp_path: Path) -> None:
+        """Omitting hold_ms never leaves the key pressed (default 500 ms)."""
+        h = self.c_Harness(tmp_path)
+        client = None
+        try:
+            client = SseTestClient(h.m_port, K.ROUTE_STREAM)
+            assert h.m_request_json("POST", K.ROUTE_TEST, {"active": True})[0] == 200
+            assert [e[3]["active"] for e in client.m_wait_for(2)] == [True, False]
+        except Exception:
+            raise
+        finally:
+            if client is not None:
+                client.m_close()
+            h.m_shutdown()

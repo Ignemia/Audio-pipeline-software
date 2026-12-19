@@ -10,3 +10,12 @@ class ManifestRole(Enum):
     SINGING = "singing"
     NOISE = "noise"
     MUSIC = "music"
+
+
+class VocalStyle(Enum):
+    """How a voice clip was spoken (benchmark grouping; whisper and yell gate acceptance)."""
+
+    UNSPECIFIED = "unspecified"
+    NORMAL = "normal"
+    WHISPER = "whisper"
+    YELL = "yell"

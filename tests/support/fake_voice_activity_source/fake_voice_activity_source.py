@@ -86,11 +86,32 @@ class FakeVoiceActivitySource(IVoiceActivitySource):
         finally:
             pass
 
-    def m_reload_vad_model(self) -> bool:
+    def m_release_vad(self, reason: VoiceActivityReason) -> bool:
+        """Queue a release edge like the node's publisher."""
+        try:
+            if self.m_active:
+                self.m_push_edge(False)
+                self.m_pending[-1].m_reason = reason
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_prepare_vad_model(self, backend: str) -> object:
+        """Hand back a token naming the backend."""
+        try:
+            return backend
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_reload_vad_model(self, prepared: object) -> bool:
         """Count reload requests."""
         try:
             self.m_reloads += 1
-            return True
+            return prepared is not None
         except Exception:
             raise
         finally:

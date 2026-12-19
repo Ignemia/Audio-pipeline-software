@@ -1,5 +1,7 @@
 """Audio pipeline service."""
 
+from typing import Any
+
 import numpy as np
 
 from src.dsp_core import (
@@ -10,6 +12,7 @@ from src.dsp_core import (
     IVoiceActivitySource,
     ServiceResult,
     StatusCode,
+    VoiceActivityReason,
 )
 from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audio_pipeline_service.utils import (
@@ -49,6 +52,7 @@ class AudioPipelineService:
             self.__m_scratch_monitor: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_scratch_silence: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_tap_sink: IAudioTapSink | None = None
+            self.__m_released_plan: CompiledExecutionPlan | None = None
         except Exception as exc:
             raise RuntimeError("Failed to initialize AudioPipelineService") from exc
         finally:
@@ -191,12 +195,51 @@ class AudioPipelineService:
         finally:
             pass
 
-    def m_reload_voice_models(self) -> int:
-        """Rebuild the runner of every speech source (after a model download); returns the count."""
+    def m_prepare_voice_models(self, backend: str) -> list[tuple[IVoiceActivitySource, Any]]:
+        """Off the DSP thread: load a detector for every source configured for backend."""
         try:
-            return sum(int(s.m_reload_vad_model()) for s in self.m_get_voice_activity_sources())
+            prepared: list[tuple[IVoiceActivitySource, Any]] = []
+            for source in self.m_get_voice_activity_sources():
+                token = source.m_prepare_vad_model(backend)
+                if token is not None:
+                    prepared.append((source, token))
+            return prepared
         except Exception:
-            return 0
+            return []
+        finally:
+            pass
+
+    def m_reload_voice_models(
+        self, prepared: list[tuple[IVoiceActivitySource, Any]]
+    ) -> ServiceResult[bool]:
+        """DSP thread: install prepared detectors; ERROR when none or any one did not load."""
+        try:
+            if not prepared:
+                return ServiceResult.s_Err(
+                    GraphConstants.MSG_VOICE_MODELS_UNUSED, StatusCode.WARNING, False
+                )
+            results = [source.m_reload_vad_model(token) for source, token in prepared]
+            if all(results):
+                return ServiceResult.s_Ok(True, GraphConstants.MSG_VOICE_MODELS_LOADED)
+            return ServiceResult.s_Err(
+                GraphConstants.MSG_VOICE_MODELS_FALLBACK, StatusCode.ERROR, False
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Detector reload failed: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def __m_release_unwired_sources(self, plan: CompiledExecutionPlan) -> bool:
+        """First block after a topology change (where graph commands also run): release unwired."""
+        try:
+            wired = plan.m_get_ordered_ids() if plan.m_has_complete_path() else ()
+            for node in self.__m_graph.m_get_all_nodes():
+                if isinstance(node, IVoiceActivitySource) and node.m_get_node_id() not in wired:
+                    node.m_release_vad(VoiceActivityReason.BYPASS)
+            self.__m_released_plan = plan
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -306,6 +349,8 @@ class AudioPipelineService:
             self.__m_scratch_monitor = ScratchBuffer.s_Ensure(self.__m_scratch_monitor, n)
             self.__m_scratch_silence = ScratchBuffer.s_Ensure(self.__m_scratch_silence, n)
             plan = self.__m_graph.m_get_active_plan()
+            if plan is not self.__m_released_plan:
+                self.__m_release_unwired_sources(plan)
             active_sel = self.__m_active_selection
             ordered_nodes = plan.m_get_ordered_nodes()
             if plan.m_has_complete_path() and ordered_nodes:
