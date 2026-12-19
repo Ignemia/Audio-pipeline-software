@@ -159,7 +159,7 @@ Buffers are float32; filter state and accumulators are float64. Constants have o
 These are design intentions for a future C ABI or in-process trait boundary; nothing here is implemented.
 
 - Handle-based objects: create, process, set parameter, snapshot telemetry, destroy.
-- Every function returns a status, never throws: the Python rule "no `-> None`" maps to `Result`/status codes. Python `StatusCode` values (`OK`, `ERROR`, `WARNING`, `INVALID_PARAMETER`, `BYPASSED`) are the intended ABI table.
+- Every function returns a status, never throws: the Python rule "no `-> None`" maps to `Result`/status codes. Python `StatusCode` values (`OK`, `ERROR`, `WARNING`, `INVALID_PARAMETER`, `BYPASSED`, `CONFLICT`) are the intended ABI table.
 - Parameters cross the boundary as typed ids and `f64`; the string keys (`GateParamKeys`, `AecParamKeys`, `IoNodeParamKeys`) are the single naming source.
 - No allocation, locking or I/O in `process`. Python mirrors this with pre-allocated buffers and `ScratchBuffer.ensure` (growth only when a block exceeds capacity).
 - Node construction goes through `NodeRegistry` and `DefaultNodeCatalog`; capabilities (`ICalibratable`, `ILoopbackConsumer`, `IReferenceAwareNode`) replace `isinstance` on concrete nodes.

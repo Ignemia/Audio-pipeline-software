@@ -82,7 +82,7 @@ Never starts implicitly (user decision 20261206-015); the HTTP thread only reads
 - `m_start() -> ServiceResult[bool]`: Start the download thread; ERROR ('already running', HTTP 409) while one is active.
 - `m_is_running() -> bool`: Return True while the worker thread is alive.
 - `m_join(timeout_s: float) -> bool`: Wait for the worker to finish (tests and shutdown); True when it has ended.
-- `m_get_status_dict() -> dict[str, object]`: Return state, present, sha256_ok, size_bytes, error and path.
+- `m_get_status_dict() -> dict[str, object]`: Return state, present, sha256_ok, size_bytes, error, loaded and path.
 
 ### `ModelDownloadState` (new, api)
 IDLE, RUNNING, DONE, FAILED.
@@ -109,7 +109,7 @@ Exposes GET /api/health: app version, uptime, engine status and the speech gate 
 Downloads one pinned file, verifies SHA-256 and writes it atomically into dest_dir.
 
 - `m_fetch(dest_dir: str | Path) -> ServiceResult[str]`: Download, verify and atomically write; nothing is written on any error.
-- `s_FetchModelAndLicense(dest_dir: str | Path, opener: Callable[[str], bytes] | None = None) -> ServiceResult[str]`: Fetch the pinned model and then its MIT LICENSE; returns the model path.
+- `s_FetchModelAndLicense(dest_dir: str | Path, opener: Callable[[str], bytes] | None = None) -> ServiceResult[str]`: Fetch the MIT LICENSE first, then the pinned model; returns the model path.
 
 ### `ModelAssetLocator` (existing, dsp_nodes)
 Path override or the git-ignored assets/models default, checked against the pin.
@@ -120,22 +120,26 @@ Path override or the git-ignored assets/models default, checked against the pin.
 Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes.
 
 - `m_get_vad_status() -> dict[str, object]`: Return the hook state merged with model_loaded / vad_fault telemetry.
-- `m_reload_vad_model() -> bool`: Rebuild the detector runner so a downloaded model loads without a restart.
+- `m_prepare_vad_model(backend: str) -> Any`: Off the DSP thread: load the detector when this node is configured for backend.
+- `m_reload_vad_model(prepared: Any) -> bool`: DSP thread: install the prepared detector (no restart); True when it runs.
 
 ### `SpeechDecisionEngine` (edit, dsp_nodes)
 Owns the VAD runner and turns hop probabilities into a gate decision.
 
-- `m_reload_runner(cfg: SpeechGateParameterConfig) -> bool`: Rebuild an unpinned runner from the current backend/path (new model file, no restart).
+- `m_prepare_runner(cfg: SpeechGateParameterConfig, backend: str) -> tuple[VadBackendId, str, Any] | None`: Off the DSP thread: build the runner for backend (runner None = already running).
+- `m_reload_runner(cfg: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None) -> bool`: DSP thread: install a prepared runner, never build one; True when the backend runs.
 
 ### `AudioPipelineService` (edit, dsp_graph)
 Evaluates Master DAG chain and dynamic 4-mode Audition monitor output.
 
-- `m_reload_voice_models() -> int`: Rebuild the runner of every speech source (after a model download); returns the count.
+- `m_prepare_voice_models(backend: str) -> list[tuple[IVoiceActivitySource, Any]]`: Off the DSP thread: load a detector for every source configured for backend.
+- `m_reload_voice_models(prepared: list[tuple[IVoiceActivitySource, Any]]) -> ServiceResult[bool]`: DSP thread: install prepared detectors; ERROR when none or any one did not load.
 
 ### `SpeechGateApiWiring` (new, app)
 Binds the explicit model download (reloading detectors when done) and the hook routes.
 
-- `s_Register(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService) -> bool`: Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
+- `s_ReloadDetectors(pipeline: AudioPipelineService, executor: INodeCommandExecutor) -> ServiceResult[bool]`: Load detectors on the calling thread, then swap them in on the DSP thread.
+- `s_Register(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_fn: Callable[[Path], ServiceResult[str]] = SileroModelFetcher.s_FetchModelAndLicense, model_path: str | None = None) -> bool`: Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
 
 ### `SpeechGateModelApi` (new, webapp)
 Reactive speechGateModel state with fetchModelStatus, startModelDownload and fetchHookClients (explicit download only).
@@ -188,21 +192,25 @@ sequenceDiagram
 | S5 | Webapp download card, health-driven banner and hook client count | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts`, `frontend/webapp/src/components/panels/SpeechGateModelCard.vue`, `frontend/webapp/src/components/panels/PanelSpeechGate.vue` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
 | S6 | Docs: GUI_SPECIFICATION 8.1, MANUAL_TESTING_PLAN TC21, ARCHITECTURE routes | docs | `MANUAL_TESTING_PLAN.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md` | `py tools/docs_extractor/__init__.py --verify` |
 
-## 8. TDD Test Contract (all written and passing)
-| Id | File | Test | Verifies | Threshold |
-|---|---|---|---|---|
-| T-13001D-01 | `tests/test_api/test_m13_health_vad_api.py` | `test_health_vad_block_reports_missing_model` | GET /api/health includes vad.model_present false and any_fault false with the speech_gate node listed; existing keys unchanged. |  |
-| T-13001D-02 | `tests/test_api/test_m13_health_vad_api.py` | `test_health_vad_block_reports_fault` | A faulting source sets vad.any_fault and its node entry vad_fault. |  |
-| T-13001D-03 | `tests/test_api/test_model_api.py` | `test_status_reports_present_sha_and_size` | GET /api/models/silero returns state, present, sha256_ok, size_bytes, error, path. |  |
-| T-13001D-04 | `tests/test_api/test_model_download_service.py` | `test_second_start_while_running_is_rejected` | Second m_start returns 'already running' (HTTP 409 at the API: tests/test_api/test_model_api.py). |  |
-| T-13001D-05 | `tests/test_api/test_model_download_service.py` | `test_download_success_with_injected_opener` | Fake opener (no network): file written atomically, state DONE. |  |
-| T-13001D-06 | `tests/test_api/test_model_download_service.py` | `test_failure_leaves_no_partial_file` | Wrong SHA: state FAILED, error text set, no file in the model directory. |  |
-| T-13001D-07 | `tests/test_golden/test_speech_gate_heuristic_golden.py` | `test_heuristic_runner_matches_golden_vectors` | SYNCHRONOUS heuristic speech_gate output equals the appended golden array; original arrays untouched (append-only archive). | bit-exact |
-| T-13001D-08 | `MANUAL_TESTING_PLAN.md` | `TC21 speech gate (13-001/b/c/d) with real mic` | Manual: download button, fault banner, Basic presets, T-LAT-1 onset latency, singing toggle note (deferred to BACKLOG.md). |  |
-| T-13001D-09 | `tests/test_api/test_model_download_service.py` | `test_on_complete_runs_only_after_a_successful_download` | The detector reload hook fires once after success and never after a failure. |  |
-| T-13001D-10 | `tests/test_api/test_model_api.py` | `test_download_is_explicit_single_flight_and_updates_status` | POST starts the worker; a second POST while running is 409; status ends DONE. |  |
-| T-13001D-11 | `tests/test_dsp/test_speech_gate_reload.py` | `test_unpinned_node_installs_the_rebuilt_runner` | m_reload_vad_model rebuilds an unpinned runner; an injected (pinned) runner is never replaced. |  |
-| T-13001D-12 | `tests/test_api/test_model_download_service.py` | `test_nothing_is_started_implicitly` | Constructing the service and reading its status never runs the fetcher (D1). |  |
+## 8. TDD Test Contract (automated tests written and passing; not done: T-13001D-08)
+| Id | File | Test | Verifies | Threshold | Status |
+|---|---|---|---|---|---|
+| T-13001D-01 | `tests/test_api/test_m13_health_vad_api.py` | `test_health_vad_block_reports_missing_model` | GET /api/health includes vad.model_present false and any_fault false with the speech_gate node listed; existing keys unchanged. |  | written |
+| T-13001D-02 | `tests/test_api/test_m13_health_vad_api.py` | `test_health_vad_block_reports_fault` | A faulting source sets vad.any_fault and its node entry vad_fault. |  | written |
+| T-13001D-03 | `tests/test_api/test_model_api.py` | `test_status_reports_present_sha_and_size` | GET /api/models/silero returns state, present, sha256_ok, size_bytes, error, path. |  | written |
+| T-13001D-04 | `tests/test_api/test_model_download_service.py` | `test_second_start_while_running_is_rejected` | Second m_start returns 'already running' (HTTP 409 at the API: tests/test_api/test_model_api.py). |  | written |
+| T-13001D-05 | `tests/test_api/test_model_download_service.py` | `test_download_success_with_injected_opener` | Fake opener (no network): file written atomically, state DONE. |  | written |
+| T-13001D-06 | `tests/test_api/test_model_download_service.py` | `test_failure_leaves_no_partial_file` | Wrong SHA: state FAILED, error text set, no file in the model directory. |  | written |
+| T-13001D-07 | `tests/test_golden/test_speech_gate_heuristic_golden.py` | `test_heuristic_runner_matches_golden_vectors` | SYNCHRONOUS heuristic speech_gate output equals the appended golden array; original arrays untouched (append-only archive). | bit-exact | written |
+| T-13001D-08 | `MANUAL_TESTING_PLAN.md` | `TC21 speech gate (13-001/b/c/d) with real mic` | Manual: download button, fault banner, Basic presets, T-LAT-1 onset latency, singing toggle note (deferred to BACKLOG.md). |  | pending |
+| T-13001D-09 | `tests/test_api/test_model_download_service.py` | `test_on_complete_runs_only_after_a_successful_download` | The detector reload hook fires once after success and never after a failure. |  | written |
+| T-13001D-10 | `tests/test_api/test_model_api.py` | `test_download_is_explicit_single_flight_and_updates_status` | POST starts the worker; a second POST while running is 409; status ends DONE. |  | written |
+| T-13001D-11 | `tests/test_dsp/test_speech_gate_reload.py` | `test_reload_installs_the_prepared_runner_without_building_again` | The DSP-side swap never builds; stale preparations, other backends and pinned runners are left alone; an unused model and a fallback detector are reported; a rejected runner keeps the working one. |  | written |
+| T-13001D-12 | `tests/test_api/test_model_download_service.py` | `test_nothing_is_started_implicitly` | Constructing the service and reading its status never runs the fetcher (D1). |  | written |
+| T-13001D-13 | `tests/test_api/test_model_download_service.py` | `test_failed_reload_is_reported_as_downloaded_but_not_loaded` | A fallback detector or a busy DSP thread gives state done, loaded false and the reason. |  | written |
+| T-13001D-14 | `tests/test_api/test_model_download_service.py` | `test_licence_failure_installs_nothing_and_stays_retryable` | The licence is fetched first; no model is installed without it. |  | written |
+| T-13001D-15 | `tests/test_api/test_model_download_wiring_and_security.py` | `test_detectors_are_built_off_the_dsp_thread` | Prepare runs on the download thread, only the swap goes to the executor; foreign Host/Origin cannot start a download. |  | written |
+| T-13001D-16 | `tests/architecture/test_docker_runtime_imports.py` | `test_every_imported_repo_package_is_copied` | The Docker runtime stage copies every repo package that src or main.py imports. |  | written |
 
 ## 9. Decisions & Open Questions
 - **D1**: The model is downloaded only by an explicit user action (button or `python tools/model_fetcher/__init__.py`), never implicitly, never bundled (entry 20261206-015).
@@ -210,9 +218,9 @@ sequenceDiagram
 - **D3**: The health block is additive: existing keys and HTTP 200 stay; a missing model is 'degraded', not a failure (the heuristic runner takes over, fail policy unchanged).
 - **D4**: The pinned SHA-256 and URL live in the fetcher constants (one home); the API never accepts a URL from the client.
 - **D5**: AS-BUILT: the health aggregation lives in VadHealthReporter (new api class, fed by pipeline.m_get_voice_activity_sources) instead of AudioEngineService.m_get_vad_health, because the engine file is at its 500-line limit.
-- **D6**: AS-BUILT: after a successful download the service calls pipeline.m_reload_voice_models, which rebuilds the detector runner of every speech_gate node (SpeechDecisionEngine.m_reload_runner), so the Silero model loads without an audio restart; injected (pinned) runners are never replaced.
-- **D7**: AS-BUILT: the service receives the fetcher as an injected callable (SileroModelFetcher.s_FetchModelAndLicense, which also stores the MIT LICENSE) from SpeechGateApiWiring, so src/api never imports tools/.
-- **D8**: AS-BUILT: HttpStatusMapper maps the 'already running' message to HTTP 409.
+- **D6**: AS-BUILT: after a download only the gates set to Silero get a new detector, built on the download thread (gates already running it are skipped). The prepared runners travel inside the executor command, so the DSP thread only installs them, never builds, and refuses a preparation made stale by a settings change. The status reports `loaded`, or why not (no gate uses the model, or a fallback still runs). Injected (pinned) runners are never replaced.
+- **D7**: AS-BUILT: the service receives the fetcher as an injected callable (SileroModelFetcher.s_FetchModelAndLicense, licence first, then the model) from SpeechGateApiWiring, so src/api never imports tools/. The Docker runtime image copies tools/model_fetcher for that reason.
+- **D8**: AS-BUILT: a second start returns StatusCode.CONFLICT, which HttpStatusMapper maps to HTTP 409.
 - **O1**: DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of SpeechGateModelCard plus the existing live-card banner.
 - **O2**: DECIDED 2026-12-10 (user): deferred: the installer download step belongs to M21.
 
