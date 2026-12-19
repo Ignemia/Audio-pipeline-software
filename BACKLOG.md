@@ -45,6 +45,6 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Tag:** `Manual testing pending`
 - **Finished:** 2026-12-17 as infrastructure; the training run itself was skipped by the maintainer
 - **Covers:** the real training run (`py tools/vad_training/__init__.py train|export|benchmark` in the training venv, LibriSpeech + MUSAN, several GB) and the acceptance benchmark T-13002-09 (`tests/validation/test_gate_labeled_corpus.py`, needs `tests/samples/vad`): within 2 F1 points of Silero, better on whisper/yell. Until trained weights exist, backend `resonant_cnn` cannot be selected; the gate keeps its running detector.
-- **Related:** the push-to-talk scanner (Task 13-005, deferred to the same last stage) will supply labeled clips for this run.
+- **Related:** deferred to the late prototype stage together with speaker recognition (Task 13-004) and the push-to-talk scanner (Task 13-005), which will supply labeled clips for this run.
 - **Open choices when picked up:** CPU or GPU (CUDA torch in `.venv-train`), dataset download budget, Git LFS for the sample corpus
 - **Issues:** none
