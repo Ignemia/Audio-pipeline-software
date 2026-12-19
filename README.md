@@ -64,7 +64,8 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ **Peak limiter and compressor** (M12): "boost whispers, limit yells" leveler, soft-knee compressor, lookahead true-peak limiter.
 - ✅ **Neural speech gate** (M13): Silero v5 ONNX (heuristic fallback) on an async worker, minimum voice level, close delay, onset protection, 20–4000 ms lookahead. The model is downloaded on request from the panel (hash-verified), never bundled.
 - ✅ **Push-to-talk hook** (M13): multi-client SSE stream `GET /api/hooks/vad/stream` with a fail-safe release, plus `/api/hooks/vad/status` and a test endpoint.
-- 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped, so the backend falls back to Silero.
+- 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped and the backend cannot be selected yet.
+- ⚪ Push-to-talk scanner for labeled recordings (13-005, planned for the last prototype stage).
 - ⚪ Graphic EQ with live RTA (M14/M15), RNNoise / DeepFilterNet denoise (M16), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
 
 ### Workstation GUI (`frontend/webapp/`, served by `main.py`)

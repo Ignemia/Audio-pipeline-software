@@ -31,7 +31,7 @@ This document provides step-by-step manual testing verification procedures cover
 ```
 
 ### Expected Results:
-- Output shows `751 passed, 6 skipped` (counts as of 2026-12-10; skips are tests waiting for unbuilt features such as the 13-003 hook, or for local samples/models).
+- Output shows `1018 passed, 4 skipped` (counts as of 2026-12-19; the skips need torch from the training venv or labelled recordings).
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
   - `tests/test_audio/test_devices.py`, `test_ring_buffer.py`, `test_recorder.py`, `test_engine.py`
@@ -546,7 +546,7 @@ Run the DSP contract test suite:
 ### Steps
 1. `curl -N http://127.0.0.1:8765/api/hooks/vad/stream` in two terminals: each prints `event: snapshot` first, then (a `: ping` comment every second when idle). Speak: both receive identical `event: vad` frames (same `id`/`seq`), `active:true` at decision time (free pre-roll) and `active:false` after lookahead + release.
 2. `curl -X POST -H "Content-Type: application/json" -d "{\"active\":true,\"hold_ms\":500}" http://127.0.0.1:8765/api/hooks/vad/test`: both clients receive `active:true` (reason `test`) and 500 ms later `active:false`. `hold_ms` outside 0-5000 or a non-boolean `active` returns HTTP 400.
-3. Bypass the speech gate (or remove it) while speaking and a client is connected: an `active:false` frame arrives (reason `bypass`); a push-to-talk key never sticks. Stop `main.py` while `active:true` was last: the client still receives `active:false` before the stream closes.
+3. Bypass the speech gate while speaking, and in a second run remove it from the chain while speaking, and a client is connected: an `active:false` frame arrives (reason `bypass`); a push-to-talk key never sticks. Stop `main.py` while `active:true` was last: the client still receives `active:false` before the stream closes.
 4. `GET /api/hooks/vad/status` lists the node with `active, probability, state, backend, model_loaded, vad_fault, clients`; the speech gate panel shows the same client count.
 5. `curl -sS -o NUL -w "%{http_code}" -H "Host: evil.example" http://127.0.0.1:8765/api/hooks/vad/status` prints `403`; the stream response has no `Access-Control-Allow-Origin` header; a 9th concurrent stream client gets HTTP 503.
 

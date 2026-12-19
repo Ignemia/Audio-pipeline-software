@@ -35,6 +35,9 @@ Silero v5 is excellent but external (fetched, not bundled) and has no singing ou
 | `VadBenchmark` | class | **new** | vad_training | `tools/vad_training/vad_benchmark/vad_benchmark.py` |
 | `SyntheticVadCorpus` | class | **new** | vad_training | `tools/vad_training/synthetic_vad_corpus/synthetic_vad_corpus.py` |
 | `VadTrainingCli` | class | **new** | vad_training | `tools/vad_training/vad_training_cli/vad_training_cli.py` |
+| `WebrtcVadRunner` | class | **new** | vad_training | `tools/vad_training/webrtc_vad_runner/webrtc_vad_runner.py` |
+| `SyntheticEnergyRunner` | class | **new** | vad_training | `tools/vad_training/synthetic_energy_runner/synthetic_energy_runner.py` |
+| `VocalStyle` | enum | **new** | vad_training | `tools/vad_training/enums.py` |
 
 ## 3. Class Diagram
 ```mermaid
@@ -60,6 +63,9 @@ classDiagram
   class VadBenchmark
   class SyntheticVadCorpus
   class VadTrainingCli
+  class WebrtcVadRunner
+  class SyntheticEnergyRunner
+  class VocalStyle
   ResonantCnnRunner <|.. VadModelRunner
   ResonantCnnRunner ..> MelFilterbank
   ResonantCnnRunner ..> StreamingCmvn
@@ -85,6 +91,10 @@ classDiagram
   VadTrainingCli ..> OnnxExporter
   VadTrainingCli ..> VadBenchmark
   VadTrainingCli ..> SyntheticVadCorpus
+  VadBenchmark ..> WebrtcVadRunner
+  ManifestEntry ..> VocalStyle
+  VadTrainingCli ..> SyntheticEnergyRunner
+  TeacherLabeler ..> SyntheticEnergyRunner
 ```
 
 ## 4. Signatures
@@ -170,9 +180,12 @@ Collects ManifestEntry rows; release builds only ever see the shippable subset.
 - `m_write_attribution(path: Path) -> bool`: Write ATTRIBUTION.md listing every shippable source, licence and clip count.
 
 ### `VadDataset` (new, vad_training)
-Item i is a pure function of (entries, seed, i): features [T, 64] and labels [T, 2].
+Item i is a pure function of (entries, seed, epoch, i): features [T, 64], labels [T, 2].
 
 - `m_size() -> int`: Return the number of items of this split.
+- `m_set_epoch(epoch: int) -> bool`: Draw new excerpts, noise and augmentation for the next pass over the data.
+- `m_set_snr(snr_db: float | None) -> bool`: Mix noise at one fixed SNR (benchmark passes); None restores the random SNR.
+- `m_get_entry(index: int) -> ManifestEntry`: Return the manifest entry behind item index.
 - `m_get_audio_item(index: int) -> ServiceResult[tuple[np.ndarray, np.ndarray]]`: Return (augmented 16 kHz audio, labels [T, 2]); any runner can be scored on it.
 - `m_get_item(index: int) -> ServiceResult[tuple[np.ndarray, np.ndarray]]`: Return (features [T, 64] float32, labels [T, 2] float32) for item index.
 - `m_compute_features(audio: np.ndarray) -> np.ndarray`: Causal log-mel + streaming CMVN exactly as ResonantCnnRunner computes them.
@@ -180,7 +193,7 @@ Item i is a pure function of (entries, seed, i): features [T, 64] and labels [T,
 ### `VadAugmenter` (new, vad_training)
 Every transform draws only from the supplied Generator, so items are reproducible.
 
-- `m_augment(clean: np.ndarray, rng: np.random.Generator, noise: np.ndarray | None = None) -> np.ndarray`: Return one augmented copy of clean (same length); the labels stay those of clean.
+- `m_augment(clean: np.ndarray, rng: np.random.Generator, noise: np.ndarray | None = None, snr_db: float | None = None) -> np.ndarray`: Return one augmented copy of clean (same length); snr_db None draws a random SNR.
 - `m_mix_noise(x: np.ndarray, noise: np.ndarray, snr_db: float, rng: np.random.Generator) -> np.ndarray`: Add a looped noise excerpt scaled to the requested SNR against x.
 - `m_apply_rir(x: np.ndarray, rng: np.random.Generator) -> np.ndarray`: Convolve with a synthetic exponentially decaying RIR (direct path at t = 0).
 - `m_band_limit(x: np.ndarray, cutoff_hz: float) -> np.ndarray`: Brick-wall low-pass (telephone-like bandwidth) in the FFT domain.
@@ -214,7 +227,7 @@ Streaming-capable detector (plan 13-002): P(speech) and P(singing) per 20 ms fra
 - `m_forward_step(features: Any, state: Any) -> tuple[Any, Any]`: One frame: features [B, 64], state [B, S] -> (probs [B, 2], state_out [B, S]).
 
 ### `VadTrainer` (new, vad_training)
-Speaker-disjoint train/val loop; items that fail to load are skipped, never fatal.
+Speaker-disjoint train/val loop; unusable items are counted, too many are an error.
 
 - `m_train(epochs: int) -> ServiceResult[str]`: Train, validate each epoch and return the path of the best checkpoint.
 - `m_validate() -> float`: Mean loss over the validation split (NaN when it is empty).
@@ -223,14 +236,16 @@ Speaker-disjoint train/val loop; items that fail to load are skipped, never fata
 features[1,64] + state_in[1,S] -> probs[1,2] + state_out[1,S] (the runtime contract).
 
 - `m_load_model(ckpt: Path) -> ServiceResult[ResonantVadCnn]`: Rebuild the architecture stored in the checkpoint and load its weights (eval mode).
-- `m_export(ckpt: Path, out: Path) -> ServiceResult[float]`: Write the ONNX file and return the max abs streaming error vs torch (<= 1e-4 to pass).
+- `m_export(ckpt: Path, out: Path) -> ServiceResult[float]`: Export, check parity (<= 1e-4) and only then replace the output file atomically.
 - `m_check_parity(model: ResonantVadCnn, onnx_path: Path) -> float`: Stream random frames through torch and onnxruntime; return the max abs difference.
 
 ### `VadBenchmark` (new, vad_training)
-Scores any VadModelRunner against the dataset labels (speech head = column 0).
+Scores the CNN against Silero, WebRTC VAD and the heuristic on the dataset labels.
 
-- `m_run(model: Path, test_set: VadDataset) -> ServiceResult[dict[str, float]]`: Score the ONNX model plus the Silero and heuristic baselines on the test split.
-- `m_collect_scores(runner: Any, test_set: VadDataset) -> tuple[np.ndarray, np.ndarray]`: Run the runner over every test item; return speech scores and labels [N, T].
+- `m_run(model: Path, test_set: VadDataset) -> ServiceResult[dict[str, float]]`: Score every available runner; ERROR when the requested model cannot be loaded.
+- `m_collect_items(test_set: VadDataset, snr_db: float | None) -> list[tuple[np.ndarray, np.ndarray, VocalStyle]]`: Render (audio, speech labels, style) once per pass so every runner hears the same.
+- `m_score(runner: Any, items: list[tuple[np.ndarray, np.ndarray, VocalStyle]]) -> np.ndarray`: Speech scores [N, T]; frame t uses the last hop finished by its end (causal).
+- `m_check_acceptance(report: dict[str, float]) -> ServiceResult[bool]`: Gate T-13002-09: F1 within 2 points of Silero, better on whisper and yell.
 - `m_compute_metrics(scores: np.ndarray, labels: np.ndarray) -> dict[str, float]`: F1, false-alarm rate at 2 % false rejection, onset latency and clipped-onset rate.
 
 ### `SyntheticVadCorpus` (new, vad_training)
@@ -242,6 +257,25 @@ Harmonic bursts (speech-like), vibrato tones (singing-like) and coloured noise (
 Thin orchestration only; every step is a unit-tested class.
 
 - `s_Main(argv: list[str] | None = None) -> int`: Run the selected command; returns a process exit code.
+
+### `WebrtcVadRunner` (new, vad_training)
+Duck-typed VadModelRunner: a hard 0/1 decision per 20 ms hop, no singing head.
+
+- `m_load() -> ServiceResult[bool]`: Create the detector, or an ERROR result when webrtcvad is not installed.
+- `m_get_hop_samples() -> int`: Return 320 (20 ms at 16 kHz).
+- `m_infer_into(hop: np.ndarray, out: np.ndarray) -> bool`: Write 1.0 or 0.0 into out[0] and NaN into out[1].
+- `m_reset() -> bool`: Drop the adaptive noise model by creating a fresh detector.
+
+### `SyntheticEnergyRunner` (new, vad_training)
+Duck-typed VadModelRunner: p = 1 when a 20 ms hop of the clean clip is loud.
+
+- `m_get_hop_samples() -> int`: Return 320 (20 ms at 16 kHz).
+- `m_infer_into(hop: np.ndarray, out: np.ndarray) -> bool`: Write 1.0 for a loud hop, else 0.0; no singing head.
+- `m_reset() -> bool`: Stateless.
+
+### `VocalStyle` (new, vad_training)
+UNSPECIFIED, NORMAL, WHISPER, YELL: optional manifest field that groups benchmark scores.
+
 
 ## 5. Constants & Parameters
 | Item | Value | Basis |
@@ -278,24 +312,28 @@ sequenceDiagram
 | S5 | ResonantCnnRunner + factory backend + singing support + UI backend button | dsp_nodes | `src/dsp_nodes/speech_gate/resonant_cnn_runner/resonant_cnn_runner.py`, `src/dsp_nodes/speech_gate/vad_runner_factory/vad_runner_factory.py`, `src/dsp_nodes/speech_gate/onnx_session_host/onnx_session_host.py` | `pytest tests/test_dsp/test_resonant_cnn_runner.py -q` |
 | S6 | Real training run and acceptance benchmark (skipped by the user, in BACKLOG.md) and docs sync | docs | `docs/dsp_research/neural_vad_gate.md`, `DSP_SPECIFICATION.md` | `py tools/docs_extractor/__init__.py --verify` |
 
-## 8. TDD Test Contract (all written and passing)
-| Id | File | Test | Verifies | Threshold |
-|---|---|---|---|---|
-| T-13002-01 | `tests/test_tools/test_dataset_manifest.py` | `test_only_cc0_cc_by_entries_are_shippable` | NC / NC-SA sources (EARS, LibriVAD) are never shippable; FSD50K keeps CC0+CC-BY clips; human-voice classes are not negatives. |  |
-| T-13002-02 | `tests/test_dsp_math/test_mel_filterbank.py` | `test_matches_reference_on_fixed_frame` | 64-band log-mel equals an independent loop reference (librosa is not a dependency). | abs err <= 1e-4 |
-| T-13002-03 | `tests/test_dsp/test_streaming_cmvn.py` | `test_running_stats_converge_and_reset` | Statistics converge on stationary input; reset clears them; a level step stays visible (no peak normalisation). |  |
-| T-13002-04 | `tests/test_tools/test_torch_module_host.py` | `test_missing_torch_returns_error_result` | Without the module the facade returns an ERROR result (CI has no torch). |  |
-| T-13002-05 | `tests/test_tools/test_resonant_vad_cnn_size.py` | `test_parameter_budget` | Default model is 22,978 parameters (<= 100 K), receptive field 61 frames; streaming step equals the sequence forward (skipped without torch). | <= 100 K |
-| T-13002-06 | `tests/test_tools/test_onnx_exporter_parity.py` | `test_onnx_matches_torch_and_loads_in_the_runtime_runner` | Stateful ONNX equals torch (1.2e-7 measured) and the production ResonantCnnRunner streams the file (skipped without torch/onnxscript). | <= 1e-4 |
-| T-13002-07 | `tests/test_dsp/test_resonant_cnn_runner.py` | `test_runner_contract` | Satisfies the VadModelRunner contract (LSP) with a stub ONNX host; state carry-over, window overlap, wrong I/O rejection and factory fallback. |  |
-| T-13002-08 | `tests/test_dsp/test_resonant_cnn_runner.py` | `test_singing_toggle_with_cnn_backend` | p_eff = max(p_speech, p_singing) only when singingOpensGate is on (runner injected into the node). |  |
-| T-13002-09 | `tests/validation/test_gate_labeled_corpus.py` | `test_acceptance_vs_silero` | Within 2 F1 points of Silero on LibriSpeech+MUSAN test and better on whisper/yell subsets (needs tests/samples/vad and a trained model; skipped until then). | F1 delta <= 2 pts |
-| T-13002-10 | `tests/test_tools/test_vad_dataset.py` | `test_training_features_equal_runtime_features` | Dataset (training) features equal the per-hop features the runtime runner feeds the model for the same audio. | abs err <= 1e-4 |
-| T-13002-11 | `tests/test_tools/test_vad_dataset.py` | `test_splits_are_speaker_disjoint_and_stable` | A speaker lands in exactly one split, deterministically. |  |
-| T-13002-12 | `tests/test_tools/test_vad_augmenter.py` | `test_noise_mix_hits_requested_snr` | Noise mixing hits the requested SNR; seeded output is reproducible; band limit, whisper and pitch shift behave. |  |
-| T-13002-13 | `tests/test_tools/test_teacher_labeler.py` | `test_hysteresis_and_grid_mapping` | Teacher on/off hysteresis maps to 20 ms frames; a missing teacher is an ERROR result. |  |
-| T-13002-14 | `tests/test_tools/test_vad_benchmark.py` | `test_late_detector_reports_latency_and_clipping` | F1, FAR at 2 % FRR, onset latency and clipped-onset rate on synthetic scores. |  |
-| T-13002-15 | `tests/test_tools/test_vad_training_cli.py` | `test_attribution_command_writes_only_shippable_sources` | CLI exit codes and ATTRIBUTION.md contain only shippable sources. |  |
+## 8. TDD Test Contract (automated tests written and passing; not done: T-13002-09)
+| Id | File | Test | Verifies | Threshold | Status |
+|---|---|---|---|---|---|
+| T-13002-01 | `tests/test_tools/test_dataset_manifest.py` | `test_only_cc0_cc_by_entries_are_shippable` | NC / NC-SA sources (EARS, LibriVAD) are never shippable; FSD50K keeps CC0+CC-BY clips; human-voice classes are not negatives. |  | written |
+| T-13002-02 | `tests/test_dsp_math/test_mel_filterbank.py` | `test_matches_reference_on_fixed_frame` | 64-band log-mel equals an independent loop reference (librosa is not a dependency). | abs err <= 1e-4 | written |
+| T-13002-03 | `tests/test_dsp/test_streaming_cmvn.py` | `test_running_stats_converge_and_reset` | Statistics converge on stationary input; reset clears them; a level step stays visible (no peak normalisation). |  | written |
+| T-13002-04 | `tests/test_tools/test_torch_module_host.py` | `test_missing_torch_returns_error_result` | Without the module the facade returns an ERROR result (CI has no torch). |  | written |
+| T-13002-05 | `tests/test_tools/test_resonant_vad_cnn_size.py` | `test_parameter_budget` | Default model is 22,978 parameters (<= 100 K), receptive field 61 frames; streaming step equals the sequence forward (skipped without torch). | <= 100 K | written |
+| T-13002-06 | `tests/test_tools/test_onnx_exporter_parity.py` | `test_onnx_matches_torch_and_loads_in_the_runtime_runner` | Stateful ONNX equals torch (1.2e-7 measured) and the production ResonantCnnRunner streams the file (skipped without torch/onnxscript). | <= 1e-4 | written |
+| T-13002-07 | `tests/test_dsp/test_resonant_cnn_runner.py` | `test_runner_contract` | Satisfies the VadModelRunner contract (LSP) with a stub ONNX host; state carry-over, window overlap, wrong I/O rejection and factory fallback. |  | written |
+| T-13002-08 | `tests/test_dsp/test_resonant_cnn_runner.py` | `test_singing_toggle_with_cnn_backend` | p_eff = max(p_speech, p_singing) only when singingOpensGate is on (runner injected into the node). |  | written |
+| T-13002-09 | `BACKLOG.md` | `real training run + `benchmark` acceptance gate` | Within 2 F1 points of Silero on LibriSpeech+MUSAN test and better on whisper/yell. The gate itself is tested (T-13002-18); the run was skipped by the user. | F1 delta <= 2 pts | pending |
+| T-13002-10 | `tests/test_tools/test_vad_dataset.py` | `test_training_features_equal_runtime_features` | Dataset (training) features equal the per-hop features the runtime runner feeds the model for the same audio. | abs err <= 1e-4 | written |
+| T-13002-11 | `tests/test_tools/test_vad_dataset.py` | `test_no_clip_is_shared_between_splits` | Voices, noise and music are split by a stable hash; no clip is shared between train, val and test. |  | written |
+| T-13002-12 | `tests/test_tools/test_vad_augmenter.py` | `test_noise_mix_hits_requested_snr` | Noise mixing hits the requested SNR; seeded output is reproducible; band limit, whisper and pitch shift behave. |  | written |
+| T-13002-13 | `tests/test_tools/test_teacher_labeler.py` | `test_hysteresis_and_grid_mapping` | Teacher on/off hysteresis maps to 20 ms frames; a missing teacher is an ERROR result. |  | written |
+| T-13002-14 | `tests/test_tools/test_vad_benchmark.py` | `test_late_detector_reports_latency_and_clipping` | F1, FAR at 2 % FRR, onset latency and clipped-onset rate on synthetic scores. |  | written |
+| T-13002-15 | `tests/test_tools/test_vad_training_cli.py` | `test_attribution_command_writes_only_shippable_sources` | CLI exit codes and ATTRIBUTION.md contain only shippable sources. |  | written |
+| T-13002-16 | `tests/test_tools/test_vad_trainer.py` | `test_unreadable_clips_fail_without_a_checkpoint` | Unusable data is an ERROR without a checkpoint; an empty validation split keeps the best epoch by training loss (skipped without torch). |  | written |
+| T-13002-17 | `tests/test_tools/test_onnx_exporter_parity.py` | `test_failed_parity_keeps_the_installed_model` | A failed export neither replaces the installed model nor leaves a temporary file (skipped without torch). |  | written |
+| T-13002-18 | `tests/test_tools/test_vad_benchmark.py` | `test_acceptance_gate` | F1 within 2 points of Silero and better on whisper and yell; an unloadable model is an ERROR; scores only use finished hops. |  | written |
+| T-13002-19 | `tests/test_tools/test_vad_dataset.py` | `test_every_epoch_draws_new_audio_reproducibly` | New excerpts and augmentation per epoch, reproducible; noise clips are all-negative items. |  | written |
 
 ## 9. Decisions & Open Questions
 - **D1**: The real-time side (mel, CMVN, runner) lives in src/ and never imports torch; training lives in tools/vad_training behind one lazy facade (D7, Q3).
@@ -305,11 +343,13 @@ sequenceDiagram
 - **D5**: AS-BUILT ONNX contract (ResonantCnnConstants): inputs features[1,64] + state_in[1,S], outputs probs[1,2] + state_out[1,S]; S = 3840 for the default model (flattened per-block conv caches). One 20 ms hop in = one frame (window 512 = 192 old + 320 new samples).
 - **D6**: AS-BUILT: training and runtime share MelFilterbank and StreamingCmvn from src, so features are identical by construction (test T-13002-10).
 - **D7**: AS-BUILT: the torch build available here has no TorchScript tracing, so OnnxExporter exports through the dynamo exporter (needs onnxscript, added to requirements-training.txt) with a dynamically created Module wrapper; parity 1.2e-7.
-- **D8**: AS-BUILT: the CLI is py tools/vad_training/__init__.py <attribution|train|export|benchmark|smoke> (repo convention of tools/model_fetcher); `smoke` runs the whole chain on a synthetic corpus and proves plumbing only, not accuracy.
-- **D9**: AS-BUILT: backend 'resonant_cnn' falls back to Silero, then the heuristic runner, when the model file is missing; modelPath '' means assets/models/resonant_vad_cnn.onnx (no pinned hash: the file is project-trained).
+- **D8**: AS-BUILT: the CLI is py tools/vad_training/__init__.py <attribution|train|export|benchmark|smoke>. `smoke` runs the chain on a synthetic corpus with an energy teacher; held-out F1 rises from 0.27 (2 epochs) to 0.70 (40 epochs), which shows that the chain learns. It says nothing about real speech.
+- **D9**: AS-BUILT: selecting backend 'resonant_cnn' without the model file is rejected and the running detector stays. Only a runner rebuilt with this backend already configured falls back to Silero, then the heuristic. modelPath '' means assets/models/resonant_vad_cnn.onnx (no pinned hash: the file is project-trained).
 - **O1**: DECIDED (plan fallback, agent): Mozilla Common Voice is excluded because its terms could not be machine-verified; add it later only after the licence is confirmed at download time.
-- **O2**: DECIDED 2026-12-17 (user): skip the real training run for now, the infrastructure is ready; the run and T-13002-09 are tracked in `BACKLOG.md`.
+- **O2**: DECIDED 2026-12-17 (user): skip the real training run for now, the infrastructure is ready; the run and T-13002-09 are tracked in BACKLOG.md.
 - **O3**: DEFERRED (agent): Git LFS for tests/samples/vad is added together with the first sample corpus; no sample data is committed yet.
+- **D10**: AS-BUILT: the benchmark reports overall, per SNR (-5, 0, 5, 10, 20 dB) and per vocal style against Silero, WebRTC VAD and the heuristic. Labels come from Silero on the clean clip, so Silero's own score is optimistic; a final claim needs human labels.
+- **O4**: OPEN (user, UX): what the 'ResonantVAD (Own CNN)' button does until weights exist. Today the choice is rejected with a toast and reverted. Proposed: disable it with a 'not trained yet' note.
 
 ## 10. Risks
 - Compute/time cost of training (O2); label noise from teacher distillation.
