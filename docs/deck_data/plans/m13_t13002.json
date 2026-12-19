@@ -1217,7 +1217,7 @@
     },
     {
       "id": "O2",
-      "text": "DECIDED 2026-12-17 (user): skip the real training run for now, the infrastructure is ready; the run and T-13002-09 are tracked in BACKLOG.md."
+      "text": "DECIDED 2026-12-17 / 2026-12-19 (user): the real training run is deferred to the late prototype stage together with 13-004 and 13-005; the infrastructure is ready. Tracked in BACKLOG.md."
     },
     {
       "id": "O3",
