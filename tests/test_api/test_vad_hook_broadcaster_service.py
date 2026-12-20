@@ -232,3 +232,37 @@ class TestVadHookBroadcasterService:
             raise
         finally:
             pass
+
+    def test_snapshot_continues_the_sequence_and_lists_released_nodes(self) -> None:
+        """KD-054: a reconnecting client never sees an older number or misses a release."""
+        try:
+            src = FakeVoiceActivitySource()
+            sources = [src]
+            svc = VadHookBroadcasterService(lambda: list(sources))
+            ch = H.s_Open(svc)
+            H.s_Drain(ch)
+            src.m_push_edge(True)
+            svc.m_poll_once()
+            sources.clear()
+            svc.m_poll_once()
+            last = H.s_Payloads(H.s_Drain(ch))[-1]["seq"]
+            gone = H.s_Payloads(H.s_Drain(H.s_Open(svc)))[0]["nodes"]
+            assert [(n["node_id"], n["active"], n["seq"]) for n in gone] == [
+                (src.m_node_id, False, last)
+            ]
+            sources.append(src)
+            src.m_push_edge(False)
+            svc.m_poll_once()
+            last = H.s_Payloads(H.s_Drain(ch))[-1]["seq"]
+            assert src.m_get_vad_snapshot().m_seq < last
+            back = H.s_Open(svc)
+            assert H.s_Payloads(H.s_Drain(back))[0]["nodes"][0]["seq"] == last
+            src.m_push_edge(True)
+            waiting = H.s_Open(svc)  # the new edge is in the state but not sent yet
+            first = H.s_Payloads(H.s_Drain(waiting))[0]["nodes"][0]
+            svc.m_poll_once()
+            assert first["seq"] < H.s_Payloads(H.s_Drain(waiting))[-1]["seq"]
+        except Exception:
+            raise
+        finally:
+            pass

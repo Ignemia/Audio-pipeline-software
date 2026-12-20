@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.dsp_nodes.speech_gate import (
     HeuristicVadRunner,
@@ -181,6 +182,185 @@ class TestSpeechGateReload:
             out = H.s_Run(node, H.s_Tone(0.2))
             assert np.isfinite(out).all()
             assert node.m_reload_vad_model(node.m_prepare_vad_model(K.BACKEND_HEURISTIC))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_cached_solo_clone_gets_the_downloaded_detector_too(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """KD-034: a clone made before the download uses the same detector as the main node."""
+        try:
+            self.c_CountBuilds(monkeypatch, HeuristicVadRunner())
+            graph = AudioGraphService()
+            node = self.c_Node()
+            assert graph.m_register_node(node).m_is_ok()
+            pipe = AudioPipelineService(graph_service=graph)
+            clone = pipe.m_get_shadow_pool().m_resolve_shadow_node(node)
+            assert isinstance(clone, SpeechGateNode)
+            made: list[ResonantCnnRunner] = []
+
+            def ready_runner(*_args: object) -> ResonantCnnRunner:
+                """Return a new, loaded detector for every build."""
+                runner = ResonantCnnRunner(FakeOnnxSessionHost())
+                assert runner.m_load("fake.onnx").m_is_ok()
+                made.append(runner)
+                return runner
+
+            monkeypatch.setattr(
+                VadRunnerFactory, "s_CreateWithFallback", staticmethod(ready_runner)
+            )
+            pipe.m_reload_voice_models(pipe.m_prepare_voice_models(SILERO))
+            assert len(made) == 2
+            same = pipe.m_get_shadow_pool().m_resolve_shadow_node(node)
+            assert same is clone
+            H.s_Run(clone, H.s_Tone(0.1))
+            H.s_Run(node, H.s_Tone(0.1))
+            backends = {n.m_get_vad_status()["backend"] for n in (node, clone)}
+            assert len(backends) == 1 and "heuristic" not in backends
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_saved_backend_without_its_model_does_not_block_later_edits(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """KD-039: the saved choice is kept with a fallback; picking a missing one still fails."""
+        try:
+            monkeypatch.setattr(
+                ResonantCnnRunner,
+                "m_load",
+                lambda *_args: ServiceResult.s_Err("model file not found", StatusCode.ERROR),
+            )
+            node = self.c_Node()
+            batch: dict[str, object] = {K.KEY_BACKEND: K.BACKEND_RESONANT, K.KEY_HANGOVER: 400.0}
+            assert node.m_apply_parameter_batch(batch, enabled=False).m_is_err()
+            assert node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_ok()
+            assert node.m_apply_parameter_batch(batch, enabled=False).m_is_ok()
+            assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
+            assert not node.m_is_enabled()
+            assert node.m_get_vad_status()["backend"] != K.BACKEND_RESONANT
+            clone = node.m_create_audition_clone()
+            assert clone.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_saved_backend_is_restored_in_any_letter_case(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """KD-043: the normalized name is stored, so settings and running config agree."""
+        try:
+            monkeypatch.setattr(
+                ResonantCnnRunner,
+                "m_load",
+                lambda *_args: ServiceResult.s_Err("model file not found", StatusCode.ERROR),
+            )
+            node = self.c_Node()
+            assert node.m_restore_parameter(K.KEY_BACKEND, "Resonant_CNN").m_is_ok()
+            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_RESONANT
+            assert node.m_prepare_vad_model(K.BACKEND_RESONANT) is not None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("download_works", [True, False])
+    def test_download_replaces_the_fallback_of_a_missing_resonant_model(
+        self, monkeypatch: pytest.MonkeyPatch, download_works: bool
+    ) -> None:
+        """KD-042: Silero takes over from the heuristic detector while ResonantVAD is missing."""
+        try:
+            real_create = VadRunnerFactory.s_Create
+            installed = [False]
+
+            def fake_create(backend: VadBackendId, path: str) -> ServiceResult:
+                """Only the heuristic one, plus Silero once it is installed."""
+                if backend == VadBackendId.SILERO_ONNX and installed[0]:
+                    runner = ScriptedVadRunner(np.zeros(1))
+                    monkeypatch.setattr(runner, "m_get_backend_id", lambda: backend)
+                    return ServiceResult.s_Ok(runner)
+                if backend == VadBackendId.HEURISTIC:
+                    return real_create(backend, path)
+                return ServiceResult.s_Err("model file not found", StatusCode.ERROR)
+
+            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(fake_create))
+            node = self.c_Node()
+            assert node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_ok()
+            H.s_Run(node, H.s_Tone(0.1))
+            assert node.m_get_vad_status()["backend"] == "heuristic"
+            installed[0] = download_works
+            assert node.m_reload_vad_model(node.m_prepare_vad_model(SILERO)) is download_works
+            H.s_Run(node, H.s_Tone(0.1))
+            expected = SILERO if download_works else "heuristic"
+            assert node.m_get_vad_status()["backend"] == expected
+            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_RESONANT
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_cancel_and_rollback_return_to_a_saved_missing_backend(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """KD-046: after previewing another detector the saved choice is accepted again."""
+        try:
+            monkeypatch.setattr(
+                ResonantCnnRunner,
+                "m_load",
+                lambda *_args: ServiceResult.s_Err("model file not found", StatusCode.ERROR),
+            )
+            node = self.c_Node()
+            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_err()
+            assert node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_ok()
+            saved = node.m_get_all_parameters()
+            preview: dict[str, object] = {**saved, K.KEY_BACKEND: "heuristic"}
+            assert node.m_apply_parameter_batch(preview).m_is_ok()
+            assert node.m_apply_parameter_batch(saved).m_is_ok()
+            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_RESONANT
+            assert node.m_apply_parameter_batch(preview).m_is_ok()
+            mode = node.m_get_config_mode()
+            assert node.m_restore_parameter_snapshot(saved, enabled=True, mode=mode).m_is_ok()
+            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_RESONANT
+            assert node.m_clear_parameters()
+            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_cancel_returns_to_any_detector_used_since_loading(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """KD-050: also the default Silero without its model, and over several previews."""
+        try:
+            real_create = VadRunnerFactory.s_Create
+
+            def fake_create(backend: VadBackendId, path: str) -> ServiceResult:
+                """Only the built-in detector is available."""
+                if backend == VadBackendId.HEURISTIC:
+                    return real_create(backend, path)
+                return ServiceResult.s_Err("model file not found", StatusCode.ERROR)
+
+            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(fake_create))
+            for reload_settings in (False, True):
+                node = self.c_Node()
+                if reload_settings:
+                    assert node.m_clear_parameters()
+                saved = node.m_get_all_parameters()
+                assert saved[K.KEY_BACKEND] == SILERO
+                for _ in range(2):
+                    preview: dict[str, object] = {**saved, K.KEY_BACKEND: "heuristic"}
+                    assert node.m_apply_parameter_batch(preview).m_is_ok()
+                    assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_err()
+                    assert node.m_apply_parameter_batch(saved).m_is_ok()
+                later: dict[str, object] = {**saved, K.KEY_HANGOVER: 300.0}
+                assert node.m_apply_parameter_batch(later, enabled=False).m_is_ok()
+                H.s_Run(node, H.s_Tone(0.1))
+                assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == SILERO
         except Exception:
             raise
         finally:

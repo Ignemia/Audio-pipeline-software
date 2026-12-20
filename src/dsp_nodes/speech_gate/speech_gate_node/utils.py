@@ -3,12 +3,15 @@
 from typing import Any
 
 from src.dsp_core import (
+    DspEventCode,
+    DspLog,
     NodeTelemetry,
     TelemetryKeys,
     VadStatusKeys,
     VoiceActivityEvent,
     VoiceActivityState,
 )
+from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
@@ -25,6 +28,29 @@ def Sgate_Backend_Name(runner: Any) -> str:
         return str(getattr(backend, "value", backend))
     except Exception:
         return ""
+    finally:
+        pass
+
+
+def Sgate_Initial_Open(cfg: SpeechGateParameterConfig) -> bool:
+    """Fresh/warm-up gate position: open for fail-open or OBSERVE."""
+    try:
+        fail_open = cfg.m_fail_policy == FailPolicy.FAIL_OPEN
+        return fail_open or cfg.m_gate_mode == GateOutputMode.OBSERVE
+    except Exception:
+        return True
+    finally:
+        pass
+
+
+def Sgate_Log_Edge(log_slot: int, is_open: bool, engine: SpeechDecisionEngine) -> bool:
+    """Real-time log event for a gate that starts to open or close."""
+    try:
+        code = DspEventCode.SPEECH_GATE_OPENED if is_open else DspEventCode.SPEECH_GATE_CLOSED
+        DspLog.s_RtEvent(code, log_slot, engine.m_get_probability(), engine.m_get_input_level_db())
+        return True
+    except Exception:
+        return False
     finally:
         pass
 
@@ -157,5 +183,33 @@ def Sgate_Build_Vad_Status(
         }
     except Exception:
         return {}
+    finally:
+        pass
+
+
+def Sgate_Gate_Target(
+    cfg: SpeechGateParameterConfig, engine: SpeechDecisionEngine, faulted: bool
+) -> bool:
+    """Desired gate position: open in OBSERVE, the fail policy while faulted or warming up."""
+    try:
+        if cfg.m_gate_mode == GateOutputMode.OBSERVE:
+            return True
+        if faulted or engine.m_get_warmup() > 0:
+            return cfg.m_fail_policy == FailPolicy.FAIL_OPEN
+        return engine.m_is_open()
+    except Exception:
+        return True
+    finally:
+        pass
+
+
+def Sgate_Release_Samples(cfg: SpeechGateParameterConfig, latency: int, sample_rate: int) -> int:
+    """Samples by which the push-to-talk release is held back (0 without release alignment)."""
+    try:
+        if not cfg.m_ptt_release_align:
+            return 0
+        return latency + int(cfg.m_get(P.RELEASE_MS) * sample_rate / C.MS_PER_S)
+    except Exception:
+        return 0
     finally:
         pass

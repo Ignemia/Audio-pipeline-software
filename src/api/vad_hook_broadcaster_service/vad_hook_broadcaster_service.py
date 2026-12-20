@@ -143,7 +143,17 @@ class VadHookBroadcasterService:
                 seq = self.__m_last_seq.get(node_id, 0) + 1
                 if node_id == K.TEST_NODE_ID:
                     self.__m_test_release_s = -1.0
-            event = VoiceActivityEvent(
+            return self.__m_broadcast_event(self.c_Release(node_id, reason, seq))
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def c_Release(node_id: str, reason: VoiceActivityReason, seq: int) -> VoiceActivityEvent:
+        """Build an active:false event on behalf of a node."""
+        try:
+            return VoiceActivityEvent(
                 active=False,
                 probability=0.0,
                 seq=seq,
@@ -153,9 +163,8 @@ class VadHookBroadcasterService:
                 timestamp_ns=time.time_ns(),
                 node_id=node_id,
             )
-            return self.__m_broadcast_event(event)
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Failed building a release event: {exc}") from exc
         finally:
             pass
 
@@ -181,7 +190,7 @@ class VadHookBroadcasterService:
 
     @staticmethod
     def c_Renumber(event: VoiceActivityEvent, seq: int) -> VoiceActivityEvent:
-        """Copy of event with a strictly increasing hook sequence (ids never repeat per node)."""
+        """Copy of event with the hook's own sequence number (edges never repeat one per node)."""
         try:
             return VoiceActivityEvent(
                 event.m_active,
@@ -249,20 +258,43 @@ class VadHookBroadcasterService:
             pass
 
     def m_open_client(self) -> ServiceResult[SseClientChannel]:
-        """Register a client and seed it with one snapshot frame of every source's state."""
+        """Register a client and seed it with one snapshot frame of every node's state."""
         try:
             with self.__m_lock:
                 res = self.__m_registry.m_register(K.CHANNEL_CAPACITY)
                 channel = res.m_get_data()
                 if res.m_is_err() or channel is None:
                     return res
-                snapshot = [src.m_get_vad_snapshot() for src in self.__m_provider()]
-                frame = SsePacketSerializer.s_VadSnapshotFrame(snapshot)
+                frame = SsePacketSerializer.s_VadSnapshotFrame(self.__m_build_snapshot())
                 if frame:
                     channel.m_push(frame)
             return res
         except Exception as exc:
             return ServiceResult.s_Err(f"VAD hook open failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_build_snapshot(self) -> list[VoiceActivityEvent]:
+        """Current state per node, with the last sequence number sent for it (KD-054).
+
+        A node that was released because it vanished is listed as inactive: a client that was
+        offline at that moment would otherwise keep the key pressed.
+        """
+        try:
+            events = [src.m_get_vad_snapshot() for src in self.__m_provider()]
+            present = {event.m_node_id for event in events}
+            gone = [
+                self.c_Release(nid, VoiceActivityReason.BYPASS, seq)
+                for nid, seq in self.__m_last_seq.items()
+                if nid not in present
+                and not (nid == K.TEST_NODE_ID and self.__m_active.get(nid, False))
+            ]
+            return [
+                self.c_Renumber(event, self.__m_last_seq.get(event.m_node_id, 0))
+                for event in [*events, *gone]
+            ]
+        except Exception as exc:
+            raise RuntimeError(f"VAD snapshot failed: {exc}") from exc
         finally:
             pass
 

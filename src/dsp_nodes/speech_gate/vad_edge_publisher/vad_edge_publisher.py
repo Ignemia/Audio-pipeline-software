@@ -83,9 +83,14 @@ class VadEdgePublisher:
             pass
 
     def m_force_inactive(self, reason: VoiceActivityReason) -> bool:
-        """Immediately publish active:false (bypass, fault, stop) if currently active."""
+        """Publish active:false at once if active (bypass, fault, stop) and report silence.
+
+        The last decision no longer holds, so state and probability must not say ACTIVE (KD-052).
+        """
         try:
             self.__m_release_countdown = -1
+            self.__m_last_state = VoiceActivityState.SILENT
+            self.__m_last_probability = 0.0
             if not self.__m_published_active:
                 return True
             return self.__m_emit(False, reason)

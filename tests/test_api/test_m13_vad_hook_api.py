@@ -101,10 +101,12 @@ class TestM13VadHookApi:
             slow = SseTestClient(h.m_port, K.ROUTE_STREAM)
             slow.m_close()
             good = SseTestClient(h.m_port, K.ROUTE_STREAM)
-            for i in range(200):
+            for i in range(201):  # ends on a release, so no timed release follows
                 h.m_request_json("POST", K.ROUTE_TEST, {"active": bool(i % 2)})
             assert len(good.m_wait_for(100, timeout_s=5.0)) >= 100
-            time.sleep(1.5)
+            deadline = time.monotonic() + 5.0
+            while good.m_comments < 1 and time.monotonic() < deadline:
+                time.sleep(0.02)
             assert good.m_comments >= 1
         except Exception:
             raise

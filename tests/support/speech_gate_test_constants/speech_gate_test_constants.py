@@ -53,6 +53,8 @@ class SpeechGateTestConstants:
     POLICY_CLOSED: str = "fail_closed"
     BACKEND_HEURISTIC: str = "heuristic"
     BACKEND_SILERO: str = "silero_onnx"
+    BACKEND_RESONANT: str = "resonant_cnn"
+    CLOSED_PEAK: float = 0.01
     PRESET_CUSTOM: str = "custom"
     LOOKAHEAD_CHOICES_MS: tuple = (20, 40, 60, 75, 100, 150, 250, 1000, 4000)  # samples of 20-4000
     DEFAULT_LOOKAHEAD_MS: int = 120

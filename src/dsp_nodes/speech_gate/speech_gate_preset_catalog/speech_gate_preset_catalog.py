@@ -3,11 +3,17 @@
 from typing import ClassVar
 
 from src.dsp_nodes.speech_gate.enums import SpeechGatePresetId
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 
 
 class SpeechGatePresetCatalog:
-    """Preset-owned keys: thresholds, hangover, hold, lookahead, release (plan section 4)."""
+    """Preset-owned keys: thresholds, hangover, hold, lookahead, release (plan section 4).
+
+    The whisper preset also sets the minimum input level back to its default: a raised level
+    condition forces the speech probability to 0 below it and keeps whispers out whatever the
+    detector says (KD-018). It is not an owned key, so editing it later keeps the preset name.
+    """
 
     PRESETS: ClassVar[dict[str, dict[str, object]]] = {
         SpeechGatePresetId.CONVERSATION.value: {
@@ -33,6 +39,7 @@ class SpeechGatePresetCatalog:
             P.MIN_HOLD_MS: 200.0,
             P.LOOKAHEAD_MS: 200,
             P.RELEASE_MS: 60.0,
+            P.MIN_LEVEL_DB: C.DEFAULT_MIN_LEVEL_DB,
         },
         SpeechGatePresetId.FAST_PTT.value: {
             P.ON_THRESH: 0.50,

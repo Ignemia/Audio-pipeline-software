@@ -114,6 +114,22 @@ class TestSpeechGateParams:
         finally:
             pass
 
+    def test_whisper_preset_lowers_a_raised_level_condition(self) -> None:
+        """KD-018: a raised minLevelDb keeps whispers out, so the whisper preset resets it."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            assert node.m_set_parameter("minLevelDb", -35.0).m_is_ok()
+            assert node.m_set_parameter(K.KEY_PRESET, "conversation").m_is_ok()
+            assert node.m_get_parameter("minLevelDb").m_get_data() == -35.0
+            assert node.m_set_parameter(K.KEY_PRESET, "whisper_sensitive").m_is_ok()
+            assert node.m_get_parameter("minLevelDb").m_get_data() == -50.0
+            assert node.m_set_parameter("minLevelDb", -40.0).m_is_ok()
+            assert node.m_get_parameter(K.KEY_PRESET).m_get_data() == "whisper_sensitive"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_lookahead_change_is_click_free_and_resets_state(self) -> None:
         """Changing lookahead mid-stream fades (no step > 0.1) and restarts warm-up."""
         try:
@@ -172,6 +188,27 @@ class TestSpeechGateParams:
             node.m_set_parameter(K.KEY_HANGOVER, 700)
             assert node.m_clear_parameters()
             assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 300
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_whisper_level_passes_with_the_whisper_preset_only(self) -> None:
+        """KD-018: a confident detector still stays shut at -42 dBFS while minLevelDb is -35."""
+        try:
+            quiet = H.s_Tone(2.0)
+            quiet = (quiet * (10.0 ** (-42.0 / 20.0) / float(np.sqrt(np.mean(quiet**2))))).astype(
+                np.float32
+            )
+            peaks = {}
+            for name in ("conversation", "whisper_sensitive"):
+                node = H.s_Make(ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS))
+                assert node.m_set_parameter("minLevelDb", -35.0).m_is_ok()
+                assert node.m_set_parameter(K.KEY_PRESET, name).m_is_ok()
+                out = H.s_Run(node, quiet)
+                peaks[name] = float(np.max(np.abs(out[-K.RATE // 2 :])))
+            assert peaks["conversation"] < 1e-4 < 0.5 * float(np.max(np.abs(quiet)))
+            assert peaks["whisper_sensitive"] > 0.9 * float(np.max(np.abs(quiet)))
         except Exception:
             raise
         finally:

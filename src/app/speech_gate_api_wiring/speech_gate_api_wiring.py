@@ -10,8 +10,8 @@ from src.api import (
     VadHookBroadcasterService,
     VadHookController,
 )
-from src.audio import INodeCommandExecutor
-from src.dsp_core import ServiceResult, StatusCode
+from src.audio import AudioEngineService, AudioEngineStatus, INodeCommandExecutor
+from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.speech_gate import VadBackendId
 from tools.model_fetcher import SileroModelFetcher
@@ -21,6 +21,40 @@ class SpeechGateApiWiring:
     """Binds the explicit model download (reloading detectors when done) and the hook routes."""
 
     RELOAD_TIMEOUT_S: float = 5.0
+
+    @staticmethod
+    def s_GetLiveSources(
+        pipeline: AudioPipelineService, engine: AudioEngineService
+    ) -> list[IVoiceActivitySource]:
+        """Return the speech sources, or none while a stopping DSP worker still owns them.
+
+        The broadcaster releases sources that vanish, so a worker that is stuck in its last
+        block cannot keep an external push-to-talk key pressed (KD-026). While the engine is
+        starting, the worker already runs and its first decisions count (KD-037).
+        """
+        try:
+            live = (AudioEngineStatus.STARTING, AudioEngineStatus.RUNNING)
+            if engine.m_get_status() not in live and engine.m_command_executor.m_is_attached():
+                return []
+            return pipeline.m_get_voice_activity_sources()
+        except Exception:
+            return []
+        finally:
+            pass
+
+    @staticmethod
+    def s_BuildHook(
+        pipeline: AudioPipelineService, engine: AudioEngineService
+    ) -> VadHookBroadcasterService:
+        """Create the push-to-talk broadcaster over the live speech sources."""
+        try:
+            return VadHookBroadcasterService(
+                lambda: SpeechGateApiWiring.s_GetLiveSources(pipeline, engine)
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Failed building the VAD hook: {exc}") from exc
+        finally:
+            pass
 
     @staticmethod
     def s_ReloadDetectors(
