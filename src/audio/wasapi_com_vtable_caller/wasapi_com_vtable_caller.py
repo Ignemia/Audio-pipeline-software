@@ -2,8 +2,8 @@
 
 import ctypes
 import sys
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Sequence
+from typing import Any, cast
 
 from src.audio.com_guard_constants import ComGuardConstants
 from src.audio.wasapi_guid_struct import WasapiGuidStruct
@@ -16,20 +16,22 @@ class WasapiComVtableCaller:
 
     @staticmethod
     def s_GetVtableFn(
-        com_ptr: ctypes.c_void_p,
+        com_object_pointer: ctypes.c_void_p,
         slot_index: int,
-        restype: Any,
-        argtypes: Sequence[Any],
+        return_type: Any,
+        argument_types: Sequence[Any],
     ) -> Any:
-        """Resolve typed WINFUNCTYPE / CFUNCTYPE bound to com_ptr's vtable slot."""
+        """Resolve a typed WINFUNCTYPE / CFUNCTYPE bound to the object's vtable slot."""
         try:
-            vtable_ptr = ctypes.cast(
-                com_ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))
+            vtable_pointer = ctypes.cast(
+                com_object_pointer, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))
             ).contents
-            fn_addr = vtable_ptr[slot_index]
-            winfunct = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)
-            proto = winfunct(restype, ctypes.c_void_p, *argtypes)
-            return proto(fn_addr)
+            slot_function_address = vtable_pointer[slot_index]
+            prototype_factory = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)
+            slot_prototype = prototype_factory(
+                return_type, ctypes.c_void_p, *argument_types
+            )
+            return slot_prototype(slot_function_address)
         except Exception as exc:
             raise RuntimeError(f"COM vtable slot lookup failed: {exc}") from exc
         finally:
@@ -37,34 +39,38 @@ class WasapiComVtableCaller:
 
     @staticmethod
     def s_CallHr(
-        com_ptr: ctypes.c_void_p,
+        com_object_pointer: ctypes.c_void_p,
         slot_index: int,
-        argtypes: Sequence[Any],
-        args: list[object],
+        argument_types: Sequence[Any],
+        call_arguments: list[object],
     ) -> int:
-        """Invoke COM slot returning HRESULT integer."""
+        """Invoke a COM slot that returns an HRESULT integer (-1 on any failure)."""
         try:
-            fn = WasapiComVtableCaller.s_GetVtableFn(
-                com_ptr, slot_index, ctypes.c_long, argtypes
+            slot_function = WasapiComVtableCaller.s_GetVtableFn(
+                com_object_pointer, slot_index, ctypes.c_long, argument_types
             )
-            if not callable(fn):
+            if not callable(slot_function):
                 return -1
-            return int(fn(com_ptr, *args))  # pyre-ignore[29]
+            callable_slot = cast(Callable[..., int], slot_function)
+            return callable_slot(com_object_pointer, *call_arguments)
         except Exception:
             return -1
         finally:
             pass
 
     @staticmethod
-    def s_ReleaseCom(com_ptr: ctypes.c_void_p | None) -> bool:
-        """Safely invoke IUnknown::Release() if com_ptr is non-null."""
+    def s_ReleaseCom(com_object_pointer: ctypes.c_void_p | None) -> bool:
+        """Safely invoke IUnknown::Release() if the pointer is non-null."""
         try:
-            if com_ptr is None or not getattr(com_ptr, "value", None):
+            if com_object_pointer is None or not getattr(
+                com_object_pointer, "value", None
+            ):
                 return False
-            fn = WasapiComVtableCaller.c_GetReleaseFn(com_ptr)
-            if fn is None or not callable(fn):
+            release_function = WasapiComVtableCaller.c_GetReleaseFn(com_object_pointer)
+            if release_function is None or not callable(release_function):
                 return False
-            fn(com_ptr)  # pyre-ignore[29]
+            callable_release = cast(Callable[..., int], release_function)
+            callable_release(com_object_pointer)
             return True
         except Exception:
             return False
@@ -72,11 +78,14 @@ class WasapiComVtableCaller:
             pass
 
     @staticmethod
-    def c_GetReleaseFn(com_ptr: ctypes.c_void_p) -> Any:
-        """Resolve IUnknown::Release slot safely."""
+    def c_GetReleaseFn(com_object_pointer: ctypes.c_void_p) -> Any:
+        """Resolve the IUnknown::Release slot function, or None if it cannot be resolved."""
         try:
             return WasapiComVtableCaller.s_GetVtableFn(
-                com_ptr, WasapiLoopbackConstants.SLOT_RELEASE, ctypes.c_ulong, []
+                com_object_pointer,
+                WasapiLoopbackConstants.SLOT_RELEASE,
+                ctypes.c_ulong,
+                [],
             )
         except Exception:
             return None
@@ -91,27 +100,27 @@ class WasapiComVtableCaller:
                 return ServiceResult.s_Err(
                     WasapiLoopbackConstants.MSG_WINDOWS_ONLY, code=StatusCode.ERROR
                 )
-            clsid = WasapiGuidStruct.s_FromUuidStr(
+            class_guid = WasapiGuidStruct.s_FromUuidStr(
                 WasapiLoopbackConstants.CLSID_MM_DEVICE_ENUMERATOR
             )
-            iid = WasapiGuidStruct.s_FromUuidStr(
+            interface_guid = WasapiGuidStruct.s_FromUuidStr(
                 WasapiLoopbackConstants.IID_IMM_DEVICE_ENUMERATOR
             )
-            out_ptr = ctypes.c_void_p()
-            hr = int(
+            enumerator_pointer = ctypes.c_void_p()
+            hresult = int(
                 ctypes.windll.ole32.CoCreateInstance(
-                    ctypes.byref(clsid),
+                    ctypes.byref(class_guid),
                     None,
                     WasapiLoopbackConstants.CLSCTX_ALL,
-                    ctypes.byref(iid),
-                    ctypes.byref(out_ptr),
+                    ctypes.byref(interface_guid),
+                    ctypes.byref(enumerator_pointer),
                 )
             )
-            if hr < 0 or not out_ptr.value:
+            if hresult < 0 or not enumerator_pointer.value:
                 return ServiceResult.s_Err(
-                    f"CoCreateInstance failed: HRESULT=0x{hr & 0xFFFFFFFF:08X}"
+                    f"CoCreateInstance failed: HRESULT=0x{hresult & 0xFFFFFFFF:08X}"
                 )
-            return ServiceResult.s_Ok(out_ptr)
+            return ServiceResult.s_Ok(enumerator_pointer)
         except Exception as exc:
             return ServiceResult.s_Err(f"CoCreateInstance failed: {exc}")
         finally:
