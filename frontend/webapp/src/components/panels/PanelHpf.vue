@@ -10,10 +10,19 @@ const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const canvas = ref<HTMLCanvasElement | null>(null);
 const SLOPES: Array<[string, string]> = [
   ['6 dB/oct', '6 dB/oct (1st Order Gentle)'],
-  ['12 dB/oct', '12 dB/oct (2nd Order Standard)'],
-  ['18 dB/oct', '18 dB/oct (3rd Order)'],
+  ['12 dB/oct', '12 dB/oct (2nd Order)'],
+  ['18 dB/oct', '18 dB/oct (3rd Order, Default)'],
   ['24 dB/oct', '24 dB/oct (4th Order Brickwall)'],
 ];
+
+const NEUTRAL_Q = 0.707;
+const NEUTRAL_Q_SNAP = 0.01;
+
+/** The 0.05 slider steps skip 0.707, so the nearest step (0.70) selects it (KD-022). */
+function setQ(raw: string): void {
+  const q = parseFloat(raw);
+  props.s.qFactor = Math.abs(q - NEUTRAL_Q) < NEUTRAL_Q_SNAP ? NEUTRAL_Q : q;
+}
 
 function pickBasic(cutoff: number): void {
   props.s.cutoff = cutoff;
@@ -70,7 +79,7 @@ watch(() => props.s.cutoff, redraw);
           <span class="ra-param-name-wrap"><span>Q Resonance Factor</span><HelpBtn k="hpf_q" /></span>
           <span id="val-hpf-q" class="ra-param-val">{{ Number(s.qFactor ?? 0.707).toFixed(3) }}</span>
         </div>
-        <input type="range" class="ra-param-slider" min="0.5" max="2.0" step="0.05" :value="s.qFactor" @input="s.qFactor = parseFloat(val($event))">
+        <input type="range" class="ra-param-slider" min="0.5" max="2.0" step="0.05" :value="s.qFactor" @input="setQ(val($event))">
       </div>
     </div>
   </div>

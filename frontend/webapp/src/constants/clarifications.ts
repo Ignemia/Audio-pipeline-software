@@ -267,8 +267,8 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     title: 'Filter Slope Order',
     desc: 'How steep the low-cut frequency roll-off curve is.',
     higher: '24 dB/oct (4th order); brickwall steep attenuation for heavy desk vibrations or cheap boom arms.',
-    lower: '12 dB/oct (2nd order); smooth, musical, natural low-end taper.',
-    suggestions: 'Standard broadcast voice: 12 dB/oct (Default)'
+    lower: '6 dB/oct (1st order) is the gentlest; 12 dB/oct (2nd order) is a smooth, natural low-end taper.',
+    suggestions: 'Close microphone voice: 18 dB/oct (Default)'
   },
   hpf_q: {
     title: 'Resonance / Q-Factor',

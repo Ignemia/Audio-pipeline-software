@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Task 21-002A: stream the master output into an existing virtual input (default None, D5).
-import { computed, onMounted, onUnmounted } from 'vue';
-import { outputRouting, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { outputRouting, refreshDevices, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
 import { bridge } from '../../workstation/wsState';
 
 const STATUS_POLL_MS = 2000;
@@ -32,7 +32,7 @@ const isMissing = computed(() => Boolean(outputRouting.masterDevice) && outputRo
 // Prefix of MSG_RECORDING_DEVICE (master_output_constants): reopening a capture-only device never helps.
 const RECORDING_DEVICE_PREFIX = 'This is a recording device';
 // Reconnect only when a reopen can help. Older servers omit `retryable`: fall back to any error except the
-// recording-device one; `missing` never qualifies (the device list is frozen until a server restart, KD-007).
+// recording-device one; `missing` never qualifies (press “Refresh devices” to find it, KD-011).
 const canReconnect = computed((): boolean => {
   const m = outputRouting.master;
   if (!outputRouting.masterDevice || !m) return false;
@@ -46,6 +46,17 @@ function onSelect(ev: Event): void {
 
 function reconnect(): void {
   void setMasterDestination(outputRouting.masterDevice);
+}
+
+// KD-011: rescan the devices (the server reopens the microphone by itself).
+const refreshing = ref(false);
+async function refresh(): Promise<void> {
+  refreshing.value = true;
+  try {
+    await refreshDevices();
+  } finally {
+    refreshing.value = false;
+  }
 }
 
 onMounted(() => {
@@ -70,10 +81,11 @@ onUnmounted(() => {
     </select>
     <div class="ra-vout-row">
       <button type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="outputRouting.addOpen = true">＋ Add a new virtual input…</button>
+      <button id="output-dest-refresh" type="button" class="ra-btn-secondary ra-vout-add-btn" title="Look for devices that were connected after the app started. Audio pauses for a moment." :disabled="!bridge.online || refreshing" @click="refresh">{{ refreshing ? 'Refreshing…' : '↻ Refresh devices' }}</button>
       <button v-if="canReconnect" id="output-dest-reconnect" type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="reconnect">↻ Reconnect</button>
       <span v-if="outputRouting.virtualOutputs.length === 0" class="ra-vout-hint">No virtual cable detected (VB-Cable, VoiceMeeter, Sonar Microphone, Steam Streaming Microphone…).</span>
     </div>
-    <div v-if="isMissing" class="ra-vout-hint">Nothing is being sent. ResonantAudio only sees devices that were present when the server started: connect the device, then restart ResonantAudio.</div>
+    <div v-if="isMissing" class="ra-vout-hint">Nothing is being sent. Connect the device, then press “↻ Refresh devices”.</div>
     <div v-if="userFlags.length > 0" class="ra-vout-flags">
       <span v-for="n in userFlags" :key="n" class="ra-vout-flag">{{ n }}<button type="button" class="ra-vout-flag-x" :title="`Stop treating ${n} as a virtual input`" @click="unflagVirtualInput(n)">✕</button></span>
     </div>

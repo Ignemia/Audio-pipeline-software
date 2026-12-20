@@ -3,6 +3,7 @@ import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
 import { showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+import { bridge } from './wsState';
 
 const ROUTE = '/api/output-routing';
 const TOAST_MS = 5200;
@@ -125,4 +126,27 @@ export function monitorTargetLabel(): string {
 export async function refreshOutputRouting(): Promise<boolean> {
   const [a, b] = await Promise.all([loadOutputRouting(), loadServerDevices()]);
   return a && b;
+}
+
+/**
+ * Rescan the audio devices on the server (KD-011). The server closes the microphone stream for the
+ * rescan and reopens it by name, so audio is gone for a moment; the lists here are updated after.
+ */
+export async function refreshDevices(): Promise<boolean> {
+  try {
+    const res = await apiCall('POST', '/api/devices/refresh', {});
+    const data = dataOf(res);
+    if (!res.ok || !isSuccess(res) || !data) {
+      showToast(`Device refresh failed: ${messageOf(res, 'Unable to refresh the device list')}`, 'error', TOAST_MS);
+      return false;
+    }
+    bridge.playbackOutputs = Array.isArray(data.playback_outputs) ? (data.playback_outputs as typeof bridge.playbackOutputs) : [];
+    if (Array.isArray(data.inputs)) bridge.inputDevices = data.inputs as typeof bridge.inputDevices;
+    await refreshOutputRouting();
+    showToast('Device list refreshed', 'success', 2400);
+    return true;
+  } catch (err) {
+    showToast(`Device refresh failed: ${err instanceof Error ? err.message : String(err)}`, 'error', TOAST_MS);
+    return false;
+  }
 }

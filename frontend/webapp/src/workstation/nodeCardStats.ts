@@ -246,6 +246,11 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseSt
     const active = typeof custom.vad_backend === 'string' ? custom.vad_backend : '';
     const detRow = view.rows.find((r) => r.id === 'stat-sgate-backend');
     if (detRow && active) detRow.value = active === 'heuristic' ? 'Heuristic' : active.startsWith('silero') ? 'Silero' : active === 'resonant_cnn' ? 'ResonantVAD' : active;
+    // The chosen detector's model is missing and another one runs instead: say so (KD-016).
+    if (detRow && active && s.backend !== 'heuristic' && custom.model_loaded === false) {
+      detRow.value = `${detRow.value} (fallback)`;
+      detRow.color = '#f59e0b';
+    }
     if (custom.vad_fault) view.badge = 'FAULT';
     else if (typeof custom.speech_active === 'boolean') view.badge = custom.speech_active ? 'SPEECH' : 'SILENT';
     if (typeof custom.speech_active === 'boolean') view.meter = { kind: 'gate', open: custom.speech_active };

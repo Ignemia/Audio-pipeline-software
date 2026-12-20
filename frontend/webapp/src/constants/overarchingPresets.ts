@@ -13,7 +13,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     label: 'Mic Close · Balanced',
     summary: 'Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF & -6 dB @ 250 Hz mud scoop), sets Gate threshold to -40 dB, applies RNNoise (28 dB limit), gentle 3.2:1 compression, and +6.0 dB intelligibility boost at 4 kHz.',
     apply: (nodeStates: NodeStateMap): void => {
-      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct';
+      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = 0.707;
       nodeStates.gate.thresh = -40; nodeStates.gate.closeThresh = -46; nodeStates.gate.floor = -75;
       nodeStates.denoise.model = 'RNNoise'; nodeStates.denoise.limit = 28;
       nodeStates.comp.thresh = -18; nodeStates.comp.ratio = 3.2; nodeStates.comp.makeup = 3.5;
@@ -29,7 +29,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     label: 'Mic Close · Noisy Room / Keyboard',
     summary: 'For close mic speech near mechanical keyboards, mouse clicks, or heavy fan noise. Fast-chatter Gate (-36 dB), RNNoise at 35 dB suppression limit, punchy 3.5:1 compression, and de-mudded EQ with keyboard click roll-off.',
     apply: (nodeStates: NodeStateMap): void => {
-      nodeStates.hpf.cutoff = 90; nodeStates.hpf.slope = '18 dB/oct';
+      nodeStates.hpf.cutoff = 90; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = 0.707;
       nodeStates.gate.thresh = -36; nodeStates.gate.closeThresh = -44; nodeStates.gate.floor = -85;
       nodeStates.denoise.model = 'RNNoise'; nodeStates.denoise.limit = 35;
       nodeStates.comp.thresh = -20; nodeStates.comp.ratio = 3.5; nodeStates.comp.makeup = 4.0;
@@ -45,7 +45,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     label: 'Mic Close · Construction Outside',
     summary: 'Heavy environmental disturbance. DeepFilterNet AI Studio denoiser (44 dB limit) removes drills and street rumbles, 100 Hz HPF brickwall roll-off, tight gate floor (-90 dB), and aggressive -15 dB sub-rumble EQ filtration.',
     apply: (nodeStates: NodeStateMap): void => {
-      nodeStates.hpf.cutoff = 100; nodeStates.hpf.slope = '24 dB/oct';
+      nodeStates.hpf.cutoff = 100; nodeStates.hpf.slope = '24 dB/oct'; nodeStates.hpf.qFactor = 0.707;
       nodeStates.gate.thresh = -34; nodeStates.gate.closeThresh = -42; nodeStates.gate.floor = -90;
       nodeStates.denoise.model = 'DeepFilterNet'; nodeStates.denoise.limit = 44;
       nodeStates.comp.thresh = -19; nodeStates.comp.ratio = 3.8; nodeStates.comp.makeup = 4.0;
@@ -62,7 +62,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     summary: 'For desk stand mics placed 30–50 cm away in a quiet room. Adds +5.0 dB digital preamp lift, sensitive -48 dB Gate, gentle 65 Hz HPF to preserve chest tone, makeup leveling (+6.5 dB), and restorative EQ (+5.5 dB chest warmth, -5.0 dB room boxiness scoop, +6.0 dB clarity).',
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.input.trim = 5.0;
-      nodeStates.hpf.cutoff = 65; nodeStates.hpf.slope = '12 dB/oct';
+      nodeStates.hpf.cutoff = 65; nodeStates.hpf.slope = '12 dB/oct'; nodeStates.hpf.qFactor = 0.707;
       nodeStates.gate.thresh = -48; nodeStates.gate.closeThresh = -54; nodeStates.gate.hold = 150; nodeStates.gate.release = 200; nodeStates.gate.floor = -40; nodeStates.gate.sidechainEnabled = true; nodeStates.gate.autoFloorMargin = true;
       nodeStates.denoise.model = 'RNNoise'; nodeStates.denoise.limit = 22;
       nodeStates.comp.thresh = -26; nodeStates.comp.ratio = 4.5; nodeStates.comp.makeup = 6.5;
@@ -78,7 +78,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     summary: 'For desk mics further away in rooms with street traffic or air conditioning. Balances high digital lift (+4.5 dB) with DeepFilterNet noise removal (40 dB), tighter gate hysteresis, distance warmth compensation, and aggressive room echo cuts.',
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.input.trim = 4.5;
-      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct';
+      nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = 0.707;
       nodeStates.gate.thresh = -42; nodeStates.gate.closeThresh = -50; nodeStates.gate.floor = -80;
       nodeStates.denoise.model = 'DeepFilterNet'; nodeStates.denoise.limit = 40;
       nodeStates.comp.thresh = -24; nodeStates.comp.ratio = 4.0; nodeStates.comp.makeup = 5.5;
@@ -93,7 +93,7 @@ export const OVERARCHING_PRESETS: Record<string, OverarchingPreset> = {
     label: 'Pro Broadcast Studio',
     summary: 'Pristine broadcast radio tone. Gentle 75 Hz Butterworth HPF, transparent RNNoise floor, 4:1 soft-knee broadcast compression, screaming protection (-1.0 dBFS), and classic broadcast EQ (+4.5 dB chest warmth, -4.5 dB proximity scoop, +6.0 dB presence, +3.0 dB air sheen).',
     apply: (nodeStates: NodeStateMap): void => {
-      nodeStates.hpf.cutoff = 75; nodeStates.hpf.slope = '12 dB/oct';
+      nodeStates.hpf.cutoff = 75; nodeStates.hpf.slope = '12 dB/oct'; nodeStates.hpf.qFactor = 0.707;
       nodeStates.gate.thresh = -44; nodeStates.gate.closeThresh = -50; nodeStates.gate.floor = -70;
       nodeStates.denoise.model = 'RNNoise'; nodeStates.denoise.limit = 24;
       nodeStates.comp.thresh = -22; nodeStates.comp.ratio = 4.0; nodeStates.comp.makeup = 5.0; nodeStates.comp.knee = 8.0;

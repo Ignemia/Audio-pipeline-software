@@ -258,7 +258,7 @@ export async function refreshRecordingCount(): Promise<number> {
 function noteEngineStatus(raw: unknown): boolean {
   const status = typeof raw === 'string' ? raw : '';
   if (status === ENGINE_INPUT_LOST && lastEngineStatus !== ENGINE_INPUT_LOST) {
-    showToast('🎙️ Microphone disconnected. Waiting for it to come back…', 'error', 8000);
+    showToast('🎙️ Microphone stream stopped. Reconnecting…', 'error', 8000);
   } else if (status === 'RUNNING' && lastEngineStatus === ENGINE_INPUT_LOST) {
     showToast('🎙️ Microphone reconnected', 'success');
   }

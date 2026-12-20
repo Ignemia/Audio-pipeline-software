@@ -68,25 +68,82 @@ export function handleAecStrengthInput(rawVal: string): void {
   if (popup.configMode !== 'adv') applyAecBasicMacros(s);
 }
 
+interface ToggleQueue {
+  tail: Promise<void>;
+  open: number;
+  cancelled: boolean;
+  waiting: Map<string, number>;
+  accepted: Map<string, unknown>;
+}
+
+const toggleQueues = new WeakMap<NodeBaseState, ToggleQueue>();
+
+/** Popup state for one request: this toggle's value, and the accepted one for every other waiting key. */
+function stateForToggle(s: NodeBaseState, key: string, value: unknown, queue: ToggleQueue): NodeBaseState {
+  const body = deepCopy(s);
+  for (const [waitingKey, count] of queue.waiting) {
+    if (count > 0) body[waitingKey] = queue.accepted.get(waitingKey);
+  }
+  body[key] = value;
+  return body;
+}
+
 // Every PUT sends the whole popup state, so a value the backend rejected must not stay in it:
-// it would make every later edit and Apply fail too.
-function revertRejectedToggle(s: NodeBaseState, key: string, value: unknown, previous: unknown, ok: boolean): boolean {
-  if (ok || !bridge.online || popup.tempState !== s || s[key] !== value) return false;
-  if (previous === undefined) delete s[key];
-  else s[key] = previous;
+// it would make every later edit and Apply fail too. Toggles are therefore sent one at a time,
+// and a rejection undoes only its own toggle (KD-038, KD-048).
+async function sendToggle(type: NodeId, s: NodeBaseState, key: string, value: unknown, queue: ToggleQueue): Promise<void> {
+  const ok = queue.cancelled || (await syncNodeParams(type, stateForToggle(s, key, value, queue), true));
+  const left = (queue.waiting.get(key) ?? 1) - 1;
+  queue.waiting.set(key, left);
+  queue.open -= 1;
+  if (ok) {
+    queue.accepted.set(key, value);
+    return;
+  }
+  if (!bridge.online) return;
+  if (left === 0 && s[key] === value) {
+    const accepted = queue.accepted.get(key);
+    if (accepted === undefined) delete s[key];
+    else s[key] = accepted;
+  }
+  if (popup.tempState !== s) return;
   rerender();
-  return true;
+  // Slider edits made meanwhile were sent together with the rejected value: send them again.
+  if (queue.open === 0) scheduleNodePreview(type, s);
+}
+
+function queueToggle(type: NodeId, s: NodeBaseState, key: string, value: unknown): void {
+  const queue = toggleQueues.get(s) ?? {
+    tail: Promise.resolve(),
+    open: 0,
+    cancelled: false,
+    waiting: new Map<string, number>(),
+    accepted: new Map<string, unknown>(),
+  };
+  toggleQueues.set(s, queue);
+  const waiting = queue.waiting.get(key) ?? 0;
+  if (waiting === 0) queue.accepted.set(key, s[key]);
+  queue.waiting.set(key, waiting + 1);
+  queue.open += 1;
+  s[key] = value;
+  queue.tail = queue.tail.then(() => sendToggle(type, s, key, value, queue));
+}
+
+/** Run action once no toggle of this popup state is open, counting those clicked while waiting (KD-058). */
+function whenTogglesSettled(s: NodeBaseState | null, action: () => void): void {
+  const queue = s ? toggleQueues.get(s) : undefined;
+  if (!queue || queue.open === 0) action();
+  else void queue.tail.then(() => whenTogglesSettled(s, action));
 }
 
 export function applyPopupToggle(key: string, value: unknown, nextMode: ConfigMode | null = null): boolean {
   const s = popup.tempState;
   if (!s) return false;
-  const previous = s[key];
-  s[key] = value;
+  if (popup.nodeType) queueToggle(popup.nodeType, s, key, value);
+  else s[key] = value;
   setNodeConfigMode(nextMode || popup.configMode);
   if (popup.nodeType) {
     cancelNodePreview();
-    void syncNodeParams(popup.nodeType, s, true).then((ok) => revertRejectedToggle(s, key, value, previous, ok));
     if (popup.nodeType === 'aec' && key === 'cancelSpeakerLoop') {
       const effectiveOn = Boolean(value) && !(popup.configMode !== 'adv' && Number(s.aecStrength ?? 75) <= 0);
       void syncLoopbackDevice(String(s.refDevice || 'default'), effectiveOn);
@@ -223,6 +280,14 @@ function closeNodeModal(): void {
 
 export function applyNodePopup(): void {
   closeHelp();
+  const s = popup.tempState;
+  // A toggle the backend refuses must not be saved, so wait for open replies (KD-048).
+  whenTogglesSettled(s, () => {
+    if (s && popup.tempState === s) commitNodePopup();
+  });
+}
+
+function commitNodePopup(): void {
   const type = popup.nodeType;
   const s = popup.tempState;
   if (!type || !s) return;
@@ -247,6 +312,8 @@ export function cancelNodePopup(): void {
   const s = popup.tempState;
   cancelNodePreview();
   if (type && snap) {
+    const queue = s ? toggleQueues.get(s) : undefined;
+    if (queue) queue.cancelled = true;
     void syncNodeParams(type, snap, true);
     if (type === 'input' && s && snap.dev && snap.dev !== s.dev) {
       globalState.mic = String(snap.dev);

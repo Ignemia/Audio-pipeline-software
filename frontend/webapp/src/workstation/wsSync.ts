@@ -23,6 +23,7 @@ import { player, updateTransportAfterStateLoad } from './wsTransport';
 
 export const PREVIEW_DEBOUNCE_MS = 50;
 let previewTimerId: number | null = null;
+const previewSerials = new Map<NodeId, number>(); // a newer slider preview replaces a waiting one
 
 export interface GlobalSyncPayload {
   buffer?: string | number;
@@ -207,16 +208,9 @@ export async function syncGraphEdges(previousEdges: GraphEdge[] | null): Promise
   }
 }
 
-export async function syncNodeParams(nodeId: NodeId, stateObj: NodeBaseState, isPreview = false): Promise<boolean> {
-  if (!bridge.online) return false;
+async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Promise<boolean> {
   try {
-    const res = await apiCall('PUT', `/api/nodes/${encodeURIComponent(nodeId)}`, {
-      bypassed: Boolean(stateObj.bypassed),
-      mode: stateObj.mode || 'basic',
-      active_preset: stateObj._activePreset || null,
-      preview: Boolean(isPreview),
-      params: stateObj,
-    });
+    const res = await apiCall('PUT', `/api/nodes/${encodeURIComponent(nodeId)}`, body);
     if (!res.ok) {
       showToast(`Node error: ${messageOf(res, 'Invalid parameter')}`, 'error');
       return false;
@@ -225,6 +219,33 @@ export async function syncNodeParams(nodeId: NodeId, stateObj: NodeBaseState, is
   } catch {
     return false;
   }
+}
+
+const nodeSends = new Map<NodeId, Promise<boolean>>();
+
+/**
+ * Send the node state as it is now. Updates of one node go out one after another in call order,
+ * so a slow reply can never put an older state on top of a newer one (KD-051).
+ * isSuperseded is asked right before sending; true skips the request.
+ */
+export function syncNodeParams(
+  nodeId: NodeId,
+  stateObj: NodeBaseState,
+  isPreview = false,
+  isSuperseded: () => boolean = () => false
+): Promise<boolean> {
+  if (!bridge.online) return Promise.resolve(false);
+  const body = deepCopy<Record<string, unknown>>({
+    bypassed: Boolean(stateObj.bypassed),
+    mode: stateObj.mode || 'basic',
+    active_preset: stateObj._activePreset || null,
+    preview: Boolean(isPreview),
+    params: stateObj,
+  });
+  const previous = nodeSends.get(nodeId) ?? Promise.resolve(true);
+  const send = previous.then(() => (isSuperseded() ? true : putNodeParams(nodeId, body)));
+  nodeSends.set(nodeId, send);
+  return send;
 }
 
 export function cancelNodePreview(): boolean {
@@ -239,7 +260,9 @@ export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseSta
   const snapshotCopy = deepCopy(stateObj);
   previewTimerId = window.setTimeout(() => {
     previewTimerId = null;
-    void syncNodeParams(nodeId, snapshotCopy, true);
+    const serial = (previewSerials.get(nodeId) ?? 0) + 1;
+    previewSerials.set(nodeId, serial);
+    void syncNodeParams(nodeId, snapshotCopy, true, () => previewSerials.get(nodeId) !== serial);
   }, PREVIEW_DEBOUNCE_MS);
   return true;
 }
