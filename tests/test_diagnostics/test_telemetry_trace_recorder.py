@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from src.diagnostics import TelemetryTraceRecorder
+from src.diagnostics import DiagnosticsConstants, TelemetryTraceRecorder
 from tests.support.fake_telemetry_source import FakeTelemetrySource
 
 
@@ -76,6 +76,23 @@ class TestTelemetryTraceRecorder:
             assert trace is not None
             line = json.loads(trace.read_text(encoding="utf-8").strip())
             assert line["load"] == {"cpu_pct": 12.5, "gc_pauses": 1}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_recent_buffer_covers_the_longest_capture(self, tmp_path: Path) -> None:
+        """KD-035: the manifest of a maximum-length capture has telemetry from its first second."""
+        try:
+            rec = TelemetryTraceRecorder(FakeTelemetrySource(fresh=True), tmp_path)
+            step_ns = int(1e9 / DiagnosticsConstants.TRACE_RATE_HZ)
+            count = int(
+                (DiagnosticsConstants.CAPTURE_MAX_SECONDS + 1.0)
+                * DiagnosticsConstants.TRACE_RATE_HZ
+            )
+            for i in range(count):
+                rec.m_poll_once(i * step_ns)
+            assert len(rec.m_get_recent_packets(0)) == count
         except Exception:
             raise
         finally:

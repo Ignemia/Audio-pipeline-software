@@ -81,6 +81,29 @@ class TestSettingsParamValidationApi:
         finally:
             h.m_shutdown()
 
+    @pytest.mark.parametrize("case", C.COUPLED_CASES, ids=lambda case: str(case[0]))
+    def test_bad_value_keeps_rules_that_link_keys(
+        self, tmp_path: Path, case: tuple[str, dict[str, object], dict[str, object]]
+    ) -> None:
+        """KD-028: one bad key gives the same other values as a saved node without that key."""
+        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            nid, good, bad = case
+            node = h.m_graph.m_get_node(nid).m_get_data()
+            assert node is not None
+            results = []
+            for params in (good, {**good, **bad}):
+                saved = NodeSettingsModel(node_id=nid, mode=NodeConfigMode.BASIC, params=params)
+                res = h.m_hydrator.m_apply_node_settings({nid: saved}, NodeConfigMode.BASIC)
+                results.append((node.m_get_all_parameters(), res.m_get_data()))
+            (expected, clean), (actual, rejected) = results
+            assert clean == [] and rejected is not None and len(rejected) == 1
+            assert actual == expected
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
     def test_import_stores_no_rejected_value_so_later_saves_work(self, tmp_path: Path) -> None:
         """Verify an import with a bad value does not lock out the next full PUT."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")

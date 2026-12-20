@@ -17,6 +17,7 @@ from src.audio.ring_buffer_metrics import RingBufferMetrics
 from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.worker_command_executor import WorkerCommandExecutor
+from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 from src.dsp_math import StreamingResampler
 from src.visualizer import TelemetryCollectorService
@@ -221,12 +222,14 @@ def Audio_Retire_Worker(
     """Join the stopping worker, detach it and stop node workers; False if it is stuck.
 
     A stuck worker stays attached, so node state keeps a single writer: it detaches
-    itself (and drains the queue) when its block finishes.
+    itself (and drains the queue) when its block finishes. The node workers' stop is
+    queued for that moment, so a held push-to-talk key is released without a retry.
     """
     try:
         if Audio_Is_Worker_Alive(worker) and worker is not None:
             worker.join(timeout=AudioEngineConstants.STOP_JOIN_TIMEOUT_S)
         if Audio_Is_Worker_Alive(worker):
+            executor.m_post(lambda: ServiceResult.s_Ok(pipeline.m_stop_async_workers()))
             return False
         if worker is not None:
             executor.m_detach_worker(worker)
@@ -234,6 +237,16 @@ def Audio_Retire_Worker(
         return True
     except Exception as exc:
         raise RuntimeError(f"Failed retiring DSP worker: {exc}") from exc
+    finally:
+        pass
+
+
+def Audio_Owes_Audio(status: AudioEngineStatus) -> bool:
+    """Return True when a reconfigure must end with running audio (running, or input lost)."""
+    try:
+        return status in (AudioEngineStatus.RUNNING, AudioEngineStatus.INPUT_LOST)
+    except Exception:
+        return False
     finally:
         pass
 

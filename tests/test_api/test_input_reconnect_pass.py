@@ -1,8 +1,13 @@
 """Unit tests for InputReconnectPass: mic loss detection and reopen by name (KD-017)."""
 
+import threading
 from pathlib import Path
+from typing import Any
 
-from src.audio import AudioEngineStatus
+import pytest
+
+from src.audio import AudioEngineConfig, AudioEngineConstants, AudioEngineStatus
+from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mic_reconnect_rig import MicReconnectRig
 
 
@@ -117,6 +122,161 @@ class TestInputReconnectPass:
             rig.m_shut_down = True
             assert rig.m_pass.m_run() == 0
             assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    def test_new_mic_chosen_by_the_user_replaces_the_lost_one(self, tmp_path: Path) -> None:
+        """KD-031: after running on another mic, a later loss waits for that mic, not the first."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert self.s_LoseMic(rig)
+            other = next(
+                d
+                for d in rig.m_discovery.m_get_input_devices()
+                if d.m_get_name() != MicReconnectRig.MIC_NAME
+            )
+            cfg = AudioEngineConfig(input_device_index=other.m_get_index())
+            assert rig.m_engine.m_reconfigure(cfg).m_is_ok()
+            assert rig.m_feed_block()
+            assert rig.m_pass.m_run() == 0
+            assert rig.m_pass.m_get_lost_device_name() == ""
+            rig.m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
+            assert rig.m_pass.m_run() == 1
+            assert rig.m_engine.m_is_running()
+            current = rig.m_engine.m_get_config().m_get_input_device_index()
+            assert current is not None
+            found = rig.m_discovery.m_find_device_by_index(current).m_get_data()
+            assert found is not None and found.m_get_name() == other.m_get_name()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    @pytest.mark.parametrize("already_lost", [False, True])
+    @pytest.mark.parametrize("is_saved", [False, True])
+    def test_restart_after_a_stuck_worker_uses_the_saved_mic(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, is_saved: bool, already_lost: bool
+    ) -> None:
+        """KD-047: a saved mic replaces the old one; a refused change goes back to the old one."""
+        monkeypatch.setattr(
+            AudioEngineConstants, "STOP_JOIN_TIMEOUT_S", EngineCommandTestConstants.SHORT_JOIN_S
+        )
+        rig = MicReconnectRig(tmp_path)
+        gate = threading.Event()
+        try:
+            rig.m_stack.m_probe.m_gate = gate
+            assert rig.m_engine.m_start().m_is_ok()
+            rig.m_stack.m_stream().m_inject_samples(rig.m_stack.m_block(0))
+            assert rig.m_stack.m_probe.m_entered.wait(EngineCommandTestConstants.WAIT_S)
+            worker = rig.m_engine.m_worker_thread
+            assert worker is not None
+            if already_lost:
+                rig.m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
+                assert rig.m_pass.m_run() == 1
+                assert rig.m_pass.m_get_lost_device_name() == MicReconnectRig.MIC_NAME
+            other = next(
+                d
+                for d in rig.m_discovery.m_get_input_devices()
+                if d.m_get_name() != MicReconnectRig.MIC_NAME
+            )
+            cfg = AudioEngineConfig(input_device_index=other.m_get_index())
+            assert rig.m_engine.m_reconfigure(cfg, is_saved=is_saved).m_is_err()
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+            gate.set()
+            worker.join(timeout=EngineCommandTestConstants.WAIT_S)
+            assert rig.m_pass.m_run() == 1
+            assert rig.m_engine.m_is_running()
+            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            assert index is not None
+            device = rig.m_discovery.m_find_device_by_index(index).m_get_data()
+            assert device is not None
+            expected = other.m_get_name() if is_saved else MicReconnectRig.MIC_NAME
+            assert device.m_get_name() == expected
+        except Exception:
+            raise
+        finally:
+            gate.set()
+            rig.m_close()
+
+    @staticmethod
+    def c_Scan(rig: MicReconnectRig, change: str) -> Any:
+        """A forced device scan that first changes the world the way a refresh may find it."""
+        try:
+
+            def scan() -> object:
+                """Unplug or shift the mic, then rescan like POST /api/devices/refresh does."""
+                if change == "unplug":
+                    rig.m_unplug()
+                elif change == "shift":
+                    rig.m_replug_shifted()
+                elif change == "crash":
+                    raise OSError("scan failed")
+                return rig.m_discovery.m_scan_devices(force_refresh=True)
+
+            return scan
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("change", ["same", "shift"])
+    def test_refresh_closes_the_mic_on_purpose_and_reopens_it_by_name(
+        self, tmp_path: Path, change: str
+    ) -> None:
+        """KD-007/KD-011: a device refresh never leaves a dead stream; the mic comes back."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert rig.m_engine.m_start().m_is_ok() and rig.m_feed_block()
+            old_index = rig.m_engine.m_get_config().m_get_input_device_index()
+            rig.m_pass.m_run_refresh(self.c_Scan(rig, "shift" if change == "shift" else "same"))
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
+            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            assert index is not None and (index != old_index) is (change == "shift")
+            found = rig.m_discovery.m_find_device_by_index(index).m_get_data()
+            assert found is not None and found.m_get_name() == MicReconnectRig.MIC_NAME
+            assert rig.m_feed_block()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    def test_refresh_with_the_mic_gone_waits_for_it(self, tmp_path: Path) -> None:
+        """The mic vanished during the scan: INPUT_LOST, and the normal reconnect finds it later."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert rig.m_engine.m_start().m_is_ok() and rig.m_feed_block()
+            rig.m_pass.m_run_refresh(self.c_Scan(rig, "unplug"))
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+            assert rig.m_pass.m_run() == 1 and not rig.m_engine.m_is_running()
+            rig.m_replug_shifted()
+            assert rig.m_pass.m_run() == 1 and rig.m_engine.m_is_running()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    def test_refresh_with_a_stopped_engine_only_scans(self, tmp_path: Path) -> None:
+        """A user who stopped the engine does not get audio back from a device refresh."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            rig.m_pass.m_run_refresh(self.c_Scan(rig, "same"))
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.NOT_INITIATED
+            assert rig.m_refresh_calls == 1
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
+    def test_failed_scan_still_reopens_the_mic(self, tmp_path: Path) -> None:
+        """An exception inside the scan reaches the caller, and the mic is reopened anyway."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert rig.m_engine.m_start().m_is_ok() and rig.m_feed_block()
+            with pytest.raises(RuntimeError, match="scan failed"):
+                rig.m_pass.m_run_refresh(self.c_Scan(rig, "crash"))
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
         except Exception:
             raise
         finally:

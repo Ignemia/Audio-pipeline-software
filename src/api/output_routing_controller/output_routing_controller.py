@@ -182,7 +182,7 @@ class OutputRoutingController(BaseApiController):
             target = self.__m_routing.m_get_monitor_output_target()
             cfg = self.__m_engine.m_get_config()
             if cfg.m_get_monitor_target() != target:
-                self.__m_engine.m_reconfigure(cfg.m_with_monitor_target(target))
+                self.__m_engine.m_reconfigure(cfg.m_with_monitor_target(target), is_saved=True)
             sink = self.__m_engine.m_output_bus.m_get_monitor()
             if target != MonitorOutputTarget.HARDWARE_DEVICE:
                 return sink.m_close()

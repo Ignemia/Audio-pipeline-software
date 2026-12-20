@@ -17,6 +17,7 @@ from src.audio.audio_engine_service.utils import (
     Audio_Close_Stream_Handles,
     Audio_Ensure_Input_Ring,
     Audio_Is_Worker_Alive,
+    Audio_Owes_Audio,
     Audio_Process_Engine_Block,
     Audio_Reset_Engine_Buffers,
     Audio_Retire_Worker,
@@ -33,7 +34,7 @@ from src.audio.ring_buffer_metrics import RingBufferMetrics
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
 from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.worker_command_executor import WorkerCommandExecutor
-from src.dsp_core import DspErrorText, DspLog, NodeFaultConstants, ServiceResult, StatusCode
+from src.dsp_core import DspErrorText, DspLog, NodeFaultConstants, ServiceResult
 from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 from src.dsp_math import AudioFormatAdapter, InputSampleType, StreamingResampler
 from src.visualizer import TelemetryCollectorService
@@ -333,9 +334,7 @@ class AudioEngineService:
                 stream_handle = open_res.m_get_data()
                 if open_res.m_is_err() or stream_handle is None:
                     self.__m_status = AudioEngineStatus.ERROR
-                    return ServiceResult.s_Err(
-                        open_res.m_get_message(), code=StatusCode.ERROR, data=False
-                    )
+                    return ServiceResult.s_Err(open_res.m_get_message(), data=False)
 
                 new_worker: threading.Thread | None = None
                 try:
@@ -366,9 +365,7 @@ class AudioEngineService:
                     self.__m_input_stream = None
                     self.__m_status = AudioEngineStatus.ERROR
                     return ServiceResult.s_Err(
-                        f"Failed to activate audio stream: {exc}",
-                        code=StatusCode.ERROR,
-                        data=False,
+                        f"Failed to activate audio stream: {exc}", data=False
                     )
         except Exception as exc:
             return ServiceResult.s_Err(f"Audio engine start failed: {exc}", data=False)
@@ -406,21 +403,25 @@ class AudioEngineService:
         finally:
             pass
 
-    def m_reconfigure(self, new_config: AudioEngineConfig) -> ServiceResult[bool]:
-        """Atomically apply new mic/buffer config; rolls back on failure."""
+    def m_reconfigure(
+        self, new_config: AudioEngineConfig, is_saved: bool = False
+    ) -> ServiceResult[bool]:
+        """Apply a config or roll back; a saved one is kept for a late restart (KD-047)."""
         try:
             with self.__m_lifecycle_lock:
                 val_res = new_config.m_validate()
                 if val_res.m_is_err():
                     return val_res
                 prev_config = self.__m_config
-                was_running = self.m_is_running() or (  # a lost mic restarts on the new one
-                    self.__m_status == AudioEngineStatus.INPUT_LOST
-                )
+                was_running = Audio_Owes_Audio(self.__m_status)  # a lost mic restarts here
+                owed_config = new_config if is_saved else prev_config
                 if not was_running and Audio_Is_Worker_Alive(self.m_worker_thread):
+                    self.__m_config = owed_config
                     return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
                 self.__m_status = AudioEngineStatus.RECONFIGURING
                 if was_running and (stop_res := self.m_stop()).m_is_err():
+                    self.__m_status = AudioEngineStatus.INPUT_LOST  # restart still owed (KD-027)
+                    self.__m_config = owed_config
                     return stop_res
 
                 self.__m_config = new_config
@@ -436,7 +437,6 @@ class AudioEngineService:
                     self.m_start()
                     return ServiceResult.s_Err(
                         f"{AudioEngineConstants.MSG_ROLLBACK}: {start_res.m_get_message()}",
-                        code=StatusCode.ERROR,
                         data=False,
                     )
                 return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_RECONFIGURED)

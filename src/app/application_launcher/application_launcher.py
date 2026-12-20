@@ -96,9 +96,6 @@ class ApplicationLauncher:
             self.__m_telemetry_stream: TelemetryStreamService = TelemetryStreamService(
                 source=self.m_telemetry
             )
-            self.__m_vad_hook: VadHookBroadcasterService = VadHookBroadcasterService(
-                self.__m_pipeline.m_get_voice_activity_sources
-            )
             self.__m_origin_guard: HostOriginGuard = HostOriginGuard.s_Build(
                 options.m_get_http_host()
             )
@@ -124,6 +121,9 @@ class ApplicationLauncher:
                 recorder=self.m_recorder,
                 stream_factory=stream_factory,
                 config=AudioEngineConfig(),
+            )
+            self.__m_vad_hook: VadHookBroadcasterService = SpeechGateApiWiring.s_BuildHook(
+                self.__m_pipeline, self.__m_engine
             )
             self.__m_diagnostics.m_attach_engine(
                 self.__m_engine,
@@ -173,16 +173,16 @@ class ApplicationLauncher:
             self.__m_reconnect: OutputReconnectSupervisor = OutputReconnectSupervisor(
                 self.__m_output_routing.m_retry_failed
             )
+            self.__m_input_pass: InputReconnectPass = InputReconnectPass(
+                engine=self.__m_engine,
+                discovery=self.__m_discovery,
+                state_store=self.__m_state_store,
+                fn_run_refresh=self.__m_output_routing.m_run_refresh,
+                fn_is_shut_down=self.__m_output_routing.m_is_shut_down,
+                write_lock=self.__m_write_lock,
+            )
             self.__m_input_reconnect: OutputReconnectSupervisor = OutputReconnectSupervisor(
-                InputReconnectPass(
-                    engine=self.__m_engine,
-                    discovery=self.__m_discovery,
-                    state_store=self.__m_state_store,
-                    fn_run_refresh=self.__m_output_routing.m_run_refresh,
-                    fn_is_shut_down=self.__m_output_routing.m_is_shut_down,
-                    write_lock=self.__m_write_lock,
-                ).m_run,
-                thread_name=InputReconnectConstants.THREAD_NAME,
+                self.__m_input_pass.m_run, thread_name=InputReconnectConstants.THREAD_NAME
             )
             self.__m_wire_api_controllers()
             self.__m_diagnostics.m_attach_probes(
@@ -243,7 +243,7 @@ class ApplicationLauncher:
                 discovery=self.__m_discovery,
                 loopback_service=self.__m_engine.m_get_loopback_service(),
                 virtual_classifier=self.__m_output_routing.m_classify,
-                refresh_guard=self.__m_output_routing.m_run_refresh,
+                refresh_guard=self.__m_input_pass.m_run_refresh,
             ).m_register_routes(self.__m_api_router)
             self.__m_output_routing.m_register_routes(self.__m_api_router)
             EngineControlController(

@@ -97,22 +97,35 @@ class SettingsRuntimeHydrator:
             pass
 
     def __m_apply_saved_node(self, live_node: AudioNode, node_cfg: NodeSettingsModel) -> list[str]:
-        """Apply one saved node; if the batch is rejected, apply its keys one at a time."""
+        """Apply one saved node: valid keys as one batch, single keys only if that fails too.
+
+        The batch keeps rules that link keys (gate thresholds, AEC Basic strength, KD-028).
+        """
         try:
             params = dict(node_cfg.m_get_params())
             enabled = node_cfg.m_is_enabled()
             mode = node_cfg.m_get_mode()
             if live_node.m_apply_parameter_batch(params, enabled=enabled, mode=mode).m_is_ok():
                 return []
-            live_node.m_set_enabled(enabled)
-            live_node.m_set_config_mode(mode)
             nid = live_node.m_get_node_id()
             rejected: list[str] = []
+            valid: dict[str, object] = {}
             for key, value in params.items():
                 res = live_node.m_validate_parameter(key, value)
                 if res.m_is_ok():
-                    res = live_node.m_set_parameter(key, value)
+                    valid[key] = value
+                else:
+                    rejected.append(f"{nid}.{key}: {res.m_get_message()}")
+            if rejected and (
+                live_node.m_apply_parameter_batch(valid, enabled=enabled, mode=mode).m_is_ok()
+            ):
+                return rejected
+            live_node.m_set_enabled(enabled)
+            live_node.m_set_config_mode(mode)
+            for key, value in valid.items():
+                res = live_node.m_set_parameter(key, value)
                 if res.m_is_err():
+                    live_node.m_restore_parameter(key, value)  # may keep it with a fallback
                     rejected.append(f"{nid}.{key}: {res.m_get_message()}")
             return rejected
         except Exception as exc:
@@ -292,7 +305,7 @@ class SettingsRuntimeHydrator:
                 monitor_enabled=target_monitor,
             )
             if not engine_cfg.m_equals_engine_settings(cur_engine_cfg):
-                reconf_res = self.__m_engine.m_reconfigure(engine_cfg)
+                reconf_res = self.__m_engine.m_reconfigure(engine_cfg, is_saved=True)
                 if reconf_res.m_is_err():
                     warnings.append(
                         f"{StateStoreConstants.MSG_ENGINE_RECONF_WARN_PREFIX}: "

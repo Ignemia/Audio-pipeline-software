@@ -151,14 +151,29 @@ class WorkerCommandExecutor(INodeCommandExecutor):
         finally:
             pass
 
+    def m_post(self, command: Callable[[], ServiceResult[T]]) -> bool:
+        """Queue command without waiting; the worker runs it, at the latest when it detaches."""
+        try:
+            self.m_queue.put(PendingCommand(command))
+            if not self.__m_active:
+                with self.__m_inline_lock:
+                    if not self.__m_active:
+                        self.m_drain()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_resolve_timeout(self, pending: PendingCommand[T]) -> ServiceResult[T]:
         """Cancel an unstarted command or wait briefly for a running one."""
         try:
             if pending.m_try_claim():
                 if not self.__m_active:
                     with self.__m_inline_lock:
-                        pending.m_run_claimed()
-                    return pending.m_get_result()
+                        if not self.__m_active:  # a new worker may have attached (KD-033)
+                            pending.m_run_claimed()
+                            return pending.m_get_result()
                 return ServiceResult.s_Err(
                     CommandExecutorConstants.MSG_TIMEOUT,
                     code=StatusCode.ERROR,

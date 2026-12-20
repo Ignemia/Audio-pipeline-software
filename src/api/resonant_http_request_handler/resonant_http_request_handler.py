@@ -11,7 +11,6 @@ from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.audio_stream_constants import AudioStreamConstants
 from src.api.browser_audio_stream_service import BrowserAudioStreamService
-from src.api.debug_route_constants import DebugRouteConstants
 from src.api.enums import HttpMethod
 from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_server_constants import HttpServerConstants
@@ -81,14 +80,7 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                         "API router not initialized", StatusCode.ERROR
                     ).m_to_dict(),
                 )
-            is_guarded = self.path.startswith(
-                (
-                    DebugRouteConstants.ROUTE_PREFIX,
-                    VadHookConstants.ROUTE_PREFIX,
-                    ApiRouteConstants.ROUTE_MODEL_PREFIX,
-                )
-            )
-            if is_guarded and not self.__m_is_origin_allowed():
+            if not self.__m_is_origin_allowed():  # every API route, KD-014
                 return self.__m_send_stream_error(
                     TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
                 )
@@ -116,6 +108,10 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def __m_stream_browser_monitor_pcm(self) -> bool:
         """Stream live f32le PCM chunks over HTTP chunked transfer to browser Web Audio API."""
         stream_svc = self.browser_audio_stream
+        if not self.__m_is_origin_allowed():
+            return self.__m_send_stream_error(
+                TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
+            )
         if stream_svc is None:
             try:
                 return self.m_send_json_response(
@@ -133,7 +129,6 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", AudioStreamConstants.CONTENT_TYPE_PCM)
             self.send_header("Transfer-Encoding", "chunked")
             self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Connection", "close")
             for header_k, header_v in stream_svc.m_get_stream_headers().items():
                 self.send_header(header_k, header_v)
@@ -258,6 +253,10 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def __m_serve_recording_wav(self, clean_path: str) -> bool:
         """Serve GET /api/recordings/<rec_id>/audio/<track> as audio/wav."""
         try:
+            if not self.__m_is_origin_allowed():
+                return self.__m_send_stream_error(
+                    TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
+                )
             if self.recording_controller is None:
                 return self.m_send_json_response(
                     HttpServerConstants.HTTP_NOT_FOUND,
@@ -408,7 +407,6 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(HttpServerConstants.HTTP_OK)
             self.send_header("Content-Type", mime_type)
             self.send_header("Content-Length", str(asset_path.stat().st_size))
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
             self.end_headers()
             return True
@@ -419,13 +417,11 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             pass
 
     def do_OPTIONS(self) -> bool:
-        """Handle CORS pre-flight requests."""
+        """Answer OPTIONS without any CORS header: only same-origin pages may call the API."""
         try:
             self.send_response(HttpServerConstants.HTTP_OK)
             self.send_header("Content-Length", "0")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+            self.send_header("Allow", "GET, POST, PUT, DELETE, OPTIONS")
             self.end_headers()
             return True
         except Exception:
@@ -437,12 +433,11 @@ class ResonantHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def m_send_bytes_response(
         self, status_code: int, content_type: str, data: bytes
     ) -> bool:
-        """Send a binary HTTP response with standard CORS and no-cache headers."""
+        """Send a binary HTTP response with no-cache headers (and no CORS header, KD-014)."""
         try:
             self.send_response(status_code)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
             self.end_headers()
             self.wfile.write(data)

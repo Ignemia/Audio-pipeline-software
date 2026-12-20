@@ -188,3 +188,69 @@ class TestOwnershipAwareDetach:
             raise
         finally:
             pass
+
+    def test_posted_command_runs_inline_or_when_the_worker_detaches(self) -> None:
+        """Verify m_post never waits: idle runs at once, a busy worker runs it on its way out."""
+        try:
+            ran: list[str] = []
+
+            def record() -> ServiceResult[bool]:
+                """Record the thread that ran the command."""
+                ran.append(threading.current_thread().name)
+                return ServiceResult.s_Ok(True)
+
+            executor = WorkerCommandExecutor()
+            assert executor.m_post(record) is True
+            assert ran == [threading.current_thread().name]
+
+            release = threading.Event()
+
+            def busy() -> bool:
+                """Hold the worker, then detach it as the DSP loop does."""
+                release.wait(ExecutorTestConstants.LONG_TIMEOUT_S)
+                return executor.m_detach_worker(threading.current_thread())
+
+            worker = threading.Thread(target=busy, name=ExecutorTestConstants.RESULT_THREAD_NAME)
+            executor.m_attach_worker(worker)
+            worker.start()
+            assert executor.m_post(record) is True
+            assert len(ran) == 1
+            release.set()
+            worker.join(ExecutorTestConstants.LONG_TIMEOUT_S)
+            assert ran[1:] == [ExecutorTestConstants.RESULT_THREAD_NAME]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_timed_out_command_never_runs_beside_a_new_worker(self) -> None:
+        """KD-033: a worker that attached while the caller waited for the lock owns the state."""
+        try:
+            executor = WorkerCommandExecutor()
+            ran: list[bool] = []
+            results: list[ServiceResult[bool]] = []
+
+            def command() -> ServiceResult[bool]:
+                """Record that the command ran."""
+                ran.append(True)
+                return ServiceResult.s_Ok(True)
+
+            caller = threading.Thread(
+                target=lambda: results.append(executor.m_resolve_timeout(PendingCommand(command)))
+            )
+            new_worker = threading.Thread(target=lambda: None)
+
+            def restart() -> bool:
+                """Let the caller queue for the inline lock, then attach the next worker."""
+                caller.start()
+                time.sleep(0.1)
+                return executor.m_attach_worker(new_worker)
+
+            assert executor.m_run_exclusive(restart)
+            caller.join(ExecutorTestConstants.LONG_TIMEOUT_S)
+            assert ran == []
+            assert len(results) == 1 and results[0].m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
