@@ -14,7 +14,7 @@ class AppMetadata(PackageInfoBase):
     PATCH: int = 0
     DESCRIPTION: str = "Real-Time Modular Microphone Audio Processing Pipeline"
     MIN_PYTHON_MAJOR: int = 3
-    MIN_PYTHON_MINOR: int = 10
+    MIN_PYTHON_MINOR: int = 12
 
     def m_get_package_name(self) -> str:
         """Return root source package identifier."""

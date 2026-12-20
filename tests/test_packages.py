@@ -45,8 +45,8 @@ class TestAppMetadata:
     def test_python_compatibility_checker(self) -> None:
         """Verify Python compatibility algorithm across boundary conditions."""
         try:
-            assert self._metadata.m_is_python_compatible(3, 10)
-            assert self._metadata.m_is_python_compatible(3, 11)
+            assert not self._metadata.m_is_python_compatible(3, 10)  # KD-012: numpy 2.x needs 3.12
+            assert not self._metadata.m_is_python_compatible(3, 11)
             assert self._metadata.m_is_python_compatible(3, 12)
             assert self._metadata.m_is_python_compatible(4, 0)
 

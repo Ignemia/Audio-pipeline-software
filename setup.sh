@@ -4,7 +4,7 @@
 # Safe to run again at any time (for example after every git pull). Steps:
 #   1. Find Python 3.12-3.14 (python3.13, python3.14, python3.12, python3, python).
 #   2. Create .venv, or rebuild it when it is broken or on an unsupported Python version.
-#   3. Install requirements.txt (deepfilternet is skipped: unused and has no 3.12+ wheel, KD-012).
+#   3. Install requirements.txt.
 #   4. Download silero_vad.onnx into assets/models/ unless a verified copy is already there.
 #   5. Check that onnxruntime opens the model, so the speech gate runs Silero instead of the
 #      loudness heuristic.
@@ -97,8 +97,7 @@ ok ".venv ready (Python $(py_version "$VPY"))"
 # 3. Dependencies
 step "Installing dependencies"
 "$VPY" -m pip install --disable-pip-version-check -q --upgrade pip || fail "upgrading pip failed"
-grep -v -i '^[[:space:]]*deepfilternet' "$ROOT/requirements.txt" > "$STATE_DIR/requirements.setup.txt"
-"$VPY" -m pip install --disable-pip-version-check -q -r "$STATE_DIR/requirements.setup.txt" \
+"$VPY" -m pip install --disable-pip-version-check -q -r "$ROOT/requirements.txt" \
     || fail "installing requirements.txt failed (see pip output above)"
 if [ "$WANT_DEV" -eq 1 ]; then
     "$VPY" -m pip install --disable-pip-version-check -q -r "$ROOT/requirements-dev.txt" \
@@ -107,7 +106,7 @@ fi
 if ! "$VPY" -c "import sounddevice" >/dev/null 2>&1; then
     warn "sounddevice cannot load PortAudio. Install it: 'sudo apt install libportaudio2' or 'brew install portaudio'."
 fi
-ok "Dependencies installed (deepfilternet skipped, KD-012)"
+ok "Dependencies installed"
 
 # 4. Silero model
 step "Checking the Silero VAD model"

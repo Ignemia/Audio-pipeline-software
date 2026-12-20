@@ -6,9 +6,8 @@ scipy>=1.10.0
 # HTTP Control Server & Web Mockup GUI Host (Standard Library http.server + optional desktop webview)
 # Built-in Python http.server / threading used for zero-overhead REST & SSE API
 
-# AI Noise Removal (ONNX Runtime / DeepFilterNet)
-onnxruntime>=1.15.0
-deepfilternet>=0.5.6
+# Neural speech detection (Silero VAD runs on ONNX Runtime)
+onnxruntime>=1.15.0; python_version < "3.15"  # no cp315 wheel yet: Silero falls back to the heuristic detector (KD-012, KD-016)
 
 # Utilities
 psutil>=5.9.0

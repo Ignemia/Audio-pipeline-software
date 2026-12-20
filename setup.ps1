@@ -6,7 +6,7 @@
     Safe to run again at any time (for example after every git pull). Steps:
       1. Find Python 3.12-3.14 (py launcher, then PATH); install Python 3.13 with winget if none.
       2. Create .venv, or rebuild it when it is broken or on an unsupported Python version.
-      3. Install requirements.txt (deepfilternet is skipped: unused and has no 3.12+ wheel, KD-012).
+      3. Install requirements.txt.
       4. Download silero_vad.onnx into assets/models/ unless a verified copy is already there.
       5. Check that onnxruntime opens the model, so the speech gate runs Silero instead of the
          loudness heuristic.
@@ -165,15 +165,13 @@ try {
     Write-Step 'Installing dependencies'
     & $VenvPython -m pip install --disable-pip-version-check -q --upgrade pip
     if ($LASTEXITCODE -ne 0) { throw 'Upgrading pip failed.' }
-    $filtered = Join-Path $StateDir 'requirements.setup.txt'
-    Get-Content (Join-Path $Root 'requirements.txt') | Where-Object { $_ -notmatch '^\s*deepfilternet' } | Set-Content $filtered
-    & $VenvPython -m pip install --disable-pip-version-check -q -r $filtered
+    & $VenvPython -m pip install --disable-pip-version-check -q -r (Join-Path $Root 'requirements.txt')
     if ($LASTEXITCODE -ne 0) { throw 'Installing requirements.txt failed (see pip output above).' }
     if ($WantDev) {
         & $VenvPython -m pip install --disable-pip-version-check -q -r (Join-Path $Root 'requirements-dev.txt')
         if ($LASTEXITCODE -ne 0) { throw 'Installing requirements-dev.txt failed.' }
     }
-    Write-Ok 'Dependencies installed (deepfilternet skipped, KD-012)'
+    Write-Ok 'Dependencies installed'
 
     # 4. Silero model
     Write-Step 'Checking the Silero VAD model'
