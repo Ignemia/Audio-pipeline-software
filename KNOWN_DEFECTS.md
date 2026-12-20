@@ -1349,6 +1349,26 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
+### `KD-060` — Capture Reports `DONE` Before Its Log Entry Exists
+
+- **Status**: `Resolved` (2026-12-20)
+- **Severity**: `Low`
+- **Component**: `src/diagnostics/debug_sample_capture_service/`
+- **Reported During**: GitHub Actions, `test (windows-latest, py3.12)`, run 50662921543, 2026-12-20 (the log is `.venv/temp/fail-windows.txt`)
+
+#### Observed Behavior
+- `test_log_excerpt_includes_preroll_and_completion_is_logged` failed on the Windows runner only: `assert 'capture DONE: <id>' in ''`. The other 1231 tests passed. It passes locally and on faster machines.
+
+#### Technical Root Cause
+- `__m_finish` published the final state (`DONE`/`FAILED`) first, then wrote the manifest, ran the retention policy and only then buffered the "capture DONE" runtime-log entry.
+- Anything that polls the state (the test, an API client) and then flushes the log can run in that gap and find no entry. The slower Windows runner (file writes, `fsync`) widens the gap.
+
+#### Resolution
+- The log entry is written before the final state is published (also on the failure path), so `DONE`/`FAILED` means everything is recorded.
+- Tests: the existing `test_debug_sample_capture_service.py` test now holds. Docs deck CFG `173.json` regenerated.
+
+---
+
 ## Defect Log Template
 
 ```markdown

@@ -11,6 +11,10 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## CI fix (2026-12-20, `KD-060`)
+
+- **Debug captures**: a finished capture now writes its log entry before it reports `DONE`/`FAILED`; this fixed a race that made one test fail on the Windows CI runner.
+
 ## Code review fixes (2026-12-19, `KD-022`, `KD-025` to `KD-059`)
 
 - **Push-to-talk**: no longer pressed again when a bypassed speech gate is switched on in silence (`KD-025`), and released at once when the engine stops while its audio thread is stuck (`KD-026`).
