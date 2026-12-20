@@ -35,7 +35,7 @@ class OnnxExporter:
             torch = self.__m_host.m_require("torch")
             if torch is None:
                 return ServiceResult.s_Err("torch is not installed", StatusCode.ERROR)
-            blob = torch.load(Path(ckpt), map_location="cpu", weights_only=False)
+            blob = torch.load(Path(ckpt), map_location="cpu", weights_only=True)
             cfg = blob["config"]
             model = ResonantVadCnn(
                 self.__m_host,
@@ -112,7 +112,10 @@ class OnnxExporter:
             pass
 
     def m_check_parity(self, model: ResonantVadCnn, onnx_path: Path) -> float:
-        """Stream random frames through torch and onnxruntime; return the max abs difference."""
+        """Stream random frames through both runtimes; max abs output or state difference.
+
+        A value that is not finite counts as inf, so a broken model never replaces a good one.
+        """
         try:
             torch = self.__m_host.m_require("torch")
             host = OnnxSessionHost()
@@ -130,7 +133,11 @@ class OnnxExporter:
                     o_probs, o_state = host.m_run(
                         {R.INPUT_FEATURES: feat, R.INPUT_STATE: o_state}
                     )
-                    worst = max(worst, float(np.max(np.abs(probs.numpy() - o_probs))))
+                    for ours, theirs in ((probs, o_probs), (t_state, o_state)):
+                        diff = float(np.max(np.abs(ours.numpy() - theirs), initial=0.0))
+                        if not np.isfinite(diff):
+                            return float("inf")
+                        worst = max(worst, diff)
             return worst
         except Exception:
             return float("inf")

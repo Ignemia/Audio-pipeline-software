@@ -22,7 +22,10 @@ def Vad_Load_Audio16k(path: str) -> np.ndarray:
         else:
             rate, data = wavfile.read(Path(path))
             x = data.astype(np.float32)
-            if np.issubdtype(data.dtype, np.integer):
+            if np.issubdtype(data.dtype, np.unsignedinteger):  # 8-bit WAV: silence is 128
+                middle = (float(np.iinfo(data.dtype).max) + 1.0) / 2.0
+                x = (x - middle) / middle
+            elif np.issubdtype(data.dtype, np.integer):
                 x /= float(np.iinfo(data.dtype).max)
         if x.ndim > 1:
             x = x.mean(axis=1)
@@ -47,5 +50,40 @@ def Vad_Split_Of(speaker_id: str) -> str:
         return "train"
     except Exception:
         return "train"
+    finally:
+        pass
+
+
+def Vad_Frame_Level_Db(audio: np.ndarray) -> np.ndarray:
+    """Return the level of every whole 20 ms frame in dBFS."""
+    try:
+        count = audio.shape[0] // K.HOP_SAMPLES
+        frames = audio[: count * K.HOP_SAMPLES].astype(np.float64).reshape(count, K.HOP_SAMPLES)
+        return 10.0 * np.log10(np.mean(frames**2, axis=1) + K.LEVEL_POWER_FLOOR)
+    except Exception as exc:
+        raise ValueError(f"Cannot measure frame levels: {exc}") from exc
+    finally:
+        pass
+
+
+def Vad_Singing_Labels(clip: np.ndarray, excerpt: np.ndarray) -> np.ndarray:
+    """Return 1 for every frame of excerpt that is sung, judged against the whole clip (KD-044).
+
+    Silence is 35 dB below the loudest frame (Kroher et al., arXiv:1807.00069). In noisier clips
+    the limit rises to just above the noise floor, but stays 20 dB below the loudest frame, so
+    singing without pauses is not mistaken for noise.
+    """
+    try:
+        levels = Vad_Frame_Level_Db(clip if clip.shape[0] >= K.HOP_SAMPLES else excerpt)
+        loudest = float(np.max(levels))
+        above_noise = float(np.percentile(levels, K.NOISE_PERCENTILE)) + K.NOISE_MARGIN_DB
+        limit = max(
+            loudest - K.SILENCE_BELOW_PEAK_DB,
+            min(above_noise, loudest - K.SUNG_BELOW_PEAK_DB),
+            K.SILENCE_FLOOR_DB,
+        )
+        return (Vad_Frame_Level_Db(excerpt) > limit).astype(np.float32)
+    except Exception as exc:
+        raise ValueError(f"Cannot label singing: {exc}") from exc
     finally:
         pass

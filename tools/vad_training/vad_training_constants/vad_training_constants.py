@@ -34,6 +34,12 @@ class VadTrainingConstants:
     )
     TEACHER_ON: float = 0.5
     TEACHER_OFF: float = 0.35
+    SILENCE_BELOW_PEAK_DB: float = 35.0
+    SUNG_BELOW_PEAK_DB: float = 20.0
+    NOISE_PERCENTILE: float = 10.0
+    NOISE_MARGIN_DB: float = 6.0
+    SILENCE_FLOOR_DB: float = -80.0
+    LEVEL_POWER_FLOOR: float = 1e-12
     SNR_DB_MIN: float = -5.0
     SNR_DB_MAX: float = 30.0
     BENCHMARK_SNR_DB: tuple[float, ...] = (-5.0, 0.0, 5.0, 10.0, 20.0)

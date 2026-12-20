@@ -3,14 +3,17 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
+from src.dsp_core import ServiceResult
 from tests.support.scripted_vad_runner import ScriptedVadRunner
-from tools.vad_training.enums import VocalStyle
+from tools.vad_training.enums import ManifestRole, VocalStyle
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
-from tools.vad_training.vad_benchmark import VadBenchmark
+from tools.vad_training.vad_benchmark import VadBenchmark, vad_benchmark
 from tools.vad_training.vad_dataset import VadDataset
+from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k
 
 
 class TestVadBenchmark:
@@ -108,6 +111,47 @@ class TestVadBenchmark:
             items = [(audio, np.zeros(100, dtype=np.float32), VocalStyle.NORMAL)]
             scores = VadBenchmark().m_score(runner, items)
             assert scores[0, 0] == 0.0 and scores[0, 1] == 1.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("noise", ["none", "unreadable", "silent", "usable"])
+    def test_snr_rows_need_real_noise(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, noise: str
+    ) -> None:
+        """KD-053: clean audio is never reported as a score at some SNR."""
+        try:
+            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
+            entries = manifest.m_iter_shippable()
+            noise_paths = {
+                e.m_path for e in entries if e.m_role in (ManifestRole.NOISE, ManifestRole.MUSIC)
+            }
+            if noise == "none":
+                entries = [e for e in entries if e.m_path not in noise_paths]
+
+            def load(path: str) -> np.ndarray:
+                """Synthetic clip, or a broken or silent noise file."""
+                clip = Vad_Load_Audio16k(path)
+                if path in noise_paths and noise == "unreadable":
+                    raise OSError("broken file")
+                return np.zeros_like(clip) if path in noise_paths and noise == "silent" else clip
+
+            def make_runner() -> SyntheticEnergyRunner:
+                """Stand-in for the trained model."""
+                runner = SyntheticEnergyRunner()
+                loaded = ServiceResult.s_Ok(True)
+                monkeypatch.setattr(runner, "m_load", lambda _path: loaded, raising=False)
+                return runner
+
+            monkeypatch.setattr(vad_benchmark, "ResonantCnnRunner", make_runner)
+            labeler = TeacherLabeler(SyntheticEnergyRunner())
+            res = VadBenchmark().m_run(Path("x"), VadDataset(entries, "test", labeler, loader=load))
+            report = res.m_get_data()
+            assert res.m_is_ok() and report is not None
+            assert "resonant_cnn.f1" in report
+            assert any("snr_" in key for key in report) is (noise == "usable")
+            assert ("without SNR rows" in res.m_get_message()) is (noise != "usable")
         except Exception:
             raise
         finally:

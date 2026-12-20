@@ -80,6 +80,7 @@ class VadTrainingCli:
                     print(bench.m_get_message())
                     return 1
                 print(json.dumps(report, indent=2, sort_keys=True))
+                print(bench.m_get_message())
                 accepted = VadBenchmark().m_check_acceptance(report)
                 print(f"acceptance: {accepted.m_get_message()}")
                 return 0 if accepted.m_is_ok() else VadTrainingCli.EXIT_NOT_ACCEPTED

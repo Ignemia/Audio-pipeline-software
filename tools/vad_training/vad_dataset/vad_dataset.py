@@ -11,7 +11,11 @@ from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.teacher_labeler import TeacherLabeler
 from tools.vad_training.vad_augmenter import VadAugmenter
-from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k, Vad_Split_Of
+from tools.vad_training.vad_dataset.utils import (
+    Vad_Load_Audio16k,
+    Vad_Singing_Labels,
+    Vad_Split_Of,
+)
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -23,7 +27,6 @@ class VadDataset:
     items of their own (all labels 0), because the gate must stay shut on them.
     """
 
-    ENERGY_FLOOR: float = 1e-4
     PITCH_PROBABILITY: float = 0.3
     WHISPER_PROBABILITY: float = 0.2
 
@@ -68,6 +71,21 @@ class VadDataset:
         finally:
             pass
 
+    def m_check_speech(self) -> ServiceResult[bool]:
+        """ERROR when this split has no speech clips or the teacher cannot label them (KD-040)."""
+        try:
+            if not any(e.m_role == ManifestRole.SPEECH for e in self.__m_items):
+                return ServiceResult.s_Err("the split has no speech clips", StatusCode.ERROR)
+            probe = np.zeros(K.SEGMENT_FRAMES * K.HOP_SAMPLES, dtype=np.float32)
+            res = self.__m_labeler.m_label(probe)
+            if res.m_is_err():
+                return ServiceResult.s_Err(f"teacher: {res.m_get_message()}", StatusCode.ERROR)
+            return ServiceResult.s_Ok(True, "speech can be labelled")
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Speech check failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
     def m_set_epoch(self, epoch: int) -> bool:
         """Draw new excerpts, noise and augmentation for the next pass over the data."""
         try:
@@ -79,7 +97,10 @@ class VadDataset:
             pass
 
     def m_set_snr(self, snr_db: float | None) -> bool:
-        """Mix noise at one fixed SNR (benchmark passes); None restores the random SNR."""
+        """Mix noise at one fixed SNR (benchmark passes); None restores the random SNR.
+
+        With a fixed SNR a voice item without usable noise is an ERROR, never clean audio (KD-053).
+        """
         try:
             self.__m_snr_db = snr_db
             return True
@@ -120,10 +141,10 @@ class VadDataset:
                 if self.__m_is_train and rng.random() < self.WHISPER_PROBABILITY:
                     clean = self.__m_aug.m_make_whisper(clean, rng)
             elif entry.m_role == ManifestRole.SINGING:
-                frames = clean.reshape(K.SEGMENT_FRAMES, K.HOP_SAMPLES)
-                loud = np.mean(frames**2, axis=1) > self.ENERGY_FLOOR**2
-                labels[:, 1] = loud.astype(np.float32)
+                labels[:, 1] = Vad_Singing_Labels(source, clean)
             noise = None if is_noise else self.__m_noise_clip(rng)
+            if noise is None and not is_noise and self.__m_snr_db is not None:
+                return ServiceResult.s_Err("no usable noise clip for this SNR", StatusCode.ERROR)
             mixed = self.__m_aug.m_augment(clean, rng, noise, self.__m_snr_db)
             return ServiceResult.s_Ok((mixed, labels), "audio item")
         except Exception as exc:
@@ -165,7 +186,8 @@ class VadDataset:
             if not self.__m_noise:
                 return None
             entry = self.__m_noise[int(rng.integers(0, len(self.__m_noise)))]
-            return self.__m_loader(entry.m_path)
+            clip = self.__m_loader(entry.m_path)
+            return clip if np.max(np.abs(clip)) >= self.__m_aug.MIN_NOISE_PEAK else None
         except Exception:
             return None
         finally:

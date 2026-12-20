@@ -1,7 +1,7 @@
 # Training-only environment for Task 13-002 (ResonantVAD-CNN). NOT imported by the runtime app (decision D7).
 # Create a separate venv:  python -m venv .venv-train ; .\.venv-train\Scripts\pip install -r requirements-training.txt
-torch>=2.3
-torchaudio>=2.3
+torch>=2.10   # export arguments need 2.5, safe checkpoint loading 2.10 (CVE-2026-24747)
+torchaudio>=2.10
 onnx>=1.16
 onnxscript>=0.1   # torch dynamo ONNX exporter (this torch build has no TorchScript tracing)
 onnxruntime>=1.15

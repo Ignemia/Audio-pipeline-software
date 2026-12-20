@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from src.dsp_core import ServiceResult, StatusCode
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
@@ -66,6 +67,65 @@ class TestVadTrainer:
             assert res.m_is_ok(), res.m_get_message()
             losses = [row["train"] for row in trainer.m_history]
             assert f"{min(losses):.4f}" in res.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("case", ["no teacher", "no speech clips", "teacher hears nothing"])
+    def test_training_without_speech_is_an_error(self, tmp_path: Path, case: str) -> None:
+        """KD-040: a detector that never saw speech is never reported as trained."""
+        try:
+            manifest, _ = SyntheticVadCorpus().m_write(tmp_path / "corpus", per_split=2)
+            entries = manifest.m_iter_shippable()
+            labeler = TeacherLabeler(SyntheticEnergyRunner())
+            if case == "no teacher":
+                labeler = TeacherLabeler(object())
+            elif case == "no speech clips":
+                entries = [e for e in entries if e.m_role != ManifestRole.SPEECH]
+            else:
+                labeler = TeacherLabeler(SyntheticEnergyRunner(), on_threshold=2.0)
+            trainer = self.c_Trainer(
+                VadDataset(entries, "train", labeler), VadDataset([], "val", labeler), tmp_path
+            )
+            assert trainer.m_train(1).m_is_err()
+            assert not (tmp_path / "ckpt_best.pt").exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("case", ["crash", "unreadable"])
+    def test_failed_validation_is_an_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+    ) -> None:
+        """KD-055: a validation split that cannot be used is not treated as an empty one."""
+        try:
+            manifest, _ = SyntheticVadCorpus().m_write(tmp_path / "corpus", per_split=2)
+            entries = manifest.m_iter_shippable()
+            labeler = TeacherLabeler(SyntheticEnergyRunner())
+            val = VadDataset(entries, "val", labeler)
+            assert val.m_size() > 0
+            if case == "unreadable":
+                broken = ServiceResult.s_Err("broken file", StatusCode.ERROR)
+                monkeypatch.setattr(val, "m_get_item", lambda _index: broken)
+            out = tmp_path / "out"
+            trainer = self.c_Trainer(VadDataset(entries, "train", labeler), val, out)
+            if case == "crash":
+                forward = ResonantVadCnn.m_forward
+
+                def fail_in_validation(
+                    model: ResonantVadCnn, x: object, training: bool = False
+                ) -> object:
+                    """Out of memory only outside training."""
+                    if not training:
+                        raise MemoryError("out of memory")
+                    return forward(model, x, training)
+
+                monkeypatch.setattr(ResonantVadCnn, "m_forward", fail_in_validation)
+            res = trainer.m_train(1)
+            assert res.m_is_err() and "Validation failed" in res.m_get_message()
+            assert not (out / "ckpt_best.pt").exists()
         except Exception:
             raise
         finally:

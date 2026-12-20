@@ -47,6 +47,23 @@ class TestVadAugmenter:
         finally:
             pass
 
+    def test_reverb_keeps_the_voice_stronger_than_the_tail(self) -> None:
+        """KD-029: the direct sound is DRR_MIN_DB to DRR_MAX_DB above the tail, for every seed."""
+        try:
+            aug = VadAugmenter()
+            impulse = np.zeros(16000)
+            impulse[0] = 1.0
+            ratios = []
+            for seed in range(50):
+                wet = aug.m_apply_rir(impulse, np.random.default_rng(seed))
+                ratios.append(10 * np.log10(wet[0] ** 2 / np.sum(wet[1:] ** 2)))
+            assert min(ratios) >= aug.DRR_MIN_DB - 0.1 and max(ratios) <= aug.DRR_MAX_DB + 0.1
+            assert max(ratios) - min(ratios) > 0.5 * (aug.DRR_MAX_DB - aug.DRR_MIN_DB)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_band_limit_removes_high_frequencies(self) -> None:
         """A 6 kHz tone vanishes after a 4 kHz band limit; a 1 kHz tone survives."""
         try:
@@ -76,6 +93,23 @@ class TestVadAugmenter:
             assert loud > 3.0 * quiet
             shifted = aug.m_pitch_shift(clean, 4.0)
             assert shifted.shape[0] < clean.shape[0]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_noise_excerpt_is_never_silent(self) -> None:
+        """KD-059: a noise clip with long pauses still reaches the requested SNR every time."""
+        try:
+            aug = VadAugmenter()
+            t = np.arange(2 * 16000) / 16000.0
+            clean = 0.3 * np.sin(2.0 * np.pi * 200.0 * t)
+            noise = np.zeros(10 * 16000, dtype=np.float32)
+            noise[:800] = np.random.default_rng(1).standard_normal(800).astype(np.float32) * 0.1
+            for seed in range(200):
+                mixed = aug.m_mix_noise(clean, noise, 0.0, np.random.default_rng(seed))
+                snr = 10.0 * np.log10(np.mean(clean**2) / np.mean((mixed - clean) ** 2))
+                assert abs(snr) < 0.1, seed
         except Exception:
             raise
         finally:

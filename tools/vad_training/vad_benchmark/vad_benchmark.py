@@ -29,7 +29,10 @@ class VadBenchmark:
     ACCEPT_F1_DELTA: float = 0.02
 
     def m_run(self, model: Path, test_set: VadDataset) -> ServiceResult[dict[str, float]]:
-        """Score every available runner; ERROR when the requested model cannot be loaded."""
+        """Score every available runner; ERROR when the requested model cannot be loaded.
+
+        SNR rows appear only when speech was really mixed with noise at that SNR (KD-053).
+        """
         try:
             cnn = ResonantCnnRunner()
             loaded = cnn.m_load(str(model))
@@ -42,18 +45,23 @@ class VadBenchmark:
             if webrtc.m_load().m_is_ok():
                 runners["webrtc"] = webrtc
             report: dict[str, float] = {"items": float(test_set.m_size())}
+            message = "benchmark done"
             for snr in (None, *K.BENCHMARK_SNR_DB):
                 items = self.m_collect_items(test_set, snr)
-                if not items:
-                    return ServiceResult.s_Err("no readable test item", StatusCode.ERROR)
+                speech_frames = float(sum(item[1].sum() for item in items))
                 if snr is None:
-                    report["speech_frames"] = float(sum(item[1].sum() for item in items))
-                    if report["speech_frames"] == 0.0:
+                    if not items:
+                        return ServiceResult.s_Err("no readable test item", StatusCode.ERROR)
+                    if speech_frames == 0.0:
                         return ServiceResult.s_Err("test set has no speech label", StatusCode.ERROR)
+                    report["speech_frames"] = speech_frames
+                elif speech_frames == 0.0:
+                    message = "done without SNR rows: no usable noise clip in the test set"
+                    continue
                 suffix = "" if snr is None else f"snr_{snr:g}db."
                 for name, runner in runners.items():
                     self.__m_report(report, f"{name}.{suffix}", runner, items, snr is None)
-            return ServiceResult.s_Ok(report, "benchmark done")
+            return ServiceResult.s_Ok(report, message)
         except Exception as exc:
             return ServiceResult.s_Err(f"Benchmark failed: {exc}", StatusCode.ERROR)
         finally:

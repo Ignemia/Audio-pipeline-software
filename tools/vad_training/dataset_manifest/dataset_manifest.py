@@ -106,19 +106,19 @@ class DatasetManifest:
             pass
 
     def m_write_attribution(self, path: Path) -> bool:
-        """Write ATTRIBUTION.md listing every shippable source, licence and clip count."""
+        """Write ATTRIBUTION.md: each shippable source, licence, clip count and every credit."""
         try:
             counts: dict[tuple[str, str], int] = {}
-            notes: dict[tuple[str, str], str] = {}
+            authors: dict[tuple[str, str], set[str]] = {}
             for entry in self.m_iter_shippable():
                 key = (entry.m_source, entry.m_licence)
                 counts[key] = counts.get(key, 0) + 1
-                if entry.m_attribution and key not in notes:
-                    notes[key] = entry.m_attribution
+                if entry.m_attribution:  # CC-BY asks for every author, not one per source
+                    authors.setdefault(key, set()).add(entry.m_attribution)
             lines = [K.ATTRIBUTION_TITLE, ""]
             for (source, licence), count in sorted(counts.items()):
-                note = f" - {notes[(source, licence)]}" if (source, licence) in notes else ""
-                lines.append(f"- {source}: {count} clips, licence {licence}{note}")
+                lines.append(f"- {source}: {count} clips, licence {licence}")
+                lines.extend(f"  - {text}" for text in sorted(authors.get((source, licence), ())))
             Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
             return True
         except Exception:

@@ -10,12 +10,16 @@ class VadAugmenter:
 
     RT60_MIN_S: float = 0.1
     RT60_MAX_S: float = 0.8
+    DRR_MIN_DB: float = 0.0
+    DRR_MAX_DB: float = 15.0
     BAND_LIMIT_MIN_HZ: float = 3400.0
     CLICK_MIN_S: float = 0.005
     CLICK_MAX_S: float = 0.018
     SEMITONE_MAX: float = 4.0
     ENVELOPE_WINDOW_S: float = 0.02
     POWER_FLOOR: float = 1e-12
+    MIN_NOISE_PEAK: float = 1e-3
+    NOISE_DRAWS: int = 20
     REFERENCE_PEAK: float = 0.5
     GAIN_DB_UP_MAX: float = 6.0
 
@@ -51,11 +55,19 @@ class VadAugmenter:
     def m_mix_noise(
         self, x: np.ndarray, noise: np.ndarray, snr_db: float, rng: np.random.Generator
     ) -> np.ndarray:
-        """Add a looped noise excerpt scaled to the requested SNR against x."""
+        """Add a looped noise excerpt scaled to the requested SNR against x.
+
+        Silent excerpts are drawn again; the last resort starts at the loudest sample (KD-059).
+        """
         try:
             reps = int(np.ceil(x.shape[0] / noise.shape[0]))
-            start = int(rng.integers(0, noise.shape[0]))
-            tiled = np.tile(noise.astype(np.float64), reps + 1)[start : start + x.shape[0]]
+            looped = np.tile(noise.astype(np.float64), reps + 1)
+            starts = rng.integers(0, noise.shape[0], size=self.NOISE_DRAWS)
+            tiled = looped[:0]
+            for start in (*starts, int(np.argmax(np.abs(noise)))):
+                tiled = looped[int(start) : int(start) + x.shape[0]]
+                if float(np.mean(tiled**2)) > 10.0 * self.POWER_FLOOR:
+                    break
             p_x = float(np.mean(x**2)) + self.POWER_FLOOR
             p_n = float(np.mean(tiled**2)) + self.POWER_FLOOR
             return x + tiled * np.sqrt(p_x / (p_n * 10.0 ** (snr_db / 10.0)))
@@ -65,14 +77,16 @@ class VadAugmenter:
             pass
 
     def m_apply_rir(self, x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-        """Convolve with a synthetic exponentially decaying RIR (direct path at t = 0)."""
+        """Convolve with a direct path at t = 0 plus a decaying noise tail at a random DRR."""
         try:
             rt60 = rng.uniform(self.RT60_MIN_S, self.RT60_MAX_S)
             n = int(rt60 * K.SAMPLE_RATE)
             t = np.arange(n) / K.SAMPLE_RATE
             rir = rng.standard_normal(n) * np.exp(-6.9 * t / rt60)
+            rir[0] = 0.0
+            drr_db = rng.uniform(self.DRR_MIN_DB, self.DRR_MAX_DB)
+            rir *= 10.0 ** (-drr_db / 20.0) / np.sqrt(np.sum(rir**2) + self.POWER_FLOOR)
             rir[0] = 1.0
-            rir /= np.sqrt(np.sum(rir**2))
             size = x.shape[0] + n
             wet = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(rir, size), size)[: x.shape[0]]
             scale = (np.mean(x**2) + self.POWER_FLOOR) / (np.mean(wet**2) + self.POWER_FLOOR)

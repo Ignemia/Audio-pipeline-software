@@ -75,3 +75,19 @@ class TestDatasetManifest:
             raise
         finally:
             pass
+
+    def test_every_author_is_credited_once(self, tmp_path: Path) -> None:
+        """KD-041: CC-BY clips of one source keep each distinct credit."""
+        try:
+            m = DatasetManifest()
+            for path, credit in (("a", "by Alice"), ("b", "by Bob"), ("c", "by Alice")):
+                assert m.m_add_fsd50k_clip(path, "CC-BY-4.0", ["Door"], credit)
+            out = tmp_path / "ATTRIBUTION.md"
+            assert m.m_write_attribution(out)
+            text = out.read_text(encoding="utf-8")
+            assert "FSD50K: 3 clips" in text
+            assert text.count("by Alice") == 1 and text.count("by Bob") == 1
+        except Exception:
+            raise
+        finally:
+            pass

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.dsp_nodes.speech_gate import ResonantCnnRunner
 from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
@@ -10,7 +11,7 @@ from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
 from tools.vad_training.vad_dataset import VadDataset
-from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k, Vad_Split_Of
+from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k, Vad_Singing_Labels, Vad_Split_Of
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -170,6 +171,71 @@ class TestVadDataset:
                 renders.append(item[0])
             assert not np.array_equal(renders[0], renders[1])
             assert np.array_equal(renders[0], renders[2])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("noise_db", "voice_db"), [(-60.0, -20.0), (-45.0, -20.0), (-75.0, -45.0)]
+    )
+    def test_pauses_in_singing_clips_are_not_singing(
+        self, noise_db: float, voice_db: float
+    ) -> None:
+        """KD-044: the level is judged against the whole clip, also when an excerpt is a pause."""
+        try:
+            rate = K.SAMPLE_RATE
+            rng = np.random.default_rng(3)
+            t = np.arange(6 * rate) / rate
+            sung = (t < 2.0) | (t >= 5.0)
+            tone = np.sqrt(2.0) * 10.0 ** (voice_db / 20.0) * np.sin(2.0 * np.pi * 300.0 * t)
+            noise = 10.0 ** (noise_db / 20.0) * rng.standard_normal(t.shape[0])
+            clip = (np.where(sung, tone, 0.0) + noise).astype(np.float32)
+            labels = Vad_Singing_Labels(clip, clip)
+            truth = sung[:: K.HOP_SAMPLES].astype(np.float32)
+            assert np.array_equal(labels, truth)
+            pause = clip[2 * rate + K.HOP_SAMPLES : 4 * rate]
+            assert Vad_Singing_Labels(clip, pause).sum() == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_singing_without_pauses_and_silence_are_labelled(self) -> None:
+        """Steady and slowly fading singing stays singing; padding and silence never are."""
+        try:
+            t = np.arange(4 * K.SAMPLE_RATE) / K.SAMPLE_RATE
+            steady = (0.1 * np.sin(2.0 * np.pi * 300.0 * t)).astype(np.float32)
+            assert Vad_Singing_Labels(steady, steady).min() == 1.0
+            fading = (steady * 10.0 ** (-18.0 * t / t[-1] / 20.0)).astype(np.float32)
+            assert Vad_Singing_Labels(fading, fading).min() == 1.0
+            padded = np.concatenate([steady, np.zeros_like(steady)])
+            assert Vad_Singing_Labels(steady, padded).sum() == t.shape[0] // K.HOP_SAMPLES
+            silence = np.zeros_like(steady)
+            assert Vad_Singing_Labels(silence, silence).sum() == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("kind", [np.uint8, np.int16, np.int32])
+    def test_wav_silence_stays_silent_in_every_sample_format(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: type
+    ) -> None:
+        """KD-056: 8-bit WAV stores silence as 128; loading it must not add an offset."""
+        try:
+            from scipy.io import wavfile
+
+            monkeypatch.setattr("importlib.util.find_spec", lambda _name: None)
+            middle = 128.0 if kind is np.uint8 else 0.0
+            peak = 127.0 if kind is np.uint8 else float(np.iinfo(kind).max)
+            tone = 0.5 * np.sin(2.0 * np.pi * 440.0 * np.arange(K.SAMPLE_RATE) / K.SAMPLE_RATE)
+            path = tmp_path / "clip.wav"
+            for wave, expected in ((np.zeros_like(tone), 0.0), (tone, 0.5)):
+                wavfile.write(path, K.SAMPLE_RATE, (wave * peak + middle).round().astype(kind))
+                loaded = Vad_Load_Audio16k(str(path))
+                assert abs(float(np.max(np.abs(loaded))) - expected) < 0.01
+                assert abs(float(np.mean(loaded))) < 0.005
         except Exception:
             raise
         finally:

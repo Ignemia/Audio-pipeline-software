@@ -1,5 +1,6 @@
 """OnnxExporter produces a streaming ONNX the runtime runner can load (skipped without torch)."""
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -74,6 +75,46 @@ class TestOnnxExporterParity:
             assert exporter.m_export(ckpt, installed).m_is_err()
             assert installed.read_bytes() == b"working model"
             assert [p.name for p in installed.parent.iterdir()] == [installed.name]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_checkpoint_with_hidden_code_is_refused(self, tmp_path: Path) -> None:
+        """KD-030: loading a checkpoint never runs a function stored inside the file."""
+        try:
+            marker = tmp_path / "ran"
+
+            def reduce(_self: object) -> tuple[object, tuple[str]]:
+                """Ask the unpickler to create the marker directory."""
+                return (os.mkdir, (str(marker),))
+
+            payload = type("Payload", (), {"__reduce__": reduce})()
+            ckpt = tmp_path / "ckpt.pt"
+            torch.save({"state_dict": {}, "config": payload}, ckpt)
+            assert OnnxExporter(TorchModuleHost()).m_load_model(ckpt).m_is_err()
+            assert not marker.exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_model_with_nan_weights_is_not_exported(self, tmp_path: Path) -> None:
+        """KD-032: NaN outputs fail the parity check and keep the installed model."""
+        try:
+            host = TorchModuleHost()
+            model = ResonantVadCnn(host, channels=8, dilations=(1,))
+            assert model.m_build().m_is_ok()
+            weights = {
+                key: torch.full_like(value, float("nan")) if value.is_floating_point() else value
+                for key, value in model.m_get_container().state_dict().items()
+            }
+            ckpt = tmp_path / "ckpt.pt"
+            torch.save({"state_dict": weights, "config": model.m_get_config()}, ckpt)
+            installed = tmp_path / "resonant_vad_cnn.onnx"
+            installed.write_bytes(b"working model")
+            assert OnnxExporter(host).m_export(ckpt, installed).m_is_err()
+            assert installed.read_bytes() == b"working model"
         except Exception:
             raise
         finally:

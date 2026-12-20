@@ -13,7 +13,7 @@ from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
 class VadTrainer:
-    """Speaker-disjoint train/val loop; unusable items are counted, too many are an error."""
+    """Speaker-disjoint train/val loop; too many unusable items or no speech is an error."""
 
     def __init__(
         self,
@@ -42,6 +42,7 @@ class VadTrainer:
             self.__m_seed: int = seed
             self.m_history: list[dict[str, float]] = []
             self.m_skipped: int = 0
+            self.m_speech_frames: int = 0
             self.m_last_error: str = ""
         except Exception as exc:
             raise RuntimeError("Failed to initialize VadTrainer") from exc
@@ -56,6 +57,10 @@ class VadTrainer:
                 return ServiceResult.s_Err("torch is not installed", StatusCode.ERROR)
             if self.__m_train.m_size() == 0:
                 return ServiceResult.s_Err("training split is empty", StatusCode.ERROR)
+            speech = self.__m_train.m_check_speech()
+            if speech.m_is_err():
+                msg = f"cannot train a speech detector: {speech.m_get_message()}"
+                return ServiceResult.s_Err(msg, StatusCode.ERROR)
             torch.manual_seed(self.__m_seed)
             container = self.__m_model.m_get_container().to(self.__m_device)
             optimizer = torch.optim.AdamW(container.parameters(), lr=self.__m_lr)
@@ -67,6 +72,7 @@ class VadTrainer:
             for epoch in range(max(1, epochs)):
                 self.__m_train.m_set_epoch(epoch)
                 self.m_skipped = 0
+                self.m_speech_frames = 0
                 train_loss = self.__m_run_epoch(container, optimizer, rng)
                 if self.m_skipped > K.MAX_SKIPPED_FRACTION * self.__m_train.m_size():
                     return ServiceResult.s_Err(
@@ -74,10 +80,14 @@ class VadTrainer:
                         f"be used, last error: {self.m_last_error}",
                         StatusCode.ERROR,
                     )
+                if self.m_speech_frames == 0:
+                    return ServiceResult.s_Err(
+                        "no training item was labelled as speech", StatusCode.ERROR
+                    )
                 skipped = self.m_skipped
                 val = self.m_validate()
                 self.m_history.append({"epoch": float(epoch), "train": train_loss, "val": val})
-                score = (0, val) if np.isfinite(val) else (1, train_loss)
+                score = (0, val) if self.__m_val.m_size() > 0 else (1, train_loss)
                 if np.isfinite(score[1]) and score <= best:
                     best = score
                     torch.save(
@@ -121,12 +131,16 @@ class VadTrainer:
             pass
 
     def m_validate(self) -> float:
-        """Mean loss over the validation split (NaN when it is empty)."""
+        """Mean loss over the validation split; NaN when it is empty or the loss is not finite.
+
+        Raises when the split has items but too many cannot be used (KD-055).
+        """
         try:
             torch = self.__m_host.m_require("torch")
             container = self.__m_model.m_get_container()
             container.eval()
             losses = []
+            skipped_before = self.m_skipped
             with torch.no_grad():
                 for start in range(0, self.__m_val.m_size(), self.__m_batch):
                     idx = np.arange(start, min(start + self.__m_batch, self.__m_val.m_size()))
@@ -134,9 +148,12 @@ class VadTrainer:
                     if batch is not None:
                         logits = self.__m_model.m_forward(batch[0], False)
                         losses.append(float(self.__m_loss(logits, batch[1]).item()))
+            skipped = self.m_skipped - skipped_before
+            if skipped > K.MAX_SKIPPED_FRACTION * self.__m_val.m_size():
+                raise ValueError(f"{skipped} items could not be used: {self.m_last_error}")
             return float(np.mean(losses)) if losses else float("nan")
-        except Exception:
-            return float("nan")
+        except Exception as exc:
+            raise RuntimeError(f"Validation failed: {exc}") from exc
         finally:
             pass
 
@@ -154,13 +171,14 @@ class VadTrainer:
                     continue
                 feats.append(item[0].T)
                 labels.append(item[1].T)
+                self.m_speech_frames += int(np.count_nonzero(item[1][:, 0]))
             if not feats:
                 return None
             x = torch.from_numpy(np.stack(feats)).to(self.__m_device)
             y = torch.from_numpy(np.stack(labels)).to(self.__m_device)
             return x, y
-        except Exception:
-            return None
+        except Exception as exc:
+            raise RuntimeError(f"Batch failed: {exc}") from exc
         finally:
             pass
 
