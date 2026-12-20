@@ -4,6 +4,7 @@ from src.dsp_math.audio_format_adapter import AudioFormatAdapter
 from src.dsp_math.audio_hop_framer import AudioHopFramer
 from src.dsp_math.biquad_designer import BiquadDesigner
 from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
+from src.dsp_math.bypass_crossfader import BypassCrossfader
 from src.dsp_math.cascaded_box_smoother import CascadedBoxSmoother
 from src.dsp_math.circular_delay_line import CircularDelayLine
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
@@ -61,6 +62,7 @@ __all__ = [
     "FilterKind",
     "BiquadDesigner",
     "BiquadSosCascade",
+    "BypassCrossfader",
     "FftEngine",
     "MelFilterbank",
     "WindowFactory",

@@ -6,10 +6,18 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
-from src.dsp_core.audio_node.utils import Params_Diff_Changed, Params_Prune_Obsolete
+from src.dsp_core.audio_node.utils import Params_Prune_Obsolete, Params_Restore_Snapshot
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.dsp_log import DspLog
-from src.dsp_core.enums import DspEventCode, NodeConfigMode, NodeImplementationStatus, StatusCode
+from src.dsp_core.enums import (
+    BypassAction,
+    DspEventCode,
+    NodeConfigMode,
+    NodeImplementationStatus,
+    StatusCode,
+)
+from src.dsp_core.hard_bypass_switch import HardBypassSwitch
+from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.node_fault_state import NodeFaultState
 from src.dsp_core.node_telemetry import NodeTelemetry
 from src.dsp_core.service_result import ServiceResult
@@ -38,6 +46,7 @@ class AudioNode(ABC):
             self.m_parameters: dict[str, object] = {}
             self.m_telemetry: NodeTelemetry = NodeTelemetry(node_id=node_id)
             self.__m_fault: NodeFaultState = NodeFaultState()
+            self.__m_bypass: IBypassTransition = HardBypassSwitch()
             self.m_log_slot: int = DspLog.s_RegisterComponent(node_id)
         except Exception as exc:
             raise ValueError(f"Failed to initialize AudioNode '{node_id}'") from exc
@@ -145,6 +154,15 @@ class AudioNode(ABC):
                 if self.__m_batch_depth == 0:
                     self.m_bump_param_version()
 
+    def m_restore_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
+        """Apply a saved value; a node may keep a choice that is unavailable on this machine."""
+        try:
+            return self.m_set_parameter(param_name, value)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check that m_set_parameter would accept this value."""
         try:
@@ -181,16 +199,7 @@ class AudioNode(ABC):
     ) -> ServiceResult[bool]:
         """Restore parameter values from snapshot without clearing DSP state."""
         try:
-            Params_Prune_Obsolete(self.m_parameters, params)
-            changed = Params_Diff_Changed(self.m_parameters, params)
-            enabled_delta = None if enabled == self.m_enabled else enabled
-            mode_delta = None if mode == self.m_config_mode else mode
-            res = self.m_apply_parameter_batch(changed, enabled=enabled_delta, mode=mode_delta)
-            if res.m_is_ok() and self.m_parameters != params:
-                res = self.m_apply_parameter_batch(params)
-            if res.m_is_err():
-                return res
-            return ServiceResult.s_Ok(True, DspBaseConstants.MSG_SNAPSHOT_RESTORED)
+            return Params_Restore_Snapshot(self, params, enabled, mode)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -213,6 +222,36 @@ class AudioNode(ABC):
                 self.m_telemetry.m_set_bypassed(True)
             self.m_bump_param_version()
             return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_install_bypass_transition(self, transition: IBypassTransition) -> bool:
+        """Replace the bypass strategy (call from the constructor, after super().__init__)."""
+        try:
+            if transition is None or not transition.m_configure(self.m_sample_rate):
+                return False
+            self.__m_bypass = transition
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prepare_resume(self) -> int:
+        """Clear audio from before a bypass, keep learned state; return warm-up samples."""
+        try:
+            return 0
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_resume_after_gap(self) -> bool:
+        """The graph did not call this node for a while: next block resumes as after a bypass."""
+        try:
+            return self.__m_bypass.m_force_resume()
         except Exception:
             return False
         finally:
@@ -262,6 +301,7 @@ class AudioNode(ABC):
                 )
             self.m_sample_rate = sample_rate
             self.m_reset()
+            self.__m_bypass.m_configure(sample_rate)
             self.m_bump_param_version()
             return ServiceResult.s_Ok(True, "Sample rate successfully updated")
         except Exception as exc:
@@ -377,6 +417,7 @@ class AudioNode(ABC):
         """Reset internal filter states and histories and close the fault circuit breaker."""
         try:
             self.__m_fault.m_clear()
+            self.__m_bypass.m_reset()
             self.m_telemetry.m_update_timing(0)
             self.m_telemetry.m_update_levels(
                 DspBaseConstants.SILENCE_DBFS,
@@ -389,19 +430,24 @@ class AudioNode(ABC):
             pass
 
     def m_process(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Template method for audio processing with timing and zero-alloc bypass."""
+        """Template method: bypass decision, timed processing, transition, telemetry."""
         try:
-            if not self.m_enabled:
+            enabled: bool = self.m_enabled
+            action: BypassAction = self.__m_bypass.m_begin_block(enabled)
+            if action == BypassAction.PASSTHROUGH:
                 self.m_telemetry.m_set_bypassed(True)
                 self.m_telemetry.m_update_timing(0)
                 return audio_buffer
             if self.__m_fault.m_is_bypassing(self.m_param_version):
                 return self.m_contain_fault(audio_buffer)
             t_start: int = time.perf_counter_ns()
-            processed: np.ndarray = self.m_process_core(audio_buffer)
+            if action == BypassAction.RESUME:
+                self.__m_bypass.m_start_warmup(self.m_prepare_resume())
+            wet: np.ndarray = self.m_process_core(audio_buffer)
+            processed: np.ndarray = self.__m_bypass.m_finish_block(audio_buffer, wet)
             t_elapsed: int = time.perf_counter_ns() - t_start
             self.__m_fault.m_record_success()
-            self.m_telemetry.m_set_bypassed(False)
+            self.m_telemetry.m_set_bypassed(not enabled)
             self.m_telemetry.m_update_timing(t_elapsed)
             return processed
         except Exception as exc:
@@ -425,8 +471,9 @@ class AudioNode(ABC):
             pass
 
     def m_contain_fault(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Report a faulted block as bypassed and return the fail-over output."""
+        """Report a faulted block as bypassed, end any transition, return the fail-over output."""
         try:
+            self.__m_bypass.m_reset()
             self.m_telemetry.m_set_bypassed(True)
             self.m_telemetry.m_update_timing(0)
             return self.m_fault_fallback(audio_buffer)

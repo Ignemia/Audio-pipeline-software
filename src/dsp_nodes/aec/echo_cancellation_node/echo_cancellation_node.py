@@ -13,13 +13,20 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import AudioHopFramer, DspConstants, DspUnitConverter, ScratchBuffer
+from src.dsp_math import (
+    AudioHopFramer,
+    BypassCrossfader,
+    DspConstants,
+    DspUnitConverter,
+    ScratchBuffer,
+)
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.echo_cancellation_node.utils import (
     Aec_Apply_Validated_Param,
+    Aec_Configure_Post_Filter,
     Aec_Parse_Param,
     Aec_Publish_Active_Telemetry,
     Aec_Publish_Idle_Telemetry,
@@ -47,6 +54,7 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
+            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_cfg: AecParameterConfig = AecParameterConfig()
             self.__m_delay_est: BulkDelayEstimator = BulkDelayEstimator(sample_rate=sample_rate)
             self.__m_dtd: DoubleTalkDetector = DoubleTalkDetector(
@@ -100,14 +108,7 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
     def __m_sync_post_filter(self) -> bool:
         """Push post-filter config down cleanly."""
         try:
-            return self.__m_post.m_configure_post_params(
-                res_depth_db=self.__m_cfg.m_res_depth_db,
-                gain_floor_db=self.__m_cfg.m_gain_floor_db,
-                dereverb_enabled=self.__m_cfg.m_dereverb_enabled,
-                dereverb_strength=self.__m_cfg.m_dereverb_strength,
-                room_rt60_ms=self.__m_cfg.m_room_rt60_ms,
-                early_reflect_ms=self.__m_cfg.m_early_reflect_ms,
-            )
+            return Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg)
         except Exception:
             return False
         finally:
@@ -326,6 +327,18 @@ class EchoCancellationNode(AudioNode, IReferenceAwareNode, ILoopbackConsumer):
             return ServiceResult.s_Err(
                 f"Failed setting AEC parameter: {exc}", code=StatusCode.ERROR, data=False
             )
+        finally:
+            pass
+
+    def m_prepare_resume(self) -> int:
+        """Clear queued audio before the next block; keep the learned echo path and delay."""
+        try:
+            if not self.m_is_aec_effective() and not self.m_is_dereverb_effective():
+                return 0
+            self.__m_was_active = False
+            return AecConstants.RESUME_WARMUP_SAMPLES
+        except Exception as exc:
+            raise RuntimeError(f"EchoCancellationNode resume failed: {exc}") from exc
         finally:
             pass
 

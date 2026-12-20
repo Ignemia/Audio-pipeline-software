@@ -12,13 +12,28 @@ class AuditionShadowPool:
         try:
             self.__m_active_clones: dict[str, ShadowSlot] = {}
             self.__m_prev_clones: dict[str, ShadowSlot] = {}
+            self.__m_block: int = 0
         except Exception as exc:
             raise RuntimeError("Failed to initialize AuditionShadowPool") from exc
         finally:
             pass
 
+    def m_begin_block(self) -> int:
+        """Count one pipeline block, so clones that sat out a block can be recognized."""
+        try:
+            self.__m_block += 1
+            return self.__m_block
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_resolve_shadow_node(self, primary: AudioNode, is_previous: bool = False) -> AudioNode:
-        """Return an isolated shadow clone synced via O(1) param_version check."""
+        """Return an isolated shadow clone synced via O(1) param_version check.
+
+        A clone that was not rendered in the block before resumes like after a bypass: what it
+        remembers is old audio, not what the listener last heard (KD-024).
+        """
         try:
             pool = self.__m_prev_clones if is_previous else self.__m_active_clones
             node_id = primary.m_get_node_id()
@@ -26,14 +41,29 @@ class AuditionShadowPool:
             slot = pool.get(node_id)
             if slot is None:
                 clone = primary.m_create_audition_clone()
-                pool[node_id] = ShadowSlot(node=clone, synced_version=target_version)
+                slot = ShadowSlot(node=clone, synced_version=target_version)
+                pool[node_id] = slot
+                slot.m_set_last_block(self.__m_block)
                 return clone
             if slot.m_get_synced_version() != target_version:
                 slot.m_get_node().m_sync_from(primary)
                 slot.m_set_synced_version(target_version)
+            if slot.m_get_last_block() < self.__m_block - 1:
+                slot.m_get_node().m_resume_after_gap()
+            slot.m_set_last_block(self.__m_block)
             return slot.m_get_node()
         except Exception as exc:
             raise RuntimeError("Failed to resolve shadow node") from exc
+        finally:
+            pass
+
+    def m_get_nodes(self) -> list[AudioNode]:
+        """Return every cached clone (a snapshot, safe to walk off the DSP thread)."""
+        try:
+            slots = [*self.__m_active_clones.values(), *self.__m_prev_clones.values()]
+            return [slot.m_get_node() for slot in slots]
+        except Exception:
+            return []
         finally:
             pass
 

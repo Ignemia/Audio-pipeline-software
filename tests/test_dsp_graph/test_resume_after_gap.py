@@ -1,0 +1,121 @@
+"""KD-024: a node that returns to the chain or to the solo selection resumes like after a bypass."""
+
+import numpy as np
+import pytest
+
+from src.dsp_core import NodeIds
+from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
+from src.dsp_graph.audition_selection import AuditionSelection
+from src.dsp_nodes.passthrough import PassthroughAudioNode
+from tests.support.bypass_probe import BypassProbe
+from tests.support.bypass_test_constants import BypassTestConstants as B
+
+LOUD_BLOCKS = 12
+SILENT_BLOCKS = 10
+PEAK_LIMIT = 1e-3
+CROSSFADE_SAMPLES = 300
+
+
+class TestResumeAfterGap:
+    """Wired out and back in, and solo off and on, measured on the output after a loud signal."""
+
+    @staticmethod
+    def c_Rig(node_id: str) -> tuple[AudioGraphService, AudioPipelineService]:
+        """input -> node -> output with the real catalog node."""
+        try:
+            graph = AudioGraphService()
+            for nid in (NodeIds.INPUT, NodeIds.OUTPUT):  # plain pass-through, no tail of their own
+                assert graph.m_register_node(PassthroughAudioNode(nid, nid)).m_is_ok()
+            assert graph.m_register_node(BypassProbe.s_Node(node_id, {})).m_is_ok()
+            edges = [GraphEdge(NodeIds.INPUT, node_id), GraphEdge(node_id, NodeIds.OUTPUT)]
+            assert graph.m_replace_edges(edges).m_is_ok()
+            return graph, AudioPipelineService(graph_service=graph, sample_rate=B.FS)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Loud(index: int) -> np.ndarray:
+        """Loud 40 + 150 Hz block."""
+        try:
+            t = (np.arange(B.BLOCK) + index * B.BLOCK) / B.FS
+            wave = 0.4 * np.sin(2 * np.pi * 40 * t) + 0.4 * np.sin(2 * np.pi * 150 * t)
+            return wave.astype(np.float32)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("node_id", [NodeIds.HPF, NodeIds.LIMITER, NodeIds.AEC])
+    def test_wired_out_and_back_in_replays_nothing(self, node_id: str) -> None:
+        """The node keeps its filters while unwired; when wired again it starts clean."""
+        try:
+            graph, pipe = self.c_Rig(node_id)
+            around = [GraphEdge(NodeIds.INPUT, NodeIds.OUTPUT)]
+            through = [GraphEdge(NodeIds.INPUT, node_id), GraphEdge(node_id, NodeIds.OUTPUT)]
+            for i in range(LOUD_BLOCKS):
+                pipe.m_process_block(self.c_Loud(i))
+            assert graph.m_replace_edges(around).m_is_ok()
+            for i in range(LOUD_BLOCKS):
+                pipe.m_process_block(self.c_Loud(i))
+            assert graph.m_replace_edges(through).m_is_ok()
+            silence = np.zeros(B.BLOCK, dtype=np.float32)
+            peaks = [
+                float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_get_master_buffer())))
+                for _ in range(SILENT_BLOCKS)
+            ]
+            assert max(peaks) < PEAK_LIMIT, peaks
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("node_id", [NodeIds.HPF, NodeIds.LIMITER, NodeIds.AEC])
+    def test_solo_off_and_on_replays_nothing(self, node_id: str) -> None:
+        """A solo clone that sat out some blocks starts clean, also in the crossfade partner."""
+        try:
+            _, pipe = self.c_Rig(node_id)
+            solo = AuditionSelection.s_FromNodeIds([node_id])
+            master = AuditionSelection()
+            silence = np.zeros(B.BLOCK, dtype=np.float32)
+            assert pipe.m_set_audition_selection(solo).m_is_ok()
+            for i in range(LOUD_BLOCKS):
+                pipe.m_process_block(self.c_Loud(i))
+            assert pipe.m_set_audition_selection(master).m_is_ok()
+            for i in range(LOUD_BLOCKS):
+                pipe.m_process_block(self.c_Loud(i))
+            assert pipe.m_set_audition_selection(solo).m_is_ok()
+            heard = np.concatenate(
+                [pipe.m_process_block(silence.copy()).m_get_monitor_buffer().copy()
+                 for _ in range(SILENT_BLOCKS)]
+            )
+            # the first 5 ms still fade out of the master chain, whose own filter rings on
+            assert float(np.max(np.abs(heard[CROSSFADE_SAMPLES:]))) < PEAK_LIMIT
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_nodes_that_stay_in_the_chain_are_not_resumed(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Rewiring around other nodes, and the very first plan, never resume a running node."""
+        try:
+            graph, pipe = self.c_Rig(NodeIds.HPF)
+            calls: list[str] = []
+            for node in graph.m_get_all_nodes():
+                name = node.m_get_node_id()
+                monkeypatch.setattr(node, "m_resume_after_gap", lambda n=name: calls.append(n))
+            for i in range(LOUD_BLOCKS):
+                pipe.m_process_block(self.c_Loud(i))
+            assert graph.m_replace_edges(
+                [GraphEdge(NodeIds.INPUT, NodeIds.HPF), GraphEdge(NodeIds.HPF, NodeIds.OUTPUT)]
+            ).m_is_ok()
+            for i in range(LOUD_BLOCKS):
+                pipe.m_process_block(self.c_Loud(i))
+            assert calls == []
+        except Exception:
+            raise
+        finally:
+            pass

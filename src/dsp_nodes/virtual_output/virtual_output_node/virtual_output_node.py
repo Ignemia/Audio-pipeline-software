@@ -11,6 +11,7 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_math import (
+    BypassCrossfader,
     DspConstants,
     DspUnitConverter,
     ScratchBuffer,
@@ -47,6 +48,7 @@ class VirtualOutputNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
+            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_gain: GainStage = GainStage(
                 sample_rate,
                 GainStageConfig(

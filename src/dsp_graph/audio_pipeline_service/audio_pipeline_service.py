@@ -53,6 +53,7 @@ class AudioPipelineService:
             self.__m_scratch_silence: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_tap_sink: IAudioTapSink | None = None
             self.__m_released_plan: CompiledExecutionPlan | None = None
+            self.__m_wired_ids: frozenset[str] | None = None
         except Exception as exc:
             raise RuntimeError("Failed to initialize AudioPipelineService") from exc
         finally:
@@ -196,10 +197,18 @@ class AudioPipelineService:
             pass
 
     def m_prepare_voice_models(self, backend: str) -> list[tuple[IVoiceActivitySource, Any]]:
-        """Off the DSP thread: load a detector for every source configured for backend."""
+        """Off the DSP thread: load a detector for every source configured for backend.
+
+        Cached solo clones are included, so solo and output use the same detector (KD-034).
+        """
         try:
             prepared: list[tuple[IVoiceActivitySource, Any]] = []
-            for source in self.m_get_voice_activity_sources():
+            clones = [
+                node
+                for node in self.__m_shadow_pool.m_get_nodes()
+                if isinstance(node, IVoiceActivitySource)
+            ]
+            for source in [*self.m_get_voice_activity_sources(), *clones]:
                 token = source.m_prepare_vad_model(backend)
                 if token is not None:
                     prepared.append((source, token))
@@ -212,13 +221,20 @@ class AudioPipelineService:
     def m_reload_voice_models(
         self, prepared: list[tuple[IVoiceActivitySource, Any]]
     ) -> ServiceResult[bool]:
-        """DSP thread: install prepared detectors; ERROR when none or any one did not load."""
+        """DSP thread: install prepared detectors; ERROR when none or a graph node's did not load.
+
+        A clone does not count: if its settings changed meanwhile, its next sync rebuilds it.
+        """
         try:
-            if not prepared:
+            results: list[bool] = []
+            for source, token in prepared:
+                loaded = source.m_reload_vad_model(token)
+                if source.m_is_vad_broadcast_enabled():
+                    results.append(loaded)
+            if not results:
                 return ServiceResult.s_Err(
                     GraphConstants.MSG_VOICE_MODELS_UNUSED, StatusCode.WARNING, False
                 )
-            results = [source.m_reload_vad_model(token) for source, token in prepared]
             if all(results):
                 return ServiceResult.s_Ok(True, GraphConstants.MSG_VOICE_MODELS_LOADED)
             return ServiceResult.s_Err(
@@ -230,12 +246,21 @@ class AudioPipelineService:
             pass
 
     def __m_release_unwired_sources(self, plan: CompiledExecutionPlan) -> bool:
-        """First block after a topology change (where graph commands also run): release unwired."""
+        """First block after a topology change: release unwired sources, resume returning nodes.
+
+        A node that was out of the chain keeps old audio in its memory; one that comes back
+        resumes like after a bypass (KD-024).
+        """
         try:
             wired = plan.m_get_ordered_ids() if plan.m_has_complete_path() else ()
+            before = self.__m_wired_ids
             for node in self.__m_graph.m_get_all_nodes():
-                if isinstance(node, IVoiceActivitySource) and node.m_get_node_id() not in wired:
+                node_id = node.m_get_node_id()
+                if isinstance(node, IVoiceActivitySource) and node_id not in wired:
                     node.m_release_vad(VoiceActivityReason.BYPASS)
+                if before is not None and node_id in wired and node_id not in before:
+                    node.m_resume_after_gap()
+            self.__m_wired_ids = frozenset(wired)
             self.__m_released_plan = plan
             return True
         except Exception:
@@ -348,6 +373,7 @@ class AudioPipelineService:
                 active_tap.m_offer(DspBaseConstants.TAP_RAW_ID, raw_input)
             self.__m_scratch_monitor = ScratchBuffer.s_Ensure(self.__m_scratch_monitor, n)
             self.__m_scratch_silence = ScratchBuffer.s_Ensure(self.__m_scratch_silence, n)
+            self.__m_shadow_pool.m_begin_block()
             plan = self.__m_graph.m_get_active_plan()
             if plan is not self.__m_released_plan:
                 self.__m_release_unwired_sources(plan)

@@ -12,6 +12,7 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_math import (
+    BypassCrossfader,
     CircularDelayLine,
     DspConstants,
     DspUnitConverter,
@@ -54,6 +55,7 @@ class CompressorNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
+            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_cfg: CompressorParameterConfig = CompressorParameterConfig()
             self.__m_has_processed: bool = False
 
@@ -384,6 +386,19 @@ class CompressorNode(AudioNode):
             return base_ok and idle_ok
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_prepare_resume(self) -> int:
+        """Clear level history and lookahead; keep the loudness meter and makeup gain."""
+        try:
+            self.__m_sc_filter.m_reset()
+            self.__m_detector.m_reset()
+            self.__m_ballistics.m_reset()
+            self.__m_delay.m_reset()
+            return self.m_get_latency_samples()
+        except Exception as exc:
+            raise RuntimeError(f"CompressorNode resume failed: {exc}") from exc
         finally:
             pass
 

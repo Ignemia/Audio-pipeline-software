@@ -10,6 +10,7 @@ from src.dsp_core.dsp_event_ring import DspEventRing
 from src.dsp_core.dsp_log import DspLog
 from src.dsp_core.dsp_object_ring import DspObjectRing
 from src.dsp_core.enums import (
+    BypassAction,
     DspEventCode,
     DspLogSeverity,
     NodeConfigMode,
@@ -18,8 +19,10 @@ from src.dsp_core.enums import (
     VoiceActivityReason,
     VoiceActivityState,
 )
+from src.dsp_core.hard_bypass_switch import HardBypassSwitch
 from src.dsp_core.i_async_worker_node import IAsyncWorkerNode
 from src.dsp_core.i_audio_tap_sink import IAudioTapSink
+from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.i_calibratable import ICalibratable
 from src.dsp_core.i_dsp_log_sink import IDspLogSink
 from src.dsp_core.i_loopback_consumer import ILoopbackConsumer
@@ -67,6 +70,9 @@ __all__ = [
     "ServiceResult",
     "NodeTelemetry",
     "AudioNode",
+    "BypassAction",
+    "HardBypassSwitch",
+    "IBypassTransition",
     "IReferenceAwareNode",
     "IAsyncWorkerNode",
     "IVoiceActivitySource",

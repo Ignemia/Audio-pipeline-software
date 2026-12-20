@@ -124,6 +124,23 @@ def Aec_Apply_Validated_Param(
         pass
 
 
+def Aec_Configure_Post_Filter(post: SpectralPostFilterService, cfg: AecParameterConfig) -> bool:
+    """Push the residual-echo and dereverb settings of cfg into the STFT post-filter."""
+    try:
+        return post.m_configure_post_params(
+            res_depth_db=cfg.m_res_depth_db,
+            gain_floor_db=cfg.m_gain_floor_db,
+            dereverb_enabled=cfg.m_dereverb_enabled,
+            dereverb_strength=cfg.m_dereverb_strength,
+            room_rt60_ms=cfg.m_room_rt60_ms,
+            early_reflect_ms=cfg.m_early_reflect_ms,
+        )
+    except Exception:
+        return False
+    finally:
+        pass
+
+
 def Aec_Publish_Idle_Telemetry(telemetry: NodeTelemetry) -> bool:
     """Publish idle-bypass AEC telemetry metrics cleanly."""
     try:

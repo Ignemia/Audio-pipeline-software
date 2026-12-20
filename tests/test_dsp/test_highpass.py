@@ -302,10 +302,12 @@ class TestHighPassFilterNode:
             pass
 
     def test_t_node_11_sample_rate_change(self) -> None:
-        """T-NODE-11: at 44.1 and 96 kHz the default filter is still -3.01 dB at fc."""
+        """T-NODE-11: after a live change to 44.1 or 96 kHz the filter is still -3.01 dB at fc."""
         try:
             for fs in (44100, 96000):
-                node = self.c_Node(fs=fs)
+                node = self.c_Node()
+                node.m_process(np.ones(K.BLOCK, dtype=np.float32))
+                assert node.m_set_sample_rate(fs).m_is_ok()
                 assert (
                     abs(self.c_GainDb(node, K.DEFAULT_CUTOFF_HZ, fs) - K.GAIN_AT_FC_DB)
                     < K.STEADY_TOL_DB

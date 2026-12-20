@@ -11,7 +11,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import DspUnitConverter, DspValueValidator, ScratchBuffer
+from src.dsp_math import BypassCrossfader, DspUnitConverter, DspValueValidator, ScratchBuffer
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
@@ -40,6 +40,7 @@ class PeakLimiterNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
+            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_reaction_mode: LimiterReactionMode = LimiterReactionMode.FAST
             self.__m_safety_limiter: SafetyLimiter = SafetyLimiter(
                 sample_rate=sample_rate,
@@ -280,6 +281,16 @@ class PeakLimiterNode(AudioNode):
             return self.__m_safety_limiter.m_reset()
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_prepare_resume(self) -> int:
+        """Clear the lookahead and gain state from before a bypass; refill the lookahead."""
+        try:
+            self.__m_safety_limiter.m_reset()
+            return self.m_get_latency_samples()
+        except Exception as exc:
+            raise RuntimeError(f"PeakLimiterNode resume failed: {exc}") from exc
         finally:
             pass
 

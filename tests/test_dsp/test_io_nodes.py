@@ -51,6 +51,8 @@ class TestIoNodes:
 
             mic.m_set_enabled(False)
             raw_bias = np.full(64, 0.33, dtype=np.float32)
+            for _ in range(48000 * 20 // 1000 // 64 + 2):  # KD-023: 20 ms blend to the raw signal
+                mic.m_process(raw_bias)
             np.testing.assert_allclose(mic.m_process(raw_bias), raw_bias)
         except Exception:
             raise

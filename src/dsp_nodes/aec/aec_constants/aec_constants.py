@@ -7,6 +7,8 @@ class AecConstants:
     PBFDAF_BLOCK_SIZE: int = 128
     PBFDAF_FFT_SIZE: int = 256
     PBFDAF_BINS: int = 129
+    # Hop FIFO and STFT overlap (up to 512 samples) plus one hop: output is complete after this.
+    RESUME_WARMUP_SAMPLES: int = 640
     MIN_PARTITIONS: int = 12
     MAX_PARTITIONS: int = 96
     MAX_DELAY_MS: float = 250.0

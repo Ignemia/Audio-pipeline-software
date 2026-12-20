@@ -28,6 +28,14 @@ class NodeImplementationStatus(Enum):
     PASSTHROUGH_STUB = "passthrough_stub"
 
 
+class BypassAction(Enum):
+    """What AudioNode.m_process does with one block, decided by its IBypassTransition."""
+
+    PASSTHROUGH = "passthrough"
+    PROCESS = "process"
+    RESUME = "resume"
+
+
 class VoiceActivityState(Enum):
     """Four-state speech gate decision FSM phases (M13 SpeechGateStateMachine)."""
 

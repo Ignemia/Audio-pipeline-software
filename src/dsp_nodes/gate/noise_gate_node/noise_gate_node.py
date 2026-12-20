@@ -15,7 +15,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import CircularDelayLine, DspValueValidator, ScratchBuffer
+from src.dsp_math import BypassCrossfader, CircularDelayLine, DspValueValidator, ScratchBuffer
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
 from src.dsp_nodes.gate.enums import GateDetectMode, GateState
 from src.dsp_nodes.gate.gate_constants import GateConstants
@@ -50,6 +50,7 @@ class NoiseGateNode(AudioNode, ICalibratable):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
+            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_cfg: GateParameterConfig = GateParameterConfig()
             self.__m_batch_preserves_close_thresh: bool = False
             self.__m_pending_cal_persist: tuple[float, float] | None = None
@@ -406,6 +407,16 @@ class NoiseGateNode(AudioNode, ICalibratable):
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_prepare_resume(self) -> int:
+        """Clear the lookahead only: closing the gate here would cut speech in progress."""
+        try:
+            self.__m_delay_line.m_reset()
+            return self.m_get_latency_samples()
+        except Exception as exc:
+            raise RuntimeError(f"NoiseGateNode resume failed: {exc}") from exc
         finally:
             pass
 

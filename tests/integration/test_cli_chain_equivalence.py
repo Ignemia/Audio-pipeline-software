@@ -13,6 +13,7 @@ from src.dsp_core import NodeIds
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
@@ -37,6 +38,10 @@ class TestCliChainEquivalence:
                 NodeIds.GATE: {
                     GateParamKeys.THRESH: IntegrationConstants.GATE_THRESH,
                     GateParamKeys.CLOSE_THRESH: IntegrationConstants.GATE_CLOSE,
+                },
+                NodeIds.HPF: {
+                    HpfParamKeys.CUTOFF: IntegrationConstants.HPF_CUTOFF_HZ,
+                    HpfParamKeys.SLOPE: IntegrationConstants.HPF_SLOPE,
                 },
                 NodeIds.COMP: {
                     CompressorParamKeys.WHISPER_BOOST: IntegrationConstants.COMP_WHISPER_BOOST_DB,
@@ -81,6 +86,9 @@ class TestCliChainEquivalence:
             )
             expected = Integration_Run_Node(
                 self.c_Configured(NoiseGateNode, params[NodeIds.GATE]), expected
+            )
+            expected = Integration_Run_Node(
+                self.c_Configured(HighPassFilterNode, params[NodeIds.HPF]), expected
             )
             expected = Integration_Run_Node(
                 self.c_Configured(CompressorNode, params[NodeIds.COMP]), expected

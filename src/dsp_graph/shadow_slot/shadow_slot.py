@@ -11,6 +11,7 @@ class ShadowSlot:
         try:
             self.__m_node: AudioNode = node
             self.__m_synced_version: int = synced_version
+            self.__m_last_block: int = 0
         except Exception as exc:
             raise ValueError("Failed to initialize ShadowSlot") from exc
         finally:
@@ -44,3 +45,21 @@ class ShadowSlot:
         finally:
             pass
 
+    def m_get_last_block(self) -> int:
+        """Return the pipeline block in which this clone was last rendered."""
+        try:
+            return self.__m_last_block
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_set_last_block(self, block: int) -> bool:
+        """Record the pipeline block in which this clone was rendered."""
+        try:
+            self.__m_last_block = block
+            return True
+        except Exception:
+            return False
+        finally:
+            pass

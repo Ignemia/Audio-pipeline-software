@@ -12,6 +12,7 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_math import (
+    BypassCrossfader,
     DspConstants,
     DspUnitConverter,
     HighPassSlopeCrossfader,
@@ -62,6 +63,7 @@ class HighPassFilterNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
+            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.m_parameters = self.__m_config.m_snapshot_params()
             self.__m_apply_targets()
         except Exception as exc:
@@ -144,10 +146,14 @@ class HighPassFilterNode(AudioNode):
             if parsed.m_is_err():
                 return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
             if self.__m_config.m_store(param_name, canonical):
+                ok = True
                 if param_name == HpfParamKeys.SLOPE:
                     order = self.__m_config.m_get_slope().m_get_order_int()
-                    self.__m_fader.m_request_order(order, self.__m_primed)
-                self.__m_apply_targets()
+                    ok = self.__m_fader.m_request_order(order, self.__m_primed)
+                if not (self.__m_apply_targets() and ok):
+                    return ServiceResult.s_Err(
+                        HpfConstants.MSG_DSP_REJECTED, StatusCode.ERROR, False
+                    )
             return super().m_set_parameter(param_name, canonical)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -186,9 +192,10 @@ class HighPassFilterNode(AudioNode):
             res = super().m_set_sample_rate(sample_rate)
             if res.m_is_err():
                 return res
-            self.__m_fader.m_configure(self.m_sample_rate)
+            ok = self.__m_fader.m_configure(self.m_sample_rate)
             self.__m_primed = False
-            self.__m_apply_targets()
+            if not (self.__m_apply_targets() and ok):
+                return ServiceResult.s_Err(HpfConstants.MSG_DSP_REJECTED, StatusCode.ERROR, False)
             return res
         except Exception as exc:
             return ServiceResult.s_Err(f"Sample rate change failed: {exc}", StatusCode.ERROR, False)
@@ -203,9 +210,8 @@ class HighPassFilterNode(AudioNode):
             self.m_parameters = self.__m_config.m_snapshot_params()
             self.__m_primed = False
             order = self.__m_config.m_get_slope().m_get_order_int()
-            self.__m_fader.m_request_order(order, False)
-            self.__m_apply_targets()
-            return res
+            ok = self.__m_fader.m_request_order(order, False)
+            return self.__m_apply_targets() and ok and res
         except Exception:
             return False
         finally:
@@ -227,6 +233,18 @@ class HighPassFilterNode(AudioNode):
             return base_ok and fader_ok
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_prepare_resume(self) -> int:
+        """Start cold after a bypass: a frozen filter would replay old sound. No latency to fill."""
+        try:
+            self.__m_primed = False
+            if not self.__m_fader.m_reset():
+                raise RuntimeError(HpfConstants.MSG_DSP_REJECTED)
+            return 0
+        except Exception as exc:
+            raise RuntimeError(f"HighPassFilterNode resume failed: {exc}") from exc
         finally:
             pass
 

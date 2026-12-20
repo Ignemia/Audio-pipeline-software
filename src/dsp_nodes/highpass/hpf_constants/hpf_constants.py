@@ -8,9 +8,6 @@ class HpfConstants:
     MIN_CUTOFF_HZ: float = 20.0
     MAX_CUTOFF_HZ: float = 300.0
     DEFAULT_CUTOFF_HZ: float = 85.0
-    BASIC_GENTLE_HZ: float = 65.0
-    BASIC_STANDARD_HZ: float = 85.0
-    BASIC_HEAVY_HZ: float = 110.0
     DEFAULT_SLOPE: str = "18 dB/oct"
     MIN_Q_FACTOR: float = 0.5
     MAX_Q_FACTOR: float = 2.0
@@ -28,3 +25,4 @@ class HpfConstants:
     )
     MSG_INVALID_Q: str = "qFactor must be a finite number in [0.5, 2.0]"
     MSG_UNKNOWN_PRESET: str = "Unknown high-pass preset"
+    MSG_DSP_REJECTED: str = "The high-pass filter could not apply the new settings"

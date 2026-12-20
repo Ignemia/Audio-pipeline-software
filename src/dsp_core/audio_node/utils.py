@@ -1,5 +1,10 @@
 """Parameter dictionary helper utilities scoped to AudioNode."""
 
+from typing import Any
+
+from src.dsp_core.dsp_base_constants import DspBaseConstants
+from src.dsp_core.service_result import ServiceResult
+
 
 def Params_Prune_Obsolete(current: dict[str, object], target: dict[str, object]) -> bool:
     """Remove keys from current that are absent in target."""
@@ -35,5 +40,26 @@ def Params_Diff_Changed(
         return changed
     except Exception:
         return {}
+    finally:
+        pass
+
+
+def Params_Restore_Snapshot(
+    node: Any, params: dict[str, object], enabled: bool, mode: Any
+) -> ServiceResult[bool]:
+    """Bring node back to a snapshot with one batch, without clearing DSP state."""
+    try:
+        Params_Prune_Obsolete(node.m_parameters, params)
+        changed = Params_Diff_Changed(node.m_parameters, params)
+        enabled_delta = None if enabled == node.m_enabled else enabled
+        mode_delta = None if mode == node.m_config_mode else mode
+        res = node.m_apply_parameter_batch(changed, enabled=enabled_delta, mode=mode_delta)
+        if res.m_is_ok() and node.m_parameters != params:
+            res = node.m_apply_parameter_batch(params)
+        if res.m_is_err():
+            return res
+        return ServiceResult.s_Ok(True, DspBaseConstants.MSG_SNAPSHOT_RESTORED)
+    except Exception as exc:
+        raise RuntimeError(f"Snapshot restore failed: {exc}") from exc
     finally:
         pass

@@ -11,7 +11,8 @@ class HighPassSlopeCrossfader:
     """Two SmoothedHighPassCascades; an order change fades from the warm one to a cold one.
 
     Identity-row padding is not a transition fix (audit 2026-12-07); the crossfade is.
-    A further order change during a fade is latched and applied when the fade ends.
+    A further order change during a fade is latched and applied when the fade ends, or at
+    once when a reset or sample-rate change cancels that fade (KD-020).
     """
 
     NO_PENDING: int = 0
@@ -48,13 +49,26 @@ class HighPassSlopeCrossfader:
         finally:
             pass
 
-    def m_configure(self, sample_rate: int) -> bool:
-        """Re-target the sample rate for both cascades and the fade; cancels any transition."""
+    def __m_apply_pending_order(self) -> bool:
+        """Give a latched order to the active cascade, so cancelling a fade never loses it."""
         try:
-            ok = all(e.m_configure(sample_rate, self.__m_smooth_ms) for e in self.__m_engines)
-            ok = self.__m_fader.m_configure(sample_rate, self.__m_fade_ms) and ok
+            if self.__m_pending == self.NO_PENDING:
+                return True
+            pending = self.__m_pending
             self.__m_pending = self.NO_PENDING
-            return ok
+            return self.__m_engines[self.__m_active].m_set_order(pending)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_configure(self, sample_rate: int) -> bool:
+        """Re-target the sample rate; cancels any transition but applies a latched order."""
+        try:
+            ok = self.__m_apply_pending_order()
+            for engine in self.__m_engines:
+                ok = engine.m_configure(sample_rate, self.__m_smooth_ms) and ok
+            return self.__m_fader.m_configure(sample_rate, self.__m_fade_ms) and ok
         except Exception:
             return False
         finally:
@@ -103,11 +117,13 @@ class HighPassSlopeCrossfader:
             if order == active.m_get_order():
                 return True
             standby = self.__m_engines[1 - self.__m_active]
-            if not standby.m_set_order(order):
-                return False
-            standby.m_reset()
-            standby.m_copy_smoothed_state_from(active)
-            standby.m_set_targets(self.__m_cutoff_hz, self.__m_q_eff, False)
+            if not (
+                standby.m_set_order(order)
+                and standby.m_reset()
+                and standby.m_copy_smoothed_state_from(active)
+                and standby.m_set_targets(self.__m_cutoff_hz, self.__m_q_eff, False)
+            ):
+                return False  # the old slope keeps playing
             self.__m_active = 1 - self.__m_active
             return self.__m_fader.m_start()
         except Exception:
@@ -138,11 +154,11 @@ class HighPassSlopeCrossfader:
             pass
 
     def m_reset(self) -> bool:
-        """Cancel any fade and latch, zero both cascades and snap their smoothers."""
+        """Cancel any fade, apply a latched order, zero both cascades and snap their smoothers."""
         try:
             self.__m_fader.m_reset()
-            self.__m_pending = self.NO_PENDING
-            return all(e.m_reset() for e in self.__m_engines)
+            ok = self.__m_apply_pending_order()
+            return all(e.m_reset() for e in self.__m_engines) and ok
         except Exception:
             return False
         finally:

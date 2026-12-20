@@ -18,8 +18,6 @@ class SmoothedHighPassCascade:
     When static, the whole block runs through one sosfilt call.
     """
 
-    DEFAULT_SUB_BLOCK: int = 32
-
     def __init__(
         self,
         sample_rate: int,
