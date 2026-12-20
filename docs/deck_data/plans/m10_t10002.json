@@ -1,0 +1,850 @@
+{
+  "schema": 1,
+  "milestone_id": "m10",
+  "task_id": "10-002",
+  "version": "1.1",
+  "status": "done",
+  "title": "Click-Free Bypass at the DSP Library Level (KD-021)",
+  "summary": "Switching a node off or on no longer clicks, and a node that comes back no longer replays old sound. The switching logic lives once in AudioNode (dsp_core) and BypassCrossfader (dsp_math); hpf, gate, comp, limiter and aec use it. Also fixes KD-020.",
+  "source_md": "docs/plans/m10_002_click_free_bypass_plan.md",
+  "research": [
+    {
+      "id": "BYP-1",
+      "label": "LV2 core specification, lv2:enabled (click-free transition required)",
+      "url": "https://lv2plug.in/ns/lv2core"
+    },
+    {
+      "id": "BYP-2",
+      "label": "Steinberg VST 3 FAQ, Processing: bypass",
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/FAQ/Processing.html"
+    },
+    {
+      "id": "BYP-3",
+      "label": "CLAP params.h, CLAP_PARAM_IS_BYPASS",
+      "url": "https://github.com/free-audio/clap/blob/main/include/clap/ext/params.h"
+    },
+    {
+      "id": "BYP-4",
+      "label": "A. Wishnick, Time-Varying Filters for Musical Applications, DAFx-14",
+      "url": "https://www.dafx14.fau.de/papers/dafx14_aaron_wishnick_time_varying_filters_for_.pdf"
+    },
+    {
+      "id": "BYP-5",
+      "label": "M. Fink, M. Holters, U. Zolzer, Signal-Matched Power-Complementary Cross-Fading and Dry-Wet Mixing, DAFx-16",
+      "url": "https://dafx.de/paper-archive/details/gUO-U6xEDk0Z_m4S-PivJQ"
+    },
+    {
+      "id": "BYP-6",
+      "label": "beamer-core 0.2.3, BypassHandler (Rust)",
+      "url": "https://docs.rs/crate/beamer-core/0.2.3/source/src/bypass.rs"
+    }
+  ],
+  "classes": [
+    {
+      "name": "BypassAction",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/enums.py",
+      "doc": "What a node does with one block: PASSTHROUGH, PROCESS or RESUME (process after a bypass, clear old audio first).",
+      "attributes": [
+        {
+          "name": "PASSTHROUGH",
+          "type": "str",
+          "doc": "Return the input, no processing."
+        },
+        {
+          "name": "PROCESS",
+          "type": "str",
+          "doc": "Run m_process_core, then m_finish_block."
+        },
+        {
+          "name": "RESUME",
+          "type": "str",
+          "doc": "First processed block after a bypass: call m_prepare_resume first."
+        }
+      ],
+      "methods": []
+    },
+    {
+      "name": "IBypassTransition",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_bypass_transition/i_bypass_transition.py",
+      "doc": "Strategy for switching a node on and off. Lives in dsp_core because AudioNode may not import dsp_math.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_begin_block",
+          "signature": "(enabled: bool) -> BypassAction",
+          "doc": "Decide what the node does with this block."
+        },
+        {
+          "name": "m_start_warmup",
+          "signature": "(samples: int) -> bool",
+          "doc": "After RESUME: hold the dry signal for at least samples, then blend."
+        },
+        {
+          "name": "m_finish_block",
+          "signature": "(dry: np.ndarray, wet: np.ndarray) -> np.ndarray",
+          "doc": "Return dry, wet or the blend for this block."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Adapt to a new sample rate; cancels a running blend."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Forget the previous state; the next block adopts the switch position without a blend."
+        }
+      ]
+    },
+    {
+      "name": "HardBypassSwitch",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/hard_bypass_switch/hard_bypass_switch.py",
+      "doc": "Default strategy: switches between two blocks, as before this task.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_begin_block",
+          "signature": "(enabled: bool) -> BypassAction",
+          "doc": "Decide what the node does with this block."
+        },
+        {
+          "name": "m_start_warmup",
+          "signature": "(samples: int) -> bool",
+          "doc": "After RESUME: hold the dry signal for at least samples, then blend."
+        },
+        {
+          "name": "m_finish_block",
+          "signature": "(dry: np.ndarray, wet: np.ndarray) -> np.ndarray",
+          "doc": "Return dry, wet or the blend for this block."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Adapt to a new sample rate; cancels a running blend."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Forget the previous state; the next block adopts the switch position without a blend."
+        }
+      ]
+    },
+    {
+      "name": "AudioNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/audio_node/audio_node.py",
+      "doc": "Template method asks the strategy what to do with each block.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_install_bypass_transition",
+          "signature": "(transition: IBypassTransition) -> bool",
+          "doc": "Replace the switching strategy."
+        },
+        {
+          "name": "m_prepare_resume",
+          "signature": "() -> int",
+          "doc": "Hook: clear audio from before the bypass; return warm-up samples (default 0)."
+        },
+        {
+          "name": "m_process",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "begin block, optional resume, process, finish block, telemetry."
+        }
+      ]
+    },
+    {
+      "name": "BypassCrossfader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/bypass_crossfader/bypass_crossfader.py",
+      "doc": "20 ms equal-gain blend in both directions with warm-up; reuses ParametricCrossfader.",
+      "attributes": [
+        {
+          "name": "FADE_MS",
+          "type": "float",
+          "doc": "20.0"
+        }
+      ],
+      "methods": [
+        {
+          "name": "m_begin_block",
+          "signature": "(enabled: bool) -> BypassAction",
+          "doc": "Decide what the node does with this block."
+        },
+        {
+          "name": "m_start_warmup",
+          "signature": "(samples: int) -> bool",
+          "doc": "After RESUME: hold the dry signal for at least samples, then blend."
+        },
+        {
+          "name": "m_finish_block",
+          "signature": "(dry: np.ndarray, wet: np.ndarray) -> np.ndarray",
+          "doc": "Return dry, wet or the blend for this block."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Adapt to a new sample rate; cancels a running blend."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Forget the previous state; the next block adopts the switch position without a blend."
+        }
+      ]
+    },
+    {
+      "name": "ParametricCrossfader",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/parametric_crossfader/parametric_crossfader.py",
+      "doc": "Linear equal-gain crossfade, unchanged.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "HighPassSlopeCrossfader",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/high_pass_slope_crossfader/high_pass_slope_crossfader.py",
+      "doc": "KD-020: m_reset and m_configure apply a waiting slope before clearing it.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "HighPassFilterNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/highpass/high_pass_filter_node/high_pass_filter_node.py",
+      "doc": "Installs BypassCrossfader. On resume: filters, slope fade and smoothing; no warm-up.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_prepare_resume",
+          "signature": "() -> int",
+          "doc": "Clear old audio, keep learned state, return the warm-up in samples."
+        }
+      ]
+    },
+    {
+      "name": "NoiseGateNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py",
+      "doc": "Installs BypassCrossfader. On resume: delay line; gate state, noise floor and calibration stay.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_prepare_resume",
+          "signature": "() -> int",
+          "doc": "Clear old audio, keep learned state, return the warm-up in samples."
+        }
+      ]
+    },
+    {
+      "name": "CompressorNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/compressor/compressor_node/compressor_node.py",
+      "doc": "Installs BypassCrossfader. On resume: sidechain filter, detector, ballistics and delay; loudness meter and makeup stay.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_prepare_resume",
+          "signature": "() -> int",
+          "doc": "Clear old audio, keep learned state, return the warm-up in samples."
+        }
+      ]
+    },
+    {
+      "name": "PeakLimiterNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/limiter/peak_limiter_node/peak_limiter_node.py",
+      "doc": "Installs BypassCrossfader. On resume: the SafetyLimiter.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_prepare_resume",
+          "signature": "() -> int",
+          "doc": "Clear old audio, keep learned state, return the warm-up in samples."
+        }
+      ]
+    },
+    {
+      "name": "EchoCancellationNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py",
+      "doc": "Installs BypassCrossfader. On resume: FIFOs and STFT buffers; echo model and delay lock stay.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_prepare_resume",
+          "signature": "() -> int",
+          "doc": "Clear old audio, keep learned state, return the warm-up in samples."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "AudioNode",
+      "dst": "IBypassTransition",
+      "kind": "composes",
+      "label": "m_install_bypass_transition"
+    },
+    {
+      "src": "AudioNode",
+      "dst": "BypassAction",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "HardBypassSwitch",
+      "dst": "IBypassTransition",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "BypassCrossfader",
+      "dst": "IBypassTransition",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "BypassCrossfader",
+      "dst": "ParametricCrossfader",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "HighPassFilterNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "NoiseGateNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "CompressorNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "PeakLimiterNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": ""
+    },
+    {
+      "src": "HighPassFilterNode",
+      "dst": "BypassCrossfader",
+      "kind": "uses",
+      "label": "installs"
+    },
+    {
+      "src": "NoiseGateNode",
+      "dst": "BypassCrossfader",
+      "kind": "uses",
+      "label": "installs"
+    },
+    {
+      "src": "CompressorNode",
+      "dst": "BypassCrossfader",
+      "kind": "uses",
+      "label": "installs"
+    },
+    {
+      "src": "PeakLimiterNode",
+      "dst": "BypassCrossfader",
+      "kind": "uses",
+      "label": "installs"
+    },
+    {
+      "src": "EchoCancellationNode",
+      "dst": "BypassCrossfader",
+      "kind": "uses",
+      "label": "installs"
+    },
+    {
+      "src": "HighPassFilterNode",
+      "dst": "HighPassSlopeCrossfader",
+      "kind": "composes",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "off",
+      "title": "Node switched off",
+      "participants": [
+        "AudioNode",
+        "BypassCrossfader",
+        "HighPassFilterNode"
+      ],
+      "messages": [
+        {
+          "from": "AudioNode",
+          "to": "BypassCrossfader",
+          "text": "m_begin_block(False)",
+          "note": "PROCESS while blending"
+        },
+        {
+          "from": "AudioNode",
+          "to": "HighPassFilterNode",
+          "text": "m_process_core(input)",
+          "note": "filter keeps running"
+        },
+        {
+          "from": "AudioNode",
+          "to": "BypassCrossfader",
+          "text": "m_finish_block(input, filtered)",
+          "note": "20 ms blend to the input; telemetry already shows bypassed"
+        },
+        {
+          "from": "AudioNode",
+          "to": "BypassCrossfader",
+          "text": "m_begin_block(False)",
+          "note": "PASSTHROUGH from now on"
+        }
+      ]
+    },
+    {
+      "id": "on",
+      "title": "Node switched back on",
+      "participants": [
+        "AudioNode",
+        "BypassCrossfader",
+        "HighPassFilterNode"
+      ],
+      "messages": [
+        {
+          "from": "AudioNode",
+          "to": "BypassCrossfader",
+          "text": "m_begin_block(True)",
+          "note": "RESUME"
+        },
+        {
+          "from": "AudioNode",
+          "to": "HighPassFilterNode",
+          "text": "m_prepare_resume()",
+          "note": "clears old audio, returns warm-up samples"
+        },
+        {
+          "from": "AudioNode",
+          "to": "BypassCrossfader",
+          "text": "m_start_warmup(samples)",
+          "note": "0 starts the blend at once"
+        },
+        {
+          "from": "AudioNode",
+          "to": "HighPassFilterNode",
+          "text": "m_process_core(input)",
+          "note": ""
+        },
+        {
+          "from": "AudioNode",
+          "to": "BypassCrossfader",
+          "text": "m_finish_block(input, filtered)",
+          "note": "input during warm-up, then 20 ms blend"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Contract, default strategy and AudioNode template",
+      "layer": "dsp_core",
+      "files": [
+        "src/dsp_core/enums.py",
+        "src/dsp_core/i_bypass_transition/i_bypass_transition.py",
+        "src/dsp_core/hard_bypass_switch/hard_bypass_switch.py",
+        "src/dsp_core/audio_node/audio_node.py"
+      ],
+      "tests": [
+        "T-BYP-09",
+        "T-BYP-10",
+        "T-BYP-11",
+        "T-BYP-12",
+        "T-BYP-13"
+      ],
+      "gate": "pytest tests/test_dsp_core/test_bypass_transition_contract.py tests/test_dsp_core -q"
+    },
+    {
+      "id": "S2",
+      "title": "KD-020 fix, then BypassCrossfader",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/high_pass_slope_crossfader/high_pass_slope_crossfader.py",
+        "src/dsp_math/bypass_crossfader/bypass_crossfader.py"
+      ],
+      "tests": [
+        "T-BYP-01",
+        "T-BYP-02",
+        "T-BYP-03",
+        "T-BYP-04",
+        "T-BYP-05",
+        "T-BYP-06",
+        "T-BYP-07",
+        "T-BYP-08",
+        "T-HSX-06",
+        "T-REV-03",
+        "T-INT-05"
+      ],
+      "gate": "pytest tests/test_dsp_math/test_bypass_crossfader.py -q"
+    },
+    {
+      "id": "S3",
+      "title": "High-pass filter opts in",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/highpass/high_pass_filter_node/high_pass_filter_node.py"
+      ],
+      "tests": [
+        "T-REV-04",
+        "T-REV-05",
+        "T-REV-09",
+        "T-INT-02",
+        "T-BYP-18",
+        "T-BYP-19"
+      ],
+      "gate": "pytest tests/test_dsp/test_highpass_review.py -q"
+    },
+    {
+      "id": "S4",
+      "title": "Limiter, compressor, gate and AEC opt in, one at a time",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/limiter/peak_limiter_node/peak_limiter_node.py",
+        "src/dsp_nodes/compressor/compressor_node/compressor_node.py",
+        "src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py",
+        "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py"
+      ],
+      "tests": [
+        "T-BYP-14",
+        "T-BYP-15",
+        "T-BYP-16",
+        "T-BYP-17",
+        "T-BYP-20",
+        "T-BYP-21",
+        "T-BYP-22"
+      ],
+      "gate": "pytest tests/test_dsp/test_bypass_click_contract.py tests/integration/test_bypass_integration.py -q"
+    },
+    {
+      "id": "S5",
+      "title": "Full documentation, deck regeneration, full gate, restart",
+      "layer": "docs",
+      "files": [
+        "docs/plans/m10_002_click_free_bypass_plan.md",
+        "DSP_SPECIFICATION.md",
+        "ARCHITECTURE.md",
+        "CONTRIBUTING.md",
+        "KNOWN_DEFECTS.md"
+      ],
+      "tests": [],
+      "gate": "pytest -q; py tools/docs_extractor/__init__.py --verify"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-BYP-01",
+      "file": "tests/test_dsp_math/test_bypass_crossfader.py",
+      "name": "test_t_byp_01_first_block_adopts_state_without_blend",
+      "verifies": "The first block after construction or reset follows the switch with no blend",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-02",
+      "file": "tests/test_dsp_math/test_bypass_crossfader.py",
+      "name": "test_t_byp_02_switch_off_blends_to_dry_then_passes_through",
+      "verifies": "Off: 20 ms linear blend, then PASSTHROUGH",
+      "threshold": "960 samples at 48 kHz",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-03",
+      "file": "tests/test_dsp_math/test_bypass_crossfader.py",
+      "name": "test_t_byp_03_switch_on_resumes_warms_up_then_blends",
+      "verifies": "On: RESUME once, dry during warm-up, then blend",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-04",
+      "file": "tests/test_dsp_math/test_bypass_crossfader.py",
+      "name": "test_t_byp_04_toggle_during_blend_finishes_then_reverses",
+      "verifies": "A switch during a blend waits, then blends back without RESUME",
+      "threshold": "step <= 2 / fade length",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-05",
+      "file": "tests/test_dsp_math/test_bypass_crossfader.py",
+      "name": "test_t_byp_05_switch_off_during_warmup_passes_through_at_once",
+      "verifies": "Off during warm-up stops at once; the next on is RESUME again",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-06",
+      "file": "tests/test_dsp_math/test_bypass_crossfader.py",
+      "name": "test_t_byp_06_blend_never_exceeds_the_louder_signal",
+      "verifies": "Equal-gain blend stays within both signals",
+      "threshold": "<= max(dry, wet)",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-07",
+      "file": "tests/test_dsp_math/test_bypass_crossfader.py",
+      "name": "test_t_byp_07_sample_rate_sets_fade_length",
+      "verifies": "Fade is 20 ms at 44.1, 48 and 96 kHz",
+      "threshold": "882 / 960 / 1920",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-08",
+      "file": "tests/test_dsp_math/test_bypass_crossfader.py",
+      "name": "test_t_byp_08_no_allocation_while_switching",
+      "verifies": "No memory growth while switching",
+      "threshold": "<= 8192 bytes / 1000 blocks",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-09",
+      "file": "tests/test_dsp_core/test_bypass_transition_contract.py",
+      "name": "test_t_byp_09_default_is_the_hard_switch",
+      "verifies": "A node without an installed transition behaves as before",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-10",
+      "file": "tests/test_dsp_core/test_bypass_transition_contract.py",
+      "name": "test_t_byp_10_telemetry_shows_bypass_during_the_blend",
+      "verifies": "Telemetry is bypassed from the first block after switch-off",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-11",
+      "file": "tests/test_dsp_core/test_bypass_transition_contract.py",
+      "name": "test_t_byp_11_fault_during_blend_cancels_it",
+      "verifies": "A fault while blending returns the fallback and ends the blend",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-12",
+      "file": "tests/test_dsp_core/test_bypass_transition_contract.py",
+      "name": "test_t_byp_12_resume_keeps_the_breaker_half_open",
+      "verifies": "Off and on re-arms a tripped breaker to half-open only",
+      "threshold": "1 failure re-trips",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-13",
+      "file": "tests/test_dsp_core/test_bypass_transition_contract.py",
+      "name": "test_t_byp_13_prepare_resume_runs_once_per_bypass",
+      "verifies": "m_prepare_resume runs once per bypass and never on repeated enable calls",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-14",
+      "file": "tests/test_dsp/test_bypass_click_contract.py",
+      "name": "test_t_byp_14_switching_is_click_free",
+      "verifies": "Five nodes, default and lookahead, blocks 64 / 512 / 2048",
+      "threshold": "<= -50 dBFS above 1 kHz",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-15",
+      "file": "tests/test_dsp/test_bypass_click_contract.py",
+      "name": "test_t_byp_15_silence_after_bypass_stays_silent",
+      "verifies": "Silence in gives silence out after a bypass",
+      "threshold": "peak <= 1e-6",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-16",
+      "file": "tests/test_dsp/test_bypass_click_contract.py",
+      "name": "test_t_byp_16_open_gate_stays_open",
+      "verifies": "A gate that was open does not cut speech after a bypass",
+      "threshold": "no 5 ms frame below half level after the blend",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-17",
+      "file": "tests/test_dsp/test_bypass_click_contract.py",
+      "name": "test_t_byp_17_aec_keeps_its_echo_model",
+      "verifies": "Residual echo 0.1 to 0.5 s after a 2 s bypass",
+      "threshold": "<= -25 dB",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-18",
+      "file": "tests/test_dsp/test_bypass_click_contract.py",
+      "name": "test_t_byp_18_slope_changed_during_bypass_is_applied",
+      "verifies": "18 to 24 to 6 dB/oct while bypassed gives 6 dB/oct",
+      "threshold": "-6.99 +/- 0.3 dB at fc/2",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-19",
+      "file": "tests/test_dsp/test_bypass_click_contract.py",
+      "name": "test_t_byp_19_fast_toggling_is_click_free",
+      "verifies": "hpf switched on every block",
+      "threshold": "<= -50 dBFS",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-20",
+      "file": "tests/integration/test_bypass_integration.py",
+      "name": "test_t_byp_20_http_bypass_toggles_cost_no_blocks",
+      "verifies": "Each node toggled over HTTP while audio runs",
+      "threshold": "0 DSP errors",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-21",
+      "file": "tests/integration/test_bypass_integration.py",
+      "name": "test_t_byp_21_pipeline_output_is_click_free",
+      "verifies": "One node switched in the default chain, master output",
+      "threshold": "<= -50 dBFS",
+      "status": "written"
+    },
+    {
+      "id": "T-BYP-22",
+      "file": "tests/test_dsp/test_bypass_click_contract.py",
+      "name": "test_t_byp_22_the_meter_hears_a_hard_switch",
+      "verifies": "Control: the same node with HardBypassSwitch fails the limit",
+      "threshold": "> -50 dBFS",
+      "status": "written"
+    },
+    {
+      "id": "T-HSX-06",
+      "file": "tests/test_dsp_math/test_high_pass_slope_crossfader.py",
+      "name": "test_t_hsx_06_latched_order_survives_a_cancelled_fade",
+      "verifies": "KD-020: reset and rate change apply the waiting order",
+      "threshold": "exact",
+      "status": "written"
+    },
+    {
+      "id": "T-REV-03",
+      "file": "tests/test_dsp/test_highpass_review.py",
+      "name": "test_t_rev_03_latched_slope_survives_reset",
+      "verifies": "KD-020: a waiting slope survives reset and rate change",
+      "threshold": "+/- 0.3 dB",
+      "status": "written"
+    },
+    {
+      "id": "T-REV-04",
+      "file": "tests/test_dsp/test_highpass_review.py",
+      "name": "test_t_rev_04_reenable_into_silence_is_silent",
+      "verifies": "KD-021: no replayed tail",
+      "threshold": "peak < 1e-3",
+      "status": "written"
+    },
+    {
+      "id": "T-REV-05",
+      "file": "tests/test_dsp/test_highpass_review.py",
+      "name": "test_t_rev_05_reenable_never_exceeds_input_peak",
+      "verifies": "KD-021: no overshoot on switch-on",
+      "threshold": "<= 1.1 x input",
+      "status": "written"
+    },
+    {
+      "id": "T-REV-09",
+      "file": "tests/test_dsp/test_highpass_review.py",
+      "name": "test_t_rev_09_bypass_switch_is_click_free",
+      "verifies": "KD-021: both directions",
+      "threshold": "<= -50 dBFS",
+      "status": "written"
+    },
+    {
+      "id": "T-INT-02",
+      "file": "tests/integration/test_highpass_integration.py",
+      "name": "test_t_int_02_bypass_toggle_in_pipeline_has_no_thump",
+      "verifies": "KD-021 in the running pipeline",
+      "threshold": "peak < 1e-3",
+      "status": "written"
+    },
+    {
+      "id": "T-INT-05",
+      "file": "tests/integration/test_highpass_integration.py",
+      "name": "test_t_int_05_slope_changed_while_stopped_is_audible_after_start",
+      "verifies": "KD-020 in the running pipeline",
+      "threshold": "+/- 0.3 dB",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "The fix is in the base class, not in the filter: every processing node clicks on bypass, and aec and limiter also replay old audio."
+    },
+    {
+      "id": "D2",
+      "text": "The contract is in dsp_core and the blend in dsp_math, because dsp_core may not import dsp_math. Nodes opt in with one line."
+    },
+    {
+      "id": "D3",
+      "text": "20 ms: 5 ms misses the -50 dBFS limit, 10 ms passes by 2.8 dB, 20 ms by 8.9 dB, and it matches the slope-change fade."
+    },
+    {
+      "id": "D4",
+      "text": "Linear equal-gain: it never exceeds the louder of the two signals. Equal-power adds up to 3 dB when they are alike."
+    },
+    {
+      "id": "D5",
+      "text": "Clear old audio but keep learned state. A full reset closes the gate mid-speech, loses the echo model and would close the fault breaker."
+    },
+    {
+      "id": "D6",
+      "text": "A switch during a blend waits for the blend to finish (same rule as HighPassSlopeCrossfader)."
+    },
+    {
+      "id": "D7",
+      "text": "KD-020 is fixed first: otherwise switching the filter back on can drop a slope change made during the bypass."
+    },
+    {
+      "id": "D8",
+      "text": "speech_gate, input and output keep the hard switch (KD-023). The bypassed mic input must deliver the raw signal at once. Blending the speech gate pressed push-to-talk again after a bypass."
+    }
+  ]
+}

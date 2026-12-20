@@ -10,6 +10,10 @@
       "file": "plans/m10.json"
     },
     {
+      "milestone_id": "m10",
+      "file": "plans/m10_t10002.json"
+    },
+    {
       "milestone_id": "m21",
       "file": "plans/m21.json"
     },

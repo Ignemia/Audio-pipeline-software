@@ -257,9 +257,7 @@
       "layer": "dsp_math",
       "module": "src/dsp_math/smoothed_high_pass_cascade/smoothed_high_pass_cascade.py",
       "doc": "One float64 DF2T high-pass cascade whose coefficients follow smoothed targets.",
-      "attributes": [
-        "DEFAULT_SUB_BLOCK: int = 32"
-      ],
+      "attributes": [],
       "methods": [
         {
           "name": "__init__",
@@ -543,9 +541,6 @@
         "MIN_CUTOFF_HZ: float = 20.0",
         "MAX_CUTOFF_HZ: float = 300.0",
         "DEFAULT_CUTOFF_HZ: float = 85.0",
-        "BASIC_GENTLE_HZ: float = 65.0",
-        "BASIC_STANDARD_HZ: float = 85.0",
-        "BASIC_HEAVY_HZ: float = 110.0",
         "DEFAULT_SLOPE: str = '18 dB/oct'",
         "MIN_Q_FACTOR: float = 0.5",
         "MAX_Q_FACTOR: float = 2.0",

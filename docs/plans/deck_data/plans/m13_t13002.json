@@ -401,7 +401,7 @@
         {
           "name": "m_apply_rir",
           "signature": "(x: np.ndarray, rng: np.random.Generator) -> np.ndarray",
-          "doc": "Convolve with a synthetic exponentially decaying RIR (direct path at t = 0)."
+          "doc": "Convolve with a direct path at t = 0 plus a decaying noise tail at a random DRR (0 to 15 dB, KD-029)."
         },
         {
           "name": "m_band_limit",
