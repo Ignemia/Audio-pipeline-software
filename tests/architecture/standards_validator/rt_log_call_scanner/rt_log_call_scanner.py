@@ -17,11 +17,11 @@ class RtLogCallScanner:
     FORBIDDEN_OWNERS: frozenset[str] = frozenset({"DspLog", "RuntimeLog"})
 
     @staticmethod
-    def c_SelfCalls(func: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    def c_SelfCalls(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
         """Return names of methods called as self.<name>(...) inside a function."""
         try:
             names: set[str] = set()
-            for node in ast.walk(func):
+            for node in ast.walk(func_node):
                 if (
                     isinstance(node, ast.Call)
                     and isinstance(node.func, ast.Attribute)

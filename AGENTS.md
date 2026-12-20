@@ -39,6 +39,10 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
      - `try:`: guard every fallible input and function call output with `if` checks before consuming it; prioritize early branch returns (`return`) to reduce nesting, decrease runtime, and simplify debugging.
      - `except ...:`: return an explicit fail state matching the expected output type, or raise a contextual error preserving a clear class stack.
      - `finally:`: perform deterministic cleanup/state finalization only (never place `return` inside `finally:`, which swallows exceptions and overrides branch returns in Python).
+8. **Human Legibility & Descriptive Naming**:
+   - **Descriptive Variables & Parameters**: Every variable, attribute, and parameter must use a descriptive, human-readable name (or include a brief inline comment next to its declaration when a standard mathematical/DSP symbol is used). Do not use opaque 1–2 letter names (`a`, `b`, `k`, `r`, `w`, `rf`, `rs`, `om_*`) for state, flags, counters, or buffers, and do not alias classes or imports to 1-letter names (`as K`, `as C`, `d = ClassName`).
+   - **No AI-Shorthand / Unreadable Syntax**: Never name callbacks or callables `fn`, `fn_*`, or `*_fn` — name them by their action (e.g. `run_refresh`, `retry_pass`, `scan_devices`). Avoid assigned lambdas, nested ternaries, undocumented magic tuple/list indices (use named constants or attributes), and overly dense one-liners.
+   - **Complete Docstrings**: Every module, class, function, and method (including nested helpers) must have a complete, non-truncated docstring. Opening any file at random must be immediately understandable to a human reader.
 
 ---
 

@@ -105,7 +105,7 @@ class TestSpeechGateStateMachine:
             pass
 
     def test_nan_inf_and_out_of_range_probabilities_are_safe(self) -> None:
-        """NaN / inf / out-of-range inputs never raise and never open a closed gate by."""
+        """NaN / inf / out-of-range inputs never raise and never open a closed gate."""
         try:
             fsm, S = self.c_Make()
             for bad in (math.nan, math.inf, -math.inf, -5.0):

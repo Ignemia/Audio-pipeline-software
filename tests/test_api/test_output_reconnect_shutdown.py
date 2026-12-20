@@ -74,25 +74,27 @@ class TestOutputReconnectShutdown:
                 assert self.s_ConfirmStopped(rig)
                 factory = rig.m_factory
                 discovery = rig.m_discovery
-                fn_outputs = discovery.m_get_output_devices
+                get_output_devices = discovery.m_get_output_devices
                 in_resolve = threading.Event()
                 release_resolve = threading.Event()
 
-                def fn_slow_outputs(*args: Any, **kwargs: Any) -> Any:
+                def slow_outputs(*args: Any, **kwargs: Any) -> Any:
+                    """Block the first device enumeration call until released."""
                     if not in_resolve.is_set():
                         in_resolve.set()
                         release_resolve.wait(JOIN_TIMEOUT_S)
-                    return fn_outputs(*args, **kwargs)
+                    return get_output_devices(*args, **kwargs)
 
                 entered = threading.Event()
 
-                def fn_retry() -> int:
+                def retry_pass() -> int:
+                    """Signal entry and invoke m_retry_failed."""
                     entered.set()
                     return rig.m_ctrl.m_retry_failed()
 
-                sup = OutputReconnectSupervisor(fn_retry, 0.01, 0.05)
+                sup = OutputReconnectSupervisor(retry_pass, 0.01, 0.05)
                 with rig.m_lock:
-                    monkeypatch.setattr(discovery, "m_get_output_devices", fn_slow_outputs)
+                    monkeypatch.setattr(discovery, "m_get_output_devices", slow_outputs)
                     assert sup.m_start()
                     assert entered.wait(JOIN_TIMEOUT_S)
                     assert not sup.m_stop(BLOCKED_STOP_TIMEOUT_S)
@@ -123,12 +125,13 @@ class TestOutputReconnectShutdown:
             release = threading.Event()
             entered = threading.Event()
 
-            def fn_retry() -> int:
+            def retry_pass() -> int:
+                """Block the retry pass until released."""
                 entered.set()
                 release.wait(JOIN_TIMEOUT_S)
                 return 0
 
-            sup = OutputReconnectSupervisor(fn_retry, 0.01, 0.05)
+            sup = OutputReconnectSupervisor(retry_pass, 0.01, 0.05)
             try:
                 assert sup.m_start()
                 assert entered.wait(JOIN_TIMEOUT_S)

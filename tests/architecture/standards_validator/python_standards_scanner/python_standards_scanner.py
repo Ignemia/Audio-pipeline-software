@@ -234,14 +234,14 @@ class PythonStandardsScanner:
     def __m_validate_fn(
         self,
         rel_str: str,
-        fn: ast.FunctionDef | ast.AsyncFunctionDef,
+        func_node: ast.FunctionDef | ast.AsyncFunctionDef,
         cls_node: ast.ClassDef | None,
         violations: list[StandardsViolation],
     ) -> bool:
         """Check naming, return type, docstring, and control flow for one function/method."""
-        ok: bool = True
+        is_valid: bool = True
         try:
-            name = fn.name
+            name = func_node.name
             is_dunder = name.startswith("__") and name.endswith("__")
             is_exempt = is_dunder or name in StandardsConfig.EXEMPT_STDLIB_OVERRIDES
             if cls_node is None:
@@ -251,13 +251,13 @@ class PythonStandardsScanner:
                             StandardsRuleId.NAMING_CONVENTION,
                             ViolationSeverity.ERROR,
                             rel_str,
-                            fn.lineno,
+                            func_node.lineno,
                             f"Top-level function '{name}' must use Capital_Snake_Case",
                         )
                     )
-                    ok = False
+                    is_valid = False
             elif not is_exempt and not name.startswith("test_"):
-                if Ast_Has_Decorator(fn, "staticmethod"):
+                if Ast_Has_Decorator(func_node, "staticmethod"):
                     if not (
                         self.__RE_STATIC.match(name) or self.__RE_CLASS_STATIC.match(name)
                     ):
@@ -266,24 +266,24 @@ class PythonStandardsScanner:
                                 StandardsRuleId.NAMING_CONVENTION,
                                 ViolationSeverity.ERROR,
                                 rel_str,
-                                fn.lineno,
+                                func_node.lineno,
                                 f"Static method '{name}' must use "
                                 f"s_UpperCamelCase or c_UpperCamelCase",
                             )
                         )
-                        ok = False
-                elif Ast_Has_Decorator(fn, "classmethod"):
+                        is_valid = False
+                elif Ast_Has_Decorator(func_node, "classmethod"):
                     if not self.__RE_CLASS_STATIC.match(name):
                         violations.append(
                             StandardsViolation(
                                 StandardsRuleId.NAMING_CONVENTION,
                                 ViolationSeverity.ERROR,
                                 rel_str,
-                                fn.lineno,
+                                func_node.lineno,
                                 f"Class method '{name}' must use c_UpperCamelCase",
                             )
                         )
-                        ok = False
+                        is_valid = False
                 else:
                     if name.startswith(f"_{cls_node.name}__"):
                         pass
@@ -295,16 +295,19 @@ class PythonStandardsScanner:
                                 StandardsRuleId.NAMING_CONVENTION,
                                 ViolationSeverity.ERROR,
                                 rel_str,
-                                fn.lineno,
+                                func_node.lineno,
                                 f"Instance method '{name}' must use m_snake_case or __m_snake_case",
                             )
                         )
-                        ok = False
+                        is_valid = False
             if name != "__init__" and not name.startswith("test_"):
-                ret = fn.returns
+                return_annotation = func_node.returns
                 is_none_ret = (
-                    ret is None
-                    or (isinstance(ret, ast.Constant) and ret.value is None)
+                    return_annotation is None
+                    or (
+                        isinstance(return_annotation, ast.Constant)
+                        and return_annotation.value is None
+                    )
                 )
                 if is_none_ret:
                     violations.append(
@@ -312,35 +315,35 @@ class PythonStandardsScanner:
                             StandardsRuleId.RETURN_TYPE,
                             ViolationSeverity.ERROR,
                             rel_str,
-                            fn.lineno,
+                            func_node.lineno,
                             f"'{name}' must declare an explicit non-None return annotation",
                         )
                     )
-                    ok = False
-            if not Ast_Has_Decorator(fn, "overload") and not Ast_Has_Docstring(fn):
+                    is_valid = False
+            if not Ast_Has_Decorator(func_node, "overload") and not Ast_Has_Docstring(func_node):
                 violations.append(
                     StandardsViolation(
                         StandardsRuleId.CONTROL_FLOW,
                         ViolationSeverity.ERROR,
                         rel_str,
-                        fn.lineno,
+                        func_node.lineno,
                         f"'{name}' must begin with a docstring",
                     )
                 )
-                ok = False
-            cf_ok, cf_msg = Ast_Check_Try_Except_Finally(fn)
-            if not cf_ok:
+                is_valid = False
+            control_flow_ok, control_flow_message = Ast_Check_Try_Except_Finally(func_node)
+            if not control_flow_ok:
                 violations.append(
                     StandardsViolation(
                         StandardsRuleId.CONTROL_FLOW,
                         ViolationSeverity.ERROR,
                         rel_str,
-                        fn.lineno,
-                        f"'{name}': {cf_msg}",
+                        func_node.lineno,
+                        f"'{name}': {control_flow_message}",
                     )
                 )
-                ok = False
-            return ok
+                is_valid = False
+            return is_valid
         except Exception:
             return False
         finally:

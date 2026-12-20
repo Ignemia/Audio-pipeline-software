@@ -33,6 +33,7 @@ class TestWasapiComLifetime:
 
             @contextlib.contextmanager
             def _fake_scope() -> Generator[None, None, None]:
+                """Record entry and exit around the fake COM apartment scope."""
                 events.append("com_enter")
                 try:
                     yield
@@ -40,6 +41,7 @@ class TestWasapiComLifetime:
                     events.append("com_exit")
 
             def _fake_release(ptr: ctypes.c_void_p | None) -> bool:
+                """Record pointer release events for lifetime ordering checks."""
                 if ptr is not None and getattr(ptr, "value", None):
                     events.append(f"release:{ptr.value}")
                 return True
@@ -77,6 +79,7 @@ class TestWasapiComLifetime:
 
             @contextlib.contextmanager
             def _fake_scope() -> Generator[None, None, None]:
+                """Record entry and exit around the fake COM apartment scope."""
                 events.append("com_enter")
                 try:
                     yield
@@ -84,11 +87,13 @@ class TestWasapiComLifetime:
                     events.append("com_exit")
 
             def _fake_release(ptr: ctypes.c_void_p | None) -> bool:
+                """Record pointer release events for lifetime ordering checks."""
                 if ptr is not None and getattr(ptr, "value", None):
                     events.append(f"release:{ptr.value}")
                 return True
 
             def _fake_call_hr(*_args: Any, **_kwargs: Any) -> int:
+                """Return a failing HRESULT to short-circuit enumeration."""
                 return -1
 
             monkeypatch.setattr(enum_mod.sys, "platform", ComGuardConstants.PLATFORM_WIN32)
@@ -128,6 +133,7 @@ class TestWasapiComLifetime:
 
             @contextlib.contextmanager
             def _fake_scope() -> Generator[None, None, None]:
+                """Record entry and exit around the fake COM apartment scope."""
                 events.append("com_enter")
                 try:
                     yield
@@ -135,6 +141,7 @@ class TestWasapiComLifetime:
                     events.append("com_exit")
 
             def _fake_release(ptr: ctypes.c_void_p | None) -> bool:
+                """Record pointer release events for lifetime ordering checks."""
                 if ptr is not None and getattr(ptr, "value", None):
                     events.append(f"release:{ptr.value}")
                 return True

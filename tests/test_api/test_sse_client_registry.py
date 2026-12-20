@@ -97,9 +97,10 @@ class TestSseClientRegistry:
             woke: list[float] = []
 
             def waiter() -> None:
-                t0 = time.perf_counter()
+                """Block on m_pop and record how long the wait took."""
+                start_time = time.perf_counter()
                 ch.m_pop(5.0)
-                woke.append(time.perf_counter() - t0)
+                woke.append(time.perf_counter() - start_time)
 
             thread = threading.Thread(target=waiter, daemon=True)
             thread.start()

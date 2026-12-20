@@ -29,16 +29,16 @@ class SpeechProbabilitySmoother:
         finally:
             pass
 
-    def m_step(self, p_raw: float) -> float:
+    def m_step(self, raw_probability: float) -> float:
         """Advance one hop; non-finite input keeps the previous value; output in [0, 1]."""
         try:
-            if not math.isfinite(p_raw):
+            if not math.isfinite(raw_probability):
                 return self.__m_value
-            p = 0.0 if p_raw < 0.0 else (1.0 if p_raw > 1.0 else p_raw)
+            clamped_probability = min(max(raw_probability, 0.0), 1.0)
             if self.__m_alpha >= 1.0:
-                self.__m_value = p
+                self.__m_value = clamped_probability
             else:
-                self.__m_value += self.__m_alpha * (p - self.__m_value)
+                self.__m_value += self.__m_alpha * (clamped_probability - self.__m_value)
             return self.__m_value
         except Exception:
             return self.__m_value

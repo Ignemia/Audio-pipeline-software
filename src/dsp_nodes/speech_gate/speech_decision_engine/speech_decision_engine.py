@@ -23,14 +23,14 @@ class SpeechDecisionEngine:
     validated by building the backend, but the injected runner keeps running.
     """
 
-    def __init__(self, runner: Any, cfg: SpeechGateParameterConfig, async_mode: bool) -> None:
+    def __init__(self, runner: Any, config: SpeechGateParameterConfig, async_mode: bool) -> None:
         """Bind (or build) the runner and create the worker, smoother and FSM."""
         try:
             self.__m_pinned: bool = runner is not None
             self.__m_runner: Any = (
                 runner
                 if runner is not None
-                else VadRunnerFactory.s_CreateWithFallback(cfg.m_backend, cfg.m_model_path)
+                else VadRunnerFactory.s_CreateWithFallback(config.m_backend, config.m_model_path)
             )
             self.__m_async: bool = async_mode
             self.__m_worker: VadInferenceWorker = VadInferenceWorker()
@@ -39,67 +39,67 @@ class SpeechDecisionEngine:
             self.__m_level: SpeechLevelGate = SpeechLevelGate()
             self.__m_sample_rate: int = 0
             self.__m_warmup: int = C.WARMUP_HOPS
-            self.__m_hop_buf: np.ndarray = np.zeros(C.HOP_QUEUE_CAPACITY, dtype=np.float32)
+            self.__m_hop_buffer: np.ndarray = np.zeros(C.HOP_QUEUE_CAPACITY, dtype=np.float32)
             self.__m_since_hop: int = 0
-            self.__m_last_p: float = 0.0
+            self.__m_last_probability: float = 0.0
             self.__m_drop_stale_hops: bool = False
-            self.__m_used_backends: set[VadBackendId] = {cfg.m_backend}
+            self.__m_used_backends: set[VadBackendId] = {config.m_backend}
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize SpeechDecisionEngine: {exc}") from exc
         finally:
             pass
 
-    def m_configure_rate(self, sample_rate: int, cfg: SpeechGateParameterConfig) -> bool:
+    def m_configure_rate(self, sample_rate: int, config: SpeechGateParameterConfig) -> bool:
         """Point the worker resampler at sample_rate (worker restarted if running)."""
         try:
             self.__m_sample_rate = sample_rate
-            self.__m_level.m_configure(sample_rate, cfg.m_get(P.MIN_LEVEL_DB))
-            return self.m_install_runner(self.__m_runner, cfg)
+            self.__m_level.m_configure(sample_rate, config.m_get(P.MIN_LEVEL_DB))
+            return self.m_install_runner(self.__m_runner, config)
         except Exception:
             return False
         finally:
             pass
 
-    def m_configure(self, cfg: SpeechGateParameterConfig) -> bool:
+    def m_configure(self, config: SpeechGateParameterConfig) -> bool:
         """Push thresholds, timers, smoothing and the singing toggle."""
         try:
             self.__m_fsm.m_configure(
-                cfg.m_get(P.ON_THRESH),
-                cfg.m_get(P.OFF_THRESH),
-                cfg.m_get(P.ONSET_MS),
-                cfg.m_get(P.MIN_HOLD_MS),
-                cfg.m_get(P.HANGOVER_MS),
+                config.m_get(P.ON_THRESH),
+                config.m_get(P.OFF_THRESH),
+                config.m_get(P.ONSET_MS),
+                config.m_get(P.MIN_HOLD_MS),
+                config.m_get(P.HANGOVER_MS),
             )
-            self.__m_smoother.m_configure(cfg.m_get(P.SMOOTH_MS), self.m_get_hop_ms())
-            self.__m_level.m_set_threshold(cfg.m_get(P.MIN_LEVEL_DB))
-            return self.__m_worker.m_set_singing_opens_gate(cfg.m_singing_opens_gate)
+            self.__m_smoother.m_configure(config.m_get(P.SMOOTH_MS), self.m_get_hop_ms())
+            self.__m_level.m_set_threshold(config.m_get(P.MIN_LEVEL_DB))
+            return self.__m_worker.m_set_singing_opens_gate(config.m_singing_opens_gate)
         except Exception:
             return False
         finally:
             pass
 
-    def m_install_runner(self, runner: Any, cfg: SpeechGateParameterConfig) -> bool:
+    def m_install_runner(self, runner: Any, config: SpeechGateParameterConfig) -> bool:
         """Swap the backend only when the worker accepts it; the detector restarts (warm-up)."""
         try:
             was_running = self.__m_worker.m_is_running()
             if was_running:
                 self.__m_worker.m_stop()
-            ok = self.__m_worker.m_configure(self.__m_sample_rate, runner).m_is_ok()
-            if ok:
+            configured_ok = self.__m_worker.m_configure(self.__m_sample_rate, runner).m_is_ok()
+            if configured_ok:
                 self.__m_runner = runner
             else:
                 self.__m_worker.m_configure(self.__m_sample_rate, self.__m_runner)
             self.m_restart()
             if was_running:
                 self.__m_worker.m_start()
-            return ok and self.m_configure(cfg)
+            return configured_ok and self.m_configure(config)
         except Exception:
             return False
         finally:
             pass
 
     def m_switch_backend(
-        self, key: str, value: object, cfg: SpeechGateParameterConfig
+        self, key: str, value: object, config: SpeechGateParameterConfig
     ) -> ServiceResult[bool]:
         """Build the backend for a backend/modelPath edit; errors keep the old runner (G6).
 
@@ -107,19 +107,21 @@ class SpeechDecisionEngine:
         its model, so Cancel and rollback can always return to it (KD-046, KD-050).
         """
         try:
-            backend = VadBackendId(value) if key == P.BACKEND else cfg.m_backend
-            path = str(value) if key == P.MODEL_PATH else cfg.m_model_path
-            if backend == cfg.m_backend and path == cfg.m_model_path:
+            backend = VadBackendId(value) if key == P.BACKEND else config.m_backend
+            path = str(value) if key == P.MODEL_PATH else config.m_model_path
+            if backend == config.m_backend and path == config.m_model_path:
                 return ServiceResult.s_Ok(True, "")
-            res = VadRunnerFactory.s_Create(backend, path)
-            runner = res.m_get_data()
-            if res.m_is_err() or runner is None:
+            runner_result = VadRunnerFactory.s_Create(backend, path)
+            runner = runner_result.m_get_data()
+            if runner_result.m_is_err() or runner is None:
                 if key == P.BACKEND and backend not in self.__m_used_backends:
-                    return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR, False)
+                    return ServiceResult.s_Err(
+                        runner_result.m_get_message(), StatusCode.ERROR, False
+                    )
                 runner = VadRunnerFactory.s_CreateWithFallback(backend, path)
             self.__m_used_backends.add(backend)
             if not self.__m_pinned:
-                self.m_install_runner(runner, cfg)
+                self.m_install_runner(runner, config)
             return ServiceResult.s_Ok(True, C.MSG_RUNNER_OK)
         except Exception as exc:
             return ServiceResult.s_Err(f"Backend switch failed: {exc}", StatusCode.ERROR, False)
@@ -127,21 +129,21 @@ class SpeechDecisionEngine:
             pass
 
     def m_rebuild_if_changed(
-        self, previous: tuple[VadBackendId, str], cfg: SpeechGateParameterConfig
+        self, previous: tuple[VadBackendId, str], config: SpeechGateParameterConfig
     ) -> bool:
         """After a defaults restore, rebuild an unpinned runner whose backend/path changed."""
         try:
-            self.__m_used_backends = {cfg.m_backend}
-            if (cfg.m_backend, cfg.m_model_path) == previous or self.__m_pinned:
+            self.__m_used_backends = {config.m_backend}
+            if (config.m_backend, config.m_model_path) == previous or self.__m_pinned:
                 return True
-            return self.__m_rebuild(cfg)
+            return self.__m_rebuild(config)
         except Exception:
             return False
         finally:
             pass
 
     def m_prepare_runner(
-        self, cfg: SpeechGateParameterConfig, backend: str
+        self, config: SpeechGateParameterConfig, backend: str
     ) -> tuple[VadBackendId, str, Any] | None:
         """Off the DSP thread: build the runner for backend (runner None = already running).
 
@@ -150,22 +152,22 @@ class SpeechDecisionEngine:
         (KD-042). The result is handed to m_reload_runner by the caller, so no state is shared.
         """
         try:
-            wanted = cfg.m_backend.value
+            wanted = config.m_backend.value
             current = self.__m_runner
             running = VadRunnerFactory.s_BackendName(current) if current.m_is_ready() else ""
             if self.__m_pinned or (wanted != backend and running == wanted):
                 return None
             if running == backend:
-                return (cfg.m_backend, cfg.m_model_path, None)
-            runner = VadRunnerFactory.s_CreateWithFallback(cfg.m_backend, cfg.m_model_path)
-            return (cfg.m_backend, cfg.m_model_path, runner)
+                return (config.m_backend, config.m_model_path, None)
+            runner = VadRunnerFactory.s_CreateWithFallback(config.m_backend, config.m_model_path)
+            return (config.m_backend, config.m_model_path, runner)
         except Exception:
             return None
         finally:
             pass
 
     def m_reload_runner(
-        self, cfg: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None
+        self, config: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None
     ) -> bool:
         """DSP thread: install a prepared runner, never build one; True when a model runs.
 
@@ -173,35 +175,37 @@ class SpeechDecisionEngine:
         A missing or stale preparation (settings changed meanwhile) keeps the current runner.
         """
         try:
-            if prepared is None or prepared[:2] != (cfg.m_backend, cfg.m_model_path):
+            if prepared is None or prepared[:2] != (config.m_backend, config.m_model_path):
                 return False
-            if prepared[2] is not None and not self.m_install_runner(prepared[2], cfg):
+            if prepared[2] is not None and not self.m_install_runner(prepared[2], config):
                 return False
             name = VadRunnerFactory.s_BackendName(self.__m_runner)
             stands_in = bool(name) and name != VadBackendId.HEURISTIC.value
             ready = bool(self.__m_runner.m_is_ready())
-            return self.m_is_model_loaded(name, cfg) or (ready and stands_in)
+            return self.m_is_model_loaded(name, config) or (ready and stands_in)
         except Exception:
             return False
         finally:
             pass
 
-    def __m_rebuild(self, cfg: SpeechGateParameterConfig) -> bool:
+    def __m_rebuild(self, config: SpeechGateParameterConfig) -> bool:
         """Control thread: build and install the runner for the current backend/path."""
         try:
-            runner = VadRunnerFactory.s_CreateWithFallback(cfg.m_backend, cfg.m_model_path)
-            return self.m_install_runner(runner, cfg)
+            runner = VadRunnerFactory.s_CreateWithFallback(config.m_backend, config.m_model_path)
+            return self.m_install_runner(runner, config)
         except Exception:
             return False
         finally:
             pass
 
-    def m_restore_backend(self, value: object, cfg: SpeechGateParameterConfig) -> bool:
+    def m_restore_backend(self, value: object, config: SpeechGateParameterConfig) -> bool:
         """Saved backend whose model is missing: keep the choice, run the fallback (KD-039)."""
         try:
             self.__m_used_backends.add(VadBackendId(value))
-            runner = VadRunnerFactory.s_CreateWithFallback(VadBackendId(value), cfg.m_model_path)
-            return self.__m_pinned or self.m_install_runner(runner, cfg)
+            runner = VadRunnerFactory.s_CreateWithFallback(
+                VadBackendId(value), config.m_model_path
+            )
+            return self.__m_pinned or self.m_install_runner(runner, config)
         except Exception:
             return False
         finally:
@@ -214,7 +218,7 @@ class SpeechDecisionEngine:
             self.__m_fsm.m_reset()
             self.__m_level.m_reset()
             self.__m_since_hop = 0
-            self.__m_last_p = 0.0
+            self.__m_last_probability = 0.0
             self.__m_drop_stale_hops = True
             return True
         except Exception:
@@ -251,11 +255,11 @@ class SpeechDecisionEngine:
     def m_start_async(self) -> ServiceResult[bool]:
         """Start the inference thread and read decisions from its hop queue."""
         try:
-            res = self.__m_worker.m_start()
-            if res.m_is_ok():
+            start_result = self.__m_worker.m_start()
+            if start_result.m_is_ok():
                 self.__m_async = True
                 self.__m_since_hop = 0
-            return res
+            return start_result
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -264,9 +268,9 @@ class SpeechDecisionEngine:
     def m_stop_async(self) -> ServiceResult[bool]:
         """Join the inference thread and return to inline (synchronous) inference."""
         try:
-            res = self.__m_worker.m_stop()
+            stop_result = self.__m_worker.m_stop()
             self.__m_async = False
-            return res
+            return stop_result
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -290,42 +294,44 @@ class SpeechDecisionEngine:
         finally:
             pass
 
-    def m_run(self, buf: np.ndarray, n: int) -> int:
+    def m_run(self, audio_buffer: np.ndarray, sample_count: int) -> int:
         """DSP thread: feed the worker and step smoother/FSM once per hop decision (KD-018 C1)."""
         try:
-            self.__m_level.m_update(buf, n)
+            self.__m_level.m_update(audio_buffer, sample_count)
             if not self.__m_async:
-                count = self.__m_worker.m_step_sync(buf, n)
+                count = self.__m_worker.m_step_sync(audio_buffer, sample_count)
                 results = self.__m_worker.m_get_sync_results()
-                for i in range(count):
-                    self.__m_on_hop(float(results[i]))
+                for hop_index in range(count):
+                    self.__m_on_hop(float(results[hop_index]))
                 return count
             if self.__m_drop_stale_hops:  # decisions about audio from before the restart
-                self.__m_worker.m_drain_hops(self.__m_hop_buf)
+                self.__m_worker.m_drain_hops(self.__m_hop_buffer)
                 self.__m_drop_stale_hops = False
-            self.__m_worker.m_push(buf, n)
-            count = self.__m_worker.m_drain_hops(self.__m_hop_buf)
+            self.__m_worker.m_push(audio_buffer, sample_count)
+            count = self.__m_worker.m_drain_hops(self.__m_hop_buffer)
             if count <= 0:
-                self.__m_since_hop += n
+                self.__m_since_hop += sample_count
                 return 0
             self.__m_since_hop = 0
-            for i in range(count):
-                self.__m_on_hop(float(self.__m_hop_buf[i]))
+            for hop_index in range(count):
+                self.__m_on_hop(float(self.__m_hop_buffer[hop_index]))
             return count
         except Exception:
             return 0
         finally:
             pass
 
-    def __m_on_hop(self, p_raw: float) -> bool:
+    def __m_on_hop(self, raw_probability: float) -> bool:
         """One hop: apply the level condition, smooth, then step the FSM unless warming up."""
         try:
-            p_level = self.__m_level.m_apply(p_raw, self.__m_fsm.m_is_open())
-            self.__m_last_p = self.__m_smoother.m_step(p_level)
+            level_adjusted_probability = self.__m_level.m_apply(
+                raw_probability, self.__m_fsm.m_is_open()
+            )
+            self.__m_last_probability = self.__m_smoother.m_step(level_adjusted_probability)
             if self.__m_warmup > 0:
                 self.__m_warmup -= 1
                 return True
-            self.__m_fsm.m_step(self.__m_last_p, self.m_get_hop_ms())
+            self.__m_fsm.m_step(self.__m_last_probability, self.m_get_hop_ms())
             return True
         except Exception:
             return False
@@ -383,7 +389,7 @@ class SpeechDecisionEngine:
     def m_get_probability(self) -> float:
         """Return the last smoothed probability."""
         try:
-            return self.__m_last_p
+            return self.__m_last_probability
         except Exception:
             return 0.0
         finally:
@@ -416,11 +422,11 @@ class SpeechDecisionEngine:
         finally:
             pass
 
-    def m_is_model_loaded(self, backend_name: str, cfg: SpeechGateParameterConfig) -> bool:
+    def m_is_model_loaded(self, backend_name: str, config: SpeechGateParameterConfig) -> bool:
         """Ready runner of the requested backend (or the pinned runner)."""
         try:
             ready = bool(self.__m_runner.m_is_ready())
-            return ready and (self.__m_pinned or backend_name == cfg.m_backend.value)
+            return ready and (self.__m_pinned or backend_name == config.m_backend.value)
         except Exception:
             return False
         finally:

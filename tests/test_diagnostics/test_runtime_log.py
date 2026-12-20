@@ -120,11 +120,16 @@ class TestRuntimeLog:
         """An exception escaping a worker thread is written as CRITICAL with its traceback."""
         try:
             saved_hook = threading.excepthook
-            threading.excepthook = lambda _args: None
+            def ignore_excepthook(_args: object) -> None:
+                """Suppress default stderr traceback printing during the test."""
+                return None
+
+            threading.excepthook = ignore_excepthook
             RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
             assert RuntimeLog.s_Start()
 
             def boom() -> None:
+                """Raise a RuntimeError to trigger the thread excepthook."""
                 raise RuntimeError("worker exploded")
 
             worker = threading.Thread(target=boom, name="doomed-worker")

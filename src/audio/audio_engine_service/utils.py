@@ -65,9 +65,9 @@ def Audio_Process_Engine_Block(
         if recorder is not None and recorder.m_is_recording():
             recorder.m_push_aligned_pair(raw_norm, monitor_buf)
         if monitor_on and target == MonitorOutputTarget.BROWSER_PAGE:
-            push_fn = getattr(browser_stream, "m_push_monitor_block", None)
-            if callable(push_fn):
-                push_fn(monitor_buf)
+            push_monitor_block = getattr(browser_stream, "m_push_monitor_block", None)
+            if callable(push_monitor_block):
+                push_monitor_block(monitor_buf)
         hw_monitor = (
             monitor_buf if monitor_on and target == MonitorOutputTarget.HARDWARE_DEVICE else None
         )
@@ -165,25 +165,29 @@ def Audio_Reset_Engine_Buffers(
     recorder: DualTrackRecorderService | None,
 ) -> tuple[SpscRingBuffer, np.ndarray, np.ndarray]:
     """Re-initialize pre-allocated buffers, resampler, and timing metadata."""
-    n = cfg.m_get_buffer_size_samples()
-    sr = cfg.m_get_sample_rate()
+    block_size = cfg.m_get_buffer_size_samples()
+    sample_rate = cfg.m_get_sample_rate()
     try:
-        sized_ring = Audio_Ensure_Input_Ring(in_ring, n)
+        sized_ring = Audio_Ensure_Input_Ring(in_ring, block_size)
         sized_ring.m_reset()
-        set_sr = getattr(browser_stream, "m_set_sample_rate", None)
-        if callable(set_sr):
-            set_sr(sr)
-        scratch_in = np.zeros(n, dtype=np.float32)
-        scratch_ref = np.zeros(n * 2, dtype=np.float32)
-        loopback.m_update_sample_rate(sample_rate=sr, block_size=n)
-        resampler.m_configure(src_rate=cfg.m_get_input_sample_rate(), dst_rate=sr)
-        pipeline.m_update_sample_rate(sr)
-        telemetry.m_update_stream_timing(sample_rate=sr, buffer_size=n)
+        set_sample_rate = getattr(browser_stream, "m_set_sample_rate", None)
+        if callable(set_sample_rate):
+            set_sample_rate(sample_rate)
+        scratch_in = np.zeros(block_size, dtype=np.float32)
+        scratch_ref = np.zeros(block_size * 2, dtype=np.float32)
+        loopback.m_update_sample_rate(sample_rate=sample_rate, block_size=block_size)
+        resampler.m_configure(src_rate=cfg.m_get_input_sample_rate(), dst_rate=sample_rate)
+        pipeline.m_update_sample_rate(sample_rate)
+        telemetry.m_update_stream_timing(sample_rate=sample_rate, buffer_size=block_size)
         if recorder is not None:
-            recorder.m_set_sample_rate(sr)
+            recorder.m_set_sample_rate(sample_rate)
         return (sized_ring, scratch_in, scratch_ref)
     except Exception:
-        return (in_ring, np.zeros(n, dtype=np.float32), np.zeros(n * 2, dtype=np.float32))
+        return (
+            in_ring,
+            np.zeros(block_size, dtype=np.float32),
+            np.zeros(block_size * 2, dtype=np.float32),
+        )
     finally:
         pass
 

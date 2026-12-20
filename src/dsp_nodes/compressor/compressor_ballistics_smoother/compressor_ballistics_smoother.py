@@ -91,62 +91,68 @@ class CompressorBallisticsSmoother:
         up_target: np.ndarray,
         out_gr: np.ndarray,
         out_up: np.ndarray,
-        n: int,
+        num_samples: int,
     ) -> bool:
-        """Smooth downward GR (>= 0) and upward boost (>= 0) into out_gr[:n] and out_up[:n]."""
+        """Smooth downward GR (>= 0) and upward boost (>= 0) into out_gr/out_up[:num_samples]."""
         try:
-            if n <= 0:
+            if num_samples <= 0:
                 return True
-            gr_list = gr_target[:n].tolist()
-            up_list = up_target[:n].tolist()
+            gr_list = gr_target[:num_samples].tolist()
+            up_list = up_target[:num_samples].tolist()
             y1_fast = self.__m_y1_fast
             y1_slow = self.__m_y1_slow
             y_l = self.__m_y_l
-            up_s = self.__m_up_smooth
-            a_att = self.__m_a_att
-            om_att = DspConstants.UNITY - a_att
-            a_rf = self.__m_a_rel_fast
-            om_rf = DspConstants.UNITY - a_rf
-            a_rs = self.__m_a_rel_slow
-            om_rs = DspConstants.UNITY - a_rs
-            a_ch = self.__m_a_charge
-            om_ch = DspConstants.UNITY - a_ch
-            a_ui = self.__m_a_up_in
-            om_ui = DspConstants.UNITY - a_ui
-            a_uo = self.__m_a_up_out
-            om_uo = DspConstants.UNITY - a_uo
+            up_smooth = self.__m_up_smooth
+            att_coeff = self.__m_a_att
+            one_minus_att = DspConstants.UNITY - att_coeff
+            rel_fast_coeff = self.__m_a_rel_fast
+            one_minus_rel_fast = DspConstants.UNITY - rel_fast_coeff
+            rel_slow_coeff = self.__m_a_rel_slow
+            one_minus_rel_slow = DspConstants.UNITY - rel_slow_coeff
+            charge_coeff = self.__m_a_charge
+            one_minus_charge = DspConstants.UNITY - charge_coeff
+            up_in_coeff = self.__m_a_up_in
+            one_minus_up_in = DspConstants.UNITY - up_in_coeff
+            up_out_coeff = self.__m_a_up_out
+            one_minus_up_out = DspConstants.UNITY - up_out_coeff
 
             if self.__m_auto_release:
-                for idx in range(n):
-                    v = gr_list[idx]
-                    f = a_rf * y1_fast + om_rf * v
-                    y1_fast = v if v > f else f
+                for idx in range(num_samples):
+                    target_gr = gr_list[idx]
+                    decayed_fast = rel_fast_coeff * y1_fast + one_minus_rel_fast * target_gr
+                    y1_fast = target_gr if target_gr > decayed_fast else decayed_fast
                     if y1_fast > y1_slow:
-                        y1_slow = a_ch * y1_slow + om_ch * y1_fast
+                        y1_slow = charge_coeff * y1_slow + one_minus_charge * y1_fast
                     else:
-                        y1_slow = a_rs * y1_slow + om_rs * y1_fast
-                    comb = y1_fast if y1_fast > y1_slow else y1_slow
-                    y_l = a_att * y_l + om_att * comb
+                        y1_slow = rel_slow_coeff * y1_slow + one_minus_rel_slow * y1_fast
+                    combined_rel = y1_fast if y1_fast > y1_slow else y1_slow
+                    y_l = att_coeff * y_l + one_minus_att * combined_rel
                     out_gr[idx] = y_l
-                    u = up_list[idx]
-                    up_s = a_ui * up_s + om_ui * u if u > up_s else a_uo * up_s + om_uo * u
-                    out_up[idx] = up_s
+                    target_up = up_list[idx]
+                    if target_up > up_smooth:
+                        up_smooth = up_in_coeff * up_smooth + one_minus_up_in * target_up
+                    else:
+                        up_smooth = up_out_coeff * up_smooth + one_minus_up_out * target_up
+                    out_up[idx] = up_smooth
             else:
-                for idx in range(n):
-                    v = gr_list[idx]
-                    f = a_rf * y1_fast + om_rf * v
-                    y1_fast = v if v > f else f
-                    y_l = a_att * y_l + om_att * y1_fast
+                for idx in range(num_samples):
+                    target_gr = gr_list[idx]
+                    decayed_fast = rel_fast_coeff * y1_fast + one_minus_rel_fast * target_gr
+                    y1_fast = target_gr if target_gr > decayed_fast else decayed_fast
+                    y_l = att_coeff * y_l + one_minus_att * y1_fast
                     out_gr[idx] = y_l
-                    u = up_list[idx]
-                    up_s = a_ui * up_s + om_ui * u if u > up_s else a_uo * up_s + om_uo * u
-                    out_up[idx] = up_s
+                    target_up = up_list[idx]
+                    if target_up > up_smooth:
+                        up_smooth = up_in_coeff * up_smooth + one_minus_up_in * target_up
+                    else:
+                        up_smooth = up_out_coeff * up_smooth + one_minus_up_out * target_up
+                    out_up[idx] = up_smooth
                 y1_slow = y1_fast
 
             self.__m_y1_fast = y1_fast
             self.__m_y1_slow = y1_slow
             self.__m_y_l = y_l
-            self.__m_up_smooth = up_s
+            self.__m_up_smooth = up_smooth
             return True
         except Exception as exc:
             raise RuntimeError(f"CompressorBallisticsSmoother smoothing failed: {exc}") from exc

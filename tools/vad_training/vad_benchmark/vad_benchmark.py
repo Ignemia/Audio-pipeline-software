@@ -158,26 +158,28 @@ class VadBenchmark:
         try:
             if scores.size == 0:
                 return {}
-            pred = scores >= self.THRESHOLD
+            predictions = scores >= self.THRESHOLD
             truth = labels >= 0.5
-            tp = float(np.sum(pred & truth))
-            fp = float(np.sum(pred & ~truth))
-            fn = float(np.sum(~pred & truth))
+            true_positives = float(np.sum(predictions & truth))
+            false_positives = float(np.sum(predictions & ~truth))
+            false_negatives = float(np.sum(~predictions & truth))
             speech = scores[truth]
             silence = scores[~truth]
-            thr = float(np.quantile(speech, self.TARGET_FRR)) if speech.size else 1.0
+            threshold = float(np.quantile(speech, self.TARGET_FRR)) if speech.size else 1.0
             latencies: list[float] = []
             clipped = 0
-            for s_row, t_row in zip(scores, truth, strict=True):
-                starts = np.flatnonzero(t_row & ~np.concatenate(([False], t_row[:-1])))
+            for score_row, truth_row in zip(scores, truth, strict=True):
+                starts = np.flatnonzero(truth_row & ~np.concatenate(([False], truth_row[:-1])))
                 for start in starts:
-                    hits = np.flatnonzero(s_row[start:] >= self.THRESHOLD)
+                    hits = np.flatnonzero(score_row[start:] >= self.THRESHOLD)
                     delay = int(hits[0]) if hits.size else K.SEGMENT_FRAMES
                     latencies.append(delay * self.FRAME_MS)
                     clipped += int(delay > self.CLIP_FRAMES)
             return {
-                "f1": 2.0 * tp / max(2.0 * tp + fp + fn, 1.0),
-                "far_at_2pct_frr": float(np.mean(silence >= thr)) if silence.size else 0.0,
+                "f1": 2.0 * true_positives / max(
+                    2.0 * true_positives + false_positives + false_negatives, 1.0
+                ),
+                "far_at_2pct_frr": float(np.mean(silence >= threshold)) if silence.size else 0.0,
                 "onset_latency_ms": float(np.mean(latencies)) if latencies else 0.0,
                 "clipped_onset_rate": clipped / len(latencies) if latencies else 0.0,
             }

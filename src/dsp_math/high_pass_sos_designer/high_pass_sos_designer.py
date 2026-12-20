@@ -117,24 +117,28 @@ class HighPassSosDesigner:
                 return False
             if order < HighPassSosDesigner.MIN_ORDER or order > HighPassSosDesigner.MAX_ORDER:
                 return False
-            d = HighPassSosDesigner
-            fc = min(float(cutoff_hz), d.MAX_NYQUIST_RATIO * float(sample_rate))
-            rho = d.s_DominantStageScale(q_eff)
+            designer = HighPassSosDesigner
+            fc = min(float(cutoff_hz), designer.MAX_NYQUIST_RATIO * float(sample_rate))
+            rho = designer.s_DominantStageScale(q_eff)
             if order == 1:
-                return d.s_WriteIdentitySection(dst_sos[0]) and d.s_WriteFirstOrderHpf(
-                    fc, sample_rate, dst_sos[1]
-                )
+                return designer.s_WriteIdentitySection(
+                    dst_sos[0]
+                ) and designer.s_WriteFirstOrderHpf(fc, sample_rate, dst_sos[1])
             if order == 2:
-                return d.s_WriteIdentitySection(dst_sos[0]) and d.s_WriteRbjBiquadHpf(
-                    fc, q_eff, sample_rate, dst_sos[1]
-                )
+                return designer.s_WriteIdentitySection(
+                    dst_sos[0]
+                ) and designer.s_WriteRbjBiquadHpf(fc, q_eff, sample_rate, dst_sos[1])
             if order == 3:
-                return d.s_WriteFirstOrderHpf(
+                return designer.s_WriteFirstOrderHpf(
                     fc, sample_rate, dst_sos[0]
-                ) and d.s_WriteRbjBiquadHpf(fc, d.Q_3RD_STAGE2 * rho, sample_rate, dst_sos[1])
-            return d.s_WriteRbjBiquadHpf(
-                fc, d.Q_4TH_STAGE1, sample_rate, dst_sos[0]
-            ) and d.s_WriteRbjBiquadHpf(fc, d.Q_4TH_STAGE2 * rho, sample_rate, dst_sos[1])
+                ) and designer.s_WriteRbjBiquadHpf(
+                    fc, designer.Q_3RD_STAGE2 * rho, sample_rate, dst_sos[1]
+                )
+            return designer.s_WriteRbjBiquadHpf(
+                fc, designer.Q_4TH_STAGE1, sample_rate, dst_sos[0]
+            ) and designer.s_WriteRbjBiquadHpf(
+                fc, designer.Q_4TH_STAGE2 * rho, sample_rate, dst_sos[1]
+            )
         except Exception:
             return False
         finally:

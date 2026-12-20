@@ -15,6 +15,9 @@ class DspEventDrain:
     NS_PER_S: int = 1_000_000_000
     DRAIN_BATCH: int = 1024
     MAX_BATCHES: int = 16
+    WINDOW_START_IDX: int = 0
+    WINDOW_EMITTED_IDX: int = 1
+    WINDOW_SUPPRESSED_IDX: int = 2
     SUMMARY_TEMPLATE: str = "{name}: suppressed {count} similar {code} events in the last second"
 
     def __init__(self, max_per_second: int = DiagnosticsConstants.RT_EVENT_MAX_PER_S) -> None:
@@ -64,12 +67,13 @@ class DspEventDrain:
         """Write the 'suppressed N similar events' line of a closed window."""
         try:
             code, slot = key
-            if window[2] <= 0:
+            suppressed_count = window[self.WINDOW_SUPPRESSED_IDX]
+            if suppressed_count <= 0:
                 return False
             severity, _template = DspEventCatalog.s_Get(code)
             name = DspLog.s_GetComponents().m_get_name(slot)
             text = self.SUMMARY_TEMPLATE.format(
-                name=name, count=window[2], code=self.c_CodeName(code)
+                name=name, count=suppressed_count, code=self.c_CodeName(code)
             )
             return self.__m_emit(int(severity), text, name, None)
         except Exception:
@@ -105,16 +109,16 @@ class DspEventDrain:
                 exc = exc_obj if isinstance(exc_obj, BaseException) else None
                 key = (code, slot)
                 window = self.__m_windows.get(key)
-                if window is None or t_ns - window[0] >= self.NS_PER_S:
+                if window is None or t_ns - window[self.WINDOW_START_IDX] >= self.NS_PER_S:
                     if window is not None and self.__m_summary(key, window):
                         written += 1
                     window = [t_ns, 0, 0]
                     self.__m_windows[key] = window
-                if window[1] >= self.__m_max:
-                    window[2] += 1
+                if window[self.WINDOW_EMITTED_IDX] >= self.__m_max:
+                    window[self.WINDOW_SUPPRESSED_IDX] += 1
                     self.__m_suppressed += 1
                     continue
-                window[1] += 1
+                window[self.WINDOW_EMITTED_IDX] += 1
                 severity, template = DspEventCatalog.s_Get(code)
                 name = DspLog.s_GetComponents().m_get_name(slot)
                 text = template.format(a=a, b=b, code=code)
@@ -122,7 +126,7 @@ class DspEventDrain:
                     written += 1
                 self.__m_drained += 1
             for key, window in list(self.__m_windows.items()):
-                if now - window[0] >= self.NS_PER_S:
+                if now - window[self.WINDOW_START_IDX] >= self.NS_PER_S:
                     if self.__m_summary(key, window):
                         written += 1
                     del self.__m_windows[key]

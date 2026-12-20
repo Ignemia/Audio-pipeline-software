@@ -23,7 +23,7 @@ class InputReconnectPass:
     processed-block counter with the previous pass; STALL_CONFIRM_CHECKS passes without a new
     block mean the stream died (unplugged, disabled, taken over), so the engine is stopped
     with status INPUT_LOST. While INPUT_LOST, each pass re-initialises PortAudio through
-    fn_run_refresh (which closes and reopens the output sinks around the scan), finds the
+    run_refresh (which closes and reopens the output sinks around the scan), finds the
     microphone again by name and restarts the engine on its new index. m_run returns the
     number of attempts so the supervisor backs off while the microphone stays away.
     """
@@ -33,8 +33,8 @@ class InputReconnectPass:
         engine: AudioEngineService,
         discovery: DeviceDiscoveryService,
         state_store: PipelineStateStoreService,
-        fn_run_refresh: Callable[[Callable[[], object]], object],
-        fn_is_shut_down: Callable[[], bool],
+        run_refresh: Callable[[Callable[[], object]], object],
+        is_shut_down: Callable[[], bool],
         write_lock: threading.RLock,
     ) -> None:
         """Bind the engine, device discovery, saved settings and the shared write gate."""
@@ -42,8 +42,8 @@ class InputReconnectPass:
             self.__m_engine: AudioEngineService = engine
             self.__m_discovery: DeviceDiscoveryService = discovery
             self.__m_state_store: PipelineStateStoreService = state_store
-            self.__m_fn_run_refresh: Callable[[Callable[[], object]], object] = fn_run_refresh
-            self.__m_fn_is_shut_down: Callable[[], bool] = fn_is_shut_down
+            self.__m_run_refresh: Callable[[Callable[[], object]], object] = run_refresh
+            self.__m_is_shut_down: Callable[[], bool] = is_shut_down
             self.__m_lock: threading.RLock = write_lock
             self.__m_last_blocks: int = -1
             self.__m_stall_checks: int = 0
@@ -67,7 +67,7 @@ class InputReconnectPass:
         """Run one pass; return 1 when it declared the mic lost or tried to reopen it, else 0."""
         try:
             with self.__m_lock:
-                if self.__m_fn_is_shut_down():
+                if self.__m_is_shut_down():
                     return 0
                 status = self.__m_engine.m_get_status()
                 if status == AudioEngineStatus.RUNNING:
@@ -136,7 +136,7 @@ class InputReconnectPass:
         finally:
             pass
 
-    def m_run_refresh(self, fn_scan: Callable[[], object]) -> object:
+    def m_run_refresh(self, scan_devices: Callable[[], object]) -> object:
         """Run a forced device scan with the mic stream closed on purpose, then reopen the mic.
 
         PortAudio frees every open stream when it is re-initialised. Closing the engine's input
@@ -151,7 +151,7 @@ class InputReconnectPass:
                     self.__m_remember_lost_mic()
                     self.__m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
                 try:
-                    return self.__m_fn_run_refresh(fn_scan)
+                    return self.__m_run_refresh(scan_devices)
                 finally:
                     if running:
                         self.__m_reopen_lost()
@@ -167,7 +167,7 @@ class InputReconnectPass:
                 self.__m_remember_lost_mic()  # another mic was saved while waiting (KD-047)
             if not self.__m_lost_name:
                 return 1  # no name to look for; keep waiting with backoff
-            self.__m_fn_run_refresh(lambda: self.__m_discovery.m_scan_devices(force_refresh=True))
+            self.__m_run_refresh(lambda: self.__m_discovery.m_scan_devices(force_refresh=True))
             self.__m_reopen_lost()
             return 1
         except Exception:

@@ -83,8 +83,8 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
         try:
             max_delay = round(C.MAX_LOOKAHEAD_MS * self.m_sample_rate / C.MS_PER_S)
             self.__m_delay.m_configure(max_delay)
-            ok = self.__m_engine.m_configure_rate(self.m_sample_rate, self.__m_cfg)
-            return ok and self.__m_reconfigure_dsp()
+            rate_ok = self.__m_engine.m_configure_rate(self.m_sample_rate, self.__m_cfg)
+            return rate_ok and self.__m_reconfigure_dsp()
         except Exception:
             return False
         finally:
@@ -93,14 +93,14 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
     def __m_reconfigure_dsp(self) -> bool:
         """Push decision parameters to the engine and ramp times to the fade."""
         try:
-            cfg = self.__m_cfg
+            config = self.__m_cfg
             self.__m_fade.m_configure(
                 self.m_sample_rate,
-                cfg.m_get(P.ATTACK_MS),
-                cfg.m_get(P.RELEASE_MS),
-                cfg.m_get(P.FLOOR_DB),
+                config.m_get(P.ATTACK_MS),
+                config.m_get(P.RELEASE_MS),
+                config.m_get(P.FLOOR_DB),
             )
-            return self.__m_engine.m_configure(cfg)
+            return self.__m_engine.m_configure(config)
         except Exception:
             return False
         finally:
@@ -134,9 +134,9 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free domain check used by validate-then-commit batches."""
         try:
-            res = self.__m_cfg.m_validate(param_name, value)
-            if res.m_is_err():
-                return ServiceResult.s_Err(res.m_get_message(), res.m_get_code(), False)
+            check = self.__m_cfg.m_validate(param_name, value)
+            if check.m_is_err():
+                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -146,16 +146,16 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate, commit (presets/macro/effective off) and reconfigure engines."""
         try:
-            res = self.__m_cfg.m_validate(param_name, value)
-            if res.m_is_err():
-                return ServiceResult.s_Err(res.m_get_message(), res.m_get_code(), False)
-            norm = res.m_get_data()
+            check = self.__m_cfg.m_validate(param_name, value)
+            if check.m_is_err():
+                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
+            normalized = check.m_get_data()
             if param_name in (P.BACKEND, P.MODEL_PATH):
-                switched = self.__m_engine.m_switch_backend(param_name, norm, self.__m_cfg)
+                switched = self.__m_engine.m_switch_backend(param_name, normalized, self.__m_cfg)
                 if switched.m_is_err():
                     return switched
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
-            if not self.__m_cfg.m_commit(param_name, norm, self.m_parameters):
+            if not self.__m_cfg.m_commit(param_name, normalized, self.m_parameters):
                 return ServiceResult.s_Err(C.MSG_INVALID_FLOAT, StatusCode.ERROR, False)
             self.__m_reconfigure_dsp()
             if (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry:

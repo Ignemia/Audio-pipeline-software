@@ -15,16 +15,16 @@ class DspEventRing:
     def __init__(self, capacity: int = DEFAULT_CAPACITY) -> None:
         """Allocate all storage up front (capacity is rounded up to a power of two)."""
         try:
-            cap = 1
-            while cap < max(2, capacity):
-                cap <<= 1
-            self.__m_capacity: int = cap
-            self.__m_mask: int = cap - 1
-            self.__m_codes: np.ndarray = np.zeros(cap, dtype=np.int16)
-            self.__m_slots: np.ndarray = np.zeros(cap, dtype=np.int16)
-            self.__m_a: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_b: np.ndarray = np.zeros(cap, dtype=np.float64)
-            self.__m_t_ns: np.ndarray = np.zeros(cap, dtype=np.int64)
+            ring_capacity = 1
+            while ring_capacity < max(2, capacity):
+                ring_capacity <<= 1
+            self.__m_capacity: int = ring_capacity
+            self.__m_mask: int = ring_capacity - 1
+            self.__m_codes: np.ndarray = np.zeros(ring_capacity, dtype=np.int16)
+            self.__m_slots: np.ndarray = np.zeros(ring_capacity, dtype=np.int16)
+            self.__m_arg_a: np.ndarray = np.zeros(ring_capacity, dtype=np.float64)
+            self.__m_arg_b: np.ndarray = np.zeros(ring_capacity, dtype=np.float64)
+            self.__m_timestamps_ns: np.ndarray = np.zeros(ring_capacity, dtype=np.int64)
             self.__m_write: int = 0
             self.__m_read: int = 0
             self.__m_dropped: int = 0
@@ -36,17 +36,17 @@ class DspEventRing:
     def m_push(self, code: int, slot: int, a: float, b: float, t_ns: int) -> bool:
         """Producer: store one event; a full ring drops it and counts the drop."""
         try:
-            w = self.__m_write
-            if w - self.__m_read >= self.__m_capacity:
+            write_idx = self.__m_write
+            if write_idx - self.__m_read >= self.__m_capacity:
                 self.__m_dropped += 1
                 return False
-            i = w & self.__m_mask
-            self.__m_codes[i] = code
-            self.__m_slots[i] = slot
-            self.__m_a[i] = a
-            self.__m_b[i] = b
-            self.__m_t_ns[i] = t_ns
-            self.__m_write = w + 1
+            slot_idx = write_idx & self.__m_mask
+            self.__m_codes[slot_idx] = code
+            self.__m_slots[slot_idx] = slot
+            self.__m_arg_a[slot_idx] = a
+            self.__m_arg_b[slot_idx] = b
+            self.__m_timestamps_ns[slot_idx] = t_ns
+            self.__m_write = write_idx + 1
             return True
         except Exception:
             return False
@@ -65,22 +65,22 @@ class DspEventRing:
     def m_drain(self, max_items: int) -> list[tuple[int, int, float, float, int]]:
         """Consumer: return up to max_items events as (code, slot, a, b, t_ns), oldest first."""
         try:
-            r = self.__m_read
-            count = min(self.__m_write - r, max(0, max_items))
-            out: list[tuple[int, int, float, float, int]] = []
-            for k in range(count):
-                i = (r + k) & self.__m_mask
-                out.append(
+            read_idx = self.__m_read
+            count = min(self.__m_write - read_idx, max(0, max_items))
+            events: list[tuple[int, int, float, float, int]] = []
+            for offset in range(count):
+                slot_idx = (read_idx + offset) & self.__m_mask
+                events.append(
                     (
-                        int(self.__m_codes[i]),
-                        int(self.__m_slots[i]),
-                        float(self.__m_a[i]),
-                        float(self.__m_b[i]),
-                        int(self.__m_t_ns[i]),
+                        int(self.__m_codes[slot_idx]),
+                        int(self.__m_slots[slot_idx]),
+                        float(self.__m_arg_a[slot_idx]),
+                        float(self.__m_arg_b[slot_idx]),
+                        int(self.__m_timestamps_ns[slot_idx]),
                     )
                 )
-            self.__m_read = r + count
-            return out
+            self.__m_read = read_idx + count
+            return events
         except Exception:
             return []
         finally:

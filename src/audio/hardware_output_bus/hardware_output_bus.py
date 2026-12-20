@@ -60,9 +60,9 @@ class HardwareOutputBus:
     def m_close_all(self) -> bool:
         """Close both sinks (engine shutdown)."""
         try:
-            a = self.__m_master.m_close()
-            b = self.__m_monitor.m_close()
-            return a and b
+            master_closed = self.__m_master.m_close()
+            monitor_closed = self.__m_monitor.m_close()
+            return master_closed and monitor_closed
         except Exception:
             return False
         finally:

@@ -24,11 +24,12 @@ class TestOutputReconnectSupervisor:
         """A raising pass is treated as failing, never kills the supervisor."""
         try:
 
-            def fn_raise() -> int:
+            def raise_error() -> int:
+                """Raise RuntimeError to simulate a failing reconnect pass."""
                 raise RuntimeError("boom")
 
-            sup = OutputReconnectSupervisor(fn_raise, 2.0, 30.0)
-            assert sup.m_tick() == 4.0
+            supervisor = OutputReconnectSupervisor(raise_error, 2.0, 30.0)
+            assert supervisor.m_tick() == 4.0
         except Exception:
             raise
         finally:
@@ -40,18 +41,19 @@ class TestOutputReconnectSupervisor:
             calls = threading.Event()
             count = [0]
 
-            def fn_retry() -> int:
+            def retry_pass() -> int:
+                """Count invocations and signal after the third call."""
                 count[0] += 1
                 if count[0] >= 3:
                     calls.set()
                 return 0
 
-            sup = OutputReconnectSupervisor(fn_retry, 0.01, 0.05)
-            assert sup.m_start()
-            assert sup.m_is_running()
+            supervisor = OutputReconnectSupervisor(retry_pass, 0.01, 0.05)
+            assert supervisor.m_start()
+            assert supervisor.m_is_running()
             assert calls.wait(2.0)
-            assert sup.m_stop(2.0)
-            assert not sup.m_is_running()
+            assert supervisor.m_stop(2.0)
+            assert not supervisor.m_is_running()
         except Exception:
             raise
         finally:

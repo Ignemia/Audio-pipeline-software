@@ -112,17 +112,23 @@ class NodeSettingsModel:
         try:
             next_enabled = self.m_enabled if enabled is None else enabled
             next_mode = self.__m_mode if mode is None else mode
-            next_preset = (
-                None
-                if clear_active_preset
-                else (active_preset if active_preset is not None else self.__m_active_preset)
-            )
+            next_preset: str | None
+            if clear_active_preset:
+                next_preset = None
+            elif active_preset is not None:
+                next_preset = active_preset
+            else:
+                next_preset = self.__m_active_preset
             next_params = deepcopy(self.__m_params)
             if params is not None:
-                for k, v in params.items():
-                    key_str = k
+                for param_key, param_value in params.items():
+                    key_str = param_key
                     if key_str == SettingsJsonKeys.ACTIVE_PRESET_LEGACY:
-                        next_preset = v if isinstance(v, str) and v.strip() else None
+                        next_preset = (
+                            param_value
+                            if isinstance(param_value, str) and param_value.strip()
+                            else None
+                        )
                         continue
                     if key_str in (
                         SettingsJsonKeys.BYPASSED,
@@ -131,7 +137,7 @@ class NodeSettingsModel:
                         SettingsJsonKeys.ACTIVE_PRESET,
                     ):
                         continue
-                    next_params[key_str] = deepcopy(v)
+                    next_params[key_str] = deepcopy(param_value)
             return NodeSettingsModel(
                 node_id=self.m_node_id,
                 enabled=next_enabled,

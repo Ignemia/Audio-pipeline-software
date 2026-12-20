@@ -21,25 +21,30 @@ class TestRuntimeLogBuffer:
     def test_records_during_write_are_staged_then_kept_in_time_order(self) -> None:
         """Appends during a write go to staging and are written next, in time order, none lost."""
         try:
-            buf = RuntimeLogBuffer()
+            log_buffer = RuntimeLogBuffer()
             written: list[str] = []
             stop = threading.Event()
 
             def producer(tag: str) -> None:
-                for i in range(5000):
-                    self.c_Add(buf, RuntimeLogSeverity.INFO, f"{tag}-{i}")
+                """Append 5,000 tagged INFO records into the log buffer."""
+                for record_index in range(5000):
+                    self.c_Add(log_buffer, RuntimeLogSeverity.INFO, f"{tag}-{record_index}")
 
-            threads = [threading.Thread(target=producer, args=(f"p{n}",)) for n in range(4)]
-            for t in threads:
-                t.start()
+            threads = [
+                threading.Thread(target=producer, args=(f"p{thread_index}",))
+                for thread_index in range(4)
+            ]
+            for producer_thread in threads:
+                producer_thread.start()
             while (
-                any(t.is_alive() for t in threads) or buf.m_get_counts()[0] + buf.m_get_counts()[1]
+                any(producer_thread.is_alive() for producer_thread in threads)
+                or log_buffer.m_get_counts()[0] + log_buffer.m_get_counts()[1]
             ):
-                batch = buf.m_begin_drain()
-                keys = [r.m_sort_key() for r in batch]
+                batch = log_buffer.m_begin_drain()
+                keys = [record.m_sort_key() for record in batch]
                 assert keys == sorted(keys)
-                written.extend(r.m_get_message() for r in batch)
-                buf.m_end_drain(True)
+                written.extend(record.m_get_message() for record in batch)
+                log_buffer.m_end_drain(True)
                 if stop.is_set():
                     break
             assert len(written) == 20000
@@ -55,17 +60,17 @@ class TestRuntimeLogBuffer:
     def test_failed_write_keeps_batch_for_retry(self) -> None:
         """m_end_drain(False) keeps the batch ahead of staging; the next sync writes both once."""
         try:
-            buf = RuntimeLogBuffer()
-            self.c_Add(buf, RuntimeLogSeverity.INFO, "first")
-            batch = buf.m_begin_drain()
-            assert [r.m_get_message() for r in batch] == ["first"]
-            self.c_Add(buf, RuntimeLogSeverity.INFO, "second")
-            assert buf.m_get_counts() == (1, 1, 0)
-            assert buf.m_end_drain(False) == 0
-            retry = buf.m_begin_drain()
-            assert [r.m_get_message() for r in retry] == ["first", "second"]
-            assert buf.m_end_drain(True) == 2
-            assert buf.m_get_counts() == (0, 0, 0)
+            log_buffer = RuntimeLogBuffer()
+            self.c_Add(log_buffer, RuntimeLogSeverity.INFO, "first")
+            batch = log_buffer.m_begin_drain()
+            assert [record.m_get_message() for record in batch] == ["first"]
+            self.c_Add(log_buffer, RuntimeLogSeverity.INFO, "second")
+            assert log_buffer.m_get_counts() == (1, 1, 0)
+            assert log_buffer.m_end_drain(False) == 0
+            retry = log_buffer.m_begin_drain()
+            assert [record.m_get_message() for record in retry] == ["first", "second"]
+            assert log_buffer.m_end_drain(True) == 2
+            assert log_buffer.m_get_counts() == (0, 0, 0)
         except Exception:
             raise
         finally:

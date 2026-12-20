@@ -154,6 +154,7 @@ class TestDebugSampleCaptureService:
             started = threading.Event()
 
             def slow_writer(path: Path, samples: np.ndarray, rate: int) -> ServiceResult[int]:
+                """Delay WAV writing to verify the capture API remains responsive."""
                 started.set()
                 time.sleep(0.6)
                 return Float32WavFileWriter.s_Write(path, samples, rate)
@@ -183,6 +184,7 @@ class TestDebugSampleCaptureService:
             windows: list[tuple[int, int]] = []
 
             def log_window(start_ns: int, end_ns: int) -> list[str]:
+                """Record the requested nanosecond log window and return a stub entry."""
                 windows.append((start_ns, end_ns))
                 return ["entry"]
 

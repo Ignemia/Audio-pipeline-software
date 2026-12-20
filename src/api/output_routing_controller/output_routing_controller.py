@@ -197,9 +197,9 @@ class OutputRoutingController(BaseApiController):
         try:
             with self.__m_lock:
                 self.m_reload_from_store()
-                a = self.m_apply_master()
-                b = self.m_apply_monitor()
-                return a and b
+                master_ok = self.m_apply_master()
+                monitor_ok = self.m_apply_monitor()
+                return master_ok and monitor_ok
         except Exception:
             return False
         finally:
@@ -217,15 +217,15 @@ class OutputRoutingController(BaseApiController):
     def m_resume_after_refresh(self) -> bool:
         """Re-open the saved routing on the refreshed device list (indices may have moved)."""
         try:
-            a = self.m_apply_master()
-            b = self.m_apply_monitor()
-            return a and b
+            master_ok = self.m_apply_master()
+            monitor_ok = self.m_apply_monitor()
+            return master_ok and monitor_ok
         except Exception:
             return False
         finally:
             pass
 
-    def m_run_refresh(self, fn_scan: Callable[[], object]) -> object:
+    def m_run_refresh(self, scan_devices: Callable[[], object]) -> object:
         """Close the sinks, run the forced device scan and re-open them as one gated step.
 
         The sinks re-open even when the scan raises; the exception still reaches the caller.
@@ -234,7 +234,7 @@ class OutputRoutingController(BaseApiController):
             with self.__m_lock:
                 self.m_suspend_for_refresh()
                 try:
-                    return fn_scan()
+                    return scan_devices()
                 except Exception:
                     raise
                 finally:
@@ -262,11 +262,11 @@ class OutputRoutingController(BaseApiController):
                     (bus.m_get_master(), self.m_apply_master),
                     (bus.m_get_monitor(), self.m_apply_monitor),
                 )
-                for sink, fn_apply in pairs:
+                for sink, apply_sink in pairs:
                     sink.m_check_stream()
                     if sink.m_is_retryable():
                         attempted += 1
-                        fn_apply()
+                        apply_sink()
                 return attempted
         except Exception:
             return 0

@@ -177,8 +177,8 @@ class ApplicationLauncher:
                 engine=self.__m_engine,
                 discovery=self.__m_discovery,
                 state_store=self.__m_state_store,
-                fn_run_refresh=self.__m_output_routing.m_run_refresh,
-                fn_is_shut_down=self.__m_output_routing.m_is_shut_down,
+                run_refresh=self.__m_output_routing.m_run_refresh,
+                is_shut_down=self.__m_output_routing.m_is_shut_down,
                 write_lock=self.__m_write_lock,
             )
             self.__m_input_reconnect: OutputReconnectSupervisor = OutputReconnectSupervisor(

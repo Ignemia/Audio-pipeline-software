@@ -15,13 +15,19 @@ class TestSpeechGateParams:
         """Defaults: conversation preset, 0.50/0.35, lookahead 120, singing off, fail-open, gate."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
-            g = lambda k: node.m_get_parameter(k).m_get_data()  # noqa: E731
-            assert g(K.KEY_ON) == K.DEFAULT_ON and g(K.KEY_OFF) == K.DEFAULT_OFF
-            assert g(K.KEY_LOOKAHEAD) == K.DEFAULT_LOOKAHEAD_MS and g(K.KEY_ONSET) == 40
-            assert g(K.KEY_HANGOVER) == 300 and g(K.KEY_MIN_HOLD) == 150
-            assert g(K.KEY_ATTACK) == 5 and g(K.KEY_RELEASE) == 40 and g(K.KEY_FLOOR) == -120
-            assert g(K.KEY_SINGING) is False and g(K.KEY_PTT_ALIGN) is True
-            assert g(K.KEY_GATE_MODE) == K.MODE_GATE and g(K.KEY_FAIL_POLICY) == K.POLICY_OPEN
+            def get_param(key: str) -> object:
+                """Return the current parameter value from the speech gate node."""
+                return node.m_get_parameter(key).m_get_data()
+
+            assert get_param(K.KEY_ON) == K.DEFAULT_ON and get_param(K.KEY_OFF) == K.DEFAULT_OFF
+            assert get_param(K.KEY_LOOKAHEAD) == K.DEFAULT_LOOKAHEAD_MS
+            assert get_param(K.KEY_ONSET) == 40
+            assert get_param(K.KEY_HANGOVER) == 300 and get_param(K.KEY_MIN_HOLD) == 150
+            assert get_param(K.KEY_ATTACK) == 5 and get_param(K.KEY_RELEASE) == 40
+            assert get_param(K.KEY_FLOOR) == -120
+            assert get_param(K.KEY_SINGING) is False and get_param(K.KEY_PTT_ALIGN) is True
+            assert get_param(K.KEY_GATE_MODE) == K.MODE_GATE
+            assert get_param(K.KEY_FAIL_POLICY) == K.POLICY_OPEN
         except Exception:
             raise
         finally:

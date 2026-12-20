@@ -9,7 +9,7 @@ from src.api.output_routing_constants import OutputRoutingConstants
 class OutputReconnectSupervisor:
     """Runs a reconnect pass on a daemon thread, backing off while passes have work to do.
 
-    fn_retry performs one pass and returns how many sinks needed a reconnect attempt in it
+    retry_pass performs one pass and returns how many sinks needed a reconnect attempt in it
     (0 = every sink was healthy). The wait resets to the base interval after a pass with no
     attempts and doubles, up to the maximum, after any pass that attempted one, whether that
     reopen succeeded or not. So a gone device and a flapping device (reopens, stops again)
@@ -23,7 +23,7 @@ class OutputReconnectSupervisor:
 
     def __init__(
         self,
-        fn_retry: Callable[[], int],
+        retry_pass: Callable[[], int],
         base_interval_s: float = OutputRoutingConstants.RECONNECT_BASE_INTERVAL_S,
         max_interval_s: float = OutputRoutingConstants.RECONNECT_MAX_INTERVAL_S,
         thread_name: str = OutputRoutingConstants.RECONNECT_THREAD_NAME,
@@ -31,7 +31,7 @@ class OutputReconnectSupervisor:
         """Bind the reconnect pass, the backoff bounds and the thread name."""
         try:
             self.__m_thread_name: str = thread_name
-            self.__m_fn_retry: Callable[[], int] = fn_retry
+            self.__m_retry_pass: Callable[[], int] = retry_pass
             self.__m_base_s: float = max(0.01, float(base_interval_s))
             self.__m_max_s: float = max(self.__m_base_s, float(max_interval_s))
             self.__m_wait_s: float = self.__m_base_s
@@ -50,7 +50,7 @@ class OutputReconnectSupervisor:
         attempted a reconnect or raised.
         """
         try:
-            attempted = self.__m_fn_retry()
+            attempted = self.__m_retry_pass()
             if attempted <= 0:
                 self.__m_wait_s = self.__m_base_s
             else:

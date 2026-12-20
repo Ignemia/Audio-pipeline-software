@@ -113,10 +113,12 @@ class SafetyLimiter(ILevelStage):
     def __m_update_release_coeffs(self) -> bool:
         """Recompute PDR release and charge coefficients."""
         try:
-            af, aslow, achg = Limiter_Release_Coeffs(self.__m_release_ms, self.__m_sample_rate)
-            self.__m_alpha_rel_fast = af
-            self.__m_alpha_rel_slow = aslow
-            self.__m_alpha_charge = achg
+            alpha_fast, alpha_slow, alpha_charge = Limiter_Release_Coeffs(
+                self.__m_release_ms, self.__m_sample_rate
+            )
+            self.__m_alpha_rel_fast = alpha_fast
+            self.__m_alpha_rel_slow = alpha_slow
+            self.__m_alpha_charge = alpha_charge
             return True
         except Exception:
             return False
@@ -127,12 +129,14 @@ class SafetyLimiter(ILevelStage):
         """Validate and set ceiling target in dB within [-12.0, 0.0]."""
         try:
             parsed = self.s_ParseCeilingDb(value)
-            c = parsed.m_get_data()
-            if parsed.m_is_err() or c is None:
+            ceiling_db = parsed.m_get_data()
+            if parsed.m_is_err() or ceiling_db is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
-            self.__m_ceiling_db = c
-            self.__m_ceiling_smoother.m_set_target(c, immediate=not self.__m_has_processed)
-            return ServiceResult.s_Ok(c)
+            self.__m_ceiling_db = ceiling_db
+            self.__m_ceiling_smoother.m_set_target(
+                ceiling_db, immediate=not self.__m_has_processed
+            )
+            return ServiceResult.s_Ok(ceiling_db)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -142,12 +146,12 @@ class SafetyLimiter(ILevelStage):
         """Validate and set primary release time constant in ms."""
         try:
             parsed = self.s_ParseReleaseMs(value)
-            r = parsed.m_get_data()
-            if parsed.m_is_err() or r is None:
+            release_ms = parsed.m_get_data()
+            if parsed.m_is_err() or release_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
-            self.__m_release_ms = r
+            self.__m_release_ms = release_ms
             self.__m_update_release_coeffs()
-            return ServiceResult.s_Ok(r)
+            return ServiceResult.s_Ok(release_ms)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -157,12 +161,12 @@ class SafetyLimiter(ILevelStage):
         """Validate and set lookahead span in ms."""
         try:
             parsed = self.s_ParseLookaheadMs(value)
-            la = parsed.m_get_data()
-            if parsed.m_is_err() or la is None:
+            lookahead_ms = parsed.m_get_data()
+            if parsed.m_is_err() or lookahead_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
-            self.__m_geom.m_lookahead_ms = la
+            self.__m_geom.m_lookahead_ms = lookahead_ms
             self.__m_geom.m_request_change(self.__m_has_processed, self.__m_in_tp, self.__m_out_tp)
-            return ServiceResult.s_Ok(la)
+            return ServiceResult.s_Ok(lookahead_ms)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -172,12 +176,12 @@ class SafetyLimiter(ILevelStage):
         """Validate and set hold duration in ms."""
         try:
             parsed = self.s_ParseHoldMs(value)
-            h = parsed.m_get_data()
-            if parsed.m_is_err() or h is None:
+            hold_ms = parsed.m_get_data()
+            if parsed.m_is_err() or hold_ms is None:
                 return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
-            self.__m_geom.m_hold_ms = h
+            self.__m_geom.m_hold_ms = hold_ms
             self.__m_geom.m_request_change(self.__m_has_processed, self.__m_in_tp, self.__m_out_tp)
-            return ServiceResult.s_Ok(h)
+            return ServiceResult.s_Ok(hold_ms)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
         finally:
@@ -187,11 +191,11 @@ class SafetyLimiter(ILevelStage):
         """Enable or disable 4x True-Peak detection."""
         try:
             parsed = DspValueValidator.s_ParseBool(flag)
-            val = parsed.m_get_data()
-            if parsed.m_is_err() or val is None:
+            enabled = parsed.m_get_data()
+            if parsed.m_is_err() or enabled is None:
                 return False
-            if val != self.__m_geom.m_true_peak:
-                self.__m_geom.m_true_peak = val
+            if enabled != self.__m_geom.m_true_peak:
+                self.__m_geom.m_true_peak = enabled
                 self.__m_geom.m_request_change(
                     self.__m_has_processed, self.__m_in_tp, self.__m_out_tp
                 )
@@ -205,10 +209,10 @@ class SafetyLimiter(ILevelStage):
         """Enable or disable dual-stage Program-Dependent Release."""
         try:
             parsed = DspValueValidator.s_ParseBool(flag)
-            val = parsed.m_get_data()
-            if parsed.m_is_err() or val is None:
+            enabled = parsed.m_get_data()
+            if parsed.m_is_err() or enabled is None:
                 return False
-            self.__m_auto_release = val
+            self.__m_auto_release = enabled
             return True
         except Exception:
             return False
@@ -236,21 +240,29 @@ class SafetyLimiter(ILevelStage):
             pass
 
     def m_process_inplace(self, buf: np.ndarray, n: int) -> bool:
-        """Run 4-stage zero-overshoot brickwall limiting over buf[:n] in place."""
+        """Run 4-stage zero-overshoot brickwall limiting over buf[:n] (ILevelStage override)."""
         try:
-            if n == 0:
+            audio_buffer = buf
+            sample_count = n
+            if sample_count == 0:
                 return True
-            if buf is None or n < 0 or buf.shape[0] < n:
+            if audio_buffer is None or sample_count < 0 or audio_buffer.shape[0] < sample_count:
                 return False
-            self.__m_bank.m_ensure(n)
+            self.__m_bank.m_ensure(sample_count)
             if self.__m_geom.m_fade.m_is_idle():
-                return self.__m_process_block(buf[:n], n)
+                return self.__m_process_block(audio_buffer[:sample_count], sample_count)
             offset = 0
-            while offset < n:
+            while offset < sample_count:
                 if self.__m_geom.m_fade.m_is_idle():
-                    return self.__m_process_block(buf[offset:n], n - offset)
-                count = min(n - offset, self.__m_geom.m_fade.m_get_samples_remaining())
-                if count > 0 and not self.__m_process_block(buf[offset : offset + count], count):
+                    return self.__m_process_block(
+                        audio_buffer[offset:sample_count], sample_count - offset
+                    )
+                count = min(
+                    sample_count - offset, self.__m_geom.m_fade.m_get_samples_remaining()
+                )
+                if count > 0 and not self.__m_process_block(
+                    audio_buffer[offset : offset + count], count
+                ):
                     return False
                 offset += count
                 if self.__m_geom.m_fade.m_is_phase_complete():
@@ -264,12 +276,19 @@ class SafetyLimiter(ILevelStage):
         finally:
             pass
 
-    def __m_process_block(self, buf: np.ndarray, n: int) -> bool:
+    def __m_process_block(self, audio_buffer: np.ndarray, sample_count: int) -> bool:
         """Run one contiguous block through Limiter_Run_Block."""
         try:
-            ok, rf, rs, gr, in_db, out_db = Limiter_Run_Block(
-                buf,
-                n,
+            (
+                block_ok,
+                rel_fast_db,
+                rel_slow_db,
+                gain_reduction_db,
+                input_tp_dbtp,
+                output_tp_dbtp,
+            ) = Limiter_Run_Block(
+                audio_buffer,
+                sample_count,
                 self.__m_bank,
                 self.__m_in_tp,
                 self.__m_out_tp,
@@ -287,12 +306,12 @@ class SafetyLimiter(ILevelStage):
                 self.__m_alpha_charge,
                 self.__m_geom.m_get_latency_samples(),
             )
-            if not ok:
+            if not block_ok:
                 return False
-            self.__m_rel_fast_db, self.__m_rel_slow_db = rf, rs
-            self.__m_last_gain_reduction_db = gr
-            self.__m_last_input_tp_dbtp = in_db
-            self.__m_last_output_tp_dbtp = out_db
+            self.__m_rel_fast_db, self.__m_rel_slow_db = rel_fast_db, rel_slow_db
+            self.__m_last_gain_reduction_db = gain_reduction_db
+            self.__m_last_input_tp_dbtp = input_tp_dbtp
+            self.__m_last_output_tp_dbtp = output_tp_dbtp
             self.__m_has_processed = True
             return True
         except Exception:

@@ -1,4 +1,4 @@
-"""Bit-exact determinism of SYNCHRONOUS speech_gate renders (golden vectors recorded at."""
+"""Bit-exact determinism of SYNCHRONOUS speech_gate renders."""
 
 import numpy as np
 
@@ -9,7 +9,7 @@ from tests.support.speech_gate_test_constants import SpeechGateTestConstants as 
 
 
 class TestSpeechGateDeterminism:
-    """Two fresh nodes produce identical output for identical input (no threads, no global."""
+    """Two fresh nodes produce identical output for identical input (no global state)."""
 
     def test_scripted_and_heuristic_renders_repeat_bit_exact(self) -> None:
         """Scripted and heuristic backends are reproducible; prerequisite for golden vectors."""

@@ -119,16 +119,17 @@ class TestDspEventDrain:
             totals: list[int] = []
 
             def worker() -> None:
+                """Drain the event ring repeatedly and record how many events were consumed."""
                 total = 0
                 for _ in range(50):
                     total += drain.m_drain_once(now_ns=2_000)
                 totals.append(total)
 
             threads = [threading.Thread(target=worker) for _ in range(4)]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join(10.0)
+            for worker_thread in threads:
+                worker_thread.start()
+            for worker_thread in threads:
+                worker_thread.join(10.0)
             assert sum(totals) == 400
         except Exception:
             raise

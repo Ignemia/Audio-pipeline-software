@@ -74,22 +74,26 @@ class HighPassFilterNode(AudioNode):
     def __m_apply_targets(self) -> bool:
         """Push cutoff / effective Q to the DSP (snap before the first block) and cache response."""
         try:
-            fs = self.m_sample_rate
-            fc = HighPassSosDesigner.s_ClampCutoffHz(
+            sample_rate = self.m_sample_rate
+            cutoff_hz = HighPassSosDesigner.s_ClampCutoffHz(
                 self.__m_config.m_get_cutoff_hz(),
-                fs,
+                sample_rate,
                 HpfConstants.MIN_CUTOFF_HZ,
                 HpfConstants.MAX_CUTOFF_HZ,
             )
-            q_eff = self.m_get_effective_q_factor()
-            ok = self.__m_fader.m_set_targets(fc, q_eff, not self.__m_primed)
+            effective_q = self.m_get_effective_q_factor()
+            targets_applied = self.__m_fader.m_set_targets(
+                cutoff_hz, effective_q, not self.__m_primed
+            )
             order = self.__m_config.m_get_slope().m_get_order_int()
-            sos = HighPassSosDesigner.s_BuildSosMatrix(fc, order, q_eff, fs)
+            sos_matrix = HighPassSosDesigner.s_BuildSosMatrix(
+                cutoff_hz, order, effective_q, sample_rate
+            )
             gains = HighPassSosDesigner.s_EvaluateMagnitudeDb(
-                sos, np.array([fc, fc * DspConstants.HALF]), fs
+                sos_matrix, np.array([cutoff_hz, cutoff_hz * DspConstants.HALF]), sample_rate
             )
             self.__m_response_db = (float(gains[0]), float(gains[1]))
-            return ok
+            return targets_applied
         except Exception:
             return False
         finally:
@@ -107,18 +111,18 @@ class HighPassFilterNode(AudioNode):
     def m_get_magnitude_response_db(self, freqs_hz: np.ndarray) -> np.ndarray:
         """Return the analytical target response in dB at freqs_hz (UI / telemetry use)."""
         try:
-            fs = self.m_sample_rate
-            fc = HighPassSosDesigner.s_ClampCutoffHz(
+            sample_rate = self.m_sample_rate
+            cutoff_hz = HighPassSosDesigner.s_ClampCutoffHz(
                 self.__m_config.m_get_cutoff_hz(),
-                fs,
+                sample_rate,
                 HpfConstants.MIN_CUTOFF_HZ,
                 HpfConstants.MAX_CUTOFF_HZ,
             )
             order = self.__m_config.m_get_slope().m_get_order_int()
-            sos = HighPassSosDesigner.s_BuildSosMatrix(
-                fc, order, self.m_get_effective_q_factor(), fs
+            sos_matrix = HighPassSosDesigner.s_BuildSosMatrix(
+                cutoff_hz, order, self.m_get_effective_q_factor(), sample_rate
             )
-            return HighPassSosDesigner.s_EvaluateMagnitudeDb(sos, freqs_hz, fs)
+            return HighPassSosDesigner.s_EvaluateMagnitudeDb(sos_matrix, freqs_hz, sample_rate)
         except Exception as exc:
             raise RuntimeError(f"HPF response evaluation failed: {exc}") from exc
         finally:
@@ -146,11 +150,11 @@ class HighPassFilterNode(AudioNode):
             if parsed.m_is_err():
                 return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
             if self.__m_config.m_store(param_name, canonical):
-                ok = True
+                slope_ok = True
                 if param_name == HpfParamKeys.SLOPE:
                     order = self.__m_config.m_get_slope().m_get_order_int()
-                    ok = self.__m_fader.m_request_order(order, self.__m_primed)
-                if not (self.__m_apply_targets() and ok):
+                    slope_ok = self.__m_fader.m_request_order(order, self.__m_primed)
+                if not (self.__m_apply_targets() and slope_ok):
                     return ServiceResult.s_Err(
                         HpfConstants.MSG_DSP_REJECTED, StatusCode.ERROR, False
                     )

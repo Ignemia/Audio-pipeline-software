@@ -36,8 +36,8 @@ class MicReconnectRig:
                 engine=self.m_engine,
                 discovery=self.m_discovery,
                 state_store=self.m_store,
-                fn_run_refresh=self.__m_run_refresh,
-                fn_is_shut_down=lambda: self.m_shut_down,
+                run_refresh=self.__m_run_refresh,
+                is_shut_down=lambda: self.m_shut_down,
                 write_lock=threading.RLock(),
             )
             self.__m_mic_rows: list[dict[str, object]] = [
@@ -49,11 +49,11 @@ class MicReconnectRig:
         finally:
             pass
 
-    def __m_run_refresh(self, fn_scan: Callable[[], object]) -> object:
+    def __m_run_refresh(self, scan_devices: Callable[[], object]) -> object:
         """Count refreshes and run the scan, like OutputRoutingController.m_run_refresh."""
         try:
             self.m_refresh_calls += 1
-            return fn_scan()
+            return scan_devices()
         except Exception:
             raise
         finally:

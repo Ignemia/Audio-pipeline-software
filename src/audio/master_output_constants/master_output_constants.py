@@ -11,7 +11,6 @@ class MasterOutputConstants:
     EMERGENCY_MIN_FRAMES: int = 4096
     EMERGENCY_PUSH_FACTOR: int = 8
     STOPPED_CONFIRM_CHECKS: int = 2
-    STOPPED_CONFIRM_CHECKS: int = 2
     READ_SEQ_ATTEMPTS: int = 3
     RING_CAPACITY: int = 16384
     RING_BLOCK_MULTIPLIER: int = 4
@@ -34,7 +33,6 @@ class MasterOutputConstants:
     KEY_UNDERRUNS: str = "underruns"
     KEY_OVERRUNS: str = "overruns"
     KEY_HARD_SKIPS: str = "hard_skips"
-    KEY_RETRYABLE: str = "retryable"
     KEY_RETRYABLE: str = "retryable"
     KEY_MASTER: str = "master"
     KEY_MONITOR: str = "monitor"

@@ -16,19 +16,23 @@ class TestTelemetryStreamService:
             now = [0.0]
 
             def clock() -> float:
+                """Return the synthetic monotonic clock time in seconds."""
                 return now[0]
 
-            def wait_fn(delay_s: float) -> bool:
+            def advance_clock(delay_s: float) -> bool:
+                """Advance the synthetic clock and stop once one second elapses."""
                 now[0] += max(0.0, delay_s)
                 return now[0] >= 1.0
 
             source = FakeTelemetrySource(fresh=True)
             registry = SseClientRegistry()
-            svc = TelemetryStreamService(source, registry, clock=clock, wait_fn=wait_fn)
-            channel = svc.m_open_client().m_get_data()
+            service = TelemetryStreamService(
+                source, registry, clock=clock, wait_fn=advance_clock
+            )
+            channel = service.m_open_client().m_get_data()
             assert channel is not None
-            svc.m_run_loop()
-            status = svc.m_get_status_dict()
+            service.m_run_loop()
+            status = service.m_get_status_dict()
             sent = int(str(status["seq"]))
             assert 27 <= sent <= 33
             assert channel.m_get_dropped_count() >= sent - 3

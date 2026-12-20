@@ -19,6 +19,7 @@ class TestDspEventRing:
             pushed_ok = [0]
 
             def consumer() -> None:
+                """Drain event records until the producer signals completion."""
                 while not done.is_set() or ring.m_has_data():
                     delivered.extend(rec[2] for rec in ring.m_drain(256))
 

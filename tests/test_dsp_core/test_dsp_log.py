@@ -47,6 +47,7 @@ class TestDspLog:
             DspLog.s_InstallSink(sink)
 
             def rt_thread() -> None:
+                """Mark the current thread as real-time and emit one deferred warning."""
                 DspLog.s_MarkRealtimeThread()
                 try:
                     DspLog.s_Warning("parked", "gate")
@@ -77,6 +78,7 @@ class TestDspLog:
             release = threading.Event()
 
             def rt_thread() -> None:
+                """Mark the current thread as real-time, wait, and emit a deferred warning."""
                 DspLog.s_MarkRealtimeThread()
                 marked.set()
                 release.wait(2.0)

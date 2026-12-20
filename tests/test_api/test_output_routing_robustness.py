@@ -60,12 +60,13 @@ class TestOutputRoutingRobustness:
                 doc[SettingsJsonKeys.GLOBAL] = glob
                 put_done = threading.Event()
 
-                def fn_put() -> bool:
+                def put_master_device() -> bool:
+                    """Issue a routing PUT for the virtual cable device."""
                     rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                     put_done.set()
                     return True
 
-                worker = threading.Thread(target=fn_put, daemon=True)
+                worker = threading.Thread(target=put_master_device, daemon=True)
                 with rig.m_lock:
                     worker.start()
                     assert not put_done.wait(0.2), "routing PUT must wait for the gate"
@@ -91,11 +92,12 @@ class TestOutputRoutingRobustness:
                 rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                 first = rig.m_factory.m_last_output_stream
 
-                def fn_scan() -> object:
+                def failing_scan() -> object:
+                    """Raise RuntimeError to simulate a failed device scan."""
                     raise RuntimeError("scan failed")
 
                 with pytest.raises(RuntimeError):
-                    rig.m_ctrl.m_run_refresh(fn_scan)
+                    rig.m_ctrl.m_run_refresh(failing_scan)
                 assert first is not None and first.m_closed
                 assert rig.m_factory.m_last_output_stream is not first
                 assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING

@@ -213,28 +213,30 @@ class PythonAstScanner:
         finally:
             pass
 
-    def __m_format_signature(self, fn: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+    def __m_format_signature(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
         """Render clean typed method signature string."""
         try:
-            args = [a.arg for a in fn.args.args]
-            ret = ast.unparse(fn.returns) if fn.returns is not None else "Any"
-            return f"({', '.join(args)}) -> {ret}"
+            arg_names = [arg.arg for arg in func_node.args.args]
+            return_annotation = (
+                ast.unparse(func_node.returns) if func_node.returns is not None else "Any"
+            )
+            return f"({', '.join(arg_names)}) -> {return_annotation}"
         except Exception:
             return "()"
         finally:
             pass
 
-    def __m_method_kind(self, fn: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+    def __m_method_kind(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
         """Classify method prefix/decorator kind."""
         try:
-            decs = {ast.unparse(d) for d in fn.decorator_list}
-            if "staticmethod" in decs:
+            decorators = {ast.unparse(decorator) for decorator in func_node.decorator_list}
+            if "staticmethod" in decorators:
                 return "static"
-            if "classmethod" in decs:
+            if "classmethod" in decorators:
                 return "class"
-            if fn.name.startswith("__") and not fn.name.endswith("__"):
+            if func_node.name.startswith("__") and not func_node.name.endswith("__"):
                 return "private"
-            if fn.name.startswith("__") and fn.name.endswith("__"):
+            if func_node.name.startswith("__") and func_node.name.endswith("__"):
                 return "dunder"
             return "member"
         except Exception:

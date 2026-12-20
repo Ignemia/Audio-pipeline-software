@@ -162,13 +162,14 @@ class DeviceController(BaseApiController):
         try:
             discovery = self.__m_discovery
 
-            def fn_scan() -> object:
+            def scan_devices() -> object:
+                """Force a PortAudio device rescan."""
                 return discovery.m_scan_devices(force_refresh=True)
 
             if self.__m_refresh_guard is not None:
-                self.__m_refresh_guard(fn_scan)
+                self.__m_refresh_guard(scan_devices)
             else:
-                fn_scan()
+                scan_devices()
             return ServiceResult.s_Ok(
                 self.__m_build_device_payload(),
                 ControllerConstants.MSG_DEVICES_REFRESHED,
