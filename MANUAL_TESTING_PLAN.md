@@ -427,11 +427,12 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 18: Milestone 10 — High-Pass Filter (`hpf`) Sweep, Slope & Q on Live Hardware
 
-**Objective**: Verify that `HighPassFilterNode` (`hpf`) is unlocked in `--test-env`, sits between `Noise Gate` and `Compressor`, removes low rumble without thinning the voice, and that cutoff sweeps, Q changes and slope changes stay click-free while solo-auditioning.
+**Objective**: Verify that `HighPassFilterNode` (`hpf`) is unlocked in `--test-env`, sits between `Echo Cancellation` and `Speech Gate`, removes low rumble without thinning the voice, and that cutoff sweeps, Q changes and slope changes stay click-free while solo-auditioning.
 
 ### Steps:
-1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser (`Ctrl+Shift+R`).
-2. Confirm the canvas boots with **7 active nodes** in this order: **`Mic Input → Echo Cancellation → Noise Gate → High-Pass Filter → Compressor → Peak Limiter → Virtual Cable`**, and that `High-Pass Filter` shows no lock badge. If your `settings.json` was saved earlier from the 6-node chain, the saved chain is kept (no schema bump, plan decision O2): add the node with **+ Add Filter → High-Pass Filter**, or start from a fresh config, and continue.
+**A. Controls and sound**
+1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser (`Ctrl+Shift+R`). Use headphones.
+2. Confirm the canvas boots with **8 active nodes** in this order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate → Peak Limiter → Compressor → Virtual Cable`**, and that `High-Pass Filter` shows no lock badge. A chain saved earlier in `settings.json` is kept as it was; if `hpf` is missing from it: add the node with **+ Add Filter → High-Pass Filter**, or start from a fresh config, and continue.
 3. **Presets**: open the `High-Pass Filter` popup. The preset bar lists **`Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)`**, **`Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)`** and **`Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)`**. Apply each one and confirm Cutoff and Slope update to the listed values.
 4. **Rumble test**: with **🎧 Monitor: ON** and the node solo-auditioned, knock lightly on the desk or play a low hum (a phone tone generator at 40 Hz works). Toggle the node's bypass: the thump/hum must drop clearly when the filter is active, and normal speech must sound the same apart from slightly less boom.
 5. **Cutoff sweep**: while speaking continuously, drag **Cutoff** slowly from 20 Hz to 300 Hz and back, then flick it fast end to end. Listen for clicks, zipper noise or pops. A gradual thinning of the voice above roughly 150 Hz is expected; clicks are not.
@@ -439,15 +440,34 @@ Run the DSP contract test suite:
 7. **Advanced Q**: switch to **Advanced**, set Slope `24 dB/oct`, Cutoff about 100 Hz, and drag **Q** from `0.5` to `2.0`. A gentle resonant bump near the cutoff is expected at high Q; there must be no ringing tail, no instability and no click while dragging. Switch back to **Basic**: the response returns to plain Butterworth (Q locked to 0.707) while the stored Q is kept for Advanced.
 8. **Telemetry**: check that the node card / telemetry shows cutoff, slope and effective Q and that `is_slope_transitioning` only flashes during a slope change.
 
+**B. Code review re-checks (2026-12-19). `KD-020`, `KD-021` and `KD-022` are fixed**
+9. **Bypass (`KD-021`, `KD-023`)**: for each of `High-Pass Filter`, `Noise Gate`, `Compressor`, `Peak Limiter`, `Echo Cancellation`, `Speech Gate`, `Mic Input` and `Output` (with a gain other than 0 dB), with headphones and **🎧 Monitor: ON**. Also unwire one of them from the chain and wire it back in while the tone plays, and solo it off and on: no old sound may come back (`KD-024`):
+   - **Thump**: play a steady 40 Hz tone near the mic (or hum low), switch the node off, stop the sound, wait 2 seconds, switch it on. Repeat 5 times.
+   - **Click**: keep the tone playing and switch the node off and on 5 times, then click quickly several times.
+   - **Speech**: keep talking and switch the node off and on 5 times.
+10. **Slope set while stopped (`KD-020`)**: set Slope to `18 dB/oct` and let audio run for a few seconds. Stop the engine, set Slope to `24 dB/oct`, then `6 dB/oct`, and start the engine. Play the 40 Hz tone and note its loudness. Now set Slope to `12 dB/oct` and back to `6 dB/oct` while audio runs and compare.
+11. **Preset after high Q (`KD-022`)**: in **Advanced**, set Q to `2.0`, then pick the **Rumble & Pop Cleanup** preset.
+
+**C. Settings and recording**
+12. Set Cutoff `120 Hz`, Slope `24 dB/oct`, Q `1.5` in Advanced, click **OK**, restart the app and open the popup again.
+13. Select only the High-Pass node for audition, click **⏺ Rec A/B**, speak and knock on the desk for 10 seconds, stop, and compare both tracks in **📊 Review A/B**.
+
 ### Expected Results:
-- `hpf` is in `implemented_nodes`, absent from `locked_nodes`, and the compiled order matches `input → aec → gate → hpf → comp → limiter → output`.
+- `hpf` is in `implemented_nodes`, absent from `locked_nodes`, and the compiled order matches `input → gate → aec → hpf → speech_gate → limiter → comp → output`.
 - Presets apply exactly the backend `HpfPresetCatalog` values; the default is 85 Hz / 18 dB/oct.
 - Rumble below the cutoff is audibly reduced; speech above ~150 Hz is unchanged at the 65 / 85 Hz presets.
 - No audible clicks during cutoff sweeps, Q drags or slope changes (automated bounds: ≤ −45 dBFS HF click energy for sweeps, ≤ −50 dBFS for slope changes).
 - Advanced Q never makes the filter unstable; Basic Mode always sounds like the Q = 0.707 response.
+- **Step 9**: no thump, pop or click for any of the five nodes. The sound changes smoothly, and the card shows the new state at once. Words are not cut; a very short dip in level (a few milliseconds) is possible with the Noise Gate, Compressor or Limiter because of their lookahead.
+- **Step 10**: the tone is equally loud before and after the slope is re-selected.
+- **Step 11**: the Q readout returns to `0.707` and the voice has no bass bump near 85 Hz.
+- **Step 12**: cutoff, slope, Q and Advanced mode are restored.
+- **Step 13**: desk knocks are clearly weaker on Track B; speech is nearly unchanged.
 
 ### Observed Verification Notes
 - **Automated Companion (2026-12-07)**: the 40 M10 tests in `docs/deck_data/plans/m10.json` pass, including `tests/test_dsp/test_highpass_transients.py` (phase-swept click bounds), `tests/test_api/test_m10_hpf_api.py` (`--test-env` chain, PUT / preview / 400 rollback), `tests/smoke/test_smoke_highpass.py` and the appended `node_hpf_*` golden vectors.
+- **Code review (2026-12-19)**: [`docs/reviews/m10_code_review_2026-12-19.md`](./docs/reviews/m10_code_review_2026-12-19.md) added 28 test cases. All pass.
+- **Bypass fix (2026-12-19, Task 10-002)**: automated checks for step 9 are T-BYP-01 to 22, for step 10 T-REV-03 and T-INT-05.
 - **Live Result**: pending (to be run by the user on hardware).
 
 ---
@@ -576,12 +596,13 @@ Run the DSP contract test suite:
 
 **Setup**: start the app as usual (`.\run.ps1 --test-env`) with a USB microphone selected, open the workstation and start monitoring so you can hear the mic.
 
-1. Unplug the microphone. Within about 6 s an error toast says "Microphone disconnected. Waiting for it to come back…", and `GET /api/health` shows `engine_status: "INPUT_LOST"`.
+1. Unplug the microphone. Within about 6 s an error toast says "Microphone stream stopped. Reconnecting…", and `GET /api/health` shows `engine_status: "INPUT_LOST"`.
 2. Wait 30 s with the mic unplugged: the app stays responsive, the output devices keep working, and no error dialog or traceback appears.
 3. Plug the microphone back in, into a different USB port if possible (Windows may give it a new device index). Within about 30 s (the retry interval grows to 30 s while the mic is away) a toast says "Microphone reconnected", `engine_status` is `RUNNING` again, and the meters and monitor show your voice without restarting the app.
 4. Repeat steps 1 and 3 twice in a row: each cycle recovers.
 5. Unplug the mic, then press **Stop** in the workstation: the engine stays stopped after you plug the mic back in (a manual stop ends the wait).
 6. With `--dev`, the runtime log shows `Microphone stopped delivering audio` and `Microphone reconnected` `DEVICE` entries with the device name and new index.
+7. **Refresh button (`KD-011`, `KD-007`)**: with audio running, open the **Output** popup and press **↻ Refresh devices**. Audio pauses for a moment and comes back on the same microphone by itself (no error toast, `engine_status` returns to `RUNNING`). Connect a virtual cable or a USB device first and it shows up in the list afterwards.
 
 
 ---

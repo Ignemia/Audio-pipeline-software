@@ -111,7 +111,7 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 | [`docs/dsp_research/README.md`](./docs/dsp_research/README.md) | Research grounding (DOIs/URLs) required before any DSP stage is planned |
 | [`docs/plans/`](./docs/plans/) | Plan documents per milestone/task (as-built and in-review); deck data in `docs/deck_data/plans/` |
 | [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) | Hardware test cases (TC1–TC25) and the `--test-env` guide |
-| [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-018`) and deferred improvements |
+| [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) | Defect register (`KD-001` … `KD-059`) and deferred improvements |
 | [`BACKLOG.md`](./BACKLOG.md) | Finished work whose manual hardware tests were deferred; report bugs in it as GitHub issues |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Change history |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Setup, quality gates, test-writing rules, commit signing |
@@ -137,7 +137,7 @@ cd Audio-pipeline-software
 On the first start, `run.ps1` / `run.sh` calls `setup.ps1` / `setup.sh` for you. Setup takes these steps:
 1. It finds Python 3.12–3.14. On Windows it installs Python 3.13 with `winget` if none is present.
 2. It creates `.venv`, or rebuilds it if `.venv` uses an unsupported Python such as 3.11.
-3. It installs `requirements.txt`. `deepfilternet` is skipped because it is unused and has no wheel for Python 3.12+ (`KD-012`).
+3. It installs `requirements.txt`.
 4. It downloads and hash-checks the Silero VAD model.
 5. It confirms that onnxruntime can load the model. On Windows it first installs the Visual C++ runtime that onnxruntime needs if it is missing, using winget. Windows may ask for admin rights.
 

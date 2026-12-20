@@ -35,7 +35,7 @@ source .venv/bin/activate
 .\run.ps1 restart            # same flags; re-runs setup when requirements changed
 .\stop.ps1                   # ./stop.sh
 ```
-Setup can be run again at any time. It rebuilds `.venv` when it is broken or uses an unsupported Python version, and it skips `deepfilternet` (`KD-012`). The full command list is in the README section *Install and run*.
+Setup can be run again at any time. It rebuilds `.venv` when it is broken or uses an unsupported Python version. The full command list is in the README section *Install and run*.
 
 ---
 
@@ -111,6 +111,23 @@ npm --prefix frontend run build
 | A new contract or capability interface | `src/dsp_core/` |
 | Graph or pipeline behaviour | `src/dsp_graph/` |
 | HTTP, device, settings, telemetry code | host packages; they must depend on capability interfaces, never on concrete node classes |
+
+### Make a node's bypass click-free
+
+A node whose output differs from its input should fade when it is switched off or on. Skip this only when the bypass must act at once (`speech_gate`, `input`).
+
+1. **Install the fade** in the constructor, after `super().__init__`:
+   ```python
+   self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+   ```
+2. **Override `m_prepare_resume() -> int`**. It runs once, on the DSP thread, before the first block after a bypass.
+   - **Clear** everything that holds sound: filter state, delay lines, FIFOs, STFT overlap, level history.
+   - **Keep** what the node has learned or decided: noise floors, adaptive filters, calibration, open / closed state.
+   - **Return** the node's latency in samples, so that its delay lines are full before the fade starts. Return `0` if it has none.
+   - Do not call `m_reset()`: it also closes the fault breaker and drops learned state. Do not allocate.
+3. **Join the contract test**: add a row to `NODE_CASES` in `tests/support/bypass_test_constants/`, with a second row for a long lookahead if the node has one. `tests/test_dsp/test_bypass_click_contract.py` then checks clicks (≤ -50 dBFS) and silence for it.
+
+Background: [`docs/plans/m10_002_click_free_bypass_plan.md`](./docs/plans/m10_002_click_free_bypass_plan.md).
 
 Rust is documentation only for now: do not add Rust code or FFI; see `RUST_MIGRATION_GUIDE.md` section 6.
 

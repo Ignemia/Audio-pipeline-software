@@ -72,7 +72,7 @@
 
 **Frame labels**: (a) teacher = Silero VAD v5 posteriors (MIT → licence-clean distillation, `on=0.5`, `off=0.35`) computed on **clean** speech *before* mixing noise so labels remain noise-free; (b) cross-check via MFA / `torchaudio` CTC forced alignment on CC BY 4.0 LibriSpeech; (c) shout/whisper clips labelled by teacher + manual spot-check.
 
-**Augmentation**: SNR `-5..+30 dB`, RIR convolution, random gain `±30 dB` (very quiet whispers to loud yells), overdrive/clipping up to `12 dB`, band-limiting (`3.4–8 kHz` cheap headsets), pitch shift `±4 semitones` (high/low pitch styles), `5–18 ms` click injection (hard negatives for keyboard/mouse), synthetic whisper.
+**Augmentation**: SNR `-5..+30 dB`, RIR convolution (synthetic, direct-to-reverberant ratio `0..15 dB`, `KD-029`), random gain `±30 dB` (very quiet whispers to loud yells), overdrive/clipping up to `12 dB`, band-limiting (`3.4–8 kHz` cheap headsets), pitch shift `±4 semitones` (high/low pitch styles), `5–18 ms` click injection (hard negatives for keyboard/mouse), synthetic whisper.
 
 **Split**: speaker-disjoint train/val/test; test reported per SNR and per vocal style (whisper, normal, yell, high, low).
 

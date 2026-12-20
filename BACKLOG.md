@@ -46,5 +46,22 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Finished:** 2026-12-17 as infrastructure; the training run itself was skipped by the maintainer
 - **Covers:** the real training run (`py tools/vad_training/__init__.py train|export|benchmark` in the training venv, LibriSpeech + MUSAN, several GB) and the acceptance benchmark T-13002-09 (`tests/validation/test_gate_labeled_corpus.py`, needs `tests/samples/vad`): within 2 F1 points of Silero, better on whisper/yell. Until trained weights exist, backend `resonant_cnn` cannot be selected; the gate keeps its running detector.
 - **Related:** deferred to the late prototype stage together with speaker recognition (Task 13-004) and the push-to-talk scanner (Task 13-005), which will supply labeled clips for this run.
+- **Also decides:** `KD-018` (whispers stay out, short sounds open the gate): the acceptance benchmark T-13002-09 and the three criteria of that entry on the reference setup. The compressor part is measured and needs no change: use `whisperBoost 12` for whispers.
 - **Open choices when picked up:** CPU or GPU (CUDA torch in `.venv-train`), dataset download budget, Git LFS for the sample corpus
+- **Issues:** none
+
+## Hands-on checks of the defect fixes of 2026-12-19 and 2026-12-20
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-20 (automated gate green; code reviewed in nine rounds)
+- **Covers:** click-free bypass of eight nodes and nothing replayed after rewiring or solo (`KD-021`, `KD-023`, `KD-024`); the **↻ Refresh devices** button with a real microphone (`KD-011`, `KD-007`); the `(fallback)` detector note on the speech gate card (`KD-016`); the web page and API in a browser, also through Docker on `localhost` (`KD-014`)
+- **Manual tests:** Test Case 18 steps 9 to 11; new step 7 of Test Case 25; open the app and use it once through the browser and once through Docker
+- **Issues:** none
+
+## Live open-speaker and workbench checks (KD-001, KD-002, KD-015, KD-016)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** implemented and automatically verified earlier (M11.2, 2026-12-12); only the hardware leg is open
+- **Covers:** `KD-001` and `KD-002`: live check with the speaker at `0 dB` and `+10 dB` gain (stable up to `-6 dB` was verified); `KD-015`: Test Case 5 at buffer `512`, then `1024` or `2048` on the workbench PC; `KD-016`: `setup.ps1` on the workbench PC finishes (the Visual C++ runtime check)
+- **Manual tests:** Test Case 14, Test Case 5 at the buffer sizes above, `.\setup.ps1` on the workbench PC
 - **Issues:** none

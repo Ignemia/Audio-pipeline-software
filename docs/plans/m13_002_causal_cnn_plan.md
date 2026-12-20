@@ -177,7 +177,7 @@ Collects ManifestEntry rows; release builds only ever see the shippable subset.
 - `m_save(path: Path) -> bool`: Write the manifest JSON file.
 - `m_iter_shippable() -> list[ManifestEntry]`: Entries allowed in release weights (CC0 / CC-BY only).
 - `m_iter_all() -> list[ManifestEntry]`: Every entry including evaluation-only (NC / NC-SA) sources.
-- `m_write_attribution(path: Path) -> bool`: Write ATTRIBUTION.md listing every shippable source, licence and clip count.
+- `m_write_attribution(path: Path) -> bool`: Write ATTRIBUTION.md: each shippable source, licence, clip count and every distinct credit (`KD-041`).
 
 ### `VadDataset` (new, vad_training)
 Item i is a pure function of (entries, seed, epoch, i): features [T, 64], labels [T, 2].
@@ -195,7 +195,7 @@ Every transform draws only from the supplied Generator, so items are reproducibl
 
 - `m_augment(clean: np.ndarray, rng: np.random.Generator, noise: np.ndarray | None = None, snr_db: float | None = None) -> np.ndarray`: Return one augmented copy of clean (same length); snr_db None draws a random SNR.
 - `m_mix_noise(x: np.ndarray, noise: np.ndarray, snr_db: float, rng: np.random.Generator) -> np.ndarray`: Add a looped noise excerpt scaled to the requested SNR against x.
-- `m_apply_rir(x: np.ndarray, rng: np.random.Generator) -> np.ndarray`: Convolve with a synthetic exponentially decaying RIR (direct path at t = 0).
+- `m_apply_rir(x: np.ndarray, rng: np.random.Generator) -> np.ndarray`: Convolve with a direct path at t = 0 plus a decaying noise tail at a random DRR (0 to 15 dB, `KD-029`).
 - `m_band_limit(x: np.ndarray, cutoff_hz: float) -> np.ndarray`: Brick-wall low-pass (telephone-like bandwidth) in the FFT domain.
 - `m_add_clicks(x: np.ndarray, rng: np.random.Generator) -> np.ndarray`: Add 1-4 short decaying clicks (5-18 ms) such as keyboard or mouse noise.
 - `m_pitch_shift(clean: np.ndarray, semitones: float) -> np.ndarray`: Resample-based pitch (and tempo) shift; apply to clean audio BEFORE labelling.

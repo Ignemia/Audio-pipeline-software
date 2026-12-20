@@ -24,9 +24,9 @@ Hierarchy:
 - **Implemented 2026-12-17 (as-built plans v2.0, code reviewed, automated gate green; manual TC21/TC23 in [`BACKLOG.md`](./BACKLOG.md))**: M13 Tasks 13-001d and 13-003; Task 13-002 infrastructure finished (runtime and toolchain); **the real training run and the acceptance benchmark T-13002-09 were skipped by the user on 2026-12-17 and live in [`BACKLOG.md`](./BACKLOG.md)** (Common Voice excluded, Git LFS deferred) ([`m13_001d_health_model_api_plan.md`](./docs/plans/m13_001d_health_model_api_plan.md), [`m13_002_causal_cnn_plan.md`](./docs/plans/m13_002_causal_cnn_plan.md), [`m13_003_vad_hook_plan.md`](./docs/plans/m13_003_vad_hook_plan.md)). Task 13-004 stays unscheduled.
 - **Active Phase 5 slice**: M21 Task 21-002A (virtual-input output) implemented, verification fixes and output-routing robustness landed 2026-12-09/10 (manual TC20 pending); 21-001A landed 2026-12-04; 21-001B–21-005 pending.
 - **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4); Rust stages S5/S6 are intentionally documentation only (`RUST_MIGRATION_GUIDE.md` section 6). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
-- **Test status**: `1018` passed / `4` skipped on `experimental` (2026-12-17, Windows Python 3.12; includes both M13 code-review fix passes); Ruff and Pyrefly clean; docs deck `--verify` in sync; golden vectors byte-identical (append-only). Every implemented Phase 1–3 plan lists only test files that exist (audit 2026-12-10).
+- **Test status**: `1180` passed / `4` skipped on `experimental` (2026-12-20, Windows Python 3.12; includes the nine review rounds of 2026-12-19/20); Ruff and Pyrefly clean; docs deck `--verify` in sync; golden vectors byte-identical (append-only). Every implemented Phase 1–3 plan lists only test files that exist (audit 2026-12-10).
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13, 16, 17 verified; 14, 15, 18, 20, 21 pending; 19 verified; 22, 24, 25, 26 deferred to [`BACKLOG.md`](./BACKLOG.md); 23 planned).
-- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`/`KD-002` In Progress; `KD-003`–`KD-005` resolved (KD-005 live re-test in TC26, [`BACKLOG.md`](./BACKLOG.md)); `KD-006` Fixed, verified live 2026-12-12; `KD-007`–`KD-016` see register; `KD-017` mic replug recovery fixed, manual TC25 in [`BACKLOG.md`](./BACKLOG.md); `KD-018` speech gate misses whispers, In Progress: per-hop live decisions fixed 2026-12-14).
+- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) (`KD-001`/`KD-002` resolved in code, live speaker check in [`BACKLOG.md`](./BACKLOG.md); `KD-003`–`KD-005` resolved (KD-005 live re-test in TC26, [`BACKLOG.md`](./BACKLOG.md)); `KD-006` Fixed, verified live 2026-12-12; `KD-007` and `KD-011` (device refresh), `KD-014` (CORS), `KD-016` (fallback note) resolved 2026-12-20, `KD-012` (deepfilternet removed, Python limits set), `KD-008`–`KD-010`, `KD-013`, `KD-015` see register; `KD-017` mic replug recovery fixed, manual TC25 in [`BACKLOG.md`](./BACKLOG.md); `KD-018` speech gate misses whispers, In Progress: per-hop live decisions fixed 2026-12-14; `KD-019` resolved; `KD-020`/`KD-021` resolved 2026-12-19 in Task 10-002; `KD-022` and `KD-025` to `KD-059` resolved 2026-12-19, [fix plan](./docs/plans/code_review_fixes_2026-12-19_plan.md); `KD-023` and `KD-024` resolved 2026-12-20, [sweep plan](./docs/plans/open_defects_sweep_2026-12-20_plan.md); `KD-018` resolved (the detector-model part is deferred with the CNN training run in the backlog); `KD-001`/`KD-002`/`KD-015` wait for hardware, see [`BACKLOG.md`](./BACKLOG.md)).
 - **Plans**: every milestone M01–M13 now has a plan document and a docs-deck **Plan tab** (`docs/deck_data/plans/<id>.json`, `docs/plans/<id>*.md`); original HTML decks are archived in [`docs/plans/_legacy/`](./docs/plans/_legacy/index.html).
 
 > **Session Resume Rule**: start from this pointer, then `agent_memory/memories/current_state.md`. Next steps in order: (1) hardware verification checklist (deferred manual tests of finished work live in [`BACKLOG.md`](./BACKLOG.md)), (2) M13: the real ResonantVAD-CNN training run is a backlog item (`BACKLOG.md`); when picked up, run `train`, `export`, `benchmark` and ship the model only if it meets the acceptance gate.
@@ -475,13 +475,27 @@ Everything below is **not** covered by automated tests and has no dated verified
   - [x] Plan ([`docs/plans/m10_high_pass_filter_plan.md`](./docs/plans/m10_high_pass_filter_plan.md))
   - [x] Plan review *(v2.1 audit-corrected; O1–O5 resolved under user delegation; approved by the user 2026-12-07)*
   - [x] Implement *(2026-12-07; cascade engine and slope transition relocated to `src/dsp_math/` as reusable DSP; hpf joins the `--test-env` chain after `gate`)*
-  - [ ] Implementation code review
+  - [x] Implementation code review ([`m10_code_review_2026-12-19.md`](./docs/reviews/m10_code_review_2026-12-19.md))
   - [x] Write unit tests ($-3.01\text{ dB}$ accuracy at cutoff $f_c$ across all 4 slopes, sub-bass attenuation per slope order, `20 Hz / Q=2.0` stability, sweep & slope-switch click-free bounds, zero `NaN`/`Inf`)
   - [ ] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
     - [ ] Manual testing ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 18: open High-Pass popup in browser, sweep Cutoff Hz, Q, and Slope while solo-auditioning)
+
+### Task 10-002: Click-Free Bypass at the DSP Library Level (`src/dsp_core/i_bypass_transition/`, `src/dsp_math/bypass_crossfader/`)
+- [x] Implement `IBypassTransition`, `BypassAction`, `HardBypassSwitch` and the `AudioNode` hooks (`src/dsp_core`), `BypassCrossfader` (20 ms, `src/dsp_math`), and use them in `hpf`, `gate`, `comp`, `limiter`, `aec` (`KD-021`); keep a waiting slope change on reset (`KD-020`)
+  - [x] Research Dossier ([`docs/dsp_research/hpf_bypass_transients.md`](./docs/dsp_research/hpf_bypass_transients.md))
+  - [x] Plan ([`docs/plans/m10_002_click_free_bypass_plan.md`](./docs/plans/m10_002_click_free_bypass_plan.md))
+  - [x] Plan review *(approved by the user 2026-12-19)*
+  - [x] Implement
+  - [x] Implementation code review ([`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md))
+  - [x] Write unit tests (T-BYP-01 to 19, T-BYP-22, T-HSX-06)
+  - [ ] Testing
+    - [x] Integration testing (T-BYP-20, T-BYP-21)
+    - [x] Smoke tests
+    - [x] Black box testing
+    - [ ] Manual testing ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 18 steps 9 and 10)
 
 ---
 

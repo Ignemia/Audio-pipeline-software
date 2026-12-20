@@ -8,6 +8,8 @@
 
 ## 0. Requirement Recap & Pipeline Role
 
+> Chain orders in this document are from 2026-12-07. The default flow changed on 2026-12-08: `input → gate → aec → hpf → speech_gate → limiter → comp → output`.
+
 `HighPassFilterNode` (`NodeIds.HPF = "hpf"`) keeps rank `4` of the canonical chain `input -> aec -> gate -> denoise -> hpf -> comp -> eq -> limiter -> output`.
 
 - **Placement rationale (corrected)**: a *user-variable* filter must not perturb the echo path the AEC has converged on, so `hpf` stays after `aec`. Post-AEC placement is a choice, not a requirement: WebRTC runs a *fixed* 90 Hz HPF before AEC3. Here `MicInputNode` already applies a fixed 5 Hz `DcBlockerFilter` ahead of `aec`. `hpf` sits before `comp` to take sub-F0 energy out of the audio path and its headroom; the compressor and gate already have their own detection-only sidechain HPFs.
@@ -65,7 +67,7 @@ Parameter changes (`cutoff`, `qFactor`, mode) only set smoother targets on both 
 | `src/dsp_nodes/highpass/hpf_parameter_config/` | `HpfParameterConfig`: validated stored params; resolves effective Q from mode and the slope order | `dsp_nodes` | new |
 | `src/dsp_math/smoothed_high_pass_cascade/` | `SmoothedHighPassCascade` (relocated from `dsp_nodes`, §7 I1): one `BiquadSosCascade` + `(2, 6)` SOS buffer + log2-fc and Q `ParameterSmoother`s + sub-block ramp processing | `dsp_math` | new |
 | `src/dsp_math/high_pass_slope_crossfader/` | `HighPassSlopeCrossfader` (relocated from `dsp_nodes`, §7 I1): owns two `SmoothedHighPassCascade`s, `ParametricCrossfader`, pending-slope latch, role swap | `dsp_math` | new |
-| `src/dsp_nodes/highpass/high_pass_filter_node/` | `HighPassFilterNode(AudioNode)` + `utils.py` (`Hpf_Validate_Param`, `Hpf_Publish_Telemetry`) | `dsp_nodes` | new |
+| `src/dsp_nodes/highpass/high_pass_filter_node/` | `HighPassFilterNode(AudioNode)` + `utils.py` (`Hpf_Publish_Telemetry`); validation is in `HpfParameterConfig.m_parse` | `dsp_nodes` | new |
 | `src/dsp_nodes/default_node_catalog/default_node_catalog.py` | Upgrade `NodeIds.HPF` from `PassthroughAudioNode` stub to `HighPassFilterNode` | `dsp_nodes` | edit |
 | `src/config/settings_value_domain_constants/settings_value_domain_constants.py` | Add `HPF_FIELDS` and register `NodeIds.HPF` in `OWNED_NODE_FIELDS` | `config` | edit |
 | `tests/architecture/layout_rules/layout_rules.py`, `tests/architecture/test_module_layout.py` | `HPF_NAMES` public-symbol snapshot + layout check | `tests` | edit |
@@ -324,7 +326,7 @@ Same public surface as v2.0: `m_validate_parameter`, `m_set_parameter`, `m_apply
 ### 4.4 `HpfConstants`
 
 - `DEFAULT_NAME = "High-Pass Filter"`, `MIN_CUTOFF_HZ = 20.0`, `MAX_CUTOFF_HZ = 300.0`, `DEFAULT_CUTOFF_HZ = 85.0`
-- `BASIC_GENTLE_HZ = 65.0`, `BASIC_STANDARD_HZ = 85.0`, `BASIC_HEAVY_HZ = 110.0`, `DEFAULT_SLOPE = "18 dB/oct"`
+- `DEFAULT_SLOPE = "18 dB/oct"`
 - `MIN_Q_FACTOR = 0.5`, `MAX_Q_FACTOR = 2.0`, `DEFAULT_Q_FACTOR = 0.707`
 - `PARAM_SMOOTH_TAU_MS = 10.0` (cutoff in log2 Hz, Q linear)
 - `RAMP_SUB_BLOCK_SAMPLES = 32`

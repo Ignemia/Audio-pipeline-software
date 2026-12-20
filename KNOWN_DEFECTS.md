@@ -21,7 +21,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above Stable Input Gain Ceiling (`input -> aec`)
 
-- **Status**: `In Progress (M11.2 Steps 1–4 Implemented & Automated Verified; Live -6.0 dB Verified, Pending Live 0.0 dB Speaker Check)`
+- **Status**: `Resolved` (code complete and automatically verified 2026-12-12 in M11.2 Steps 1–4; live `-6.0 dB` verified; the live `0.0 dB` / `+10 dB` speaker check is in `BACKLOG.md`, as `KD-005` did with TC26)
 - **Severity**: `Medium` (Stable up to `-6.0 dB` live after Step 1 `511dcb8`; Steps 2–4 implemented & verified across continuous `DOUBLE_TALK` shift, howl override, and fallback RES tests)
 - **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `MicInputNode` (`src/dsp_nodes/mic_input/mic_input_node/mic_input_node.py` / `src/dsp_nodes/virtual_output/virtual_output_node/virtual_output_node.py`) + Live Browser/Speaker Monitor (`Mic Input -> Echo Cancellation -> Monitor`)
 - **Reported During**: Milestone 09 Manual Live Hardware Verification (2026-11-29)
@@ -55,7 +55,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-002` — Live Monitor Into Audible Speakers Causes Cleaned Vocals to Feedback-Loop Onto Themselves
 
-- **Status**: `In Progress (M11.2 Steps 1–4 Implemented; Live -6.0 dB Verified, Pending Live 0.0 dB Check)`
+- **Status**: `Resolved` (code complete and automatically verified 2026-12-12 in M11.2 Steps 1–4; live `-6.0 dB` verified; the live `0.0 dB` / `+10 dB` speaker check is in `BACKLOG.md`)
 - **Severity**: `Medium` (Echo handled live up to `-6.0 dB` input trim after `511dcb8`; Steps 2–4 targeting `0.0 dB` unity trim implemented & verified in offline suite)
 - **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) + `LoopbackReferenceService` (`src/audio/loopback_reference_service/loopback_reference_service.py`) + browser monitor playback (`frontend/webapp/src/audio/MonitorRingWorklet.ts`, `frontend/webapp/src/workstation/wsMonitorOutput.ts`; originally `design/mockup/mockup.js`)
 - **Reported During**: Post-Milestone 11 Live Monitor & Speaker Feedback Hardware Testing (2026-12-01)
@@ -199,7 +199,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-007` — `POST /api/devices/refresh` Stops the Microphone Stream Without Telling the Engine
 
-- **Status**: `Open — deferred` (user, 2026-12-09: "note it and skip"; found by code review during the Task 21-002A verification; live reproduction pending; the webapp does not call the endpoint)
+- **Status**: `Resolved` (2026-12-20, together with `KD-011`; the maintainer had deferred it on 2026-12-09 with "note it and skip"; found by code review during the Task 21-002A verification)
 - **Severity**: `Medium` (the engine would keep reporting running while no audio flows; only scripts or tools that call the endpoint can trigger it)
 - **Component**: `SoundDeviceBackendProvider.m_refresh_backend` (`src/audio/sound_device_backend_provider/`), `DeviceController.m_refresh_devices`, `AudioEngineService`
 - **Reported During**: Task 21-002A verification (plan `docs/plans/m21_virtual_input_output_plan.md` §12)
@@ -214,8 +214,9 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 #### Workaround
 - Stop and start the engine after a device refresh, or restart the server to pick up newly connected devices.
 
-#### Planned Resolution Path
-- Stop the engine's input stream before the re-scan and restart it afterwards (an engine hook like the output-routing one), or refuse the refresh while the engine runs. Then the webapp can call refresh, so newly connected devices and ↻ Reconnect work without a server restart.
+#### Resolution
+- `POST /api/devices/refresh` now runs through `InputReconnectPass.m_run_refresh`: the engine's input is closed on purpose before the rescan (status `INPUT_LOST`) and the mic is reopened by name afterwards. The webapp calls it from the **↻ Refresh devices** button (`KD-011`).
+- Not reproduced live on hardware; see `BACKLOG.md`. Plan: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 6.
 
 ---
 
@@ -292,7 +293,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-011` — No Refresh Button Next to the Output Device List
 
-- **Status**: `Open` (user, 2026-12-10)
+- **Status**: `Resolved` (2026-12-20; reported by the user, 2026-12-10)
 - **Severity**: `Low`
 - **Component**: Webapp output device list (`frontend/webapp`), `POST /api/devices/refresh` (see `KD-007`)
 - **Reported During**: Test environment session (2026-12-10)
@@ -300,20 +301,16 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 #### Observed Behavior
 - The output device list has no refresh control. A device connected after page load (for example a virtual cable) does not appear until the page or server is restarted.
 
-#### Technical Root-Cause Hypotheses
-1. The webapp never calls `POST /api/devices/refresh`, and the endpoint is unsafe while the engine runs (`KD-007`).
-
-#### Workaround
-- Reload the page, or restart the server, after connecting a device.
-
-#### Planned Resolution Path
-- Add a refresh button next to the output device list that re-fetches the devices. Resolve `KD-007` first, or have the button refuse or stop the engine safely, since the re-scan frees the input stream.
+#### Resolution
+- The output picker has a **↻ Refresh devices** button. The server closes the microphone stream for the rescan and reopens it by name (`InputReconnectPass.m_run_refresh`), so the engine's state stays true; this also resolved `KD-007`.
+- Audio pauses for a moment during a refresh. A real-hardware check is a step of manual test case 25 (`BACKLOG.md`).
+- Plan and evidence: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 6. Tests: `tests/test_api/test_input_reconnect_pass.py`.
 
 ---
 
 ### `KD-012` — Install Fails on Clean Python 3.12+ (`deepfilternet`); Silero VAD Unavailable on Python 3.15 (`onnxruntime`)
 
-- **Status**: `Open` (user, 2026-12-10: "good enough for now", fix later)
+- **Status**: `Resolved` (2026-12-20). `deepfilternet` and the Docker Rust stage are gone, the Python limits are set, and Python 3.15 runs on the heuristic detector with a visible note until ONNX Runtime ships `cp315` wheels
 - **Severity**: `Medium`
 - **Component**: `requirements.txt`, `pyproject.toml` (`requires-python`, dependencies, ruff/mypy/black targets), `Dockerfile` (`rust-wheels` stage), CI matrices (`.github/workflows/tests.yml`, `.gitlab-ci.yml`), `src/dsp_nodes/speech_gate/vad_runner_factory/`
 - **Reported During**: Python version support research, scratch venvs 3.12.16 / 3.13.18 / 3.14.10 / 3.15.2, wheel-only installs (2026-12-10)
@@ -336,6 +333,12 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 1. Remove `deepfilternet` from `requirements.txt` and `pyproject.toml`, and drop the Dockerfile `rust-wheels` stage (reverses the 2026-12-08 "keep deepfilternet, build in Docker" decision; needs user sign-off). Future AI denoise: run a DeepFilterNet3 ONNX export through `onnxruntime`.
 2. Set `requires-python` to `>=3.12`, ruff target `py312`, mypy `3.12`, black targets `py312`-`py314`; add 3.13 and 3.14 to both CI matrices.
 3. Python 3.15, pending a user decision: either block it (`<3.15` + installer message) or allow it with `onnxruntime; python_version < "3.15"` and a startup/UI warning that Silero is unavailable. Close this item once ONNX Runtime ships `cp315` wheels and Silero loads on 3.15.
+
+#### Done 2026-12-20
+- `requires-python` `>=3.12`, `AppMetadata` minimum 3.12, mypy 3.12, black 3.12 to 3.14. `onnxruntime` only below Python 3.15, so Python 3.15 installs and runs on the heuristic detector, which the node card shows (`KD-016`). Remove the marker when ONNX Runtime publishes `cp315` wheels.
+- `deepfilternet` removed from `requirements.txt` and `pyproject.toml`; the Docker `rust-wheels` stage is gone and the image builds without it (checked in WSL). Setup scripts simplified. This reverses the decision of 2026-12-08; git can restore it.
+- Ruff stays on `py310` (a py312 target needs a PEP 695 refactor of `ServiceResult`).
+- Plan: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 7.
 
 ---
 
@@ -363,7 +366,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-014` — Wildcard `Access-Control-Allow-Origin: *` on REST, Monitor PCM and Static Responses
 
-- **Status**: `Open` (found while building M04 Task 4-001; the new telemetry stream and `/api/debug/*` are same-origin only and guarded by `HostOriginGuard`, the older routes were left unchanged on purpose)
+- **Status**: `Resolved` (2026-12-20; found while building M04 Task 4-001, where the new routes were made same-origin only and the older ones were left unchanged on purpose)
 - **Severity**: `Low` (loopback bind by default; matters when a browser page from another origin or a DNS-rebinding host talks to `127.0.0.1:8765`)
 - **Component**: `ResonantHttpRequestHandler` (`m_send_json_response`, `m_send_bytes_response`, `do_OPTIONS`, `__m_stream_browser_monitor_pcm`, recording WAV delivery)
 - **Reported During**: M04 plan review, 2026-12-10 (`docs/plans/m04_telemetry_stream_plan.md` decision D7)
@@ -371,12 +374,16 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 #### Observed Behavior
 - Every REST JSON response, the static assets, the PCM monitor stream and the recording downloads send `Access-Control-Allow-Origin: *`, and `do_OPTIONS` answers pre-flights for any origin. Any web page open in the user's browser can therefore read state or control the pipeline through `fetch()` while the app runs.
 
-#### Planned Direction
-- Apply `HostOriginGuard` (already built in M04) to the remaining `/api/*` and stream routes and drop the wildcard header, keeping a configurable allow-list only if a legitimate cross-origin client appears. Needs a regression test that the Vue webapp, the docs deck dev server and the Docker port mapping still work.
+#### Resolution
+- Every `/api/*` route, the PCM monitor stream and the recording downloads check Host and Origin through `HostOriginGuard` (403 for a foreign one). No response carries an `Access-Control-` header any more; OPTIONS answers with `Allow` only.
+- Change to know: reaching the app by a LAN address is refused (allowed names: `localhost`, `127.0.0.1`, `::1`, the configured `--http-host`). Docker on the same machine through `localhost` keeps working.
+- Plan and evidence: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 4. Tests: `tests/test_api/test_http_origin_guard_all_routes.py`.
+
+---
 
 ### `KD-015` — Electrical-Wiring-Like Static and Crackle on Workbench Mic Input (`in_ring` Overruns at 128-Sample Blocks)
 
-- **Status**: `Fix Implemented (2026-12-12)`. Live re-test on the workbench PC is still pending: run Test Case 5 at `512`, then `1024` or `2048` if needed.
+- **Status**: `Resolved` (fix implemented 2026-12-12; the live re-test on the workbench PC, Test Case 5 at `512`, then `1024` or `2048`, is in `BACKLOG.md`)
 - **Severity**: `High` (about 29% of mic audio was dropped before recording or audition, so every take was unusable on the affected PC)
 - **Component**: `BufferSizePreset` (`src/audio/enums.py`), `AudioEngineService` input ring (`src/audio/audio_engine_service/`), `DeviceDiscoveryService` / `AudioDeviceInfo` (`src/audio/`), `EngineControlController` (`src/api/engine_control_controller/`), `SettingsRuntimeHydrator` (`src/config/settings_runtime_hydrator/`), `GlobalSettingsModal.vue` (`frontend/webapp/src/components/`)
 - **Reported During**: Workbench PC live run (HyperX QuadCast, Windows 11, Ryzen 5 4600G, Python 3.11.9, `origin/main` `0d93de4`, 2026-12-10)
@@ -400,7 +407,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-016` — Speech Gate Silently Runs the Loudness Heuristic When the Silero Model Is Missing
 
-- **Status**: `In Progress`. Setup is now automated by `setup.ps1` / `setup.sh`, and `run.ps1` / `run.sh` run setup by themselves on first start (2026-12-12). The UI still does not show that the gate fell back to the heuristic.
+- **Status**: `Resolved` (2026-12-20). Setup is automated by `setup.ps1` / `setup.sh` (2026-12-12), and the node card and popup now show when a fallback detector runs. The Visual C++ runtime check on the workbench PC still needs the maintainer's hardware (backlog).
 - **Severity**: `Medium` (the speech gate does not do its job: keyboard clicks, snaps and other transients pass as speech)
 - **Component**: `ModelAssetLocator` / `OnnxSessionHost` / `HeuristicVadRunner` (`src/dsp_nodes/speech_gate/`), setup documentation, speech-gate advanced settings in the webapp
 - **Reported During**: Workbench PC (Python 3.11.9) after the KD-015 fix, 2026-12-12; the same symptom on the development PC on 2026-12-08 (agent memory entry 008)
@@ -417,7 +424,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 - Done: `setup.ps1` / `setup.sh` download and verify the model and check that onnxruntime opens it. `run.ps1` / `run.sh` run setup by themselves when the model or the venv is missing, or the requirements changed. `run.ps1 status` reports the active speech-gate backend.
 - Follow-up (2026-12-12): on the workbench, `setup.ps1` stopped at the final check with only `Traceback (most recent call last):`. Windows PowerShell 5.1 turns the first stderr line of a native command into a terminating error when `2>&1` is used under `ErrorActionPreference=Stop`, so the rest of the message was lost. Setup now captures native output with a temporary `Continue` and prints the whole traceback.
 - The likely root cause on that PC is a missing Microsoft Visual C++ runtime. onnxruntime needs `msvcp140.dll`, which Python does not ship, so the import fails with `DLL load failed while importing onnxruntime_pybind11_state`. Setup now checks for the runtime DLLs and installs `Microsoft.VCRedist.2015+.x64` with `winget` when they are missing or when that error appears, then runs the check again. To be confirmed on the workbench.
-- Open: show a visible warning on the speech-gate node and in its advanced settings when `vad_backend` is `heuristic` while Silero was requested. This needs a planned GUI change.
+- Done (2026-12-20): the popup notice (Basic and Advanced) names the detector that runs, and the node card shows `<detector> (fallback)` in amber when the chosen detector's model is not loaded. Plan: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 5.
 
 ---
 
@@ -450,7 +457,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 
 ### `KD-018` — Speech Gate Misjudges Quiet Sounds: Whispers Stay Out, Random Quiet Noise Gets In and Is Made Loud
 
-- **Status**: `In Progress` (Minimum Speech Time bypass fixed 2026-12-14; whispers and false opens on short noises remain)
+- **Status**: `Resolved` (2026-12-20). The detector-model part is deferred by the maintainer (2026-12-20: with the in-house CNN training run, which was deferred on 2026-12-17; the Silero limit was accepted on 2026-12-08 "until the in-house CNN"). Fixed: Minimum Speech Time bypass (2026-12-14) and the whisper preset resetting a raised `minLevelDb`. Measured and documented: the compressor gap is a tuning limit (section 8 of the sweep plan)
 - **Severity**: `Medium` (whispered and quiet speech is cut, so the compressor's make-up gain and `whisperBoost` cannot lift it; quiet noise that slips through is lifted instead)
 - **Component**: `SileroVadRunner`, `SpeechLevelGate`, `SpeechDecisionEngine` (`src/dsp_nodes/speech_gate/`); upstream `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/`); chain order (`speech_gate` sits before `limiter` and `comp`)
 - **Reported During**: User report, live use with Silero loaded (`backend: silero_onnx`), 2026-12-13
@@ -527,6 +534,11 @@ None meets the reference setup. Each option trades room noise for whispers:
 
 All three break criterion 2, because room noise at whisper level then passes too.
 
+#### Done 2026-12-20
+- The `whisper_sensitive` preset sets `minLevelDb` back to `-50 dBFS` (hypothesis 2). A test shows a confident detector at `-42 dBFS` staying shut with `minLevelDb -35` and passing with the whisper preset. Hypotheses 3 and 4 are settings and an earlier fix.
+- The compressor gap, measured on the real node: a whisper at `-38 dBFS` comes out `11.3 dB` below speech at `whisperBoost 7` (reference setup) and `7.7 dB` at the slider maximum `12`; raising the limit to 24 would give `5.9 dB` and lift room noise inside speech windows by `23 dB`. So `whisperBoost 12` is the advice for whispers, and no code change is made. Pinned by `tests/test_dsp/test_compressor_whisper_gap.py`.
+- Hypothesis 1 (the detector model) stays until the in-house CNN exists. Whether the reference setup now passes whispers needs the maintainer's room and microphone (`BACKLOG.md`). Details: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 8.
+
 #### Planned Resolution Path
 - Measure first: record whisper, speech and yell takes in the noisy room with `--dev`. Per hop, read the raw Silero probability, the speech gate input level, the noise gate state and the compressor gain. That shows which stage closes the gate and how far the whisper output falls short.
 - **Done (2026-12-14): Minimum Speech Time bypass.** The VAD worker thread now queues every hop's probability in a preallocated lock-free queue (`HOP_QUEUE_CAPACITY` 256; a full queue drops the new hop and counts it in telemetry `vad_hops_dropped`). Each audio block the decision engine drains the queue and runs the level condition, smoother, warm-up and state machine once per hop with that hop's own probability and duration, as synchronous mode already did. Regression tests (`tests/test_dsp/test_speech_gate_async_hops.py`): one hop above the threshold never opens the gate at onset `80 ms` for block sizes of 1-4 hops and `2048`; two hops (`64 ms`) do not open it and three (`96 ms`) do; the smoother steps once per hop. Against the old engine they fail: a lone spike opened the gate at 3-hop blocks, and a real `96 ms` run was missed at `2048` blocks because skipped hops reset the onset timer.
@@ -551,6 +563,789 @@ Twelve findings (F1-F12) with the fix plan: [`docs/reviews/m12_code_review_2026-
 #### Resolution
 All twelve are fixed, each with a regression test. One accepted trade-off (F5): a DSP worker that never returns
 from a block now needs an app restart, where the engine used to start a second worker beside it.
+
+---
+
+### `KD-020` — High-Pass Filter Runs at the Wrong Slope After a Reset Drops a Waiting Slope Change
+
+- **Status**: `Resolved` (2026-12-19, Task 10-002; automated tests, listening check in TC18 step 10)
+- **Research**: [`hpf_slope_latch_reset.md`](./docs/dsp_research/hpf_slope_latch_reset.md)
+- **Severity**: `Medium` (the UI and telemetry showed a slope the audio did not have)
+- **Component**: `src/dsp_math/high_pass_slope_crossfader/high_pass_slope_crossfader.py`
+- **Reported During**: M10 code review, 2026-12-19 ([`docs/reviews/m10_code_review_2026-12-19.md`](./docs/reviews/m10_code_review_2026-12-19.md), F1)
+
+#### Observed Behavior
+- Run the engine, stop it, step **Slope** `18 -> 24 -> 6 dB/oct`, start it again. The panel and telemetry showed `6 dB/oct`, but the gain at fc/2 was `-24.09 dB` (the 24 dB/oct filter) instead of `-6.99 dB`.
+
+#### Technical Root Cause
+- A slope change that arrives during a fade waits for the fade to end. `m_reset` and `m_configure` cleared the waiting change without applying it.
+
+#### Resolution
+- Both methods now give the waiting slope to the active filter before clearing it. 0 of 256 slope sequences end wrong (before: 180).
+- Tests: T-REV-03, T-INT-05, T-HSX-06, T-BYP-18.
+
+---
+
+### `KD-021` — Node Bypass: Thump When Switched Back On, Click When Bypassed
+
+- **Status**: `Resolved` (2026-12-19, Task 10-002; automated tests, listening check in TC18 step 9)
+- **Research**: [`hpf_bypass_transients.md`](./docs/dsp_research/hpf_bypass_transients.md) · **Design**: [`m10_002_click_free_bypass_plan.md`](./docs/plans/m10_002_click_free_bypass_plan.md)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_core/audio_node/audio_node.py` (first reported for the high-pass filter only)
+- **Reported During**: M10 code review, 2026-12-19 ([`docs/reviews/m10_code_review_2026-12-19.md`](./docs/reviews/m10_code_review_2026-12-19.md), F2)
+
+#### Observed Behavior
+- **Switched back on**: `hpf`, `limiter`, `aec`, and `gate` / `comp` with lookahead, played old sound, with a peak of up to `0.81` out of silence.
+- **Both directions**: clicks of up to `0.7 dBFS` above 1 kHz on loud bass, in `hpf`, `gate`, `comp`, `limiter` and `aec`. The limit is `-50 dBFS`.
+
+#### Technical Root Cause
+- `AudioNode.m_process` returned the input directly while a node was off. The node's memory froze and was replayed later, and the output changed from processed to unprocessed sound within one sample.
+
+#### Resolution
+- `AudioNode` now drives an `IBypassTransition`. The five nodes install `BypassCrossfader`: a 20 ms fade in both directions, with old audio cleared (`m_prepare_resume`) and delays refilled before a node comes back.
+- Measured after the fix: clicks at `-53.1 dBFS` or lower, silence stays silent.
+- Tests: T-BYP-01 to 22, T-REV-04, 05, 09, T-INT-02.
+- Not covered: `KD-023`, `KD-024`.
+
+---
+
+### `KD-022` — High-Pass Presets Keep the Old Resonance in Advanced Mode
+
+- **Status**: `Resolved` (2026-12-19; manual check in TC18 step 11)
+- **Research**: [`hpf_preset_q_completeness.md`](./docs/dsp_research/hpf_preset_q_completeness.md) · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_nodes/highpass/hpf_preset_catalog/hpf_preset_catalog.py`, `frontend/webapp/src/constants/nodePresets.ts`, `frontend/webapp/src/constants/overarchingPresets.ts`
+- **Reported During**: M10 code review, 2026-12-19 ([`docs/reviews/m10_code_review_2026-12-19.md`](./docs/reviews/m10_code_review_2026-12-19.md), F3)
+
+#### Observed Behavior
+- In Advanced mode with **Q** at `2.0`, every high-pass preset boosted its cutoff frequency by `+6.02 dB` instead of cutting it by `3.01 dB`.
+
+#### Technical Root Cause
+- The presets set only `cutoff` and `slope`. The Q slider's `0.05` steps also skipped the neutral `0.707`.
+
+#### Resolution
+- All three filter presets and all six whole-pipeline presets set `qFactor: 0.707`. The slider step at `0.70` now selects `0.707`.
+- Tests: T-REV-06, T-REV-07, T-REV-10.
+
+---
+
+### `KD-023` — Speech Gate, Mic Input and Virtual Output Click When Bypassed
+
+- **Status**: `Resolved` (2026-12-20)
+- **Severity**: `Low`
+- **Component**: `SpeechGateNode`, `MicInputNode`, `VirtualOutputNode` (they keep `HardBypassSwitch`)
+- **Reported During**: Task 10-002, 2026-12-19
+
+#### Observed Behavior
+Click above 1 kHz on loud bass, worst direction (limit `-50 dBFS`):
+
+| Node | Click |
+| :--- | :--- |
+| `speech_gate` | `-5.1 dBFS` |
+| `input`, default trim / `+3 dB` / `-6 dB` | `-27.6` / `-14.4` / `-10.7 dBFS` |
+| `output`, `0 dB` / `+3 dB` gain | none / `-13.7 dBFS` |
+
+#### Technical Root Cause
+- These nodes switched between two blocks. They were left out of Task 10-002 because blending the speech gate pressed push-to-talk again after a bypass (fixed since, `KD-025`), and because a test required the bypassed mic input to deliver the raw signal at once.
+
+#### Resolution
+- `speech_gate`, `input` and `output` use `BypassCrossfader`. After a bypass the speech gate sends the key release at once and does not press again while it fades out; on switching on it comes back closed and empty (`m_prepare_resume`, `KD-036`).
+- Decision: the raw-signal rule of the mic input now reads "after 20 ms".
+- Worst click after the fix: `speech_gate` -59.5, `input` -65.9 or better, `output` -74.0 dBFS (limit -50).
+- Plan and evidence: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 3. Tests: `tests/test_dsp/test_bypass_click_contract.py`, `tests/test_dsp/test_speech_gate_hook_state.py`.
+
+---
+
+### `KD-024` — Rewiring or Soloing a Node Again Replays Old Sound
+
+- **Status**: `Resolved` (2026-12-20)
+- **Severity**: `Low`
+- **Component**: `src/dsp_graph` (`AudioPipelineService`, `AuditionShadowPool`)
+- **Reported During**: Task 10-002, 2026-12-19
+
+#### Observed Behavior
+Loud 40 + 150 Hz signal, node removed for 8 blocks, then back with silence at the input. Peak of the output:
+
+| Node | Wired out and back in | Solo off and on |
+| :--- | :-: | :-: |
+| `hpf` | `0.81` | `0.20` |
+| `limiter` | `0.78` | `0.17` |
+| `aec` | `0.78` | `0.78` |
+| `gate`, `comp` (no lookahead) | `0` | `0` |
+
+The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
+
+#### Technical Root Cause
+- Same as the thump in `KD-021`: a node that is not processed keeps its old memory. Here the node stays enabled and the graph stops calling it, so the bypass transition never sees a change.
+
+#### Resolution
+- A node that returns to the chain or to the solo selection resumes as after a bypass (`AudioNode.m_resume_after_gap`, `IBypassTransition.m_force_resume`), so `m_prepare_resume()` clears its old audio and the output fades in over 20 ms. Plan: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md) section 2.
+- Tests: `tests/test_dsp_graph/test_resume_after_gap.py`, `tests/test_dsp_math/test_bypass_crossfader.py`.
+
+---
+
+### `KD-025` — Re-Enabling a Bypassed Speech Gate Presses Push-to-Talk in Silence
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `High`
+- **Component**: `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Bypass the speech gate while speaking, stop speaking, switch it back on: push-to-talk was pressed again at once.
+
+#### Technical Root Cause
+- Bypass released the key but kept the decision logic in the speaking state.
+
+#### Resolution
+- The first bypassed block forgets the decision and releases the key (`m_release_vad`), as unwiring the node already did. The first version of this fix let noise and old sound through on return; see `KD-036`.
+- Tests: `tests/test_dsp/test_speech_gate_hook_state.py`.
+
+---
+
+### `KD-026` — Push-to-Talk Stays Pressed When the Engine Stops With a Stuck Audio Thread
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `High`
+- **Component**: `src/audio/audio_engine_service/utils.py`, `src/app/speech_gate_api_wiring/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- If the audio thread did not end within the stop timeout, `active:false` was never sent.
+
+#### Technical Root Cause
+- `Audio_Retire_Worker` returned before `m_stop_async_workers`, the only step that released the key.
+
+#### Resolution
+- The push-to-talk hook treats the speech sources as gone while a stopping audio thread still owns them, and releases the key at its next poll. The node workers are stopped through `WorkerCommandExecutor.m_post` when the thread ends.
+- Tests: `tests/test_audio/test_engine_stale_worker_handoff.py`, `tests/test_audio/test_ownership_aware_detach.py`.
+
+---
+
+### `KD-027` — Audio Stays Off After a Device Change Hits a Stuck Audio Thread
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `src/audio/audio_engine_service/audio_engine_service.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- The change failed with "try again in a moment", but the second try only stored the settings and did not start audio.
+
+#### Technical Root Cause
+- The failed stop left the status `ERROR`, so the engine no longer knew that it had been running.
+
+#### Resolution
+- The status is now `INPUT_LOST`: a retry restarts audio, and the reconnect watcher restarts it without one. A stop by the user cancels this.
+- Tests: `tests/test_audio/test_engine_stale_worker_handoff.py`.
+
+---
+
+### `KD-028` — One Bad Saved Value Changes Other Values of the Same Node
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `src/config/settings_runtime_hydrator/settings_runtime_hydrator.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- With one invalid value, a saved gate close threshold of `-55 dB` became `-46 dB`, and the echo canceller in Basic mode kept a step size that its strength setting should replace. Startup, import and the settings API already remove invalid values, so this needed another path.
+
+#### Technical Root Cause
+- The fallback applied every value alone and skipped the rules that link values of one batch.
+
+#### Resolution
+- Valid values are applied as one batch; single values only if that batch fails too.
+- Tests: `tests/test_api/test_settings_param_validation_api.py`.
+
+---
+
+### `KD-029` — Training Audio: Artificial Room Echo Drowns the Voice
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `tools/vad_training/vad_augmenter/vad_augmenter.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- In the 30 % of training items with room echo, the echo was `20` to `30 dB` louder than the voice, so speech labels pointed at noise. The app is not affected, and no model has been trained yet.
+
+#### Technical Root Cause
+- The echo was random noise at the same level as the single voice impulse, but thousands of samples long.
+
+#### Resolution
+- The voice is `0` to `15 dB` above the echo (`DRR_MIN_DB`, `DRR_MAX_DB`).
+- Tests: `tests/test_tools/test_vad_augmenter.py`.
+
+---
+
+### `KD-030` — Opening a Training Checkpoint Can Run Hidden Code
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `tools/vad_training/onnx_exporter/onnx_exporter.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- A prepared checkpoint file could run any code when it was exported. Training tools only; the app does not use PyTorch.
+
+#### Technical Root Cause
+- `torch.load` was called with `weights_only=False`.
+
+#### Resolution
+- `weights_only=True`. PyTorch 2.10 or newer is required since `KD-045` (CVE-2026-24747).
+- Tests: `tests/test_tools/test_onnx_exporter_parity.py` (training environment).
+
+---
+
+### `KD-031` — Reconnect Can Reopen a Microphone the User No Longer Uses
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `src/api/input_reconnect_pass/input_reconnect_pass.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Microphone A is lost, the user switches to B, and later B is lost or a device change fails: the reconnect watcher waited for A, or recorded from A once it was plugged in again.
+
+#### Technical Root Cause
+- The name of the lost microphone was only cleared while the engine was stopped, not while it ran on another microphone.
+
+#### Resolution
+- The name is cleared as soon as the watcher sees the engine running.
+- Tests: `tests/test_api/test_input_reconnect_pass.py`.
+
+---
+
+### `KD-032` — A Broken Model Passes the Export Check and Replaces the Good One
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `tools/vad_training/onnx_exporter/onnx_exporter.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- A checkpoint whose outputs are not numbers (NaN) was exported with "parity 0" and overwrote the installed model. Training tools only.
+
+#### Technical Root Cause
+- `max(0.0, nan)` is `0.0` in Python, so these differences were ignored.
+
+#### Resolution
+- Any difference that is not finite fails the check. The carried-over state is compared as well.
+- Tests: `tests/test_tools/test_onnx_exporter_parity.py` (training environment).
+
+---
+
+### `KD-033` — A Timed-Out Command Can Run Beside a New Audio Thread
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `src/audio/worker_command_executor/worker_command_executor.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- A settings change that timed out during an engine restart could change a node while the new audio thread was already using it.
+
+#### Technical Root Cause
+- `m_resolve_timeout` checked for an audio thread before it waited for the lock, but not after.
+
+#### Resolution
+- It checks again inside the lock and returns the timeout error if an audio thread is attached.
+- Tests: `tests/test_audio/test_ownership_aware_detach.py`.
+
+---
+
+### `KD-034` — Solo Keeps the Old Speech Detector After the Model Download
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`, `src/dsp_graph/audition_shadow_pool/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- If the speech gate was soloed before the Silero download, solo kept using the simple detector until the app restarted, while the output already used Silero.
+
+#### Technical Root Cause
+- The reload after a download skipped the cached solo copies.
+
+#### Resolution
+- Cached copies are prepared and reloaded together with the main nodes. Only main nodes decide the reported result.
+- Tests: `tests/test_dsp/test_speech_gate_reload.py`.
+
+---
+
+### `KD-035` — Long Debug Captures Lose Their Early Telemetry
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `src/diagnostics/diagnostics_constants/diagnostics_constants.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- The manifest of a 300 s capture held only the last 30 s of telemetry.
+
+#### Technical Root Cause
+- The capture limit was raised from 30 to 300 s, but the buffer stayed at 300 packets (10 per second).
+
+#### Resolution
+- The buffer size is derived from the capture limit plus 10 s (3,100 packets, about 46 MB, only with `--telemetry`).
+- Tests: `tests/test_diagnostics/test_telemetry_trace_recorder.py`.
+
+---
+
+### `KD-036` — Speech Gate Comes Back Open and Replays Old Sound
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `High`
+- **Component**: `src/dsp_nodes/speech_gate/speech_gate_node/`, `src/dsp_nodes/speech_gate/speech_decision_engine/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Switched on again after a bypass, or wired back in, the speech gate let about 220 ms of background noise through and replayed sound from before, with a peak of `0.8` out of silence. After a bypass this came from the first `KD-025` fix; after rewiring it existed before.
+
+#### Technical Root Cause
+- Forgetting the decision also restarted the detector warm-up, and the gate stays open during warm-up. The delay line still held old audio.
+
+#### Resolution
+- `SpeechDecisionEngine.m_forget_decision` returns to silence without a warm-up. The delay is emptied and the gate starts closed (open in observe mode).
+- Tests: `tests/test_dsp/test_speech_gate_hook_state.py`.
+
+---
+
+### `KD-037` — Push-to-Talk Presses Late While the Engine Starts
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `src/app/speech_gate_api_wiring/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- If the speaker loopback device opens slowly, speech in that time did not press push-to-talk. Came from the first `KD-026` fix.
+
+#### Technical Root Cause
+- The hook hid the speech sources in every state except `RUNNING`, also while starting.
+
+#### Resolution
+- The sources are visible while starting and running.
+- Tests: `tests/test_audio/test_engine_stale_worker_handoff.py`.
+
+---
+
+### `KD-038` — Two Quick Clicks on Unavailable Detectors Block the Popup
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `frontend/webapp/src/workstation/wsPopup.ts`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- After clicking two detectors without a model file in quick succession, every edit and Apply in that popup failed.
+
+#### Technical Root Cause
+- The second refusal restored the first refused value.
+
+#### Resolution
+- The popup goes back to the last accepted value. Toggles are sent one at a time since `KD-048`.
+- Tests: checked by script in seven reply orders; the webapp has no test runner.
+
+---
+
+### `KD-039` — Speech Gate Refuses All Changes When the Saved Model File Is Gone
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_nodes/speech_gate/speech_gate_node/`, `src/config/settings_runtime_hydrator/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- With ResonantVAD saved and its model file missing, every later change to the speech gate failed, including bypass.
+
+#### Technical Root Cause
+- The running node fell back to another detector, but the webapp kept sending the saved choice, which failed the whole batch.
+
+#### Resolution
+- New hook `AudioNode.m_restore_parameter`: when settings are loaded, the speech gate keeps the saved choice and runs the fallback. Choosing a missing model that was not in use since then is still refused.
+- Tests: `tests/test_dsp/test_speech_gate_reload.py`.
+
+---
+
+### `KD-040` — Training Can Succeed Without Any Speech
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `tools/vad_training/vad_trainer/`, `tools/vad_training/vad_dataset/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Without the Silero model, all speech clips were skipped. With enough noise and singing clips, training still reported success.
+
+#### Technical Root Cause
+- Only the share of skipped items was checked.
+
+#### Resolution
+- Training stops before the first epoch if there are no speech clips or the teacher cannot label them, and after an epoch without any speech label.
+- Tests: `tests/test_tools/test_vad_trainer.py` (training environment).
+
+---
+
+### `KD-041` — Attribution File Names Only One Author per Source
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `tools/vad_training/dataset_manifest/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- For sources with one author per clip, such as FSD50K, only the first author was credited. CC-BY requires all of them.
+
+#### Technical Root Cause
+- One note was kept per source and licence.
+
+#### Resolution
+- Every distinct credit gets its own line.
+- Tests: `tests/test_tools/test_dataset_manifest.py`.
+
+---
+
+### `KD-042` — Downloading Silero Does Not Help When ResonantVAD Is Missing
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `src/dsp_nodes/speech_gate/speech_decision_engine/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- With ResonantVAD chosen and neither model installed, the simple detector kept running after the Silero download, until a restart.
+
+#### Technical Root Cause
+- The download only reached speech gates set to Silero, although Silero is the first stand-in for ResonantVAD.
+
+#### Resolution
+- A gate whose own detector is missing also takes the downloaded one. The choice stays saved.
+- Tests: `tests/test_dsp/test_speech_gate_reload.py`.
+
+---
+
+### `KD-043` — Saved Detector Name in Other Letter Case Leaves Mixed Settings
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `src/dsp_nodes/speech_gate/speech_gate_node/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- A settings file with `Resonant_CNN` and no model file: the node showed one detector and was configured for another. Came from the `KD-039` fix.
+
+#### Technical Root Cause
+- The name was checked without regard to case but stored as written.
+
+#### Resolution
+- The checked, normalized name is stored.
+- Tests: `tests/test_dsp/test_speech_gate_reload.py`.
+
+---
+
+### `KD-044` — Pauses in Singing Clips Are Labelled as Singing
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `tools/vad_training/vad_dataset/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Room noise in a pause was labelled as singing in every frame, so the detector would learn to open on noise.
+
+#### Technical Root Cause
+- Every frame above -80 dBFS counted as singing.
+
+#### Resolution
+- Silence is judged against the whole clip: 35 dB below its loudest frame, or just above its noise floor in noisier clips (at most 20 dB below the loudest frame). Clips with less than about 20 dB between singing and noise can still get wrong labels.
+- Tests: `tests/test_tools/test_vad_dataset.py`.
+
+---
+
+### `KD-045` — Training Requirements Allow PyTorch Versions That Cannot Export
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `requirements-training.txt`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- PyTorch 2.3 and 2.4 met the requirements, but the export failed after the training.
+
+#### Technical Root Cause
+- The export uses two arguments; 2.5 is the first version with both.
+
+#### Resolution
+- Minimum is now 2.10, which also closes the checkpoint hole CVE-2026-24747 (`KD-030`).
+- Tests: function signatures of 2.4, 2.5 and 2.6 compared in the PyTorch source; the training environment has 2.16.
+
+---
+
+### `KD-046` — Cancel Cannot Return to a Saved Detector Without Its Model
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_nodes/speech_gate/speech_decision_engine/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- With ResonantVAD saved and its model file missing: preview another detector and press Cancel. The speech gate then refused every change, as in `KD-039`.
+
+#### Technical Root Cause
+- The saved choice was only accepted while it was unchanged. Cancel and the rollback after a refused change set it again.
+
+#### Resolution
+- The gate remembers the saved choice and accepts it until the settings are loaded again. Extended to every detector in use by `KD-050`.
+- Tests: `tests/test_dsp/test_speech_gate_reload.py`.
+
+---
+
+### `KD-047` — Audio Restarts on the Old Microphone After a Settings Import
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `src/audio/audio_engine_service/`, `src/api/input_reconnect_pass/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Settings with another microphone were loaded while the audio thread was stuck. Audio came back on the old microphone, while the settings and the UI showed the new one. Came from the `KD-027` fix.
+
+#### Technical Root Cause
+- The automatic restart used the engine's old configuration.
+
+#### Resolution
+- `m_reconfigure(..., is_saved=True)`: settings that are already saved are kept for the restart. A change that was refused and not saved still goes back to the old microphone. The reconnect pass notices when another microphone was saved while it waits.
+- Tests: `tests/test_api/test_input_reconnect_pass.py`.
+
+---
+
+### `KD-048` — A Refused Toggle Also Undoes the Next One
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `frontend/webapp/src/workstation/wsPopup.ts`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Clicking an unavailable detector and then, before the reply, a valid option: both were undone. OK in that moment saved the refused value.
+
+#### Technical Root Cause
+- Every request carries the whole popup state, so the second one contained the refused value too.
+
+#### Resolution
+- Toggles are sent one at a time without the values still waiting. A refusal undoes only its own toggle, slider changes made meanwhile are sent again, and OK waits for open replies.
+- Tests: checked by script in eleven click orders; the webapp has no test runner.
+
+---
+
+### `KD-049` — Heartbeat Test Fails at Random
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `tests/test_api/test_m13_vad_hook_api.py`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- The test failed in about half of the runs.
+
+#### Technical Root Cause
+- It ended on a key press that releases itself after 500 ms. That restarted the heartbeat timer, so the heartbeat was due exactly when the test looked.
+
+#### Resolution
+- The test ends on a release and waits for the heartbeat for up to 5 s.
+- Tests: six runs in a row passed.
+
+---
+
+### `KD-050` — Cancel Cannot Return to Silero When It Is Not Downloaded
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `High`
+- **Component**: `src/dsp_nodes/speech_gate/speech_decision_engine/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Fresh install without the Silero model: click Heuristic, then Cancel. The speech gate refused every later change, including bypass.
+
+#### Technical Root Cause
+- The `KD-046` fix only remembered a detector that had failed to load from the settings. The default Silero never goes that way.
+
+#### Resolution
+- The gate accepts every detector that was configured since the settings were loaded, with its fallback. Silero is the default, so it can always be chosen; the popup shows which detector runs. Its notice no longer blames Silero when ResonantVAD is the missing one.
+- Tests: `tests/test_dsp/test_speech_gate_reload.py`; 4957 random checks over previews, rollbacks, reloads and solo copies without a refused earlier state.
+
+---
+
+### `KD-051` — A Late Cancel Overwrites a Newer Edit
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `frontend/webapp/src/workstation/wsSync.ts`, `wsPopup.ts`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Click a slow toggle, press Cancel, reopen the same node, change something and press OK: the live node could end on the old values while the UI showed the new ones. Came from the `KD-048` fix.
+
+#### Technical Root Cause
+- Cancel sent the old state only after open replies, and nothing ordered it against later requests.
+
+#### Resolution
+- All updates of one node go out one after another in the order they were made, with the state of that moment. Waiting slider previews are replaced by the newest one.
+- Tests: checked by script (slow toggle, Cancel and newer edit; other nodes are not held up; slider previews; refused requests and network errors).
+
+---
+
+### `KD-052` — Forced Push-to-Talk Release Still Says ACTIVE
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_nodes/speech_gate/vad_edge_publisher/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- After a bypass, stop or fault while speaking, the hook sent `active: false` together with `state: ACTIVE` and the last probability. New clients and `/api/hooks/vad/status` got the same.
+
+#### Technical Root Cause
+- A forced release only changed `active`.
+
+#### Resolution
+- It now also reports `SILENT` and probability 0, as the broadcaster already did for nodes that vanish.
+- Tests: `tests/test_dsp/test_speech_gate_hook_state.py`.
+
+---
+
+### `KD-053` — Benchmark Shows Noise Scores Without Noise
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `tools/vad_training/vad_benchmark/`, `tools/vad_training/vad_dataset/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- If the test set had no usable noise clip, the report listed clean-audio scores as results from -5 to 20 dB SNR.
+
+#### Technical Root Cause
+- Without a noise clip the audio was left clean, also when a fixed SNR was asked for.
+
+#### Resolution
+- At a fixed SNR, clips without usable noise are left out. Without any, the SNR rows are missing and the tool says so.
+- Tests: `tests/test_tools/test_vad_benchmark.py`: no noise clips, unreadable, silent and usable ones.
+
+---
+
+### `KD-054` — Reconnecting Push-to-Talk Client Can Keep the Wrong Key State
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `src/api/vad_hook_broadcaster_service/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- A client that reconnected after a forced release could get a snapshot with a lower number than events it had already seen, and drop it as old. A node that had vanished was missing, so a key released while the client was offline could stay pressed.
+
+#### Technical Root Cause
+- The snapshot used the node's own counter, the live events the hook's counter. Only nodes that were present were listed.
+
+#### Resolution
+- The snapshot carries the last number sent per node and lists released nodes as inactive.
+- Tests: `tests/test_api/test_vad_hook_broadcaster_service.py`.
+
+---
+
+### `KD-055` — Failed Validation Counts as No Validation Data
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `tools/vad_training/vad_trainer/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- If validation failed, for example without free GPU memory, the checkpoint was chosen by training loss and the message said the validation split was empty.
+
+#### Technical Root Cause
+- Every error became `NaN`, which also stood for an empty split. A batch that failed to load was skipped without being counted.
+
+#### Resolution
+- Errors stop the training with their reason. The training loss is used only when the split really is empty; an epoch whose validation loss is not finite is not saved.
+- Tests: `tests/test_tools/test_vad_trainer.py` (training environment).
+
+---
+
+### `KD-056` — 8-bit WAV Clips Load With a Large Offset
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `tools/vad_training/vad_dataset/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Without the `soundfile` package, silence in an 8-bit WAV was read as a constant value of 0.5, so pauses counted as loud.
+
+#### Technical Root Cause
+- 8-bit WAV stores silence as 128. The loader only divided by 255.
+
+#### Resolution
+- The middle value is subtracted first.
+- Tests: `tests/test_tools/test_vad_dataset.py`: 8, 16 and 32 bit, silence and tone.
+
+---
+
+### `KD-057` — Detect Only Does Not Take Effect on a Closed Speech Gate
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `High`
+- **Component**: `src/dsp_nodes/speech_gate/speech_gate_node/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Choosing `observe` (Detect Only) while the gate was closed, in silence or bypassed, left the audio delayed by the lookahead while the node reported no delay. Switching while speaking could click: a step of up to 0.37 with 4096-sample blocks.
+
+#### Technical Root Cause
+- The new mode waited for a closed gate at the end of a block, but observe mode opens the gate in every block. While fading, the mode changed inside the block that still faded out, and the block that finished the fade-in was copied without its ramp.
+
+#### Resolution
+- The mode changes at the start of a block when the gate is closed, and a block is only copied when it has no ramp.
+- Tests: `tests/test_dsp/test_speech_gate_hook_state.py`: closed by bypass and by silence, switching while speaking with blocks of 128 and 4096.
+
+---
+
+### `KD-058` — OK Can Save an Option Clicked While It Waits
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Low`
+- **Component**: `frontend/webapp/src/workstation/wsPopup.ts`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- Click an option, press OK, then click another option before the first reply: OK saved the second one although the backend had not accepted it yet.
+
+#### Technical Root Cause
+- OK waited only for the options clicked before it.
+
+#### Resolution
+- OK waits until no option is open.
+- Tests: checked by script together with the eleven cases of `KD-048`.
+
+---
+
+### `KD-059` — Benchmark Can Mix in Silence as Noise
+
+- **Status**: `Resolved` (2026-12-19)
+- **Severity**: `Medium`
+- **Component**: `tools/vad_training/vad_augmenter/`
+- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
+
+#### Observed Behavior
+- A noise clip with long pauses often added nothing, yet the item counted as a result at that SNR: 138 of 200 draws from a clip with one second of sound in ten.
+
+#### Technical Root Cause
+- Only the whole clip was checked for sound, but a random excerpt is mixed in.
+
+#### Resolution
+- Silent excerpts are drawn again; as a last resort the excerpt starts at the loudest sample. Clips that never exceed -60 dBFS are not used.
+- Tests: `tests/test_tools/test_vad_augmenter.py`: 200 draws, every one within 0.1 dB of the requested SNR.
 
 ---
 

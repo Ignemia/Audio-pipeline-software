@@ -111,7 +111,7 @@ Live DSP state has exactly **one writer**: the DSP worker thread. Control thread
 | Class | File | Responsibility |
 | :--- | :--- | :--- |
 | `INodeCommandExecutor` | `src/audio/i_node_command_executor/i_node_command_executor.py` | `execute(command, timeout_s=None) -> ServiceResult[T]` contract (DIP seam for every control-plane writer) |
-| `WorkerCommandExecutor` | `src/audio/worker_command_executor/worker_command_executor.py` | `queue.SimpleQueue` hand-off plus `drain()`, `attach_worker()` / `detach_worker()` / `is_attached_worker()`, `run_exclusive()` (lifecycle mutation serialized with inline commands) |
+| `WorkerCommandExecutor` | `src/audio/worker_command_executor/worker_command_executor.py` | `queue.SimpleQueue` hand-off plus `drain()`, `attach_worker()` / `detach_worker()` / `is_attached_worker()`, `run_exclusive()` (lifecycle mutation serialized with inline commands), `m_post()` (queue without waiting; runs at the latest when the worker detaches, `KD-026`). A timed-out command re-checks for a worker inside the inline lock (`KD-033`) |
 | `InlineCommandExecutor` | `src/audio/inline_command_executor/inline_command_executor.py` | Runs the command in the calling thread when no worker owns DSP state |
 | `PendingCommand` | `src/audio/pending_command/pending_command.py` | One queued command: one-shot non-blocking claim token, result slot, completion `Event` |
 | `CommandExecutorConstants` | `src/audio/command_executor_constants/command_executor_constants.py` | `DEFAULT_TIMEOUT_S = 0.25`, `CLAIMED_GRACE_S = 2.0`, and the timeout / detached diagnostics messages |
@@ -160,6 +160,19 @@ current_doc, persist_and_apply)` receives `SettingsController.apply_imported_doc
 `"not found"` (`ApiRouteConstants.NOT_FOUND_TOKEN`) and answers 404, so no export/import message may contain it —
 unknown things are "unrecognised". Per-entry reasons live in `data`, which the mapper never inspects. Two tests
 pin this: `test_reasons_never_leak_the_http_404_sniff_token` and `test_export_message_never_maps_to_http_404`.
+
+### Node Bypass Without Clicks (Task 10-002)
+
+Turning a node off or on is a 20 ms fade instead of a cut, and a node that comes back never replays old sound:
+
+- **Gaps in the chain (`KD-024`)**: `IBypassTransition.m_force_resume()` makes the next block resume like after a bypass. `AudioNode.m_resume_after_gap()` calls it; `AudioPipelineService` does so for a node that is wired now and was not before, and `AuditionShadowPool` for a solo clone that was not rendered in the block before. `speech_gate`, `input` and `output` also use `BypassCrossfader` (`KD-023`).
+- **Saved values**: `AudioNode.m_restore_parameter` is called when a saved value fails to apply. The default tries again; a node may keep a choice that is not available on this machine (speech gate backend, `KD-039`).
+- **Strategy**: `AudioNode` owns an `IBypassTransition`. Each `m_process` call runs `m_begin_block(enabled)`, then, unless the answer is `PASSTHROUGH`, `m_process_core` and `m_finish_block(dry, wet)`. On `RESUME` it first calls the node's `m_prepare_resume()` and passes the returned warm-up to `m_start_warmup()`.
+- **Implementations**: `HardBypassSwitch` (`src/dsp_core`, default, stateless) and `BypassCrossfader` (`src/dsp_math`). The interface is in `dsp_core` because `AudioNode` drives it and `dsp_core` may import nothing; the blend is in `dsp_math` because it is a formula.
+- **Opting in**: one line in the node's constructor, `self.m_install_bypass_transition(BypassCrossfader(sample_rate))`. Today: `hpf`, `gate`, `comp`, `limiter`, `aec`. How to add a node: [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+- **Threading**: the transition runs only on the DSP worker. It allocates only if a block is larger than its 8192-sample buffer.
+
+Behaviour: [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) §1.1. Reasons and measurements: [`m10_002_click_free_bypass_plan.md`](./docs/plans/m10_002_click_free_bypass_plan.md).
 
 ### Node Fault Containment, Circuit Breaker & Degraded Health
 
@@ -283,7 +296,7 @@ Every cycle produces a `PipelineTelemetry` packet:
 
 - **Publisher**: `TelemetryStreamService` runs one daemon thread; it reads the collector through the read-only `ITelemetryPacketSource` (a non-consuming peek, so it coexists with the snapshot endpoint), skips duplicate `timestamp_ns`, serializes once (`SsePacketSerializer`) and broadcasts through `SseClientRegistry` into per-client `SseClientChannel` queues (capacity 2, drop-oldest, never blocking the publisher).
 - **Clients**: one handler thread per connection (max 8, the 9th gets HTTP 503), `: ping` keep-alive every 15 s, 5 s socket write timeout drops stalled clients; `HttpControlServerService.m_stop` stops the stream first, which wakes every blocked handler.
-- **Security**: the stream sends no `Access-Control-Allow-Origin` header and `HostOriginGuard` (allowed hostnames: `localhost`, `127.0.0.1`, `::1` and the configured `--http-host`, port ignored) answers 403 for any other `Host` or cross-site `Origin` (so a LAN IP or machine name is refused unless it is the configured `--http-host`; the launcher prints a note when bound to all interfaces). The guard also protects `/api/debug/*`.
+- **Security**: no response of the server sends an `Access-Control-` header (`KD-014`), every `/api/*` route, the monitor stream and the recording downloads are checked by `HostOriginGuard`, and for the SSE streams: `HostOriginGuard` (allowed hostnames: `localhost`, `127.0.0.1`, `::1` and the configured `--http-host`, port ignored) answers 403 for any other `Host` or cross-site `Origin` (so a LAN IP or machine name is refused unless it is the configured `--http-host`; the launcher prints a note when bound to all interfaces). The guard also protects `/api/debug/*`.
 - **Webapp**: `TelemetryStreamClient` opens one `EventSource` per page, closes it while the tab is hidden, applies packets at most once per animation frame, and falls back to the 160 ms snapshot poll after 3 errors (or at once when the server refuses the stream), retrying every 10 s.
 
 ---
@@ -380,8 +393,8 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 | Library | Responsibility | May import |
 | :--- | :--- | :--- |
-| `src/dsp_core` | Contracts (`AudioNode` with its guarded `process()` template + `apply_parameter_batch()`, `ServiceResult`, `StatusCode`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), fault containment (`NodeFaultState`, `NodeFaultConstants`, `DspErrorText`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
-| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader`) | `dsp_core` |
+| `src/dsp_core` | Contracts (`AudioNode` with its guarded `process()` template + `apply_parameter_batch()`, `ServiceResult`, `StatusCode`, bypass contract `IBypassTransition` / `BypassAction` / `HardBypassSwitch`, capability interfaces `ICalibratable` / `ILoopbackConsumer` / `IReferenceAwareNode`), fault containment (`NodeFaultState`, `NodeFaultConstants`, `DspErrorText`), `NodeRegistry`, `NodeIds`, `NodeMeta` | nothing |
+| `src/dsp_math` | Constants, dB and time-constant conversion, `LevelMeter`, `OnePoleSmoother.blend`, smoothers and filters, FFT/STFT, resampler, `SubWindowMinimum`, `ScratchBuffer`, `SlidingWindowMin`, `CascadedBoxSmoother`, `TruePeakOversampler`, `KWeightingLoudnessMeter`, high-pass design and click-free time-varying filtering (`HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader`), click-free node bypass (`BypassCrossfader`) | `dsp_core` |
 | `src/dsp_output_controls` | `GainStage`, `CeilingCap`, `HeadroomMeter`, `SafetyLimiter` (`ILevelStage`) | `dsp_core`, `dsp_math` |
 | `src/dsp_nodes` | Node implementations and `DefaultNodeCatalog` (the single node list) | `dsp_core`, `dsp_math`, `dsp_output_controls` |
 | `src/dsp_graph` | DAG compilation and pipeline execution with audition, plus `PipelineFaultSummary` node fault aggregation | `dsp_core`, `dsp_math` |
@@ -415,7 +428,7 @@ resonant-audio/
 ├── CONTRIBUTING.md
 ├── requirements*.txt           # runtime, dev, CI, training
 ├── pyproject.toml              # Ruff / Pyrefly / pytest config
-├── Dockerfile                  # rust-wheels -> base -> test / runtime stages
+├── Dockerfile                  # base -> test / runtime stages
 ├── docker-compose.yml          # app, app-test-env, tests, sca services
 ├── docker-compose.wslg.yml     # opt-in WSLg PulseAudio bridge (PULSE_SERVER + /mnt/wslg)
 ├── .github/workflows/tests.yml # CI: lint, Windows py3.12–3.14 required (3.15 + Ubuntu informational), docs drift, frontend
@@ -476,6 +489,7 @@ resonant-audio/
     │   wave_format_extensible_struct, windows_com_apartment_scope, worker_command_executor
     ├── dsp_core/               # Contracts: StatusCode, ServiceResult, AudioNode, NodeTelemetry, capability interfaces,
     │   │                       #   NodeRegistry, NodeIds, NodeMeta, NodeFaultState circuit breaker (no dependencies)
+    │   │                       #   IBypassTransition, HardBypassSwitch (node bypass)
     │   │                       #   DspLog facade, IDspLogSink, DspEventRing, DspObjectRing, DspEventCatalog,
     │   │                       #   DspComponentRegistry, IAudioTapSink (logging lanes and debug tap, section 6c)
     │   └── (one class per file: audio_node.py, service_result.py, node_registry.py, calibratable.py,
@@ -484,7 +498,8 @@ resonant-audio/
     │   │                       #   ParameterSmoother, DC blocker, SOS cascade + Butterworth design, FFT/STFT, resampler,
     │   │                       #   delay line, hop framer, SubWindowMinimum, ScratchBuffer, SlidingWindowMin,
     │   │                       #   CascadedBoxSmoother, TruePeakOversampler, KWeightingLoudnessMeter, HighPassSosDesigner,
-    │   │                       #   SmoothedHighPassCascade, HighPassSlopeCrossfader, ParametricCrossfader (depends on dsp_core)
+    │   │                       #   SmoothedHighPassCascade, HighPassSlopeCrossfader, ParametricCrossfader, BypassCrossfader
+    │   │                       #   (depends on dsp_core)
     │   └── (one class per file)
     ├── dsp_output_controls/    # Level stages: GainStage, CeilingCap, HeadroomMeter, SafetyLimiter behind ILevelStage
     ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI); one class per sub-directory

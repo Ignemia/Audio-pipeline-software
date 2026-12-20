@@ -11,6 +11,44 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Code review fixes (2026-12-19, `KD-022`, `KD-025` to `KD-059`)
+
+- **Push-to-talk**: no longer pressed again when a bypassed speech gate is switched on in silence (`KD-025`), and released at once when the engine stops while its audio thread is stuck (`KD-026`).
+- **Engine**: audio comes back after a device change that hit a stuck audio thread (`KD-027`). The toast now says "Microphone stream stopped. Reconnecting…".
+- **High-pass presets** also set Q to `0.707`, and the Q slider can reach it (`KD-022`). Slope help text and labels name the real default, `18 dB/oct`. The node reports an error if its filter rejects a change.
+- **Settings**: one invalid saved value no longer changes other values of that node (`KD-028`).
+- **Reconnect** waits for the microphone in use, not for one that was lost earlier (`KD-031`).
+- **Commands** that time out during a restart can no longer run beside the new audio thread (`KD-033`).
+- **Speech gate** comes back closed and empty after a bypass or rewiring: no burst of noise, no old sound (`KD-036`). It stays editable when its saved model file is missing (`KD-039`, `KD-043`, `KD-046`, `KD-050`) and then also uses a downloaded Silero model (`KD-042`), and quick clicks on unavailable detectors no longer block the popup or undo other options (`KD-038`, `KD-048`, `KD-058`). `observe` mode takes effect on a closed gate and switches without a click (`KD-057`). Updates of one node are sent in order, so Cancel cannot undo a newer edit (`KD-051`).
+- **Push-to-talk hook**: a release by bypass, stop or fault reports `SILENT` and probability 0 (`KD-052`). Reconnecting clients get a snapshot that continues the numbering and lists released nodes (`KD-054`).
+- **Microphone**: after a settings import during a stuck audio thread, audio restarts on the saved microphone (`KD-047`).
+- **Solo** of the speech gate uses the downloaded detector without a restart (`KD-034`).
+- **Debug captures** keep telemetry for their full length, up to 300 s (`KD-035`).
+- **Training tools**: realistic room echo (`KD-029`), safe checkpoint loading (`KD-030`), broken models fail the export check (`KD-032`), no training without speech (`KD-040`), every author credited (`KD-041`), pauses in singing clips are no longer labelled as singing (`KD-044`), PyTorch 2.10 or newer (`KD-045`), no noise scores in the benchmark without noise clips (`KD-053`, `KD-059`), failed validation stops the training (`KD-055`), 8-bit WAV loads without offset (`KD-056`).
+- **New**: `WorkerCommandExecutor.m_post`, `AudioNode.m_restore_parameter`. No API or settings format change; golden vectors unchanged.
+- Details and evidence: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md).
+
+## Open defect sweep (2026-12-20)
+
+- **Fixed, `KD-024`**: a node that is wired back into the chain, or soloed again, no longer replays old sound; it resumes like after a bypass (`AudioNode.m_resume_after_gap`, `IBypassTransition.m_force_resume`).
+- **Fixed, `KD-023`**: `speech_gate`, `input` and `output` fade over `20 ms` when bypassed (worst click `-59.5 dBFS` or better, before `-5.1`). The speech gate still releases push-to-talk at once and never presses it while fading. The bypassed mic input delivers the raw signal after 20 ms (the old rule was "at once").
+- **Fixed, `KD-014`**: no response sends an `Access-Control-` header any more, and every `/api/*` route, the monitor stream and recording downloads reject a foreign `Host` or `Origin` with `403`. Reaching the app by a LAN address is refused; `localhost` (also through Docker) works.
+- **Fixed, `KD-011` and `KD-007`**: a **↻ Refresh devices** button next to the output list. A device refresh closes the microphone stream on purpose and reopens it by name instead of leaving a dead stream.
+- **Fixed, `KD-016`**: the speech gate node card shows `<detector> (fallback)` when the chosen detector's model is missing.
+- **Fixed, `KD-012`**: Python `>=3.12`, `onnxruntime` only below Python 3.15. `deepfilternet` (unused) and the Docker Rust build stage are removed; the image builds without them.
+- **Fixed, `KD-018`**: the whisper preset resets a raised minimum input level (it kept whispers out whatever the detector said). The compressor gap was measured (whisper `11.3 dB` below speech at `whisperBoost 7`, `7.7 dB` at 12) and is a tuning limit, so `whisperBoost 12` is the advice. The detector-model part is deferred by you with the in-house CNN training run (`BACKLOG.md`).
+- **Still open**: `KD-008` and `KD-009` (deferred until Phase 5). `KD-001`, `KD-002` and `KD-015` are closed in code; their hardware checks are in `BACKLOG.md`.
+- Plan, measurements and options not taken: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md).
+
+## Click-free bypass for five nodes (2026-12-19, Task 10-002, `KD-021`, `KD-020`)
+
+- **Fixed, `KD-021`**: switching `hpf`, `gate`, `comp`, `limiter` or `aec` off or on no longer clicks, and a node that comes back no longer replays old sound. Both directions fade over `20 ms`. Worst click measured: `-53.1 dBFS` above 1 kHz (before: `0.7 dBFS`).
+- **Fixed, `KD-020`**: a high-pass slope change that was still waiting is no longer lost on engine start, reset or a sample-rate change.
+- **DSP library**: new `IBypassTransition`, `BypassAction` and `HardBypassSwitch` (`src/dsp_core`), `BypassCrossfader` (`src/dsp_math`), and `AudioNode.m_install_bypass_transition` / `m_prepare_resume`. No API, parameter or settings change; golden vectors unchanged.
+- **Logged, open at the time**: `KD-023` (`speech_gate`, `input` and `output` still switched hard) and `KD-024` (rewiring or soloing a node again replayed old sound); both fixed 2026-12-20, see the sweep entry above.
+- **Tests**: 1,126 passed / 4 skipped / 3 expected failures (`KD-022`).
+- Design, reasons and measurements: [`m10_002_click_free_bypass_plan.md`](./docs/plans/m10_002_click_free_bypass_plan.md).
+
 ## M13 finished: model download, push-to-talk hook and own CNN toolchain (2026-12-17)
 
 - **13-001d, health and model**: `GET /api/health` gains an additive `vad` block (per-node backend, `model_loaded`, `vad_fault`, `any_fault`, `model_present`). `GET /api/models/silero` and `POST /api/models/silero/download` (explicit, single-flight, hash-verified; HTTP 409 while running, new `StatusCode.CONFLICT`) fetch the Silero model and its licence; the detectors reload without an audio restart. New panel card **Detector Model (Silero)** with the download button. Heuristic-runner golden vector appended (archive stays append-only).
