@@ -8,11 +8,9 @@ from tests.support.speech_gate_test_constants import SpeechGateTestConstants as 
 
 ROOT = Path(__file__).resolve().parents[2]
 NODE_DIR = ROOT / "src" / "dsp_nodes" / "speech_gate"
+SHARED_DIR = ROOT / "src" / "dsp_nodes" / "voice_gate_common"
 EXPECTED_CLASS_DIRS = (
     "speech_gate_node",
-    "speech_gate_state_machine",
-    "speech_probability_smoother",
-    "gate_fade_envelope",
     "vad_model_runner",
     "silero_vad_runner",
     "heuristic_vad_runner",
@@ -20,11 +18,19 @@ EXPECTED_CLASS_DIRS = (
     "vad_inference_worker",
     "onnx_session_host",
     "model_asset_locator",
-    "speech_gate_event_ring",
     "speech_gate_constants",
     "speech_gate_param_keys",
     "speech_gate_telemetry_keys",
     "speech_gate_preset_catalog",
+)
+SHARED_CLASS_DIRS = (
+    "gate_fade_envelope",
+    "speech_gate_event_ring",
+    "speech_gate_state_machine",
+    "speech_level_gate",
+    "speech_probability_smoother",
+    "vad_edge_publisher",
+    "voice_gate_constants",
 )
 
 
@@ -35,8 +41,10 @@ class TestSpeechGateLayout:
         """Each expected class lives in <snake>/<snake>.py with exactly one class; enums only."""
         try:
             M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
-            for name in EXPECTED_CLASS_DIRS:
-                f = NODE_DIR / name / f"{name}.py"
+            expected = [(NODE_DIR, name) for name in EXPECTED_CLASS_DIRS]
+            expected += [(SHARED_DIR, name) for name in SHARED_CLASS_DIRS]
+            for folder, name in expected:
+                f = folder / name / f"{name}.py"
                 assert f.is_file(), f
                 tree = ast.parse(f.read_text(encoding="utf-8"))
                 classes = [n for n in tree.body if isinstance(n, ast.ClassDef)]

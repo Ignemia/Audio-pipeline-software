@@ -9,11 +9,11 @@ from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
-from src.dsp_nodes.speech_gate.speech_gate_state_machine import SpeechGateStateMachine
-from src.dsp_nodes.speech_gate.speech_level_gate import SpeechLevelGate
-from src.dsp_nodes.speech_gate.speech_probability_smoother import SpeechProbabilitySmoother
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
+from src.dsp_nodes.voice_gate_common.speech_gate_state_machine import SpeechGateStateMachine
+from src.dsp_nodes.voice_gate_common.speech_level_gate import SpeechLevelGate
+from src.dsp_nodes.voice_gate_common.speech_probability_smoother import SpeechProbabilitySmoother
 
 
 class SpeechDecisionEngine:

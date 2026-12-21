@@ -19,7 +19,6 @@ from src.dsp_core import (
 )
 from src.dsp_math import BypassCrossfader, CircularDelayLine, ScratchBuffer
 from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode, VadExecutionMode
-from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
@@ -33,7 +32,8 @@ from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
 )
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
-from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
+from src.dsp_nodes.voice_gate_common.gate_fade_envelope import GateFadeEnvelope
+from src.dsp_nodes.voice_gate_common.vad_edge_publisher import VadEdgePublisher
 
 
 class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode, ILatencyReportingNode):

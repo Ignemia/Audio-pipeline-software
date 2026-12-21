@@ -22,7 +22,6 @@ from src.dsp_nodes.speech_gate.enums import (
     VadBackendId,
     VadExecutionMode,
 )
-from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
 from src.dsp_nodes.speech_gate.model_asset_locator import ModelAssetLocator
 from src.dsp_nodes.speech_gate.onnx_session_host import OnnxSessionHost
@@ -31,20 +30,21 @@ from src.dsp_nodes.speech_gate.resonant_cnn_runner import ResonantCnnRunner
 from src.dsp_nodes.speech_gate.silero_vad_runner import SileroVadRunner
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
-from src.dsp_nodes.speech_gate.speech_gate_event_ring import SpeechGateEventRing
 from src.dsp_nodes.speech_gate.speech_gate_node import SpeechGateNode
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_preset_catalog import SpeechGatePresetCatalog
-from src.dsp_nodes.speech_gate.speech_gate_state_machine import SpeechGateStateMachine
 from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys
-from src.dsp_nodes.speech_gate.speech_level_gate import SpeechLevelGate
-from src.dsp_nodes.speech_gate.speech_probability_smoother import SpeechProbabilitySmoother
 from src.dsp_nodes.speech_gate.streaming_cmvn import StreamingCmvn
-from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
+from src.dsp_nodes.voice_gate_common.gate_fade_envelope import GateFadeEnvelope
+from src.dsp_nodes.voice_gate_common.speech_gate_event_ring import SpeechGateEventRing
+from src.dsp_nodes.voice_gate_common.speech_gate_state_machine import SpeechGateStateMachine
+from src.dsp_nodes.voice_gate_common.speech_level_gate import SpeechLevelGate
+from src.dsp_nodes.voice_gate_common.speech_probability_smoother import SpeechProbabilitySmoother
+from src.dsp_nodes.voice_gate_common.vad_edge_publisher import VadEdgePublisher
 
 __all__ = [
     "FailPolicy",

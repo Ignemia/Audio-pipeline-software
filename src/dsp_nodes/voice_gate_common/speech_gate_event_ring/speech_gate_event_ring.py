@@ -1,13 +1,13 @@
 """Pre-allocated SPSC ring of gate edge events: DSP thread -> hook broadcaster (plan G7)."""
 
 from src.dsp_core import VoiceActivityEvent
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
+from src.dsp_nodes.voice_gate_common.voice_gate_constants import VoiceGateConstants
 
 
 class SpeechGateEventRing:
     """Fixed-capacity FIFO; when full the newest event is dropped and counted."""
 
-    def __init__(self, capacity: int = SpeechGateConstants.EVENT_RING_CAPACITY) -> None:
+    def __init__(self, capacity: int = VoiceGateConstants.EVENT_RING_CAPACITY) -> None:
         """Pre-allocate capacity slots."""
         try:
             self.__m_capacity: int = max(1, capacity)
