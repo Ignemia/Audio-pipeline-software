@@ -1,6 +1,6 @@
 # Formant Activation VAD Node (FP #1)
 
-Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. Steps I1 to I5 are done for three formants and 12 bands; step I5b widens them. Until a trained model ships, the node passes audio through unchanged.
+Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. Steps I1 to I5 and I5b are done; the five formant outputs (I6) are next. Until a trained model ships, the node passes audio through unchanged.
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_training_plan.md`](./fp1_formant_vad_training_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
