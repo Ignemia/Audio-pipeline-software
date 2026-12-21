@@ -11,6 +11,12 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Formant activation VAD node (2026-12-21, issue #1, steps I2 to I5)
+
+- **New optional node "Formant activation VAD"** (`formant_vad`): the same gate as the Speech Gate, driven by a tiny network that reads 12 formant bands. It runs in the audio thread and needs no download and no `onnxruntime`. **No trained network ships yet**, so for now it passes audio through with its lookahead delay (or stays silent when set to fail closed). It is not in the default chain, and the webapp does not show it yet.
+- **Shared gate code**: fades, hold, level check, presets and parameters now live in `voice_gate_common`. The Speech Gate behaves exactly as before.
+- **Settings import**: the report shows up to 400 entries instead of 200, because a full settings file no longer fitted.
+
 ## Branching pipeline (2026-12-21, issue #1, step I1)
 
 - **Cables now mean what they show**: when a stream forks or streams meet, each branch is processed on its own and the results are added. Plain chains sound exactly as before (bit-exact). A saved graph that already had branches will sound different, because its nodes used to run one after another.
