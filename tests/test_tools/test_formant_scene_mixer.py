@@ -47,7 +47,7 @@ class TestFormantSceneMixer:
                 assert audio.shape == (160000,) and labels.shape == (500,)
                 assert np.abs(audio).max() <= 1.0 and np.isfinite(audio).all()
                 if first.m_get_message() == "speech":
-                    assert labels.any() and np.isfinite(bands).all()
+                    assert labels.any() and np.isfinite(bands[:3]).all()
                 else:
                     assert not labels.any() or first.m_get_message() == "whisper"
                     assert np.isnan(bands).all()
@@ -68,6 +68,10 @@ class TestFormantSceneMixer:
                 noise = np.mean(audio[~speaking] ** 2)
                 speech = np.mean(audio[speaking] ** 2) - noise
                 assert abs(10.0 * np.log10(speech / noise) - 10.0) < 0.5
+            monkeypatch.setattr(K, "BAND_LIMIT_PROBABILITY", 1.0)
+            narrowed = [self.__m_mixer().m_make_scene(index).m_get_data() for index in range(12)]
+            assert all(made is not None and np.isfinite(made[2][:3]).all() for made in narrowed)
+            assert any(made is not None and np.isnan(made[2][4]).all() for made in narrowed)
         except Exception:
             raise
         finally:

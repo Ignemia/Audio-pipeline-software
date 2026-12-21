@@ -16,7 +16,7 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 class PopulationEvaluator:
     """Every genome as a row of padded tensors; each hop updates the layers one after another.
 
-    Node order inside a row: the seven outputs first, then the hidden nodes. Evaluation order
+    Node order inside a row: the eleven outputs first, then the hidden nodes. Evaluation order
     comes from the layer numbers, exactly like EvolvedSpeechNetwork.
     """
 
@@ -98,7 +98,7 @@ class PopulationEvaluator:
             pass
 
     def __m_walk(self, features: np.ndarray) -> Any:
-        """Yield the (genomes, 7, scenes) outputs of every hop of a (scenes, hops, 12) batch."""
+        """Yield the (genomes, 11, scenes) outputs of every hop of a (scenes, hops, 16) batch."""
         try:
             torch = self.__m_torch
             if self.__m_tensors is None:
@@ -126,7 +126,7 @@ class PopulationEvaluator:
             pass
 
     def m_outputs(self, features: np.ndarray) -> np.ndarray:
-        """Return every output of every genome: (genomes, scenes, hops, 7)."""
+        """Return every output of every genome: (genomes, scenes, hops, 11)."""
         try:
             torch = self.__m_torch
             with torch.no_grad():
@@ -142,7 +142,8 @@ class PopulationEvaluator:
     ) -> np.ndarray:
         """Return one loss per genome: activation, band error and wrong openings.
 
-        labels is (scenes, hops); bands is (scenes, 6) targets in (-1, 1), NaN when unknown.
+        labels is (scenes, hops); bands is (scenes, 10) targets in (-1, 1). A NaN target is left
+        out on its own, so one unlabelled formant does not silence the others.
         """
         try:
             torch = self.__m_torch
@@ -150,7 +151,7 @@ class PopulationEvaluator:
                 truth = torch.from_numpy(labels).to(self.__m_device)
                 targets = torch.from_numpy(np.nan_to_num(bands).astype(np.float32))
                 targets = targets.to(self.__m_device).T.unsqueeze(0)
-                known = torch.from_numpy(np.isfinite(bands).all(axis=1)).to(self.__m_device)
+                known = torch.from_numpy(np.isfinite(bands)).to(self.__m_device).T.unsqueeze(0)
                 quiet = ~truth.any(dim=1)
                 genomes = self.__m_valid.shape[0]
                 positive = torch.zeros(genomes, device=self.__m_device)
@@ -166,9 +167,9 @@ class PopulationEvaluator:
                     speech = truth[:, hop]
                     positive += (torch.nn.functional.softplus(-logit) * speech).sum(dim=1)
                     negative += (torch.nn.functional.softplus(logit) * ~speech).sum(dim=1)
-                    use = speech & known
+                    use = known & speech
                     error = (step[:, 1:, :] - targets) ** 2
-                    band_sum += (error.mean(dim=1) * use).sum(dim=1)
+                    band_sum += (error * use).sum(dim=(1, 2))
                     band_count += float(use.sum())
                     now = (logit > 0.0).float()
                     opened = torch.maximum(opened, now * above)

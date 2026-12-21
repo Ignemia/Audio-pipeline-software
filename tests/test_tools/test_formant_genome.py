@@ -1,0 +1,74 @@
+"""FP1-T-18: formants 4 and 5 start switched off and only the switch-on mutation links them."""
+
+import random
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+
+neat = pytest.importorskip("neat")
+
+
+class TestFormantGenome:
+    """A new network drives three formants; the other two have to be switched on."""
+
+    @staticmethod
+    def c_Population(folder: Path, count: int) -> tuple:
+        """Return a fresh population of FormantGenome and its configuration."""
+        try:
+            from tools.vad_training.formant_genome import FormantGenome
+
+            random.seed(5)
+            config = neat.Config(
+                FormantGenome,
+                neat.DefaultReproduction,
+                neat.DefaultSpeciesSet,
+                neat.DefaultStagnation,
+                str(Formant_Write_Settings(folder / "neat.cfg", count)),
+            )
+            population = neat.Population(config)
+            return list(population.population.values()), config.genome_config
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_HighLinks(genome: Any) -> int:
+        """Count links into outputs 7 to 10 or from the four high bands."""
+        try:
+            return sum(
+                1 for source, target in genome.connections
+                if target in (7, 8, 9, 10) or source in (-13, -14, -15, -16)
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_high_formants_start_off_and_switch_on(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No high links at the start; about one child in ten switches one formant on."""
+        try:
+            genomes, settings = self.c_Population(tmp_path, 1500)
+            assert all(self.c_HighLinks(genome) == 0 for genome in genomes)
+            assert all(genome.m_get_active_formants() == (0, 1, 2) for genome in genomes)
+            for genome in genomes:
+                genome.mutate(settings)
+            switched = [genome for genome in genomes if len(genome.m_get_active_formants()) > 3]
+            assert all(len(genome.m_get_active_formants()) == 4 for genome in switched)
+            assert abs(len(switched) / len(genomes) - K.HIGH_FORMANT_ON_PROBABILITY) < 0.025
+            monkeypatch.setattr(K, "HIGH_FORMANT_ON_PROBABILITY", 0.0)
+            quiet, settings = self.c_Population(tmp_path, 100)
+            for genome in quiet:
+                for _ in range(40):
+                    genome.mutate(settings)
+                assert self.c_HighLinks(genome) == 0
+        except Exception:
+            raise
+        finally:
+            pass

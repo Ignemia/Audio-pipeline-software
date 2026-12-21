@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
@@ -25,10 +26,12 @@ class TestPopulationEvaluator:
     def c_Genomes(folder: Path, count: int) -> list:
         """Random genomes with hidden layers, recurrent links and switched-off links."""
         try:
+            from tools.vad_training.formant_genome import FormantGenome
+
             random.seed(3)
             settings = Formant_Write_Settings(folder / "neat.cfg", count)
             config = neat.Config(
-                neat.DefaultGenome,
+                FormantGenome,
                 neat.DefaultReproduction,
                 neat.DefaultSpeciesSet,
                 neat.DefaultStagnation,
@@ -51,16 +54,19 @@ class TestPopulationEvaluator:
             if device == "cuda" and not torch.cuda.is_available():
                 pytest.skip("no GPU")
             genomes = self.c_Genomes(tmp_path, 24)
-            assert max(max(Population_Node_Layers(g, 7).values()) for g in genomes) >= 2
+            layers = [Population_Node_Layers(g, N.OUTPUT_COUNT) for g in genomes]
+            assert max(max(found.values()) for found in layers) >= 2
             rng = np.random.default_rng(1)
-            features = rng.standard_normal((3, 60, 12))
-            mean, std = rng.standard_normal(12), 0.5 + rng.random(12)
+            inputs, outputs = N.INPUT_COUNT, N.OUTPUT_COUNT
+            features = rng.standard_normal((3, 60, inputs))
+            mean, std = rng.standard_normal(inputs), 0.5 + rng.random(inputs)
             evaluator = PopulationEvaluator(mean, std, device)
             assert evaluator.m_compile(genomes)
             batched = evaluator.m_outputs(features)
-            out = np.zeros(7)
+            out = np.zeros(outputs)
             for index, genome in enumerate(genomes):
-                network = EvolvedSpeechNetwork(Population_Genome_Weights(genome, mean, std, 7))
+                weights = Population_Genome_Weights(genome, mean, std, outputs)
+                network = EvolvedSpeechNetwork(weights)
                 for scene in range(features.shape[0]):
                     network.m_reset()
                     for hop in range(features.shape[1]):
@@ -77,14 +83,37 @@ class TestPopulationEvaluator:
             genomes = self.c_Genomes(tmp_path, 3)
             for key in range(100, 170):
                 genomes[1].nodes[key] = genomes[1].nodes[0]
-            evaluator = PopulationEvaluator(np.zeros(12), np.ones(12), "cpu")
+            evaluator = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
             assert evaluator.m_compile(genomes)
             labels = np.zeros((2, 40), dtype=bool)
             labels[0, 30:] = True
-            bands = np.full((2, 6), np.nan)
-            losses = evaluator.m_evaluate(np.zeros((2, 40, 12)), labels, bands)
+            bands = np.full((2, 10), np.nan)
+            losses = evaluator.m_evaluate(np.zeros((2, 40, 16)), labels, bands)
             worst = max(losses[0], losses[2])
             assert losses[1] == pytest.approx(worst + PopulationEvaluator.INVALID_MARGIN)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_unlabelled_formant_is_left_out(self, tmp_path: Path) -> None:
+        """A scene without a label for one formant still trains the others and the activation."""
+        try:
+            genomes = self.c_Genomes(tmp_path, 4)
+            evaluator = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
+            assert evaluator.m_compile(genomes)
+            features = np.random.default_rng(2).standard_normal((2, 60, 16))
+            labels = np.zeros((2, 60), dtype=bool)
+            labels[0, 30:] = True
+            none, all_known = np.full((2, 10), np.nan), np.full((2, 10), 0.5)
+            partly = all_known.copy()
+            partly[:, 8:] = np.nan
+            activation = evaluator.m_evaluate(features, labels, none)
+            outputs = evaluator.m_outputs(features)[:, 0, 30:, 1:]
+            for bands, columns in ((all_known, 10), (partly, 8)):
+                extra = evaluator.m_evaluate(features, labels, bands) - activation
+                expected = ((outputs[:, :, :columns] - 0.5) ** 2).mean(axis=(1, 2))
+                np.testing.assert_allclose(extra, 0.3 * expected, atol=1e-5)
         except Exception:
             raise
         finally:

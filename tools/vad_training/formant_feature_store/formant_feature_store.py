@@ -14,7 +14,7 @@ from tools.vad_training.formant_scene_mixer import FormantSceneMixer
 
 
 class FormantFeatureStore:
-    """One npz file per split: features (scenes, hops, 12), labels and speaker bands."""
+    """One npz file per split: features (scenes, hops, 16), labels and speaker bands."""
 
     def __init__(self, folder: Path, workers: int = 8) -> None:
         """Bind the cache folder."""

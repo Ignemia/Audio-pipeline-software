@@ -6,6 +6,7 @@ from collections.abc import Callable
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.enums import ManifestRole, VocalStyle
 from tools.vad_training.formant_scene_mixer.utils import (
     Formant_Apply_Room,
@@ -94,7 +95,7 @@ class FormantSceneMixer:
     def m_make_scene(
         self, index: int
     ) -> ServiceResult[tuple[np.ndarray, np.ndarray, np.ndarray]]:
-        """Return audio, one label per hop and the speaker's (3, 2) bands (NaN when unknown)."""
+        """Return audio, one label per hop and the speaker's (5, 2) bands (NaN when unknown)."""
         try:
             if not self.__m_speakers or not self.__m_steady or not self.__m_events:
                 return ServiceResult.s_Err("Not enough clips for this split", StatusCode.ERROR)
@@ -104,11 +105,11 @@ class FormantSceneMixer:
             size = K.SCENE_HOPS * K.HOP_SAMPLES
             audio = np.zeros(size, dtype=np.float32)
             labels = np.zeros(K.SCENE_HOPS, dtype=bool)
-            bands = np.full((3, 2), np.nan)
+            bands = np.full((N.FORMANT_COUNT, 2), np.nan)
             if kind == "speech":
                 speaker = self.__m_speakers[rng.integers(len(self.__m_speakers))]
                 audio, labels = self.__m_place_speech(rng, speaker)
-                bands = self.__m_bands[speaker]
+                bands = self.__m_bands[speaker].copy()
             elif kind == "whisper":
                 audio, labels = self.__m_place_whisper(rng)
             self.__m_add_noise(rng, audio, labels, kind)
@@ -116,7 +117,10 @@ class FormantSceneMixer:
             extra = int(rng.integers(events, events + 5 if events else 4))
             if kind != "steady":
                 self.__m_add_events(rng, audio, extra)
-            return ServiceResult.s_Ok((self.__m_finish(rng, audio), labels, bands), kind)
+            audio, cutoff = self.__m_finish(rng, audio)
+            # a formant the narrowed audio no longer holds has no label in this scene
+            bands[bands[:, 0] + bands[:, 1] / 2.0 > cutoff] = np.nan
+            return ServiceResult.s_Ok((audio, labels, bands), kind)
         except Exception as exc:
             return ServiceResult.s_Err(f"Scene {index} failed: {exc}", StatusCode.ERROR)
         finally:
@@ -250,15 +254,22 @@ class FormantSceneMixer:
         finally:
             pass
 
-    def __m_finish(self, rng: np.random.Generator, audio: np.ndarray) -> np.ndarray:
-        """Add the microphone floor, a random gain and sometimes a narrower band."""
+    def __m_finish(
+        self, rng: np.random.Generator, audio: np.ndarray
+    ) -> tuple[np.ndarray, float]:
+        """Add the microphone floor, a random gain and sometimes a narrower band.
+
+        Returns the audio and the highest frequency it still holds.
+        """
         try:
             floor = 0.1 * 10.0 ** (rng.uniform(K.FLOOR_DB_MIN, K.FLOOR_DB_MAX) / 20.0)
             out = audio + floor * rng.standard_normal(audio.shape[0]).astype(np.float32)
             out = out * 10.0 ** (rng.uniform(K.GAIN_DB_MIN, K.GAIN_DB_MAX) / 20.0)
+            cutoff = K.SAMPLE_RATE / 2.0
             if rng.random() < K.BAND_LIMIT_PROBABILITY:
-                out = self.__m_augmenter.m_band_limit(out, float(rng.uniform(3400.0, 7500.0)))
-            return np.clip(out, -1.0, 1.0).astype(np.float32)
+                cutoff = float(rng.uniform(3400.0, 7500.0))
+                out = self.__m_augmenter.m_band_limit(out, cutoff)
+            return np.clip(out, -1.0, 1.0).astype(np.float32), cutoff
         except Exception:
             raise
         finally:

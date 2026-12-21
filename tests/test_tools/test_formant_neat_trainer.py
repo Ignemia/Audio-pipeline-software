@@ -25,12 +25,14 @@ class TestFormantNeatTrainer:
         try:
             rng = np.random.default_rng(0)
             for split, scenes in (("train", 24), ("dev", 12)):
-                features = rng.normal(-6.0, 0.3, (scenes, 120, 12))
+                features = rng.normal(-6.0, 0.3, (scenes, 120, 16))
                 labels = np.zeros((scenes, 120), dtype=bool)
                 for scene in range(0, scenes, 2):
                     labels[scene, 50:100] = True
-                features[labels] += np.r_[np.zeros(4), np.full(8, 3.0)]
-                bands = np.tile([[300.0, 400.0], [900.0, 900.0], [2000.0, 800.0]], (scenes, 1, 1))
+                features[labels] += np.r_[np.zeros(4), np.full(12, 3.0)]
+                voice = [[300.0, 400.0], [900.0, 900.0], [2000.0, 800.0]]
+                voice += [[3200.0, 800.0], [4200.0, 900.0]]
+                bands = np.tile(voice, (scenes, 1, 1))
                 np.savez(
                     folder / f"features_{split}.npz",
                     features=features,
