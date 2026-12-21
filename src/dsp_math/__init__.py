@@ -18,11 +18,14 @@ from src.dsp_math.dsp_value_validator import DspValueValidator
 from src.dsp_math.enums import FilterKind, InputSampleType
 from src.dsp_math.fft_engine import FftEngine
 from src.dsp_math.fill_level_drift_controller import FillLevelDriftController
+from src.dsp_math.formant_band_analyzer import FormantBandAnalyzer
+from src.dsp_math.formant_band_constants import FormantBandConstants
 from src.dsp_math.high_pass_slope_crossfader import HighPassSlopeCrossfader
 from src.dsp_math.high_pass_sos_designer import HighPassSosDesigner
 from src.dsp_math.k_weighting_loudness_meter import KWeightingLoudnessMeter
 from src.dsp_math.latest_value_slot import LatestValueSlot
 from src.dsp_math.level_meter import LevelMeter
+from src.dsp_math.low_pass_sos_designer import LowPassSosDesigner
 from src.dsp_math.mel_filterbank import MelFilterbank
 from src.dsp_math.mono_hop_framer import MonoHopFramer
 from src.dsp_math.one_pole_smoother import OnePoleSmoother
@@ -35,6 +38,7 @@ from src.dsp_math.ring_buffer_keys import RingBufferKeys
 from src.dsp_math.ring_buffer_metrics import RingBufferMetrics
 from src.dsp_math.scratch_buffer import ScratchBuffer
 from src.dsp_math.sliding_window_min import SlidingWindowMin
+from src.dsp_math.smoothed_band_pass_filter import SmoothedBandPassFilter
 from src.dsp_math.smoothed_high_pass_cascade import SmoothedHighPassCascade
 from src.dsp_math.spsc_ring_buffer import SpscRingBuffer
 from src.dsp_math.stft_frame_processor import StftFrameProcessor
@@ -64,6 +68,8 @@ __all__ = [
     "BiquadSosCascade",
     "BypassCrossfader",
     "FftEngine",
+    "FormantBandAnalyzer",
+    "FormantBandConstants",
     "MelFilterbank",
     "WindowFactory",
     "StftFrameProcessor",
@@ -87,6 +93,8 @@ __all__ = [
     "VariableRateResampler",
     "HighPassSosDesigner",
     "ParametricCrossfader",
+    "LowPassSosDesigner",
+    "SmoothedBandPassFilter",
     "SmoothedHighPassCascade",
     "HighPassSlopeCrossfader",
 ]
