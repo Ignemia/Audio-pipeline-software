@@ -35,16 +35,17 @@ def Config_Indexed_Path(parent: str, index: int) -> str:
         pass
 
 
-def Config_Edge_Signature(edge: GraphEdge) -> tuple[str, str, str]:
+def Config_Edge_Signature(edge: GraphEdge) -> tuple[str, str, str, str]:
     """Return the identity tuple that makes an edge unique in the merged list."""
     try:
         return (
             edge.m_get_source_id(),
             edge.m_get_target_id(),
             edge.m_get_target_port().value,
+            edge.m_get_source_port().value,
         )
     except Exception:
-        return ("", "", "")
+        return ("", "", "", "")
     finally:
         pass
 
@@ -92,7 +93,7 @@ def Config_Describe_Edge_Rejection(
     edge: GraphEdge,
     active_ids: set[str],
     known_ids: set[str],
-    seen: set[tuple[str, str, str]],
+    seen: set[tuple[str, str, str, str]],
     kept: list[GraphEdge],
     is_node_usable: Callable[[str], bool],
 ) -> str | None:

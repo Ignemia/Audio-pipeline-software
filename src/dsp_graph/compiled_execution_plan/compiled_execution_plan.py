@@ -1,6 +1,7 @@
 """Compiled execution plan."""
 
-from src.dsp_core import AudioNode
+from src.dsp_core import AudioNode, OutputPortRole
+from src.dsp_graph.enums import InputPortRole
 from src.dsp_graph.graph_edge import GraphEdge
 from src.dsp_graph.graph_json_keys import GraphJsonKeys
 
@@ -25,8 +26,39 @@ class CompiledExecutionPlan:
             self.__m_inputs_by_node: dict[str, tuple[GraphEdge, ...]] = inputs_by_node
             self.__m_reachable_ids: frozenset[str] = reachable_ids
             self.__m_has_complete_path: bool = has_complete_path
+            self.__m_serial: bool = CompiledExecutionPlan.c_IsSerial(inputs_by_node)
         except Exception as exc:
             raise ValueError("Failed to initialize CompiledExecutionPlan") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_IsSerial(inputs_by_node: dict[str, tuple[GraphEdge, ...]]) -> bool:
+        """Return False when a stream forks, streams meet, or an optional port is used."""
+        try:
+            sources: set[str] = set()
+            for edges in inputs_by_node.values():
+                main_inputs = 0
+                for edge in edges:
+                    source = edge.m_get_source_id()
+                    if source in sources or edge.m_get_source_port() != OutputPortRole.MAIN:
+                        return False
+                    sources.add(source)
+                    main_inputs += int(edge.m_get_target_port() == InputPortRole.MAIN)
+                if main_inputs > 1:
+                    return False
+            return True
+        except Exception as exc:
+            raise ValueError("Failed to classify the execution plan") from exc
+        finally:
+            pass
+
+    def m_is_serial(self) -> bool:
+        """Return True when the active graph is one plain line of nodes."""
+        try:
+            return self.__m_serial
+        except Exception:
+            return True
         finally:
             pass
 

@@ -2,7 +2,13 @@
 
 import threading
 
-from src.dsp_core import AudioNode, ServiceResult, StatusCode
+from src.dsp_core import (
+    AudioNode,
+    IMultiOutputNode,
+    OutputPortRole,
+    ServiceResult,
+    StatusCode,
+)
 from src.dsp_graph.audio_graph_service.utils import Graph_Find_Active_Nodes, Graph_Kahn_Sort
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.enums import InputPortRole
@@ -145,12 +151,16 @@ class AudioGraphService:
         source_id: str,
         target_id: str,
         target_port: InputPortRole = InputPortRole.MAIN,
+        source_port: OutputPortRole = OutputPortRole.MAIN,
     ) -> ServiceResult[CompiledExecutionPlan]:
         """Remove matching edge and recompile topology."""
         try:
             with self.__m_lock:
                 target_edge = GraphEdge(
-                    source_id=source_id, target_id=target_id, target_port=target_port
+                    source_id=source_id,
+                    target_id=target_id,
+                    target_port=target_port,
+                    source_port=source_port,
                 )
                 candidate = [e for e in self.__m_edges if e != target_edge]
                 return self.m_replace_edges(candidate)
@@ -183,6 +193,12 @@ class AudioGraphService:
                             f"{GraphConstants.MSG_SELF_LOOP}: '{src}'",
                             code=StatusCode.INVALID_PARAMETER,
                         )
+                    if not self.__m_has_port(src, edge.m_get_source_port()):
+                        return ServiceResult.s_Err(
+                            f"{GraphConstants.MSG_PORT_NOT_FOUND}: "
+                            f"'{src}.{edge.m_get_source_port().value}'",
+                            code=StatusCode.INVALID_PARAMETER,
+                        )
                 compile_res = self.__m_compile_locked(unique_edges)
                 if compile_res.m_is_err():
                     return compile_res
@@ -190,6 +206,18 @@ class AudioGraphService:
                 return compile_res
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_has_port(self, node_id: str, port: OutputPortRole) -> bool:
+        """Return True for MAIN, or for an optional port the registered node offers."""
+        try:
+            if port == OutputPortRole.MAIN:
+                return True
+            node = self.__m_nodes.get(node_id)
+            return isinstance(node, IMultiOutputNode) and port in node.m_get_extra_output_ports()
+        except Exception:
+            return False
         finally:
             pass
 

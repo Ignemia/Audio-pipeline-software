@@ -15,6 +15,7 @@ from src.dsp_core.enums import (
     DspLogSeverity,
     NodeConfigMode,
     NodeImplementationStatus,
+    OutputPortRole,
     StatusCode,
     VoiceActivityReason,
     VoiceActivityState,
@@ -30,6 +31,7 @@ from src.dsp_core.i_fixed_model_node import IFixedModelNode
 from src.dsp_core.i_gate_state_source import IGateStateSource
 from src.dsp_core.i_latency_reporting_node import ILatencyReportingNode
 from src.dsp_core.i_loopback_consumer import ILoopbackConsumer
+from src.dsp_core.i_multi_output_node import IMultiOutputNode
 from src.dsp_core.i_node_factory import INodeFactory
 from src.dsp_core.i_reference_aware_node import IReferenceAwareNode
 from src.dsp_core.i_response_curve_node import IResponseCurveNode
@@ -86,7 +88,9 @@ __all__ = [
     "IFixedModelNode",
     "ILatencyReportingNode",
     "IGateStateSource",
+    "IMultiOutputNode",
     "IUpstreamGateAware",
+    "OutputPortRole",
     "IVoiceActivitySource",
     "VadStatusKeys",
     "VoiceActivityEvent",
