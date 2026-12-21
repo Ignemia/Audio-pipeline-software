@@ -142,6 +142,7 @@ class TestRuntimeEnvironmentPolicy:
                 "limiter",
                 "comp",
                 "output",
+                "formant_vad",
             ]
             assert [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()] == [
                 ("input", "gate"),
@@ -164,6 +165,7 @@ class TestRuntimeEnvironmentPolicy:
                 "limiter",
                 "comp",
                 "output",
+                "formant_vad",
             ]
             locked = payload[EnvironmentJsonKeys.LOCKED_NODES]
             assert isinstance(locked, list)

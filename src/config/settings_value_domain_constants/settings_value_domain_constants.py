@@ -153,6 +153,16 @@ class SettingsValueDomainConstants:
         ),
         SpeechGateParamKeys.MODEL_PATH: ImportFieldDomain.s_Text(),
     }
+    FORMANT_VAD_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
+        key: domain
+        for key, domain in SPEECH_GATE_FIELDS.items()
+        if key
+        not in (
+            SpeechGateParamKeys.BACKEND,
+            SpeechGateParamKeys.SINGING_OPENS_GATE,
+            SpeechGateParamKeys.MODEL_PATH,
+        )
+    }
     AEC_FIELDS: ClassVar[dict[str, ImportFieldDomain]] = {
         AecParamKeys.CANCEL_SPEAKER_LOOP: ImportFieldDomain.s_Boolean(),
         AecParamKeys.REF_DEVICE: ImportFieldDomain.s_Text(),
@@ -275,6 +285,7 @@ class SettingsValueDomainConstants:
         NodeIds.AEC: AEC_FIELDS,
         NodeIds.GATE: GATE_FIELDS,
         NodeIds.SPEECH_GATE: SPEECH_GATE_FIELDS,
+        NodeIds.FORMANT_VAD: FORMANT_VAD_FIELDS,
         NodeIds.HPF: HPF_FIELDS,
         NodeIds.COMP: COMPRESSOR_FIELDS,
         NodeIds.LIMITER: LIMITER_FIELDS,

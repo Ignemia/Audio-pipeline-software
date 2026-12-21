@@ -5,6 +5,7 @@ from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.catalog_entry import CatalogEntry
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
 from src.dsp_nodes.compressor import CompressorConstants, CompressorNode, CompressorParamKeys
+from src.dsp_nodes.formant_vad import FormantVadConstants, FormantVadNode, FormantVadParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants, HpfParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
@@ -90,6 +91,17 @@ class DefaultNodeCatalog:
                         SpeechGateParamKeys,
                     ),
                     SpeechGateNode,
+                ),
+                CatalogEntry(
+                    NodeMeta(
+                        NodeIds.FORMANT_VAD,
+                        FormantVadConstants.DEFAULT_NAME,
+                        impl,
+                        None,
+                        True,
+                        FormantVadParamKeys,
+                    ),
+                    FormantVadNode,
                 ),
                 CatalogEntry(
                     NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", stub, None, True),

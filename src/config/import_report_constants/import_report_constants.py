@@ -8,7 +8,7 @@ from src.config.enums import ImportAction
 class ImportReportConstants:
     """Report size bound, per-action labels and CSS classes, and overflow wording."""
 
-    MAX_REPORT_ENTRIES: int = 200
+    MAX_REPORT_ENTRIES: int = 400
     MAX_REPORT_VALUE_CHARS: int = 48
     PATH_SEPARATOR: str = "."
     ROOT_PATH: str = "$"

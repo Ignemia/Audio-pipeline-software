@@ -50,6 +50,7 @@ class TestM11NoiseGateApi:
                 "limiter",
                 "comp",
                 "output",
+                "formant_vad",
             ]
 
             code_n, node_resp = h.m_request_json("GET", "/api/nodes/gate")

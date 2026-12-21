@@ -5,6 +5,7 @@ from typing import ClassVar
 from src.dsp_core import NodeIds
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.compressor import CompressorParamKeys
+from src.dsp_nodes.formant_vad import FormantVadParamKeys
 from src.dsp_nodes.gate import GateParamKeys
 from src.dsp_nodes.highpass import HpfParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
@@ -32,6 +33,12 @@ class BatchContractConstants:
         NodeIds.COMP: (CompressorParamKeys.RATIO, 6.0, CompressorParamKeys.ATTACK, 9999.0),
         NodeIds.LIMITER: (LimiterParamKeys.RELEASE, 40.0, LimiterParamKeys.HOLD_MS, 99.0),
         NodeIds.OUTPUT: (IoNodeParamKeys.GAIN, -3.0, IoNodeParamKeys.OUTPUT_CAP, 99.0),
+        NodeIds.FORMANT_VAD: (
+            FormantVadParamKeys.ON_THRESH,
+            0.7,
+            FormantVadParamKeys.LOOKAHEAD_MS,
+            99999.0,
+        ),
         NodeIds.SPEECH_GATE: (
             SpeechGateParamKeys.ON_THRESH,
             0.7,
