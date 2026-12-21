@@ -47,17 +47,33 @@ class FormantTrainingConstants:
     # Loss.
     OPEN_PENALTY: float = 0.5
     BAND_LOSS_WEIGHT: float = 0.3
-    FORMANT_LOSS_OUTPUTS: int = 6
+    FORMANT_LOSS_OUTPUTS: int = 10
 
     # Formant labels.
-    LPC_ORDER: int = 18
-    LPC_MAX_BANDWIDTH_HZ: float = 500.0
-    LPC_PREEMPHASIS: float = 0.9
-    TRACK_RANGES_HZ: tuple[tuple[float, float], ...] = (
+    LPC_ORDER: int = 20
+    LPC_MAX_BANDWIDTH_HZ: float = 500.0  # formants 1 to 3
+    LPC_HIGH_BANDWIDTH_HZ: float = 800.0  # formants 4 and 5 are broader
+    LPC_PREEMPHASIS: float = 0.85
+    # Search range of each formant, by the speaker's median pitch (lower or higher voice).
+    VOICE_SPLIT_HZ: float = 165.0
+    TRACK_RANGES_LOW_HZ: tuple[tuple[float, float], ...] = (
         (200.0, 1100.0),
         (800.0, 2800.0),
-        (1900.0, 3900.0),
+        (1900.0, 3300.0),
+        (2800.0, 4300.0),
+        (3600.0, 5500.0),
     )
+    TRACK_RANGES_HIGH_HZ: tuple[tuple[float, float], ...] = (
+        (200.0, 1100.0),
+        (800.0, 2800.0),
+        (1900.0, 3700.0),
+        (3100.0, 4800.0),
+        (4000.0, 6000.0),
+    )
+    PITCH_FRAME_SAMPLES: int = 640  # 40 ms
+    PITCH_MIN_HZ: float = 60.0
+    PITCH_MAX_HZ: float = 400.0
+    PITCH_VOICED_CORRELATION: float = 0.45
     LABEL_LOW_PERCENTILE: float = 10.0
     LABEL_HIGH_PERCENTILE: float = 90.0
     LABEL_MARGIN_HZ: float = 50.0
@@ -65,5 +81,8 @@ class FormantTrainingConstants:
 
     # NEAT.
     NEAT_HIDDEN_START: int = 2
+    HIGH_FORMANT_FIRST: int = 3  # formants from this index start switched off
+    HIGH_BAND_COUNT: int = 4  # the last input bands belong to them
+    HIGH_FORMANT_ON_PROBABILITY: float = 0.10
     DEFAULT_RUN_DIR: str = "data/vad/fp1/runs"
     DATA_DIR: str = "data/vad/fp1"

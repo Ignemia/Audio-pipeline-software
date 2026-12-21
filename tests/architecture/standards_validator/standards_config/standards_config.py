@@ -42,6 +42,10 @@ class StandardsConfig:
             "tearDown",
             "setup_method",
             "teardown_method",
+            # neat-python genome overrides
+            "configure_new",
+            "mutate",
+            "mutate_add_connection",
         }
     )
 

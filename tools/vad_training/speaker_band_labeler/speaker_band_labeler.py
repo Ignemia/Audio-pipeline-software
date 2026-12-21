@@ -1,4 +1,4 @@
-"""Turns all clean recordings of one speaker into the three bands the network should output."""
+"""Turns all clean recordings of one speaker into the five bands the network should output."""
 
 import numpy as np
 
@@ -25,11 +25,17 @@ class SpeakerBandLabeler:
             pass
 
     def m_tracks(self, clips: list[tuple[np.ndarray, np.ndarray]]) -> list[np.ndarray]:
-        """Track every (audio, hop labels) clip and keep the hops that hold speech."""
+        """Track every (audio, hop labels) clip and keep the hops that hold speech.
+
+        The speaker's median pitch over all clips picks the search ranges.
+        """
         try:
+            pitches = [self.__m_tracker.m_pitch(audio) for audio, _ in clips]
+            found = np.concatenate(pitches) if pitches else np.zeros(0)
+            high = not found.shape[0] or float(np.median(found)) > K.VOICE_SPLIT_HZ
             tracks = []
             for audio, labels in clips:
-                track = self.__m_tracker.m_track(audio)
+                track = self.__m_tracker.m_track(audio, high)
                 count = min(track.shape[0], labels.shape[0])
                 tracks.append(track[:count][labels[:count]])
             return tracks
@@ -39,20 +45,20 @@ class SpeakerBandLabeler:
             pass
 
     def m_label(self, tracks: list[np.ndarray]) -> ServiceResult[np.ndarray]:
-        """Return (3, 2) base and range in Hz for one speaker."""
+        """Return (5, 2) base and range in Hz; NaN for a formant with too few values."""
         try:
             stacked = np.concatenate(tracks) if tracks else np.zeros((0, N.FORMANT_COUNT))
-            bands = np.zeros((N.FORMANT_COUNT, 2))
+            bands = np.full((N.FORMANT_COUNT, 2), np.nan)
             for formant in range(N.FORMANT_COUNT):
                 values = stacked[:, formant]
                 values = values[np.isfinite(values)]
                 if values.shape[0] < self.MIN_VALUES:
-                    return ServiceResult.s_Err(
-                        f"Too few values for formant {formant + 1}", StatusCode.ERROR
-                    )
+                    continue
                 low = float(np.percentile(values, K.LABEL_LOW_PERCENTILE)) - K.LABEL_MARGIN_HZ
                 high = float(np.percentile(values, K.LABEL_HIGH_PERCENTILE)) + K.LABEL_MARGIN_HZ
                 bands[formant] = self.c_Clamp(formant, low, high)
+            if not np.isfinite(bands).any():
+                return ServiceResult.s_Err("Too few formant values", StatusCode.ERROR)
             return ServiceResult.s_Ok(bands, "speaker bands")
         except Exception as exc:
             return ServiceResult.s_Err(f"Band labelling failed: {exc}", StatusCode.ERROR)
@@ -77,7 +83,7 @@ class SpeakerBandLabeler:
     def s_AverageBands(speakers: list[np.ndarray]) -> np.ndarray:
         """Return the mean bands of many speakers: a fixed-band baseline."""
         try:
-            return np.mean(np.stack(speakers), axis=0)
+            return np.nanmean(np.stack(speakers), axis=0)
         except Exception:
             return np.zeros((N.FORMANT_COUNT, 2))
         finally:
@@ -85,7 +91,7 @@ class SpeakerBandLabeler:
 
     @staticmethod
     def s_ToTargets(bands: np.ndarray) -> np.ndarray:
-        """Map (3, 2) bands to the network output space (-1, 1): base 1, range 1, base 2, ..."""
+        """Map (5, 2) bands to the network output space (-1, 1): base 1, range 1, base 2, ..."""
         try:
             targets = np.zeros(2 * N.FORMANT_COUNT)
             for formant in range(N.FORMANT_COUNT):

@@ -19,7 +19,7 @@ no_fitness_termination = True
 pop_size = {population}
 reset_on_extinction = True
 
-[DefaultGenome]
+[FormantGenome]
 activation_default = tanh
 activation_mutate_rate = 0.0
 activation_options = tanh
@@ -114,7 +114,7 @@ def Formant_Write_Settings(path: Path, population: int) -> Path:
 
 
 def Formant_Band_Targets(bands: np.ndarray) -> np.ndarray:
-    """Map (scenes, 3, 2) bands in Hz to (scenes, 6) network targets; NaN stays NaN."""
+    """Map (scenes, 5, 2) bands in Hz to (scenes, 10) network targets; NaN stays NaN."""
     try:
         targets = np.full((bands.shape[0], K.FORMANT_LOSS_OUTPUTS), np.nan)
         for formant in range(N.FORMANT_COUNT):

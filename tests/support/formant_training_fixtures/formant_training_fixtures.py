@@ -13,15 +13,16 @@ class FormantTrainingFixtures:
 
     @staticmethod
     def s_Vowel(
-        formants: tuple[float, float, float], pitch_hz: float, seconds: float
+        formants: tuple[float, ...], pitch_hz: float, seconds: float
     ) -> np.ndarray:
-        """Return a glottal pulse train through three resonators."""
+        """Return a glottal pulse train through one resonator per formant."""
         try:
             count = int(seconds * RATE)
             source = np.zeros(count)
             source[:: int(RATE / pitch_hz)] = 1.0
             out = source
-            for frequency, bandwidth in zip(formants, (60.0, 90.0, 120.0), strict=True):
+            widths = (60.0, 90.0, 120.0, 175.0, 250.0)[: len(formants)]
+            for frequency, bandwidth in zip(formants, widths, strict=True):
                 radius = np.exp(-np.pi * bandwidth / RATE)
                 angle = 2.0 * np.pi * frequency / RATE
                 feedback_1, feedback_2 = 2.0 * radius * np.cos(angle), -(radius**2)
@@ -112,7 +113,9 @@ class FormantTrainingFixtures:
     def s_Bands() -> dict[str, np.ndarray]:
         """Return fixed target bands per speaker."""
         try:
-            bands = np.array([[300.0, 300.0], [1200.0, 800.0], [2400.0, 700.0]])
+            bands = np.array(
+                [[300.0, 300.0], [1200.0, 800.0], [2400.0, 700.0], [3400.0, 600.0], [4300.0, 700.0]]
+            )
             return {"libri-a": bands, "libri-b": bands * 1.05, "libri-c": bands}
         except Exception:
             raise

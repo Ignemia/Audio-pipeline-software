@@ -208,8 +208,9 @@ class FormantNeatTrainer:
                 settings = Formant_Write_Settings(
                     self.__m_folder / "neat.cfg", self.__m_population
                 )
+                genomes = TorchModuleHost().m_require("tools.vad_training.formant_genome")
                 config = neat.Config(
-                    neat.DefaultGenome,
+                    genomes.FormantGenome,
                     neat.DefaultReproduction,
                     neat.DefaultSpeciesSet,
                     neat.DefaultStagnation,

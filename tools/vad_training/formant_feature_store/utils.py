@@ -10,7 +10,7 @@ WORKER_MIXER: list[FormantSceneMixer] = []
 
 
 def Formant_Scene_Features(audio: np.ndarray) -> np.ndarray:
-    """Return (hops, 12) exactly as the app computes them: same analyzer, same rolling frame."""
+    """Return (hops, 16) exactly as the app computes them: same analyzer, same rolling frame."""
     try:
         analyzer = FormantBandAnalyzer()
         frame = np.zeros(K.FRAME_SAMPLES, dtype=np.float32)

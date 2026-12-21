@@ -55,8 +55,8 @@ class TestFormantFeatureStore:
             data = store.m_get("train").m_get_data()
             assert data is not None
             features, labels, bands = data
-            assert features.shape == (6, 500, 12) and labels.shape == (6, 500)
-            assert bands.shape == (6, 3, 2)
+            assert features.shape == (6, 500, 16) and labels.shape == (6, 500)
+            assert bands.shape == (6, 5, 2)
             assert store.m_build("train", 0, mixer).m_is_err()
         except Exception:
             raise
