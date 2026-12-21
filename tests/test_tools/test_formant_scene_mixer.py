@@ -1,0 +1,113 @@
+"""FormantSceneMixer: reproducible scenes, split separation (FP1-T-02, FP1-T-04)."""
+
+import numpy as np
+import pytest
+
+from tests.support.formant_training_fixtures import FormantTrainingFixtures
+from tools.vad_training.enums import ManifestRole, VocalStyle
+from tools.vad_training.formant_scene_mixer import FormantSceneMixer
+from tools.vad_training.formant_scene_mixer.utils import Formant_Apply_Room, Formant_Split_Of
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.manifest_entry import ManifestEntry
+
+
+class TestFormantSceneMixer:
+    """Scenes are reproducible and never cross splits."""
+
+    def __m_mixer(self, split: str = "train") -> FormantSceneMixer:
+        """Build a mixer over the in-memory clips."""
+        try:
+            clips = FormantTrainingFixtures.s_Clips()
+            return FormantSceneMixer(
+                FormantTrainingFixtures.s_Entries(),
+                split,
+                FormantTrainingFixtures.s_Words(),
+                FormantTrainingFixtures.s_Bands(),
+                [],
+                clips.__getitem__,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_scenes_reproduce_and_hit_snr(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Same index, same scene; labels fit the kind; the noise ratio is the requested one."""
+        try:
+            kinds: set[str] = set()
+            for index in range(40):
+                first = self.__m_mixer().m_make_scene(index)
+                again = self.__m_mixer().m_make_scene(index)
+                assert first.m_is_ok(), first.m_get_message()
+                kinds.add(first.m_get_message())
+                data, repeat = first.m_get_data(), again.m_get_data()
+                assert data is not None and repeat is not None
+                audio, labels, bands = data
+                assert np.array_equal(audio, repeat[0])
+                assert audio.shape == (160000,) and labels.shape == (500,)
+                assert np.abs(audio).max() <= 1.0 and np.isfinite(audio).all()
+                if first.m_get_message() == "speech":
+                    assert labels.any() and np.isfinite(bands).all()
+                else:
+                    assert not labels.any() or first.m_get_message() == "whisper"
+                    assert np.isnan(bands).all()
+            assert kinds >= {"speech", "events", "steady"}
+            only_speech_and_noise = {
+                "EVENTS_SHARE": 0.0, "STEADY_SHARE": 0.0, "WHISPER_SHARE": 0.0,
+                "SNR_DB_MIN": 10.0, "SNR_DB_MAX": 10.0, "NOISE_PROBABILITY": 1.0,
+                "EVENT_PEAK": 0.0, "FLOOR_DB_MIN": -200.0, "FLOOR_DB_MAX": -200.0,
+                "GAIN_DB_MIN": 0.0, "GAIN_DB_MAX": 0.0, "BAND_LIMIT_PROBABILITY": 0.0,
+            }
+            for name, value in only_speech_and_noise.items():
+                monkeypatch.setattr(K, name, value)
+            for index in range(5):
+                made = self.__m_mixer().m_make_scene(index).m_get_data()
+                assert made is not None
+                audio, labels, _ = made
+                speaking = np.repeat(labels, K.HOP_SAMPLES)
+                noise = np.mean(audio[~speaking] ** 2)
+                speech = np.mean(audio[speaking] ** 2) - noise
+                assert abs(10.0 * np.log10(speech / noise) - 10.0) < 0.5
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_splits_do_not_overlap(self) -> None:
+        """No file is in two splits, sealed files never appear, unreleasable ones never train."""
+        try:
+            train = set(self.__m_mixer("train").m_get_clip_paths())
+            dev = set(self.__m_mixer("dev").m_get_clip_paths())
+            assert train and dev and not train & dev
+            assert not any("sealed" in path for path in train | dev)
+            assert "data/fsd50k/dev/14.wav" not in train
+            shared = ManifestEntry(
+                "data/librispeech/dev/a/a-9.flac", "librispeech", "CC-BY-4.0",
+                ManifestRole.SPEECH, "libri-a", "", VocalStyle.NORMAL,
+            )
+            entries = [*FormantTrainingFixtures.s_Entries(), shared]
+            bands, words = FormantTrainingFixtures.s_Bands(), FormantTrainingFixtures.s_Words()
+            checked = FormantSceneMixer(entries, "dev", words, bands)
+            assert shared.m_path not in checked.m_get_clip_paths(), "a trained speaker is not dev"
+            assert Formant_Split_Of("data/sealed/ears/p007/a.wav") == "sealed"
+            with pytest.raises(RuntimeError):
+                self.__m_mixer("sealed")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_room_response_keeps_timing_and_level(self) -> None:
+        """A delayed room response is aligned at its direct sound."""
+        try:
+            signal = np.zeros(1000, dtype=np.float32)
+            signal[100] = 1.0
+            response = np.zeros(400, dtype=np.float32)
+            response[50], response[200] = 1.0, 0.3
+            wet = Formant_Apply_Room(signal, response)
+            assert int(np.argmax(np.abs(wet))) == 100 and wet.shape == signal.shape
+            assert np.isclose(np.sqrt(np.mean(wet**2)), np.sqrt(np.mean(signal**2)), rtol=0.01)
+        except Exception:
+            raise
+        finally:
+            pass
