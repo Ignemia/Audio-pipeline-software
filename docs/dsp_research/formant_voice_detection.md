@@ -205,6 +205,21 @@ A 2026 study of personal voice detection improved from 0.9605 to 0.9641 and got 
 
 The adapting bands and the sound recognition have not been measured in this project yet. Plans: [implementation](../plans/fp1_formant_vad_implementation_plan.md), [training](../plans/fp1_formant_vad_training_plan.md).
 
+### 6.4 Fourth and fifth formants
+
+Added 2026-12-21. The node's plan now covers five formants; the fourth and fifth are off until a trained network uses them.
+
+Praat (Burg) on voiced speech of 157 LibriSpeech speakers, mean over speakers of each speaker's median:
+
+| Formant | Higher voices (pitch above 165 Hz) | Lower voices | Moves with Praat's settings |
+| :--- | --: | --: | :--- |
+| F4 | 3940 Hz | 3480 Hz | under 40 Hz |
+| F5 | 4660 to 4890 Hz | 4210 to 4390 Hz | about 230 Hz |
+
+- There is no reference to check these against: the hand-corrected VTR database covers the first three formants only ([Schiel & Zitzelsberger 2018](https://aclanthology.org/L18-1449.pdf)).
+- The same study finds that trackers not set for the speaker's sex can take F4 for F3 in male voices, and recommends adjusting the settings to the speaker. Our tracker showed that fault.
+- The first 12 input bands stop at 3500 Hz, so four bands up to 5500 Hz are added. Audio that stops at 4 kHz carries neither formant.
+
 ## 7. Recommendation
 
 1. **Worth pursuing as the fallback.** The evidence supports it, and the current fallback is weak.
