@@ -2,6 +2,7 @@
 
 from src.common import TextEnum
 from src.dsp_nodes.voice_gate_common.enums import FailPolicy, GateOutputMode
+from src.dsp_nodes.voice_gate_common.enums import VoiceGatePresetId as SpeechGatePresetId
 
 __all__ = [
     "FailPolicy",
@@ -25,13 +26,3 @@ class VadExecutionMode(TextEnum):
 
     SYNCHRONOUS = "synchronous"
     ASYNC_WORKER = "async_worker"
-
-
-class SpeechGatePresetId(TextEnum):
-    """Named parameter presets; editing any preset-owned key switches to CUSTOM."""
-
-    CONVERSATION = "conversation"
-    NOISY_DESK = "noisy_desk"
-    WHISPER_SENSITIVE = "whisper_sensitive"
-    FAST_PTT = "fast_ptt"
-    CUSTOM = "custom"

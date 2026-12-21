@@ -15,3 +15,13 @@ class GateOutputMode(TextEnum):
 
     GATE = "gate"
     OBSERVE = "observe"
+
+
+class VoiceGatePresetId(TextEnum):
+    """Named parameter presets; editing any preset-owned key switches to CUSTOM."""
+
+    CONVERSATION = "conversation"
+    NOISY_DESK = "noisy_desk"
+    WHISPER_SENSITIVE = "whisper_sensitive"
+    FAST_PTT = "fast_ptt"
+    CUSTOM = "custom"
