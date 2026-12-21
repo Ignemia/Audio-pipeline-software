@@ -33,6 +33,17 @@ def Population_Node_Layers(genome: Any, output_count: int) -> dict[int, int]:
         pass
 
 
+def Population_Node_Order(genome: Any, output_count: int) -> list[int]:
+    """Return the genome's node keys in the app's order: by layer, outputs last by their number."""
+    try:
+        layers = Population_Node_Layers(genome, output_count)
+        return sorted(layers, key=lambda key: (layers[key], key < output_count, key))
+    except Exception as exc:
+        raise ValueError(f"cannot order genome: {exc}") from exc
+    finally:
+        pass
+
+
 def Population_Genome_Weights(
     genome: Any, mean: np.ndarray, std: np.ndarray, output_count: int
 ) -> SpeechNetworkWeights:
@@ -40,7 +51,7 @@ def Population_Genome_Weights(
     try:
         inputs = mean.shape[0]
         layers = Population_Node_Layers(genome, output_count)
-        order = sorted(layers, key=lambda key: (layers[key], key < output_count, key))
+        order = Population_Node_Order(genome, output_count)
         slot = {key: index for index, key in enumerate(order)}
         weights = np.zeros((len(order), inputs + len(order)))
         for (source, target), link in genome.connections.items():

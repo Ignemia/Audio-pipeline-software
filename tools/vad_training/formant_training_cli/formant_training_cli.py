@@ -1,9 +1,11 @@
-"""Command line of the formant network training: prepare, seal, evolve."""
+"""Command line of the formant network training: prepare, seal, evolve, gradient."""
 
 import argparse
 from pathlib import Path
 
+from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.formant_feature_store import FormantFeatureStore
+from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
 from tools.vad_training.formant_scene_mixer import FormantSceneMixer
 from tools.vad_training.formant_training_cli.utils import (
@@ -24,7 +26,7 @@ class FormantTrainingCli:
         """Build the argument parser."""
         try:
             parser = argparse.ArgumentParser(prog="formant_training")
-            parser.add_argument("command", choices=("prepare", "seal", "evolve"))
+            parser.add_argument("command", choices=("prepare", "seal", "evolve", "gradient"))
             parser.add_argument("--data", default=K.DATA_DIR)
             parser.add_argument("--run", default="")
             parser.add_argument("--train-scenes", type=int, default=K.TRAIN_SCENES)
@@ -35,6 +37,9 @@ class FormantTrainingCli:
             parser.add_argument("--minutes", type=float, default=K.MINUTES_PER_SEED)
             parser.add_argument("--population", type=int, default=K.POPULATION)
             parser.add_argument("--checkpoint", default="")
+            parser.add_argument("--kind", choices=("gru", "hybrid"), default="gru")
+            parser.add_argument("--genome", default="")
+            parser.add_argument("--steps", type=int, default=0)
             return parser
         except Exception as exc:
             raise RuntimeError("Failed to build the parser") from exc
@@ -65,6 +70,24 @@ class FormantTrainingCli:
             return 0
         except Exception as exc:
             print(f"prepare failed: {exc}")
+            return 1
+        finally:
+            pass
+
+    @staticmethod
+    def c_Gradient(args: argparse.Namespace) -> int:
+        """Train the GRU reference or tune an evolved network, for one seed."""
+        try:
+            store = FormantFeatureStore(Path(args.data).resolve() / "features")
+            run = args.run or f"{K.DEFAULT_RUN_DIR}/{args.kind}_seed{args.seed}"
+            trainer = FormantGradientTrainer(
+                store, Path(run).resolve(), minutes=args.minutes, steps=args.steps
+            )
+            result = trainer.m_train(FormantModelKind(args.kind), args.seed, args.genome)
+            print(result.m_get_message())
+            return 1 if result.m_is_err() else 0
+        except Exception as exc:
+            print(f"gradient training failed: {exc}")
             return 1
         finally:
             pass
@@ -104,6 +127,8 @@ class FormantTrainingCli:
             if args.command == "seal":
                 print(f"sealed files: {Formant_Seal(Path(args.data).resolve())}")
                 return 0
+            if args.command == "gradient":
+                return FormantTrainingCli.c_Gradient(args)
             return FormantTrainingCli.c_Evolve(args)
         except SystemExit:
             raise
