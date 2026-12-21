@@ -53,3 +53,22 @@ class TestEvolutionRunStore:
             raise
         finally:
             pass
+
+    def test_model_of_a_run_is_drawable(self, tmp_path: Path) -> None:
+        """A model file gives layers, links and its speech ranking; no file gives None."""
+        try:
+            store = EvolutionRunStore(tmp_path)
+            assert store.m_read_model(tmp_path) is None
+            network = {"mean": [0.0] * 16, "layers": [0] * 11, "links": [[0, 3, 1.5]],
+                       "leak": [1.0] * 11, "outputs": 11}
+            document = {"metadata": {"kind": "neat", "dev_auc": "0.84"},
+                        "networks": {"main": network}}
+            (tmp_path / "best_model.json").write_text(json.dumps(document), encoding="utf-8")
+            model = store.m_read_model(tmp_path)
+            assert model is not None
+            assert (model["inputs"], model["outputs"], model["dev_auc"]) == (16, 11, 0.84)
+            assert model["links"] == [[0, 3, 1.5]]
+        except Exception:
+            raise
+        finally:
+            pass

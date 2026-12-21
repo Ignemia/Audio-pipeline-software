@@ -88,3 +88,40 @@ def Formant_Tuned_Genome(
         raise ValueError(f"cannot store tuned values: {exc}") from exc
     finally:
         pass
+
+
+def Formant_Gru_View(gru: dict[str, Any], head: dict[str, Any], auc: float) -> dict[str, Any]:
+    """Describe a GRU for the monitor: each unit's main (candidate) links and the output links.
+
+    The two gates that decide how much a unit remembers are left out of the drawing.
+    """
+    try:
+        inward = gru["weight_ih_l0"].detach().cpu().numpy()
+        hidden = inward.shape[0] // 3
+        inputs = inward.shape[1]
+        inward = inward[2 * hidden :]
+        looped = gru["weight_hh_l0"].detach().cpu().numpy()[2 * hidden :]
+        outward = head["weight"].detach().cpu().numpy()
+        links = []
+        for target in range(hidden):
+            links += [[target, column, float(inward[target, column])] for column in range(inputs)]
+            links += [
+                [target, inputs + unit, float(looped[target, unit])] for unit in range(hidden)
+            ]
+        for row in range(outward.shape[0]):
+            links += [
+                [hidden + row, inputs + unit, float(outward[row, unit])] for unit in range(hidden)
+            ]
+        strong = np.quantile([abs(link[2]) for link in links], 0.6)
+        return {
+            "inputs": inputs,
+            "outputs": outward.shape[0],
+            "layers": [0] * hidden + [1] * outward.shape[0],
+            "links": [link for link in links if abs(link[2]) >= strong],
+            "kind": "gru",
+            "dev_auc": float(auc),
+        }
+    except Exception as exc:
+        raise ValueError(f"cannot describe the GRU: {exc}") from exc
+    finally:
+        pass
