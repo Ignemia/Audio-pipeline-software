@@ -2,7 +2,7 @@
 
 
 class FormantVadTelemetryKeys:
-    """Speech Gate's names where the meaning is the same, plus the three formant bands."""
+    """Speech Gate's names where the meaning is the same, plus the five formant bands."""
 
     SPEECH_PROBABILITY: str = "speech_probability"
     SPEECH_ACTIVE: str = "speech_active"
@@ -16,13 +16,17 @@ class FormantVadTelemetryKeys:
     WARMUP_REMAINING: str = "warmup_remaining"
     INPUT_LEVEL_DBFS: str = "input_level_dbfs"
     LEVEL_GATE_OPEN: str = "level_gate_open"
-    FORMANT_BASE_HZ: tuple[str, str, str] = (
+    FORMANT_BASE_HZ: tuple[str, str, str, str, str] = (
         "formant1_base_hz",
         "formant2_base_hz",
         "formant3_base_hz",
+        "formant4_base_hz",
+        "formant5_base_hz",
     )
-    FORMANT_RANGE_HZ: tuple[str, str, str] = (
+    FORMANT_RANGE_HZ: tuple[str, str, str, str, str] = (
         "formant1_range_hz",
         "formant2_range_hz",
         "formant3_range_hz",
+        "formant4_range_hz",
+        "formant5_range_hz",
     )

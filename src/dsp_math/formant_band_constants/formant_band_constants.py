@@ -1,4 +1,4 @@
-"""Analysis geometry of the 12 formant bands, shared by the app and the training tools."""
+"""Analysis geometry of the 16 formant bands, shared by the app and the training tools."""
 
 
 class FormantBandConstants:
@@ -26,4 +26,8 @@ class FormantBandConstants:
         (2750.0, 3000.0),
         (3000.0, 3250.0),
         (3250.0, 3500.0),
+        (3500.0, 4000.0),  # fourth and fifth formant
+        (4000.0, 4500.0),
+        (4500.0, 5000.0),
+        (5000.0, 5500.0),
     )

@@ -1,4 +1,4 @@
-"""Turns 32 ms of audio into 12 formant-band levels above each band's own noise floor."""
+"""Turns 32 ms of audio into 16 formant-band levels above each band's own noise floor."""
 
 import numpy as np
 
@@ -38,7 +38,7 @@ class FormantBandAnalyzer:
             pass
 
     def m_get_band_count(self) -> int:
-        """Return the number of bands (12)."""
+        """Return the number of bands (16)."""
         try:
             return self.__m_bands
         except Exception:

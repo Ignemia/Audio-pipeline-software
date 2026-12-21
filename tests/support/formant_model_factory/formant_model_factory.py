@@ -18,7 +18,8 @@ class FormantModelFactory:
             inputs, outputs = FormantVadConstants.INPUT_COUNT, FormantVadConstants.OUTPUT_COUNT
             weights = np.zeros((outputs, inputs + outputs))
             weights[0, :inputs] = 1.0 / inputs
-            bias = np.array([-threshold, 0.0, 0.0, 0.1, -0.1, 0.2, -0.2])
+            bias = np.zeros(outputs)
+            bias[:7] = (-threshold, 0.0, 0.0, 0.1, -0.1, 0.2, -0.2)
             return SpeechNetworkWeights(
                 np.zeros(inputs),
                 np.ones(inputs),

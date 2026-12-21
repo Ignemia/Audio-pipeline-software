@@ -2,7 +2,7 @@
 
 
 class FormantVadConstants:
-    """Model file rules and the meaning of the seven network outputs."""
+    """Model file rules and the meaning of the eleven network outputs."""
 
     DEFAULT_NAME: str = "Formant activation VAD"
 
@@ -19,25 +19,29 @@ class FormantVadConstants:
     LFS_POINTER_PREFIX: str = "version https://git-lfs"
 
     # Network limits: they bound the work per 20 ms hop.
-    INPUT_COUNT: int = 12
-    OUTPUT_COUNT: int = 7
+    INPUT_COUNT: int = 16
+    OUTPUT_COUNT: int = 11
     MAX_NODES: int = 64
     MAX_LAYERS: int = 4
     LOGIT_GAIN: float = 4.0
 
     # Meaning of the outputs: activate, then base and range of each formant in Hz.
-    FORMANT_COUNT: int = 3
+    FORMANT_COUNT: int = 5
     BASE_LIMITS_HZ: tuple[tuple[float, float], ...] = (
         (150.0, 700.0),
         (600.0, 1800.0),
         (1500.0, 3000.0),
+        (2600.0, 4200.0),
+        (3400.0, 5000.0),
     )
     RANGE_LIMITS_HZ: tuple[tuple[float, float], ...] = (
         (150.0, 900.0),
         (300.0, 1600.0),
         (300.0, 1500.0),
+        (300.0, 1500.0),
+        (300.0, 1800.0),
     )
-    MAX_EDGE_HZ: float = 4000.0
+    MAX_EDGE_HZ: float = 6000.0
 
     MAX_HOPS_PER_BLOCK: int = 64
     WARMUP_HOPS: int = 10

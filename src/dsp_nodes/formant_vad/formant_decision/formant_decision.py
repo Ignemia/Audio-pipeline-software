@@ -1,4 +1,4 @@
-"""The seven network outputs in real units."""
+"""The eleven network outputs in real units."""
 
 import math
 
@@ -8,7 +8,7 @@ from src.dsp_nodes.formant_vad.formant_vad_constants import FormantVadConstants 
 
 
 class FormantDecision:
-    """Activate as a probability, base (lower edge) and range (width) of three formants in Hz."""
+    """Activate as a probability, base (lower edge) and range (width) of five formants in Hz."""
 
     def __init__(self) -> None:
         """Start closed, with every band in the middle of its limits."""
@@ -36,7 +36,7 @@ class FormantDecision:
             pass
 
     def m_update(self, raw: np.ndarray) -> bool:
-        """Take activate, then base and range of formant 1, 2 and 3; False on bad values."""
+        """Take activate, then base and range of formants 1 to 5; False on bad values."""
         try:
             if raw.shape[0] < K.OUTPUT_COUNT or not np.isfinite(raw[: K.OUTPUT_COUNT]).all():
                 return False

@@ -43,12 +43,13 @@ class TestFormantDetector:
             pass
 
     def test_outputs_stay_inside_limits(self) -> None:
-        """Any network output gives a probability and bands inside the limits, below 4 kHz."""
+        """Any network output gives a probability and bands inside the limits, inside the edge."""
         try:
             decision = FormantDecision()
             rng = np.random.default_rng(0)
-            extremes = [np.full(7, -5.0), np.full(7, 5.0)]
-            for raw in [*extremes, *rng.uniform(-1.0, 1.0, (200, 7))]:
+            count = FormantVadConstants.OUTPUT_COUNT
+            extremes = [np.full(count, -5.0), np.full(count, 5.0)]
+            for raw in [*extremes, *rng.uniform(-1.0, 1.0, (200, count))]:
                 assert decision.m_update(raw)
                 assert 0.0 <= decision.m_activate_probability <= 1.0
                 for formant in range(FormantVadConstants.FORMANT_COUNT):
@@ -58,7 +59,7 @@ class TestFormantDetector:
                     assert 0.0 < width <= FormantVadConstants.RANGE_LIMITS_HZ[formant][1] + 1e-6
                     assert base + width <= FormantVadConstants.MAX_EDGE_HZ + 1e-6
             before = decision.m_activate_probability
-            assert not decision.m_update(np.full(7, np.nan))
+            assert not decision.m_update(np.full(count, np.nan))
             assert decision.m_activate_probability == before
         except Exception:
             raise
