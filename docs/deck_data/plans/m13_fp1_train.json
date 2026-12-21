@@ -1,0 +1,1156 @@
+{
+  "schema": 1,
+  "milestone_id": "m13",
+  "task_id": "FP1-TRAIN",
+  "version": "3.4",
+  "status": "approved",
+  "title": "Formant Activation VAD: Training and Evaluation",
+  "summary": "Evolves one small network with NEAT on the GPU that gives all seven outputs: activate, and base and range of three formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.",
+  "source_md": "docs/plans/fp1_formant_vad_training_plan.md",
+  "research": [
+    {
+      "id": "RES",
+      "label": "Feasibility study (issue #1)",
+      "url": "docs/dsp_research/formant_voice_detection.md"
+    },
+    {
+      "id": "NEAT",
+      "label": "Stanley & Miikkulainen 2002 (NEAT)",
+      "url": "https://doi.org/10.1162/106365602320169811"
+    },
+    {
+      "id": "JNEAT",
+      "label": "Kroos & Plumbley 2017 (NEAT for sound events)",
+      "url": "https://dcase.community/documents/workshop2017/proceedings/DCASE2017Workshop_Kroos_191.pdf"
+    },
+    {
+      "id": "TNEAT",
+      "label": "TensorNEAT 2024 (NEAT on the GPU; search summary only)",
+      "url": "https://arxiv.org/abs/2404.01817"
+    },
+    {
+      "id": "S4",
+      "label": "Cohen et al. 2026 (recurrent, transformer and state-space detectors)",
+      "url": "https://arxiv.org/abs/2609.11110"
+    },
+    {
+      "id": "KILO",
+      "label": "kiloVAD 2026 (ultra-tiny detectors)",
+      "url": "https://arxiv.org/abs/2607.25870"
+    },
+    {
+      "id": "DAI",
+      "label": "Dai et al. 2020 (formant tracking error of common tools)",
+      "url": "https://www.isca-archive.org/interspeech_2020/dai20_interspeech.pdf"
+    },
+    {
+      "id": "VTR",
+      "label": "Deng et al. 2006 (hand-corrected formant database)",
+      "url": "https://www.microsoft.com/en-us/research/wp-content/uploads/2006/05/2006-deng-icassp.pdf"
+    },
+    {
+      "id": "LAUGH",
+      "label": "Gillick et al. 2021 (laughter detection)",
+      "url": "https://people.ischool.berkeley.edu/~kimiko/papers/Gillick.2021.Interspeech.pdf"
+    },
+    {
+      "id": "NVV",
+      "label": "Nonverbal vocalization categories (NonverbalTTS 2025)",
+      "url": "https://arxiv.org/abs/2507.13155"
+    }
+  ],
+  "classes": [
+    {
+      "name": "DatasetManifest",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "vad_training",
+      "module": "tools/vad_training/dataset_manifest/dataset_manifest.py",
+      "doc": "Licence-aware list of clips; only releasable entries train released weights.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "VadAugmenter",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "vad_training",
+      "module": "tools/vad_training/vad_augmenter/vad_augmenter.py",
+      "doc": "Room response, gain and band-limit augmentation; reused.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "TorchModuleHost",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "vad_training",
+      "module": "tools/vad_training/torch_module_host/torch_module_host.py",
+      "doc": "Lazy import facade; also loads neat-python, so CI needs neither library.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "FormantBandAnalyzer",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/formant_band_analyzer/formant_band_analyzer.py",
+      "doc": "Feature code from implementation step I3.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpeechNetworkWeights",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/speech_network_weights/speech_network_weights.py",
+      "doc": "Model file format from implementation step I4.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "FormantModelKind",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/enums.py",
+      "doc": "NEAT, GUIDED (NEAT with manual changes), HYBRID (evolved links, gradient-tuned weights), GRU.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "FormantGateId",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/enums.py",
+      "doc": "SHIP (gate A), STREAMS (gate F), EVENTS (gate E, per sound), VOICES (gate V), DEFAULT (gate B).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "FormantTrainingConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/formant_training_constants/formant_training_constants.py",
+      "doc": "Budgets, mixing shares and gate limits.",
+      "attributes": [
+        "SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)",
+        "MAX_TRAINED_VALUES: int = 800",
+        "POPULATION: int = 1000",
+        "MINUTES_PER_SEED: int = 60",
+        "BATCH_SCENES: int = 128",
+        "SCENE_SECONDS: float = 10.0",
+        "SCENE_MIX: speech 0.50, sounds only 0.25, steady noise only 0.15, whisper 0.10",
+        "OPEN_PENALTY: float = 0.5",
+        "BAND_LOSS_WEIGHT: float = 0.3 (tuned in T4)",
+        "GATE_LIMITS: dict[FormantGateId, dict[str, float]] (values in section Gates)"
+      ],
+      "methods": []
+    },
+    {
+      "name": "WordAlignmentReader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/word_alignment_reader/word_alignment_reader.py",
+      "doc": "Independent speech labels from LibriSpeech word alignments.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_read",
+          "signature": "(text_grid: str) -> list[tuple[float, float]]",
+          "doc": "Word intervals in seconds."
+        },
+        {
+          "name": "m_label_frames",
+          "signature": "(words: list[tuple[float, float]], frames: int) -> np.ndarray",
+          "doc": "One label per hop; gaps under 200 ms are filled."
+        }
+      ]
+    },
+    {
+      "name": "LpcFormantTracker",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/lpc_formant_tracker/lpc_formant_tracker.py",
+      "doc": "Measures F1, F2 and F3 on clean speech, offline.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_track",
+          "signature": "(clean: np.ndarray) -> np.ndarray",
+          "doc": "(hops, 3) frequencies in Hz; NaN where no clear formant is found."
+        }
+      ]
+    },
+    {
+      "name": "SpeakerBandLabeler",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/speaker_band_labeler/speaker_band_labeler.py",
+      "doc": "Turns all clean recordings of one speaker into three target bands.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_label",
+          "signature": "(tracks: list[np.ndarray]) -> ServiceResult[np.ndarray]",
+          "doc": "(3, 2) base and range in Hz: from the 10th to the 90th percentile, plus a margin."
+        },
+        {
+          "name": "s_AverageBands",
+          "signature": "(speakers: list[np.ndarray]) -> np.ndarray",
+          "doc": "Fixed bands of an average voice: start values and baseline."
+        }
+      ]
+    },
+    {
+      "name": "VocalEventClipSelector",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/vocal_event_clip_selector/vocal_event_clip_selector.py",
+      "doc": "Picks releasable clips of each sound and marks where the sound is.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_select",
+          "signature": "(split: str) -> ServiceResult[dict[str, list[str]]]",
+          "doc": "Clip paths per sound; at most 10 % of a sound from one uploader."
+        },
+        {
+          "name": "m_label_frames",
+          "signature": "(audio: np.ndarray) -> np.ndarray",
+          "doc": "Hops where the sound is actually present."
+        }
+      ]
+    },
+    {
+      "name": "FormantSceneMixer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/formant_scene_mixer/formant_scene_mixer.py",
+      "doc": "Builds reproducible 10 s scenes from speech, noise, sounds and room responses.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_make_scene",
+          "signature": "(index: int) -> ServiceResult[tuple[np.ndarray, np.ndarray, np.ndarray]]",
+          "doc": "Audio, speech labels and the speaker's target bands; the same index always gives the same scene."
+        }
+      ]
+    },
+    {
+      "name": "FormantFeatureStore",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/formant_feature_store/formant_feature_store.py",
+      "doc": "Runs scenes through FormantBandAnalyzer once and caches the result.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_build",
+          "signature": "(split: str, scenes: int) -> ServiceResult[str]",
+          "doc": "Compute and save features and labels."
+        },
+        {
+          "name": "m_get",
+          "signature": "(split: str) -> ServiceResult[tuple[np.ndarray, np.ndarray, np.ndarray]]",
+          "doc": "Load features, speech labels and target bands."
+        }
+      ]
+    },
+    {
+      "name": "PopulationEvaluator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/population_evaluator/population_evaluator.py",
+      "doc": "Scores a whole NEAT generation on the GPU as padded tensors.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_compile",
+          "signature": "(genomes: list[Any]) -> bool",
+          "doc": "Pack networks into tensors with layer masks."
+        },
+        {
+          "name": "m_evaluate",
+          "signature": "(features: np.ndarray, labels: np.ndarray, bands: np.ndarray) -> np.ndarray",
+          "doc": "Activation loss plus weighted band loss, per network."
+        }
+      ]
+    },
+    {
+      "name": "FormantNeatTrainer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/formant_neat_trainer/formant_neat_trainer.py",
+      "doc": "neat-python population with GPU scoring and checkpoints.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_evolve",
+          "signature": "(seed: int) -> ServiceResult[str]",
+          "doc": "Run to the time cap; return the path of the best network."
+        }
+      ]
+    },
+    {
+      "name": "ManualChildRequest",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/manual_child_request/manual_child_request.py",
+      "doc": "One hand-made network on its way into the next generation.",
+      "attributes": [
+        "m_genome: Any (the edited network)",
+        "m_parent_id: int",
+        "m_copies: int = 1",
+        "m_mutate_copies: bool = True (every copy after the first)",
+        "m_keep_generations: int = 0",
+        "m_note: str"
+      ],
+      "methods": []
+    },
+    {
+      "name": "GuidedReproduction",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/guided_reproduction/guided_reproduction.py",
+      "doc": "neat-python's reproduction plus manual children; the population size never changes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_queue",
+          "signature": "(request: ManualChildRequest) -> bool",
+          "doc": "Take part in the next generation."
+        },
+        {
+          "name": "reproduce",
+          "signature": "(config: Any, species: Any, pop_size: int, generation: int) -> dict[int, Any]",
+          "doc": "Normal reproduction, then each manual child replaces a child of the lowest-scoring parents. Protected winners are never replaced."
+        }
+      ]
+    },
+    {
+      "name": "EvolutionRunStore",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/evolution_run_store/evolution_run_store.py",
+      "doc": "The run folder shared by trainer and window: history, winners, checkpoints, commands.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_write_generation",
+          "signature": "(summary: dict[str, Any], winner: Any) -> bool",
+          "doc": "Trainer: append one generation."
+        },
+        {
+          "name": "m_read_since",
+          "signature": "(generation: int) -> list[dict[str, Any]]",
+          "doc": "Window: new generations only."
+        },
+        {
+          "name": "m_send_command",
+          "signature": "(command: dict[str, Any]) -> bool",
+          "doc": "Window: pause, resume, stop, or a manual child."
+        },
+        {
+          "name": "m_take_commands",
+          "signature": "() -> list[dict[str, Any]]",
+          "doc": "Trainer: called between generations."
+        }
+      ]
+    },
+    {
+      "name": "GenomeEditor",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/genome_editor/genome_editor.py",
+      "doc": "Changes a copy of a network, with undo and checks. Knows nothing about the window.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_add_node",
+          "signature": "(layer: int) -> ServiceResult[int]",
+          "doc": "New neuron in a layer."
+        },
+        {
+          "name": "m_add_layer",
+          "signature": "(after_layer: int, nodes: int) -> ServiceResult[list[int]]",
+          "doc": "New layer; crossing links are routed through it when asked."
+        },
+        {
+          "name": "m_add_link",
+          "signature": "(source: int, target: int, weight: float) -> ServiceResult[bool]",
+          "doc": "Forward or back in time."
+        },
+        {
+          "name": "m_set_weight",
+          "signature": "(source: int, target: int, weight: float) -> ServiceResult[bool]",
+          "doc": "Within the allowed limits."
+        },
+        {
+          "name": "m_set_node",
+          "signature": "(node: int, bias: float, time_constant: float) -> ServiceResult[bool]",
+          "doc": "Neuron settings."
+        },
+        {
+          "name": "m_remove",
+          "signature": "(item: tuple[int, ...]) -> ServiceResult[bool]",
+          "doc": "Neuron or link."
+        },
+        {
+          "name": "m_undo",
+          "signature": "() -> bool",
+          "doc": "One step back; m_redo steps forward."
+        },
+        {
+          "name": "m_check",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Size limits, connected outputs, no dead neurons."
+        }
+      ]
+    },
+    {
+      "name": "NetworkCanvas",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/network_canvas/network_canvas.py",
+      "doc": "Draws a network and reports clicks and drags; used in both tabs.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_show",
+          "signature": "(genome: Any) -> bool",
+          "doc": "Draw or redraw."
+        }
+      ]
+    },
+    {
+      "name": "EvolutionOverviewTab",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/evolution_overview_tab/evolution_overview_tab.py",
+      "doc": "Score curve, generation list, winner and front runner.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_refresh",
+          "signature": "() -> bool",
+          "doc": "Show new generations."
+        }
+      ]
+    },
+    {
+      "name": "NetworkDesignTab",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/network_design_tab/network_design_tab.py",
+      "doc": "Pause, edit, try out and send a network.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_load",
+          "signature": "(genome: Any) -> bool",
+          "doc": "Start editing a copy."
+        },
+        {
+          "name": "m_send",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Queue the manual child."
+        }
+      ]
+    },
+    {
+      "name": "EvolutionMonitorApp",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/evolution_monitor_app/evolution_monitor_app.py",
+      "doc": "The window (tkinter). Runs apart from the trainer, so closing it never stops training.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_run",
+          "signature": "(run_folder: str) -> int",
+          "doc": "Open the window on a running or finished run."
+        }
+      ]
+    },
+    {
+      "name": "FormantGradientTrainer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/formant_gradient_trainer/formant_gradient_trainer.py",
+      "doc": "Trains the GRU reference, or fine-tunes the weights of an evolved network.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_train",
+          "signature": "(kind: FormantModelKind, seed: int, genome_path: str) -> ServiceResult[str]",
+          "doc": "Return the checkpoint path."
+        }
+      ]
+    },
+    {
+      "name": "FormantNetworkExporter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/formant_network_exporter/formant_network_exporter.py",
+      "doc": "Writes the model file, calibrated so that 0.5 is the chosen working point.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_export",
+          "signature": "(checkpoint: str, out: str) -> ServiceResult[float]",
+          "doc": "Return the largest difference from the training output."
+        }
+      ]
+    },
+    {
+      "name": "FormantBenchmark",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/formant_benchmark/formant_benchmark.py",
+      "doc": "Runs every detector on the same scenes and applies the gates.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_run",
+          "signature": "(split: str) -> ServiceResult[dict[str, Any]]",
+          "doc": "Scores, noise passed, openings, late onsets, band coverage, confidence intervals."
+        },
+        {
+          "name": "m_check_gate",
+          "signature": "(report: dict[str, Any], gate: FormantGateId) -> ServiceResult[bool]",
+          "doc": "Pass, or the failed limits."
+        }
+      ]
+    },
+    {
+      "name": "FormantTrainingCli",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/formant_training_cli/formant_training_cli.py",
+      "doc": "Commands: prepare, evolve, monitor, gradient, benchmark, export, smoke.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Main",
+          "signature": "(argv: list[str] | None = None) -> int",
+          "doc": "Exit code 0, or 3 when a gate fails."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "FormantSceneMixer",
+      "dst": "DatasetManifest",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantSceneMixer",
+      "dst": "WordAlignmentReader",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantSceneMixer",
+      "dst": "VadAugmenter",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantFeatureStore",
+      "dst": "FormantSceneMixer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantSceneMixer",
+      "dst": "SpeakerBandLabeler",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpeakerBandLabeler",
+      "dst": "LpcFormantTracker",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantSceneMixer",
+      "dst": "VocalEventClipSelector",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantFeatureStore",
+      "dst": "FormantBandAnalyzer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantNeatTrainer",
+      "dst": "PopulationEvaluator",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantNeatTrainer",
+      "dst": "FormantFeatureStore",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantNeatTrainer",
+      "dst": "TorchModuleHost",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantNeatTrainer",
+      "dst": "FormantTrainingConstants",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantNeatTrainer",
+      "dst": "GuidedReproduction",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "GuidedReproduction",
+      "dst": "ManualChildRequest",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantNeatTrainer",
+      "dst": "EvolutionRunStore",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "EvolutionMonitorApp",
+      "dst": "EvolutionRunStore",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "EvolutionMonitorApp",
+      "dst": "EvolutionOverviewTab",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "EvolutionMonitorApp",
+      "dst": "NetworkDesignTab",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NetworkDesignTab",
+      "dst": "GenomeEditor",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NetworkDesignTab",
+      "dst": "NetworkCanvas",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "EvolutionOverviewTab",
+      "dst": "NetworkCanvas",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "NetworkDesignTab",
+      "dst": "ManualChildRequest",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantTrainingCli",
+      "dst": "EvolutionMonitorApp",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PopulationEvaluator",
+      "dst": "TorchModuleHost",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantGradientTrainer",
+      "dst": "FormantFeatureStore",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantGradientTrainer",
+      "dst": "FormantModelKind",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantNetworkExporter",
+      "dst": "SpeechNetworkWeights",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantBenchmark",
+      "dst": "FormantGateId",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantBenchmark",
+      "dst": "FormantSceneMixer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantTrainingCli",
+      "dst": "FormantNeatTrainer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantTrainingCli",
+      "dst": "FormantGradientTrainer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantTrainingCli",
+      "dst": "FormantNetworkExporter",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantTrainingCli",
+      "dst": "FormantBenchmark",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "train",
+      "title": "From clips to a shipped model",
+      "participants": [
+        "FormantFeatureStore",
+        "FormantNeatTrainer",
+        "PopulationEvaluator",
+        "FormantBenchmark",
+        "FormantNetworkExporter"
+      ],
+      "messages": [
+        {
+          "from": "FormantNeatTrainer",
+          "to": "FormantFeatureStore",
+          "text": "m_get(\"train\")",
+          "note": "cached band values"
+        },
+        {
+          "from": "FormantNeatTrainer",
+          "to": "PopulationEvaluator",
+          "text": "m_evaluate(batch)",
+          "note": "whole population on the GPU"
+        },
+        {
+          "from": "FormantBenchmark",
+          "to": "FormantNeatTrainer",
+          "text": "best network per seed",
+          "note": "against GRU, heuristic, Silero and fixed bands"
+        },
+        {
+          "from": "FormantBenchmark",
+          "to": "FormantNetworkExporter",
+          "text": "winner of gate A",
+          "note": "calibrate, export, check parity"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "T1",
+      "title": "Turn the research scripts into tested tools (after I3 and I4); add neat-python to the training requirements",
+      "layer": "tools",
+      "files": [
+        "requirements-training.txt",
+        "tools/vad_training/word_alignment_reader/word_alignment_reader.py",
+        "tools/vad_training/formant_scene_mixer/formant_scene_mixer.py",
+        "tools/vad_training/formant_feature_store/formant_feature_store.py"
+      ],
+      "tests": [
+        "FP1-T-01",
+        "FP1-T-02",
+        "FP1-T-03"
+      ],
+      "gate": "pytest tests/test_tools -q"
+    },
+    {
+      "id": "T2",
+      "title": "Complete the data and seal a new test set",
+      "layer": "data",
+      "files": [
+        "tools/vad_training/README.md"
+      ],
+      "tests": [
+        "FP1-T-04"
+      ],
+      "gate": "licence and overlap check passes"
+    },
+    {
+      "id": "T2b",
+      "title": "Formant labels: track clean speech, build each speaker's bands, cross-check a sample with Praat",
+      "layer": "data",
+      "files": [
+        "tools/vad_training/lpc_formant_tracker/lpc_formant_tracker.py",
+        "tools/vad_training/speaker_band_labeler/speaker_band_labeler.py"
+      ],
+      "tests": [
+        "FP1-T-10",
+        "FP1-T-11"
+      ],
+      "gate": "label report reviewed"
+    },
+    {
+      "id": "T3",
+      "title": "GPU population scoring and NEAT trainer; short smoke run",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/population_evaluator/population_evaluator.py",
+        "tools/vad_training/formant_neat_trainer/formant_neat_trainer.py"
+      ],
+      "tests": [
+        "FP1-T-05",
+        "FP1-T-06"
+      ],
+      "gate": "pytest tests/test_tools -q"
+    },
+    {
+      "id": "T3b",
+      "title": "Evolution monitor: overview tab, design tab, manual children",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/guided_reproduction/guided_reproduction.py",
+        "tools/vad_training/evolution_run_store/evolution_run_store.py",
+        "tools/vad_training/genome_editor/genome_editor.py",
+        "tools/vad_training/evolution_monitor_app/evolution_monitor_app.py",
+        "tools/vad_training/evolution_overview_tab/evolution_overview_tab.py",
+        "tools/vad_training/network_design_tab/network_design_tab.py",
+        "tools/vad_training/network_canvas/network_canvas.py"
+      ],
+      "tests": [
+        "FP1-T-14",
+        "FP1-T-15",
+        "FP1-T-16"
+      ],
+      "gate": "pytest tests/test_tools -q, then a look at the window together"
+    },
+    {
+      "id": "T4",
+      "title": "Tune NEAT settings on development data only, choose one-stage or two-stage evolution, then freeze",
+      "layer": "training",
+      "files": [
+        "tools/vad_training/formant_training_constants/formant_training_constants.py"
+      ],
+      "tests": [],
+      "gate": "settings fixed before T5"
+    },
+    {
+      "id": "T5",
+      "title": "Main runs: NEAT, HYBRID and GRU, five seeds each",
+      "layer": "training",
+      "files": [
+        "tools/vad_training/formant_gradient_trainer/formant_gradient_trainer.py"
+      ],
+      "tests": [],
+      "gate": "15 finished runs logged"
+    },
+    {
+      "id": "T6",
+      "title": "Choose on development data, open the sealed test once, apply the gates",
+      "layer": "training",
+      "files": [
+        "tools/vad_training/formant_benchmark/formant_benchmark.py"
+      ],
+      "tests": [
+        "FP1-T-07",
+        "FP1-T-08"
+      ],
+      "gate": "gates A and F decided, gate B reported"
+    },
+    {
+      "id": "T6b",
+      "title": "Sound networks: one per sound, NEAT and GRU, three seeds each, gate E for each sound",
+      "layer": "training",
+      "files": [
+        "tools/vad_training/vocal_event_clip_selector/vocal_event_clip_selector.py"
+      ],
+      "tests": [
+        "FP1-T-12"
+      ],
+      "gate": "gate E decided for each sound"
+    },
+    {
+      "id": "T6c",
+      "title": "Voice profiles: tune the matching on EARS voices, apply gate V",
+      "layer": "training",
+      "files": [
+        "tools/vad_training/formant_benchmark/formant_benchmark.py"
+      ],
+      "tests": [],
+      "gate": "gate V decided"
+    },
+    {
+      "id": "T7",
+      "title": "Export, calibrate, attribute and write up",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/formant_network_exporter/formant_network_exporter.py",
+        "docs/dsp_research/formant_voice_detection.md"
+      ],
+      "tests": [
+        "FP1-T-09"
+      ],
+      "gate": "handed to implementation step I8"
+    }
+  ],
+  "tests": [
+    {
+      "id": "FP1-T-01",
+      "file": "tests/test_tools/test_word_alignment_reader.py",
+      "name": "test_labels_follow_words",
+      "verifies": "Labels match word times; short gaps are filled, long ones are not.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-02",
+      "file": "tests/test_tools/test_formant_scene_mixer.py",
+      "name": "test_scenes_reproduce_and_hit_snr",
+      "verifies": "Same index, same scene; the measured noise ratio matches the request.",
+      "threshold": "0.5 dB",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-03",
+      "file": "tests/test_tools/test_formant_feature_store.py",
+      "name": "test_features_equal_runtime_analyzer",
+      "verifies": "Cached features equal the app's analyzer run hop by hop.",
+      "threshold": "1e-6",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-04",
+      "file": "tests/test_tools/test_formant_scene_mixer.py",
+      "name": "test_splits_do_not_overlap",
+      "verifies": "No speaker, noise file or Freesound id is in two splits; non-commercial clips never train a released model.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-05",
+      "file": "tests/test_tools/test_population_evaluator.py",
+      "name": "test_batch_equals_single_network",
+      "verifies": "Batched scoring equals EvolvedSpeechNetwork run one network at a time.",
+      "threshold": "1e-5",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-06",
+      "file": "tests/test_tools/test_formant_neat_trainer.py",
+      "name": "test_smoke_evolution_improves",
+      "verifies": "A few generations on synthetic data lower the loss; a run resumes from its checkpoint.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-07",
+      "file": "tests/test_tools/test_formant_benchmark.py",
+      "name": "test_metrics_on_known_scores",
+      "verifies": "Perfect, random and always-open detectors get the expected numbers.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-08",
+      "file": "tests/test_tools/test_formant_benchmark.py",
+      "name": "test_gate_reports_each_failed_limit",
+      "verifies": "A report just outside one limit fails and names that limit.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-09",
+      "file": "tests/test_tools/test_formant_network_exporter.py",
+      "name": "test_export_parity_and_calibration",
+      "verifies": "The exported model matches the training output; 0.5 is the working point.",
+      "threshold": "1e-5",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-10",
+      "file": "tests/test_tools/test_lpc_formant_tracker.py",
+      "name": "test_finds_known_formants",
+      "verifies": "On synthetic vowels with known formants at several pitches, the tracker finds all three.",
+      "threshold": "10 %",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-11",
+      "file": "tests/test_tools/test_speaker_band_labeler.py",
+      "name": "test_bands_cover_the_speaker",
+      "verifies": "Bands cover most of that speaker's formants, and a higher voice gives higher bands.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-14",
+      "file": "tests/test_tools/test_guided_reproduction.py",
+      "name": "test_manual_child_rules",
+      "verifies": "One request gives exactly one child, in place of a child of the lowest-scoring parents; copies are slightly mutated; kept networks survive the set number of generations; the population size stays the same; no request means exactly normal NEAT.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-15",
+      "file": "tests/test_tools/test_genome_editor.py",
+      "name": "test_edits_undo_and_checks",
+      "verifies": "Every edit gives a network the trainer can score and cross with others; undo restores it exactly; edits beyond the limits are refused with a reason.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-16",
+      "file": "tests/test_tools/test_evolution_run_store.py",
+      "name": "test_pause_command_and_crash",
+      "verifies": "Pause takes effect between generations and resume continues identically; closing or crashing the window never disturbs training.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-12",
+      "file": "tests/test_tools/test_vocal_event_clip_selector.py",
+      "name": "test_selection_and_marks",
+      "verifies": "Only releasable clips, no uploader dominates, no clip is in two splits, and silence around a sound is not marked.",
+      "threshold": "",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "NEAT is the main method. neat-python handles evolution, our own PyTorch code scores the population on the GPU. TensorNEAT is the alternative if this is too slow, but it is built on JAX, whose GPU support on Windows probably needs WSL (to be confirmed)."
+    },
+    {
+      "id": "D2",
+      "text": "A GRU of equal size is always trained beside it. That shows what the bands can give and answers the open research question: NEAT against gradient training for speech detection."
+    },
+    {
+      "id": "D3",
+      "text": "HYBRID (evolve the links, then tune the weights by gradient) is the planned rescue if pure evolution falls short."
+    },
+    {
+      "id": "D4",
+      "text": "No transformer. A state-space network is noted as a later option only."
+    },
+    {
+      "id": "D5",
+      "text": "Speech labels come from word alignments, not from Silero, which would pass on Silero's blind spots."
+    },
+    {
+      "id": "D6",
+      "text": "The study's test sets were used to choose designs, so they become development data. A new sealed test set is opened once."
+    },
+    {
+      "id": "D7",
+      "text": "Steady noise is trained explicitly, because passing it was the probe's main weakness."
+    },
+    {
+      "id": "D8",
+      "text": "One network gives all seven outputs, as requested. If the bands make detection worse, evolution runs in two stages: first Activate, then the six band outputs are added while the Activate part stays fixed."
+    },
+    {
+      "id": "D9",
+      "text": "The target for base and range is the speaker's own range over all their clean speech, matching the slow adaptation in O1 of the implementation plan. Fast tracking of each vowel would need a different label and probably finer input bands."
+    },
+    {
+      "id": "D10",
+      "text": "Formant labels come from our own LPC tracker. Praat's Python package is GPL, so Praat is only run separately to cross-check a sample. The hand-corrected VTR labels need the TIMIT recordings, which must be licensed."
+    },
+    {
+      "id": "D11",
+      "text": "Band loss counts only during speech, and not for whisper, where the first formant is often missing."
+    },
+    {
+      "id": "D12",
+      "text": "The sound networks train after the main one, on the same bands. If 12 bands are not enough, two inputs may be added in T6b: the level at 4 to 7 kHz (claps) and the flutter within a hop."
+    },
+    {
+      "id": "D13",
+      "text": "Laughing and crying are neither speech nor noise for the speech network: hops with them are left out of its training, and the sound networks decide about them. The same applies to singing, shouting, gasping and sighing."
+    },
+    {
+      "id": "D17",
+      "text": "Manual changes are allowed at any time (your decision). A run with at least one manual child is marked GUIDED. It can win and ship like any other, but only untouched runs count when NEAT is compared with normal training. Otherwise that comparison would measure your skill, not NEAT's."
+    },
+    {
+      "id": "D18",
+      "text": "A manual child is an ordinary child: it is scored, grouped into species and bred like the rest, and it dies out if it scores badly. Only 'keep for N generations' protects it."
+    },
+    {
+      "id": "D19",
+      "text": "The window shows development scores only. The sealed test is never visible there, so nobody can steer towards it."
+    },
+    {
+      "id": "D20",
+      "text": "The window uses tkinter, which comes with Python, and runs separately from the trainer."
+    },
+    {
+      "id": "D14",
+      "text": "No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people."
+    },
+    {
+      "id": "D15",
+      "text": "If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class."
+    },
+    {
+      "id": "D16",
+      "text": "The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4."
+    }
+  ]
+}

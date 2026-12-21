@@ -1,0 +1,1802 @@
+{
+  "schema": 1,
+  "milestone_id": "m13",
+  "task_id": "FP1-IMPL",
+  "version": "3.3",
+  "status": "approved",
+  "title": "Formant Activation VAD Node",
+  "summary": "A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers three optional outputs that carry the speaker's first, second and third formant ranges. One tiny recurrent network, evolved with NEAT, produces those seven control values. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.",
+  "source_md": "docs/plans/fp1_formant_vad_implementation_plan.md",
+  "research": [
+    {
+      "id": "RES",
+      "label": "Feasibility study (issue #1)",
+      "url": "docs/dsp_research/formant_voice_detection.md"
+    },
+    {
+      "id": "NEAT",
+      "label": "Stanley & Miikkulainen 2002 (NEAT)",
+      "url": "https://doi.org/10.1162/106365602320169811"
+    },
+    {
+      "id": "S4",
+      "label": "Cohen et al. 2026 (recurrent, transformer and state-space detectors)",
+      "url": "https://arxiv.org/abs/2609.11110"
+    },
+    {
+      "id": "DAI",
+      "label": "Dai et al. 2020 (formant tracking error of common tools)",
+      "url": "https://www.isca-archive.org/interspeech_2020/dai20_interspeech.pdf"
+    },
+    {
+      "id": "VTR",
+      "label": "Deng et al. 2006 (hand-corrected formant database)",
+      "url": "https://www.microsoft.com/en-us/research/wp-content/uploads/2006/05/2006-deng-icassp.pdf"
+    },
+    {
+      "id": "LAUGH",
+      "label": "Gillick et al. 2021 (laughter detection)",
+      "url": "https://people.ischool.berkeley.edu/~kimiko/papers/Gillick.2021.Interspeech.pdf"
+    },
+    {
+      "id": "NVV",
+      "label": "Nonverbal vocalization categories (NonverbalTTS 2025)",
+      "url": "https://arxiv.org/abs/2507.13155"
+    },
+    {
+      "id": "KRISP",
+      "label": "Noise suppressors removing laughter (user guide)",
+      "url": "https://www.arthurtully.com/blog/obs-noise-suppression-guide"
+    },
+    {
+      "id": "PAT",
+      "label": "US 10,360,926 B2 (formant-band detector)",
+      "url": "https://patents.google.com/patent/US10360926B2/en"
+    }
+  ],
+  "classes": [
+    {
+      "name": "OutputPortRole",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/enums.py",
+      "doc": "MAIN, FORMANT_1, FORMANT_2, FORMANT_3 (\"main\", \"formant_1\", ...).",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "IMultiOutputNode",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_multi_output_node/i_multi_output_node.py",
+      "doc": "Capability of a node with extra outputs besides its main one.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_extra_output_ports",
+          "signature": "() -> tuple[OutputPortRole, ...]",
+          "doc": "Ports this node offers."
+        },
+        {
+          "name": "m_set_active_ports",
+          "signature": "(ports: frozenset[OutputPortRole]) -> bool",
+          "doc": "Tells the node which ports have a cable; the others cost nothing."
+        },
+        {
+          "name": "m_get_port_buffer",
+          "signature": "(port: OutputPortRole, count: int) -> np.ndarray",
+          "doc": "The port's samples for the block just processed."
+        }
+      ]
+    },
+    {
+      "name": "GraphEdge",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/graph_edge/graph_edge.py",
+      "doc": "Gains a source port. Old saved cables have none and mean MAIN.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_source_port",
+          "signature": "() -> OutputPortRole",
+          "doc": "Return the port the cable starts from."
+        }
+      ]
+    },
+    {
+      "name": "CompiledExecutionPlan",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/compiled_execution_plan/compiled_execution_plan.py",
+      "doc": "Knows whether the graph is one plain line.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_is_serial",
+          "signature": "() -> bool",
+          "doc": "True when every node has at most one main input and one consumer, and no extra port is used."
+        }
+      ]
+    },
+    {
+      "name": "GraphBlockExecutor",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/graph_block_executor/graph_block_executor.py",
+      "doc": "Runs a branching graph: each node gets the sum of the streams its cables bring.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_prepare",
+          "signature": "(plan: CompiledExecutionPlan) -> bool",
+          "doc": "Size buffers and alignment delays once per plan, not per block."
+        },
+        {
+          "name": "m_run",
+          "signature": "(raw_input: np.ndarray, plan: CompiledExecutionPlan, tap: IAudioTapSink | None) -> np.ndarray",
+          "doc": "Process one block and return the output node's stream."
+        }
+      ]
+    },
+    {
+      "name": "PathDelayAligner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/path_delay_aligner/path_delay_aligner.py",
+      "doc": "Delays the faster branches where streams meet, so they add up in time.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(plan: CompiledExecutionPlan) -> bool",
+          "doc": "Work out each branch's extra delay from the node latencies."
+        },
+        {
+          "name": "m_align",
+          "signature": "(edge: GraphEdge, source: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Write the delayed stream of one cable."
+        }
+      ]
+    },
+    {
+      "name": "AudioPipelineService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py",
+      "doc": "Plain lines keep today's code path; branching graphs use GraphBlockExecutor.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "GateFadeEnvelope",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/voice_gate_common/gate_fade_envelope/gate_fade_envelope.py",
+      "doc": "Moved unchanged from speech_gate so both nodes share it.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpeechGateStateMachine",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/voice_gate_common/speech_gate_state_machine/speech_gate_state_machine.py",
+      "doc": "Moved unchanged.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpeechProbabilitySmoother",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/voice_gate_common/speech_probability_smoother/speech_probability_smoother.py",
+      "doc": "Moved unchanged.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpeechLevelGate",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/voice_gate_common/speech_level_gate/speech_level_gate.py",
+      "doc": "Moved; reads its constants from VoiceGateConstants.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpeechGateEventRing",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/voice_gate_common/speech_gate_event_ring/speech_gate_event_ring.py",
+      "doc": "Moved; reads its constants from VoiceGateConstants.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "VadEdgePublisher",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/voice_gate_common/vad_edge_publisher/vad_edge_publisher.py",
+      "doc": "Moved unchanged; feeds the push-to-talk hook.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "VoiceGateConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/voice_gate_common/voice_gate_constants/voice_gate_constants.py",
+      "doc": "The level and event-ring constants both nodes use. SpeechGateConstants keeps its names and takes the values from here.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpeechGateNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py",
+      "doc": "Only imports change. Behaviour and parameters stay the same.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "FormantBandConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/formant_band_constants/formant_band_constants.py",
+      "doc": "Analysis geometry shared by the app and the training tools.",
+      "attributes": [
+        "SAMPLE_RATE: int = 16000",
+        "HOP_SAMPLES: int = 320",
+        "FRAME_SAMPLES: int = 512",
+        "FFT_SIZE: int = 2048",
+        "POINTS_PER_BAND: int = 10",
+        "MEAN_POWER: float = 3.0",
+        "LOG_EPS: float = 1e-7",
+        "SMOOTH_HOPS: int = 3",
+        "FLOOR_SUB_WINDOW_HOPS: int = 75",
+        "BAND_EDGES_HZ: tuple = 100-200, 200-300, 300-400, 400-500; 800-1200, 1200-1600, 1600-2000, 2000-2500; 2500-2750, 2750-3000, 3000-3250, 3250-3500"
+      ],
+      "methods": []
+    },
+    {
+      "name": "FormantBandAnalyzer",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/formant_band_analyzer/formant_band_analyzer.py",
+      "doc": "One 512-sample frame in, 12 values out: how far each band is above its own tracked floor.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_process_into",
+          "signature": "(frame: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Write the 12 floor-relative log band levels; False on bad input."
+        },
+        {
+          "name": "m_get_band_count",
+          "signature": "() -> int",
+          "doc": "Return 12."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Forget the floor and the smoothing history."
+        }
+      ]
+    },
+    {
+      "name": "LowPassSosDesigner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/low_pass_sos_designer/low_pass_sos_designer.py",
+      "doc": "Low-pass counterpart of HighPassSosDesigner.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_BuildSosMatrixInto",
+          "signature": "(cutoff_hz: float, order: int, q_eff: float, sample_rate: int, out: np.ndarray) -> bool",
+          "doc": "Write the filter sections in place."
+        }
+      ]
+    },
+    {
+      "name": "SmoothedBandPassFilter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/smoothed_band_pass_filter/smoothed_band_pass_filter.py",
+      "doc": "Order-4 high-pass plus order-4 low-pass whose edges glide without clicks, as SmoothedHighPassCascade does.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_band",
+          "signature": "(low_hz: float, high_hz: float, immediate: bool) -> bool",
+          "doc": "New target edges; changes under 2 % are ignored."
+        },
+        {
+          "name": "m_process_into",
+          "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
+          "doc": "Filter one block."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear the filter state."
+        }
+      ]
+    },
+    {
+      "name": "VocalEventId",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/enums.py",
+      "doc": "LAUGHING, CRYING, SINGING, SHOUTING, GASPING, CLAPPING, SNAPPING, THROAT_CLEARING, COUGHING, BURPING; later RASPBERRY, WHISTLING, HUMMING, BEATBOXING.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "VocalEventDetector",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/vocal_event_detector/vocal_event_detector.py",
+      "doc": "Runs one tiny network per sound on the same features and keeps a steady yes or no for each. Sounds without a shipped network are reported as unavailable.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_update",
+          "signature": "(features: np.ndarray) -> bool",
+          "doc": "Advance one hop."
+        },
+        {
+          "name": "m_get_probability",
+          "signature": "(event: VocalEventId) -> float",
+          "doc": "How sure the network is, 0 to 1."
+        },
+        {
+          "name": "m_is_active",
+          "signature": "(event: VocalEventId) -> bool",
+          "doc": "Steady decision with its own hold time."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear all state."
+        }
+      ]
+    },
+    {
+      "name": "ActivationPolicy",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/activation_policy/activation_policy.py",
+      "doc": "Combines speech, recognised sounds and the user's switches into one open or closed.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_configure",
+          "signature": "(allowed: frozenset[VocalEventId], event_sensitivity: float) -> bool",
+          "doc": "Store the switches."
+        },
+        {
+          "name": "m_decide",
+          "signature": "(speech_probability: float, events: VocalEventDetector) -> float",
+          "doc": "The probability handed to the gate: speech, raised by an allowed sound or suppressed by a blocked one."
+        },
+        {
+          "name": "m_streams_open",
+          "signature": "() -> bool",
+          "doc": "Whether the formant outputs may open: speech and voiced sounds (laughing, crying, singing, shouting, gasping)."
+        }
+      ]
+    },
+    {
+      "name": "SpeechNetwork",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/speech_network/speech_network.py",
+      "doc": "A network with memory: features in, control values out (7 for speech and formants, 1 per sound).",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_step_into",
+          "signature": "(features: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Advance one hop; write one value in (-1, 1) per output."
+        },
+        {
+          "name": "m_get_weight_count",
+          "signature": "() -> int",
+          "doc": "Number of trained values."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear the recurrent state."
+        }
+      ]
+    },
+    {
+      "name": "SpeechNetworkWeights",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/speech_network_weights/speech_network_weights.py",
+      "doc": "One validated network. The model file holds the main one and one per sound.",
+      "attributes": [
+        "m_mean: np.ndarray",
+        "m_std: np.ndarray",
+        "m_layers: np.ndarray (layer of every node, outputs last)",
+        "m_weights: np.ndarray (nodes, inputs + nodes; 0 = no link)",
+        "m_bias: np.ndarray",
+        "m_leak: np.ndarray (1 / time constant)",
+        "m_metadata: dict[str, str] (run id, data licences, date)"
+      ],
+      "methods": [
+        {
+          "name": "s_FromDict",
+          "signature": "(raw: dict[str, object]) -> ServiceResult[SpeechNetworkWeights]",
+          "doc": "Check schema, shapes, finite values and size limits."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialise for the exporter."
+        }
+      ]
+    },
+    {
+      "name": "EvolvedSpeechNetwork",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/evolved_speech_network/evolved_speech_network.py",
+      "doc": "Runs a NEAT network: leaky tanh nodes, evaluated layer by layer.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_step_into",
+          "signature": "(features: np.ndarray, out: np.ndarray) -> bool",
+          "doc": "Standardise, update every layer once, copy the outputs."
+        },
+        {
+          "name": "m_get_weight_count",
+          "signature": "() -> int",
+          "doc": "Return the number of trained values."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Zero all node states."
+        }
+      ]
+    },
+    {
+      "name": "FormantDecision",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_decision/formant_decision.py",
+      "doc": "The seven network outputs in real units.",
+      "attributes": [
+        "m_activate_probability: float (0 to 1)",
+        "m_base_hz: np.ndarray (3 lower edges)",
+        "m_range_hz: np.ndarray (3 widths)"
+      ],
+      "methods": [
+        {
+          "name": "m_update",
+          "signature": "(raw: np.ndarray) -> bool",
+          "doc": "Map 7 raw values to a probability and to Hz, inside the limits."
+        }
+      ]
+    },
+    {
+      "name": "FormantDetector",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_detector/formant_detector.py",
+      "doc": "Input audio to decisions: 16 kHz resampling, 20 ms hops, analyzer, network.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_load",
+          "signature": "(model_path: str) -> ServiceResult[bool]",
+          "doc": "Read and validate the model file."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Set the host rate."
+        },
+        {
+          "name": "m_run",
+          "signature": "(audio: np.ndarray, count: int) -> int",
+          "doc": "Process a block; return the number of finished hops."
+        },
+        {
+          "name": "m_get_decision",
+          "signature": "(hop_index: int) -> FormantDecision",
+          "doc": "Decision of one of those hops."
+        },
+        {
+          "name": "m_is_ready",
+          "signature": "() -> bool",
+          "doc": "True once a model is loaded."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear all state."
+        }
+      ]
+    },
+    {
+      "name": "FormantBandTracker",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_band_tracker/formant_band_tracker.py",
+      "doc": "Keeps the three bands steady: learns slowly and only during speech, holds them in pauses, jumps to a saved voice when one is recognised.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_update",
+          "signature": "(decision: FormantDecision, active: bool) -> bool",
+          "doc": "Move towards the network's bands while speech is active."
+        },
+        {
+          "name": "m_get_edges_hz",
+          "signature": "(formant: int) -> tuple[float, float]",
+          "doc": "Lower and upper edge of formant 0, 1 or 2."
+        },
+        {
+          "name": "m_load_profile",
+          "signature": "(profile: VoiceProfile) -> bool",
+          "doc": "Glide to a saved voice within 50 ms."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Return to the last voice, or the average voice when none is saved."
+        }
+      ]
+    },
+    {
+      "name": "VoiceProfile",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/voice_profile/voice_profile.py",
+      "doc": "One remembered voice: numbers only, never audio.",
+      "attributes": [
+        "m_profile_id: str",
+        "m_name: str",
+        "m_base_hz / m_range_hz: tuple[float, float, float]",
+        "m_fingerprint_mean / m_fingerprint_spread: tuple[float, ...] (12 band shapes and their spread)",
+        "m_seconds_heard: float",
+        "m_locked: bool"
+      ],
+      "methods": [
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialise."
+        },
+        {
+          "name": "s_FromDict",
+          "signature": "(raw: dict[str, object]) -> ServiceResult[VoiceProfile]",
+          "doc": "Validate and load."
+        }
+      ]
+    },
+    {
+      "name": "IVoiceProfileHost",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_voice_profile_host/i_voice_profile_host.py",
+      "doc": "Capability of a node that uses voice profiles.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_profiles",
+          "signature": "(profiles: tuple[VoiceProfile, ...]) -> bool",
+          "doc": "Install the saved voices, at start-up or after a change."
+        },
+        {
+          "name": "m_start_enrolment",
+          "signature": "(name: str, seconds: float) -> ServiceResult[bool]",
+          "doc": "Listen to a new voice."
+        },
+        {
+          "name": "m_consume_enrolment",
+          "signature": "() -> VoiceProfile | None",
+          "doc": "The finished profile, once."
+        },
+        {
+          "name": "m_get_learned_profiles",
+          "signature": "() -> tuple[VoiceProfile, ...]",
+          "doc": "Profiles with what was learned while running, for saving."
+        }
+      ]
+    },
+    {
+      "name": "VoiceFingerprint",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/voice_fingerprint/voice_fingerprint.py",
+      "doc": "Running statistics of the voice over the last second of speech.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_update",
+          "signature": "(features: np.ndarray) -> bool",
+          "doc": "Add one speech hop."
+        },
+        {
+          "name": "m_get",
+          "signature": "() -> np.ndarray",
+          "doc": "The current fingerprint."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Start over, for example after a pause."
+        }
+      ]
+    },
+    {
+      "name": "VoiceProfileMatcher",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/voice_profile_matcher/voice_profile_matcher.py",
+      "doc": "Finds the saved voice closest to the current fingerprint; switches only when clearly better.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_profiles",
+          "signature": "(profiles: tuple[VoiceProfile, ...]) -> bool",
+          "doc": "Install the candidates."
+        },
+        {
+          "name": "m_match",
+          "signature": "(fingerprint: np.ndarray, seconds: float) -> int",
+          "doc": "Index of the voice, or -1 for an unknown one."
+        },
+        {
+          "name": "m_get_confidence",
+          "signature": "() -> float",
+          "doc": "0 to 1, shown in the Voices tab."
+        }
+      ]
+    },
+    {
+      "name": "VoiceProfileStore",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/voice_profile_store/voice_profile_store.py",
+      "doc": "Saves profiles in voice_profiles.json beside the settings, with atomic writes.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_load",
+          "signature": "() -> ServiceResult[tuple[VoiceProfile, ...]]",
+          "doc": "Read; a broken file is set aside, not deleted."
+        },
+        {
+          "name": "m_save",
+          "signature": "(profiles: tuple[VoiceProfile, ...]) -> ServiceResult[bool]",
+          "doc": "Write."
+        }
+      ]
+    },
+    {
+      "name": "VoiceProfileController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/voice_profile_controller/voice_profile_controller.py",
+      "doc": "List, add, rename, lock and delete voices.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_list",
+          "signature": "() -> ServiceResult[list[dict[str, object]]]",
+          "doc": "GET /api/voices"
+        },
+        {
+          "name": "m_enrol",
+          "signature": "(body: dict[str, object]) -> ServiceResult[bool]",
+          "doc": "POST /api/voices"
+        },
+        {
+          "name": "m_update",
+          "signature": "(profile_id: str, body: dict[str, object]) -> ServiceResult[bool]",
+          "doc": "PUT /api/voices/<id>"
+        },
+        {
+          "name": "m_delete",
+          "signature": "(profile_id: str) -> ServiceResult[bool]",
+          "doc": "DELETE /api/voices/<id>"
+        }
+      ]
+    },
+    {
+      "name": "INetworkInspectable",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_network_inspectable/i_network_inspectable.py",
+      "doc": "Capability of a node whose network can be shown live.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_network_layout",
+          "signature": "() -> dict[str, object]",
+          "doc": "Neurons, layers, links, weights and the names of inputs and outputs."
+        },
+        {
+          "name": "m_set_inspection",
+          "signature": "(enabled: bool) -> bool",
+          "doc": "Record neuron values only while somebody is watching."
+        },
+        {
+          "name": "m_get_network_values",
+          "signature": "() -> np.ndarray",
+          "doc": "Latest value of every input and neuron."
+        }
+      ]
+    },
+    {
+      "name": "NetworkViewController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "api",
+      "module": "src/api/network_view_controller/network_view_controller.py",
+      "doc": "Serves the network layout once and its live values while the tab is open.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_layout",
+          "signature": "(node_id: str) -> ServiceResult[dict[str, object]]",
+          "doc": "GET /api/nodes/<id>/network"
+        },
+        {
+          "name": "m_stream_values",
+          "signature": "(node_id: str) -> ServiceResult[bool]",
+          "doc": "Live values, at most 15 times per second."
+        }
+      ]
+    },
+    {
+      "name": "FormantStreamSplitter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_stream_splitter/formant_stream_splitter.py",
+      "doc": "Filters the delayed audio into the active formant outputs and applies the gate.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_active_ports",
+          "signature": "(ports: frozenset[OutputPortRole]) -> bool",
+          "doc": "Choose which streams are computed."
+        },
+        {
+          "name": "m_process",
+          "signature": "(delayed: np.ndarray, gain: np.ndarray, tracker: FormantBandTracker, count: int) -> bool",
+          "doc": "Fill the active stream buffers."
+        },
+        {
+          "name": "m_get_buffer",
+          "signature": "(port: OutputPortRole, count: int) -> np.ndarray",
+          "doc": "One stream; silence when inactive."
+        }
+      ]
+    },
+    {
+      "name": "FormantVadConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_vad_constants/formant_vad_constants.py",
+      "doc": "Names, model limits and output ranges.",
+      "attributes": [
+        "DEFAULT_NAME: str = \"Formant activation VAD\"",
+        "MODEL_FILE_NAME: str = \"formant_vad.json\"",
+        "SCHEMA_VERSION: int = 1",
+        "OUTPUT_COUNT: int = 7",
+        "EVENT_HOLD_MS: float = 300.0",
+        "MAX_NODES: int = 64",
+        "MAX_LAYERS: int = 4",
+        "MAX_FILE_BYTES: int = 262144",
+        "BASE_LIMITS_HZ: tuple = (150, 700), (600, 1800), (1500, 3000)",
+        "RANGE_LIMITS_HZ: tuple = (150, 900), (300, 1600), (300, 1500)",
+        "MAX_EDGE_HZ: float = 4000.0",
+        "BAND_SMOOTH_MS: float = 500.0"
+      ],
+      "methods": []
+    },
+    {
+      "name": "FormantVadParamKeys",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_vad_param_keys/formant_vad_param_keys.py",
+      "doc": "Same keys as the Speech Gate, without backend, modelPath and singingOpensGate, plus the sound switches.",
+      "attributes": [
+        "LET_<SOUND>: str = \"letLaughing\", \"letCrying\", \"letSinging\", \"letShouting\", \"letGasping\", \"letClapping\", \"letSnapping\", \"letThroatClearing\", \"letCoughing\", \"letBurping\"",
+        "EVENT_SENSITIVITY: str = \"eventSensitivity\"",
+        "VOICE_MODE: str = \"voiceMode\" (auto, or one fixed profile)",
+        "KEEP_LEARNING: str = \"keepLearning\""
+      ],
+      "methods": []
+    },
+    {
+      "name": "FormantVadTelemetryKeys",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_vad_telemetry_keys/formant_vad_telemetry_keys.py",
+      "doc": "Speech Gate's keys plus the three bases, three ranges and which sound was recognised.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "FormantVadParameterConfig",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_vad_parameter_config/formant_vad_parameter_config.py",
+      "doc": "Validated parameters and defaults.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_restore_defaults",
+          "signature": "(parameters: dict[str, object]) -> bool",
+          "doc": "Write the defaults."
+        },
+        {
+          "name": "m_validate",
+          "signature": "(name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Check one value."
+        },
+        {
+          "name": "m_apply",
+          "signature": "(name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Store one valid value."
+        },
+        {
+          "name": "m_get",
+          "signature": "(name: str) -> float",
+          "doc": "Read a numeric value."
+        }
+      ]
+    },
+    {
+      "name": "FormantVadPresetCatalog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_vad_preset_catalog/formant_vad_preset_catalog.py",
+      "doc": "Conversation, noisy desk, whisper and fast push-to-talk.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Get",
+          "signature": "(preset: str) -> dict[str, object] | None",
+          "doc": "Values of one preset."
+        }
+      ]
+    },
+    {
+      "name": "FormantVadNode",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/formant_vad/formant_vad_node/formant_vad_node.py",
+      "doc": "The node: one input, a gated main output, three optional formant outputs.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_process_core",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "Delay, detect, decide, fade; return the main output and fill the active streams."
+        },
+        {
+          "name": "m_fault_fallback",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "Fail open or closed, as configured; formant streams go silent."
+        },
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "The lookahead, equal for all four outputs."
+        },
+        {
+          "name": "m_get_extra_output_ports",
+          "signature": "() -> tuple[OutputPortRole, ...]",
+          "doc": "FORMANT_1, FORMANT_2, FORMANT_3."
+        },
+        {
+          "name": "m_set_active_ports",
+          "signature": "(ports: frozenset[OutputPortRole]) -> bool",
+          "doc": "Forwarded to the splitter."
+        },
+        {
+          "name": "m_get_port_buffer",
+          "signature": "(port: OutputPortRole, count: int) -> np.ndarray",
+          "doc": "Forwarded to the splitter."
+        },
+        {
+          "name": "m_get_vad_snapshot / m_consume_vad_events / m_get_vad_status / ...",
+          "signature": "IVoiceActivitySource",
+          "doc": "Push-to-talk hook, same as the Speech Gate."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear all state."
+        }
+      ]
+    },
+    {
+      "name": "NodeIds",
+      "stereotype": "constants",
+      "change": "edit",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/node_ids/node_ids.py",
+      "doc": "Adds FORMANT_VAD = \"formant_vad\".",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DefaultNodeCatalog",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/default_node_catalog/default_node_catalog.py",
+      "doc": "Adds the node as optional: available from + Add Filter, not in the default chain.",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "FormantVadNode",
+      "dst": "IMultiOutputNode",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "FormantDetector",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "FormantBandTracker",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "FormantStreamSplitter",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "VocalEventDetector",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "ActivationPolicy",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "VocalEventDetector",
+      "dst": "SpeechNetwork",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "IVoiceProfileHost",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "INetworkInspectable",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "VoiceFingerprint",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "VoiceProfileMatcher",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "VoiceProfileMatcher",
+      "dst": "VoiceProfile",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VoiceProfileStore",
+      "dst": "VoiceProfile",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VoiceProfileController",
+      "dst": "VoiceProfileStore",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "VoiceProfileController",
+      "dst": "IVoiceProfileHost",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "NetworkViewController",
+      "dst": "INetworkInspectable",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "VocalEventDetector",
+      "dst": "VocalEventId",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ActivationPolicy",
+      "dst": "VocalEventId",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "FormantVadParameterConfig",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "SpeechGateStateMachine",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "SpeechProbabilitySmoother",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "SpeechLevelGate",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "GateFadeEnvelope",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantVadNode",
+      "dst": "VadEdgePublisher",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantDetector",
+      "dst": "FormantBandAnalyzer",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantDetector",
+      "dst": "SpeechNetwork",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantDetector",
+      "dst": "FormantDecision",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "EvolvedSpeechNetwork",
+      "dst": "SpeechNetwork",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "EvolvedSpeechNetwork",
+      "dst": "SpeechNetworkWeights",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantStreamSplitter",
+      "dst": "SmoothedBandPassFilter",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SmoothedBandPassFilter",
+      "dst": "LowPassSosDesigner",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "FormantBandAnalyzer",
+      "dst": "FormantBandConstants",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "GateFadeEnvelope",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "AudioPipelineService",
+      "dst": "GraphBlockExecutor",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "GraphBlockExecutor",
+      "dst": "PathDelayAligner",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "GraphBlockExecutor",
+      "dst": "IMultiOutputNode",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GraphBlockExecutor",
+      "dst": "CompiledExecutionPlan",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "GraphEdge",
+      "dst": "OutputPortRole",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DefaultNodeCatalog",
+      "dst": "FormantVadNode",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "block",
+      "title": "One audio block inside the node",
+      "participants": [
+        "FormantVadNode",
+        "FormantDetector",
+        "FormantBandTracker",
+        "FormantStreamSplitter"
+      ],
+      "messages": [
+        {
+          "from": "FormantVadNode",
+          "to": "FormantDetector",
+          "text": "m_run(audio, n)",
+          "note": "zero or more 20 ms hops finish"
+        },
+        {
+          "from": "FormantDetector",
+          "to": "FormantVadNode",
+          "text": "FormantDecision per hop",
+          "note": "activate, 3 bases, 3 ranges"
+        },
+        {
+          "from": "FormantVadNode",
+          "to": "FormantBandTracker",
+          "text": "m_update(decision, active)",
+          "note": "only learns during speech"
+        },
+        {
+          "from": "FormantVadNode",
+          "to": "FormantStreamSplitter",
+          "text": "m_process(delayed, gain, tracker, n)",
+          "note": "only for outputs with a cable"
+        }
+      ]
+    },
+    {
+      "id": "graph",
+      "title": "A formant output feeding its own branch",
+      "participants": [
+        "GraphBlockExecutor",
+        "FormantVadNode",
+        "PathDelayAligner"
+      ],
+      "messages": [
+        {
+          "from": "GraphBlockExecutor",
+          "to": "FormantVadNode",
+          "text": "m_process(block)",
+          "note": "main output"
+        },
+        {
+          "from": "GraphBlockExecutor",
+          "to": "FormantVadNode",
+          "text": "m_get_port_buffer(FORMANT_2, n)",
+          "note": "second stream"
+        },
+        {
+          "from": "GraphBlockExecutor",
+          "to": "PathDelayAligner",
+          "text": "m_align(edge, ...)",
+          "note": "where the branches meet again"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "I1",
+      "title": "Real branching in the graph: output ports, stream summing, latency alignment",
+      "layer": "dsp_graph",
+      "files": [
+        "src/dsp_core/i_multi_output_node/i_multi_output_node.py",
+        "src/dsp_graph/graph_edge/graph_edge.py",
+        "src/dsp_graph/graph_block_executor/graph_block_executor.py",
+        "src/dsp_graph/path_delay_aligner/path_delay_aligner.py",
+        "src/dsp_graph/compiled_execution_plan/compiled_execution_plan.py",
+        "src/api/graph_edge_parser/graph_edge_parser.py",
+        "src/config/settings_graph_merger/utils.py"
+      ],
+      "tests": [
+        "FP1-I-01",
+        "FP1-I-02",
+        "FP1-I-03",
+        "FP1-I-04"
+      ],
+      "gate": "pytest tests/test_dsp_graph tests/test_golden -q"
+    },
+    {
+      "id": "I2",
+      "title": "Move the shared gate parts to voice_gate_common; Speech Gate behaves identically",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/voice_gate_common/__init__.py",
+        "tests/architecture/dependency_rules/dependency_rules.py",
+        "ARCHITECTURE.md"
+      ],
+      "tests": [
+        "FP1-I-05"
+      ],
+      "gate": "all existing speech gate tests pass unchanged"
+    },
+    {
+      "id": "I3",
+      "title": "Band analyzer and gliding band-pass filter",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/formant_band_analyzer/formant_band_analyzer.py",
+        "src/dsp_math/low_pass_sos_designer/low_pass_sos_designer.py",
+        "src/dsp_math/smoothed_band_pass_filter/smoothed_band_pass_filter.py"
+      ],
+      "tests": [
+        "FP1-I-06",
+        "FP1-I-07",
+        "FP1-I-08"
+      ],
+      "gate": "pytest tests/test_dsp_math -q"
+    },
+    {
+      "id": "I4",
+      "title": "Network, model file and detector (tested with a small hand-made model); training can start after this",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/formant_vad/speech_network/speech_network.py",
+        "src/dsp_nodes/formant_vad/speech_network_weights/speech_network_weights.py",
+        "src/dsp_nodes/formant_vad/evolved_speech_network/evolved_speech_network.py",
+        "src/dsp_nodes/formant_vad/formant_detector/formant_detector.py"
+      ],
+      "tests": [
+        "FP1-I-09",
+        "FP1-I-10",
+        "FP1-I-11"
+      ],
+      "gate": "pytest tests/test_dsp -q"
+    },
+    {
+      "id": "I5",
+      "title": "The node with its main output, settings and catalog entry",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/formant_vad/formant_vad_node/formant_vad_node.py",
+        "src/dsp_nodes/default_node_catalog/default_node_catalog.py",
+        "src/config/settings_value_domain_constants/settings_value_domain_constants.py",
+        "src/config/default_settings_factory/default_settings_factory.py"
+      ],
+      "tests": [
+        "FP1-I-12",
+        "FP1-I-13"
+      ],
+      "gate": "pytest tests/test_dsp tests/test_config tests/smoke -q"
+    },
+    {
+      "id": "I6",
+      "title": "The three formant outputs",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/formant_vad/formant_band_tracker/formant_band_tracker.py",
+        "src/dsp_nodes/formant_vad/formant_stream_splitter/formant_stream_splitter.py"
+      ],
+      "tests": [
+        "FP1-I-14",
+        "FP1-I-15",
+        "FP1-I-16"
+      ],
+      "gate": "pytest tests/test_dsp tests/integration -q"
+    },
+    {
+      "id": "I6b",
+      "title": "Sound recognition and the let-through switches",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/formant_vad/enums.py",
+        "src/dsp_nodes/formant_vad/vocal_event_detector/vocal_event_detector.py",
+        "src/dsp_nodes/formant_vad/activation_policy/activation_policy.py"
+      ],
+      "tests": [
+        "FP1-I-20",
+        "FP1-I-21"
+      ],
+      "gate": "pytest tests/test_dsp tests/test_config -q"
+    },
+    {
+      "id": "I6c",
+      "title": "Voice profiles: remember, enrol, recognise, save",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_core/voice_profile/voice_profile.py",
+        "src/dsp_nodes/formant_vad/voice_profile_matcher/voice_profile_matcher.py",
+        "src/dsp_nodes/formant_vad/voice_fingerprint/voice_fingerprint.py",
+        "src/config/voice_profile_store/voice_profile_store.py",
+        "src/api/voice_profile_controller/voice_profile_controller.py"
+      ],
+      "tests": [
+        "FP1-I-22",
+        "FP1-I-23",
+        "FP1-I-24"
+      ],
+      "gate": "pytest tests/test_dsp tests/test_config tests/test_api -q"
+    },
+    {
+      "id": "I7a",
+      "title": "Webapp: tabs for node settings, node card with three extra pins, saving of cable ports",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/components/NodeTabs.vue",
+        "frontend/webapp/src/components/NodeModal.vue",
+        "frontend/webapp/src/components/NodeCard.vue",
+        "frontend/webapp/src/components/PipelineCanvas.vue",
+        "frontend/webapp/src/workstation/wireGeometry.ts",
+        "frontend/webapp/src/workstation/wsBridge.ts",
+        "frontend/webapp/src/workstation/wsSync.ts",
+        "frontend/webapp/src/types/pipeline.ts"
+      ],
+      "tests": [
+        "FP1-I-17"
+      ],
+      "gate": "check:standards, typecheck, build"
+    },
+    {
+      "id": "I7b",
+      "title": "Webapp: the tabs Activation, Sounds, Voices and Formants",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/components/panels/PanelFormantVad.vue",
+        "frontend/webapp/src/components/panels/formantVad/ActivationTab.vue",
+        "frontend/webapp/src/components/panels/formantVad/SoundsTab.vue",
+        "frontend/webapp/src/components/panels/formantVad/VoicesTab.vue",
+        "frontend/webapp/src/components/panels/formantVad/FormantsTab.vue"
+      ],
+      "tests": [],
+      "gate": "check:standards, typecheck, build"
+    },
+    {
+      "id": "I7c",
+      "title": "Webapp: the Network tab with the live network view",
+      "layer": "webapp",
+      "files": [
+        "src/dsp_core/i_network_inspectable/i_network_inspectable.py",
+        "src/api/network_view_controller/network_view_controller.py",
+        "frontend/webapp/src/components/panels/formantVad/NetworkTab.vue",
+        "frontend/webapp/src/workstation/networkLayout.ts"
+      ],
+      "tests": [
+        "FP1-I-25"
+      ],
+      "gate": "check:standards, typecheck, build"
+    },
+    {
+      "id": "I8",
+      "title": "After training gate A: ship the trained model through Git LFS; documentation sync and manual tests",
+      "layer": "docs",
+      "files": [
+        ".gitattributes",
+        "assets/models/formant_vad.json",
+        "assets/models/FORMANT_VAD_ATTRIBUTION.md",
+        ".github/workflows",
+        "DSP_SPECIFICATION.md",
+        "GUI_SPECIFICATION.md",
+        "POC_DEVELOPMENT_PLAN.md",
+        "MANUAL_TESTING_PLAN.md",
+        "CHANGELOG.md"
+      ],
+      "tests": [
+        "FP1-I-18",
+        "FP1-I-19"
+      ],
+      "gate": "full gate and docs_extractor --verify"
+    },
+    {
+      "id": "I9",
+      "title": "Default chain: only after training gate B and a separate approval",
+      "layer": "config",
+      "files": [
+        "src/config/default_settings_factory/default_settings_factory.py"
+      ],
+      "tests": [],
+      "gate": "pytest -q"
+    }
+  ],
+  "tests": [
+    {
+      "id": "FP1-I-01",
+      "file": "tests/test_dsp_graph/test_graph_block_executor.py",
+      "name": "test_serial_graph_is_byte_identical",
+      "verifies": "Every existing plain chain gives exactly today's output.",
+      "threshold": "bit-exact",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-02",
+      "file": "tests/test_dsp_graph/test_graph_block_executor.py",
+      "name": "test_branches_are_separate_and_summed",
+      "verifies": "Two branches never process each other's audio, and their sum reaches the output; no node changes its input buffer.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-03",
+      "file": "tests/test_dsp_graph/test_path_delay_aligner.py",
+      "name": "test_branches_with_different_latency_line_up",
+      "verifies": "A click split over a fast and a slow branch arrives as one click.",
+      "threshold": "0 samples",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-04",
+      "file": "tests/test_api/test_graph_edge_source_port.py",
+      "name": "test_source_port_round_trip",
+      "verifies": "Ports survive the API, saving, export and import. Files without a port load as MAIN. A port the node does not have is rejected.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-05",
+      "file": "tests/architecture/test_dependencies.py",
+      "name": "existing rules with voice_gate_common added",
+      "verifies": "Only speech_gate and formant_vad may import the shared package.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-06",
+      "file": "tests/test_dsp_math/test_formant_band_analyzer.py",
+      "name": "test_tone_raises_only_its_band",
+      "verifies": "A sine at each band centre gives that band the largest value; silence and NaN are handled.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-07",
+      "file": "tests/test_dsp_math/test_formant_band_analyzer.py",
+      "name": "test_level_independent_and_causal",
+      "verifies": "20 dB more input gives the same output; later samples never change earlier output.",
+      "threshold": "0.05",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-08",
+      "file": "tests/test_dsp_math/test_smoothed_band_pass_filter.py",
+      "name": "test_edges_glide_without_clicks",
+      "verifies": "Static response is within limits; moving the edges on a tone adds no step or click.",
+      "threshold": "see KD-021 limits",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-09",
+      "file": "tests/test_dsp/test_evolved_speech_network.py",
+      "name": "test_matches_hand_computed_network",
+      "verifies": "A small network with a loop and 7 outputs matches hand-computed values; reset repeats them.",
+      "threshold": "1e-6",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-10",
+      "file": "tests/test_dsp/test_speech_network_weights.py",
+      "name": "test_rejects_bad_model_files",
+      "verifies": "Wrong schema, NaN, wrong shapes, too many nodes and oversized files give an error result, never an exception.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-11",
+      "file": "tests/test_dsp/test_formant_detector.py",
+      "name": "test_outputs_stay_inside_limits",
+      "verifies": "Any network output gives a probability in 0 to 1 and bands inside the limits, below 4 kHz.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-12",
+      "file": "tests/test_dsp/test_formant_vad_node.py",
+      "name": "test_main_output_matches_speech_gate",
+      "verifies": "Fed the same probabilities, the main output equals SpeechGateNode's.",
+      "threshold": "1e-6",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-13",
+      "file": "tests/test_dsp/test_formant_vad_node.py",
+      "name": "test_missing_model_follows_fail_policy",
+      "verifies": "A missing or broken model fails open or closed as set, keeps the latency and reports the reason.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-14",
+      "file": "tests/test_dsp/test_formant_stream_splitter.py",
+      "name": "test_streams_follow_gate_and_bands",
+      "verifies": "Closed gate: all streams silent. Open gate: a tone appears only in the stream whose band holds it.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-15",
+      "file": "tests/test_dsp/test_formant_band_tracker.py",
+      "name": "test_learns_in_speech_holds_in_pauses",
+      "verifies": "Bands move only while speech is active and return to the average on reset.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-16",
+      "file": "tests/integration/test_formant_vad_branching.py",
+      "name": "test_formant_branch_through_full_pipeline",
+      "verifies": "Main and formant branches run through real nodes, line up in time and reach the output.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-17",
+      "file": "tests/test_api/test_formant_vad_node_api.py",
+      "name": "test_node_can_be_added_wired_and_saved",
+      "verifies": "Add the node, connect a formant output, restart, and find both again.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-18",
+      "file": "tests/test_dsp/test_formant_vad_realtime.py",
+      "name": "test_hop_and_block_time",
+      "verifies": "p99 time per hop with all networks and voice matching, and per 512-sample block with all three streams active.",
+      "threshold": "0.5 ms and 1.5 ms",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-19",
+      "file": "tests/test_dsp/test_formant_vad_node.py",
+      "name": "test_shipped_model_on_repo_samples",
+      "verifies": "The shipped model passes the six repository clips and stays closed on synthetic knocks and key clicks.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-20",
+      "file": "tests/test_dsp/test_activation_policy.py",
+      "name": "test_every_switch_combination",
+      "verifies": "Each sound with its switch on and off, alone and together with speech, gives the result in the table below; formant outputs open only for speech and voiced sounds.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-21",
+      "file": "tests/test_dsp/test_formant_vad_node.py",
+      "name": "test_switches_are_saved_and_change_live",
+      "verifies": "All switches survive saving, export and import, and changing one while audio runs causes no click.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-22",
+      "file": "tests/test_dsp/test_voice_profile_matcher.py",
+      "name": "test_switches_between_enrolled_voices",
+      "verifies": "Alternating voices are followed, an unknown voice gives -1, and borderline audio does not flip back and forth.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-23",
+      "file": "tests/test_config/test_voice_profile_store.py",
+      "name": "test_survives_restart_and_damage",
+      "verifies": "Profiles load unchanged after a restart; a damaged file is set aside and reported; no audio is ever written.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-24",
+      "file": "tests/integration/test_voice_profiles_after_restart.py",
+      "name": "test_first_words_use_the_saved_voice",
+      "verifies": "After a restart the first block already uses the last voice, and an enrolled second voice is picked up without new learning.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-I-25",
+      "file": "tests/test_api/test_network_view.py",
+      "name": "test_layout_and_values_match_the_network",
+      "verifies": "Layout and values equal the running network; nothing is recorded when nobody watches; the audio is identical either way.",
+      "threshold": "",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Separate node named 'Formant activation VAD' (your decision). It replaces the v1.0 idea of a detector inside the Speech Gate. The Speech Gate, Silero and its fallback stay as they are."
+    },
+    {
+      "id": "D2",
+      "text": "Base is the lower edge of a formant's band in Hz, range is its width: the band runs from base to base + range."
+    },
+    {
+      "id": "D3",
+      "text": "Activate is one yes/no for all four outputs. The network gives a value from 0 to 1, and the usual sensitivity, hold and hysteresis turn it into a steady yes or no."
+    },
+    {
+      "id": "D4",
+      "text": "A formant output is active when a cable is connected to it. Without a cable it costs nothing, so no extra switch is needed."
+    },
+    {
+      "id": "D5",
+      "text": "Real branching is built first. Today the pipeline runs all nodes in one line whatever the cables say. Plain chains keep the old code path and must stay bit-exact. A saved graph that already branches will sound different, because its branches will finally be separate."
+    },
+    {
+      "id": "D6",
+      "text": "Streams from different branches are aligned in time before they are added. Otherwise the sum would sound hollow."
+    },
+    {
+      "id": "D7",
+      "text": "Detection runs directly in the DSP thread: about 0.04 ms per hop in a prototype. If the time test fails on the slowest PC, it moves to a worker thread like the Speech Gate's."
+    },
+    {
+      "id": "D8",
+      "text": "The three streams overlap and do not add up to the original voice. They are meant for effects, not for splitting and rejoining the voice unchanged."
+    },
+    {
+      "id": "D9",
+      "text": "Listening to a single node on the canvas plays its main output. Listening to one formant output is a later addition."
+    },
+    {
+      "id": "D10",
+      "text": "Each sound has its own tiny network instead of extra outputs on the main one. Your seven outputs stay exactly as defined, a sound can be added or left out without touching the others, and learning laughter cannot make speech detection worse."
+    },
+    {
+      "id": "D11",
+      "text": "A switch that is on lets the sound through. A switch that is off keeps the gate closed for it, unless speech is clearly stronger. So a laugh in the middle of a sentence never cuts off the words."
+    },
+    {
+      "id": "D12",
+      "text": "The push-to-talk key follows the main output. If laughing is let through, the key is held too; otherwise nobody would hear it."
+    },
+    {
+      "id": "D13",
+      "text": "This recognises sounds, not moods. It does not guess whether someone is happy or sad."
+    },
+    {
+      "id": "D14",
+      "text": "The bands adapt slowly and are kept (your decision). Everything learned is saved and loaded at start, so nobody has to teach the node twice."
+    },
+    {
+      "id": "D15",
+      "text": "Several voices can be saved as profiles. Recognition only chooses which bands to use. It never decides whether the gate opens, so a wrong guess can affect the formant outputs but never cuts off speech."
+    },
+    {
+      "id": "D16",
+      "text": "A profile holds numbers, not recordings: three bands and a short description of the voice. It stays on the computer and is left out of settings export unless you choose to include it."
+    },
+    {
+      "id": "D17",
+      "text": "Recognition needs about a second of speech, see section 'Voices'. For faster changes a voice can also be chosen by hand in the Voices tab."
+    },
+    {
+      "id": "D18",
+      "text": "Tabs are built as a reusable part, but only this node uses them for now. Basic and Advanced work inside each tab."
+    },
+    {
+      "id": "D19",
+      "text": "The guided setup and post-training on a user's voice are not part of this plan (your decision). They become their own feature proposal, because that setup will configure the whole chain. This node only has to accept saved voice profiles, which it does through IVoiceProfileHost."
+    },
+    {
+      "id": "D20",
+      "text": "The work goes into the experimental branch. The model file goes through Git LFS, as you suggested. If someone clones without LFS, the node says so and follows its fail setting. The file is only a few kilobytes, so plain Git would also work."
+    },
+    {
+      "id": "D21",
+      "text": "Raspberries, whistling, humming and beatboxing are planned but have no switch yet, because there are too few usable samples. Collecting samples from people is a later task (BACKLOG.md)."
+    },
+    {
+      "id": "O1",
+      "text": "OPEN, ask again when merging: patents. Analog Devices holds US 10,360,926 and US 10,964,339 on detectors that require activity in two formant bands. The section 'Patents' explains what this means."
+    },
+    {
+      "id": "D22",
+      "text": "Coughing/sneezing and burping are off by default (your decision). Throat clearing gets its own switch, on by default, because people use it as a signal. It sounds much like coughing and there are few clips, so if the two cannot be told apart (gate E), throat clearing joins the coughing switch."
+    }
+  ]
+}
