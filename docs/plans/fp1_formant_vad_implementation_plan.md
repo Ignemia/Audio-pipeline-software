@@ -1,6 +1,6 @@
 # Formant Activation VAD Node (FP #1)
 
-Status: **v3.4, approved 2026-12-21.** Step I1 is done (2026-12-21); step I2 is next.
+Status: **v3.5, approved 2026-12-21.** Steps I1 to I4 are done (2026-12-21); step I5 and the training tools (T1) are next.
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_training_plan.md`](./fp1_formant_vad_training_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
@@ -379,7 +379,7 @@ One 512-sample frame in, 12 values out: how far each band is above its own track
 
 Low-pass counterpart of HighPassSosDesigner.
 
-- `s_BuildSosMatrixInto(cutoff_hz: float, order: int, q_eff: float, sample_rate: int, out: np.ndarray) -> bool`: Write the filter sections in place.
+- `s_BuildSosMatrixInto(cutoff_hz: float, sample_rate: int, dst_sos: np.ndarray) -> bool`: Write an order-4 Butterworth low-pass in place.
 
 ### `SmoothedBandPassFilter` (new)
 
@@ -415,6 +415,7 @@ Combines speech, recognised sounds and the user's switches into one open or clos
 A network with memory: features in, control values out (7 for speech and formants, 1 per sound).
 
 - `m_step_into(features: np.ndarray, out: np.ndarray) -> bool`: Advance one hop; write one value in (-1, 1) per output.
+- `m_get_output_count() -> int`: Number of outputs.
 - `m_get_weight_count() -> int`: Number of trained values.
 - `m_reset() -> bool`: Clear the recurrent state.
 
@@ -457,6 +458,7 @@ Input audio to decisions: 16 kHz resampling, 20 ms hops, analyzer, network.
 - `m_configure(sample_rate: int) -> bool`: Set the host rate.
 - `m_run(audio: np.ndarray, count: int) -> int`: Process a block; return the number of finished hops.
 - `m_get_decision(hop_index: int) -> FormantDecision`: Decision of one of those hops.
+- `m_get_features(hop_index: int) -> np.ndarray`: Its 12 band levels, for the sound networks and voice profiles.
 - `m_is_ready() -> bool`: True once a model is loaded.
 - `m_reset() -> bool`: Clear all state.
 
