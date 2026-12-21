@@ -3,16 +3,18 @@
 import subprocess
 import tkinter as tk
 from pathlib import Path
+from tkinter import ttk
 from typing import Any
 
+from tools.vad_training.evolution_overview_tab import EvolutionOverviewTab
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 
 
 class EvolutionMonitorApp:
-    """Phases, their runs, how far each one is and its loss curve; refreshes by itself."""
+    """Tabs: the best network, every run at a glance and one tab per method; self-refreshing."""
 
     REFRESH_MS: int = 2000
-    WIDTH: int = 980
+    WIDTH: int = 1120
     ROW: int = 34
     COLOURS: dict[str, str] = {
         "running": "#2f81f7",
@@ -27,6 +29,8 @@ class EvolutionMonitorApp:
             self.__m_store: EvolutionRunStore | None = None
             self.__m_window: Any = None
             self.__m_canvas: Any = None
+            self.__m_book: Any = None
+            self.__m_tabs: dict[str, EvolutionOverviewTab] = {}
         except Exception as exc:
             raise RuntimeError("Failed to initialize EvolutionMonitorApp") from exc
         finally:
@@ -38,9 +42,20 @@ class EvolutionMonitorApp:
             self.__m_store = EvolutionRunStore(Path(run_folder))
             window = tk.Tk()
             window.title("Formant training progress")
-            window.geometry(f"{self.WIDTH}x720")
-            canvas = tk.Canvas(window, bg="#0d1117", highlightthickness=0)
-            bar = tk.Scrollbar(window, orient="vertical", command=canvas.yview)
+            window.geometry(f"{self.WIDTH}x860")
+            book = ttk.Notebook(window)
+            book.pack(fill="both", expand=True)
+            best = EvolutionOverviewTab(book, self.__m_store, ())
+            book.add(best.m_frame, text="Best network")
+            listing = tk.Frame(book, bg="#0d1117")
+            book.add(listing, text="All runs")
+            self.__m_book, self.__m_tabs = book, {str(best.m_frame): best}
+            for title, phases in self.s_Methods(self.__m_store):
+                tab = EvolutionOverviewTab(book, self.__m_store, phases)
+                book.add(tab.m_frame, text=title)
+                self.__m_tabs[str(tab.m_frame)] = tab
+            canvas = tk.Canvas(listing, bg="#0d1117", highlightthickness=0)
+            bar = tk.Scrollbar(listing, orient="vertical", command=canvas.yview)
             canvas.configure(yscrollcommand=bar.set)
             bar.pack(side="right", fill="y")
             canvas.pack(side="left", fill="both", expand=True)
@@ -69,6 +84,9 @@ class EvolutionMonitorApp:
             for name, rows in phases:
                 height = self.__m_draw_phase(height, name, rows)
             canvas.configure(scrollregion=(0, 0, self.WIDTH, height + 20))
+            shown = self.__m_tabs.get(self.__m_book.select())
+            if shown is not None:
+                shown.m_refresh()
             return True
         except Exception as exc:
             self.__m_canvas.create_text(
@@ -77,6 +95,20 @@ class EvolutionMonitorApp:
             return False
         finally:
             self.__m_window.after(self.REFRESH_MS, self.__m_refresh)
+
+    @staticmethod
+    def s_Methods(store: EvolutionRunStore) -> list[tuple[str, tuple[str, ...]]]:
+        """Return one tab per method: "2. Main: NEAT" and later NEAT phases share "NEAT"."""
+        try:
+            methods: dict[str, list[str]] = {}
+            for name, _ in store.m_read_phases():
+                title = name.split(":")[-1].split(",")[0].split(". ")[-1].strip()
+                methods.setdefault(title, []).append(name)
+            return [(title, tuple(names)) for title, names in methods.items()]
+        except Exception:
+            return []
+        finally:
+            pass
 
     def __m_draw_header(self) -> int:
         """Show how busy the GPU is; returns the next free height."""
@@ -102,7 +134,7 @@ class EvolutionMonitorApp:
             for row in rows:
                 colour = self.COLOURS.get(row["state"], "#8b949e")
                 self.__m_text(40, top + 14, row["name"], colour="#c9d1d9")
-                self.__m_text(215, top + 14, row["at"], colour=colour)
+                self.__m_text(235, top + 14, row["at"], colour=colour)
                 self.__m_bar(330, top + 8, 300, row["progress"], colour)
                 score = "" if row["best"] is None else f"loss {row['best']:.3f}"
                 if row["auc"] is not None:

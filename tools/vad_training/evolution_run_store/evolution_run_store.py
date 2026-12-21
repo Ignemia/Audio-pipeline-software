@@ -16,6 +16,7 @@ class EvolutionRunStore:
     PHASES_FILE: str = "phases.json"
     HISTORY_FILE: str = "history.jsonl"
     IDLE_SECONDS: float = 120.0
+    MODEL_FILES: tuple[str, ...] = ("best_model.json", "best_model_view.json")
 
     def __init__(self, root: Path) -> None:
         """Bind the folder that holds the runs."""
@@ -42,6 +43,37 @@ class EvolutionRunStore:
         finally:
             pass
 
+    def m_read_model(self, folder: Path) -> dict[str, Any] | None:
+        """Return the run's front runner as a drawable network, or None while there is none.
+
+        The dict holds layers, links [target, source column, weight], inputs, outputs, leak (when
+        the nodes have one), kind and dev_auc.
+        """
+        try:
+            for name in self.MODEL_FILES:
+                path = Path(folder) / name
+                if not path.is_file():
+                    continue
+                document = json.loads(path.read_text(encoding="utf-8"))
+                if "networks" not in document:
+                    return document
+                network = document["networks"]["main"]
+                note = document.get("metadata", {})
+                return {
+                    "inputs": len(network["mean"]),
+                    "outputs": int(network["outputs"]),
+                    "layers": network["layers"],
+                    "links": network["links"],
+                    "leak": network["leak"],
+                    "kind": note.get("kind", "neat"),
+                    "dev_auc": float(note["dev_auc"]) if "dev_auc" in note else None,
+                }
+            return None
+        except Exception:
+            return None
+        finally:
+            pass
+
     def m_read_run(self, spec: dict[str, Any]) -> dict[str, Any]:
         """Return what the window shows for one run.
 
@@ -53,7 +85,7 @@ class EvolutionRunStore:
             folder = folder if folder.is_absolute() else self.__m_root / folder
             records = self.m_read_history(folder)
             row = {"name": spec["name"], "state": "waiting", "progress": 0.0, "at": "not started",
-                   "best": None, "auc": None, "curve": []}
+                   "best": None, "auc": None, "curve": [], "folder": str(folder)}
             if not records:
                 return row
             last = records[-1]
@@ -63,6 +95,8 @@ class EvolutionRunStore:
             unit = "step" if gradient else "gen"
             history = folder / self.HISTORY_FILE
             idle = time.time() - history.stat().st_mtime > self.IDLE_SECONDS
+            model = self.m_read_model(folder)
+            auc = last.get("dev_auc") or (model or {}).get("dev_auc")
             state = "done" if idle or (target and done >= target) else "running"
             progress = min(1.0, done / target) if target else 0.0
             if not target and spec.get("minutes"):
@@ -73,13 +107,13 @@ class EvolutionRunStore:
                 progress=1.0 if state == "done" else progress,
                 at=f"{unit} {done} / {target}" if target else f"{unit} {done}",
                 best=last.get("best_dev_loss"),
-                auc=last.get("dev_auc"),
+                auc=auc,
                 curve=[record["best_dev_loss"] for record in records if "best_dev_loss" in record],
             )
             return row
         except Exception:
             return {"name": str(spec.get("name", "?")), "state": "unreadable", "progress": 0.0,
-                    "at": "", "best": None, "auc": None, "curve": []}
+                    "at": "", "best": None, "auc": None, "curve": [], "folder": ""}
         finally:
             pass
 

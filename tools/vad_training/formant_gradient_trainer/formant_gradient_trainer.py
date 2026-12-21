@@ -18,6 +18,7 @@ from tools.vad_training.formant_gradient_trainer.utils import (
     WEIGHT_LIMIT,
     Formant_Genome_Links,
     Formant_Gradient_Loss,
+    Formant_Gru_View,
     Formant_Tuned_Genome,
 )
 from tools.vad_training.formant_neat_trainer.utils import (
@@ -36,6 +37,7 @@ class FormantGradientTrainer:
     HISTORY: str = "history.jsonl"
     BEST_MODEL: str = "best_model.json"
     BEST_CHECKPOINT: str = "best_model.pt"
+    VIEW: str = "best_model_view.json"
 
     def __init__(
         self,
@@ -304,6 +306,8 @@ class FormantGradientTrainer:
                     partial,
                 )
                 partial.replace(path)
+                view = Formant_Gru_View(gru.state_dict(), head.state_dict(), auc)
+                (self.__m_folder / self.VIEW).write_text(json.dumps(view), encoding="utf-8")
                 return str(path)
             order = self.__m_links[0]
             values = [value.detach().cpu().numpy().astype(np.float64) for value in
