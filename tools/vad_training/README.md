@@ -33,7 +33,53 @@ py -m venv .venv-train
 
 `train` and `benchmark` use Silero as the teacher (needs `onnxruntime` and the downloaded model). The manifest JSON lists clips with `path, source, licence, role, speaker_id`; only CC0 / CC-BY clips are used for release weights (`DatasetManifest`). The exported ONNX is picked up by backend `resonant_cnn` (Advanced mode of the speech gate) and cannot be selected while the file is missing. `benchmark` exits 0 when the acceptance gate is met, 3 when it is not, 1 on errors. Optional manifest field `style` (`normal`, `whisper`, `yell`) groups the scores; the gate needs whisper and yell clips.
 
+## Formant network training (issue [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1), plan [`FP1-TRAIN`](../../docs/plans/fp1_formant_vad_training_plan.md))
+
+### Data register additions (`data/vad/fp1/`, git-ignored)
+
+"Shipped weights" says whether the data may influence released weights. Licences marked *unverified* were not confirmed from the downloaded files or the register above.
+
+| Data (folder) | Role | Licence | Shipped weights | Source |
+| :--- | :--- | :--- | :-: | :--- |
+| LibriSpeech parts of train-clean-100 (`librispeech/train`) | training speech, formant labels | CC BY 4.0 | yes | https://huggingface.co/datasets/openslr/librispeech_asr |
+| LibriSpeech dev-clean, test-clean (`librispeech/dev`, `test`) | dev split | CC BY 4.0 | dev only | same mirror |
+| LibriSpeech word alignments (`dl/librispeech_alignments.zip`) | speech/silence labels | unverified | unverified | unverified (not recorded in the fetch scripts) |
+| Further archives in `dl/` (`dev-clean`, `dev-other`, `test-clean`, `train-clean-5` `.tar.gz`, `musan.tar.gz`) | not read by the CLI | unverified | unverified | unverified |
+| MUSAN noise (`musan/noise`) | steady noise | per file: Public Domain (free-sound), CC BY 3.0 (sound-bible); corpus CC BY 4.0 | yes | https://huggingface.co/datasets/FluidInference/musan |
+| FSD50K picks (`fsd50k/dev`, `eval`) | whisper, object sounds, ambient noise, music; dev clips train, eval clips are dev split | per clip | CC0 / CC BY clips only | https://huggingface.co/datasets/Fhrozen/FSD50k |
+| Simulated room responses (`rirs/RIRS_NOISES/simulated_rirs`) | reverberation | Apache 2.0 per the OpenSLR 28 page; unverified, the archive READMEs state no licence for them | yes per plan | https://openslr.trmal.net/resources/28/rirs_noises.zip |
+| ESC-50 (`esc50/`) | study test set; the CLI only reads its CSV to exclude the source clips from FSD50K | CC BY-NC 3.0 (ESC-10 subset CC BY 3.0) | **no** | https://github.com/karoldvl/ESC-50 |
+| EARS, 16 speakers (`ears/`) | dev/study only; not collected by the CLI | CC BY-NC 4.0 | **no** | https://github.com/facebookresearch/ears_dataset |
+| Sealed: 16 other EARS speakers (`sealed/ears`) | final test | CC BY-NC 4.0 | **no** | same EARS releases |
+| Sealed: LibriSpeech test-other (`sealed/librispeech`) | final test | CC BY 4.0 | **no** (test only) | LibriSpeech mirror above |
+| Sealed: 600 unused FSD50K eval clips (`sealed/fsd50k`) | final test | per clip (picked CC0 / CC BY) | **no** (test only) | FSD50K mirror above |
+
+Nothing under `sealed/` is read by `prepare` or `evolve`. The fetch scripts are kept in the uncommitted research dossier (`agent_memory/artifacts/dossiers/formant_voice_detection/tools/`).
+
+### Usage (run from the repository root)
+
+```powershell
+.\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py seal      # SHA-256 of sealed/ into sealed_manifest.json
+.\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py prepare   # mix train/dev scenes, cache into <data>\features
+.\.venv-train\Scripts\python tools\vad_training\formant_training_cli\__init__.py evolve --seed 0
+```
+
+Run `seal` only after the sealed downloads have finished; it hashes whatever is there.
+
+| Option (default) | Used by | Meaning |
+| :--- | :--- | :--- |
+| `--data` (`data/vad/fp1`) | all | data folder |
+| `--train-scenes` (4000), `--dev-scenes` (300), `--workers` (8) | `prepare` | scene counts and worker processes |
+| `--seed` (0), `--population` (1000) | `evolve` | NEAT seed and population |
+| `--minutes` (60), `--generations` (0 = time cap only) | `evolve` | stop limits |
+| `--run` (`data/vad/fp1/runs/neat_seed<seed>`) | `evolve` | output folder |
+| `--checkpoint` (empty) | `evolve` | neat-python checkpoint file to resume from |
+
+`evolve` uses CUDA when available, otherwise the CPU, and writes `best_model.json`, `history.jsonl`, `front_runner.pkl` and one checkpoint per generation into the run folder. The model and front runner are rewritten at every improvement, so an interrupted run keeps its best network; a folder that already holds a run is refused unless `--checkpoint` resumes it (a resumed run gets a new time budget). Only releasable clips (CC0, CC BY) enter the train split; the dev split is not licence-filtered.
+
 ## Layout (as built)
+Formant training packages: `formant_training_cli/`, `formant_training_constants/`, `formant_scene_mixer/`, `formant_feature_store/`, `formant_neat_trainer/`, `population_evaluator/`, `word_alignment_reader/`, `lpc_formant_tracker/`, `speaker_band_labeler/`.
+
 One directory per class (`tools/` is a STRICT root): `torch_module_host/`, `manifest_entry/`, `dataset_manifest/`, `vad_dataset/`, `vad_augmenter/`, `teacher_labeler/`,
 `separable_conv_block/`, `resonant_vad_cnn/`, `vad_trainer/`, `onnx_exporter/`, `vad_benchmark/`, `synthetic_vad_corpus/`, `synthetic_energy_runner/`, `webrtc_vad_runner/`, `vad_training_cli/`, `vad_training_constants/`; enums in `enums.py`.
 Explicit return types, Hungarian notation, try/except/finally - same rules as `src/`. The code stays type-checked in CI;

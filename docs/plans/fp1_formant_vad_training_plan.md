@@ -1,6 +1,6 @@
 # Formant Activation VAD: Training and Evaluation (FP #1)
 
-Status: **v3.4, approved 2026-12-21.** Work follows the step order below.
+Status: **v3.4, approved 2026-12-21.** Steps T1 and T2 done; the T2b and T3 code is written and a 5-generation check run works end to end (T2b label report and Praat cross-check still open). No long run yet.
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_implementation_plan.md`](./fp1_formant_vad_implementation_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
