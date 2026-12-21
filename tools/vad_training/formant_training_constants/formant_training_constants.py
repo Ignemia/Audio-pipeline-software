@@ -79,6 +79,12 @@ class FormantTrainingConstants:
     LABEL_MARGIN_HZ: float = 50.0
     SPEAKER_UTTERANCES: int = 8
 
+    # Gradient training (GRU reference and HYBRID).
+    GRU_HIDDEN: int = 8  # 723 trained values with 16 inputs and 11 outputs
+    GRADIENT_LEARNING_RATE: float = 0.02
+    GRADIENT_EVAL_EVERY: int = 100
+    GRADIENT_PATIENCE: int = 30  # dev checks without improvement before stopping
+
     # NEAT.
     NEAT_HIDDEN_START: int = 2
     HIGH_FORMANT_FIRST: int = 3  # formants from this index start switched off
