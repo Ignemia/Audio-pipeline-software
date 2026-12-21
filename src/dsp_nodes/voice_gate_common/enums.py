@@ -47,3 +47,29 @@ class GateOutputMode(Enum):
             return None
         finally:
             pass
+
+
+class VoiceGatePresetId(Enum):
+    """Named parameter presets; editing any preset-owned key switches to CUSTOM."""
+
+    CONVERSATION = "conversation"
+    NOISY_DESK = "noisy_desk"
+    WHISPER_SENSITIVE = "whisper_sensitive"
+    FAST_PTT = "fast_ptt"
+    CUSTOM = "custom"
+
+    @classmethod
+    def try_from_str(cls, raw: object) -> "VoiceGatePresetId | None":
+        """Parse a case-insensitive preset id string."""
+        try:
+            if not isinstance(raw, str):
+                return None
+            norm = raw.strip().lower()
+            for member in cls:
+                if member.value == norm:
+                    return member
+            return None
+        except Exception:
+            return None
+        finally:
+            pass

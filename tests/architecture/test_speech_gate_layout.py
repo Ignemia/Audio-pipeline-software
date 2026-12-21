@@ -31,6 +31,9 @@ SHARED_CLASS_DIRS = (
     "speech_probability_smoother",
     "vad_edge_publisher",
     "voice_gate_constants",
+    "voice_gate_param_keys",
+    "voice_gate_parameter_config",
+    "voice_gate_preset_catalog",
 )
 
 
