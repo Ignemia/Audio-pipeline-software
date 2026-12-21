@@ -8,6 +8,14 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Finish testing settings persistence, offline runner, HPF and the virtual input (M03, M10, M21)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-21 (marked finished with Phases 1-3; implemented and automatically verified earlier)
+- **Covers:** settings surviving a real restart (Task 3-004), the offline node runner on a recording, the high-pass filter sweep (cutoff, Q, slope) and the output stream into a virtual input (Task 21-002A)
+- **Manual tests:** Test Case 17 (restart leg, step 6), Test Case 15, Test Case 18 (steps 1 to 8), Test Case 20
+- **Issues:** none
+
 ## Finish testing telemetry and logging (M04)
 
 - **Tag:** `Manual testing pending`

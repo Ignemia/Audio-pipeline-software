@@ -79,7 +79,7 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 3** | **10** | High-Pass Filter Node | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth & Variable-$Q$ RBJ High-Pass Filter (`hpf`) + fixed `(2, 6)` `float64` SOS, 32-sample coefficient ramp & 20 ms slope crossfade | 🟢 Implemented 2026-12-07 (code review + manual TC18 pending) |
 | **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate (+ M11.1 idle-room hardening, M11.2 loopback/AEC fixes, 13-001c lookahead) wired to `gate` popup & live meter | 🟢 Implemented (manual TC14, KD-001/KD-002 live re-test and M11.2 0 dB / +10 dB checks pending) |
 | **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead true-peak limiter, KD-005 geometry fade | 🟢 Implemented, done 2026-12-13 (12-000–12-003, automated gate green, code reviewed); manual testing TC26 in backlog |
-| **Phase 3** | **13** | Neural Speech Gate & Multi-Client API Hook Node | `speech_gate` node (Silero v5 → own causal CNN), level gate, onset protection, lookahead, and multi-client SSE hook (`/api/hooks/vad/stream`) for external Push-to-Talk | 🟡 13-001/13-001b/13-001c/13-001d/13-003 Implemented; deferred to the late prototype stage: 13-002 training run, 13-004 speaker recognition, 13-005 push-to-talk scanner |
+| **Phase 3** | **13** | Neural Speech Gate & Multi-Client API Hook Node | `speech_gate` node (Silero v5 → own causal CNN), level gate, onset protection, lookahead, and multi-client SSE hook (`/api/hooks/vad/stream`) for external Push-to-Talk | 🟢 Completed 2026-12-21 for Phases 1-3 (13-001/13-001b/13-001c/13-001d/13-003 implemented; manual TC21/TC23 in backlog). Deferred to the late prototype stage by the user: 13-002 training run, 13-004 speaker recognition, 13-005 push-to-talk scanner |
 | **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
 | **Phase 4** | **15** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
 | **Phase 4** | **16** | Noise Profiler, RNNoise & DeepFilterNet AI Denoiser | $480$-sample FIFO, room noise profiler, RNNoise, DeepFilterNet & Hardware Tier policies | ⚪ Pending |
@@ -95,16 +95,16 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 | # | Item | Milestone / Task | How | Status |
 |---|---|---|---|---|
-| 1 | Persistence across a real restart (settings.json) | M03 / 3-004 | MTP TC17 restart leg (step 6) | ⏳ pending |
-| 2 | Noise gate live check | M11 / 11-001 | MTP TC14 | ⏳ pending |
-| 3 | Offline node runner on a recording | CLI / S1.2 | MTP TC15 | ⏳ pending |
-| 4 | KD-001 / KD-002 open-speaker re-test, 1.5 s room calibration | M11.1 / 11-002D | MTP TC13 + TC14 step 7 | ⏳ pending |
-| 5 | Speaker gain `0 dB` and `+10 dB` verification | M11.2 / 11-003 | live speakers | ⏳ pending |
-| 6 | HPF sweep (cutoff, Q, slope) | M10 / 10-001 | MTP TC18 | ⏳ pending |
+| 1 | Persistence across a real restart (settings.json) | M03 / 3-004 | MTP TC17 restart leg (step 6) | 📋 [`BACKLOG.md`](./BACKLOG.md) |
+| 2 | Noise gate live check | M11 / 11-001 | MTP TC14 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
+| 3 | Offline node runner on a recording | CLI / S1.2 | MTP TC15 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
+| 4 | KD-001 / KD-002 open-speaker re-test, 1.5 s room calibration | M11.1 / 11-002D | MTP TC13 + TC14 step 7 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
+| 5 | Speaker gain `0 dB` and `+10 dB` verification | M11.2 / 11-003 | live speakers | 📋 [`BACKLOG.md`](./BACKLOG.md) |
+| 6 | HPF sweep (cutoff, Q, slope) | M10 / 10-001 | MTP TC18 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 7 | comp / limiter Raw-vs-Filtered A/B on `/review.html`, `Scream Blocked` badge, KD-005 geometry re-test | M12 / 12-001, 12-002, 12-002B | MTP TC26 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 8 | Monitor output device routing (KD-006) | M06 / 6-004 | MTP TC19 | ✅ verified live by the user 2026-12-12 |
-| 9 | Speech gate with real mic incl. T-LAT-1, model download, hook | M13 / 13-001, 13-001b, 13-001c, 13-001d, 13-003 | MTP TC21, TC23 | ⏳ deferred to BACKLOG.md |
-| 10 | Virtual-input output stream | M21 / 21-002A | MTP TC20 | ⏳ pending (other session) |
+| 9 | Speech gate with real mic incl. T-LAT-1, model download, hook | M13 / 13-001, 13-001b, 13-001c, 13-001d, 13-003 | MTP TC21, TC23 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
+| 10 | Virtual-input output stream | M21 / 21-002A | MTP TC20 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 11 | Live telemetry stream in the browser, fallback and resume | M04 / 4-001, 4-002 | MTP TC22 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 12 | Debug probes on live hardware (`--dev --telemetry`) | M04 / 4-003 | MTP TC24 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 
