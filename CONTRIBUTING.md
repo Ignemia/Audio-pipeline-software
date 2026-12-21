@@ -56,7 +56,7 @@ pytest -m smoke          # fast per-module checks on the real vocal sample
 pytest -m integration    # multi-module end-to-end checks
 ```
 
-CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift check (`tools/docs_extractor/__init__.py --verify`), the architecture tests, the smoke tests and the full suite with coverage on pushes to `dev`, `testing`, and `main`, and on pull requests targeting those branches (pushes to `feature/*` and `bugfixing/*` do not trigger CI until a PR is opened): Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. The frontend gate runs on Windows 3.12. `.gitlab-ci.yml` mirrors the SCA and test stages.
+CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift check (`tools/docs_extractor/__init__.py --verify`), the architecture tests, the smoke tests and the full suite with coverage on pushes to `dev`, `testing`, `main`, and `experimental`, and on pull requests targeting those branches (pushes to `feature/*` and `bugfixing/*` do not trigger CI until a PR is opened): Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. The frontend gate runs on Windows 3.12. `.gitlab-ci.yml` mirrors the SCA and test stages.
 
 ### Writing Tests
 - Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, and node tests in `tests/test_dsp/`.

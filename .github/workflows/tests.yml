@@ -6,11 +6,13 @@ on:
       - dev
       - testing
       - main
+      - experimental
   pull_request:
     branches:
       - dev
       - testing
       - main
+      - experimental
   workflow_dispatch:
 
 concurrency:
