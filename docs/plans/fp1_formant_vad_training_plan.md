@@ -1,6 +1,6 @@
 # Formant Activation VAD: Training and Evaluation (FP #1)
 
-Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. T1 and T2 are done, and a 5-generation check run worked for three formants and 12 bands; step T3a widens it. No long run yet.
+Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. T1, T2 and T3a are done and a 5-generation check run works; the label report awaits review. No long run yet.
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_implementation_plan.md`](./fp1_formant_vad_implementation_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
@@ -347,8 +347,8 @@ Scores a whole NEAT generation on the GPU as padded tensors.
 
 neat-python genome in which formants 4 and 5 start switched off: no links to their outputs or from the four high bands. A mutation switches one on.
 
-- `configure_new(config: Any) -> None`: Normal start, then remove the links of the switched-off parts.
-- `mutate(config: Any) -> None`: Normal mutation that never links a switched-off part, then with 10 % probability switch one formant on.
+- `configure_new(config: Any) -> bool`: Normal start, then remove the links of the switched-off parts.
+- `mutate(config: Any) -> bool`: Normal mutation that never links a switched-off part, then with 10 % probability switch one formant on.
 - `m_get_active_formants() -> tuple[int, ...]`: Which of the five formants this genome drives.
 
 ### `FormantNeatTrainer` (new)
