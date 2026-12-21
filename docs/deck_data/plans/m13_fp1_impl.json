@@ -2,9 +2,9 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "FP1-IMPL",
-  "version": "3.4",
+  "version": "3.5",
   "status": "implementing",
-  "progress": "Step I1 is done (2026-12-21); step I2 is next.",
+  "progress": "Steps I1 to I4 are done (2026-12-21); step I5 and the training tools (T1) are next.",
   "title": "Formant Activation VAD Node",
   "summary": "A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers three optional outputs that carry the speaker's first, second and third formant ranges. One tiny recurrent network, evolved with NEAT, produces those seven control values. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.",
   "source_md": "docs/plans/fp1_formant_vad_implementation_plan.md",
@@ -335,8 +335,8 @@
       "methods": [
         {
           "name": "s_BuildSosMatrixInto",
-          "signature": "(cutoff_hz: float, order: int, q_eff: float, sample_rate: int, out: np.ndarray) -> bool",
-          "doc": "Write the filter sections in place."
+          "signature": "(cutoff_hz: float, sample_rate: int, dst_sos: np.ndarray) -> bool",
+          "doc": "Write an order-4 Butterworth low-pass in place."
         }
       ]
     },
@@ -446,6 +446,11 @@
           "name": "m_step_into",
           "signature": "(features: np.ndarray, out: np.ndarray) -> bool",
           "doc": "Advance one hop; write one value in (-1, 1) per output."
+        },
+        {
+          "name": "m_get_output_count",
+          "signature": "() -> int",
+          "doc": "Number of outputs."
         },
         {
           "name": "m_get_weight_count",
@@ -562,6 +567,11 @@
           "name": "m_get_decision",
           "signature": "(hop_index: int) -> FormantDecision",
           "doc": "Decision of one of those hops."
+        },
+        {
+          "name": "m_get_features",
+          "signature": "(hop_index: int) -> np.ndarray",
+          "doc": "Its 12 band levels, for the sound networks and voice profiles."
         },
         {
           "name": "m_is_ready",
@@ -1570,7 +1580,7 @@
       "name": "existing rules with voice_gate_common added",
       "verifies": "Only speech_gate and formant_vad may import the shared package.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-06",
@@ -1578,7 +1588,7 @@
       "name": "test_tone_raises_only_its_band",
       "verifies": "A sine at each band centre gives that band the largest value; silence and NaN are handled.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-07",
@@ -1586,7 +1596,7 @@
       "name": "test_level_independent_and_causal",
       "verifies": "20 dB more input gives the same output; later samples never change earlier output.",
       "threshold": "0.05",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-08",
@@ -1594,7 +1604,7 @@
       "name": "test_edges_glide_without_clicks",
       "verifies": "Static response is within limits; moving the edges on a tone adds no step or click.",
       "threshold": "see KD-021 limits",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-09",
@@ -1602,7 +1612,7 @@
       "name": "test_matches_hand_computed_network",
       "verifies": "A small network with a loop and 7 outputs matches hand-computed values; reset repeats them.",
       "threshold": "1e-6",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-10",
@@ -1610,7 +1620,7 @@
       "name": "test_rejects_bad_model_files",
       "verifies": "Wrong schema, NaN, wrong shapes, too many nodes and oversized files give an error result, never an exception.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-11",
@@ -1618,7 +1628,7 @@
       "name": "test_outputs_stay_inside_limits",
       "verifies": "Any network output gives a probability in 0 to 1 and bands inside the limits, below 4 kHz.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-12",
