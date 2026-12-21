@@ -56,7 +56,7 @@ pytest -m smoke          # fast per-module checks on the real vocal sample
 pytest -m integration    # multi-module end-to-end checks
 ```
 
-CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift check (`tools/docs_extractor/__init__.py --verify`), the architecture tests, the smoke tests and the full suite with coverage on every push: Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. The frontend gate runs on Windows 3.12. `.gitlab-ci.yml` mirrors the SCA and test stages.
+CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift check (`tools/docs_extractor/__init__.py --verify`), the architecture tests, the smoke tests and the full suite with coverage on pushes to `dev`, `testing`, and `main`, and on pull requests targeting those branches (pushes to `feature/*` and `bugfixing/*` do not trigger CI until a PR is opened): Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. The frontend gate runs on Windows 3.12. `.gitlab-ci.yml` mirrors the SCA and test stages.
 
 ### Writing Tests
 - Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, and node tests in `tests/test_dsp/`.
@@ -256,20 +256,38 @@ git reset --hard origin/main   # discards local commits — cherry-pick anything
 
 ## 🔀 Git Workflow & Pull Requests
 
-1. **Branch Naming**:
-   - `feature/<feature-name>` (e.g. `feature/http-telemetry-sse`)
-   - `fix/<bug-description>` (e.g. `fix/gate-hysteresis-chatter`)
-   - `dsp/<node-name>` (e.g. `dsp/compressor-soft-knee`)
-2. **Commit Messages** (binding rules in `AGENTS.md`):
-   - One subject line only, `type(scope): imperative summary`, ideally 72 characters or fewer; no body, no trailers, no co-author or AI attribution lines:
-     - `feat(m14): implement biquad graphic eq engine`
-     - `fix(dsp_math): resolve race condition in SPSC ring buffer`
-     - `docs(dsp): update DSP specification with soft knee equation`
-   - Every commit is SSH-signed (see above); never pass `--no-gpg-sign`.
-3. **Pull Request Checklist**:
-   - [ ] Branch is rebased against `main`.
-   - [ ] All tests pass cleanly.
-   - [ ] Ruff, Pyrefly, `pytest tests/architecture/`, `pytest -q` and the frontend gate pass with 0 errors / 0 warnings.
-   - [ ] `python tools/docs_extractor/__init__.py` was re-run and `--verify` reports no drift.
-   - [ ] Relevant documentation files (`DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md`, etc.) have been updated.
+### Branching Model
+
+```text
+feature/<M|FP>-<id>-<short_description> ──(PR)──┐
+                                                ├──▶ dev ──(daily)──▶ testing ──(PR)──▶ main
+bugfixing/<KD|Issue>-<ID>_<short_description> ──┘
+
+experimental  (standalone: unapproved experiments, not integrated into main)
+```
+
+| Branch | Role | Merge Policy |
+| :--- | :--- | :--- |
+| `main` | **Protected** — the only reliable source of truth; releases are cut from here. | Merged from `testing` via pull request. |
+| `experimental` | Similar to `main`, but for experimental features not yet approved for release or application integration. | Separate experimental track. |
+| `testing` | Staging — final stage before `main`. Early adopters may clone from here, but stability and quality are not guaranteed until merged into `main`. | Merged from `dev` on a daily basis. |
+| `dev` | Active development branch — step before `testing`. | Receives feature and bugfix branches via pull requests; merged into `testing` daily. |
+| `bugfixing/<KD\|Issue>-<ID>_<short_description>` | Bugfix development branches (e.g. `bugfixing/KD-061_aec-divergence-reset`, `bugfixing/Issue-42_hpf-bypass-click`). | Merged into `dev` via pull request. |
+| `feature/<M\|FP>-<id>-<short_description>` | New feature development branches: `M` for milestone tasks, `FP` for Feature Proposals (must have an open GitHub issue; e.g. `feature/M-14-graphic-eq`, `feature/FP-12-spatial-output`). | Merged into `dev` via pull request. |
+
+### Commit Messages & Signing (binding rules in `AGENTS.md`)
+- One subject line only, `type(scope): imperative summary`, ideally 72 characters or fewer; no body, no trailers, no co-author or AI attribution lines:
+  - `feat(m14): implement biquad graphic eq engine`
+  - `fix(dsp_math): resolve race condition in SPSC ring buffer`
+  - `docs(dsp): update DSP specification with soft knee equation`
+- Every commit is SSH-signed (see above); never pass `--no-gpg-sign`.
+
+### Pull Request Checklist
+- [ ] Branch follows the naming convention (`feature/<M|FP>-<id>-<short_description>` or `bugfixing/<KD|Issue>-<ID>_<short_description>`) and targets `dev` (or `testing` -> `main` for release promotion).
+- [ ] Feature Proposals (`FP-*`) link to an open GitHub issue.
+- [ ] Branch is up to date with its target branch (`dev`).
+- [ ] All tests pass cleanly.
+- [ ] Ruff, Pyrefly, `pytest tests/architecture/`, `pytest -q` and the frontend gate pass with 0 errors / 0 warnings.
+- [ ] `python tools/docs_extractor/__init__.py` was re-run and `--verify` reports no drift.
+- [ ] Relevant documentation files (`DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md`, etc.) have been updated.
 

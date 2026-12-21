@@ -93,6 +93,9 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 - **One home per formula**: dB/linear, RMS/peak, one-pole smoothing, FFT, windows, Butterworth design, scratch growth live only in `src/dsp_math`. Never inline `math.log10`, `np.fft`, `np.hanning` or `signal.butter` in nodes.
 - **Golden vectors** (`tests/golden/`) are the refactor safety net: never re-record them to silence a failure; re-record only after an intentional, reviewed behaviour change.
 - **CI & Pre-Commit SCA Gate**: Ruff (`ruff check .`), Pyrefly (`pyrefly check --enabled-ignores pyre .`), `pytest tests/architecture/ -q`, `pytest -q`, AST docs drift check, and frontend `check:standards` + `typecheck` + `build` must all pass with **0 errors and 0 warnings**.
+- **Branching model** (details in `CONTRIBUTING.md`):
+  - `main` (protected, source of truth, merged from `testing`), `experimental` (unapproved experiments), `testing` (staging, merged from `dev` daily), `dev` (active development).
+  - Create work branches from `dev`: `bugfixing/<KD|Issue>-<ID>_<short_description>` and `feature/<M|FP>-<id>-<short_description>` (`FP` = Feature Proposal, requires an open GitHub issue). Merge into `dev` via pull request.
 - **Commit messages & signing**:
   - Standard commit format with a **subject line only**: one line (`type(scope): imperative summary`, ideally 72 characters or fewer). No body, no bullet lists, no footers or trailers.
   - **No co-author taglines in the commit message** (never add `Co-Authored-By`, `Generated with`, or any AI/agent attribution lines).
