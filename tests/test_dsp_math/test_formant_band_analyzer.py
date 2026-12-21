@@ -14,7 +14,7 @@ class TestFormantBandAnalyzer:
     """FP1-I-06 and FP1-I-07."""
 
     def __m_run(self, audio: np.ndarray) -> np.ndarray:
-        """Return the (hops, 12) output for a whole signal."""
+        """Return the (hops, 16) output for a whole signal."""
         try:
             analyzer = FormantBandAnalyzer()
             assert analyzer.m_get_band_count() == BANDS

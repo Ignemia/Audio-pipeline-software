@@ -1,4 +1,4 @@
-"""Input audio to decisions: 16 kHz resampling, 20 ms hops, 12 bands, network."""
+"""Input audio to decisions: 16 kHz resampling, 20 ms hops, 16 bands, network."""
 
 import numpy as np
 
@@ -141,7 +141,7 @@ class FormantDetector:
             pass
 
     def m_get_features(self, hop_index: int) -> np.ndarray:
-        """Return the 12 band levels of one hop of the last block (live view, do not keep)."""
+        """Return the 16 band levels of one hop of the last block (live view, do not keep)."""
         try:
             return self.__m_features[hop_index]
         except Exception as exc:

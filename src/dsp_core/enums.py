@@ -35,6 +35,8 @@ class OutputPortRole(Enum):
     FORMANT_1 = "formant_1"
     FORMANT_2 = "formant_2"
     FORMANT_3 = "formant_3"
+    FORMANT_4 = "formant_4"
+    FORMANT_5 = "formant_5"
 
     @classmethod
     def try_from_str(cls, raw: object) -> "OutputPortRole | None":
