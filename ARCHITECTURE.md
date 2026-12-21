@@ -523,13 +523,17 @@ resonant-audio/
     │   │                          limiter_telemetry_keys, peak_limiter_node
     │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
     │   │                          hpf_preset_catalog, hpf_telemetry_keys
-    │   ├── speech_gate/    # gate_fade_envelope, heuristic_vad_runner, model_asset_locator, onnx_session_host,
+    │   ├── speech_gate/    # heuristic_vad_runner, model_asset_locator, onnx_session_host,
     │   │                          silero_vad_runner, speech_decision_engine, speech_gate_constants,
-    │   │                          speech_gate_event_ring, speech_gate_node, speech_gate_param_keys,
+    │   │                          speech_gate_node, speech_gate_param_keys,
     │   │                          speech_gate_parameter_config, speech_gate_preset_catalog,
-    │   │                          speech_gate_state_machine, speech_gate_telemetry_keys, speech_level_gate,
-    │   │                          speech_probability_smoother, vad_edge_publisher, vad_inference_worker,
+    │   │                          speech_gate_telemetry_keys, speech_level_gate,
+    │   │                          vad_inference_worker,
     │   │                          vad_model_runner, vad_runner_factory
+    │   ├── formant_vad/    # evolved_speech_network, formant_decision, formant_detector, formant_vad_constants,
+    │   │                          speech_network, speech_network_weights (issue #1, node class follows in step I5)
+    │   ├── voice_gate_common/ # gate_fade_envelope, speech_gate_event_ring, speech_gate_state_machine, speech_level_gate,
+    │   │                          speech_probability_smoother, vad_edge_publisher, voice_gate_constants
     │   ├── mic_input/      # mic_input_node
     │   ├── virtual_output/ # virtual_output_node
     │   ├── io_common/      # io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog
