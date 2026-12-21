@@ -2,8 +2,9 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "FP1-IMPL",
-  "version": "3.3",
-  "status": "approved",
+  "version": "3.4",
+  "status": "implementing",
+  "progress": "Step I1 is done (2026-12-21); step I2 is next.",
   "title": "Formant Activation VAD Node",
   "summary": "A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers three optional outputs that carry the speaker's first, second and third formant ranges. One tiny recurrent network, evolved with NEAT, produces those seven control values. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.",
   "source_md": "docs/plans/fp1_formant_vad_implementation_plan.md",
@@ -92,6 +93,22 @@
       ]
     },
     {
+      "name": "ILatencyReportingNode",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_latency_reporting_node/i_latency_reporting_node.py",
+      "doc": "Capability of a node with lookahead. Added in step I1: the four nodes with a delay now declare it, so branches can be aligned.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_latency_samples",
+          "signature": "() -> int",
+          "doc": "How far the output lags the input while the node is active."
+        }
+      ]
+    },
+    {
       "name": "GraphEdge",
       "stereotype": "class",
       "change": "edit",
@@ -134,7 +151,7 @@
       "methods": [
         {
           "name": "m_prepare",
-          "signature": "(plan: CompiledExecutionPlan) -> bool",
+          "signature": "(plan: CompiledExecutionPlan, sample_rate: int, block_size: int) -> bool",
           "doc": "Size buffers and alignment delays once per plan, not per block."
         },
         {
@@ -155,8 +172,13 @@
       "methods": [
         {
           "name": "m_configure",
-          "signature": "(plan: CompiledExecutionPlan) -> bool",
-          "doc": "Work out each branch's extra delay from the node latencies."
+          "signature": "(plan: CompiledExecutionPlan, sample_rate: int) -> bool",
+          "doc": "Prepare a delay for every cable into a merging input."
+        },
+        {
+          "name": "m_update_delays",
+          "signature": "() -> bool",
+          "doc": "Once per block: follow latency changes such as a moved lookahead slider."
         },
         {
           "name": "m_align",
@@ -1199,6 +1221,12 @@
       "label": ""
     },
     {
+      "src": "PathDelayAligner",
+      "dst": "ILatencyReportingNode",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "GraphBlockExecutor",
       "dst": "IMultiOutputNode",
       "kind": "uses",
@@ -1510,7 +1538,7 @@
       "name": "test_serial_graph_is_byte_identical",
       "verifies": "Every existing plain chain gives exactly today's output.",
       "threshold": "bit-exact",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-02",
@@ -1518,7 +1546,7 @@
       "name": "test_branches_are_separate_and_summed",
       "verifies": "Two branches never process each other's audio, and their sum reaches the output; no node changes its input buffer.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-03",
@@ -1526,7 +1554,7 @@
       "name": "test_branches_with_different_latency_line_up",
       "verifies": "A click split over a fast and a slow branch arrives as one click.",
       "threshold": "0 samples",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-04",
@@ -1534,7 +1562,7 @@
       "name": "test_source_port_round_trip",
       "verifies": "Ports survive the API, saving, export and import. Files without a port load as MAIN. A port the node does not have is rejected.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-05",
