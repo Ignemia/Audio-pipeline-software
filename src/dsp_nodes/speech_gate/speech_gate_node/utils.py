@@ -19,7 +19,7 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants 
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys as T
-from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
+from src.dsp_nodes.voice_gate_common.vad_edge_publisher import VadEdgePublisher
 
 
 def Sgate_Backend_Name(runner: Any) -> str:

@@ -3,7 +3,7 @@
 import time
 
 from src.dsp_core import VoiceActivityEvent, VoiceActivityReason, VoiceActivityState
-from src.dsp_nodes.speech_gate.speech_gate_event_ring import SpeechGateEventRing
+from src.dsp_nodes.voice_gate_common.speech_gate_event_ring import SpeechGateEventRing
 
 
 class VadEdgePublisher:

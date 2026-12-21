@@ -1,20 +1,15 @@
 """Speech Gate enumerations: fail policy, output mode, backends, execution mode, presets."""
 
 from src.common import TextEnum
+from src.dsp_nodes.voice_gate_common.enums import FailPolicy, GateOutputMode
 
-
-class FailPolicy(TextEnum):
-    """Gate behaviour while the detector is faulted, stalled or not ready (decision D3)."""
-
-    FAIL_OPEN = "fail_open"
-    FAIL_CLOSED = "fail_closed"
-
-
-class GateOutputMode(TextEnum):
-    """GATE delays and gates the audio; OBSERVE is a zero-latency unity pass-through."""
-
-    GATE = "gate"
-    OBSERVE = "observe"
+__all__ = [
+    "FailPolicy",
+    "GateOutputMode",
+    "SpeechGatePresetId",
+    "VadBackendId",
+    "VadExecutionMode",
+]
 
 
 class VadBackendId(TextEnum):

@@ -1,6 +1,7 @@
 """Bounds, defaults, model pins and messages for SpeechGateNode (plan section 4)."""
 
 from src.dsp_inference.inference_constants import InferenceConstants
+from src.dsp_nodes.voice_gate_common.voice_gate_constants import VoiceGateConstants
 
 
 class SpeechGateConstants:
@@ -51,7 +52,7 @@ class SpeechGateConstants:
     WORKER_IDLE_SLEEP_MS: int = 2
     WORKER_JOIN_TIMEOUT_S: float = 2.0
     WORKER_THREAD_NAME: str = "speech-gate-vad"
-    EVENT_RING_CAPACITY: int = 64
+    EVENT_RING_CAPACITY: int = VoiceGateConstants.EVENT_RING_CAPACITY
     ONSET_SAFETY_MS: float = 5.0
     ONSET_RISK_HOPS: int = 2
     THRESH_GAP_MIN: float = 0.05
@@ -95,14 +96,14 @@ class SpeechGateConstants:
     DEFAULT_FLOOR_DB: float = -120.0
     SILENT_FLOOR_DB: float = -80.0  # at or below this a closed gate counts as silence
     # Minimum input level (plan 13-001b): MIN_LEVEL_OFF_DB disables the level condition.
-    MIN_LEVEL_OFF_DB: float = -80.0
+    MIN_LEVEL_OFF_DB: float = VoiceGateConstants.MIN_LEVEL_OFF_DB
     MAX_LEVEL_DB: float = -10.0
-    DEFAULT_MIN_LEVEL_DB: float = -50.0
-    LEVEL_HYSTERESIS_DB: float = 6.0
-    LEVEL_ATTACK_MS: float = 5.0
-    LEVEL_RELEASE_MS: float = 120.0
-    LEVEL_FLOOR_DB: float = -120.0
-    LEVEL_FLOOR_POWER: float = 1e-12
+    DEFAULT_MIN_LEVEL_DB: float = VoiceGateConstants.DEFAULT_MIN_LEVEL_DB
+    LEVEL_HYSTERESIS_DB: float = VoiceGateConstants.LEVEL_HYSTERESIS_DB
+    LEVEL_ATTACK_MS: float = VoiceGateConstants.LEVEL_ATTACK_MS
+    LEVEL_RELEASE_MS: float = VoiceGateConstants.LEVEL_RELEASE_MS
+    LEVEL_FLOOR_DB: float = VoiceGateConstants.LEVEL_FLOOR_DB
+    LEVEL_FLOOR_POWER: float = VoiceGateConstants.LEVEL_FLOOR_POWER
     DEFAULT_SINGING_OPENS_GATE: bool = False
     DEFAULT_PTT_RELEASE_ALIGN: bool = True
     DEFAULT_MODEL_PATH: str = ""

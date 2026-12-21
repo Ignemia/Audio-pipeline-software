@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_math import DspUnitConverter, LevelMeter
-from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
+from src.dsp_nodes.voice_gate_common.voice_gate_constants import VoiceGateConstants as C
 
 
 class SpeechLevelGate:
