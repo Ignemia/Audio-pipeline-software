@@ -4,7 +4,7 @@
   "task_id": "FP1-IMPL",
   "version": "4.0",
   "status": "implementing",
-  "progress": "Five formants and 16 bands. Steps I1 to I5 are done for three formants and 12 bands; step I5b widens them. Until a trained model ships, the node passes audio through unchanged.",
+  "progress": "Five formants and 16 bands. Steps I1 to I5 and I5b are done; the five formant outputs (I6) are next. Until a trained model ships, the node passes audio through unchanged.",
   "title": "Formant Activation VAD Node",
   "summary": "A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers five optional outputs that carry the speaker's first to fifth formant ranges. One tiny recurrent network, evolved with NEAT, produces those eleven control values. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.",
   "source_md": "docs/plans/fp1_formant_vad_implementation_plan.md",
