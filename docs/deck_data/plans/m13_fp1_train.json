@@ -2,10 +2,10 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "FP1-TRAIN",
-  "version": "3.4",
+  "version": "4.0",
   "status": "implementing",
   "title": "Formant Activation VAD: Training and Evaluation",
-  "summary": "Evolves one small network with NEAT on the GPU that gives all seven outputs: activate, and base and range of three formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.",
+  "summary": "Evolves one small network with NEAT on the GPU that gives all eleven outputs: activate, and base and range of five formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.",
   "source_md": "docs/plans/fp1_formant_vad_training_plan.md",
   "research": [
     {
@@ -47,6 +47,11 @@
       "id": "VTR",
       "label": "Deng et al. 2006 (hand-corrected formant database)",
       "url": "https://www.microsoft.com/en-us/research/wp-content/uploads/2006/05/2006-deng-icassp.pdf"
+    },
+    {
+      "id": "SCHIEL",
+      "label": "Schiel & Zitzelsberger 2018 (formant trackers compared)",
+      "url": "https://aclanthology.org/L18-1449.pdf"
     },
     {
       "id": "LAUGH",
@@ -144,6 +149,8 @@
         "MINUTES_PER_SEED: int = 60",
         "BATCH_SCENES: int = 128",
         "SCENE_SECONDS: float = 10.0",
+        "VOICE_SPLIT_HZ: float = 165.0",
+        "HIGH_FORMANT_ON_PROBABILITY: float = 0.10",
         "SCENE_MIX: speech 0.50, sounds only 0.25, steady noise only 0.15, whisper 0.10",
         "OPEN_PENALTY: float = 0.5",
         "BAND_LOSS_WEIGHT: float = 0.3 (tuned in T4)",
@@ -178,13 +185,18 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/lpc_formant_tracker/lpc_formant_tracker.py",
-      "doc": "Measures F1, F2 and F3 on clean speech, offline.",
+      "doc": "Measures F1 to F5 on clean speech, offline. The search ranges follow the speaker's pitch.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_track",
+          "name": "m_pitch",
           "signature": "(clean: np.ndarray) -> np.ndarray",
-          "doc": "(hops, 3) frequencies in Hz; NaN where no clear formant is found."
+          "doc": "Pitch in Hz of every voiced 40 ms frame (autocorrelation)."
+        },
+        {
+          "name": "m_track",
+          "signature": "(clean: np.ndarray, high_voice: bool = True) -> np.ndarray",
+          "doc": "(hops, 5) frequencies in Hz; NaN where no clear formant is found."
         }
       ]
     },
@@ -194,13 +206,13 @@
       "change": "new",
       "layer": "vad_training",
       "module": "tools/vad_training/speaker_band_labeler/speaker_band_labeler.py",
-      "doc": "Turns all clean recordings of one speaker into three target bands.",
+      "doc": "Turns all clean recordings of one speaker into five target bands. Takes the speaker's median pitch first.",
       "attributes": [],
       "methods": [
         {
           "name": "m_label",
           "signature": "(tracks: list[np.ndarray]) -> ServiceResult[np.ndarray]",
-          "doc": "(3, 2) base and range in Hz: from the 10th to the 90th percentile, plus a margin."
+          "doc": "(5, 2) base and range in Hz: from the 10th to the 90th percentile, plus a margin."
         },
         {
           "name": "s_AverageBands",
@@ -284,7 +296,33 @@
         {
           "name": "m_evaluate",
           "signature": "(features: np.ndarray, labels: np.ndarray, bands: np.ndarray) -> np.ndarray",
-          "doc": "Activation loss plus weighted band loss, per network."
+          "doc": "Activation loss plus weighted band loss, per network; a formant without a label is left out on its own."
+        }
+      ]
+    },
+    {
+      "name": "FormantGenome",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "vad_training",
+      "module": "tools/vad_training/formant_genome/formant_genome.py",
+      "doc": "neat-python genome in which formants 4 and 5 start switched off: no links to their outputs or from the four high bands. A mutation switches one on.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "configure_new",
+          "signature": "(config: Any) -> None",
+          "doc": "Normal start, then remove the links of the switched-off parts."
+        },
+        {
+          "name": "mutate",
+          "signature": "(config: Any) -> None",
+          "doc": "Normal mutation that never links a switched-off part, then with 10 % probability switch one formant on."
+        },
+        {
+          "name": "m_get_active_formants",
+          "signature": "() -> tuple[int, ...]",
+          "doc": "Which of the five formants this genome drives."
         }
       ]
     },
@@ -643,6 +681,12 @@
       "label": ""
     },
     {
+      "src": "FormantNeatTrainer",
+      "dst": "FormantGenome",
+      "kind": "uses",
+      "label": ""
+    },
+    {
       "src": "GuidedReproduction",
       "dst": "ManualChildRequest",
       "kind": "uses",
@@ -861,6 +905,28 @@
       "gate": "pytest tests/test_tools -q"
     },
     {
+      "id": "T3a",
+      "title": "Widen to 16 bands and 11 outputs: five-formant tracker and labels, per-formant band loss, rebuild features, repeat the short run",
+      "layer": "tools",
+      "files": [
+        "tools/vad_training/lpc_formant_tracker/lpc_formant_tracker.py",
+        "tools/vad_training/speaker_band_labeler/speaker_band_labeler.py",
+        "tools/vad_training/formant_scene_mixer/formant_scene_mixer.py",
+        "tools/vad_training/population_evaluator/population_evaluator.py",
+        "tools/vad_training/formant_neat_trainer/utils.py",
+        "tools/vad_training/formant_genome/formant_genome.py"
+      ],
+      "tests": [
+        "FP1-T-03",
+        "FP1-T-05",
+        "FP1-T-10",
+        "FP1-T-11",
+        "FP1-T-17",
+        "FP1-T-18"
+      ],
+      "gate": "pytest tests/test_tools -q and the label report reviewed"
+    },
+    {
       "id": "T3b",
       "title": "Evolution monitor: overview tab, design tab, manual children",
       "layer": "tools",
@@ -1026,7 +1092,7 @@
       "id": "FP1-T-10",
       "file": "tests/test_tools/test_lpc_formant_tracker.py",
       "name": "test_finds_known_formants",
-      "verifies": "On synthetic vowels with known formants at several pitches, the tracker finds all three.",
+      "verifies": "On synthetic vowels with five known formants at several pitches, the tracker finds each and never takes the fourth for the third.",
       "threshold": "10 %",
       "status": "written"
     },
@@ -1037,6 +1103,22 @@
       "verifies": "Bands cover most of that speaker's formants, and a higher voice gives higher bands.",
       "threshold": "",
       "status": "written"
+    },
+    {
+      "id": "FP1-T-17",
+      "file": "tests/test_tools/test_population_evaluator.py",
+      "name": "test_unlabelled_formant_is_left_out",
+      "verifies": "A scene without a label for one formant still trains the other four and the activation.",
+      "threshold": "",
+      "status": "pending"
+    },
+    {
+      "id": "FP1-T-18",
+      "file": "tests/test_tools/test_formant_genome.py",
+      "name": "test_high_formants_start_off_and_switch_on",
+      "verifies": "A new genome has no link to formants 4 and 5 or from the high bands; over many mutations about one child in ten switches one on; ordinary mutation never does.",
+      "threshold": "",
+      "status": "pending"
     },
     {
       "id": "FP1-T-14",
@@ -1102,7 +1184,7 @@
     },
     {
       "id": "D8",
-      "text": "One network gives all seven outputs, as requested. If the bands make detection worse, evolution runs in two stages: first Activate, then the six band outputs are added while the Activate part stays fixed."
+      "text": "One network gives all eleven outputs, as requested. If the bands make detection worse, evolution runs in two stages: first Activate, then the ten band outputs are added while the Activate part stays fixed."
     },
     {
       "id": "D9",
@@ -1118,7 +1200,7 @@
     },
     {
       "id": "D12",
-      "text": "The sound networks train after the main one, on the same bands. If 12 bands are not enough, two inputs may be added in T6b: the level at 4 to 7 kHz (claps) and the flutter within a hop."
+      "text": "The sound networks train after the main one, on the same bands. If 16 bands are not enough, two inputs may be added in T6b: the level at 5.5 to 7 kHz (claps) and the flutter within a hop."
     },
     {
       "id": "D13",
@@ -1141,6 +1223,22 @@
       "text": "The window uses tkinter, which comes with Python, and runs separately from the trainer."
     },
     {
+      "id": "D21",
+      "text": "Five formants and 16 bands (your decision, 2026-12-21). Hand-corrected reference tracks exist only for the first three formants, so labels for the fourth and fifth are checked against Praat alone."
+    },
+    {
+      "id": "D22",
+      "text": "The tracker's search ranges depend on the speaker's pitch. Without this it took the fourth formant for the third in lower voices."
+    },
+    {
+      "id": "D23",
+      "text": "A formant above the cut-off of band-limited audio has no label in that scene, so the network is not punished for it."
+    },
+    {
+      "id": "D24",
+      "text": "Formants 4 and 5 start switched off (your decision). Every network is still scored on all five: a switched-off output can only give one fixed band, so switching it on pays only if it follows the voice better than that."
+    },
+    {
       "id": "D14",
       "text": "No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people."
     },
@@ -1153,5 +1251,5 @@
       "text": "The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4."
     }
   ],
-  "progress": "Steps T1 and T2 done; the T2b and T3 code is written and a 5-generation check run works end to end (T2b label report and Praat cross-check still open). No long run yet."
+  "progress": "Five formants and 16 bands. T1 and T2 are done, and a 5-generation check run worked for three formants and 12 bands; step T3a widens it. No long run yet."
 }
