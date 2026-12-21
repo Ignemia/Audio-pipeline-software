@@ -3,7 +3,7 @@
   "milestone_id": "m13",
   "task_id": "FP1-TRAIN",
   "version": "3.4",
-  "status": "approved",
+  "status": "implementing",
   "title": "Formant Activation VAD: Training and Evaluation",
   "summary": "Evolves one small network with NEAT on the GPU that gives all seven outputs: activate, and base and range of three formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.",
   "source_md": "docs/plans/fp1_formant_vad_training_plan.md",
@@ -956,7 +956,7 @@
       "name": "test_labels_follow_words",
       "verifies": "Labels match word times; short gaps are filled, long ones are not.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-02",
@@ -964,7 +964,7 @@
       "name": "test_scenes_reproduce_and_hit_snr",
       "verifies": "Same index, same scene; the measured noise ratio matches the request.",
       "threshold": "0.5 dB",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-03",
@@ -972,7 +972,7 @@
       "name": "test_features_equal_runtime_analyzer",
       "verifies": "Cached features equal the app's analyzer run hop by hop.",
       "threshold": "1e-6",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-04",
@@ -980,7 +980,7 @@
       "name": "test_splits_do_not_overlap",
       "verifies": "No speaker, noise file or Freesound id is in two splits; non-commercial clips never train a released model.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-05",
@@ -988,7 +988,7 @@
       "name": "test_batch_equals_single_network",
       "verifies": "Batched scoring equals EvolvedSpeechNetwork run one network at a time.",
       "threshold": "1e-5",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-06",
@@ -996,7 +996,7 @@
       "name": "test_smoke_evolution_improves",
       "verifies": "A few generations on synthetic data lower the loss; a run resumes from its checkpoint.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-07",
@@ -1028,7 +1028,7 @@
       "name": "test_finds_known_formants",
       "verifies": "On synthetic vowels with known formants at several pitches, the tracker finds all three.",
       "threshold": "10 %",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-11",
@@ -1036,7 +1036,7 @@
       "name": "test_bands_cover_the_speaker",
       "verifies": "Bands cover most of that speaker's formants, and a higher voice gives higher bands.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-14",
@@ -1152,5 +1152,6 @@
       "id": "D16",
       "text": "The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4."
     }
-  ]
+  ],
+  "progress": "Steps T1 and T2 done; the T2b and T3 code is written and a 5-generation check run works end to end (T2b label report and Praat cross-check still open). No long run yet."
 }
