@@ -73,3 +73,11 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Covers:** `KD-001` and `KD-002`: live check with the speaker at `0 dB` and `+10 dB` gain (stable up to `-6 dB` was verified); `KD-015`: Test Case 5 at buffer `512`, then `1024` or `2048` on the workbench PC; `KD-016`: `setup.ps1` on the workbench PC finishes (the Visual C++ runtime check)
 - **Manual tests:** Test Case 14, Test Case 5 at the buffer sizes above, `.\setup.ps1` on the workbench PC
 - **Issues:** none
+
+## Collect voice and sound samples from people (issue #1)
+
+- **Tag:** `Idea, not started`
+- **Why:** the Formant activation VAD node (issue #1) needs sounds that no freely licensed collection covers well: whispering, raspberries, whistling, humming, beatboxing, and voice actors switching between characters.
+- **Decided 2026-12-21:** the maintainer cannot record these now. Until samples exist, raspberries, whistling, humming and beatboxing get no switch, and whisper is trained with the whispering clips in FSD50K.
+- **To work out later:** how people hand in samples, their consent and the licence, how personal data is protected, and whether the push-to-talk scanner (Task 13-005) can be reused.
+- **Related:** [training plan](./docs/plans/fp1_formant_vad_training_plan.md), [implementation plan](./docs/plans/fp1_formant_vad_implementation_plan.md)

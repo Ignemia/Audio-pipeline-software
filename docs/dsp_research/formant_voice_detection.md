@@ -167,7 +167,43 @@ The original wording of issue #1 ("if we have enough activation, call it speech"
 
 ## 6. Formant streams
 
-Three fixed band-pass outputs are feasible but would not isolate formants: the ranges overlap and formants move. They would act as a three-band split. True formant control needs source-filter (LPC) processing. The pipeline also passes one signal from node to node today, so several outputs need graph work first.
+The maintainer decided on 2026-12-21 that the detector becomes its own node with three optional formant outputs, whose bands the network adapts to the speaker. What the research says about that:
+
+- **Fixed bands would not isolate formants.** The ranges overlap and formants move, so bands that adapt to the speaker are the better design.
+- **Following every vowel exactly is hard.** On vowels, published errors for F1 / F2 / F3 are 52 / 94 / 156 Hz for WaveSurfer, 101 / 158 / 219 Hz for Praat and 46 / 56 / 79 Hz for a specialised neural tracker ([Dai et al. 2020](https://www.isca-archive.org/interspeech_2020/dai20_interspeech.pdf)). A tiny network reading 12 coarse bands should not be expected to match that. Learning each speaker's overall range is a more realistic target.
+- **Reference data:** the hand-corrected VTR database covers 516 TIMIT recordings ([Schiel & Zitzelsberger 2018](https://aclanthology.org/L18-1449.pdf), [Deng et al. 2006](https://www.microsoft.com/en-us/research/wp-content/uploads/2006/05/2006-deng-icassp.pdf)), but the TIMIT audio must be licensed.
+- **The pipeline runs all nodes in one line today**, whatever the cables show. Separate streams need real branching first.
+- Shifting formants, rather than separating them, would still need source-filter (LPC) processing.
+
+### 6.1 Laughing, crying, raspberries and clapping
+
+Requested by the maintainer on 2026-12-21: each sound gets its own let-through setting.
+
+- **Laughter is hard to detect.** A ResNet reached a per-frame F1 of 0.75 on telephone speech and 0.56 on everyday recordings ([Gillick et al. 2021](https://people.ischool.berkeley.edu/~kimiko/papers/Gillick.2021.Interspeech.pdf)).
+- **Releasable clips in FSD50K** (training / test): laughter 738 / 206, clapping 356 / 157, crying 81 / 34. For raspberries there are about 30, from one uploader, so new recordings are needed.
+- In the study, the 12-band probe opened on 47 % of ESC-50 laughing clips, 35 % of baby crying and Silero on 45 % and 17 %, without any control over it.
+
+- **Users do want such sounds through.** A [streaming guide](https://www.arthurtully.com/blog/obs-noise-suppression-guide) reports that Krisp removes laughter and advises switching it off. Published collections list 10 to 45 kinds of nonverbal sounds ([NonverbalTTS](https://arxiv.org/abs/2507.13155): breathing, laughter, sighing, sneezing, coughing, throat clearing, groaning, grunting, snoring, sniffing).
+- **Whisper data:** FSD50K also holds 153 / 67 releasable whispering clips, from 23 people in the training part. Some are single sounds or crowds. This was overlooked in the first version of this study.
+
+### 6.2 Recognising one person's different voices
+
+Voice actors change their whole formant structure, so the node should remember several voices. Test without any trained network: 16 EARS speakers, four voices each (normal, high, low, whisper), learned from one text and recognised in another. A profile was the mean and spread of the 12 band shapes.
+
+| Speech heard | 12 bands | 12 bands + pitch | Pitch only |
+| :--- | :-: | :-: | :-: |
+| 0.25 s | 55 % | 57 % | 43 % |
+| 0.5 s | 61 % | 62 % | 46 % |
+| 1 s | 69 % | 70 % | 48 % |
+| 2 s | 79 % | 79 % | 51 % |
+
+Guessing gives 25 %. After 1 s, whisper was right in 88 % and the high voice in 84 % of cases, normal and low only in about 55 %: these speakers hardly changed pitch for "low" (181 against 170 Hz). Limits: anechoic recordings, amateur speakers, no noise. The per-voice figures are from the version with pitch.
+
+### 6.3 Further training per user
+
+A 2026 study of personal voice detection improved from 0.9605 to 0.9641 and got worse with more training steps ([summary only](https://doi.org/10.3390/electronics15143111)). Speech recognition studies report that networks forget general skills when trained on one person. Any such feature needs small, reversible changes and a check against the original network. The maintainer decided on 2026-12-21 to handle it in a separate proposal, together with a guided setup for the whole chain.
+
+The adapting bands and the sound recognition have not been measured in this project yet. Plans: [implementation](../plans/fp1_formant_vad_implementation_plan.md), [training](../plans/fp1_formant_vad_training_plan.md).
 
 ## 7. Recommendation
 
