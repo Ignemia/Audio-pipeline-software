@@ -9,6 +9,7 @@ import pytest
 from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
@@ -113,7 +114,7 @@ class TestPopulationEvaluator:
             for bands, columns in ((all_known, 10), (partly, 8)):
                 extra = evaluator.m_evaluate(features, labels, bands) - activation
                 expected = ((outputs[:, :, :columns] - 0.5) ** 2).mean(axis=(1, 2))
-                np.testing.assert_allclose(extra, 0.3 * expected, atol=1e-5)
+                np.testing.assert_allclose(extra, K.BAND_LOSS_WEIGHT * expected, atol=1e-5)
         except Exception:
             raise
         finally:

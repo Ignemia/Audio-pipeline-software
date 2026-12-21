@@ -45,8 +45,8 @@ class FormantTrainingConstants:
     GAP_FILL_HOPS: int = 10  # silences under 200 ms are part of the speech
 
     # Loss.
-    OPEN_PENALTY: float = 0.5
-    BAND_LOSS_WEIGHT: float = 0.3
+    OPEN_PENALTY: float = 0.1  # tuned in T4: lighter was better
+    BAND_LOSS_WEIGHT: float = 0.05  # tuned in T4: the bands are hard to learn
     FORMANT_LOSS_OUTPUTS: int = 10
 
     # Formant labels.
@@ -87,6 +87,7 @@ class FormantTrainingConstants:
 
     # NEAT.
     NEAT_HIDDEN_START: int = 2
+    CHECKPOINT_EVERY: int = 10  # generations
     HIGH_FORMANT_FIRST: int = 3  # formants from this index start switched off
     HIGH_BAND_COUNT: int = 4  # the last input bands belong to them
     HIGH_FORMANT_ON_PROBABILITY: float = 0.10

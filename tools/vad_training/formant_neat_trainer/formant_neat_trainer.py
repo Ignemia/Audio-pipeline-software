@@ -219,7 +219,9 @@ class FormantNeatTrainer:
                 population = neat.Population(config)
             prefix = str(self.__m_folder / self.CHECKPOINT_PREFIX)
             population.add_reporter(
-                neat.Checkpointer(generation_interval=1, filename_prefix=prefix)
+                neat.Checkpointer(
+                    generation_interval=K.CHECKPOINT_EVERY, filename_prefix=prefix
+                )
             )
             self.__m_run(population)
             return self.__m_save(self.__m_generation)
