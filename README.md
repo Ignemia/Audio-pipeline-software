@@ -11,7 +11,7 @@
 ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor; graphic EQ with live spectrum and AI denoise are planned), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
 
 > [!IMPORTANT]
-> **Status (2026-12-17):** Python POC, Phases 1–3 of 5. Phase 1 and 2 are implemented. Phase 3 nodes `mic_input`, `virtual_output`, `aec`, `hpf`, `gate`, `comp`, `limiter` and `speech_gate` are implemented; M13 also ships the push-to-talk hook and the model download; the own-CNN toolchain is built but not trained yet. Live status: [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) and the docs deck (`docs/plans/index.html`).
+> **Status (2026-12-21): first pre-alpha release, [`v0.1.0-pre-alpha.1`](./docs/releases/v0.1.0-pre-alpha.1.md).** Python POC, Phases 1–3 of 5 completed (some manual hardware checks are in [`BACKLOG.md`](./BACKLOG.md)). Phase 3 nodes `mic_input`, `virtual_output`, `aec`, `hpf`, `gate`, `comp`, `limiter` and `speech_gate` are implemented; M13 also ships the push-to-talk hook and the model download; the own-CNN toolchain is built but not trained yet. Live status: [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) and the docs deck (`docs/plans/index.html`).
 
 ---
 
@@ -214,7 +214,7 @@ CI: `.github/workflows/tests.yml` (lint; Windows Python 3.12–3.14 required, Wi
 | :--- | :--- | :--- |
 | **POC Phase 1** | Scaffolding, HTTP server, settings store, telemetry endpoint (M01–M04) | ✅ Implemented |
 | **POC Phase 2** | Devices, ring buffers, monitor, telemetry, DAG, audition, A/B recorder (M05–M08) | ✅ Implemented |
-| **POC Phase 3** | Core vocal DSP nodes (M09–M13) | 🟡 Nodes implemented; own CNN infrastructure ready, not trained yet |
+| **POC Phase 3** | Core vocal DSP nodes (M09–M13) | ✅ Implemented (own CNN training deferred) |
 | **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC (M14–M17) | ⚪ Pending |
 | **POC Phase 5** | Multi-instance nodes, script node, MCP server, presets, packaging (M18–M21) | 🟡 21-001A and 21-002A landed |
 | **Rust** | `cpal` + `rtrb` native MVP, then cross-platform | ⚪ Documentation only ([`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md)) |

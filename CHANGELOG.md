@@ -9,7 +9,16 @@ once Phase 3 is fully implemented.
 
 ---
 
-# Unreleased
+# v0.1.0-pre-alpha.1 (2026-12-21) - first release
+
+Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
+
+## Phases 1-3 completed and test samples replaced (2026-12-21)
+
+- **Phases 1-3** are marked completed. M13 is done for this scope; the training run, speaker recognition and the push-to-talk scanner stay deferred. The open manual tests moved to `BACKLOG.md`.
+- **Test audio**: the recording `real_vocal_raw_48k.wav` is removed from the whole Git history. Six 20 s clips (three clean/noisy pairs, `tests/samples/speaker_*_48k.wav`) replace it; see `tests/samples/README.md`. The clean clips are the reference for the M16 denoise comparison.
+- **`KD-061`** logged: the echo canceller resets itself on the new real-speech clips in one closed-loop test (`xfail`).
+
 
 ## CI fix (2026-12-20, `KD-060`)
 
