@@ -453,7 +453,7 @@ resonant-audio/
 ├── assets/models/              # Downloaded models (Silero VAD; not committed)
 ├── tests/                      # unit, golden vectors, smoke, integration, architecture, API tests
 │   ├── golden/                 # Deterministic golden-vector baseline (npz) and recorder
-│   ├── smoke/                  # Per-library smoke tests on tests/samples/real_vocal_raw_48k.wav
+│   ├── smoke/                  # Per-library smoke tests on tests/samples/speaker_1_clean_48k.wav
 │   ├── integration/            # Pipeline, CLI-chain equivalence, app-settings acceptance
 │   ├── architecture/           # Standards validator: layering, one class per file, naming, returns, line limits
 │   ├── support/                # Shared helpers (sample audio loader, API harnesses)

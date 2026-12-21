@@ -195,7 +195,7 @@ class TestNoiseGateM111Upgrades:
             ):
                 assert k in custom
 
-            vocal_path = Path("tests/samples/real_vocal_raw_48k.wav")
+            vocal_path = Path("tests/samples/speaker_2_clean_48k.wav")
             if vocal_path.exists():
                 with wave.open(str(vocal_path), "rb") as wf:
                     raw_v = (
@@ -216,7 +216,7 @@ class TestNoiseGateM111Upgrades:
                 assert sp_corr >= 0.999, f"Real vocal correlation dropped to {sp_corr:.5f}"
                 tail_rms_db = DspUnitConverter.s_LinearToDb(
                     float(
-                        np.sqrt(np.mean(np.square(out_v[int(48000 * 15.3) : int(48000 * 16.2)])))
+                        np.sqrt(np.mean(np.square(out_v[int(48000 * 13.5) : int(48000 * 14.4)])))
                     ),
                     floor_db=-160.0,
                 )

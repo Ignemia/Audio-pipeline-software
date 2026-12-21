@@ -6,7 +6,7 @@ from pathlib import Path
 class SampleAudioConstants:
     """Sample location and geometry."""
 
-    PATH: Path = Path(__file__).resolve().parents[2] / "samples" / "real_vocal_raw_48k.wav"
+    PATH: Path = Path(__file__).resolve().parents[2] / "samples" / "speaker_1_clean_48k.wav"
     RATE: int = 48000
     BLOCK: int = 128
     INT16_DIVISOR: float = 32768.0

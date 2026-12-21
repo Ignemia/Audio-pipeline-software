@@ -338,7 +338,7 @@ Run the DSP contract test suite:
 **Objective**: Verify every node runs directly from its package `__init__.py` on a WAV file and that echo cancellation uses a reference recording.
 
 ### Steps:
-1. Use any mono or stereo WAV (for example `tests\samples\real_vocal_raw_48k.wav`) and, for echo cancellation, a second WAV containing the speaker loopback.
+1. Use any mono or stereo WAV (for example `tests\samples\speaker_1_clean_48k.wav`) and, for echo cancellation, a second WAV containing the speaker loopback.
 2. Run each node from an unrelated working directory (proves the path bootstrap):
 ```powershell
 .\.venv\Scripts\python.exe X:\Audio-pipeline-software\src\dsp_nodes\gate\__init__.py -i in.wav -o out_gate.wav --report gate.json

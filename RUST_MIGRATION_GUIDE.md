@@ -170,7 +170,7 @@ These are design intentions for a future C ABI or in-process trait boundary; not
 A port can be judged against these without writing new Python:
 
 - **Golden vectors** (`tests/golden/golden_vectors.npz`, 48 cases: primitives, gate, AEC, mic input, virtual output, passthrough variants). Regenerate with `python -m tests.golden.golden_vectors --record` only when behaviour is changed on purpose. Comparison rule used throughout: relative error 1e-6 on float32 buffers, 1e-4 on telemetry scalars, exact on counters and states.
-- **Real recording** `tests/samples/real_vocal_raw_48k.wav`, used by `tests/smoke/` (per library) and `tests/integration/` (full pipeline, CLI-chain equals in-process chain, default app settings accepted by every node).
+- **Real recording** `tests/samples/speaker_1_clean_48k.wav`, used by `tests/smoke/` (per library) and `tests/integration/` (full pipeline, CLI-chain equals in-process chain, default app settings accepted by every node).
 - **Offline CLI** as a black-box runner: any implementation exposing the same flags can be diffed against the Python output on the same WAV.
 - **Architecture tests** (`tests/architecture/`) documenting the allowed dependencies and the module layout.
 

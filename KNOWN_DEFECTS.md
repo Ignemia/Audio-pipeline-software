@@ -1369,6 +1369,25 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
+### `KD-061` — Echo Canceller Resets Itself on the New Test Speech in the Closed-Loop Test
+
+- **Status**: `Open` (2026-12-21)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_nodes/aec/echo_cancellation_node/`, `tests/test_dsp/test_aec_closed_loop.py`
+- **Reported During**: replacing the old test recording with the six `tests/samples/speaker_*_48k.wav` clips, 2026-12-21
+
+#### Observed Behavior
+- `test_kd002_continuous_speech_closed_loop_high_snr_and_zero_divergence` asserted `divergence_resets == 0` on the old recording. On the new clean clips (all three speakers, several 7 s windows) the echo canceller resets itself once or twice at trim `0 dB`. The test is marked `xfail` until this is understood.
+- The first closed-loop test (`+5 dB` trim, gate and AEC silence the feedback) passes on the new clips.
+
+#### Technical Root Cause
+- Not investigated yet. The new clips are louder and have no long pauses, so the old tuning may sit too close to the divergence check.
+
+#### Resolution
+- Open. Find what triggers the reset, then remove the `xfail` mark.
+
+---
+
 ## Defect Log Template
 
 ```markdown
