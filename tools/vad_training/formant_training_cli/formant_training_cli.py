@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from tools.vad_training.enums import FormantModelKind
+from tools.vad_training.evolution_monitor_app import EvolutionMonitorApp
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
@@ -26,7 +27,9 @@ class FormantTrainingCli:
         """Build the argument parser."""
         try:
             parser = argparse.ArgumentParser(prog="formant_training")
-            parser.add_argument("command", choices=("prepare", "seal", "evolve", "gradient"))
+            parser.add_argument(
+                "command", choices=("prepare", "seal", "evolve", "gradient", "monitor")
+            )
             parser.add_argument("--data", default=K.DATA_DIR)
             parser.add_argument("--run", default="")
             parser.add_argument("--train-scenes", type=int, default=K.TRAIN_SCENES)
@@ -127,6 +130,8 @@ class FormantTrainingCli:
             if args.command == "seal":
                 print(f"sealed files: {Formant_Seal(Path(args.data).resolve())}")
                 return 0
+            if args.command == "monitor":
+                return EvolutionMonitorApp().m_run(args.run or K.DEFAULT_RUN_DIR)
             if args.command == "gradient":
                 return FormantTrainingCli.c_Gradient(args)
             return FormantTrainingCli.c_Evolve(args)
