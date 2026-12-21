@@ -2,9 +2,9 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "FP1-IMPL",
-  "version": "3.5",
+  "version": "3.6",
   "status": "implementing",
-  "progress": "Steps I1 to I4 are done (2026-12-21); step I5 and the training tools (T1) are next.",
+  "progress": "Steps I1 to I5 are done (2026-12-21); the training tools (T1) are next. Until a trained model ships, the node passes audio through unchanged.",
   "title": "Formant Activation VAD Node",
   "summary": "A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers three optional outputs that carry the speaker's first, second and third formant ranges. One tiny recurrent network, evolved with NEAT, produces those seven control values. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.",
   "source_md": "docs/plans/fp1_formant_vad_implementation_plan.md",
@@ -901,49 +901,59 @@
       "methods": []
     },
     {
-      "name": "FormantVadParameterConfig",
+      "name": "VoiceGateParameterConfig",
       "stereotype": "class",
       "change": "new",
       "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/formant_vad/formant_vad_parameter_config/formant_vad_parameter_config.py",
-      "doc": "Validated parameters and defaults.",
+      "module": "src/dsp_nodes/voice_gate_common/voice_gate_parameter_config/voice_gate_parameter_config.py",
+      "doc": "Ranges, checks, presets and sensitivity of every voice gate. Both nodes use it; the Speech Gate adds its detector choice in a subclass. Replaces the separate config and preset classes planned for this node.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_restore_defaults",
-          "signature": "(parameters: dict[str, object]) -> bool",
-          "doc": "Write the defaults."
+          "name": "s_Defaults",
+          "signature": "() -> dict[str, object]",
+          "doc": "Default values."
         },
         {
           "name": "m_validate",
-          "signature": "(name: str, value: object) -> ServiceResult[bool]",
+          "signature": "(key: str, value: object) -> ServiceResult[object]",
           "doc": "Check one value."
         },
         {
-          "name": "m_apply",
-          "signature": "(name: str, value: object) -> ServiceResult[bool]",
-          "doc": "Store one valid value."
+          "name": "m_commit",
+          "signature": "(key: str, value: object, params: dict[str, object]) -> bool",
+          "doc": "Store a checked value, expanding presets and sensitivity."
         },
         {
           "name": "m_get",
-          "signature": "(name: str) -> float",
+          "signature": "(key: str) -> float",
           "doc": "Read a numeric value."
         }
       ]
     },
     {
-      "name": "FormantVadPresetCatalog",
+      "name": "FormantDecisionEngine",
       "stereotype": "class",
       "change": "new",
       "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/formant_vad/formant_vad_preset_catalog/formant_vad_preset_catalog.py",
-      "doc": "Conversation, noisy desk, whisper and fast push-to-talk.",
+      "module": "src/dsp_nodes/formant_vad/formant_decision_engine/formant_decision_engine.py",
+      "doc": "Detector, minimum level, smoothing and state machine: one steady open or closed. A detector crash is latched until the next reset.",
       "attributes": [],
       "methods": [
         {
-          "name": "s_Get",
-          "signature": "(preset: str) -> dict[str, object] | None",
-          "doc": "Values of one preset."
+          "name": "m_run",
+          "signature": "(audio: np.ndarray, count: int) -> int",
+          "doc": "Process a block; returns the finished hops."
+        },
+        {
+          "name": "m_is_open",
+          "signature": "() -> bool",
+          "doc": "The steady decision."
+        },
+        {
+          "name": "m_is_faulted",
+          "signature": "() -> bool",
+          "doc": "No model, or the detector crashed."
         }
       ]
     },
@@ -1028,6 +1038,12 @@
     },
     {
       "src": "FormantVadNode",
+      "dst": "FormantDecisionEngine",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "FormantDecisionEngine",
       "dst": "FormantDetector",
       "kind": "composes",
       "label": ""
@@ -1130,24 +1146,24 @@
     },
     {
       "src": "FormantVadNode",
-      "dst": "FormantVadParameterConfig",
+      "dst": "VoiceGateParameterConfig",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "FormantVadNode",
+      "src": "FormantDecisionEngine",
       "dst": "SpeechGateStateMachine",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "FormantVadNode",
+      "src": "FormantDecisionEngine",
       "dst": "SpeechProbabilitySmoother",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "FormantVadNode",
+      "src": "FormantDecisionEngine",
       "dst": "SpeechLevelGate",
       "kind": "composes",
       "label": ""
@@ -1636,7 +1652,7 @@
       "name": "test_main_output_matches_speech_gate",
       "verifies": "Fed the same probabilities, the main output equals SpeechGateNode's.",
       "threshold": "1e-6",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-13",
@@ -1644,7 +1660,7 @@
       "name": "test_missing_model_follows_fail_policy",
       "verifies": "A missing or broken model fails open or closed as set, keeps the latency and reports the reason.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-I-14",

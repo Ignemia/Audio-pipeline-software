@@ -1,1 +1,1 @@
-{"class_id":359,"class_name":"GateState","file":"src/dsp_nodes/gate/enums.py","methods":{}}
+{"class_id":359,"class_name":"FormantVadTelemetryKeys","file":"src/dsp_nodes/formant_vad/formant_vad_telemetry_keys/formant_vad_telemetry_keys.py","methods":{}}
