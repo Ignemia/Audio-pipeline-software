@@ -10,6 +10,7 @@ class ManifestRole(Enum):
     SINGING = "singing"
     NOISE = "noise"
     MUSIC = "music"
+    EVENT = "event"
 
 
 class VocalStyle(Enum):
@@ -19,3 +20,12 @@ class VocalStyle(Enum):
     NORMAL = "normal"
     WHISPER = "whisper"
     YELL = "yell"
+
+
+class FormantModelKind(Enum):
+    """How a formant network is trained."""
+
+    NEAT = "neat"
+    GUIDED = "guided"
+    HYBRID = "hybrid"
+    GRU = "gru"

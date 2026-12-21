@@ -1,0 +1,275 @@
+"""Builds reproducible 10 s training scenes from speech, noise, object sounds and rooms."""
+
+import hashlib
+from collections.abc import Callable
+
+import numpy as np
+
+from src.dsp_core import ServiceResult, StatusCode
+from tools.vad_training.enums import ManifestRole, VocalStyle
+from tools.vad_training.formant_scene_mixer.utils import (
+    Formant_Apply_Room,
+    Formant_Default_Loader,
+    Formant_Rms,
+    Formant_Split_Of,
+)
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.manifest_entry import ManifestEntry
+from tools.vad_training.vad_augmenter import VadAugmenter
+from tools.vad_training.word_alignment_reader import WordAlignmentReader
+
+
+class FormantSceneMixer:
+    """Scene kinds: speech with sounds and noise, sounds only, steady noise only, whisper.
+
+    Only clips of this mixer's split are used, only releasable clips train, and the same index
+    always gives the same scene. Sealed clips are refused.
+    """
+
+    def __init__(
+        self,
+        entries: list[ManifestEntry],
+        split: str,
+        words: dict[str, list[tuple[float, float]]],
+        speaker_bands: dict[str, np.ndarray],
+        responses: list[str] | None = None,
+        loader: Callable[[str], np.ndarray] = Formant_Default_Loader,
+    ) -> None:
+        """Group the usable clips by what they are for."""
+        try:
+            if split == "sealed":
+                raise ValueError("the sealed split is never mixed by the training tools")
+            self.__m_split: str = split
+            self.__m_words: dict[str, list[tuple[float, float]]] = words
+            self.__m_bands: dict[str, np.ndarray] = speaker_bands
+            self.__m_loader: Callable[[str], np.ndarray] = loader
+            self.__m_reader: WordAlignmentReader = WordAlignmentReader()
+            self.__m_augmenter: VadAugmenter = VadAugmenter()
+            trained = {
+                entry.m_speaker_id
+                for entry in entries
+                if entry.m_speaker_id and Formant_Split_Of(entry.m_path) == "train"
+            }
+            usable = [
+                entry
+                for entry in entries
+                if Formant_Split_Of(entry.m_path) == split
+                and (split != "train" or entry.m_is_shippable())
+                and (split == "train" or entry.m_speaker_id not in trained)
+            ]
+            self.__m_speech: dict[str, list[ManifestEntry]] = {}
+            self.__m_whisper: list[ManifestEntry] = []
+            self.__m_steady: list[ManifestEntry] = []
+            self.__m_events: list[ManifestEntry] = []
+            for entry in usable:
+                if entry.m_role == ManifestRole.SPEECH and entry.m_style == VocalStyle.WHISPER:
+                    self.__m_whisper.append(entry)
+                elif entry.m_role == ManifestRole.SPEECH and entry.m_speaker_id in speaker_bands:
+                    self.__m_speech.setdefault(entry.m_speaker_id, []).append(entry)
+                elif entry.m_role in (ManifestRole.NOISE, ManifestRole.MUSIC):
+                    self.__m_steady.append(entry)
+                elif entry.m_role == ManifestRole.EVENT:
+                    self.__m_events.append(entry)
+            self.__m_speakers: list[str] = sorted(self.__m_speech)
+            self.__m_responses: list[str] = [
+                path for path in (responses or []) if Formant_Split_Of(path) == split
+            ]
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize FormantSceneMixer: {exc}") from exc
+        finally:
+            pass
+
+    def m_get_clip_paths(self) -> list[str]:
+        """Return every file this mixer may read (used to check the splits)."""
+        try:
+            flat = [entry.m_path for clips in self.__m_speech.values() for entry in clips]
+            for group in (self.__m_whisper, self.__m_steady, self.__m_events):
+                flat.extend(entry.m_path for entry in group)
+            return flat + list(self.__m_responses)
+        except Exception:
+            return []
+        finally:
+            pass
+
+    def m_make_scene(
+        self, index: int
+    ) -> ServiceResult[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+        """Return audio, one label per hop and the speaker's (3, 2) bands (NaN when unknown)."""
+        try:
+            if not self.__m_speakers or not self.__m_steady or not self.__m_events:
+                return ServiceResult.s_Err("Not enough clips for this split", StatusCode.ERROR)
+            seed = int(hashlib.md5(f"{self.__m_split}:{index}".encode()).hexdigest()[:8], 16)
+            rng = np.random.default_rng(seed)
+            kind = self.__m_pick_kind(rng)
+            size = K.SCENE_HOPS * K.HOP_SAMPLES
+            audio = np.zeros(size, dtype=np.float32)
+            labels = np.zeros(K.SCENE_HOPS, dtype=bool)
+            bands = np.full((3, 2), np.nan)
+            if kind == "speech":
+                speaker = self.__m_speakers[rng.integers(len(self.__m_speakers))]
+                audio, labels = self.__m_place_speech(rng, speaker)
+                bands = self.__m_bands[speaker]
+            elif kind == "whisper":
+                audio, labels = self.__m_place_whisper(rng)
+            self.__m_add_noise(rng, audio, labels, kind)
+            events = 3 if kind == "events" else 0
+            extra = int(rng.integers(events, events + 5 if events else 4))
+            if kind != "steady":
+                self.__m_add_events(rng, audio, extra)
+            return ServiceResult.s_Ok((self.__m_finish(rng, audio), labels, bands), kind)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Scene {index} failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_pick_kind(self, rng: np.random.Generator) -> str:
+        """Draw the scene kind; without whisper clips that share goes to speech."""
+        try:
+            draw = rng.random()
+            if draw < K.EVENTS_SHARE:
+                return "events"
+            if draw < K.EVENTS_SHARE + K.STEADY_SHARE:
+                return "steady"
+            if draw < K.EVENTS_SHARE + K.STEADY_SHARE + K.WHISPER_SHARE and self.__m_whisper:
+                return "whisper"
+            return "speech"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_place_speech(
+        self, rng: np.random.Generator, speaker: str
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Place pieces of one speaker's utterances with pauses, labelled from word times."""
+        try:
+            audio = np.zeros(K.SCENE_HOPS * K.HOP_SAMPLES, dtype=np.float32)
+            labels = np.zeros(K.SCENE_HOPS, dtype=bool)
+            position = int(rng.uniform(0.3, 1.5) * 50)
+            clips = self.__m_speech[speaker]
+            while position < K.SCENE_HOPS - 50:
+                entry = clips[rng.integers(len(clips))]
+                words = self.__m_words.get(self.c_UtteranceId(entry.m_path), [])
+                piece = self.__m_loader(entry.m_path)
+                frames = piece.shape[0] // K.HOP_SAMPLES
+                marks = self.__m_reader.m_label_frames(words, frames)
+                spoken = np.flatnonzero(marks)
+                if spoken.shape[0] == 0:
+                    position += 25
+                    continue
+                first = max(0, spoken[0] - 5)
+                length = min(int(rng.uniform(1.5, 5.0) * 50), K.SCENE_HOPS - position)
+                marks = marks[first : first + length]
+                part = piece[first * K.HOP_SAMPLES : (first + marks.shape[0]) * K.HOP_SAMPLES]
+                voiced = part[np.repeat(marks, K.HOP_SAMPLES)[: part.shape[0]]]
+                gain = K.SPEECH_RMS / Formant_Rms(voiced if voiced.shape[0] else part)
+                begin = position * K.HOP_SAMPLES
+                audio[begin : begin + part.shape[0]] = part * gain
+                labels[position : position + marks.shape[0]] = marks
+                position += marks.shape[0] + int(rng.uniform(0.6, 2.5) * 50)
+            if self.__m_responses and rng.random() < K.ROOM_PROBABILITY:
+                chosen = self.__m_responses[rng.integers(len(self.__m_responses))]
+                response = self.__m_loader(chosen)
+                audio = Formant_Apply_Room(audio, response)
+            return audio, labels
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_place_whisper(self, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+        """Place one or two whisper clips, labelled by their own level."""
+        try:
+            audio = np.zeros(K.SCENE_HOPS * K.HOP_SAMPLES, dtype=np.float32)
+            labels = np.zeros(K.SCENE_HOPS, dtype=bool)
+            position = int(rng.uniform(0.3, 1.5) * 50)
+            while position < K.SCENE_HOPS - 50:
+                entry = self.__m_whisper[rng.integers(len(self.__m_whisper))]
+                piece = self.__m_loader(entry.m_path)[: 5 * K.SAMPLE_RATE]
+                frames = min(piece.shape[0] // K.HOP_SAMPLES, K.SCENE_HOPS - position)
+                if frames < 5:
+                    break
+                part = piece[: frames * K.HOP_SAMPLES]
+                levels = 10.0 * np.log10(
+                    np.mean(part.reshape(frames, K.HOP_SAMPLES) ** 2, axis=1) + 1e-12
+                )
+                marks = self.__m_reader.m_fill_gaps(
+                    levels > np.percentile(levels, 95) - K.WHISPER_LABEL_BELOW_DB
+                )
+                gain = K.SPEECH_RMS * 0.3 / Formant_Rms(part)
+                begin = position * K.HOP_SAMPLES
+                audio[begin : begin + part.shape[0]] = part * gain
+                labels[position : position + frames] = marks
+                position += frames + int(rng.uniform(0.6, 2.0) * 50)
+            return audio, labels
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_add_noise(
+        self, rng: np.random.Generator, audio: np.ndarray, labels: np.ndarray, kind: str
+    ) -> bool:
+        """Add a steady bed scaled to a random signal-to-noise ratio."""
+        try:
+            if kind != "steady" and rng.random() >= K.NOISE_PROBABILITY:
+                return False
+            entry = self.__m_steady[rng.integers(len(self.__m_steady))]
+            clip = self.__m_loader(entry.m_path)
+            if clip.shape[0] == 0:
+                return False
+            start = int(rng.integers(max(1, clip.shape[0] - audio.shape[0])))
+            bed = np.resize(clip[start:], audio.shape[0])
+            reference = audio[np.repeat(labels, K.HOP_SAMPLES)]
+            level = Formant_Rms(reference) if reference.shape[0] else K.SPEECH_RMS
+            ratio = rng.uniform(K.SNR_DB_MIN, K.SNR_DB_MAX)
+            audio += (bed * level / Formant_Rms(bed) * 10.0 ** (-ratio / 20.0)).astype(np.float32)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_add_events(self, rng: np.random.Generator, audio: np.ndarray, count: int) -> bool:
+        """Drop object sounds at random places and loudness."""
+        try:
+            for _ in range(count):
+                entry = self.__m_events[rng.integers(len(self.__m_events))]
+                sound = self.__m_loader(entry.m_path)[: 3 * K.SAMPLE_RATE]
+                at = int(rng.integers(0, audio.shape[0] - K.SAMPLE_RATE))
+                sound = sound[: audio.shape[0] - at]
+                peak = float(np.max(np.abs(sound))) if sound.shape[0] else 0.0
+                if peak <= 0.0:
+                    continue
+                level = rng.uniform(K.EVENT_PEAK_DB_MIN, K.EVENT_PEAK_DB_MAX)
+                target = K.EVENT_PEAK * 10.0 ** (level / 20.0)
+                audio[at : at + sound.shape[0]] += (sound / peak * target).astype(np.float32)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_finish(self, rng: np.random.Generator, audio: np.ndarray) -> np.ndarray:
+        """Add the microphone floor, a random gain and sometimes a narrower band."""
+        try:
+            floor = 0.1 * 10.0 ** (rng.uniform(K.FLOOR_DB_MIN, K.FLOOR_DB_MAX) / 20.0)
+            out = audio + floor * rng.standard_normal(audio.shape[0]).astype(np.float32)
+            out = out * 10.0 ** (rng.uniform(K.GAIN_DB_MIN, K.GAIN_DB_MAX) / 20.0)
+            if rng.random() < K.BAND_LIMIT_PROBABILITY:
+                out = self.__m_augmenter.m_band_limit(out, float(rng.uniform(3400.0, 7500.0)))
+            return np.clip(out, -1.0, 1.0).astype(np.float32)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_UtteranceId(path: str) -> str:
+        """Return the utterance id that names a LibriSpeech file."""
+        try:
+            return path.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        except Exception:
+            return ""
+        finally:
+            pass
