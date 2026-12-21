@@ -9,6 +9,14 @@ once Phase 3 is fully implemented.
 
 ---
 
+# Unreleased
+
+## Branching pipeline (2026-12-21, issue #1, step I1)
+
+- **Cables now mean what they show**: when a stream forks or streams meet, each branch is processed on its own and the results are added. Plain chains sound exactly as before (bit-exact). A saved graph that already had branches will sound different, because its nodes used to run one after another.
+- **Branches stay in time**: a branch with lookahead (gate, speech gate, compressor, limiter) no longer smears against a faster one where they meet.
+- **Optional node outputs**: cables can start from a named output. No node offers one yet; the Formant activation VAD node will.
+
 # v0.1.0-pre-alpha.1 (2026-12-21) - first release
 
 Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
