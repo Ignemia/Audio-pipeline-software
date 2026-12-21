@@ -1,10 +1,10 @@
 # Formant Activation VAD Node (FP #1)
 
-Status: **v3.6, approved 2026-12-21.** Steps I1 to I5 are done (2026-12-21); the training tools (T1) are next. Until a trained model ships, the node passes audio through unchanged.
+Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. Steps I1 to I5 are done for three formants and 12 bands; step I5b widens them. Until a trained model ships, the node passes audio through unchanged.
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_training_plan.md`](./fp1_formant_vad_training_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
-A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers three optional outputs that carry the speaker's first, second and third formant ranges. One tiny recurrent network, evolved with NEAT, produces those seven control values. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.
+A new, separate pipeline node. It takes one input stream, passes speech through its main output like the Speech Gate does today, and offers five optional outputs that carry the speaker's first to fifth formant ranges. One tiny recurrent network, evolved with NEAT, produces those eleven control values. Further tiny networks recognise sounds such as laughing, each with its own let-through switch. Voices are remembered as profiles, and a tabbed settings page includes a live view of the network.
 
 ## What it does
 
@@ -13,16 +13,20 @@ A new, separate pipeline node. It takes one input stream, passes speech through 
 input -> Formant         +-> formant 1 output  optional
          activation VAD  +-> formant 2 output  optional
                          +-> formant 3 output  optional
+                         +-> formant 4 output  optional, off until a model drives it
+                         +-> formant 5 output  optional, off until a model drives it
 ```
 
-The network decides seven things every 20 ms:
+The network decides eleven things every 20 ms:
 
 | Output | Meaning | Limits |
 | :--- | :--- | :--- |
-| Activate | Is this speech? Opens or closes **all four** outputs | yes / no |
+| Activate | Is this speech? Opens or closes **all six** outputs | yes / no |
 | First formant base, range | Lower edge and width of the first band | 150-700 Hz, 150-900 Hz wide |
 | Second formant base, range | same for the second | 600-1800 Hz, 300-1600 Hz wide |
 | Third formant base, range | same for the third | 1500-3000 Hz, 300-1500 Hz wide |
+| Fourth formant base, range | same for the fourth | 2600-4200 Hz, 300-1500 Hz wide |
+| Fifth formant base, range | same for the fifth | 3400-5000 Hz, 300-1800 Hz wide, never above 6000 Hz |
 
 The bands adapt to whoever is speaking. They learn only during speech, hold still in pauses, and start from an average voice.
 
@@ -35,12 +39,12 @@ The node gets its own tabbed settings page, because it has far more options than
 | **Activation** | preset, sensitivity, minimum level, close delay, lookahead, live meter | thresholds, onset, hold, fades, fail behaviour |
 | **Sounds** | one switch per sound, and a light when it is heard | sensitivity for sounds |
 | **Voices** | saved voices, add a voice, which one is active now | keep learning, lock a voice, match confidence |
-| **Formants** | live view of the three bands over the spectrum, which outputs are connected | base and range values, adaptation speed, reset |
+| **Formants** | live view of the five bands over the spectrum, which outputs are connected | base and range values, adaptation speed, reset |
 | **Network** | live picture of the network | weights, values per neuron, model details, pause |
 
 ### Network tab
 
-- Shows what goes in (the 12 band levels), every neuron and link, and what comes out (activate, three bases, three ranges).
+- Shows what goes in (the 16 band levels), every neuron and link, and what comes out (activate, five bases, five ranges).
 - Links are drawn thicker for stronger weights and coloured by sign. Links back in time are drawn as loops. Neurons light up with their current value.
 - Selecting a neuron shows its inputs, weights, time constant and recent values. The sound networks can be selected from a list.
 - Pause freezes the picture for a closer look.
@@ -83,27 +87,27 @@ Noise suppressors are known to remove laughter: one [user guide](https://www.art
 | 1 s | 69 % (whisper 88 %, high voice 84 %, normal 55 %, low 54 %) |
 | 2 s | 79 % |
 
-Pitch added almost nothing to the 12 bands, so it is not used. Most mistakes were between normal and low, where these speakers hardly changed their pitch (181 against 170 Hz). Voice actors probably separate their characters more, but that is not tested. **Expect about a second, not an instant switch.** Until a voice is recognised, the previous bands stay active.
+This test used the first 12 bands and is repeated with 16 for gate V. Pitch added almost nothing, so it is not used. Most mistakes were between normal and low, where these speakers hardly changed their pitch (181 against 170 Hz). Voice actors probably separate their characters more, but that is not tested. **Expect about a second, not an instant switch.** Until a voice is recognised, the previous bands stay active.
 
 ## How it works
 
 ```
-input -> 16 kHz -> 32 ms window every 20 ms -> 12 bands, cubed averages, minus each band's noise floor
-      -> main network -> activate + 3 bases + 3 ranges
+input -> 16 kHz -> 32 ms window every 20 ms -> 16 bands, cubed averages, minus each band's noise floor
+      -> main network -> activate + 5 bases + 5 ranges
       -> one small network per sound -> your switches -> open or closed
       -> voice fingerprint -> closest saved voice -> starting point for the bands
 
 input -> lookahead delay -> gate gain ------------------------> main output
-                         -> band-pass (base, range) x gain ---> formant 1, 2, 3 outputs
+                         -> band-pass (base, range) x gain ---> formant 1 to 5 outputs
 ```
 
 **Band value**, for the 10 magnitudes `m` of a band: `L = log(cbrt(mean(m^3)) + 1e-7)`, smoothed over 3 hops. The network receives `L - floor`, where `floor` is the band's minimum over the last 1.5 to 3 s.
 
 **Network**, for each node `j`, layer by layer: `s_j += leak_j * (tanh(b_j + sum(w_ji * x_i)) - s_j)`. Links from earlier layers use this hop's values. All other links use the previous hop's values, which gives the network its memory.
 
-**Outputs.** The seven output nodes of the main network give `y` in (-1, 1). Activate is `sigmoid(4 * y)`. Each base and range is `low * (high / low) ^ ((y + 1) / 2)` within the limits above.
+**Outputs.** The eleven output nodes of the main network give `y` in (-1, 1). Activate is `sigmoid(4 * y)`. Each base and range is `low * (high / low) ^ ((y + 1) / 2)` within the limits above.
 
-**All four outputs share one delay**, so they stay in step with each other.
+**All six outputs share one delay**, so they stay in step with each other.
 
 ## Biggest piece of work: branching
 
@@ -122,7 +126,7 @@ You asked for more information, so this is a plain summary, not legal advice.
 
 - **What exists:** two US patents of Analog Devices, listed as active, the first until 2035. The first covers a detector that says "voice" when two formant bands are active **and** a third band is quiet. The second covers comparing the peaks and quiet periods of two formant bands with thresholds.
 - **Why it could matter:** the original wording of issue #1 ("enough activation in the formant bands means speech") is close to that. Distributing something a patent covers can bring claims even if it was developed independently and is free.
-- **Why it may not matter:** this design has no such rule. A trained network with memory weighs 12 bands together. Only the US patents were looked at, and only in the versions on Google Patents.
+- **Why it may not matter:** this design has no such rule. A trained network with memory weighs 16 bands together. Only the US patents were looked at, and only in the versions on Google Patents.
 - **What a patent lawyer would need:** this plan, the finished network, where the software will be distributed, and whether it will ever be sold.
 - **When:** not needed for work on the experimental branch. The question comes back when merging towards `main` (O1).
 
@@ -139,10 +143,11 @@ Buffers and delays are sized when cables change, never during a block. A bad mod
 | I3 | Band analyzer and gliding band-pass filter | FP1-I-06, FP1-I-07, FP1-I-08 | pytest tests/test_dsp_math -q |
 | I4 | Network, model file and detector (tested with a small hand-made model); training can start after this | FP1-I-09, FP1-I-10, FP1-I-11 | pytest tests/test_dsp -q |
 | I5 | The node with its main output, settings and catalog entry | FP1-I-12, FP1-I-13 | pytest tests/test_dsp tests/test_config tests/smoke -q |
-| I6 | The three formant outputs | FP1-I-14, FP1-I-15, FP1-I-16 | pytest tests/test_dsp tests/integration -q |
+| I5b | Widen the done parts to five formants and 16 bands: port roles, analyzer, network outputs and limits, profiles | FP1-I-06, FP1-I-09, FP1-I-11 | full test suite; plain chains stay bit-exact |
+| I6 | The five formant outputs | FP1-I-14, FP1-I-15, FP1-I-16 | pytest tests/test_dsp tests/integration -q |
 | I6b | Sound recognition and the let-through switches | FP1-I-20, FP1-I-21 | pytest tests/test_dsp tests/test_config -q |
 | I6c | Voice profiles: remember, enrol, recognise, save | FP1-I-22, FP1-I-23, FP1-I-24 | pytest tests/test_dsp tests/test_config tests/test_api -q |
-| I7a | Webapp: tabs for node settings, node card with three extra pins, saving of cable ports | FP1-I-17 | check:standards, typecheck, build |
+| I7a | Webapp: tabs for node settings, node card with five extra pins, saving of cable ports | FP1-I-17 | check:standards, typecheck, build |
 | I7b | Webapp: the tabs Activation, Sounds, Voices and Formants | none | check:standards, typecheck, build |
 | I7c | Webapp: the Network tab with the live network view | FP1-I-25 | check:standards, typecheck, build |
 | I8 | After training gate A: ship the trained model through Git LFS; documentation sync and manual tests | FP1-I-18, FP1-I-19 | full gate and docs_extractor --verify |
@@ -157,21 +162,24 @@ Buffers and delays are sized when cables change, never during a block. A bad mod
 - **D5**: Real branching is built first. Today the pipeline runs all nodes in one line whatever the cables say. Plain chains keep the old code path and must stay bit-exact. A saved graph that already branches will sound different, because its branches will finally be separate.
 - **D6**: Streams from different branches are aligned in time before they are added. Otherwise the sum would sound hollow.
 - **D7**: Detection runs directly in the DSP thread: about 0.04 ms per hop in a prototype. If the time test fails on the slowest PC, it moves to a worker thread like the Speech Gate's.
-- **D8**: The three streams overlap and do not add up to the original voice. They are meant for effects, not for splitting and rejoining the voice unchanged.
+- **D8**: The five streams overlap and do not add up to the original voice. They are meant for effects, not for splitting and rejoining the voice unchanged.
 - **D9**: Listening to a single node on the canvas plays its main output. Listening to one formant output is a later addition.
-- **D10**: Each sound has its own tiny network instead of extra outputs on the main one. Your seven outputs stay exactly as defined, a sound can be added or left out without touching the others, and learning laughter cannot make speech detection worse.
+- **D10**: Each sound has its own tiny network instead of extra outputs on the main one. The main network keeps its eleven outputs, a sound can be added or left out without touching the others, and learning laughter cannot make speech detection worse.
 - **D11**: A switch that is on lets the sound through. A switch that is off keeps the gate closed for it, unless speech is clearly stronger. So a laugh in the middle of a sentence never cuts off the words.
 - **D12**: The push-to-talk key follows the main output. If laughing is let through, the key is held too; otherwise nobody would hear it.
 - **D13**: This recognises sounds, not moods. It does not guess whether someone is happy or sad.
 - **D14**: The bands adapt slowly and are kept (your decision). Everything learned is saved and loaded at start, so nobody has to teach the node twice.
 - **D15**: Several voices can be saved as profiles. Recognition only chooses which bands to use. It never decides whether the gate opens, so a wrong guess can affect the formant outputs but never cuts off speech.
-- **D16**: A profile holds numbers, not recordings: three bands and a short description of the voice. It stays on the computer and is left out of settings export unless you choose to include it.
+- **D16**: A profile holds numbers, not recordings: five bands and a short description of the voice. It stays on the computer and is left out of settings export unless you choose to include it.
 - **D17**: Recognition needs about a second of speech, see section 'Voices'. For faster changes a voice can also be chosen by hand in the Voices tab.
 - **D18**: Tabs are built as a reusable part, but only this node uses them for now. Basic and Advanced work inside each tab.
 - **D19**: The guided setup and post-training on a user's voice are not part of this plan (your decision). They become their own feature proposal, because that setup will configure the whole chain. This node only has to accept saved voice profiles, which it does through IVoiceProfileHost.
 - **D20**: The work goes into the experimental branch. The model file goes through Git LFS, as you suggested. If someone clones without LFS, the node says so and follows its fail setting. The file is only a few kilobytes, so plain Git would also work.
 - **D21**: Raspberries, whistling, humming and beatboxing are planned but have no switch yet, because there are too few usable samples. Collecting samples from people is a later task (BACKLOG.md).
 - **O1**: OPEN, ask again when merging: patents. Analog Devices holds US 10,360,926 and US 10,964,339 on detectors that require activity in two formant bands. The section 'Patents' explains what this means.
+- **D23**: Five formants instead of three (your decision, 2026-12-21). Four input bands of 500 Hz are added from 3500 to 5500 Hz, because your 12 bands stop below the fourth formant. The added bands and limits are proposals.
+- **D24**: A microphone or call link with no sound above 4 kHz leaves formant outputs 4 and 5 silent. The main output must work the same there, and training includes such audio.
+- **D25**: Outputs 4 and 5 are off by default (your decision). The node offers them only when the loaded model drives them and they passed gate F. The network always has eleven outputs and 16 inputs, so no later format change is needed.
 - **D22**: Coughing/sneezing and burping are off by default (your decision). Throat clearing gets its own switch, on by default, because people use it as a signal. It sounds much like coughing and there are few clips, so if the two cannot be told apart (gate E), throat clearing joins the coughing switch.
 
 ## Classes
@@ -274,7 +282,7 @@ classDiagram
 
 ### `OutputPortRole` (new)
 
-MAIN, FORMANT_1, FORMANT_2, FORMANT_3 ("main", "formant_1", ...).
+MAIN and FORMANT_1 to FORMANT_5 ("main", "formant_1", ...).
 
 ### `IMultiOutputNode` (new)
 
@@ -366,14 +374,14 @@ Analysis geometry shared by the app and the training tools.
 - `LOG_EPS: float = 1e-7`
 - `SMOOTH_HOPS: int = 3`
 - `FLOOR_SUB_WINDOW_HOPS: int = 75`
-- `BAND_EDGES_HZ: tuple = 100-200, 200-300, 300-400, 400-500; 800-1200, 1200-1600, 1600-2000, 2000-2500; 2500-2750, 2750-3000, 3000-3250, 3250-3500`
+- `BAND_EDGES_HZ: tuple = 100-200, 200-300, 300-400, 400-500; 800-1200, 1200-1600, 1600-2000, 2000-2500; 2500-2750, 2750-3000, 3000-3250, 3250-3500; new: 3500-4000, 4000-4500, 4500-5000, 5000-5500`
 
 ### `FormantBandAnalyzer` (new)
 
-One 512-sample frame in, 12 values out: how far each band is above its own tracked floor.
+One 512-sample frame in, 16 values out: how far each band is above its own tracked floor.
 
-- `m_process_into(frame: np.ndarray, out: np.ndarray) -> bool`: Write the 12 floor-relative log band levels; False on bad input.
-- `m_get_band_count() -> int`: Return 12.
+- `m_process_into(frame: np.ndarray, out: np.ndarray) -> bool`: Write the 16 floor-relative log band levels; False on bad input.
+- `m_get_band_count() -> int`: Return 16.
 - `m_reset() -> bool`: Forget the floor and the smoothing history.
 
 ### `LowPassSosDesigner` (new)
@@ -413,7 +421,7 @@ Combines speech, recognised sounds and the user's switches into one open or clos
 
 ### `SpeechNetwork` (new)
 
-A network with memory: features in, control values out (7 for speech and formants, 1 per sound).
+A network with memory: features in, control values out (11 for speech and formants, 1 per sound).
 
 - `m_step_into(features: np.ndarray, out: np.ndarray) -> bool`: Advance one hop; write one value in (-1, 1) per output.
 - `m_get_output_count() -> int`: Number of outputs.
@@ -444,12 +452,12 @@ Runs a NEAT network: leaky tanh nodes, evaluated layer by layer.
 
 ### `FormantDecision` (new)
 
-The seven network outputs in real units.
+The eleven network outputs in real units.
 
 - `m_activate_probability: float (0 to 1)`
-- `m_base_hz: np.ndarray (3 lower edges)`
-- `m_range_hz: np.ndarray (3 widths)`
-- `m_update(raw: np.ndarray) -> bool`: Map 7 raw values to a probability and to Hz, inside the limits.
+- `m_base_hz: np.ndarray (5 lower edges)`
+- `m_range_hz: np.ndarray (5 widths)`
+- `m_update(raw: np.ndarray) -> bool`: Map 11 raw values to a probability and to Hz, inside the limits.
 
 ### `FormantDetector` (new)
 
@@ -459,16 +467,16 @@ Input audio to decisions: 16 kHz resampling, 20 ms hops, analyzer, network.
 - `m_configure(sample_rate: int) -> bool`: Set the host rate.
 - `m_run(audio: np.ndarray, count: int) -> int`: Process a block; return the number of finished hops.
 - `m_get_decision(hop_index: int) -> FormantDecision`: Decision of one of those hops.
-- `m_get_features(hop_index: int) -> np.ndarray`: Its 12 band levels, for the sound networks and voice profiles.
+- `m_get_features(hop_index: int) -> np.ndarray`: Its 16 band levels, for the sound networks and voice profiles.
 - `m_is_ready() -> bool`: True once a model is loaded.
 - `m_reset() -> bool`: Clear all state.
 
 ### `FormantBandTracker` (new)
 
-Keeps the three bands steady: learns slowly and only during speech, holds them in pauses, jumps to a saved voice when one is recognised.
+Keeps the five bands steady: learns slowly and only during speech, holds them in pauses, jumps to a saved voice when one is recognised.
 
 - `m_update(decision: FormantDecision, active: bool) -> bool`: Move towards the network's bands while speech is active.
-- `m_get_edges_hz(formant: int) -> tuple[float, float]`: Lower and upper edge of formant 0, 1 or 2.
+- `m_get_edges_hz(formant: int) -> tuple[float, float]`: Lower and upper edge of formant 0 to 4.
 - `m_load_profile(profile: VoiceProfile) -> bool`: Glide to a saved voice within 50 ms.
 - `m_reset() -> bool`: Return to the last voice, or the average voice when none is saved.
 
@@ -478,8 +486,8 @@ One remembered voice: numbers only, never audio.
 
 - `m_profile_id: str`
 - `m_name: str`
-- `m_base_hz / m_range_hz: tuple[float, float, float]`
-- `m_fingerprint_mean / m_fingerprint_spread: tuple[float, ...] (12 band shapes and their spread)`
+- `m_base_hz / m_range_hz: tuple[float, ...] (five)`
+- `m_fingerprint_mean / m_fingerprint_spread: tuple[float, ...] (16 band shapes and their spread)`
 - `m_seconds_heard: float`
 - `m_locked: bool`
 - `m_to_dict() -> dict[str, object]`: Serialise.
@@ -556,14 +564,15 @@ Names, model limits and output ranges.
 - `DEFAULT_NAME: str = "Formant activation VAD"`
 - `MODEL_FILE_NAME: str = "formant_vad.json"`
 - `SCHEMA_VERSION: int = 1`
-- `OUTPUT_COUNT: int = 7`
+- `OUTPUT_COUNT: int = 11`
+- `FORMANT_COUNT: int = 5`
 - `EVENT_HOLD_MS: float = 300.0`
 - `MAX_NODES: int = 64`
 - `MAX_LAYERS: int = 4`
 - `MAX_FILE_BYTES: int = 262144`
-- `BASE_LIMITS_HZ: tuple = (150, 700), (600, 1800), (1500, 3000)`
-- `RANGE_LIMITS_HZ: tuple = (150, 900), (300, 1600), (300, 1500)`
-- `MAX_EDGE_HZ: float = 4000.0`
+- `BASE_LIMITS_HZ: tuple = (150, 700), (600, 1800), (1500, 3000), (2600, 4200), (3400, 5000)`
+- `RANGE_LIMITS_HZ: tuple = (150, 900), (300, 1600), (300, 1500), (300, 1500), (300, 1800)`
+- `MAX_EDGE_HZ: float = 6000.0`
 - `BAND_SMOOTH_MS: float = 500.0`
 
 ### `FormantVadParamKeys` (new)
@@ -577,7 +586,7 @@ Same keys as the Speech Gate, without backend, modelPath and singingOpensGate, p
 
 ### `FormantVadTelemetryKeys` (new)
 
-Speech Gate's keys plus the three bases, three ranges and which sound was recognised.
+Speech Gate's keys plus the five bases, five ranges and which sound was recognised.
 
 ### `VoiceGateParameterConfig` (new)
 
@@ -598,12 +607,12 @@ Detector, minimum level, smoothing and state machine: one steady open or closed.
 
 ### `FormantVadNode` (new)
 
-The node: one input, a gated main output, three optional formant outputs.
+The node: one input, a gated main output, five optional formant outputs.
 
 - `m_process_core(audio_buffer: np.ndarray) -> np.ndarray`: Delay, detect, decide, fade; return the main output and fill the active streams.
 - `m_fault_fallback(audio_buffer: np.ndarray) -> np.ndarray`: Fail open or closed, as configured; formant streams go silent.
-- `m_get_latency_samples() -> int`: The lookahead, equal for all four outputs.
-- `m_get_extra_output_ports() -> tuple[OutputPortRole, ...]`: FORMANT_1, FORMANT_2, FORMANT_3.
+- `m_get_latency_samples() -> int`: The lookahead, equal for all six outputs.
+- `m_get_extra_output_ports() -> tuple[OutputPortRole, ...]`: FORMANT_1 to FORMANT_5.
 - `m_set_active_ports(ports: frozenset[OutputPortRole]) -> bool`: Forwarded to the splitter.
 - `m_get_port_buffer(port: OutputPortRole, count: int) -> np.ndarray`: Forwarded to the splitter.
 - `m_get_vad_snapshot / m_consume_vad_events / m_get_vad_status / ...IVoiceActivitySource`: Push-to-talk hook, same as the Speech Gate.
@@ -629,16 +638,16 @@ Adds the node as optional: available from + Add Filter, not in the default chain
 | FP1-I-06 | `tests/test_dsp_math/test_formant_band_analyzer.py`: `test_tone_raises_only_its_band` | A sine at each band centre gives that band the largest value; silence and NaN are handled. |  |
 | FP1-I-07 | `tests/test_dsp_math/test_formant_band_analyzer.py`: `test_level_independent_and_causal` | 20 dB more input gives the same output; later samples never change earlier output. | 0.05 |
 | FP1-I-08 | `tests/test_dsp_math/test_smoothed_band_pass_filter.py`: `test_edges_glide_without_clicks` | Static response is within limits; moving the edges on a tone adds no step or click. | see KD-021 limits |
-| FP1-I-09 | `tests/test_dsp/test_evolved_speech_network.py`: `test_matches_hand_computed_network` | A small network with a loop and 7 outputs matches hand-computed values; reset repeats them. | 1e-6 |
+| FP1-I-09 | `tests/test_dsp/test_evolved_speech_network.py`: `test_matches_hand_computed_network` | A small network with a loop and 11 outputs matches hand-computed values; reset repeats them. | 1e-6 |
 | FP1-I-10 | `tests/test_dsp/test_speech_network_weights.py`: `test_rejects_bad_model_files` | Wrong schema, NaN, wrong shapes, too many nodes and oversized files give an error result, never an exception. |  |
-| FP1-I-11 | `tests/test_dsp/test_formant_detector.py`: `test_outputs_stay_inside_limits` | Any network output gives a probability in 0 to 1 and bands inside the limits, below 4 kHz. |  |
+| FP1-I-11 | `tests/test_dsp/test_formant_detector.py`: `test_outputs_stay_inside_limits` | Any network output gives a probability in 0 to 1 and bands inside the limits, below 6 kHz. |  |
 | FP1-I-12 | `tests/test_dsp/test_formant_vad_node.py`: `test_main_output_matches_speech_gate` | Fed the same probabilities, the main output equals SpeechGateNode's. | 1e-6 |
 | FP1-I-13 | `tests/test_dsp/test_formant_vad_node.py`: `test_missing_model_follows_fail_policy` | A missing or broken model fails open or closed as set, keeps the latency and reports the reason. |  |
 | FP1-I-14 | `tests/test_dsp/test_formant_stream_splitter.py`: `test_streams_follow_gate_and_bands` | Closed gate: all streams silent. Open gate: a tone appears only in the stream whose band holds it. |  |
 | FP1-I-15 | `tests/test_dsp/test_formant_band_tracker.py`: `test_learns_in_speech_holds_in_pauses` | Bands move only while speech is active and return to the average on reset. |  |
 | FP1-I-16 | `tests/integration/test_formant_vad_branching.py`: `test_formant_branch_through_full_pipeline` | Main and formant branches run through real nodes, line up in time and reach the output. |  |
 | FP1-I-17 | `tests/test_api/test_formant_vad_node_api.py`: `test_node_can_be_added_wired_and_saved` | Add the node, connect a formant output, restart, and find both again. |  |
-| FP1-I-18 | `tests/test_dsp/test_formant_vad_realtime.py`: `test_hop_and_block_time` | p99 time per hop with all networks and voice matching, and per 512-sample block with all three streams active. | 0.5 ms and 1.5 ms |
+| FP1-I-18 | `tests/test_dsp/test_formant_vad_realtime.py`: `test_hop_and_block_time` | p99 time per hop with all networks and voice matching, and per 512-sample block with all five streams active. | 0.5 ms and 1.5 ms |
 | FP1-I-19 | `tests/test_dsp/test_formant_vad_node.py`: `test_shipped_model_on_repo_samples` | The shipped model passes the six repository clips and stays closed on synthetic knocks and key clicks. |  |
 | FP1-I-20 | `tests/test_dsp/test_activation_policy.py`: `test_every_switch_combination` | Each sound with its switch on and off, alone and together with speech, gives the result in the table below; formant outputs open only for speech and voiced sounds. |  |
 | FP1-I-21 | `tests/test_dsp/test_formant_vad_node.py`: `test_switches_are_saved_and_change_live` | All switches survive saving, export and import, and changing one while audio runs causes no click. |  |
@@ -654,6 +663,7 @@ Adds the node as optional: available from + Add Filter, not in the default chain
 - Cohen et al. 2026 (recurrent, transformer and state-space detectors): <https://arxiv.org/abs/2609.11110>
 - Dai et al. 2020 (formant tracking error of common tools): <https://www.isca-archive.org/interspeech_2020/dai20_interspeech.pdf>
 - Deng et al. 2006 (hand-corrected formant database): <https://www.microsoft.com/en-us/research/wp-content/uploads/2006/05/2006-deng-icassp.pdf>
+- Schiel & Zitzelsberger 2018 (formant trackers compared): <https://aclanthology.org/L18-1449.pdf>
 - Gillick et al. 2021 (laughter detection): <https://people.ischool.berkeley.edu/~kimiko/papers/Gillick.2021.Interspeech.pdf>
 - Nonverbal vocalization categories (NonverbalTTS 2025): <https://arxiv.org/abs/2507.13155>
 - Noise suppressors removing laughter (user guide): <https://www.arthurtully.com/blog/obs-noise-suppression-guide>

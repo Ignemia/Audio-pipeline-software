@@ -1,10 +1,10 @@
 # Formant Activation VAD: Training and Evaluation (FP #1)
 
-Status: **v3.4, approved 2026-12-21.** Steps T1 and T2 done; the T2b and T3 code is written and a 5-generation check run works end to end (T2b label report and Praat cross-check still open). No long run yet.
+Status: **v4.0, approved 2026-12-21.** Five formants and 16 bands. T1 and T2 are done, and a 5-generation check run worked for three formants and 12 bands; step T3a widens it. No long run yet.
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_implementation_plan.md`](./fp1_formant_vad_implementation_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
-Evolves one small network with NEAT on the GPU that gives all seven outputs: activate, and base and range of three formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.
+Evolves one small network with NEAT on the GPU that gives all eleven outputs: activate, and base and range of five formants. Compares it fairly with a gradient-trained network of equal size, and decides by fixed gates whether the node may ship and whether it may join the default chain. One further tiny network per sound learns laughing, crying, clapping and others.
 
 ## Data
 
@@ -24,6 +24,8 @@ Evolves one small network with NEAT on the GPU that gives all seven outputs: act
 | Whisper and coughs for testing | EARS | CC BY-NC 4.0, test only | partly |
 | Real false triggers | KD-018 captures | private, test only, never committed | yes |
 
+**Narrow audio.** Some scenes are band-limited, so formants four and five can be missing from the sound (D23).
+
 **Splits.** The study's test sets become development data (D6). The sealed test uses LibriSpeech test-other, 16 EARS speakers not downloaded so far, and unused FSD50K evaluation clips. Speakers, noise files and Freesound ids never cross splits.
 
 Data lives in `data/vad/fp1` (git-ignored, currently 24 GB). Do not delete it if this plan is approved.
@@ -31,8 +33,8 @@ Data lives in `data/vad/fp1` (git-ignored, currently 24 GB). Do not delete it if
 ## Method
 
 1. **Scenes.** 10 s each. Half contain speech at -5 to 30 dB signal-to-noise. The rest are object sounds only, steady noise only, or whisper. Levels, rooms and band limits vary. Whisper comes from the FSD50K whispering clips.
-2. **Loss.** For Activate: balanced cross-entropy per hop, plus a penalty when a scene without speech opens the gate. For the six band values: the error in base and range on a logarithmic scale, only during speech.
-3. **NEAT.** Starts with 12 inputs wired to the 7 outputs and 2 hidden nodes. Evolution adds and removes links and nodes, and changes weights, biases and time constants. All 1,000 networks of a generation are scored together on the RTX 4070 Ti. A brief CPU trial ran about 10 generations per second with 240 networks. T3 measures the GPU rate; if the GPU is not faster, the CPU version is used.
+2. **Loss.** For Activate: balanced cross-entropy per hop, plus a penalty when a scene without speech opens the gate. For the ten band values: the error in base and range on a logarithmic scale, only during speech.
+3. **NEAT.** The data always has 16 bands and labels for five formants. Networks start with the first 12 bands wired to activate, formants 1 to 3 and 2 hidden nodes. Formants 4 and 5 are off: their outputs and the four high bands have no links. Each new child has a 10 % chance that one of them is switched on, which links its two outputs and the high bands (D24). Evolution adds and removes links and nodes, and changes weights, biases and time constants. All 1,000 networks of a generation are scored together on the RTX 4070 Ti. A brief CPU trial ran about 10 generations per second with 240 networks. T3 measures the GPU rate; if the GPU is not faster, the CPU version is used.
 4. **Fair comparison.** NEAT, HYBRID and GRU get the same features, scenes, size limit (800 trained values), time cap (60 minutes per seed) and five seeds. The cap adds up to at most 15 hours and can run overnight. The sound networks are smaller and capped at 15 minutes per seed: 10 sounds, two methods and three seeds add at most 15 hours.
 5. **Reporting.** Mean and spread over seeds, with 95 % intervals resampled by speaker. Every run logs its settings, seed, data list and code version.
 
@@ -92,9 +94,9 @@ Each detector is set to find 90 % of speech hops on the development set, then co
 | Speech onsets found late | 2 % | 21 % | 23 % | at most 25 % | at most 2 points above Silero |
 | p99 time per hop, slowest target PC | not measured | not measured | not measured | under 0.5 ms | under 0.5 ms |
 
-The probe would already pass gate A on these numbers, but it only had to give one output, not seven. **Gate B is a stretch**, mostly because of steady noise.
+The probe would already pass gate A on these numbers, but it only had to give one output, not eleven. **Gate B is a stretch**, mostly because of steady noise.
 
-### Formant bands (gate F, for the three optional outputs)
+### Formant bands (gate F, decided for each of the five outputs)
 
 Nothing here has been measured yet, so these limits are provisional. They are fixed after T4, before the sealed test is opened.
 
@@ -104,9 +106,9 @@ Nothing here has been measured yet, so these limits are provisional. They are fi
 | Gain over fixed average-voice bands of the same average width | at least 5 points of coverage |
 | Settling time for a new speaker | under 5 s of speech |
 
-**If gate F fails**, adapting the bands adds nothing over fixed ones. The node then ships with fixed bands or without the extra outputs; you decide.
+**If a formant fails gate F**, adapting its band adds nothing over a fixed one. That output then ships with a fixed band or not at all; you decide. The fourth and fifth are the most likely to fail.
 
-**What to expect:** on vowels, published errors against hand-corrected labels are about 50 / 90 / 160 Hz (F1 / F2 / F3) for WaveSurfer, 100 / 160 / 220 Hz for Praat, and 50 / 60 / 80 Hz for a specialised neural tracker ([Dai et al. 2020](https://www.isca-archive.org/interspeech_2020/dai20_interspeech.pdf)). Statistics over a speaker's whole speech even out much of that, which is another reason for speaker-level bands.
+**What to expect:** on vowels, published errors against hand-corrected labels are about 50 / 90 / 160 Hz (F1 / F2 / F3) for WaveSurfer, 100 / 160 / 220 Hz for Praat, and 50 / 60 / 80 Hz for a specialised neural tracker ([Dai et al. 2020](https://www.isca-archive.org/interspeech_2020/dai20_interspeech.pdf)). Statistics over a speaker's whole speech even out much of that, which is another reason for speaker-level bands. Those figures and the hand-corrected data cover only the first three formants. On our data Praat puts the fourth near 3900 Hz in higher voices and 3500 Hz in lower ones, and the fifth near 4900 and 4400 Hz. The fifth moves by about 230 Hz with Praat's settings, so it is the weakest label.
 
 ### Recognised sounds (gate E, decided for each sound on its own)
 
@@ -141,7 +143,7 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 
 | Risk | Answer |
 | :--- | :--- |
-| Seven outputs are harder to evolve than one | Two-stage evolution (D8) |
+| Eleven outputs are harder to evolve than one | Two-stage evolution (D8) |
 | Formant labels are only as good as the tracker | Whole-speaker statistics, cross-checked with Praat |
 | NEAT stalls on small networks, as the brief trial did | Settings are tuned in T4; HYBRID and GRU run anyway |
 | Laughing or crying is mistaken for speech, or the other way round | Speech always wins in the node; gate E limits blocked speech to 1 % |
@@ -158,6 +160,7 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 | T2 | Complete the data and seal a new test set | FP1-T-04 | licence and overlap check passes |
 | T2b | Formant labels: track clean speech, build each speaker's bands, cross-check a sample with Praat | FP1-T-10, FP1-T-11 | label report reviewed |
 | T3 | GPU population scoring and NEAT trainer; short smoke run | FP1-T-05, FP1-T-06 | pytest tests/test_tools -q |
+| T3a | Widen to 16 bands and 11 outputs: five-formant tracker and labels, per-formant band loss, rebuild features, repeat the short run | FP1-T-03, FP1-T-05, FP1-T-10, FP1-T-11, FP1-T-17, FP1-T-18 | pytest tests/test_tools -q and the label report reviewed |
 | T3b | Evolution monitor: overview tab, design tab, manual children | FP1-T-14, FP1-T-15, FP1-T-16 | pytest tests/test_tools -q, then a look at the window together |
 | T4 | Tune NEAT settings on development data only, choose one-stage or two-stage evolution, then freeze | none | settings fixed before T5 |
 | T5 | Main runs: NEAT, HYBRID and GRU, five seeds each | none | 15 finished runs logged |
@@ -175,16 +178,20 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D5**: Speech labels come from word alignments, not from Silero, which would pass on Silero's blind spots.
 - **D6**: The study's test sets were used to choose designs, so they become development data. A new sealed test set is opened once.
 - **D7**: Steady noise is trained explicitly, because passing it was the probe's main weakness.
-- **D8**: One network gives all seven outputs, as requested. If the bands make detection worse, evolution runs in two stages: first Activate, then the six band outputs are added while the Activate part stays fixed.
+- **D8**: One network gives all eleven outputs, as requested. If the bands make detection worse, evolution runs in two stages: first Activate, then the ten band outputs are added while the Activate part stays fixed.
 - **D9**: The target for base and range is the speaker's own range over all their clean speech, matching the slow adaptation in O1 of the implementation plan. Fast tracking of each vowel would need a different label and probably finer input bands.
 - **D10**: Formant labels come from our own LPC tracker. Praat's Python package is GPL, so Praat is only run separately to cross-check a sample. The hand-corrected VTR labels need the TIMIT recordings, which must be licensed.
 - **D11**: Band loss counts only during speech, and not for whisper, where the first formant is often missing.
-- **D12**: The sound networks train after the main one, on the same bands. If 12 bands are not enough, two inputs may be added in T6b: the level at 4 to 7 kHz (claps) and the flutter within a hop.
+- **D12**: The sound networks train after the main one, on the same bands. If 16 bands are not enough, two inputs may be added in T6b: the level at 5.5 to 7 kHz (claps) and the flutter within a hop.
 - **D13**: Laughing and crying are neither speech nor noise for the speech network: hops with them are left out of its training, and the sound networks decide about them. The same applies to singing, shouting, gasping and sighing.
 - **D17**: Manual changes are allowed at any time (your decision). A run with at least one manual child is marked GUIDED. It can win and ship like any other, but only untouched runs count when NEAT is compared with normal training. Otherwise that comparison would measure your skill, not NEAT's.
 - **D18**: A manual child is an ordinary child: it is scored, grouped into species and bred like the rest, and it dies out if it scores badly. Only 'keep for N generations' protects it.
 - **D19**: The window shows development scores only. The sealed test is never visible there, so nobody can steer towards it.
 - **D20**: The window uses tkinter, which comes with Python, and runs separately from the trainer.
+- **D21**: Five formants and 16 bands (your decision, 2026-12-21). Hand-corrected reference tracks exist only for the first three formants, so labels for the fourth and fifth are checked against Praat alone.
+- **D22**: The tracker's search ranges depend on the speaker's pitch. Without this it took the fourth formant for the third in lower voices.
+- **D23**: A formant above the cut-off of band-limited audio has no label in that scene, so the network is not punished for it.
+- **D24**: Formants 4 and 5 start switched off (your decision). Every network is still scored on all five: a switched-off output can only give one fixed band, so switching it on pays only if it follows the voice better than that.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.
@@ -208,6 +215,7 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 | `FormantSceneMixer` | class | new | `tools/vad_training/formant_scene_mixer/formant_scene_mixer.py` |
 | `FormantFeatureStore` | class | new | `tools/vad_training/formant_feature_store/formant_feature_store.py` |
 | `PopulationEvaluator` | class | new | `tools/vad_training/population_evaluator/population_evaluator.py` |
+| `FormantGenome` | class | new | `tools/vad_training/formant_genome/formant_genome.py` |
 | `FormantNeatTrainer` | class | new | `tools/vad_training/formant_neat_trainer/formant_neat_trainer.py` |
 | `ManualChildRequest` | class | new | `tools/vad_training/manual_child_request/manual_child_request.py` |
 | `GuidedReproduction` | class | new | `tools/vad_training/guided_reproduction/guided_reproduction.py` |
@@ -237,6 +245,7 @@ classDiagram
   FormantNeatTrainer ..> TorchModuleHost
   FormantNeatTrainer ..> FormantTrainingConstants
   FormantNeatTrainer *-- GuidedReproduction
+  FormantNeatTrainer ..> FormantGenome
   GuidedReproduction ..> ManualChildRequest
   FormantNeatTrainer ..> EvolutionRunStore
   EvolutionMonitorApp ..> EvolutionRunStore
@@ -279,6 +288,8 @@ Budgets, mixing shares and gate limits.
 - `MINUTES_PER_SEED: int = 60`
 - `BATCH_SCENES: int = 128`
 - `SCENE_SECONDS: float = 10.0`
+- `VOICE_SPLIT_HZ: float = 165.0`
+- `HIGH_FORMANT_ON_PROBABILITY: float = 0.10`
 - `SCENE_MIX: speech 0.50, sounds only 0.25, steady noise only 0.15, whisper 0.10`
 - `OPEN_PENALTY: float = 0.5`
 - `BAND_LOSS_WEIGHT: float = 0.3 (tuned in T4)`
@@ -293,15 +304,16 @@ Independent speech labels from LibriSpeech word alignments.
 
 ### `LpcFormantTracker` (new)
 
-Measures F1, F2 and F3 on clean speech, offline.
+Measures F1 to F5 on clean speech, offline. The search ranges follow the speaker's pitch.
 
-- `m_track(clean: np.ndarray) -> np.ndarray`: (hops, 3) frequencies in Hz; NaN where no clear formant is found.
+- `m_pitch(clean: np.ndarray) -> np.ndarray`: Pitch in Hz of every voiced 40 ms frame (autocorrelation).
+- `m_track(clean: np.ndarray, high_voice: bool = True) -> np.ndarray`: (hops, 5) frequencies in Hz; NaN where no clear formant is found.
 
 ### `SpeakerBandLabeler` (new)
 
-Turns all clean recordings of one speaker into three target bands.
+Turns all clean recordings of one speaker into five target bands. Takes the speaker's median pitch first.
 
-- `m_label(tracks: list[np.ndarray]) -> ServiceResult[np.ndarray]`: (3, 2) base and range in Hz: from the 10th to the 90th percentile, plus a margin.
+- `m_label(tracks: list[np.ndarray]) -> ServiceResult[np.ndarray]`: (5, 2) base and range in Hz: from the 10th to the 90th percentile, plus a margin.
 - `s_AverageBands(speakers: list[np.ndarray]) -> np.ndarray`: Fixed bands of an average voice: start values and baseline.
 
 ### `VocalEventClipSelector` (new)
@@ -329,7 +341,15 @@ Runs scenes through FormantBandAnalyzer once and caches the result.
 Scores a whole NEAT generation on the GPU as padded tensors.
 
 - `m_compile(genomes: list[Any]) -> bool`: Pack networks into tensors with layer masks.
-- `m_evaluate(features: np.ndarray, labels: np.ndarray, bands: np.ndarray) -> np.ndarray`: Activation loss plus weighted band loss, per network.
+- `m_evaluate(features: np.ndarray, labels: np.ndarray, bands: np.ndarray) -> np.ndarray`: Activation loss plus weighted band loss, per network; a formant without a label is left out on its own.
+
+### `FormantGenome` (new)
+
+neat-python genome in which formants 4 and 5 start switched off: no links to their outputs or from the four high bands. A mutation switches one on.
+
+- `configure_new(config: Any) -> None`: Normal start, then remove the links of the switched-off parts.
+- `mutate(config: Any) -> None`: Normal mutation that never links a switched-off part, then with 10 % probability switch one formant on.
+- `m_get_active_formants() -> tuple[int, ...]`: Which of the five formants this genome drives.
 
 ### `FormantNeatTrainer` (new)
 
@@ -440,8 +460,10 @@ Commands: prepare, evolve, monitor, gradient, benchmark, export, smoke.
 | FP1-T-07 | `tests/test_tools/test_formant_benchmark.py`: `test_metrics_on_known_scores` | Perfect, random and always-open detectors get the expected numbers. |  |
 | FP1-T-08 | `tests/test_tools/test_formant_benchmark.py`: `test_gate_reports_each_failed_limit` | A report just outside one limit fails and names that limit. |  |
 | FP1-T-09 | `tests/test_tools/test_formant_network_exporter.py`: `test_export_parity_and_calibration` | The exported model matches the training output; 0.5 is the working point. | 1e-5 |
-| FP1-T-10 | `tests/test_tools/test_lpc_formant_tracker.py`: `test_finds_known_formants` | On synthetic vowels with known formants at several pitches, the tracker finds all three. | 10 % |
+| FP1-T-10 | `tests/test_tools/test_lpc_formant_tracker.py`: `test_finds_known_formants` | On synthetic vowels with five known formants at several pitches, the tracker finds each and never takes the fourth for the third. | 10 % |
 | FP1-T-11 | `tests/test_tools/test_speaker_band_labeler.py`: `test_bands_cover_the_speaker` | Bands cover most of that speaker's formants, and a higher voice gives higher bands. |  |
+| FP1-T-17 | `tests/test_tools/test_population_evaluator.py`: `test_unlabelled_formant_is_left_out` | A scene without a label for one formant still trains the other four and the activation. |  |
+| FP1-T-18 | `tests/test_tools/test_formant_genome.py`: `test_high_formants_start_off_and_switch_on` | A new genome has no link to formants 4 and 5 or from the high bands; over many mutations about one child in ten switches one on; ordinary mutation never does. |  |
 | FP1-T-14 | `tests/test_tools/test_guided_reproduction.py`: `test_manual_child_rules` | One request gives exactly one child, in place of a child of the lowest-scoring parents; copies are slightly mutated; kept networks survive the set number of generations; the population size stays the same; no request means exactly normal NEAT. |  |
 | FP1-T-15 | `tests/test_tools/test_genome_editor.py`: `test_edits_undo_and_checks` | Every edit gives a network the trainer can score and cross with others; undo restores it exactly; edits beyond the limits are refused with a reason. |  |
 | FP1-T-16 | `tests/test_tools/test_evolution_run_store.py`: `test_pause_command_and_crash` | Pause takes effect between generations and resume continues identically; closing or crashing the window never disturbs training. |  |
@@ -457,5 +479,6 @@ Commands: prepare, evolve, monitor, gradient, benchmark, export, smoke.
 - kiloVAD 2026 (ultra-tiny detectors): <https://arxiv.org/abs/2607.25870>
 - Dai et al. 2020 (formant tracking error of common tools): <https://www.isca-archive.org/interspeech_2020/dai20_interspeech.pdf>
 - Deng et al. 2006 (hand-corrected formant database): <https://www.microsoft.com/en-us/research/wp-content/uploads/2006/05/2006-deng-icassp.pdf>
+- Schiel & Zitzelsberger 2018 (formant trackers compared): <https://aclanthology.org/L18-1449.pdf>
 - Gillick et al. 2021 (laughter detection): <https://people.ischool.berkeley.edu/~kimiko/papers/Gillick.2021.Interspeech.pdf>
 - Nonverbal vocalization categories (NonverbalTTS 2025): <https://arxiv.org/abs/2507.13155>
