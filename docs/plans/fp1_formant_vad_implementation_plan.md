@@ -1,6 +1,6 @@
 # Formant Activation VAD Node (FP #1)
 
-Status: **v3.3, approved 2026-12-21.** Work follows the step order below.
+Status: **v3.4, approved 2026-12-21.** Step I1 is done (2026-12-21); step I2 is next.
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_training_plan.md`](./fp1_formant_vad_training_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
@@ -180,6 +180,7 @@ Buffers and delays are sized when cables change, never during a block. A bad mod
 | :--- | :--- | :--- | :--- |
 | `OutputPortRole` | enum | new | `src/dsp_core/enums.py` |
 | `IMultiOutputNode` | interface | new | `src/dsp_core/i_multi_output_node/i_multi_output_node.py` |
+| `ILatencyReportingNode` | interface | new | `src/dsp_core/i_latency_reporting_node/i_latency_reporting_node.py` |
 | `GraphEdge` | class | edit | `src/dsp_graph/graph_edge/graph_edge.py` |
 | `CompiledExecutionPlan` | class | edit | `src/dsp_graph/compiled_execution_plan/compiled_execution_plan.py` |
 | `GraphBlockExecutor` | class | new | `src/dsp_graph/graph_block_executor/graph_block_executor.py` |
@@ -261,6 +262,7 @@ classDiagram
   SpeechGateNode *-- GateFadeEnvelope
   AudioPipelineService *-- GraphBlockExecutor
   GraphBlockExecutor *-- PathDelayAligner
+  PathDelayAligner ..> ILatencyReportingNode
   GraphBlockExecutor ..> IMultiOutputNode
   GraphBlockExecutor ..> CompiledExecutionPlan
   GraphEdge ..> OutputPortRole
@@ -281,6 +283,12 @@ Capability of a node with extra outputs besides its main one.
 - `m_set_active_ports(ports: frozenset[OutputPortRole]) -> bool`: Tells the node which ports have a cable; the others cost nothing.
 - `m_get_port_buffer(port: OutputPortRole, count: int) -> np.ndarray`: The port's samples for the block just processed.
 
+### `ILatencyReportingNode` (new)
+
+Capability of a node with lookahead. Added in step I1: the four nodes with a delay now declare it, so branches can be aligned.
+
+- `m_get_latency_samples() -> int`: How far the output lags the input while the node is active.
+
 ### `GraphEdge` (edit)
 
 Gains a source port. Old saved cables have none and mean MAIN.
@@ -297,14 +305,15 @@ Knows whether the graph is one plain line.
 
 Runs a branching graph: each node gets the sum of the streams its cables bring.
 
-- `m_prepare(plan: CompiledExecutionPlan) -> bool`: Size buffers and alignment delays once per plan, not per block.
+- `m_prepare(plan: CompiledExecutionPlan, sample_rate: int, block_size: int) -> bool`: Size buffers and alignment delays once per plan, not per block.
 - `m_run(raw_input: np.ndarray, plan: CompiledExecutionPlan, tap: IAudioTapSink | None) -> np.ndarray`: Process one block and return the output node's stream.
 
 ### `PathDelayAligner` (new)
 
 Delays the faster branches where streams meet, so they add up in time.
 
-- `m_configure(plan: CompiledExecutionPlan) -> bool`: Work out each branch's extra delay from the node latencies.
+- `m_configure(plan: CompiledExecutionPlan, sample_rate: int) -> bool`: Prepare a delay for every cable into a merging input.
+- `m_update_delays() -> bool`: Once per block: follow latency changes such as a moved lookahead slider.
 - `m_align(edge: GraphEdge, source: np.ndarray, out: np.ndarray) -> bool`: Write the delayed stream of one cable.
 
 ### `AudioPipelineService` (edit)

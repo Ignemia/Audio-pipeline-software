@@ -11,6 +11,12 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Branching pipeline (2026-12-21, issue #1, step I1)
+
+- **Cables now mean what they show**: when a stream forks or streams meet, each branch is processed on its own and the results are added. Plain chains sound exactly as before (bit-exact). A saved graph that already had branches will sound different, because its nodes used to run one after another.
+- **Branches stay in time**: a branch with lookahead (gate, speech gate, compressor, limiter) no longer smears against a faster one where they meet.
+- **Optional node outputs**: cables can start from a named output. No node offers one yet; the Formant activation VAD node will.
+
 ## Voice Presets for the Equalizer (M14 task 14-002, implemented; listening tests open)
 
 - Flat, Radio Host, Voice Clarity, ASMR, Balanced, General Boost, Dynamic Voice, Less Nasal, For Extreme Voices and
