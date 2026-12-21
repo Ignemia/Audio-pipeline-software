@@ -15,6 +15,7 @@ from src.dsp_core.enums import (
     DspLogSeverity,
     NodeConfigMode,
     NodeImplementationStatus,
+    OutputPortRole,
     StatusCode,
     VoiceActivityReason,
     VoiceActivityState,
@@ -25,7 +26,9 @@ from src.dsp_core.i_audio_tap_sink import IAudioTapSink
 from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.i_calibratable import ICalibratable
 from src.dsp_core.i_dsp_log_sink import IDspLogSink
+from src.dsp_core.i_latency_reporting_node import ILatencyReportingNode
 from src.dsp_core.i_loopback_consumer import ILoopbackConsumer
+from src.dsp_core.i_multi_output_node import IMultiOutputNode
 from src.dsp_core.i_node_factory import INodeFactory
 from src.dsp_core.i_reference_aware_node import IReferenceAwareNode
 from src.dsp_core.i_voice_activity_source import IVoiceActivitySource
@@ -75,6 +78,9 @@ __all__ = [
     "IBypassTransition",
     "IReferenceAwareNode",
     "IAsyncWorkerNode",
+    "ILatencyReportingNode",
+    "IMultiOutputNode",
+    "OutputPortRole",
     "IVoiceActivitySource",
     "VadStatusKeys",
     "VoiceActivityEvent",

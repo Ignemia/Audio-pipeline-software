@@ -7,6 +7,7 @@ class GraphJsonKeys:
     SOURCE_ID: str = "source_id"
     TARGET_ID: str = "target_id"
     TARGET_PORT: str = "target_port"
+    SOURCE_PORT: str = "source_port"
     NODES: str = "nodes"
     EDGES: str = "edges"
     ORDERED_IDS: str = "ordered_ids"

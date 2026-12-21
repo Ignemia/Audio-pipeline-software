@@ -9,6 +9,7 @@ from src.dsp_core import (
     DspEventCode,
     DspLog,
     ICalibratable,
+    ILatencyReportingNode,
     NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
@@ -32,7 +33,7 @@ from src.dsp_nodes.gate.noise_gate_node.utils import (
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
 
 
-class NoiseGateNode(AudioNode, ICalibratable):
+class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
     """Real-time vocal Noise Gate with voice-band sidechain, floor guard, and 5-state FSM."""
 
     def __init__(

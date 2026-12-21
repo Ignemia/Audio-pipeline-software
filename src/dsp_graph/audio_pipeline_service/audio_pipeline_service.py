@@ -25,6 +25,7 @@ from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.crossfade_mixer import CrossfadeMixer
 from src.dsp_graph.enums import AuditionMode
+from src.dsp_graph.graph_block_executor import GraphBlockExecutor
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
 from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
@@ -52,6 +53,7 @@ class AudioPipelineService:
             self.__m_scratch_monitor: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_scratch_silence: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_tap_sink: IAudioTapSink | None = None
+            self.__m_branch_executor: GraphBlockExecutor = GraphBlockExecutor()
             self.__m_released_plan: CompiledExecutionPlan | None = None
             self.__m_wired_ids: frozenset[str] | None = None
         except Exception as exc:
@@ -133,6 +135,7 @@ class AudioPipelineService:
             self.__m_crossfader.m_configure(sample_rate=sample_rate)
             for node in self.__m_graph.m_get_all_nodes():
                 node.m_set_sample_rate(sample_rate)
+            self.__m_released_plan = None  # delays depend on the rate: prepare the plan again
             return ServiceResult.s_Ok(True, "Pipeline sample rate updated")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
@@ -147,6 +150,7 @@ class AudioPipelineService:
                 node.m_reset()
                 node.m_get_fault_state().m_clear()
             self.__m_shadow_pool.m_reset_all()
+            self.__m_branch_executor.m_reset()
             return True
         except Exception:
             return False
@@ -377,6 +381,7 @@ class AudioPipelineService:
             plan = self.__m_graph.m_get_active_plan()
             if plan is not self.__m_released_plan:
                 self.__m_release_unwired_sources(plan)
+                self.__m_branch_executor.m_prepare(plan, self.m_sample_rate, n)
             active_sel = self.__m_active_selection
             ordered_nodes = plan.m_get_ordered_nodes()
             if plan.m_has_complete_path() and ordered_nodes:
@@ -387,7 +392,10 @@ class AudioPipelineService:
                     self.__m_scratch_silence,
                     n,
                 )
-                master = Pipeline_Evaluate_Chain(raw_input, ordered_nodes, active_tap)
+                if plan.m_is_serial():
+                    master = Pipeline_Evaluate_Chain(raw_input, ordered_nodes, active_tap)
+                else:
+                    master = self.__m_branch_executor.m_run(raw_input, plan, active_tap)
             else:
                 master = self.__m_scratch_silence[:n]
             next_mon, active_audition_nodes = self.__m_render_selection(

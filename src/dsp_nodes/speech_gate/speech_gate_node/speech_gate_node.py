@@ -8,6 +8,7 @@ from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
     IAsyncWorkerNode,
+    ILatencyReportingNode,
     IVoiceActivitySource,
     NodeIds,
     NodeImplementationStatus,
@@ -35,7 +36,7 @@ from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGatePar
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 
 
-class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
+class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode, ILatencyReportingNode):
     """Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes."""
 
     def __init__(

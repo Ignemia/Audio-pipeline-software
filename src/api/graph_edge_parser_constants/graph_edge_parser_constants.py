@@ -11,4 +11,5 @@ class GraphEdgeParserConstants:
     NODE_DOM_PREFIX: str = "node-"
     DOM_SEPARATOR: str = "-"
     ID_SEPARATOR: str = "_"
+    MSG_SOURCE_PORT: str = "Unknown source_port"
     MSG_EDGE_IDS: str = "Edge requires non-empty source and target node IDs"

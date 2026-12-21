@@ -28,6 +28,31 @@ class NodeImplementationStatus(Enum):
     PASSTHROUGH_STUB = "passthrough_stub"
 
 
+class OutputPortRole(Enum):
+    """Named node outputs; every node has MAIN, IMultiOutputNode nodes offer more."""
+
+    MAIN = "main"
+    FORMANT_1 = "formant_1"
+    FORMANT_2 = "formant_2"
+    FORMANT_3 = "formant_3"
+
+    @classmethod
+    def try_from_str(cls, raw: object) -> "OutputPortRole | None":
+        """Parse a case-insensitive port name."""
+        try:
+            if not isinstance(raw, str):
+                return None
+            norm = raw.strip().lower()
+            for member in cls:
+                if member.value == norm:
+                    return member
+            return None
+        except Exception:
+            return None
+        finally:
+            pass
+
+
 class BypassAction(Enum):
     """What AudioNode.m_process does with one block, decided by its IBypassTransition."""
 

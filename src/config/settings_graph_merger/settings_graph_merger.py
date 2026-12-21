@@ -186,7 +186,7 @@ class SettingsGraphMerger:
                 return fallback
             active_ids = set(active_nodes)
             kept: list[GraphEdge] = []
-            seen: set[tuple[str, str, str]] = set()
+            seen: set[tuple[str, str, str, str]] = set()
             for index, item in enumerate(raw_edges):
                 entry_path = Config_Indexed_Path(path, index)
                 if not isinstance(item, dict):
