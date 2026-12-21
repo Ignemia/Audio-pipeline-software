@@ -311,12 +311,12 @@
       "methods": [
         {
           "name": "configure_new",
-          "signature": "(config: Any) -> None",
+          "signature": "(config: Any) -> bool",
           "doc": "Normal start, then remove the links of the switched-off parts."
         },
         {
           "name": "mutate",
-          "signature": "(config: Any) -> None",
+          "signature": "(config: Any) -> bool",
           "doc": "Normal mutation that never links a switched-off part, then with 10 % probability switch one formant on."
         },
         {
@@ -1110,7 +1110,7 @@
       "name": "test_unlabelled_formant_is_left_out",
       "verifies": "A scene without a label for one formant still trains the other four and the activation.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-18",
@@ -1118,7 +1118,7 @@
       "name": "test_high_formants_start_off_and_switch_on",
       "verifies": "A new genome has no link to formants 4 and 5 or from the high bands; over many mutations about one child in ten switches one on; ordinary mutation never does.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "FP1-T-14",
@@ -1251,5 +1251,5 @@
       "text": "The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4."
     }
   ],
-  "progress": "Five formants and 16 bands. T1 and T2 are done, and a 5-generation check run worked for three formants and 12 bands; step T3a widens it. No long run yet."
+  "progress": "Five formants and 16 bands. T1, T2 and T3a are done and a 5-generation check run works; the label report awaits review. No long run yet."
 }
