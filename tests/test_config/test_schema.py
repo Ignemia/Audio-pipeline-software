@@ -28,7 +28,8 @@ class TestSettingsSchema:
             doc = DefaultSettingsFactory.s_CreateDefaultDocument()
             nodes = doc.m_get_nodes()
             active = doc.m_get_active_nodes()
-            assert len(nodes) == 12
+            assert len(nodes) == 13
+            assert "formant_vad" not in active
             assert len(active) == 10
             assert "aec" in active
             assert active.index("gate") < active.index("aec") < active.index("speech_gate")

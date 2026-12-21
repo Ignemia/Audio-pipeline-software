@@ -96,6 +96,7 @@ class TestM09IoAndAecApi:
                 "limiter",
                 "comp",
                 "output",
+                "formant_vad",
             ]
             assert h.m_engine.m_is_loopback_armed() is True
 

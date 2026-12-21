@@ -37,6 +37,7 @@ class TestPhase3EnvAndRecordingApi:
                 "limiter",
                 "comp",
                 "output",
+                "formant_vad",
             ]
             assert "anc_filter" in env[EnvironmentJsonKeys.LOCKED_NODES]
             assert "comp" not in env[EnvironmentJsonKeys.LOCKED_NODES]

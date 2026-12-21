@@ -40,6 +40,9 @@ class FormantVadConstants:
     MAX_EDGE_HZ: float = 4000.0
 
     MAX_HOPS_PER_BLOCK: int = 64
+    WARMUP_HOPS: int = 10
+    INITIAL_SCRATCH_CAPACITY: int = 4096
+    BACKEND_NAME: str = "formant"
 
     MSG_MODEL_OK: str = "Formant model loaded"
     MSG_MODEL_MISSING: str = "Formant model file not found"

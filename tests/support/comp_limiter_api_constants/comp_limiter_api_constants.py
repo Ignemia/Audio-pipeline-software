@@ -47,6 +47,7 @@ class CompLimiterApiConstants:
         NodeIds.LIMITER,
         NodeIds.COMP,
         NodeIds.OUTPUT,
+        NodeIds.FORMANT_VAD,
     )
     OUT_OF_RANGE_STEP: float = 1.0
     INVALID_MODE: str = "turbo"
