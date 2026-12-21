@@ -88,8 +88,8 @@ max_stagnation = 200
 species_elitism = 3
 
 [DefaultReproduction]
-elitism = 2
-survival_threshold = 0.2
+elitism = 5
+survival_threshold = 0.1
 min_species_size = 4
 """
 
