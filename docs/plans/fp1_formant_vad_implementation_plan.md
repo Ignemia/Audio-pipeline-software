@@ -1,6 +1,6 @@
 # Formant Activation VAD Node (FP #1)
 
-Status: **v3.5, approved 2026-12-21.** Steps I1 to I4 are done (2026-12-21); step I5 and the training tools (T1) are next.
+Status: **v3.6, approved 2026-12-21.** Steps I1 to I5 are done (2026-12-21); the training tools (T1) are next. Until a trained model ships, the node passes audio through unchanged.
 
 Issue: [#1](https://github.com/Ignemia/Audio-pipeline-software/issues/1). Companion: [`fp1_formant_vad_training_plan.md`](./fp1_formant_vad_training_plan.md). Interactive view: docs deck, milestone M13, Plan tab.
 
@@ -219,8 +219,8 @@ Buffers and delays are sized when cables change, never during a block. A bad mod
 | `FormantVadConstants` | constants | new | `src/dsp_nodes/formant_vad/formant_vad_constants/formant_vad_constants.py` |
 | `FormantVadParamKeys` | constants | new | `src/dsp_nodes/formant_vad/formant_vad_param_keys/formant_vad_param_keys.py` |
 | `FormantVadTelemetryKeys` | constants | new | `src/dsp_nodes/formant_vad/formant_vad_telemetry_keys/formant_vad_telemetry_keys.py` |
-| `FormantVadParameterConfig` | class | new | `src/dsp_nodes/formant_vad/formant_vad_parameter_config/formant_vad_parameter_config.py` |
-| `FormantVadPresetCatalog` | class | new | `src/dsp_nodes/formant_vad/formant_vad_preset_catalog/formant_vad_preset_catalog.py` |
+| `VoiceGateParameterConfig` | class | new | `src/dsp_nodes/voice_gate_common/voice_gate_parameter_config/voice_gate_parameter_config.py` |
+| `FormantDecisionEngine` | class | new | `src/dsp_nodes/formant_vad/formant_decision_engine/formant_decision_engine.py` |
 | `FormantVadNode` | class | new | `src/dsp_nodes/formant_vad/formant_vad_node/formant_vad_node.py` |
 | `NodeIds` | constants | edit | `src/dsp_core/node_ids/node_ids.py` |
 | `DefaultNodeCatalog` | class | edit | `src/dsp_nodes/default_node_catalog/default_node_catalog.py` |
@@ -228,7 +228,8 @@ Buffers and delays are sized when cables change, never during a block. A bad mod
 ```mermaid
 classDiagram
   IMultiOutputNode <|.. FormantVadNode
-  FormantVadNode *-- FormantDetector
+  FormantVadNode *-- FormantDecisionEngine
+  FormantDecisionEngine *-- FormantDetector
   FormantVadNode *-- FormantBandTracker
   FormantVadNode *-- FormantStreamSplitter
   FormantVadNode *-- VocalEventDetector
@@ -245,10 +246,10 @@ classDiagram
   NetworkViewController ..> INetworkInspectable
   VocalEventDetector ..> VocalEventId
   ActivationPolicy ..> VocalEventId
-  FormantVadNode *-- FormantVadParameterConfig
-  FormantVadNode *-- SpeechGateStateMachine
-  FormantVadNode *-- SpeechProbabilitySmoother
-  FormantVadNode *-- SpeechLevelGate
+  FormantVadNode *-- VoiceGateParameterConfig
+  FormantDecisionEngine *-- SpeechGateStateMachine
+  FormantDecisionEngine *-- SpeechProbabilitySmoother
+  FormantDecisionEngine *-- SpeechLevelGate
   FormantVadNode *-- GateFadeEnvelope
   FormantVadNode *-- VadEdgePublisher
   FormantDetector *-- FormantBandAnalyzer
@@ -578,20 +579,22 @@ Same keys as the Speech Gate, without backend, modelPath and singingOpensGate, p
 
 Speech Gate's keys plus the three bases, three ranges and which sound was recognised.
 
-### `FormantVadParameterConfig` (new)
+### `VoiceGateParameterConfig` (new)
 
-Validated parameters and defaults.
+Ranges, checks, presets and sensitivity of every voice gate. Both nodes use it; the Speech Gate adds its detector choice in a subclass. Replaces the separate config and preset classes planned for this node.
 
-- `m_restore_defaults(parameters: dict[str, object]) -> bool`: Write the defaults.
-- `m_validate(name: str, value: object) -> ServiceResult[bool]`: Check one value.
-- `m_apply(name: str, value: object) -> ServiceResult[bool]`: Store one valid value.
-- `m_get(name: str) -> float`: Read a numeric value.
+- `s_Defaults() -> dict[str, object]`: Default values.
+- `m_validate(key: str, value: object) -> ServiceResult[object]`: Check one value.
+- `m_commit(key: str, value: object, params: dict[str, object]) -> bool`: Store a checked value, expanding presets and sensitivity.
+- `m_get(key: str) -> float`: Read a numeric value.
 
-### `FormantVadPresetCatalog` (new)
+### `FormantDecisionEngine` (new)
 
-Conversation, noisy desk, whisper and fast push-to-talk.
+Detector, minimum level, smoothing and state machine: one steady open or closed. A detector crash is latched until the next reset.
 
-- `s_Get(preset: str) -> dict[str, object] | None`: Values of one preset.
+- `m_run(audio: np.ndarray, count: int) -> int`: Process a block; returns the finished hops.
+- `m_is_open() -> bool`: The steady decision.
+- `m_is_faulted() -> bool`: No model, or the detector crashed.
 
 ### `FormantVadNode` (new)
 
