@@ -527,7 +527,7 @@ resonant-audio/
     │   │                          silero_vad_runner, speech_decision_engine, speech_gate_constants,
     │   │                          speech_gate_node, speech_gate_param_keys,
     │   │                          speech_gate_parameter_config, speech_gate_preset_catalog,
-    │   │                          speech_gate_telemetry_keys, speech_level_gate,
+    │   │                          speech_gate_telemetry_keys, streaming_cmvn,
     │   │                          vad_inference_worker,
     │   │                          vad_model_runner, vad_runner_factory
     │   ├── formant_vad/    # evolved_speech_network, formant_decision, formant_detector, formant_vad_constants,
