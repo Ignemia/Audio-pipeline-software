@@ -1,0 +1,193 @@
+"""Scores a whole NEAT generation at once on the GPU, with the app's evaluation order."""
+
+from typing import Any
+
+import numpy as np
+
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.population_evaluator.utils import (
+    Population_Genome_Weights,
+    Population_Trained_Values,
+)
+from tools.vad_training.torch_module_host import TorchModuleHost
+
+
+class PopulationEvaluator:
+    """Every genome as a row of padded tensors; each hop updates the layers one after another.
+
+    Node order inside a row: the seven outputs first, then the hidden nodes. Evaluation order
+    comes from the layer numbers, exactly like EvolvedSpeechNetwork.
+    """
+
+    INVALID_LOSS: float = 1e9
+    INVALID_MARGIN: float = 0.1
+
+    def __init__(self, mean: np.ndarray, std: np.ndarray, device: str = "") -> None:
+        """Bind the feature standardisation and pick the GPU when there is one."""
+        try:
+            self.__m_torch: Any = TorchModuleHost().m_require("torch")
+            chosen = device or ("cuda" if self.__m_torch.cuda.is_available() else "cpu")
+            self.__m_device: str = chosen
+            self.__m_mean: np.ndarray = np.asarray(mean, dtype=np.float64)
+            self.__m_std: np.ndarray = np.asarray(std, dtype=np.float64)
+            self.__m_tensors: tuple[Any, Any, Any, Any] | None = None
+            self.__m_valid: np.ndarray = np.zeros(0, dtype=bool)
+            self.__m_depth: int = 1
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize PopulationEvaluator: {exc}") from exc
+        finally:
+            pass
+
+    def m_get_device(self) -> str:
+        """Return the device the population is scored on."""
+        try:
+            return self.__m_device
+        except Exception:
+            return "cpu"
+        finally:
+            pass
+
+    def m_compile(self, genomes: list[Any]) -> bool:
+        """Pack genomes into tensors; too large networks are marked invalid."""
+        try:
+            inputs, outputs = self.__m_mean.shape[0], N.OUTPUT_COUNT
+            networks = []
+            valid = np.ones(len(genomes), dtype=bool)
+            for index, genome in enumerate(genomes):
+                if (
+                    len(genome.nodes) > N.MAX_NODES
+                    or Population_Trained_Values(genome) > K.MAX_TRAINED_VALUES
+                ):
+                    valid[index] = False
+                    networks.append(None)
+                    continue
+                networks.append(
+                    Population_Genome_Weights(genome, self.__m_mean, self.__m_std, outputs)
+                )
+            size = max([outputs] + [net.m_layers.shape[0] for net in networks if net is not None])
+            count = len(genomes)
+            weight = np.zeros((count, size, inputs + size), dtype=np.float32)
+            bias = np.zeros((count, size), dtype=np.float32)
+            leak = np.zeros((count, size), dtype=np.float32)
+            layer = np.full((count, size), -1, dtype=np.int64)
+            depth = 1
+            for index, net in enumerate(networks):
+                if net is None:
+                    continue
+                nodes = net.m_layers.shape[0]
+                hidden = nodes - outputs
+                order = np.concatenate([np.arange(hidden, nodes), np.arange(hidden)])
+                columns = np.concatenate([np.arange(inputs), inputs + order])
+                weight[index, :nodes, : inputs + nodes] = net.m_weights[order][:, columns]
+                bias[index, :nodes] = net.m_bias[order]
+                leak[index, :nodes] = net.m_leak[order]
+                layer[index, :nodes] = net.m_layers[order]
+                depth = max(depth, int(net.m_layers[-1]) + 1)
+            torch = self.__m_torch
+            self.__m_tensors = tuple(
+                torch.from_numpy(array).to(self.__m_device)
+                for array in (weight, bias, leak, layer)
+            )
+            self.__m_valid = valid
+            self.__m_depth = depth
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_walk(self, features: np.ndarray) -> Any:
+        """Yield the (genomes, 7, scenes) outputs of every hop of a (scenes, hops, 12) batch."""
+        try:
+            torch = self.__m_torch
+            if self.__m_tensors is None:
+                raise RuntimeError("no population was compiled")
+            weight, bias, leak, layer = self.__m_tensors
+            scenes, hops, inputs = features.shape
+            genomes, size = bias.shape
+            standard = (features - self.__m_mean) / self.__m_std
+            stream = torch.from_numpy(standard.astype(np.float32)).to(self.__m_device)
+            values = torch.zeros((genomes, inputs + size, scenes), device=self.__m_device)
+            masks = [(layer == depth).unsqueeze(2) for depth in range(self.__m_depth)]
+            leak3, bias3 = leak.unsqueeze(2), bias.unsqueeze(2)
+            for hop in range(hops):
+                values[:, :inputs, :] = stream[:, hop, :].T.unsqueeze(0)
+                for mask in masks:
+                    target = torch.tanh(torch.bmm(weight, values) + bias3)
+                    state = values[:, inputs:, :]
+                    values[:, inputs:, :] = torch.where(
+                        mask, state + leak3 * (target - state), state
+                    )
+                yield values[:, inputs : inputs + N.OUTPUT_COUNT, :]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_outputs(self, features: np.ndarray) -> np.ndarray:
+        """Return every output of every genome: (genomes, scenes, hops, 7)."""
+        try:
+            torch = self.__m_torch
+            with torch.no_grad():
+                hops = [step.permute(0, 2, 1).clone() for step in self.__m_walk(features)]
+                return torch.stack(hops, dim=2).cpu().numpy()
+        except Exception as exc:
+            raise RuntimeError(f"population run failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_evaluate(
+        self, features: np.ndarray, labels: np.ndarray, bands: np.ndarray
+    ) -> np.ndarray:
+        """Return one loss per genome: activation, band error and wrong openings.
+
+        labels is (scenes, hops); bands is (scenes, 6) targets in (-1, 1), NaN when unknown.
+        """
+        try:
+            torch = self.__m_torch
+            with torch.no_grad():
+                truth = torch.from_numpy(labels).to(self.__m_device)
+                targets = torch.from_numpy(np.nan_to_num(bands).astype(np.float32))
+                targets = targets.to(self.__m_device).T.unsqueeze(0)
+                known = torch.from_numpy(np.isfinite(bands).all(axis=1)).to(self.__m_device)
+                quiet = ~truth.any(dim=1)
+                genomes = self.__m_valid.shape[0]
+                positive = torch.zeros(genomes, device=self.__m_device)
+                negative = torch.zeros(genomes, device=self.__m_device)
+                band_sum = torch.zeros(genomes, device=self.__m_device)
+                band_count = 0.0
+                opened = torch.zeros((genomes, labels.shape[0]), device=self.__m_device)
+                above = opened.clone()
+                for hop, step in enumerate(self.__m_walk(features)):
+                    if hop < K.BURN_IN_HOPS:
+                        continue
+                    logit = N.LOGIT_GAIN * step[:, 0, :]
+                    speech = truth[:, hop]
+                    positive += (torch.nn.functional.softplus(-logit) * speech).sum(dim=1)
+                    negative += (torch.nn.functional.softplus(logit) * ~speech).sum(dim=1)
+                    use = speech & known
+                    error = (step[:, 1:, :] - targets) ** 2
+                    band_sum += (error.mean(dim=1) * use).sum(dim=1)
+                    band_count += float(use.sum())
+                    now = (logit > 0.0).float()
+                    opened = torch.maximum(opened, now * above)
+                    above = now
+                used = truth[:, K.BURN_IN_HOPS :]
+                speech_hops = max(1.0, float(used.sum()))
+                other_hops = max(1.0, float((~used).sum()))
+                loss = 0.5 * (positive / speech_hops + negative / other_hops)
+                loss += K.BAND_LOSS_WEIGHT * band_sum / max(1.0, band_count)
+                if bool(quiet.any()):
+                    loss += K.OPEN_PENALTY * opened[:, quiet].mean(dim=1)
+                result = loss.cpu().numpy().astype(np.float64)
+            if self.__m_valid.any():
+                # Just worse than the worst: a huge value would flatten species selection.
+                result[~self.__m_valid] = result[self.__m_valid].max() + self.INVALID_MARGIN
+            else:
+                result[:] = self.INVALID_LOSS
+            return result
+        except Exception as exc:
+            raise RuntimeError(f"population scoring failed: {exc}") from exc
+        finally:
+            pass
