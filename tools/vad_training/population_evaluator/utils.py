@@ -1,0 +1,71 @@
+"""Turns a neat-python genome into the app's network arrays."""
+
+from typing import Any
+
+import numpy as np
+
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from src.dsp_nodes.formant_vad import SpeechNetworkWeights
+
+
+def Population_Node_Layers(genome: Any, output_count: int) -> dict[int, int]:
+    """Give every node a layer: hidden nodes by their longest forward path, outputs last.
+
+    Links into the same or an earlier layer are memory (previous hop). The layer limit of the app
+    caps the depth, so loops end.
+    """
+    try:
+        hidden = [key for key in genome.nodes if key >= output_count]
+        links = [key for key, link in genome.connections.items() if link.enabled]
+        layers = dict.fromkeys(hidden, 0)
+        deepest = N.MAX_LAYERS - 2
+        for _ in range(len(hidden)):
+            for source, target in links:
+                forward = source in layers and target in layers and source != target
+                if forward and layers[target] <= layers[source] < deepest:
+                    layers[target] = layers[source] + 1
+        last = max(layers.values()) + 1 if layers else 0
+        layers.update(dict.fromkeys(range(output_count), last))
+        return layers
+    except Exception as exc:
+        raise ValueError(f"cannot layer genome: {exc}") from exc
+    finally:
+        pass
+
+
+def Population_Genome_Weights(
+    genome: Any, mean: np.ndarray, std: np.ndarray, output_count: int
+) -> SpeechNetworkWeights:
+    """Build the app's validated network from a genome (input keys are -1, -2, ...)."""
+    try:
+        inputs = mean.shape[0]
+        layers = Population_Node_Layers(genome, output_count)
+        order = sorted(layers, key=lambda key: (layers[key], key < output_count, key))
+        slot = {key: index for index, key in enumerate(order)}
+        weights = np.zeros((len(order), inputs + len(order)))
+        for (source, target), link in genome.connections.items():
+            if not link.enabled or target not in slot:
+                continue
+            column = -source - 1 if source < 0 else inputs + slot.get(source, -1)
+            if source >= 0 and source not in slot:
+                continue
+            weights[slot[target], column] = link.weight
+        bias = np.array([genome.nodes[key].bias for key in order])
+        leak = np.array([1.0 / max(1.0, genome.nodes[key].time_constant) for key in order])
+        ranked = np.array([layers[key] for key in order])
+        return SpeechNetworkWeights(mean, std, ranked, weights, bias, leak, output_count)
+    except Exception as exc:
+        raise ValueError(f"cannot convert genome: {exc}") from exc
+    finally:
+        pass
+
+
+def Population_Trained_Values(genome: Any) -> int:
+    """Count links, biases and time constants of a genome."""
+    try:
+        links = sum(1 for link in genome.connections.values() if link.enabled)
+        return links + 2 * len(genome.nodes)
+    except Exception:
+        return N.MAX_NODES * N.MAX_NODES
+    finally:
+        pass

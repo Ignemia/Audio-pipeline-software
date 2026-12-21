@@ -1,0 +1,114 @@
+"""Command line of the formant network training: prepare, seal, evolve."""
+
+import argparse
+from pathlib import Path
+
+from tools.vad_training.formant_feature_store import FormantFeatureStore
+from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
+from tools.vad_training.formant_scene_mixer import FormantSceneMixer
+from tools.vad_training.formant_training_cli.utils import (
+    Formant_Collect_Entries,
+    Formant_Collect_Responses,
+    Formant_Load_Words,
+    Formant_Seal,
+    Formant_Speaker_Bands,
+)
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+
+
+class FormantTrainingCli:
+    """py tools/vad_training/formant_training_cli/__init__.py <command>."""
+
+    @staticmethod
+    def c_Parser() -> argparse.ArgumentParser:
+        """Build the argument parser."""
+        try:
+            parser = argparse.ArgumentParser(prog="formant_training")
+            parser.add_argument("command", choices=("prepare", "seal", "evolve"))
+            parser.add_argument("--data", default=K.DATA_DIR)
+            parser.add_argument("--run", default="")
+            parser.add_argument("--train-scenes", type=int, default=K.TRAIN_SCENES)
+            parser.add_argument("--dev-scenes", type=int, default=K.DEV_SCENES)
+            parser.add_argument("--workers", type=int, default=8)
+            parser.add_argument("--seed", type=int, default=0)
+            parser.add_argument("--generations", type=int, default=0)
+            parser.add_argument("--minutes", type=float, default=K.MINUTES_PER_SEED)
+            parser.add_argument("--population", type=int, default=K.POPULATION)
+            parser.add_argument("--checkpoint", default="")
+            return parser
+        except Exception as exc:
+            raise RuntimeError("Failed to build the parser") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_Prepare(args: argparse.Namespace) -> int:
+        """Mix the train and dev scenes and cache their features."""
+        try:
+            data_dir = Path(args.data).resolve()
+            entries = Formant_Collect_Entries(data_dir)
+            responses = Formant_Collect_Responses(data_dir)
+            words = Formant_Load_Words(data_dir)
+            bands = Formant_Speaker_Bands(entries, words)
+            print(
+                f"clips {len(entries)}, room responses {len(responses)}, speakers with "
+                f"formant labels {len(bands)}"
+            )
+            store = FormantFeatureStore(data_dir / "features", args.workers)
+            for split, count in (("train", args.train_scenes), ("dev", args.dev_scenes)):
+                mixer = FormantSceneMixer(entries, split, words, bands, responses)
+                built = store.m_build(split, count, mixer)
+                if built.m_is_err():
+                    print(built.m_get_message())
+                    return 1
+                print(f"{split}: {built.m_get_message()} -> {built.m_get_data()}")
+            return 0
+        except Exception as exc:
+            print(f"prepare failed: {exc}")
+            return 1
+        finally:
+            pass
+
+    @staticmethod
+    def c_Evolve(args: argparse.Namespace) -> int:
+        """Run NEAT for one seed."""
+        try:
+            store = FormantFeatureStore(Path(args.data).resolve() / "features")
+            trainer = FormantNeatTrainer(
+                store,
+                Path(args.run or f"{K.DEFAULT_RUN_DIR}/neat_seed{args.seed}").resolve(),
+                population=args.population,
+                generations=args.generations,
+                minutes=args.minutes,
+                checkpoint=args.checkpoint,
+            )
+            result = trainer.m_evolve(args.seed)
+            print(result.m_get_message())
+            if result.m_is_err():
+                return 1
+            print(f"best model: {result.m_get_data()}")
+            return 0
+        except Exception as exc:
+            print(f"evolve failed: {exc}")
+            return 1
+        finally:
+            pass
+
+    @staticmethod
+    def s_Main(argv: list[str] | None = None) -> int:
+        """Run one command; exit code 0 on success."""
+        try:
+            args = FormantTrainingCli.c_Parser().parse_args(argv)
+            if args.command == "prepare":
+                return FormantTrainingCli.c_Prepare(args)
+            if args.command == "seal":
+                print(f"sealed files: {Formant_Seal(Path(args.data).resolve())}")
+                return 0
+            return FormantTrainingCli.c_Evolve(args)
+        except SystemExit:
+            raise
+        except Exception as exc:
+            print(f"error: {exc}")
+            return 1
+        finally:
+            pass
