@@ -1,1 +1,1 @@
-{"class_id":362,"class_name":"HpfTelemetryKeys","file":"src/dsp_nodes/highpass/hpf_telemetry_keys/hpf_telemetry_keys.py","methods":{}}
+{"class_id":362,"class_name":"DenoiseParamKeys","file":"src/dsp_nodes/denoise/denoise_param_keys/denoise_param_keys.py","methods":{}}

@@ -1,1 +1,1 @@
-{"class_id":298,"class_name":"RingBufferConstants","file":"src/dsp_math/ring_buffer_constants/ring_buffer_constants.py","methods":{}}
+{"class_id":298,"class_name":"FilterKind","file":"src/dsp_math/enums.py","methods":{}}

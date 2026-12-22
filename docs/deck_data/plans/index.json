@@ -96,6 +96,18 @@
     {
       "milestone_id": "m13",
       "file": "plans/m13_t13005.json"
+    },
+    {
+      "milestone_id": "m16",
+      "file": "plans/m16.json"
+    },
+    {
+      "milestone_id": "m16",
+      "file": "plans/m16_t16002.json"
+    },
+    {
+      "milestone_id": "m16",
+      "file": "plans/m16_t16003.json"
     }
   ]
 }

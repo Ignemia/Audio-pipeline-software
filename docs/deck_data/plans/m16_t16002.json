@@ -1,0 +1,379 @@
+{
+  "schema": 1,
+  "milestone_id": "m16",
+  "task_id": "16-002",
+  "version": "1.2 (as built, final test run pending)",
+  "status": "implementing",
+  "title": "Inworld engine in its own process (high-tier NVIDIA)",
+  "summary": "Runs Inworld Voice Isolator with fused kernels and CUDA graphs in a separate Python environment and process, connected by shared memory, so PyTorch never enters the main app and a GPU crash only costs a ladder step.",
+  "source_md": "docs/plans/m16_ai_denoise_plan.md",
+  "research": [
+    {
+      "id": "DPDF",
+      "label": "DPDFNet (Rika et al. 2025)",
+      "url": "https://arxiv.org/abs/2512.16420"
+    },
+    {
+      "id": "DPDF-SW",
+      "label": "DPDFNet code and 48 kHz models (Apache-2.0)",
+      "url": "https://github.com/ceva-ip/DPDFNet"
+    },
+    {
+      "id": "IVI",
+      "label": "Inworld Voice Isolator (Apache-2.0)",
+      "url": "https://github.com/inworld-ai/voice-isolator"
+    },
+    {
+      "id": "DFN2",
+      "label": "DeepFilterNet2 (IWAENC 2022)",
+      "url": "https://doi.org/10.1109/IWAENC53105.2022.9914782"
+    },
+    {
+      "id": "MOS",
+      "label": "DNSMOS P.835 (ICASSP 2022)",
+      "url": "https://doi.org/10.1109/ICASSP43922.2022.9746108"
+    },
+    {
+      "id": "DML",
+      "label": "ONNX Runtime DirectML provider",
+      "url": "https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "DenoiseEngine",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine/denoise_engine.py",
+      "doc": "One model on one device. Called only from the worker thread. 48 kHz mono.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Load, then warm up."
+        },
+        {
+          "name": "m_process_hop",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray) -> bool",
+          "doc": "480 samples in, 480 out; False means fault."
+        },
+        {
+          "name": "m_get_core_latency_samples",
+          "signature": "() -> int",
+          "doc": "Fixed model delay including window, look-ahead and hop."
+        },
+        {
+          "name": "m_is_alive",
+          "signature": "() -> bool",
+          "doc": "False once it needs a restart."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Fresh recurrent state."
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": "Release the session or process."
+        }
+      ]
+    },
+    {
+      "name": "InworldEngine",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/inworld_engine/inworld_engine.py",
+      "doc": "Parent side: takes 480-sample hops, exchanges 960-sample (20 ms) blocks with the child; a missed reply or dead child is a fault.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Spawn the child and wait for READY (first start compiles kernels)."
+        },
+        {
+          "name": "m_process_hop",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray) -> bool",
+          "doc": "Write, signal, wait with a deadline."
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": "Ask to stop, then terminate after 2 s."
+        }
+      ]
+    },
+    {
+      "name": "SharedHopChannel",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/shared_hop_channel/shared_hop_channel.py",
+      "doc": "Shared-memory hop slots, sequence numbers, status word and two named events.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_exchange",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray, timeout_ms: float) -> bool",
+          "doc": "Parent call."
+        },
+        {
+          "name": "m_serve",
+          "signature": "(handler: IHopHandler) -> int",
+          "doc": "Child loop; exits when the parent dies."
+        }
+      ]
+    },
+    {
+      "name": "IHopHandler",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/ihop_handler/ihop_handler.py",
+      "doc": "Child-side callback.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_handle",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray) -> bool",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "InworldHopHandler",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/inworld_hop_handler/inworld_hop_handler.py",
+      "doc": "Imports torch and inworld lazily; stream(block_frames=2, cuda_graphs=True, window_frames=400), 20 ms look-ahead, bf16.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_warm_up",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Checks for NaN and measures delay and speed; a slow card is reported, not refused."
+        },
+        {
+          "name": "m_handle",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray) -> bool",
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "InworldChildMain",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/inworld_child_main/inworld_child_main.py",
+      "doc": "Entry point run by the separate environment's Python.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Main",
+          "signature": "(argv: list[str]) -> int",
+          "doc": "Exit code tells the parent why it stopped."
+        }
+      ]
+    },
+    {
+      "name": "InworldRuntimeLocator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/inworld_runtime_locator/inworld_runtime_locator.py",
+      "doc": "Finds .venv-inworld and reads its version stamp.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_probe",
+          "signature": "() -> ServiceResult[dict[str, object]]",
+          "doc": "installed, versions, reason when unusable"
+        }
+      ]
+    },
+    {
+      "name": "InworldRuntimeInstaller",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/inworld_runtime/inworld_runtime_installer/inworld_runtime_installer.py",
+      "doc": "Creates .venv-inworld with pinned torch (CUDA), triton-windows and Inworld at commit 2c7fa05; checks free disk space first.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Main",
+          "signature": "(argv: list[str]) -> int",
+          "doc": "install, verify, remove"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "InworldEngine",
+      "dst": "DenoiseEngine",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "InworldEngine",
+      "dst": "SharedHopChannel",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "InworldEngine",
+      "dst": "InworldRuntimeLocator",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "InworldChildMain",
+      "dst": "SharedHopChannel",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "InworldChildMain",
+      "dst": "InworldHopHandler",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "InworldHopHandler",
+      "dst": "IHopHandler",
+      "kind": "implements",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "hop",
+      "title": "One hop through the child process",
+      "participants": [
+        "InworldEngine",
+        "SharedHopChannel",
+        "InworldHopHandler"
+      ],
+      "messages": [
+        {
+          "from": "InworldEngine",
+          "to": "SharedHopChannel",
+          "text": "m_exchange(hop)",
+          "note": "worker thread, deadline 9 ms"
+        },
+        {
+          "from": "SharedHopChannel",
+          "to": "InworldHopHandler",
+          "text": "m_handle(in, out)",
+          "note": "child process, about 3.2 ms on the RTX 4070 Ti"
+        },
+        {
+          "from": "SharedHopChannel",
+          "to": "InworldEngine",
+          "text": "sequence number + samples",
+          "note": "no reply = late or fault, then the ladder steps"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S5",
+      "title": "Engine interface and shared-memory channel with a fake child",
+      "layer": "dsp_inference",
+      "files": [
+        "src/dsp_nodes/denoise/denoise_engine/denoise_engine.py",
+        "src/dsp_inference/shared_hop_channel/shared_hop_channel.py"
+      ],
+      "tests": [
+        "T-16002-01",
+        "T-16002-02"
+      ],
+      "gate": "pytest tests/test_dsp_inference -q"
+    },
+    {
+      "id": "S6",
+      "title": "Installer and runtime locator",
+      "layer": "tools",
+      "files": [
+        "tools/inworld_runtime/__init__.py",
+        "run.ps1"
+      ],
+      "tests": [
+        "T-16002-03"
+      ],
+      "gate": "clean install and removal on this PC"
+    },
+    {
+      "id": "S7",
+      "title": "Handler, child entry point, Inworld engine",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/denoise/inworld_engine/inworld_engine.py"
+      ],
+      "tests": [
+        "T-16002-04"
+      ],
+      "gate": "60 s live-speed run outside the pipeline"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-16002-01",
+      "file": "tests/test_dsp_inference/test_shared_hop_channel.py",
+      "name": "test_round_trip_and_timeout",
+      "verifies": "Hops arrive in order; a slow child times out; no shared memory is left behind.",
+      "threshold": "overhead p99 < 1 ms",
+      "status": "written"
+    },
+    {
+      "id": "T-16002-02",
+      "file": "tests/test_dsp_inference/test_shared_hop_channel.py",
+      "name": "test_child_exits_with_parent",
+      "verifies": "No orphan process after the parent is killed.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16002-03",
+      "file": "tests/test_dsp_inference/test_inworld_runtime_locator.py",
+      "name": "test_runtime_states",
+      "verifies": "Missing, broken, wrong version and AMD each give a clear reason.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-16002-04",
+      "file": "tests/validation/test_m16_inworld_live.py",
+      "name": "test_real_time_on_this_gpu",
+      "verifies": "60 s live feed (skipped without the runtime).",
+      "threshold": "p99 < 12 ms per 20 ms block, late < 1%",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D6",
+      "text": "Q2, accepted: separate process and environment. Costs about 1 ms and some code; keeps several GB of PyTorch, its package conflicts and its crashes out of the app."
+    },
+    {
+      "id": "D7",
+      "text": "NVIDIA only: the fused kernels turn themselves off on AMD's PyTorch build."
+    },
+    {
+      "id": "D8",
+      "text": "Q3, accepted: installed by a command (run.ps1 install-inworld), not by a web button, because it downloads and runs several GB of third-party packages."
+    },
+    {
+      "id": "D9",
+      "text": "triton-windows is a community package; version and hash are pinned."
+    }
+  ]
+}
