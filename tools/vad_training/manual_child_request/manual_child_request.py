@@ -6,7 +6,9 @@ from typing import Any
 class ManualChildRequest:
     """By default one exact copy that replaces a child of the lowest-scoring parents.
 
-    With per_batch the number of copies counts for every batch of the generation.
+    With per_batch the number of copies counts for every batch of the generation. variant_step
+    above 0 varies only the values of the extra copies, by that share, and keeps their links.
+    hand_made=False is for networks passed on between runs: they do not mark a run as edited.
     """
 
     REPLACE_LOWEST: str = "lowest"
@@ -22,6 +24,8 @@ class ManualChildRequest:
         replace: str = REPLACE_LOWEST,
         note: str = "",
         per_batch: bool = False,
+        variant_step: float = 0.0,
+        hand_made: bool = True,
     ) -> None:
         """Store the edited network and how it should enter the population."""
         try:
@@ -33,6 +37,8 @@ class ManualChildRequest:
             self.m_replace: str = replace
             self.m_note: str = note
             self.m_per_batch: bool = per_batch
+            self.m_variant_step: float = variant_step
+            self.m_hand_made: bool = hand_made
         except Exception as exc:
             raise RuntimeError("Failed to initialize ManualChildRequest") from exc
         finally:

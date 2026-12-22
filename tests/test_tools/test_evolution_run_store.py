@@ -122,10 +122,19 @@ class TestEvolutionRunStore:
             assert command[command.index("--checkpoint") + 1].endswith("checkpoint-10")
             assert command[command.index("--minutes") + 1] == "30.00"
             assert "--checkpoint" not in queue.m_command(rows[1])
+            assert "--genome" not in queue.m_command(rows[10])
+            (folder / "front_runner.pkl").write_bytes(b"")
             hybrid = queue.m_command(rows[10])
             assert hybrid[hybrid.index("--genome") + 1].endswith("front_runner.pkl")
             ready = queue.m_is_ready
             assert ready(rows[0], rows, set()) and not ready(rows[10], rows, set())
+            slots = queue.s_Slots("neat=2,gru=1,hybrid=3")
+            alone, going = rows[5:6], set()
+            for count in range(6):  # only one method has work: all six runners take it
+                spare = {**rows[5], "folder": f"extra{count}"}
+                assert queue.m_choose([spare], rows, going, slots) is spare, count
+                going.add(spare["folder"])
+            assert queue.m_choose(alone, rows, going, slots) is None, "six are six"
             slots = queue.s_Slots("neat=2,gru=1,hybrid=0")
             assert queue.m_choose(rows[2:10], rows, {rows[1]["folder"]}, slots) is rows[2]
             busy = {rows[1]["folder"], rows[2]["folder"]}

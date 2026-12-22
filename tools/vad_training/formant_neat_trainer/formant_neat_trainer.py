@@ -11,6 +11,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
@@ -290,6 +291,11 @@ class FormantNeatTrainer:
             self.__m_living = population
             Formant_Apply_Settings(population.config, self.__m_settings)
             self.__m_rescore()
+            champion = self.__m_link.m_read_file(ChampionSeeder.GENOME)
+            if champion is not None and self.__m_generation == 0:
+                request = ChampionSeeder.s_Request(champion, self.__m_settings)
+                population.reproduction.m_queue(request)
+                print(f"{request.m_copies} networks start from the best model", flush=True)
             state = self.__m_run(population)
             saved = self.__m_save(self.__m_generation)
             self.__m_link.m_write_status(state=state)
@@ -408,7 +414,8 @@ class FormantNeatTrainer:
                         if payload.m_per_batch:
                             payload.m_copies *= int(self.__m_settings.m_get("batches"))
                         population.reproduction.m_queue(payload)
-                        print("a hand-made network joins the next generation", flush=True)
+                        text = "a hand-made network" if payload.m_hand_made else "the best model"
+                        print(f"{text} joins the next generation", flush=True)
                     elif command in (link.PAUSE, link.RESUME):
                         paused = command == link.PAUSE
                         self.__m_tell("paused" if paused else "running")

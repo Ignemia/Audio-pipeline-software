@@ -11,11 +11,19 @@ class TrainingSettings:
     FILE: str = "settings.json"
     # name, title, lowest, highest, standard, whole number
     TIME: tuple[Any, ...] = ("minutes", "Training time per run, minutes", 0.1, 10_000, 20, False)
+    SEEDS: tuple[Any, ...] = (
+        "seeds", "Start networks from the best model (0: none)", 0, 5000, 100, True,
+    )
+    SEED_STEP: tuple[Any, ...] = (
+        "seed_step", "How much their variants differ, %", 0, 100, 10, False,
+    )
     SPECS: dict[str, tuple[tuple[Any, ...], ...]] = {
         "neat": (
             ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
             ("minutes", "Training time per run, minutes", 0.1, 10_000, 60, False),
             ("population", "Candidate networks per generation", 60, 20_000, 1000, True),
+            SEEDS,
+            SEED_STEP,
             ("batches", "Batches per generation", 1, 20, 1, True),
             ("keep", "Generations per batch", 1, 100_000, 5, True),
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
@@ -30,6 +38,8 @@ class TrainingSettings:
         "gru": (
             ("steps", "Training steps (0: until the time is up)", 0, 10_000_000, 0, True),
             TIME,
+            SEEDS,
+            SEED_STEP,
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
             ("units", "Memory units (8 is as big as NEAT may get)", 1, 128, 8, True),
             ("learning_rate", "Learning rate", 0.00001, 0.5, 0.005, False),
@@ -39,7 +49,10 @@ class TrainingSettings:
         "hybrid": (
             ("steps", "Training steps (0: until the time is up)", 0, 10_000_000, 0, True),
             TIME,
+            SEEDS,
+            SEED_STEP,
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
+            ("excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 3, False),
             ("learning_rate", "Learning rate", 0.00001, 0.5, 0.01, False),
             ("check_every", "Steps between checks", 1, 10_000, 25, True),
             ("patience", "Checks without progress before stopping", 1, 10_000, 40, True),

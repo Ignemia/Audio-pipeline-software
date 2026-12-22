@@ -103,7 +103,16 @@ class EvolutionRunFolder:
             if generation >= 0:
                 name = f"{self.WINNERS}/{generation:06d}.pkl"
                 return pickle.loads((self.m_path / name).read_bytes())
-            stored = pickle.loads((self.m_path / self.FRONT_RUNNER).read_bytes())
+            return self.m_read_file(self.FRONT_RUNNER)
+        except (OSError, pickle.UnpicklingError, EOFError):
+            return None
+        finally:
+            pass
+
+    def m_read_file(self, name: str) -> Any:
+        """Return the network in one of the run's own files; None when missing."""
+        try:
+            stored = pickle.loads((self.m_path / name).read_bytes())
             return stored[1] if isinstance(stored, tuple) else stored
         except (OSError, pickle.UnpicklingError, EOFError):
             return None

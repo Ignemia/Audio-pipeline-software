@@ -1,0 +1,160 @@
+"""The best network so far is passed on: to every method, between rounds and between phases."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
+from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.enums import FormantModelKind
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_settings import TrainingSettings
+
+neat = pytest.importorskip("neat")
+torch = pytest.importorskip("torch")
+
+
+class TestChampionSeeder:
+    """One small world: a round with a NEAT and a GRU run, then the next round."""
+
+    @staticmethod
+    def c_World(folder: Path) -> tuple[Any, Any, ChampionSeeder]:
+        """Train a poor NEAT and a good GRU network and file the round away."""
+        try:
+            from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
+            from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
+
+            data, store = Problem.c_Cache(folder), EvolutionRunStore(folder / "runs")
+            root = folder / "runs"
+            assert FormantNeatTrainer(data, root / "neat_seed0", 60, 2).m_evolve(0).m_is_ok()
+            plan = TrainingSettings("gru")
+            plan.m_change({"steps": 150, "check_every": 25, "learning_rate": 0.02})
+            plan.m_save(root / "gru_seed0")
+            trainer = FormantGradientTrainer(data, root / "gru_seed0")
+            assert trainer.m_train(FormantModelKind.GRU, 0).m_is_ok()
+            assert store.m_new_round() == 2
+            return data, store, ChampionSeeder(store)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_champion_reaches_every_method(self, tmp_path: Path) -> None:
+        """GRU grows and starts better; its translation leads to NEAT and HYBRID."""
+        try:
+            from tools.vad_training.champion_translator import ChampionTranslator
+            from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
+            from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
+
+            data, store, seeder = self.c_World(tmp_path)
+            root, leader = tmp_path / "runs", seeder.m_needs_translation()
+            assert leader is not None and leader["name"] == "GRU 1"
+            place = seeder.m_translation(leader)
+            TrainingRating().m_save(place)
+            translator = ChampionTranslator(data)
+            blank = translator.m_blank(tmp_path)
+            assert len(blank.nodes) == 23 and len(blank.connections) == 12 * 28 + 11 * 12
+            assert translator.m_translate(leader["file"], place, minutes=0.2).m_is_ok()
+            assert seeder.m_needs_translation() is None, "once per network"
+            evolved = seeder.m_find("evolved")
+            assert evolved is not None
+
+            for kind, change in (("gru", {"units": 12, "steps": 1}), ("hybrid", {"steps": 1}),
+                                 ("neat", {"generations": 2, "population": 200})):
+                folder = root / f"round2/{kind}_seed0"
+                plan = TrainingSettings(kind)
+                plan.m_change({**change, "seeds": 20, "seed_step": 5})
+                plan.m_save(folder)
+                assert seeder.m_give(folder, kind)
+            grown = FormantGradientTrainer(data, root / "round2/gru_seed0")
+            assert grown.m_train(FormantModelKind.GRU, 1).m_is_ok()
+            old = json.loads((root / "gru_seed0/history.jsonl").read_text().splitlines()[0])
+            assert grown.m_get_history()[0]["dev_loss"] < old["dev_loss"], "a head start"
+            tuned = FormantGradientTrainer(data, root / "round2/hybrid_seed0")
+            assert tuned.m_train(FormantModelKind.HYBRID, 1).m_is_ok(), "needs no NEAT run"
+            trainer = FormantNeatTrainer(data, root / "round2/neat_seed0")
+            assert trainer.m_evolve(1).m_is_ok()
+            first, second = trainer.m_get_history()
+            assert second["best_dev_loss"] < first["best_dev_loss"]
+            assert second["best_dev_loss"] <= Evolved_Loss(place) + 1e-4
+            link = EvolutionRunFolder(root / "round2/neat_seed0")
+            assert link.m_read_status()["kind"] == "neat", "passed-on networks are not edits"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_family_and_limits(self, tmp_path: Path) -> None:
+        """One original, close variants with the same links; growing keeps the GRU's answers."""
+        try:
+            from tools.vad_training.champion_seeder.utils import (
+                Champion_Grow_Gru,
+                Champion_Variants,
+            )
+            from tools.vad_training.champion_translator import ChampionTranslator
+
+            genome = ChampionTranslator(Problem.c_Cache(tmp_path)).m_blank(tmp_path)
+            family = Champion_Variants(genome, 100, 0.1, 3)
+            values = [np.array([c.weight for c in g.connections.values()]) for g in family]
+            assert len(family) == 100 and np.array_equal(
+                values[0], [c.weight for c in genome.connections.values()]
+            )
+            assert all(set(g.connections) == set(genome.connections) for g in family)
+            changed = np.mean([np.mean(v != values[0]) for v in values[1:]])
+            assert 0.2 < changed < 0.4 and np.abs(values[1] - values[0]).max() < 0.5
+
+            small, head = torch.nn.GRU(16, 8, batch_first=True), torch.nn.Linear(8, 11)
+            stored = {"gru": small.state_dict(), "head": head.state_dict()}
+            grown = Champion_Grow_Gru(torch, stored, 12)
+            assert grown is not None and Champion_Grow_Gru(torch, stored, 4) is None
+            grown["head"]["weight"][:, 8:] = 0.0
+            large, wide = torch.nn.GRU(16, 12, batch_first=True), torch.nn.Linear(12, 11)
+            large.load_state_dict(grown["gru"])
+            wide.load_state_dict(grown["head"])
+            sound = torch.randn(2, 40, 16)
+            with torch.no_grad():
+                same = torch.allclose(head(small(sound)[0]), wide(large(sound)[0]), atol=1e-5)
+            assert same
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_better_network_joins_a_running_run(self, tmp_path: Path) -> None:
+        """Between phases a NEAT run under way gets the new champion, once."""
+        try:
+            _, store, seeder = self.c_World(tmp_path)
+            folder = tmp_path / "runs/round2/neat_seed0"
+            link = EvolutionRunFolder(folder)
+            TrainingSettings("neat").m_save(folder)
+            facts = {"speech": 0.5, "noise": 1.0, "placement": [0.3] * 5, "width": [0.3] * 5}
+            link.m_write_status(state="running", facts=facts)
+            (folder / "history.jsonl").write_text(
+                json.dumps({"generation": 1, "best_dev_loss": 9.0}), encoding="utf-8"
+            )
+            sent: set = set()
+            rows = [row for _, group in store.m_read_phases() for row in group]
+            assert seeder.m_share(rows, sent) == 1 and seeder.m_share(rows, sent) == 0
+            [(command, request)] = link.m_take_commands()
+            assert command == link.CHILD and request.m_copies == 100
+            assert not request.m_hand_made and request.m_variant_step == pytest.approx(0.1)
+        except Exception:
+            raise
+        finally:
+            pass
+
+
+def Evolved_Loss(folder: Path) -> float:
+    """Return the dev loss stored with a translation."""
+    try:
+        note = json.loads((folder / "best_model.json").read_text())["metadata"]
+        return float(note["dev_loss"])
+    except Exception:
+        raise
+    finally:
+        pass

@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 
+from tools.vad_training.champion_translator import ChampionTranslator
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_monitor_app import EvolutionMonitorApp
 from tools.vad_training.evolution_run_store import EvolutionRunStore
@@ -31,7 +32,9 @@ class FormantTrainingCli:
             parser = argparse.ArgumentParser(prog="formant_training")
             parser.add_argument(
                 "command",
-                choices=("prepare", "seal", "evolve", "gradient", "queue", "monitor"),
+                choices=(
+                    "prepare", "seal", "evolve", "gradient", "translate", "queue", "monitor"
+                ),
             )
             parser.add_argument("--data", default=K.DATA_DIR)
             parser.add_argument("--run", default="")
@@ -143,6 +146,11 @@ class FormantTrainingCli:
                 store = EvolutionRunStore(Path(args.run or K.DEFAULT_RUN_DIR))
                 slots = TrainingRunQueue.s_Slots(args.slots)
                 return TrainingRunQueue(store, Path(args.data)).m_run(slots, args.until)
+            if args.command == "translate":
+                store = FormantFeatureStore(Path(args.data).resolve() / "features")
+                done = ChampionTranslator(store).m_translate(args.genome, Path(args.run))
+                print(done.m_get_message())
+                return 1 if done.m_is_err() else 0
             if args.command == "gradient":
                 return FormantTrainingCli.c_Gradient(args)
             return FormantTrainingCli.c_Evolve(args)
