@@ -717,7 +717,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md) · research: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md)
 
-Plan v2.0 for Tasks 16-004 to 16-006 (awaiting approval): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
+Plan v2.1 for Tasks 16-004 to 16-007 (awaiting approval): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
 
 ### Task 16-001: Denoise settings, GUI, API and shared model library
 - [x] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Built before the node (Task 16-003).
@@ -758,8 +758,8 @@ Plan v2.0 for Tasks 16-004 to 16-006 (awaiting approval): [`docs/plans/m16_peopl
     - [x] Black box testing
     - [ ] Manual testing (Test Case 27, parts B and C: listening and a real game)
 
-### Task 16-004: Noise removal on the processor (awaiting approval)
-- [ ] DPDFNet-8 for decent PCs and DPDFNet-2 for weak ones, both on the processor, chosen by a one-second speed check at startup. Inworld becomes an extra that is only used when picked by hand, and DirectML is removed.
+### Task 16-004: Choose where noise removal runs (awaiting approval)
+- [ ] One setting for processor, any graphics card or NPU, showing only the models that work there, with a one-second speed check at startup. Automatic uses the processor on Windows: DPDFNet-8 for decent PCs, DPDFNet-2 for weak ones.
   - [x] Plan
   - [ ] Plan review
   - [ ] Implement
@@ -796,6 +796,19 @@ Plan v2.0 for Tasks 16-004 to 16-006 (awaiting approval): [`docs/plans/m16_peopl
     - [ ] Smoke tests
     - [ ] Black box testing
     - [ ] Manual testing (Test Case 28)
+
+### Task 16-007: Graphics cards and NPUs (awaiting approval)
+- [ ] Windows ML instead of the DirectML package, FastEnhancer-S as light graphics card model, Inworld on a chosen second NVIDIA card, DeepFilterNet3 on the Intel NPU, and Inworld on Mac graphics.
+  - [x] Plan
+  - [ ] Plan review
+  - [ ] Implement
+  - [ ] Implementation code review
+  - [ ] Write unit tests
+  - [ ] Testing
+    - [ ] Integration testing
+    - [ ] Smoke tests
+    - [ ] Black box testing
+    - [ ] Manual testing (Test Case 28, device table)
 
 ---
 
