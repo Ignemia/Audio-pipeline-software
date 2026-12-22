@@ -51,6 +51,7 @@ class TestChampionSeeder:
             from tools.vad_training.champion_translator import ChampionTranslator
             from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
             from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
+            from tools.vad_training.hybrid_trainer import HybridTrainer
 
             data, store, seeder = self.c_World(tmp_path)
             root, leader = tmp_path / "runs", seeder.m_needs_translation()
@@ -67,23 +68,24 @@ class TestChampionSeeder:
             evolved = seeder.m_find("evolved")
             assert evolved is not None
 
-            changes: dict[str, dict[str, int]] = {
+            changes: dict[str, dict[str, float]] = {
                 "gru": {"units": 12, "layers": 1, "steps": 1, "dropout": 0},
-                "hybrid": {"steps": 1},
+                "hybrid": {"generations": 1, "population": 8, "minutes": 0.1, "final_share": 0,
+                           "train_seconds": 0.5, "scenes": 8, "layers_max": 3},
                 "neat": {"generations": 2, "population": 200},
             }
             for kind, change in changes.items():
                 folder = root / f"round2/{kind}_seed0"
                 plan = TrainingSettings(kind)
-                plan.m_change({**change, "seeds": 20, "seed_step": 5})
+                plan.m_change({**change, "seeds": 20, "seed_step": 5})  # HYBRID has no "seeds"
                 plan.m_save(folder)
                 assert seeder.m_give(folder, kind)
             grown = FormantGradientTrainer(data, root / "round2/gru_seed0")
             assert grown.m_train(FormantModelKind.GRU, 1).m_is_ok()
             old = json.loads((root / "gru_seed0/history.jsonl").read_text().splitlines()[0])
             assert grown.m_get_history()[0]["dev_loss"] < old["dev_loss"], "a head start"
-            tuned = FormantGradientTrainer(data, root / "round2/hybrid_seed0")
-            assert tuned.m_train(FormantModelKind.HYBRID, 1).m_is_ok(), "needs no NEAT run"
+            tuned = HybridTrainer(data, root / "round2/hybrid_seed0")
+            assert tuned.m_evolve(1).m_is_ok(), "needs no NEAT run"
             trainer = FormantNeatTrainer(data, root / "round2/neat_seed0")
             assert trainer.m_evolve(1).m_is_ok()
             first, second = trainer.m_get_history()

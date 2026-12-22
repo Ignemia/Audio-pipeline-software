@@ -12,6 +12,7 @@ from typing import Any
 from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -22,6 +23,7 @@ class TrainingRunQueue:
     STATE_FILE: str = "queue.json"
     STOP_FILE: str = "queue.stop"
     UNTIL_FILE: str = "queue.until"
+    SLOTS_FILE: str = "queue.slots"
     CLI: str = "tools/vad_training/formant_training_cli/__init__.py"
     CHECK_SECONDS: float = 2.0
     SAVE_SECONDS: float = 12.0
@@ -72,15 +74,19 @@ class TrainingRunQueue:
         try:
             folder = Path(row["folder"])
             folder.mkdir(parents=True, exist_ok=True)
-            if row["spec"].get("kind", "neat") != "neat":
+            method, saved = row["spec"].get("kind", "neat"), folder / HybridTrainer.POPULATION
+            fresh = row["state"] == "waiting" or method == "gru"
+            if method == "hybrid":  # it continues from its last whole generation
+                fresh = fresh or row["state"] == "again" or not saved.is_file()
+            if fresh and method != "neat":
+                saved.unlink(missing_ok=True)
                 history = folder / EvolutionRunStore.HISTORY_FILE
-                if history.is_file():  # gradient runs start over
+                if history.is_file():
                     history.replace(history.with_suffix(".old"))
-            fresh = row["state"] == "waiting" or row["spec"].get("kind", "neat") != "neat"
             if fresh:  # a continued run keeps the rule it was started with
                 TrainingRating.s_Load(self.__m_store.m_root).m_save(folder)
                 kind = row["spec"].get("kind", "neat")
-                plan = TrainingSettings.s_Load(self.__m_store.m_root, kind)
+                plan = TrainingSettings.s_Load(self.__m_store.m_root, kind, row["name"])
                 plan.m_change(row["spec"].get("settings", {}))
                 plan.m_save(folder)
                 name = self.__m_seeder.m_give(folder, kind)
@@ -97,7 +103,7 @@ class TrainingRunQueue:
     def m_start_queue(self, slots: dict[str, int], until: str = "") -> bool:
         """Window: start a background process that works through everything still open."""
         try:
-            for name in (self.STOP_FILE, self.UNTIL_FILE):
+            for name in (self.STOP_FILE, self.UNTIL_FILE, self.SLOTS_FILE):
                 (self.__m_store.m_root / name).unlink(missing_ok=True)
             command = [
                 self.s_Python(), str(self.__m_repo / self.CLI), "queue",
@@ -141,6 +147,56 @@ class TrainingRunQueue:
             return deadline
         except ValueError:
             raise
+        finally:
+            pass
+
+    def m_change_slots(self, slots: dict[str, int]) -> bool:
+        """Window: give the working queue other numbers of runners."""
+        try:
+            path = self.__m_store.m_root / self.SLOTS_FILE
+            path.write_text(json.dumps(slots), encoding="utf-8")
+            return True
+        except OSError:
+            return False
+        finally:
+            pass
+
+    def __m_new_slots(self, root: Path, slots: dict[str, int]) -> dict[str, int]:
+        """Queue process: take over changed numbers of runners."""
+        try:
+            path = root / self.SLOTS_FILE
+            if not path.is_file():
+                return slots
+            changed = {str(k): int(v) for k, v in json.loads(path.read_text("utf-8")).items()}
+            path.unlink(missing_ok=True)
+            return changed
+        except (OSError, ValueError, AttributeError):
+            return slots
+        finally:
+            pass
+
+    def m_update_tried(
+        self, rows: list[dict[str, Any]], seen: dict[str, str], tried: set[str]
+    ) -> bool:
+        """Decide which unfinished runs may start again.
+
+        A run stopped by hand rests; as soon as another run of its method finishes, the unfinished
+        ones of that method take part again, until all of them are finished.
+        """
+        try:
+            for row in rows:
+                before, now = seen.get(row["folder"]), row["state"]
+                seen[row["folder"]] = now
+                if before in ("running", "paused") and now in ("stopped", "interrupted"):
+                    tried.add(row["folder"])
+            for row in rows:
+                if row["state"] == "finished" and row["folder"] + "|done" not in seen:
+                    seen[row["folder"] + "|done"] = "finished"
+                    kind = row["spec"].get("kind")
+                    tried -= {r["folder"] for r in rows if r["spec"].get("kind") == kind}
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -217,7 +273,7 @@ class TrainingRunQueue:
                 return False
             pace = 0.0
             for row in rows:
-                if row["state"] == "running":
+                if row["state"] == "running" and row["spec"].get("kind", "neat") == "neat":
                     last = self.__m_store.m_read_history(Path(row["folder"]))[-1:]
                     pace = max([pace] + [float(record.get("seconds", 0.0)) for record in last])
             return time.time() > deadline - self.SAVE_SECONDS - 2.0 * pace
@@ -237,15 +293,18 @@ class TrainingRunQueue:
             active: dict[str, subprocess.Popen[bytes]] = {}
             tried: set[str] = set()
             sent: set[tuple[str, str]] = set()
+            seen: dict[str, str] = {}
             translator: subprocess.Popen[bytes] | None = None
             while True:
                 active = {name: run for name, run in active.items() if run.poll() is None}
                 deadline = self.__m_new_deadline(root, deadline)
+                slots = self.__m_new_slots(root, slots)
                 self.__m_beat(root, active, deadline)
                 if (root / self.STOP_FILE).is_file():
                     return 0
                 rows = [row for _, group in self.__m_store.m_read_phases() for row in group]
                 tried -= {r["folder"] for r in rows if r["state"] == "again"} - set(active)
+                self.m_update_tried(rows, seen, tried)
                 if self.__m_is_late(deadline, rows):
                     print(time.strftime("%H:%M:%S"), "time is up, every run saves and stops")
                     self.m_stop_all()
@@ -269,6 +328,7 @@ class TrainingRunQueue:
                     print("a better network was sent into running NEAT runs", flush=True)
                 if not ready and not active and not self.__m_is_blocked(rows, tried):
                     return 0
+                ready.sort(key=lambda row: row["state"] in ("stopped", "interrupted"))
                 chosen = self.m_choose(ready, rows, set(active), slots)
                 if chosen is not None:
                     tried.add(chosen["folder"])
@@ -372,11 +432,11 @@ class TrainingRunQueue:
             pass
 
     def __m_is_blocked(self, rows: list[dict[str, Any]], tried: set[str]) -> bool:
-        """True while a run started elsewhere may still unlock another one."""
+        """True while a run under way may still unlock another one, or be followed by one."""
         try:
             waiting = any(
-                row["state"] in self.OPEN_STATES and row["spec"].get("source")
-                and row["folder"] not in tried for row in rows
+                row["state"] in self.OPEN_STATES and "kind" in row["spec"]
+                and (row["spec"].get("source") or row["folder"] in tried) for row in rows
             )
             return waiting and any(row["state"] in ("running", "paused") for row in rows)
         except Exception:

@@ -123,12 +123,17 @@ class ChampionSeeder:
         try:
             for name in (self.FILE, self.GENOME, self.GRU):
                 (folder / name).unlink(missing_ok=True)
-            if TrainingSettings.s_Load(folder, kind).m_get("seeds") < 1:
+            plan = TrainingSettings.s_Load(folder, kind)
+            if kind != "hybrid" and plan.m_get("seeds") < 1:
                 return ""
             champion = self.m_find("gru" if kind == "gru" else "evolved")
             if champion is None:
                 return ""
             shutil.copyfile(champion["file"], folder / (self.GRU if kind == "gru" else self.GENOME))
+            teacher = self.m_find("gru") if kind == "hybrid" else None
+            if teacher is not None and teacher["rating"] > champion["rating"]:
+                # HYBRID networks also learn from the best GRU's answers
+                shutil.copyfile(teacher["file"], folder / self.GRU)
             (folder / self.FILE).write_text(json.dumps(champion), encoding="utf-8")
             return str(champion["name"])
         except OSError:

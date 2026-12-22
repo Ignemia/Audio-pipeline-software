@@ -8,19 +8,12 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
-from tools.vad_training.champion_seeder import ChampionSeeder
-from tools.vad_training.champion_seeder.utils import Champion_Variants
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
-from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Model
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
-from tools.vad_training.layer_depth_builder import LayerDepthBuilder
-from tools.vad_training.layer_search import LayerSearch
-from tools.vad_training.population_evaluator import PopulationEvaluator
 from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import BAND_STRIDE, Rating_Band_Loss
-from tools.vad_training.training_settings import TrainingSettings
 
 BEST_MODEL: str = "best_model.json"
 SOFT_OPEN_HOPS: int = 10
@@ -28,75 +21,42 @@ WARM_UP_STEPS: int = 100
 DRAWN_UNITS: int = 14  # of each GRU layer: the most important ones
 
 
-def Formant_Gradient_Loss(
-    torch: Any, rating: TrainingRating, outputs: Any, truth: Any, targets: Any, hard: bool
+def Formant_Losses(
+    torch: Any, rating: TrainingRating, answers: Any, truth: Any, targets: Any, hard: bool
 ) -> Any:
-    """The NEAT loss on (scenes, hops, 11) network values.
+    """Return the NEAT loss of every network in (networks, scenes, hops, 11) values.
 
     hard=True is exactly PopulationEvaluator's number (used to pick the model). For training the
     "did a quiet scene open" step is replaced by the mean of its most confident hops.
     """
     try:
         burn = K.BURN_IN_HOPS
-        logit = N.LOGIT_GAIN * outputs[:, burn:, 0]
+        logit = N.LOGIT_GAIN * answers[:, :, burn:, 0]
         speech = truth[:, burn:]
-        positive = (torch.nn.functional.softplus(-logit) * speech).sum()
-        negative = (torch.nn.functional.softplus(logit) * ~speech).sum()
+        positive = (torch.nn.functional.softplus(-logit) * speech).sum(dim=(1, 2))
+        negative = (torch.nn.functional.softplus(logit) * ~speech).sum(dim=(1, 2))
         loss = 0.5 * (
             positive / speech.sum().clamp(min=1) + negative / (~speech).sum().clamp(min=1)
         )
         quiet = ~truth.any(dim=1)
         if bool(quiet.any()):
             if hard:
-                now = logit[quiet] > 0.0
-                opened = (now[:, 1:] & now[:, :-1]).any(dim=1).float()
+                now = logit[:, quiet] > 0.0
+                opened = (now[..., 1:] & now[..., :-1]).any(dim=2).float()
             else:
-                opened = torch.sigmoid(logit[quiet]).topk(SOFT_OPEN_HOPS, dim=1).values.mean(1)
-            loss = loss + rating.m_opening_penalty * opened.mean()
+                likely = torch.sigmoid(logit[:, quiet])
+                opened = likely.topk(SOFT_OPEN_HOPS, dim=2).values.mean(dim=2)
+            loss = loss + rating.m_opening_penalty * opened.mean(dim=1)
         first = -(-burn // BAND_STRIDE) * BAND_STRIDE
-        values = outputs[:, first::BAND_STRIDE, 1:]
+        values = answers[:, :, first::BAND_STRIDE, 1:]
         wanted = targets[:, None, :]
         use = torch.isfinite(wanted[..., 0::2]) & truth[:, first::BAND_STRIDE, None]
         error = Rating_Band_Loss(torch, rating, values, torch.nan_to_num(wanted))
-        shares = torch.tensor(rating.m_formant_weights, device=outputs.device)
-        bands = (error * use).sum() / (use * shares).sum().clamp(min=1e-6)
+        shares = torch.tensor(rating.m_formant_weights, device=answers.device)
+        bands = (error * use).sum(dim=(1, 2, 3)) / (use * shares).sum().clamp(min=1e-6)
         return (rating.m_speech_power * loss + bands) / (rating.m_speech_power + 1.0)
     except Exception as exc:
         raise RuntimeError(f"loss failed: {exc}") from exc
-    finally:
-        pass
-
-
-def Formant_Losses(
-    torch: Any, rating: TrainingRating, answers: Any, truth: Any, targets: Any, hard: bool
-) -> list[Any]:
-    """Return the loss of every network in (networks, scenes, hops, 11) values."""
-    try:
-        return [
-            Formant_Gradient_Loss(torch, rating, values, truth, targets, hard)
-            for values in answers
-        ]
-    except Exception:
-        raise
-    finally:
-        pass
-
-
-def Formant_Side_By_Side(
-    torch: Any, plan: TrainingSettings, genome: Any, device: Any
-) -> tuple[EvolvedTorchNetwork, LayerSearch]:
-    """Make an evolved network trainable, once for every number of layers that is allowed."""
-    try:
-        share = plan.m_get("search_share") / 100.0
-        versions = {LayerDepthBuilder.s_Depth(genome): genome}
-        if share > 0.0:
-            builder = LayerDepthBuilder(int(plan.m_get("layer_neurons")), 0)
-            lowest, highest = int(plan.m_get("layers_min")), int(plan.m_get("layers_max"))
-            versions = builder.m_versions(genome, lowest, highest)
-        network = EvolvedTorchNetwork(torch, list(versions.values()), K.BAND_COUNT, device)
-        return network, LayerSearch(list(versions), share)
-    except Exception:
-        raise
     finally:
         pass
 
@@ -133,33 +93,19 @@ def Formant_Pace(start: float, step: int, used: float) -> float:
         pass
 
 
-def Formant_First_Genome(
-    link: EvolutionRunFolder, plan: TrainingSettings, rating: TrainingRating, train: Any,
-    genome_path: str, seed: int,
-) -> Any:
-    """Return the best start: the champion, one of its variants, or the NEAT network given."""
+def Formant_Teacher(torch: Any, path: str, device: Any) -> tuple[Any, Any]:
+    """Return a stored GRU as (memory, output) modules."""
     try:
-        family, champion = [], link.m_read_file(ChampionSeeder.GENOME)
-        if champion is not None and plan.m_get("seeds") >= 1:
-            step = plan.m_get("seed_step") / 100.0
-            family = Champion_Variants(champion, int(plan.m_get("seeds")), step, seed)
-        if genome_path and Path(genome_path).is_file():
-            own = EvolutionRunFolder(Path(genome_path).parent)
-            family.append(own.m_read_file(Path(genome_path).name))
-        family = [genome for genome in family if genome is not None]
-        if not family:
-            raise ValueError("no network to start from")
-        if len(family) == 1:
-            return family[0]
-        mean = np.zeros(K.BAND_COUNT)
-        judge = PopulationEvaluator(mean, mean + 1.0, rating=rating)
-        judge.m_compile(family)
-        count = int(plan.m_get("scenes"))
-        batch = [part[:count].cpu() for part in train]
-        batch[0] = batch[0].float()
-        return family[int(np.argmin(judge.m_evaluate(*[part.numpy() for part in batch])))]
-    except Exception:
-        raise
+        stored = torch.load(path, weights_only=False, map_location="cpu")  # our own file
+        units = stored["head"]["weight"].shape[1]
+        layers = sum(1 for name in stored["gru"] if name.startswith("weight_ih"))
+        gru = torch.nn.GRU(K.BAND_COUNT, units, layers, batch_first=True).to(device)
+        head = torch.nn.Linear(units, N.OUTPUT_COUNT).to(device)
+        gru.load_state_dict(stored["gru"])
+        head.load_state_dict(stored["head"])
+        return gru, head
+    except Exception as exc:
+        raise RuntimeError(f"teacher cannot be loaded: {exc}") from exc
     finally:
         pass
 
@@ -167,13 +113,7 @@ def Formant_First_Genome(
 def Formant_Teacher_Answers(torch: Any, path: str, features: Any) -> Any:
     """Return what a stored GRU answers on every scene."""
     try:
-        stored = torch.load(path, weights_only=False, map_location="cpu")  # our own file
-        units = stored["head"]["weight"].shape[1]
-        layers = sum(1 for name in stored["gru"] if name.startswith("weight_ih"))
-        gru = torch.nn.GRU(K.BAND_COUNT, units, layers, batch_first=True).to(features.device)
-        head = torch.nn.Linear(units, N.OUTPUT_COUNT).to(features.device)
-        gru.load_state_dict(stored["gru"])
-        head.load_state_dict(stored["head"])
+        gru, head = Formant_Teacher(torch, path, features.device)
         with torch.no_grad():
             return torch.cat(
                 [

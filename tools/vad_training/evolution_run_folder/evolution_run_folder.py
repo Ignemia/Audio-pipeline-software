@@ -32,6 +32,7 @@ class EvolutionRunFolder:
             self.m_path: Path = Path(folder)
             self.__m_own: dict[str, Any] = {}
             self.__m_sent: int = 0
+            self.__m_asked: float = 0.0
         except Exception as exc:
             raise RuntimeError("Failed to initialize EvolutionRunFolder") from exc
         finally:
@@ -84,6 +85,31 @@ class EvolutionRunFolder:
             return taken
         except OSError:
             return []
+        finally:
+            pass
+
+    def m_obey(self) -> float:
+        """Trainer: carry out pause and stop; returns the seconds spent paused, -1 for stop."""
+        try:
+            paused, since = False, time.time()
+            if since - self.__m_asked < 0.5:
+                return 0.0
+            self.__m_asked = since
+            while True:
+                for command, _ in self.m_take_commands():
+                    if command in (self.STOP, self.AGAIN):
+                        self.m_write_status(state="stopped" if command == self.STOP else "again")
+                        return -1.0
+                    paused = command == self.PAUSE
+                if not paused:
+                    waited = time.time() - since
+                    if waited > 0.5:
+                        self.m_write_status(state="running")
+                    return waited
+                self.m_write_status(state="paused")
+                time.sleep(0.5)
+        except Exception:
+            raise
         finally:
             pass
 

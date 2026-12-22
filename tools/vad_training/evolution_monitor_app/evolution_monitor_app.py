@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_home_tab import EvolutionHomeTab
 from tools.vad_training.evolution_overview_tab import EvolutionOverviewTab
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -309,6 +310,8 @@ class EvolutionMonitorApp:
         try:
             for kind, count in self.__m_get_slots().items():
                 self.__m_memory.m_set(f"runners_{kind}", count)
+            if self.__m_queue is not None and self.__m_queue.m_is_active():
+                self.__m_queue.m_change_slots(self.__m_get_slots())
             return self.__m_memory.m_set("finish_by", self.__m_until.get().strip() or None)
         except Exception:
             return False
@@ -399,8 +402,9 @@ class EvolutionMonitorApp:
             source = row["spec"].get("source")
             if source and self.__m_store is not None:
                 folder = self.__m_store.m_folder({"name": source})
-                if not (folder / EvolutionRunFolder.FRONT_RUNNER).is_file():
-                    return not self.__m_say("HYBRID tunes a NEAT network: train that one first.")
+                best = ChampionSeeder(self.__m_store).m_find("evolved")
+                if best is None and not (folder / EvolutionRunFolder.FRONT_RUNNER).is_file():
+                    return not self.__m_say("HYBRID needs a network: train NEAT or GRU first.")
             self.__m_queue.m_start_run(row)
             return self.__m_say(f"{row['name']} is starting, this takes a few seconds.")
         except Exception as exc:

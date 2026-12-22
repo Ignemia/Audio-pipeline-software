@@ -2,15 +2,13 @@
 
 import copy
 import random
+from collections.abc import Callable
 from typing import Any
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.genome_editor import GenomeEditor
-from tools.vad_training.population_evaluator.utils import (
-    Population_Node_Layers,
-    Population_Trained_Values,
-)
+from tools.vad_training.population_evaluator.utils import Population_Node_Layers
 
 
 class LayerDepthBuilder:
@@ -24,12 +22,15 @@ class LayerDepthBuilder:
     WHISPER: float = 0.01
     MEMORY_STEPS: float = 10.0
 
-    def __init__(self, neurons: int, seed: int) -> None:
-        """Bind the size of new layers."""
+    def __init__(
+        self, neurons: int, seed: int, new_key: Callable[[], int] | None = None
+    ) -> None:
+        """Bind the size of new layers, and who numbers new neurons (default: the next number)."""
         try:
             self.__m_neurons: int = max(1, neurons)
             self.__m_dice: random.Random = random.Random(seed)
             self.__m_number: int = 0
+            self.__m_new_key: Callable[[], int] | None = new_key
         except Exception as exc:
             raise RuntimeError("Failed to initialize LayerDepthBuilder") from exc
         finally:
@@ -46,18 +47,22 @@ class LayerDepthBuilder:
         finally:
             pass
 
-    def m_versions(self, genome: Any, lowest: int, highest: int) -> dict[int, Any]:
-        """Return number of layers -> network; numbers that would be too large are left out."""
+    @staticmethod
+    def s_Driven(genome: Any) -> list[int]:
+        """Return the outputs in use; those of a switched-off formant have no links."""
         try:
-            found = {}
-            for depth in range(lowest, highest + 1):
-                version = self.m_build(genome, depth)
-                values = Population_Trained_Values(version)
-                if len(version.nodes) <= N.MAX_NODES and values <= K.MAX_TRAINED_VALUES:
-                    found[depth] = version
-            if not found:
-                raise ValueError("every allowed number of layers makes the network too large")
-            return found
+            return sorted({ends[1] for ends in genome.connections if ends[1] < N.OUTPUT_COUNT})
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Bands(genome: Any) -> range:
+        """Return the input bands in use; the high ones belong to formants 4 and 5."""
+        try:
+            high = max(LayerDepthBuilder.s_Driven(genome), default=0) > 2 * K.HIGH_FORMANT_FIRST
+            return range((0 if high else K.HIGH_BAND_COUNT) - N.INPUT_COUNT, 0)
         except Exception:
             raise
         finally:
@@ -92,18 +97,18 @@ class LayerDepthBuilder:
         try:
             first = max(GenomeEditor.NEW_NODE_FIRST, *(key + 1 for key in genome.nodes))
             fresh = list(range(first, first + self.__m_neurons))
+            if self.__m_new_key is not None:
+                fresh = [self.__m_new_key() for _ in fresh]
             for number, key in enumerate(fresh):
                 node = copy.deepcopy(genome.nodes[0])
                 share = number / max(1, self.__m_neurons - 1)
                 node.key, node.bias = key, 0.0
                 node.time_constant = self.MEMORY_STEPS**share
                 genome.nodes[key] = node
-            driven = {target for _, target in genome.connections if target < N.OUTPUT_COUNT}
-            unused = 0 if max(driven) > 2 * K.HIGH_FORMANT_FIRST else K.HIGH_BAND_COUNT
             for key in fresh:
-                for source in (*range(unused - N.INPUT_COUNT, 0), *before, *fresh):
+                for source in (*self.s_Bands(genome), *before, *fresh):
                     self.__m_link(genome, source, key, self.STRENGTH)
-                for target in sorted(driven):
+                for target in self.s_Driven(genome):
                     self.__m_link(genome, key, target, self.WHISPER)
             return fresh
         except Exception:

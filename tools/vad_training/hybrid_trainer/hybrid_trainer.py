@@ -1,0 +1,414 @@
+"""HYBRID: evolution of networks that are all trained a little in every generation."""
+
+import json
+import pickle
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from src.dsp_core import ServiceResult, StatusCode
+from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
+from tools.vad_training.formant_feature_store import FormantFeatureStore
+from tools.vad_training.formant_gradient_trainer.utils import (
+    Formant_Losses,
+    Formant_Pace,
+    Formant_Store_Evolved,
+    Formant_Teacher,
+)
+from tools.vad_training.formant_neat_trainer.utils import Formant_Activation_Auc
+from tools.vad_training.formant_tensor_data import FormantTensorData
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.hybrid_breeder import HybridBreeder
+from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.torch_module_host import TorchModuleHost
+from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
+from tools.vad_training.training_settings import TrainingSettings
+
+
+class HybridTrainer:
+    """Start from the best network, train every candidate briefly, breed the best, repeat.
+
+    Candidates train side by side in groups, on the same scenes and for the same number of steps.
+    While they evolve they also learn from the answers of the best GRU, less and less over time.
+    The best network of all gets the last part of the time alone.
+    """
+
+    HISTORY: str = "history.jsonl"
+    POPULATION: str = "population.pkl"
+    FINALISTS: int = 8  # judged on the dev scenes in every generation
+    JUDGE_SCENES: int = 128
+    DECAY: float = 0.01
+    WARM_UP: float = 0.1
+    SETTLED: float = 0.1
+    FINAL_CHECK_SECONDS: float = 20.0
+    REPORT_SECONDS: float = 5.0
+
+    def __init__(self, store: FormantFeatureStore, run_folder: Path) -> None:
+        """Bind the data and the run folder, which holds the settings and the start network."""
+        try:
+            self.__m_store: FormantFeatureStore = store
+            self.__m_folder: Path = Path(run_folder)
+            self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
+            self.__m_rating: TrainingRating = TrainingRating.s_Load(self.__m_folder)
+            self.__m_plan: TrainingSettings = TrainingSettings.s_Load(self.__m_folder, "hybrid")
+            self.__m_torch: Any = None
+            self.__m_data: FormantTensorData | None = None
+            self.__m_teacher: tuple[Any, Any] | None = None
+            self.__m_best: tuple[float, Any] = (float("inf"), None)
+            self.__m_generation: int = 0
+            self.__m_trained: float = 0.0
+            self.__m_told: float = 0.0
+            self.__m_stopped: bool = False
+            self.__m_seed: int = 0
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize HybridTrainer") from exc
+        finally:
+            pass
+
+    def m_evolve(self, seed: int, genome_path: str = "") -> ServiceResult[str]:
+        """Run until the time is up; a run that was stopped goes on from its last generation."""
+        try:
+            self.__m_torch = TorchModuleHost().m_require("torch")
+            self.__m_seed = seed
+            self.__m_data = FormantTensorData(self.__m_store, self.__m_torch)
+            self.__m_prepare()
+            breeder = HybridBreeder(self.__m_plan, seed + self.__m_generation)
+            family = self.__m_start(breeder, genome_path)
+            self.__m_tell("running")
+            while not self.__m_is_evolved():
+                family = self.__m_generate(family)
+                if self.__m_stopped:
+                    return ServiceResult.s_Ok(self.__m_model(), "stopped")
+                family = breeder.m_next(family)
+                self.__m_keep(family)
+            self.__m_finish()
+            if not self.__m_stopped:
+                self.__m_tell("finished")
+            loss = self.__m_best[0]
+            text = f"best dev loss {loss:.3f} after {self.__m_generation} generations"
+            return ServiceResult.s_Ok(self.__m_model(), text)
+        except Exception as exc:
+            self.__m_link.m_write_status(state="failed")
+            return ServiceResult.s_Err(f"HYBRID failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_model(self) -> str:
+        """Return the path of the best model so far, or ""."""
+        try:
+            path = self.__m_folder / "best_model.json"
+            return str(path) if path.is_file() else ""
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    def __m_split(self, name: str) -> tuple[Any, Any, Any]:
+        """Return the scenes of a split."""
+        try:
+            if self.__m_data is None:
+                raise RuntimeError("no scenes were loaded")
+            return self.__m_data.m_get(name)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_prepare(self) -> bool:
+        """Set the average voice for the rating and load the GRU to learn from."""
+        try:
+            _, dev_labels, dev_targets = self.__m_split("dev")
+            train = self.__m_split("train")[2]
+            self.__m_rating.m_floor = Rating_Average_Voice(
+                train.cpu().numpy(), dev_labels.cpu().numpy(), dev_targets.cpu().numpy()
+            )
+            path = self.__m_folder / ChampionSeeder.GRU
+            if path.is_file() and self.__m_plan.m_get("imitation") > 0.0:
+                self.__m_teacher = Formant_Teacher(self.__m_torch, str(path), train.device)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_start(self, breeder: HybridBreeder, genome_path: str) -> list[Any]:
+        """Return the saved population, or a new one grown from the best network."""
+        try:
+            saved = self.__m_folder / self.POPULATION
+            if saved.is_file():
+                state = pickle.loads(saved.read_bytes())  # our own file
+                self.__m_generation, self.__m_trained = state["generation"], state["trained"]
+                self.__m_best = state["best"]
+                breeder.m_adopt(state["family"])
+                return list(state["family"])
+            champion = self.__m_link.m_read_file(ChampionSeeder.GENOME)
+            if champion is None and genome_path:
+                source = Path(genome_path)
+                champion = EvolutionRunFolder(source.parent).m_read_file(source.name)
+            if champion is None:
+                raise ValueError("no network to start from")
+            return breeder.m_founders(champion)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_keep(self, family: list[Any]) -> bool:
+        """Save the next population, so a stopped run loses at most one generation."""
+        try:
+            path = self.__m_folder / self.POPULATION
+            state = {"generation": self.__m_generation, "trained": self.__m_trained,
+                     "best": self.__m_best, "family": family}
+            partial = path.with_suffix(".tmp")
+            partial.write_bytes(pickle.dumps(state))
+            partial.replace(path)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_progress(self) -> float:
+        """Return how much of the time for evolution is used, 0 to 1."""
+        try:
+            share = 1.0 - self.__m_plan.m_get("final_share") / 100.0
+            used = self.__m_trained / (60.0 * self.__m_plan.m_get("minutes") * share)
+            wanted = self.__m_plan.m_get("generations")
+            return min(1.0, max(used, self.__m_generation / wanted if wanted else 0.0))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_is_evolved(self) -> bool:
+        """True when it is time for the final training."""
+        try:
+            return self.__m_progress() >= 1.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_tell(self, state: str) -> bool:
+        """Write the status the window shows."""
+        try:
+            self.__m_told = time.time()
+            return self.__m_link.m_write_status(
+                state=state, kind="hybrid", seed=self.__m_seed, generation=self.__m_generation,
+                trained_seconds=round(self.__m_trained, 1),
+                budget_seconds=60.0 * self.__m_plan.m_get("minutes"),
+                population=int(self.__m_plan.m_get("population")),
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_generate(self, family: list[Any]) -> list[Any]:
+        """Train and judge every network; returns the trained ones with their fitness."""
+        try:
+            torch, began = self.__m_torch, self.__m_trained
+            train = self.__m_split("train")
+            size, steps = int(self.__m_plan.m_get("group")), 0
+            # networks of similar depth share a group; the slowest group sets the pace
+            family = sorted(family, key=LayerDepthBuilder.s_Depth, reverse=True)
+            exam = torch.randperm(train[0].shape[0])[: self.JUDGE_SCENES].to(train[0].device)
+            luck, trained = int(torch.randint(0, 2**31, (1,))), []
+            for first in range(0, len(family), size):
+                network = EvolvedTorchNetwork(
+                    torch, family[first : first + size], K.BAND_COUNT, train[0].device
+                )
+                torch.manual_seed(luck)  # every group trains on the same scenes
+                steps = self.__m_exercise(network, steps)
+                if self.__m_stopped:
+                    return []
+                losses = self.__m_judge(network, tuple(part[exam] for part in train))[0]
+                for index, loss in enumerate(losses):
+                    genome = network.m_genome(index)
+                    genome.fitness = -loss
+                    trained.append(genome)
+            trained.sort(key=lambda genome: -genome.fitness)
+            self.__m_generation += 1
+            self.__m_record(trained[: self.FINALISTS], -trained[0].fitness, steps, began)
+            return trained
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_exercise(self, network: EvolvedTorchNetwork, steps: int) -> int:
+        """Train a group: for the set time (steps 0) or as many steps as the first group had."""
+        try:
+            plan = self.__m_plan
+            limit, start = plan.m_get("train_seconds"), plan.m_get("learning_rate")
+            optimiser = self.__m_torch.optim.AdamW(
+                network.m_get_parameters(), weight_decay=self.DECAY
+            )
+            calm = 1.0 - 0.7 * self.__m_progress()
+            done, began = 0, time.time()
+            while True:
+                share = done / steps if steps else (time.time() - began) / limit
+                if share >= 1.0 and done:
+                    self.__m_trained += time.time() - began
+                    return done
+                shape = min(1.0, (share + 0.01) / self.WARM_UP)
+                pace = start * calm * shape * (1.0 - (1.0 - self.SETTLED) * share)
+                self.__m_step(network, optimiser, pace)
+                done += 1
+                waited = self.__m_link.m_obey()
+                if waited < 0.0:
+                    self.__m_stopped = True
+                    return done
+                began += waited
+                if time.time() - self.__m_told > self.REPORT_SECONDS:
+                    self.__m_tell("running")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_step(self, network: EvolvedTorchNetwork, optimiser: Any, pace: float) -> bool:
+        """One training step of all networks in a group on the same scenes."""
+        try:
+            torch, plan = self.__m_torch, self.__m_plan
+            features, labels, targets = self.__m_split("train")
+            pick = torch.randperm(features.shape[0])[: int(plan.m_get("scenes"))]
+            pick = pick.to(features.device)
+            hops = features.shape[1]
+            excerpt = min(hops, round(plan.m_get("excerpt") * K.SAMPLE_RATE / K.HOP_SAMPLES))
+            begin = int(torch.randint(0, hops - excerpt + 1, (1,)))
+            part = slice(begin, begin + excerpt)
+            scenes = features[pick].float()
+            heard = scenes[:, part]
+            heard = heard + plan.m_get("variation") * torch.randn_like(heard[:, :1])
+            for group in optimiser.param_groups:
+                group["lr"] = pace
+            answers = network.m_forward(heard)
+            losses = Formant_Losses(
+                torch, self.__m_rating, answers, labels[pick, part], targets[pick], False
+            )
+            weight = plan.m_get("imitation") * (1.0 - self.__m_progress())
+            if self.__m_teacher is not None and weight > 0.0:
+                gru, head = self.__m_teacher
+                with torch.no_grad():
+                    wanted = torch.tanh(head(gru(scenes[:, : part.stop])[0][:, part]))
+                away = (answers - wanted)[:, :, K.BURN_IN_HOPS :]
+                losses = losses + weight * (away**2).mean(dim=(1, 2, 3))
+            optimiser.zero_grad()
+            losses.sum().backward()
+            network.m_clip_gradients()
+            optimiser.step()
+            return network.m_keep_limits()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_judge(
+        self, network: EvolvedTorchNetwork, scenes: tuple[Any, ...]
+    ) -> tuple[list[float], Any]:
+        """Return each network's loss by the rating, and its answers."""
+        try:
+            features, labels, targets = scenes
+            with self.__m_torch.no_grad():
+                answers = network.m_forward(features.float())
+                losses = Formant_Losses(
+                    self.__m_torch, self.__m_rating, answers, labels, targets, True
+                )
+            return [value if np.isfinite(value) else 1e9 for value in losses.tolist()], answers
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_record(
+        self, finalists: list[Any], batch_loss: float, steps: int, began: float
+    ) -> bool:
+        """Judge the leaders on the dev scenes; keep the best network and one history line."""
+        try:
+            dev = self.__m_split("dev")
+            network = EvolvedTorchNetwork(self.__m_torch, finalists, K.BAND_COUNT, dev[0].device)
+            losses, answers = self.__m_judge(network, dev)
+            place = int(np.argmin(losses))
+            winner, loss = finalists[place], losses[place]
+            outputs, labels = answers[place].cpu().numpy(), dev[1].cpu().numpy()
+            if loss < self.__m_best[0]:
+                self.__m_best = (loss, winner)
+                facts = Rating_Measure(outputs, labels, dev[2].cpu().numpy())
+                facts["floor"] = self.__m_rating.m_floor
+                note = {"seed": self.__m_seed, "generations": self.__m_generation,
+                        "dev_loss": round(loss, 4), "dev_auc": round(facts["speech"], 4),
+                        "hidden_layers": LayerDepthBuilder.s_Depth(winner), "kind": "hybrid"}
+                scale = self.__m_data.m_scale if self.__m_data is not None else None
+                if scale is None:
+                    raise RuntimeError("no scenes were loaded")
+                Formant_Store_Evolved(self.__m_folder, winner, scale, loss, note)
+                self.__m_link.m_write_status(facts=facts)
+            self.__m_link.m_save_winner(self.__m_generation - 1, winner)
+            record = {
+                "generation": self.__m_generation - 1, "batch_loss": batch_loss, "dev_loss": loss,
+                "best_dev_loss": self.__m_best[0], "dev_auc": Formant_Activation_Auc(
+                    outputs, labels
+                ),
+                "nodes": len(winner.nodes), "layers": LayerDepthBuilder.s_Depth(winner),
+                "steps": steps, "seconds": round(self.__m_trained - began, 1),
+            }
+            with open(self.__m_folder / self.HISTORY, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(record) + "\n")
+            print(
+                f"generation {self.__m_generation:4d}  dev loss {loss:.4f}  "
+                f"best {self.__m_best[0]:.4f}  nodes {record['nodes']}  layers "
+                f"{record['layers']}  steps {steps}  {record['seconds']} s", flush=True,
+            )
+            return self.__m_tell("running")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_finish(self) -> bool:
+        """Train the best network alone for the rest of the time."""
+        try:
+            budget = 60.0 * self.__m_plan.m_get("minutes")
+            length = budget * self.__m_plan.m_get("final_share") / 100.0
+            length = min(length, budget - self.__m_trained)
+            if length <= 0.0 or self.__m_best[1] is None:
+                return False
+            device, start = self.__m_split("train")[0].device, self.__m_plan.m_get("learning_rate")
+            network = EvolvedTorchNetwork(
+                self.__m_torch, [self.__m_best[1]], K.BAND_COUNT, device
+            )
+            optimiser = self.__m_torch.optim.AdamW(
+                network.m_get_parameters(), weight_decay=self.DECAY
+            )
+            first = checked = self.__m_trained
+            step, counted = 0, 0
+            while True:
+                began = time.time()
+                used = (self.__m_trained - first) / length
+                self.__m_step(network, optimiser, Formant_Pace(0.5 * start, step, used))
+                step += 1
+                self.__m_trained += time.time() - began
+                if self.__m_link.m_obey() < 0.0:
+                    self.__m_stopped = True
+                    return False
+                if time.time() - self.__m_told > self.REPORT_SECONDS:
+                    self.__m_tell("running")
+                over = self.__m_trained - first >= length
+                if over or self.__m_trained - checked >= self.FINAL_CHECK_SECONDS:
+                    self.__m_generation += 1
+                    genome = network.m_genome(0)
+                    genome.fitness = self.__m_best[1].fitness
+                    self.__m_record([genome], self.__m_best[0], step - counted, checked)
+                    checked, counted = self.__m_trained, step
+                if over:
+                    return True
+        except Exception:
+            raise
+        finally:
+            pass

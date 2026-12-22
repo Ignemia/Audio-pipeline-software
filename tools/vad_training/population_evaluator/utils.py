@@ -23,11 +23,14 @@ def Population_Node_Layers(genome: Any, output_count: int) -> dict[int, int]:
         layers = {key: plan.get(key, 0) for key in hidden}
         deepest = max(K.FREE_HIDDEN_LAYERS - 1, *layers.values()) if layers else 0
         for _ in range(len(hidden)):
+            before = dict(layers)
             for source, target in links:
                 forward = source in layers and target in layers and source != target
                 forward = forward and target not in plan
                 if forward and layers[target] <= layers[source] < deepest:
                     layers[target] = layers[source] + 1
+            if layers == before:
+                break
         last = max(layers.values()) + 1 if layers else 0
         layers.update(dict.fromkeys(range(output_count), last))
         return layers

@@ -5,7 +5,6 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Any
 
-from tools.vad_training.evolution_overview_tab.utils import Overview_Layer_Search
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -355,7 +354,6 @@ class EvolutionOverviewTab:
             else:
                 depth = max(model["layers"])
                 lines.append(f"{hidden} hidden neurons in {depth} layer(s), {links} links")
-            lines += Overview_Layer_Search(row["status"])
             if row.get("origin"):
                 lines.append(f"Started from {row['origin']}")
             if unused:

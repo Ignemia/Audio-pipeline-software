@@ -1,6 +1,6 @@
 """Evolved networks whose values can be trained by gradient, several side by side."""
 
-import copy
+import pickle
 from typing import Any
 
 import numpy as np
@@ -21,7 +21,6 @@ class EvolvedTorchNetwork:
     BIAS_LIMIT: float = 6.0
     TIME_CONSTANT_MAX: float = 60.0
     CLIP: float = 1.0
-    MOMENTS: tuple[str, ...] = ("exp_avg", "exp_avg_sq")
 
     def __init__(self, torch: Any, genomes: list[Any], inputs: int, device: Any) -> None:
         """Lay out the networks and copy their values into trainable tensors."""
@@ -45,6 +44,9 @@ class EvolvedTorchNetwork:
                     bias[index, slot] = genome.nodes[key].bias
                     leak[index, slot] = 1.0 / max(1.0, genome.nodes[key].time_constant)
             self.__m_mask: Any = torch.from_numpy(mask).to(device)
+            layer = np.repeat(np.arange(len(self.__m_widths)), self.__m_widths)
+            back = (layer[:, None] >= layer[None, :]).astype(np.float32)  # source, target
+            self.__m_back: Any = torch.from_numpy(back).to(device)
             self.__m_values: list[Any] = [
                 torch.tensor(value, device=device, requires_grad=True)
                 for value in (weights, bias, leak)
@@ -79,22 +81,27 @@ class EvolvedTorchNetwork:
             weights, bias, leak = self.__m_values
             linked = (weights * self.__m_mask).transpose(1, 2)
             heard, own = linked[:, : self.__m_inputs], linked[:, self.__m_inputs :]
-            own_parts = own.split(self.__m_widths, dim=2)
-            leaks = leak[:, None].split(self.__m_widths, dim=2)
-            states = [
-                torch.zeros((len(self.__m_genomes), features.shape[0], width), device=bias.device)
-                for width in self.__m_widths
+            widths = self.__m_widths
+            starts = [sum(widths[:place]) for place in range(len(widths) + 1)]
+            onward = [  # links into later layers carry this hop's values ...
+                own[:, starts[place] : starts[place + 1], starts[place + 1] :]
+                for place in range(len(widths) - 1)
             ]
+            memory = own * self.__m_back  # ... all others those of the hop before
+            leaks = leak[:, None].split(widths, dim=2)
+            state = torch.zeros((*features.shape[:1], bias.shape[1]), device=bias.device)
+            state = state.expand(len(self.__m_genomes), -1, -1)
             steps = []
             for hop in features.unbind(dim=1):
-                drive = torch.matmul(hop, heard) + bias[:, None]
-                for place, part in enumerate(drive.split(self.__m_widths, dim=2)):
-                    old = states[place]
-                    target = torch.tanh(
-                        torch.baddbmm(part, torch.cat(states, dim=2), own_parts[place])
-                    )
-                    states[place] = old + leaks[place] * (target - old)
-                steps.append(states[-1])
+                rest = torch.baddbmm(torch.matmul(hop, heard) + bias[:, None], state, memory)
+                fresh = []
+                for place, old in enumerate(state.split(widths, dim=2)):
+                    part, rest = rest.split((widths[place], rest.shape[2] - widths[place]), dim=2)
+                    fresh.append(torch.lerp(old, torch.tanh(part), leaks[place]))
+                    if place < len(onward):
+                        rest = torch.baddbmm(rest, fresh[-1], onward[place])
+                state = torch.cat(fresh, dim=2)
+                steps.append(fresh[-1])
             return torch.stack(steps, dim=2)
         except Exception as exc:
             raise RuntimeError(f"network run failed: {exc}") from exc
@@ -132,53 +139,10 @@ class EvolvedTorchNetwork:
         finally:
             pass
 
-    def m_keep(self, chosen: list[int], optimiser: Any) -> bool:
-        """Go on with some of the networks; the optimiser keeps what it learned about them."""
-        try:
-            torch, before = self.__m_torch, self.__m_widths
-            starts = np.cumsum([0, *before])
-            hidden = max(
-                Population_Node_Layers(self.__m_genomes[index], N.OUTPUT_COUNT)[0]
-                for index in chosen
-            )
-            self.__m_genomes = [self.__m_genomes[index] for index in chosen]
-            self.__m_place()
-            places = [*range(hidden), len(before) - 1]
-            slots = [
-                int(starts[place]) + offset
-                for place, width in zip(places, self.__m_widths, strict=True)
-                for offset in range(width)
-            ]
-            device = self.__m_mask.device
-            rows = torch.tensor(slots, device=device)
-            columns = torch.cat([torch.arange(self.__m_inputs, device=device),
-                                 rows + self.__m_inputs])
-            kept = torch.tensor(chosen, device=device)
-
-            def Part(value: Any) -> Any:
-                """Cut the kept networks and places out of a tensor."""
-                smaller = value.detach()[kept][:, rows]
-                return smaller[:, :, columns] if value.dim() == 3 else smaller
-
-            self.__m_mask = Part(self.__m_mask)
-            fresh = []
-            for value in self.__m_values:
-                part, state = Part(value).requires_grad_(True), optimiser.state.pop(value, {})
-                state.update({name: Part(state[name]) for name in self.MOMENTS if name in state})
-                optimiser.state[part] = state
-                fresh.append(part)
-            self.__m_values = fresh
-            optimiser.param_groups[0]["params"] = list(fresh)
-            return True
-        except Exception as exc:
-            raise RuntimeError(f"networks cannot be dropped: {exc}") from exc
-        finally:
-            pass
-
     def m_genome(self, index: int) -> Any:
         """Return a copy of a network carrying the trained values."""
         try:
-            tuned = copy.deepcopy(self.__m_genomes[index])
+            tuned = pickle.loads(pickle.dumps(self.__m_genomes[index]))
             weights, bias, leak = (
                 value[index].detach().cpu().numpy().astype(np.float64)
                 for value in self.__m_values
