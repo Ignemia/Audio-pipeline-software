@@ -5,6 +5,7 @@ import random
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 from tools.vad_training.child_mutation import ChildMutation
@@ -69,8 +70,12 @@ class TestGuidedReproduction:
             assert breeding.m_queue(ManualChildRequest(design, 1, keep_generations=3))
             population.run(self.c_Score, 1)
             assert len(population.population) == 60 and breeding.m_is_guided()
-            mine = [key for key in population.population if breeding.m_is_descendant(key)]
-            assert len(mine) == 1
+            mine = breeding.m_get_newest()
+            assert len(mine) == 1 and breeding.m_is_descendant(mine[0])
+            bred = [key for key in population.population if mine[0] in breeding.ancestors[key]]
+            assert len(bred) == 6 and all(map(breeding.m_is_descendant, bred)), "it breeds at once"
+            assert sum(len(breeding.ancestors[key]) == 2 for key in bred) == 3, "with the winner"
+            assert not breeding.m_likes.m_is_family(bred[0]), "inserted is not liked"
             child = population.population[mine[0]]
             assert len(child.nodes) == len(design.nodes)
             assert 7.25 in [link.weight for link in child.connections.values()]
@@ -171,6 +176,49 @@ class TestGuidedReproduction:
             assert not breeding.m_likes.m_like(liked), "a restart does not begin it again"
             assert breeding.m_likes.m_report()["networks"] == 0
             assert breeding.m_likes.m_forget(liked.m_mark) and breeding.m_likes.m_like(liked)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("stranger", [False, True])
+    def test_children_carry_both_parents(self, tmp_path: Path, stranger: bool) -> None:
+        """Relatives mix the values of shared neurons; strangers pass on whole neurons."""
+        try:
+            from tools.vad_training.pair_breeder import PairBreeder
+            from tools.vad_training.population_evaluator import PopulationEvaluator
+
+            population = self.c_Population(tmp_path)
+            population.run(self.c_Score, 2)
+            settings, members = population.config.genome_config, population.population
+            tracker = population.reproduction.innovation_tracker
+            first = next(iter(members.values()))
+            second = pickle.loads(pickle.dumps(first))
+            for link in second.connections.values():
+                link.weight, link.enabled = 5.0, True
+                link.innovation += 100_000 if stranger else 0
+            editor = GenomeEditor(second)
+            assert editor.m_split_link(*next(iter(second.connections))).m_is_ok()
+            second = editor.m_get_genome()
+            population.reproduction._GuidedReproduction__m_adopt(settings, second)
+            before = LikedNetwork.s_Mark(second)
+            assert PairBreeder.s_Settle(second, members, settings, tracker) == stranger
+            assert stranger or before == LikedNetwork.s_Mark(second)
+            old = {key for key in first.nodes if key > 10} & set(second.nodes)
+            assert not (stranger and old), "no neuron is mistaken for another"
+            sizes, mixed = set(), 0
+            judge = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
+            for _ in range(30):
+                child = PairBreeder.s_Cross(first, second, settings, tracker)
+                sizes.add(len(child.nodes) - len(first.nodes))
+                weights = [link.weight for link in child.connections.values()]
+                mixed += any(w in (5.0, 2.5) for w in weights)
+                assert set(first.connections) <= set(child.connections)
+                for (source, target), link in child.connections.items():
+                    assert link.key == (source, target) and target in child.nodes
+                    assert source < 0 or source in child.nodes
+                assert judge.m_compile([child])
+            assert min(sizes) >= 1 and max(sizes) <= PairBreeder.GRAFTS and mixed == 30
         except Exception:
             raise
         finally:
