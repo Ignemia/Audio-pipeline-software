@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from src.dsp_math import DspPrimitiveConstants, FftEngine
+from src.dsp_math import DspPrimitiveConstants, FftEngine, LevelMeter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
@@ -15,7 +15,7 @@ def Aec_Compute_Gcc_Phat_Peak(
 ) -> tuple[int, float] | None:
     """Compute GCC-PHAT peak lag and PSR over sliding history; return None if inactive."""
     try:
-        ref_energy = float(np.mean(np.square(ref_hist, dtype=np.float32)))
+        ref_energy = LevelMeter.s_Power(ref_hist)
         if ref_energy < AecConstants.CORR_MIN_REF_ENERGY:
             return None
 
@@ -41,7 +41,7 @@ def Aec_Compute_Gcc_Phat_Peak(
         nb = AecConstants.CORR_NEIGHBORHOOD_SAMPLES
         lo = max(0, peak_idx - nb)
         hi = min(search_len, peak_idx + nb + 1)
-        sq_sum = float(np.sum(np.square(search))) - float(np.sum(np.square(search[lo:hi])))
+        sq_sum = LevelMeter.s_Energy(search) - LevelMeter.s_Energy(search[lo:hi])
         count_other = max(1, search_len - (hi - lo))
         noise_rms = math.sqrt(max(DspPrimitiveConstants.EPSILON, sq_sum / float(count_other)))
         return (peak_idx, peak_val / noise_rms)

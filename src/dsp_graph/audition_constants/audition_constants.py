@@ -5,7 +5,6 @@ class AuditionConstants:
     """Crossfade window duration, display labels, and JSON keys."""
 
     CROSSFADE_MS: float = 5.0
-    MIN_CROSSFADE_SAMPLES: int = 16
     LABEL_MASTER: str = "Master Output"
     LABEL_INPUT_NODE: str = "Mic Input"
     LABEL_RAW_MIC: str = "Mic Input"

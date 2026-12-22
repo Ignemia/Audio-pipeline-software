@@ -23,12 +23,11 @@ from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.audition_selection import AuditionSelection
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
-from src.dsp_graph.crossfade_mixer import CrossfadeMixer
 from src.dsp_graph.enums import AuditionMode
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
 from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
-from src.dsp_math import ScratchBuffer
+from src.dsp_math import FadeCurve, ParametricCrossfader, ScratchBuffer
 
 
 class AudioPipelineService:
@@ -44,7 +43,9 @@ class AudioPipelineService:
         try:
             self.__m_graph: AudioGraphService = graph_service
             self.m_sample_rate: int = sample_rate
-            self.__m_crossfader: CrossfadeMixer = CrossfadeMixer(sample_rate=sample_rate)
+            self.__m_crossfader: ParametricCrossfader = ParametricCrossfader(
+                sample_rate, AuditionConstants.CROSSFADE_MS, buffer_size, FadeCurve.RAISED_COSINE
+            )
             self.__m_shadow_pool: AuditionShadowPool = AuditionShadowPool()
             self.__m_active_selection: AuditionSelection = AuditionSelection()
             self.__m_prev_selection: AuditionSelection = AuditionSelection()
@@ -110,7 +111,7 @@ class AudioPipelineService:
             self.__m_prev_selection = self.__m_active_selection
             self.__m_active_selection = selection
             self.__m_audition_nodes = ()  # the next block lists the new clones
-            self.__m_crossfader.m_trigger_transition()
+            self.__m_crossfader.m_start()
             return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
@@ -130,7 +131,7 @@ class AudioPipelineService:
                     data=False,
                 )
             self.m_sample_rate = sample_rate
-            self.__m_crossfader.m_configure(sample_rate=sample_rate)
+            self.__m_crossfader.m_configure(sample_rate, AuditionConstants.CROSSFADE_MS)
             for node in self.__m_graph.m_get_all_nodes():
                 node.m_set_sample_rate(sample_rate)
             return ServiceResult.s_Ok(True, "Pipeline sample rate updated")
@@ -400,7 +401,7 @@ class AudioPipelineService:
                 ref_has_signal=ref_has_signal,
             )
             self.__m_audition_nodes = active_audition_nodes
-            if self.__m_crossfader.m_is_transitioning():
+            if self.__m_crossfader.m_is_active():
                 prev_mon, _ = self.__m_render_selection(
                     raw_input,
                     master,
@@ -411,7 +412,7 @@ class AudioPipelineService:
                     ref_has_signal=ref_has_signal,
                 )
                 out_view = self.__m_scratch_monitor[:n]
-                self.__m_crossfader.m_blend(prev_mon, next_mon, out_view)
+                self.__m_crossfader.m_blend_into(prev_mon, next_mon, out_view, n)
                 monitor = out_view.copy()
             else:
                 monitor = next_mon

@@ -23,6 +23,7 @@ from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wav_track_writer import WavTrackWriter
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
+from src.dsp_math import LevelMeter
 
 
 class DualTrackRecorderService:
@@ -223,14 +224,14 @@ class DualTrackRecorderService:
         try:
             if raw_chunk.size == 0:
                 return False
-            raw_pk = float(np.max(np.abs(raw_chunk)))
-            proc_pk = float(np.max(np.abs(proc_chunk)))
+            raw_pk = LevelMeter.s_Peak(raw_chunk)
+            proc_pk = LevelMeter.s_Peak(proc_chunk)
             if raw_pk > self.__m_raw_peak_lin:
                 self.__m_raw_peak_lin = raw_pk
             if proc_pk > self.__m_proc_peak_lin:
                 self.__m_proc_peak_lin = proc_pk
-            self.__m_raw_sum_sq += float(np.sum(np.square(raw_chunk, dtype=np.float64)))
-            self.__m_proc_sum_sq += float(np.sum(np.square(proc_chunk, dtype=np.float64)))
+            self.__m_raw_sum_sq += LevelMeter.s_Energy(raw_chunk, np.float64)
+            self.__m_proc_sum_sq += LevelMeter.s_Energy(proc_chunk, np.float64)
             self.__m_stats_frames += int(raw_chunk.shape[0])
             return True
         except Exception:

@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import CircularDelayLine, DspConstants, DspUnitConverter
+from src.dsp_math import CircularDelayLine, DspConstants, DspUnitConverter, LevelMeter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.bulk_delay_estimator.dsp import Aec_Compute_Gcc_Phat_Peak
 from src.dsp_nodes.aec.delay_lock_supervisor import DelayLockSupervisor
@@ -263,7 +263,7 @@ class BulkDelayEstimator:
                 self.__m_mic_hist[keep:] = mic_in[:n]
 
             if auto_mode:
-                blk_ref_e = float(np.mean(np.square(ref_in, dtype=np.float32)))
+                blk_ref_e = LevelMeter.s_Power(ref_in)
                 allow_dtd_probe, trigger_unlock = self.__m_lock_supervisor.m_observe(
                     is_locked=self.__m_is_locked,
                     has_ref=has_ref,

@@ -22,6 +22,28 @@ class LevelMeter:
             pass
 
     @staticmethod
+    def s_Energy(samples: np.ndarray, dtype: type | None = None) -> float:
+        """Sum of the squared samples, computed in dtype (default: the type of the samples)."""
+        try:
+            return float(np.sum(np.square(samples, dtype=dtype)))
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    @staticmethod
+    def s_Power(samples: np.ndarray, dtype: type = np.float32) -> float:
+        """Mean of the squared samples, accumulated in dtype."""
+        try:
+            if samples is None or samples.size == 0:
+                return 0.0
+            return float(np.mean(np.square(samples, dtype=dtype)))
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    @staticmethod
     def s_MeanSquare(samples: np.ndarray, n: int) -> float:
         """Mean square of samples[:n] via a dot product (no temporary array; RT-safe)."""
         try:

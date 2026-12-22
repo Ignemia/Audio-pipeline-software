@@ -16,7 +16,7 @@ from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 from src.dsp_math.dsp_value_validator import DspValueValidator
-from src.dsp_math.enums import FilterKind, InputSampleType, SleepState
+from src.dsp_math.enums import FadeCurve, FilterKind, InputSampleType, SleepState
 from src.dsp_math.fft_engine import FftEngine
 from src.dsp_math.fill_level_drift_controller import FillLevelDriftController
 from src.dsp_math.high_pass_slope_crossfader import HighPassSlopeCrossfader
@@ -43,6 +43,7 @@ from src.dsp_math.spsc_ring_buffer import SpscRingBuffer
 from src.dsp_math.stft_frame_processor import StftFrameProcessor
 from src.dsp_math.streaming_resampler import StreamingResampler
 from src.dsp_math.sub_window_minimum import SubWindowMinimum
+from src.dsp_math.switchable_sos_filter import SwitchableSosFilter
 from src.dsp_math.true_peak_oversampler import TruePeakOversampler
 from src.dsp_math.variable_rate_resampler import VariableRateResampler
 from src.dsp_math.window_factory import WindowFactory
@@ -66,6 +67,7 @@ __all__ = [
     "BiquadDesigner",
     "BiquadSosCascade",
     "BypassCrossfader",
+    "FadeCurve",
     "FftEngine",
     "MelFilterbank",
     "WindowFactory",
@@ -73,6 +75,7 @@ __all__ = [
     "AudioHopFramer",
     "CircularDelayLine",
     "SubWindowMinimum",
+    "SwitchableSosFilter",
     "ScratchBuffer",
     "SlidingWindowMin",
     "CascadedBoxSmoother",
