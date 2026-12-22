@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+from src.common import JsonNumber
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -157,10 +158,8 @@ def Config_Param_Value_Matches(current: object, legacy: object) -> bool:
             return isinstance(current, bool) and current is legacy
         if isinstance(legacy, str):
             return isinstance(current, str) and current == legacy
-        if isinstance(current, bool) or not isinstance(current, (int, float)):
-            return False
         legacy_num = NumericClampHelper.s_ParseFloat(legacy)
-        current_num = NumericClampHelper.s_ParseFloat(current)
+        current_num = JsonNumber.s_Float(current)
         if legacy_num is None or current_num is None:
             return False
         return abs(current_num - legacy_num) <= SettingsSchemaConstants.PARAM_MATCH_TOLERANCE
@@ -234,10 +233,10 @@ def Config_Upgrade_V4_Denoise(raw_nodes: dict[str, object]) -> bool:
             params = config.m_get_defaults()
             if old.get(DenoiseParamKeys.MODEL) == DenoiseConstants.LEGACY_OFF_MODEL:
                 entry[SettingsJsonKeys.ENABLED] = False
-            limit = old.get(DenoiseParamKeys.LIMIT)
-            if isinstance(limit, (int, float)) and not isinstance(limit, bool):
+            limit = JsonNumber.s_Float(old.get(DenoiseParamKeys.LIMIT))
+            if limit is not None:
                 clamped = min(
-                    max(float(limit), DenoiseConstants.MIN_LIMIT_DB), DenoiseConstants.MAX_LIMIT_DB
+                    max(limit, DenoiseConstants.MIN_LIMIT_DB), DenoiseConstants.MAX_LIMIT_DB
                 )
                 config.m_commit(DenoiseParamKeys.LIMIT, clamped, params)
             entry[SettingsJsonKeys.PARAMS] = params

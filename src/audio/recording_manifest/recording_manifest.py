@@ -2,6 +2,7 @@
 
 from src.audio.enums import TrackKind
 from src.audio.recording_manifest_keys import RecordingManifestKeys
+from src.common import JsonNumber
 from src.dsp_core import DspBaseConstants
 from src.visualizer import TelemetryConstants
 
@@ -182,14 +183,8 @@ class RecordingManifest:
             sel_ids = tuple(str(item) for item in raw_ids) if isinstance(raw_ids, list) else ()
             raw_params = data.get(RecordingManifestKeys.NODE_PARAMS_SNAPSHOT, {})
             params_dict = dict(raw_params) if isinstance(raw_params, dict) else {}
-            raw_erle = data.get(RecordingManifestKeys.AEC_AVG_ERLE_DB)
-            parsed_erle = float(raw_erle) if isinstance(raw_erle, (int, float)) else None
-            raw_dev_idx = data.get(RecordingManifestKeys.INPUT_DEVICE_INDEX)
-            parsed_dev_idx = (
-                raw_dev_idx
-                if isinstance(raw_dev_idx, int) and not isinstance(raw_dev_idx, bool)
-                else None
-            )
+            parsed_erle = JsonNumber.s_Float(data.get(RecordingManifestKeys.AEC_AVG_ERLE_DB))
+            parsed_dev_idx = JsonNumber.s_Int(data.get(RecordingManifestKeys.INPUT_DEVICE_INDEX))
             return RecordingManifest(
                 recording_id=str(data.get(RecordingManifestKeys.RECORDING_ID, "")),
                 created_iso=str(data.get(RecordingManifestKeys.CREATED_ISO, "")),

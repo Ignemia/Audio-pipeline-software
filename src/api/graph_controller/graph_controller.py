@@ -21,6 +21,7 @@ from src.audio import (
     INodeCommandExecutor,
     LoopbackTargetResolver,
 )
+from src.common import JsonNumber
 from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy, SettingsJsonKeys
 from src.dsp_core import (
     AudioNode,
@@ -433,16 +434,17 @@ class GraphController(BaseApiController):
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
-            raw_value = payload.get(ApiResponseKeys.DURATION_MS, GateConstants.CAL_DEFAULT_MS)
-            if isinstance(raw_value, bool) or not isinstance(raw_value, (int, float)):
+            duration = JsonNumber.s_Float(
+                payload.get(ApiResponseKeys.DURATION_MS, GateConstants.CAL_DEFAULT_MS)
+            )
+            if duration is None:
                 return ServiceResult.s_Err(
                     GateConstants.MSG_INVALID_CAL_DURATION,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            raw_dur = float(raw_value)
             calibratable: ICalibratable = node
             start_res = self.__m_executor.m_execute(
-                lambda: calibratable.m_start_calibration(duration_ms=raw_dur)
+                lambda: calibratable.m_start_calibration(duration_ms=duration)
             )
             if start_res.m_is_err():
                 return ServiceResult.s_Err(
@@ -453,7 +455,7 @@ class GraphController(BaseApiController):
                 {
                     ApiResponseKeys.NODE_ID: NodeIds.GATE,
                     ApiResponseKeys.CALIBRATING: True,
-                    ApiResponseKeys.DURATION_MS: raw_dur,
+                    ApiResponseKeys.DURATION_MS: duration,
                 },
                 start_res.m_get_message(),
             )
