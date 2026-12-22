@@ -839,7 +839,7 @@
       "name": "EQ-R4 matched sections",
       "verifies": "EQ-R4 matched sections",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-14001-02",
@@ -847,7 +847,7 @@
       "name": "response evaluation",
       "verifies": "response evaluation",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-14001-03",
@@ -855,7 +855,7 @@
       "name": "EQ-R10 curve types",
       "verifies": "EQ-R10 curve types",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-14001-04",
@@ -863,7 +863,7 @@
       "name": "EQ-R2 R3 R4 R6 R11",
       "verifies": "EQ-R2 R3 R4 R6 R11",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-14001-05",
@@ -871,7 +871,7 @@
       "name": "EQ-R7 R8 R9",
       "verifies": "EQ-R7 R8 R9",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-14001-06",
@@ -879,7 +879,7 @@
       "name": "EQ-R1 R5 R13 R16",
       "verifies": "EQ-R1 R5 R13 R16",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-14001-07",
@@ -887,7 +887,7 @@
       "name": "EQ-R12",
       "verifies": "EQ-R12",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-14001-08",
@@ -895,7 +895,7 @@
       "name": "EQ-R14 R15",
       "verifies": "EQ-R14 R15",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-14001-09",
@@ -903,7 +903,7 @@
       "name": "reported response over HTTP",
       "verifies": "reported response over HTTP",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "T-14001-10",
@@ -911,7 +911,7 @@
       "name": "EQ-U1 U2 U3",
       "verifies": "EQ-U1 U2 U3",
       "threshold": "see DSP_SPECIFICATION 8.4",
-      "status": "pending"
+      "status": "written"
     }
   ],
   "decisions": [
