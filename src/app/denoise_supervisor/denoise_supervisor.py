@@ -1,10 +1,8 @@
 """Watches the denoise node while the app runs: game-start warning and model-change restarts."""
 
-import sys
 import threading
 import time
 
-from src import AppMetadata
 from src.app.app_restart_service import AppRestartService
 from src.app.application_launcher import ApplicationLauncher
 from src.app.game_warning_constants import GameWarningConstants
@@ -13,7 +11,8 @@ from src.app.game_warning_service import GameWarningService
 from src.app.game_warning_window import GameWarningWindow
 from src.app.running_game_detector import RunningGameDetector
 from src.config import SettingsJsonKeys
-from src.dsp_core import AudioNode, IFixedModelNode
+from src.diagnostics import RuntimeLog
+from src.dsp_core import AudioNode, IFixedModelNode, NodeIds
 from src.dsp_inference import InferenceConstants, ModelAssetCatalog, ModelAssetLocator
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 
@@ -25,7 +24,7 @@ class DenoiseSupervisor:
     must live until the new one has started.
     """
 
-    NODE_ID: str = "denoise"
+    NODE_ID: str = NodeIds.DENOISE
     THREAD_NAME: str = "denoise-supervisor"
     REASON: str = "denoise model changed"
     CHOICES: tuple[str, str] = (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE)
@@ -110,10 +109,10 @@ class DenoiseSupervisor:
             result = self.__m_restart.m_request_restart(self.REASON)
             if result.m_is_err():
                 self.__m_refused = choice  # one attempt per choice
-                print(f"[{AppMetadata.NAME}] {result.m_get_message()}", file=sys.stderr)
+                RuntimeLog.s_Error(result.m_get_message())
                 return False
             took = time.monotonic() - started
-            print(f"[{AppMetadata.NAME}] {result.m_get_message()} ({took:.1f} s)")
+            RuntimeLog.s_Info(f"{result.m_get_message()} ({took:.1f} s)")
             return True
         except Exception:
             return False

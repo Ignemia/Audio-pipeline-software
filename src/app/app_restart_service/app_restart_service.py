@@ -6,6 +6,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
+from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -82,7 +83,7 @@ class AppRestartService:
                     )
                     return True
                 except OSError as exc:
-                    print(f"Restart attempt failed: {exc}", file=sys.stderr)
+                    RuntimeLog.s_Error("Restart attempt failed", exc=exc)
             return False
         except Exception:
             return False
