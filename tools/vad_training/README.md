@@ -93,12 +93,16 @@ Run `seal` only after the sealed downloads have finished; it hashes whatever is 
 - **Training settings** (in every method tab): generations, time, candidates, batches, generations per batch and the mutation rates. A batch is a group of candidates tested on its own sound scenes. NEAT runs also accept changes while they run.
 - **Finish by**: `10:45` stops at that time, `-1:30` after 90 minutes. **Runners** sets how many runs of each method train at once.
 
+**Passing on the best model.** Every new run starts from the best network of the previous round or of a run of this round that has ended: the original and 99 slightly varied copies (both numbers are training settings). NEAT gets them as candidates, with the original protected for 10 generations; GRU and HYBRID start from the best of the hundred. A better network found meanwhile is also sent into NEAT runs under way. A GRU cannot be copied into NEAT or HYBRID, so a NEAT-style network is first taught to imitate it (`translate`, about 5 minutes, kept in `champions/`).
+
+**Runners.** Each method gets its own runners first; a runner whose method has nothing left to do helps another one, so 2-1-3 always means six runs while there is enough work.
+
 The runs folder keeps everything: `rating.json` and `settings.json` hold what new runs use, `window.json` the runners, finish time, open tab and unsaved changes. Each run has its own copy of rule and settings. "Apply to started runs" moves NEAT runs to a new rule; GRU and HYBRID runs train again.
 
 Runs are separate processes: closing the window does not stop them. Stop saves the population first, so NEAT runs continue where they were; GRU and HYBRID runs start over. The window needs `customtkinter` (CC0) and `pillow` (MIT-CMU).
 
 ## Layout (as built)
-Formant training packages: `formant_training_cli/`, `formant_training_constants/`, `formant_scene_mixer/`, `formant_feature_store/`, `formant_neat_trainer/`, `formant_gradient_trainer/`, `formant_genome/`, `guided_reproduction/`, `manual_child_request/`, `genome_editor/`, `network_trial/`, `training_run_queue/`, `training_rating/`, `training_settings/`,
+Formant training packages: `formant_training_cli/`, `formant_training_constants/`, `formant_scene_mixer/`, `formant_feature_store/`, `formant_neat_trainer/`, `formant_gradient_trainer/`, `formant_genome/`, `guided_reproduction/`, `manual_child_request/`, `genome_editor/`, `network_trial/`, `training_run_queue/`, `champion_seeder/`, `champion_translator/`, `training_rating/`, `training_settings/`,
 window: `evolution_monitor_app/`, `evolution_home_tab/`, `evolution_overview_tab/`, `network_design_tab/`, `design_inspector/`, `child_options/`, `network_canvas/`, `score_chart/`, `run_card/`, `rating_tab/`, `rounds_tab/`, `settings_panel/`, `window_memory/`, `value_slider/`, `monitor_theme/`, `evolution_run_store/`, `evolution_run_folder/`, `population_evaluator/`, `word_alignment_reader/`, `lpc_formant_tracker/`, `speaker_band_labeler/`.
 
 One directory per class (`tools/` is a STRICT root): `torch_module_host/`, `manifest_entry/`, `dataset_manifest/`, `vad_dataset/`, `vad_augmenter/`, `teacher_labeler/`,
