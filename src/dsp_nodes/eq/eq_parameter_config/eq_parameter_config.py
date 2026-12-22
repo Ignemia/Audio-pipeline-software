@@ -1,64 +1,180 @@
-# ruff: noqa: ARG002, ARG004  (M14 contract skeleton; removed with the implementation)
 """Parsed, consistent settings of the eq node."""
 
+from typing import Any
+
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
-from src.dsp_math import CurveType
+from src.dsp_math import CurveType, DspValueValidator
+from src.dsp_nodes.eq.eq_constants import EqConstants
+from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_settings import EqSettings
 
 
 class EqParameterConfig:
-    """Parsed, consistent settings of the eq node."""
+    """Checks single values and cross-field rules, stores them and builds the design input."""
+
+    def __init__(self) -> None:
+        """Start at the flat default."""
+        try:
+            self.__m_params: dict[str, Any] = {}
+            self.m_reset_defaults()
+        except Exception as exc:
+            raise RuntimeError("EqParameterConfig failed") from exc
+        finally:
+            pass
 
     def m_parse(self, key: str, value: object) -> ServiceResult[object]:
-        """Return the canonical value for key."""
+        """Return the canonical value for key; unknown keys pass."""
         try:
-            return ServiceResult.s_Err("EQ parsing is not built", StatusCode.ERROR)
+            if key not in EqParamKeys.ALL_KEYS:
+                return ServiceResult.s_Ok(value)
+            canonical = self.c_Canonical(key, value)
+            if canonical is None:
+                message = EqConstants.MSG_BAD_VALUE.format(key=key)
+                return ServiceResult.s_Err(message, StatusCode.INVALID_PARAMETER)
+            return ServiceResult.s_Ok(canonical)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"EQ validation error: {exc}", StatusCode.INVALID_PARAMETER)
+        finally:
+            pass
+
+    @classmethod
+    def c_Canonical(cls, key: str, value: object) -> object:
+        """Canonical form of value, or None."""
+        try:
+            if key == EqParamKeys.BAND_COUNT:
+                whole = isinstance(value, int) and not isinstance(value, bool)
+                in_range = whole and EqConstants.MIN_BANDS <= value <= EqConstants.MAX_BANDS
+                return value if in_range else None
+            if key == EqParamKeys.CURVE_TYPE:
+                return value if value in [member.value for member in CurveType] else None
+            if key in (EqParamKeys.LOCK_HORIZONTAL, EqParamKeys.LOCK_VERTICAL):
+                return value if isinstance(value, bool) else None
+            if key == EqParamKeys.OUT_GAIN:
+                return cls.c_Number(value, EqConstants.MIN_GAIN_DB, EqConstants.MAX_GAIN_DB)
+            if not isinstance(value, (list, tuple)):
+                return None
+            if not EqConstants.MIN_BANDS <= len(value) <= EqConstants.MAX_BANDS:
+                return None
+            if key == EqParamKeys.SLOPE_MANUAL:
+                return [int(v) for v in value] if all(v in (0, 1) for v in value) else None
+            limits = {
+                EqParamKeys.FREQUENCIES: (
+                    EqConstants.MIN_FREQUENCY_HZ,
+                    EqConstants.MAX_FREQUENCY_HZ,
+                ),
+                EqParamKeys.GAINS: (EqConstants.MIN_GAIN_DB, EqConstants.MAX_GAIN_DB),
+                EqParamKeys.SLOPES: (-float("inf"), float("inf")),
+            }
+            low, high = limits[key]
+            numbers = [cls.c_Number(v, low, high) for v in value]
+            return None if any(n is None for n in numbers) else numbers
         except Exception:
-            return ServiceResult.s_Err("EQ parsing is not built", StatusCode.ERROR)
+            return None
+        finally:
+            pass
+
+    @staticmethod
+    def c_Number(value: object, low: float, high: float) -> float | None:
+        """A finite number within the limits, or None."""
+        try:
+            parsed = DspValueValidator.s_ParseFiniteFloat(value, low, high)
+            return parsed.m_get_data() if parsed.m_is_ok() else None
+        except Exception:
+            return None
         finally:
             pass
 
     def m_store(self, key: str, canonical: object) -> bool:
         """Store a parsed value."""
         try:
-            return False
+            if key not in EqParamKeys.ALL_KEYS:
+                return False
+            self.__m_params[key] = canonical
+            return True
         except Exception:
             return False
         finally:
             pass
 
     def m_check_consistency(self, params: dict[str, object]) -> ServiceResult[bool]:
-        """Check the cross-field rules of an update."""
+        """Check the cross-field rules of the stored values overlaid with params."""
         try:
-            return ServiceResult.s_Err("EQ checks are not built", StatusCode.ERROR, False)
-        except Exception:
-            return ServiceResult.s_Err("EQ checks are not built", StatusCode.ERROR, False)
+            merged: dict[str, Any] = {**self.__m_params}
+            for key, value in params.items():
+                parsed = self.m_parse(key, value)
+                if parsed.m_is_err():
+                    return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
+                merged[key] = parsed.m_get_data()
+            count = merged[EqParamKeys.BAND_COUNT]
+            lists = (
+                EqParamKeys.FREQUENCIES,
+                EqParamKeys.GAINS,
+                EqParamKeys.SLOPES,
+                EqParamKeys.SLOPE_MANUAL,
+            )
+            if any(len(merged[key]) != count for key in lists):
+                return ServiceResult.s_Err(
+                    EqConstants.MSG_LENGTHS, StatusCode.INVALID_PARAMETER, False
+                )
+            frequencies = merged[EqParamKeys.FREQUENCIES]
+            steps = zip(frequencies, frequencies[1:], strict=False)
+            if any(high - low < EqConstants.MIN_SPACING_HZ for low, high in steps):
+                return ServiceResult.s_Err(
+                    EqConstants.MSG_SPACING, StatusCode.INVALID_PARAMETER, False
+                )
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"EQ check error: {exc}", StatusCode.ERROR, False)
         finally:
             pass
 
     def m_snapshot_params(self) -> dict[str, object]:
-        """Return all parameters."""
+        """Return copies of all parameters."""
         try:
-            return {}
+            return {
+                key: list(value) if isinstance(value, list) else value
+                for key, value in self.__m_params.items()
+            }
         except Exception:
             return {}
         finally:
             pass
 
     def m_reset_defaults(self) -> bool:
-        """Restore the defaults."""
+        """Restore the flat 10-band default."""
         try:
-            return False
+            count = EqConstants.DEFAULT_BANDS
+            self.__m_params = {
+                EqParamKeys.BAND_COUNT: count,
+                EqParamKeys.FREQUENCIES: list(EqConstants.DEFAULT_FREQUENCIES),
+                EqParamKeys.GAINS: [0.0] * count,
+                EqParamKeys.CURVE_TYPE: CurveType.PCHIP.value,
+                EqParamKeys.SLOPES: [0.0] * count,
+                EqParamKeys.SLOPE_MANUAL: [0] * count,
+                EqParamKeys.LOCK_HORIZONTAL: True,
+                EqParamKeys.LOCK_VERTICAL: False,
+                EqParamKeys.OUT_GAIN: 0.0,
+            }
+            return True
         except Exception:
             return False
         finally:
             pass
 
     def m_get_settings(self, mode: NodeConfigMode) -> EqSettings:
-        """Return the design input for the mode."""
+        """Return the design input; Basic mode always draws the monotone spline."""
         try:
-            return EqSettings((), (), CurveType.PCHIP, (), (), 0.0)
-        except Exception:
-            return EqSettings((), (), CurveType.PCHIP, (), (), 0.0)
+            p = self.__m_params
+            advanced = mode == NodeConfigMode.ADVANCED
+            return EqSettings(
+                tuple(p[EqParamKeys.FREQUENCIES]),
+                tuple(p[EqParamKeys.GAINS]),
+                CurveType(p[EqParamKeys.CURVE_TYPE]) if advanced else CurveType.PCHIP,
+                tuple(p[EqParamKeys.SLOPES]),
+                tuple(bool(v) for v in p[EqParamKeys.SLOPE_MANUAL]),
+                float(p[EqParamKeys.OUT_GAIN]),
+            )
+        except Exception as exc:
+            raise RuntimeError("EqParameterConfig.m_get_settings failed") from exc
         finally:
             pass

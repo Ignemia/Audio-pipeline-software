@@ -8,6 +8,18 @@ class EqConstants:
     MIN_BANDS: int = 3
     MAX_BANDS: int = 32
     DEFAULT_BANDS: int = 10
+    DEFAULT_FREQUENCIES: tuple[float, ...] = (
+        31.25,
+        62.5,
+        125.0,
+        250.0,
+        500.0,
+        1000.0,
+        2000.0,
+        4000.0,
+        8000.0,
+        16000.0,
+    )
     MIN_GAIN_DB: float = -18.0
     MAX_GAIN_DB: float = 18.0
     MIN_FREQUENCY_HZ: float = 20.0
@@ -16,7 +28,7 @@ class EqConstants:
 
     REMOVE_GAIN_DB: float = -18.0
     SHELF_Q: float = 0.707
-    BELL_Q_SCALE: float = 0.7
+    BELL_Q_SCALE: float = 0.6
     SHELF_CORNER: float = 0.5
 
     # Below FEW_BANDS_LIMIT the bands are octaves apart and need their own shape (EQ-R3).
@@ -31,6 +43,16 @@ class EqConstants:
     REMOVAL_PROBE_POINTS: int = 256
 
     GRID_POINTS: int = 200
+    POINT_WEIGHT: float = 6.0
     GRID_NYQUIST_RATIO: float = 0.45
     EDGE_NYQUIST_RATIO: float = 0.495
     RESPONSE_FLOOR_DB: float = -120.0
+
+    CROSSFADE_MS: float = 20.0
+    SCRATCH_CAPACITY: int = 8192
+    WORKER_JOIN_SECONDS: float = 2.0
+    WORKER_NAME: str = "eq-design"
+    MSG_BAD_VALUE: str = "Invalid EQ value for {key}"
+    MSG_LENGTHS: str = "EQ lists must all have bandCount entries"
+    MSG_SPACING: str = "EQ frequencies must rise by at least 5 Hz"
+    MSG_UNKNOWN_PRESET: str = "Unknown EQ preset"

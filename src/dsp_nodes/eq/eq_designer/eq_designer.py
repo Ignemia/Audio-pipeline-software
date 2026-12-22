@@ -42,8 +42,14 @@ class EqDesigner:
             if not kept.any():
                 sos = np.array([[0.0, 0.0, 0.0, 1.0, 0.0, 0.0]])
             elif np.any(gains != 0.0):
-                weights = EqDesigner.s_Weights(grid, frequencies[kept], removed)
-                sos = EqDesigner.s_Sections(frequencies, kept, grid, target, weights, sample_rate)
+                points = frequencies[kept]
+                fit_hz = np.concatenate([grid, np.minimum(points, top)])
+                order = np.argsort(fit_hz, kind="stable")
+                fit_hz = fit_hz[order]
+                weights = EqDesigner.s_Weights(fit_hz, points, removed)
+                weights[order >= len(grid)] *= EqConstants.POINT_WEIGHT
+                goal = curve.m_evaluate(knots, np.log2(fit_hz))
+                sos = EqDesigner.s_Sections(frequencies, kept, fit_hz, goal, weights, sample_rate)
                 sos = EqDesigner.s_AppendRemovals(sos, frequencies[kept], removed, sample_rate)
             response = settings.m_output_gain_db + SosResponseEvaluator.s_MagnitudeDb(
                 sos, grid, sample_rate
