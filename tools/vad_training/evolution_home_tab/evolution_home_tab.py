@@ -189,7 +189,7 @@ class EvolutionHomeTab:
             best = max(neat, key=lambda row: row["rating"], default=None)
             other = best is not None and best is not top
             self.__m_editable = best
-            self.__m_likes.m_show(best)
+            self.__m_likes.m_show(best, named=other)
             self.__m_likes.m_edit.configure(
                 state="disabled" if best is None else "normal",
                 text=f"Modify network ({best['name']})" if best and other else "Modify network",

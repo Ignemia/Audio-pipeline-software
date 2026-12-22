@@ -1,8 +1,9 @@
-"""Breeds the networks of a HYBRID run: children keep what their parents have learned."""
+"""Breeds the networks of a HYBRID run: most children become simpler and train again."""
 
 import copy
 import pickle
 import random
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -11,13 +12,21 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.genome_editor import GenomeEditor
+from tools.vad_training.hybrid_breeder.utils import Hybrid_Random_Network, Hybrid_Ranked
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.network_simplifier import NetworkSimplifier
+from tools.vad_training.pair_breeder import PairBreeder
 from tools.vad_training.population_evaluator.utils import Population_Trained_Values
+from tools.vad_training.round_founders import RoundFounders
+from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.training_settings import TrainingSettings
 
 
 class HybridBreeder:
-    """Adds and removes neurons, links and layers with small effect; training does the rest.
+    """A child gets simpler (most of them), grows (few) or only changes its values.
+
+    Simpler means to lose 10 % up to half of the links at once, weakest first, sometimes neurons
+    or a layer too. Training then repairs what still can be repaired, and selection does the rest.
 
     All networks of a run share one numbering, so the same number is the same neuron in both
     parents. New parts start almost silent; the parts that matter least are removed first.
@@ -28,7 +37,7 @@ class HybridBreeder:
     NEURONS_AT_ONCE: int = 3
     LINK_SHARE: float = 0.02
     WEAKEST: float = 0.25
-    OWN_SHARE: float = 0.2  # of the first population comes from the runner's last round
+    CUT_LEAST: float = 0.1
 
     def __init__(self, plan: TrainingSettings, seed: int) -> None:
         """Bind the chances and limits."""
@@ -68,42 +77,58 @@ class HybridBreeder:
         finally:
             pass
 
-    def m_founders(self, champion: Any, own: list[Any] | None = None) -> list[Any]:
-        """Return the first population: the best network, and variants of every allowed depth.
-
-        own are networks of this runner's last round; each enters once unchanged, then changed.
-        """
+    def m_founders(self, parents: RoundParents) -> list[Any]:
+        """Return the first population: the user's recipe, then random small networks."""
         try:
-            self.m_adopt([champion])
-            low, high = self.__m_limits()
-            depth = min(high, max(low, LayerDepthBuilder.s_Depth(champion)))
-            original = self.__m_layers.m_build(champion, depth)
-            self.__m_number(original)
-            family = [original]
-            for number in range(1, int(self.__m_plan.m_get("population"))):
-                child = original
-                if number % 3 == 0:  # a third starts with another number of layers
-                    child = self.__m_fitting(
-                        original,
-                        self.__m_layers.m_build(original, self.__m_dice.randint(low, high)),
-                    )
-                family.append(self.m_mutated(child))
-            places = min(len(family) - 1, max(len(own or []), round(self.OWN_SHARE * len(family))))
-            mine = [self.__m_renumbered(genome) for genome in (own or [])[:places]]
-            for place in range(places if mine else 0):
-                genome = mine[place % len(mine)]
-                family[-1 - place] = genome if place < len(mine) else self.m_mutated(genome)
+            parents.m_renew(self.__m_renumbered)
+            if parents.m_best is None:
+                raise ValueError("no network to start from")
+            count = int(self.__m_plan.m_get("population"))
+            made = RoundFounders(
+                self.m_mixed, self.m_mutated, self.s_Copy, self.__m_dice
+            ).m_build(parents, count)
+            family = [genome for genome, _ in made]
+            low, _ = self.__m_limits()
+            for _ in range(count - len(family)):
+                fresh = Hybrid_Random_Network(parents.m_best, self.m_new_key, self.__m_dice)
+                if low > 1:
+                    fresh = self.__m_layers.m_build(fresh, low)
+                self.__m_number(fresh)
+                family.append(fresh)
             return family
         except Exception as exc:
             raise ValueError(f"no first population: {exc}") from exc
         finally:
             pass
 
-    def __m_renumbered(self, genome: Any) -> Any:
-        """Return a copy with neuron numbers of its own: it is no relative of the champion."""
+    def m_mixed(self, first: Any, second: Any) -> Any:
+        """Return the first network with values and a few neurons of the second."""
+        try:
+            numbers = self.__m_numbers
+            child = PairBreeder.s_Cross(
+                first, second, SimpleNamespace(get_new_node_key=lambda _: self.m_new_key()),
+                SimpleNamespace(get_innovation_number=lambda *ends: numbers.setdefault(
+                    ends, -len(numbers) - 1
+                )),
+            )
+            last = max(child.layer_plan.values(), default=0)
+            for key in child.nodes:
+                if key >= N.OUTPUT_COUNT:
+                    child.layer_plan.setdefault(key, last)
+            child.fitness = None
+            return child
+        except Exception as exc:
+            raise ValueError(f"networks cannot be mixed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_renumbered(self, genome: Any, names: dict[int, int]) -> Any:
+        """Return a copy with numbers of this run; names (old to new) belongs to its runner."""
         try:
             child = self.s_Copy(genome)
-            names = {key: self.m_new_key() for key in sorted(child.nodes) if key >= N.OUTPUT_COUNT}
+            for key in sorted(key for key in child.nodes if key >= N.OUTPUT_COUNT):
+                if key not in names:
+                    names[key] = self.m_new_key()
             nodes, links = {}, {}
             for key, node in child.nodes.items():
                 node.key = names.get(key, key)
@@ -128,7 +153,7 @@ class HybridBreeder:
         """Return the next population; every network must have its fitness."""
         try:
             count = int(self.__m_plan.m_get("population"))
-            ranked = sorted(family, key=lambda genome: -genome.fitness)
+            ranked = Hybrid_Ranked(family)
             share = self.__m_plan.m_get("survivors") / 100.0
             parents = ranked[: max(2, round(share * len(ranked)))]
             children = ranked[: min(count, int(self.__m_plan.m_get("elites")))]
@@ -166,25 +191,53 @@ class HybridBreeder:
     def m_mutated(self, parent: Any) -> Any:
         """Return a changed copy that keeps the limits."""
         try:
-            child = self.s_Copy(parent)
+            child, way = self.s_Copy(parent), 100.0 * self.__m_dice.random()
             child.fitness = None
-            if self.__m_happens("change_layers"):
-                low, high = self.__m_limits()
-                depth = LayerDepthBuilder.s_Depth(child) + self.__m_dice.choice((-1, 1))
-                if low <= depth <= high:
-                    child = self.__m_layers.m_build(child, depth)
-            for name, change in (
-                ("add_neuron", self.__m_add_neurons), ("remove_neuron", self.__m_remove_neurons),
-                ("add_link", self.__m_add_links), ("remove_link", self.__m_remove_links),
-            ):
-                if self.__m_happens(name):
-                    change(child)
-            child = self.__m_fitting(parent, child)
+            simpler = self.__m_plan.m_get("simpler")
+            if way < simpler:
+                child = self.__m_simpler(child)
+            elif way < simpler + self.__m_plan.m_get("larger"):
+                child = self.__m_fitting(parent, self.__m_larger(child))
+            child.fitness = None
             Champion_Vary(child, self.__m_plan.m_get("seed_step") / 100.0, self.__m_noise)
             self.__m_number(child)
             return child
         except Exception as exc:
             raise ValueError(f"network cannot be changed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_simpler(self, child: Any) -> Any:
+        """Cut a large part of the weakest links, sometimes also neurons or a layer."""
+        try:
+            low, _ = self.__m_limits()
+            if self.__m_happens("change_layers") and LayerDepthBuilder.s_Depth(child) > low:
+                child = self.__m_layers.m_build(child, LayerDepthBuilder.s_Depth(child) - 1)
+            before = self.s_Copy(child)
+            if self.__m_happens("remove_neuron"):
+                self.__m_remove_neurons(child)
+            most = max(self.CUT_LEAST, self.__m_plan.m_get("cut_most") / 100.0)
+            NetworkSimplifier.s_Cut(child, self.__m_dice.uniform(self.CUT_LEAST, most))
+            return child if LayerDepthBuilder.s_Depth(child) >= low else before
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_larger(self, child: Any) -> Any:
+        """Add neurons or links, sometimes also a layer."""
+        try:
+            _, high = self.__m_limits()
+            depth = LayerDepthBuilder.s_Depth(child)
+            if self.__m_happens("change_layers") and depth < high:
+                child = self.__m_layers.m_build(child, depth + 1)
+            if self.__m_happens("add_neuron"):
+                self.__m_add_neurons(child)
+            else:
+                self.__m_add_links(child)
+            return child
+        except Exception:
+            raise
         finally:
             pass
 
@@ -292,15 +345,10 @@ class HybridBreeder:
                     influence[source] += abs(link.weight)
             ranked = sorted(influence, key=influence.__getitem__)
             weak = ranked[: max(1, round(self.WEAKEST * len(ranked)))]
-            count = min(self.__m_dice.randint(1, self.NEURONS_AT_ONCE), len(ranked) - 1, len(weak))
+            most = max(self.NEURONS_AT_ONCE, round(self.WEAKEST * len(ranked) / 2))
+            count = min(self.__m_dice.randint(1, most), len(ranked) - 1, len(weak))
             gone = set(self.__m_dice.sample(weak, max(0, count)))
-            for key in gone:
-                del genome.nodes[key], genome.layer_plan[key]
-            for ends in [ends for ends in genome.connections if gone & set(ends)]:
-                del genome.connections[ends]
-            left = sorted(set(genome.layer_plan.values()))
-            genome.layer_plan = {k: left.index(v) for k, v in genome.layer_plan.items()}
-            return bool(gone)
+            return bool(gone) and NetworkSimplifier.s_Drop(genome, gone)
         except Exception:
             raise
         finally:
@@ -316,25 +364,6 @@ class HybridBreeder:
                 ends = (self.__m_dice.choice(sources), self.__m_dice.choice(targets))
                 if ends not in genome.connections:
                     self.__m_link(genome, *ends, self.WHISPER)
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_remove_links(self, genome: Any) -> bool:
-        """Remove some of the weakest links, but never one to the speech output."""
-        try:
-            links = genome.connections
-            ranked = sorted((ends for ends in links if ends[1] != 0),
-                            key=lambda ends: abs(links[ends].weight))
-            weak = ranked[: round(self.WEAKEST * len(ranked))]
-            count = min(len(weak), max(1, round(self.LINK_SHARE * len(links))))
-            kept = set(LayerDepthBuilder.s_Driven(genome))
-            for ends in self.__m_dice.sample(weak, count):
-                last = ends[1] in kept and sum(1 for known in links if known[1] == ends[1]) < 2
-                if not last:
-                    del links[ends]
             return True
         except Exception:
             raise

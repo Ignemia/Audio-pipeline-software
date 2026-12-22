@@ -51,14 +51,19 @@ class LikedBreeder:
         finally:
             pass
 
-    def m_like(self, liked: LikedNetwork) -> bool:
-        """Start to prefer a network; one that is known already, even if its time is up, stays."""
+    def m_like(self, liked: LikedNetwork, member: Any = None) -> bool:
+        """Start to prefer a network; one that is known already, even if its time is up, stays.
+
+        member is the same network when it is in the population already.
+        """
         try:
             state = self.__m_state()
             if liked.m_mark in state:
                 return False
             state[liked.m_mark] = {
-                "genome": copy.deepcopy(liked.m_genome), "family": set(), "entered": False,
+                "genome": copy.deepcopy(liked.m_genome) if member is None else member,
+                "family": set() if member is None else {member.key},
+                "entered": member is not None,
                 "liked": True,
                 "left": int(getattr(self.__m_config, self.KEEP)),
             }

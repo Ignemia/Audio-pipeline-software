@@ -359,7 +359,7 @@ class EvolutionMonitorApp:
             if left and self.__m_queue.m_is_active():
                 wait = EvolutionHomeTab.s_Duration(max(60.0, left))
                 self.__m_hint.configure(
-                    text=f"Preparing the best GRU for NEAT and HYBRID: they start in {wait}",
+                    text=f"Preparing the best GRU for HYBRID, which starts in {wait}",
                     text_color=T.CYAN,
                 )
                 return True

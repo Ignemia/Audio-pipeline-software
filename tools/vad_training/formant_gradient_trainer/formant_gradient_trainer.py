@@ -31,6 +31,7 @@ from tools.vad_training.formant_neat_trainer.utils import (
 from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.regression_watch import RegressionWatch
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -38,7 +39,12 @@ from tools.vad_training.training_settings import TrainingSettings
 
 
 class FormantGradientTrainer:
-    """One seed, on the same features, loss and dev scenes as the NEAT runs."""
+    """One seed, on the same features, loss and dev scenes as the NEAT runs.
+
+    A GRU is the raw material for HYBRID, so it searches boldly: the learning rate stays high and
+    setbacks are allowed. After a large one that lasts it goes back to one of its best versions,
+    changes that at random and rushes on. A translation still trains with a falling rate.
+    """
 
     HISTORY: str = "history.jsonl"
     BEST_CHECKPOINT: str = "best_model.pt"
@@ -264,6 +270,10 @@ class FormantGradientTrainer:
             dev_features, dev_labels, dev_targets = self.__m_data["dev"]
             plan = self.__m_settings
             optimiser = torch.optim.AdamW(self.__m_parameters, weight_decay=self.DECAY)
+            bold, turned = self.__m_kind == FormantModelKind.GRU, 0
+            watch = None if not bold else RegressionWatch(
+                plan.m_get("setback") / 100.0, int(plan.m_get("setback_checks")), seed
+            )
             best, stale, step, path = float("inf"), 0, 0, ""
             excerpt, variation = features.shape[1], plan.m_get("variation")
             if self.__m_kind == FormantModelKind.HYBRID:
@@ -285,7 +295,9 @@ class FormantGradientTrainer:
                 used = (time.time() - began) / plan.m_seconds()
                 used = max(used, step / wanted if wanted else 0.0)
                 for group in optimiser.param_groups:
-                    group["lr"] = Formant_Pace(plan.m_get("learning_rate"), step, used)
+                    group["lr"] = Formant_Pace(
+                        plan.m_get("learning_rate"), step - turned, 0.0 if bold else used
+                    )
                 heard = features[pick, part].float()
                 heard = heard + variation * torch.randn_like(heard[:, :1])
                 self.__m_practise(True)
@@ -334,11 +346,37 @@ class FormantGradientTrainer:
                 )
                 if over:
                     break
+                if watch is not None and self.__m_is_time_to_go_back(watch, score):
+                    optimiser = torch.optim.AdamW(self.__m_parameters, weight_decay=self.DECAY)
+                    turned = step
             if not path:
                 return ServiceResult.s_Err("No usable model was found", StatusCode.ERROR)
             return ServiceResult.s_Ok(path, f"best dev loss {best:.3f} after {step} steps")
         except Exception as exc:
             return ServiceResult.s_Err(f"Fitting failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_is_time_to_go_back(self, watch: RegressionWatch, score: float) -> bool:
+        """Keep good versions; after a lasting setback load a changed one. True: it went back."""
+        try:
+            modules = dict(zip(("gru", "head"), self.__m_modules, strict=True))
+            if watch.m_is_new(score):
+                watch.m_keep(score, {
+                    part: {name: value.detach().clone() for name, value in
+                           module.state_dict().items()} for part, module in modules.items()
+                })
+            if not watch.m_see(score):
+                return False
+            version, strength = watch.m_back()
+            changed = Champion_Vary_Gru(self.__m_torch, version, strength)
+            for part, module in modules.items():
+                module.load_state_dict(changed[part])
+            print(f"setback {watch.m_get_count()}: back to an earlier version, changed by "
+                  f"{100.0 * strength:.0f} %", flush=True)
+            return True
+        except Exception:
+            raise
         finally:
             pass
 

@@ -1,7 +1,6 @@
-"""Finds the best network so far and hands it to the runs that start next."""
+"""Collects the networks of the round before for the runs that start next."""
 
 import json
-import pickle
 import shutil
 import time
 from pathlib import Path
@@ -9,24 +8,26 @@ from typing import Any
 
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
-from tools.vad_training.liked_network import LikedNetwork
+from tools.vad_training.liked_network_store import LikedNetworkStore
 from tools.vad_training.manual_child_request import ManualChildRequest
+from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.training_settings import TrainingSettings
 
 
 class ChampionSeeder:
-    """The candidates are the previous round and every run of this round that has ended.
+    """GRU makes the base for HYBRID, and HYBRID makes the partners NEAT breeds with.
 
-    A GRU cannot be copied into NEAT or HYBRID: its neurons work differently. There a translation
-    stands in for it, a NEAT-style network taught to imitate the GRU (command "translate").
+    A GRU cannot be copied into HYBRID: its neurons work differently. There a translation stands
+    in for it, a NEAT-style network taught to imitate the GRU (command "translate").
     """
 
     FILE: str = "champion.json"
-    GENOME: str = "champion.pkl"
     GRU: str = "champion.pt"
-    OWN: str = "own.pkl"
     FOLDER: str = "champions"
+    LARGE: int = 400  # links; NEAT's own networks are far smaller
     PROTECTED: int = 10
+    SHARED: int = 20  # networks sent into a running NEAT run at once
     SILENT_SECONDS: float = 90.0  # a translation that says nothing for so long has ended
     ENDED: tuple[str, ...] = ("finished", "stopped", "interrupted")
 
@@ -111,13 +112,13 @@ class ChampionSeeder:
             pass
 
     def m_needs_translation(self) -> dict[str, Any] | None:
-        """Return the leading GRU when it beats every evolved network and is not translated yet."""
+        """Return the leading GRU while it is not translated; a stopped attempt does not count."""
         try:
-            leader, evolved = self.m_find("gru"), self.m_find("evolved")
-            if leader is None or (evolved and evolved["rating"] >= leader["rating"]):
+            leader = self.m_find("gru")
+            if leader is None:
                 return None
-            done = (self.m_translation(leader) / EvolutionRunFolder.STATUS).is_file()
-            return None if done else leader
+            state = EvolutionRunFolder(self.m_translation(leader)).m_read_status().get("state")
+            return leader if state in (None, "stopped") else None
         except Exception:
             return None
         finally:
@@ -139,106 +140,175 @@ class ChampionSeeder:
             pass
 
     def m_give(self, folder: Path, kind: str) -> str:
-        """Put the champion into a run's folder before it starts; returns its name or ""."""
+        """Prepare a run's folder before it starts; returns the name of the leading network."""
         try:
-            for name in (self.FILE, self.GENOME, self.GRU):
+            for name in (self.FILE, self.GRU, RoundParents.FILE):
                 (folder / name).unlink(missing_ok=True)
-            plan = TrainingSettings.s_Load(folder, kind)
-            if kind != "hybrid" and plan.m_get("seeds") < 1:
-                return ""
-            champion = self.m_find("gru" if kind == "gru" else "evolved")
-            if champion is None:
-                return ""
-            shutil.copyfile(champion["file"], folder / (self.GRU if kind == "gru" else self.GENOME))
-            teacher = self.m_find("gru") if kind == "hybrid" else None
-            if teacher is not None and teacher["rating"] > champion["rating"]:
-                # HYBRID networks also learn from the best GRU's answers
+            teacher = self.m_find("gru")
+            if kind == "gru":
+                chosen = teacher
+                if TrainingSettings.s_Load(folder, kind).m_get("seeds") < 1:
+                    return ""
+            else:
+                parents, chosen = self.m_gather(kind)
+                parents.m_save(folder)
+            if teacher is not None and kind != "neat":  # HYBRID also learns from its answers
                 shutil.copyfile(teacher["file"], folder / self.GRU)
-            (folder / self.FILE).write_text(json.dumps(champion), encoding="utf-8")
-            return str(champion["name"])
+            if chosen is None:
+                return ""
+            (folder / self.FILE).write_text(json.dumps(chosen), encoding="utf-8")
+            return str(chosen["name"])
         except OSError:
             return ""
         finally:
             pass
 
-    def m_inherit(self, folder: Path, name: str) -> int:
-        """Give a fresh run what its runner had in the last round that it trained in.
+    def m_gather(self, kind: str) -> tuple[RoundParents, dict[str, Any] | None]:
+        """Return everything a NEAT or HYBRID run is built from, and what is known of the best.
 
-        That is the best network of the whole run and the winner of its last generation, each
-        once. Returns how many networks were handed over.
+        A method that did not train in the last round is represented by the last one it trained in.
         """
         try:
-            (folder / self.OWN).unlink(missing_ok=True)
-            for _, group in self.__m_store.m_read_rounds()[1:]:
-                row = next((row for row in group if row["name"] == name), None)
-                link = EvolutionRunFolder(Path(row["folder"])) if row is not None else None
-                best = link.m_read_genome() if link is not None else None
-                if link is None or best is None:
-                    continue
+            parents, own = RoundParents(), self.__m_last(kind)
+            foreign = self.__m_foreign_sizes() if kind == "neat" else []
+            own = [row for row in own if not self.s_IsCopy(self.s_Best(row), foreign)]
+            leader = max(own, key=self.s_Rating, default=None)
+            for row in own:
+                link = EvolutionRunFolder(Path(row["folder"]))
+                origin, best = row["folder"], parents.m_note(link.m_read_genome(), row["folder"])
+                parents.m_bests.append(best)
                 records = self.__m_store.m_read_history(link.m_path)
                 last = link.m_read_genome(int(records[-1]["generation"])) if records else None
-                family = {LikedNetwork.s_Mark(genome): genome
-                          for genome in (best, last) if genome is not None}
-                (folder / self.OWN).write_bytes(pickle.dumps(list(family.values())))
-                return len(family)
-            return 0
+                usable = last is not None and not self.s_IsCopy(last, foreign)
+                parents.m_finals.append(parents.m_note(last, origin) if usable else best)
+                if row is leader:
+                    parents.m_best = best
+            chosen = None if leader is None else {
+                "name": leader["name"], "rating": leader["rating"],
+                "file": str(Path(leader["folder"]) / EvolutionRunFolder.FRONT_RUNNER),
+            }
+            places = {row["name"]: row["folder"] for row in self.__m_last("neat")}
+            for runner, like in LikedNetworkStore(self.__m_store.m_root).m_previous():
+                parents.m_likes.append(
+                    parents.m_note(like.m_genome, places.get(runner, f"liked for {runner}"))
+                )
+            if kind == "neat":
+                guests = self.__m_last("hybrid")
+                parents.m_guests = [
+                    parents.m_note(self.s_Best(row), row["folder"]) for row in guests
+                ]
+                if guests:
+                    place = guests.index(max(guests, key=self.s_Rating))
+                    parents.m_guest = parents.m_guests[place]
+                return parents, chosen
+            base = next(iter(self.__m_translations()), None)
+            genome = None if base is None else self.s_Genome(Path(base["file"]))
+            if base is not None and genome is not None:
+                parents.m_base = parents.m_guest = parents.m_note(genome, base["file"])
+                parents.m_guests = [genome] * max(1, len(own))
+            if parents.m_best is None:  # the first HYBRID runs grow from what there is
+                chosen = base or self.m_find("evolved")
+                parents.m_best = parents.m_base or (
+                    None if chosen is None else self.s_Genome(Path(chosen["file"]))
+                )
+            return parents, chosen
         except Exception as exc:
-            print(f"{name} starts without its own networks: {exc}", flush=True)
-            return 0
+            print(f"the last round cannot be used: {exc}", flush=True)
+            return RoundParents(), None
         finally:
             pass
 
-    @staticmethod
-    def s_Own(folder: Path) -> list[Any]:
-        """Return the networks handed over by m_inherit."""
+    def __m_foreign_sizes(self) -> list[dict[str, int]]:
+        """Return the sizes of the HYBRID networks and translated GRUs that NEAT runs once got."""
         try:
-            path = Path(folder) / ChampionSeeder.OWN
-            return list(pickle.loads(path.read_bytes())) if path.is_file() else []
-        except Exception:
-            return []
-        finally:
-            pass
-
-    @staticmethod
-    def s_Requests(folder: Path, plan: TrainingSettings) -> list[ManualChildRequest]:
-        """Return everything a fresh NEAT run starts from: the champion and its own networks."""
-        try:
-            champion = EvolutionRunFolder(folder).m_read_file(ChampionSeeder.GENOME)
-            requests = [] if champion is None else [ChampionSeeder.s_Request(champion, plan)]
-            own = ChampionSeeder.s_Own(folder)
-            whole = min(int(plan.m_get("own_seeds")), int(plan.m_get("population")) // 4)
-            for genome in own[:whole]:
-                request = ChampionSeeder.s_Request(genome, plan)
-                request.m_copies = max(1, whole // len(own))
-                requests.append(request)
-            return requests
+            folders = [Path(row["folder"]) for row in self.__m_last("hybrid")]
+            folders += (self.__m_store.m_root / self.FOLDER).glob("*/")
+            networks = [EvolutionRunFolder(folder).m_read_genome() for folder in folders]
+            return [Population_Size(genome) for genome in networks if genome is not None]
         except Exception:
             raise
         finally:
             pass
 
-    def m_share(self, rows: list[dict[str, Any]], sent: set[tuple[str, str]]) -> int:
-        """Between phases: send a better network into NEAT runs that are under way."""
+    @staticmethod
+    def s_IsCopy(genome: Any, sizes: list[dict[str, int]]) -> bool:
+        """True for a large network of nearly the same size: a copy that never bred in NEAT."""
         try:
-            champion = self.m_find("evolved")
-            if champion is None:
-                return 0
-            count, genome = 0, None
-            for row in rows:
-                mark = (row["folder"], f"{champion['file']}|{champion['rating']:.6f}")
-                busy = row["state"] == "running" and row["spec"].get("kind") == "neat"
-                if not busy or mark in sent or (row["rating"] or 1.0) >= champion["rating"]:
+            own = Population_Size(genome)
+            return own["links"] >= ChampionSeeder.LARGE and any(
+                abs(own["links"] - size["links"]) <= 0.05 * size["links"]
+                and abs(own["neurons"] - size["neurons"]) <= 2 for size in sizes
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_last(self, kind: str) -> list[dict[str, Any]]:
+        """Return the runs of a method, with a network, of the last round that has any."""
+        try:
+            for _, group in self.__m_store.m_read_rounds()[1:]:
+                rows = [row for row in group
+                        if row["spec"].get("method", row["spec"].get("kind")) == kind
+                        and self.s_Best(row) is not None]
+                if rows:
+                    return rows
+            return []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Rating(row: dict[str, Any]) -> float:
+        """Return a run's rating; runs without one come last."""
+        try:
+            return -1.0 if row["rating"] is None else float(row["rating"])
+        except Exception:
+            return -1.0
+        finally:
+            pass
+
+    @staticmethod
+    def s_Best(row: dict[str, Any]) -> Any:
+        """Return the best network of a run, or None."""
+        try:
+            return EvolutionRunFolder(Path(row["folder"])).m_read_genome()
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_share(self, rows: list[dict[str, Any]], sent: set[tuple[str, str]]) -> int:
+        """Send what ended in this round into NEAT runs under way that are worse.
+
+        The best NEAT network goes with changed copies. The best HYBRID network only sends its
+        children with the best NEAT network, because it is far larger.
+        """
+        try:
+            over = [row for row in rows if row["state"] in self.ENDED and row["rating"] is not None]
+            best: dict[str, dict[str, Any] | None] = {
+                kind: max((row for row in over if row["spec"].get("kind") == kind),
+                          key=self.s_Rating, default=None) for kind in ("neat", "hybrid")
+            }
+            count = 0
+            for kind, champion in best.items():
+                if champion is None:
                     continue
-                plan = TrainingSettings.s_Load(Path(row["folder"]), "neat")
-                if plan.m_get("seeds") < 1:
-                    continue
-                link = EvolutionRunFolder(Path(row["folder"]))
-                genome = genome or self.s_Genome(Path(champion["file"]))
-                if genome is not None and link.m_send_command(
-                    link.CHILD, self.s_Request(genome, plan)
-                ):
-                    sent.add(mark)
-                    count += 1
+                for row in rows:
+                    mark = (row["folder"], f"{champion['folder']}|{champion['rating']:.6f}")
+                    busy = row["state"] == "running" and row["spec"].get("kind") == "neat"
+                    if not busy or mark in sent or (row["rating"] or 1.0) >= champion["rating"]:
+                        continue
+                    genome = self.s_Best(champion)
+                    mate = self.s_Best(best["neat"] or row) if kind == "hybrid" else None
+                    if genome is None or (kind == "hybrid" and mate is None):
+                        continue
+                    link = EvolutionRunFolder(Path(row["folder"]))
+                    plan = TrainingSettings.s_Load(link.m_path, "neat")
+                    if link.m_send_command(link.CHILD, self.s_Request(genome, plan, mate)):
+                        sent.add(mark)
+                        count += 1
             return count
         except Exception:
             return 0
@@ -256,13 +326,13 @@ class ChampionSeeder:
             pass
 
     @staticmethod
-    def s_Request(genome: Any, plan: TrainingSettings) -> ManualChildRequest:
-        """One original and its variants; the original is protected at first."""
+    def s_Request(genome: Any, plan: TrainingSettings, mate: Any = None) -> ManualChildRequest:
+        """One original, protected at first, and changed copies; with a mate only children."""
         try:
-            copies = min(int(plan.m_get("seeds")), int(plan.m_get("population")) // 2)
             return ManualChildRequest(
-                genome, genome.key, copies, keep_generations=ChampionSeeder.PROTECTED,
-                variant_step=max(1e-6, plan.m_get("seed_step") / 100.0), hand_made=False,
+                genome, genome.key, ChampionSeeder.SHARED, hand_made=False, mate=mate,
+                keep_generations=ChampionSeeder.PROTECTED,
+                variant_step=max(1e-6, plan.m_get("seed_step") / 100.0),
             )
         except Exception:
             raise

@@ -31,6 +31,7 @@ class LikedBar:
             self.__m_row: dict[str, Any] | None = None
             self.__m_liked: LikedNetwork | None = None
             self.__m_known: Any = None
+            self.__m_named: bool = False
             self.m_frame: Any = ui.CTkFrame(parent, fg_color="transparent")
             self.m_frame.grid_columnconfigure((0, 1), weight=1, uniform="b")
             look = {"height": 32, "width": 128, "corner_radius": 8, "font": T.s_Font(12),
@@ -53,10 +54,15 @@ class LikedBar:
         finally:
             pass
 
-    def m_show(self, row: dict[str, Any] | None, generation: int = -1) -> bool:
-        """Bind to a run's front runner (-1) or to the winner of a generation."""
+    def m_show(
+        self, row: dict[str, Any] | None, generation: int = -1, named: bool = False
+    ) -> bool:
+        """Bind to a run's front runner (-1) or to the winner of a generation.
+
+        named: the button says whose network it is, because another one is drawn.
+        """
         try:
-            self.__m_row = row
+            self.__m_row, self.__m_named = row, named
             known = None if row is None else (row["folder"], generation, row["best"])
             if known != self.__m_known:
                 self.__m_known, self.__m_liked = known, None
@@ -69,7 +75,8 @@ class LikedBar:
             marks = [] if row is None else self.__m_likes.m_marks(row["name"])
             mine = self.__m_liked is not None and self.__m_liked.m_mark in marks
             self.__m_like.configure(
-                text=self.LIKED if mine else self.LIKE,
+                text=(self.LIKED if mine else self.LIKE)
+                + (f" ({row['name']})" if named and row is not None else ""),
                 state="disabled" if self.__m_liked is None else "normal",
                 fg_color=T.RAISED if mine else "transparent",
                 text_color=T.SUCCESS if mine else T.TEXT,
@@ -110,9 +117,9 @@ class LikedBar:
                 self.__m_likes.m_forget(row, liked.m_mark)
                 text = f"Taken back. The network stays in {row['name']} only if it is good enough."
             elif self.__m_likes.m_like(row, liked):
-                text = f"Liked: {row['name']} keeps it and grows it from the next generation on."
+                text = f"Liked: {row['name']} grows it now, the next round is built from it."
             else:
-                text = f"Liked: {row['name']} keeps it and grows it as soon as it trains again."
+                text = "Liked: every NEAT and HYBRID run of the next round is built from it."
             self.__m_on_message(text)
             return self.__m_again()
         except Exception as exc:
@@ -135,7 +142,8 @@ class LikedBar:
     def __m_again(self) -> bool:
         """Show the new state at once."""
         try:
-            return self.m_show(self.__m_row, self.__m_known[1] if self.__m_known else -1)
+            place = self.__m_known[1] if self.__m_known else -1
+            return self.m_show(self.__m_row, place, self.__m_named)
         except Exception:
             return False
         finally:

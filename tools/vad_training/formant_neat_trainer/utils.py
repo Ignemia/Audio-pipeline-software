@@ -1,6 +1,8 @@
 """NEAT settings, dev measurements and model files scoped to FormantNeatTrainer."""
 
+import copy
 import json
+import random
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +11,13 @@ from scipy.stats import rankdata
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
+from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.liked_network import LikedNetwork
+from tools.vad_training.pair_breeder import PairBreeder
+from tools.vad_training.round_founders import RoundFounders
+from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_settings import TrainingSettings
 
@@ -123,6 +131,7 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
         config.reproduction_config.elitism = int(settings.m_get("elites"))
         config.reproduction_config.liked_share = settings.m_get("liked_share") / 100.0
         config.reproduction_config.liked_keep = int(settings.m_get("liked_keep"))
+        config.reproduction_config.random_share = settings.m_get("random_share") / 100.0
         genes = config.genome_config
         genes.weight_mutate_rate = settings.m_get("weight_rate") / 100.0
         genes.weight_mutate_power = settings.m_get("weight_step")
@@ -132,6 +141,57 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
         return True
     except Exception as exc:
         raise ValueError(f"settings cannot be used: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Found(population: Any, folder: Path, settings: TrainingSettings) -> int:
+    """Put the networks of the last round into a new population; returns how many.
+
+    They replace random small networks, which fill all other places.
+    """
+    try:
+        parents, breeding = RoundParents.s_Load(folder), population.reproduction
+        genes, tracker = population.config.genome_config, breeding.innovation_tracker
+        noise = np.random.default_rng(random.getrandbits(32))
+        step = settings.m_get("seed_step") / 100.0
+
+        def Renewed(genome: Any, names: dict[int, int]) -> Any:
+            """Copy a network and number it for this run."""
+            child = copy.deepcopy(genome)
+            PairBreeder.s_Renumber(child, names, genes, tracker)
+            return child
+
+        def Mutated(genome: Any) -> Any:
+            """Change values and, by NEAT's own rules, the shape."""
+            child = copy.deepcopy(genome)
+            Champion_Vary(child, step, noise)
+            child.mutate(genes)
+            return child
+
+        parents.m_renew(Renewed)
+        founders = RoundFounders(
+            lambda first, second: PairBreeder.s_Cross(first, second, genes, tracker), Mutated,
+            copy.deepcopy, random.Random(random.getrandbits(32)),
+        ).m_build(parents, len(population.population))
+        keys = sorted(population.population)
+        for key, (genome, original) in zip(keys, founders, strict=False):
+            genome.key, genome.fitness = key, None
+            population.population[key] = genome
+            if original is None:
+                continue
+            breeding.m_found(genome, ChampionSeeder.PROTECTED)
+            if any(original is like for like in parents.m_likes):
+                breeding.m_likes.m_like(LikedNetwork(genome, "last round"), genome)
+        breeding.m_randoms.m_start(set(keys[len(founders) :]))
+        config = population.config
+        population.species = config.species_set_type(
+            config.species_set_config, population.reporters
+        )
+        population.species.speciate(config, population.population, 0)
+        return len(founders)
+    except Exception as exc:
+        raise ValueError(f"the first generation cannot be built: {exc}") from exc
     finally:
         pass
 

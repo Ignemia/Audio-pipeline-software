@@ -1,0 +1,73 @@
+"""Ranking and random networks, scoped to HybridBreeder and HybridTrainer."""
+
+import copy
+import random
+from collections.abc import Callable
+from typing import Any
+
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.population_evaluator.utils import Population_Size
+
+NEARLY: float = 0.02  # networks that differ by less count as equal, then the smaller one wins
+
+
+def Hybrid_Ranked(family: list[Any]) -> list[Any]:
+    """Return the networks, best first; among nearly equal ones the one with fewer links first."""
+    try:
+        left, ranked = sorted(family, key=lambda genome: -genome.fitness), []
+        while left:
+            limit = left[0].fitness - NEARLY * abs(left[0].fitness)
+            equal = [genome for genome in left if genome.fitness >= limit]
+            ranked += sorted(equal, key=lambda genome: Population_Size(genome)["links"])
+            left = left[len(equal) :]
+        return ranked
+    except Exception as exc:
+        raise ValueError(f"networks cannot be ranked: {exc}") from exc
+    finally:
+        pass
+
+
+def Hybrid_Choose(losses: list[float], networks: list[Any]) -> int:
+    """Return the place of the smallest network whose error is nearly the lowest one."""
+    try:
+        limit = min(losses) + NEARLY * abs(min(losses))
+        near = [place for place, loss in enumerate(losses) if loss <= limit]
+        return min(near, key=lambda place: Population_Size(networks[place])["links"])
+    except Exception as exc:
+        raise ValueError(f"no network can be chosen: {exc}") from exc
+    finally:
+        pass
+
+
+def Hybrid_Random_Network(
+    pattern: Any, new_key: Callable[[], int], dice: random.Random
+) -> Any:
+    """Return a small network like NEAT's own first ones: every band to neurons and outputs.
+
+    pattern only lends its genes; formants 4 and 5 and their bands start switched off.
+    """
+    try:
+        genome = copy.deepcopy(pattern)
+        link = copy.deepcopy(next(iter(genome.connections.values())))
+        node = copy.deepcopy(genome.nodes[0])
+        outputs = range(2 * K.HIGH_FORMANT_FIRST + 1)
+        hidden = [new_key() for _ in range(K.NEAT_HIDDEN_START)]
+        genome.nodes, genome.connections, genome.fitness = {}, {}, None
+        genome.layer_plan = dict.fromkeys(hidden, 0)
+        for key in (*range(N.OUTPUT_COUNT), *hidden):
+            fresh = copy.deepcopy(node)
+            fresh.key, fresh.bias = key, dice.gauss(0.0, 0.5)
+            fresh.time_constant = min(60.0, max(1.0, dice.gauss(3.0, 2.0)))
+            genome.nodes[key] = fresh
+        bands = range(K.HIGH_BAND_COUNT - N.INPUT_COUNT, 0)
+        pairs = [(source, target) for source in bands for target in (*hidden, *outputs)]
+        for ends in pairs + [(source, target) for source in hidden for target in outputs]:
+            fresh = copy.deepcopy(link)
+            fresh.key, fresh.enabled, fresh.weight = ends, True, dice.gauss(0.0, 0.5)
+            genome.connections[ends] = fresh
+        return genome
+    except Exception as exc:
+        raise ValueError(f"no random network: {exc}") from exc
+    finally:
+        pass

@@ -72,6 +72,28 @@ class TestFormantGradientTrainer:
         finally:
             pass
 
+    def test_gru_goes_back_after_a_setback(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """It breaks, returns to a good version, goes on, and the best one stays on disk."""
+        try:
+            store, run = self.c_Cache(tmp_path), tmp_path / "run"
+            settings = TrainingSettings("gru")
+            settings.m_change({"steps": 300, "check_every": 5, "learning_rate": 0.3, "units": 8,
+                               "layers": 1, "setback": 1, "setback_checks": 2})
+            settings.m_save(run)
+            trainer = FormantGradientTrainer(store, run)
+            result = trainer.m_train(FormantModelKind.GRU, 0)
+            assert result.m_is_ok(), result.m_get_message()
+            history = trainer.m_get_history()
+            assert "setback 2: back to an earlier version" in capsys.readouterr().out
+            assert history[-1]["step"] == 300, "it never ends early"
+            assert history[-1]["best_dev_loss"] == min(line["dev_loss"] for line in history)
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("kind", [FormantModelKind.GRU, FormantModelKind.HYBRID])
     def test_learns_and_saves(
         self, tmp_path: Path, kind: FormantModelKind

@@ -10,6 +10,8 @@ from tools.vad_training.champion_seeder.utils import Champion_Vary
 from tools.vad_training.genome_editor import GenomeEditor
 from tools.vad_training.liked_breeder import LikedBreeder
 from tools.vad_training.manual_child_request import ManualChildRequest
+from tools.vad_training.pair_breeder import PairBreeder
+from tools.vad_training.random_pool_breeder import RandomPoolBreeder
 from tools.vad_training.torch_module_host import TorchModuleHost
 
 neat: Any = TorchModuleHost().m_require("neat")
@@ -32,6 +34,7 @@ class GuidedReproduction(neat.DefaultReproduction):
             self.__m_queue: list[ManualChildRequest] = []
             self.__m_newest: list[int] = []
             self.m_likes: LikedBreeder = LikedBreeder(config)
+            self.m_randoms: RandomPoolBreeder = RandomPoolBreeder(config)
             for name, empty in ((self.LINEAGE, set()), (self.KEPT, [])):
                 if not hasattr(config, name):
                     setattr(config, name, empty)
@@ -95,16 +98,53 @@ class GuidedReproduction(neat.DefaultReproduction):
             self.__m_insert_kept(children, order)
             self.__m_newest = []
             for request in self.__m_queue:
+                if getattr(request, "m_mate", None) is not None:
+                    self.__m_insert_bred(config.genome_config, children, order, members, request)
+                    continue
                 self.__m_insert(config.genome_config, children, order, request)
             self.__m_queue.clear()
             self.m_likes.m_breed(
                 self, config.genome_config, children, order, members, self.__m_adopt
             )
+            self.m_randoms.m_breed(self, config, children, order, members)
             if lineage:
                 for key in children:
                     if key not in fitness and set(self.ancestors.get(key, ())) & lineage:
                         lineage.add(key)
             return children
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_found(self, genome: Any, generations: int) -> bool:
+        """Protect a network of the first generation for a while."""
+        try:
+            getattr(self.reproduction_config, self.KEPT).append((genome, generations))
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_insert_bred(
+        self, settings: Any, children: dict[int, Any], order: list[int], members: dict[int, Any],
+        request: ManualChildRequest,
+    ) -> int:
+        """Let changed children of two networks from elsewhere join; returns how many."""
+        try:
+            mate, guest = copy.deepcopy(request.m_mate), copy.deepcopy(request.m_genome)
+            for genome in (mate, guest):
+                PairBreeder.s_Settle(genome, members, settings, self.innovation_tracker)
+            count = min(request.m_copies, len(order))
+            for _ in range(count):
+                child = PairBreeder.s_Cross(mate, guest, settings, self.innovation_tracker)
+                child.mutate(settings)
+                child.key, child.fitness = next(self.genome_indexer), None
+                del children[order.pop(0)]
+                children[child.key] = child
+                self.ancestors[child.key] = (request.m_parent_id,)
+            return count
         except Exception:
             raise
         finally:

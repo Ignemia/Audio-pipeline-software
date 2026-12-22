@@ -11,12 +11,12 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
-from tools.vad_training.champion_seeder import ChampionSeeder
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Apply_Settings,
     Formant_Band_Targets,
+    Formant_Found,
     Formant_Guided_Type,
     Formant_Make_Guided,
     Formant_Write_Model,
@@ -297,9 +297,8 @@ class FormantNeatTrainer:
             Formant_Apply_Settings(population.config, self.__m_settings)
             self.__m_rescore()
             if self.__m_generation == 0:
-                for request in ChampionSeeder.s_Requests(self.__m_folder, self.__m_settings):
-                    population.reproduction.m_queue(request)
-                    print(f"{request.m_copies} networks start from an earlier one", flush=True)
+                count = Formant_Found(population, self.__m_folder, self.__m_settings)
+                print(f"{count} networks come from the last round, others are random", flush=True)
             state = self.__m_run(population)
             saved = self.__m_save(self.__m_generation)
             self.__m_link.m_write_status(state=state)

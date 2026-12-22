@@ -95,8 +95,6 @@ class TrainingRunQueue:
                 name = self.__m_seeder.m_give(folder, kind)
                 if name:
                     print(f"{row['name']} starts from {name}", flush=True)
-                if kind != "gru":  # a GRU run is one network: it starts from the best GRU
-                    self.__m_seeder.m_inherit(folder, row["name"])
             EvolutionRunFolder(folder).m_take_commands()  # nothing old may stop a new start
             if method == "neat" and DesignStore(self.__m_store.m_root).m_deliver(
                 row["name"], folder
@@ -316,11 +314,11 @@ class TrainingRunQueue:
                     row for row in rows
                     if self.m_is_ready(row, rows, tried) and slots.get(row["spec"]["kind"], 0) > 0
                 ]
-                if translator is not None:  # NEAT and HYBRID wait for the translated champion
+                if translator is not None:  # HYBRID waits for the translated GRU, its base
                     self.__m_seeder.m_share(rows, sent)
                     ready = [
                         row for row in ready
-                        if row["spec"]["kind"] == "gru" or row["state"] != "waiting"
+                        if row["spec"]["kind"] != "hybrid" or row["state"] != "waiting"
                     ]
                     if not ready:
                         time.sleep(self.CHECK_SECONDS)
@@ -358,17 +356,18 @@ class TrainingRunQueue:
             pass
 
     def __m_translate(self) -> subprocess.Popen[bytes] | None:
-        """Start translating the leading GRU for NEAT and HYBRID, when that is needed."""
+        """Start translating the leading GRU for HYBRID, when that is needed."""
         try:
             leader = self.__m_seeder.m_needs_translation()
             if leader is None:
                 return None
             folder = self.__m_seeder.m_translation(leader)
             folder.mkdir(parents=True, exist_ok=True)
+            (folder / EvolutionRunStore.HISTORY_FILE).unlink(missing_ok=True)  # a stopped attempt
             root = self.__m_store.m_root
             TrainingRating.s_Load(root).m_save(folder)
             EvolutionRunFolder(folder).m_write_status(state="running", kind="hybrid")
-            print(f"translating {leader['name']} for NEAT and HYBRID", flush=True)
+            print(f"translating {leader['name']} for HYBRID", flush=True)
             command = [
                 self.s_Python(), str(self.__m_repo / self.CLI), "translate", "--data",
                 str(self.__m_data), "--run", str(folder), "--genome", leader["file"],
