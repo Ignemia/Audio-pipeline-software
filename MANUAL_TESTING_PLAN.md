@@ -649,6 +649,7 @@ Run the DSP contract test suite:
 ## Test Case 27 (M16): AI Denoise panel, model download and Inworld runtime
 
 **Part A (panel, download, Inworld install)**
+0. First start with older settings: a message says that your settings were updated and names the kept file. Your devices, chain and other nodes are unchanged, and the first-start question does not appear.
 1. Start with `.\run.ps1 restart`, add or open **AI Denoise**. Without a model the status says noise removal is not active yet. **Run noise removal on** lists your processor and each graphics card by name.
 2. Switch Basic / Advanced, pick each strength button and engine, press **OK**, reload the page: the choices are still there.
 3. Press **Download** on a model: it shows **Installed** afterwards.

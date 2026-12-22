@@ -270,6 +270,7 @@ All steps are implemented and the tests pass.
 | Mac: child process with MLX | MLX on one thread of the app (`MlxInworldEngine`, `MlxHopHandler`) | the channel to the child process needs Windows |
 | Device kind `OPENVINO_GPU` | left out | Intel graphics run through DirectML |
 | `UsageProfile` in its own folder | in `src/config/enums.py` | same place as the other settings enums |
+| Speed limits 5 ms (DPDFNet-8) and 8 ms (last or hand-picked model) | one limit, 10 ms | decided by the user after DPDFNet-8 took 5.8 ms during startup on a Ryzen 9 9900X and was replaced. On a weak PC, DPDFNet-8 may now be chosen and use a whole core; DPDFNet-2 can be picked by hand |
 | T-16007-01, every model against its processor output on each device | checked once by hand: FastEnhancer S and M sound the same on the RTX 4070 Ti, the AMD built-in graphics and the processor | needs the real devices, so it is not in the test suite |
 | Game warning and GPU priority for DPDFNet-8 | now for FastEnhancer-M and Inworld | DPDFNet no longer uses a graphics card |
 

@@ -25,7 +25,8 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 - **Hint for microphones at 24 kHz or less**, such as Bluetooth earbuds in a call.
 - **Mac:** Inworld on the Mac's own graphics, without PyTorch.
 - **Game warning and GPU priority** apply only to the card the game uses.
-- **Settings V6.** DPDFNet users move from the graphics card to the processor. Older builds cannot read a V6 settings file.
+- **Settings V6.** DPDFNet users move from the graphics card to the processor. Before an upgrade the app keeps the old file, for example as `settings.v4.json`, and says so once. To go back to an older build, copy it over `settings.json`; older builds cannot read V6.
+- **Settings from a newer version** are no longer called corrupt: the app keeps them as `settings.v<number>.json` and uses the last settings of its own version.
 - New commands: `run.ps1 install-npu` / `remove-npu`.
 
 ## M16 AI Denoise: the node (2026-12-22, Task 16-003)
