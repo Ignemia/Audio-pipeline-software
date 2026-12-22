@@ -3,7 +3,7 @@
     Start, stop and restart the ResonantAudio server in the background (Windows).
 
 .DESCRIPTION
-    Usage: .\run.ps1 [start|stop|restart|status|logs] [options] [-- extra main.py args]
+    Usage: .\run.ps1 [start|stop|restart|status|logs|install-inworld|remove-inworld] [options] [-- extra main.py args]
 
     Commands
       start     (default) start the server in the background and wait until it answers
@@ -12,6 +12,8 @@
                 with the same flags as last time (or with the flags given now). Use after git pull.
       status    show whether it runs, its flags, URL and which speech-gate backend is active
       logs      show the last 60 log lines; --follow keeps streaming
+      install-inworld  download the optional Inworld noise remover (NVIDIA only, several GB) into
+                       .venv-inworld; remove-inworld deletes that folder again
 
     Options
       --test-env      the usual test setup: main.py -w 8765 -hl --test-env
@@ -39,7 +41,7 @@ $ErrLog = Join-Path $StateDir 'server.err.log'
 $SetupHashFile = Join-Path $StateDir 'setup.hash'
 $DefaultPort = 8765
 $StartTimeoutS = 45
-$Commands = @('start', 'stop', 'restart', 'status', 'logs')
+$Commands = @('start', 'stop', 'restart', 'status', 'logs', 'install-inworld', 'remove-inworld')
 $ValueFlags = @('--config-dir', '--debug-dir')
 
 function Write-Info([string]$Text) { Write-Host $Text -ForegroundColor Cyan }
@@ -204,6 +206,11 @@ try {
             Start-Server $p $useTest $more
         }
         'status' { Show-Status }
+        { $_ -in 'install-inworld', 'remove-inworld' } {
+            if (-not (Test-Path $VenvPython)) { throw 'Run setup.ps1 first.' }
+            & $VenvPython (Join-Path $Root 'tools\inworld_runtime\__init__.py') $Command.Split('-')[0]
+            if ($LASTEXITCODE -ne 0) { throw "$Command failed." }
+        }
         'logs' {
             foreach ($log in @($ErrLog, $OutLog)) {
                 if (Test-Path $log) { Write-Info "--- $log"; Get-Content $log -Tail 60 }

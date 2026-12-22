@@ -68,6 +68,7 @@ assets/models/LICENSE-*
 # VAD training datasets (Task 13-002)
 data/vad/
 .venv-train/
+.venv-inworld/
 
 # Untracked agent continuity store (memories, conversation logs, research dossiers, papers)
 agent_memory/
