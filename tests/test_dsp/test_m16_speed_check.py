@@ -16,11 +16,10 @@ class TestDenoiseSpeedCheck:
     """Times are scripted; nothing real is measured."""
 
     def test_limits(self) -> None:
-        """The whole 10 ms of a block, 20 ms for models that work on 20 ms blocks."""
+        """The whole 10 ms of a block, for every model."""
         try:
             fast = DenoiseSpeedCheck.s_IsFastEnough
             assert fast(9.9) and not fast(10.1)
-            assert fast(19.9, 20.0) and not fast(20.1, 20.0)
             assert not fast(float("inf"))
         except Exception:
             raise

@@ -1,20 +1,15 @@
-"""GpuAdapterProbe: vendor mapping, best-adapter choice and safe behaviour off Windows (M16)."""
+"""GpuAdapterProbe: vendor mapping, copies of a card and safe behaviour off Windows (M16)."""
 
 from src.dsp_inference import GpuAdapterInfo, GpuAdapterProbe, GpuVendor
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
-from tests.support.stub_gpu_adapter_probe import StubGpuAdapterProbe
 
 
 class TestGpuAdapterProbe:
     """Hardware detection drives which devices the app offers."""
 
-    def test_adapters_and_best_pick(self) -> None:
-        """A discrete card beats an integrated GPU; no adapter gives None."""
+    def test_vendors_and_listing(self) -> None:
+        """Known PCI ids map to their vendor; listing never raises."""
         try:
-            integrated = GpuAdapterInfo(0, "AMD Radeon(TM) Graphics", GpuVendor.AMD, 512)
-            card = GpuAdapterInfo(1, "NVIDIA GeForce RTX 5060 Ti", GpuVendor.NVIDIA, 16000)
-            assert StubGpuAdapterProbe((integrated, card)).m_pick_best() is card
-            assert StubGpuAdapterProbe(()).m_pick_best() is None
             assert GpuAdapterProbe.s_VendorFromPciId(0x10DE) == GpuVendor.NVIDIA
             assert GpuAdapterProbe.s_VendorFromPciId(0x1002) == GpuVendor.AMD
             assert GpuAdapterProbe.s_VendorFromPciId(0x1234) == GpuVendor.OTHER

@@ -16,6 +16,6 @@ if __name__ == "__main__":
     channel = SharedHopChannel(int(os.environ.get("RA_HOP_SIZE", "480")))
     if channel.m_attach(sys.argv[1]).m_is_ok():
         delay_s = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
-        channel.m_set_status(SharedHopChannel.STATUS_READY, 2944, 13.5)
+        channel.m_set_status(SharedHopChannel.STATUS_READY, 2944)
         channel.m_serve(EchoHopHandler(delay_s), int(sys.argv[2]))
         channel.m_close()

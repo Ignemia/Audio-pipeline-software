@@ -33,13 +33,13 @@ class TestGpuSchedulingPriority:
         try:
             api = FakeGpuPriorityApi()
             priority = self.c_Class()(setter=api.m_set, getter=api.m_get)
-            assert priority.m_apply(True, 77).m_is_ok() and priority.m_get_level(77) == HIGH
-            assert priority.m_apply(False, 77).m_is_ok() and priority.m_get_level(77) == NORMAL
+            assert priority.m_apply(True, 77).m_is_ok() and api.m_get(77) == HIGH
+            assert priority.m_apply(False, 77).m_is_ok() and api.m_get(77) == NORMAL
             for broken in (FakeGpuPriorityApi(refuse=True), FakeGpuPriorityApi(ignore=True)):
                 priority = self.c_Class()(setter=broken.m_set, getter=broken.m_get)
                 refused = priority.m_apply(True, 77)
                 assert refused.m_is_err() and "your game goes first" in refused.m_get_message()
-                assert priority.m_get_level(77) == NORMAL
+                assert broken.m_get(77) == NORMAL
                 assert REALTIME not in broken.m_requested
         except Exception:
             raise
@@ -51,9 +51,10 @@ class TestGpuSchedulingPriority:
         """The real call reads back what it set, and is undone afterwards."""
         priority = self.c_Class()()
         try:
+            this = priority.THIS_PROCESS
             applied = priority.m_apply(True)
-            assert priority.m_get_level() == (HIGH if applied.m_is_ok() else NORMAL)
-            assert priority.m_apply(False).m_is_ok() and priority.m_get_level() == NORMAL
+            assert priority.s_WindowsGet(this) == (HIGH if applied.m_is_ok() else NORMAL)
+            assert priority.m_apply(False).m_is_ok() and priority.s_WindowsGet(this) == NORMAL
         except Exception:
             raise
         finally:

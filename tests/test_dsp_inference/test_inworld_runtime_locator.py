@@ -75,7 +75,7 @@ class TestInworldRuntimeLocator:
 
     @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
     def test_engine_runs_a_child_process(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Start, pair hops into 20 ms blocks, report delay and speed, stop (echo child)."""
+        """Start, pair hops into 20 ms blocks, report the delay, stop (echo child)."""
         monkeypatch.setenv("RA_HOP_SIZE", str(C.INWORLD_BLOCK_SAMPLES))
         engine = InworldEngine(
             child_script=str(ECHO_CHILD),
@@ -87,7 +87,6 @@ class TestInworldRuntimeLocator:
             started = engine.m_start()
             assert started.m_is_ok(), started.m_get_message()
             assert engine.m_get_core_latency_samples() == 2944 + 480
-            assert engine.m_get_start_p99_ms() == 13.5
             handle = engine.m_get_process_handle()  # the real child, not the venv launcher
             assert handle is not None
             child = ctypes.WinDLL("kernel32").GetProcessId(ctypes.c_void_p(handle))

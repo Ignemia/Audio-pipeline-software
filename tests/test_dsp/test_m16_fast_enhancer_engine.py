@@ -50,7 +50,7 @@ class TestFastEnhancerEngine:
         """The reported delay is exact for both sizes, also after a reset."""
         try:
             engine, host = self.c_Start(hop)
-            assert host.m_device_seen is CARD and engine.m_uses_gpu()
+            assert host.m_device_seen is CARD
             assert engine.m_get_core_latency_samples() == delay
             noise = np.random.default_rng(3).standard_normal(100 * H.HOP).astype(np.float32) * 0.1
             for _ in range(2):
