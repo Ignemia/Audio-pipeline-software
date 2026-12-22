@@ -243,6 +243,9 @@ class TestHybridTrainer:
             again = EvolutionRunFolder(run).m_read_status()["facts"]
             assert "whisper" in again
             assert again["speech"] == pytest.approx(facts["speech"], abs=1e-3)
+            (run / EvolutionRunFolder.FRONT_RUNNER).unlink()  # early runs kept only the app model
+            plain = measurer.m_measure(run)
+            assert plain["speech"] == pytest.approx(facts["speech"], abs=1e-3)
         except Exception:
             raise
         finally:

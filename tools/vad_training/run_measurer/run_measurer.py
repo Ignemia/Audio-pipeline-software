@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 
+from src.dsp_nodes.formant_vad import EvolvedSpeechNetwork, SpeechNetworkWeights
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
@@ -104,9 +105,18 @@ class RunMeasurer:
                 np.array(network["mean"]), np.array(network["std"]), device="cpu"
             )
             genome = EvolutionRunFolder(folder).m_read_genome()
-            if genome is None or not judge.m_compile([genome]):
-                raise ValueError("no network was stored")
-            return judge.m_outputs(features)[0]
+            if genome is not None and judge.m_compile([genome]):
+                return judge.m_outputs(features)[0]
+            weights = SpeechNetworkWeights.s_FromDict(network).m_get_data()
+            if weights is None:
+                raise ValueError("no usable network was stored")
+            app = EvolvedSpeechNetwork(weights)  # early runs kept only the app's model: slower
+            outputs = np.zeros((*features.shape[:2], N.OUTPUT_COUNT))
+            for scene, sound in enumerate(features):
+                app.m_reset()
+                for hop, bands in enumerate(sound):
+                    app.m_step_into(bands, outputs[scene, hop])
+            return outputs
         except Exception:
             raise
         finally:
