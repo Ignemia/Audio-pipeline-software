@@ -217,11 +217,14 @@ class TestRoundStart:
             store = EvolutionRunStore(tmp_path / "runs")
             rows = [row for _, group in store.m_read_phases() for row in group]
             rows[0]["rating"] = 0.1
+            rows[0]["facts"] = {"speech": 0.6, "placement": [0.5] * 5, "width": [0.5] * 5}
             sent: set = set()
             assert seeder.m_share(rows, sent) == 0, "the last round came with the start"
             for place, kind in ((1, "neat"), (11, "hybrid")):
                 source = tmp_path / f"runs/{kind}_seed0"
-                rows[place].update(state="finished", rating=0.5, folder=str(source))
+                facts = {"speech": 0.9, "placement": [0.9] * 5, "width": [0.9] * 5, "noise": 0.1,
+                         "links": 5000 if kind == "hybrid" else 60, "neurons": 20}
+                rows[place].update(state="finished", rating=0.5, folder=str(source), facts=facts)
             assert seeder.m_share(rows, sent) == 2 and seeder.m_share(rows, sent) == 0
             requests = [request for _, request in link.m_take_commands()]
             assert [request.m_mate is None for request in requests] == [True, False]

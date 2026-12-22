@@ -44,7 +44,9 @@ class TestDesignStore:
             assert store.m_count_waiting() == {"NEAT 2": 1}
             later = tmp_path / "round6" / "neat_seed1"
             assert store.m_deliver("NEAT 1", later) == 0
-            assert store.m_deliver("NEAT 2", later) == 1 and store.m_deliver("NEAT 2", later) == 0
+            assert store.m_deliver("NEAT 2", later) == 1
+            (later / "history.jsonl").write_text("{}")
+            assert store.m_deliver("NEAT 2", later) == 0, "the run has them already"
             assert EvolutionRunFolder(later).m_take_commands()[0][1].m_copies == 3
             store.m_send(over, request)
             assert store.m_withdraw() == 1 and store.m_count_waiting() == {}

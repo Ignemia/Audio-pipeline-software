@@ -50,6 +50,7 @@ class EvolutionMonitorApp:
             self.__m_methods: dict[str, EvolutionOverviewTab] = {}
             self.__m_phases: list[tuple[str, list[dict[str, Any]]]] = []
             self.__m_gpu: tuple[str, str] = ("\u2013", "")
+            self.__m_asking: threading.Thread | None = None
             self.__m_shown: str = self.HOME
             self.__m_fading: str = ""
             self.__m_memory: WindowMemory = WindowMemory(Path("."))
@@ -242,7 +243,9 @@ class EvolutionMonitorApp:
     def __m_tick(self) -> bool:
         """Refresh now and plan the next refresh."""
         try:
-            threading.Thread(target=self.__m_read_gpu, daemon=True).start()
+            if self.__m_asking is None or not self.__m_asking.is_alive():
+                self.__m_asking = threading.Thread(target=self.__m_read_gpu, daemon=True)
+                self.__m_asking.start()
             return self.__m_refresh()
         except Exception:
             return False
@@ -416,11 +419,13 @@ class EvolutionMonitorApp:
                 return self.__m_queue.m_stop_all()
             until = self.__m_until.get().strip()
             self.__m_queue.s_Deadline(until)  # refuses nonsense before anything starts
-            self.__m_say(
+            if not self.__m_queue.m_start_queue(self.__m_get_slots(), until):
+                return not self.__m_say("The last training is still ending. Try again in a minute.")
+            self.__m_refresh()
+            return self.__m_say(
                 "Round follows round until a network is accepted or the time is up, "
                 "even if you close this window."
             )
-            return self.__m_queue.m_start_queue(self.__m_get_slots(), until)
         except Exception as exc:
             return not self.__m_say(f"Could not start: {exc}")
         finally:

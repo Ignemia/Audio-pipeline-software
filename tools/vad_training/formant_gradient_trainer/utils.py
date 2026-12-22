@@ -73,11 +73,10 @@ def Formant_Store_Evolved(
     try:
         weights = Population_Genome_Weights(tuned, *scale, N.OUTPUT_COUNT)
         path = folder / BEST_MODEL
-        Formant_Write_Model(path.with_suffix(".tmp"), weights, note).replace(path)
+        partial = Formant_Write_Model(path.with_suffix(".tmp"), weights, note)
+        EvolutionRunFolder.s_Swap(partial, path)
         stored = folder / EvolutionRunFolder.FRONT_RUNNER
-        partial = stored.with_suffix(".tmp")
-        partial.write_bytes(pickle.dumps((score, tuned)))
-        partial.replace(stored)
+        EvolutionRunFolder.s_Write(stored, pickle.dumps((score, tuned)))
         return str(path)
     except Exception:
         raise

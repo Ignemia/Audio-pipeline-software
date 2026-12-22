@@ -168,12 +168,9 @@ class HybridTrainer:
     def __m_keep(self, family: list[Any]) -> bool:
         """Save the next population, so a stopped run loses at most one generation."""
         try:
-            path = self.__m_folder / self.POPULATION
             state = {"generation": self.__m_generation, "trained": self.__m_trained,
                      "best": self.__m_best, "lowest": self.__m_lowest, "family": family}
-            partial = path.with_suffix(".tmp")
-            partial.write_bytes(pickle.dumps(state))
-            partial.replace(path)
+            EvolutionRunFolder.s_Write(self.__m_folder / self.POPULATION, pickle.dumps(state))
             return True
         except Exception:
             raise

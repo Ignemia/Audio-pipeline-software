@@ -12,6 +12,7 @@ from tools.vad_training.liked_network_store import LikedNetworkStore
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.round_parents import RoundParents
+from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_settings import TrainingSettings
 
 
@@ -29,6 +30,7 @@ class ChampionSeeder:
     PROTECTED: int = 10
     SHARED: int = 20  # networks sent into a running NEAT run at once
     SILENT_SECONDS: float = 90.0  # a translation that says nothing for so long has ended
+    ATTEMPTS: int = 2  # at a translation that fails; after that HYBRID starts without it
     ENDED: tuple[str, ...] = ("finished", "stopped", "interrupted")
 
     def __init__(self, store: EvolutionRunStore) -> None:
@@ -112,12 +114,19 @@ class ChampionSeeder:
             pass
 
     def m_needs_translation(self) -> dict[str, Any] | None:
-        """Return the leading GRU while it is not translated; a stopped attempt does not count."""
+        """Return the leading GRU while it is not translated.
+
+        A stopped attempt does not count; one that failed or broke off is repeated once.
+        """
         try:
             leader = self.m_find("gru")
             if leader is None:
                 return None
-            state = EvolutionRunFolder(self.m_translation(leader)).m_read_status().get("state")
+            status = EvolutionRunFolder(self.m_translation(leader)).m_read_status()
+            state = status.get("state")
+            silent = time.time() - float(status.get("updated", 0.0)) > self.SILENT_SECONDS
+            if state == "failed" or (state == "running" and silent):
+                return leader if int(status.get("attempts", 1)) < self.ATTEMPTS else None
             return leader if state in (None, "stopped") else None
         except Exception:
             return None
@@ -283,22 +292,28 @@ class ChampionSeeder:
         """Send what ended in this round into NEAT runs under way that are worse.
 
         The best NEAT network goes with changed copies. The best HYBRID network only sends its
-        children with the best NEAT network, because it is far larger.
+        children with the best NEAT network, because it is far larger. That is also why size does
+        not count here: with it, no HYBRID network would ever be better than a NEAT run.
         """
         try:
+            quality = TrainingRating.s_Load(self.__m_store.m_root).m_quality
             over = [row for row in rows if row["state"] in self.ENDED and row["rating"] is not None]
             best: dict[str, dict[str, Any] | None] = {
-                kind: max((row for row in over if row["spec"].get("kind") == kind),
-                          key=self.s_Rating, default=None) for kind in ("neat", "hybrid")
+                "neat": max((row for row in over if row["spec"].get("kind") == "neat"),
+                            key=self.s_Rating, default=None),
+                "hybrid": max((row for row in over if row["spec"].get("kind") == "hybrid"),
+                              key=lambda row: quality(row["facts"]), default=None),
             }
             count = 0
             for kind, champion in best.items():
                 if champion is None:
                     continue
+                level = champion["rating"] if kind == "neat" else quality(champion["facts"])
                 for row in rows:
+                    own = row["rating"] if kind == "neat" else quality(row["facts"])
                     mark = (row["folder"], f"{champion['folder']}|{champion['rating']:.6f}")
                     busy = row["state"] == "running" and row["spec"].get("kind") == "neat"
-                    if not busy or mark in sent or (row["rating"] or 1.0) >= champion["rating"]:
+                    if not busy or mark in sent or (own or 1.0) >= level:
                         continue
                     genome = self.s_Best(champion)
                     mate = self.s_Best(best["neat"] or row) if kind == "hybrid" else None

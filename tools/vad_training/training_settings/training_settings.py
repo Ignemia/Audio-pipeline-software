@@ -5,6 +5,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+
 
 class TrainingSettings:
     """The runs folder holds the settings for new runs, separately for NEAT 1, NEAT 2, GRU 1, ...
@@ -156,7 +158,7 @@ class TrainingSettings:
                 except ValueError:
                     stored = {}
             stored[name or self.m_kind] = self.__m_values
-            path.write_text(json.dumps(stored, indent=1), encoding="utf-8")
+            EvolutionRunFolder.s_Write(path, json.dumps(stored, indent=1).encode("utf-8"))
             return True
         except OSError:
             return False

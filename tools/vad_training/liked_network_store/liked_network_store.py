@@ -55,9 +55,7 @@ class LikedNetworkStore:
         try:
             path = self.__m_place() / row["name"] / f"{liked.m_mark}.pkl"
             path.parent.mkdir(parents=True, exist_ok=True)
-            partial = path.with_suffix(".tmp")
-            partial.write_bytes(pickle.dumps(liked))
-            partial.replace(path)
+            EvolutionRunFolder.s_Write(path, pickle.dumps(liked))
             return self.__m_tell(row, EvolutionRunFolder.LIKE, liked)
         except OSError:
             raise

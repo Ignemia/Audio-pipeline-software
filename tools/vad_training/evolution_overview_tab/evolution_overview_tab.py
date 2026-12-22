@@ -196,6 +196,8 @@ class EvolutionOverviewTab:
                 self.__m_cards.append(card)
             shown = next((row for row in rows if row["folder"] == self.__m_picked), None)
             if shown is None:
+                if self.__m_generation >= 0:  # that generation belongs to a run of another round
+                    self.m_forget()
                 lively = [row for row in rows if row["state"] in ("running", "paused")]
                 known = [row for row in rows if row["auc"] is not None]
                 shown = max(
@@ -365,6 +367,8 @@ class EvolutionOverviewTab:
         """Show the winner of one generation."""
         try:
             self.__m_generation = index
+            if self.__m_row is not None:  # stay with this run, even when another one leads later
+                self.__m_picked = self.__m_row["folder"]
             self.__m_view.set(self.WINNER)
             if self.__m_table.selection() != (str(index),):
                 self.__m_table.selection_set(str(index))

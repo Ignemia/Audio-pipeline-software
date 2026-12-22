@@ -1,12 +1,23 @@
 """Finish time and following rounds, scoped to TrainingRunQueue."""
 
+import ctypes
 import json
+import os
+import subprocess
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.run_measurer import RunMeasurer
+from tools.vad_training.training_clock import TrainingClock
 from tools.vad_training.training_rating import TrainingRating
+
+SETTLE_SECONDS: float = 0.5
+LONGEST_LOOK: float = 60.0  # a longer pause between two looks: the computer slept
 
 
 def Queue_Next_Round(
@@ -115,5 +126,266 @@ def Queue_Is_Training(
         return True
     except Exception:
         return True
+    finally:
+        pass
+
+
+def Queue_Read(path: Path) -> dict[str, Any]:
+    """Return what the queue last said about itself; empty without a queue."""
+    try:
+        return dict(json.loads(EvolutionRunFolder.s_Read(path)))
+    except (OSError, ValueError):
+        return {}
+    finally:
+        pass
+
+
+def Queue_Beat(
+    path: Path, active: list[str] | None = None, clock: TrainingClock | None = None
+) -> bool:
+    """Tell the window that the queue is alive; without a clock: that it is about to start."""
+    try:
+        state: dict[str, Any] = {"updated": time.time(), "pid": 0, "active": active or []}
+        if clock is not None:
+            state.update(pid=os.getpid(), deadline=clock.m_get_end(),
+                         done=clock.m_get_trained(), wanted=clock.m_get_wanted())
+        EvolutionRunFolder.s_Write(path, json.dumps(state).encode("utf-8"))
+        return True
+    except OSError:
+        return False
+    finally:
+        pass
+
+
+def Queue_Claim(path: Path, alive_seconds: float) -> bool:
+    """Make this process the only queue; False when another one is at work.
+
+    Two that start together both write, and only the one whose number stays goes on.
+    """
+    try:
+        state = Queue_Read(path)
+        fresh = time.time() - float(state.get("updated", 0.0)) < alive_seconds
+        if fresh and state.get("pid"):
+            return False
+        Queue_Beat(path, [], TrainingClock(0.0))
+        time.sleep(SETTLE_SECONDS)
+        return Queue_Read(path).get("pid") == os.getpid()
+    except (OSError, TypeError, ValueError):
+        return False
+    finally:
+        pass
+
+
+def Queue_Keep_Awake() -> bool:
+    """Ask Windows not to sleep while this process works; the screen may still switch off."""
+    try:
+        system = getattr(ctypes, "windll", None)
+        if system is None:
+            return False
+        continuous, needed = 0x80000000, 0x00000001
+        return bool(system.kernel32.SetThreadExecutionState(continuous | needed))
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Queue_Close(folder: Path) -> bool:
+    """Mark a run whose process has ended but that still says it trains; True when it did."""
+    try:
+        link = EvolutionRunFolder(folder)
+        if link.m_read_status().get("state") not in ("running", "paused"):
+            return False
+        return link.m_write_status(state="failed")
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Queue_Set_Aside(folder: Path, networks: bool) -> int:
+    """Rename what an earlier attempt left behind, so a run can start afresh; returns how many."""
+    try:
+        names = [EvolutionRunStore.HISTORY_FILE]
+        names += [EvolutionRunStore.MODEL_FILES[0], EvolutionRunFolder.FRONT_RUNNER]
+        count = 0
+        for name in names if networks else names[:1]:
+            path = folder / name
+            if path.is_file():
+                EvolutionRunFolder.s_Swap(path, path.with_suffix(".old"))
+                count += 1
+        return count
+    except OSError:
+        raise
+    finally:
+        pass
+
+
+def Queue_Second_Chance(
+    rows: list[dict[str, Any]], active: set[str], tried: set[str], repeated: set[str]
+) -> int:
+    """Let every run that crashed start once more; returns how many are waiting for that.
+
+    A run stopped by hand is not among them.
+    """
+    try:
+        count = 0
+        for row in rows:
+            folder = row["folder"]
+            if row["state"] not in ("failed", "interrupted") or row["at"] == "unreadable":
+                continue
+            if folder in active or folder in repeated or "kind" not in row["spec"]:
+                continue
+            row.update(state="interrupted", repeated=True)
+            tried.discard(folder)
+            count += 1
+        return count
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Queue_Silent(
+    looks: list[tuple[str, Any, float]], signs: dict[str, tuple[Any, float, float]]
+) -> list[str]:
+    """Return the runs that have said nothing for longer than they may.
+
+    A look is (run, its last sign of life, patience in seconds). signs is kept between two calls:
+    (last sign, silent seconds, when that was seen). Time in which the computer slept is left out.
+    """
+    try:
+        now, silent = time.time(), []
+        for gone in set(signs) - {name for name, _, _ in looks}:
+            del signs[gone]
+        for name, sign, patience in looks:
+            known, quiet, seen = signs.get(name, (None, 0.0, now))
+            if name not in signs or known != sign:
+                signs[name] = (sign, 0.0, now)
+                continue
+            quiet += min(LONGEST_LOOK, max(0.0, now - seen))
+            signs[name] = (sign, quiet, now)
+            if quiet > patience:
+                silent.append(name)
+        return silent
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Queue_Is_Blocked(
+    rows: list[dict[str, Any]], tried: set[str], states: tuple[str, ...]
+) -> bool:
+    """True while a run under way may still unlock another one, or be followed by one."""
+    try:
+        waiting = any(
+            row["state"] in states and "kind" in row["spec"]
+            and (row["spec"].get("source") or row["folder"] in tried) for row in rows
+        )
+        return waiting and any(row["state"] in ("running", "paused") for row in rows)
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Queue_Update_Tried(
+    rows: list[dict[str, Any]], seen: dict[str, str], tried: set[str]
+) -> bool:
+    """Decide which unfinished runs may start again.
+
+    A run stopped by hand rests; as soon as another run of its method finishes, the unfinished
+    ones of that method take part again, until all of them are finished.
+    """
+    try:
+        for row in rows:
+            before, now = seen.get(row["folder"]), row["state"]
+            seen[row["folder"]] = now
+            if before in ("running", "paused") and now in ("stopped", "interrupted"):
+                tried.add(row["folder"])
+        for row in rows:
+            if row["state"] == "finished" and row["folder"] + "|done" not in seen:
+                seen[row["folder"] + "|done"] = "finished"
+                kind = row["spec"].get("kind")
+                tried -= {r["folder"] for r in rows if r["spec"].get("kind") == kind}
+        return True
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Queue_Arguments(store: EvolutionRunStore, data: Path, row: dict[str, Any]) -> list[str]:
+    """Return the command line of a run, after the program."""
+    try:
+        spec, folder = row["spec"], Path(row["folder"])
+        kind = spec.get("kind", "neat")
+        if row["state"] == "again":
+            row = {**row, "seconds_left": 60.0 * float(spec.get("minutes", 20))}
+        minutes = max(0.2, float(row["seconds_left"]) / 60.0)  # the run's settings come first
+        command = [
+            "evolve" if kind == "neat" else "gradient", "--data", str(data), "--run", str(folder),
+            "--seed", str(spec.get("seed", 0)), "--minutes", f"{minutes:.2f}",
+        ]
+        if kind == "neat":
+            checkpoint = EvolutionRunFolder(folder).m_find_checkpoint()
+            return command + (["--checkpoint", checkpoint] if checkpoint else [])
+        command += ["--kind", kind]
+        if kind == "hybrid":
+            source = store.m_folder({"name": spec["source"]})
+            genome = source / EvolutionRunFolder.FRONT_RUNNER
+            command += ["--genome", str(genome)] if genome.is_file() else []
+        return command
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Queue_Spawn(command: list[str], folder: Path, log: Any) -> subprocess.Popen[bytes]:
+    """Start a process without a console window."""
+    try:
+        settings = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
+        return subprocess.Popen(
+            command, cwd=str(folder), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            env=settings, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Queue_Patience(store: EvolutionRunStore, row: dict[str, Any], least: float) -> float:
+    """Return after how many silent seconds a run hangs; slow generations get more."""
+    try:
+        last = store.m_read_history(Path(row["folder"]))[-1:]
+        if not last:
+            return 3.0 * least
+        return max(least, 10.0 * float(last[0].get("seconds", 0.0)))
+    except Exception:
+        return 3.0 * least
+    finally:
+        pass
+
+
+def Queue_Measure_Earlier(
+    store: EvolutionRunStore, measurer: RunMeasurer, beat: Path
+) -> int:
+    """Complete the measurements of earlier rounds and translations, which may lead."""
+    try:
+        rows = [row for _, group in store.m_read_rounds()[1:] for row in group]
+        for folder in (store.m_root / ChampionSeeder.FOLDER).glob("*/"):
+            rows.append(store.m_read_run({"name": folder.name, "folder": str(folder)}))
+        count = 0
+        for row in rows:
+            if measurer.m_update([row]):
+                count += 1
+                Queue_Beat(beat, [], TrainingClock(0.0))
+        return count
+    except Exception as exc:
+        print(f"earlier networks were not measured again: {exc}", flush=True)
+        return 0
     finally:
         pass

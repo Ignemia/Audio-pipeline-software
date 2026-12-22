@@ -6,6 +6,8 @@ from typing import Any
 
 import numpy as np
 
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
+
 
 class TrainingRating:
     """Rating = (speech ^ power x resonance) ^ (1 / (power + 1)).
@@ -104,7 +106,7 @@ class TrainingRating:
         try:
             Path(folder).mkdir(parents=True, exist_ok=True)
             text = json.dumps(self.m_to_dict(), indent=1)
-            (Path(folder) / self.FILE).write_text(text, encoding="utf-8")
+            EvolutionRunFolder.s_Write(Path(folder) / self.FILE, text.encode("utf-8"))
             return True
         except OSError:
             return False

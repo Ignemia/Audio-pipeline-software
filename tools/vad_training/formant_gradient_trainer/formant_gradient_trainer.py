@@ -153,6 +153,7 @@ class FormantGradientTrainer:
                 self.__m_link.m_write_status(state="failed")
             return result
         except Exception as exc:
+            self.__m_link.m_write_status(state="failed")
             return ServiceResult.s_Err(f"Gradient training failed: {exc}", StatusCode.ERROR)
         finally:
             pass
@@ -435,9 +436,9 @@ class FormantGradientTrainer:
                      "std": std, "note": note},
                     partial,
                 )
-                partial.replace(path)
+                self.__m_link.s_Swap(partial, path)
                 view = Formant_Gru_View(gru.state_dict(), head.state_dict(), note)
-                (self.__m_folder / self.VIEW).write_text(json.dumps(view), encoding="utf-8")
+                self.__m_link.s_Write(self.__m_folder / self.VIEW, json.dumps(view).encode("utf-8"))
                 return str(path)
             if self.__m_network is None:
                 raise RuntimeError("no network was built")
