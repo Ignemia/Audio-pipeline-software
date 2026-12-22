@@ -1,6 +1,9 @@
 // Port of the bridge persistence calls: global/layout/full-snapshot sync, graph edges, node params,
 // debounced live preview, loopback switching and gate room calibration.
+import { ref } from 'vue';
 import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
+import { createThrottle } from './eqThrottle';
+import { parseResponse, type EqResponse } from './eqView';
 import { onGraphTopologyChanged } from './wsAudition';
 import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
 import { openGlobalPopup } from './wsGlobalPopup';
@@ -24,6 +27,26 @@ import { player, updateTransportAfterStateLoad } from './wsTransport';
 export const PREVIEW_DEBOUNCE_MS = 50;
 let previewTimerId: number | null = null;
 const previewSerials = new Map<NodeId, number>(); // a newer slider preview replaces a waiting one
+
+/** The backend's drawn and actual equalizer lines for the settings last sent. */
+export const eqResponse = ref<EqResponse | null>(null);
+export const EQ_DRAG_INTERVAL_MS = 40;
+
+function takeEqResponse(data: Record<string, unknown> | null): void {
+  const parsed = parseResponse(data?.response);
+  if (parsed) eqResponse.value = parsed;
+}
+
+export async function refreshEqResponse(): Promise<void> {
+  eqResponse.value = null;
+  if (!bridge.online) return;
+  try {
+    const res = await apiCall('GET', '/api/nodes/eq');
+    if (res.ok && !eqResponse.value) takeEqResponse(dataOf(res));
+  } catch {
+    // Without a reply the plot shows the points only.
+  }
+}
 
 export interface GlobalSyncPayload {
   buffer?: string | number;
@@ -215,6 +238,7 @@ async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Pro
       showToast(`Node error: ${messageOf(res, 'Invalid parameter')}`, 'error');
       return false;
     }
+    if (nodeId === 'eq') takeEqResponse(dataOf(res));
     return true;
   } catch {
     return false;
@@ -248,21 +272,45 @@ export function syncNodeParams(
   return send;
 }
 
+let eqGeneration = 0; // a cancel drops equalizer updates still waiting in the throttle
+
+function sendPreview(nodeId: NodeId, snapshot: NodeBaseState): void {
+  const serial = (previewSerials.get(nodeId) ?? 0) + 1;
+  previewSerials.set(nodeId, serial);
+  void syncNodeParams(nodeId, snapshot, true, () => previewSerials.get(nodeId) !== serial);
+}
+
+// The equalizer is throttled, not debounced, so the sound follows a drag (EQ-U3).
+const eqThrottle = createThrottle<{ snapshot: NodeBaseState; generation: number }>(
+  ({ snapshot, generation }) => {
+    if (generation === eqGeneration) sendPreview('eq', snapshot);
+  },
+  EQ_DRAG_INTERVAL_MS,
+  { now: () => performance.now(), schedule: (run, delayMs) => void window.setTimeout(run, delayMs) }
+);
+
 export function cancelNodePreview(): boolean {
   if (previewTimerId) window.clearTimeout(previewTimerId);
   previewTimerId = null;
+  eqGeneration += 1;
   return true;
+}
+
+export function flushNodePreview(): void {
+  eqThrottle.flush();
 }
 
 export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseState | null): boolean {
   if (!bridge.online || !nodeId || !stateObj) return false;
+  const snapshot = deepCopy(stateObj);
+  if (nodeId === 'eq') {
+    eqThrottle.push({ snapshot, generation: eqGeneration });
+    return true;
+  }
   cancelNodePreview();
-  const snapshotCopy = deepCopy(stateObj);
   previewTimerId = window.setTimeout(() => {
     previewTimerId = null;
-    const serial = (previewSerials.get(nodeId) ?? 0) + 1;
-    previewSerials.set(nodeId, serial);
-    void syncNodeParams(nodeId, snapshotCopy, true, () => previewSerials.get(nodeId) !== serial);
+    sendPreview(nodeId, snapshot);
   }, PREVIEW_DEBOUNCE_MS);
   return true;
 }

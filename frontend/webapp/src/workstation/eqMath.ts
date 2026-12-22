@@ -1,21 +1,4 @@
 // Port of the legacy EQ band helpers (log frequency grid, Hz formatting/parsing, gain resampling).
-export function generateLogFrequencies(count: number): number[] {
-  const minF = 31.25;
-  const maxF = 16000;
-  const freqs: number[] = [];
-  for (let i = 0; i < count; i++) {
-    const ratio = count <= 1 ? 0 : i / (count - 1);
-    const rawF = minF * Math.pow(maxF / minF, ratio);
-    let rounded: number;
-    if (rawF < 100) rounded = Math.round(rawF);
-    else if (rawF < 1000) rounded = Math.round(rawF / 5) * 5;
-    else if (rawF < 10000) rounded = Math.round(rawF / 50) * 50;
-    else rounded = Math.round(rawF / 100) * 100;
-    freqs.push(rounded);
-  }
-  return freqs;
-}
-
 export function formatHz(hz: number): string {
   if (hz >= 1000) {
     const k = hz / 1000;

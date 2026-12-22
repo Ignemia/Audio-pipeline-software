@@ -1,179 +1,122 @@
 <script setup lang="ts">
-// EQ curve + simulated RTA canvas with point dragging (legacy drawEqCurve / onEqCanvasPointer* / processEqDrag).
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+// Equalizer plot with point and tangent-handle dragging. The lines are the backend's.
+import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
 import type { NodeBaseState } from '../../types/pipeline';
-import { drawEqCanvas, stepRtaSimulation, type EqGeometry, type EqPoint } from '../../workstation/eqCanvas';
+import { drawEqCanvas, PLOT_MARGIN, type EqHandle, type EqPoint } from '../../workstation/eqCanvas';
+import { snapGain } from '../../workstation/eqGeometry';
+import { clampBandFrequency } from '../../workstation/eqMath';
+import { ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
+import { eqResponse, flushNodePreview, scheduleNodePreview } from '../../workstation/wsSync';
 
 const props = defineProps<{ s: NodeBaseState; adv: boolean }>();
 const canvas = ref<HTMLCanvasElement | null>(null);
-let animId: number | null = null;
-let dragged = -1;
-let hovered = -1;
+const dragged = ref(-1);
+const hovered = ref(-1);
+const resized = ref(0);
+let handle: EqHandle | null = null;
 let points: EqPoint[] = [];
-let geometry: EqGeometry | null = null;
+let handles: EqHandle[] = [];
+let observer: ResizeObserver | null = null;
 
-const gains = (): number[] => (Array.isArray(props.s.gains) ? (props.s.gains as number[]) : []);
-const freqs = (): number[] | undefined => (Array.isArray(props.s.frequencies) ? (props.s.frequencies as number[]) : undefined);
+const list = (key: string): number[] => (Array.isArray(props.s[key]) ? (props.s[key] as number[]) : []);
 
-function draw(): void {
+watchEffect(() => {
+  void resized.value;
   const res = drawEqCanvas(canvas.value, {
-    gains: gains(),
-    frequencies: freqs(),
-    curveType: typeof props.s.curveType === 'string' && props.s.curveType ? props.s.curveType : 'bezier',
-    adv: props.adv,
-    lockHorizontal: props.s.lockHorizontal,
-    lockVertical: props.s.lockVertical,
-    hovered,
-    dragged,
+    gains: [...list('gains')],
+    frequencies: [...list('frequencies')],
+    slopes: [...list('slopes')],
+    slopeManual: [...list('slopeManual')],
+    response: eqResponse.value,
+    showHandles: props.adv && props.s.curveType === 'handles',
+    hovered: hovered.value,
+    dragged: dragged.value,
   });
-  if (res) {
-    points = res.points;
-    geometry = res.geometry;
-  }
-}
+  points = res ? res.points : [];
+  handles = res ? res.handles : [];
+}, { flush: 'post' });
 
-function frame(): void {
-  stepRtaSimulation();
-  if (Array.isArray(props.s.gains)) draw();
-  animId = requestAnimationFrame(frame);
-}
-
-function moveFlags(shift: boolean): { h: boolean; v: boolean } {
-  return { h: props.adv && props.s.lockHorizontal === false && !shift, v: !props.s.lockVertical };
-}
-
-function setCursor(onPoint: boolean, grabbing: boolean, shift: boolean): void {
-  const el = canvas.value;
-  if (!el) return;
-  if (!onPoint) {
-    el.style.cursor = 'crosshair';
-    return;
-  }
-  const f = moveFlags(shift);
-  if (f.v && f.h) el.style.cursor = grabbing ? 'grabbing' : 'grab';
-  else if (f.v) el.style.cursor = 'ns-resize';
-  else if (f.h) el.style.cursor = 'ew-resize';
-  else el.style.cursor = 'not-allowed';
-}
-
-function localXY(e: PointerEvent): { mx: number; my: number } {
+function localXY(e: PointerEvent): { x: number; y: number; w: number; h: number } {
   const el = canvas.value as HTMLCanvasElement;
   const rect = el.getBoundingClientRect();
-  return { mx: (e.clientX - rect.left) * (el.width / rect.width), my: (e.clientY - rect.top) * (el.height / rect.height) };
+  const x = (e.clientX - rect.left) * (el.width / rect.width);
+  const y = (e.clientY - rect.top) * (el.height / rect.height);
+  return { x, y, w: el.width, h: el.height };
 }
 
-function nearest(mx: number, my: number): number {
-  let best = -1;
-  let minDist = 18;
-  for (const pt of points) {
-    const d = Math.hypot(mx - pt.x, my - pt.y);
-    if (d < minDist) {
-      minDist = d;
-      best = pt.originalIndex;
+function nearest<T extends EqPoint>(items: T[], x: number, y: number): T | null {
+  let best: T | null = null;
+  let distance = 14;
+  for (const item of items) {
+    const d = Math.hypot(x - item.x, y - item.y);
+    if (d < distance) {
+      distance = d;
+      best = item;
     }
   }
   return best;
 }
 
-function roundDragFreq(rawF: number): number {
-  if (rawF < 100) return Math.round(rawF);
-  if (rawF < 1000) return Math.round(rawF / 5) * 5;
-  if (rawF < 5000) return Math.round(rawF / 20) * 20;
-  return Math.round(rawF / 50) * 50;
+function moveHandle(at: ReturnType<typeof localXY>, hz: number, grabbed: EqHandle): void {
+  const i = grabbed.index;
+  const f = list('frequencies');
+  const beside = grabbed.side < 0 ? Math.min(hz, f[i] * 0.97) : Math.max(hz, f[i] * 1.03);
+  const slope = slopeFromPointer(f[i], list('gains')[i], beside, yToDb(at.y, at.h));
+  Object.assign(props.s, withSlope(f.length, list('slopes'), list('slopeManual'), i, slope));
 }
 
-function processDrag(mx: number, my: number, shift: boolean): void {
-  const g = gains();
-  const f = freqs();
-  if (dragged === -1 || !geometry || !Array.isArray(props.s.gains) || !f) return;
-  const idx = dragged;
-  const n = f.length;
-  const flags = moveFlags(shift);
-  if (flags.v) {
-    const rawGain = ((geometry.zeroY - my) / (geometry.h * 0.38)) * 15;
-    g[idx] = Math.max(-15, Math.min(15, Math.round(rawGain * 10) / 10));
+function drag(e: PointerEvent): void {
+  const at = localXY(e);
+  const hz = ratioToHz((at.x - PLOT_MARGIN) / (at.w - 2 * PLOT_MARGIN));
+  if (handle) moveHandle(at, hz, handle);
+  else {
+    const i = dragged.value;
+    if (!props.s.lockVertical) list('gains')[i] = snapGain(yToDb(at.y, at.h));
+    const freeFreq = props.adv && props.s.lockHorizontal === false && !e.shiftKey;
+    if (freeFreq) list('frequencies')[i] = clampBandFrequency(list('frequencies'), i, Math.round(hz));
   }
-  if (flags.h) {
-    let fMin = idx > 0 ? Math.round(f[idx - 1] * 1.05 + 1) : 20;
-    let fMax = idx < n - 1 ? Math.round(f[idx + 1] * 0.95 - 1) : 20000;
-    if (fMin >= fMax) {
-      fMin = idx > 0 ? f[idx - 1] + 1 : 20;
-      fMax = idx < n - 1 ? f[idx + 1] - 1 : 20000;
-      if (fMin >= fMax) fMin = fMax;
-    }
-    const normX = Math.max(0, Math.min(1, (mx - geometry.startX) / geometry.totalBarsWidth));
-    const rawF = Math.pow(10, geometry.minLog + normX * (geometry.maxLog - geometry.minLog));
-    f[idx] = Math.max(fMin, Math.min(fMax, roundDragFreq(rawF)));
-  }
-  draw();
+  scheduleNodePreview('eq', props.s);
 }
 
 function onDown(e: PointerEvent): void {
-  if (!canvas.value || points.length === 0) return;
-  const { mx, my } = localXY(e);
-  const idx = nearest(mx, my);
-  if (idx === -1) return;
-  dragged = idx;
-  hovered = idx;
-  try {
-    canvas.value.setPointerCapture(e.pointerId);
-  } catch {
-    // Pointer capture is best-effort (legacy swallowed this too).
-  }
-  setCursor(true, true, e.shiftKey);
-  processDrag(mx, my, e.shiftKey);
+  const { x, y } = localXY(e);
+  handle = nearest(handles, x, y);
+  const hit = handle ?? nearest(points, x, y);
+  if (!hit) return;
+  dragged.value = hit.index;
+  canvas.value?.setPointerCapture(e.pointerId);
+  drag(e);
   e.preventDefault();
 }
 
 function onMove(e: PointerEvent): void {
-  if (!canvas.value) return;
-  const { mx, my } = localXY(e);
-  if (dragged !== -1) {
-    setCursor(true, true, e.shiftKey);
-    processDrag(mx, my, e.shiftKey);
-    e.preventDefault();
+  if (dragged.value !== -1) {
+    drag(e);
     return;
   }
-  const h = points.length > 0 ? nearest(mx, my) : -1;
-  if (h !== hovered) {
-    hovered = h;
-    setCursor(h !== -1, false, e.shiftKey);
-    draw();
-  }
+  const { x, y } = localXY(e);
+  const hit = nearest(handles, x, y) ?? nearest(points, x, y);
+  hovered.value = hit ? hit.index : -1;
+  if (canvas.value) canvas.value.style.cursor = hit ? 'grab' : 'crosshair';
 }
 
-function onUp(e: PointerEvent): void {
-  const el = canvas.value;
-  if (el && el.hasPointerCapture(e.pointerId)) {
-    try {
-      el.releasePointerCapture(e.pointerId);
-    } catch {
-      // Release is best-effort.
-    }
-  }
-  dragged = -1;
-  setCursor(hovered !== -1, false, false);
-  draw();
-}
-
-function onLeave(): void {
-  if (dragged === -1 && hovered !== -1) {
-    hovered = -1;
-    draw();
-  }
+function onUp(): void {
+  if (dragged.value === -1) return;
+  dragged.value = -1;
+  handle = null;
+  flushNodePreview();
 }
 
 onMounted(() => {
-  animId = requestAnimationFrame(frame);
+  observer = new ResizeObserver(() => resized.value++);
+  if (canvas.value?.parentElement) observer.observe(canvas.value.parentElement);
 });
-onBeforeUnmount(() => {
-  if (animId) cancelAnimationFrame(animId);
-});
+onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
   <div class="ra-eq-canvas-box">
     <canvas id="eq-canvas" ref="canvas" style="width: 100%; height: 100%; display: block;"
-      @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @mouseleave="onLeave"></canvas>
+      @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @mouseleave="hovered = -1"></canvas>
   </div>
 </template>
