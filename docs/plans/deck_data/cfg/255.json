@@ -1,1 +1,1 @@
-{"class_id":255,"class_name":"IAudioTapSink","file":"src/dsp_core/i_audio_tap_sink/i_audio_tap_sink.py","methods":{"m_is_armed":{"fn":"m_is_armed","start_line":12,"end_line":14,"nodes":[[0,"entry","enter m_is_armed()"],[1,"raise","raise NotImplementedError"],[2,"exit","end"]],"edges":[[0,1,"next"]]},"m_offer":{"fn":"m_offer","start_line":17,"end_line":19,"nodes":[[0,"entry","enter m_offer()"],[1,"raise","raise NotImplementedError"],[2,"exit","end"]],"edges":[[0,1,"next"]]}}}
+{"class_id":255,"class_name":"DspEventCode","file":"src/dsp_core/enums.py","methods":{}}
