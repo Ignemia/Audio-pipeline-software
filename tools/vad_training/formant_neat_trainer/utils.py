@@ -10,6 +10,7 @@ from scipy.stats import rankdata
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_settings import TrainingSettings
 
 NEAT_SETTINGS: str = """
@@ -129,6 +130,36 @@ def Formant_Apply_Settings(config: Any, settings: TrainingSettings) -> bool:
         return True
     except Exception as exc:
         raise ValueError(f"settings cannot be used: {exc}") from exc
+    finally:
+        pass
+
+
+def Formant_Guided_Type() -> Any:
+    """Return GuidedReproduction; loaded late because it needs neat-python."""
+    try:
+        name = "tools.vad_training.guided_reproduction"
+        return TorchModuleHost().m_require(name).GuidedReproduction
+    except Exception:
+        raise
+    finally:
+        pass
+
+
+def Formant_Make_Guided(population: Any) -> bool:
+    """Let a checkpoint from before manual children existed accept them."""
+    try:
+        guided, old = Formant_Guided_Type(), population.reproduction
+        if isinstance(old, guided):
+            return False
+        config = population.config
+        config.reproduction_type = guided
+        new = guided(config.reproduction_config, population.reporters, old.stagnation)
+        new.genome_indexer, new.ancestors = old.genome_indexer, old.ancestors
+        new.innovation_tracker = old.innovation_tracker
+        population.reproduction = new
+        return True
+    except Exception:
+        raise
     finally:
         pass
 

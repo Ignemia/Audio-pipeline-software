@@ -8,6 +8,7 @@ from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_settings import TrainingSettings
+from tools.vad_training.window_memory import WindowMemory
 
 
 class SettingsPanel:
@@ -16,11 +17,14 @@ class SettingsPanel:
     NEAT takes changes while it runs, between two generations. GRU and HYBRID read them at start.
     """
 
-    def __init__(self, parent: Any, root: Path, on_message: Callable[[str], Any]) -> None:
+    def __init__(
+        self, parent: Any, root: Path, on_message: Callable[[str], Any], memory: WindowMemory
+    ) -> None:
         """Bind the runs folder; the fields are built for the first run shown."""
         try:
             self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
             self.__m_root: Path = root
+            self.__m_memory: WindowMemory = memory
             self.__m_on_message: Callable[[str], Any] = on_message
             self.__m_fields: dict[str, Any] = {}
             self.__m_shown: str = ""
@@ -67,6 +71,7 @@ class SettingsPanel:
                     fg_color=T.RAISED, border_color=T.BORDER, text_color=T.TEXT,
                 )
                 field.grid(row=index, column=1, sticky="e", padx=(6, 4), pady=3)
+                field.bind("<KeyRelease>", lambda _: self.__m_typed())
                 self.__m_fields[name] = field
             return True
         except Exception:
@@ -101,9 +106,35 @@ class SettingsPanel:
             if not own:
                 text = f"New {kind.upper()} runs start with these values."
             self.__m_title.configure(text=text)
+            draft = self.__m_memory.m_get(f"settings|{mark}") or {}
             for name, value in TrainingSettings.s_Load(source, kind).m_to_dict().items():
+                shown = draft.get(name, f"{value:g}" if value < 1e6 else f"{value:.0f}")
                 self.__m_fields[name].delete(0, "end")
-                self.__m_fields[name].insert(0, f"{value:g}" if value < 1e6 else f"{value:.0f}")
+                self.__m_fields[name].insert(0, shown)
+            if draft:
+                self.__m_title.configure(text=text + " You have unsaved changes.")
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_typed(self) -> bool:
+        """Remember what is being typed until it is saved or applied."""
+        try:
+            return self.__m_memory.m_set(
+                f"settings|{self.__m_shown}", {n: f.get() for n, f in self.__m_fields.items()}
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_done(self) -> bool:
+        """The typed values are stored: forget the draft and show the stored ones."""
+        try:
+            self.__m_memory.m_set(f"settings|{self.__m_shown}", None)
+            self.__m_shown = ""
             return True
         except Exception:
             return False
@@ -128,6 +159,7 @@ class SettingsPanel:
         try:
             settings = self.__m_read()
             settings.m_save(self.__m_root)
+            self.__m_done()
             self.__m_on_message(f"Saved: new {settings.m_kind.upper()} runs use these values.")
             return True
         except ValueError as exc:
@@ -144,10 +176,12 @@ class SettingsPanel:
             link = EvolutionRunFolder(Path(row["folder"]))
             if row["state"] in ("running", "paused"):
                 link.m_send_command(link.SETTINGS, settings.m_to_dict())
+                settings.m_save(link.m_path)
                 when = "after the current generation"
             else:
                 settings.m_save(link.m_path)
                 when = "when it continues"
+            self.__m_done()
             self.__m_on_message(f"{row['name']} uses these values {when}.")
             return True
         except ValueError as exc:

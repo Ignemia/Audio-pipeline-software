@@ -1,21 +1,29 @@
 """Set what counts as a good network, and see at once how the known networks would rank."""
 
 from collections.abc import Callable
+from pathlib import Path
 from tkinter import ttk
 from typing import Any
 
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.value_slider import ValueSlider
+from tools.vad_training.window_memory import WindowMemory
 
 
 class RatingTab:
-    """Nothing changes before Save. New runs use the saved rule; started runs keep theirs."""
+    """Nothing changes before Save. New runs use the saved rule; started runs keep theirs until
+    the rule is applied to them. Unsaved changes are remembered.
+    """
+
+    DRAFT: str = "rating_draft"
 
     def __init__(
-        self, parent: Any, store: EvolutionRunStore, on_saved: Callable[[str], Any]
+        self, parent: Any, store: EvolutionRunStore, on_saved: Callable[[str], Any],
+        memory: WindowMemory,
     ) -> None:
         """Build rule, acceptance limits and the live ranking."""
         try:
@@ -23,6 +31,10 @@ class RatingTab:
             self.__m_store: EvolutionRunStore = store
             self.__m_on_saved: Callable[[str], Any] = on_saved
             self.__m_rule: TrainingRating = TrainingRating.s_Load(store.m_root)
+            self.__m_memory: WindowMemory = memory
+            draft = memory.m_get(self.DRAFT)
+            if isinstance(draft, dict):
+                self.__m_rule.m_from_dict(draft)
             self.__m_sliders: dict[str, ValueSlider] = {}
             self.__m_rows: list[dict[str, Any]] = []
             self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
@@ -132,6 +144,11 @@ class RatingTab:
                 head, text="Save for new runs", command=self.__m_press_save, width=140,
                 fg_color=T.ACCENT, hover_color=T.ACCENT_LIGHT, **look,
             )
+            self.__m_all: Any = self.__m_ui.CTkButton(
+                head, text="Apply to started runs", command=self.__m_press_all, width=150,
+                fg_color=T.RAISED, hover_color=T.BORDER, **look,
+            )
+            self.__m_all.grid(row=0, column=3, padx=(8, 0))
             self.__m_reset.grid(row=0, column=1, padx=8)
             self.__m_save.grid(row=0, column=2)
             self.__m_note: Any = self.__m_ui.CTkLabel(
@@ -235,14 +252,70 @@ class RatingTab:
                 )
             saved = TrainingRating.s_Load(self.__m_store.m_root).m_to_dict()
             same = saved == rule.m_to_dict()
+            self.__m_memory.m_set(self.DRAFT, None if same else rule.m_to_dict())
+            old = 0 if not same else self.__m_count_old(saved)
             self.__m_note.configure(
-                text="This is the rule new runs use." if same
-                else "Preview only. Save to use this rule for new runs.",
-                text_color=T.MUTED if same else T.WARNING,
+                text="Not saved yet. Save to use this rule for new runs." if not same
+                else f"Saved. {old} started run(s) still use an earlier rule." if old
+                else "Saved. Every run of this round uses this rule.",
+                text_color=T.WARNING if not same or old else T.SUCCESS,
             )
             self.__m_save.configure(
                 state="disabled" if same else "normal", fg_color=T.RAISED if same else T.ACCENT
             )
+            self.__m_all.configure(state="normal" if same and old else "disabled")
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_started(self) -> list[dict[str, Any]]:
+        """Return the runs of the current round that have begun."""
+        try:
+            return [
+                row for _, group in self.__m_store.m_read_phases() for row in group
+                if "kind" in row["spec"] and row["state"] != "waiting"
+            ]
+        except Exception:
+            return []
+        finally:
+            pass
+
+    def __m_count_old(self, saved: dict[str, Any]) -> int:
+        """Return how many started runs were not trained with the saved rule."""
+        try:
+            return sum(
+                1 for row in self.__m_started()
+                if TrainingRating.s_Load(Path(row["folder"])).m_to_dict() != saved
+            )
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def __m_press_all(self) -> bool:
+        """NEAT runs change over and keep their networks; GRU and HYBRID train again."""
+        try:
+            saved = TrainingRating.s_Load(self.__m_store.m_root)
+            again = 0
+            for row in self.__m_started():
+                folder = Path(row["folder"])
+                if TrainingRating.s_Load(folder).m_to_dict() == saved.m_to_dict():
+                    continue
+                link = EvolutionRunFolder(folder)
+                if row["spec"]["kind"] == "neat":
+                    saved.m_save(folder)
+                    if row["state"] in ("running", "paused"):
+                        link.m_send_command(link.RATING, saved.m_to_dict())
+                    continue
+                again += 1
+                if row["state"] in ("running", "paused"):
+                    link.m_send_command(link.AGAIN)
+                else:
+                    link.m_write_status(state="again")
+            text = f" {again} GRU/HYBRID run(s) train again with it." if again else ""
+            self.__m_on_saved("NEAT runs change to this rule and keep their networks." + text)
             return True
         except Exception:
             return False

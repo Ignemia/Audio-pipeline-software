@@ -28,6 +28,7 @@ class MonitorTheme:
         "paused": ("Paused", "#fbbf24"),
         "stopped": ("Stopped", "#fbbf24"),
         "interrupted": ("Interrupted", "#fb6340"),
+        "again": ("Trains again", "#fbbf24"),
         "failed": ("Failed", "#f5365c"),
         "finished": ("Finished", "#2dce89"),
     }

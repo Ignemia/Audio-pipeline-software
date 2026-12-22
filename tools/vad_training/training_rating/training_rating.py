@@ -16,6 +16,7 @@ class TrainingRating:
 
     FILE: str = "rating.json"
     FORMANTS: int = 5
+    LEAST_FLOOR: float = 0.05  # with a single voice the average is perfect: keep the scale sane
     # placement and width that the average training voice reaches (measured on the dev scenes)
     AVERAGE_VOICE: dict[str, list[float]] = {
         "placement": [0.836, 0.892, 0.852, 0.699, 0.702],
@@ -113,9 +114,9 @@ class TrainingRating:
     def m_floor_error(self) -> float:
         """Return the band error of the average voice under this rule."""
         try:
-            return max(1e-3, self.m_band_error(self.m_floor))
+            return max(self.LEAST_FLOOR, self.m_band_error(self.m_floor))
         except ValueError:
-            return max(1e-3, self.m_band_error(self.AVERAGE_VOICE))
+            return max(self.LEAST_FLOOR, self.m_band_error(self.AVERAGE_VOICE))
         finally:
             pass
 
@@ -123,7 +124,8 @@ class TrainingRating:
         """Return the resonance score: 0.5 like an average voice, 1 perfect."""
         try:
             floor = facts.get("floor") or self.AVERAGE_VOICE
-            return float(0.5 ** (self.m_band_error(facts) / max(1e-3, self.m_band_error(floor))))
+            scale = max(self.LEAST_FLOOR, self.m_band_error(floor))
+            return float(0.5 ** (self.m_band_error(facts) / scale))
         except ValueError:
             return 0.0
         finally:
