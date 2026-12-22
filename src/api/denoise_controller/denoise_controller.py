@@ -16,7 +16,6 @@ from src.dsp_inference import (
 )
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
-    DenoiseGpuTier,
     DenoiseHardwareAdvisor,
     DenoiseHealth,
 )
@@ -99,8 +98,7 @@ class DenoiseController(BaseApiController):
             best = self.__m_probe.m_pick_best()
             tier = DenoiseHardwareAdvisor.s_Tier(best)
             inworld = dict(self.__m_inworld_state())
-            usable = bool(inworld.get("installed")) and tier == DenoiseGpuTier.HIGH_NVIDIA
-            usable = usable and not inworld.get("reason")
+            usable = DenoiseHardwareAdvisor.s_IsInworldUsable(tier, inworld)
             inworld["usable"] = usable
             chain = DenoiseHardwareAdvisor.s_Candidates(tier, usable)
             return ServiceResult.s_Ok(

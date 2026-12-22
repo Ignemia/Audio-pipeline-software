@@ -31,6 +31,33 @@ class DenoiseConstants:
     )
     HIGH_AMD_NAMES: tuple[str, ...] = ("RX 9070", "RX 7900")
 
+    WARMUP_HOPS: int = 30
+    DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
+    MAX_BLOCK_SAMPLES: int = 16384
+    RING_CAPACITY: int = 65536
+    RATE_MARGIN_SAMPLES: int = 8
+    LATE_WINDOW_HOPS: int = 200
+    BUSY_PERCENTILE: float = 75.0
+    MAX_RESTARTS: int = 3
+    RESTART_WINDOW_S: float = 60.0
+    WORKER_IDLE_S: float = 0.001
+    WORKER_JOIN_S: float = 2.0
+    WORKER_THREAD_NAME: str = "ra-denoise"
+    LOADER_THREAD_NAME: str = "ra-denoise-load"
+    FADE_MS: float = 10.0
+    LIMIT_SMOOTH_MS: float = 20.0
+    REDUCTION_SMOOTH: float = 0.9
+    MIN_POWER: float = 1e-10
+
+    MSG_WRONG_MODEL: str = "This file is not a DPDFNet model"
+    MSG_WARMUP_FAILED: str = "The model produced invalid audio during start-up"
+    MSG_NO_MODEL: str = "No noise removal model is installed"
+    MSG_INWORLD_CARD: str = "Inworld needs a high-end NVIDIA card"
+    MSG_REPLACED: str = "{requested} cannot run here, so {engine} is used"
+    MSG_WAITING: str = "Noise removal starts as soon as audio runs through it"
+    MSG_LOADING: str = "Loading the noise removal model"
+    MSG_STILL_RUNNING: str = "Stop the worker first"
+    MSG_CRASHED: str = "The noise removal model keeps failing"
     MSG_INVALID_PARAMETER: str = "Unknown denoise parameter"
     MSG_INVALID_VALUE: str = "Invalid denoise value"
     MSG_OUT_OF_RANGE: str = "Denoise value is out of range"

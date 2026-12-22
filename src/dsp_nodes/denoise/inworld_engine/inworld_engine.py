@@ -119,6 +119,7 @@ class InworldEngine(DenoiseEngine):
                 self.m_close()
                 return ServiceResult.s_Err(reason, StatusCode.ERROR, False)
             self.__m_delay = self.__m_channel.m_get_delay_samples()
+            self.m_reset()
             return ServiceResult.s_Ok(True, C.MSG_INWORLD_READY)
         except Exception as exc:
             self.m_close()
@@ -166,6 +167,25 @@ class InworldEngine(DenoiseEngine):
             return self.__m_channel.m_get_start_p99_ms()
         except Exception:
             return 0.0
+        finally:
+            pass
+
+    def m_uses_gpu(self) -> bool:
+        """Return True: Inworld needs an NVIDIA card."""
+        try:
+            return True
+        except Exception:
+            return True
+        finally:
+            pass
+
+    def m_get_process_handle(self) -> int | None:
+        """Return the child's process handle (None while it does not run)."""
+        try:
+            handle = getattr(self.__m_process, "_handle", None)
+            return int(handle) if handle is not None else None
+        except Exception:
+            return None
         finally:
             pass
 

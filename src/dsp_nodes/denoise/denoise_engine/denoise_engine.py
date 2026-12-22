@@ -26,6 +26,24 @@ class DenoiseEngine(ABC):
     def m_is_alive(self) -> bool:
         """False once the engine has died and needs a restart."""
 
+    def m_uses_gpu(self) -> bool:
+        """Return True when the engine runs on the graphics card."""
+        try:
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_process_handle(self) -> int | None:
+        """Return the process doing the GPU work; None is this process."""
+        try:
+            return None
+        except Exception:
+            return None
+        finally:
+            pass
+
     @abstractmethod
     def m_reset(self) -> bool:
         """Fresh recurrent state."""

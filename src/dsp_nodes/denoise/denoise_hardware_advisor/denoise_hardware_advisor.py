@@ -31,6 +31,17 @@ class DenoiseHardwareAdvisor:
             pass
 
     @staticmethod
+    def s_IsInworldUsable(tier: DenoiseGpuTier, runtime: dict[str, object]) -> bool:
+        """Return True on a high-end NVIDIA card with a working runtime."""
+        try:
+            installed = bool(runtime.get("installed")) and not runtime.get("reason")
+            return installed and tier == DenoiseGpuTier.HIGH_NVIDIA
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
     def s_Candidates(tier: DenoiseGpuTier, inworld_usable: bool) -> tuple[DenoiseEngineId, ...]:
         """Return what suits this PC, best first. Only one is picked; nothing switches later."""
         try:
