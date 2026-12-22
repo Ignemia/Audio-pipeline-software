@@ -32,6 +32,7 @@ class TrainingSettings:
             ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 60, False),
             ("population", "Candidate networks per generation", 60, 20_000, 1000, True),
             SEEDS,
+            ("own_seeds", "Start networks from its own last round (0: none)", 0, 5000, 30, True),
             SEED_STEP,
             ("batches", "Batches per generation", 1, 20, 1, True),
             ("keep", "Generations per batch", 1, 100_000, 5, True),

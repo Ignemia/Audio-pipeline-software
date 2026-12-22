@@ -296,11 +296,10 @@ class FormantNeatTrainer:
             self.__m_living = population
             Formant_Apply_Settings(population.config, self.__m_settings)
             self.__m_rescore()
-            champion = self.__m_link.m_read_file(ChampionSeeder.GENOME)
-            if champion is not None and self.__m_generation == 0:
-                request = ChampionSeeder.s_Request(champion, self.__m_settings)
-                population.reproduction.m_queue(request)
-                print(f"{request.m_copies} networks start from the best model", flush=True)
+            if self.__m_generation == 0:
+                for request in ChampionSeeder.s_Requests(self.__m_folder, self.__m_settings):
+                    population.reproduction.m_queue(request)
+                    print(f"{request.m_copies} networks start from an earlier one", flush=True)
             state = self.__m_run(population)
             saved = self.__m_save(self.__m_generation)
             self.__m_link.m_write_status(state=state)

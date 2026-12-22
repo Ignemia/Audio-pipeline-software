@@ -28,6 +28,7 @@ class HybridBreeder:
     NEURONS_AT_ONCE: int = 3
     LINK_SHARE: float = 0.02
     WEAKEST: float = 0.25
+    OWN_SHARE: float = 0.2  # of the first population comes from the runner's last round
 
     def __init__(self, plan: TrainingSettings, seed: int) -> None:
         """Bind the chances and limits."""
@@ -67,8 +68,11 @@ class HybridBreeder:
         finally:
             pass
 
-    def m_founders(self, champion: Any) -> list[Any]:
-        """Return the first population: the best network, and variants of every allowed depth."""
+    def m_founders(self, champion: Any, own: list[Any] | None = None) -> list[Any]:
+        """Return the first population: the best network, and variants of every allowed depth.
+
+        own are networks of this runner's last round; each enters once unchanged, then changed.
+        """
         try:
             self.m_adopt([champion])
             low, high = self.__m_limits()
@@ -84,9 +88,39 @@ class HybridBreeder:
                         self.__m_layers.m_build(original, self.__m_dice.randint(low, high)),
                     )
                 family.append(self.m_mutated(child))
+            places = min(len(family) - 1, max(len(own or []), round(self.OWN_SHARE * len(family))))
+            mine = [self.__m_renumbered(genome) for genome in (own or [])[:places]]
+            for place in range(places if mine else 0):
+                genome = mine[place % len(mine)]
+                family[-1 - place] = genome if place < len(mine) else self.m_mutated(genome)
             return family
         except Exception as exc:
             raise ValueError(f"no first population: {exc}") from exc
+        finally:
+            pass
+
+    def __m_renumbered(self, genome: Any) -> Any:
+        """Return a copy with neuron numbers of its own: it is no relative of the champion."""
+        try:
+            child = self.s_Copy(genome)
+            names = {key: self.m_new_key() for key in sorted(child.nodes) if key >= N.OUTPUT_COUNT}
+            nodes, links = {}, {}
+            for key, node in child.nodes.items():
+                node.key = names.get(key, key)
+                nodes[node.key] = node
+            for (source, target), link in child.connections.items():
+                link.key = (names.get(source, source), names.get(target, target))
+                links[link.key] = link
+            plan = getattr(child, "layer_plan", None) or {}
+            child.nodes, child.connections, child.fitness = nodes, links, None
+            child.layer_plan = {names.get(key, key): place for key, place in plan.items()}
+            low, high = self.__m_limits()
+            depth = min(high, max(low, LayerDepthBuilder.s_Depth(child)))
+            child = self.__m_layers.m_build(child, depth)
+            self.__m_number(child)
+            return child
+        except Exception:
+            raise
         finally:
             pass
 

@@ -95,6 +95,8 @@ class TrainingRunQueue:
                 name = self.__m_seeder.m_give(folder, kind)
                 if name:
                     print(f"{row['name']} starts from {name}", flush=True)
+                if kind != "gru":  # a GRU run is one network: it starts from the best GRU
+                    self.__m_seeder.m_inherit(folder, row["name"])
             EvolutionRunFolder(folder).m_take_commands()  # nothing old may stop a new start
             if method == "neat" and DesignStore(self.__m_store.m_root).m_deliver(
                 row["name"], folder

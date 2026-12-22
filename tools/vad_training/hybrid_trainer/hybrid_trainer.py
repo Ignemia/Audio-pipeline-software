@@ -153,7 +153,7 @@ class HybridTrainer:
                 champion = EvolutionRunFolder(source.parent).m_read_file(source.name)
             if champion is None:
                 raise ValueError("no network to start from")
-            return breeder.m_founders(champion)
+            return breeder.m_founders(champion, ChampionSeeder.s_Own(self.__m_folder))
         except Exception:
             raise
         finally:
