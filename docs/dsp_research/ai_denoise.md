@@ -14,7 +14,7 @@ Status: research behind the M16 plan, which is implemented (`docs/plans/m16_ai_d
 
 ## 1. Selection (user decision, 2026-12-22)
 
-> **Revision proposed (2026-12-22, awaiting approval):** both DPDFNet models on the processor, Inworld only when picked by hand. Published evidence in section 9, plan in [`../plans/m16_people_first_denoise_plan.md`](../plans/m16_people_first_denoise_plan.md).
+> **Revision proposed (2026-12-22, awaiting approval):** the user chooses processor, graphics card or NPU, each with models that fit. Published evidence in sections 9 and 10, plan in [`../plans/m16_people_first_denoise_plan.md`](../plans/m16_people_first_denoise_plan.md).
 
 | Tier | Model | Quality (OVRL / SI-SDR) | Total delay | GPU time per 10 ms | VRAM | Licence |
 |---|---|---|---|---|---|---|
@@ -251,3 +251,24 @@ For comparison, Riot recommends an i5-8250 for League of Legends ([requirements]
 - Le et al. (2022, `doi:10.1109/TASLP.2022.3190738`, [arXiv:2207.11108](https://arxiv.org/abs/2207.11108)) update the recurrent state only now and then, guided by voice detection, and report a large saving without evident artifacts. They do not erase the state.
 - No publication was found on how erasing the state affects the next first syllable. This is the open risk of Task 16-005.
 - One-way delay in a call should stay below 150 ms ([ITU-T G.114](https://www.itu.int/rec/T-REC-G.114)).
+
+## 10. Published evidence for graphics cards, NPUs and Macs (2026-12-22)
+
+| Device | Model | What is published |
+|---|---|---|
+| Apple M4 graphics (10 cores) | Inworld realtime, MLX Swift, 16 bit | live 20 ms piece: 7.7 ms median, 8.7 ms p95; 32-bit 9.9 / 11.8 ms ([starkdmi/VoiceIsolatorMLX](https://github.com/starkdmi/VoiceIsolatorMLX)) |
+| Apple M5 MacBook Air under other heavy load | Inworld realtime, MLX Python (`mlx` and `numpy` only) | 20 ms piece: 19.0 ms mean, 41.9 ms p95, so 40 ms pieces are advised under load; PESQ 2.93, SI-SDR 19.89 dB ([Moonbox](https://huggingface.co/moonbox-dev/voice-isolator-realtime-MLX)) |
+| Apple M5 | Inworld realtime | 9.02 s clip in 0.897 s, against 5.456 s with PyTorch; 62 ms delay for noise removal only ([ClearMic Studio](https://github.com/okanerturan/clearmic-studio)) |
+| Apple M5 Pro | Inworld realtime, Core ML | pieces of 3,840 samples; many late pieces on a busy Mac ([model card](https://huggingface.co/aufklarer/Inworld-Voice-Isolator-v1-Realtime-CoreML)). Weaker than the MLX versions |
+| Apple silicon | DPDFNet-8 48 kHz, Core ML | 6.33 ms median, 7.07 ms p95 per 10 ms piece ([model card](https://huggingface.co/iky1e/DPDFNet8-48kHz-HR-CoreML)); on Metal many pieces are late, because small steps suit graphics chips badly ([notes](https://github.com/kylehowells/DeepFilterNet-mlx/blob/HEAD/docs/dpdfnet.md)) |
+| Intel NPU, OpenVINO | DeepFilterNet3 | runs in [mic-denoise](https://github.com/ahambidg/mic-denoise) (MIT) with a fixed graph and spectrum values scaled by 256; without the scaling the 16-bit result was silence. No timings published |
+| Intel processor, graphics, NPU | DeepFilterNet2 and 3 | ready OpenVINO files from [Intel](https://huggingface.co/Intel/deepfilternet-openvino), used on whole files in [Audacity](https://github.com/intel/openvino-plugins-ai-audacity), not live |
+| NVIDIA RTX 3080 Laptop | Inworld realtime, ONNX | 0.76 of real time in blocks of 16 frames; plain PyTorch 1.40, too slow ([Moonbox](https://huggingface.co/moonbox-dev/voice-isolator-realtime-ONNX)) |
+| Intel Arc B580, Vulkan | Inworld realtime, Rust with Burn | a user reports it works; 0.26 s delay, about 1.4 GB, 99 MB larger program ([sdroxide](https://github.com/dividebysandwich/sdroxide/pull/981)). Shows a way to AMD and Intel cards for the Rust version |
+| AMD NPU | RE-USE | whole files only ([model card](https://huggingface.co/brishen/iron-reuse-npu2)) |
+
+**Windows ML.** Contains processor and DirectML support on every supported Windows. On Windows 11 24H2 and later, Windows downloads the OpenVINO (Intel), NvTensorRtRtx (NVIDIA), MIGraphX and VitisAI (AMD) and QNN (Qualcomm) parts. Intel's NPU part asks for Arrow Lake or newer ([list](https://learn.microsoft.com/windows/ai/new-windows-ml/supported-execution-providers)). Python 3.10 to 3.13 ([setup](https://learn.microsoft.com/windows/ai/new-windows-ml/get-started)).
+
+**Windows Voice Focus** runs on the NPU, but Microsoft lists it for the built-in microphone only ([Studio Effects](https://learn.microsoft.com/windows/ai/studio-effects/)).
+
+**Recurrent layers on NPUs** are a known obstacle: Redesigning LiSenNet ([arXiv:2609.29866](https://arxiv.org/abs/2609.29866)) had to replace them. DPDFNet uses more of them than DeepFilterNet3, and no public example runs it on a PC's NPU.
