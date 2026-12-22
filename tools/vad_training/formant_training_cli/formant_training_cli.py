@@ -5,6 +5,7 @@ from pathlib import Path
 
 from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_monitor_app import EvolutionMonitorApp
+from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_gradient_trainer import FormantGradientTrainer
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
@@ -17,6 +18,7 @@ from tools.vad_training.formant_training_cli.utils import (
     Formant_Speaker_Bands,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.training_run_queue import TrainingRunQueue
 
 
 class FormantTrainingCli:
@@ -28,7 +30,8 @@ class FormantTrainingCli:
         try:
             parser = argparse.ArgumentParser(prog="formant_training")
             parser.add_argument(
-                "command", choices=("prepare", "seal", "evolve", "gradient", "monitor")
+                "command",
+                choices=("prepare", "seal", "evolve", "gradient", "queue", "monitor"),
             )
             parser.add_argument("--data", default=K.DATA_DIR)
             parser.add_argument("--run", default="")
@@ -43,6 +46,7 @@ class FormantTrainingCli:
             parser.add_argument("--kind", choices=("gru", "hybrid"), default="gru")
             parser.add_argument("--genome", default="")
             parser.add_argument("--steps", type=int, default=0)
+            parser.add_argument("--parallel", type=int, default=4)
             return parser
         except Exception as exc:
             raise RuntimeError("Failed to build the parser") from exc
@@ -131,7 +135,10 @@ class FormantTrainingCli:
                 print(f"sealed files: {Formant_Seal(Path(args.data).resolve())}")
                 return 0
             if args.command == "monitor":
-                return EvolutionMonitorApp().m_run(args.run or K.DEFAULT_RUN_DIR)
+                return EvolutionMonitorApp().m_run(args.run or K.DEFAULT_RUN_DIR, args.data)
+            if args.command == "queue":
+                store = EvolutionRunStore(Path(args.run or K.DEFAULT_RUN_DIR))
+                return TrainingRunQueue(store, Path(args.data)).m_run(args.parallel)
             if args.command == "gradient":
                 return FormantTrainingCli.c_Gradient(args)
             return FormantTrainingCli.c_Evolve(args)

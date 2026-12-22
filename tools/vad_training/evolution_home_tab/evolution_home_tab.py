@@ -1,0 +1,220 @@
+"""The first tab: how far everything is, which method leads, and the best network so far."""
+
+from pathlib import Path
+from typing import Any
+
+from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.network_canvas import NetworkCanvas
+from tools.vad_training.network_canvas.utils import Network_From_Model
+from tools.vad_training.torch_module_host import TorchModuleHost
+
+
+class EvolutionHomeTab:
+    """Tiles, phases and method comparison on the left; the best network on the right."""
+
+    def __init__(self, parent: Any, store: EvolutionRunStore, scale: float) -> None:
+        """Build the page inside parent."""
+        try:
+            self.__m_ui: Any = TorchModuleHost().m_require("customtkinter")
+            self.__m_store: EvolutionRunStore = store
+            self.m_frame: Any = self.__m_ui.CTkFrame(parent, fg_color="transparent")
+            self.m_frame.grid_columnconfigure(1, weight=1)
+            self.m_frame.grid_rowconfigure(0, weight=1)
+            side = self.__m_ui.CTkFrame(self.m_frame, fg_color="transparent", width=410)
+            side.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
+            side.grid_columnconfigure((0, 1), weight=1, uniform="tile")
+            self.__m_tiles: dict[str, tuple[Any, Any]] = {}
+            for index, title in enumerate(("Best speech score", "Runs finished", "Time left",
+                                           "Graphics card")):
+                self.__m_tile(side, title, index)
+            self.__m_phases: Any = self.__m_card(side, "Training phases", 2)
+            self.__m_methods: Any = self.__m_card(side, "Best speech score per method", 3)
+            self.__m_ui.CTkLabel(
+                side, justify="left", wraplength=390, font=T.s_Font(11), text_color=T.DIM,
+                text="Speech score: how reliably the network ranks speech above other sounds. "
+                     "50 is guessing, 100 is perfect.",
+            ).grid(row=4, column=0, columnspan=2, sticky="w", padx=4, pady=(8, 0))
+            self.__m_rows: dict[str, tuple[Any, Any, Any]] = {}
+            panel = self.__m_ui.CTkFrame(
+                self.m_frame, fg_color=T.PANEL, corner_radius=12, border_width=1,
+                border_color=T.BORDER,
+            )
+            panel.grid(row=0, column=1, sticky="nsew")
+            panel.grid_columnconfigure(0, weight=1)
+            panel.grid_rowconfigure(2, weight=1)
+            self.__m_title: Any = self.__m_ui.CTkLabel(
+                panel, text="", font=T.s_Font(17, True), text_color=T.TEXT, anchor="w"
+            )
+            self.__m_title.grid(row=0, column=0, sticky="ew", padx=18, pady=(14, 0))
+            self.__m_note: Any = self.__m_ui.CTkLabel(
+                panel, text="", font=T.s_Font(12), text_color=T.MUTED, anchor="w"
+            )
+            self.__m_note.grid(row=1, column=0, sticky="ew", padx=18, pady=(0, 8))
+            self.__m_network: NetworkCanvas = NetworkCanvas(panel, scale)
+            self.__m_network.m_widget.grid(row=2, column=0, sticky="nsew", padx=2)
+            self.__m_ui.CTkLabel(
+                panel, font=T.s_Font(11), text_color=T.MUTED, anchor="w",
+                text="Blue raises, orange lowers \u00b7 thicker is stronger \u00b7 dashed looks "
+                     "20 ms back \u00b7 dark has no effect \u00b7 hover to trace a neuron",
+            ).grid(row=3, column=0, sticky="ew", padx=18, pady=(6, 10))
+            self.__m_drawn: Any = None
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize EvolutionHomeTab: {exc}") from exc
+        finally:
+            pass
+
+    def __m_tile(self, side: Any, title: str, index: int) -> bool:
+        """Create one tile with a big value."""
+        try:
+            tile = self.__m_ui.CTkFrame(
+                side, fg_color=T.PANEL, corner_radius=12, border_width=1, border_color=T.BORDER
+            )
+            tile.grid(
+                row=index // 2, column=index % 2, sticky="nsew",
+                padx=(0, 6) if index % 2 == 0 else (6, 0), pady=(0, 12),
+            )
+            self.__m_ui.CTkLabel(
+                tile, text=title, font=T.s_Font(11), text_color=T.MUTED, height=16
+            ).pack(anchor="w", padx=14, pady=(10, 0))
+            value = self.__m_ui.CTkLabel(
+                tile, text="\u2013", font=T.s_Font(25, True), text_color=T.TEXT, height=34
+            )
+            value.pack(anchor="w", padx=14)
+            note = self.__m_ui.CTkLabel(
+                tile, text="", font=T.s_Font(11), text_color=T.MUTED, height=16
+            )
+            note.pack(anchor="w", padx=14, pady=(0, 10))
+            self.__m_tiles[title] = (value, note)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_card(self, side: Any, title: str, row: int) -> Any:
+        """Create a titled card and return the area for its rows."""
+        try:
+            card = self.__m_ui.CTkFrame(
+                side, fg_color=T.PANEL, corner_radius=12, border_width=1, border_color=T.BORDER
+            )
+            card.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(0, 12))
+            card.grid_columnconfigure(0, weight=1)
+            self.__m_ui.CTkLabel(
+                card, text=title, font=T.s_Font(13, True), text_color=T.TEXT
+            ).grid(row=0, column=0, sticky="w", padx=14, pady=(10, 2))
+            area = self.__m_ui.CTkFrame(card, fg_color="transparent")
+            area.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 10))
+            area.grid_columnconfigure(1, weight=1)
+            return area
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_line(self, area: Any, key: str, name: str, share: float, text: str, tint: str) -> bool:
+        """Create or update one row with a bar."""
+        try:
+            if key not in self.__m_rows:
+                row = len([known for known in self.__m_rows if known[0] == key[0]])
+                label = self.__m_ui.CTkLabel(
+                    area, text=name, font=T.s_Font(12), text_color=T.TEXT, width=104, anchor="w"
+                )
+                bar = self.__m_ui.CTkProgressBar(area, height=8, fg_color=T.RAISED)
+                value = self.__m_ui.CTkLabel(
+                    area, text="", font=T.s_Font(12), text_color=T.MUTED, width=112, anchor="e"
+                )
+                label.grid(row=row, column=0, sticky="w")
+                bar.grid(row=row, column=1, sticky="ew", padx=8)
+                value.grid(row=row, column=2, sticky="e")
+                self.__m_rows[key] = (label, bar, value)
+            _, bar, value = self.__m_rows[key]
+            bar.set(share)
+            bar.configure(progress_color=tint)
+            value.configure(text=text)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_refresh(self, phases: list[tuple[str, list[dict[str, Any]]]], gpu: tuple[str, str],
+                  workers: int) -> bool:
+        """Show the current numbers and redraw the network when a better one appeared."""
+        try:
+            rows = [row for _, group in phases for row in group]
+            done = sum(1 for row in rows if row["state"] == "finished")
+            left = sum(row["seconds_left"] for row in rows) / max(1, workers)
+            active = sum(1 for row in rows if row["state"] in ("running", "paused"))
+            self.__m_set("Runs finished", f"{done} of {len(rows)}", f"{active} training now")
+            self.__m_set("Time left", self.s_Duration(left), f"with {workers} runs at a time")
+            self.__m_set("Graphics card", *gpu)
+            for name, group in phases:
+                share = sum(row["progress"] for row in group) / max(1, len(group))
+                over = sum(1 for row in group if row["state"] == "finished")
+                tint = T.SUCCESS if over == len(group) else T.CYAN
+                text = f"{over} of {len(group)} \u00b7 {share:.0%}"
+                self.__m_line(self.__m_phases, "p" + name, name, share, text, tint)
+            scored = [row for row in rows if row["auc"] is not None]
+            top = max(scored, key=lambda row: row["auc"], default=None)
+            for name, group in phases:
+                best = max([row["auc"] for row in group if row["auc"] is not None], default=None)
+                share = 0.0 if best is None else max(0.0, (best - 0.5) / 0.5)
+                text = "not yet" if best is None else f"{100 * best:.1f}"
+                tint = T.SUCCESS if top is not None and best == top["auc"] else T.ACCENT
+                self.__m_line(self.__m_methods, "m" + name, name, share, text, tint)
+            return self.__m_show_best(top)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_show_best(self, top: dict[str, Any] | None) -> bool:
+        """Draw the leading network."""
+        try:
+            if top is None:
+                self.__m_title.configure(text="Best network")
+                self.__m_note.configure(text="Appears once the first run has results")
+                return self.__m_network.m_show(None, "Press Start training to begin")
+            self.__m_set("Best speech score", f"{100 * top['auc']:.1f}", top["name"])
+            self.__m_title.configure(text=f"Best network: {top['name']}")
+            title = T.STATES.get(top["state"], ("", ""))[0]
+            self.__m_note.configure(
+                text=f"{top['at']} \u00b7 {title} \u00b7 speech score {100 * top['auc']:.1f}"
+            )
+            mark = (top["folder"], top["auc"])
+            if mark != self.__m_drawn:
+                model = self.__m_store.m_read_model(Path(top["folder"]))
+                if model is not None:
+                    self.__m_network.m_show(Network_From_Model(model))
+                    self.__m_drawn = mark
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_set(self, title: str, value: str, note: str) -> bool:
+        """Update one tile."""
+        try:
+            self.__m_tiles[title][0].configure(text=value)
+            self.__m_tiles[title][1].configure(text=note)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_Duration(seconds: float) -> str:
+        """Return "2 h 5 min" or "12 min"."""
+        try:
+            minutes = round(seconds / 60.0)
+            if minutes < 1:
+                return "done"
+            hours, rest = divmod(minutes, 60)
+            return f"{hours} h {rest} min" if hours else f"{rest} min"
+        except Exception:
+            return ""
+        finally:
+            pass

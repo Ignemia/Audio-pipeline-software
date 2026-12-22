@@ -1,156 +1,383 @@
-"""Draws one network: bands on the left, memory nodes in the middle, outputs on the right."""
+"""Draws a network smoothly and reports hovers, clicks and drags; used in every tab."""
 
+import tkinter as tk
+from collections.abc import Callable
 from typing import Any
 
-from src.dsp_math import FormantBandConstants
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.network_canvas.utils import (
+    Network_Curve,
+    Network_Names,
+    Network_Places,
+    Network_Trim,
+    Network_Useful,
+)
+from tools.vad_training.torch_module_host import TorchModuleHost
 
 
 class NetworkCanvas:
-    """Blue links raise a node, red lower it; thicker is stronger; dashed looks one hop back."""
+    """Blue links push up, orange ones push down, dashed ones look one step back in time.
 
-    POSITIVE: str = "#388bfd"
-    NEGATIVE: str = "#f85149"
-    TEXT: str = "#c9d1d9"
-    FAINT: str = "#484f58"
-    MARGIN_TOP: int = 46
-    RADIUS: int = 7
+    The picture is drawn at double size and scaled down, which tkinter's own lines cannot do.
+    """
 
-    def __init__(self, canvas: Any) -> None:
-        """Draw on a tkinter canvas."""
+    UP: tuple[int, int, int] = (56, 189, 248)
+    DOWN: tuple[int, int, int] = (251, 139, 64)
+    SHARP: int = 2
+    REACH: float = 13.0
+
+    def __init__(self, parent: Any, scale: float = 1.0) -> None:
+        """Create the drawing area inside parent."""
         try:
-            self.__m_canvas: Any = canvas
+            host = TorchModuleHost()
+            self.__m_draw: Any = host.m_require("PIL.ImageDraw")
+            self.__m_image: Any = host.m_require("PIL.Image")
+            self.__m_fonts: Any = host.m_require("PIL.ImageFont")
+            self.__m_photo: Any = host.m_require("PIL.ImageTk").PhotoImage
+            self.__m_scale: float = scale
+            self.m_widget: tk.Canvas = tk.Canvas(parent, bg=T.CANVAS, highlightthickness=0, bd=0)
+            self.__m_view: dict[str, Any] = {}
+            self.__m_places: dict[int, tuple[float, float]] = {}
+            self.__m_moved: dict[int, tuple[float, float]] = {}
+            self.__m_hover: tuple[int, ...] | None = None
+            self.__m_picked: tuple[int, ...] | None = None
+            self.__m_drag: tuple[int, float, float] | None = None
+            self.__m_pending: bool = False
+            self.__m_shown: Any = None
+            self.__m_message: str = ""
+            self.m_editable: bool = False
+            self.m_on_pick: Callable[[tuple[int, ...] | None], Any] = bool
+            self.m_on_connect: Callable[[int, int], Any] = max
+            self.m_on_hover: Callable[[tuple[int, ...] | None], Any] = bool
+            for event, action in (
+                ("<Configure>", self.__m_resized), ("<Motion>", self.__m_moving),
+                ("<Leave>", self.__m_left), ("<Button-1>", self.__m_pressed),
+                ("<B1-Motion>", self.__m_dragging), ("<ButtonRelease-1>", self.__m_released),
+            ):
+                self.m_widget.bind(event, action)
         except Exception as exc:
-            raise RuntimeError("Failed to initialize NetworkCanvas") from exc
+            raise RuntimeError(f"Failed to initialize NetworkCanvas: {exc}") from exc
         finally:
             pass
 
-    def m_show(self, model: dict[str, Any] | None, title: str = "") -> bool:
-        """Redraw with a network from EvolutionRunStore.m_read_model; False when there is none."""
+    def m_show(self, view: dict[str, Any] | None, message: str = "") -> bool:
+        """Draw a network from Network_From_Model or Network_From_Genome, or a message."""
         try:
-            canvas = self.__m_canvas
-            canvas.delete("all")
-            width = max(700, int(canvas.winfo_width()))
-            height = max(420, int(canvas.winfo_height()))
-            if model is None:
-                self.__m_text(20, 20, f"{title}  no network saved yet".strip(), size=12)
-                return False
-            places = self.__m_places(model, width, height)
-            linked = self.__m_draw_links(model, places)
-            self.__m_draw_nodes(model, places, linked)
-            self.__m_text(14, 14, title, size=12)
-            self.__m_text(
-                14, height - 12,
-                "blue: raises   red: lowers   thicker: stronger   dashed: previous 20 ms   "
-                "number under a node: memory in hops   grey: not connected",
-                colour="#8b949e",
-            )
-            return True
-        except Exception as exc:
-            self.__m_text(20, 40, f"cannot draw: {exc}", colour=self.NEGATIVE)
+            self.__m_message = message
+            self.__m_view = view or {}
+            if view is not None and not self.m_editable:
+                self.__m_view = Network_Trim(view)
+            if view is not None:
+                known = {node["id"] for node in view["nodes"]}
+                self.__m_moved = {k: v for k, v in self.__m_moved.items() if k in known}
+            self.__m_schedule()
+            return view is not None
+        except Exception:
             return False
         finally:
             pass
 
-    def __m_places(
-        self, model: dict[str, Any], width: int, height: int
-    ) -> list[tuple[float, float]]:
-        """Return a position for every column: the inputs first, then the nodes."""
+    def m_select(self, item: tuple[int, ...] | None) -> bool:
+        """Mark a neuron (id,) or link (source, target)."""
         try:
-            inputs, layers = model["inputs"], model["layers"]
-            usable = height - self.MARGIN_TOP - 30
-            places = [
-                (130.0, self.MARGIN_TOP + usable * (index + 0.5) / inputs)
-                for index in range(inputs)
-            ]
-            hidden = len(layers) - model["outputs"]
-            depths = sorted(set(layers[:hidden]))
-            nodes: list[tuple[float, float]] = [(0.0, 0.0)] * len(layers)
-            for column, depth in enumerate(depths):
-                members = [index for index in range(hidden) if layers[index] == depth]
-                x = 130.0 + (width - 300.0) * (column + 1) / (len(depths) + 1)
-                for row, index in enumerate(members):
-                    nodes[index] = (x, self.MARGIN_TOP + usable * (row + 0.5) / len(members))
-            for row in range(model["outputs"]):
-                y = self.MARGIN_TOP + usable * (row + 0.5) / model["outputs"]
-                nodes[hidden + row] = (width - 170.0, y)
-            return places + nodes
+            self.__m_picked = item
+            self.__m_schedule()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_forget_places(self) -> bool:
+        """Return moved neurons to the automatic layout."""
+        try:
+            self.__m_moved.clear()
+            self.__m_schedule()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_schedule(self) -> bool:
+        """Draw once when the window is idle, however many changes came in."""
+        try:
+            if not self.__m_pending:
+                self.__m_pending = True
+                self.m_widget.after_idle(self.__m_render)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_font(self, size: float, bold: bool = False) -> Any:
+        """Return a font of the window's family at drawing size."""
+        try:
+            pixels = int(size * self.__m_scale * self.SHARP)
+            name = "segoeuib.ttf" if bold else "segoeui.ttf"
+            try:
+                return self.__m_fonts.truetype(name, pixels)
+            except OSError:
+                return self.__m_fonts.load_default(pixels)
         except Exception:
             raise
         finally:
             pass
 
-    def __m_draw_links(self, model: dict[str, Any], places: list[tuple[float, float]]) -> set[int]:
-        """Draw every link; returns the columns that have one."""
+    def __m_render(self) -> bool:
+        """Draw the picture and put it on the canvas."""
         try:
-            inputs, layers = model["inputs"], model["layers"]
-            linked: set[int] = set()
-            strongest = max([abs(weight) for _, _, weight in model["links"]] + [1e-9])
-            for target, source, weight in sorted(model["links"], key=lambda link: abs(link[2])):
-                linked.update((source, inputs + target))
-                colour = self.POSITIVE if weight > 0 else self.NEGATIVE
-                width = 1 + round(3 * abs(weight) / strongest)
-                back = source >= inputs and layers[source - inputs] >= layers[target]
-                start, end = places[source], places[inputs + target]
-                if source == inputs + target:
-                    x, y = end
-                    self.__m_canvas.create_oval(
-                        x - 4, y - 22, x + 14, y - 4, outline=colour, dash=(3, 2), width=width
-                    )
-                    continue
-                self.__m_canvas.create_line(
-                    *start, *end, fill=colour, width=width, dash=(4, 3) if back else ()
+            self.__m_pending = False
+            wide, high = self.m_widget.winfo_width(), self.m_widget.winfo_height()
+            if wide < 60 or high < 60:
+                return False
+            size = (wide * self.SHARP, high * self.SHARP)
+            picture = self.__m_image.new("RGB", size, T.CANVAS)
+            brush = self.__m_draw.Draw(picture, "RGBA")
+            if not self.__m_view:
+                brush.text(
+                    (size[0] / 2, size[1] / 2), self.__m_message or "No network yet",
+                    fill=T.MUTED, font=self.__m_font(14), anchor="mm", align="center",
                 )
-            return linked
+            else:
+                logical = (wide / self.__m_scale, high / self.__m_scale)
+                self.__m_places = Network_Places(self.__m_view, *logical)
+                self.__m_places.update(self.__m_moved)
+                self.__m_paint_links(brush)
+                self.__m_paint_nodes(brush)
+            small = picture.resize((wide, high), self.__m_image.Resampling.LANCZOS)
+            self.__m_shown = self.__m_photo(small)
+            self.m_widget.delete("all")
+            self.m_widget.create_image(0, 0, image=self.__m_shown, anchor="nw")
+            return True
+        except Exception as exc:
+            self.m_widget.create_text(20, 20, anchor="w", fill=T.DANGER, text=str(exc))
+            return False
+        finally:
+            self.__m_pending = False
+
+    def __m_focus(self) -> tuple[set[int], tuple[int, ...] | None]:
+        """Return the neuron ids to highlight and the highlighted link."""
+        try:
+            item = self.__m_hover or self.__m_picked
+            if item is None:
+                return set(), None
+            return (set(item), None) if len(item) == 1 else (set(), item)
         except Exception:
-            raise
+            return set(), None
         finally:
             pass
 
-    def __m_draw_nodes(
-        self, model: dict[str, Any], places: list[tuple[float, float]], linked: set[int]
-    ) -> bool:
-        """Draw the circles with their names and memory."""
+    def __m_paint_links(self, brush: Any) -> bool:
+        """Weak links first and faint, strong ones last; a focus dims everything else."""
         try:
-            inputs = model["inputs"]
-            hidden = len(model["layers"]) - model["outputs"]
-            edges = FormantBandConstants.BAND_EDGES_HZ
-            names = ["speech?"]
-            for formant in range(1, (model["outputs"] - 1) // 2 + 1):
-                names += [f"F{formant} from", f"F{formant} width"]
-            for column, (x, y) in enumerate(places):
-                colour = "#e6edf3" if column in linked else self.FAINT
-                radius = self.RADIUS
-                self.__m_canvas.create_oval(
-                    x - radius, y - radius, x + radius, y + radius, fill=colour, outline=""
-                )
-                shade = self.TEXT if column in linked else self.FAINT
-                if column < inputs:
-                    low, high = edges[column] if inputs == len(edges) else (column, column)
-                    self.__m_text(x - 14, y, f"{low:.0f}-{high:.0f} Hz", colour=shade, anchor="e")
+            links = sorted(self.__m_view["links"], key=lambda link: abs(link["weight"]))
+            strongest = max([abs(link["weight"]) for link in links] + [1e-9])
+            useful = Network_Useful(self.__m_view)
+            nodes, single = self.__m_focus()
+            grow = self.__m_scale * self.SHARP
+            for link in links:
+                source, target = link["source"], link["target"]
+                strength = abs(link["weight"]) / strongest
+                alpha = int(70 + 170 * strength) if target in useful else 45
+                if nodes or single:
+                    hit = (source, target) == single or bool({source, target} & nodes)
+                    alpha = 255 if hit else 34
+                elif link["back"] and source != target:
+                    alpha = int(0.6 * alpha)
+                colour = (*(self.UP if link["weight"] >= 0 else self.DOWN), alpha)
+                width = max(1, round((1.0 + 3.6 * strength) * grow))
+                start, end = self.__m_places[source], self.__m_places[target]
+                if source == target:
+                    x, y, r = end[0] * grow, (end[1] - 17.0) * grow, 11.0 * grow
+                    for piece in range(0, 360, 40):
+                        brush.arc(
+                            (x - r, y - r, x + r, y + r), piece, piece + 24, colour, width
+                        )
                     continue
-                node = column - inputs
-                if node >= hidden:
-                    self.__m_text(x + 14, y, names[node - hidden], colour=shade)
-                if "leak" in model and column in linked:
-                    memory = 1.0 / model["leak"][node]
-                    if memory >= 1.5:
-                        self.__m_text(x, y + 14, f"{memory:.0f}", colour="#8b949e", anchor="n")
+                points = [(x * grow, y * grow) for x, y in Network_Curve(start, end, link["back"])]
+                if link["back"]:
+                    for piece in range(0, len(points) - 1, 2):
+                        brush.line(points[piece : piece + 2], fill=colour, width=width)
+                else:
+                    brush.line(points, fill=colour, width=width, joint="curve")
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_text(
-        self, x: float, y: float, text: str, size: int = 9, colour: str = "#c9d1d9",
-        anchor: str = "w",
-    ) -> bool:
-        """Draw one line of text."""
+    def __m_paint_nodes(self, brush: Any) -> bool:
+        """Draw neurons with names; those without any effect stay dark."""
         try:
-            self.__m_canvas.create_text(
-                x, y, anchor=anchor, text=text, fill=colour, font=("Segoe UI", size)
+            useful = Network_Useful(self.__m_view)
+            nodes, _ = self.__m_focus()
+            near = set(nodes)
+            for link in self.__m_view["links"]:
+                if {link["source"], link["target"]} & nodes:
+                    near |= {link["source"], link["target"]}
+            bands, names = Network_Names(N.OUTPUT_COUNT)
+            grow = self.__m_scale * self.SHARP
+            plain, strong = self.__m_font(11.5), self.__m_font(13, True)
+            for node in self.__m_view["nodes"]:
+                key = node["id"]
+                x, y = (value * grow for value in self.__m_places[key])
+                alive = key in useful
+                faded = bool(nodes) and key not in near
+                r = (11.0 if key == 0 else 8.0 if key >= N.OUTPUT_COUNT else 6.0) * grow
+                ring = T.SUCCESS if key == 0 else T.ACCENT_LIGHT if key > 0 else T.CYAN
+                if not alive or faded:
+                    ring = T.BORDER if faded else T.DIM
+                if (key,) in (self.__m_picked, self.__m_hover):
+                    halo = r + 5.0 * grow
+                    brush.ellipse((x - halo, y - halo, x + halo, y + halo), fill=(94, 114, 228, 90))
+                brush.ellipse((x - r, y - r, x + r, y + r), fill=ring)
+                inner = r - 2.2 * grow
+                core = T.PANEL if key < N.OUTPUT_COUNT and key != 0 else ring
+                brush.ellipse((x - inner, y - inner, x + inner, y + inner), fill=core)
+                shade = T.TEXT if alive and not faded else T.DIM
+                gap = r + 8.0 * grow
+                if key < 0:
+                    brush.text((x - gap, y), bands[-key - 1], shade, plain, "rm")
+                elif key < N.OUTPUT_COUNT:
+                    font = strong if key == 0 else plain
+                    brush.text((x + gap, y), names[key], shade, font, "lm")
+                elif node["memory"] and alive and not faded:
+                    text = f"{node['memory']:.0f} ms"
+                    brush.text((x, y + r + 9.0 * grow), text, T.MUTED, self.__m_font(10), "mm")
+            if self.__m_drag is not None and self.m_editable:
+                self.__m_paint_new_link(brush, self.__m_drag, grow)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_paint_new_link(
+        self, brush: Any, drag: tuple[int, float, float], grow: float
+    ) -> bool:
+        """Show the link being pulled from a neuron."""
+        try:
+            key, x, y = drag
+            start = self.__m_places[key]
+            brush.line(
+                [(start[0] * grow, start[1] * grow), (x * grow, y * grow)],
+                fill=T.SUCCESS, width=int(2.5 * grow),
             )
             return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_find(self, event: Any) -> tuple[int, ...] | None:
+        """Return the neuron or link under the mouse."""
+        try:
+            if not self.__m_view:
+                return None
+            x, y = event.x / self.__m_scale, event.y / self.__m_scale
+            for key, (left, top) in self.__m_places.items():
+                if (left - x) ** 2 + (top - y) ** 2 <= self.REACH**2:
+                    return (key,)
+            best, found = 6.0**2, None
+            for link in self.__m_view["links"]:
+                start, end = self.__m_places[link["source"]], self.__m_places[link["target"]]
+                if link["source"] == link["target"]:
+                    points = [(end[0], end[1] - 28.0)]
+                else:
+                    points = Network_Curve(start, end, link["back"])
+                for px, py in points:
+                    away = (px - x) ** 2 + (py - y) ** 2
+                    limit = best if len(points) > 1 else 10.0**2
+                    if away < limit:
+                        best, found = min(away, best), (link["source"], link["target"])
+            return found
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def __m_resized(self, event: Any) -> bool:
+        """Draw again in the new size."""
+        try:
+            return self.__m_schedule() if event.width else False
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_moving(self, event: Any) -> bool:
+        """Highlight what is under the mouse."""
+        try:
+            item = self.__m_find(event)
+            if item != self.__m_hover:
+                self.__m_hover = item
+                self.m_widget.configure(cursor="hand2" if item else "")
+                self.m_on_hover(item)
+                self.__m_schedule()
+            return item is not None
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_left(self, event: Any) -> bool:
+        """Remove the highlight."""
+        try:
+            del event
+            self.__m_hover = None
+            self.m_on_hover(None)
+            return self.__m_schedule()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_pressed(self, event: Any) -> bool:
+        """Select, and be ready to pull a link."""
+        try:
+            item = self.__m_find(event)
+            self.__m_picked = item
+            self.m_on_pick(item)
+            if item is not None and len(item) == 1:
+                self.__m_drag = (item[0], event.x / self.__m_scale, event.y / self.__m_scale)
+            return self.__m_schedule()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_dragging(self, event: Any) -> bool:
+        """Pull a new link (editing), or move a hidden neuron with Shift or when only viewing."""
+        try:
+            if self.__m_drag is None:
+                return False
+            key = self.__m_drag[0]
+            x, y = event.x / self.__m_scale, event.y / self.__m_scale
+            if key >= N.OUTPUT_COUNT and (event.state & 0x1 or not self.m_editable):
+                self.__m_moved[key] = (x, y)
+            elif self.m_editable:
+                self.__m_drag = (key, x, y)
+                self.__m_hover = self.__m_find(event)
+            return self.__m_schedule()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_released(self, event: Any) -> bool:
+        """Finish a link when it ends on another neuron."""
+        try:
+            drag, self.__m_drag = self.__m_drag, None
+            item = self.__m_find(event)
+            if (
+                self.m_editable and drag is not None and item is not None and len(item) == 1
+                and item[0] != drag[0] and not event.state & 0x1
+            ):
+                self.m_on_connect(drag[0], item[0])
+            return self.__m_schedule()
         except Exception:
             return False
         finally:

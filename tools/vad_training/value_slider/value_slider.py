@@ -1,0 +1,86 @@
+"""A labelled slider with an exact number field."""
+
+from collections.abc import Callable
+from typing import Any
+
+from tools.vad_training.monitor_theme import MonitorTheme as T
+from tools.vad_training.torch_module_host import TorchModuleHost
+
+
+class ValueSlider:
+    """The change is reported when the mouse is released or Enter is pressed, not in between."""
+
+    def __init__(
+        self, parent: Any, title: str, low: float, high: float, on_change: Callable[[float], Any]
+    ) -> None:
+        """Build title, number field and slider."""
+        try:
+            ui: Any = TorchModuleHost().m_require("customtkinter")
+            self.__m_low: float = low
+            self.__m_high: float = high
+            self.__m_on_change: Callable[[float], Any] = on_change
+            self.m_frame: Any = ui.CTkFrame(parent, fg_color="transparent")
+            self.m_frame.grid_columnconfigure(0, weight=1)
+            ui.CTkLabel(
+                self.m_frame, text=title, font=T.s_Font(12), text_color=T.MUTED, anchor="w"
+            ).grid(row=0, column=0, sticky="w")
+            self.__m_field: Any = ui.CTkEntry(
+                self.m_frame, width=76, height=26, font=T.s_Font(12), justify="right",
+                fg_color=T.RAISED, border_color=T.BORDER, text_color=T.TEXT,
+            )
+            self.__m_field.grid(row=0, column=1, sticky="e")
+            self.__m_slider: Any = ui.CTkSlider(
+                self.m_frame, from_=low, to=high, command=self.__m_sliding, height=16,
+                button_color=T.ACCENT, button_hover_color=T.ACCENT_LIGHT,
+                progress_color=T.ACCENT, fg_color=T.RAISED,
+            )
+            self.__m_slider.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(2, 8))
+            self.__m_slider.bind("<ButtonRelease-1>", lambda _: self.__m_report(False))
+            self.__m_field.bind("<Return>", lambda _: self.__m_report(True))
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize ValueSlider: {exc}") from exc
+        finally:
+            pass
+
+    def m_set(self, value: float) -> bool:
+        """Show a value without reporting it."""
+        try:
+            self.__m_slider.set(value)
+            return self.__m_sliding(value)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get(self) -> float:
+        """Return the shown value."""
+        try:
+            return float(self.__m_slider.get())
+        except Exception:
+            return self.__m_low
+        finally:
+            pass
+
+    def __m_sliding(self, value: float) -> bool:
+        """Keep the number next to the slider up to date."""
+        try:
+            self.__m_field.delete(0, "end")
+            self.__m_field.insert(0, f"{float(value):.2f}")
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_report(self, typed: bool) -> bool:
+        """Hand over the new value; nonsense in the field is ignored."""
+        try:
+            value = float(self.__m_field.get() if typed else self.__m_slider.get())
+            value = max(self.__m_low, min(self.__m_high, value))
+            self.m_set(value)
+            self.__m_on_change(value)
+            return True
+        except ValueError:
+            return False
+        finally:
+            pass
