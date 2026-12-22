@@ -94,6 +94,7 @@ class SpeechGateConstants:
     MIN_FLOOR_DB: float = -120.0
     MAX_FLOOR_DB: float = 0.0
     DEFAULT_FLOOR_DB: float = -120.0
+    SILENT_FLOOR_DB: float = -80.0  # at or below this a closed gate counts as silence
     # Minimum input level (plan 13-001b): MIN_LEVEL_OFF_DB disables the level condition.
     MIN_LEVEL_OFF_DB: float = -80.0
     MAX_LEVEL_DB: float = -10.0

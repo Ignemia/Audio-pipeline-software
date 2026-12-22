@@ -48,6 +48,14 @@ class DenoiseGpuTier(StrEnum):
     NONE = "none"
 
 
+class DenoiseSleepState(StrEnum):
+    """Whether the noise remover works, lets the last words out, or rests."""
+
+    ACTIVE = "active"
+    DRAINING = "draining"
+    ASLEEP = "asleep"
+
+
 class DenoiseHealth(StrEnum):
     """State the panel reports."""
 

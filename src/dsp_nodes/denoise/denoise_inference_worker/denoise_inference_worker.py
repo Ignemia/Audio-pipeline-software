@@ -59,6 +59,7 @@ class DenoiseInferenceWorker:
             self.__m_missed: int = 0
             self.__m_seen_missed: int = 0
             self.__m_hop_ok: bool = True
+            self.__m_clear_model: bool = True
             self.__m_fault: bool = False
             self.__m_restarts: deque[float] = deque(maxlen=C.MAX_RESTARTS)
             self.__m_thread: threading.Thread | None = None
@@ -177,9 +178,13 @@ class DenoiseInferenceWorker:
         finally:
             pass
 
-    def m_restart_stream(self) -> bool:
-        """Audio thread: forget everything queued; the next block starts a new stream."""
+    def m_restart_stream(self, clear_model: bool = True) -> bool:
+        """Audio thread: forget everything queued; the next block starts a new stream.
+
+        clear_model False keeps what the model has learned about the room noise.
+        """
         try:
+            self.__m_clear_model = self.__m_clear_model or clear_model
             self.__m_wanted_stream += 1
             self.__m_paused = True
             self.__m_missing = False
@@ -199,7 +204,8 @@ class DenoiseInferenceWorker:
             self.__m_framer.m_reset()
             self.__m_to_model.m_reset()
             self.__m_to_host.m_reset()
-            if self.__m_engine is not None:
+            clear, self.__m_clear_model = self.__m_clear_model, False
+            if clear and self.__m_engine is not None:
                 self.__m_engine.m_reset()
             self.__m_done_stream = wanted
             return True

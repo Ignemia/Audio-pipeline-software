@@ -26,7 +26,7 @@ class DenoiseEngineLoader:
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_engine_id: DenoiseEngineId | None = None
             self.__m_adapter_index: int = 0
-            self.__m_on_processor: bool = False
+            self.__m_preview_model: str = ""
             self.__m_request: tuple[str, str] = ("", "")
             self.__m_attempted: bool = False
             self.__m_loading: bool = False
@@ -39,10 +39,12 @@ class DenoiseEngineLoader:
         finally:
             pass
 
-    def m_use_processor(self) -> bool:
-        """Preview copies: leave the graphics card to the live voice."""
+    def m_use_processor(self, original: DenoiseEngineId | None) -> bool:
+        """Preview copies: a DPDFNet model on the processor, whatever the live voice uses."""
         try:
-            self.__m_on_processor = True
+            keep = original == DenoiseEngineId.DPDFNET_2
+            model = DenoiseEngineId.DPDFNET_2 if keep else DenoiseEngineId.DPDFNET_8
+            self.__m_preview_model = model.value
             return True
         except Exception:
             return False
@@ -69,16 +71,18 @@ class DenoiseEngineLoader:
     def __m_load_locked(self, model: str, adapter: str, host_rate: int) -> ServiceResult[bool]:
         """Body of m_load."""
         try:
+            on_processor = bool(self.__m_preview_model)
+            model = self.__m_preview_model or model
             chosen = self.__m_factory.m_select(model, adapter)
             engine_id = chosen.m_get_data()
             self.__m_no_model = chosen.m_is_err() or engine_id is None
             if self.__m_no_model:
                 return ServiceResult.s_Err(chosen.m_get_message(), StatusCode.ERROR, False)
-            if self.__m_on_processor and engine_id == DenoiseEngineId.INWORLD:
+            if on_processor and engine_id == DenoiseEngineId.INWORLD:
                 return ServiceResult.s_Err(C.MSG_PREVIEW_NO_MODEL, StatusCode.ERROR, False)
             index = (
                 C.PROCESSOR_INDEX
-                if self.__m_on_processor
+                if on_processor
                 else self.__m_factory.m_get_adapter_index(adapter)
             )
             started = self.__m_worker.m_configure(host_rate, engine_id, index)

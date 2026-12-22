@@ -51,6 +51,10 @@ class DenoiseConstants:
     FADE_MS: float = 10.0
     LIMIT_SMOOTH_MS: float = 20.0
     REDUCTION_SMOOTH: float = 0.9
+    # Asleep while the speech gate is closed: the last words plus this long are played first.
+    SLEEP_MARGIN_MS: float = 20.0
+    # Also forget the learned room noise. False keeps it, if sentence starts sound worse.
+    CLEAR_MODEL_MEMORY: bool = True
     MIN_POWER: float = 1e-10
 
     MSG_WRONG_MODEL: str = "This file is not a DPDFNet model"

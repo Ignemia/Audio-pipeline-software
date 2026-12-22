@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import NodeTelemetry
 from src.dsp_math import DspUnitConverter, OnePoleSmoother
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
@@ -23,6 +24,35 @@ def Denoise_Reduction_Db(dry: np.ndarray, out: np.ndarray, previous: float) -> f
         return OnePoleSmoother.s_Blend(previous, reduction, C.REDUCTION_SMOOTH)
     except Exception:
         return previous
+    finally:
+        pass
+
+
+def Denoise_Get_Health(
+    enabled: bool, ready: bool, worker: DenoiseInferenceWorker, loader: DenoiseEngineLoader
+) -> DenoiseHealth:
+    """Return the state for the panel."""
+    try:
+        if not enabled:
+            return DenoiseHealth.OFF
+        return worker.m_get_health() if ready else loader.m_get_idle_health()
+    except Exception:
+        return DenoiseHealth.FAULT
+    finally:
+        pass
+
+
+def Denoise_Publish_Status(
+    telemetry: NodeTelemetry, status: dict[str, object]
+) -> dict[str, object]:
+    """Copy the simple values into the telemetry and return the status unchanged."""
+    try:
+        for key, value in status.items():
+            if isinstance(value, (float, str, bool)):
+                telemetry.m_set_custom_metric(f"{T.PREFIX}{key}", value)
+        return status
+    except Exception:
+        return status
     finally:
         pass
 
@@ -50,7 +80,8 @@ def Denoise_Build_Status(
             T.REDUCTION_DB: reduction_db,
         }
         status = {key.removeprefix(T.PREFIX): value for key, value in values.items()}
-        status["message"] = loader.m_get_message()
+        crashed = health == DenoiseHealth.FAULT and engine_id is not None
+        status["message"] = C.MSG_CRASHED if crashed else loader.m_get_message()
         status["gpu_priority"] = loader.m_is_priority_on()
         status["gpu_priority_message"] = loader.m_get_priority_message()
         return status

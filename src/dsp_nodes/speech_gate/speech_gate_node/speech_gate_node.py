@@ -8,6 +8,7 @@ from src.dsp_core import (
     AudioNode,
     DspBaseConstants,
     IAsyncWorkerNode,
+    IGateStateSource,
     IVoiceActivitySource,
     NodeIds,
     NodeImplementationStatus,
@@ -22,20 +23,19 @@ from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
-    Sgate_Backend_Name,
     Sgate_Build_Vad_Status,
+    Sgate_Finish_Block,
     Sgate_Gate_Target,
     Sgate_Initial_Open,
+    Sgate_Is_Silent,
     Sgate_Log_Edge,
-    Sgate_Publish_Block,
-    Sgate_Release_Samples,
 )
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 
 
-class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
+class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode, IGateStateSource):
     """Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes."""
 
     def __init__(
@@ -71,6 +71,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
             self.__m_pending_geometry: bool = False
             self.__m_last_target_open: bool = True
             self.__m_processed: int = 0
+            self.__m_silent: bool = False
             if not self.__m_configure_rate() or not self.m_reset():
                 raise RuntimeError("SpeechGateNode configuration failed")
         except Exception as exc:
@@ -407,6 +408,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Delayed fail-open (or silent fail-closed) output keeps the latency constant (G8)."""
         try:
+            self.__m_silent = False
             self.__m_publisher.m_force_inactive(VoiceActivityReason.FAULT)
             n = int(audio_buffer.shape[0])
             if n > self.__m_delayed.shape[0]:
@@ -440,7 +442,11 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
                 self.__m_last_target_open = target_open
                 Sgate_Log_Edge(self.m_log_slot, target_open, self.__m_engine)
             was_unity = self.__m_fade.m_is_unity()
+            was_closed = self.__m_fade.m_is_closed()
             self.__m_fade.m_fill_gain(gain, n, target_open)
+            self.__m_silent = not faulted and Sgate_Is_Silent(
+                self.__m_cfg, self.__m_active_mode, was_closed, self.__m_fade.m_is_closed()
+            )
             if self.__m_active_mode == GateOutputMode.GATE:
                 np.multiply(delayed, gain, out=out)
             elif was_unity and self.__m_fade.m_is_unity():  # no ramp inside this block
@@ -470,29 +476,23 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
     def __m_finish_block(self, n: int, gain: float, faulted: bool) -> bool:
         """Advance the hook publisher (PTT release held by L + releaseMs) and telemetry."""
         try:
-            eng = self.__m_engine
-            cfg = self.__m_cfg
-            warmup = eng.m_get_warmup()
-            hook_active = self.m_enabled and not faulted and warmup == 0 and eng.m_is_open()
-            backend = Sgate_Backend_Name(eng.m_get_runner())
-            latency = self.m_get_latency_samples()
-            release = Sgate_Release_Samples(cfg, latency, self.m_sample_rate)
-            state = eng.m_get_state()
-            if faulted or not self.m_enabled:  # fading out after a bypass: the key stays up
-                reason = VoiceActivityReason.FAULT if faulted else VoiceActivityReason.BYPASS
-                self.__m_publisher.m_force_inactive(reason)
-            else:
-                self.__m_publisher.m_update(
-                    hook_active, eng.m_get_probability(), state, n, release, backend
-                )
-            return Sgate_Publish_Block(
+            return Sgate_Finish_Block(
                 self.m_telemetry,
-                eng,
-                cfg,
-                (hook_active, faulted, state, backend),
-                (latency, gain, warmup),
-                C.MS_PER_S * n / self.m_sample_rate,
+                self.__m_engine,
+                self.__m_cfg,
+                self.__m_publisher,
+                (self.m_enabled, faulted),
+                (n, gain, self.m_get_latency_samples(), self.m_sample_rate),
             )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_output_silent(self) -> bool:
+        """Return True while the closed gate lets nothing through (AI Denoise rests then)."""
+        try:
+            return self.__m_silent and self.m_enabled
         except Exception:
             return False
         finally:

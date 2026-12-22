@@ -9,26 +9,38 @@ from src.dsp_core import (
     DspBaseConstants,
     IAsyncWorkerNode,
     IFixedModelNode,
+    IUpstreamGateAware,
     NodeIds,
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
 )
 from src.dsp_inference import GpuSchedulingPriority
-from src.dsp_math import BypassCrossfader, CircularDelayLine, DspUnitConverter, ScratchBuffer
+from src.dsp_math import BypassCrossfader, CircularDelayLine, DspUnitConverter
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
-from src.dsp_nodes.denoise.denoise_node.utils import Denoise_Build_Status, Denoise_Reduction_Db
+from src.dsp_nodes.denoise.denoise_node.utils import (
+    Denoise_Build_Status,
+    Denoise_Get_Health,
+    Denoise_Publish_Status,
+    Denoise_Reduction_Db,
+)
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
+from src.dsp_nodes.denoise.denoise_sleep_controller import DenoiseSleepController
 from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys as T
 from src.dsp_nodes.denoise.dry_wet_mixer import DryWetMixer
-from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
+from src.dsp_nodes.denoise.enums import (
+    DenoiseEngineId,
+    DenoiseFailPolicy,
+    DenoiseHealth,
+    DenoiseSleepState,
+)
 
 
-class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
+class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAware):
     """Without a loaded model the microphone passes through unchanged and undelayed.
 
     m_load_engine loads at once (offline use, tests). In the running app the first block that
@@ -59,13 +71,11 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
             capacity = C.INITIAL_BLOCK_SAMPLES
             self.__m_mixer: DryWetMixer = DryWetMixer(sample_rate, capacity)
             self.__m_delay_line: CircularDelayLine = CircularDelayLine(1)
-            self.__m_source: np.ndarray = np.zeros(capacity, np.float32)
-            self.__m_dry: np.ndarray = np.zeros(capacity, np.float32)
-            self.__m_wet: np.ndarray = np.zeros(capacity, np.float32)
-            self.__m_out: np.ndarray = np.zeros(capacity, np.float32)
+            self.__m_scratch: np.ndarray = np.zeros((4, capacity), np.float32)
+            self.__m_sleep: DenoiseSleepController = DenoiseSleepController()
+            self.__m_upstream: tuple[bool, bool, int] = (False, False, 0)
             self.__m_ready: bool = False
             self.__m_async: bool = False
-            self.__m_shadow_of: DenoiseEngineId | None = None
             self.__m_is_shadow: bool = False
             self.__m_block: int = 0
             self.__m_lag: int = 0
@@ -178,26 +188,13 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
 
     # ------------------------------------------------------------------ engine
 
-    def __m_model_to_load(self) -> str:
-        """Return the wanted model; a preview of Inworld uses DPDFNet-8, to load it only once."""
-        try:
-            if self.__m_is_shadow and self.__m_shadow_of in (None, DenoiseEngineId.INWORLD):
-                return DenoiseEngineId.DPDFNET_8.value
-            if self.__m_shadow_of is not None:
-                return self.__m_shadow_of.value
-            return self.__m_text(P.MODEL)
-        except Exception:
-            return DenoiseEngineId.AUTO.value
-        finally:
-            pass
-
     def m_load_engine(self) -> ServiceResult[bool]:
         """Choose and load the engine now; blocks until it is warm."""
         try:
             if self.__m_ready:
                 return ServiceResult.s_Ok(True, "")
             loaded = self.__m_loader.m_load(
-                self.__m_model_to_load(), self.__m_text(P.ADAPTER), self.m_sample_rate
+                self.__m_text(P.MODEL), self.__m_text(P.ADAPTER), self.m_sample_rate
             )
             if loaded.m_is_ok():
                 self.m_on_engine_loaded()
@@ -215,6 +212,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
             self.__m_delay_line.m_configure(self.__m_worker.m_get_core_delay() + lag)
             self.__m_block = 0
             self.__m_new_geometry = True
+            self.__m_sleep.m_reset()
             self.__m_apply_priority()
             if self.__m_async:
                 self.__m_worker.m_start()
@@ -314,8 +312,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
         """Mark this node as a preview of a node running original; it runs on the processor."""
         try:
             self.__m_is_shadow = True
-            self.__m_loader.m_use_processor()
-            self.__m_shadow_of = original
+            self.__m_loader.m_use_processor(original)
             self.__m_async = run_async
             return True
         except Exception:
@@ -323,10 +320,10 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
         finally:
             pass
 
-    def __m_restart_stream(self) -> bool:
+    def __m_restart_stream(self, clear_model: bool = True) -> bool:
         """Forget all queued and delayed audio."""
         try:
-            self.__m_worker.m_restart_stream()
+            self.__m_worker.m_restart_stream(clear_model)
             self.__m_delay_line.m_reset()
             self.__m_mixer.m_reset()
             return True
@@ -342,6 +339,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
             self.__m_block = 0
             self.__m_new_geometry = True
             self.__m_reduction_db = 0.0
+            self.__m_sleep.m_reset()
             return self.__m_restart_stream()
         except Exception:
             return False
@@ -353,6 +351,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
         try:
             if not self.__m_ready:
                 return 0
+            self.__m_sleep.m_reset()
             self.__m_restart_stream()
             return self.m_get_latency_samples()
         except Exception:
@@ -394,14 +393,26 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
         finally:
             pass
 
-    def __m_ensure_scratch(self, n: int) -> bool:
-        """Grow the scratch arrays only for a block larger than ever before."""
+    def m_set_upstream_gate(self, is_present: bool, is_silent: bool, delay_samples: int) -> bool:
+        """Audio thread, before each block: what the speech gate earlier in the chain does."""
         try:
-            self.__m_source = ScratchBuffer.s_Ensure(self.__m_source, n)
-            self.__m_dry = ScratchBuffer.s_Ensure(self.__m_dry, n)
-            self.__m_wet = ScratchBuffer.s_Ensure(self.__m_wet, n)
-            self.__m_out = ScratchBuffer.s_Ensure(self.__m_out, n)
+            self.__m_upstream = (is_present, is_silent, delay_samples)
             return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_is_resting(self, n: int) -> bool:
+        """Advance the sleep state; everything is cleared once, on falling asleep."""
+        try:
+            is_present, is_silent, between = self.__m_upstream
+            drain = self.__m_delay + between + int(C.SLEEP_MARGIN_MS * self.m_sample_rate / 1000.0)
+            before = self.__m_sleep.m_get_state()
+            state = self.__m_sleep.m_update(is_present, is_silent, n, drain)
+            if state == DenoiseSleepState.ASLEEP and before != state:
+                self.__m_restart_stream(C.CLEAR_MODEL_MEMORY)
+            return state == DenoiseSleepState.ASLEEP
         except Exception:
             return False
         finally:
@@ -412,16 +423,16 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
         try:
             if self.__m_async:
                 self.__m_loader.m_request(
-                    self.__m_model_to_load(),
+                    self.__m_text(P.MODEL),
                     self.__m_text(P.ADAPTER),
                     self.m_sample_rate,
                     self.m_on_engine_loaded,
                 )
             mute = self.__m_text(P.FAIL_POLICY) == DenoiseFailPolicy.MUTE.value
             if mute and self.__m_loader.m_is_loading():
-                self.__m_out[:n].fill(0.0)
+                self.__m_scratch[0, :n].fill(0.0)
                 self.__m_mixer.m_hold(0.0)
-                return self.__m_out[:n]
+                return self.__m_scratch[0, :n]
             self.__m_mixer.m_hold(float(audio_buffer[n - 1]))
             return audio_buffer
         except Exception:
@@ -435,13 +446,16 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
             n = int(audio_buffer.shape[0])
             if n <= 0 or n > C.MAX_BLOCK_SAMPLES:
                 return audio_buffer
-            self.__m_ensure_scratch(n)
+            if self.__m_scratch.shape[1] < n:  # only for a block larger than ever before
+                self.__m_scratch = np.zeros((4, n), np.float32)
             if not self.__m_ready:
                 return self.__m_play_without_engine(audio_buffer, n)
             if self.__m_new_geometry or n > self.__m_block:
                 self.__m_set_geometry(n)
-            source, dry, wet = self.__m_source[:n], self.__m_dry[:n], self.__m_wet[:n]
-            out = self.__m_out[:n]
+            source, dry, wet, out = self.__m_scratch[:, :n]
+            if self.__m_is_resting(n):
+                out.fill(0.0)
+                return out
             DspUnitConverter.s_SanitizeInto(audio_buffer, source)
             self.__m_delay_line.m_write_and_read(source, dry, self.__m_delay)
             if self.__m_async:
@@ -461,24 +475,13 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
 
     # ------------------------------------------------------------------ status
 
-    def __m_health(self) -> DenoiseHealth:
-        """Return the state for the panel."""
-        try:
-            if not self.m_enabled:
-                return DenoiseHealth.OFF
-            if self.__m_ready:
-                return self.__m_worker.m_get_health()
-            return self.__m_loader.m_get_idle_health()
-        except Exception:
-            return DenoiseHealth.FAULT
-        finally:
-            pass
-
     def m_get_denoise_status(self) -> dict[str, object]:
         """Status request: what runs, how hard it works, and whether a restart is needed."""
         try:
             self.__m_loader.m_retry_when_installed(self.__m_text(P.MODEL), self.__m_text(P.ADAPTER))
-            health = self.__m_health()
+            health = Denoise_Get_Health(
+                self.m_enabled, self.__m_ready, self.__m_worker, self.__m_loader
+            )
             status = Denoise_Build_Status(
                 self.__m_worker,
                 self.__m_loader,
@@ -486,13 +489,10 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode):
                 1000.0 * self.m_get_latency_samples() / self.m_sample_rate,
                 self.__m_reduction_db,
             )
-            for key, value in status.items():
-                if isinstance(value, (float, str, bool)):
-                    self.m_telemetry.m_set_custom_metric(f"{T.PREFIX}{key}", value)
-            if self.__m_ready and health == DenoiseHealth.FAULT:
-                status["message"] = C.MSG_CRASHED
             status["restart_required"] = self.m_is_restart_required()
-            return status
+            status["asleep"] = self.__m_sleep.m_get_state() == DenoiseSleepState.ASLEEP
+            status["speech_gate_first"] = self.__m_upstream[0]
+            return Denoise_Publish_Status(self.m_telemetry, status)
         except Exception:
             return {"health": DenoiseHealth.FAULT.value, "message": ""}
         finally:

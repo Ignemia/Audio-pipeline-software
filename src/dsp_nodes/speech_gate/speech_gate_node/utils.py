@@ -9,6 +9,7 @@ from src.dsp_core import (
     TelemetryKeys,
     VadStatusKeys,
     VoiceActivityEvent,
+    VoiceActivityReason,
     VoiceActivityState,
 )
 from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode
@@ -17,6 +18,7 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants 
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys as T
+from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 
 
 def Sgate_Backend_Name(runner: Any) -> str:
@@ -211,5 +213,54 @@ def Sgate_Release_Samples(cfg: SpeechGateParameterConfig, latency: int, sample_r
         return latency + int(cfg.m_get(P.RELEASE_MS) * sample_rate / C.MS_PER_S)
     except Exception:
         return 0
+    finally:
+        pass
+
+
+def Sgate_Is_Silent(
+    cfg: SpeechGateParameterConfig, mode: GateOutputMode, was_closed: bool, is_closed: bool
+) -> bool:
+    """True when a block was held at the closed level throughout, and that level is silence."""
+    try:
+        held = was_closed and is_closed and mode == GateOutputMode.GATE
+        return held and cfg.m_get(P.FLOOR_DB) <= C.SILENT_FLOOR_DB
+    except Exception:
+        return False
+    finally:
+        pass
+
+
+def Sgate_Finish_Block(
+    telemetry: NodeTelemetry,
+    engine: SpeechDecisionEngine,
+    cfg: SpeechGateParameterConfig,
+    publisher: VadEdgePublisher,
+    condition: tuple[bool, bool],
+    block: tuple[int, float, int, int],
+) -> bool:
+    """Advance hook and telemetry; condition = enabled, faulted; block = n, gain, delay, rate."""
+    try:
+        enabled, faulted = condition
+        n, gain, latency, sample_rate = block
+        warmup = engine.m_get_warmup()
+        hook_active = enabled and not faulted and warmup == 0 and engine.m_is_open()
+        backend = Sgate_Backend_Name(engine.m_get_runner())
+        state = engine.m_get_state()
+        if faulted or not enabled:  # fading out after a bypass: the key stays up
+            reason = VoiceActivityReason.FAULT if faulted else VoiceActivityReason.BYPASS
+            publisher.m_force_inactive(reason)
+        else:
+            release = Sgate_Release_Samples(cfg, latency, sample_rate)
+            publisher.m_update(hook_active, engine.m_get_probability(), state, n, release, backend)
+        return Sgate_Publish_Block(
+            telemetry,
+            engine,
+            cfg,
+            (hook_active, faulted, state, backend),
+            (latency, gain, warmup),
+            C.MS_PER_S * n / sample_rate,
+        )
+    except Exception:
+        return False
     finally:
         pass

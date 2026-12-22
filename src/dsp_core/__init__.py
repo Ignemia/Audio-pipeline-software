@@ -26,9 +26,11 @@ from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.i_calibratable import ICalibratable
 from src.dsp_core.i_dsp_log_sink import IDspLogSink
 from src.dsp_core.i_fixed_model_node import IFixedModelNode
+from src.dsp_core.i_gate_state_source import IGateStateSource
 from src.dsp_core.i_loopback_consumer import ILoopbackConsumer
 from src.dsp_core.i_node_factory import INodeFactory
 from src.dsp_core.i_reference_aware_node import IReferenceAwareNode
+from src.dsp_core.i_upstream_gate_aware import IUpstreamGateAware
 from src.dsp_core.i_voice_activity_source import IVoiceActivitySource
 from src.dsp_core.node_fault_constants import NodeFaultConstants
 from src.dsp_core.node_fault_state import NodeFaultState
@@ -77,6 +79,8 @@ __all__ = [
     "IReferenceAwareNode",
     "IAsyncWorkerNode",
     "IFixedModelNode",
+    "IGateStateSource",
+    "IUpstreamGateAware",
     "IVoiceActivitySource",
     "VadStatusKeys",
     "VoiceActivityEvent",

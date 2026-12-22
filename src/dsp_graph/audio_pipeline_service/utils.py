@@ -2,7 +2,13 @@
 
 import numpy as np
 
-from src.dsp_core import AudioNode, IAudioTapSink, IReferenceAwareNode
+from src.dsp_core import (
+    AudioNode,
+    IAudioTapSink,
+    IGateStateSource,
+    IReferenceAwareNode,
+    IUpstreamGateAware,
+)
 from src.dsp_math import LevelMeter
 
 
@@ -29,6 +35,31 @@ def Pipeline_Inject_Reference(
         pass
 
 
+def Pipeline_Node_Delay(node: AudioNode) -> int:
+    """Return a node's delay in samples; nodes without a delay do not report one."""
+    try:
+        report = getattr(node, "m_get_latency_samples", None)
+        return int(report()) if callable(report) else 0
+    except Exception:
+        return 0
+    finally:
+        pass
+
+
+def Pipeline_Inject_Gate_State(node: AudioNode, gate: AudioNode | None, delay: int) -> bool:
+    """Tell a node that can rest what the nearest gate before it did with this block."""
+    try:
+        if not isinstance(node, IUpstreamGateAware):
+            return False
+        if gate is None or not isinstance(gate, IGateStateSource):
+            return node.m_set_upstream_gate(False, False, 0)
+        return node.m_set_upstream_gate(gate.m_is_enabled(), gate.m_is_output_silent(), delay)
+    except Exception:
+        return False
+    finally:
+        pass
+
+
 def Pipeline_Evaluate_Chain(
     raw_input: np.ndarray,
     nodes: tuple[AudioNode, ...],
@@ -37,8 +68,15 @@ def Pipeline_Evaluate_Chain(
     """Run an ordered tuple of AudioNodes sequentially, record dBFS, offer outputs to a tap."""
     try:
         signal = raw_input
+        gate: AudioNode | None = None
+        delay = 0
         for node in nodes:
+            Pipeline_Inject_Gate_State(node, gate, delay)
             signal = node.m_process(signal)
+            if isinstance(node, IGateStateSource):
+                gate, delay = node, 0
+            elif gate is not None:
+                delay += Pipeline_Node_Delay(node)
             node.m_get_telemetry().m_update_levels(
                 peak_dbfs=LevelMeter.s_PeakDbfs(signal),
                 rms_dbfs=LevelMeter.s_RmsDbfs(signal),

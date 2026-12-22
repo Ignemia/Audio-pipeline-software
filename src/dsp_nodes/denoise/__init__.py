@@ -10,6 +10,7 @@ from src.dsp_nodes.denoise.denoise_node import DenoiseNode
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.denoise_preset_catalog import DenoisePresetCatalog
+from src.dsp_nodes.denoise.denoise_sleep_controller import DenoiseSleepController
 from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys
 from src.dsp_nodes.denoise.dpdf_net_engine import DpdfNetEngine
 from src.dsp_nodes.denoise.dry_wet_mixer import DryWetMixer
@@ -20,6 +21,7 @@ from src.dsp_nodes.denoise.enums import (
     DenoiseGpuTier,
     DenoiseHealth,
     DenoisePresetId,
+    DenoiseSleepState,
 )
 from src.dsp_nodes.denoise.inworld_engine import InworldEngine
 from src.dsp_nodes.denoise.late_hop_monitor import LateHopMonitor
@@ -41,6 +43,8 @@ __all__ = [
     "DenoiseParameterConfig",
     "DenoisePresetCatalog",
     "DenoisePresetId",
+    "DenoiseSleepController",
+    "DenoiseSleepState",
     "DenoiseTelemetryKeys",
     "DpdfNetEngine",
     "DryWetMixer",
