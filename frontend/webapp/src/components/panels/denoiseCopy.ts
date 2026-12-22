@@ -4,7 +4,7 @@ import { denoiseEngineName } from '../../constants/denoiseConstants';
 
 export function statusHeadline(status: DenoiseStatus | null): string {
   if (!status) return 'Checking your graphics card…';
-  if (status.node.health === 'not_built') return 'Noise removal is not built yet. Audio passes through unchanged.';
+  if (status.node.health === 'not_built') return 'AI Denoise is not part of this pipeline.';
   if (status.node.health === 'missing_model') return 'Noise removal is not active yet. Download a model to start.';
   if (status.node.health === 'dry') return 'Noise removal paused: the PC can\'t keep up. Your microphone is passing through.';
   if (status.node.health === 'warming_up') return 'Starting the noise remover…';
@@ -39,4 +39,10 @@ export function priorityEffect(on: boolean): string {
   return on
     ? 'Noise removal goes first. Your voice has the best chance of staying clean while you play, but your game and other programs using the graphics card may lose some frame rate or stutter.'
     : 'Your game goes first. When it keeps the card fully busy, parts of your voice may come through unfiltered, or be muted (see "When the PC can\'t keep up" in Advanced).';
+}
+
+export function restartHint(needed: boolean): string {
+  return needed
+    ? 'The app restarts when you save this choice. Your microphone pauses for a few seconds.'
+    : 'One model stays loaded for the whole session. Choosing another one restarts the app when you save.';
 }

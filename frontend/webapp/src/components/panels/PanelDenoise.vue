@@ -7,7 +7,7 @@ import {
 } from '../../constants/denoiseConstants';
 import { DENOISE_POLL_MS, denoiseStore, fetchDenoiseStatus } from '../../workstation/denoiseApi';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
-import { priorityEffect, priorityWhy } from './denoiseCopy';
+import { priorityEffect, priorityWhy, restartHint } from './denoiseCopy';
 import DenoiseLiveCard from './DenoiseLiveCard.vue';
 import DenoiseModelCard from './DenoiseModelCard.vue';
 import HelpBtn from './HelpBtn.vue';
@@ -19,6 +19,8 @@ const stability = computed(() => Number(props.s.stabilityMs ?? 0));
 const engine = computed(() => (props.s.model === 'auto' ? denoiseStore.status?.node.engine || denoiseStore.status?.recommended[0] || 'dpdfnet8' : String(props.s.model)));
 const demanding = computed(() => DENOISE_DEMANDING.includes(engine.value));
 const priorityOn = computed(() => (props.s.gpuPriority === 'on' || (props.s.gpuPriority !== 'off' && demanding.value)));
+const restartNeeded = computed(() => Boolean(denoiseStore.status?.node.restart_required));
+const priorityRefused = computed(() => (priorityOn.value ? denoiseStore.status?.node.gpu_priority_message ?? '' : ''));
 const adapters = computed(() => denoiseStore.status?.adapters ?? []);
 let timer: number | null = null;
 
@@ -54,6 +56,7 @@ onBeforeUnmount(() => {
       <select id="denoise-engine-select" class="ra-form-select" :value="s.model" @change="applyPopupToggle('model', val($event))">
         <option v-for="engine in DENOISE_ENGINES" :key="engine.value" :value="engine.value">{{ engine.label }}</option>
       </select>
+      <div id="denoise-restart-hint" class="ra-form-hint" :style="restartNeeded ? 'color:var(--accent-amber, #ffb74d);' : ''">{{ restartHint(restartNeeded) }}</div>
     </div>
     <div class="ra-param-card" style="grid-column: span 2;">
       <div class="ra-param-label-row">
@@ -72,6 +75,7 @@ onBeforeUnmount(() => {
       </label>
       <div v-if="s.gpuPriority === 'auto'" id="denoise-priority-why" class="ra-form-hint">{{ priorityWhy(demanding) }}</div>
       <div id="denoise-priority-effect" class="ra-form-hint">{{ priorityEffect(priorityOn) }}</div>
+      <div v-if="priorityRefused" id="denoise-priority-refused" class="ra-form-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
     </div>
     <DenoiseModelCard :adv="adv" />
     <template v-if="adv">

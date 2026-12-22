@@ -23,7 +23,7 @@ export interface DenoiseStatus {
   recommended: string[];
   models: DenoiseModel[];
   inworld: { installed: boolean; usable: boolean; reason: string; version: string; install_command: string };
-  node: { health: string; message: string; engine: string; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number };
+  node: { health: string; message: string; engine: string; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority: boolean; gpu_priority_message: string; restart_required: boolean };
 }
 
 export const denoiseStore = reactive({
@@ -59,6 +59,8 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
       health: text(node.health), message: text(node.message), engine: text(node.engine),
       infer_ms: num(node.infer_ms), late_percent: num(node.late_percent),
       latency_ms: num(node.latency_ms), reduction_db: num(node.reduction_db),
+      gpu_priority: Boolean(node.gpu_priority), gpu_priority_message: text(node.gpu_priority_message),
+      restart_required: Boolean(node.restart_required),
     },
   };
 }

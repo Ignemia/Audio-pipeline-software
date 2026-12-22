@@ -28,6 +28,7 @@ import { player, updateTransportAfterStateLoad } from './wsTransport';
 
 export const TELEMETRY_POLL_MS = 160;
 export const DSP_HEALTH_POLL_MS = 5000;
+let serverInstance: number | null = null;
 
 let toastTimerId: number | null = null;
 let telemetryTimerId: number | null = null;
@@ -213,6 +214,7 @@ export async function loadInitialState(): Promise<boolean> {
     const res = await apiCall('GET', '/api/state');
     const data = dataOf(res);
     if (!isSuccess(res) || !data) return false;
+    if (typeof data.instance === 'number') serverInstance = data.instance;
     const cfg = (data.engine_config as Record<string, unknown>) || {};
     if (cfg.buffer_size) {
       globalState.buffer = String(cfg.buffer_size);
@@ -268,6 +270,33 @@ function noteEngineStatus(raw: unknown): boolean {
   return true;
 }
 
+// "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
+function noteGameWarning(settings: unknown): boolean {
+  const global = settings && typeof settings === 'object' ? (settings as Record<string, unknown>).global : null;
+  const enabled = global && typeof global === 'object' ? (global as Record<string, unknown>).game_warning : null;
+  if (typeof enabled === 'boolean') globalState.gameWarning = enabled;
+  return typeof enabled === 'boolean';
+}
+
+// Another process id means the app restarted (new denoise model): show its settings, not our old ones.
+async function noteServerInstance(raw: unknown): Promise<boolean> {
+  if (typeof raw !== 'number') return false;
+  const restarted = serverInstance !== null && serverInstance !== raw;
+  serverInstance = raw;
+  if (!restarted) return false;
+  bridge.isHydrating = true;
+  try {
+    await loadDevices();
+    await refreshOutputRouting();
+    await loadInitialState();
+    void fetchDenoiseStatus();
+    showToast('The app restarted', 'success');
+    return true;
+  } finally {
+    bridge.isHydrating = false;
+  }
+}
+
 export async function refreshDspHealth(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
@@ -275,6 +304,8 @@ export async function refreshDspHealth(): Promise<boolean> {
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) return false;
     noteEngineStatus(data.engine_status);
+    noteGameWarning(data.settings);
+    await noteServerInstance(data.instance);
     return applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
   } catch {
     return false;
