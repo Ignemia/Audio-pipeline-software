@@ -48,7 +48,7 @@ class TestTrainingSettings:
                 name: TrainingSettings.s_Load(tmp_path, "neat", name).m_get("population")
                 for name in ("NEAT 1", "NEAT 2", "NEAT 5")
             }
-            assert sizes == {"NEAT 1": 500, "NEAT 2": 700, "NEAT 5": 1000}
+            assert sizes == {"NEAT 1": 500, "NEAT 2": 700, "NEAT 5": 1024}
             store = EvolutionRunStore(tmp_path)
             queue = TrainingRunQueue(store, tmp_path)
             started: list[list[str]] = []
@@ -75,6 +75,26 @@ class TestTrainingSettings:
             gru.m_save(tmp_path, "GRU 1")
             row = {r["name"]: r for _, group in store.m_read_phases() for r in group}["GRU 1"]
             assert row["state"] == "waiting" and row["seconds_left"] == 3600.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_standard_values_are_powers_of_two_or_three_times_one(self) -> None:
+        """All but times; typed values stay free."""
+        try:
+            times = {"minutes", "train_seconds", "final_share", "excerpt"}
+            for kind, specs in TrainingSettings.SPECS.items():
+                for name, _, low, high, standard, whole in specs:
+                    assert low <= standard <= high, (kind, name)
+                    assert not whole or standard == int(standard), (kind, name)
+                    if name in times or not standard:
+                        continue
+                    mantissa = math.frexp(standard)[0]  # 0.5: 2^k, 0.75: 3 x 2^k
+                    assert mantissa in (0.5, 0.75), (kind, name, standard)
+            gru = TrainingSettings("gru")
+            assert gru.m_change({"learning_rate": "0.0031", "check_every": 101, "minutes": 7.3})
+            assert gru.m_get("learning_rate") == 0.0031 and gru.m_get("check_every") == 101
         except Exception:
             raise
         finally:
@@ -109,7 +129,7 @@ class TestTrainingSettings:
             status = link.m_read_status()
             assert (status["generation"], status["population"], status["batches"]) == (7, 120, 2)
             assert len(again.m_get_history()[-1]["batches"]) == 2 and status["kind"] == "guided"
-            assert status["liked"]["networks"] == 1 and status["liked"]["left"] == 48
+            assert status["liked"]["networks"] == 1 and status["liked"]["left"] == 46
             assert status["liked"]["family"] > 2 and "liked" in again.m_get_history()[-1]
         except Exception:
             raise

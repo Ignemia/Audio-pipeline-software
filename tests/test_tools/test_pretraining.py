@@ -113,7 +113,10 @@ class TestPretraining:
             assert len({LikedNetwork.s_Mark(one) for one in found}) == len(found)
             assert all(abs(len(one.nodes) - len(design.nodes)) <= 2 for one in found)
             assert LikedNetwork.s_Mark(design) == untouched
-            assert 0.0 <= trainer.m_facts(found[0])["rating"] <= 1.0
+            start, best = trainer.m_get_errors()
+            assert best < start, "also on scenes that were not used before"
+            rule = DesignPretrainer.s_Simple(TrainingRating())
+            assert rule.m_size_cut(500, 9000) == 0.0 < rule.m_whisper_cut(0.9)
             assert trainer.m_run(design, 12, tmp_path, lambda *_: False) == []
             assert DesignPretrainer.s_Difference(design, design) == 0.0
         except Exception:

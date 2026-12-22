@@ -35,7 +35,7 @@ class EvolutionMonitorApp:
     RATING: str = "Rating"
     ROUNDS: str = "Rounds"
     KINDS: tuple[str, ...] = ("neat", "gru", "hybrid")
-    HINT: str = "Finish by: 10:45 stops at that time \u00b7 -1:30 trains for 1 h 30 min"
+    HINT: str = "Finish by: 10:45 stops at that time \u00b7 -8:00 trains for 8 hours"
 
     def __init__(self) -> None:
         """Nothing is opened until m_run."""
@@ -267,7 +267,7 @@ class EvolutionMonitorApp:
             )
             self.__m_explain()
             if self.__m_shown == self.HOME and self.__m_home is not None:
-                deadline = self.__m_queue.m_get_deadline()
+                deadline = self.__m_queue.m_get_deadline()[0]
                 slots = self.__m_get_slots()
                 earlier = [row for _, group in self.__m_store.m_read_rounds()[1:] for row in group]
                 return self.__m_home.m_refresh(
@@ -342,13 +342,25 @@ class EvolutionMonitorApp:
             deadline = self.__m_queue.m_change_deadline(text)
             self.__m_until.delete(0, "end")
             self.__m_remember()
-            clock = time.strftime("%H:%M", time.localtime(deadline))
-            return self.__m_say(
-                f"Changed: training now stops at {clock}." if deadline
-                else "Changed: training runs until everything is done."
-            )
+            if not deadline:
+                return self.__m_say("Changed: training runs until everything is done.")
+            return self.__m_say(f"Changed: {self.s_Limit(deadline)}.")
         except ValueError as exc:
             return not self.__m_say(str(exc))
+        finally:
+            pass
+
+    @staticmethod
+    def s_Limit(limit: float) -> str:
+        """Say a limit in words: a moment, or below 0 the seconds of training."""
+        try:
+            if limit < 0.0:
+                hours = EvolutionHomeTab.s_Duration(-limit)
+                return f"trains for {hours}, without the time for preparing networks"
+            clock = time.strftime("%H:%M", time.localtime(limit))
+            return f"stops at {clock}, {EvolutionHomeTab.s_Duration(limit - time.time())} from now"
+        except Exception:
+            return ""
         finally:
             pass
 
@@ -365,8 +377,16 @@ class EvolutionMonitorApp:
                     text_color=T.CYAN,
                 )
                 return True
-            deadline, colour = self.__m_queue.m_get_deadline(), T.CYAN
-            text = "This training stops at"
+            (deadline, done, wanted), colour = self.__m_queue.m_get_deadline(), T.CYAN
+            text = "This training"
+            if wanted and not self.__m_until.get().strip():
+                clock = time.strftime("%H:%M", time.localtime(deadline))
+                part = EvolutionHomeTab.s_Duration(done) if done >= 60.0 else "0 min"
+                whole = EvolutionHomeTab.s_Duration(wanted)
+                self.__m_hint.configure(
+                    text=f"Trained {part} of {whole}, until about {clock}", text_color=colour
+                )
+                return True
             if not deadline or self.__m_until.get().strip():
                 try:
                     deadline = self.__m_queue.s_Deadline(self.__m_until.get())
@@ -374,14 +394,12 @@ class EvolutionMonitorApp:
                     self.__m_hint.configure(text=str(exc), text_color=T.WARNING)
                     return False
                 busy = self.__m_queue.m_is_active()
-                text = "Press Apply to stop at" if busy else "Will stop at"
+                text = "After Apply it" if busy else "It"
                 colour = T.SUCCESS
             if not deadline:
                 self.__m_hint.configure(text=self.HINT, text_color=T.MUTED)
                 return True
-            clock = time.strftime("%H:%M", time.localtime(deadline))
-            left = EvolutionHomeTab.s_Duration(deadline - time.time())
-            self.__m_hint.configure(text=f"{text} {clock}, {left} from now", text_color=colour)
+            self.__m_hint.configure(text=f"{text} {self.s_Limit(deadline)}", text_color=colour)
             return True
         except Exception:
             return False
@@ -399,7 +417,7 @@ class EvolutionMonitorApp:
             until = self.__m_until.get().strip()
             self.__m_queue.s_Deadline(until)  # refuses nonsense before anything starts
             self.__m_say(
-                "Round follows round until a network is accepted or the finish time is reached, "
+                "Round follows round until a network is accepted or the time is up, "
                 "even if you close this window."
             )
             return self.__m_queue.m_start_queue(self.__m_get_slots(), until)

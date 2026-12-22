@@ -15,8 +15,15 @@ from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.liked_network_store import LikedNetworkStore
 from tools.vad_training.run_measurer import RunMeasurer
+from tools.vad_training.training_clock import TrainingClock
 from tools.vad_training.training_rating import TrainingRating
-from tools.vad_training.training_run_queue.utils import Queue_Deadline, Queue_Next_Round
+from tools.vad_training.training_run_queue.utils import (
+    Queue_Deadline,
+    Queue_Is_Training,
+    Queue_Next_Round,
+    Queue_Pace,
+    Queue_Take,
+)
 from tools.vad_training.training_settings import TrainingSettings
 
 
@@ -29,7 +36,6 @@ class TrainingRunQueue:
     SLOTS_FILE: str = "queue.slots"
     CLI: str = "tools/vad_training/formant_training_cli/__init__.py"
     CHECK_SECONDS: float = 2.0
-    SAVE_SECONDS: float = 12.0
     OPEN_STATES: tuple[str, ...] = ("waiting", "stopped", "interrupted", "again")
 
     def __init__(self, store: EvolutionRunStore, data_dir: Path) -> None:
@@ -148,7 +154,7 @@ class TrainingRunQueue:
             pass
 
     def m_change_deadline(self, until: str) -> float:
-        """Window: give the working queue another finish time; returns it (0: no limit)."""
+        """Window: give the working queue another limit, counted from now (see s_Deadline)."""
         try:
             deadline = self.s_Deadline(until)
             path = self.__m_store.m_root / self.UNTIL_FILE
@@ -167,20 +173,6 @@ class TrainingRunQueue:
             return True
         except OSError:
             return False
-        finally:
-            pass
-
-    def __m_new_slots(self, root: Path, slots: dict[str, int]) -> dict[str, int]:
-        """Queue process: take over changed numbers of runners."""
-        try:
-            path = root / self.SLOTS_FILE
-            if not path.is_file():
-                return slots
-            changed = {str(k): int(v) for k, v in json.loads(path.read_text("utf-8")).items()}
-            path.unlink(missing_ok=True)
-            return changed
-        except (OSError, ValueError, AttributeError):
-            return slots
         finally:
             pass
 
@@ -209,29 +201,19 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def __m_new_deadline(self, root: Path, deadline: float) -> float:
-        """Queue process: take over a changed finish time."""
-        try:
-            path = root / self.UNTIL_FILE
-            if not path.is_file():
-                return deadline
-            changed = float(path.read_text(encoding="utf-8"))
-            path.unlink(missing_ok=True)
-            return changed
-        except (OSError, ValueError):
-            return deadline
-        finally:
-            pass
-
-    def m_get_deadline(self) -> float:
-        """Return when the working queue stops everything, 0 for never or no queue."""
+    def m_get_deadline(self) -> tuple[float, float, float]:
+        """Return the moment the working queue will stop (0: never or no queue), and for a training
+        time the seconds trained and wanted.
+        """
         try:
             if not self.m_is_active():
-                return 0.0
+                return 0.0, 0.0, 0.0
             path = self.__m_store.m_root / self.STATE_FILE
-            return float(json.loads(path.read_text(encoding="utf-8")).get("deadline", 0.0))
+            state = json.loads(path.read_text(encoding="utf-8"))
+            end, done, wanted = (float(state.get(k, 0.0)) for k in ("deadline", "done", "wanted"))
+            return end, done, wanted
         except (OSError, ValueError):
-            return 0.0
+            return 0.0, 0.0, 0.0
         finally:
             pass
 
@@ -248,9 +230,9 @@ class TrainingRunQueue:
 
     @staticmethod
     def s_Deadline(until: str) -> float:
-        """Return the moment to stop, 0 for no limit.
+        """Return the limit for a TrainingClock, 0 for none.
 
-        "10:45" is the next time the clock shows that; "-1:30" is 90 minutes from now.
+        "10:45" is the moment the clock shows that next; "-1:30" is 90 minutes of training: -5400.
         """
         try:
             return Queue_Deadline(until)
@@ -261,42 +243,29 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def __m_is_late(self, deadline: float, rows: list[dict[str, Any]]) -> bool:
-        """True when the slowest run needs the remaining time to finish what it is doing."""
-        try:
-            if not deadline:
-                return False
-            pace = 0.0
-            for row in rows:
-                if row["state"] == "running" and row["spec"].get("kind", "neat") == "neat":
-                    last = self.__m_store.m_read_history(Path(row["folder"]))[-1:]
-                    pace = max([pace] + [float(record.get("seconds", 0.0)) for record in last])
-            return time.time() > deadline - self.SAVE_SECONDS - 2.0 * pace
-        except Exception:
-            return time.time() > deadline - 60.0
-        finally:
-            pass
-
     def m_run(self, slots: dict[str, int], until: str = "") -> int:
         """Queue process: round after round until a network is accepted, a stop or the deadline."""
         root = self.__m_store.m_root
         try:
-            deadline = self.s_Deadline(until)
+            clock = TrainingClock(self.s_Deadline(until))
             if self.m_is_active():
                 print("a queue is already working on these runs")
                 return 1
             active: dict[str, subprocess.Popen[bytes]] = {}
             tried: set[str] = set()
             sent: set[tuple[str, str]] = set()
+            ended: set[str] = set()
             seen: dict[str, str] = {}
             translator: subprocess.Popen[bytes] | None = None
             measurer = RunMeasurer(self.__m_data / "features")
             self.__m_measure_earlier(measurer)
             while True:
                 active = {name: run for name, run in active.items() if run.poll() is None}
-                deadline = self.__m_new_deadline(root, deadline)
-                slots = self.__m_new_slots(root, slots)
-                self.__m_beat(root, active, deadline)
+                limit = Queue_Take(root / self.UNTIL_FILE)
+                changed = Queue_Take(root / self.SLOTS_FILE)
+                clock = clock if limit is None else TrainingClock(float(limit))
+                slots = slots if changed is None else {k: int(v) for k, v in changed.items()}
+                self.__m_beat(root, active, clock)
                 if (root / self.STOP_FILE).is_file():
                     return 0
                 rows = [row for _, group in self.__m_store.m_read_phases() for row in group]
@@ -304,16 +273,18 @@ class TrainingRunQueue:
                     continue
                 tried -= {r["folder"] for r in rows if r["state"] == "again"} - set(active)
                 self.m_update_tried(rows, seen, tried)
-                if self.__m_is_late(deadline, rows):
+                if self.__m_is_over(clock, rows, active, ended):
                     print(time.strftime("%H:%M:%S"), "time is up, every run saves and stops")
-                    self.m_stop_all("the finish time was reached")
+                    self.m_stop_all(clock.m_get_reason())
                     return 0
-                if translator is None or translator.poll() is not None:
+                if clock.m_may_start() and (translator is None or translator.poll() is not None):
                     translator = self.__m_translate()
                 ready = [
                     row for row in rows
                     if self.m_is_ready(row, rows, tried) and slots.get(row["spec"]["kind"], 0) > 0
                 ]
+                clock.m_tick(Queue_Is_Training(rows, ready, set(active), slots))
+                ready = ready if clock.m_may_start() else []
                 if translator is not None:  # HYBRID waits for the translated GRU, its base
                     self.__m_seeder.m_share(rows, sent)
                     ready = [
@@ -341,6 +312,26 @@ class TrainingRunQueue:
             return 1
         finally:
             (root / self.STATE_FILE).unlink(missing_ok=True)
+
+    def __m_is_over(
+        self, clock: TrainingClock, rows: list[dict[str, Any]], active: dict[str, Any],
+        ended: set[str],
+    ) -> bool:
+        """True when training ends now; a run that cannot be done in time is stopped before."""
+        try:
+            going = [row for row in rows if row["state"] in ("running", "paused")]
+            if not clock.m_may_start() and not going and not active:
+                return True
+            for row in going:
+                if row["folder"] not in ended and clock.m_is_too_long(row["seconds_left"]):
+                    ended.add(row["folder"])
+                    link = EvolutionRunFolder(Path(row["folder"]))
+                    link.m_send_command(link.STOP, clock.m_get_reason())
+            return clock.m_is_over(Queue_Pace(self.__m_store, going))
+        except Exception:
+            return clock.m_is_over(30.0)
+        finally:
+            pass
 
     def __m_measure_earlier(self, measurer: RunMeasurer) -> int:
         """Complete the measurements of earlier rounds and translations, which may lead."""
@@ -451,11 +442,12 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def __m_beat(self, root: Path, active: dict[str, Any], deadline: float) -> bool:
+    def __m_beat(self, root: Path, active: dict[str, Any], clock: TrainingClock) -> bool:
         """Tell the window that the queue is alive."""
         try:
             state = {"updated": time.time(), "pid": os.getpid(), "active": sorted(active),
-                     "deadline": deadline}
+                     "deadline": clock.m_get_end(), "done": clock.m_get_trained(),
+                     "wanted": clock.m_get_wanted()}
             (root / self.STATE_FILE).write_text(json.dumps(state), encoding="utf-8")
             return True
         except OSError:

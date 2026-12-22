@@ -65,7 +65,7 @@ compatibility_weight_coefficient = 0.5
 compatibility_excess_coefficient = auto
 compatibility_enable_penalty = 0.0
 compatibility_include_node_genes = True
-conn_add_prob = 0.35
+conn_add_prob = 0.32
 conn_delete_prob = 0.04
 enabled_default = True
 enabled_mutate_rate = 0.01
@@ -73,7 +73,7 @@ enabled_rate_to_false_add = 0.0
 enabled_rate_to_true_add = 0.0
 feed_forward = False
 initial_connection = full_direct
-node_add_prob = 0.15
+node_add_prob = 0.16
 node_delete_prob = 0.02
 num_hidden = {hidden}
 num_inputs = {inputs}
@@ -85,8 +85,8 @@ weight_init_stdev = 0.5
 weight_init_type = gaussian
 weight_max_value = 8.0
 weight_min_value = -8.0
-weight_mutate_power = 0.4
-weight_mutate_rate = 0.2
+weight_mutate_power = 0.375
+weight_mutate_rate = 0.24
 weight_replace_rate = 0.01
 
 [DefaultSpeciesSet]
@@ -98,8 +98,8 @@ max_stagnation = 200
 species_elitism = 3
 
 [GuidedReproduction]
-elitism = 5
-survival_threshold = 0.1
+elitism = 6
+survival_threshold = 0.12
 min_species_size = 4
 """
 

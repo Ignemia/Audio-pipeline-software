@@ -13,8 +13,9 @@ class TrainingRating:
     Both parts use one scale: 0.5 is worthless (speech: guessing; resonance: the fixed bands of an
     average voice), 1 is perfect. As a product, neither part can hide a bad other one. Whispers
     dropped as noise then cut the rating along a cubic curve: nothing up to the accepted share,
-    everything at the most a network can survive. Evolved networks outside the wanted size lose a
-    little when they are too small, and with the square of the excess when they are too large.
+    everything at the most a network can survive. The size of an evolved network is judged by
+    zones, for hidden neurons and for connections: nothing in the goldilocks zone, a small and
+    gradually rising cut up to the edge of the acceptable zone, and a very steep one beyond it.
     """
 
     FILE: str = "rating.json"
@@ -35,17 +36,26 @@ class TrainingRating:
         "placement_share": (0.0, 1.0),
         "opening_penalty": (0.0, 1.0),
         "survive_whisper": (0.1, 1.0),
-        "neurons_low": (0.0, 50.0),
-        "neurons_high": (10.0, 200.0),
-        "links_low": (0.0, 500.0),
-        "links_high": (100.0, 8000.0),
+        "neurons_acceptable_min": (0.0, 200.0),
+        "neurons_goldilocks_min": (0.0, 200.0),
+        "neurons_goldilocks_max": (0.0, 200.0),
+        "neurons_acceptable_max": (0.0, 200.0),
+        "links_acceptable_min": (0.0, 8000.0),
+        "links_goldilocks_min": (0.0, 8000.0),
+        "links_goldilocks_max": (0.0, 8000.0),
+        "links_acceptable_max": (0.0, 8000.0),
         "small_penalty": (0.0, 0.5),
-        "large_penalty": (0.0, 2.0),
+        "steep_penalty": (0.1, 10.0),  # never 0: a larger excess must always cost more
         "accept_speech": (0.5, 1.0),
         "accept_noise": (0.0, 1.0),
         "accept_whisper": (0.0, 1.0),
         "accept_resonance": (0.0, 1.0),
     }
+
+    # the edges of each measure, from the smallest to the largest
+    ZONE_EDGES: tuple[str, ...] = (
+        "acceptable_min", "goldilocks_min", "goldilocks_max", "acceptable_max",
+    )
 
     def __init__(self) -> None:
         """Start with the standard rule."""
@@ -54,12 +64,16 @@ class TrainingRating:
             self.m_placement_share: float = 0.5
             self.m_opening_penalty: float = 0.1
             self.m_survive_whisper: float = 0.5
-            self.m_neurons_low: float = 8.0
-            self.m_neurons_high: float = 50.0
-            self.m_links_low: float = 50.0
-            self.m_links_high: float = 2000.0
+            self.m_neurons_acceptable_min: float = 8.0
+            self.m_neurons_goldilocks_min: float = 12.0
+            self.m_neurons_goldilocks_max: float = 32.0
+            self.m_neurons_acceptable_max: float = 64.0
+            self.m_links_acceptable_min: float = 24.0
+            self.m_links_goldilocks_min: float = 32.0
+            self.m_links_goldilocks_max: float = 256.0
+            self.m_links_acceptable_max: float = 768.0
             self.m_small_penalty: float = 0.05
-            self.m_large_penalty: float = 0.5
+            self.m_steep_penalty: float = 2.0
             self.m_formant_weights: list[float] = [1.0] * self.FORMANTS
             self.m_accept_speech: float = 0.90
             self.m_accept_noise: float = 0.25
@@ -109,11 +123,19 @@ class TrainingRating:
             pass
 
     def m_from_dict(self, raw: dict[str, Any]) -> bool:
-        """Take over values; each is kept within its limits, unknown names are ignored."""
+        """Take over values; each is kept within its limits, unknown names are ignored.
+
+        The four edges of a size measure are put in order when they were entered otherwise.
+        """
         try:
             for name, (low, high) in self.LIMITS.items():
                 if name in raw:
                     setattr(self, f"m_{name}", min(high, max(low, float(raw[name]))))
+            for measure in ("neurons", "links"):
+                names = [f"m_{measure}_{edge}" for edge in self.ZONE_EDGES]
+                ordered = sorted(getattr(self, name) for name in names)
+                for name, value in zip(names, ordered, strict=True):
+                    setattr(self, name, value)
             weights = [min(2.0, max(0.0, float(w))) for w in raw.get("formant_weights", [])]
             if len(weights) == self.FORMANTS and sum(weights) > 0.0:
                 self.m_formant_weights = weights
@@ -177,19 +199,26 @@ class TrainingRating:
     def m_size_cut(self, neurons: float | None, links: float | None) -> float:
         """Return the share of the rating lost for the size: hidden neurons and connections.
 
-        None (a GRU, whose size is a setting and not evolved) costs nothing. Too few cost up to
-        the small penalty; twice the most wanted costs the large one, three times four times that.
+        None (a GRU, whose size is a setting and not evolved) costs nothing. Each measure costs
+        nothing in its goldilocks zone, rises in a straight line to the small penalty at the edge
+        of the acceptable zone, and past that edge adds the steep penalty times the distance as a
+        share of the edge. It is not capped: a size further out always costs more.
         """
         try:
             cut = 0.0
-            for count, low, high in (
-                (neurons, self.m_neurons_low, self.m_neurons_high),
-                (links, self.m_links_low, self.m_links_high),
-            ):
+            for measure, count in (("neurons", neurons), ("links", links)):
                 if count is None:
                     continue
-                cut += self.m_small_penalty * max(0.0, low - count) / max(1.0, low)
-                cut += self.m_large_penalty * (max(0.0, count - high) / high) ** 2
+                least, ideal_least, ideal_most, most = (
+                    getattr(self, f"m_{measure}_{edge}") for edge in self.ZONE_EDGES
+                )
+                for distance, width, past, edge in (
+                    (ideal_least - count, ideal_least - least, least - count, least),
+                    (count - ideal_most, most - ideal_most, count - most, most),
+                ):
+                    if width > 0.0:  # no acceptable zone on this side: only the steep part
+                        cut += self.m_small_penalty * min(1.0, max(0.0, distance) / width)
+                    cut += self.m_steep_penalty * max(0.0, past) / max(1.0, edge)
             return cut
         except Exception as exc:
             raise ValueError(f"size cannot be weighed: {exc}") from exc
@@ -207,6 +236,15 @@ class TrainingRating:
             left = max(0.0, 1.0 - cut) * max(0.0, 1.0 - size)
             return float(rating * max(self.LEAST_LEFT, left))
         except KeyError:
+            return 0.0
+        finally:
+            pass
+
+    def m_quality(self, facts: dict[str, Any]) -> float:
+        """Return the rating a network would have if its size cost nothing."""
+        try:
+            return self.m_rate({**facts, "neurons": None, "links": None})
+        except Exception:
             return 0.0
         finally:
             pass

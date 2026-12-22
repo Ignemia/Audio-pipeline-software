@@ -23,7 +23,7 @@ class RandomPoolBreeder:
         """Pick up the pool stored in a checkpoint."""
         try:
             self.__m_config: Any = config
-            for name, standard in ((self.STATE, {"pool": set(), "left": 0}), (self.SHARE, 0.05)):
+            for name, standard in ((self.STATE, {"pool": set(), "left": 0}), (self.SHARE, 0.06)):
                 if not hasattr(config, name):
                     setattr(config, name, standard)
         except Exception as exc:

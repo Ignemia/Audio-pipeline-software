@@ -33,7 +33,7 @@ class LikedBreeder:
         """Pick up the likes stored in a checkpoint."""
         try:
             self.__m_config: Any = config
-            for name, standard in ((self.STATE, {}), (self.SHARE, 0.1), (self.KEEP, 50)):
+            for name, standard in ((self.STATE, {}), (self.SHARE, 0.12), (self.KEEP, 48)):
                 if not hasattr(config, name):
                     setattr(config, name, standard)
         except Exception as exc:

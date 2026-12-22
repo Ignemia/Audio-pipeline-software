@@ -1,5 +1,6 @@
 """TrainingRating: speech leads, resonance still counts, and every method uses one number."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -68,24 +69,72 @@ class TestTrainingRating:
             pass
 
     def test_size(self) -> None:
-        """Wanted sizes are free, small ones cost a little, large ones by the square."""
+        """Goldilocks is free, acceptable costs a little, outside costs steeply."""
         try:
             rating = TrainingRating()
-            for size in ((8, 50), (50, 2000), (30, 700), (None, None)):
+            for size in ((12, 32), (32, 256), (20, 100), (None, None)):
                 assert rating.m_size_cut(*size) == 0.0
-            assert rating.m_size_cut(0, 0) == pytest.approx(0.1), "slightly"
-            assert rating.m_size_cut(75, 700) == pytest.approx(0.125)
-            assert rating.m_size_cut(30, 4000) == pytest.approx(0.5)
-            assert rating.m_size_cut(100, 4000) == pytest.approx(1.0)
+            for neurons, cut in ((8, 0.05), (10, 0.025), (48, 0.025), (64, 0.05)):
+                assert rating.m_size_cut(neurons, None) == pytest.approx(cut)
+            for links, cut in ((24, 0.05), (28, 0.025), (512, 0.025), (768, 0.05)):
+                assert rating.m_size_cut(None, links) == pytest.approx(cut)
+            assert rating.m_size_cut(64, 768) == pytest.approx(0.1), "both measures add up"
+            assert rating.m_size_cut(96, None) == pytest.approx(1.05), "half again as large"
+            assert rating.m_size_cut(None, 1152) == pytest.approx(1.05)
+            assert rating.m_size_cut(4, None) == pytest.approx(1.05)
+            assert rating.m_size_cut(None, 0) == pytest.approx(2.05)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_size_is_continuous_and_never_flat(self) -> None:
+        """No jump at any edge; further from goldilocks always costs more, without end."""
+        try:
+            rating = TrainingRating()
+            for edge in (8, 12, 32, 64):
+                near = [rating.m_size_cut(edge + step, None) for step in (-1e-6, 0.0, 1e-6)]
+                assert max(near) - min(near) < 1e-5
+            upward = [rating.m_size_cut(None, links) for links in range(256, 8001, 16)]
+            assert upward == sorted(set(upward))
+            downward = [rating.m_size_cut(neurons, None) for neurons in range(12, -1, -1)]
+            assert downward == sorted(set(downward))
             facts: dict[str, Any] = {
                 "speech": 0.95, "placement": [0.9] * 5, "width": [0.9] * 5, "whisper": 0.0,
             }
             before = rating.m_rate(facts)
-            assert rating.m_rate({**facts, "neurons": 75, "links": 700}) == pytest.approx(
-                0.875 * before
+            assert rating.m_rate({**facts, "neurons": 20, "links": 512}) == pytest.approx(
+                0.975 * before
             )
             left = rating.m_rate({**facts, "neurons": 500, "links": 9000})
             assert left == pytest.approx(rating.LEAST_LEFT * before)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_size_edges_and_earlier_files(self, tmp_path: Path) -> None:
+        """Edges entered the wrong way round are ordered; old size names are ignored."""
+        try:
+            rating = TrainingRating()
+            rating.m_from_dict({
+                "neurons_goldilocks_min": 40, "neurons_goldilocks_max": 10,
+                "links_acceptable_min": 900, "links_acceptable_max": 16,
+                "steep_penalty": 0,
+            })
+            values = rating.m_to_dict()
+            for measure in ("neurons", "links"):
+                edges = [values[f"{measure}_{edge}"] for edge in rating.ZONE_EDGES]
+                assert edges == sorted(edges)
+            assert rating.m_steep_penalty == 0.1
+            old = {
+                "speech_power": 4.5, "neurons_low": 1.0, "neurons_high": 100.0,
+                "links_low": 50.0, "links_high": 2500.0, "large_penalty": 0.5,
+            }
+            (tmp_path / TrainingRating.FILE).write_text(json.dumps(old), encoding="utf-8")
+            loaded = TrainingRating.s_Load(tmp_path)
+            assert loaded.m_speech_power == 4.5
+            assert loaded.m_to_dict() == {**TrainingRating().m_to_dict(), "speech_power": 4.5}
         except Exception:
             raise
         finally:

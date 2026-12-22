@@ -146,13 +146,9 @@ class PretrainJob:
             if not found:
                 link.m_write_status(state="stopped", text="Cancelled, nothing was inserted.")
                 return 0
-            before, after, small, large = (
-                100.0 * trainer.m_facts(genome, final)["rating"]
-                for final in (True, False) for genome in (design["genome"], found[0])
-            )
             names = self.m_insert(design, found, job["orders"])
-            text = f"Pretrained: rating {before:.1f} \u2192 {after:.1f} on unused "
-            text += f"training scenes, {small:.1f} \u2192 {large:.1f} on the small test set. "
+            before, after = trainer.m_get_errors()
+            text = f"Pretrained: error {before:.3f} \u2192 {after:.3f}. "
             text += f"The {len(found)} best {names}"
             link.m_write_status(state="finished", text=text, before=before, after=after)
             print(text.encode("ascii", "replace").decode(), flush=True)

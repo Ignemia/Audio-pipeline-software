@@ -98,7 +98,8 @@ class TestHybridTrainer:
             start.m_best = self.c_Genome(tmp_path)
             family = breeder.m_founders(start)
             first = {len(genome.nodes) for genome in family}
-            assert min(first) == N.OUTPUT_COUNT + K.NEAT_HIDDEN_START + 3, "random, two layers"
+            plain = family[-1]  # a random one: its shape does not depend on earlier tests
+            assert len(plain.nodes) == N.OUTPUT_COUNT + K.NEAT_HIDDEN_START + 3, "two layers"
             own, base, again = family[1:3], family[0], RoundParents()
             again.m_best, again.m_bests, again.m_finals = own[0], [own[0]], [own[1]]
             again.m_base = again.m_guest = base
@@ -110,11 +111,11 @@ class TestHybridTrainer:
                 assert np.allclose(self.c_App(genome, probe), self.c_App(heir, probe), atol=1e-6)
             numbers = [{k for k in heir.nodes if k >= N.OUTPUT_COUNT} for heir in heirs[:2]]
             assert not numbers[0] & numbers[1], "no neuron is mistaken for another"
-            links = [len(genome.connections) for genome in (breeder.m_mutated(base)
+            links = [len(genome.connections) for genome in (breeder.m_mutated(plain)
                                                             for _ in range(200))]
-            smaller = np.mean([count < len(base.connections) for count in links])
-            assert 0.45 < smaller < 0.75 and min(links) < 0.65 * len(base.connections)
-            assert max(links) > len(base.connections), "a few grow"
+            smaller = np.mean([count < len(plain.connections) for count in links])
+            assert 0.45 < smaller < 0.75 and min(links) < 0.65 * len(plain.connections)
+            assert max(links) > len(plain.connections), "a few grow"
             sound = np.random.default_rng(1).normal(0.0, 1.0, (20, 16))
             for _ in range(6):
                 for number, genome in enumerate(family):
