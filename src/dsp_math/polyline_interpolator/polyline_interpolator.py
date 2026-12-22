@@ -1,4 +1,3 @@
-# ruff: noqa: ARG002, ARG004  (M14 contract skeleton; removed with the implementation)
 """Straight segments."""
 
 import numpy as np
@@ -11,10 +10,13 @@ class PolylineInterpolator(ICurveInterpolator):
     """Straight segments."""
 
     def m_evaluate(self, knots: CurveKnots, query_x: np.ndarray) -> np.ndarray:
-        """Return the gain in dB at query_x."""
+        """Return the gain in dB at query_x, flat beyond the end points."""
         try:
-            return np.full(np.shape(query_x), np.nan)
-        except Exception:
-            return np.full(np.shape(query_x), np.nan)
+            if len(knots.m_x) < 2:
+                return knots.m_flat(query_x)
+            query = np.clip(query_x, knots.m_x[0], knots.m_x[-1])
+            return np.interp(query, knots.m_x, knots.m_y)
+        except Exception as exc:
+            raise RuntimeError("PolylineInterpolator.m_evaluate failed") from exc
         finally:
             pass
