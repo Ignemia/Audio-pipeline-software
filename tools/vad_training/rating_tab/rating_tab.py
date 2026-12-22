@@ -155,7 +155,7 @@ class RatingTab:
                 panel, text="", font=T.s_Font(12), text_color=T.MUTED, anchor="w"
             )
             self.__m_note.grid(row=1, column=0, sticky="ew", padx=16, pady=(4, 8))
-            columns = (("place", "", 36), ("name", "Network", 170), ("rating", "Rating", 70),
+            columns = (("place", "", 36), ("name", "Network", 210), ("rating", "Rating", 70),
                        ("speech", "Speech", 70), ("resonance", "Resonance", 86),
                        ("noise", "Noise", 60), ("result", "Accepted", 260))
             self.__m_table: Any = ttk.Treeview(

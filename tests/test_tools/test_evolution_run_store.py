@@ -66,6 +66,29 @@ class TestEvolutionRunStore:
         finally:
             pass
 
+    def test_rounds_are_filed_and_kept(self, tmp_path: Path) -> None:
+        """A new round moves runs with results into history; nothing filed can be trained."""
+        try:
+            store = EvolutionRunStore(tmp_path)
+            with pytest.raises(ValueError):
+                store.m_new_round()
+            self.c_History(tmp_path / "gru_seed1", [{"step": 5, "best_dev_loss": 0.5}])
+            assert store.m_new_round() == 2
+            self.c_History(tmp_path / "round2/neat_seed0", [{"generation": 1, "best_dev_loss": 1}])
+            assert store.m_new_round() == 3
+            rounds = store.m_read_rounds()
+            assert [name for name, _ in rounds] == ["Round 3 (current)", "Round 2", "Round 1"]
+            assert [row["name"] for row in rounds[2][1]] == ["GRU 2"]
+            assert rounds[2][1][0]["best"] == 0.5 and "kind" not in rounds[2][1][0]["spec"]
+            phases = store.m_read_phases()
+            assert [name for name, _ in phases] == ["NEAT", "GRU", "HYBRID"]
+            assert all(row["state"] == "waiting" for _, rows in phases for row in rows)
+            assert phases[2][1][0]["spec"]["source"] == "round3/neat_seed0"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_model_of_a_run_is_drawable(self, tmp_path: Path) -> None:
         """A model file gives layers, links and its speech ranking; no file gives None."""
         try:
