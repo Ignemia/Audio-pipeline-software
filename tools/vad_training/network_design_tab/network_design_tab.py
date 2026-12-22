@@ -271,7 +271,7 @@ class NetworkDesignTab:
                 button.configure(state=ready)
             if editor is None:
                 return self.__m_canvas.m_show(
-                    None, "Open a NEAT run and press \u201cEdit a copy\u201d"
+                    None, "Open a NEAT run and press \u201cModify network\u201d"
                 )
             genome = editor.m_get_genome()
             checked = editor.m_check()

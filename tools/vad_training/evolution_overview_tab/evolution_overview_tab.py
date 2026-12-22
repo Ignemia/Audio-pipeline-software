@@ -124,7 +124,7 @@ class EvolutionOverviewTab:
                 hover_color=T.BORDER, **look,
             )
             self.__m_edit: Any = self.__m_ui.CTkButton(
-                panel, text="Edit a copy", command=self.__m_press_edit, fg_color="transparent",
+                panel, text="Modify network", command=self.__m_press_edit, fg_color="transparent",
                 border_width=1, border_color=T.ACCENT, hover_color=T.RAISED, **look,
             )
             self.__m_main.grid(row=0, column=0, sticky="ew", padx=(14, 5), pady=(14, 8))
