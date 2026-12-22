@@ -1,0 +1,100 @@
+// AI Denoise status and explicit model downloads. A download only ever starts from a button.
+import { reactive } from 'vue';
+import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
+
+export const DENOISE_STATUS_URL = '/api/denoise/status';
+export const MODELS_URL = '/api/models';
+export const DENOISE_POLL_MS = 2000;
+
+export interface DenoiseModel {
+  id: string;
+  title: string;
+  license: string;
+  download_bytes: number;
+  installed: boolean;
+  state: string;
+  error: string;
+}
+
+export interface DenoiseStatus {
+  gpu: { name: string; vendor: string; vram_mb: number } | null;
+  adapters: { index: number; name: string }[];
+  tier: string;
+  recommended: string[];
+  models: DenoiseModel[];
+  inworld: { installed: boolean; usable: boolean; reason: string; version: string; install_command: string };
+  node: { health: string; message: string; engine: string; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number };
+}
+
+export const denoiseStore = reactive({
+  status: null as DenoiseStatus | null,
+  message: '',
+});
+
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);
+
+function parseStatus(data: Record<string, unknown>): DenoiseStatus {
+  const gpu = data.gpu ? record(data.gpu) : null;
+  const inworld = record(data.inworld);
+  const node = record(data.node);
+  return {
+    gpu: gpu ? { name: text(gpu.name), vendor: text(gpu.vendor), vram_mb: num(gpu.vram_mb) } : null,
+    adapters: list(data.adapters).map((item) => ({ index: num(item.index), name: text(item.name) })),
+    tier: text(data.tier),
+    recommended: Array.isArray(data.recommended) ? data.recommended.map(text) : [],
+    models: list(data.models).map((item) => ({
+      id: text(item.id), title: text(item.title), license: text(item.license),
+      download_bytes: num(item.download_bytes), installed: Boolean(item.installed),
+      state: text(item.state) || 'idle', error: text(item.error),
+    })),
+    inworld: {
+      installed: Boolean(inworld.installed), usable: Boolean(inworld.usable), reason: text(inworld.reason),
+      version: text(inworld.version), install_command: text(inworld.install_command),
+    },
+    node: {
+      health: text(node.health), message: text(node.message), engine: text(node.engine),
+      infer_ms: num(node.infer_ms), late_percent: num(node.late_percent),
+      latency_ms: num(node.latency_ms), reduction_db: num(node.reduction_db),
+    },
+  };
+}
+
+async function withDownloadState(status: DenoiseStatus): Promise<DenoiseStatus> {
+  for (const model of status.models) {
+    const res = await apiCall('GET', `${MODELS_URL}/${model.id}`);
+    const data = isSuccess(res) ? dataOf(res) : null;
+    if (data) {
+      model.state = text(data.state) || model.state;
+      model.error = text(data.error);
+    }
+  }
+  return status;
+}
+
+export async function fetchDenoiseStatus(): Promise<boolean> {
+  try {
+    const res = await apiCall('GET', DENOISE_STATUS_URL);
+    const data = isSuccess(res) ? dataOf(res) : null;
+    if (!data) return false;
+    denoiseStore.status = await withDownloadState(parseStatus(data));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function startDenoiseDownload(modelId: string): Promise<boolean> {
+  try {
+    const res = await apiCall('POST', `${MODELS_URL}/${modelId}/download`);
+    denoiseStore.message = isSuccess(res) ? '' : messageOf(res, 'The download could not start');
+    await fetchDenoiseStatus();
+    return isSuccess(res);
+  } catch {
+    denoiseStore.message = 'The download could not start (server unreachable)';
+    return false;
+  }
+}

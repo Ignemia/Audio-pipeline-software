@@ -2,7 +2,7 @@ import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog'
 import { CompressorUiConstants, LimiterUiConstants } from './dspUiConstants';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline';
 
-export const SETTINGS_SCHEMA_FALLBACK_VERSION = 4;
+export const SETTINGS_SCHEMA_FALLBACK_VERSION = 5;
 
 export const WIN_BOUNDS = {
   MIN_W: 720,
@@ -83,8 +83,8 @@ export function createDefaultNodeStates(): NodeStateMap {
       smoothMs: 20, floorDb: -120, minLevelDb: -50, modelPath: '', bypassed: false,
     },
     denoise: {
-      mode: 'basic', model: 'RNNoise', limit: 28, quality: 'float32', hopSize: '10 ms (480 spl)',
-      sampleLength: '5 seconds', vadThresh: 0.5, bypassed: false,
+      mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 0,
+      adapter: 'auto', gpuPriority: 'auto', bypassed: false,
     },
     hpf: { mode: 'basic', cutoff: 85, slope: '18 dB/oct', qFactor: 0.707, bypassed: false },
     comp: {
@@ -131,6 +131,7 @@ export function createDefaultGlobalState(): GlobalState {
     appMode: 'basic',
     activeOverarching: 'close_balanced',
     hardwareTier: 'high',
+    gameWarning: true,
     mic: '',
     inputDeviceIndex: null,
     phones: MonitorOutputDeviceCatalog.DEFAULT_LABEL,

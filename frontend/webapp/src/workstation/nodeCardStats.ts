@@ -1,6 +1,8 @@
 // Port of legacy updateNodeCardStats + the static node-card markup: badge text/class and
 // parameter rows for each canvas node, derived from the committed node state.
-import type { HardwareTier, NodeBaseState, NodeId } from '../types/pipeline';
+import { denoiseEngineName } from '../constants/denoiseConstants';
+import type { NodeBaseState, NodeId } from '../types/pipeline';
+import { denoiseStore } from './denoiseApi';
 import { outputRouting } from './wsOutputRouting';
 
 export interface CardRow {
@@ -52,46 +54,25 @@ function aecView(s: NodeBaseState): CardView {
   };
 }
 
-function denoiseView(s: NodeBaseState, hw: HardwareTier): CardView {
-  const model = String(s.model ?? 'RNNoise');
-  let badgeClass = 'ra-badge-active';
-  if (model === 'Off') badgeClass = 'ra-badge-bypassed';
-  else if (model === 'DeepFilterNet' && hw === 'budget') badgeClass = 'ra-badge-warning';
-  let cpu = '';
-  let color = '';
-  if (model === 'Off') {
-    cpu = '0% CPU';
-    color = 'var(--text-dim)';
-  } else if (model === 'RNNoise') {
-    cpu = hw === 'budget' ? '<1% CPU (Light)' : '<0.5% CPU';
-    color = '#4ade80';
-  } else if (model === 'DeepFilterNet') {
-    if (hw === 'budget') {
-      cpu = '⚠️ ~14% CPU (Heavy)';
-      color = '#facc15';
-    } else if (hw === 'mid') {
-      cpu = '~4% CPU (Balanced)';
-      color = '#38bdf8';
-    } else {
-      cpu = '~2% CPU (Optimal)';
-      color = '#4ade80';
-    }
-  } else {
-    cpu = '~2% CPU';
-  }
+function denoiseView(s: NodeBaseState): CardView {
+  const node = denoiseStore.status?.node;
+  const built = Boolean(node && node.health !== 'not_built');
+  const engine = node?.engine ? denoiseEngineName(node.engine) : denoiseEngineName(String(s.model ?? 'auto'));
+  const troubled = node?.health === 'dry' || node?.health === 'fault';
+  const state = !node ? '--' : !built ? 'Not built yet' : node.health.replace('_', ' ');
   return {
-    badge: model,
-    badgeClass,
+    badge: built && node?.health === 'running' ? 'AI' : built ? 'CHECK' : 'PASS',
+    badgeClass: s.bypassed || !built ? 'ra-badge-bypassed' : troubled ? 'ra-badge-warning' : 'ra-badge-active',
     badgeId: 'stat-denoise-badge',
     rows: [
-      { label: 'Engine:', value: model, id: 'stat-denoise-model' },
-      { label: 'Load:', value: cpu, id: 'stat-denoise-cpu', color },
+      { label: 'Engine:', value: engine, id: 'stat-denoise-model' },
+      { label: 'Status:', value: state, id: 'stat-denoise-state' },
       { label: 'Limit:', value: `${s.limit} dB`, id: 'stat-denoise-limit' },
     ],
   };
 }
 
-export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier): CardView {
+export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
   switch (type) {
     case 'input': {
       const dev = typeof s.dev === 'string' && s.dev.trim() ? s.dev.trim().split(' ').slice(0, 2).join(' ') : 'No Device';
@@ -153,7 +134,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState, hw: HardwareTier):
         meter: { kind: 'gate', open: s.bypassed ? true : null },
       };
     case 'denoise':
-      return denoiseView(s, hw);
+      return denoiseView(s);
     case 'hpf':
       return {
         badge: `${s.cutoff} Hz`,

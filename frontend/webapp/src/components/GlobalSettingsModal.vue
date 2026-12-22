@@ -16,8 +16,10 @@ import {
   onSelectGlobalMic,
   onSelectGlobalOverarching,
   selectGlobalMode,
+  setGameWarning,
   setGlobalTempBuffer,
 } from '../workstation/wsGlobalPopup';
+import { globalState } from '../workstation/wsState';
 import { showToast } from '../workstation/wsBridge';
 import { exportSettings, importSettingsFile, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
 import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
@@ -131,6 +133,14 @@ function onFileChange(ev: Event): void {
           </select>
           <div id="overarching-summary" class="ra-preset-details-summary">{{ summary }}</div>
         </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
+
+        <div class="ra-settings-section-title">Gaming</div>
+        <label class="ra-form-label" style="display:flex; gap:8px; align-items:center; cursor:pointer;">
+          <input id="chk-game-warning" type="checkbox" :checked="globalState.gameWarning" @change="setGameWarning(($event.target as HTMLInputElement).checked)">
+          <span>Warn me when a game starts while a demanding noise removal model is loaded</span>
+        </label>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
 

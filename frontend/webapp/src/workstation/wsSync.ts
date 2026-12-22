@@ -32,6 +32,7 @@ export interface GlobalSyncPayload {
   app_mode?: string;
   active_overarching?: string;
   hardware_tier?: string;
+  game_warning?: boolean;
   input_device_index?: number | null;
   silent?: boolean;
 }
@@ -46,6 +47,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
     if (typeof payload.app_mode === 'string') body.app_mode = payload.app_mode;
     if (typeof payload.active_overarching === 'string') body.active_overarching = payload.active_overarching;
     if (typeof payload.hardware_tier === 'string') body.hardware_tier = payload.hardware_tier;
+    if (typeof payload.game_warning === 'boolean') body.game_warning = payload.game_warning;
     if (typeof payload.input_device_index === 'number' && !Number.isNaN(payload.input_device_index)) {
       body.input_device_index = payload.input_device_index;
     }
@@ -133,6 +135,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
         app_mode: globalState.appMode,
         active_overarching: globalState.activeOverarching,
         hardware_tier: globalState.hardwareTier,
+        game_warning: globalState.gameWarning,
         input_device_name: globalState.mic,
         input_device_index: micDeviceIndex(globalState.mic),
         monitor_device_name: globalState.phones,

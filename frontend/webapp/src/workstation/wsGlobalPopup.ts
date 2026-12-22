@@ -58,6 +58,12 @@ async function applyMonitorChoice(choice: string): Promise<boolean> {
   return true;
 }
 
+/** Saved at once, like the monitor device: "Don't warn me again" is undone here. */
+export function setGameWarning(enabled: boolean): void {
+  globalState.gameWarning = enabled;
+  void syncGlobalSettings({ game_warning: enabled, silent: true });
+}
+
 export function selectGlobalMode(mode: ConfigMode): void {
   globalTemp.mode = mode;
 }

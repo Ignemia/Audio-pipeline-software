@@ -3,6 +3,7 @@
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
+import { fetchDenoiseStatus } from './denoiseApi';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { TelemetryStreamClient } from './telemetryStreamClient';
 import { setWindowSize } from './wsGraph';
@@ -120,6 +121,7 @@ export function applyHydratedSettings(
     if (typeof g.hardware_tier === 'string' && ['budget', 'mid', 'high'].includes(g.hardware_tier)) {
       globalState.hardwareTier = g.hardware_tier as HardwareTier;
     }
+    if (typeof g.game_warning === 'boolean') globalState.gameWarning = g.game_warning;
     if (g.buffer_size) {
       globalState.buffer = String(g.buffer_size);
       player.setEngineBufferSize(Number(g.buffer_size));
@@ -349,6 +351,7 @@ export async function initBridge(): Promise<boolean> {
     await loadDevices();
     await refreshOutputRouting(); // before state: a server monitor skips browser sink routing
     await loadInitialState();
+    void fetchDenoiseStatus(); // the node card shows what really runs
     await refreshRecordingCount();
     startTelemetryTransport();
     if (healthTimerId) window.clearInterval(healthTimerId);

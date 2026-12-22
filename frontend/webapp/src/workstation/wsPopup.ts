@@ -228,14 +228,6 @@ export function setLimiterReaction(mode: string): boolean {
   return applyPopupToggle('reactionMode', nextMode, popup.configMode);
 }
 
-export function handleDenoiseModelChange(newModel: string): void {
-  const s = popup.tempState;
-  if (!s) return;
-  s.model = newModel;
-  delete s._activePreset;
-  rerender();
-}
-
 export function openNodePopup(type: NodeId, shiftKey = false): void {
   if (ui.justDraggedNode) return;
   if (isNodeLocked(type)) {

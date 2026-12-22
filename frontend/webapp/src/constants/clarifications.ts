@@ -279,48 +279,40 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
   },
 
   denoise_model: {
-    title: 'AI Suppression Engine',
-    desc: 'Selects the deep neural network architecture responsible for filtering speech from background noise.',
-    higher: 'DeepFilterNet: Studio full-band 48 kHz model; removes complex, irregular sounds, but uses moderate CPU.',
-    lower: 'RNNoise: Lightweight hybrid GRU network; negligible CPU impact (<1%), rock-solid for competitive gaming.',
-    suggestions: 'Competitive gaming: RNNoise | Studio / Podcasting: DeepFilterNet'
+    title: 'Noise removal engine',
+    desc: 'The AI model that separates your voice from the noise. Automatic picks the best one for your graphics card when the app starts. The model stays the same until you change it; changing it restarts the app.',
+    higher: 'Inworld and DPDFNet-8: better quality, more graphics card work.',
+    lower: 'DPDFNet-2: nearly as good, much lighter.',
+    suggestions: 'Leave it on Automatic.'
   },
   denoise_limit: {
-    title: 'Suppression Limit',
-    desc: 'The maximum amount of noise attenuation the AI is allowed to apply in decibels.',
-    higher: 'Aggressive background elimination; cuts out loud vacuum cleaners or lawnmowers, but can introduce subtle robotic timbre.',
-    lower: 'Gentle, transparent noise reduction; preserves 100% natural vocal timbre without artifacts.',
-    suggestions: 'Normal room: 20 – 30 dB | Noisy environment: 35 – 45 dB (Default: 30 dB)'
+    title: 'Strength',
+    desc: 'How much the background may be turned down, in decibels. The rest of your microphone signal is mixed back in.',
+    higher: 'Quieter background; at full strength only the cleaned voice is heard.',
+    lower: 'Some room sound stays; the voice sounds more natural.',
+    suggestions: 'Normal room: Balanced (28 dB). Noisy room: Strong (42 dB) or Maximum.'
   },
-  denoise_quality: {
-    title: 'Inference Precision',
-    desc: 'Mathematical precision of neural model weights (Float32 vs Int8 quantized).',
-    higher: 'Float32: Maximum acoustic fidelity and timbre preservation, standard CPU usage.',
-    lower: 'Int8 Quantized: Cuts CPU usage by ~40% via SIMD vectorization, with negligible loss in speech quality.',
-    suggestions: 'Float32 on modern CPUs; Int8 for ultra-low latency or laptops'
+  denoise_fail: {
+    title: "When the PC can't keep up",
+    desc: 'What plays for the moments when the model is too late.',
+    higher: 'Mute: nothing is heard until it recovers.',
+    lower: 'Let my mic through: you stay audible, with the noise.',
+    suggestions: 'Let my mic through (default).'
   },
-  denoise_hop: {
-    title: 'Inference Frame Hop Size',
-    desc: 'The audio chunk size processed per neural inference step.',
-    higher: '20 ms (960 samples): Lower CPU overhead, but adds 20ms of audio latency.',
-    lower: '10 ms (480 samples): Ultra-low processing latency (~10ms), standard for real-time gaming.',
-    suggestions: 'Real-time gaming & streaming: 10 ms (Default)'
+  denoise_stability: {
+    title: 'Extra stability buffer',
+    desc: 'Extra time the noise remover gets before audio is due.',
+    higher: 'Fewer late frames, more delay.',
+    lower: 'Less delay.',
+    suggestions: '0 ms unless the status shows late frames.'
   },
-  denoise_sample_len: {
-    title: 'Noise Calibration Buffer',
-    desc: 'Duration of ambient room room silence gathered when pressing "Sample Room Noise".',
-    higher: 'Longer sample (10s) builds a highly detailed steady-state noise profile of air conditioners and fans.',
-    lower: 'Short sample (2s) quick calibration.',
-    suggestions: 'Standard room profile: 5 seconds'
+  denoise_adapter: {
+    title: 'Graphics card',
+    desc: 'Which graphics card runs the noise remover.',
+    higher: 'Pick a specific card if Automatic chooses the wrong one.',
+    lower: 'Automatic uses the card with the most memory.',
+    suggestions: 'Automatic.'
   },
-  denoise_vad: {
-    title: 'VAD Speech Probability',
-    desc: 'Voice Activity Detection confidence threshold required before unmuting voice bands.',
-    higher: 'Requires high speech confidence; keeps background noise completely locked out.',
-    lower: 'Sensitive to very quiet speech, but soft coughs or throat clears might be classified as speech.',
-    suggestions: 'Balanced: 0.50 (Default)'
-  },
-
   lim_ceiling: {
     title: 'Brickwall Ceiling',
     desc: 'The absolute maximum digital volume peak that will ever be output to the virtual device.',
