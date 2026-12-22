@@ -133,3 +133,9 @@ literature source is added to the dossier in P0.
 - The loader bounds `bandCount` (3-32) and `outGain` (±18 dB); list contents are checked by the node.
 - Tests: `tests/test_config/test_eq_settings.py` (unit).
 
+### Availability and API
+- The catalog registers `eq` as implemented (`EqNode`), so it is selectable in the implemented-only environment.
+- Node state from `GET`/`PUT /api/nodes/eq` carries `response` (DSP_SPECIFICATION 8.6); other nodes do not.
+- Tests: `tests/test_dsp/test_eq_availability.py` (unit). `tests/test_api/test_eq_api.py` needs a server and is
+  left for the full test pass.
+
