@@ -1,6 +1,6 @@
 # AI Noise Suppression (M16 `denoise`): model survey, benchmark and selection
 
-Status: research for the M16 plan. No code, no plan approval yet. Sources accessed 2026-12-21; measured 2026-12-21 and 2026-12-22.
+Status: research behind the M16 plan, which is implemented (`docs/plans/m16_ai_denoise_plan.md`). Sources accessed 2026-12-21; measured 2026-12-21 and 2026-12-22.
 
 ## 0. Requirements (user, 2026-12-21)
 
@@ -198,7 +198,7 @@ The sources define an attenuation limit (DeepFilterNet `--atten-lim-db`, DPDFNet
 
 ## 8. Mapping to ResonantAudio
 
-- Node `denoise` (today a passthrough stub) under `src/dsp_nodes/`, registered through `NodeRegistry`, default position after `aec`.
+- Node `denoise` (a passthrough stub at the time of writing) under `src/dsp_nodes/`, registered through `NodeRegistry`, default position after `aec`.
 - Fixed hop framing: `MonoHopFramer`. STFT: `StftFrameProcessor` and `WindowFactory` in `src/dsp_math` (DPDFNet needs the Vorbis window; FastEnhancer a Hann window with overlap normalisation at a 320-sample hop).
 - Threading: `IAsyncWorkerNode` and `LatestValueSlot`, as used by `speech_gate`.
 - Runtime: `onnxruntime` is already a dependency, but GPU use needs the `onnxruntime-directml` build instead (both install the same module, so Silero must be retested on it). DirectML is in maintenance mode; Windows ML is Microsoft's successor. Pick the adapter explicitly: device 0 is not always the strong GPU.

@@ -210,8 +210,19 @@ The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) 
 - Basic: one status sentence plus the detected card and which engine Automatic would use; engine select; strength buttons (Natural / Balanced / Strong / Maximum) with a 6 to 60 dB slider; model list with size, licence and **Download** button. A download starts only on click.
 - Advanced adds: "When the PC can't keep up" (let the mic through / mute), extra stability buffer, graphics card, and the Inworld row (installed, why it is unavailable, the install command).
 - **Prioritize denoise on GPU scheduler** (tick box, Basic and Advanced): on by default for Inworld and DPDFNet-8, off for DPDFNet-2. It explains why it is on or off and what each state means for the voice and the game.
-- Application Settings has **Warn me when a game starts…** (`game_warning`, on by default). The warning itself comes with Task 16-003.
-- While the node is not built the panel and the node card say so ("Not built yet"); nothing claims noise is being removed.
+- Application Settings has **Warn me when a game starts…** (`game_warning`, on by default).
+- Below the engine select a line says that one model stays loaded and that another choice restarts the app once it is saved; it turns amber while such a choice is open. The page reloads its settings after the restart ("The app restarted").
+- If Windows refuses the GPU priority the panel says "Windows did not allow this, so your game goes first."
+
+**Game-start warning** (`GameWarningWindow`, a separate always-on-top window in the top right corner of the main screen; nothing is drawn inside the game): appears once per game while Inworld or DPDFNet-8 runs.
+
+| Button | Hotkey | Effect |
+| :--- | :--- | :--- |
+| Dismiss | Ctrl+Shift+F9 | closes the window |
+| Don't warn me again | Ctrl+Shift+F10 | turns `game_warning` off |
+| Use a smaller model | Ctrl+Shift+F11 | saves DPDFNet-2 and restarts the app; the microphone pauses for a few seconds |
+
+It closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
 
 ---
 

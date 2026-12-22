@@ -718,7 +718,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md) · research: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md)
 
 ### Task 16-001: Denoise settings, GUI, API and shared model library
-- [ ] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. The node stays a passthrough until Task 16-003, and the panel says so.
+- [ ] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Built before the node (Task 16-003).
   - [x] Plan
   - [x] Plan review
   - [x] Implement
@@ -747,7 +747,7 @@ Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m
 - [ ] DPDFNet-8/-2 through ONNX Runtime DirectML on a worker thread, delay-aligned mixing, one fixed model per session (a model change restarts the app), GPU priority, a warning when a game starts, the DenoiseNode that replaces the stub, and the final documentation.
   - [x] Plan
   - [x] Plan review
-  - [ ] Implement
+  - [x] Implement
   - [ ] Implementation code review
   - [x] Write unit tests (written before the code; not run yet)
   - [ ] Testing

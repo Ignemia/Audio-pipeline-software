@@ -13,12 +13,19 @@ once Phase 3 is fully implemented.
 
 Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
 
+## M16 AI Denoise: the node (2026-12-22, Task 16-003)
+
+- **AI Denoise removes noise** with DPDFNet-8 / DPDFNet-2 (any DirectX 12 card, AMD or NVIDIA) or Inworld (high-end NVIDIA). Download a model in the panel first. The automated and listening tests have not been run yet.
+- **Changing the model restarts the app** after you save, because one model stays loaded for the whole session.
+- **Game-start warning** with "Dismiss", "Don't warn me again" and "Use a smaller model".
+- **"Prioritize denoise on GPU scheduler"** now takes effect.
+- With `--test-env` the node is no longer locked; add it with **+ Add Filter**.
+
 ## M16 AI Denoise: settings, GUI, downloads and the Inworld engine (2026-12-22, Tasks 16-001 and 16-002)
 
 - **One model per session:** the model is chosen at startup and stays loaded; changing it will restart the app. The "processor as last resort" option is gone.
-- **New options:** "Prioritize denoise on GPU scheduler" in the AI Denoise panel and "Warn me when a game starts" in Application Settings. Both are saved now and take effect with Task 16-003.
+- **New options:** "Prioritize denoise on GPU scheduler" in the AI Denoise panel and "Warn me when a game starts" in Application Settings.
 - **Inworld** works in 20 ms blocks (10 ms more delay) and starts on a busy graphics card instead of refusing.
-- **Not yet audible:** the AI Denoise node is still a passthrough; Task 16-003 adds DPDFNet and switches it on.
 - **Settings V5:** RNNoise / DeepFilterNet values are replaced by the new denoise set. Older builds cannot read a V5 settings file.
 - **New panel** with engine, strength presets, model downloads (DPDFNet-8 and -2, Apache-2.0, hash-checked) and hardware detection.
 - **Windows now installs `onnxruntime-directml`** (GPU on AMD and NVIDIA) instead of `onnxruntime`; `setup.ps1` removes the old package first.

@@ -229,7 +229,7 @@ The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 w
    - Any link connection, disconnection, or rearrangement automatically re-computes the execution order via topological sort:
      $$\text{DAG} \rightarrow \text{Topological Order} \rightarrow [N_1, N_2, \dots, N_k]$$
    - Default graph (Settings Schema V4, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Echo Cancellation} \rightarrow \text{Noise Gate} \rightarrow \text{AI Denoise} \rightarrow \text{High Pass} \rightarrow \text{Compressor} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Output}$.
-   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`denoise`, `eq`, `anc_input`, `anc_filter`) are locked out and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (user-requested base flow, 2026-12-08; the full workstation chain is `input -> gate -> aec -> denoise -> hpf -> speech_gate -> eq -> limiter -> comp -> output`. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
+   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`eq`, `anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (user-requested base flow, 2026-12-08; the full workstation chain is `input -> gate -> aec -> denoise -> hpf -> speech_gate -> eq -> limiter -> comp -> output`. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
 
 ### 4.1 Basic vs. Advanced Mode Inheritance & Override Rules
 
@@ -242,7 +242,7 @@ The application provides two operational tiers: **Basic Mode** (safe, constraine
 
 To ensure real-time audio safety and eliminate gaming framerate degradation, the application includes a dedicated hardware profiling microservice:
 - **Tiers**: `⚡ Budget PC` (low-TDP / integrated GPU), `⚖️ Mid-Tier PC` (mid-range multi-core), `🚀 High-Tier Rig` (high-core count, discrete RTX GPU).
-- **Adaptive Denoise Policy**: Automatically suggests lightweight RNNoise ($<0.5\%$ CPU load) on Budget setups and offers full-band studio DeepFilterNet on High-Tier rigs.
+- **AI Denoise engine**: chosen from the graphics card that is really there (`DenoiseHardwareAdvisor`), not from this tier; see `DSP_SPECIFICATION.md` section 4.
 - Can be manually overridden via the top preview ribbon simulator.
 
 ---
@@ -404,6 +404,8 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 **Separate Inworld process (M16).** The optional Inworld engine needs PyTorch and third-party GPU kernels, so it lives in its own environment (`.venv-inworld`, installed by `run.ps1 install-inworld`) and its own process. The app exchanges one 480-sample hop at a time over shared memory and two named events; a late or dead child is a failed hop, never a stalled audio thread. The process exits when the app does.
 
+**One denoise model per session (M16).** `DenoiseSupervisor` (`src/app`) runs one non-daemon thread for the life of `main.py`. Every 2 s it asks the denoise node through `IFixedModelNode` what runs, shows the game-start warning (`GameWarningService`), and restarts the whole app through `AppRestartService` (save, stop, start the same command line, leave) when the saved model or graphics card is not the one that is loaded. The thread is not a daemon because the main thread ends before the new process has started. `GET /api/state` carries `instance` (the process id), so an open page notices the restart and reloads its settings.
+
 **Rules enforced by tests** (`tests/architecture/`): the import table above, no node package importing another node package (only `io_common` is shared by `mic_input` and `virtual_output`), one class per file except an explicit allow-list of small bundles, unchanged public names of the `aec` and `gate` packages. Host code reaches nodes only through `NodeRegistry` and capability interfaces (`LoopbackTargetResolver` decides loopback capture; `ICalibratable` powers `/api/nodes/gate/calibrate`).
 
 **Adding a node**: add one `CatalogEntry` in `src/dsp_nodes/default_node_catalog.py` (id from `NodeIds`, metadata, `*ParamKeys` class), create `src/dsp_nodes/<node>/` with `__init__.py` (re-exports plus the guarded CLI entry), add golden-vector cases, a smoke test and unit tests; no other file needs editing.
@@ -534,7 +536,9 @@ resonant-audio/
     │   ├── io_common/      # io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog
     │   ├── passthrough/    # passthrough_audio_node, passthrough_constants
     │   ├── class_node_factory/, default_node_catalog/, catalog_entry/   # the single list of nodes (NodeRegistry entries)
-    │   └── (planned: eq/, denoise/, anc_input/, anc_filter/, custom_node/)
+    │   ├── denoise/        # denoise_node, denoise_inference_worker, denoise_engine_loader, denoise_engine_factory,
+    │   │                          dpdf_net_engine, inworld_engine, dry_wet_mixer, late_hop_monitor, settings and telemetry keys
+    │   └── (planned: eq/, anc_input/, anc_filter/, custom_node/)
     ├── dsp_graph/              # AudioGraphService (DAG, Kahn sort), AudioPipelineService (audition, crossfade),
     │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state)
     │   └── (one class per file)

@@ -241,7 +241,7 @@ Run the DSP contract test suite:
 ### Steps:
 1. Launch ResonantAudio with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
 2. Open `http://127.0.0.1:8765/` and inspect the top bar and canvas.
-3. Click **`+` Add Node** (bottom-left) and try clicking any node that is still locked (as of 2026-12-09 `Noise Gate`, `High-Pass Filter` and `Speech Gate` are implemented and unlocked; `Graphic EQ`, `AI Denoise`, `ANC` stay locked).
+3. Click **`+` Add Node** (bottom-left) and try clicking any node that is still locked (as of 2026-12-09 `Noise Gate`, `High-Pass Filter` and `Speech Gate` are implemented and unlocked, `AI Denoise` since 2026-12-22; `Graphic EQ` and `ANC` stay locked).
 4. Open **`Mic Input`** (`input`), verify the **5 Hz DC Offset Blocker** and **Polarity (180° Phase Invert)** controls appear, drag the Gain slider, then click **Cancel**.
 5. Re-open **`Virtual Cable`** (`output`) or **`Mic Input`** (`input`), enable monitoring or adjust Gain, click **⏺ Rec Solo A/B** *inside the popup header*, speak for 3 seconds, click **⏹ Stop** inside the popup, then click **📊 Review ↗**.
 
@@ -648,14 +648,25 @@ Run the DSP contract test suite:
 
 ## Test Case 27 (M16): AI Denoise panel, model download and Inworld runtime
 
-**Part A (Tasks 16-001 and 16-002; no noise is removed yet)**
-1. Start with `.\run.ps1 restart`, add or open **AI Denoise**. The status says noise removal is not built yet and names your graphics card.
+**Part A (panel, download, Inworld install)**
+1. Start with `.\run.ps1 restart`, add or open **AI Denoise**. Without a model the status says noise removal is not active yet and names your graphics card.
 2. Switch Basic / Advanced, pick each strength button and engine, press **OK**, reload the page: the choices are still there.
 3. Press **Download** on a model: it shows **Installed** afterwards.
    **Prioritize denoise on GPU scheduler** is ticked for Inworld and DPDFNet-8, not for DPDFNet-2, and the text below it matches the tick. Application Settings keeps **Warn me when a game starts…** after a reload.
 4. Optional, NVIDIA only: `.\run.ps1 install-inworld`, then reopen the panel (Advanced): Inworld shows as installed. `.\run.ps1 remove-inworld` removes it.
 
-**Part B (noise removal, live delay, a game running)** is added with Task 16-003.
+**Part B (noise removal)**
+1. Put **AI Denoise** after the echo filter and download a model. Within a few seconds the panel says **Running DPDFNet-8** (or the model you chose) without a restart.
+2. Speak with a fan or keyboard running and listen on headphones. Compare **Natural** and **Maximum**, switch the node off and on: no clicks, and your voice keeps its level.
+3. Note **Frame time**, **Late** and **Added delay** in the panel. Late should stay near 0%.
+4. Pick another engine and press **OK**. The app restarts by itself, the page says **The app restarted**, and the new model runs. Pick another engine and press **Cancel**: nothing restarts.
+5. Repeat step 2 with Inworld if it is installed.
+
+**Part C (a real game)**
+1. Run DPDFNet-8 or Inworld and start a game. The warning appears once in the top right corner. Alt+Tab out and back: it does not come again.
+2. Try **Ctrl+Shift+F9** (dismiss). Restart the game and try **Ctrl+Shift+F11**: the app comes back with DPDFNet-2.
+3. Switch back to the larger model, start the game and try **Ctrl+Shift+F10**: no more warnings, and **Warn me when a game starts…** in Application Settings is off, also in a page that was open all along.
+4. In a demanding scene, note the game's frame rate and the **Late** value with **Prioritize denoise on GPU scheduler** on and off. If neither changes, the option gets removed.
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`).

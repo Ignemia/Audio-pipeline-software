@@ -100,7 +100,7 @@ Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.m
 
 Research and measurements: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md). Plan: [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md).
 
-**Status (Tasks 16-001 and 16-002 done):** settings, hardware detection, model downloads, the panel and the Inworld engine exist. The node itself is still a passthrough until Task 16-003, so **no noise is removed yet**.
+**Status:** implemented (`src/dsp_nodes/denoise/denoise_node/`); the automated and listening tests are still to be run.
 
 ### Engines
 
@@ -111,6 +111,20 @@ Research and measurements: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_resear
 | DPDFNet-2 48 kHz | DirectML (the CPU only on PCs without a graphics card) | entry-level GPUs, or by choice |
 
 All engines take 480-sample hops at 48 kHz. Weights are Apache-2.0, downloaded only on request and hash-checked. One engine is chosen at startup and stays loaded; changing it restarts the app, and nothing switches while audio runs. Inworld works in 20 ms blocks.
+
+### Signal path
+
+1. The microphone goes into a lock-free ring. A worker thread resamples it to 48 kHz, cuts 480-sample hops and runs the engine. The audio thread never waits for it.
+2. DPDFNet: 960-point STFT with a Vorbis window (hop 480), one ONNX call with a recurrent state, inverse STFT. A NaN resets the state and counts as a failed hop.
+3. The microphone is delayed by the same number of samples and mixed with the clean voice:
+
+$$y[n] = g \cdot x[n - D] + (1 - g) \cdot \hat{s}[n], \qquad g = 10^{-L/20} \;\; (g = 0 \text{ at } L = 60\text{ dB})$$
+
+**Delay** in samples at 48 kHz: $D = D_{\text{engine}} + 480 + \max(\text{block}, 480) + D_{\text{stability}}$, with $D_{\text{engine}}$ = 2400 (DPDFNet) or 3424 (Inworld). It is constant while a model runs and 0 without one.
+
+**Late or failed hops** play the fail policy (delayed microphone or silence) for that moment, with 10 ms fades. A crashed engine restarts with the same model, at most three times a minute; after that the health is `fault`.
+
+**Without a model** (not downloaded, still loading, unsupported) the microphone passes through unchanged and the status says why.
 
 ### Parameters
 

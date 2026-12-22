@@ -8,7 +8,7 @@
 > - **Placeholder Name**: *ResonantAudio* is just an AI-generated working title used for prototyping so there is something concrete to reference. An original, creative name will be chosen during the Rust migration.  
 > - **How This Is Built**: Built via **agentic coding**—primarily **Google Gemini**, with **Claude** and **Qwen** helping occasionally (especially when Gemini tokens run low). I stay hands-on across the pipeline, enforcing strict code-quality standards and reviewing plans and UML diagrams (`docs/plans/`) so it stays clean.
 
-ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor; graphic EQ with live spectrum and AI denoise are planned), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
+ResonantAudio captures raw microphone input, runs it through a user-rewirable DSP node graph (noise gate, speaker echo cancellation and dereverb, high-pass filter, neural speech gate, peak limiter, compressor, AI denoise in testing; graphic EQ with live spectrum is planned), and streams the result into a virtual audio input for Discord, OBS, games and streaming software. A Python HTTP control server hosts the Vue 3 workstation GUI, so every node can be tuned, soloed and A/B-recorded live in the browser.
 
 > [!IMPORTANT]
 > **Status (2026-12-21): first pre-alpha release, [`v0.1.0-pre-alpha.1`](./docs/releases/v0.1.0-pre-alpha.1.md).** Python POC, Phases 1–3 of 5 completed (some manual hardware checks are in [`BACKLOG.md`](./BACKLOG.md)). Phase 3 nodes `mic_input`, `virtual_output`, `aec`, `hpf`, `gate`, `comp`, `limiter` and `speech_gate` are implemented; M13 also ships the push-to-talk hook and the model download; the own-CNN toolchain is built but not trained yet. Live status: [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md) and the docs deck (`docs/plans/index.html`).
@@ -66,7 +66,7 @@ Status legend: ✅ implemented · 🟡 partial · ⚪ planned.
 - ✅ **Push-to-talk hook** (M13): multi-client SSE stream `GET /api/hooks/vad/stream` with a fail-safe release, plus `/api/hooks/vad/status` and a test endpoint.
 - 🟡 **Own causal CNN detector** (13-002): runtime backend and the whole training toolchain (`tools/vad_training/`) are built; the training run itself is still to do, so no trained weights are shipped and the backend cannot be selected yet.
 - ⚪ Push-to-talk scanner for labeled recordings (13-005, planned for the last prototype stage).
-- ⚪ Graphic EQ with live RTA (M14/M15), AI denoise with DPDFNet / Inworld (M16), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
+- ⚪ Graphic EQ with live RTA (M14/M15), AI denoise with DPDFNet / Inworld (M16, built, tests pending), dual-mic ANC (M17), multi-instance nodes, script node and MCP server (M18–M20), preset libraries and packaging (M21).
 
 ### Workstation GUI (`frontend/webapp/`, served by `main.py`)
 - ✅ Vue 3 + Vite + TypeScript + Stylus node-graph canvas: drag-and-drop nodes, adaptive pin docking, Bezier patch cables, Basic/Advanced popups for every node.
