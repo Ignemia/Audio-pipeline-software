@@ -2,13 +2,24 @@
 
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.app_package_info import AppPackageInfo
+from src.app.app_restart_service import AppRestartService
 from src.app.application_launcher import ApplicationLauncher
 from src.app.cli_argument_parser_service import CliArgumentParserService
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
+from src.app.denoise_supervisor import DenoiseSupervisor
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
+from src.app.enums import GameSessionState, GameWarningAction
+from src.app.game_activity_probe import GameActivityProbe
+from src.app.game_warning_constants import GameWarningConstants
+from src.app.game_warning_policy import GameWarningPolicy
+from src.app.game_warning_service import GameWarningService
+from src.app.game_warning_window import GameWarningWindow
+from src.app.global_hotkey_listener import GlobalHotkeyListener
+from src.app.i_game_warning_window import IGameWarningWindow
 from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import MainEntryPoint
+from src.app.running_game_detector import RunningGameDetector
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 
 __all__ = [
@@ -22,4 +33,16 @@ __all__ = [
     "MainEntryPoint",
     "DenoiseApiWiring",
     "SpeechGateApiWiring",
+    "AppRestartService",
+    "DenoiseSupervisor",
+    "GameActivityProbe",
+    "GameWarningConstants",
+    "GameWarningPolicy",
+    "GameWarningService",
+    "GameWarningWindow",
+    "GlobalHotkeyListener",
+    "IGameWarningWindow",
+    "RunningGameDetector",
+    "GameSessionState",
+    "GameWarningAction",
 ]

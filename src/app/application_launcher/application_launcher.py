@@ -102,15 +102,9 @@ class ApplicationLauncher:
             )
             self.__m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService()
             repo_root = Path(__file__).resolve().parents[3]
-            recordings_dir = (
-                (
-                    repo_root
-                    / RecorderConstants.RECORDINGS_REL_DIR
-                    / EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
-                )
-                if options.m_is_test_env()
-                else (repo_root / RecorderConstants.RECORDINGS_REL_DIR)
-            )
+            recordings_dir = repo_root / RecorderConstants.RECORDINGS_REL_DIR
+            if options.m_is_test_env():
+                recordings_dir /= EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
                 storage_dir=recordings_dir,
                 environment_mode=options.m_get_environment_mode().value,
@@ -234,7 +228,7 @@ class ApplicationLauncher:
                 engine=self.__m_engine,
                 vad_reporter=VadHealthReporter(self.__m_pipeline.m_get_voice_activity_sources),
             ).m_register_routes(self.__m_api_router)
-            DenoiseApiWiring.s_Register(self.__m_api_router)
+            DenoiseApiWiring.s_Register(self.__m_api_router, self.__m_graph)
             SpeechGateApiWiring.s_Register(
                 self.__m_api_router,
                 self.__m_pipeline,
@@ -299,6 +293,15 @@ class ApplicationLauncher:
             return self.__m_engine
         except Exception:
             return self.__m_engine
+        finally:
+            pass
+
+    def m_get_graph(self) -> AudioGraphService:
+        """Return the live node graph."""
+        try:
+            return self.__m_graph
+        except Exception:
+            return self.__m_graph
         finally:
             pass
 
@@ -445,10 +448,7 @@ class ApplicationLauncher:
                 stop_res = self.__m_http_server.m_stop()
                 print(f"[{AppMetadata.NAME}] {stop_res.m_get_message()}")
             self.__m_state_store.m_shutdown()
-            if stop_res is not None:
-                return stop_res
-
-            return ServiceResult.s_Ok(True, "Application stopped cleanly")
+            return stop_res or ServiceResult.s_Ok(True, "Application stopped cleanly")
         except Exception as exc:
             return ServiceResult.s_Err(f"Application stop error: {exc}", data=False)
         finally:

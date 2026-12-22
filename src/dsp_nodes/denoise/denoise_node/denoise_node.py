@@ -235,11 +235,11 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode):
         finally:
             pass
 
-    def m_is_restart_required(self) -> bool:
-        """Return True when the saved model or card is not what runs."""
+    def m_is_restart_required(self, model: str = "", adapter: str = "") -> bool:
+        """Return True when this choice (default: the current one) is not what runs."""
         try:
             return self.__m_loader.m_is_restart_required(
-                self.__m_text(P.MODEL), self.__m_text(P.ADAPTER)
+                model or self.__m_text(P.MODEL), adapter or self.__m_text(P.ADAPTER)
             )
         except Exception:
             return False
