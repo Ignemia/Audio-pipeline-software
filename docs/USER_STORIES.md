@@ -22,7 +22,7 @@ They work in construction, have little money to spare, and want to play League w
 > As someone with a weak PC, I want my friends to hear me clearly without my game getting slower, so that I can relax with them after work.
 
 - **Needs:** almost no load, no graphics card use, no setup, nothing to buy.
-- **We give them:** DPDFNet-2 on the processor. It stops working completely while they are silent (*planned*).
+- **We give them:** DPDFNet-2, a light model, on the processor. A lighter one for the graphics card if it has room (*planned*). Noise removal stops working completely while they are silent (*planned*).
 - **Done when:** the frame rate does not change noticeably, friends stop asking them to repeat, and setup takes less than five minutes.
 
 ## 2. The cinematic streamer
@@ -31,8 +31,8 @@ They stream story games in 4K with every graphics setting at maximum. The room i
 
 > As a streamer with a good room, I want the last bit of noise gone without anyone hearing that software touched my voice, and without giving up graphics quality.
 
-- **Needs:** no graphics card use, because the game and the video encoder take all of it. A light touch. A delay they can set once in OBS.
-- **We give them:** DPDFNet-8 on the processor with the **Natural** strength, which only lowers noise by 12 dB.
+- **Needs:** nothing extra on the main graphics card, because the game and the video encoder take all of it. A light touch. A delay they can set once in OBS.
+- **We give them:** the choice of the processor, a **second graphics card** (with Inworld, the strongest model, on NVIDIA) or an Intel NPU (*second card for Inworld and NPU planned*). **Natural** strength, which only lowers noise by 12 dB.
 - **Done when:** viewers cannot tell which clip was processed, the stream drops no frames, and quiet or emotional speech survives.
 
 ## 3. The Discord streamer
@@ -41,8 +41,8 @@ They play competitive games and stream them in 1440p to their friends. The micro
 
 > As a competitive player, I want to sound good on stream without losing frames.
 
-- **Needs:** no graphics card use, even processor use, keyboard clicks gone.
-- **We give them:** DPDFNet-8 on the processor, **Balanced** strength.
+- **Needs:** steady load, keyboard clicks gone.
+- **We give them:** DPDFNet-8 on the processor, **Balanced** strength. Or a light model on the graphics card for those who need their processor for the game (*planned*).
 - **Done when:** average and lowest frame rates stay within 2% of the game without the app, and the keyboard cannot be heard between sentences.
 
 ## 4. The headset gamer
@@ -52,7 +52,7 @@ Their friends complain about the noise from the headset. Discord's Krisp cut out
 > As a headset user, I want my friends to hear my whispers and my shouting at a comfortable level and nothing else, so that the complaints stop.
 
 - **Needs:** whispers kept, shouting tamed, headset hiss and room noise gone.
-- **We give them:** DPDFNet-8 on the processor, the speech gate's whisper preset, and the compressor and limiter that lift whispers and hold back shouting.
+- **We give them:** DPDFNet-8 on the processor, the speech gate's whisper preset, a light graphics card model as an alternative (*planned*), and the compressor and limiter that lift whispers and hold back shouting.
 - **Done when:** a whispered sentence arrives complete, a shout does not hurt, and a week passes without a complaint.
 - **Our reading:** "yells" means their own shouting. Someone else yelling in the room is still a voice, and a noise remover keeps voices.
 
@@ -63,7 +63,7 @@ They spend the day in meetings, sharing AutoCAD plans and 3D models from Invento
 > As an engineer who presents all day, I want colleagues to understand every word while I turn a model on screen.
 
 - **Needs:** echo and room sound removed, strong noise removal, CAD stays smooth, runs all day.
-- **We give them:** echo cancellation and room dereverb first, then DPDFNet-8 on the processor with the **Strong** setting.
+- **We give them:** echo cancellation and room dereverb first, then noise removal with the **Strong** setting on whatever is free: the professional graphics card, Intel's built-in graphics or NPU (*planned*), or the processor.
 - **Done when:** colleagues understand technical terms and numbers the first time, their own voices do not come back, and turning a 3D model feels the same as before.
 - **Watch out:** company PCs often need an administrator to install a virtual microphone.
 
@@ -74,7 +74,7 @@ They work from home on a Mac Studio, with video calls to clients and insurance c
 > As a therapist, I want my client to hear a calm, natural voice every time, so that the conversation is about them and not about my sound.
 
 - **Needs:** the best voice quality, soft speech and breaths kept, reliability, privacy.
-- **We give them:** DPDFNet-8 on the processor, **Balanced** strength. The audio is processed on their own computer. A hint when Bluetooth earbuds lower the microphone quality (*planned*).
+- **We give them:** Inworld, the strongest model, on the Mac's own graphics, which is idle during calls (*planned*), or DPDFNet-8 on the processor. **Balanced** strength. The audio is processed on their own computer. A hint when Bluetooth earbuds lower the microphone quality (*planned*).
 - **Done when:** soft speech stays complete for a 50-minute session, nothing has to be adjusted, and the app never records without being asked.
 - **Watch out:** full Mac support, including the virtual microphone, comes with the Rust version. We make no claim about medical privacy rules.
 
@@ -82,6 +82,6 @@ They work from home on a Mac Studio, with video calls to clients and insurance c
 
 ## What all six have in common
 
-1. Their graphics card is busy, weak or irrelevant. **Noise removal belongs on the processor.**
+1. Each computer has something idle: the processor, a second graphics card, an NPU or the Mac's graphics. **Everyone chooses where noise removal runs**, and it never has to be the card the game needs.
 2. They pause more than they talk. **While they are silent, noise removal should cost nothing.**
 3. None of them wants to learn audio engineering. **One question ("What do you do?") should set everything up.**

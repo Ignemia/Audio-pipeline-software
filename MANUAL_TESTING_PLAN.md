@@ -689,6 +689,16 @@ Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plan
 2. After ten seconds say "Pack it up." The first sound is complete and not noisier than the rest. If it is noisier, write that down: the plan has a second method ready.
 3. Move AI Denoise in front of the speech gate, or set the gate to observe. The panel never says it is resting.
 
+**Where noise removal runs (repeat the matching scenario on each device the PC has).**
+
+| Device | Scenario | Passes when |
+|---|---|---|
+| Second graphics card | 28.2 with Inworld or DPDFNet-8 on it | the main card's load is the same as without the app; no game warning appears |
+| Gaming card, light model | 28.3 with FastEnhancer-S | graphics load for noise removal at most 5%; note the frame rate next to the processor result |
+| Professional card, Intel built-in graphics, Intel NPU | 28.5 on each | Late stays below 0.1%; turning the 3D model feels the same; keyboard noise is gone |
+| Mac graphics | 28.6 with Inworld | Late stays below 0.1% for 50 minutes; the Mac stays quiet |
+| Device removed | choose the second card or NPU, take it away or disable it, start the app | the processor takes over and the panel says so |
+
 ### Observed Verification Notes
 - **Live Result**: not run; the feature is not built yet.
 
