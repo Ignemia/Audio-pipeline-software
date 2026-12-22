@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from src.common import WorkerThread
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log import RuntimeLog
@@ -43,8 +44,7 @@ class TelemetryTraceRecorder:
             self.__m_size: int = 0
             self.__m_capped: bool = False
             self.__m_last_stamp: int = -1
-            self.__m_stop: threading.Event = threading.Event()
-            self.__m_thread: threading.Thread | None = None
+            self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
             self.__m_stamp: str = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
         except Exception:
             raise
@@ -139,7 +139,7 @@ class TelemetryTraceRecorder:
     def __m_run(self) -> bool:
         """Thread body: poll at the configured rate until stopped."""
         try:
-            while not self.__m_stop.wait(self.__m_period_s):
+            while not self.__m_worker.m_wait_for_stop(self.__m_period_s):
                 self.m_poll_once(time.perf_counter_ns())
             return True
         except Exception:
@@ -150,29 +150,16 @@ class TelemetryTraceRecorder:
     def m_start(self) -> bool:
         """Start the recorder thread (idempotent)."""
         try:
-            if self.__m_thread is not None and self.__m_thread.is_alive():
-                return True
-            self.__m_stop.clear()
-            self.__m_thread = threading.Thread(
-                target=self.__m_run, name=self.THREAD_NAME, daemon=True
-            )
-            self.__m_thread.start()
-            return True
+            return self.__m_worker.m_start().m_is_ok()
         except Exception:
             return False
         finally:
             pass
 
     def m_stop(self) -> bool:
-        """Stop and join the recorder thread."""
+        """Stop the recorder thread and wait for it."""
         try:
-            self.__m_stop.set()
-            thread = self.__m_thread
-            if thread is not None:
-                thread.join(self.JOIN_TIMEOUT_S)
-            alive = thread is not None and thread.is_alive()
-            self.__m_thread = None
-            return not alive
+            return self.__m_worker.m_stop(self.JOIN_TIMEOUT_S).m_is_ok()
         except Exception:
             return False
         finally:

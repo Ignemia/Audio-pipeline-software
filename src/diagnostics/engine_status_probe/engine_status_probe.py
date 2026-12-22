@@ -1,9 +1,9 @@
 """Polls public engine getters every 250 ms and logs transitions, device facts and audio faults."""
 
-import threading
 from collections.abc import Callable
 from typing import Any
 
+from src.common import WorkerThread
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.dsp_event_drain import DspEventDrain
 from src.diagnostics.enums import RuntimeEventCategory
@@ -39,8 +39,7 @@ class EngineStatusProbe:
             self.__m_view: IEngineStatusView = view
             self.__m_drain: DspEventDrain | None = drain
             self.__m_interval_s: float = max(0.005, interval_s)
-            self.__m_stop: threading.Event = threading.Event()
-            self.__m_thread: threading.Thread | None = None
+            self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
             self.__m_baseline: bool = False
             self.__m_status: str = ""
             self.__m_config: dict[str, Any] = {}
@@ -341,7 +340,7 @@ class EngineStatusProbe:
     def __m_run(self) -> bool:
         """Thread body: poll until stopped."""
         try:
-            while not self.__m_stop.wait(self.__m_interval_s):
+            while not self.__m_worker.m_wait_for_stop(self.__m_interval_s):
                 self.m_poll_once()
             return True
         except Exception:
@@ -352,29 +351,16 @@ class EngineStatusProbe:
     def m_start(self) -> bool:
         """Start the probe thread (idempotent)."""
         try:
-            if self.__m_thread is not None and self.__m_thread.is_alive():
-                return True
-            self.__m_stop.clear()
-            self.__m_thread = threading.Thread(
-                target=self.__m_run, name=EngineStatusProbe.THREAD_NAME, daemon=True
-            )
-            self.__m_thread.start()
-            return True
+            return self.__m_worker.m_start().m_is_ok()
         except Exception:
             return False
         finally:
             pass
 
     def m_stop(self) -> bool:
-        """Stop and join the probe thread."""
+        """Stop the probe thread and wait for it."""
         try:
-            self.__m_stop.set()
-            thread = self.__m_thread
-            if thread is not None:
-                thread.join(EngineStatusProbe.JOIN_TIMEOUT_S)
-            alive = thread is not None and thread.is_alive()
-            self.__m_thread = None
-            return not alive
+            return self.__m_worker.m_stop(self.JOIN_TIMEOUT_S).m_is_ok()
         except Exception:
             return False
         finally:

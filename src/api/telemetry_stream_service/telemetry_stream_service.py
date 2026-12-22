@@ -8,6 +8,7 @@ from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
+from src.common import WorkerThread
 from src.dsp_core import ServiceResult
 from src.visualizer import ITelemetryPacketSource
 
@@ -31,12 +32,13 @@ class TelemetryStreamService:
             )
             self.__m_period_s: float = 1.0 / max(1.0, rate_hz)
             self.__m_rate_hz: float = rate_hz
-            self.__m_stop: threading.Event = threading.Event()
+            self.__m_worker: WorkerThread = WorkerThread(
+                TelemetryStreamConstants.THREAD_NAME, self.m_run_loop
+            )
             self.__m_clock: Callable[[], float] = clock if clock is not None else time.monotonic
             self.__m_wait: Callable[[float], bool] = (
-                wait_fn if wait_fn is not None else self.__m_stop.wait
+                wait_fn if wait_fn is not None else self.__m_worker.m_wait_for_stop
             )
-            self.__m_thread: threading.Thread | None = None
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_seq: int = 0
             self.__m_last_timestamp_ns: int = -1
@@ -92,32 +94,18 @@ class TelemetryStreamService:
     def m_start(self) -> bool:
         """Start the publisher daemon thread (idempotent)."""
         try:
-            if self.__m_thread is not None and self.__m_thread.is_alive():
-                return True
-            self.__m_stop.clear()
-            self.__m_thread = threading.Thread(
-                target=self.m_run_loop,
-                name=TelemetryStreamConstants.THREAD_NAME,
-                daemon=True,
-            )
-            self.__m_thread.start()
-            return True
+            return self.__m_worker.m_start().m_is_ok()
         except Exception:
             return False
         finally:
             pass
 
     def m_stop(self) -> bool:
-        """Stop and join the thread, then close every client channel."""
+        """Stop the thread, then close every client channel; False when it is still busy."""
         try:
-            self.__m_stop.set()
-            thread = self.__m_thread
-            if thread is not None:
-                thread.join(TelemetryStreamConstants.STOP_JOIN_TIMEOUT_S)
+            stopped = self.__m_worker.m_stop(TelemetryStreamConstants.STOP_JOIN_TIMEOUT_S)
             self.__m_registry.m_close_all()
-            alive = thread is not None and thread.is_alive()
-            self.__m_thread = None
-            return not alive
+            return stopped.m_is_ok()
         except Exception:
             return False
         finally:
@@ -159,7 +147,6 @@ class TelemetryStreamService:
     def m_get_status_dict(self) -> dict[str, object]:
         """Return clients, seq, dropped, rate_hz and running for the status endpoint."""
         try:
-            thread = self.__m_thread
             with self.__m_lock:
                 seq = self.__m_seq
             return {
@@ -168,7 +155,7 @@ class TelemetryStreamService:
                 "seq": seq,
                 "dropped": self.__m_registry.m_get_total_dropped(),
                 "rate_hz": self.__m_rate_hz,
-                "running": thread is not None and thread.is_alive(),
+                "running": self.__m_worker.m_is_running(),
             }
         except Exception:
             return {}

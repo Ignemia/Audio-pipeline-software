@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 
+from src.common import WorkerThread
 from src.diagnostics.debug_retention_policy import DebugRetentionPolicy
 from src.diagnostics.debug_sample_manifest import DebugSampleManifest
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
@@ -71,8 +72,7 @@ class DebugSampleCaptureService(IAudioTapSink):
             self.__m_start_mono_ns: int = 0
             self.__m_start_wall_ns: int = 0
             self.__m_lock: threading.Lock = threading.Lock()
-            self.__m_stop: threading.Event = threading.Event()
-            self.__m_thread: threading.Thread | None = None
+            self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
             self.__m_telemetry_provider: TelemetryProvider | None = None
             self.__m_log_provider: LogWindowProvider | None = None
         except Exception:
@@ -325,7 +325,7 @@ class DebugSampleCaptureService(IAudioTapSink):
     def __m_run(self) -> bool:
         """Thread body: poll until stopped."""
         try:
-            while not self.__m_stop.wait(self.__m_poll_s):
+            while not self.__m_worker.m_wait_for_stop(self.__m_poll_s):
                 self.m_poll_once()
             return True
         except Exception:
@@ -336,14 +336,7 @@ class DebugSampleCaptureService(IAudioTapSink):
     def m_start(self) -> bool:
         """Start the writer thread (idempotent)."""
         try:
-            if self.__m_thread is not None and self.__m_thread.is_alive():
-                return True
-            self.__m_stop.clear()
-            self.__m_thread = threading.Thread(
-                target=self.__m_run, name=self.THREAD_NAME, daemon=True
-            )
-            self.__m_thread.start()
-            return True
+            return self.__m_worker.m_start().m_is_ok()
         except Exception:
             return False
         finally:
@@ -352,18 +345,13 @@ class DebugSampleCaptureService(IAudioTapSink):
     def m_stop(self) -> bool:
         """Disarm, fail an unfinished capture, and join the writer thread."""
         try:
-            self.__m_stop.set()
-            thread = self.__m_thread
-            if thread is not None:
-                thread.join(self.JOIN_TIMEOUT_S)
+            stopped = self.__m_worker.m_stop(self.JOIN_TIMEOUT_S)
             with self.__m_lock:
                 self.__m_armed = False
                 job = self.__m_take_job("stopped before the capture completed")
             if job is not None:
                 self.__m_finish(*job)
-            alive = thread is not None and thread.is_alive()
-            self.__m_thread = None
-            return not alive
+            return stopped.m_is_ok()
         except Exception:
             return False
         finally:
