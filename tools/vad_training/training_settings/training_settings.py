@@ -21,7 +21,7 @@ class TrainingSettings:
         "seeds", "Start networks from the best model (0: none)", 0, 5000, 100, True,
     )
     SEED_STEP: tuple[Any, ...] = (
-        "seed_step", "How much their variants differ, %", 0, 100, 10, False,
+        "seed_step", "How much changed copies differ at the start, %", 0, 100, 10, False,
     )
     EXCERPT: tuple[Any, ...] = (
         "excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 3, False,
@@ -31,8 +31,6 @@ class TrainingSettings:
             ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
             ("minutes", "Training time per run, minutes (0: no limit)", 0, 10_000, 60, False),
             ("population", "Candidate networks per generation", 60, 20_000, 1000, True),
-            SEEDS,
-            ("own_seeds", "Start networks from its own last round (0: none)", 0, 5000, 30, True),
             SEED_STEP,
             ("batches", "Batches per generation", 1, 20, 1, True),
             ("keep", "Generations per batch", 1, 100_000, 5, True),
@@ -46,6 +44,7 @@ class TrainingSettings:
             ("high_formant", "Chance to switch on F4 or F5, %", 0, 100, 10, False),
             ("liked_share", "Children of networks you like or insert, %", 0, 50, 10, False),
             ("liked_keep", "Generations that a like counts", 1, 100_000, 50, True),
+            ("random_share", "Best plus random neurons, first 20 generations, %", 0, 50, 5, False),
         ),
         "gru": (
             ("steps", "Training steps (0: until the time is up)", 0, 10_000_000, 0, True),
@@ -60,6 +59,8 @@ class TrainingSettings:
             ("learning_rate", "Learning rate at the start", 0.00001, 0.5, 0.003, False),
             ("check_every", "Steps between checks", 1, 10_000, 100, True),
             ("patience", "Stop after checks without progress (0: never)", 0, 100_000, 0, True),
+            ("setback", "Setback: error worse than the best by, %", 1, 1000, 25, False),
+            ("setback_checks", "Goes back when that lasts for more checks", 0, 1000, 5, True),
         ),
         "hybrid": (
             ("generations", "Generations (0: until the time is up)", 0, 1_000_000, 0, True),
@@ -71,11 +72,13 @@ class TrainingSettings:
             ("survivors", "Best networks that breed, %", 1, 100, 20, False),
             ("elites", "Best kept unchanged", 0, 100, 5, True),
             ("crossover", "Children with two parents, %", 0, 100, 30, False),
-            ("add_neuron", "Chance to add neurons, %", 0, 100, 35, False),
-            ("remove_neuron", "Chance to remove neurons, %", 0, 100, 35, False),
-            ("add_link", "Chance to add links, %", 0, 100, 25, False),
-            ("remove_link", "Chance to remove links, %", 0, 100, 25, False),
-            ("change_layers", "Chance to add or remove a layer, %", 0, 100, 15, False),
+            ("simpler", "Children that get simpler, %", 0, 100, 60, False),
+            ("larger", "Children that grow, %", 0, 100, 15, False),
+            ("cut_most", "Most links cut from a simpler child, %", 1, 90, 50, False),
+            ("remove_neuron", "Simpler: chance to lose neurons too, %", 0, 100, 35, False),
+            ("add_neuron", "Growing: chance of new neurons (else links), %", 0, 100, 50, False),
+            ("change_layers", "Simpler or growing: chance of a layer, %", 0, 100, 15, False),
+            ("prune_loss", "Rating points the final cutting may cost", 0, 50, 2, False),
             ("layers_min", "Fewest hidden layers", 1, 20, 1, True),
             ("layers_max", "Most hidden layers", 1, 20, 8, True),
             ("layer_neurons", "Neurons in each added layer", 1, 64, 8, True),
@@ -205,6 +208,8 @@ class TrainingSettings:
             whole_set = {**self.__m_values, **checked}
             if whole_set.get("layers_min", 0) > whole_set.get("layers_max", 0):
                 raise ValueError("Fewest hidden layers: must not be more than the most")
+            if whole_set.get("simpler", 0) + whole_set.get("larger", 0) > 100:
+                raise ValueError("Children that get simpler or grow: together at most 100 %")
             ends = whole_set.get("steps", whole_set.get("generations", 0))
             if not whole_set["minutes"] and not ends:
                 raise ValueError("No time limit: set a number of steps or generations then")

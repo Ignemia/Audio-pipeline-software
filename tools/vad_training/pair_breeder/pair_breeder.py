@@ -35,9 +35,20 @@ class PairBreeder:
             own = [(key, link.innovation) for key, link in genome.connections.items()]
             if not own or sum(pair in known for pair in own) >= PairBreeder.RELATED * len(own):
                 return False
-            nodes, names = {k: n for k, n in genome.nodes.items() if k < N.OUTPUT_COUNT}, {}
+            return PairBreeder.s_Renumber(genome, {}, settings, tracker)
+        except Exception as exc:
+            raise ValueError(f"network cannot join this run: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Renumber(genome: Any, names: dict[int, int], settings: Any, tracker: Any) -> bool:
+        """Give a network numbers of this run; names (old to new) is used and completed."""
+        try:
+            nodes = {k: n for k, n in genome.nodes.items() if k < N.OUTPUT_COUNT}
             for key in sorted(key for key in genome.nodes if key >= N.OUTPUT_COUNT):
-                names[key] = settings.get_new_node_key(nodes)
+                if key not in names:
+                    names[key] = settings.get_new_node_key(nodes)
                 nodes[names[key]] = genome.nodes[key]
                 nodes[names[key]].key = names[key]
             links = {}
@@ -50,7 +61,33 @@ class PairBreeder:
             genome.layer_plan = {names.get(key, key): place for key, place in plan.items()}
             return True
         except Exception as exc:
-            raise ValueError(f"network cannot join this run: {exc}") from exc
+            raise ValueError(f"network cannot be numbered: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Extend(first: Any, second: Any, settings: Any, tracker: Any) -> Any:
+        """Return the first network plus a few neurons of the second; its own values stay."""
+        try:
+            child = copy.deepcopy(first)
+            known = {key for key in second.nodes if key >= N.OUTPUT_COUNT and key in first.nodes}
+            only = [key for key in second.nodes if key >= N.OUTPUT_COUNT and key not in known]
+            if only:
+                PairBreeder.s_Graft(child, second, known, only, settings, tracker)
+            return copy.deepcopy(first) if PairBreeder.s_IsLarge(child) else child
+        except Exception as exc:
+            raise ValueError(f"network cannot be extended: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_IsLarge(genome: Any) -> bool:
+        """True above the limits of the app or of training."""
+        try:
+            many = len(genome.nodes) > N.MAX_NODES
+            return many or Population_Trained_Values(genome) > K.MAX_TRAINED_VALUES
+        except Exception:
+            return True
         finally:
             pass
 
@@ -77,9 +114,7 @@ class PairBreeder:
             only = [key for key in second.nodes if key >= N.OUTPUT_COUNT and key not in known]
             if only:
                 PairBreeder.s_Graft(child, second, known, only, settings, tracker)
-            large = len(child.nodes) > N.MAX_NODES
-            large = large or Population_Trained_Values(child) > K.MAX_TRAINED_VALUES
-            return copy.deepcopy(first) if large else child
+            return copy.deepcopy(first) if PairBreeder.s_IsLarge(child) else child
         except Exception as exc:
             raise ValueError(f"networks cannot be crossed: {exc}") from exc
         finally:

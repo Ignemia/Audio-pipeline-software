@@ -12,6 +12,7 @@ from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTr
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolved_torch_network import EvolvedTorchNetwork
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.round_parents import RoundParents
 from tools.vad_training.training_settings import TrainingSettings
 
 neat = pytest.importorskip("neat")
@@ -93,24 +94,35 @@ class TestHybridTrainer:
             plan.m_change({"population": 40, "layers_min": 2, "layers_max": 5, "elites": 3,
                            "layer_neurons": 3, "change_layers": 40})
             breeder = HybridBreeder(plan, 1)
-            family = breeder.m_founders(self.c_Genome(tmp_path))
+            start = RoundParents()
+            start.m_best = self.c_Genome(tmp_path)
+            family = breeder.m_founders(start)
             first = {len(genome.nodes) for genome in family}
-            own = family[-2:]
-            again = HybridBreeder(plan, 2).m_founders(family[0], own)
-            assert len(again) == 40
+            assert min(first) == N.OUTPUT_COUNT + K.NEAT_HIDDEN_START + 3, "random, two layers"
+            own, base, again = family[1:3], family[0], RoundParents()
+            again.m_best, again.m_bests, again.m_finals = own[0], [own[0]], [own[1]]
+            again.m_base = again.m_guest = base
+            again.m_guests = [base]
+            heirs = HybridBreeder(plan, 2).m_founders(again)
+            assert len(heirs) == 40
             probe = np.random.default_rng(2).normal(0.0, 1.0, (20, 16))
-            for place, genome in enumerate(own):  # its own networks answer exactly as before
-                heir = again[-1 - place]
+            for genome, heir in zip((own[0], base, own[1]), heirs, strict=False):
                 assert np.allclose(self.c_App(genome, probe), self.c_App(heir, probe), atol=1e-6)
-                assert not {k for k in heir.nodes if k >= N.OUTPUT_COUNT} & set(again[0].nodes)
+            numbers = [{k for k in heir.nodes if k >= N.OUTPUT_COUNT} for heir in heirs[:2]]
+            assert not numbers[0] & numbers[1], "no neuron is mistaken for another"
+            links = [len(genome.connections) for genome in (breeder.m_mutated(base)
+                                                            for _ in range(200))]
+            smaller = np.mean([count < len(base.connections) for count in links])
+            assert 0.45 < smaller < 0.75 and min(links) < 0.65 * len(base.connections)
+            assert max(links) > len(base.connections), "a few grow"
             sound = np.random.default_rng(1).normal(0.0, 1.0, (20, 16))
             for _ in range(6):
                 for number, genome in enumerate(family):
                     genome.fitness = float(number)
                 best = family[-1]
                 family = breeder.m_next(family)
-                assert len(family) == 40 and family[0] is best
-                numbers: dict[Any, int] = {}
+                assert len(family) == 40 and any(genome is best for genome in family[:3])
+                known: dict[Any, int] = {}
                 for genome in family:
                     assert 2 <= LayerDepthBuilder.s_Depth(genome) <= 5
                     assert len(genome.nodes) <= N.MAX_NODES
@@ -120,11 +132,11 @@ class TestHybridTrainer:
                         ends[1] == 0 for ends in genome.connections
                     )
                     for ends, link in genome.connections.items():
-                        assert numbers.setdefault(ends, link.innovation) == link.innovation
+                        assert known.setdefault(ends, link.innovation) == link.innovation
                     assert np.isfinite(self.c_App(genome, sound)).all()
-                assert len(set(numbers.values())) == len(numbers)
+                assert len(set(known.values())) == len(known)
             sizes = {len(genome.nodes) for genome in family}
-            assert len(first) > 3 and len(sizes) > 3
+            assert len(first) > 1 and len(sizes) > 3
             mother, father = family[0], breeder.s_Copy(family[0])
             for link in father.connections.values():
                 link.weight = 7.0

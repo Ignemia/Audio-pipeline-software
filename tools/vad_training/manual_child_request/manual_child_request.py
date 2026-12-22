@@ -12,6 +12,7 @@ class ManualChildRequest:
     above 0 varies only the values of the extra copies, by that share, and keeps their links.
     mutation says how the extra copies change; without it they get NEAT's own mutation.
     hand_made=False is for networks passed on between runs: they do not mark a run as edited.
+    With a mate only children of the two join, built on the mate: the network itself stays out.
     """
 
     REPLACE_LOWEST: str = "lowest"
@@ -30,6 +31,7 @@ class ManualChildRequest:
         variant_step: float = 0.0,
         hand_made: bool = True,
         mutation: ChildMutation | None = None,
+        mate: Any = None,
     ) -> None:
         """Store the edited network and how it should enter the population."""
         try:
@@ -44,6 +46,7 @@ class ManualChildRequest:
             self.m_variant_step: float = variant_step
             self.m_hand_made: bool = hand_made
             self.m_mutation: ChildMutation | None = mutation
+            self.m_mate: Any = mate
         except Exception as exc:
             raise RuntimeError("Failed to initialize ManualChildRequest") from exc
         finally:

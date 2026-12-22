@@ -43,8 +43,9 @@ class TestLikedNetworkStore:
             assert store.m_marks("NEAT 1") == []
             link = EvolutionRunFolder(folder)
             assert [command for command, _ in link.m_take_commands()] == [link.LIKE] * 2
-            for _ in range(2):  # every start, also in the next round
+            for _ in range(2):  # every start in this round
                 assert store.m_deliver("NEAT 2", folder) == 2 == len(link.m_take_commands())
+            assert (tmp_path / "liked/round1/NEAT 2").is_dir() and not store.m_previous()
             assert store.m_forget(row, first.m_mark) == 1
             assert link.m_take_commands() == [(link.FORGET, first.m_mark)]
             assert store.m_forget(row) == 1 and store.m_marks("NEAT 2") == []
@@ -78,7 +79,8 @@ class TestLikedNetworkStore:
                 link.m_save_winner(number, self.c_Network(float(number)))
                 old = {**row, "folder": row["folder"], "state": "finished"}
                 assert bar.m_show(old, number) and bar.m_press()
-            assert len(likes.m_marks("NEAT 2")) == 2 and "trains again" in said[-1]
+            assert len(likes.m_marks("NEAT 2")) == 2 and "next round" in said[-1]
+            assert bar.m_show(old, 4, named=True)
             assert bar.m_press() and len(likes.m_marks("NEAT 2")) == 1
             assert "Taken back" in said[-1]
             assert bar.m_forget_all() and not likes.m_marks("NEAT 2")
