@@ -14,7 +14,17 @@ Status: research behind the M16 plan, which is implemented (`docs/plans/m16_ai_d
 
 ## 1. Selection (user decision, 2026-12-22)
 
-> **Revision proposed (2026-12-22, awaiting approval):** the user chooses processor, graphics card or NPU, each with models that fit. Published evidence in sections 9 and 10, plan in [`../plans/m16_people_first_denoise_plan.md`](../plans/m16_people_first_denoise_plan.md).
+**Decided by the user on 2026-12-22, replaces the table below:**
+
+| Where | Models | Why |
+|---|---|---|
+| Processor | DPDFNet-8, DPDFNet-2 for weak PCs | best noise removal and whispers; too heavy for graphics cards (53% and 15% of an RTX 4070 Ti) |
+| Graphics card | FastEnhancer-S (4%) and M (9%) on any brand; Inworld on NVIDIA and Mac | low load and 21 ms delay; Inworld for the best voice |
+| NPU | FastEnhancer-S and M | fixed graph, already ported to an NPU by others (section 10) |
+
+FastEnhancer-L (17% load for 0.6 dB more than M) and DeepFilterNet3 (loses 23% of whispers) were considered and dropped. Evidence in sections 2, 9 and 10, plan in [`../plans/m16_people_first_denoise_plan.md`](../plans/m16_people_first_denoise_plan.md).
+
+First selection, as built in Task 16-003:
 
 | Tier | Model | Quality (OVRL / SI-SDR) | Total delay | GPU time per 10 ms | VRAM | Licence |
 |---|---|---|---|---|---|---|
@@ -261,6 +271,8 @@ For comparison, Riot recommends an i5-8250 for League of Legends ([requirements]
 | Apple M5 | Inworld realtime | 9.02 s clip in 0.897 s, against 5.456 s with PyTorch; 62 ms delay for noise removal only ([ClearMic Studio](https://github.com/okanerturan/clearmic-studio)) |
 | Apple M5 Pro | Inworld realtime, Core ML | pieces of 3,840 samples; many late pieces on a busy Mac ([model card](https://huggingface.co/aufklarer/Inworld-Voice-Isolator-v1-Realtime-CoreML)). Weaker than the MLX versions |
 | Apple silicon | DPDFNet-8 48 kHz, Core ML | 6.33 ms median, 7.07 ms p95 per 10 ms piece ([model card](https://huggingface.co/iky1e/DPDFNet8-48kHz-HR-CoreML)); on Metal many pieces are late, because small steps suit graphics chips badly ([notes](https://github.com/kylehowells/DeepFilterNet-mlx/blob/HEAD/docs/dpdfnet.md)) |
+| Axera AX650N NPU | FastEnhancer Students, 48 kHz | size M: about 0.70 ms per 6.7 ms piece (0.104 of real time), size S: 0.58 ms per 10.7 ms piece, C++ on three NPU cores; similarity to 32-bit 0.9983 or better ([port](https://huggingface.co/HY-2012/fastenhancer-students.AXERA)) |
+| Processor, Xeon 8259CL, one thread | FastEnhancer Students (network taught by Inworld, MIT) | size M: 18.3 dB SI-SDR on 431 VoiceBank clips, Inworld realtime 18.1 dB; speech quality in rooms (DNSMOS) 2.60 against 2.99; 2.5 to 3.2 times real time ([models](https://huggingface.co/melser/fastenhancer-students-onnx), [figures](https://github.com/nglmercer/nnnoiseless/issues/14)) |
 | Intel NPU, OpenVINO | DeepFilterNet3 | runs in [mic-denoise](https://github.com/ahambidg/mic-denoise) (MIT) with a fixed graph and spectrum values scaled by 256; without the scaling the 16-bit result was silence. No timings published |
 | Intel processor, graphics, NPU | DeepFilterNet2 and 3 | ready OpenVINO files from [Intel](https://huggingface.co/Intel/deepfilternet-openvino), used on whole files in [Audacity](https://github.com/intel/openvino-plugins-ai-audacity), not live |
 | NVIDIA RTX 3080 Laptop | Inworld realtime, ONNX | 0.76 of real time in blocks of 16 frames; plain PyTorch 1.40, too slow ([Moonbox](https://huggingface.co/moonbox-dev/voice-isolator-realtime-ONNX)) |
@@ -271,4 +283,4 @@ For comparison, Riot recommends an i5-8250 for League of Legends ([requirements]
 
 **Windows Voice Focus** runs on the NPU, but Microsoft lists it for the built-in microphone only ([Studio Effects](https://learn.microsoft.com/windows/ai/studio-effects/)).
 
-**Recurrent layers on NPUs** are a known obstacle: Redesigning LiSenNet ([arXiv:2609.29866](https://arxiv.org/abs/2609.29866)) had to replace them. DPDFNet uses more of them than DeepFilterNet3, and no public example runs it on a PC's NPU.
+**Recurrent layers on NPUs** are a known obstacle: Redesigning LiSenNet ([arXiv:2609.29866](https://arxiv.org/abs/2609.29866)) had to replace them. DPDFNet uses more of them than DeepFilterNet3, and no public example runs it on a PC's NPU. FastEnhancer has three (S) or four (M) of them, fixed input sizes and no branches; the Axera port shows that an NPU can run it. No run on an Intel, AMD or Qualcomm NPU was found.
