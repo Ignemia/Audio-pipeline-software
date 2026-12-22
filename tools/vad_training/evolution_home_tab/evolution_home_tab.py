@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.liked_bar import LikedBar
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas import NetworkCanvas
 from tools.vad_training.network_canvas.utils import Network_From_Model
@@ -17,7 +18,7 @@ class EvolutionHomeTab:
 
     def __init__(
         self, parent: Any, store: EvolutionRunStore, scale: float,
-        on_edit: Callable[[dict[str, Any], int], Any],
+        on_edit: Callable[[dict[str, Any], int], Any], on_message: Callable[[str], Any],
     ) -> None:
         """Build the page inside parent."""
         try:
@@ -55,12 +56,10 @@ class EvolutionHomeTab:
             self.__m_title.grid(row=0, column=0, sticky="ew", padx=18, pady=(14, 0))
             self.__m_on_edit: Callable[[dict[str, Any], int], Any] = on_edit
             self.__m_editable: dict[str, Any] | None = None
-            self.__m_modify: Any = self.__m_ui.CTkButton(
-                panel, text="Modify network", command=self.__m_press_modify, height=30, width=150,
-                corner_radius=8, font=T.s_Font(12), fg_color="transparent", border_width=1,
-                border_color=T.ACCENT, hover_color=T.RAISED, state="disabled",
+            self.__m_likes: LikedBar = LikedBar(panel, store, self.__m_press_modify, on_message)
+            self.__m_likes.m_frame.grid(
+                row=0, column=1, rowspan=2, sticky="e", padx=16, pady=(12, 6)
             )
-            self.__m_modify.grid(row=0, column=1, rowspan=2, sticky="e", padx=16, pady=(12, 6))
             self.__m_note: Any = self.__m_ui.CTkLabel(
                 panel, text="", font=T.s_Font(12), text_color=T.MUTED, anchor="w"
             )
@@ -190,7 +189,8 @@ class EvolutionHomeTab:
             best = max(neat, key=lambda row: row["rating"], default=None)
             other = best is not None and best is not top
             self.__m_editable = best
-            self.__m_modify.configure(
+            self.__m_likes.m_show(best)
+            self.__m_likes.m_edit.configure(
                 state="disabled" if best is None else "normal",
                 text=f"Modify network ({best['name']})" if best and other else "Modify network",
             )

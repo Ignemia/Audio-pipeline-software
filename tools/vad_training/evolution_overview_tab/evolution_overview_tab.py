@@ -9,6 +9,7 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.evolution_overview_tab.utils import Overview_Describe
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.liked_bar import LikedBar
 from tools.vad_training.monitor_theme import MonitorTheme as T
 from tools.vad_training.network_canvas import NetworkCanvas
 from tools.vad_training.network_canvas.utils import (
@@ -134,13 +135,12 @@ class EvolutionOverviewTab:
                 panel, text="Stop", command=self.__m_press_stop, fg_color=T.RAISED,
                 hover_color=T.BORDER, **look,
             )
-            self.__m_edit: Any = self.__m_ui.CTkButton(
-                panel, text="Modify network", command=self.__m_press_edit, fg_color="transparent",
-                border_width=1, border_color=T.ACCENT, hover_color=T.RAISED, **look,
+            self.__m_likes: LikedBar = LikedBar(
+                panel, self.__m_store, self.__m_press_edit, on_message
             )
             self.__m_main.grid(row=0, column=0, sticky="ew", padx=(14, 5), pady=(14, 8))
             self.__m_stop.grid(row=0, column=1, sticky="ew", padx=(5, 14), pady=(14, 8))
-            self.__m_edit.grid(row=1, column=0, columnspan=2, sticky="ew", padx=14)
+            self.__m_likes.m_frame.grid(row=1, column=0, columnspan=2, sticky="ew", padx=14)
             self.__m_facts: Any = self.__m_ui.CTkLabel(
                 panel, text="", justify="left", font=T.s_Font(12), text_color=T.MUTED,
                 anchor="w", wraplength=270,
@@ -238,8 +238,9 @@ class EvolutionOverviewTab:
             method = row["spec"].get("kind") or row["spec"].get("method", "neat")
             neat = method == "neat"
             editable = neat and row["auc"] is not None
-            self.__m_edit.configure(state="normal" if editable else "disabled")
-            for widget in (self.__m_edit, self.__m_view):
+            self.__m_likes.m_edit.configure(state="normal" if editable else "disabled")
+            self.__m_likes.m_show(row if editable else None, self.__m_shown_generation())
+            for widget in (self.__m_likes.m_frame, self.__m_view):
                 if neat:
                     widget.grid()
                 else:
@@ -270,6 +271,7 @@ class EvolutionOverviewTab:
                 size = "" if gradient or hidden < 0 else f"{hidden}"
                 links = f"{record['links']:,}" if "links" in record else ""
                 mark = "yours" if mine else "new best" if ahead else ""
+                mark = f"\u2665 {mark}" if record.get("liked") else mark
                 table.insert(
                     "", 0, iid=str(index),
                     values=(f"{number:,}", f"{record.get('dev_loss', best):.3f}", size, links,
@@ -295,7 +297,7 @@ class EvolutionOverviewTab:
             folder = Path(row["folder"])
             mark = (row["folder"], self.__m_generation if winner else row["best"],
                     winner, row["state"],
-                    row.get("ended"))
+                    row.get("ended"), str(row["status"].get("liked")))
             if mark == self.__m_drawn:
                 return True
             self.__m_drawn = mark
@@ -454,12 +456,20 @@ class EvolutionOverviewTab:
         try:
             if self.__m_row is None:
                 return False
-            generation = -1
-            if self.__m_view.get() == self.WINNER and self.__m_generation >= 0:
-                generation = int(self.__m_records[self.__m_generation]["generation"])
-            self.__m_on_edit(self.__m_row, generation)
+            self.__m_on_edit(self.__m_row, self.__m_shown_generation())
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def __m_shown_generation(self) -> int:
+        """Return the generation whose winner is drawn, -1 for the front runner."""
+        try:
+            if self.__m_view.get() == self.WINNER and self.__m_generation >= 0:
+                return int(self.__m_records[self.__m_generation]["generation"])
+            return -1
+        except (IndexError, KeyError):
+            return -1
         finally:
             pass

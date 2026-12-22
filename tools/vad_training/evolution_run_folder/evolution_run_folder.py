@@ -25,6 +25,8 @@ class EvolutionRunFolder:
     SETTINGS: str = "settings"
     RATING: str = "rating"
     AGAIN: str = "again"
+    LIKE: str = "like"
+    FORGET: str = "forget"
 
     def __init__(self, folder: Path) -> None:
         """Bind the folder; it may not exist yet."""

@@ -8,6 +8,7 @@ import pytest
 from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
+from tools.vad_training.liked_network import LikedNetwork
 from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.training_run_queue import TrainingRunQueue
 from tools.vad_training.training_settings import TrainingSettings
@@ -99,6 +100,7 @@ class TestTrainingSettings:
             assert link.m_read_status()["generation"] == 5
             design = link.m_read_genome()
             link.m_send_command(link.CHILD, ManualChildRequest(design, 1, copies=2, per_batch=True))
+            link.m_send_command(link.LIKE, LikedNetwork(design, "front runner"))
             link.m_send_command(
                 link.SETTINGS, {"generations": 7, "population": 120, "batches": 2}
             )
@@ -107,6 +109,8 @@ class TestTrainingSettings:
             status = link.m_read_status()
             assert (status["generation"], status["population"], status["batches"]) == (7, 120, 2)
             assert len(again.m_get_history()[-1]["batches"]) == 2 and status["kind"] == "guided"
+            assert status["liked"]["networks"] == 1 and status["liked"]["left"] == 48
+            assert status["liked"]["family"] > 2 and "liked" in again.m_get_history()[-1]
         except Exception:
             raise
         finally:
