@@ -46,8 +46,10 @@ def Champion_Variants(genome: Any, count: int, step: float, seed: int) -> list[A
         pass
 
 
-def Champion_Grow_Gru(torch: Any, stored: dict[str, Any], units: int) -> dict[str, Any] | None:
-    """Return the GRU's values for a network with more units; None when it would have to shrink.
+def Champion_Grow_Gru(
+    torch: Any, stored: dict[str, Any], units: int, layers: int = 1
+) -> dict[str, Any] | None:
+    """Return the GRU's values for a network with more units; None when it does not fit.
 
     The old units keep working exactly as before. New ones listen, but start without influence on
     the old ones and with hardly any on the outputs.
@@ -55,17 +57,19 @@ def Champion_Grow_Gru(torch: Any, stored: dict[str, Any], units: int) -> dict[st
     try:
         gru, head = stored["gru"], stored["head"]
         old = head["weight"].shape[1]
-        if units < old:
+        depth = sum(1 for name in gru if name.startswith("weight_ih"))
+        if units < old or layers != depth:
             return None
         grown: dict[str, Any] = {"gru": {}, "head": {"bias": head["bias"].clone()}}
         for name, value in gru.items():
             blocks = []
             for gate in range(GATES):
                 part = value[gate * old : (gate + 1) * old]
-                wide = units if name.startswith("weight_hh") else value.shape[-1]
+                inner = name.startswith("weight_hh") or not name.endswith("_l0")
+                wide = units if inner else value.shape[-1]
                 shape = (units, wide) if value.dim() == 2 else (units,)
                 block = torch.randn(shape) * (0.15 if value.dim() == 2 else 0.0)
-                if name.startswith("weight_hh"):
+                if value.dim() == 2 and inner:
                     block[:old, :] = 0.0
                     block[:old, :old] = part
                 else:

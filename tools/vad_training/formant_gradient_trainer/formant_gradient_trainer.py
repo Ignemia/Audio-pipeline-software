@@ -19,13 +19,12 @@ from tools.vad_training.enums import FormantModelKind
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_gradient_trainer.utils import (
-    BIAS_LIMIT,
-    TIME_CONSTANT_MAX,
-    WEIGHT_LIMIT,
     Formant_First_Genome,
     Formant_Genome_Links,
     Formant_Gradient_Loss,
     Formant_Gru_View,
+    Formant_Keep_Limits,
+    Formant_Pace,
     Formant_Teacher_Answers,
     Formant_Tuned_Genome,
 )
@@ -50,6 +49,7 @@ class FormantGradientTrainer:
     BEST_CHECKPOINT: str = "best_model.pt"
     VIEW: str = "best_model_view.json"
     IMITATION: float = 4.0
+    DECAY: float = 0.01
 
     def __init__(
         self,
@@ -168,7 +168,9 @@ class FormantGradientTrainer:
                     flat = features.reshape(-1, K.BAND_COUNT)
                     self.__m_scale = (flat.mean(axis=0), flat.std(axis=0) + 1e-3)
                 mean, std = self.__m_scale
-                standard = ((features - mean) / std).astype(np.float32)
+                # half precision for the many training scenes: several runs share one card
+                exact = np.float16 if split == "train" and device == "cuda" else np.float32
+                standard = ((features - mean) / std).astype(exact)
                 targets = Formant_Band_Targets(bands).astype(np.float32)
                 self.__m_data[split] = tuple(
                     torch.from_numpy(array).to(device) for array in (standard, labels, targets)
@@ -185,7 +187,11 @@ class FormantGradientTrainer:
             torch = self.__m_torch
             device = self.__m_data["train"][0].device
             units = int(self.__m_settings.m_get("units"))
-            gru = torch.nn.GRU(K.BAND_COUNT, units, batch_first=True).to(device)
+            layers = int(self.__m_settings.m_get("layers"))
+            drop = self.__m_settings.m_get("dropout") / 100.0
+            gru = torch.nn.GRU(
+                K.BAND_COUNT, units, layers, batch_first=True, dropout=drop if layers > 1 else 0.0
+            ).to(device)
             head = torch.nn.Linear(units, N.OUTPUT_COUNT).to(device)
             self.__m_modules = [gru, head]
             self.__m_parameters = [*gru.parameters(), *head.parameters()]
@@ -203,10 +209,13 @@ class FormantGradientTrainer:
                 return False
             gru, head = self.__m_modules
             stored = torch.load(path, weights_only=False, map_location="cpu")  # our own file
-            units = int(self.__m_settings.m_get("units"))
-            values = Champion_Grow_Gru(torch, stored, units)
+            plan = self.__m_settings
+            self.__m_practise(False)
+            values = Champion_Grow_Gru(
+                torch, stored, int(plan.m_get("units")), int(plan.m_get("layers"))
+            )
             if values is None:
-                print("the best GRU is larger than this one: starting fresh", flush=True)
+                print("the best GRU is built differently: starting fresh", flush=True)
                 return False
             step = self.__m_settings.m_get("seed_step") / 100.0
             best, chosen = float("inf"), values
@@ -234,7 +243,8 @@ class FormantGradientTrainer:
             with torch.no_grad():
                 return float(
                     Formant_Gradient_Loss(
-                        torch, self.__m_rating, self.__m_forward(features), labels, targets, True
+                        torch, self.__m_rating, self.__m_forward(features.float()), labels,
+                        targets, True,
                     )
                 )
         except Exception:
@@ -273,7 +283,11 @@ class FormantGradientTrainer:
             torch = self.__m_torch
             if self.__m_kind == FormantModelKind.GRU:
                 gru, head = self.__m_modules
-                return torch.tanh(head(gru(features)[0]))
+                memory = gru(features)[0]
+                if gru.training:
+                    drop = self.__m_settings.m_get("dropout") / 100.0
+                    memory = torch.nn.functional.dropout(memory, drop)
+                return torch.tanh(head(memory))
             _, mask, layers = self.__m_links
             weights, bias, leak = self.__m_parameters
             linked = weights * mask
@@ -293,21 +307,6 @@ class FormantGradientTrainer:
         finally:
             pass
 
-    def __m_project(self) -> bool:
-        """Keep tuned values inside the limits evolution has."""
-        try:
-            if self.__m_kind == FormantModelKind.HYBRID:
-                weights, bias, leak = self.__m_parameters
-                with self.__m_torch.no_grad():
-                    weights.clamp_(-WEIGHT_LIMIT, WEIGHT_LIMIT)
-                    bias.clamp_(-BIAS_LIMIT, BIAS_LIMIT)
-                    leak.clamp_(1.0 / TIME_CONSTANT_MAX, 1.0)
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_fit(self, seed: int) -> ServiceResult[str]:
         """Adam until the time cap, the step limit or no more dev progress."""
         try:
@@ -315,9 +314,9 @@ class FormantGradientTrainer:
             features, labels, targets = self.__m_data["train"]
             dev_features, dev_labels, dev_targets = self.__m_data["dev"]
             plan = self.__m_settings
-            optimiser = torch.optim.Adam(self.__m_parameters, plan.m_get("learning_rate"))
+            optimiser = torch.optim.AdamW(self.__m_parameters, weight_decay=self.DECAY)
             best, stale, step, path = float("inf"), 0, 0, ""
-            excerpt = features.shape[1]
+            excerpt, variation = features.shape[1], plan.m_get("variation")
             if self.__m_kind == FormantModelKind.HYBRID:
                 excerpt = min(excerpt, round(plan.m_get("excerpt") * K.SAMPLE_RATE / K.HOP_SAMPLES))
             known = dev_targets.cpu().numpy()
@@ -334,7 +333,14 @@ class FormantGradientTrainer:
                 if excerpt < features.shape[1]:
                     begin = int(torch.randint(0, features.shape[1] - excerpt + 1, (1,)))
                     part = slice(begin, begin + excerpt)
-                values = self.__m_forward(features[pick, part])
+                used = (time.time() - began) / (60.0 * plan.m_get("minutes"))
+                used = max(used, step / wanted if wanted else 0.0)
+                for group in optimiser.param_groups:
+                    group["lr"] = Formant_Pace(plan.m_get("learning_rate"), step, used)
+                heard = features[pick, part].float()
+                heard = heard + variation * torch.randn_like(heard[:, :1])
+                self.__m_practise(True)
+                values = self.__m_forward(heard)
                 loss = Formant_Gradient_Loss(
                     torch, self.__m_rating, values, labels[pick, part], targets[pick], False
                 )
@@ -345,7 +351,8 @@ class FormantGradientTrainer:
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.__m_parameters, 1.0)
                 optimiser.step()
-                self.__m_project()
+                if self.__m_kind == FormantModelKind.HYBRID:
+                    Formant_Keep_Limits(torch, *self.__m_parameters)
                 step += 1
                 waited = self.__m_obey()
                 if waited < 0.0:
@@ -355,6 +362,7 @@ class FormantGradientTrainer:
                 last = last or time.time() - began > 60.0 * plan.m_get("minutes")
                 if step % every and step > 1 and not last:
                     continue
+                self.__m_practise(False)
                 with torch.no_grad():
                     outputs = self.__m_forward(dev_features)
                     score = float(
@@ -371,7 +379,7 @@ class FormantGradientTrainer:
                     self.__m_link.m_write_status(facts=facts)
                     path = self.__m_save(seed, step, score, facts)
                 self.__m_record(step, float(loss.detach()), score, best, auc)
-                over = last or stale >= plan.m_get("patience")
+                over = last or 0 < plan.m_get("patience") <= stale
                 self.__m_link.m_write_status(
                     state="finished" if over else "running", step=step,
                     trained_seconds=round(time.time() - began, 1),
@@ -383,6 +391,17 @@ class FormantGradientTrainer:
             return ServiceResult.s_Ok(path, f"best dev loss {best:.3f} after {step} steps")
         except Exception as exc:
             return ServiceResult.s_Err(f"Fitting failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_practise(self, on: bool) -> bool:
+        """Switch the random gaps of a GRU on for training and off for judging."""
+        try:
+            for module in self.__m_modules:
+                module.train(on)
+            return on
+        except Exception:
+            raise
         finally:
             pass
 

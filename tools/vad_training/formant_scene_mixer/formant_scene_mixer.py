@@ -12,6 +12,8 @@ from tools.vad_training.formant_scene_mixer.utils import (
     Formant_Apply_Room,
     Formant_Default_Loader,
     Formant_Rms,
+    Formant_Shift_Bands,
+    Formant_Shift_Voice,
     Formant_Split_Of,
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
@@ -108,8 +110,9 @@ class FormantSceneMixer:
             bands = np.full((N.FORMANT_COUNT, 2), np.nan)
             if kind == "speech":
                 speaker = self.__m_speakers[rng.integers(len(self.__m_speakers))]
-                audio, labels = self.__m_place_speech(rng, speaker)
-                bands = self.__m_bands[speaker].copy()
+                shift = float(rng.uniform(*K.VOICE_SHIFT)) if self.__m_shifts(rng) else 1.0
+                audio, labels = self.__m_place_speech(rng, speaker, shift)
+                bands = Formant_Shift_Bands(self.__m_bands[speaker], shift)
             elif kind == "whisper":
                 audio, labels = self.__m_place_whisper(rng)
             self.__m_add_noise(rng, audio, labels, kind)
@@ -142,10 +145,23 @@ class FormantSceneMixer:
         finally:
             pass
 
+    def __m_shifts(self, rng: np.random.Generator) -> bool:
+        """Decide whether this training scene uses a shifted voice; development scenes never do."""
+        try:
+            return self.__m_split == "train" and rng.random() < K.VOICE_SHIFT_PROBABILITY
+        except Exception:
+            raise
+        finally:
+            pass
+
     def __m_place_speech(
-        self, rng: np.random.Generator, speaker: str
+        self, rng: np.random.Generator, speaker: str, shift: float = 1.0
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Place pieces of one speaker's utterances with pauses, labelled from word times."""
+        """Place pieces of one speaker's utterances with pauses, labelled from word times.
+
+        A shift above 1 plays the voice faster: pitch and all resonances rise by that factor, as
+        in a smaller speaker. The word times shrink with it.
+        """
         try:
             audio = np.zeros(K.SCENE_HOPS * K.HOP_SAMPLES, dtype=np.float32)
             labels = np.zeros(K.SCENE_HOPS, dtype=bool)
@@ -154,7 +170,8 @@ class FormantSceneMixer:
             while position < K.SCENE_HOPS - 50:
                 entry = clips[rng.integers(len(clips))]
                 words = self.__m_words.get(self.c_UtteranceId(entry.m_path), [])
-                piece = self.__m_loader(entry.m_path)
+                piece = Formant_Shift_Voice(self.__m_loader(entry.m_path), shift)
+                words = [(start / shift, end / shift) for start, end in words]
                 frames = piece.shape[0] // K.HOP_SAMPLES
                 marks = self.__m_reader.m_label_frames(words, frames)
                 spoken = np.flatnonzero(marks)

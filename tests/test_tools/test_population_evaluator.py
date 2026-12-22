@@ -84,7 +84,7 @@ class TestPopulationEvaluator:
         """A network the app would refuse cannot win."""
         try:
             genomes = self.c_Genomes(tmp_path, 3)
-            for key in range(100, 170):
+            for key in range(100, 100 + N.MAX_NODES):
                 genomes[1].nodes[key] = genomes[1].nodes[0]
             evaluator = PopulationEvaluator(np.zeros(16), np.ones(16), "cpu")
             assert evaluator.m_compile(genomes)

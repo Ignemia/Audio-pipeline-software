@@ -348,7 +348,11 @@ class EvolutionOverviewTab:
                 lines.append(f"Error {row['best']:.3f}")
             if model.get("generation"):
                 lines.append(f"Found in generation {int(model['generation']):,}")
-            lines.append(f"{hidden} hidden neurons, {links} links")
+            if model.get("units"):
+                depth, units = model["units"]
+                lines.append(f"{depth} layer(s) of {units} units; the most important are drawn")
+            else:
+                lines.append(f"{hidden} hidden neurons, {links} links")
             if row.get("origin"):
                 lines.append(f"Started from {row['origin']}")
             if unused:
