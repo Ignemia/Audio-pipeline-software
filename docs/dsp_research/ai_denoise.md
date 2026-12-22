@@ -14,6 +14,8 @@ Status: research behind the M16 plan, which is implemented (`docs/plans/m16_ai_d
 
 ## 1. Selection (user decision, 2026-12-22)
 
+> **Revision proposed (2026-12-22, awaiting approval):** both DPDFNet models on the processor, Inworld only when picked by hand. Published evidence in section 9, plan in [`../plans/m16_people_first_denoise_plan.md`](../plans/m16_people_first_denoise_plan.md).
+
 | Tier | Model | Quality (OVRL / SI-SDR) | Total delay | GPU time per 10 ms | VRAM | Licence |
 |---|---|---|---|---|---|---|
 | Medium | **DPDFNet-8 48 kHz HR** (ONNX, DirectML) | 2.95 / 19.5 dB (full set) | 60 ms | 6.1 ms | 109 MB | Apache-2.0 |
@@ -203,3 +205,49 @@ The sources define an attenuation limit (DeepFilterNet `--atten-lim-db`, DPDFNet
 - Threading: `IAsyncWorkerNode` and `LatestValueSlot`, as used by `speech_gate`.
 - Runtime: `onnxruntime` is already a dependency, but GPU use needs the `onnxruntime-directml` build instead (both install the same module, so Silero must be retested on it). DirectML is in maintenance mode; Windows ML is Microsoft's successor. Pick the adapter explicitly: device 0 is not always the strong GPU.
 - `POC_DEVELOPMENT_PLAN.md` M16 names RNNoise and DeepFilterNet and a `denoise_fifo`; the plan should follow this selection instead and reuse `MonoHopFramer`.
+
+## 9. Published evidence for the revised selection (2026-12-22)
+
+Collected without new measurements, for six kinds of users ([`../USER_STORIES.md`](../USER_STORIES.md)). Figures from different sources use different clips and cannot be compared across rows.
+
+### Quality
+
+| Source | Test | Result |
+|---|---|---|
+| [DPDFNet paper](https://arxiv.org/abs/2512.16420), table I (by its authors) | multilingual speech in strong noise, 16 kHz, combined score PRISM | DPDFNet-8 1.00, DPDFNet-4 0.98, DPDFNet-2 0.95, FastEnhancer-L 0.87, DeepFilterNet3 0.82, FastEnhancer-S 0.81, RNNoise 0.52, GTCRN 0.49 |
+| [GigaEdge paper](https://arxiv.org/abs/2611.13243) (by a competitor) | EARS and WHAM, 48 kHz | DPDFNet-2: NISQA 3.81, SI-SDR 14.69 dB. RNNoise: 2.17, 9.21 dB. Best GigaEdge model: NISQA 3.17 |
+| [WorkAdventure](https://github.com/workadventure/noise-suppression/pull/15) (independent) | 50 VoiceBank+DEMAND pairs, 48 kHz | PESQ: DeepFilterNet3 3.22, DPDFNet-2 3.13, DPDFNet-8 3.02. SI-SDR: 19.2, 18.8, 18.8 dB |
+| [Inworld](https://inworld.ai/blog/introducing-voice-isolator) (by its authors, private test set) | own benchmark VIBE | realtime model 0.718, FastEnhancer-L 0.589, DeepFilterNet3 0.510 |
+
+The last two rows show that DPDFNet-8 is not better everywhere and that DeepFilterNet3 is strong on easier noise.
+
+### Load
+
+| Model | Published figure |
+|---|---|
+| DPDFNet-2, 48 kHz | 2.58 M parameters, 2.42 G operations per second; 17.3 streams at once on a Core Ultra 5 125H (GigaEdge); the [model card](https://huggingface.co/Ceva-IP/DPDFNet) recommends the processor through ONNX |
+| DPDFNet-8, 48 kHz | 3.63 M parameters, 7.17 G operations per second |
+| DPDFNet, 48 kHz (size not stated) | 0.20 of one Apple M4 core with TFLite (WorkAdventure) |
+| DeepFilterNet2 | 0.04 of one i5-8250U core ([paper](https://arxiv.org/abs/2205.05474), table 1); RNNoise 0.03 |
+| DeepFilterNet3 | 0.19 of one i5-8250U core ([paper](https://arxiv.org/abs/2305.08227)) |
+| Inworld realtime | about 12 ms per 20 ms of sound on an A100; "Smaller GPUs are not tested yet" ([repository](https://github.com/inworld-ai/voice-isolator)) |
+| NVIDIA Broadcast | 5 to 10% performance impact on an RTX 5090 ([FAQ](https://www.nvidia.com/en-us/geforce/broadcasting/broadcast-app/faq/)) |
+
+For comparison, Riot recommends an i5-8250 for League of Legends ([requirements](https://support.riotgames.com/en-us/league-of-legends/performance/minimum-and-recommended-system-requirements-league-of-legends)).
+
+### Built into the system or for later
+
+| Option | What is known |
+|---|---|
+| Apple Sound Isolation | part of macOS 13 and later, high-quality voice model from macOS 15. Delay 92.5 ms high, 56.4 ms standard ([AnySoundIsolator](https://github.com/mattt/AnySoundIsolator)) |
+| [VoxLock](https://huggingface.co/arbazsiddiqui/voxlock) | removes other voices too; Apache-2.0, 27 M parameters, 16 kHz only |
+| [Scicom voice isolator](https://huggingface.co/Scicom-intl/voice-isolator-cpu) | the same goal with less load; Apache-2.0, 16 kHz only |
+| [NVIDIA Audio Effects SDK](https://docs.nvidia.com/maxine/afx/latest/) | fast on RTX cards; separate files per card generation |
+| Bluetooth headsets | sound quality drops while their microphone is in use ([Apple](https://support.apple.com/102217)) |
+
+### Saving work during silence
+
+- In conversation one person talks 38.53% of the time ([ITU-T P.59](https://www.itu.int/rec/T-REC-P.59)).
+- Le et al. (2022, `doi:10.1109/TASLP.2022.3190738`, [arXiv:2207.11108](https://arxiv.org/abs/2207.11108)) update the recurrent state only now and then, guided by voice detection, and report a large saving without evident artifacts. They do not erase the state.
+- No publication was found on how erasing the state affects the next first syllable. This is the open risk of Task 16-005.
+- One-way delay in a call should stay below 150 ms ([ITU-T G.114](https://www.itu.int/rec/T-REC-G.114)).
