@@ -5,6 +5,7 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Any
 
+from tools.vad_training.evolution_overview_tab.utils import Overview_Layer_Search
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -311,7 +312,7 @@ class EvolutionOverviewTab:
                 facts += f"\n{int(record['species'])} species in this generation"
             if "batch" in record:
                 scores = ", ".join(f"{value:.3f}" for value in record.get("batches", []))
-                facts += f"\\nBatch {record['batch']}, best on its scenes: {scores}"
+                facts += f"\nBatch {record['batch']}, best on its scenes: {scores}"
             if record.get("hand_made"):
                 facts += "\nDescends from one of your designs"
             self.__m_facts.configure(text=facts)
@@ -352,7 +353,9 @@ class EvolutionOverviewTab:
                 depth, units = model["units"]
                 lines.append(f"{depth} layer(s) of {units} units; the most important are drawn")
             else:
-                lines.append(f"{hidden} hidden neurons, {links} links")
+                depth = max(model["layers"])
+                lines.append(f"{hidden} hidden neurons in {depth} layer(s), {links} links")
+            lines += Overview_Layer_Search(row["status"])
             if row.get("origin"):
                 lines.append(f"Started from {row['origin']}")
             if unused:

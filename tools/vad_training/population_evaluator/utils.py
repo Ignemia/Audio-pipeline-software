@@ -6,22 +6,26 @@ import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
+from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 
 
 def Population_Node_Layers(genome: Any, output_count: int) -> dict[int, int]:
     """Give every node a layer: hidden nodes by their longest forward path, outputs last.
 
-    Links into the same or an earlier layer are memory (previous hop). The layer limit of the app
-    caps the depth, so loops end.
+    Links into the same or an earlier layer are memory (previous hop). A network that was built
+    with a number of layers carries a plan for its neurons; only later neurons follow their links.
+    The depth is capped, so loops end.
     """
     try:
         hidden = [key for key in genome.nodes if key >= output_count]
         links = [key for key, link in genome.connections.items() if link.enabled]
-        layers = dict.fromkeys(hidden, 0)
-        deepest = N.MAX_LAYERS - 2
+        plan = getattr(genome, "layer_plan", None) or {}
+        layers = {key: plan.get(key, 0) for key in hidden}
+        deepest = max(K.FREE_HIDDEN_LAYERS - 1, *layers.values()) if layers else 0
         for _ in range(len(hidden)):
             for source, target in links:
                 forward = source in layers and target in layers and source != target
+                forward = forward and target not in plan
                 if forward and layers[target] <= layers[source] < deepest:
                     layers[target] = layers[source] + 1
         last = max(layers.values()) + 1 if layers else 0

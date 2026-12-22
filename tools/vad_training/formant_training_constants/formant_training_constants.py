@@ -13,6 +13,7 @@ class FormantTrainingConstants:
 
     # Budgets (main runs).
     SEEDS: tuple[int, ...] = (0, 1, 2, 3, 4)
+    FREE_HIDDEN_LAYERS: int = 3  # when they follow from the links; a layer plan may have more
     MAX_TRAINED_VALUES: int = 6000  # NEAT and HYBRID; far below 10 ms per pass
     POPULATION: int = 1000
     MINUTES_PER_SEED: float = 60.0

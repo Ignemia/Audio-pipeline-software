@@ -55,6 +55,11 @@ class TrainingSettings:
             SEEDS,
             SEED_STEP,
             ("scenes", "Sound scenes per batch", 8, 2048, 128, True),
+            ("layers_min", "Fewest hidden layers to try", 1, 12, 1, True),
+            ("layers_max", "Most hidden layers to try", 1, 12, 8, True),
+            ("layer_neurons", "Neurons in each added layer", 1, 64, 8, True),
+            ("search_share", "Time to find the best number of layers, % (0: keep it)", 0, 90, 40,
+             False),
             ("excerpt", "Seconds of a scene per step (shorter: faster)", 1, 10, 3, False),
             ("variation", "Random change of the sound colour", 0, 2, 0.1, False),
             ("learning_rate", "Learning rate at the start", 0.00001, 0.5, 0.005, False),
@@ -142,6 +147,9 @@ class TrainingSettings:
                     kind = "a whole number" if whole else "a number"
                     raise ValueError(f"{title}: must be {kind} from {low:g} to {high:g}")
                 checked[name] = number
+            whole_set = {**self.__m_values, **checked}
+            if whole_set.get("layers_min", 0) > whole_set.get("layers_max", 0):
+                raise ValueError("Fewest hidden layers: must not be more than the most")
             self.__m_values.update(checked)
             return True
         except ValueError:

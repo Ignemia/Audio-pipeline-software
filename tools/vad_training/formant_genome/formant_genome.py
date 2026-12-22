@@ -31,6 +31,18 @@ class FormantGenome(neat.DefaultGenome):
         finally:
             pass
 
+    def configure_crossover(self, genome1: Any, genome2: Any, config: Any) -> bool:
+        """Normal crossover; the layers come from the fitter parent, like its extra neurons."""
+        try:
+            super().configure_crossover(genome1, genome2, config)
+            fitter = genome1 if genome1.fitness > genome2.fitness else genome2
+            self.layer_plan: dict[int, int] = dict(getattr(fitter, "layer_plan", None) or {})
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
     def mutate_add_connection(self, config: Any) -> bool:
         """Normal new link, taken back when it would touch a switched-off part."""
         try:

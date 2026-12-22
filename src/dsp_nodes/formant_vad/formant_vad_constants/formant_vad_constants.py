@@ -22,7 +22,7 @@ class FormantVadConstants:
     INPUT_COUNT: int = 16
     OUTPUT_COUNT: int = 11
     MAX_NODES: int = 160
-    MAX_LAYERS: int = 4
+    MAX_LAYERS: int = 13  # twelve hidden layers and the outputs
     LOGIT_GAIN: float = 4.0
 
     # Meaning of the outputs: activate, then base and range of each formant in Hz.
