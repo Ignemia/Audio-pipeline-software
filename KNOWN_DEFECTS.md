@@ -1407,6 +1407,36 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
+### `KD-063` — Room Noise Gets Past Inworld Behind the Gates
+
+- **Status**: `Deferred` (2026-12-22, maintainer decision: works well enough; fix it in the Rust rewrite, and only if it is still there)
+- **Severity**: `Very Low`
+- **Component**: `src/dsp_nodes/denoise/`, `src/dsp_inference/inworld_hop_handler/`, order of the chain
+- **Reported During**: manual test of M16 with Inworld, 2026-12-22
+
+#### Observed Behavior
+- Quiet static behind and just after words, mostly in the first 3 seconds after the speech gate opens. DPDFNet-8 in the same chain does not show it.
+
+#### Technical Root Cause
+- Inworld learns what background noise is from the pauses between words. The noise gate and the speech gate cut those pauses, so it keeps the room noise as part of the voice. The compressor and the output gain then raise what is left to about -39 dBFS.
+- Not the cause: dropouts, late blocks or clearing the model memory. An offline replay of the raw track gives the same sound (difference -27 dB), and keeping the memory changes nothing.
+
+| Noise removed (one 19 s recording) | Amount |
+|---|---|
+| Inworld in the chain, 0.5 to 3 s after the gate opens | 6 to 8 dB |
+| Inworld on the untouched microphone signal | mostly 25 to 40 dB |
+| DPDFNet-8 in the chain | about 45 dB or more |
+
+#### Workaround
+- Use DPDFNet-8, or remove the noise gate and put AI Denoise before the speech gate.
+
+#### Planned Resolution Path
+- When the speech gate closes, let the fresh Inworld stream hear up to 1 s of ungated room noise, then rest. In an offline test this removed 11 to 32 dB in the first 3 seconds and 49 dB later.
+- It needs the noise gate off in front of it: with the noise gate on, only 6 to 12 dB in the first 3 seconds.
+- Check it on more voices and rooms first; these numbers come from one recording.
+
+---
+
 ## Defect Log Template
 
 ```markdown

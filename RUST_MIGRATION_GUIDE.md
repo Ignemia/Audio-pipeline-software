@@ -180,6 +180,7 @@ A port can be judged against these without writing new Python:
 - Gate floor tracker (stationarity-gated median of sub-window means) and the AEC MCRA tracker (two-buffer running minimum) are different algorithms; only the latter is a shared primitive (`SubWindowMinimum`).
 - The gate envelope is a per-sample loop; a vectorised envelope follower was deliberately not introduced in Python.
 - Live open-speaker verification (`KD-001`, `KD-002`) is still pending for the Python AEC/gate and should precede any port of those two nodes.
+- `KD-063` (very low priority): Inworld lets room noise through behind the gates, because it learns the noise from the pauses they cut. Check whether the port still does this before fixing it.
 
 ---
 
