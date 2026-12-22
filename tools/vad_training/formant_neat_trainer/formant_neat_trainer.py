@@ -11,6 +11,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer.utils import (
     Formant_Activation_Auc,
@@ -60,6 +61,10 @@ class FormantNeatTrainer:
             self.__m_evaluator: PopulationEvaluator | None = None
             self.__m_generation: int = 0
             self.__m_seed: int = 0
+            self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
+            self.__m_living: Any = None
+            self.__m_auc: float = 0.0
+            self.__m_trained: float = 0.0
         except Exception as exc:
             raise RuntimeError("Failed to initialize FormantNeatTrainer") from exc
         finally:
@@ -154,7 +159,8 @@ class FormantNeatTrainer:
             dev_losses = evaluator.m_evaluate(dev_features, dev_labels, dev_bands)
             pick = int(np.argmin(dev_losses))
             score = float(dev_losses[pick])
-            if score < min(self.__m_best[0], PopulationEvaluator.INVALID_LOSS):
+            improved = score < min(self.__m_best[0], PopulationEvaluator.INVALID_LOSS)
+            if improved:
                 self.__m_best = (score, winners[pick])
                 saved = self.__m_save(self.__m_generation + 1)
                 if saved.m_is_err():
@@ -166,7 +172,12 @@ class FormantNeatTrainer:
                 "best_dev_loss": float(self.__m_best[0]),
                 "nodes": float(len(winners[pick].nodes)),
                 "seconds": round(seconds, 2),
+                "species": float(len(self.__m_living.species.species)),
+                "best_auc": self.__m_auc,
+                "improved": improved,
+                "hand_made": self.__m_living.reproduction.m_is_descendant(members[order[0]].key),
             }
+            self.__m_link.m_save_winner(self.__m_generation, members[order[0]])
             self.__m_history.append(record)
             with open(self.__m_folder / self.HISTORY, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(record) + "\n")
@@ -204,6 +215,8 @@ class FormantNeatTrainer:
                 population = neat.Checkpointer.restore_checkpoint(self.__m_checkpoint)
                 self.__m_generation = population.generation
                 self.__m_restore_best(Path(self.__m_checkpoint).parent)
+                self.__m_make_guided(population)
+                self.__m_trained = float(self.__m_link.m_read_status().get("trained_seconds", 0))
             else:
                 settings = Formant_Write_Settings(
                     self.__m_folder / "neat.cfg", self.__m_population
@@ -211,7 +224,7 @@ class FormantNeatTrainer:
                 genomes = TorchModuleHost().m_require("tools.vad_training.formant_genome")
                 config = neat.Config(
                     genomes.FormantGenome,
-                    neat.DefaultReproduction,
+                    self.s_GuidedType(),
                     neat.DefaultSpeciesSet,
                     neat.DefaultStagnation,
                     str(settings),
@@ -223,8 +236,11 @@ class FormantNeatTrainer:
                     generation_interval=K.CHECKPOINT_EVERY, filename_prefix=prefix
                 )
             )
-            self.__m_run(population)
-            return self.__m_save(self.__m_generation)
+            self.__m_living = population
+            state = self.__m_run(population)
+            saved = self.__m_save(self.__m_generation)
+            self.__m_link.m_write_status(state=state)
+            return saved
         except Exception as exc:
             return ServiceResult.s_Err(f"Evolution failed: {exc}", StatusCode.ERROR)
         finally:
@@ -238,23 +254,118 @@ class FormantNeatTrainer:
                 return False
             with open(stored, "rb") as handle:
                 self.__m_best = pickle.load(handle)
+            model = json.loads((folder / self.BEST_MODEL).read_text(encoding="utf-8"))
+            self.__m_auc = float(model[N.KEY_METADATA].get("dev_auc", 0.0))
             return True
         except Exception:
             raise
         finally:
             pass
 
-    def __m_run(self, population: Any) -> bool:
-        """Run generation by generation until a limit is reached."""
+    @staticmethod
+    def s_GuidedType() -> Any:
+        """Return GuidedReproduction; loaded late because it needs neat-python."""
         try:
-            began = time.time()
-            done = 0
+            name = "tools.vad_training.guided_reproduction"
+            return TorchModuleHost().m_require(name).GuidedReproduction
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_make_guided(self, population: Any) -> bool:
+        """Let a checkpoint from before manual children existed accept them."""
+        try:
+            guided, old = self.s_GuidedType(), population.reproduction
+            if isinstance(old, guided):
+                return False
+            config = population.config
+            config.reproduction_type = guided
+            new = guided(config.reproduction_config, population.reporters, old.stagnation)
+            new.genome_indexer, new.ancestors = old.genome_indexer, old.ancestors
+            new.innovation_tracker = old.innovation_tracker
+            population.reproduction = new
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_run(self, population: Any) -> str:
+        """Run until a limit or a stop command; returns the final state for the window."""
+        try:
+            done, budget = 0, self.__m_minutes * 60.0
+            earlier = self.__m_trained
+            self.__m_tell("running")
             while True:
+                if not self.__m_obey(population):
+                    return "stopped"
+                began = time.time()
                 population.run(self.__m_evaluate, 1)
+                self.__m_trained += time.time() - began
+                self.__m_tell("running")
                 done += 1
-                out_of_time = time.time() - began > self.__m_minutes * 60.0
+                out_of_time = self.__m_trained - earlier > budget
                 if out_of_time or (self.__m_generations and done >= self.__m_generations):
+                    self.__m_checkpoint_now(population)
+                    return "finished"
+        except Exception:
+            self.__m_tell("failed")
+            raise
+        finally:
+            pass
+
+    def __m_tell(self, state: str) -> bool:
+        """Write the status the window shows."""
+        try:
+            guided = self.__m_living.reproduction.m_is_guided()
+            return self.__m_link.m_write_status(
+                state=state,
+                kind="guided" if guided else "neat",
+                seed=self.__m_seed,
+                generation=self.__m_generation,
+                trained_seconds=round(self.__m_trained, 1),
+                budget_seconds=self.__m_minutes * 60.0,
+                population=self.__m_living.config.pop_size,
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_obey(self, population: Any) -> bool:
+        """Carry out the window's commands; waits while paused, False means stop."""
+        try:
+            link, paused = self.__m_link, False
+            while True:
+                for command, payload in link.m_take_commands():
+                    if command == link.STOP:
+                        self.__m_checkpoint_now(population)
+                        return False
+                    if command == link.CHILD:
+                        population.reproduction.m_queue(payload)
+                        print("a hand-made network joins the next generation", flush=True)
+                    elif command in (link.PAUSE, link.RESUME):
+                        paused = command == link.PAUSE
+                        self.__m_tell("paused" if paused else "running")
+                if not paused:
                     return True
+                self.__m_tell("paused")
+                time.sleep(0.5)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_checkpoint_now(self, population: Any) -> bool:
+        """Save the population, so a resumed run loses nothing."""
+        try:
+            neat = TorchModuleHost().m_require("neat")
+            prefix = str(self.__m_folder / self.CHECKPOINT_PREFIX)
+            neat.Checkpointer(1, filename_prefix=prefix).save_checkpoint(
+                population.config, population.population, population.species, population.generation
+            )
+            return True
         except Exception:
             raise
         finally:
@@ -276,12 +387,14 @@ class FormantNeatTrainer:
             evaluator = self.__m_scorer()
             evaluator.m_compile([genome])
             score = Formant_Activation_Auc(evaluator.m_outputs(features)[0], labels)
+            self.__m_auc = round(score, 4)
+            guided = self.__m_living.reproduction.m_is_guided()
             note = {
                 "seed": self.__m_seed,
                 "generations": generations,
                 "dev_loss": round(loss, 4),
                 "dev_auc": round(score, 4),
-                "kind": "neat",
+                "kind": "guided" if guided else "neat",
             }
             path = self.__m_folder / self.BEST_MODEL
             partial = path.with_suffix(".tmp")

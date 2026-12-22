@@ -1,0 +1,166 @@
+"""One run's folder: what trainer and window tell each other through files."""
+
+import json
+import os
+import pickle
+import time
+from pathlib import Path
+from typing import Any
+
+
+class EvolutionRunFolder:
+    """The trainer writes status and winners, the window writes commands; each reads the other's.
+
+    Files are replaced whole, so a reader never sees half of one. Pickles are our own files.
+    """
+
+    STATUS: str = "status.json"
+    FRONT_RUNNER: str = "front_runner.pkl"
+    WINNERS: str = "winners"
+    COMMANDS: str = "commands"
+    PAUSE: str = "pause"
+    RESUME: str = "resume"
+    STOP: str = "stop"
+    CHILD: str = "child"
+
+    def __init__(self, folder: Path) -> None:
+        """Bind the folder; it may not exist yet."""
+        try:
+            self.m_path: Path = Path(folder)
+            self.__m_own: dict[str, Any] = {}
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize EvolutionRunFolder") from exc
+        finally:
+            pass
+
+    def m_write_status(self, **changes: Any) -> bool:
+        """Merge changes into the status and mark it as fresh."""
+        try:
+            self.m_path.mkdir(parents=True, exist_ok=True)
+            self.__m_own = self.__m_own or self.m_read_status()
+            self.__m_own.update(changes, updated=time.time(), pid=os.getpid())
+            return self.__m_replace(self.STATUS, json.dumps(self.__m_own).encode("utf-8"))
+        except OSError:
+            return False
+        finally:
+            pass
+
+    def m_read_status(self) -> dict[str, Any]:
+        """Return the last status, or an empty dict."""
+        try:
+            return dict(json.loads(self.s_Read(self.m_path / self.STATUS)))
+        except (OSError, ValueError):
+            return {}
+        finally:
+            pass
+
+    def m_send_command(self, command: str, payload: Any = None) -> bool:
+        """Window: ask the trainer for something; it answers between two generations."""
+        try:
+            (self.m_path / self.COMMANDS).mkdir(parents=True, exist_ok=True)
+            name = f"{self.COMMANDS}/{time.time_ns()}.cmd"
+            return self.__m_replace(name, pickle.dumps((command, payload)))
+        except OSError:
+            return False
+        finally:
+            pass
+
+    def m_take_commands(self) -> list[tuple[str, Any]]:
+        """Trainer: return waiting commands in order and remove them."""
+        try:
+            taken = []
+            for path in sorted((self.m_path / self.COMMANDS).glob("*.cmd")):
+                try:
+                    command = pickle.loads(self.s_Read(path))
+                except Exception:
+                    command = ("unreadable", path.name)
+                if self.s_Delete(path):  # else it is taken next time, never twice
+                    taken.append(command)
+            return taken
+        except OSError:
+            return []
+        finally:
+            pass
+
+    def m_save_winner(self, generation: int, genome: Any) -> bool:
+        """Trainer: keep the winner of a generation for the window."""
+        try:
+            (self.m_path / self.WINNERS).mkdir(parents=True, exist_ok=True)
+            return self.__m_replace(f"{self.WINNERS}/{generation:06d}.pkl", pickle.dumps(genome))
+        except OSError:
+            return False
+        finally:
+            pass
+
+    def m_read_genome(self, generation: int = -1) -> Any:
+        """Return the winner of a generation, or the front runner for -1; None when missing."""
+        try:
+            if generation >= 0:
+                name = f"{self.WINNERS}/{generation:06d}.pkl"
+                return pickle.loads((self.m_path / name).read_bytes())
+            stored = pickle.loads((self.m_path / self.FRONT_RUNNER).read_bytes())
+            return stored[1] if isinstance(stored, tuple) else stored
+        except (OSError, pickle.UnpicklingError, EOFError):
+            return None
+        finally:
+            pass
+
+    def m_find_checkpoint(self) -> str:
+        """Return the newest checkpoint file, or an empty string."""
+        try:
+            files = list(self.m_path.glob("checkpoint-*"))
+            newest = max(files, key=lambda path: int(path.name.split("-")[1]), default=None)
+            return str(newest) if newest is not None else ""
+        except (OSError, ValueError):
+            return ""
+        finally:
+            pass
+
+    @staticmethod
+    def s_Read(path: Path) -> bytes:
+        """Read a file; waits a moment while the other side is replacing it."""
+        try:
+            for _ in range(50):
+                try:
+                    return path.read_bytes()
+                except PermissionError:
+                    time.sleep(0.01)
+            return path.read_bytes()
+        except OSError:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Delete(path: Path) -> bool:
+        """Delete a file; waits a moment while it is in use."""
+        try:
+            for _ in range(50):
+                try:
+                    path.unlink(missing_ok=True)
+                    return True
+                except PermissionError:
+                    time.sleep(0.01)
+            return False
+        except OSError:
+            return False
+        finally:
+            pass
+
+    def __m_replace(self, name: str, content: bytes) -> bool:
+        """Write a file next to its final place, then swap it in."""
+        try:
+            path = self.m_path / name
+            partial = path.with_suffix(".tmp")
+            partial.write_bytes(content)
+            for _ in range(100):
+                try:
+                    partial.replace(path)
+                    return True
+                except PermissionError:  # the other side is reading it right now
+                    time.sleep(0.02)
+            return False
+        except OSError:
+            return False
+        finally:
+            pass

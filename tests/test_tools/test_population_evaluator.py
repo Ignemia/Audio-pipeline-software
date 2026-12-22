@@ -28,12 +28,13 @@ class TestPopulationEvaluator:
         """Random genomes with hidden layers, recurrent links and switched-off links."""
         try:
             from tools.vad_training.formant_genome import FormantGenome
+            from tools.vad_training.guided_reproduction import GuidedReproduction
 
             random.seed(3)
             settings = Formant_Write_Settings(folder / "neat.cfg", count)
             config = neat.Config(
                 FormantGenome,
-                neat.DefaultReproduction,
+                GuidedReproduction,
                 neat.DefaultSpeciesSet,
                 neat.DefaultStagnation,
                 str(settings),

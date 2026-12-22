@@ -87,7 +87,7 @@ species_fitness_func = max
 max_stagnation = 200
 species_elitism = 3
 
-[DefaultReproduction]
+[GuidedReproduction]
 elitism = 5
 survival_threshold = 0.1
 min_species_size = 4

@@ -11,6 +11,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.enums import FormantModelKind
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_gradient_trainer.utils import (
     BIAS_LIMIT,
@@ -63,6 +64,7 @@ class FormantGradientTrainer:
             self.__m_genome: Any = None
             self.__m_links: tuple[list[int], Any, list[tuple[int, int]]] = ([], None, [])
             self.__m_history: list[dict[str, float]] = []
+            self.__m_link: EvolutionRunFolder = EvolutionRunFolder(self.__m_folder)
         except Exception as exc:
             raise RuntimeError("Failed to initialize FormantGradientTrainer") from exc
         finally:
@@ -101,7 +103,14 @@ class FormantGradientTrainer:
             else:
                 self.__m_build_hybrid(genome_path)
             self.__m_folder.mkdir(parents=True, exist_ok=True)
-            return self.__m_fit(seed)
+            self.__m_link.m_write_status(
+                state="running", kind=kind.value, seed=seed, step=0,
+                budget_seconds=self.__m_minutes * 60.0, trained_seconds=0.0,
+            )
+            result = self.__m_fit(seed)
+            if result.m_is_err():
+                self.__m_link.m_write_status(state="failed")
+            return result
         except Exception as exc:
             return ServiceResult.s_Err(f"Gradient training failed: {exc}", StatusCode.ERROR)
         finally:
@@ -252,13 +261,41 @@ class FormantGradientTrainer:
                     best = score
                     path = self.__m_save(seed, step, score, auc)
                 self.__m_record(step, float(loss), score, best, auc)
-                if last or stale >= K.GRADIENT_PATIENCE:
+                over = last or stale >= K.GRADIENT_PATIENCE
+                self.__m_link.m_write_status(
+                    state="finished" if over else "running", step=step,
+                    trained_seconds=round(time.time() - began, 1),
+                )
+                if over:
                     break
+                waited = self.__m_obey()
+                if waited < 0.0:
+                    break
+                began += waited
             if not path:
                 return ServiceResult.s_Err("No usable model was found", StatusCode.ERROR)
             return ServiceResult.s_Ok(path, f"best dev loss {best:.3f} after {step} steps")
         except Exception as exc:
             return ServiceResult.s_Err(f"Fitting failed: {exc}", StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_obey(self) -> float:
+        """Carry out pause and stop; returns the seconds spent paused, -1 for stop."""
+        try:
+            link, paused, since = self.__m_link, False, time.time()
+            while True:
+                for command, _ in link.m_take_commands():
+                    if command == link.STOP:
+                        link.m_write_status(state="stopped")
+                        return -1.0
+                    paused = command == link.PAUSE
+                if not paused:
+                    return time.time() - since
+                link.m_write_status(state="paused")
+                time.sleep(0.5)
+        except Exception:
+            raise
         finally:
             pass
 

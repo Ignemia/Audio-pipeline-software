@@ -1,6 +1,8 @@
 """FP1-T-06: evolution learns, writes a model the app loads and resumes (needs torch and neat)."""
 
 import json
+import threading
+import time
 from pathlib import Path
 
 import numpy as np
@@ -8,9 +10,11 @@ import pytest
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from src.dsp_nodes.formant_vad import SpeechNetworkWeights
+from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_feature_store import FormantFeatureStore
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.manual_child_request import ManualChildRequest
 from tools.vad_training.population_evaluator import PopulationEvaluator
 
 pytest.importorskip("neat")
@@ -97,6 +101,49 @@ class TestFormantNeatTrainer:
             document = json.loads((run / FormantNeatTrainer.BEST_MODEL).read_text("utf-8"))
             raw = document[N.KEY_NETWORKS][N.MAIN_NETWORK]
             assert SpeechNetworkWeights.s_FromDict(raw).m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_pause_child_and_stop_commands(self, tmp_path: Path) -> None:
+        """FP1-T-16: pause holds between generations, a child marks the run, stop loses nothing."""
+        try:
+            store, run = self.c_Cache(tmp_path), tmp_path / "run"
+            link = EvolutionRunFolder(run)
+
+            def Wait_For(state: str, generation: int = 0) -> dict:
+                """Wait until the trainer reports a state."""
+                for _ in range(600):
+                    status = link.m_read_status()
+                    if status.get("state") == state and status.get("generation", 0) >= generation:
+                        return status
+                    time.sleep(0.05)
+                raise AssertionError(f"never {state}: {link.m_read_status()}")
+
+            trainer = FormantNeatTrainer(store, run, population=80, generations=10_000)
+            thread = threading.Thread(target=trainer.m_evolve, args=(0,), daemon=True)
+            thread.start()
+            Wait_For("running", 3)
+            link.m_send_command(link.PAUSE)
+            held = Wait_For("paused")["generation"]
+            time.sleep(1.2)
+            assert link.m_read_status()["generation"] == held
+            design = link.m_read_genome()
+            assert design is not None and link.m_read_genome(1) is not None
+            link.m_send_command(link.CHILD, ManualChildRequest(design, design.key))
+            link.m_send_command(link.RESUME)
+            assert Wait_For("running", held + 2)["kind"] == "guided"
+            link.m_send_command(link.STOP)
+            thread.join(30)
+            stopped = Wait_For("stopped")
+            assert link.m_find_checkpoint().endswith(f"checkpoint-{stopped['generation']}")
+            again = FormantNeatTrainer(
+                store, run, population=80, generations=1, checkpoint=link.m_find_checkpoint()
+            )
+            assert again.m_evolve(0).m_is_ok()
+            assert again.m_get_history()[0]["generation"] == stopped["generation"]
+            assert link.m_read_status()["kind"] == "guided", "the checkpoint remembers it"
         except Exception:
             raise
         finally:

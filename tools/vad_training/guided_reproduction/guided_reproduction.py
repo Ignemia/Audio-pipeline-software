@@ -1,0 +1,180 @@
+"""neat-python's reproduction plus manual children; the population size never changes."""
+
+import copy
+import random
+from typing import Any
+
+from tools.vad_training.genome_editor import GenomeEditor
+from tools.vad_training.manual_child_request import ManualChildRequest
+from tools.vad_training.torch_module_host import TorchModuleHost
+
+neat: Any = TorchModuleHost().m_require("neat")
+
+
+class GuidedReproduction(neat.DefaultReproduction):
+    """Without a request this is exactly normal NEAT.
+
+    The guidance (descendants of hand-made networks, protected networks) lives on neat's
+    reproduction settings, so checkpoints carry it.
+    """
+
+    LINEAGE: str = "guided_lineage"
+    KEPT: str = "guided_kept"
+
+    def __init__(self, config: Any, reporters: Any, stagnation: Any) -> None:
+        """Set up normal reproduction and pick up guidance stored in a checkpoint."""
+        try:
+            super().__init__(config, reporters, stagnation)
+            self.__m_queue: list[ManualChildRequest] = []
+            for name, empty in ((self.LINEAGE, set()), (self.KEPT, [])):
+                if not hasattr(config, name):
+                    setattr(config, name, empty)
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize GuidedReproduction: {exc}") from exc
+        finally:
+            pass
+
+    def m_queue(self, request: ManualChildRequest) -> bool:
+        """Take part in the next generation."""
+        try:
+            self.__m_queue.append(request)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_guided(self) -> bool:
+        """Return True once a hand-made network has entered this run."""
+        try:
+            return bool(getattr(self.reproduction_config, self.LINEAGE))
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_descendant(self, genome_id: int) -> bool:
+        """Return True for a hand-made network or anything bred from one."""
+        try:
+            return genome_id in getattr(self.reproduction_config, self.LINEAGE)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def reproduce(
+        self, config: Any, species: Any, pop_size: int, generation: int
+    ) -> dict[int, Any]:
+        """Breed normally, then let protected and hand-made networks replace ordinary children."""
+        try:
+            fitness = {
+                key: member.fitness
+                for group in species.species.values()
+                for key, member in group.members.items()
+            }
+            children = super().reproduce(config, species, pop_size, generation)
+            lineage = getattr(self.reproduction_config, self.LINEAGE)
+            if lineage:
+                for key in children:
+                    if key not in fitness and set(self.ancestors.get(key, ())) & lineage:
+                        lineage.add(key)
+            order = self.__m_replaceable(children, fitness)
+            self.__m_insert_kept(children, order)
+            for request in self.__m_queue:
+                self.__m_insert(config.genome_config, children, order, request)
+            self.__m_queue.clear()
+            return children
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_replaceable(
+        self, children: dict[int, Any], fitness: dict[int, float]
+    ) -> list[int]:
+        """Return this generation's new children, those of the lowest-scoring parents first."""
+        try:
+            def Parent_Score(key: int) -> float:
+                """Mean fitness of a child's parents."""
+                scores = [fitness[parent] for parent in self.ancestors[key] if parent in fitness]
+                return sum(scores) / len(scores) if scores else 0.0
+
+            return sorted((key for key in children if key not in fitness), key=Parent_Score)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_insert_kept(self, children: dict[int, Any], order: list[int]) -> bool:
+        """Bring protected networks back when normal breeding dropped them."""
+        try:
+            still = []
+            for genome, left in getattr(self.reproduction_config, self.KEPT):
+                if genome.key not in children and order:
+                    del children[order.pop(0)]
+                    children[genome.key] = genome
+                if left > 1:
+                    still.append((genome, left - 1))
+            setattr(self.reproduction_config, self.KEPT, still)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_insert(
+        self,
+        settings: Any,
+        children: dict[int, Any],
+        order: list[int],
+        request: ManualChildRequest,
+    ) -> bool:
+        """Put the copies of one request in place of ordinary children."""
+        try:
+            for number in range(request.m_copies):
+                if not order:
+                    return False
+                lowest = request.m_replace == ManualChildRequest.REPLACE_LOWEST
+                gone = order.pop(0 if lowest else random.randrange(len(order)))
+                key = next(self.genome_indexer)
+                genome = copy.deepcopy(request.m_genome)
+                genome.key, genome.fitness = key, None
+                self.__m_adopt(settings, genome)
+                if number and request.m_mutate_copies:
+                    genome.mutate(settings)
+                del children[gone]
+                children[key] = genome
+                self.ancestors[key] = (request.m_parent_id,)
+                getattr(self.reproduction_config, self.LINEAGE).add(key)
+                if request.m_keep_generations:
+                    getattr(self.reproduction_config, self.KEPT).append(
+                        (genome, request.m_keep_generations)
+                    )
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_adopt(self, settings: Any, genome: Any) -> bool:
+        """Give neurons and links made in the editor real numbers of this run."""
+        try:
+            renamed = {}
+            for old in [key for key in genome.nodes if key >= GenomeEditor.NEW_NODE_FIRST]:
+                node = genome.nodes.pop(old)
+                new = settings.get_new_node_key(genome.nodes)
+                node.key, renamed[old] = new, new
+                genome.nodes[new] = node
+            links = {}
+            for (source, target), link in genome.connections.items():
+                key = (renamed.get(source, source), renamed.get(target, target))
+                link.key = key
+                if link.innovation < 0:
+                    link.innovation = self.innovation_tracker.get_innovation_number(*key)
+                links[key] = link
+            genome.connections = links
+            return True
+        except Exception:
+            raise
+        finally:
+            pass

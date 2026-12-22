@@ -20,11 +20,12 @@ class TestFormantGenome:
         """Return a fresh population of FormantGenome and its configuration."""
         try:
             from tools.vad_training.formant_genome import FormantGenome
+            from tools.vad_training.guided_reproduction import GuidedReproduction
 
             random.seed(5)
             config = neat.Config(
                 FormantGenome,
-                neat.DefaultReproduction,
+                GuidedReproduction,
                 neat.DefaultSpeciesSet,
                 neat.DefaultStagnation,
                 str(Formant_Write_Settings(folder / "neat.cfg", count)),
