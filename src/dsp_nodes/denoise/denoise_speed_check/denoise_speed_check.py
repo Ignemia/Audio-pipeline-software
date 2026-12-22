@@ -23,15 +23,13 @@ class DenoiseSpeedCheck:
             pass
 
     @staticmethod
-    def s_IsFastEnough(p95_ms: float, is_last: bool, period_ms: float = C.HOP_MS) -> bool:
+    def s_IsFastEnough(p95_ms: float, period_ms: float = C.HOP_MS) -> bool:
         """Compare the slow blocks with the time available.
 
-        is_last allows more: nothing lighter is left, or the user chose this by hand.
         period_ms is longer for models that work on several blocks at once.
         """
         try:
-            limit = C.SPEED_LIMIT_LAST_P95_MS if is_last else C.SPEED_LIMIT_P95_MS
-            return p95_ms <= limit * period_ms / C.HOP_MS
+            return p95_ms <= C.SPEED_LIMIT_P95_MS * period_ms / C.HOP_MS
         except Exception:
             return False
         finally:

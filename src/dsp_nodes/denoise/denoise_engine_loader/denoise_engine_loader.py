@@ -100,13 +100,8 @@ class DenoiseEngineLoader:
             if self.__m_worker.m_is_running():
                 return ServiceResult.s_Err(C.MSG_STILL_RUNNING, StatusCode.ERROR, False)
             problems: list[str] = []
-            for position, choice in enumerate(choices):
-                by_hand = model == choice.m_engine_id.value or device not in (
-                    C.DEVICE_AUTO,
-                    InferenceConstants.KEY_PROCESSOR,
-                )
-                is_last = position == len(choices) - 1 or (position == 0 and by_hand)
-                started = self.__m_start(choice, is_last, is_preview)
+            for choice in choices:
+                started = self.__m_start(choice, is_preview)
                 engine = started.m_get_data()
                 if started.m_is_err() or engine is None:
                     reason = started.m_get_message()
@@ -133,7 +128,7 @@ class DenoiseEngineLoader:
             pass
 
     def __m_start(
-        self, choice: DenoiseEngineChoice, is_last: bool, is_preview: bool
+        self, choice: DenoiseEngineChoice, is_preview: bool
     ) -> ServiceResult[DenoiseEngine]:
         """Start one choice, time it, and compare its sound on kinds of chips that are new."""
         engine: DenoiseEngine | None = None
@@ -145,7 +140,7 @@ class DenoiseEngineLoader:
             started = engine.m_start()
             problem = started.m_get_message() if started.m_is_err() else ""
             if not problem and not is_preview:
-                problem = self.__m_check_speed(engine, is_last)
+                problem = self.__m_check_speed(engine)
             if not problem and choice.m_device.m_kind == InferenceDevice.NPU:
                 problem = self.__m_check_output(engine, choice)
             if problem:
@@ -160,13 +155,13 @@ class DenoiseEngineLoader:
         finally:
             pass
 
-    def __m_check_speed(self, engine: DenoiseEngine, is_last: bool) -> str:
+    def __m_check_speed(self, engine: DenoiseEngine) -> str:
         """Return why the engine is too slow for this computer, or an empty string."""
         try:
             check = self.__m_factory.m_create_speed_check()
             p95_ms = check.m_measure(engine)
             period_ms = engine.m_get_period_ms()
-            if check.s_IsFastEnough(p95_ms, is_last, period_ms):
+            if check.s_IsFastEnough(p95_ms, period_ms):
                 return ""
             if not math.isfinite(p95_ms):
                 return C.MSG_UNSTABLE

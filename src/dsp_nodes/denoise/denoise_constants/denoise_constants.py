@@ -40,8 +40,7 @@ class DenoiseConstants:
     SPEED_CHECK_LEVEL_DB: float = -40.0
     SPEED_CHECK_PERCENTILE: float = 95.0
     SPEED_CHECK_MAX_FAILED: int = 5
-    SPEED_LIMIT_P95_MS: float = 5.0
-    SPEED_LIMIT_LAST_P95_MS: float = 8.0
+    SPEED_LIMIT_P95_MS: float = 10.0  # the whole hop (user decision, 2026-12-22)
     OUTPUT_CHECK_HOPS: int = 100
     OUTPUT_CHECK_HARMONICS: int = 20
     OUTPUT_CHECK_LEVELS_DB: tuple[float, ...] = (-20.0, -55.0)
