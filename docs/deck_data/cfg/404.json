@@ -1,1 +1,1 @@
-{"class_id":404,"class_name":"DenoisePresetId","file":"src/dsp_nodes/denoise/enums.py","methods":{}}
+{"class_id":404,"class_name":"DenoiseTelemetryKeys","file":"src/dsp_nodes/denoise/denoise_telemetry_keys/denoise_telemetry_keys.py","methods":{}}

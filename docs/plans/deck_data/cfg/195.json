@@ -1,1 +1,1 @@
-{"class_id":195,"class_name":"RuntimeEventCategory","file":"src/diagnostics/enums.py","methods":{}}
+{"class_id":195,"class_name":"DiagnosticsConstants","file":"src/diagnostics/diagnostics_constants/diagnostics_constants.py","methods":{}}
