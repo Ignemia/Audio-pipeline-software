@@ -8,6 +8,19 @@ class GpuBusLocator:
     """Asks the Windows graphics kernel; no driver or card work is started."""
 
     TYPE_ADAPTER_ADDRESS: int = 6
+    NO_SLOT: int = 0xFFFF
+
+    @staticmethod
+    def s_ToSlot(bus: int, device: int, function: int) -> tuple[int, int, int] | None:
+        """Virtual displays copy a card's name but have no slot: they give None."""
+        try:
+            if GpuBusLocator.NO_SLOT in (device, function):
+                return None
+            return (bus, device, function)
+        except Exception:
+            return None
+        finally:
+            pass
 
     @staticmethod
     def s_Locate(luid_low: int, luid_high: int) -> tuple[int, int, int] | None:
@@ -49,7 +62,7 @@ class GpuBusLocator:
             status = gdi.D3DKMTQueryAdapterInfo(ctypes.byref(query))
             closing = ctypes.c_uint(opening.Handle)
             gdi.D3DKMTCloseAdapter(ctypes.byref(closing))
-            return (address[0], address[1], address[2]) if status == 0 else None
+            return GpuBusLocator.s_ToSlot(*address) if status == 0 else None
         except Exception:
             return None
         finally:

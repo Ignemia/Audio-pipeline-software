@@ -111,6 +111,20 @@ class GpuAdapterProbe:
         finally:
             pass
 
+    @staticmethod
+    def s_WithoutCopies(listed: list[GpuAdapterInfo]) -> tuple[GpuAdapterInfo, ...]:
+        """Drop second listings of a card, keeping the entry whose slot is known."""
+        try:
+            kept: list[GpuAdapterInfo] = []
+            for card in sorted(listed, key=lambda item: item.m_bus is None):
+                if not any(GpuAdapterProbe.s_IsSameCard(card, seen) for seen in kept):
+                    kept.append(card)
+            return tuple(sorted(kept, key=lambda item: item.m_index))
+        except Exception:
+            return tuple(listed)
+        finally:
+            pass
+
     def m_list_adapters(self) -> tuple[GpuAdapterInfo, ...]:
         """Return the hardware adapters, or nothing when they cannot be listed."""
         factory = ctypes.c_void_p()
@@ -134,13 +148,11 @@ class GpuAdapterProbe:
                     break
                 info = GpuAdapterProbe.c_Describe(adapter, index)
                 GpuAdapterProbe.c_Method(adapter, GpuAdapterProbe.SLOT_RELEASE)(adapter)
-                if info is not None and not any(
-                    GpuAdapterProbe.s_IsSameCard(info, seen) for seen in found
-                ):
+                if info is not None:
                     found.append(info)
-            return tuple(found)
+            return GpuAdapterProbe.s_WithoutCopies(found)
         except Exception:
-            return tuple(found)
+            return GpuAdapterProbe.s_WithoutCopies(found)
         finally:
             if factory:
                 GpuAdapterProbe.c_Method(factory, GpuAdapterProbe.SLOT_RELEASE)(factory)
