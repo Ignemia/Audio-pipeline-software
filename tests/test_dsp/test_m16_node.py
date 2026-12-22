@@ -8,6 +8,7 @@ import tracemalloc
 import numpy as np
 import pytest
 
+from src.dsp_core import ServiceResult
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
 from src.dsp_nodes.denoise import DenoiseParamKeys as P
 from tests.support.denoise_harness import DenoiseHarness as H
@@ -116,6 +117,22 @@ class TestDenoiseNode:
                 assert node.m_create_audition_clone().m_load_engine().m_is_ok()
                 assert factory.m_created == [running, expected]
                 assert factory.m_adapters == [0, -1]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_preview_never_starts_a_second_inworld(self) -> None:
+        """Without a DPDFNet model a preview passes the microphone instead."""
+        try:
+            factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(), DenoiseEngineId.INWORLD)
+            node = H.s_Make(factory)
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(
+                    factory, "m_select", lambda *_: ServiceResult.s_Ok(DenoiseEngineId.INWORLD, "")
+                )
+                assert node.m_create_audition_clone().m_load_engine().m_is_err()
+            assert factory.m_created == [DenoiseEngineId.INWORLD]
         except Exception:
             raise
         finally:
