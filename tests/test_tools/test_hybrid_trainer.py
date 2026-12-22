@@ -99,7 +99,8 @@ class TestHybridTrainer:
             family = breeder.m_founders(start)
             first = {len(genome.nodes) for genome in family}
             plain = family[-1]  # a random one: its shape does not depend on earlier tests
-            assert len(plain.nodes) == N.OUTPUT_COUNT + K.NEAT_HIDDEN_START + 3, "two layers"
+            extra = len(plain.nodes) - N.OUTPUT_COUNT - 3
+            assert K.NEAT_HIDDEN_LEAST <= extra <= K.NEAT_HIDDEN_MOST, "two layers"
             own, base, again = family[1:3], family[0], RoundParents()
             again.m_best, again.m_bests, again.m_finals = own[0], [own[0]], [own[1]]
             again.m_base = again.m_guest = base

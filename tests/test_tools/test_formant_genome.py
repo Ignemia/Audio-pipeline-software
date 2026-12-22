@@ -8,6 +8,8 @@ import pytest
 
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Settings
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.population_evaluator.utils import Population_Size
+from tools.vad_training.training_rating import TrainingRating
 
 neat = pytest.importorskip("neat")
 
@@ -58,6 +60,10 @@ class TestFormantGenome:
             genomes, settings = self.c_Population(tmp_path, 1500)
             assert all(self.c_HighLinks(genome) == 0 for genome in genomes)
             assert all(genome.m_get_active_formants() == (0, 1, 2) for genome in genomes)
+            sizes = [Population_Size(genome) for genome in genomes]
+            assert {size["neurons"] for size in sizes} == set(range(8, 13))
+            assert max(TrainingRating().m_size_cut(**size) for size in sizes) <= 0.05, "accepted"
+            assert len({key for genome in genomes for key in genome.nodes if key > 10}) == 12
             for genome in genomes:
                 genome.mutate(settings)
             switched = [genome for genome in genomes if len(genome.m_get_active_formants()) > 3]

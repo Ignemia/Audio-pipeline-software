@@ -52,7 +52,8 @@ def Hybrid_Random_Network(
         link = copy.deepcopy(next(iter(genome.connections.values())))
         node = copy.deepcopy(genome.nodes[0])
         outputs = range(2 * K.HIGH_FORMANT_FIRST + 1)
-        hidden = [new_key() for _ in range(K.NEAT_HIDDEN_START)]
+        count = dice.randint(K.NEAT_HIDDEN_LEAST, K.NEAT_HIDDEN_MOST)
+        hidden = [new_key() for _ in range(count)]
         genome.nodes, genome.connections, genome.fitness = {}, {}, None
         genome.layer_plan = dict.fromkeys(hidden, 0)
         for key in (*range(N.OUTPUT_COUNT), *hidden):

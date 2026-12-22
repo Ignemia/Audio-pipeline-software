@@ -18,10 +18,22 @@ class FormantGenome(neat.DefaultGenome):
     """
 
     WEIGHT_STDEV: float = 0.5
+    SHARED: str = "random_neurons"  # on neat's settings: numbers of the random networks
 
     def configure_new(self, config: Any) -> bool:
-        """Normal start, then remove the links of the switched-off parts."""
+        """Normal start with 8 to 12 neurons, then remove the links of the switched-off parts.
+
+        All random networks use the same neuron numbers. With numbers of their own they would
+        differ so much that nearly each became a species, too many for the population.
+        """
+        usual = config.num_hidden, config.node_indexer
         try:
+            if not hasattr(config, self.SHARED):
+                keys = [config.get_new_node_key({}) for _ in range(K.NEAT_HIDDEN_MOST)]
+                setattr(config, self.SHARED, keys)
+                usual = config.num_hidden, config.node_indexer
+            config.num_hidden = random.randint(K.NEAT_HIDDEN_LEAST, K.NEAT_HIDDEN_MOST)
+            config.node_indexer = iter(getattr(config, self.SHARED))
             super().configure_new(config)
             for key in [key for key in self.connections if self.__m_locked(key, set())]:
                 del self.connections[key]
@@ -29,7 +41,7 @@ class FormantGenome(neat.DefaultGenome):
         except Exception:
             raise
         finally:
-            pass
+            config.num_hidden, config.node_indexer = usual
 
     def configure_crossover(self, genome1: Any, genome2: Any, config: Any) -> bool:
         """Normal crossover; the layers come from the fitter parent, like its extra neurons."""
