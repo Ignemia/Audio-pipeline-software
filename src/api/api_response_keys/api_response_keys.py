@@ -21,6 +21,7 @@ class ApiResponseKeys:
     RECORDER_STATUS: str = "recorder_status"
     IS_RECORDING: str = "is_recording"
     AUDITION: str = "audition"
+    RESPONSE: str = "response"
     GRAPH: str = "graph"
     SETTINGS: str = "settings"
     SETTINGS_STATUS: str = "settings_status"
