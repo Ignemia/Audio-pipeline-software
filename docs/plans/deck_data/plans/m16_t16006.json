@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "milestone_id": "m16",
+  "task_id": "16-006",
+  "version": "2.0",
+  "status": "plan_review",
+  "title": "Six people: stories, profiles and scenarios",
+  "summary": "One question at first start sets up the chain for six kinds of users. Includes the user stories, a hint for Bluetooth microphones and Test Case 28.",
+  "source_md": "docs/plans/m16_people_first_denoise_plan.md",
+  "research": [
+    {
+      "id": "G114",
+      "label": "ITU-T G.114 one-way delay",
+      "url": "https://www.itu.int/rec/T-REC-G.114"
+    },
+    {
+      "id": "DPDF",
+      "label": "DPDFNet (Rika et al. 2025)",
+      "url": "https://arxiv.org/abs/2512.16420"
+    }
+  ],
+  "classes": [
+    {
+      "name": "UsageProfile",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/usage_profile/usage_profile.py",
+      "doc": "LIGHT_GAMING, STUDIO_STREAMING, GAME_STREAMING, NOISY_HEADSET, MEETINGS, CALLS_AND_CARE.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "UsageProfileCatalog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/usage_profile_catalog/usage_profile_catalog.py",
+      "doc": "Chain and settings of each profile.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Get",
+          "signature": "(profile: UsageProfile) -> dict[str, object]",
+          "doc": "A copy of the profile."
+        }
+      ]
+    },
+    {
+      "name": "UsageProfileService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/usage_profile_service/usage_profile_service.py",
+      "doc": "Applies a profile as one change.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_apply",
+          "signature": "(profile: UsageProfile) -> ServiceResult[bool]",
+          "doc": "Validates first; changes nothing on failure."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "UsageProfileService",
+      "dst": "UsageProfileCatalog",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "UsageProfileCatalog",
+      "dst": "UsageProfile",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "first",
+      "title": "First start",
+      "participants": [
+        "UsageProfileService",
+        "UsageProfileCatalog"
+      ],
+      "messages": [
+        {
+          "from": "UsageProfileService",
+          "to": "UsageProfileCatalog",
+          "text": "s_Get(NOISY_HEADSET)",
+          "note": "answer to: What do you mostly do?"
+        },
+        {
+          "from": "UsageProfileService",
+          "to": "UsageProfileService",
+          "text": "m_apply()",
+          "note": "settings can be changed at any time"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S17",
+      "title": "Profiles, API, first-start question, Bluetooth hint",
+      "layer": "config",
+      "files": [
+        "src/config/usage_profile_catalog/usage_profile_catalog.py",
+        "src/config/usage_profile_service/usage_profile_service.py"
+      ],
+      "tests": [
+        "T-16006-01"
+      ],
+      "gate": "every profile valid"
+    },
+    {
+      "id": "S18",
+      "title": "Specifications, docs deck, scenarios",
+      "layer": "docs",
+      "files": [
+        "docs/USER_STORIES.md",
+        "MANUAL_TESTING_PLAN.md"
+      ],
+      "tests": [],
+      "gate": "Test Case 28 written"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-16006-01",
+      "file": "tests/test_config/test_usage_profiles.py",
+      "name": "test_every_profile_valid",
+      "verifies": "Every profile is valid and applies as one change.",
+      "threshold": "6 of 6",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "The six people are examples, not a limit."
+    },
+    {
+      "id": "D2",
+      "text": "Conversation profiles use 60 ms speech gate lookahead to keep the delay low."
+    },
+    {
+      "id": "D3",
+      "text": "Built now with these six only; general presets stay in M21 (question Q4)."
+    }
+  ]
+}

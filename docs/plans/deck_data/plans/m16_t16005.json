@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "milestone_id": "m16",
+  "task_id": "16-005",
+  "version": "2.0",
+  "status": "plan_review",
+  "title": "Sleep while the speech gate is closed",
+  "summary": "When a speech gate comes before AI Denoise and closes to silence, the last words are played out, all buffers and the model's memory are cleared, and no work is done until the gate opens.",
+  "source_md": "docs/plans/m16_people_first_denoise_plan.md",
+  "research": [
+    {
+      "id": "SKIP",
+      "label": "Inference skipping (Le et al. 2022)",
+      "url": "https://arxiv.org/abs/2207.11108"
+    },
+    {
+      "id": "P59",
+      "label": "ITU-T P.59 conversational speech",
+      "url": "https://www.itu.int/rec/T-REC-P.59"
+    }
+  ],
+  "classes": [
+    {
+      "name": "IGateStateSource",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_gate_state_source/i_gate_state_source.py",
+      "doc": "A gate that can say its output is silent.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_is_output_silent",
+          "signature": "() -> bool",
+          "doc": "True when the whole last block was at the closed level."
+        }
+      ]
+    },
+    {
+      "name": "IUpstreamGateAware",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_upstream_gate_aware/i_upstream_gate_aware.py",
+      "doc": "A node that can use the state of a gate before it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_upstream_gate",
+          "signature": "(is_present: bool, is_silent: bool, delay_samples: int) -> bool",
+          "doc": "Called before each block, without allocation."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseSleepController",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_sleep_controller/denoise_sleep_controller.py",
+      "doc": "Decides between active, draining and asleep.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_update",
+          "signature": "(is_present: bool, is_silent: bool, n: int, delay_samples: int) -> DenoiseSleepState",
+          "doc": "One call per block."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseSleepState",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/enums/denoise_sleep_state/denoise_sleep_state.py",
+      "doc": "ACTIVE, DRAINING, ASLEEP.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SpeechGateNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py",
+      "doc": "Implements IGateStateSource.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseNode",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_node/denoise_node.py",
+      "doc": "Implements IUpstreamGateAware; status gets asleep.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "AudioPipelineService",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py",
+      "doc": "Passes the state of the nearest gate on while it walks the chain (Pipeline_Inject_Gate_State).",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "SpeechGateNode",
+      "dst": "IGateStateSource",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "DenoiseNode",
+      "dst": "IUpstreamGateAware",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "DenoiseNode",
+      "dst": "DenoiseSleepController",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "DenoiseSleepController",
+      "dst": "DenoiseSleepState",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "AudioPipelineService",
+      "dst": "IGateStateSource",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "AudioPipelineService",
+      "dst": "IUpstreamGateAware",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "sleep",
+      "title": "The gate closes and opens again",
+      "participants": [
+        "AudioPipelineService",
+        "SpeechGateNode",
+        "DenoiseNode",
+        "DenoiseSleepController"
+      ],
+      "messages": [
+        {
+          "from": "AudioPipelineService",
+          "to": "SpeechGateNode",
+          "text": "m_process(block)",
+          "note": ""
+        },
+        {
+          "from": "AudioPipelineService",
+          "to": "SpeechGateNode",
+          "text": "m_is_output_silent()",
+          "note": ""
+        },
+        {
+          "from": "AudioPipelineService",
+          "to": "DenoiseNode",
+          "text": "m_set_upstream_gate(...)",
+          "note": ""
+        },
+        {
+          "from": "DenoiseNode",
+          "to": "DenoiseSleepController",
+          "text": "m_update(...)",
+          "note": "DRAINING: the last words are played out"
+        },
+        {
+          "from": "DenoiseNode",
+          "to": "DenoiseNode",
+          "text": "clear buffers and model memory",
+          "note": "ASLEEP: silence, no model call"
+        },
+        {
+          "from": "DenoiseNode",
+          "to": "DenoiseSleepController",
+          "text": "m_update(...)",
+          "note": "ACTIVE: gate opened, same delay as before"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S13",
+      "title": "Interfaces, pipeline function, sleep controller",
+      "layer": "dsp_core",
+      "files": [
+        "src/dsp_core/i_gate_state_source/i_gate_state_source.py",
+        "src/dsp_core/i_upstream_gate_aware/i_upstream_gate_aware.py",
+        "src/dsp_nodes/denoise/denoise_sleep_controller/denoise_sleep_controller.py"
+      ],
+      "tests": [
+        "T-16005-05",
+        "T-16005-06"
+      ],
+      "gate": "no allocation on the audio thread"
+    },
+    {
+      "id": "S14",
+      "title": "Speech gate and denoise node use them",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py",
+        "src/dsp_nodes/denoise/denoise_node/denoise_node.py"
+      ],
+      "tests": [
+        "T-16005-01",
+        "T-16005-02",
+        "T-16005-03",
+        "T-16005-04"
+      ],
+      "gate": "golden vectors unchanged"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-16005-01",
+      "file": "tests/test_nodes/test_denoise_sleep.py",
+      "name": "test_last_word_complete",
+      "verifies": "Output with sleep equals output without it until the drain ends.",
+      "threshold": "identical",
+      "status": "pending"
+    },
+    {
+      "id": "T-16005-02",
+      "file": "tests/test_nodes/test_denoise_sleep.py",
+      "name": "test_asleep_is_silent_and_idle",
+      "verifies": "Exact silence and no model call while asleep.",
+      "threshold": "0 calls",
+      "status": "pending"
+    },
+    {
+      "id": "T-16005-03",
+      "file": "tests/test_nodes/test_denoise_sleep.py",
+      "name": "test_wake_keeps_delay",
+      "verifies": "The first sample arrives after exactly the normal delay.",
+      "threshold": "0 samples difference",
+      "status": "pending"
+    },
+    {
+      "id": "T-16005-04",
+      "file": "tests/test_nodes/test_denoise_sleep.py",
+      "name": "test_reopen_while_draining",
+      "verifies": "Output is identical to a gate that never closed.",
+      "threshold": "identical",
+      "status": "pending"
+    },
+    {
+      "id": "T-16005-05",
+      "file": "tests/test_nodes/test_denoise_sleep.py",
+      "name": "test_never_sleeps_without_silent_gate",
+      "verifies": "No gate, gate after denoise, gate off, observe or a raised floor.",
+      "threshold": "always active",
+      "status": "pending"
+    },
+    {
+      "id": "T-16005-06",
+      "file": "tests/test_nodes/test_denoise_sleep.py",
+      "name": "test_delay_between_extends_drain",
+      "verifies": "Nodes with delay between gate and denoise lengthen the drain.",
+      "threshold": "exact",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Works only with a speech gate before AI Denoise that closes to -80 dB or lower."
+    },
+    {
+      "id": "D2",
+      "text": "Drain first, then clear: clearing at once would cut off the end of every sentence."
+    },
+    {
+      "id": "D3",
+      "text": "The model's memory is cleared too, as asked; keeping it is the fallback if first syllables get noisier (CLEAR_MODEL_MEMORY)."
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+{
+  "schema": 1,
+  "milestone_id": "m16",
+  "task_id": "16-004",
+  "version": "2.0",
+  "status": "plan_review",
+  "title": "Noise removal on the processor",
+  "summary": "DPDFNet-8 for decent PCs and DPDFNet-2 for weak ones, both on the processor, chosen by a speed check at startup. Inworld only when picked by hand; DirectML is removed.",
+  "source_md": "docs/plans/m16_people_first_denoise_plan.md",
+  "research": [
+    {
+      "id": "DPDF",
+      "label": "DPDFNet (Rika et al. 2025)",
+      "url": "https://arxiv.org/abs/2512.16420"
+    },
+    {
+      "id": "GIGA",
+      "label": "GigaEdge paper (2026)",
+      "url": "https://arxiv.org/abs/2611.13243"
+    }
+  ],
+  "classes": [
+    {
+      "name": "DenoiseSpeedCheck",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_speed_check/denoise_speed_check.py",
+      "doc": "Times a loaded model before audio runs through it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_measure",
+          "signature": "(engine: DenoiseEngine) -> float",
+          "doc": "95th percentile in ms over 100 blocks."
+        },
+        {
+          "name": "s_IsFastEnough",
+          "signature": "(p95_ms: float, is_last: bool) -> bool",
+          "doc": "5 ms for DPDFNet-8, 8 ms for DPDFNet-2, the last candidate."
+        }
+      ]
+    },
+    {
+      "name": "AudioThreadPriority",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/audio_thread_priority/audio_thread_priority.py",
+      "doc": "Windows Pro Audio thread class (MMCSS) for the worker thread.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_raise",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Called on the worker thread."
+        },
+        {
+          "name": "m_restore",
+          "signature": "() -> bool",
+          "doc": "Called when the worker stops."
+        }
+      ]
+    },
+    {
+      "name": "DenoiseHardwareAdvisor",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_hardware_advisor/denoise_hardware_advisor.py",
+      "doc": "Candidates are DPDFNet-8, then DPDFNet-2; Inworld only on request.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseEngineLoader",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_loader/denoise_engine_loader.py",
+      "doc": "Tries the candidates in order with the speed check.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseEngineFactory",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_engine_factory/denoise_engine_factory.py",
+      "doc": "DPDFNet always on the processor.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "DenoiseInferenceWorker",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/denoise_inference_worker/denoise_inference_worker.py",
+      "doc": "Raises its thread priority.",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "DenoiseSpeedCheck",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "DenoiseHardwareAdvisor",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseEngineLoader",
+      "dst": "DenoiseEngineFactory",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "DenoiseInferenceWorker",
+      "dst": "AudioThreadPriority",
+      "kind": "composes",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "start",
+      "title": "Choosing the model at startup",
+      "participants": [
+        "DenoiseEngineLoader",
+        "DenoiseHardwareAdvisor",
+        "DenoiseEngineFactory",
+        "DenoiseSpeedCheck"
+      ],
+      "messages": [
+        {
+          "from": "DenoiseEngineLoader",
+          "to": "DenoiseHardwareAdvisor",
+          "text": "s_Candidates()",
+          "note": "DPDFNet-8, DPDFNet-2"
+        },
+        {
+          "from": "DenoiseEngineLoader",
+          "to": "DenoiseEngineFactory",
+          "text": "m_create(DPDFNet-8)",
+          "note": ""
+        },
+        {
+          "from": "DenoiseEngineLoader",
+          "to": "DenoiseSpeedCheck",
+          "text": "m_measure(engine)",
+          "note": "one second, before audio"
+        },
+        {
+          "from": "DenoiseEngineLoader",
+          "to": "DenoiseEngineFactory",
+          "text": "m_create(DPDFNet-2)",
+          "note": "only when too slow; never later in the session"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S15",
+      "title": "Processor-only DPDFNet, speed check, thread class",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/denoise/denoise_speed_check/denoise_speed_check.py",
+        "src/dsp_inference/audio_thread_priority/audio_thread_priority.py"
+      ],
+      "tests": [
+        "T-16004-01",
+        "T-16004-02"
+      ],
+      "gate": "no graphics card use"
+    },
+    {
+      "id": "S16",
+      "title": "GPU priority and game warning only for Inworld",
+      "layer": "app",
+      "files": [],
+      "tests": [
+        "T-16004-02"
+      ],
+      "gate": "no warning while DPDFNet runs"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-16004-01",
+      "file": "tests/test_nodes/test_denoise_speed_check.py",
+      "name": "test_speed_check_picks_model",
+      "verifies": "Fast PC gets DPDFNet-8, slower one DPDFNet-2, too slow gets a clear message.",
+      "threshold": "5 ms and 8 ms",
+      "status": "pending"
+    },
+    {
+      "id": "T-16004-02",
+      "file": "tests/test_nodes/test_denoise_speed_check.py",
+      "name": "test_manual_choice_kept",
+      "verifies": "A model picked by hand is never replaced for speed; Automatic never picks Inworld.",
+      "threshold": "exact",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Both DPDFNet models run on the processor (0% graphics card)."
+    },
+    {
+      "id": "D2",
+      "text": "Inworld stays as an extra that is only used when picked by hand."
+    },
+    {
+      "id": "D3",
+      "text": "DirectML is removed (question Q2)."
+    },
+    {
+      "id": "D4",
+      "text": "One model per session, as decided before."
+    }
+  ]
+}
