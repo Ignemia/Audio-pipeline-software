@@ -15,6 +15,7 @@ from src.dsp_math import (
 )
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode
+from src.dsp_nodes.eq import EqNode
 from src.dsp_nodes.gate import NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode
 from src.dsp_nodes.limiter import PeakLimiterNode
@@ -216,6 +217,7 @@ class GoldenVectorSuite:
             cases.update(GoldenVectorSuite.s_DynamicsCases())
             cases.update(GoldenVectorSuite.s_HighPassCases())
             cases.update(GoldenVectorSuite.s_SpeechGateCases())
+            cases.update(GoldenVectorSuite.s_EqCases())
             return cases
         except Exception:
             raise
@@ -340,6 +342,23 @@ class GoldenVectorSuite:
             cases.update(
                 GoldenVectorSuite.c_CaseArrays(GoldenConstants.HPF_RESONANT_CASE, resonant, vocal)
             )
+            return cases
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_EqCases() -> dict[str, np.ndarray]:
+        """Golden outputs and telemetry for the eq node, designed in place (no worker)."""
+        try:
+            vocal = GoldenSignalFactory.s_VocalLike(GoldenConstants.NODE_SAMPLES)
+            cases: dict[str, np.ndarray] = {}
+            for name, params in GoldenConstants.EQ_CASES.items():
+                node = EqNode(sample_rate=GoldenConstants.SAMPLE_RATE)
+                node.m_set_config_mode(NodeConfigMode.ADVANCED)
+                GoldenVectorSuite.c_ApplyStaticParams(node, params)
+                cases.update(GoldenVectorSuite.c_CaseArrays(name, node, vocal))
             return cases
         except Exception:
             raise
