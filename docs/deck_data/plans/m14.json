@@ -1,0 +1,943 @@
+{
+  "schema": 1,
+  "milestone_id": "m14",
+  "task_id": "14-001",
+  "version": "1.0",
+  "status": "approved",
+  "title": "Visual Equalizer",
+  "summary": "Draw a curve; the eq node fits filters to it and reports the real response.",
+  "source_md": "docs/plans/m14_visual_eq_plan.md",
+  "research": [
+    {
+      "id": "EQ-1",
+      "label": "Valimaki & Reiss 2016, All about audio equalization",
+      "url": "https://doi.org/10.3390/app6050129"
+    },
+    {
+      "id": "EQ-2",
+      "label": "Valimaki & Liski 2017, Accurate cascade graphic equalizer",
+      "url": "https://doi.org/10.1109/LSP.2016.2645280"
+    },
+    {
+      "id": "EQ-3",
+      "label": "Vicanek 2016, Matched second order digital filters",
+      "url": "https://www.vicanek.de/articles/BiquadFits.pdf"
+    },
+    {
+      "id": "EQ-4",
+      "label": "W3C Audio EQ Cookbook",
+      "url": "https://www.w3.org/TR/audio-eq-cookbook/"
+    },
+    {
+      "id": "EQ-5",
+      "label": "Wishnick DAFx-14, Time-varying filters",
+      "url": "https://dafx14.fau.de/papers/dafx14_aaron_wishnick_time_varying_filters_for_.pdf"
+    }
+  ],
+  "classes": [
+    {
+      "name": "IResponseCurveNode",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_response_curve_node/i_response_curve_node.py",
+      "doc": "A node that can report its frequency response.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_response_curve",
+          "signature": "() -> ServiceResult[dict[str, object]]",
+          "doc": "Target and actual response."
+        }
+      ]
+    },
+    {
+      "name": "SosResponseEvaluator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/sos_response_evaluator/sos_response_evaluator.py",
+      "doc": "Magnitude of an SOS cascade.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_MagnitudeDb",
+          "signature": "(sos: np.ndarray, freqs_hz: np.ndarray, sample_rate: int) -> np.ndarray",
+          "doc": "dB."
+        }
+      ]
+    },
+    {
+      "name": "EqSectionDesigner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/eq_section_designer/eq_section_designer.py",
+      "doc": "Matched bell and RBJ shelf sections.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_WriteMatchedBell",
+          "signature": "(center_hz: float, gain_db: float, quality: float, sample_rate: int, row: np.ndarray) -> bool",
+          "doc": "Vicanek bell."
+        },
+        {
+          "name": "s_WriteLowShelf",
+          "signature": "(center_hz: float, gain_db: float, quality: float, sample_rate: int, row: np.ndarray) -> bool",
+          "doc": "Low shelf."
+        },
+        {
+          "name": "s_WriteHighShelf",
+          "signature": "(center_hz: float, gain_db: float, quality: float, sample_rate: int, row: np.ndarray) -> bool",
+          "doc": "High shelf."
+        }
+      ]
+    },
+    {
+      "name": "BiquadDesigner",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/biquad_designer/biquad_designer.py",
+      "doc": "Adds elliptic design.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_EllipticSos",
+          "signature": "(kind: FilterKind, pass_hz: tuple[float, ...], stop_hz: tuple[float, ...], ripple_db: float, attenuation_db: float, sample_rate: int) -> np.ndarray",
+          "doc": "Removal filter."
+        }
+      ]
+    },
+    {
+      "name": "BiquadSosCascade",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/biquad_sos_cascade/biquad_sos_cascade.py",
+      "doc": "Adds state copy.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_copy_state_from",
+          "signature": "(source: BiquadSosCascade) -> bool",
+          "doc": "Copy filter state."
+        }
+      ]
+    },
+    {
+      "name": "CurveKnots",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/curve_knots/curve_knots.py",
+      "doc": "Points of a curve: x = log2 Hz, y = dB, slopes, manual flags.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ICurveInterpolator",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/i_curve_interpolator/i_curve_interpolator.py",
+      "doc": "One curve type.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_evaluate",
+          "signature": "(knots: CurveKnots, query_x: np.ndarray) -> np.ndarray",
+          "doc": "Gain in dB at query_x."
+        }
+      ]
+    },
+    {
+      "name": "MonotoneSplineInterpolator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/monotone_spline_interpolator/monotone_spline_interpolator.py",
+      "doc": "Curve type.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_evaluate",
+          "signature": "(knots: CurveKnots, query_x: np.ndarray) -> np.ndarray",
+          "doc": "Gain in dB at query_x."
+        }
+      ]
+    },
+    {
+      "name": "CatmullRomInterpolator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/catmull_rom_interpolator/catmull_rom_interpolator.py",
+      "doc": "Curve type.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_evaluate",
+          "signature": "(knots: CurveKnots, query_x: np.ndarray) -> np.ndarray",
+          "doc": "Gain in dB at query_x."
+        }
+      ]
+    },
+    {
+      "name": "BSplineInterpolator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/b_spline_interpolator/b_spline_interpolator.py",
+      "doc": "Curve type.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_evaluate",
+          "signature": "(knots: CurveKnots, query_x: np.ndarray) -> np.ndarray",
+          "doc": "Gain in dB at query_x."
+        }
+      ]
+    },
+    {
+      "name": "PolylineInterpolator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/polyline_interpolator/polyline_interpolator.py",
+      "doc": "Curve type.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_evaluate",
+          "signature": "(knots: CurveKnots, query_x: np.ndarray) -> np.ndarray",
+          "doc": "Gain in dB at query_x."
+        }
+      ]
+    },
+    {
+      "name": "CircularArcInterpolator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/circular_arc_interpolator/circular_arc_interpolator.py",
+      "doc": "Curve type.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_evaluate",
+          "signature": "(knots: CurveKnots, query_x: np.ndarray) -> np.ndarray",
+          "doc": "Gain in dB at query_x."
+        }
+      ]
+    },
+    {
+      "name": "HandleSplineInterpolator",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/handle_spline_interpolator/handle_spline_interpolator.py",
+      "doc": "Curve type.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_evaluate",
+          "signature": "(knots: CurveKnots, query_x: np.ndarray) -> np.ndarray",
+          "doc": "Gain in dB at query_x."
+        }
+      ]
+    },
+    {
+      "name": "CurveInterpolatorFactory",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/curve_interpolator_factory/curve_interpolator_factory.py",
+      "doc": "Interpolator for a curve type.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Create",
+          "signature": "(curve_type: CurveType) -> ICurveInterpolator",
+          "doc": "New interpolator."
+        }
+      ]
+    },
+    {
+      "name": "EqGainFitter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/eq_gain_fitter/eq_gain_fitter.py",
+      "doc": "Least-squares filter gains.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Fit",
+          "signature": "(kinds: tuple[EqSectionKind, ...], centers_hz: np.ndarray, qualities: np.ndarray, grid_hz: np.ndarray, target_db: np.ndarray, weights: np.ndarray, sample_rate: int) -> np.ndarray",
+          "doc": "Gains in dB."
+        }
+      ]
+    },
+    {
+      "name": "CurveType",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/enums.py",
+      "doc": "pchip, bezier, bspline, polyline, arc, handles.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "EqSectionKind",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/enums.py",
+      "doc": "Bell, low shelf, high shelf.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "EqConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_constants/eq_constants.py",
+      "doc": "Ranges and fixed numbers.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "EqParamKeys",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_param_keys/eq_param_keys.py",
+      "doc": "Parameter names.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "EqTelemetryKeys",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_telemetry_keys/eq_telemetry_keys.py",
+      "doc": "Telemetry names.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "EqParameterConfig",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_parameter_config/eq_parameter_config.py",
+      "doc": "Parsed, consistent settings.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_parse",
+          "signature": "(key: str, value: object) -> ServiceResult[object]",
+          "doc": "Validate one value."
+        },
+        {
+          "name": "m_store",
+          "signature": "(key: str, canonical: object) -> bool",
+          "doc": "Store."
+        },
+        {
+          "name": "m_check_consistency",
+          "signature": "(params: dict[str, object]) -> ServiceResult[bool]",
+          "doc": "Cross-field rules."
+        },
+        {
+          "name": "m_snapshot_params",
+          "signature": "() -> dict[str, object]",
+          "doc": "All parameters."
+        },
+        {
+          "name": "m_reset_defaults",
+          "signature": "() -> bool",
+          "doc": "Defaults."
+        },
+        {
+          "name": "m_get_settings",
+          "signature": "(mode: NodeConfigMode) -> EqSettings",
+          "doc": "Design input."
+        }
+      ]
+    },
+    {
+      "name": "EqSettings",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_settings/eq_settings.py",
+      "doc": "Input of one design.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "EqDesign",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_design/eq_design.py",
+      "doc": "Result of one design.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "EqBandLayout",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_band_layout/eq_band_layout.py",
+      "doc": "Qualities, kinds, edges, removed regions.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Qualities",
+          "signature": "(frequencies: np.ndarray) -> np.ndarray",
+          "doc": "Q per band."
+        },
+        {
+          "name": "s_SectionKinds",
+          "signature": "(count: int) -> tuple[EqSectionKind, ...]",
+          "doc": "Shelf or bell."
+        },
+        {
+          "name": "s_BandEdges",
+          "signature": "(frequencies: np.ndarray) -> np.ndarray",
+          "doc": "Edges between bands."
+        },
+        {
+          "name": "s_RemovedRanges",
+          "signature": "(settings: EqSettings) -> np.ndarray",
+          "doc": "Merged regions."
+        }
+      ]
+    },
+    {
+      "name": "EqDesigner",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_designer/eq_designer.py",
+      "doc": "Settings to coefficients and curves.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Design",
+          "signature": "(settings: EqSettings, sample_rate: int) -> ServiceResult[EqDesign]",
+          "doc": "Pure."
+        }
+      ]
+    },
+    {
+      "name": "EqDesignSlot",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_design_slot/eq_design_slot.py",
+      "doc": "Newest design, shared with audition copies.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_publish",
+          "signature": "(design: EqDesign) -> bool",
+          "doc": "Store."
+        },
+        {
+          "name": "m_read",
+          "signature": "() -> EqDesign | None",
+          "doc": "Read."
+        }
+      ]
+    },
+    {
+      "name": "EqDesignWorker",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_design_worker/eq_design_worker.py",
+      "doc": "Design thread.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Start."
+        },
+        {
+          "name": "m_stop",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Stop."
+        },
+        {
+          "name": "m_is_running",
+          "signature": "() -> bool",
+          "doc": "State."
+        },
+        {
+          "name": "m_submit",
+          "signature": "(settings: EqSettings, sample_rate: int) -> bool",
+          "doc": "Newest request."
+        }
+      ]
+    },
+    {
+      "name": "EqFilterBank",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_filter_bank/eq_filter_bank.py",
+      "doc": "Two cascades and a crossfade.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_apply",
+          "signature": "(design: EqDesign) -> bool",
+          "doc": "Take a design."
+        },
+        {
+          "name": "m_process_into",
+          "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
+          "doc": "Filter."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear state."
+        },
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Rate."
+        }
+      ]
+    },
+    {
+      "name": "EqPresetCatalog",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_preset_catalog/eq_preset_catalog.py",
+      "doc": "Preset curves.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_GetPreset",
+          "signature": "(preset_id: str) -> dict[str, object] | None",
+          "doc": "Values."
+        }
+      ]
+    },
+    {
+      "name": "EqNode",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/eq/eq_node/eq_node.py",
+      "doc": "The eq node.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_set_parameter",
+          "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
+          "doc": "Set."
+        },
+        {
+          "name": "m_get_response_curve",
+          "signature": "() -> ServiceResult[dict[str, object]]",
+          "doc": "Report."
+        },
+        {
+          "name": "m_process_core",
+          "signature": "(audio_buffer: np.ndarray) -> np.ndarray",
+          "doc": "Audio."
+        }
+      ]
+    },
+    {
+      "name": "AudioNode",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/audio_node/audio_node.py",
+      "doc": "Existing base class.",
+      "attributes": [],
+      "methods": []
+    }
+  ],
+  "relations": [
+    {
+      "src": "EqNode",
+      "dst": "AudioNode",
+      "kind": "inherits",
+      "label": "is a"
+    },
+    {
+      "src": "EqNode",
+      "dst": "IResponseCurveNode",
+      "kind": "implements",
+      "label": "reports"
+    },
+    {
+      "src": "EqNode",
+      "dst": "EqParameterConfig",
+      "kind": "composes",
+      "label": "owns"
+    },
+    {
+      "src": "EqNode",
+      "dst": "EqDesignSlot",
+      "kind": "composes",
+      "label": "owns"
+    },
+    {
+      "src": "EqNode",
+      "dst": "EqDesignWorker",
+      "kind": "composes",
+      "label": "owns"
+    },
+    {
+      "src": "EqNode",
+      "dst": "EqFilterBank",
+      "kind": "composes",
+      "label": "owns"
+    },
+    {
+      "src": "MonotoneSplineInterpolator",
+      "dst": "ICurveInterpolator",
+      "kind": "implements",
+      "label": "curve"
+    },
+    {
+      "src": "CatmullRomInterpolator",
+      "dst": "ICurveInterpolator",
+      "kind": "implements",
+      "label": "curve"
+    },
+    {
+      "src": "BSplineInterpolator",
+      "dst": "ICurveInterpolator",
+      "kind": "implements",
+      "label": "curve"
+    },
+    {
+      "src": "PolylineInterpolator",
+      "dst": "ICurveInterpolator",
+      "kind": "implements",
+      "label": "curve"
+    },
+    {
+      "src": "CircularArcInterpolator",
+      "dst": "ICurveInterpolator",
+      "kind": "implements",
+      "label": "curve"
+    },
+    {
+      "src": "HandleSplineInterpolator",
+      "dst": "ICurveInterpolator",
+      "kind": "implements",
+      "label": "curve"
+    },
+    {
+      "src": "EqDesigner",
+      "dst": "EqBandLayout",
+      "kind": "uses",
+      "label": "uses"
+    },
+    {
+      "src": "EqDesigner",
+      "dst": "CurveInterpolatorFactory",
+      "kind": "uses",
+      "label": "uses"
+    },
+    {
+      "src": "EqDesigner",
+      "dst": "EqGainFitter",
+      "kind": "uses",
+      "label": "uses"
+    },
+    {
+      "src": "EqDesigner",
+      "dst": "EqSectionDesigner",
+      "kind": "uses",
+      "label": "uses"
+    },
+    {
+      "src": "EqDesigner",
+      "dst": "BiquadDesigner",
+      "kind": "uses",
+      "label": "uses"
+    }
+  ],
+  "sequences": [
+    {
+      "id": "change",
+      "title": "Parameter change while audio runs",
+      "participants": [
+        "EqNode",
+        "EqDesignWorker",
+        "EqDesigner",
+        "EqDesignSlot",
+        "EqFilterBank"
+      ],
+      "messages": [
+        {
+          "from": "EqNode",
+          "to": "EqDesignWorker",
+          "text": "m_submit(settings)",
+          "note": "once per batch"
+        },
+        {
+          "from": "EqDesignWorker",
+          "to": "EqDesigner",
+          "text": "s_Design",
+          "note": "off the audio thread"
+        },
+        {
+          "from": "EqDesignWorker",
+          "to": "EqDesignSlot",
+          "text": "m_publish(design)",
+          "note": ""
+        },
+        {
+          "from": "EqNode",
+          "to": "EqDesignSlot",
+          "text": "m_read()",
+          "note": "each block"
+        },
+        {
+          "from": "EqNode",
+          "to": "EqFilterBank",
+          "text": "m_apply(design)",
+          "note": "20 ms crossfade"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "P1",
+      "title": "Contract skeletons",
+      "layer": "dsp_core",
+      "files": [
+        "src/dsp_core/"
+      ],
+      "tests": [],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "P2",
+      "title": "Spec tests, failing",
+      "layer": "tests",
+      "files": [
+        "tests/"
+      ],
+      "tests": [
+        "T-14001-01",
+        "T-14001-02",
+        "T-14001-03",
+        "T-14001-04",
+        "T-14001-05",
+        "T-14001-06",
+        "T-14001-07",
+        "T-14001-08",
+        "T-14001-09",
+        "T-14001-10"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "G1",
+      "title": "Filters and response",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/"
+      ],
+      "tests": [
+        "T-14001-01",
+        "T-14001-02"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "G2",
+      "title": "Curve types",
+      "layer": "dsp_math",
+      "files": [
+        "src/dsp_math/"
+      ],
+      "tests": [
+        "T-14001-03"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "G3",
+      "title": "Layout, fit, removal, design",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/eq/"
+      ],
+      "tests": [
+        "T-14001-04",
+        "T-14001-05"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "G4",
+      "title": "Node and real time",
+      "layer": "dsp_nodes",
+      "files": [
+        "src/dsp_nodes/eq/"
+      ],
+      "tests": [
+        "T-14001-06",
+        "T-14001-07"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "G5",
+      "title": "Settings, API, catalog",
+      "layer": "config",
+      "files": [
+        "src/config/",
+        "src/api/"
+      ],
+      "tests": [
+        "T-14001-08",
+        "T-14001-09"
+      ],
+      "gate": "commit hook and the listed tests"
+    },
+    {
+      "id": "G6",
+      "title": "Popup",
+      "layer": "frontend",
+      "files": [
+        "frontend/webapp/"
+      ],
+      "tests": [
+        "T-14001-10"
+      ],
+      "gate": "commit hook and the listed tests"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-14001-01",
+      "file": "tests/test_dsp_math/test_eq_section_designer.py",
+      "name": "EQ-R4 matched sections",
+      "verifies": "EQ-R4 matched sections",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    },
+    {
+      "id": "T-14001-02",
+      "file": "tests/test_dsp_math/test_sos_response_evaluator.py",
+      "name": "response evaluation",
+      "verifies": "response evaluation",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    },
+    {
+      "id": "T-14001-03",
+      "file": "tests/test_dsp_math/test_curve_interpolators.py",
+      "name": "EQ-R10 curve types",
+      "verifies": "EQ-R10 curve types",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    },
+    {
+      "id": "T-14001-04",
+      "file": "tests/test_dsp/test_eq_response_spec.py",
+      "name": "EQ-R2 R3 R4 R6 R11",
+      "verifies": "EQ-R2 R3 R4 R6 R11",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    },
+    {
+      "id": "T-14001-05",
+      "file": "tests/test_dsp/test_eq_removal_spec.py",
+      "name": "EQ-R7 R8 R9",
+      "verifies": "EQ-R7 R8 R9",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    },
+    {
+      "id": "T-14001-06",
+      "file": "tests/test_dsp/test_eq_node_spec.py",
+      "name": "EQ-R1 R5 R13 R16",
+      "verifies": "EQ-R1 R5 R13 R16",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    },
+    {
+      "id": "T-14001-07",
+      "file": "tests/test_dsp/test_eq_realtime_spec.py",
+      "name": "EQ-R12",
+      "verifies": "EQ-R12",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    },
+    {
+      "id": "T-14001-08",
+      "file": "tests/test_config/test_eq_settings.py",
+      "name": "EQ-R14 R15",
+      "verifies": "EQ-R14 R15",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    },
+    {
+      "id": "T-14001-09",
+      "file": "tests/test_api/test_eq_api.py",
+      "name": "reported response over HTTP",
+      "verifies": "reported response over HTTP",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    },
+    {
+      "id": "T-14001-10",
+      "file": "frontend/webapp/tests/eq.test.ts",
+      "name": "EQ-U1 U2 U3",
+      "verifies": "EQ-U1 U2 U3",
+      "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "pending"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Drawn curve is the target; the actual response is reported too."
+    },
+    {
+      "id": "D2",
+      "text": "Range -18 to +18 dB."
+    },
+    {
+      "id": "D3",
+      "text": "Only the bottom removes: HP, LP or CUT."
+    },
+    {
+      "id": "D4",
+      "text": "Six curve types; flat default; spec band lists."
+    },
+    {
+      "id": "D5",
+      "text": "Elliptic removal filters; curves computed only in the backend; settings schema 7."
+    },
+    {
+      "id": "D6",
+      "text": "Tests from the spec first, reviewed by the maintainer, then red-green implementation."
+    }
+  ]
+}
