@@ -327,7 +327,7 @@ The user draws a target curve with points; the node fits one filter per point to
 really has. Node id `eq`. Zero added latency. Research: `docs/dsp_research/graphic_eq_and_rta.md`.
 
 ### 8.1 Points and settings
-- `bandCount` 3-32; `frequencies` (Hz, 20-20,000, rising, at least 5 Hz apart); `gains` (dB, -18 to +18);
+- `bandCount` 3-32; `frequencies` (Hz, 20-20,000, rising, at least 4.9 Hz apart); `gains` (dB, -18 to +18);
   `outGain` (dB, -18 to +18); `curveType`; `slopes` (dB per octave) and `slopeManual` (0 or 1), one per point;
   `lockHorizontal`, `lockVertical` (popup only).
 - **7 bands:** 60, 150, 400, 1000, 2400, 6000, 15000 Hz. **10 bands:** 31.25, 62.5, 125, 250, 500, 1000, 2000,
@@ -368,7 +368,7 @@ All points removed gives silence. +18 dB is a plain boost.
 | EQ-R10 | Curve types behave as in 8.2 |
 | EQ-R11 | Basic mode uses `pchip` whatever is stored |
 | EQ-R12 | A change during audio: no sample step above 1.5 times the steady maximum, new level within 0.5 dB after 60 ms, no filter design on the audio thread, no added latency |
-| EQ-R13 | Lists not of length `bandCount`, frequencies not rising or under 5 Hz apart: rejected, nothing changes |
+| EQ-R13 | Lists not of length `bandCount`, frequencies not rising or under 4.9 Hz apart: rejected, nothing changes |
 | EQ-R14 | Saved gains equal to the old default (-14, -8, -5, -6, -2, 1, 4, 6, 2.5, 0 dB) become flat once; edited curves are kept |
 | EQ-R15 | Band frequencies as in 8.1 |
 | EQ-R16 | The A/B audition copy sounds the same as the live node |

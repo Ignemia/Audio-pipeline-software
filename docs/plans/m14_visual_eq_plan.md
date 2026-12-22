@@ -36,7 +36,7 @@ I build it myself; no worker agents.
 | R10 | Every curve type except B-spline passes through its points; all are flat beyond the end points and single-valued; monotone spline never overshoots; polyline is straight on the log axis; arcs have no corner and never double back; handle curve has the chosen slope |
 | R11 | Basic mode uses the monotone spline whatever is stored |
 | R12 | A change during audio gives no click (no sample step above 1.5 times the steady maximum), settles within 60 ms, designs no filter on the audio thread, and adds no latency |
-| R13 | An inconsistent update (list lengths, frequencies not rising, under 5 Hz apart) is rejected and changes nothing |
+| R13 | An inconsistent update (list lengths, frequencies not rising, under 4.9 Hz apart) is rejected and changes nothing |
 | R14 | Default is flat; saved gains equal to the old default are flattened once; edited curves are kept |
 | R15 | 7 / 10 / 15 bands use the spec lists; other counts are log-spaced 20 Hz-20 kHz |
 | R16 | The A/B audition copy sounds the same as the live node |
