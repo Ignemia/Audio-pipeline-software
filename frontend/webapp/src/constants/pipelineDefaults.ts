@@ -2,7 +2,7 @@ import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog'
 import { CompressorUiConstants, LimiterUiConstants } from './dspUiConstants';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline';
 
-export const SETTINGS_SCHEMA_FALLBACK_VERSION = 5;
+export const SETTINGS_SCHEMA_FALLBACK_VERSION = 6;
 
 export const WIN_BOUNDS = {
   MIN_W: 720,

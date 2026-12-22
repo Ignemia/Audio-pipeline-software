@@ -24,3 +24,12 @@ export function micDeviceLabel(dev: AudioDeviceItem): string {
 export function micOptionsFor(devices: AudioDeviceItem[]): MicOption[] {
   return devices.length > 0 ? devices.map((d) => ({ value: d.name, label: micDeviceLabel(d) })) : STATIC_MICS;
 }
+
+export const LOW_QUALITY_MIC_HINT =
+  'This microphone only delivers telephone quality. Bluetooth headsets do that during calls. A wired or USB microphone, or the one of your webcam, sounds much better.';
+const LOW_QUALITY_MAX_HZ = 24000;
+
+export function isLowQualityMic(dev: AudioDeviceItem | undefined): boolean {
+  const rates = dev?.supported_rates ?? dev?.rates ?? [];
+  return rates.length > 0 && Math.max(...rates) <= LOW_QUALITY_MAX_HZ;
+}

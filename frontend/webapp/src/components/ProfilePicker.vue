@@ -1,0 +1,61 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { isLowQualityMic, LOW_QUALITY_MIC_HINT } from '../workstation/micOptions';
+import { applyProfile, closeProfiles, profileStore } from '../workstation/profilesApi';
+import { bridge, globalState } from '../workstation/wsState';
+
+const chosen = ref('');
+const earbuds = ref(false);
+const profile = computed(() => profileStore.profiles.find((item) => item.id === chosen.value) ?? null);
+const isDone = computed(() => Boolean(profile.value) && profileStore.current === chosen.value);
+const micHint = computed(() => isLowQualityMic(bridge.inputDevices.find((dev) => dev.name === globalState.mic)));
+
+watch(() => profileStore.open, (open) => {
+  if (open) chosen.value = profileStore.current;
+});
+</script>
+
+<template>
+  <div id="profile-modal" class="ra-modal-overlay" :class="{ 'is-open': profileStore.open }">
+    <div class="ra-modal-window">
+      <div class="ra-modal-header">
+        <div class="ra-modal-title">What do you mostly do?</div>
+        <button class="ra-btn-secondary" style="padding: 2px 8px; font-size: 13px;" title="Keep my settings" @click="closeProfiles()">✕</button>
+      </div>
+      <div class="ra-modal-body">
+        <div class="ra-form-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
+        <div class="ra-workstation-mode-grid">
+          <div
+            v-for="item in profileStore.profiles"
+            :id="`card-profile-${item.id}`"
+            :key="item.id"
+            class="ra-workstation-mode-card"
+            :class="{ 'is-active': chosen === item.id }"
+            role="button"
+            tabindex="0"
+            @click="chosen = item.id"
+            @keydown.enter="chosen = item.id"
+          >
+            <div class="ra-mode-card-header">
+              <span class="ra-mode-card-title">{{ item.title }}</span>
+              <span class="ra-mode-card-radio"><span class="ra-mode-card-radio-inner"></span></span>
+            </div>
+            <div class="ra-form-hint">{{ item.text }}</div>
+          </div>
+        </div>
+        <label v-if="profile?.asks_for_earbuds" class="ra-form-label" style="display:flex; gap:8px; align-items:center; cursor:pointer;">
+          <input id="chk-profile-earbuds" v-model="earbuds" type="checkbox">
+          <span>I use earbuds or headphones, so no echo has to be removed</span>
+        </label>
+        <div v-if="micHint" id="profile-mic-hint" class="ra-aec-loop-warning"><span>⚠️ {{ LOW_QUALITY_MIC_HINT }}</span></div>
+        <div v-if="isDone && profileStore.delayMs > 0" id="profile-delay" class="ra-form-hint">
+          Your voice now comes {{ Math.round(profileStore.delayMs) }} ms later. In OBS, enter this number as the delay of your camera and game.
+        </div>
+      </div>
+      <div class="ra-modal-footer">
+        <button id="btn-profile-keep" class="ra-btn-secondary" @click="closeProfiles()">{{ isDone ? 'Close' : 'Keep my settings' }}</button>
+        <button id="btn-profile-apply" class="ra-btn-primary" :disabled="!profile || profileStore.busy" @click="applyProfile(chosen, earbuds)">Set up my microphone</button>
+      </div>
+    </div>
+  </div>
+</template>

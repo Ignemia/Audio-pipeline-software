@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { micOptionsFor, STATIC_MICS } from '../../workstation/micOptions';
+import { isLowQualityMic, LOW_QUALITY_MIC_HINT, micOptionsFor, STATIC_MICS } from '../../workstation/micOptions';
 import { applyPopupToggle, handleInputMicChange } from '../../workstation/wsPopup';
 import { bridge, globalState } from '../../workstation/wsState';
 import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
@@ -30,6 +30,7 @@ const micOptions = computed(() => {
   }
   return opts.length > 0 ? opts : STATIC_MICS;
 });
+const isLowQuality = computed(() => isLowQualityMic(bridge.inputDevices.find((dev) => dev.name === selectedMic.value)));
 const micBadge = computed(() => (selectedMic.value ? selectedMic.value.split(' ').slice(0, 3).join(' ') : 'No Device'));
 
 function onGain(ev: Event): void {
@@ -52,6 +53,7 @@ function onGain(ev: Event): void {
       <select id="input-mic-select" class="ra-param-select" @change="handleInputMicChange(val($event))">
         <option v-for="o in micOptions" :key="o.value" :value="o.value" :selected="o.value === selectedMic">{{ o.label }}</option>
       </select>
+      <div v-if="isLowQuality" id="input-mic-quality" class="ra-form-hint">{{ LOW_QUALITY_MIC_HINT }}</div>
     </div>
     <div class="ra-param-card" style="grid-column: span 2;">
       <div class="ra-param-label-row">

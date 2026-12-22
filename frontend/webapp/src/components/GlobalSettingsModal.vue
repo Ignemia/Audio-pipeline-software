@@ -26,6 +26,7 @@ import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog'
 import { micOptionsFor } from '../workstation/micOptions';
 import { grantMonitorOutputLabels, monitorOutput } from '../workstation/wsMonitorOutput';
 import { outputRouting } from '../workstation/wsOutputRouting';
+import { openProfiles } from '../workstation/profilesApi';
 import { bridge, ui } from '../workstation/wsState';
 import { resetAllSettings } from '../workstation/wsSync';
 
@@ -82,6 +83,11 @@ function onMicChange(ev: Event): void {
   onSelectGlobalMic((ev.target as HTMLSelectElement).value);
 }
 
+function showProfiles(): void {
+  cancelGlobalPopup();
+  void openProfiles();
+}
+
 function openImport(): void {
   if (!bridge.online) {
     showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', 4200);
@@ -133,6 +139,7 @@ function onFileChange(ev: Event): void {
           </select>
           <div id="overarching-summary" class="ra-preset-details-summary">{{ summary }}</div>
         </div>
+        <button id="btn-open-profiles" class="ra-btn-secondary" style="align-self:flex-start;" @click="showProfiles()">Set up for what I do…</button>
 
         <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
 
