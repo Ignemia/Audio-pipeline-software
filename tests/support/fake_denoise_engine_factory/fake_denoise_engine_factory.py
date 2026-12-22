@@ -19,6 +19,7 @@ class FakeDenoiseEngineFactory:
             self.m_automatic: DenoiseEngineId = automatic
             self.m_selected: list[str] = []
             self.m_created: list[DenoiseEngineId] = []
+            self.m_adapters: list[int] = []
         except Exception:
             raise
         finally:
@@ -52,8 +53,8 @@ class FakeDenoiseEngineFactory:
     ) -> ServiceResult[FakeDenoiseEngine]:
         """Hand out the scripted engine."""
         try:
-            assert adapter_index >= 0
             self.m_created.append(engine_id)
+            self.m_adapters.append(adapter_index)
             if self.m_engine is None:
                 return ServiceResult.s_Err("no model installed", StatusCode.ERROR)
             return ServiceResult.s_Ok(self.m_engine, "")

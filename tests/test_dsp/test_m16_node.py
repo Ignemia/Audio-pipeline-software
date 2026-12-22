@@ -8,7 +8,7 @@ import tracemalloc
 import numpy as np
 import pytest
 
-from src.dsp_nodes.denoise import DenoiseFailPolicy, DenoiseHealth
+from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
 from src.dsp_nodes.denoise import DenoiseParamKeys as P
 from tests.support.denoise_harness import DenoiseHarness as H
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -103,6 +103,23 @@ class TestDenoiseNode:
         finally:
             engine.m_open.set()
             node.m_stop_async_worker()
+
+    def test_preview_runs_the_same_model_on_the_processor(self) -> None:
+        """A preview copy must not take the graphics card away from the live voice."""
+        try:
+            for running, expected in (
+                (DenoiseEngineId.DPDFNET_8, DenoiseEngineId.DPDFNET_8),
+                (DenoiseEngineId.INWORLD, DenoiseEngineId.DPDFNET_8),
+            ):
+                factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(), running)
+                node = H.s_Make(factory)
+                assert node.m_create_audition_clone().m_load_engine().m_is_ok()
+                assert factory.m_created == [running, expected]
+                assert factory.m_adapters == [0, -1]
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_process_core_source_has_no_forbidden_calls(self) -> None:
         """Static guard: no allocation helpers, waits, files or prints on the audio thread."""
