@@ -3,7 +3,7 @@
   "milestone_id": "m14",
   "task_id": "14-001",
   "version": "1.0",
-  "status": "approved",
+  "status": "implementing",
   "title": "Visual Equalizer",
   "summary": "Draw a curve; the eq node fits filters to it and reports the real response.",
   "source_md": "docs/plans/m14_visual_eq_plan.md",
