@@ -242,7 +242,7 @@ The application provides two operational tiers: **Basic Mode** (safe, constraine
 
 To ensure real-time audio safety and eliminate gaming framerate degradation, the application includes a dedicated hardware profiling microservice:
 - **Tiers**: `⚡ Budget PC` (low-TDP / integrated GPU), `⚖️ Mid-Tier PC` (mid-range multi-core), `🚀 High-Tier Rig` (high-core count, discrete RTX GPU).
-- **AI Denoise engine**: chosen from the graphics card that is really there (`DenoiseHardwareAdvisor`), not from this tier; see `DSP_SPECIFICATION.md` section 4.
+- **AI Denoise device and model**: chosen from what the computer really has (`InferenceDeviceCatalog`, `DenoiseHardwareAdvisor`), not from this tier; see `DSP_SPECIFICATION.md` section 4.
 - Can be manually overridden via the top preview ribbon simulator.
 
 ---
@@ -402,9 +402,15 @@ The DSP code is organised as a layered set of libraries so every formula and con
 | `src/dsp_cli` | Offline runner: `py src/dsp_nodes/<node>/__init__.py -i in.wav -o out.wav -p settings.json [-r ref.wav]` | `dsp_core`, `dsp_math`, `dsp_nodes` |
 | host (`src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py`) | HTTP API, device I/O, settings, telemetry, composition root | any library, but never concrete node classes |
 
-**Separate Inworld process (M16).** The optional Inworld engine needs PyTorch and third-party GPU kernels, so it lives in its own environment (`.venv-inworld`, installed by `run.ps1 install-inworld`) and its own process. The app exchanges one 480-sample hop at a time over shared memory and two named events; a late or dead child is a failed hop, never a stalled audio thread. The process exits when the app does.
+**Separate Inworld process (M16).** The optional Inworld engine needs PyTorch and third-party GPU kernels, so it lives in its own environment (`.venv-inworld`, installed by `run.ps1 install-inworld`) and its own process. The app exchanges one 480-sample hop at a time over shared memory and two named events; a late or dead child is a failed hop, never a stalled audio thread. The process exits when the app does. It opens the NVIDIA card the user chose, not simply the first one.
 
-**One denoise model per session (M16).** `DenoiseSupervisor` (`src/app`) runs one non-daemon thread for the life of `main.py`. Every 2 s it asks the denoise node through `IFixedModelNode` what runs, shows the game-start warning (`GameWarningService`; a native window on its own thread, because Tk takes the focus from the game and can end the process), and restarts the whole app through `AppRestartService` (save, stop, start the same command line, leave) when the saved model or graphics card is not the one that is loaded. The thread is not a daemon because the main thread ends before the new process has started. `GET /api/state` carries `instance` (the process id), so an open page notices the restart and reloads its settings.
+**Devices for noise removal (M16).** `InferenceDeviceCatalog` (`src/dsp_inference`) lists the processor, every graphics card by a stable identity, an Intel NPU and the graphics part of a Mac. `DenoiseModelMatrix` holds the allowed model and device pairs. `onnxruntime-directml` stays the normal package; `run.ps1 install-npu` replaces it with `onnxruntime-windowsml` and lets Windows download Intel's part. On a Mac, Inworld runs through MLX on one thread of the app (`MlxInworldEngine`), because the shared-memory channel of the child process needs Windows; `py tools/inworld_runtime/__init__.py install` puts hash-checked files into `assets/models/inworld-mlx/`.
+
+**State of a gate before a node (M16).** While the pipeline walks the chain, `Pipeline_Inject_Gate_State` (`src/dsp_graph`) passes the state of the nearest `IGateStateSource` and the delay in between to each `IUpstreamGateAware` node, without allocating. AI Denoise uses it to sleep while nobody speaks.
+
+**First-start question (M16).** `UsageProfileCatalog` and `UsageProfileService` (`src/config`) build a complete chain for six kinds of users. `ProfileController` serves `GET /api/profiles` and `POST /api/profiles/apply`; the profile passes the same checks as an imported settings file and is applied as one change. Sound devices and the chosen model and device stay.
+
+**One denoise model per session (M16).** `DenoiseSupervisor` (`src/app`) runs one non-daemon thread for the life of `main.py`. Every 2 s it asks the denoise node through `IFixedModelNode` what runs, shows the game-start warning (`GameWarningService`; a native window on its own thread, because Tk takes the focus from the game and can end the process), and restarts the whole app through `AppRestartService` (save, stop, start the same command line, leave) when the saved model or device is not the one that is loaded. The game warning appears only while a demanding model runs on the card that the game uses. The thread is not a daemon because the main thread ends before the new process has started. `GET /api/state` carries `instance` (the process id), so an open page notices the restart and reloads its settings.
 
 **Rules enforced by tests** (`tests/architecture/`): the import table above, no node package importing another node package (only `io_common` is shared by `mic_input` and `virtual_output`), one class per file except an explicit allow-list of small bundles, unchanged public names of the `aec` and `gate` packages. Host code reaches nodes only through `NodeRegistry` and capability interfaces (`LoopbackTargetResolver` decides loopback capture; `ICalibratable` powers `/api/nodes/gate/calibrate`).
 
@@ -537,7 +543,9 @@ resonant-audio/
     │   ├── passthrough/    # passthrough_audio_node, passthrough_constants
     │   ├── class_node_factory/, default_node_catalog/, catalog_entry/   # the single list of nodes (NodeRegistry entries)
     │   ├── denoise/        # denoise_node, denoise_inference_worker, denoise_engine_loader, denoise_engine_factory,
-    │   │                          dpdf_net_engine, inworld_engine, dry_wet_mixer, late_hop_monitor, settings and telemetry keys
+    │   │                          dpdf_net_engine, fast_enhancer_engine, inworld_engine, mlx_inworld_engine, denoise_model_matrix,
+    │   │                          denoise_hardware_advisor, denoise_speed_check, denoise_output_check, denoise_sleep_controller,
+    │   │                          dry_wet_mixer, late_hop_monitor, settings and telemetry keys
     │   └── (planned: eq/, anc_input/, anc_filter/, custom_node/)
     ├── dsp_graph/              # AudioGraphService (DAG, Kahn sort), AudioPipelineService (audition, crossfade),
     │   │                       #   PipelineFaultSummary (per-node circuit-breaker roll-up for /api/state)
@@ -550,7 +558,7 @@ resonant-audio/
     │                           #   (docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     ├── (planned, not yet created) hardware/ profiler, scripting/ sandbox API, mcp/ server
     ├── app/                    # app_launch_options, application_launcher, cli_argument_parser_service, default_pipeline_catalog, diagnostics_bootstrapper, launcher_constants, main_entry_point
-    ├── config/                 # one class per directory (43):
+    ├── config/                 # one class per directory (46):
     │   default_settings_factory, environment_constants, environment_json_keys, global_settings_model,
     │   i_settings_repository, import_classification, import_domain_messages, import_field_domain,
     │   import_report_constants, import_report_json_keys, import_report_paths, in_memory_settings_repository,
@@ -561,7 +569,8 @@ resonant-audio/
     │   settings_load_outcome, settings_path_resolver, settings_runtime_hydrator, settings_schema_constants,
     │   settings_schema_migrator, settings_sync_status, settings_value_domain_constants,
     │   settings_value_domain_resolver, state_store_constants, state_store_json_keys, storage_constants,
-    │   storage_json_keys, tolerant_settings_loader, ui_window_settings, user_settings_document
+    │   storage_json_keys, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,
+    │   usage_profile_service, user_settings_document
     └── visualizer/             # meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue  (RTA analyzer planned, M15)
 
 frontend/

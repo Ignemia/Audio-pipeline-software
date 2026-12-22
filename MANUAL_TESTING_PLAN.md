@@ -649,10 +649,10 @@ Run the DSP contract test suite:
 ## Test Case 27 (M16): AI Denoise panel, model download and Inworld runtime
 
 **Part A (panel, download, Inworld install)**
-1. Start with `.\run.ps1 restart`, add or open **AI Denoise**. Without a model the status says noise removal is not active yet and names your graphics card.
+1. Start with `.\run.ps1 restart`, add or open **AI Denoise**. Without a model the status says noise removal is not active yet. **Run noise removal on** lists your processor and each graphics card by name.
 2. Switch Basic / Advanced, pick each strength button and engine, press **OK**, reload the page: the choices are still there.
 3. Press **Download** on a model: it shows **Installed** afterwards.
-   **Prioritize denoise on GPU scheduler** is ticked for Inworld and DPDFNet-8, not for DPDFNet-2, and the text below it matches the tick. Application Settings keeps **Warn me when a game starts…** after a reload.
+   **Prioritize denoise on GPU scheduler** appears only when noise removal runs on the card your games use. It is ticked for Inworld and FastEnhancer-M, not for FastEnhancer-S. Application Settings keeps **Warn me when a game starts…** after a reload.
 4. Optional, NVIDIA only: `.\run.ps1 install-inworld`, then reopen the panel (Advanced): Inworld shows as installed. `.\run.ps1 remove-inworld` removes it.
 
 **Part B (noise removal)**
@@ -663,8 +663,8 @@ Run the DSP contract test suite:
 5. Repeat step 2 with Inworld if it is installed.
 
 **Part C (a real game)**
-1. Run DPDFNet-8 or Inworld and start a game. The warning appears once in the top right corner. The game keeps the focus. **Dismiss** counts down from 30 and the window closes at 0. Alt+Tab out and back: it does not come again.
-2. Try **Ctrl+Shift+F9** (dismiss). Restart the game and try **Ctrl+Shift+F10**: the app comes back with DPDFNet-2.
+1. Run FastEnhancer-M or Inworld on the card that drives your main screen and start a game. The warning appears once in the top right corner. The game keeps the focus. **Dismiss** counts down from 30 and the window closes at 0. Alt+Tab out and back: it does not come again.
+2. Try **Ctrl+Shift+F9** (dismiss). Restart the game and try **Ctrl+Shift+F10**: the app comes back with FastEnhancer-S.
 3. Switch back to the larger model, start the game and try **Ctrl+Shift+F11**: no more warnings, and **Warn me when a game starts…** in Application Settings is off, also in a page that was open all along.
 4. In a demanding scene, note the game's frame rate and the **Late** value with **Prioritize denoise on GPU scheduler** on and off. If neither changes, the option gets removed.
 
@@ -673,7 +673,7 @@ Run the DSP contract test suite:
 
 ## Test Case 28 (M16): six people, six scenarios
 
-Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md); **run only after it is approved and built**. The people are described in [`docs/USER_STORIES.md`](./docs/USER_STORIES.md). Use a similar computer if you do not have the exact one, and write down which. In every scenario, record a short clip with the app off and one with it on.
+Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md); the features are built but nothing has been run yet. The profile names in the app differ slightly; the table gives the plan's names. The people are described in [`docs/USER_STORIES.md`](./docs/USER_STORIES.md). Use a similar computer if you do not have the exact one, and write down which. In every scenario, record a short clip with the app off and one with it on.
 
 | # | Set up | Do | Passes when |
 |---|---|---|---|
@@ -701,5 +701,5 @@ Written for the plan [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plan
 | Device removed | choose the second card or NPU, take it away or disable it, start the app | the processor takes over and the panel says so |
 
 ### Observed Verification Notes
-- **Live Result**: not run; the feature is not built yet.
+- **Live Result**: not run yet (see `BACKLOG.md`).
 

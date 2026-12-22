@@ -13,6 +13,21 @@ once Phase 3 is fully implemented.
 
 Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
 
+## M16 AI Denoise: choose the device, rest while silent, first-start question (2026-12-22, Tasks 16-004 to 16-007)
+
+**Not run yet:** the tests are written, but testing was paused at the maintainer's request. Intel NPU and Mac have never been tried.
+
+- **Run noise removal on** the processor, any graphics card (also a second one) or an Intel NPU. The panel lists what the computer has and only the models that work there.
+- **DPDFNet runs on the processor only**, because it filled graphics cards. **FastEnhancer-S and -M** (MIT, 1 and 2 MB) are new for graphics cards of any brand and NPUs. Inworld can use a chosen second NVIDIA card.
+- **Automatic** uses the processor on Windows and times the model for a second at startup, so a weak PC gets the lighter DPDFNet-2.
+- **Noise removal rests while you are silent** when a speech gate comes before it.
+- **First start asks "What do you mostly do?"** and sets up the whole chain for one of six kinds of users.
+- **Hint for microphones at 24 kHz or less**, such as Bluetooth earbuds in a call.
+- **Mac:** Inworld on the Mac's own graphics, without PyTorch.
+- **Game warning and GPU priority** apply only to the card the game uses.
+- **Settings V6.** DPDFNet users move from the graphics card to the processor. Older builds cannot read a V6 settings file.
+- New commands: `run.ps1 install-npu` / `remove-npu`.
+
 ## M16 AI Denoise: the node (2026-12-22, Task 16-003)
 
 - **AI Denoise removes noise** with DPDFNet-8 / DPDFNet-2 (any DirectX 12 card, AMD or NVIDIA) or Inworld (high-end NVIDIA). Download a model in the panel first. The listening test and a test in a real game are still open.

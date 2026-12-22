@@ -16,6 +16,15 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Manual tests:** Test Case 27 (part A)
 - **Issues:** none
 
+## Run the tests for devices, resting, profiles and Macs (M16 Tasks 16-004 to 16-007)
+
+- **Tag:** `Manual testing pending`
+- **Written:** 2026-12-22. Unlike the other items, the **automated tests have not been run either**: testing was paused while a training run used the graphics card. The tasks stay open in the plan until they pass.
+- **Covers:** device choice and speed check, FastEnhancer on graphics cards, Inworld on a second NVIDIA card, resting while silent, the six first-start profiles, settings V6
+- **Never tried on real hardware:** Intel NPU (`run.ps1 install-npu`), Inworld on a Mac
+- **Manual tests:** Test Case 28
+- **Issues:** none
+
 ## Finish testing settings persistence, offline runner, HPF and the virtual input (M03, M10, M21)
 
 - **Tag:** `Manual testing pending`

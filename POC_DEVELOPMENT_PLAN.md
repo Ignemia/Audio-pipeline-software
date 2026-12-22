@@ -717,7 +717,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 Plan (approved 2026-12-22): [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md) · research: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md)
 
-Plan v2.3 for Tasks 16-004 to 16-007 (models decided 2026-12-22, start of coding awaiting approval): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
+Plan v2.3 for Tasks 16-004 to 16-007 (approved and implemented 2026-12-22, tests not run yet): [`docs/plans/m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) · people: [`docs/USER_STORIES.md`](./docs/USER_STORIES.md)
 
 ### Task 16-001: Denoise settings, GUI, API and shared model library
 - [x] The shared model library and GPU detection, schema V5 settings, the model and status API, and the rebuilt AI Denoise panel. Built before the node (Task 16-003).
@@ -758,52 +758,52 @@ Plan v2.3 for Tasks 16-004 to 16-007 (models decided 2026-12-22, start of coding
     - [x] Black box testing
     - [ ] Manual testing (Test Case 27, parts B and C: listening and a real game)
 
-### Task 16-004: Choose where noise removal runs (awaiting approval)
+### Task 16-004: Choose where noise removal runs
 - [ ] One setting for processor, any graphics card or NPU, showing only the models that work there, with a one-second speed check at startup. Automatic uses the processor on Windows: DPDFNet-8 for decent PCs, DPDFNet-2 for weak ones.
   - [x] Plan
-  - [ ] Plan review
-  - [ ] Implement
+  - [x] Plan review
+  - [x] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests
+  - [x] Write unit tests (written, not run yet: testing is paused)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
     - [ ] Manual testing (Test Case 28)
 
-### Task 16-005: Sleep while the speech gate is closed (awaiting approval)
+### Task 16-005: Sleep while the speech gate is closed
 - [ ] When a speech gate comes before AI Denoise and closes to silence, the last words are played out, the denoise buffers and the model's memory are cleared, and no work is done until the gate opens.
   - [x] Plan
-  - [ ] Plan review
-  - [ ] Implement
+  - [x] Plan review
+  - [x] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests
+  - [x] Write unit tests (written, not run yet: testing is paused)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
     - [ ] Manual testing (Test Case 28)
 
-### Task 16-006: Six people: stories, profiles and scenarios (awaiting approval)
+### Task 16-006: Six people: stories, profiles and scenarios
 - [ ] User stories in `docs/USER_STORIES.md`, one question at first start that sets up the chain for six kinds of users, a hint for Bluetooth microphones, and Test Case 28.
   - [x] Plan
-  - [ ] Plan review
-  - [ ] Implement
+  - [x] Plan review
+  - [x] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests
+  - [x] Write unit tests (written, not run yet: testing is paused)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
     - [ ] Manual testing (Test Case 28)
 
-### Task 16-007: Graphics cards and NPUs (awaiting approval)
-- [ ] Windows ML instead of the DirectML package, FastEnhancer (S, M) instead of DPDFNet on every graphics card and on the Intel NPU, Inworld on a chosen second NVIDIA card, and Inworld on Mac graphics.
+### Task 16-007: Graphics cards and NPUs
+- [ ] FastEnhancer (S, M) instead of DPDFNet on every graphics card and on the Intel NPU (Windows ML, optional install), Inworld on a chosen second NVIDIA card, and Inworld on Mac graphics.
   - [x] Plan
-  - [ ] Plan review
-  - [ ] Implement
+  - [x] Plan review
+  - [x] Implement
   - [ ] Implementation code review
-  - [ ] Write unit tests
+  - [x] Write unit tests (written, not run yet: testing is paused)
   - [ ] Testing
     - [ ] Integration testing
     - [ ] Smoke tests

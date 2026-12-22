@@ -203,26 +203,46 @@ What remains open here is narrower: a hydration failure (`PUT /api/settings`, `P
 
 ## 6. Hardware Tier Environment Simulator & AI Denoise Panel
 
-The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) only changes preview hints. AI Denoise always uses the graphics card that is really there.
+The top-ribbon **Hardware Tier Selector** (`Budget` / `Mid-Tier` / `High-Tier`) only changes preview hints. AI Denoise always uses the hardware that is really there.
 
-**AI Denoise popup** (`PanelDenoise.vue`, `DenoiseLiveCard.vue`, `DenoiseModelCard.vue`; data from `GET /api/denoise/status`, polled every 2 s while open):
+**AI Denoise popup** (`PanelDenoise.vue`, `DenoiseLiveCard.vue`, `DenoiseDeviceCard.vue`, `DenoiseModelCard.vue`; data from `GET /api/denoise/status`, polled every 2 s while open):
 
-- Basic: one status sentence plus the detected card and which engine Automatic would use; engine select; strength buttons (Natural / Balanced / Strong / Maximum) with a 6 to 60 dB slider; model list with size, licence and **Download** button. A download starts only on click.
-- Advanced adds: "When the PC can't keep up" (let the mic through / mute), extra stability buffer, graphics card, and the Inworld row (installed, why it is unavailable, the install command).
-- **Prioritize denoise on GPU scheduler** (tick box, Basic and Advanced): on by default for Inworld and DPDFNet-8, off for DPDFNet-2. It explains why it is on or off and what each state means for the voice and the game.
+- Basic: one status sentence; **Run noise removal on** (Automatic, processor, each graphics card by name, NPU); **Noise removal model**, showing only what works on that device; strength buttons (Natural / Balanced / Strong / Maximum) with a 6 to 60 dB slider; model list with size, licence and **Download** button. A download starts only on click.
+- Automatic uses the processor on Windows. When a second graphics card or an NPU is free, a tip with **Use it** recommends it; nothing moves by itself.
+- An NPU that still needs its download shows the command `run.ps1 install-npu`. NPU and Mac are marked "not tried".
+- While the speech gate is closed the status says **Resting while you are silent**. Without a speech gate before it, a hint explains what that would save.
+- Advanced adds: "When the PC can't keep up" (let the mic through / mute), extra stability buffer, and the Inworld row (installed, why it is unavailable, the install command).
+- **Prioritize denoise on GPU scheduler** (tick box, Basic and Advanced, only when noise removal runs on the card the game uses): on by default for Inworld and FastEnhancer-M, off for FastEnhancer-S. It explains why it is on or off and what each state means for the voice and the game.
 - Application Settings has **Warn me when a game starts…** (`game_warning`, on by default).
-- Below the engine select a line says that one model stays loaded and that another choice restarts the app once it is saved; it turns amber while such a choice is open. The page reloads its settings after the restart ("The app restarted").
+- Below the model select a line says that one model stays loaded and that another choice restarts the app once it is saved; it turns amber while such a choice is open. The page reloads its settings after the restart ("The app restarted").
 - If Windows refuses the GPU priority the panel says "Windows did not allow this, so your game goes first."
 
-**Game-start warning** (`GameWarningWindow`, a separate always-on-top window in the top right corner of the main screen; nothing is drawn inside the game): appears once per game while Inworld or DPDFNet-8 runs.
+**Game-start warning** (`GameWarningWindow`, a separate always-on-top window in the top right corner of the main screen; nothing is drawn inside the game): appears once per game while Inworld or FastEnhancer-M runs on the card the game uses. The processor, a second card and an NPU never cause it.
 
 | Button | Hotkey | Effect |
 | :--- | :--- | :--- |
 | Dismiss (30s) | Ctrl+Shift+F9 | closes the window; the number counts down and the window closes itself at 0 |
-| Switch to a smaller model (purple) | Ctrl+Shift+F10 | saves DPDFNet-2 and restarts the app; the microphone pauses for a few seconds |
+| Switch to a smaller model (purple) | Ctrl+Shift+F10 | saves FastEnhancer-S and restarts the app; the microphone pauses for a few seconds |
 | Don't show me this warning again (red) | Ctrl+Shift+F11 | turns `game_warning` off |
 
 The first two share a line, the red button fills the line below. `GameWarningPainter` draws the window (440 x 240 at 96 dpi, scaled to the screen) in the colours of `ws-1-shell-canvas-nodes.styl`. It never takes the keyboard focus and closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
+
+### First-start question (`ProfilePicker.vue`)
+
+A new installation asks **What do you mostly do?** once. The answer sets up the whole chain with existing nodes and settings; sound devices, noise removal model and device stay. **Keep my settings** closes it for good. Application Settings opens it again with **Set up for what I do…**. People who already have saved settings are not asked.
+
+| Choice | Chain between microphone and output |
+| :--- | :--- |
+| Gaming on a modest PC | high-pass, speech gate, denoise, compressor |
+| Streaming with a good microphone | high-pass, speech gate (120 ms lookahead), denoise (Natural), limiter |
+| Gaming with friends or a small stream | high-pass, speech gate, denoise, compressor, limiter |
+| A headset in a loud place | high-pass, speech gate (whisper preset), denoise, compressor that lifts whispers and holds back shouting, limiter |
+| Meetings with loudspeakers | echo cancellation with dereverb, high-pass, speech gate, denoise (Strong), compressor, limiter |
+| Calls where every word counts | echo cancellation (left out with earbuds), high-pass, speech gate, denoise, light compressor, limiter |
+
+All but the second use 60 ms of speech gate lookahead to keep calls quick. Afterwards the window shows the total delay to enter in OBS.
+
+**Low-quality microphone hint:** a microphone that runs at 24 kHz or less, such as Bluetooth earbuds in a call, shows a hint in the microphone popup and in this window.
 
 ---
 

@@ -98,29 +98,40 @@ Grounded in [`docs/dsp_research/noise_gate.md`](./docs/dsp_research/noise_gate.m
 
 ## 4. AI Noise Removal Node
 
-Research and measurements: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md). Plan: [`docs/plans/m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md).
+Research and measurements: [`docs/dsp_research/ai_denoise.md`](./docs/dsp_research/ai_denoise.md). Plans: [`m16_ai_denoise_plan.md`](./docs/plans/m16_ai_denoise_plan.md), [`m16_people_first_denoise_plan.md`](./docs/plans/m16_people_first_denoise_plan.md) (applies where they differ).
 
-**Status:** implemented (`src/dsp_nodes/denoise/denoise_node/`); the automated tests pass, the listening test is open.
+**Status:** implemented. The device choice, FastEnhancer, the sleep state and the Mac engine have tests that have **not been run yet**. Intel NPU and Mac are untried.
 
-### Engines
+### Devices and models
 
-| Engine | Where it runs | Used on |
+`DenoiseModelMatrix` is the only list of allowed pairs. DPDFNet never runs on a graphics card, because it fills it.
+
+| Device | Models, preselected first | How it runs |
 | :--- | :--- | :--- |
-| Inworld Voice Isolator realtime (PyTorch, fused kernels, CUDA graphs) | separate process, CUDA | high-end NVIDIA with the optional runtime installed |
-| DPDFNet-8 48 kHz | ONNX Runtime DirectML | high-end AMD and mid-range cards |
-| DPDFNet-2 48 kHz | DirectML (the CPU only on PCs without a graphics card) | entry-level GPUs, or by choice |
+| Processor | DPDFNet-8, DPDFNet-2 | ONNX Runtime, one thread |
+| Graphics card that drives the main screen | FastEnhancer-S, FastEnhancer-M, Inworld (NVIDIA, only when picked) | ONNX Runtime DirectML; Inworld in its own CUDA process |
+| Any other graphics card | Inworld (NVIDIA with the runtime installed), FastEnhancer-M, FastEnhancer-S | the same |
+| Intel NPU (Core Ultra 200 or newer, Windows 11 24H2) | FastEnhancer-M, FastEnhancer-S | OpenVINO through Windows ML, after `run.ps1 install-npu` |
+| Mac graphics | Inworld | MLX, on one thread of the app |
 
-All engines take 480-sample hops at 48 kHz. Weights are Apache-2.0, downloaded only on request and hash-checked. One engine is chosen at startup and stays loaded; changing it restarts the app, and nothing switches while audio runs. Inworld works in 20 ms blocks.
+- **Automatic** uses the processor on Windows. A free second card or an NPU is only recommended. On a Mac it uses the graphics part once Inworld is installed.
+- **Speed check** (`DenoiseSpeedCheck`): one second of quiet noise at the pace of real audio before the model is used. The slowest 5% of blocks may take 5 ms of 10; the last or a hand-picked model may take 8 ms. DPDFNet-8 gives way to DPDFNet-2. If nothing is fast enough, noise removal stays off and says so.
+- **Fallback:** a device that is missing, too slow or wrong at startup is replaced by the processor for that session, with a message. Nothing changes while audio runs.
+- **NPU output check** (`DenoiseOutputCheck`): speech-like sound at -20 and -55 dBFS must match the processor's result by at least 20 dB, because 16-bit NPUs can turn quiet speech into silence without an error.
+- The worker thread asks Windows for the "Pro Audio" class (`AudioThreadPriority`).
+
+All engines take 480-sample hops at 48 kHz. Weights are Apache-2.0 (DPDFNet, Inworld) or MIT (FastEnhancer), downloaded only on request and hash-checked. One engine is chosen at startup and stays loaded; changing it restarts the app, and nothing switches while audio runs. Inworld works in 20 ms blocks.
 
 ### Signal path
 
 1. The microphone goes into a lock-free ring. A worker thread resamples it to 48 kHz, cuts 480-sample hops and runs the engine. The audio thread never waits for it.
 2. DPDFNet: 960-point STFT with a Vorbis window (hop 480), one ONNX call with a recurrent state, inverse STFT. A NaN resets the state and counts as a failed hop.
+   FastEnhancer: 1024-point STFT with a periodic Hann window and hops of 512 (S) or 320 (M), bridged to 480 by two short queues.
 3. The microphone is delayed by the same number of samples and mixed with the clean voice:
 
 $$y[n] = g \cdot x[n - D] + (1 - g) \cdot \hat{s}[n], \qquad g = 10^{-L/20} \;\; (g = 0 \text{ at } L = 60\text{ dB})$$
 
-**Delay** in samples at 48 kHz: $D = D_{\text{engine}} + 480 + \max(\text{block}, 480) + D_{\text{headroom}} + D_{\text{stability}}$, with $D_{\text{engine}}$ = 2400 (DPDFNet) or 3424 (Inworld) and $D_{\text{headroom}}$ = 480 for DPDFNet-8, whose DirectML run takes most of a hop, else 0. It is constant while a model runs and 0 without one.
+**Delay** in samples at 48 kHz: $D = D_{\text{engine}} + 480 + \max(\text{block}, 480) + D_{\text{stability}}$, with $D_{\text{engine}}$ = 2400 (DPDFNet), 992 (FastEnhancer-S), 864 (FastEnhancer-M) or 3424 (Inworld). At a 512-sample block that is about 71, 41, 39 and 92 ms. It is constant while a model runs and 0 without one.
 
 **Late or failed hops** play the fail policy (delayed microphone or silence) for that moment, with 10 ms fades. A crashed engine restarts with the same model, at most three times a minute; after that the health is `fault`.
 
@@ -128,19 +139,31 @@ $$y[n] = g \cdot x[n - D] + (1 - g) \cdot \hat{s}[n], \qquad g = 10^{-L/20} \;\;
 
 **Without a model** (not downloaded, still loading, unsupported) the microphone passes through unchanged and the status says why.
 
+### Sleep while the speech gate is closed
+
+Active only when a speech gate sits before AI Denoise in the running chain, is on, works as a gate (not "observe") and closes to -80 dB or lower. `Pipeline_Inject_Gate_State` hands the gate's state (`IGateStateSource`) to the node (`IUpstreamGateAware`) for every block.
+
+| State | Meaning |
+| :--- | :--- |
+| `ACTIVE` | normal work |
+| `DRAINING` | the gate is closed; the last words still play out. Lasts the node's delay, plus the delay of nodes in between, plus 20 ms. If the gate opens, nothing was lost |
+| `ASLEEP` | audio buffers and the model's memory are cleared, the output is exact silence and the model gets no work. The delay stays the same, so the first word arrives on time |
+
+`CLEAR_MODEL_MEMORY = False` keeps the model's memory, in case the listening test finds noisier sentence starts.
+
 ### Parameters
 
 | Key | Range | Default |
 | :--- | :--- | :--- |
-| `model` | `auto`, `inworld`, `dpdfnet8`, `dpdfnet2` | `auto` |
+| `model` | `auto`, `dpdfnet8`, `dpdfnet2`, `fastenhancer_s`, `fastenhancer_m`, `inworld` | `auto` |
 | `limit` | 6 to 60 dB (60 = full removal) | 28 |
 | `preset` | `natural` 12, `balanced` 28, `strong` 42, `maximum` 60, `custom` | `balanced` |
 | `failPolicy` | `dry`, `mute` | `dry` |
 | `stabilityMs` | 0 to 40 | 0 |
-| `adapter` | `auto` or a DirectML adapter index | `auto` |
-| `gpuPriority` | `auto`, `on`, `off` (`auto` = on for Inworld and DPDFNet-8) | `auto` |
+| `device` | `auto`, `cpu`, `npu`, `apple`, `gpu` (the strongest card) or `gpu-…`, the identity of one card (not its number) | `auto` |
+| `gpuPriority` | `auto`, `on`, `off` (`auto` = on for Inworld and FastEnhancer-M; matters only on a graphics card) | `auto` |
 
-Settings schema V5 replaces the old RNNoise / DeepFilterNet values: both become `auto`, `Off` disables the node, the strength is kept and clamped.
+Settings schema V5 replaces the old RNNoise / DeepFilterNet values: both become `auto`, `Off` disables the node, the strength is kept and clamped. Schema V6 replaces `adapter` by `device`: a hand-picked Inworld keeps the strongest graphics card, everything else becomes Automatic, so DPDFNet moves to the processor.
 
 ---
 

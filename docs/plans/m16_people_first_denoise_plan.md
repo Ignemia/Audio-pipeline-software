@@ -1,12 +1,12 @@
 # M16 Plan v2.3: noise removal for six real people
 
-> **Status: models decided by the user (2026-12-22); the start of coding awaits approval.** No code has been written. Nothing was measured for this plan, as the user asked: the choices rest on published figures, and predictions are marked as such.
+> **Status: approved and implemented (2026-12-22); no test has been run yet,** because the user paused testing. See section 10 for what differs from the plan. Nothing was measured for this plan, as the user asked: the choices rest on published figures, and predictions are marked as such.
 > **v2.1 (2026-12-22):** the user rejected "processor only". Everyone now chooses where noise removal runs: processor, any graphics card (also a second one), or NPU. New Task 16-007.
 > **v2.2 (2026-12-22):** DPDFNet no longer runs on graphics cards, because it loads them too much (user). FastEnhancer takes its place there.
 > **v2.3 (2026-12-22):** the user decided the models: DPDFNet on the processor, FastEnhancer S and M and Inworld on graphics cards and NPUs. FastEnhancer-L and DeepFilterNet3 are out.
 > **Tasks:** 16-004 (choosing the device, processor models), 16-005 (sleep while the speech gate is closed), 16-006 (people, profiles, scenarios), 16-007 (graphics cards and NPUs).
 > **People:** [`../USER_STORIES.md`](../USER_STORIES.md). **Evidence:** [`../dsp_research/ai_denoise.md`](../dsp_research/ai_denoise.md) sections 9 and 10.
-> Where this differs from [`m16_ai_denoise_plan.md`](./m16_ai_denoise_plan.md), this plan applies once approved.
+> Where this differs from [`m16_ai_denoise_plan.md`](./m16_ai_denoise_plan.md), this plan applies.
 
 ## 1. Decision in short
 
@@ -217,7 +217,7 @@ First start asks **"What do you mostly do?"**. The answer fills in existing sett
 | S20 | Mac: Inworld through MLX | 16-007 |
 | S21 | Specifications, docs deck, scenarios | all |
 
-Tests are written with the code but run only when the user allows testing again.
+Tests are written with the code but run only when the user allows testing again. All steps are implemented.
 
 ## 7. Tests to write
 
@@ -260,3 +260,17 @@ Tests are written with the code but run only when the user allows testing again.
 | No published run of FastEnhancer on an Intel NPU | output check and speed check at startup; the processor takes over; marked "not tried" until someone runs it. If it fails for good, DeepFilterNet3 is the only model with a public example there |
 | More devices mean more combinations to support | the model table allows only the pairs listed; everything else is hidden |
 | Person 6 has to wait for the Rust version for full Mac support | stated openly in the user stories |
+
+## 10. As built
+
+| Plan | What was built | Why |
+|---|---|---|
+| Windows ML replaces the DirectML package | `onnxruntime-directml` stays; `run.ps1 install-npu` switches to Windows ML | nobody without an NPU gains from the change, and it could not be tested |
+| The processor runs until the restart after the first NPU start | the microphone passes through unchanged while the model is compiled once | one model per session stays true |
+| Mac: child process with MLX | MLX on one thread of the app (`MlxInworldEngine`, `MlxHopHandler`) | the channel to the child process needs Windows |
+| Device kind `OPENVINO_GPU` | left out | Intel graphics run through DirectML |
+| `UsageProfile` in its own folder | in `src/config/enums.py` | same place as the other settings enums |
+| T-16007-01, every model against its processor output on each device | not written | needs the real devices |
+| Game warning and GPU priority for DPDFNet-8 | now for FastEnhancer-M and Inworld | DPDFNet no longer uses a graphics card |
+
+Untried: Intel NPU, Windows ML, Mac.
