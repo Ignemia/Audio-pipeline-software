@@ -75,7 +75,7 @@ A simple Python window to follow and steer the evolution. Start it with the comm
 
 **By default your network is just one more child:** exactly one copy, no protection, in place of a child of the lowest-scoring parents. The population stays at 1,000.
 
-Limits still apply: at most 64 neurons, 4 layers and 800 trained values. NEAT itself knows no layers; they follow from the links, so adding a layer means adding neurons between two others and connecting them.
+Limits still apply: at most 160 neurons, twelve hidden layers and 6,000 trained values. NEAT itself knows no layers; they follow from the links (at most three hidden ones), so adding a layer means adding neurons between two others and connecting them. Networks from HYBRID carry their own layer plan (D29).
 
 ## Gates
 
@@ -196,6 +196,7 @@ NEAT ships if its detection score is within 0.01 of the best model. Otherwise HY
 - **D26**: The window gives full control over a run: generations, candidates, batches, generations per batch, mutation rates, runners per method, and how many copies of a hand-made network enter each batch (your decision, 2026-12-22).
 - **D28**: Networks may be as large as they need to be, as long as one pass takes at most 10 ms (your decision, 2026-12-22). This replaces the limit of 800 trained values and the equal size of the three methods. Standard GRU: two layers of 64 units.
 - **D27**: Between rounds and between phases the best network is passed on to NEAT, GRU and HYBRID: one original and 99 slightly varied copies (your decision, 2026-12-22). A GRU is translated for NEAT and HYBRID by imitation. Runs of one round are therefore no longer independent, so seeds only show how much the last stretch of training varies.
+- **D29**: HYBRID finds its own number of hidden layers between a minimum and a maximum, 1 and 8 by default (your decision, 2026-12-22). Versions with every allowed number train side by side for the same number of steps and the weaker half drops out until one is left. Such networks carry a layer plan, because the layers no longer follow from the links alone. The app accepts up to twelve hidden layers.
 - **D14**: No recordings are made for now (your decision). Whisper is trained with the freely licensed whispering clips in FSD50K. Raspberries, whistling, humming and beatboxing wait until samples can be collected from people.
 - **D15**: If the GRU clearly beats NEAT and HYBRID, the better network ships. This is your decision. It needs one more runtime class.
 - **D16**: The gate limits are accepted (your decision). Gates F, E and V are still provisional and are fixed after T4.

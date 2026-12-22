@@ -568,7 +568,7 @@ Names, model limits and output ranges.
 - `FORMANT_COUNT: int = 5`
 - `EVENT_HOLD_MS: float = 300.0`
 - `MAX_NODES: int = 64`
-- `MAX_LAYERS: int = 4`
+- `MAX_LAYERS: int = 13` (twelve hidden layers and the outputs)
 - `MAX_FILE_BYTES: int = 262144`
 - `BASE_LIMITS_HZ: tuple = (150, 700), (600, 1800), (1500, 3000), (2600, 4200), (3400, 5000)`
 - `RANGE_LIMITS_HZ: tuple = (150, 900), (300, 1600), (300, 1500), (300, 1500), (300, 1800)`
