@@ -1,1 +1,1 @@
-{"class_id":512,"class_name":"HpfPresetId","file":"src/dsp_nodes/highpass/enums.py","methods":{}}
+{"class_id":512,"class_name":"VadTrainingConstants","file":"tools/vad_training/vad_training_constants/vad_training_constants.py","methods":{}}
