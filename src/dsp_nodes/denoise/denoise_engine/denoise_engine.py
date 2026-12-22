@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
-from src.dsp_core import ServiceResult
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 
@@ -36,6 +36,20 @@ class DenoiseEngine(ABC):
             return all(self.m_process_hop(silence, ignored) for _ in range(C.WARMUP_HOPS))
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_warm_up(self) -> ServiceResult[bool]:
+        """Run a freshly loaded model on silence; it is closed again when that fails."""
+        try:
+            self.m_reset()
+            if not self.m_run_silence():
+                self.m_close()
+                return ServiceResult.s_Err(C.MSG_WARMUP_FAILED, StatusCode.ERROR, False)
+            self.m_reset()
+            return ServiceResult.s_Ok(True, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
 

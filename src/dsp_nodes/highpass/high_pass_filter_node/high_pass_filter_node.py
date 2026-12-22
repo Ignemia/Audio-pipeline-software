@@ -179,7 +179,7 @@ class HighPassFilterNode(AudioNode):
     def m_apply_preset(self, preset_id: str) -> ServiceResult[bool]:
         """Apply a catalog preset atomically."""
         try:
-            values = HpfPresetCatalog.s_GetPreset(preset_id)
+            values = HpfPresetCatalog.c_GetPreset(preset_id)
             if values is None:
                 return ServiceResult.s_Err(
                     HpfConstants.MSG_UNKNOWN_PRESET, StatusCode.INVALID_PARAMETER, False

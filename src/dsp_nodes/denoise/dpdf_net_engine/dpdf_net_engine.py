@@ -62,18 +62,13 @@ class DpdfNetEngine(DenoiseEngine):
         """Load the model and run it on silence until its speed has settled."""
         try:
             self.__m_alive = False
-            loaded = self.__m_host.m_load(self.__m_path)
+            loaded = self.__m_host.m_load_checked(
+                self.__m_path, self.__m_load_first_state, C.MSG_WRONG_MODEL
+            )
             if loaded.m_is_err():
                 return loaded
-            if not self.__m_load_first_state():
-                return ServiceResult.s_Err(C.MSG_WRONG_MODEL, StatusCode.ERROR, False)
             self.__m_alive = True
-            self.m_reset()
-            if not self.m_run_silence():
-                self.m_close()
-                return ServiceResult.s_Err(C.MSG_WARMUP_FAILED, StatusCode.ERROR, False)
-            self.m_reset()
-            return ServiceResult.s_Ok(True, "")
+            return self.m_warm_up()
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

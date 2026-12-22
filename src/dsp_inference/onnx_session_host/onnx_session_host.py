@@ -2,6 +2,7 @@
 
 import importlib
 import importlib.util
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +66,26 @@ class OnnxSessionHost:
             if kind == InferenceDevice.DIRECTML and session.get_providers()[0] != C.DML_PROVIDER:
                 return ServiceResult.s_Err(C.MSG_DML_INACTIVE, StatusCode.ERROR, False)
             return self.__m_adopt(session)
+        except Exception as exc:
+            self.m_unload()
+            return ServiceResult.s_Err(f"ONNX load failed: {exc}", StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_load_checked(
+        self,
+        model_path: str,
+        is_expected: Callable[[], bool],
+        wrong_model: str,
+        device: InferenceDeviceInfo | None = None,
+    ) -> ServiceResult[bool]:
+        """Load a model and keep it only when is_expected() finds the tensors it needs."""
+        try:
+            loaded = self.m_load(model_path, device)
+            if loaded.m_is_err() or is_expected():
+                return loaded
+            self.m_unload()
+            return ServiceResult.s_Err(wrong_model, StatusCode.ERROR, False)
         except Exception as exc:
             self.m_unload()
             return ServiceResult.s_Err(f"ONNX load failed: {exc}", StatusCode.ERROR, False)

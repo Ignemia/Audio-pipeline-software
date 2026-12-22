@@ -2,12 +2,13 @@
 
 from typing import ClassVar
 
+from src.common import PresetCatalog
 from src.dsp_nodes.speech_gate.enums import SpeechGatePresetId
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 
 
-class SpeechGatePresetCatalog:
+class SpeechGatePresetCatalog(PresetCatalog):
     """Preset-owned keys: thresholds, hangover, hold, lookahead, release (plan section 4).
 
     The whisper preset also sets the minimum input level back to its default: a raised level
@@ -50,17 +51,6 @@ class SpeechGatePresetCatalog:
             P.RELEASE_MS: 25.0,
         },
     }
-
-    @staticmethod
-    def s_Get(preset: str) -> dict[str, object] | None:
-        """Return a copy of the preset's key/value map, or None for custom/unknown."""
-        try:
-            found = SpeechGatePresetCatalog.PRESETS.get(preset)
-            return None if found is None else dict(found)
-        except Exception:
-            return None
-        finally:
-            pass
 
     @staticmethod
     def s_OwnedKeys() -> frozenset[str]:

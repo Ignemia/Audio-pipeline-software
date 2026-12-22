@@ -44,12 +44,13 @@ class SileroVadRunner(VadModelRunner):
             path = resolved.m_get_data()
             if resolved.m_is_err() or not path:
                 return ServiceResult.s_Err(resolved.m_get_message(), StatusCode.ERROR, False)
-            loaded = self.__m_host.m_load(path)
+            loaded = self.__m_host.m_load_checked(
+                path,
+                lambda: set(self.__m_host.m_get_input_names()) == set(C.SILERO_INPUT_NAMES),
+                C.MSG_ONNX_IO,
+            )
             if loaded.m_is_err():
                 return loaded
-            if set(self.__m_host.m_get_input_names()) != set(C.SILERO_INPUT_NAMES):
-                self.__m_host.m_unload()
-                return ServiceResult.s_Err(C.MSG_ONNX_IO, StatusCode.ERROR, False)
             name_in, name_state, name_sr = C.SILERO_INPUT_NAMES
             self.__m_feeds = {name_in: self.__m_x, name_state: self.__m_state, name_sr: self.__m_sr}
             self.m_reset()

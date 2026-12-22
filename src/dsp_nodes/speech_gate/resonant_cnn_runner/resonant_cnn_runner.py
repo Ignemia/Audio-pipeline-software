@@ -50,34 +50,40 @@ class ResonantCnnRunner(VadModelRunner):
         finally:
             pass
 
+    def __m_adopt_model(self) -> bool:
+        """Check the streaming contract and size the state; False when it is another model."""
+        try:
+            outputs = self.__m_host.m_get_output_names()
+            shape = self.__m_host.m_get_input_shape(R.INPUT_STATE)
+            if (
+                set(self.__m_host.m_get_input_names()) != {R.INPUT_FEATURES, R.INPUT_STATE}
+                or set(outputs) != {R.OUTPUT_PROBS, R.OUTPUT_STATE}
+                or len(shape) != 2
+                or shape[1] <= 0
+            ):
+                return False
+            self.__m_probs_index = outputs.index(R.OUTPUT_PROBS)
+            self.__m_state_index = outputs.index(R.OUTPUT_STATE)
+            self.__m_state = np.zeros((1, shape[1]), dtype=np.float32)
+            self.__m_feeds = {R.INPUT_FEATURES: self.__m_features, R.INPUT_STATE: self.__m_state}
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_load(self, model_path: str) -> ServiceResult[bool]:
         """Open the model ('' = default path), validate the streaming contract, size the state."""
         try:
             path = model_path.strip() if model_path else ""
             if not path or Path(path).name == C.SILERO_FILE_NAME:
                 path = ResonantCnnRunner.s_DefaultModelPath()
-            if not self.__m_host.m_is_loaded():
-                if not Path(path).is_file():
-                    missing = f"{R.MSG_MODEL_MISSING}: {path}"
-                    return ServiceResult.s_Err(missing, StatusCode.ERROR, False)
-                loaded = self.__m_host.m_load(path)
-                if loaded.m_is_err():
-                    return loaded
-            if set(self.__m_host.m_get_input_names()) != {R.INPUT_FEATURES, R.INPUT_STATE}:
-                self.__m_host.m_unload()
-                return ServiceResult.s_Err(R.MSG_ONNX_IO, StatusCode.ERROR, False)
-            outputs = self.__m_host.m_get_output_names()
-            if set(outputs) != {R.OUTPUT_PROBS, R.OUTPUT_STATE}:
-                self.__m_host.m_unload()
-                return ServiceResult.s_Err(R.MSG_ONNX_IO, StatusCode.ERROR, False)
-            self.__m_probs_index = outputs.index(R.OUTPUT_PROBS)
-            self.__m_state_index = outputs.index(R.OUTPUT_STATE)
-            shape = self.__m_host.m_get_input_shape(R.INPUT_STATE)
-            if len(shape) != 2 or shape[1] <= 0:
-                self.__m_host.m_unload()
-                return ServiceResult.s_Err(R.MSG_ONNX_IO, StatusCode.ERROR, False)
-            self.__m_state = np.zeros((1, shape[1]), dtype=np.float32)
-            self.__m_feeds = {R.INPUT_FEATURES: self.__m_features, R.INPUT_STATE: self.__m_state}
+            if not Path(path).is_file():
+                missing = f"{R.MSG_MODEL_MISSING}: {path}"
+                return ServiceResult.s_Err(missing, StatusCode.ERROR, False)
+            loaded = self.__m_host.m_load_checked(path, self.__m_adopt_model, R.MSG_ONNX_IO)
+            if loaded.m_is_err():
+                return loaded
             self.m_reset()
             return ServiceResult.s_Ok(True, R.MSG_MODEL_OK)
         except Exception as exc:

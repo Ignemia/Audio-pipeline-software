@@ -276,7 +276,7 @@ class CompressorNode(AudioNode):
                         parsed.m_get_message(), code=parsed.m_get_code(), data=False
                     )
             elif param_name == CompressorParamKeys.DETECT_MODE:
-                if CompressorDetectMode.try_from_str(value) is None:
+                if CompressorDetectMode.s_TryFromStr(value) is None:
                     return ServiceResult.s_Err(
                         CompressorConstants.MSG_INVALID_DETECT_MODE,
                         code=StatusCode.INVALID_PARAMETER,
@@ -314,7 +314,7 @@ class CompressorNode(AudioNode):
                 self.__m_refresh_active_engines()
                 return super().m_set_parameter(param_name, num)
             if param_name == CompressorParamKeys.DETECT_MODE:
-                mode = CompressorDetectMode.try_from_str(value)
+                mode = CompressorDetectMode.s_TryFromStr(value)
                 if mode is None:
                     return ServiceResult.s_Err(
                         CompressorConstants.MSG_INVALID_DETECT_MODE,

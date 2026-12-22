@@ -2,6 +2,7 @@
 
 from enum import Enum
 
+from src.common import TextEnum
 from src.config.settings_json_keys import SettingsJsonKeys
 
 
@@ -12,28 +13,12 @@ class RuntimeEnvironmentMode(Enum):
     IMPLEMENTED_ONLY = "implemented_only"
 
 
-class HardwareTier(Enum):
+class HardwareTier(TextEnum):
     """Hardware tier presets controlling AI denoise recommendations."""
 
     BUDGET = "budget"
     MID = "mid"
     HIGH = "high"
-
-    @classmethod
-    def s_TryFromStr(cls, raw: object) -> "HardwareTier | None":
-        """Parse raw string into HardwareTier, returning None if unrecognized."""
-        try:
-            if not isinstance(raw, str):
-                return None
-            norm = raw.strip().lower()
-            for member in cls:
-                if member.value == norm:
-                    return member
-            return None
-        except Exception:
-            return None
-        finally:
-            pass
 
     @classmethod
     def s_FromStr(cls, raw: object) -> "HardwareTier":
@@ -49,7 +34,7 @@ class HardwareTier(Enum):
             pass
 
 
-class UsageProfile(Enum):
+class UsageProfile(TextEnum):
     """Answer to "What do you mostly do?"; NOT_ASKED shows the question at the next start."""
 
     NOT_ASKED = ""
@@ -61,18 +46,8 @@ class UsageProfile(Enum):
     MEETINGS = "meetings"
     CALLS_AND_CARE = "calls_and_care"
 
-    @classmethod
-    def s_TryFromStr(cls, raw: object) -> "UsageProfile | None":
-        """Return the profile for an id, or None."""
-        try:
-            return cls(raw) if isinstance(raw, str) else None
-        except Exception:
-            return None
-        finally:
-            pass
 
-
-class OverarchingPresetId(Enum):
+class OverarchingPresetId(TextEnum):
     """Pipeline-wide overarching vocal preset identifiers matching mockup.js."""
 
     CLOSE_BALANCED = "close_balanced"
@@ -82,22 +57,6 @@ class OverarchingPresetId(Enum):
     FAR_NOISY = "far_noisy"
     BROADCAST_PRO = "broadcast_pro"
     CUSTOM = "custom"
-
-    @classmethod
-    def s_TryFromStr(cls, raw: object) -> "OverarchingPresetId | None":
-        """Parse raw string into OverarchingPresetId, returning None if unrecognized."""
-        try:
-            if not isinstance(raw, str):
-                return None
-            norm = raw.strip().lower()
-            for member in cls:
-                if member.value == norm:
-                    return member
-            return None
-        except Exception:
-            return None
-        finally:
-            pass
 
     @classmethod
     def s_FromStr(cls, raw: object) -> "OverarchingPresetId":
@@ -122,7 +81,7 @@ class StorageOrigin(Enum):
     MEMORY = "memory"
 
 
-class SettingsExportSections(Enum):
+class SettingsExportSections(TextEnum):
     """Selectable export sections; member values are the request selectors, not payload keys."""
 
     GLOBAL = "global"
@@ -177,22 +136,6 @@ class SettingsExportSections(Enum):
             pass
 
     @classmethod
-    def s_TryFromSelector(cls, raw: object) -> "SettingsExportSections | None":
-        """Resolve a selector string to a member, returning None when unrecognised."""
-        try:
-            if not isinstance(raw, str):
-                return None
-            norm = raw.strip().lower()
-            for member in cls:
-                if member.value == norm:
-                    return member
-            return None
-        except Exception:
-            return None
-        finally:
-            pass
-
-    @classmethod
     def s_Resolve(cls, raw: object) -> tuple[frozenset["SettingsExportSections"], list[str]]:
         """Resolve a requested selector list, returning members and unrecognised names."""
         try:
@@ -202,7 +145,7 @@ class SettingsExportSections(Enum):
             resolved: set[SettingsExportSections] = set()
             unknown: list[str] = []
             for item in items:
-                member = cls.s_TryFromSelector(item)
+                member = cls.s_TryFromStr(item)
                 if member is None:
                     unknown.append(str(item))
                 else:

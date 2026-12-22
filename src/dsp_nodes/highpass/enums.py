@@ -1,9 +1,9 @@
 """High-pass filter slope order and preset identifier enumerations."""
 
-from enum import Enum
+from src.common import TextEnum
 
 
-class HpfSlopeOrder(Enum):
+class HpfSlopeOrder(TextEnum):
     """Supported slope strings (matching PanelHpf.vue) and their filter orders."""
 
     ORDER_1 = "6 dB/oct"
@@ -22,11 +22,7 @@ class HpfSlopeOrder(Enum):
                 return members[raw - 1] if 1 <= raw <= len(members) else None
             if not isinstance(raw, str):
                 return None
-            normalized = " ".join(raw.strip().lower().split())
-            for member in cls:
-                if member.value.lower() == normalized:
-                    return member
-            return None
+            return cls.s_TryFromStr(" ".join(raw.split()))
         except Exception:
             return None
         finally:
@@ -42,25 +38,9 @@ class HpfSlopeOrder(Enum):
             pass
 
 
-class HpfPresetId(Enum):
+class HpfPresetId(TextEnum):
     """Built-in high-pass filter preset identifiers."""
 
     CLOSE = "close"
     FAR = "far"
     HEAVY_DESK = "heavy_desk"
-
-    @classmethod
-    def c_TryFromStr(cls, raw: object) -> "HpfPresetId | None":
-        """Parse a case-insensitive preset identifier."""
-        try:
-            if not isinstance(raw, str):
-                return None
-            normalized = raw.strip().lower()
-            for member in cls:
-                if member.value == normalized:
-                    return member
-            return None
-        except Exception:
-            return None
-        finally:
-            pass

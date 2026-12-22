@@ -53,24 +53,27 @@ class FastEnhancerEngine(DenoiseEngine):
         finally:
             pass
 
+    def __m_has_expected_inputs(self) -> bool:
+        """One spectrum of the right shape and at least one memory tensor."""
+        try:
+            shape = self.__m_host.m_get_input_shape(self.SPEC_NAME)
+            return shape == self.__m_tensor.shape and len(self.__m_host.m_get_input_names()) > 1
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_start(self) -> ServiceResult[bool]:
         """Load the model and run it on silence until its speed has settled."""
         try:
             self.__m_alive = False
-            loaded = self.__m_host.m_load(self.__m_path, self.__m_device)
+            loaded = self.__m_host.m_load_checked(
+                self.__m_path, self.__m_has_expected_inputs, C.MSG_WRONG_MODEL, self.__m_device
+            )
             if loaded.m_is_err():
                 return loaded
-            shape = self.__m_host.m_get_input_shape(self.SPEC_NAME)
-            if shape != self.__m_tensor.shape or len(self.__m_host.m_get_input_names()) < 2:
-                self.m_close()
-                return ServiceResult.s_Err(C.MSG_WRONG_MODEL, StatusCode.ERROR, False)
             self.__m_alive = True
-            self.m_reset()
-            if not self.m_run_silence():
-                self.m_close()
-                return ServiceResult.s_Err(C.MSG_WARMUP_FAILED, StatusCode.ERROR, False)
-            self.m_reset()
-            return ServiceResult.s_Ok(True, "")
+            return self.m_warm_up()
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

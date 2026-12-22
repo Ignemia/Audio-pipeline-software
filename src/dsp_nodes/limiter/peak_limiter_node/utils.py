@@ -25,7 +25,7 @@ def Limiter_Validate_Param(param_name: str, value: object) -> ServiceResult[bool
             checked = DspValueValidator.s_ParseBool(value, LimiterConstants.MSG_INVALID_BOOL)
         elif (
             param_name == LimiterParamKeys.REACTION_MODE
-            and LimiterReactionMode.try_from_str(value) is None
+            and LimiterReactionMode.s_TryFromStr(value) is None
         ):
             return ServiceResult.s_Err(
                 LimiterConstants.MSG_INVALID_REACTION_MODE,
