@@ -33,11 +33,12 @@ class TestPhase3EnvAndRecordingApi:
                 "hpf",
                 "speech_gate",
                 "denoise",
+                "eq",
                 "limiter",
                 "comp",
                 "output",
             ]
-            assert "eq" in env[EnvironmentJsonKeys.LOCKED_NODES]
+            assert "denoise" in env[EnvironmentJsonKeys.LOCKED_NODES]
             assert "comp" not in env[EnvironmentJsonKeys.LOCKED_NODES]
             assert "limiter" not in env[EnvironmentJsonKeys.LOCKED_NODES]
 
@@ -49,12 +50,13 @@ class TestPhase3EnvAndRecordingApi:
                 "aec",
                 "hpf",
                 "speech_gate",
+                "eq",
                 "limiter",
                 "comp",
                 "output",
             ]
 
-            code, _ = h.m_request_json("PUT", "/api/nodes/eq", {"params": {"cutoff": 100.0}})
+            code, _ = h.m_request_json("PUT", "/api/nodes/denoise", {"params": {"cutoff": 100.0}})
             assert code == 400
 
             code, _ = h.m_request_json(
@@ -62,14 +64,14 @@ class TestPhase3EnvAndRecordingApi:
                 "/api/graph/edges",
                 {
                     "edges": [
-                        {"fromNode": "node-input", "toNode": "node-eq", "toPin": "pin-in"},
-                        {"fromNode": "node-eq", "toNode": "node-output", "toPin": "pin-in"},
+                        {"fromNode": "node-input", "toNode": "node-denoise", "toPin": "pin-in"},
+                        {"fromNode": "node-denoise", "toNode": "node-output", "toPin": "pin-in"},
                     ]
                 },
             )
             assert code == 400
 
-            code, _ = h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["eq"]})
+            code, _ = h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["denoise"]})
             assert code == 400
 
             code, _ = h.m_request_json("PUT", "/api/nodes/comp", {"params": {"ratio": 3.0}})
@@ -78,7 +80,7 @@ class TestPhase3EnvAndRecordingApi:
             code, cur_settings = h.m_request_json("GET", "/api/settings")
             assert code == 200
             bad_doc = dict(cur_settings["data"]["settings"])
-            bad_doc["graph"]["active_nodes"] = ["input", "eq", "output"]
+            bad_doc["graph"]["active_nodes"] = ["input", "denoise", "output"]
             code, _ = h.m_request_json("PUT", "/api/settings", {"settings": bad_doc})
             assert code == 400
         except Exception:

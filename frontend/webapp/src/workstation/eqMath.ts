@@ -64,3 +64,8 @@ export function clampBandFrequency(freqs: number[], index: number, parsed: numbe
   }
   return Math.max(fMin, Math.min(fMax, parsed));
 }
+
+/** Band frequencies for a band count (DSP_SPECIFICATION 8.1). M14 skeleton. */
+export function bandFrequencies(_count: number): number[] {
+  return [];
+}

@@ -31,6 +31,7 @@ class SmokeConstants:
         NodeIds.AEC,
         NodeIds.HPF,
         NodeIds.SPEECH_GATE,
+        NodeIds.EQ,
         NodeIds.LIMITER,
         NodeIds.COMP,
         NodeIds.OUTPUT,
