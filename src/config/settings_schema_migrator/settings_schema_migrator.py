@@ -16,6 +16,7 @@ from src.config.settings_schema_migrator.utils import (
     Config_Matches_V2_Gate_Aec_Coords,
     Config_Upgrade_V2_Gate_Params,
     Config_Upgrade_V3_Node_Params,
+    Config_Upgrade_V4_Eq_Params,
     Config_Upgrade_V4_Denoise,
     Config_Upgrade_V5_Denoise,
 )
@@ -147,6 +148,18 @@ class SettingsSchemaMigrator:
         "node-limiter": (510.0, 380.0),
         "node-output": (740.0, 380.0),
     }
+    V4_LEGACY_EQ_GAINS: ClassVar[tuple[float, ...]] = (
+        -14.0,
+        -8.0,
+        -5.0,
+        -6.0,
+        -2.0,
+        1.0,
+        4.0,
+        6.0,
+        2.5,
+        0.0,
+    )
     COORD_MATCH_TOLERANCE: ClassVar[float] = 1e-3
 
     @staticmethod
@@ -411,6 +424,20 @@ class SettingsSchemaMigrator:
         finally:
             pass
 
+    @classmethod
+    def c_UpgradeV6ToV7(cls, upgraded: dict[str, object]) -> bool:
+        """Flatten the untouched old EQ curve."""
+        try:
+            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
+            if isinstance(raw_nodes, dict):
+                Config_Upgrade_V4_Eq_Params(raw_nodes, cls.V4_LEGACY_EQ_GAINS)
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V7
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     @staticmethod
     def s_Migrate(raw: dict[str, object]) -> ServiceResult[dict[str, object]]:
         """Upgrade legacy schema payloads sequentially or reject invalid/future versions."""
@@ -440,26 +467,20 @@ class SettingsSchemaMigrator:
                 )
 
             upgraded = deepcopy(raw)
-            current_ver = parsed_ver
-            if current_ver == SettingsSchemaConstants.SCHEMA_V0:
-                SettingsSchemaMigrator.c_UpgradeV0ToV1(upgraded)
-                current_ver = SettingsSchemaConstants.SCHEMA_V1
-            if current_ver == SettingsSchemaConstants.SCHEMA_V1:
-                SettingsSchemaMigrator.c_UpgradeV1ToV2(upgraded)
-                current_ver = SettingsSchemaConstants.SCHEMA_V2
-            if current_ver == SettingsSchemaConstants.SCHEMA_V2:
-                SettingsSchemaMigrator.c_UpgradeV2ToV3(upgraded)
-                current_ver = SettingsSchemaConstants.SCHEMA_V3
-            if current_ver == SettingsSchemaConstants.SCHEMA_V3:
-                SettingsSchemaMigrator.c_UpgradeV3ToV4(upgraded)
-                current_ver = SettingsSchemaConstants.SCHEMA_V4
-            if current_ver == SettingsSchemaConstants.SCHEMA_V4:
-                SettingsSchemaMigrator.c_UpgradeV4ToV5(upgraded)
-                current_ver = SettingsSchemaConstants.SCHEMA_V5
-            if current_ver == SettingsSchemaConstants.SCHEMA_V5:
-                SettingsSchemaMigrator.c_UpgradeV5ToV6(upgraded)
-                current_ver = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = current_ver
+            upgrade_steps = (
+                SettingsSchemaMigrator.c_UpgradeV0ToV1,
+                SettingsSchemaMigrator.c_UpgradeV1ToV2,
+                SettingsSchemaMigrator.c_UpgradeV2ToV3,
+                SettingsSchemaMigrator.c_UpgradeV3ToV4,
+                SettingsSchemaMigrator.c_UpgradeV4ToV5,
+                SettingsSchemaMigrator.c_UpgradeV5ToV6,
+                SettingsSchemaMigrator.c_UpgradeV6ToV7,
+            )
+            for run_upgrade in upgrade_steps[parsed_ver:]:
+                run_upgrade(upgraded)
+            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = (
+                SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+            )
 
             return ServiceResult.s_Ok(upgraded, SettingsSchemaConstants.MSG_MIGRATED_OK)
         except Exception as exc:

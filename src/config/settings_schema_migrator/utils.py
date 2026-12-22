@@ -266,3 +266,30 @@ def Config_Upgrade_V5_Denoise(raw_nodes: dict[str, object]) -> bool:
         return False
     finally:
         pass
+
+
+def Config_Upgrade_V4_Eq_Params(
+    raw_nodes: dict[str, object],
+    legacy_gains: tuple[float, ...],
+) -> bool:
+    """Flatten gains still equal to the old default and backfill the handle lists."""
+    try:
+        params = Config_Find_Node_Params(raw_nodes, NodeIds.EQ)
+        if params is None:
+            return False
+        gains = params.get("gains")
+        if not isinstance(gains, list):
+            return False
+        if len(gains) == len(legacy_gains) and all(
+            Config_Param_Value_Matches(value, legacy)
+            for value, legacy in zip(gains, legacy_gains, strict=True)
+        ):
+            params["gains"] = [0.0] * len(gains)
+            params["curveType"] = "pchip"
+        params.setdefault("slopes", [0.0] * len(gains))
+        params.setdefault("slopeManual", [0] * len(gains))
+        return True
+    except Exception:
+        return False
+    finally:
+        pass

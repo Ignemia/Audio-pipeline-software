@@ -6,7 +6,7 @@ from src.dsp_core import NodeIds
 class SettingsSchemaConstants:
     """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 6
+    CURRENT_SCHEMA_VERSION: int = 7
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
@@ -15,6 +15,7 @@ class SettingsSchemaConstants:
     SCHEMA_V4: int = 4
     SCHEMA_V5: int = 5
     SCHEMA_V6: int = 6
+    SCHEMA_V7: int = 7
     PARAM_MATCH_TOLERANCE: float = 1e-3
     COMP_NODE_ID: str = NodeIds.COMP
     LIMITER_NODE_ID: str = NodeIds.LIMITER
