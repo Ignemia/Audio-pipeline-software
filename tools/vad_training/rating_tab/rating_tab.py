@@ -114,6 +114,21 @@ class RatingTab:
             self.__m_slider(bands, "placement_share", "Width (0) or placement (1)", 0.0, 1.0)
             for number in range(1, TrainingRating.FORMANTS + 1):
                 self.__m_slider(bands, f"formant{number}", f"Importance of F{number}", 0.0, 2.0)
+            size = self.__m_card(
+                side, "Size of NEAT and HYBRID networks",
+                "Too small costs a little: at most this share of the rating. Too large costs with "
+                "the square of the excess: twice the most costs the full penalty, half as much "
+                "too large a quarter of it. The size of a GRU is a setting and is not rated.",
+            )
+            for key, title, low, high in (
+                ("neurons_low", "Hidden neurons, at least", 0.0, 50.0),
+                ("neurons_high", "Hidden neurons, at most", 10.0, 200.0),
+                ("links_low", "Connections, at least", 0.0, 500.0),
+                ("links_high", "Connections, at most", 100.0, 8000.0),
+                ("small_penalty", "Penalty for too small", 0.0, 0.5),
+                ("large_penalty", "Penalty for too large", 0.0, 2.0),
+            ):
+                self.__m_slider(size, key, title, low, high)
             limits = self.__m_card(
                 side, "Acceptance", "A network is accepted only when it meets all of these. "
                 "A whisper is dropped as noise when less than half of it is heard."
@@ -170,7 +185,8 @@ class RatingTab:
             columns = (("place", "", 36), ("name", "Network", 210), ("rating", "Rating", 70),
                        ("speech", "Speech", 70), ("resonance", "Resonance", 86),
                        ("noise", "Noise", 60), ("whisper", "Whispers dropped", 118),
-                       ("result", "Accepted", 260))
+                       ("size", "Neurons / links", 110),
+                       ("result", "Accepted", 220))
             self.__m_table: Any = ttk.Treeview(
                 panel, columns=[name for name, _, _ in columns], show="headings",
                 style="Monitor.Treeview", selectmode="none",
@@ -256,13 +272,14 @@ class RatingTab:
                 place += 0 if fixed else 1
                 resonance = rule.m_resonance(facts)
                 result = "comparison only" if fixed else ", ".join(problems) or "yes"
-                missed = facts.get("whisper")
+                missed, links = facts.get("whisper"), facts.get("links")
+                size = "" if links is None else f"{facts['neurons']} / {links:,}"
                 table.insert(
                     "", "end", tags=("floor",) if fixed else () if problems else ("good",),
                     values=("" if fixed else place, name, f"{100 * rating:.1f}",
                             f"{100 * facts['speech']:.1f}", f"{100 * resonance:.1f}",
                             "" if fixed else f"{facts['noise']:.0%}",
-                            "" if missed is None else f"{missed:.0%}", result),
+                            "" if missed is None else f"{missed:.0%}", size, result),
                 )
             saved = TrainingRating.s_Load(self.__m_store.m_root).m_to_dict()
             same = saved == rule.m_to_dict()

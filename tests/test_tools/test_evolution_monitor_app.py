@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from tests.test_tools.test_formant_gradient_trainer import TestFormantGradientTrainer as Problem
+from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_monitor_app import EvolutionMonitorApp
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_neat_trainer import FormantNeatTrainer
@@ -60,7 +61,10 @@ class TestEvolutionMonitorApp:
                 seen.append(tab._EvolutionOverviewTab__m_press_edit())
                 design = getattr(app, page + "design")
                 seen.append(design.m_get_folder().endswith("neat_seed0"))
-                seen.append(not design.m_send())  # the run is over: nothing is sent
+                design._NetworkDesignTab__m_add_neuron()
+                seen.append(design.m_save())
+                seen.append(design.m_send())  # nothing trains: it waits for every NEAT runner
+                seen.append(design.m_open(DesignStore(runs).m_list()[-1][1]))
                 seen.append(app.m_show_tab("Overview"))
                 return True
 
@@ -74,8 +78,12 @@ class TestEvolutionMonitorApp:
             code = app.m_run(str(runs), str(tmp_path), close_after_ms=2500)
             if code and not seen:
                 pytest.skip("no display")
-            assert seen == [True] * 6
+            assert seen == [True] * 8
             assert not EvolutionRunFolder(runs / "neat_seed0").m_take_commands()
+            store = DesignStore(runs)
+            assert store.m_count_waiting() == {f"NEAT {n}": 1 for n in range(1, 6)}
+            draft = store.m_read_draft()
+            assert draft is not None and len(store.m_list()) >= 1
         except Exception:
             raise
         finally:

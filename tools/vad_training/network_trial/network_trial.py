@@ -10,6 +10,7 @@ import numpy as np
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_neat_trainer.utils import Formant_Band_Targets
 from tools.vad_training.population_evaluator import PopulationEvaluator
+from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Measure
 
@@ -85,8 +86,9 @@ class NetworkTrial:
             losses = evaluator.m_evaluate(features, labels, targets)
             outputs = evaluator.m_outputs(features)
             rows = []
-            for index in range(len(genomes)):
+            for index, genome in enumerate(genomes):
                 facts = Rating_Measure(outputs[index], labels, targets)
+                facts.update(Population_Size(genome))
                 rows.append(
                     {"score": facts["speech"], "noise": facts["noise"],
                      "resonance": rating.m_resonance(facts),

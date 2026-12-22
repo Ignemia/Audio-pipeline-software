@@ -1,0 +1,55 @@
+"""The words next to a run's network, scoped to EvolutionOverviewTab."""
+
+from typing import Any
+
+from tools.vad_training.network_canvas.utils import Network_From_Model, Network_Trim
+from tools.vad_training.training_rating import TrainingRating
+
+
+def Overview_Describe(
+    row: dict[str, Any], model: dict[str, Any] | None, rule: TrainingRating
+) -> str:
+    """Return the facts about a run and its front runner, one per line."""
+    try:
+        lines = [row["ended"]] if row.get("ended") else []
+        if model is None:
+            return "\n".join([*lines, "Results appear here once the run has started."])
+        size = row.get("size")
+        if size:
+            lines.append(f"{size['neurons']:,} hidden neurons, {size['links']:,} connections")
+        if model.get("units"):
+            depth, units = model["units"]
+            lines.append(f"{depth} layer(s) of {units} units; the most important are drawn")
+        else:
+            view = Network_Trim(Network_From_Model(model))
+            hidden = sum(1 for node in view["nodes"] if node["id"] >= model["outputs"])
+            unused = len(model["layers"]) - model["outputs"] - hidden
+            lines.append(f"{max(model['layers'])} hidden layer(s)")
+            if unused:
+                lines.append(f"{unused} neurons have no effect and are not drawn")
+        if row["rating"] is not None:
+            lines.append(f"Rating {100 * row['rating']:.1f}")
+        if row["auc"] is not None:
+            lines.append(f"Speech {100 * row['auc']:.1f}")
+        if row["resonance"] is not None:
+            facts = row["facts"]
+            lines.append(f"Resonance {100 * row['resonance']:.1f} (average voice: 50)")
+            lines.append(f"Noise let through {facts['noise']:.0%}")
+            if facts.get("whisper") is not None:
+                lines.append(f"Whispers dropped as noise {facts['whisper']:.0%}")
+            cut = rule.m_size_cut(facts.get("neurons"), facts.get("links"))
+            if cut > 0.0:
+                lines.append(f"Rating lost for the network's size {min(1.0, cut):.1%}")
+            problems = rule.m_problems(facts)
+            lines.append("Accepted" if not problems else "Not accepted: " + ", ".join(problems))
+        if row["best"] is not None:
+            lines.append(f"Error {row['best']:.3f}")
+        if model.get("generation"):
+            lines.append(f"Found in generation {int(model['generation']):,}")
+        if row.get("origin"):
+            lines.append(f"Started from {row['origin']}")
+        return "\n".join(lines)
+    except Exception:
+        return ""
+    finally:
+        pass

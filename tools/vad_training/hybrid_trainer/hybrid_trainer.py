@@ -24,6 +24,7 @@ from tools.vad_training.formant_tensor_data import FormantTensorData
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.hybrid_breeder import HybridBreeder
 from tools.vad_training.layer_depth_builder import LayerDepthBuilder
+from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -320,7 +321,12 @@ class HybridTrainer:
                 losses = Formant_Losses(
                     self.__m_torch, self.__m_rating, answers, labels, targets, True
                 )
-            return [value if np.isfinite(value) else 1e9 for value in losses.tolist()], answers
+            cuts = [self.__m_rating.m_size_cut(**size) for size in network.m_get_sizes()]
+            found = [
+                value + cut if np.isfinite(value) else 1e9
+                for value, cut in zip(losses.tolist(), cuts, strict=True)
+            ]
+            return found, answers
         except Exception:
             raise
         finally:
@@ -340,7 +346,7 @@ class HybridTrainer:
             if loss < self.__m_best[0]:
                 self.__m_best = (loss, winner)
                 facts = Rating_Measure(outputs, labels, dev[2].cpu().numpy())
-                facts["floor"] = self.__m_rating.m_floor
+                facts.update(Population_Size(winner), floor=self.__m_rating.m_floor)
                 note = {"seed": self.__m_seed, "generations": self.__m_generation,
                         "dev_loss": round(loss, 4), "dev_auc": round(facts["speech"], 4),
                         "hidden_layers": LayerDepthBuilder.s_Depth(winner), "kind": "hybrid"}
@@ -355,7 +361,8 @@ class HybridTrainer:
                 "best_dev_loss": self.__m_best[0], "dev_auc": Formant_Activation_Auc(
                     outputs, labels
                 ),
-                "nodes": len(winner.nodes), "layers": LayerDepthBuilder.s_Depth(winner),
+                "nodes": len(winner.nodes), "links": Population_Size(winner)["links"],
+                "layers": LayerDepthBuilder.s_Depth(winner),
                 "steps": steps, "seconds": round(self.__m_trained - began, 1),
             }
             with open(self.__m_folder / self.HISTORY, "a", encoding="utf-8") as handle:

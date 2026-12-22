@@ -5,16 +5,17 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.hybrid_trainer import HybridTrainer
 from tools.vad_training.run_measurer import RunMeasurer
 from tools.vad_training.training_rating import TrainingRating
+from tools.vad_training.training_run_queue.utils import Queue_Deadline
 from tools.vad_training.training_settings import TrainingSettings
 
 
@@ -94,6 +95,10 @@ class TrainingRunQueue:
                 if name:
                     print(f"{row['name']} starts from {name}", flush=True)
             EvolutionRunFolder(folder).m_take_commands()  # nothing old may stop a new start
+            if method == "neat" and DesignStore(self.__m_store.m_root).m_deliver(
+                row["name"], folder
+            ):
+                print(f"{row['name']} gets your designs", flush=True)
             with open(folder.with_suffix(".log"), "ab") as log:
                 return self.__m_spawn(self.m_command(row), log)
         except Exception as exc:
@@ -120,19 +125,19 @@ class TrainingRunQueue:
         finally:
             pass
 
-    def m_stop_all(self) -> bool:
-        """Window: end the queue and let every active run save and stop."""
+    def m_stop_all(self, why: str = "you stopped all training") -> bool:
+        """End the queue and let every active run save and stop; why is shown with the run."""
         try:
             (self.__m_store.m_root / self.STOP_FILE).write_text("stop", encoding="utf-8")
             for _, rows in self.__m_store.m_read_phases():
                 for row in rows:
                     if row["state"] in ("running", "paused"):
                         link = EvolutionRunFolder(Path(row["folder"]))
-                        link.m_send_command(link.STOP)
+                        link.m_send_command(link.STOP, why)
             for folder in (self.__m_store.m_root / ChampionSeeder.FOLDER).glob("*/"):
                 link = EvolutionRunFolder(folder)
                 if link.m_read_status().get("state") == "running":
-                    link.m_send_command(link.STOP)
+                    link.m_send_command(link.STOP, why)
             return True
         except Exception:
             return False
@@ -245,21 +250,7 @@ class TrainingRunQueue:
         "10:45" is the next time the clock shows that; "-1:30" is 90 minutes from now.
         """
         try:
-            text = until.strip().replace("\u2212", "-").replace("\u2013", "-")
-            if not text:
-                return 0.0
-            now = datetime.now()
-            if text.startswith("-"):
-                hours, minutes = text[1:].split(":")
-                if not (hours.isdigit() and minutes.isdigit() and int(minutes) < 60):
-                    raise ValueError(text)
-                left = timedelta(hours=int(hours), minutes=int(minutes))
-                if not left:
-                    raise ValueError(text)
-                return (now + left).timestamp()
-            clock = datetime.strptime(text, "%H:%M")
-            moment = now.replace(hour=clock.hour, minute=clock.minute, second=0, microsecond=0)
-            return (moment if moment > now else moment + timedelta(days=1)).timestamp()
+            return Queue_Deadline(until)
         except ValueError as exc:
             raise ValueError(
                 "Enter a time like 10:45, or a training time like -1:30"
@@ -312,7 +303,7 @@ class TrainingRunQueue:
                 self.m_update_tried(rows, seen, tried)
                 if self.__m_is_late(deadline, rows):
                     print(time.strftime("%H:%M:%S"), "time is up, every run saves and stops")
-                    self.m_stop_all()
+                    self.m_stop_all("the finish time was reached")
                     return 0
                 if translator is None or translator.poll() is not None:
                     translator = self.__m_translate()

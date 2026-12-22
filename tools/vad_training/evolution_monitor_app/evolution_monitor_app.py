@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.vad_training.champion_seeder import ChampionSeeder
+from tools.vad_training.design_store import DesignStore
 from tools.vad_training.evolution_home_tab import EvolutionHomeTab
 from tools.vad_training.evolution_overview_tab import EvolutionOverviewTab
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
@@ -176,7 +177,9 @@ class EvolutionMonitorApp:
                     body, store, name, scale, self.__m_edit, self.__m_start_one, self.__m_say,
                     memory,
                 )
-            self.__m_design = NetworkDesignTab(body, NetworkTrial(data_dir), scale)
+            self.__m_design = NetworkDesignTab(
+                body, NetworkTrial(data_dir), scale, DesignStore(store.m_root)
+            )
             self.__m_rounds = RoundsTab(
                 body, store, scale, self.__m_edit, self.__m_start_one, self.__m_say, memory
             )
@@ -277,9 +280,7 @@ class EvolutionMonitorApp:
                     named += [{**row, "name": row["name"] + tail} for row in group]
                 return self.__m_rating.m_refresh(named)
             if self.__m_design is not None:
-                folder = self.__m_design.m_get_folder()
-                mine = next((row for row in rows if row["folder"] == folder), None)
-                self.__m_design.m_refresh(mine)
+                self.__m_design.m_refresh([r for r in rows if r["spec"].get("kind") == "neat"])
             for name, group in self.__m_phases:
                 if name == self.__m_shown:
                     return self.__m_methods[name].m_refresh(group)

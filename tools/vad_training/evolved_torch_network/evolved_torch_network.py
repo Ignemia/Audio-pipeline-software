@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
-from tools.vad_training.population_evaluator.utils import Population_Node_Layers
+from tools.vad_training.population_evaluator.utils import Population_Node_Layers, Population_Size
 
 
 class EvolvedTorchNetwork:
@@ -62,6 +62,15 @@ class EvolvedTorchNetwork:
             return len(self.__m_genomes)
         except Exception:
             return 0
+        finally:
+            pass
+
+    def m_get_sizes(self) -> list[dict[str, int]]:
+        """Return the neurons and connections of every network."""
+        try:
+            return [Population_Size(genome) for genome in self.__m_genomes]
+        except Exception:
+            raise
         finally:
             pass
 

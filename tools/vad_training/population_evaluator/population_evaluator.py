@@ -8,6 +8,7 @@ from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator.utils import (
     Population_Genome_Weights,
+    Population_Size,
     Population_Trained_Values,
 )
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -43,6 +44,7 @@ class PopulationEvaluator:
             self.__m_tensors: tuple[Any, Any, Any, Any] | None = None
             self.__m_valid: np.ndarray = np.zeros(0, dtype=bool)
             self.__m_depth: int = 1
+            self.__m_size_cuts: np.ndarray = np.zeros(0)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize PopulationEvaluator: {exc}") from exc
         finally:
@@ -99,6 +101,10 @@ class PopulationEvaluator:
                 for array in (weight, bias, leak, layer)
             )
             self.__m_valid = valid
+            rule = self.__m_rating
+            self.__m_size_cuts = np.array(
+                [rule.m_size_cut(**Population_Size(genome)) for genome in genomes]
+            )
             self.__m_depth = depth
             return True
         except Exception:
@@ -198,7 +204,7 @@ class PopulationEvaluator:
                 loss = (power * loss + band_sum / max(1e-6, band_count)) / (power + 1.0)
                 whispers = max(1.0, float((used & whispered[:, None]).sum()))
                 loss += self.__m_rating.m_whisper_cut(dropped / whispers)
-                result = loss.cpu().numpy().astype(np.float64)
+                result = loss.cpu().numpy().astype(np.float64) + self.__m_size_cuts
             if self.__m_valid.any():
                 # Just worse than the worst: a huge value would flatten species selection.
                 result[~self.__m_valid] = result[self.__m_valid].max() + self.INVALID_MARGIN

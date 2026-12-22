@@ -24,7 +24,10 @@ from tools.vad_training.formant_neat_trainer.utils import (
 )
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
 from tools.vad_training.population_evaluator import PopulationEvaluator
-from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
+from tools.vad_training.population_evaluator.utils import (
+    Population_Genome_Weights,
+    Population_Size,
+)
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import Rating_Average_Voice, Rating_Measure
@@ -213,6 +216,7 @@ class FormantNeatTrainer:
                 "dev_loss": float(dev_losses[pick]),
                 "best_dev_loss": float(self.__m_best[0]),
                 "nodes": float(len(winners[pick].nodes)),
+                "links": Population_Size(winners[pick])["links"],
                 "seconds": round(seconds, 2),
                 "species": float(len(self.__m_living.species.species)),
                 "best_auc": self.__m_auc,
@@ -397,6 +401,7 @@ class FormantNeatTrainer:
             while True:
                 for command, payload in link.m_take_commands():
                     if command == link.STOP:
+                        link.m_write_status(stopped_by=payload or "")
                         self.__m_checkpoint_now(population)
                         return False
                     if command == link.SETTINGS:
@@ -458,7 +463,7 @@ class FormantNeatTrainer:
             evaluator = self.__m_scorer()
             evaluator.m_compile([genome])
             self.__m_facts = Rating_Measure(evaluator.m_outputs(features)[0], labels, bands)
-            self.__m_facts["floor"] = self.__m_floor
+            self.__m_facts.update(Population_Size(genome), floor=self.__m_floor)
             score = self.__m_facts["speech"]
             self.__m_auc = round(score, 4)
             guided = self.__m_living.reproduction.m_is_guided()

@@ -5,6 +5,8 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Any
 
+from src.dsp_nodes.formant_vad import FormantVadConstants as N
+from tools.vad_training.evolution_overview_tab.utils import Overview_Describe
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.evolution_run_store import EvolutionRunStore
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -12,8 +14,8 @@ from tools.vad_training.network_canvas import NetworkCanvas
 from tools.vad_training.network_canvas.utils import (
     Network_From_Genome,
     Network_From_Model,
-    Network_Trim,
 )
+from tools.vad_training.population_evaluator.utils import Population_Size
 from tools.vad_training.run_card import RunCard
 from tools.vad_training.score_chart import ScoreChart
 from tools.vad_training.settings_panel import SettingsPanel
@@ -161,8 +163,8 @@ class EvolutionOverviewTab:
             self.__m_holder: Any = holder
             holder.grid_rowconfigure(0, weight=1)
             holder.grid_columnconfigure(0, weight=1)
-            columns = (("at", "Gen", 52), ("error", "Error", 54), ("size", "Neurons", 60),
-                       ("batch", "Batch", 50), ("mark", "", 66))
+            columns = (("at", "Gen", 46), ("error", "Error", 50), ("size", "Neurons", 58),
+                       ("links", "Links", 48), ("batch", "Batch", 44), ("mark", "", 60))
             self.__m_table: Any = ttk.Treeview(
                 holder, columns=[name for name, _, _ in columns], show="headings",
                 style="Monitor.Treeview", selectmode="browse",
@@ -264,17 +266,20 @@ class EvolutionOverviewTab:
                 mine = bool(record.get("hand_made"))
                 gradient = "step" in record
                 number = int(record["step"] if gradient else record["generation"])
-                size = "" if gradient else f"{int(record.get('nodes', 0))}"
+                hidden = int(record.get("nodes", 0)) - N.OUTPUT_COUNT
+                size = "" if gradient or hidden < 0 else f"{hidden}"
+                links = f"{record['links']:,}" if "links" in record else ""
                 mark = "yours" if mine else "new best" if ahead else ""
                 table.insert(
                     "", 0, iid=str(index),
-                    values=(f"{number:,}", f"{record.get('dev_loss', best):.3f}", size,
+                    values=(f"{number:,}", f"{record.get('dev_loss', best):.3f}", size, links,
                             record.get("batch", ""), mark),
                     tags=("mine",) if mine else ("front",) if ahead else (),
                 )
             if "step" in (self.__m_records or [{}])[-1]:
                 table.heading("at", text="Step")
                 table.heading("size", text="")
+                table.heading("links", text="")
                 table.heading("batch", text="")
             self.__m_listed = (row["folder"], len(self.__m_records))
             return True
@@ -288,14 +293,18 @@ class EvolutionOverviewTab:
         try:
             winner = self.__m_view.get() == self.WINNER and self.__m_generation >= 0
             folder = Path(row["folder"])
-            mark = (row["folder"], self.__m_generation if winner else row["best"], winner)
+            mark = (row["folder"], self.__m_generation if winner else row["best"],
+                    winner, row["state"],
+                    row.get("ended"))
             if mark == self.__m_drawn:
                 return True
             self.__m_drawn = mark
             if not winner:
                 model = self.__m_store.m_read_model(folder)
                 self.__m_title.configure(text=f"{row['name']} \u00b7 front runner")
-                self.__m_facts.configure(text=self.__m_describe(row, model))
+                self.__m_facts.configure(text=Overview_Describe(
+                    row, model, TrainingRating.s_Load(self.__m_store.m_root)
+                ))
                 view = Network_From_Model(model) if model is not None else None
                 fresh = row["state"] == "waiting"
                 text = "This run has not started yet" if fresh else "No network yet"
@@ -307,6 +316,9 @@ class EvolutionOverviewTab:
             self.__m_title.configure(text=f"{row['name']} \u00b7 winner of generation {number:,}")
             facts = f"Error {record.get('dev_loss', 0.0):.3f}"
             facts += f", front runner {record['best_dev_loss']:.3f}"
+            if genome is not None:
+                size = Population_Size(genome)
+                facts += f"\n{size['neurons']:,} hidden neurons, {size['links']:,} connections"
             if "species" in record:
                 facts += f"\n{int(record['species'])} species in this generation"
             if "batch" in record:
@@ -321,48 +333,6 @@ class EvolutionOverviewTab:
             )
         except Exception:
             return False
-        finally:
-            pass
-
-    def __m_describe(self, row: dict[str, Any], model: dict[str, Any] | None) -> str:
-        """Return the facts about the front runner."""
-        try:
-            if model is None:
-                return "Results appear here once the run has started."
-            view = Network_Trim(Network_From_Model(model))
-            links = len(view["links"])
-            hidden = sum(1 for node in view["nodes"] if node["id"] >= model["outputs"])
-            unused = len(model["layers"]) - model["outputs"] - hidden
-            lines = []
-            if row["rating"] is not None:
-                lines.append(f"Rating {100 * row['rating']:.1f}")
-            if row["auc"] is not None:
-                lines.append(f"Speech {100 * row['auc']:.1f}")
-            if row["resonance"] is not None:
-                facts, rule = row["facts"], TrainingRating.s_Load(self.__m_store.m_root)
-                lines.append(f"Resonance {100 * row['resonance']:.1f} (average voice: 50)")
-                lines.append(f"Noise let through {facts['noise']:.0%}")
-                if facts.get("whisper") is not None:
-                    lines.append(f"Whispers dropped as noise {facts['whisper']:.0%}")
-                problems = rule.m_problems(facts)
-                lines.append("Accepted" if not problems else "Not accepted: " + ", ".join(problems))
-            if row["best"] is not None:
-                lines.append(f"Error {row['best']:.3f}")
-            if model.get("generation"):
-                lines.append(f"Found in generation {int(model['generation']):,}")
-            if model.get("units"):
-                depth, units = model["units"]
-                lines.append(f"{depth} layer(s) of {units} units; the most important are drawn")
-            else:
-                depth = max(model["layers"])
-                lines.append(f"{hidden} hidden neurons in {depth} layer(s), {links} links")
-            if row.get("origin"):
-                lines.append(f"Started from {row['origin']}")
-            if unused:
-                lines.append(f"{unused} more have no effect and are not drawn")
-            return "\n".join(lines)
-        except Exception:
-            return ""
         finally:
             pass
 

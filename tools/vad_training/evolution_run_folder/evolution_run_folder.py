@@ -96,9 +96,10 @@ class EvolutionRunFolder:
                 return 0.0
             self.__m_asked = since
             while True:
-                for command, _ in self.m_take_commands():
+                for command, payload in self.m_take_commands():
                     if command in (self.STOP, self.AGAIN):
-                        self.m_write_status(state="stopped" if command == self.STOP else "again")
+                        state = "stopped" if command == self.STOP else "again"
+                        self.m_write_status(state=state, stopped_by=payload or "")
                         return -1.0
                     paused = command == self.PAUSE
                 if not paused:
