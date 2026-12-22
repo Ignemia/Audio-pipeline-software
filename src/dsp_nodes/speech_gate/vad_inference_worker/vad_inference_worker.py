@@ -1,12 +1,12 @@
 """Off-DSP-thread detector pipeline: ring -> 16 kHz resampler -> hop framer -> runner -> queue."""
 
 import math
-import threading
 import time
 from typing import Any
 
 import numpy as np
 
+from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import LatestValueSlot, MonoHopFramer, SpscRingBuffer, StreamingResampler
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
@@ -44,8 +44,7 @@ class VadInferenceWorker:
             self.__m_singing_opens: bool = False
             self.__m_last_inference_us: float = 0.0
             self.__m_dropped: int = 0
-            self.__m_thread: threading.Thread | None = None
-            self.__m_stop: threading.Event = threading.Event()
+            self.__m_thread: WorkerThread = WorkerThread(C.WORKER_THREAD_NAME, self.__m_thread_main)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize VadInferenceWorker: {exc}") from exc
         finally:
@@ -205,7 +204,7 @@ class VadInferenceWorker:
         """Worker loop: drain the ring, infer, sleep briefly when idle."""
         try:
             idle_s = C.WORKER_IDLE_SLEEP_MS / C.MS_PER_S
-            while not self.__m_stop.is_set():
+            while self.__m_thread.m_should_run():
                 avail = min(self.__m_ring.m_available_read(), self.__m_drain.shape[0])
                 if avail <= 0:
                     time.sleep(idle_s)
@@ -220,20 +219,24 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def m_start(self) -> ServiceResult[bool]:
-        """Start the worker thread (idempotent)."""
+    def __m_clear_queues(self) -> bool:
+        """Drop what was queued before a new worker thread."""
         try:
-            if self.m_is_running():
-                return ServiceResult.s_Ok(True, C.MSG_WORKER_STARTED)
-            self.__m_stop.clear()
             self.__m_ring.m_reset()
             self.__m_hop_queue.m_reset()
             self.__m_dropped_hops = 0
-            thread = threading.Thread(
-                target=self.__m_thread_main, name=C.WORKER_THREAD_NAME, daemon=True
-            )
-            self.__m_thread = thread
-            thread.start()
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_start(self) -> ServiceResult[bool]:
+        """Start the worker thread (idempotent), or keep one that was too busy to stop."""
+        try:
+            started = self.__m_thread.m_start(self.__m_clear_queues)
+            if started.m_is_err():
+                return started
             return ServiceResult.s_Ok(True, C.MSG_WORKER_STARTED)
         except Exception as exc:
             return ServiceResult.s_Err(f"VAD worker start failed: {exc}", StatusCode.ERROR, False)
@@ -243,13 +246,9 @@ class VadInferenceWorker:
     def m_stop(self) -> ServiceResult[bool]:
         """Signal and join the worker thread (idempotent)."""
         try:
-            thread = self.__m_thread
-            self.__m_stop.set()
-            if thread is not None:
-                thread.join(timeout=C.WORKER_JOIN_TIMEOUT_S)
-                if thread.is_alive():
-                    return ServiceResult.s_Err("VAD worker did not stop", StatusCode.ERROR, False)
-            self.__m_thread = None
+            stopped = self.__m_thread.m_stop(C.WORKER_JOIN_TIMEOUT_S)
+            if stopped.m_is_err():
+                return stopped
             return ServiceResult.s_Ok(True, C.MSG_WORKER_STOPPED)
         except Exception as exc:
             return ServiceResult.s_Err(f"VAD worker stop failed: {exc}", StatusCode.ERROR, False)
@@ -259,8 +258,7 @@ class VadInferenceWorker:
     def m_is_running(self) -> bool:
         """Return True while the thread is alive."""
         try:
-            thread = self.__m_thread
-            return thread is not None and thread.is_alive()
+            return self.__m_thread.m_is_running()
         except Exception:
             return False
         finally:
