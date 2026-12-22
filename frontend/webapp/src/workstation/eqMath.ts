@@ -16,6 +16,11 @@ export function parseHz(input: string | number): number {
   return Math.max(20, Math.min(20000, Math.round(val)));
 }
 
+/** The frequency meant by the text of a band box; unchanged text keeps the unrounded value. */
+export function typedFrequency(current: number, text: string): number {
+  return text.trim() === formatHz(current) ? current : parseHz(text);
+}
+
 export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: number[]): number[] {
   const out: number[] = [];
   for (const f of newFreqs) {

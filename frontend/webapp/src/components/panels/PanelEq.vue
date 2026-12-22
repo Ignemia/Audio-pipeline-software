@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { EQ_MAX_DB, gainTag, snapGain } from '../../workstation/eqGeometry';
-import { bandFrequencies, bandLists, clampBandFrequency, formatHz, parseHz } from '../../workstation/eqMath';
+import { bandFrequencies, bandLists, clampBandFrequency, formatHz, typedFrequency } from '../../workstation/eqMath';
 import { onPopupBodyMutated } from '../../workstation/wsPopup';
 import { popup } from '../../workstation/wsState';
 import EqCanvas from './EqCanvas.vue';
@@ -96,7 +96,7 @@ function onFreqBlur(ev: Event, i: number): void {
   const f = props.s.frequencies as number[] | undefined;
   if (!Array.isArray(f)) return;
   const el = target(ev);
-  const clamped = clampBandFrequency(f, i, parseHz(el.value));
+  const clamped = clampBandFrequency(f, i, typedFrequency(f[i], el.value));
   f[i] = clamped;
   el.value = formatHz(clamped);
   onPopupBodyMutated();
