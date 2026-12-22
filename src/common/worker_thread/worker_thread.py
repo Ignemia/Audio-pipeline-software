@@ -9,6 +9,8 @@ from src.dsp_core import ServiceResult, StatusCode
 class WorkerThread:
     """The body loops while m_should_run() is True; it is never called on the audio thread.
 
+    A body with a fixed rhythm loops until m_wait_for_stop(seconds) is True instead.
+
     A stop that takes too long keeps the thread. The next start then takes the stop request back,
     so the thread works on, or waits for it when it has already decided to leave.
     """
@@ -23,7 +25,7 @@ class WorkerThread:
             self.__m_body: Callable[[], object] = body
             self.__m_guard: threading.Lock = threading.Lock()
             self.__m_thread: threading.Thread | None = None
-            self.__m_is_stop_wanted: bool = False
+            self.__m_stop_wanted: threading.Event = threading.Event()
             self.__m_is_leaving: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize WorkerThread") from exc
@@ -34,11 +36,21 @@ class WorkerThread:
         """Body: ask before every round; after one False the body has to return."""
         try:
             with self.__m_guard:
-                if self.__m_is_stop_wanted:
+                if self.__m_stop_wanted.is_set():
                     self.__m_is_leaving = True
                 return not self.__m_is_leaving
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_wait_for_stop(self, seconds: float) -> bool:
+        """Body: rest between two rounds; True (at once) when the body has to return."""
+        try:
+            self.__m_stop_wanted.wait(max(0.0, seconds))
+            return not self.m_should_run()
+        except Exception:
+            return True
         finally:
             pass
 
@@ -71,7 +83,7 @@ class WorkerThread:
             with self.__m_guard:
                 goes_on = self.m_is_running() and not self.__m_is_leaving
                 if goes_on:
-                    self.__m_is_stop_wanted = False
+                    self.__m_stop_wanted.clear()
             if goes_on:
                 return ServiceResult.s_Ok(False, "")
             if self.__m_thread is not None:
@@ -80,7 +92,7 @@ class WorkerThread:
                 return ServiceResult.s_Err(self.MSG_STILL_RUNNING, StatusCode.ERROR, False)
             if prepare is not None:
                 prepare()
-            self.__m_is_stop_wanted = False
+            self.__m_stop_wanted.clear()
             self.__m_is_leaving = False
             self.__m_thread = threading.Thread(
                 target=self.__m_main, name=self.__m_name, daemon=True
@@ -96,7 +108,7 @@ class WorkerThread:
         """Ask the body to return and wait for it (idempotent); an error when it is too busy."""
         try:
             with self.__m_guard:
-                self.__m_is_stop_wanted = True
+                self.__m_stop_wanted.set()
             if self.__m_thread is not None:
                 self.__m_thread.join(timeout_s)
             if self.m_is_running():
