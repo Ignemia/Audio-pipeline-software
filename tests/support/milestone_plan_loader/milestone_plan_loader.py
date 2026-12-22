@@ -12,7 +12,7 @@ class MilestonePlanLoader:
     Only a milestone outside IMPLEMENTED skips, so a lost export never hides as a skip.
     """
 
-    IMPLEMENTED: frozenset[str] = frozenset({"M10"})
+    IMPLEMENTED: frozenset[str] = frozenset({"M10", "M14"})
 
     @staticmethod
     def s_Missing(milestone: str, what: str) -> NoReturn:
