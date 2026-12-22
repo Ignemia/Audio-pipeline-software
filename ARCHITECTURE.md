@@ -146,7 +146,7 @@ modules, one responsibility each:
 | :--- | :--- | :--- |
 | `SettingsExportService`, `SettingsExportSections`, `SettingsExportConstants` | `src/config/export_service.py` | Projects `UserSettingsDocument.to_dict()` into a stamped, **audio-only** document (`global`, `nodes`, `graph.active_nodes+edges`, `layout.node_positions`), and renders the download filename / `Content-Disposition`. Stateless, no file I/O, no HTTP. `ui`, `graph.audition` and `saved_at_iso` are **never** emitted. |
 | `ImportAction`, `SettingsImportEntry`, `SettingsImportReport`, `ReportValueFormatter`, `ImportReportConstants`, `ImportReportJsonKeys` | `src/config/import_report.py` | The report vocabulary the GUI renders: one entry per examined field (`path`/`action`/`from`/`to`/`reason`), per-action counts, notes, bounded to `MAX_REPORT_ENTRIES = 200` while still counting what it dropped. Performs no merge, clamp or persistence work of its own. |
-| `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver`, `ImportDomainMessages` | `src/config/import_domains.py` | Maps a settings path to the value space **already owned** by a node or model, naming the constant instead of repeating the number (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`, `LevelStageConstants.MIN_CAP_DB`). Passthrough stub nodes (`denoise`, `eq`, `anc_input`, `anc_filter`) publish no schema, so they get **type-only** domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`. Drift-guarded: all `84` `DEFAULT_NODE_PARAMS` keys must resolve. |
+| `ImportFieldDomain`, `ImportFieldKind`, `SettingsValueDomainConstants`, `SettingsValueDomainResolver`, `ImportDomainMessages` | `src/config/import_domains.py` | Maps a settings path to the value space **already owned** by a node or model, naming the constant instead of repeating the number (`GateConstants.MIN_THRESH_DB`, `BufferSizePreset`, `DspBaseConstants.MIN_SAMPLE_RATE`, `LevelStageConstants.MIN_CAP_DB`). Passthrough stub nodes (`anc_input`, `anc_filter`) publish no schema, so they get **type-only** domains derived from `DefaultSettingsFactory.DEFAULT_NODE_PARAMS`. Drift-guarded: all `84` `DEFAULT_NODE_PARAMS` keys must resolve. |
 | `TolerantSettingsLoader`, `SettingsImportService`, `SettingsImportConstants`, `ImportReportPaths`, `ImportClassification` | `src/config/import_service.py` | Migrate (`SettingsSchemaMigrator`) → deep-merge onto the **current** document → per-field clamp / reject → report → hand the merged document to an injected callback. The loader is side-effect-free; the service never imports the repository, the graph or the worker. |
 
 **The apply-then-persist boundary is a seam, not a dependency.** `SettingsImportService.import_payload(payload,
@@ -229,7 +229,7 @@ The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 w
    - Any link connection, disconnection, or rearrangement automatically re-computes the execution order via topological sort:
      $$\text{DAG} \rightarrow \text{Topological Order} \rightarrow [N_1, N_2, \dots, N_k]$$
    - Default graph (Settings Schema V4, `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) initializes with: $\text{Input} \rightarrow \text{Noise Gate} \rightarrow \text{Echo Cancellation} \rightarrow \text{High Pass} \rightarrow \text{Speech Gate} \rightarrow \text{AI Denoise} \rightarrow \text{Graphic EQ} \rightarrow \text{Limiter} \rightarrow \text{Compressor} \rightarrow \text{Output}$.
-   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`eq`, `anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (user-requested base flow, 2026-12-08; the full workstation chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output`, with `denoise` directly after the speech gate since 2026-12-22. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
+   - Under `--test-env` / `--implemented-only`, the passthrough stubs (`anc_input`, `anc_filter`) are locked out, `denoise` is offered under **+ Add Filter** but not wired (`EnvironmentConstants.OPT_IN_NODES`), and the default chain becomes the implemented-only one: `input -> gate -> aec -> hpf -> speech_gate -> limiter -> comp -> output` (user-requested base flow, 2026-12-08; the full workstation chain is `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output`, with `denoise` directly after the speech gate since 2026-12-22. Before that: `comp` and `limiter` joined that chain in Schema V4 when M12 landed; `hpf` joined it when M10 landed on 2026-12-07 without a schema bump, so a fresh graph includes it while a saved V4 graph keeps its chain until `hpf` is added from **+ Add Filter**. `SettingsSchemaMigrator.V4_TEST_ENV_NODES` / `V4_TEST_ENV_EDGES` still describe the V3 → V4 upgrade target).
 
 ### 4.1 Basic vs. Advanced Mode Inheritance & Override Rules
 
@@ -636,3 +636,15 @@ tools/
 - For the Rust migration blueprint (documentation only, nothing implemented): see [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md).
 - For agent pair-programming rules: see [`AGENTS.md`](./AGENTS.md).
 
+## Visual equalizer (M14)
+
+`src/dsp_nodes/eq` designs nothing on the audio thread, and the browser computes no curve:
+
+1. `EqNode` checks a parameter batch for consistency and hands the newest settings to `EqDesignWorker`
+   (designed in place when the node is not running).
+2. `EqDesigner` draws the chosen curve (`dsp_math` interpolators), fits bells and shelves to it
+   (`EqGainFitter`, `EqSectionDesigner`) and adds elliptic band-stops for removed bands.
+3. `EqDesignSlot` publishes the design; `EqFilterBank` crossfades to it over 20 ms. The A/B audition copy
+   reads the same slot.
+4. `IResponseCurveNode.m_get_response_curve` reports the drawn and actual lines, which the API adds to the
+   node state as `response`.

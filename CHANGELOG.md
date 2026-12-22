@@ -9,6 +9,19 @@ once Phase 3 is fully implemented.
 
 ---
 
+# Unreleased
+
+## Visual Equalizer (M14, implemented; integration and hands-on testing open)
+
+- The `eq` node replaces its passthrough stub: 3 to 32 bands, -18 to +18 dB (the bottom removes the band),
+  output gain, six curve types in Advanced mode and the monotone spline in Basic.
+- The popup shows the drawn curve and the actual response from the backend, shades removed bands, offers
+  tangent handles and sends drag updates every 40 ms. The simulated spectrum is gone until M15.
+- Settings schema 7: the default curve is flat. A saved curve equal to the old default is flattened once unless
+  a preset was chosen.
+
+---
+
 # v0.1.0-pre-alpha.1 (2026-12-21) - first release
 
 Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
