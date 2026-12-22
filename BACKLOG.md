@@ -16,6 +16,14 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Manual tests:** Test Case 27 (part A)
 - **Issues:** none
 
+## Listen to AI Denoise and try it in a real game (M16 Task 16-003)
+
+- **Tag:** `Manual testing pending`
+- **Finished:** 2026-12-22 (implemented, automatically verified and code reviewed; the maintainer used it with Inworld and recorded an A/B take, and it works well)
+- **Covers:** listening to every model, the game-start warning and the GPU priority in a demanding game
+- **Manual tests:** Test Case 27 (parts B and C)
+- **Issues:** `KD-063`
+
 ## Check devices, resting and profiles with real people and games (M16 Tasks 16-004 to 16-007)
 
 - **Tag:** `Manual testing pending`

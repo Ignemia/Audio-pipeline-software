@@ -82,7 +82,7 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 3** | **13** | Neural Speech Gate & Multi-Client API Hook Node | `speech_gate` node (Silero v5 → own causal CNN), level gate, onset protection, lookahead, and multi-client SSE hook (`/api/hooks/vad/stream`) for external Push-to-Talk | 🟢 Completed 2026-12-21 for Phases 1-3 (13-001/13-001b/13-001c/13-001d/13-003 implemented; manual TC21/TC23 in backlog). Deferred to the late prototype stage by the user: 13-002 training run, 13-004 speaker recognition, 13-005 push-to-talk scanner |
 | **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | 7/10/15 & Custom-band Biquad Peaking EQ + Bezier/B-Spline/Polyline/Catmull-Rom curves | ⚪ Pending |
 | **Phase 4** | **15** | Real-Time Vocal Spectrum (RTA) Engine | 2048-FFT Hann-windowed Pre/Post-EQ vocal spectrum streamed to mockup EQ overlay | ⚪ Pending |
-| **Phase 4** | **16** | AI Denoise: DPDFNet, FastEnhancer & Inworld | DPDFNet on the processor, FastEnhancer and Inworld on graphics cards and NPUs, Inworld in its own process, late-frame fallback, settings & GUI | ⚪ Pending |
+| **Phase 4** | **16** | AI Denoise: DPDFNet, FastEnhancer & Inworld | DPDFNet on the processor, FastEnhancer and Inworld on graphics cards and NPUs, Inworld in its own process, late-frame fallback, settings & GUI | 🟢 Implemented |
 | **Phase 4** | **17** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **18** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
 | **Phase 5** | **19** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
@@ -746,69 +746,69 @@ Plan v2.3 for Tasks 16-004 to 16-007 (approved, implemented and automatically te
     - [x] Manual testing (deferred, see `BACKLOG.md`)
 
 ### Task 16-003: AI Denoise node, DSP and DPDFNet on the GPU
-- [ ] DPDFNet-8/-2 through ONNX Runtime DirectML on a worker thread, delay-aligned mixing, one fixed model per session (a model change restarts the app), GPU priority, a warning when a game starts, the DenoiseNode that replaces the stub, and the final documentation.
+- [x] DPDFNet-8/-2 through ONNX Runtime DirectML on a worker thread, delay-aligned mixing, one fixed model per session (a model change restarts the app), GPU priority, a warning when a game starts, the DenoiseNode that replaces the stub, and the final documentation.
   - [x] Plan
   - [x] Plan review
   - [x] Implement
   - [x] Implementation code review
   - [x] Write unit tests
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (Test Case 27, parts B and C: listening and a real game)
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
 
 ### Task 16-004: Choose where noise removal runs
-- [ ] One setting for processor, any graphics card or NPU, showing only the models that work there, with a one-second speed check at startup. Automatic uses the processor on Windows: DPDFNet-8 for decent PCs, DPDFNet-2 for weak ones.
+- [x] One setting for processor, any graphics card or NPU, showing only the models that work there, with a one-second speed check at startup. Automatic uses the processor on Windows: DPDFNet-8 for decent PCs, DPDFNet-2 for weak ones.
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [ ] Implementation code review
+  - [x] Implementation code review
   - [x] Write unit tests
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (Test Case 28)
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
 
 ### Task 16-005: Sleep while the speech gate is closed
-- [ ] When a speech gate comes before AI Denoise and closes to silence, the last words are played out, the denoise buffers and the model's memory are cleared, and no work is done until the gate opens.
+- [x] When a speech gate comes before AI Denoise and closes to silence, the last words are played out, the denoise buffers and the model's memory are cleared, and no work is done until the gate opens.
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [ ] Implementation code review
+  - [x] Implementation code review
   - [x] Write unit tests
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (Test Case 28)
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
 
 ### Task 16-006: Six people: stories, profiles and scenarios
-- [ ] User stories in `docs/USER_STORIES.md`, one question at first start that sets up the chain for six kinds of users, a hint for Bluetooth microphones, and Test Case 28.
+- [x] User stories in `docs/USER_STORIES.md`, one question at first start that sets up the chain for six kinds of users, a hint for Bluetooth microphones, and Test Case 28.
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [ ] Implementation code review
+  - [x] Implementation code review
   - [x] Write unit tests
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (Test Case 28)
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
 
 ### Task 16-007: Graphics cards and NPUs
-- [ ] FastEnhancer (S, M) instead of DPDFNet on every graphics card and on the Intel NPU (Windows ML, optional install), Inworld on a chosen second NVIDIA card, and Inworld on Mac graphics.
+- [x] FastEnhancer (S, M) instead of DPDFNet on every graphics card and on the Intel NPU (Windows ML, optional install), Inworld on a chosen second NVIDIA card, and Inworld on Mac graphics.
   - [x] Plan
   - [x] Plan review
   - [x] Implement
-  - [ ] Implementation code review
+  - [x] Implementation code review
   - [x] Write unit tests
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (Test Case 28, device table)
+    - [x] Manual testing (deferred, see `BACKLOG.md`)
 
 ---
 
