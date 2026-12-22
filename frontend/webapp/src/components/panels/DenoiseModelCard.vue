@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { denoiseStore, startDenoiseDownload } from '../../workstation/denoiseApi';
 import { inworldLine, modelSize } from './denoiseCopy';
 import { modelsFor } from './denoiseDevices';
+import ModelDownloadButton from './ModelDownloadButton.vue';
 
 // The models of the chosen device; Advanced lists all of them.
 const props = defineProps<{ adv: boolean; device: string }>();
@@ -17,9 +18,7 @@ const models = computed(() => (status.value?.models ?? []).filter((item) => prop
     <div v-for="model in models" :key="model.id" class="ra-param-label-row">
       <span class="ra-param-name-wrap"><span>{{ model.title }} · {{ modelSize(model.download_bytes) }} · {{ model.license }}</span></span>
       <span v-if="model.installed" :id="`denoise-model-${model.id}`" class="ra-param-val">Installed</span>
-      <button v-else :id="`btn-denoise-download-${model.id}`" class="ra-seg-opt-btn" style="flex:0 0 auto; min-width:110px;" :disabled="model.state === 'running'" @click="startDenoiseDownload(model.id)">
-        {{ model.state === 'running' ? 'Downloading…' : model.state === 'failed' ? 'Retry' : 'Download' }}
-      </button>
+      <ModelDownloadButton v-else :id="`btn-denoise-download-${model.id}`" style="flex:0 0 auto; min-width:110px;" :state="model.state" @start="startDenoiseDownload(model.id)" />
     </div>
     <div v-for="model in models.filter((item) => item.state === 'failed')" :key="`err-${model.id}`" class="ra-aec-loop-warning">
       <span>⚠️ {{ model.title }}: {{ model.error }}</span>

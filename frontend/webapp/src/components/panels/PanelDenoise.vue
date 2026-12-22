@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import {
   DENOISE_DEMANDING, DENOISE_LIMIT_MAX_DB, DENOISE_LIMIT_MIN_DB, DENOISE_PRESETS, DENOISE_STABILITY_MAX_MS,
   denoisePresetFor,
 } from '../../constants/denoiseConstants';
 import { DENOISE_POLL_MS, denoiseStore, fetchDenoiseStatus } from '../../workstation/denoiseApi';
+import { usePolling } from '../../workstation/polling';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { priorityEffect, priorityWhy } from './denoiseCopy';
 import { findDevice, modelsFor } from './denoiseDevices';
@@ -24,7 +25,7 @@ const onGameCard = computed(() => Boolean(findDevice(denoiseStore.status, device
 const demanding = computed(() => DENOISE_DEMANDING.includes(engine.value));
 const priorityOn = computed(() => (props.s.gpuPriority === 'on' || (props.s.gpuPriority !== 'off' && demanding.value)));
 const priorityRefused = computed(() => (priorityOn.value ? denoiseStore.status?.node.gpu_priority_message ?? '' : ''));
-let timer: number | null = null;
+usePolling(fetchDenoiseStatus, DENOISE_POLL_MS);
 
 function setLimit(value: string): void {
   props.s.limit = Number(value);
@@ -38,14 +39,6 @@ function setPreset(id: string, presetLimit: number): void {
   applyPopupToggle('preset', id);
 }
 
-onMounted(() => {
-  void fetchDenoiseStatus();
-  timer = window.setInterval(() => void fetchDenoiseStatus(), DENOISE_POLL_MS);
-});
-
-onBeforeUnmount(() => {
-  if (timer !== null) window.clearInterval(timer);
-});
 </script>
 
 <template>

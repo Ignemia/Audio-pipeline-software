@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { NodeBaseState } from '../../types/pipeline';
+import { numOrNull } from '../../workstation/apiValues';
 import { bridge } from '../../workstation/wsState';
 import { calibrateGateRoomFloor } from '../../workstation/wsSync';
 
@@ -20,18 +21,17 @@ const live = computed(() => {
   if (!t) return null;
   const metrics = (t.node_metrics as Record<string, Record<string, unknown>>) || {};
   const custom = ((metrics.gate || {}).custom_metrics as Record<string, unknown>) || {};
-  const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
-  const envDb = num(custom.input_env_dbfs) ?? num(t.input_rms_dbfs) ?? -80.0;
+  const envDb = numOrNull(custom.input_env_dbfs) ?? numOrNull(t.input_rms_dbfs) ?? -80.0;
   const state = typeof custom.gate_state === 'string'
     ? custom.gate_state.toUpperCase()
     : envDb >= Number(props.s.thresh || -48.0) ? 'OPEN' : 'CLOSED';
   return {
     envDb,
-    grDb: num(custom.gain_reduction_db),
+    grDb: numOrNull(custom.gain_reduction_db),
     state,
-    floorDb: num(custom.ambient_floor_dbfs),
-    effOpen: num(custom.effective_open_thresh_db),
-    effClose: num(custom.effective_close_thresh_db),
+    floorDb: numOrNull(custom.ambient_floor_dbfs),
+    effOpen: numOrNull(custom.effective_open_thresh_db),
+    effClose: numOrNull(custom.effective_close_thresh_db),
     calibrating: Boolean(custom.is_calibrating),
   };
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { NodeBaseState } from '../../types/pipeline';
+import { numOrNull } from '../../workstation/apiValues';
 import { bridge } from '../../workstation/wsState';
 import { nodeCustomMetrics } from './liveTelemetry';
 
@@ -19,19 +20,18 @@ const levelOn = computed(() => minLevel.value > -80);
 const live = computed(() => {
   const m = nodeCustomMetrics(bridge.latestTelemetry, 'speech_gate');
   if (!m) return null;
-  const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   return {
-    prob: num(m.speech_probability) ?? 0,
+    prob: numOrNull(m.speech_probability) ?? 0,
     active: Boolean(m.speech_active),
     state: typeof m.vad_state === 'string' ? m.vad_state : 'SILENT',
     backend: typeof m.vad_backend === 'string' ? m.vad_backend : '',
-    latencyMs: num(m.vad_decision_latency_ms),
-    inferUs: num(m.vad_inference_us),
+    latencyMs: numOrNull(m.vad_decision_latency_ms),
+    inferUs: numOrNull(m.vad_inference_us),
     fault: Boolean(m.vad_fault),
     modelLoaded: m.model_loaded !== false,
-    warmup: num(m.warmup_remaining) ?? 0,
+    warmup: numOrNull(m.warmup_remaining) ?? 0,
     clipRisk: Boolean(m.onset_clip_risk),
-    levelDb: num(m.input_level_dbfs),
+    levelDb: numOrNull(m.input_level_dbfs),
     levelOpen: typeof m.level_gate_open === 'boolean' ? m.level_gate_open : null,
   };
 });

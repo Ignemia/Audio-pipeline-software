@@ -2,6 +2,7 @@
 // parameter rows for each canvas node, derived from the committed node state.
 import { denoiseEngineName } from '../constants/denoiseConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
+import { num } from './apiValues';
 import { denoiseStore } from './denoiseApi';
 import { outputRouting } from './wsOutputRouting';
 
@@ -35,7 +36,6 @@ function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): 
   return Math.max(0, Math.min(100, ((peakDb - LEVEL_FLOOR_DBFS) / -LEVEL_FLOOR_DBFS) * 100));
 }
 
-const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const signed = (v: number): string => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
 
 function aecView(s: NodeBaseState): CardView {

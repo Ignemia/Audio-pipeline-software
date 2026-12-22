@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { num } from '../../workstation/apiValues';
 import { isLowQualityMic, LOW_QUALITY_MIC_HINT, micOptionsFor, STATIC_MICS } from '../../workstation/micOptions';
 import { applyPopupToggle, handleInputMicChange } from '../../workstation/wsPopup';
 import { bridge, globalState } from '../../workstation/wsState';
@@ -11,7 +12,6 @@ import OutputDestinationPicker from './OutputDestinationPicker.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
-const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
 
 const isOut = computed(() => props.type === 'output');
 const ioVal = computed(() => (isOut.value ? num(props.s.gain, num(props.s.trim, 0.0)) : num(props.s.trim, 0.0)));

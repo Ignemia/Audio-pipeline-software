@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { CompressorUiConstants as CU } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { num as n } from '../../workstation/apiValues';
 import { applyPopupToggle, deriveCompSimpleFromDsp, handleCompMacro } from '../../workstation/wsPopup';
 import { bridge } from '../../workstation/wsState';
 import CompLiveCard from './CompLiveCard.vue';
@@ -11,7 +12,6 @@ import { compMetrics, lufsText } from './liveTelemetry';
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 deriveCompSimpleFromDsp(props.s);
 
-const n = (v: unknown, d = 0): number => (typeof v === 'number' ? v : d);
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const wb = computed(() => n(props.s.whisperBoost, CU.DEFAULT_WHISPER_BOOST_DB));
 const yt = computed(() => n(props.s.yellTame, CU.DEFAULT_YELL_TAME_PCT));

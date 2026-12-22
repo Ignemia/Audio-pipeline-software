@@ -1,0 +1,9 @@
+// Safe reads of values that came from the server: a wrong type becomes a fallback, never an error.
+export const num = (value: unknown, fallback = 0): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+export const numOrNull = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+export const text = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
+export const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+export const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);

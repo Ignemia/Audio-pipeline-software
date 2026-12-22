@@ -1,6 +1,8 @@
 // First-start question "What do you mostly do?": the choices, the saved answer and applying one.
 import { reactive } from 'vue';
+import { num } from './apiValues';
 import { fetchDenoiseStatus } from './denoiseApi';
+import { createPoller } from './polling';
 import { applyHydratedSettings, showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { refreshOutputRouting } from './wsOutputRouting';
@@ -23,7 +25,7 @@ export const profileStore = reactive({
   delayMs: 0,
   profiles: [] as UsageProfile[],
 });
-let timer: number | null = null;
+const delayPoller = createPoller(() => loadProfiles(), DELAY_POLL_MS);
 
 async function loadProfiles(): Promise<boolean> {
   try {
@@ -32,7 +34,7 @@ async function loadProfiles(): Promise<boolean> {
     if (!data || !Array.isArray(data.profiles)) return false;
     profileStore.profiles = data.profiles as UsageProfile[];
     profileStore.current = String(data.current ?? '');
-    profileStore.delayMs = typeof data.delay_ms === 'number' ? data.delay_ms : 0;
+    profileStore.delayMs = num(data.delay_ms);
     return true;
   } catch {
     return false;
@@ -41,8 +43,8 @@ async function loadProfiles(): Promise<boolean> {
 
 function setOpen(open: boolean): void {
   profileStore.open = open;
-  if (timer !== null) window.clearInterval(timer);
-  timer = open ? window.setInterval(() => void loadProfiles(), DELAY_POLL_MS) : null;
+  if (open) delayPoller.start();
+  else delayPoller.stop();
 }
 
 export async function openProfiles(): Promise<boolean> {
