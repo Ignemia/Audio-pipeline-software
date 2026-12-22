@@ -110,6 +110,16 @@ class DspUnitConverter:
             pass
 
     @staticmethod
+    def s_MsToSamples(ms: float, sample_rate: int) -> int:
+        """Return the nearest whole number of samples for a time; never negative."""
+        try:
+            return max(0, round(float(ms) * float(sample_rate) / DspConstants.MS_PER_SEC))
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    @staticmethod
     def s_TimeMsToCoeff(ms: float, sample_rate: int) -> float:
         """Compute one-pole exponential smoothing coefficient alpha for ms."""
         try:

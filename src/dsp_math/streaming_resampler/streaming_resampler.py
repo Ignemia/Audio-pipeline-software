@@ -116,11 +116,12 @@ class StreamingResampler:
             pass
 
     def m_get_group_delay_samples(self) -> float:
-        """Return filter group delay in input samples."""
+        """Return the exact delay in input samples, averaged over the filter's phases."""
         try:
             if self.__m_is_identity:
                 return DspConstants.ZERO
-            return float(self.__m_taps_per_phase - 1) * 0.5
+            between_phases = DspConstants.UNITY - DspConstants.UNITY / self.__m_up_factor
+            return 0.5 * (float(self.__m_taps_per_phase - 1) + between_phases)
         except Exception:
             return DspConstants.ZERO
         finally:
