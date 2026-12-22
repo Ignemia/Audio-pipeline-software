@@ -2,14 +2,14 @@
 
 import ctypes
 
-from src.audio.wasapi_guid_struct import WasapiGuidStruct
+from src.win32 import GuidStruct
 
 
 class WasapiPropertyKeyStruct(ctypes.Structure):
     """Windows PROPERTYKEY struct (GUID fmtid + DWORD pid)."""
 
     _fields_ = [
-        ("fmtid", WasapiGuidStruct),
+        ("fmtid", GuidStruct),
         ("pid", ctypes.c_uint32),
     ]
 

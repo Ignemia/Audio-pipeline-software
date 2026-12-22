@@ -5,18 +5,15 @@ import os
 import sys
 
 from src.app.game_warning_constants import GameWarningConstants as C
+from src.win32 import ProcessHandle
 
 
 class GameActivityProbe:
     """Finds a game once, then follows its process, so Alt+Tab does not end the session."""
 
-    ACCESS_QUERY_LIMITED: int = 0x1000
-    ERROR_ACCESS_DENIED: int = 5
-    STILL_ACTIVE: int = 259
     MONITOR_NEAREST: int = 2
     STYLE_INDEX: int = -16
     STYLE_CAPTION: int = 0x00C00000
-    PATH_CAPACITY: int = 1024
 
     def __init__(self) -> None:
         """Start without a known game."""
@@ -32,53 +29,14 @@ class GameActivityProbe:
         try:
             if sys.platform != "win32":
                 return False
-            if self.__m_game_pid and self.s_IsAlive(self.__m_game_pid):
-                return True
+            if self.__m_game_pid:
+                with ProcessHandle(self.__m_game_pid) as game:
+                    if game.m_is_running():
+                        return True
             self.__m_game_pid = self.s_FindFullScreenProcess()
             return self.__m_game_pid != 0 or self.s_IsSteamGameRunning()
         except Exception:
             return False
-        finally:
-            pass
-
-    @staticmethod
-    def s_IsAlive(pid: int) -> bool:
-        """Return True while the process runs; a protected one counts as running."""
-        try:
-            if sys.platform != "win32":
-                return False
-            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-            kernel.OpenProcess.restype = ctypes.c_void_p
-            handle = kernel.OpenProcess(GameActivityProbe.ACCESS_QUERY_LIMITED, False, pid)
-            if not handle:
-                return ctypes.get_last_error() == GameActivityProbe.ERROR_ACCESS_DENIED
-            code = ctypes.c_ulong(0)
-            known = kernel.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))
-            kernel.CloseHandle(ctypes.c_void_p(handle))
-            return bool(known) and code.value == GameActivityProbe.STILL_ACTIVE
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @staticmethod
-    def s_GetProgramName(pid: int) -> str:
-        """Return the lower-case file name of a process, or nothing."""
-        try:
-            if sys.platform != "win32":
-                return ""
-            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-            kernel.OpenProcess.restype = ctypes.c_void_p
-            handle = kernel.OpenProcess(GameActivityProbe.ACCESS_QUERY_LIMITED, False, pid)
-            if not handle:
-                return ""
-            size = ctypes.c_ulong(GameActivityProbe.PATH_CAPACITY)
-            path = ctypes.create_unicode_buffer(size.value)
-            kernel.QueryFullProcessImageNameW(ctypes.c_void_p(handle), 0, path, ctypes.byref(size))
-            kernel.CloseHandle(ctypes.c_void_p(handle))
-            return path.value.rsplit("\\", 1)[-1].lower()
-        except Exception:
-            return ""
         finally:
             pass
 
@@ -135,7 +93,8 @@ class GameActivityProbe:
                 return 0
             if not GameActivityProbe.s_CoversMonitor(int(window)):
                 return 0
-            ignored = GameActivityProbe.s_GetProgramName(pid.value) in C.IGNORED_PROGRAMS
+            with ProcessHandle(pid.value) as program:
+                ignored = program.m_get_program_name() in C.IGNORED_PROGRAMS
             return 0 if ignored else pid.value
         except Exception:
             return 0

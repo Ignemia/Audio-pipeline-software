@@ -23,7 +23,6 @@ class SpeechGateConstants:
     SILERO_FILE_NAME: str = InferenceConstants.SILERO_FILE_NAME
     MODEL_DIR_REL: str = InferenceConstants.MODEL_DIR_REL
     REPO_MARKER_FILE: str = InferenceConstants.REPO_MARKER_FILE
-    HASH_CHUNK_BYTES: int = InferenceConstants.HASH_CHUNK_BYTES
     ONNX_MODULE: str = InferenceConstants.ONNX_MODULE
 
     # Heuristic fallback (voice_activity_hook.md heritage).

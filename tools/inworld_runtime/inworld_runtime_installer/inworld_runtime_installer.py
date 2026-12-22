@@ -3,22 +3,21 @@
 import json
 import platform
 import shutil
-import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from src.common import FileDigest, ServiceActionCli, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants as C
-from src.dsp_inference import InworldRuntimeLocator, ModelAssetLocator
+from src.dsp_inference import InworldRuntimeLocator
 from tools.inworld_runtime.mlx_runtime_installer import MlxRuntimeInstaller
 
 
 class InworldRuntimeInstaller:
     """Every package and file is pinned; the folder can be removed at any time."""
 
-    ACTIONS: tuple[str, ...] = ("install", "verify", "remove")
-    MSG_USAGE: str = "usage: inworld_runtime install | verify | remove"
+    TOOL: str = "inworld_runtime"
     MSG_PLATFORM: str = "Inworld needs Windows with an NVIDIA card, or a Mac with an Apple chip"
     MSG_NO_GPU: str = "No NVIDIA graphics card found (nvidia-smi is missing)"
     MSG_NO_SPACE: str = "Not enough free disk space (10 GB needed)"
@@ -40,21 +39,10 @@ class InworldRuntimeInstaller:
         try:
             self.__m_locator: InworldRuntimeLocator = locator or InworldRuntimeLocator()
             self.__m_run: Callable[[list[str], dict[str, str]], int] = (
-                run_command or InworldRuntimeInstaller.s_Run
+                run_command or VisibleCommandRunner.s_Run
             )
         except Exception as exc:
             raise RuntimeError("Failed to initialize InworldRuntimeInstaller") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_Run(command: list[str], environment: dict[str, str]) -> int:
-        """Run a command with its output shown to the user."""
-        try:
-            return subprocess.call(command, env=environment)
-        except Exception as exc:
-            print(f"{command[0]}: {exc}", file=sys.stderr)
-            return 1
         finally:
             pass
 
@@ -117,10 +105,7 @@ class InworldRuntimeInstaller:
                         f"{self.MSG_STEP_FAILED}: {' '.join(command[:5])}", StatusCode.ERROR, False
                     )
             weights = list((runtime / "hf").rglob(C.INWORLD_WEIGHTS_FILE))
-            if (
-                not weights
-                or ModelAssetLocator.s_Sha256(str(weights[0])) != C.INWORLD_WEIGHTS_SHA256
-            ):
+            if not weights or FileDigest.s_OfFile(str(weights[0])) != C.INWORLD_WEIGHTS_SHA256:
                 return ServiceResult.s_Err(self.MSG_WEIGHTS, StatusCode.ERROR, False)
             stamp.write_text(
                 json.dumps(InworldRuntimeLocator.s_ExpectedStamp(), indent=2), encoding="utf-8"
@@ -172,17 +157,12 @@ class InworldRuntimeInstaller:
         try:
             apple = sys.platform == "darwin" and platform.machine() == "arm64"
             installer = MlxRuntimeInstaller() if apple else InworldRuntimeInstaller()
-            if len(argv) != 1 or argv[0] not in InworldRuntimeInstaller.ACTIONS:
-                print(InworldRuntimeInstaller.MSG_USAGE, file=sys.stderr)
-                return 1
-            action = {
+            actions = {
                 "install": installer.m_install,
                 "verify": installer.m_verify,
                 "remove": installer.m_remove,
-            }[argv[0]]
-            result = action()
-            print(result.m_get_message())
-            return 0 if result.m_is_ok() else 1
+            }
+            return ServiceActionCli.s_Main(argv, InworldRuntimeInstaller.TOOL, actions)
         except Exception as exc:
             print(f"Inworld runtime command failed: {exc}", file=sys.stderr)
             return 1

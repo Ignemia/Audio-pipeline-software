@@ -12,6 +12,7 @@ from src.dsp_core import (
     VoiceActivityReason,
     VoiceActivityState,
 )
+from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
@@ -210,7 +211,7 @@ def Sgate_Release_Samples(cfg: SpeechGateParameterConfig, latency: int, sample_r
     try:
         if not cfg.m_ptt_release_align:
             return 0
-        return latency + int(cfg.m_get(P.RELEASE_MS) * sample_rate / C.MS_PER_S)
+        return latency + DspUnitConverter.s_MsToSamples(cfg.m_get(P.RELEASE_MS), sample_rate)
     except Exception:
         return 0
     finally:

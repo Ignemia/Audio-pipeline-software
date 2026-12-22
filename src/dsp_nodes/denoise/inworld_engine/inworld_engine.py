@@ -12,9 +12,10 @@ from typing import IO
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import GpuSchedulingPriority, InworldRuntimeLocator, SharedHopChannel
 from src.dsp_inference import InferenceConstants as C
+from src.dsp_inference import InworldRuntimeLocator, SharedHopChannel
 from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
+from src.win32 import ProcessHandle
 
 
 class InworldEngine(PairedHopEngine):
@@ -50,7 +51,7 @@ class InworldEngine(PairedHopEngine):
             self.__m_log: IO[bytes] | None = None
             self.__m_delay: int = 0
             self.__m_child_pid: int = 0
-            self.__m_gpu_process: int | None = None
+            self.__m_gpu_process: ProcessHandle | None = None
         except Exception as exc:
             raise RuntimeError("Failed to initialize InworldEngine") from exc
         finally:
@@ -122,7 +123,9 @@ class InworldEngine(PairedHopEngine):
                 return ServiceResult.s_Err(reason, StatusCode.ERROR, False)
             self.__m_delay = self.__m_channel.m_get_delay_samples()
             self.__m_child_pid = self.__m_channel.m_get_child_pid()
-            self.__m_gpu_process = GpuSchedulingPriority.s_OpenProcess(self.__m_child_pid)
+            self.__m_gpu_process = ProcessHandle(
+                self.__m_child_pid, ProcessHandle.ACCESS_SET_AND_QUERY
+            )
             self.m_reset()
             return ServiceResult.s_Ok(True, C.MSG_INWORLD_READY)
         except Exception as exc:
@@ -174,7 +177,7 @@ class InworldEngine(PairedHopEngine):
     def m_get_process_handle(self) -> int | None:
         """Return the process that uses the card (None while it does not run)."""
         try:
-            return self.__m_gpu_process
+            return self.__m_gpu_process.m_get_value() if self.__m_gpu_process else None
         except Exception:
             return None
         finally:
@@ -194,7 +197,7 @@ class InworldEngine(PairedHopEngine):
                     self.__m_process.wait(timeout=self.STOP_TIMEOUT_S)
                 self.__m_process = None
             if self.__m_gpu_process is not None:
-                GpuSchedulingPriority.s_CloseProcess(self.__m_gpu_process)
+                self.__m_gpu_process.m_close()
                 self.__m_gpu_process = None
             if self.__m_log is not None:
                 self.__m_log.close()

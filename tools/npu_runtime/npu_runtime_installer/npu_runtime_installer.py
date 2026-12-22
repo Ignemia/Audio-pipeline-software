@@ -1,10 +1,10 @@
 """Swap in Microsoft's Windows ML packages and fetch Intel's NPU part (user command only)."""
 
-import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from src.common import ServiceActionCli, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants as C
 from src.dsp_inference import NpuProbe
@@ -13,12 +13,11 @@ from src.dsp_inference import NpuProbe
 class NpuRuntimeInstaller:
     """Not tried on real hardware yet; when a step fails, the normal packages come back."""
 
-    ACTIONS: tuple[str, ...] = ("install", "remove")
+    TOOL: str = "npu_runtime"
     PACKAGES: tuple[str, ...] = ("onnxruntime-directml", "onnxruntime")
     NPU_PACKAGE: str = "onnxruntime-windowsml"
     RUNTIME_ID: str = "Microsoft.WindowsAppRuntime.2"
     RUNTIME_VERSION: str = "2.3.1"
-    MSG_USAGE: str = "usage: npu_runtime install | remove"
     MSG_NO_NPU: str = "No supported NPU found (Intel Core Ultra 200 or newer is needed)"
     MSG_TERMS: str = (
         "Windows now downloads Intel's OpenVINO part. Its licence terms are listed at "
@@ -42,21 +41,10 @@ class NpuRuntimeInstaller:
         """probe and run_command are replaced in tests."""
         try:
             self.__m_probe: NpuProbe = probe or NpuProbe()
-            self.__m_run: Callable[[list[str]], int] = run_command or NpuRuntimeInstaller.s_Run
+            self.__m_run: Callable[[list[str]], int] = run_command or VisibleCommandRunner.s_Run
             self.__m_root: Path = Path(__file__).resolve().parents[3]
         except Exception as exc:
             raise RuntimeError("Failed to initialize NpuRuntimeInstaller") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_Run(command: list[str]) -> int:
-        """Run a command with its output shown to the user."""
-        try:
-            return subprocess.call(command)
-        except Exception as exc:
-            print(f"{command[0]}: {exc}", file=sys.stderr)
-            return 1
         finally:
             pass
 
@@ -134,13 +122,8 @@ class NpuRuntimeInstaller:
         """CLI entry point."""
         try:
             installer = NpuRuntimeInstaller()
-            if len(argv) != 1 or argv[0] not in NpuRuntimeInstaller.ACTIONS:
-                print(NpuRuntimeInstaller.MSG_USAGE, file=sys.stderr)
-                return 1
-            install = argv[0] == NpuRuntimeInstaller.ACTIONS[0]
-            result = installer.m_install() if install else installer.m_remove()
-            print(result.m_get_message())
-            return 0 if result.m_is_ok() else 1
+            actions = {"install": installer.m_install, "remove": installer.m_remove}
+            return ServiceActionCli.s_Main(argv, NpuRuntimeInstaller.TOOL, actions)
         except Exception as exc:
             print(f"NPU runtime command failed: {exc}", file=sys.stderr)
             return 1

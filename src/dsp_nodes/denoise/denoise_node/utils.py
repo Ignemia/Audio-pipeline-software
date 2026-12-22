@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import NodeTelemetry
-from src.dsp_math import DspUnitConverter, OnePoleSmoother
+from src.dsp_math import DspUnitConverter, LevelMeter, OnePoleSmoother
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
@@ -11,14 +11,25 @@ from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys as
 from src.dsp_nodes.denoise.enums import DenoiseHealth
 
 
+def Denoise_Dry_Gain(limit_db: float) -> float:
+    """Return how much microphone stays: 10^(-limit/20), and nothing at the maximum."""
+    try:
+        if limit_db >= C.MAX_LIMIT_DB:
+            return 0.0
+        return float(DspUnitConverter.s_DbToLinear(-limit_db))
+    except Exception:
+        return 0.0
+    finally:
+        pass
+
+
 def Denoise_Reduction_Db(dry: np.ndarray, out: np.ndarray, previous: float) -> float:
     """Return how much quieter the output is than the microphone, smoothed; 0 to 60 dB."""
     try:
-        size = max(1, dry.shape[0])
-        power_in = float(np.dot(dry, dry)) / size
+        power_in = LevelMeter.s_MeanSquare(dry, dry.shape[0])
         if power_in < C.MIN_POWER:
             return previous
-        power_out = max(float(np.dot(out, out)) / size, C.MIN_POWER * power_in)
+        power_out = max(LevelMeter.s_MeanSquare(out, out.shape[0]), C.MIN_POWER * power_in)
         reduction = float(DspUnitConverter.s_PowerRatioToDb(power_in / power_out))
         reduction = max(0.0, min(C.MAX_LIMIT_DB, reduction))
         return OnePoleSmoother.s_Blend(previous, reduction, C.REDUCTION_SMOOTH)

@@ -3,7 +3,7 @@
 from typing import Any
 
 from src.audio.i_managed_audio_stream import IManagedAudioStream
-from src.audio.windows_com_apartment_scope import WindowsComApartmentScope
+from src.win32 import WindowsComApartmentScope
 
 
 class SoundDeviceManagedStream(IManagedAudioStream):

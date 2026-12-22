@@ -3,12 +3,11 @@
 import ctypes
 import sys
 
-from src.audio.com_guard_constants import ComGuardConstants
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_silent_render_keeper.utils import Audio_Resolve_Render_Client
-from src.audio.windows_com_apartment_scope import WindowsComApartmentScope
 from src.dsp_core import ServiceResult
+from src.win32 import ComGuardConstants, WindowsComApartmentScope
 
 
 class WasapiSilentRenderKeeper:

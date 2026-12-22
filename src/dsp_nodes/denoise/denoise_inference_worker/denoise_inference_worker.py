@@ -1,19 +1,25 @@
 """Off-audio-thread denoiser: ring, 48 kHz resampler, hop framer, one engine, output ring."""
 
-import threading
 import time
 from collections import deque
 from collections.abc import Callable
 
 import numpy as np
 
+from src.common import WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import AudioThreadPriority, InferenceConstants
-from src.dsp_math import MonoHopFramer, SpscRingBuffer, StreamingResampler
+from src.dsp_inference import InferenceConstants
+from src.dsp_math import (
+    DspUnitConverter,
+    LateHopMonitor,
+    MonoHopFramer,
+    SpscRingBuffer,
+    StreamingResampler,
+)
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.enums import DenoiseHealth
-from src.dsp_nodes.denoise.late_hop_monitor import LateHopMonitor
+from src.win32 import AudioThreadPriority
 
 
 class DenoiseInferenceWorker:
@@ -34,7 +40,7 @@ class DenoiseInferenceWorker:
             self.__m_clock: Callable[[], float] = clock
             self.__m_engine: DenoiseEngine | None = None
             self.__m_on_restart: Callable[[], bool] | None = None
-            self.__m_monitor: LateHopMonitor = LateHopMonitor()
+            self.__m_monitor: LateHopMonitor = LateHopMonitor(C.LATE_WINDOW_HOPS, C.BUSY_PERCENTILE)
             self.__m_input: SpscRingBuffer = SpscRingBuffer(C.RING_CAPACITY)
             self.__m_output: SpscRingBuffer = SpscRingBuffer(C.RING_CAPACITY)
             self.__m_marks: SpscRingBuffer = SpscRingBuffer(C.RING_CAPACITY)
@@ -61,8 +67,7 @@ class DenoiseInferenceWorker:
             self.__m_clear_model: bool = True
             self.__m_fault: bool = False
             self.__m_restarts: deque[float] = deque(maxlen=C.MAX_RESTARTS)
-            self.__m_thread: threading.Thread | None = None
-            self.__m_stop: threading.Event = threading.Event()
+            self.__m_thread: WorkerThread = WorkerThread(C.WORKER_THREAD_NAME, self.__m_thread_main)
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseInferenceWorker") from exc
         finally:
@@ -133,30 +138,15 @@ class DenoiseInferenceWorker:
         finally:
             pass
 
-    @staticmethod
-    def s_FilterDelay(resampler: StreamingResampler) -> float:
-        """Return the exact delay of a resampler in its input samples."""
-        try:
-            if resampler.m_is_identity():
-                return 0.0
-            phases = resampler.m_get_ratio()[0]
-            return resampler.m_get_group_delay_samples() + 0.5 * (1.0 - 1.0 / phases)
-        except Exception:
-            return 0.0
-        finally:
-            pass
-
     def m_get_core_delay(self) -> int:
         """Return the engine's and resamplers' delay in samples of the audio device."""
         try:
             if self.__m_engine is None:
                 return 0
-            inside = self.__m_engine.m_get_core_latency_samples() + self.s_FilterDelay(
-                self.__m_to_host
-            )
-            return round(
-                inside * self.__m_host_rate / self.RATE + self.s_FilterDelay(self.__m_to_model)
-            )
+            inside = self.__m_engine.m_get_core_latency_samples()
+            inside += self.__m_to_host.m_get_group_delay_samples()
+            before = self.__m_to_model.m_get_group_delay_samples()
+            return round(inside * self.__m_host_rate / self.RATE + before)
         except Exception:
             return 0
         finally:
@@ -167,7 +157,7 @@ class DenoiseInferenceWorker:
         try:
             hop = -(-self.HOP * self.__m_host_rate // self.RATE)
             margin = 0 if self.__m_to_model.m_is_identity() else C.RATE_MARGIN_SAMPLES
-            stability = round(stability_ms * self.__m_host_rate / 1000.0)
+            stability = DspUnitConverter.s_MsToSamples(stability_ms, self.__m_host_rate)
             return hop + max(block, hop) + stability + margin
         except Exception:
             return 0
@@ -366,7 +356,7 @@ class DenoiseInferenceWorker:
         priority = AudioThreadPriority()
         try:
             priority.m_raise()
-            while not self.__m_stop.is_set():
+            while self.__m_thread.m_should_run():
                 waiting = self.__m_wanted_stream != self.__m_done_stream
                 if self.__m_drain() == 0 and not waiting:
                     time.sleep(C.WORKER_IDLE_S)
@@ -379,18 +369,7 @@ class DenoiseInferenceWorker:
     def m_start(self) -> ServiceResult[bool]:
         """Start the thread (idempotent), or keep one that was too busy to stop."""
         try:
-            if self.__m_stop.is_set() and self.__m_thread is not None:
-                self.__m_stop.clear()
-                self.__m_thread.join(C.WORKER_LEAVE_S)  # it may have been leaving already
-            if self.m_is_running():
-                return ServiceResult.s_Ok(True, "")
-            self.m_restart_stream()
-            self.__m_stop.clear()
-            self.__m_thread = threading.Thread(
-                target=self.__m_thread_main, name=C.WORKER_THREAD_NAME, daemon=True
-            )
-            self.__m_thread.start()
-            return ServiceResult.s_Ok(True, "")
+            return self.__m_thread.m_start(self.m_restart_stream)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -399,13 +378,7 @@ class DenoiseInferenceWorker:
     def m_stop(self) -> ServiceResult[bool]:
         """Join the thread within two seconds; the engine stays loaded."""
         try:
-            self.__m_stop.set()
-            if self.__m_thread is not None:
-                self.__m_thread.join(C.WORKER_JOIN_S)
-            if self.m_is_running():
-                return ServiceResult.s_Err(C.MSG_STILL_RUNNING, StatusCode.ERROR, False)
-            self.__m_thread = None
-            return ServiceResult.s_Ok(True, "")
+            return self.__m_thread.m_stop(C.WORKER_JOIN_S)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -414,7 +387,7 @@ class DenoiseInferenceWorker:
     def m_is_running(self) -> bool:
         """Return True while the thread lives."""
         try:
-            return self.__m_thread is not None and self.__m_thread.is_alive()
+            return self.__m_thread.m_is_running()
         except Exception:
             return False
         finally:

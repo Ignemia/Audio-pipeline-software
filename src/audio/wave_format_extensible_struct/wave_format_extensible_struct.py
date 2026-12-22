@@ -2,8 +2,8 @@
 
 import ctypes
 
-from src.audio.wasapi_guid_struct import WasapiGuidStruct
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
+from src.win32 import GuidStruct
 
 
 class WaveFormatExtensibleStruct(ctypes.Structure):
@@ -14,6 +14,6 @@ class WaveFormatExtensibleStruct(ctypes.Structure):
         ("Format", WaveFormatExStruct),
         ("wValidBitsPerSample", ctypes.c_uint16),
         ("dwChannelMask", ctypes.c_uint32),
-        ("SubFormat", WasapiGuidStruct),
+        ("SubFormat", GuidStruct),
     ]
 

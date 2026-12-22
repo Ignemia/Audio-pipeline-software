@@ -4,21 +4,22 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from src.common import VerifiedFileFetcher
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator, ModelAssetSpec
-from tools.model_fetcher.silero_model_fetcher import SileroModelFetcher
 
 
 class PinnedModelFetcher:
     """Downloads one spec atomically into a directory, then saves its licence beside it."""
 
     LICENSE_PREFIX: str = "LICENSE-"
+    MSG_OK: str = "Model fetched and verified"
     MSG_LICENSE_MISSING: str = "Model fetched, but its licence text could not be saved"
 
     def __init__(self, opener: Callable[[str], bytes] | None = None) -> None:
         """Opener defaults to a urllib GET (injected in tests)."""
         try:
-            self.__m_opener: Callable[[str], bytes] = opener or SileroModelFetcher.s_UrlOpen
+            self.__m_fetcher: VerifiedFileFetcher = VerifiedFileFetcher(opener)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize PinnedModelFetcher: {exc}") from exc
         finally:
@@ -27,21 +28,16 @@ class PinnedModelFetcher:
     def m_fetch(self, spec: ModelAssetSpec, dest_dir: str | Path) -> ServiceResult[str]:
         """Download, verify and write the model; nothing is written on a hash mismatch."""
         try:
-            fetcher = SileroModelFetcher(
-                spec.m_url, spec.m_sha256, self.__m_opener, spec.m_file_name
-            )
-            result = fetcher.m_fetch(dest_dir)
-            if result.m_is_err():
-                return result
-            try:
-                text = self.__m_opener(spec.m_license_url)
-                name = f"{self.LICENSE_PREFIX}{spec.m_model_id}"
-                (Path(dest_dir) / name).write_bytes(text)
-            except Exception as exc:
-                return ServiceResult.s_Ok(
-                    result.m_get_data() or "", f"{self.MSG_LICENSE_MISSING}: {exc}"
-                )
-            return result
+            model = Path(dest_dir) / spec.m_file_name
+            fetched = self.__m_fetcher.m_fetch(spec.m_url, spec.m_sha256, model)
+            if fetched.m_is_err():
+                return fetched
+            text = Path(dest_dir) / f"{self.LICENSE_PREFIX}{spec.m_model_id}"
+            licence = self.__m_fetcher.m_fetch(spec.m_license_url, "", text)
+            if licence.m_is_err():
+                note = f"{self.MSG_LICENSE_MISSING}: {licence.m_get_message()}"
+                return ServiceResult.s_Ok(str(model), note)
+            return ServiceResult.s_Ok(str(model), self.MSG_OK)
         except Exception as exc:
             return ServiceResult.s_Err(f"Model fetch failed: {exc}", StatusCode.ERROR, "")
         finally:

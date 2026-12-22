@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_graph.audition_constants import AuditionConstants
-from src.dsp_math import DspConstants
+from src.dsp_math import DspConstants, DspUnitConverter
 
 
 class CrossfadeMixer:
@@ -33,9 +33,7 @@ class CrossfadeMixer:
     def m_configure(self, sample_rate: int) -> bool:
         """Pre-compute raised-cosine fade LUT for sample_rate."""
         try:
-            computed = round(
-                (self.__m_crossfade_ms / DspConstants.MS_PER_SEC) * float(sample_rate)
-            )
+            computed = DspUnitConverter.s_MsToSamples(self.__m_crossfade_ms, sample_rate)
             self.__m_fade_len = max(AuditionConstants.MIN_CROSSFADE_SAMPLES, computed)
             indices = np.arange(self.__m_fade_len, dtype=np.float64)
             denom = float(max(1, self.__m_fade_len - 1))

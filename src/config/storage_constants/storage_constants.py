@@ -15,13 +15,10 @@ class StorageConstants:
     WIN_DIR_APPDATA: str = "AppData"
     WIN_DIR_LOCAL: str = "Local"
     UTF8_ENCODING: str = "utf-8"
-    FILE_WRITE_MODE: str = "w"
     LINE_NEWLINE: str = "\n"
     QUARANTINE_TIME_FMT: str = "%Y%m%dT%H%M%SZ"
     VERSIONED_TIME_FMT: str = "%Y%m%dT%H%M%S%fZ"
     QUARANTINE_COUNTER_START: int = 1
-    ATOMIC_REPLACE_RETRIES: int = 3
-    ATOMIC_REPLACE_RETRY_SEC: float = 0.02
     MEMORY_LOCATION: str = "memory://ephemeral"
 
     MSG_DIR_CREATED: str = "Settings directory ready"

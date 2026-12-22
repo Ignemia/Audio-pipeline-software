@@ -17,6 +17,7 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.i_hop_handler import IHopHandler
 from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.win32 import ProcessHandle
 
 
 class SharedHopChannel:
@@ -36,7 +37,6 @@ class SharedHopChannel:
     HEADER_WORDS: int = 7
     WAIT_SIGNALLED: int = 0
     INFINITE: int = 0xFFFFFFFF
-    SYNCHRONIZE: int = 0x00100000
     EVENT_ACCESS: int = 0x001F0003
 
     def __init__(self, hop_size: int = C.HOP_SAMPLES) -> None:
@@ -76,8 +76,6 @@ class SharedHopChannel:
             kernel.CreateEventW.argtypes = [handle, ctypes.c_int, ctypes.c_int, ctypes.c_wchar_p]
             kernel.OpenEventW.restype = handle
             kernel.OpenEventW.argtypes = [ctypes.c_uint, ctypes.c_int, ctypes.c_wchar_p]
-            kernel.OpenProcess.restype = handle
-            kernel.OpenProcess.argtypes = [ctypes.c_uint, ctypes.c_int, ctypes.c_uint]
             kernel.SetEvent.argtypes = [handle]
             kernel.CloseHandle.argtypes = [handle]
             kernel.WaitForSingleObject.argtypes = [handle, ctypes.c_uint]
@@ -239,12 +237,11 @@ class SharedHopChannel:
     def m_serve(self, handler: IHopHandler, parent_pid: int) -> int:
         """Child: answer hops until told to stop or the parent exits; returns hops served."""
         served = 0
-        parent: Any = None
+        parent = ProcessHandle(parent_pid, ProcessHandle.ACCESS_SYNCHRONIZE)
         try:
-            parent = self.__m_kernel.OpenProcess(self.SYNCHRONIZE, 0, parent_pid)
-            if not parent:
+            if parent.m_get_value() is None:
                 return served
-            handles = (ctypes.c_void_p * 2)(self.__m_request, parent)
+            handles = (ctypes.c_void_p * 2)(self.__m_request, parent.m_get_value())
             seen_reset = int(self.__m_words[self.WORD_RESET])
             answered = int(self.__m_words[self.WORD_REPLY])
             incoming = np.zeros(self.__m_hop, np.float32)
@@ -274,8 +271,7 @@ class SharedHopChannel:
             self.m_set_status(self.STATUS_FAILED)
             return served
         finally:
-            if parent:
-                self.__m_kernel.CloseHandle(parent)
+            parent.m_close()
 
     def m_request_stop(self) -> bool:
         """Parent: tell the child to exit."""

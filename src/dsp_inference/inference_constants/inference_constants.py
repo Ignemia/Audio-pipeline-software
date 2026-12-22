@@ -9,7 +9,6 @@ class InferenceConstants:
     CPU_PROVIDER: str = "CPUExecutionProvider"
     MODEL_DIR_REL: str = "assets/models"
     REPO_MARKER_FILE: str = "pyproject.toml"
-    HASH_CHUNK_BYTES: int = 1 << 16
 
     MSG_MODEL_MISSING: str = "Model file not found (download it first)"
     MSG_MODEL_HASH: str = "Model file SHA-256 does not match the pinned hash"
@@ -61,8 +60,6 @@ class InferenceConstants:
     MSG_WINML_FAILED: str = "Windows could not install Intel's NPU part"
     MSG_WINML_READY: str = "NPU support is ready"
 
-    AUDIO_THREAD_TASK: str = "Pro Audio"
-    MSG_THREAD_REFUSED: str = "Windows did not allow the audio priority"
 
     ID_SILERO: str = "silero"
     ID_DPDFNET8: str = "dpdfnet8"

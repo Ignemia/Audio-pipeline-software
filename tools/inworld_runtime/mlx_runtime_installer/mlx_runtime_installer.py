@@ -1,14 +1,13 @@
 """Fetch Inworld for a Mac with an Apple chip: MLX and four pinned files (user command only)."""
 
 import shutil
-import subprocess
 import sys
 from collections.abc import Callable
 
+from src.common import VerifiedFileFetcher, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants as C
 from src.dsp_inference import MlxRuntimeLocator
-from tools.model_fetcher.silero_model_fetcher import SileroModelFetcher
 
 
 class MlxRuntimeInstaller:
@@ -27,8 +26,8 @@ class MlxRuntimeInstaller:
         """run_command and opener are replaced in tests."""
         try:
             self.__m_locator: MlxRuntimeLocator = locator or MlxRuntimeLocator()
-            self.__m_run: Callable[[list[str]], int] = run_command or subprocess.call
-            self.__m_opener: Callable[[str], bytes] | None = opener
+            self.__m_run: Callable[[list[str]], int] = run_command or VisibleCommandRunner.s_Run
+            self.__m_fetcher: VerifiedFileFetcher = VerifiedFileFetcher(opener)
         except Exception as exc:
             raise RuntimeError("Failed to initialize MlxRuntimeInstaller") from exc
         finally:
@@ -46,7 +45,7 @@ class MlxRuntimeInstaller:
             wanted += [(C.MLX_BUILD, name, digest) for name, digest in C.MLX_FILES]
             for place, name, digest in wanted:
                 url = f"{C.MLX_URL_PREFIX}{C.MLX_REVISION}/{place}{name}"
-                fetched = SileroModelFetcher(url, digest, self.__m_opener, name).m_fetch(folder)
+                fetched = self.__m_fetcher.m_fetch(url, digest, folder / name)
                 if fetched.m_is_err():
                     message = f"{self.MSG_STEP_FAILED}: {fetched.m_get_message()}"
                     return ServiceResult.s_Err(message, StatusCode.ERROR, False)

@@ -2,19 +2,18 @@
 
 import ctypes
 import sys
-import uuid
 from typing import Any
 
 from src.dsp_inference.enums import GpuVendor
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
 from src.dsp_inference.inference_constants import InferenceConstants as C
+from src.win32 import ComMethodCaller, GuidStruct
 
 
 class GpuAdapterProbe:
     """Hardware adapters only; empty on anything but Windows or on any DXGI failure."""
 
-    SLOT_RELEASE: int = 2
     SLOT_ENUM_ADAPTERS1: int = 12
     SLOT_GET_DESC1: int = 10
 
@@ -43,20 +42,6 @@ class GpuAdapterProbe:
             pass
 
     @staticmethod
-    def c_Method(pointer: Any, slot: int, *argument_types: Any) -> Any:
-        """Return COM method number `slot` of the interface behind `pointer`."""
-        try:
-            table = ctypes.cast(pointer, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
-            prototype = ctypes.WINFUNCTYPE(
-                ctypes.c_long, ctypes.c_void_p, *argument_types
-            )
-            return prototype(table[slot])
-        except Exception as exc:
-            raise RuntimeError("COM method lookup failed") from exc
-        finally:
-            pass
-
-    @staticmethod
     def c_Describe(adapter: Any, index: int) -> GpuAdapterInfo | None:
         """Read DXGI_ADAPTER_DESC1; software adapters give None."""
         try:
@@ -79,10 +64,13 @@ class GpuAdapterProbe:
                 ]
 
             desc = Desc()
-            get_desc = GpuAdapterProbe.c_Method(
-                adapter, GpuAdapterProbe.SLOT_GET_DESC1, ctypes.POINTER(Desc)
+            got = ComMethodCaller.s_CallHr(
+                adapter,
+                GpuAdapterProbe.SLOT_GET_DESC1,
+                [ctypes.POINTER(Desc)],
+                [ctypes.byref(desc)],
             )
-            if get_desc(adapter, ctypes.byref(desc)) != 0:
+            if got != 0:
                 return None
             if desc.Flags & C.DXGI_FLAG_SOFTWARE or desc.VendorId == C.PCI_VENDOR_MICROSOFT:
                 return None
@@ -133,26 +121,25 @@ class GpuAdapterProbe:
             if self.__m_platform != "win32":
                 return ()
             dxgi = ctypes.windll.dxgi
-            guid = (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(C.DXGI_IID_FACTORY1).bytes_le)
+            guid = GuidStruct.s_FromUuidStr(C.DXGI_IID_FACTORY1)
             if dxgi.CreateDXGIFactory1(ctypes.byref(guid), ctypes.byref(factory)) != 0:
                 return ()
-            enumerate_adapter = GpuAdapterProbe.c_Method(
-                factory,
-                GpuAdapterProbe.SLOT_ENUM_ADAPTERS1,
-                ctypes.c_uint,
-                ctypes.POINTER(ctypes.c_void_p),
-            )
             for index in range(C.DXGI_MAX_ADAPTERS):
                 adapter = ctypes.c_void_p()
-                if enumerate_adapter(factory, index, ctypes.byref(adapter)) != 0:
+                listed = ComMethodCaller.s_CallHr(
+                    factory,
+                    GpuAdapterProbe.SLOT_ENUM_ADAPTERS1,
+                    [ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p)],
+                    [index, ctypes.byref(adapter)],
+                )
+                if listed != 0:
                     break
                 info = GpuAdapterProbe.c_Describe(adapter, index)
-                GpuAdapterProbe.c_Method(adapter, GpuAdapterProbe.SLOT_RELEASE)(adapter)
+                ComMethodCaller.s_ReleaseCom(adapter)
                 if info is not None:
                     found.append(info)
             return GpuAdapterProbe.s_WithoutCopies(found)
         except Exception:
             return GpuAdapterProbe.s_WithoutCopies(found)
         finally:
-            if factory:
-                GpuAdapterProbe.c_Method(factory, GpuAdapterProbe.SLOT_RELEASE)(factory)
+            ComMethodCaller.s_ReleaseCom(factory)

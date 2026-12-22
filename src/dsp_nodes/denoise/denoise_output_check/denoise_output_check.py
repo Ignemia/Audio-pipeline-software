@@ -4,7 +4,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants
-from src.dsp_math import DspUnitConverter
+from src.dsp_math import DspUnitConverter, LevelMeter
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 
@@ -53,10 +53,10 @@ class DenoiseOutputCheck:
     def s_IsAlike(result: np.ndarray, expected: np.ndarray) -> bool:
         """Return True when the difference is far below the expected sound."""
         try:
-            wanted = float(np.mean(np.square(expected, dtype=np.float64)))
+            wanted = LevelMeter.s_MeanSquare(expected.astype(np.float64), expected.size)
             if wanted <= C.OUTPUT_CHECK_MIN_POWER:
                 return True  # the model itself removes this sound: nothing to compare
-            error = float(np.mean(np.square(result.astype(np.float64) - expected)))
+            error = LevelMeter.s_MeanSquare(result.astype(np.float64) - expected, expected.size)
             ratio_db = float(DspUnitConverter.s_PowerRatioToDb(wanted / max(error, 1e-30)))
             return ratio_db >= C.OUTPUT_CHECK_MIN_SNR_DB
         except Exception:

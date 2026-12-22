@@ -17,7 +17,7 @@ from src.dsp_core import (
     VoiceActivityEvent,
     VoiceActivityReason,
 )
-from src.dsp_math import BypassCrossfader, CircularDelayLine, ScratchBuffer
+from src.dsp_math import BypassCrossfader, CircularDelayLine, DspUnitConverter, ScratchBuffer
 from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode, VadExecutionMode
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
@@ -82,7 +82,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode, IGateSta
     def __m_configure_rate(self) -> bool:
         """(Re)build rate-dependent state: delay capacity, worker resampler, fades."""
         try:
-            max_delay = round(C.MAX_LOOKAHEAD_MS * self.m_sample_rate / C.MS_PER_S)
+            max_delay = DspUnitConverter.s_MsToSamples(C.MAX_LOOKAHEAD_MS, self.m_sample_rate)
             self.__m_delay.m_configure(max_delay)
             rate_ok = self.__m_engine.m_configure_rate(self.m_sample_rate, self.__m_cfg)
             return rate_ok and self.__m_reconfigure_dsp()
@@ -219,7 +219,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode, IGateSta
         try:
             if self.__m_cfg.m_gate_mode == GateOutputMode.OBSERVE:
                 return 0
-            return round(self.__m_cfg.m_lookahead_ms * self.m_sample_rate / C.MS_PER_S)
+            return DspUnitConverter.s_MsToSamples(self.__m_cfg.m_lookahead_ms, self.m_sample_rate)
         except Exception:
             return 0
         finally:

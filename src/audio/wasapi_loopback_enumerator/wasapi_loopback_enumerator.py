@@ -3,7 +3,6 @@
 import ctypes
 import sys
 
-from src.audio.com_guard_constants import ComGuardConstants
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
@@ -12,8 +11,8 @@ from src.audio.wasapi_loopback_enumerator.utils import (
     Audio_Read_Device_Id,
     Audio_Read_Friendly_Name,
 )
-from src.audio.windows_com_apartment_scope import WindowsComApartmentScope
 from src.dsp_core import ServiceResult
+from src.win32 import ComGuardConstants, WindowsComApartmentScope
 
 
 class WasapiLoopbackEnumerator:

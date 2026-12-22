@@ -213,14 +213,7 @@ class CompressorNode(AudioNode):
     def m_get_latency_samples(self) -> int:
         """Return integer lookahead delay latency in samples (0 at default 0.0 ms)."""
         try:
-            return max(
-                0,
-                round(
-                    self.__m_cfg.m_lookahead_ms
-                    * float(self.m_sample_rate)
-                    / DspConstants.MS_PER_SEC
-                ),
-            )
+            return DspUnitConverter.s_MsToSamples(self.__m_cfg.m_lookahead_ms, self.m_sample_rate)
         except Exception:
             return 0
         finally:

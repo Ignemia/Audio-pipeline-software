@@ -7,11 +7,9 @@ import time
 
 import numpy as np
 
-from src.audio.com_guard_constants import ComGuardConstants
 from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
-from src.audio.wasapi_guid_struct import WasapiGuidStruct
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.audio.wasapi_loopback_stream.utils import (
@@ -23,8 +21,8 @@ from src.audio.wasapi_loopback_stream.utils import (
     Audio_Resolve_Device_Ptr,
 )
 from src.audio.wasapi_silent_render_keeper import WasapiSilentRenderKeeper
-from src.audio.windows_com_apartment_scope import WindowsComApartmentScope
 from src.dsp_core import DspBaseConstants, ServiceResult
+from src.win32 import ComGuardConstants, GuidStruct, WindowsComApartmentScope
 
 
 class WasapiLoopbackStream(ILoopbackStream):
@@ -156,13 +154,13 @@ class WasapiLoopbackStream(ILoopbackStream):
                     self.__m_event_driven = ev_driven
 
                     cap_ptr = ctypes.c_void_p()
-                    iid_cap = WasapiGuidStruct.s_FromUuidStr(
+                    iid_cap = GuidStruct.s_FromUuidStr(
                         WasapiLoopbackConstants.IID_IAUDIO_CAPTURE_CLIENT
                     )
                     hr_svc = WasapiComVtableCaller.s_CallHr(
                         init_client,
                         WasapiLoopbackConstants.SLOT_AC_GET_SERVICE,
-                        [ctypes.POINTER(WasapiGuidStruct), ctypes.POINTER(ctypes.c_void_p)],
+                        [ctypes.POINTER(GuidStruct), ctypes.POINTER(ctypes.c_void_p)],
                         [ctypes.byref(iid_cap), ctypes.byref(cap_ptr)],
                     )
                     if hr_svc < 0 or not cap_ptr.value:

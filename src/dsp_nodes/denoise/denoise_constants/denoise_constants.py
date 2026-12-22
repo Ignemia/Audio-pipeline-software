@@ -49,17 +49,14 @@ class DenoiseConstants:
     INITIAL_BLOCK_SAMPLES: int = 2048
     RING_CAPACITY: int = 65536
     RATE_MARGIN_SAMPLES: int = 8
-    LATE_WINDOW_HOPS: int = 200
-    BUSY_PERCENTILE: float = 75.0
+    LATE_WINDOW_HOPS: int = 200  # two seconds
+    BUSY_PERCENTILE: float = 75.0  # Inworld computes on every second hop only
     MAX_RESTARTS: int = 3
     RESTART_WINDOW_S: float = 60.0
     WORKER_IDLE_S: float = 0.001
     WORKER_JOIN_S: float = 2.0
-    WORKER_LEAVE_S: float = 0.05
     WORKER_THREAD_NAME: str = "ra-denoise"
     LOADER_THREAD_NAME: str = "ra-denoise-load"
-    FADE_MS: float = 10.0
-    LIMIT_SMOOTH_MS: float = 20.0
     REDUCTION_SMOOTH: float = 0.9
     # Asleep while the speech gate is closed: the last words plus this long are played first.
     SLEEP_MARGIN_MS: float = 20.0

@@ -1,9 +1,10 @@
 """Validate-then-commit store of the denoise parameters."""
 
-import math
 import re
+from typing import Any, ClassVar
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_math import DspValueValidator as V
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
 from src.dsp_nodes.denoise.denoise_preset_catalog import DenoisePresetCatalog
@@ -31,6 +32,18 @@ class DenoiseParameterConfig:
         DenoiseEngineId.INWORLD.value,
         DenoiseEngineId.FASTENHANCER_M.value,
     )
+
+    CHOICES: ClassVar[dict[str, tuple[str, ...]]] = {
+        P.MODEL: USER_ENGINES,
+        P.PRESET: tuple(item.value for item in DenoisePresetId),
+        P.FAIL_POLICY: tuple(item.value for item in DenoiseFailPolicy),
+        P.GPU_PRIORITY: tuple(item.value for item in DenoiseGpuPriority),
+    }
+
+    RANGES: ClassVar[dict[str, tuple[float, float]]] = {
+        P.LIMIT: (C.MIN_LIMIT_DB, C.MAX_LIMIT_DB),
+        P.STABILITY_MS: (C.MIN_STABILITY_MS, C.MAX_STABILITY_MS),
+    }
 
     def __init__(self) -> None:
         """Stateless apart from the defaults."""
@@ -70,51 +83,16 @@ class DenoiseParameterConfig:
         finally:
             pass
 
-    @staticmethod
-    def c_Number(value: object, low: float, high: float) -> ServiceResult[object]:
-        """Accept a finite number inside [low, high]."""
-        try:
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                return ServiceResult.s_Err(C.MSG_INVALID_VALUE, StatusCode.INVALID_PARAMETER)
-            number = float(value)
-            if not math.isfinite(number) or number < low or number > high:
-                return ServiceResult.s_Err(C.MSG_OUT_OF_RANGE, StatusCode.INVALID_PARAMETER)
-            return ServiceResult.s_Ok(number, "")
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
-        finally:
-            pass
-
-    @staticmethod
-    def c_Choice(value: object, allowed: tuple[str, ...]) -> ServiceResult[object]:
-        """Accept one of the allowed strings."""
-        try:
-            if isinstance(value, str) and value in allowed:
-                return ServiceResult.s_Ok(value, "")
-            return ServiceResult.s_Err(C.MSG_INVALID_VALUE, StatusCode.INVALID_PARAMETER)
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
-        finally:
-            pass
-
-    def m_validate(self, name: str, value: object) -> ServiceResult[object]:
+    def m_validate(self, name: str, value: object) -> ServiceResult[Any]:
         """Side-effect-free check; data is the normalized value."""
         try:
-            if name == P.MODEL:
-                return self.c_Choice(value, self.USER_ENGINES)
-            if name == P.LIMIT:
-                return self.c_Number(value, C.MIN_LIMIT_DB, C.MAX_LIMIT_DB)
-            if name == P.PRESET:
-                return self.c_Choice(value, tuple(item.value for item in DenoisePresetId))
-            if name == P.FAIL_POLICY:
-                return self.c_Choice(value, tuple(item.value for item in DenoiseFailPolicy))
-            if name == P.STABILITY_MS:
-                return self.c_Number(value, C.MIN_STABILITY_MS, C.MAX_STABILITY_MS)
+            if name in self.CHOICES:
+                return V.s_ParseStrChoice(value, self.CHOICES[name], C.MSG_INVALID_VALUE)
+            if name in self.RANGES:
+                return V.s_ParseFiniteFloat(value, *self.RANGES[name], C.MSG_OUT_OF_RANGE)
             if name == P.DEVICE:
                 known = isinstance(value, str) and re.fullmatch(C.DEVICE_PATTERN, value)
-                return self.c_Choice(value, (value,) if known else ())
-            if name == P.GPU_PRIORITY:
-                return self.c_Choice(value, tuple(item.value for item in DenoiseGpuPriority))
+                return V.s_ParseStrChoice(value, (value,) if known else (), C.MSG_INVALID_VALUE)
             return ServiceResult.s_Err(
                 f"{C.MSG_INVALID_PARAMETER}: {name}", StatusCode.INVALID_PARAMETER
             )

@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import CircularDelayLine, DspConstants
+from src.dsp_math import CircularDelayLine, DspConstants, DspUnitConverter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.bulk_delay_estimator.dsp import Aec_Compute_Gcc_Phat_Peak
 from src.dsp_nodes.aec.delay_lock_supervisor import DelayLockSupervisor
@@ -51,7 +51,7 @@ class BulkDelayEstimator:
             self.m_sample_rate = sr
             self.__m_max_delay_samples = max(
                 AecConstants.PBFDAF_BLOCK_SIZE,
-                round((AecConstants.MAX_DELAY_MS / DspConstants.MS_PER_SEC) * float(sr)),
+                DspUnitConverter.s_MsToSamples(AecConstants.MAX_DELAY_MS, sr),
             )
             self.__m_delay_line.m_configure(max_delay_samples=self.__m_max_delay_samples)
             self.__m_lock_supervisor.m_configure(sample_rate=sr)
@@ -287,9 +287,7 @@ class BulkDelayEstimator:
                         )
                 target_delay = self.__m_applied_delay
             else:
-                manual_samples = round(
-                    (float(manual_ms) / DspConstants.MS_PER_SEC) * float(self.m_sample_rate)
-                )
+                manual_samples = DspUnitConverter.s_MsToSamples(manual_ms, self.m_sample_rate)
                 target_delay = max(0, min(self.__m_max_delay_samples, manual_samples))
                 self.__m_applied_delay = target_delay
                 self.__m_estimated_lag = target_delay

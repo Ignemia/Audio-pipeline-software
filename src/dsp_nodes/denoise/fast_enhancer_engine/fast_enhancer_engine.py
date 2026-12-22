@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, InferenceDeviceInfo, OnnxSessionHost
-from src.dsp_math import StftFrameProcessor, WindowFactory
+from src.dsp_math import MonoHopFramer, SpscRingBuffer, StftFrameProcessor, WindowFactory
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 
@@ -43,10 +43,10 @@ class FastEnhancerEngine(DenoiseEngine):
             )
             self.__m_tensor: np.ndarray = np.zeros((1, self.BINS, 1, 2), np.float32)
             self.__m_memory: dict[str, np.ndarray] = {}
-            self.__m_in: np.ndarray = np.zeros(self.HOP + model_hop, np.float32)
-            self.__m_out: np.ndarray = np.zeros(2 * (self.HOP + model_hop), np.float32)
-            self.__m_in_count: int = 0
-            self.__m_out_count: int = 0
+            self.__m_input: MonoHopFramer = MonoHopFramer(model_hop)
+            self.__m_output: SpscRingBuffer = SpscRingBuffer(2 * (self.HOP + model_hop))
+            self.__m_dirty: np.ndarray = np.zeros(model_hop, np.float32)
+            self.__m_clean: np.ndarray = np.zeros(model_hop, np.float32)
             self.__m_alive: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize FastEnhancerEngine") from exc
@@ -77,13 +77,9 @@ class FastEnhancerEngine(DenoiseEngine):
             pass
 
     def __m_step(self) -> bool:
-        """Clean model_hop samples from the front of the input queue."""
+        """Clean the block that was taken from the input queue."""
         try:
-            hop = self.__m_model_hop
-            spectrum = self.__m_stft.m_analyze_block(self.__m_in[:hop])
-            left = self.__m_in_count - hop
-            self.__m_in[:left] = self.__m_in[hop : self.__m_in_count].copy()
-            self.__m_in_count = left
+            spectrum = self.__m_stft.m_analyze_block(self.__m_dirty)
             self.__m_tensor[0, :, 0, 0] = spectrum.real
             self.__m_tensor[0, :, 0, 1] = spectrum.imag
             results = self.__m_host.m_run({self.SPEC_NAME: self.__m_tensor, **self.__m_memory})
@@ -92,10 +88,8 @@ class FastEnhancerEngine(DenoiseEngine):
             for name, value in zip(self.__m_memory, results[1:], strict=True):
                 self.__m_memory[name] = value
             cleaned = results[0][0, :, 0, 0] + 1j * results[0][0, :, 0, 1]
-            end = self.__m_out_count + hop
-            self.__m_stft.m_synthesize_block(cleaned, self.__m_out[self.__m_out_count : end])
-            self.__m_out_count = end
-            return True
+            self.__m_stft.m_synthesize_block(cleaned, self.__m_clean)
+            return self.__m_output.m_write(self.__m_clean) == self.__m_model_hop
         except Exception as exc:
             raise RuntimeError("FastEnhancer step failed") from exc
         finally:
@@ -107,19 +101,13 @@ class FastEnhancerEngine(DenoiseEngine):
             if not self.__m_alive or not np.isfinite(hop_in).all():
                 hop_out.fill(0.0)
                 return False
-            end = self.__m_in_count + self.HOP
-            self.__m_in[self.__m_in_count : end] = hop_in
-            self.__m_in_count = end
-            while self.__m_in_count >= self.__m_model_hop:
+            self.__m_input.m_push(hop_in, self.HOP)
+            while self.__m_input.m_pop_hop(self.__m_dirty):
                 if not self.__m_step():
                     self.m_reset()
                     hop_out.fill(0.0)
                     return False
-            hop_out[:] = self.__m_out[: self.HOP]
-            left = self.__m_out_count - self.HOP
-            self.__m_out[:left] = self.__m_out[self.HOP : self.__m_out_count].copy()
-            self.__m_out_count = left
-            return True
+            return self.__m_output.m_read_into(hop_out) == self.HOP
         except Exception:
             self.__m_alive = False  # driver reset or card removed: ask for a restart
             hop_out.fill(0.0)
@@ -153,9 +141,9 @@ class FastEnhancerEngine(DenoiseEngine):
                 for name in self.__m_host.m_get_input_names()
                 if name != self.SPEC_NAME
             }
-            self.__m_in_count = 0
-            self.__m_out.fill(0.0)
-            self.__m_out_count = self.__m_fill
+            self.__m_input.m_reset()
+            self.__m_output.m_reset()
+            self.__m_output.m_write(np.zeros(self.__m_fill, np.float32))
             return self.__m_stft.m_reset()
         except Exception:
             return False

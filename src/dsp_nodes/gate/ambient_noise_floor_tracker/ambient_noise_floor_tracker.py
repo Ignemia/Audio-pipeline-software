@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspConstants
+from src.dsp_math import DspConstants, DspUnitConverter
 from src.dsp_nodes.gate.gate_constants import GateConstants
 
 
@@ -52,14 +52,10 @@ class AmbientNoiseFloorTracker:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.m_sample_rate = sr
             self.__m_sub_len = max(
-                1,
-                round(GateConstants.FLOOR_SUBWIN_MS * float(sr) / DspConstants.MS_PER_SEC),
+                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_SUBWIN_MS, sr)
             )
             self.__m_prime_samples = max(
-                1,
-                round(
-                    GateConstants.FLOOR_STARTUP_PRIME_MS * float(sr) / DspConstants.MS_PER_SEC
-                ),
+                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_STARTUP_PRIME_MS, sr)
             )
             return True
         except Exception:
@@ -96,8 +92,7 @@ class AmbientNoiseFloorTracker:
         try:
             dur = max(GateConstants.CAL_MIN_MS, min(GateConstants.CAL_MAX_MS, float(duration_ms)))
             self.__m_cal_target_samples = max(
-                1,
-                round((dur / DspConstants.MS_PER_SEC) * float(self.m_sample_rate)),
+                1, DspUnitConverter.s_MsToSamples(dur, self.m_sample_rate)
             )
             self.__m_cal_samples_collected = 0
             self.__m_cal_count = 0

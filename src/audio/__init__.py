@@ -5,7 +5,6 @@ from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_service import AudioEngineService
 from src.audio.audio_package_info import AudioPackageInfo
-from src.audio.com_guard_constants import ComGuardConstants
 from src.audio.command_executor_constants import CommandExecutorConstants
 from src.audio.device_constants import DeviceConstants
 from src.audio.device_discovery_service import DeviceDiscoveryService
@@ -52,7 +51,6 @@ from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.virtual_cable_constants import VirtualCableConstants
 from src.audio.virtual_cable_detector import VirtualCableDetector
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
-from src.audio.wasapi_guid_struct import WasapiGuidStruct
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_enumerator import WasapiLoopbackEnumerator
 from src.audio.wasapi_loopback_stream import WasapiLoopbackStream
@@ -63,7 +61,6 @@ from src.audio.wasapi_silent_render_keeper import WasapiSilentRenderKeeper
 from src.audio.wav_track_writer import WavTrackWriter
 from src.audio.wave_format_ex_struct import WaveFormatExStruct
 from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
-from src.audio.windows_com_apartment_scope import WindowsComApartmentScope
 from src.audio.worker_command_executor import WorkerCommandExecutor
 
 __all__ = [
@@ -76,7 +73,6 @@ __all__ = [
     "AudioEngineStatus",
     "AudioPackageInfo",
     "BufferSizePreset",
-    "ComGuardConstants",
     "CommandExecutorConstants",
     "DeviceConstants",
     "DeviceDiscoveryService",
@@ -118,7 +114,6 @@ __all__ = [
     "VirtualCableDetector",
     "VirtualOutputSource",
     "WasapiComVtableCaller",
-    "WasapiGuidStruct",
     "WasapiLoopbackConstants",
     "WasapiLoopbackEnumerator",
     "WasapiLoopbackStream",
@@ -129,6 +124,5 @@ __all__ = [
     "WavTrackWriter",
     "WaveFormatExStruct",
     "WaveFormatExtensibleStruct",
-    "WindowsComApartmentScope",
     "WorkerCommandExecutor",
 ]

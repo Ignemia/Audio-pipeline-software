@@ -78,7 +78,6 @@ class WasapiLoopbackConstants:
     STOP_JOIN_TIMEOUT_S: float = 1.5
     THREAD_NAME: str = "ResonantAudioWasapiLoopbackThread"
 
-    SLOT_RELEASE: int = 2
     SLOT_ENUM_ENDPOINTS: int = 3
     SLOT_GET_DEFAULT_ENDPOINT: int = 4
     SLOT_GET_DEVICE: int = 5

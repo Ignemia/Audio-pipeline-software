@@ -16,28 +16,29 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_inference import GpuSchedulingPriority
-from src.dsp_math import BypassCrossfader, CircularDelayLine, DspUnitConverter
+from src.dsp_math import (
+    BypassCrossfader,
+    CircularDelayLine,
+    DryWetMixer,
+    DspUnitConverter,
+    SilenceSleepController,
+    SleepState,
+)
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_node.utils import (
     Denoise_Build_Status,
+    Denoise_Dry_Gain,
     Denoise_Get_Health,
     Denoise_Publish_Status,
     Denoise_Reduction_Db,
 )
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys as P
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
-from src.dsp_nodes.denoise.denoise_sleep_controller import DenoiseSleepController
 from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys as T
-from src.dsp_nodes.denoise.dry_wet_mixer import DryWetMixer
-from src.dsp_nodes.denoise.enums import (
-    DenoiseEngineId,
-    DenoiseFailPolicy,
-    DenoiseHealth,
-    DenoiseSleepState,
-)
+from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
 
 
 class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAware):
@@ -72,7 +73,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
             self.__m_mixer: DryWetMixer = DryWetMixer(sample_rate, capacity)
             self.__m_delay_line: CircularDelayLine = CircularDelayLine(1)
             self.__m_scratch: np.ndarray = np.zeros((4, C.MAX_BLOCK_SAMPLES), np.float32)
-            self.__m_sleep: DenoiseSleepController = DenoiseSleepController()
+            self.__m_sleep: SilenceSleepController = SilenceSleepController()
             self.__m_upstream: tuple[bool, bool, int] = (False, False, 0)
             self.__m_ready: bool = False
             self.__m_async: bool = False
@@ -109,7 +110,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
     def __m_apply_parameters(self, immediate: bool) -> bool:
         """Hand the mix settings to the mixer."""
         try:
-            self.__m_mixer.m_set_limit_db(self.__m_number(P.LIMIT), immediate)
+            self.__m_mixer.m_set_dry_gain(Denoise_Dry_Gain(self.__m_number(P.LIMIT)), immediate)
             return self.__m_mixer.m_set_mute(
                 self.__m_text(P.FAIL_POLICY) == DenoiseFailPolicy.MUTE.value
             )
@@ -408,12 +409,13 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
         """Advance the sleep state; everything is cleared once, on falling asleep."""
         try:
             is_present, is_silent, between = self.__m_upstream
-            drain = self.__m_delay + between + int(C.SLEEP_MARGIN_MS * self.m_sample_rate / 1000.0)
+            margin = DspUnitConverter.s_MsToSamples(C.SLEEP_MARGIN_MS, self.m_sample_rate)
+            drain = self.__m_delay + between + margin
             before = self.__m_sleep.m_get_state()
             state = self.__m_sleep.m_update(is_present, is_silent, n, drain)
-            if state == DenoiseSleepState.ASLEEP and before != state:
+            if state == SleepState.ASLEEP and before != state:
                 self.__m_restart_stream(C.CLEAR_MODEL_MEMORY)
-            return state == DenoiseSleepState.ASLEEP
+            return state == SleepState.ASLEEP
         except Exception:
             return False
         finally:
@@ -487,7 +489,7 @@ class DenoiseNode(AudioNode, IAsyncWorkerNode, IFixedModelNode, IUpstreamGateAwa
                 self.__m_reduction_db,
             )
             status["restart_required"] = self.m_is_restart_required()
-            status["asleep"] = self.__m_sleep.m_get_state() == DenoiseSleepState.ASLEEP
+            status["asleep"] = self.__m_sleep.m_get_state() == SleepState.ASLEEP
             status["speech_gate_first"] = self.__m_upstream[0]
             return Denoise_Publish_Status(self.m_telemetry, status)
         except Exception:

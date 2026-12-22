@@ -1,6 +1,7 @@
 """Encapsulated parameter state and validation-backed updates for NoiseGateNode."""
 
 from src.dsp_core import NodeConfigMode
+from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.gate.enums import GateDetectMode
 from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
@@ -131,7 +132,7 @@ class GateParameterConfig:
     def m_get_lookahead_samples(self, sample_rate: int) -> int:
         """Return the lookahead D in samples (0 disables the delay line)."""
         try:
-            return max(0, round(self.m_lookahead_ms * float(sample_rate) / 1000.0))
+            return DspUnitConverter.s_MsToSamples(self.m_lookahead_ms, sample_rate)
         except Exception:
             return 0
         finally:

@@ -4,10 +4,11 @@ import time
 
 import numpy as np
 
-from src.dsp_inference import AudioThreadPriority, InferenceConstants
+from src.dsp_inference import InferenceConstants
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants as C
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
+from src.win32 import AudioThreadPriority
 
 
 class DenoiseSpeedCheck:

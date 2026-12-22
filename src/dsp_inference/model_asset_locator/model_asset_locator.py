@@ -1,8 +1,8 @@
 """Resolve and verify user-downloaded model files (never downloads)."""
 
-import hashlib
 from pathlib import Path
 
+from src.common import FileDigest
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.inference_constants import InferenceConstants as C
 from src.dsp_inference.model_asset_spec import ModelAssetSpec
@@ -42,20 +42,6 @@ class ModelAssetLocator:
         finally:
             pass
 
-    @staticmethod
-    def s_Sha256(path: str) -> str:
-        """Return the upper-case SHA-256 hex digest of a file, or an empty string."""
-        try:
-            digest = hashlib.sha256()
-            with open(path, "rb") as handle:
-                for chunk in iter(lambda: handle.read(C.HASH_CHUNK_BYTES), b""):
-                    digest.update(chunk)
-            return digest.hexdigest().upper()
-        except Exception:
-            return ""
-        finally:
-            pass
-
     def m_get_sha256(self, path: str) -> str:
         """Hash once per (path, size, mtime) so status polling stays cheap."""
         try:
@@ -63,7 +49,7 @@ class ModelAssetLocator:
             key = (path, info.st_size, info.st_mtime_ns)
             digest = self.__m_hashes.get(key, "")
             if not digest:
-                digest = ModelAssetLocator.s_Sha256(path)
+                digest = FileDigest.s_OfFile(path)
                 self.__m_hashes[key] = digest
             return digest
         except Exception:
