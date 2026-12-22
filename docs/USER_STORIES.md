@@ -32,7 +32,7 @@ They stream story games in 4K with every graphics setting at maximum. The room i
 > As a streamer with a good room, I want the last bit of noise gone without anyone hearing that software touched my voice, and without giving up graphics quality.
 
 - **Needs:** nothing extra on the main graphics card, because the game and the video encoder take all of it. A light touch. A delay they can set once in OBS.
-- **We give them:** the choice of the processor, a **second graphics card** (with Inworld, the strongest model, on NVIDIA) or an Intel NPU (*second card for Inworld and NPU planned*). **Natural** strength, which only lowers noise by 12 dB.
+- **We give them:** the choice of the processor, a **second graphics card** (Inworld, the strongest model, on NVIDIA; FastEnhancer on others) or an Intel NPU (*both planned*). **Natural** strength, which only lowers noise by 12 dB.
 - **Done when:** viewers cannot tell which clip was processed, the stream drops no frames, and quiet or emotional speech survives.
 
 ## 3. The Discord streamer
@@ -42,7 +42,7 @@ They play competitive games and stream them in 1440p to their friends. The micro
 > As a competitive player, I want to sound good on stream without losing frames.
 
 - **Needs:** steady load, keyboard clicks gone.
-- **We give them:** DPDFNet-8 on the processor, **Balanced** strength. Or a light model on the graphics card for those who need their processor for the game (*planned*).
+- **We give them:** DPDFNet-8 on the processor, **Balanced** strength. Or FastEnhancer, a light model, on built-in graphics or the gaming card for those who need their processor for the game (*planned*).
 - **Done when:** average and lowest frame rates stay within 2% of the game without the app, and the keyboard cannot be heard between sentences.
 
 ## 4. The headset gamer
@@ -52,7 +52,7 @@ Their friends complain about the noise from the headset. Discord's Krisp cut out
 > As a headset user, I want my friends to hear my whispers and my shouting at a comfortable level and nothing else, so that the complaints stop.
 
 - **Needs:** whispers kept, shouting tamed, headset hiss and room noise gone.
-- **We give them:** DPDFNet-8 on the processor, the speech gate's whisper preset, a light graphics card model as an alternative (*planned*), and the compressor and limiter that lift whispers and hold back shouting.
+- **We give them:** DPDFNet-8 on the processor, the speech gate's whisper preset, FastEnhancer on the Ryzen's built-in graphics as an alternative (*planned*), and the compressor and limiter that lift whispers and hold back shouting.
 - **Done when:** a whispered sentence arrives complete, a shout does not hurt, and a week passes without a complaint.
 - **Our reading:** "yells" means their own shouting. Someone else yelling in the room is still a voice, and a noise remover keeps voices.
 
