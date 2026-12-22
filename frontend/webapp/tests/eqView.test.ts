@@ -1,7 +1,7 @@
 // M14: popup state and plot rules (GUI_SPECIFICATION section 4, EQ-U2, U4; DSP_SPECIFICATION 8.1, R13).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bandFrequencies, bandLists, clampBandFrequency, presetLists } from '../src/workstation/eqMath.ts';
+import { bandFrequencies, bandLists, clampBandFrequency, presetLists, typedFrequency } from '../src/workstation/eqMath.ts';
 import { dbToY, hzToRatio, parseResponse, ratioToHz, slopeAt, slopeFromPointer, withSlope, yToDb } from '../src/workstation/eqView.ts';
 
 test('a new band count gives lists of one length on the spec frequencies', () => {
@@ -67,4 +67,10 @@ test('setting one slope marks only that point as manual', () => {
   const next = withSlope(3, [], [], 1, 5);
   assert.deepEqual(next.slopes, [0, 5, 0]);
   assert.deepEqual(next.slopeManual, [0, 1, 0]);
+});
+
+test('an untouched frequency box keeps the exact frequency', () => {
+  assert.equal(typedFrequency(1250, '1.3k'), 1250);
+  assert.equal(typedFrequency(31.25, '31'), 31.25);
+  assert.equal(typedFrequency(1250, '1.4k'), 1400);
 });
